@@ -7,13 +7,13 @@ description: "Política de remoção de conteúdo do Nadeshiko conforme a DMCA e
 
 > Esta tradução é fornecida para facilitar a leitura. A versão original em inglês prevalece em caso de conflito ou divergência de interpretação. Esta tradução não foi revisada por um profissional do direito.
 
-**Última atualização: 20 de agosto de 2026**
+**Última atualização: 30 de novembro de 2026**
 
 ## Direitos autorais e conformidade com a DMCA
 
 ### Uso educacional e uso justo (fair use)
 
-O Nadeshiko é um serviço educacional sem fins lucrativos. O uso de materiais protegidos por direitos autorais neste serviço se baseia no entendimento de que atende às diretrizes de "uso justo" (fair use) para fins educacionais e sem finalidade lucrativa. Não cobramos pelo acesso ao serviço nem geramos receita com o conteúdo hospedado na nossa plataforma.
+O Nadeshiko é uma ferramenta educacional para o aprendizado de japonês. Trechos curtos de obras protegidas por direitos autorais são indexados para estudo do idioma com base no entendimento de que esse uso educativo e transformador está em conformidade com as diretrizes de "uso justo" (fair use). Todas as frases indexadas, clipes de áudio, capturas de tela, a busca comum e a exportação padrão para o Anki são gratuitos e acessíveis sem pagamento. Assinaturas opcionais de apoio ajudam a financiar a infraestrutura e o desenvolvimento, além de liberar ferramentas personalizadas de estudo calculadas sobre o próprio vocabulário do estudante; nunca cobramos pelo acesso à mídia ou aos clipes hospedados.
 
 Se você acredita que algum conteúdo do Nadeshiko viola seus direitos autorais, recomendamos que entre em contato diretamente conosco. Estamos comprometidos em tratar de quaisquer questões legítimas e responderemos prontamente.
 

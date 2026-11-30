@@ -7,13 +7,13 @@ description: "Kebijakan penghapusan konten Nadeshiko berdasarkan DMCA dan petunj
 
 > **Catatan terjemahan:** Terjemahan ini disediakan untuk memudahkan pemahaman dan belum ditinjau oleh tenaga profesional di bidang hukum. Jika terdapat perbedaan atau persoalan penafsiran, [versi bahasa Inggris](/en/dmca) menjadi acuan yang berlaku.
 
-**Terakhir diperbarui: 20 Agustus 2026**
+**Terakhir diperbarui: 30 November 2026**
 
 ## Hak Cipta dan Kepatuhan terhadap DMCA
 
 ### Penggunaan untuk Pendidikan dan Penggunaan Wajar (Fair Use)
 
-Nadeshiko adalah layanan pendidikan nirlaba. Materi yang dilindungi hak cipta digunakan pada layanan ini dengan keyakinan bahwa penggunaan tersebut sesuai dengan pedoman "penggunaan wajar" (fair use) untuk tujuan pendidikan dan tanpa motif mencari keuntungan. Kami tidak mengenakan biaya untuk mengakses layanan ini, dan kami tidak memperoleh pendapatan dari konten yang disimpan di platform kami.
+Nadeshiko adalah alat pendidikan untuk belajar bahasa Jepang. Kutipan singkat dari karya yang dilindungi hak cipta diindeks untuk pembelajaran bahasa dengan keyakinan bahwa penggunaan yang bersifat transformatif dan edukatif ini sesuai dengan pedoman "penggunaan wajar" (fair use). Setiap kalimat yang diindeks, klip audio, tangkapan layar, pencarian biasa, dan ekspor Anki standar bersifat gratis dan dapat diakses tanpa pembayaran. Keanggotaan pendukung opsional membantu mendanai hosting dan pengembangan serta membuka fitur belajar personal yang dihitung dari data kosakata pengguna sendiri; kami tidak pernah mengenakan biaya untuk mengakses media atau klip yang dihosting.
 
 Jika Anda meyakini bahwa konten apa pun di Nadeshiko melanggar hak cipta Anda, kami menganjurkan Anda untuk menghubungi kami secara langsung. Kami berkomitmen menangani setiap keberatan yang beralasan dan akan menanggapinya dengan segera.
 
