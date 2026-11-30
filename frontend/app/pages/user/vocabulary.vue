@@ -3,9 +3,9 @@ import {
   mdiAlertCircleOutline,
   mdiArrowLeft,
   mdiArrowRight,
-  mdiBookCheckOutline,
   mdiChartBar,
   mdiCheckCircleOutline,
+  mdiChevronRight,
   mdiCloudUploadOutline,
   mdiConnection,
   mdiDeleteOutline,
@@ -399,535 +399,637 @@ const optionCards = computed(() => [
 </script>
 
 <template>
-  <div class="flex flex-col gap-5 max-w-4xl">
-    <!-- Overview Card (always visible at top, like Jiten) -->
-    <section class="rounded-xl border border-hairline bg-surface-elevated p-5">
-      <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 class="text-lg font-semibold text-ink flex items-center gap-2">
-            <UiBaseIcon :path="mdiBookCheckOutline" size="22" class="text-brand" />
-            {{ t('vocabulary.title') }}
-          </h1>
-          <p class="mt-1 text-sm text-ink-muted">{{ t('vocabulary.subtitle') }}</p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            v-if="overview?.access.trialAvailable"
-            type="button"
-            :disabled="working"
-            class="rounded-lg bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            @click="activateTrial()"
-          >
-            {{ t('vocabulary.startTrial') }}
-          </button>
-          <NuxtLink
-            v-if="hasProfile"
-            :to="localePath('/search')"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-button-primary-main px-3 py-2 text-xs font-semibold text-ink hover:bg-surface-hover"
-          >
-            {{ t('vocabulary.openSearch') }}
-            <UiBaseIcon :path="mdiArrowRight" size="14" />
-          </NuxtLink>
-        </div>
-      </div>
-
-      <div v-if="overview" class="mt-4 grid grid-cols-3 gap-2.5">
-        <div class="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3.5 py-2.5">
-          <p class="text-[11px] font-medium uppercase tracking-wide text-emerald-300/80">{{ t('vocabulary.counts.known') }}</p>
-          <p class="mt-0.5 text-xl font-bold text-ink tabular-nums">{{ overview.counts.known.toLocaleString() }}</p>
-        </div>
-        <div class="rounded-lg border border-sky-500/20 bg-sky-500/5 px-3.5 py-2.5">
-          <p class="text-[11px] font-medium uppercase tracking-wide text-sky-300/80">{{ t('vocabulary.counts.learning') }}</p>
-          <p class="mt-0.5 text-xl font-bold text-ink tabular-nums">{{ overview.counts.learning.toLocaleString() }}</p>
-        </div>
-        <div class="rounded-lg border border-amber-500/20 bg-amber-500/5 px-3.5 py-2.5">
-          <p class="text-[11px] font-medium uppercase tracking-wide text-amber-300/80">{{ t('vocabulary.counts.ignored') }}</p>
-          <p class="mt-0.5 text-xl font-bold text-ink tabular-nums">{{ overview.counts.ignored.toLocaleString() }}</p>
-        </div>
-      </div>
-
-      <!-- Source breakdown strip -->
-      <div v-if="overview && hasProfile" class="mt-3 flex flex-wrap gap-2 text-xs text-ink-muted">
-        <span
-          v-for="src in overview.sources"
-          :key="src.source"
-          class="rounded-md border border-hairline bg-surface px-2.5 py-1 capitalize"
-        >
-          {{ src.source }}: <strong class="text-ink">{{ src.count.toLocaleString() }}</strong>
-        </span>
-        <span v-if="overview.counts.activeWordSets > 0" class="rounded-md border border-hairline bg-surface px-2.5 py-1">
-          {{ t('vocabulary.wordSets.title') }}: <strong class="text-ink">{{ overview.counts.activeWordSets }}</strong>
-        </span>
-        <span v-if="overview.frequencyBootstrapRank" class="rounded-md border border-hairline bg-surface px-2.5 py-1">
-          {{ t('vocabulary.bootstrap.topN', { n: overview.frequencyBootstrapRank.toLocaleString() }) }}
-        </span>
-        <span v-if="overview.counts.manualMarks > 0" class="rounded-md border border-hairline bg-surface px-2.5 py-1">
-          {{ t('vocabulary.options.manualMarks', { n: overview.counts.manualMarks.toLocaleString() }) }}
-        </span>
-      </div>
-
-      <!-- Quick word check / mark bar -->
-      <form class="mt-4 flex gap-2" @submit.prevent="runWordSearch()">
-        <input
-          v-model="wordSearchQuery"
-          type="search"
-          :placeholder="t('vocabulary.wordSearch.placeholder')"
-          class="flex-1 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted"
-        />
-        <button
-          type="submit"
-          :disabled="wordSearching"
-          class="rounded-lg border border-hairline bg-button-primary-main px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-surface-hover"
-        >
-          {{ t('vocabulary.wordSearch.button') }}
-        </button>
-      </form>
-
-      <div v-if="wordSearchResults.length > 0" class="mt-2.5 rounded-lg border border-hairline bg-surface divide-y divide-hairline/60 text-xs">
-        <div v-for="w in wordSearchResults" :key="w.wordId" class="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-          <div class="min-w-0">
-            <span class="font-semibold text-sm text-ink" lang="ja">{{ w.headword }}</span>
-            <span v-if="w.reading && w.reading !== w.headword" class="ms-1.5 text-ink-muted" lang="ja">{{ w.reading }}</span>
-            <span v-if="w.gloss" class="ms-2 text-ink-muted">{{ w.gloss }}</span>
+  <div>
+    <!-- Overview -->
+    <section class="nd-settings-section">
+      <div class="nd-settings-group">
+        <!-- Intro & primary actions -->
+        <div class="nd-settings-item">
+          <div class="nd-settings-row">
+            <div class="min-w-0 flex-1">
+              <p class="nd-settings-row-title">{{ t('vocabulary.title') }}</p>
+              <p class="nd-settings-row-desc">{{ t('vocabulary.subtitle') }}</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                v-if="overview?.access.trialAvailable"
+                type="button"
+                :disabled="working"
+                class="nd-btn-accent"
+                @click="activateTrial()"
+              >
+                {{ t('vocabulary.startTrial') }}
+              </button>
+              <NuxtLink v-if="hasProfile" :to="localePath('/search')" class="nd-btn">
+                {{ t('vocabulary.openSearch') }}
+                <UiBaseIcon :path="mdiArrowRight" size="15" />
+              </NuxtLink>
+            </div>
           </div>
-          <div class="flex items-center gap-1">
-            <button
-              v-for="st in (['known', 'learning', 'ignored'] as const)"
-              :key="st"
-              type="button"
-              class="rounded border px-2 py-0.5 text-[11px] font-semibold"
-              :class="
-                w.state === st
-                  ? st === 'known'
-                    ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                    : st === 'learning'
-                      ? 'border-sky-500/50 bg-sky-500/15 text-sky-300'
-                      : 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                  : 'border-hairline text-ink-muted hover:text-ink'
-              "
-              @click="quickMarkSearchedWord(w.wordId, st)"
+
+          <!-- Compact counts bar -->
+          <div
+            v-if="overview"
+            class="mt-4 grid grid-cols-3 divide-x divide-line-subtle rounded-lg border border-line-subtle bg-background"
+          >
+            <div class="px-3.5 py-2.5">
+              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
+                <span class="size-2 rounded-full bg-emerald-500/80 shrink-0" />
+                {{ t('vocabulary.counts.known') }}
+              </p>
+              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
+                {{ overview.counts.known.toLocaleString() }}
+              </p>
+            </div>
+            <div class="px-3.5 py-2.5">
+              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
+                <span class="size-2 rounded-full bg-sky-500/80 shrink-0" />
+                {{ t('vocabulary.counts.learning') }}
+              </p>
+              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
+                {{ overview.counts.learning.toLocaleString() }}
+              </p>
+            </div>
+            <div class="px-3.5 py-2.5">
+              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
+                <span class="size-2 rounded-full bg-amber-500/80 shrink-0" />
+                {{ t('vocabulary.counts.ignored') }}
+              </p>
+              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
+                {{ overview.counts.ignored.toLocaleString() }}
+              </p>
+            </div>
+          </div>
+
+          <!-- Source breakdown pills -->
+          <div v-if="overview && hasProfile" class="mt-3 flex flex-wrap gap-1.5 text-xs text-ink-muted">
+            <span
+              v-for="src in overview.sources"
+              :key="src.source"
+              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5 capitalize"
             >
-              {{ t(`vocabulary.counts.${st}`) }}
-            </button>
+              {{ src.source }}: <strong class="font-medium text-ink tabular-nums">{{ src.count.toLocaleString() }}</strong>
+            </span>
+            <span
+              v-if="overview.counts.activeWordSets > 0"
+              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
+            >
+              {{ t('vocabulary.wordSets.title') }}:
+              <strong class="font-medium text-ink tabular-nums">{{ overview.counts.activeWordSets }}</strong>
+            </span>
+            <span
+              v-if="overview.frequencyBootstrapRank"
+              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
+            >
+              {{ t('vocabulary.bootstrap.topN', { n: overview.frequencyBootstrapRank.toLocaleString() }) }}
+            </span>
+            <span
+              v-if="overview.counts.manualMarks > 0"
+              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
+            >
+              {{ t('vocabulary.options.manualMarks', { n: overview.counts.manualMarks.toLocaleString() }) }}
+            </span>
           </div>
         </div>
-      </div>
 
-      <p
-        v-if="banner"
-        class="mt-4 flex items-center gap-2 rounded-lg border px-3.5 py-2 text-sm"
-        :class="
-          banner.kind === 'ok'
-            ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-200'
-            : 'border-red-500/35 bg-red-500/10 text-red-200'
-        "
-      >
-        <UiBaseIcon :path="banner.kind === 'ok' ? mdiCheckCircleOutline : mdiAlertCircleOutline" size="16" class="shrink-0" />
-        <span>{{ banner.text }}</span>
-      </p>
+        <!-- Quick word check / mark bar -->
+        <div class="nd-settings-item">
+          <form class="flex gap-2" @submit.prevent="runWordSearch()">
+            <input
+              v-model="wordSearchQuery"
+              type="search"
+              :placeholder="t('vocabulary.wordSearch.placeholder')"
+              class="nd-input flex-1"
+            />
+            <button type="submit" :disabled="wordSearching" class="nd-btn shrink-0">
+              {{ t('vocabulary.wordSearch.button') }}
+            </button>
+          </form>
+
+          <div
+            v-if="wordSearchResults.length > 0"
+            class="mt-3 rounded-lg border border-line-subtle bg-background divide-y divide-line-subtle text-xs"
+          >
+            <div
+              v-for="w in wordSearchResults"
+              :key="w.wordId"
+              class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+            >
+              <div class="min-w-0">
+                <span class="font-medium text-sm text-ink" lang="ja">{{ w.headword }}</span>
+                <span v-if="w.reading && w.reading !== w.headword" class="ms-1.5 text-ink-muted" lang="ja">
+                  {{ w.reading }}
+                </span>
+                <span v-if="w.gloss" class="ms-2 text-ink-muted">{{ w.gloss }}</span>
+              </div>
+              <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
+                <button
+                  v-for="st in (['known', 'learning', 'ignored'] as const)"
+                  :key="st"
+                  type="button"
+                  class="rounded-md px-2.5 py-1 text-xs transition-colors"
+                  :class="
+                    w.state === st
+                      ? 'bg-lift-strong text-ink font-medium shadow-sm'
+                      : 'text-ink-muted hover:text-ink'
+                  "
+                  @click="quickMarkSearchedWord(w.wordId, st)"
+                >
+                  {{ t(`vocabulary.counts.${st}`) }}
+                </button>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status banner -->
+        <div v-if="banner" class="nd-settings-item">
+          <p
+            class="flex items-center gap-2 text-sm"
+            :class="banner.kind === 'ok' ? 'text-emerald-400' : 'text-red-400'"
+          >
+            <UiBaseIcon
+              :path="banner.kind === 'ok' ? mdiCheckCircleOutline : mdiAlertCircleOutline"
+              size="16"
+              class="shrink-0"
+            />
+            <span>{{ banner.text }}</span>
+          </p>
+        </div>
+      </div>
     </section>
 
-    <!-- HOME VIEW: Visual Option Grid (like Jiten) -->
+    <!-- HOME VIEW -->
     <template v-if="activePanel === null">
-      <!-- 1-click recommended base sets banner for Anki/imported users -->
-      <section
-        v-if="hasProfile && missingRecommendedSets.length > 0"
-        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-5 py-3.5"
-      >
-        <div class="min-w-0 flex-1">
-          <p class="text-sm font-semibold text-ink">{{ t('vocabulary.recommendedSets.title') }}</p>
-          <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.recommendedSets.desc') }}</p>
-        </div>
-        <button
-          type="button"
-          :disabled="working"
-          class="shrink-0 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
-          @click="activateRecommendedBaseSets()"
-        >
-          {{ t('vocabulary.recommendedSets.button') }}
-        </button>
-      </section>
-
-      <section class="grid gap-3 sm:grid-cols-2">
-        <button
-          v-for="card in optionCards"
-          :key="card.key"
-          type="button"
-          class="group flex items-start gap-3.5 rounded-xl border border-hairline bg-surface-elevated p-5 text-left transition-all hover:border-brand/50 hover:bg-surface-hover"
-          @click="openPanel(card.key)"
-        >
-          <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-brand">
-            <UiBaseIcon :path="card.icon" size="22" />
-          </span>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-sm font-semibold text-ink">{{ card.title }}</span>
-              <UiBaseIcon :path="mdiArrowRight" size="16" class="text-ink-muted transition-transform group-hover:translate-x-0.5" />
+      <!-- 1-click recommended base sets -->
+      <section v-if="hasProfile && missingRecommendedSets.length > 0" class="nd-settings-section">
+        <div class="nd-settings-group">
+          <div class="nd-settings-item">
+            <div class="nd-settings-row">
+              <div class="min-w-0 flex-1">
+                <p class="nd-settings-row-title">{{ t('vocabulary.recommendedSets.title') }}</p>
+                <p class="nd-settings-row-desc">{{ t('vocabulary.recommendedSets.desc') }}</p>
+              </div>
+              <button
+                type="button"
+                :disabled="working"
+                class="nd-btn-accent shrink-0"
+                @click="activateRecommendedBaseSets()"
+              >
+                {{ t('vocabulary.recommendedSets.button') }}
+              </button>
             </div>
-            <p class="mt-1 text-xs leading-relaxed text-ink-muted">{{ card.desc }}</p>
           </div>
-        </button>
+        </div>
       </section>
 
-      <!-- Review banner if any unmatched -->
-      <button
-        v-if="totalUnmatched > 0"
-        type="button"
-        class="flex items-center justify-between rounded-xl border border-amber-500/30 bg-amber-500/5 px-5 py-3.5 text-left hover:bg-amber-500/10"
-        @click="openPanel('review')"
-      >
-        <div class="flex items-center gap-3">
-          <UiBaseIcon :path="mdiTuneVariant" size="18" class="text-amber-300 shrink-0" />
-          <span class="text-sm font-medium text-ink">
-            {{ t('vocabulary.review.title') }} ({{ totalUnmatched.toLocaleString() }})
-          </span>
+      <!-- Vocabulary sources & sets list -->
+      <section class="nd-settings-section">
+        <h2 class="nd-settings-section-label">{{ t('vocabulary.wordSets.title') }} &amp; Import</h2>
+        <div class="nd-settings-group">
+          <button
+            v-for="card in optionCards"
+            :key="card.key"
+            type="button"
+            class="nd-settings-item w-full text-left transition-colors hover:bg-lift cursor-pointer"
+            @click="openPanel(card.key)"
+          >
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-start gap-3 min-w-0 flex-1">
+                <UiBaseIcon :path="card.icon" size="20" class="mt-0.5 shrink-0 text-ink-muted" />
+                <div class="min-w-0 flex-1">
+                  <p class="nd-settings-row-title">{{ card.title }}</p>
+                  <p class="nd-settings-row-desc">{{ card.desc }}</p>
+                </div>
+              </div>
+              <UiBaseIcon :path="mdiChevronRight" size="18" class="shrink-0 text-ink-faint" />
+            </div>
+          </button>
+
+          <button
+            v-if="totalUnmatched > 0"
+            type="button"
+            class="nd-settings-item w-full text-left transition-colors hover:bg-lift cursor-pointer"
+            @click="openPanel('review')"
+          >
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <UiBaseIcon :path="mdiTuneVariant" size="20" class="shrink-0 text-ink-muted" />
+                <div class="min-w-0 flex-1">
+                  <p class="nd-settings-row-title">
+                    {{ t('vocabulary.review.title') }}
+                    <span class="ms-1.5 text-xs font-normal text-ink-muted tabular-nums">
+                      ({{ totalUnmatched.toLocaleString() }})
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <UiBaseIcon :path="mdiChevronRight" size="18" class="shrink-0 text-ink-faint" />
+            </div>
+          </button>
         </div>
-        <UiBaseIcon :path="mdiArrowRight" size="16" class="text-amber-300" />
-      </button>
+      </section>
 
       <!-- Danger Zone -->
-      <section v-if="hasProfile" class="rounded-xl border border-red-500/20 bg-surface-elevated px-5 py-4 flex items-center justify-between gap-4">
-        <div>
-          <h3 class="text-sm font-semibold text-ink">{{ t('vocabulary.reset.title') }}</h3>
-          <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.reset.desc') }}</p>
+      <section v-if="hasProfile" class="nd-settings-section">
+        <div class="nd-settings-group">
+          <div class="nd-settings-item">
+            <div class="nd-settings-row">
+              <div class="min-w-0 flex-1">
+                <p class="nd-settings-row-title">{{ t('vocabulary.reset.title') }}</p>
+                <p class="nd-settings-row-desc">{{ t('vocabulary.reset.desc') }}</p>
+              </div>
+              <button
+                type="button"
+                :disabled="working"
+                class="nd-btn-danger shrink-0"
+                @click="confirmReset()"
+              >
+                <UiBaseIcon :path="mdiDeleteOutline" size="16" />
+                {{ t('vocabulary.reset.button') }}
+              </button>
+            </div>
+          </div>
         </div>
-        <button
-          type="button"
-          :disabled="working"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-red-500/40 px-3.5 py-2 text-xs font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
-          @click="confirmReset()"
-        >
-          <UiBaseIcon :path="mdiDeleteOutline" size="16" />
-          {{ t('vocabulary.reset.button') }}
-        </button>
       </section>
     </template>
 
-    <!-- FOCUSED PANEL VIEW (Back button + full-width single flow) -->
-    <section v-else class="rounded-xl border border-hairline bg-surface-elevated p-5 flex flex-col gap-5">
-      <button
-        type="button"
-        class="inline-flex w-fit items-center gap-1.5 text-xs font-semibold text-ink-muted hover:text-ink"
-        @click="activePanel = null"
-      >
-        <UiBaseIcon :path="mdiArrowLeft" size="16" />
-        {{ t('vocabulary.options.back') }}
-      </button>
+    <!-- FOCUSED PANEL VIEW -->
+    <section v-else class="nd-settings-section">
+      <div class="mb-3">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
+          @click="activePanel = null"
+        >
+          <UiBaseIcon :path="mdiArrowLeft" size="15" />
+          {{ t('vocabulary.options.back') }}
+        </button>
+      </div>
 
       <!-- PANEL: AnkiConnect -->
-      <div v-if="activePanel === 'anki'" class="flex flex-col gap-4">
-        <div class="flex items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-semibold text-ink">AnkiConnect</h2>
-            <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.imports.readOnly') }}</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span
-              class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              :class="
-                ankiStatus === 'connected'
-                  ? 'bg-emerald-500/15 text-emerald-300'
-                  : ankiStatus === 'offline'
-                    ? 'bg-amber-500/15 text-amber-300'
-                    : 'bg-white/5 text-ink-muted'
-              "
-            >
-              {{
-                ankiStatus === 'connected'
-                  ? t('vocabulary.ankiDetect.connected')
-                  : ankiStatus === 'offline'
-                    ? t('vocabulary.ankiDetect.offline')
-                    : t('vocabulary.ankiDetect.checking')
-              }}
-            </span>
-            <button
-              type="button"
-              class="rounded-lg border border-hairline px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink"
-              @click="detectAnki()"
-            >
-              <UiBaseIcon :path="mdiConnection" size="14" class="inline me-1" />
-              {{ t('vocabulary.ankiDetect.redetect') }}
-            </button>
+      <div v-if="activePanel === 'anki'" class="nd-settings-group">
+        <div class="nd-settings-item">
+          <div class="nd-settings-row">
+            <div class="min-w-0 flex-1">
+              <p class="nd-settings-row-title">AnkiConnect</p>
+              <p class="nd-settings-row-desc">{{ t('vocabulary.imports.readOnly') }}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span
+                class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5 text-xs font-medium"
+                :class="
+                  ankiStatus === 'connected'
+                    ? 'text-emerald-400'
+                    : ankiStatus === 'offline'
+                      ? 'text-amber-400'
+                      : 'text-ink-muted'
+                "
+              >
+                {{
+                  ankiStatus === 'connected'
+                    ? t('vocabulary.ankiDetect.connected')
+                    : ankiStatus === 'offline'
+                      ? t('vocabulary.ankiDetect.offline')
+                      : t('vocabulary.ankiDetect.checking')
+                }}
+              </span>
+              <button type="button" class="nd-btn" @click="detectAnki()">
+                <UiBaseIcon :path="mdiConnection" size="15" />
+                {{ t('vocabulary.ankiDetect.redetect') }}
+              </button>
+            </div>
           </div>
         </div>
 
-        <p v-if="ankiStatus === 'offline'" class="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-200">
-          {{ t('vocabulary.ankiDetect.offlineTip') }}
-        </p>
+        <div v-if="ankiStatus === 'offline'" class="nd-settings-item">
+          <p class="text-sm text-ink-muted">{{ t('vocabulary.ankiDetect.offlineTip') }}</p>
+        </div>
 
         <template v-if="ankiStatus === 'connected'">
-          <div class="flex flex-col gap-1.5">
-            <div class="flex items-center justify-between text-xs font-medium text-ink-muted">
-              <span>{{ t('vocabulary.ankiDetect.pickDeck') }}</span>
+          <div class="nd-settings-item">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <p class="nd-settings-row-title">{{ t('vocabulary.ankiDetect.pickDeck') }}</p>
               <button
                 type="button"
-                class="text-brand hover:underline"
-                @click="selectedDecks = selectedDecks.length === ankiDecks.length ? [] : ankiDecks.map((d) => d.name); previewSelectedDeck()"
+                class="text-xs font-medium text-brand hover:underline"
+                @click="
+                  selectedDecks =
+                    selectedDecks.length === ankiDecks.length ? [] : ankiDecks.map((d) => d.name);
+                  previewSelectedDeck();
+                "
               >
-                {{ selectedDecks.length === ankiDecks.length ? t('vocabulary.wordSets.off') : t('vocabulary.ankiDetect.allDecks') }}
+                {{
+                  selectedDecks.length === ankiDecks.length
+                    ? t('vocabulary.wordSets.off')
+                    : t('vocabulary.ankiDetect.allDecks')
+                }}
               </button>
             </div>
-            <div class="max-h-52 overflow-y-auto rounded-lg border border-hairline bg-surface divide-y divide-hairline/60">
+
+            <div class="max-h-56 overflow-y-auto rounded-lg border border-line-subtle bg-background divide-y divide-line-subtle">
               <label
                 v-for="d in ankiDecks"
                 :key="d.name"
-                class="flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-sm hover:bg-surface-hover"
+                class="flex cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-sm hover:bg-lift transition-colors"
               >
                 <span class="flex items-center gap-2.5 min-w-0">
-                  <input type="checkbox" :checked="selectedDecks.includes(d.name)" class="accent-brand shrink-0" @change="toggleDeck(d.name)" />
+                  <input
+                    type="checkbox"
+                    :checked="selectedDecks.includes(d.name)"
+                    class="accent-brand shrink-0"
+                    @change="toggleDeck(d.name)"
+                  />
                   <span class="truncate text-ink">{{ d.name }}</span>
                 </span>
                 <span class="shrink-0 text-xs text-ink-muted tabular-nums">{{ d.count.toLocaleString() }}</span>
               </label>
             </div>
-          </div>
 
-          <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink">
-            <label class="inline-flex cursor-pointer items-center gap-2">
-              <input v-model="ankiExcludeNew" type="checkbox" class="accent-brand" @change="previewSelectedDeck()" />
-              <span>{{ t('vocabulary.ankiDetect.excludeNew') }}</span>
-            </label>
-            <label class="inline-flex cursor-pointer items-center gap-2">
-              <input v-model="ankiExcludeSuspended" type="checkbox" class="accent-brand" @change="previewSelectedDeck()" />
-              <span>{{ t('vocabulary.ankiDetect.excludeSuspended') }}</span>
-            </label>
-          </div>
-
-          <div v-if="ankiDeckCardCount !== null" class="rounded-lg border border-hairline bg-surface px-4 py-3 text-xs text-ink-muted">
-            <span class="font-semibold text-ink">{{ ankiDeckCardCount.toLocaleString() }}</span>
-            {{ t('vocabulary.ankiDetect.cardsFound') }}
-            <span v-if="ankiSampleValues.length" class="block mt-1.5 text-sm text-ink truncate">
-              {{ ankiSampleValues.join(' · ') }}
-            </span>
-          </div>
-
-          <details class="text-xs text-ink-muted">
-            <summary class="cursor-pointer font-medium hover:text-ink">{{ t('vocabulary.ankiDetect.advanced') }}</summary>
-            <div class="mt-3 grid gap-3 sm:grid-cols-2 rounded-lg border border-hairline bg-surface p-3.5">
-              <label class="flex flex-col gap-1">
-                {{ t('vocabulary.ankiDetect.pickModel') }}
-                <select v-model="selectedModel" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" @change="loadModelFields(selectedModel)">
-                  <option value="">{{ t('vocabulary.ankiDetect.anyModel') }}</option>
-                  <option v-for="m in ankiModels" :key="m" :value="m">{{ m }}</option>
-                </select>
+            <div class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink">
+              <label class="inline-flex cursor-pointer items-center gap-2">
+                <input
+                  v-model="ankiExcludeNew"
+                  type="checkbox"
+                  class="accent-brand"
+                  @change="previewSelectedDeck()"
+                />
+                <span>{{ t('vocabulary.ankiDetect.excludeNew') }}</span>
               </label>
-              <label class="flex flex-col gap-1">
-                {{ t('vocabulary.imports.matureDays') }}
-                <input v-model.number="ankiMatureDays" type="number" min="1" max="365" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" />
-              </label>
-              <label class="flex flex-col gap-1">
-                {{ t('vocabulary.imports.wordField') }}
-                <select v-if="ankiFields.length" v-model="ankiWordField" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" @change="previewSelectedDeck()">
-                  <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
-                </select>
-                <input v-else v-model="ankiWordField" type="text" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" />
-              </label>
-              <label class="flex flex-col gap-1">
-                {{ t('vocabulary.imports.readingField') }}
-                <select v-if="ankiFields.length" v-model="ankiReadingField" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink">
-                  <option value="">—</option>
-                  <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
-                </select>
-                <input v-else v-model="ankiReadingField" type="text" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" />
-              </label>
-              <label class="sm:col-span-2 flex flex-col gap-1">
-                {{ t('vocabulary.imports.decksQuery') }}
-                <input v-model="ankiCustomQuery" type="text" placeholder="deck:Mining" class="rounded border border-hairline bg-surface-elevated px-2.5 py-1.5 text-sm text-ink" />
+              <label class="inline-flex cursor-pointer items-center gap-2">
+                <input
+                  v-model="ankiExcludeSuspended"
+                  type="checkbox"
+                  class="accent-brand"
+                  @change="previewSelectedDeck()"
+                />
+                <span>{{ t('vocabulary.ankiDetect.excludeSuspended') }}</span>
               </label>
             </div>
-          </details>
+
+            <div
+              v-if="ankiDeckCardCount !== null"
+              class="mt-3 rounded-lg border border-line-subtle bg-background px-3.5 py-2.5 text-xs text-ink-muted"
+            >
+              <span class="font-medium text-ink tabular-nums">{{ ankiDeckCardCount.toLocaleString() }}</span>
+              {{ t('vocabulary.ankiDetect.cardsFound') }}
+              <span v-if="ankiSampleValues.length" class="block mt-1 text-sm text-ink truncate" lang="ja">
+                {{ ankiSampleValues.join(' · ') }}
+              </span>
+            </div>
+          </div>
+
+          <div class="nd-settings-item">
+            <details class="text-xs text-ink-muted">
+              <summary class="cursor-pointer font-medium hover:text-ink">
+                {{ t('vocabulary.ankiDetect.advanced') }}
+              </summary>
+              <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                <label class="flex flex-col gap-1">
+                  {{ t('vocabulary.ankiDetect.pickModel') }}
+                  <select
+                    v-model="selectedModel"
+                    class="nd-select"
+                    @change="loadModelFields(selectedModel)"
+                  >
+                    <option value="">{{ t('vocabulary.ankiDetect.anyModel') }}</option>
+                    <option v-for="m in ankiModels" :key="m" :value="m">{{ m }}</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                  {{ t('vocabulary.imports.matureDays') }}
+                  <input v-model.number="ankiMatureDays" type="number" min="1" max="365" class="nd-input" />
+                </label>
+                <label class="flex flex-col gap-1">
+                  {{ t('vocabulary.imports.wordField') }}
+                  <select
+                    v-if="ankiFields.length"
+                    v-model="ankiWordField"
+                    class="nd-select"
+                    @change="previewSelectedDeck()"
+                  >
+                    <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
+                  </select>
+                  <input v-else v-model="ankiWordField" type="text" class="nd-input" />
+                </label>
+                <label class="flex flex-col gap-1">
+                  {{ t('vocabulary.imports.readingField') }}
+                  <select v-if="ankiFields.length" v-model="ankiReadingField" class="nd-select">
+                    <option value="">—</option>
+                    <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
+                  </select>
+                  <input v-else v-model="ankiReadingField" type="text" class="nd-input" />
+                </label>
+                <label class="sm:col-span-2 flex flex-col gap-1">
+                  {{ t('vocabulary.imports.decksQuery') }}
+                  <input v-model="ankiCustomQuery" type="text" placeholder="deck:Mining" class="nd-input" />
+                </label>
+              </div>
+            </details>
+          </div>
         </template>
 
-        <div v-if="ankiProgress" class="flex flex-col gap-1.5">
-          <div class="flex justify-between text-xs text-brand font-medium">
-            <span>{{ ankiProgress.phase }}</span>
-            <span>{{ ankiProgress.done.toLocaleString() }} / {{ ankiProgress.total.toLocaleString() }}</span>
+        <div class="nd-settings-item flex flex-col gap-3">
+          <div v-if="ankiProgress" class="flex flex-col gap-1.5">
+            <div class="flex justify-between text-xs text-ink-muted font-medium">
+              <span>{{ ankiProgress.phase }}</span>
+              <span class="tabular-nums">
+                {{ ankiProgress.done.toLocaleString() }} / {{ ankiProgress.total.toLocaleString() }}
+              </span>
+            </div>
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-background">
+              <div
+                class="h-full bg-brand-solid transition-all"
+                :style="{
+                  width: `${ankiProgress.total > 0 ? Math.round((ankiProgress.done / ankiProgress.total) * 100) : 15}%`,
+                }"
+              />
+            </div>
           </div>
-          <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              class="h-full bg-brand transition-all"
-              :style="{ width: `${ankiProgress.total > 0 ? Math.round((ankiProgress.done / ankiProgress.total) * 100) : 15}%` }"
-            />
-          </div>
-        </div>
 
-        <button
-          type="button"
-          :disabled="working || ankiStatus !== 'connected'"
-          class="inline-flex w-fit items-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
-          @click="runAnkiImport()"
-        >
-          <UiBaseIcon :path="mdiRefresh" size="16" />
-          {{ t('vocabulary.imports.syncAnki') }}
-        </button>
+          <button
+            type="button"
+            :disabled="working || ankiStatus !== 'connected'"
+            class="nd-btn-accent w-fit"
+            @click="runAnkiImport()"
+          >
+            <UiBaseIcon :path="mdiRefresh" size="16" />
+            {{ t('vocabulary.imports.syncAnki') }}
+          </button>
+        </div>
       </div>
 
       <!-- PANEL: Word Sets -->
-      <div v-else-if="activePanel === 'sets'" class="flex flex-col gap-4">
-        <div>
-          <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.wordSets.title') }}</h2>
-          <p class="mt-1 text-sm text-ink-muted">{{ t('vocabulary.wordSets.desc') }}</p>
+      <div v-else-if="activePanel === 'sets'" class="nd-settings-group">
+        <div class="nd-settings-item">
+          <p class="nd-settings-row-title">{{ t('vocabulary.wordSets.title') }}</p>
+          <p class="nd-settings-row-desc">{{ t('vocabulary.wordSets.desc') }}</p>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <div
-            v-for="ws in wordSets"
-            :key="ws.id"
-            class="flex flex-col justify-between gap-3 rounded-xl border p-4 transition-colors"
-            :class="
-              ws.subscriptionState === 'known'
-                ? 'border-emerald-500/40 bg-emerald-500/5'
-                : ws.subscriptionState === 'ignored'
-                  ? 'border-amber-500/40 bg-amber-500/5'
-                  : 'border-hairline bg-surface'
-            "
-          >
-            <div>
-              <div class="flex items-center justify-between gap-2">
-                <span class="font-semibold text-sm text-ink">{{ ws.name }}</span>
-                <span class="rounded-md bg-white/5 px-2 py-0.5 text-xs text-ink-muted tabular-nums">
-                  {{ ws.wordCount.toLocaleString() }}
-                </span>
+        <div v-for="ws in wordSets" :key="ws.id" class="nd-settings-item">
+          <div class="nd-settings-row">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p class="nd-settings-row-title">{{ ws.name }}</p>
+                <span class="text-xs text-ink-faint tabular-nums">{{ ws.wordCount.toLocaleString() }}</span>
               </div>
-              <p v-if="ws.description" class="mt-1 text-xs leading-relaxed text-ink-muted">{{ ws.description }}</p>
+              <p v-if="ws.description" class="nd-settings-row-desc">{{ ws.description }}</p>
+              <button
+                type="button"
+                class="mt-1.5 text-xs text-ink-muted hover:text-ink underline"
+                @click="toggleInspectWordSet(ws.id)"
+              >
+                {{ inspectedSetId === ws.id ? t('vocabulary.wordSets.hideWords') : t('vocabulary.wordSets.viewWords') }}
+              </button>
             </div>
 
-            <div class="grid grid-cols-3 gap-1.5">
+            <fieldset class="inline-flex shrink-0 self-start sm:self-center rounded-lg border border-hairline bg-background p-0.5">
               <button
                 v-for="opt in ([null, 'known', 'ignored'] as const)"
                 :key="String(opt)"
                 type="button"
                 :disabled="working"
-                class="rounded-lg border py-1.5 text-xs font-semibold transition-colors disabled:opacity-50"
+                class="rounded-md px-3 py-1 text-xs transition-colors disabled:opacity-50"
                 :class="
                   ws.subscriptionState === opt
-                    ? opt === 'known'
-                      ? 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
-                      : opt === 'ignored'
-                        ? 'border-amber-500/50 bg-amber-500/20 text-amber-200'
-                        : 'border-hairline bg-white/10 text-ink'
-                    : 'border-hairline/70 text-ink-muted hover:text-ink hover:bg-white/5'
+                    ? 'bg-lift-strong text-ink font-medium shadow-sm'
+                    : 'text-ink-muted hover:text-ink'
                 "
                 @click="subscribeWordSet(ws.id, opt)"
               >
-                {{ opt === null ? t('vocabulary.wordSets.off') : opt === 'known' ? t('vocabulary.counts.known') : t('vocabulary.counts.ignored') }}
+                {{
+                  opt === null
+                    ? t('vocabulary.wordSets.off')
+                    : opt === 'known'
+                      ? t('vocabulary.counts.known')
+                      : t('vocabulary.counts.ignored')
+                }}
               </button>
-            </div>
+            </fieldset>
+          </div>
 
-            <button
-              type="button"
-              class="w-fit text-xs font-medium text-ink-muted hover:text-ink underline"
-              @click="toggleInspectWordSet(ws.id)"
-            >
-              {{ inspectedSetId === ws.id ? t('vocabulary.wordSets.hideWords') : t('vocabulary.wordSets.viewWords') }}
-            </button>
-
-            <div
-              v-if="inspectedSetId === ws.id"
-              class="mt-1 max-h-56 overflow-y-auto rounded-lg border border-hairline bg-surface-elevated p-2.5 text-xs"
-            >
-              <p v-if="inspectingLoading && inspectedWords.length === 0" class="text-ink-muted py-2 text-center">…</p>
-              <div v-else class="flex flex-col divide-y divide-hairline/50">
-                <div v-for="w in inspectedWords" :key="w.wordId" class="flex items-baseline justify-between gap-2 py-1.5">
-                  <div class="min-w-0">
-                    <span class="font-semibold text-ink" lang="ja">{{ w.headword }}</span>
-                    <span v-if="w.reading && w.reading !== w.headword" class="ms-1.5 text-ink-muted" lang="ja">{{ w.reading }}</span>
-                    <span v-if="w.gloss" class="ms-2 text-ink-muted">{{ w.gloss }}</span>
-                  </div>
-                  <span v-if="w.rank" class="shrink-0 text-[10px] text-ink-muted/70 tabular-nums">#{{ w.rank.toLocaleString() }}</span>
+          <div
+            v-if="inspectedSetId === ws.id"
+            class="mt-3 max-h-56 overflow-y-auto rounded-lg border border-line-subtle bg-background p-3 text-xs"
+          >
+            <p v-if="inspectingLoading && inspectedWords.length === 0" class="text-ink-muted py-2 text-center">…</p>
+            <div v-else class="flex flex-col divide-y divide-line-subtle">
+              <div v-for="w in inspectedWords" :key="w.wordId" class="flex items-baseline justify-between gap-2 py-1.5">
+                <div class="min-w-0">
+                  <span class="font-medium text-ink" lang="ja">{{ w.headword }}</span>
+                  <span v-if="w.reading && w.reading !== w.headword" class="ms-1.5 text-ink-muted" lang="ja">
+                    {{ w.reading }}
+                  </span>
+                  <span v-if="w.gloss" class="ms-2 text-ink-muted">{{ w.gloss }}</span>
                 </div>
+                <span v-if="w.rank" class="shrink-0 text-[11px] text-ink-faint tabular-nums">
+                  #{{ w.rank.toLocaleString() }}
+                </span>
               </div>
-              <button
-                v-if="inspectedWords.length < inspectedTotal"
-                type="button"
-                :disabled="inspectingLoading"
-                class="mt-2 w-full rounded border border-hairline py-1 text-center font-medium text-ink-muted hover:text-ink"
-                @click="loadMoreInspectedWords()"
-              >
-                {{ t('vocabulary.wordSets.loadMore', { shown: inspectedWords.length, total: inspectedTotal.toLocaleString() }) }}
-              </button>
             </div>
+            <button
+              v-if="inspectedWords.length < inspectedTotal"
+              type="button"
+              :disabled="inspectingLoading"
+              class="mt-2.5 w-full rounded-md border border-line-subtle py-1.5 text-center font-medium text-ink-muted hover:text-ink hover:bg-lift transition-colors"
+              @click="loadMoreInspectedWords()"
+            >
+              {{ t('vocabulary.wordSets.loadMore', { shown: inspectedWords.length, total: inspectedTotal.toLocaleString() }) }}
+            </button>
           </div>
         </div>
       </div>
 
       <!-- PANEL: Frequency & Quick Level -->
-      <div v-else-if="activePanel === 'frequency'" class="flex flex-col gap-5">
-        <div>
-          <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.presets.title') }}</h2>
-          <p class="mt-1 text-sm text-ink-muted">{{ t('vocabulary.presets.desc') }}</p>
+      <div v-else-if="activePanel === 'frequency'" class="nd-settings-group">
+        <div class="nd-settings-item">
+          <p class="nd-settings-row-title">{{ t('vocabulary.presets.title') }}</p>
+          <p class="nd-settings-row-desc">{{ t('vocabulary.presets.desc') }}</p>
         </div>
 
-        <div class="grid gap-3 sm:grid-cols-2">
-          <button
-            v-for="preset in LEVEL_PRESETS"
-            :key="preset.key"
-            type="button"
-            :disabled="working || loading"
-            class="flex flex-col items-start rounded-xl border p-4 text-left transition-all hover:border-brand/60 hover:bg-surface-hover disabled:opacity-50"
-            :class="overview?.frequencyBootstrapRank === preset.rank ? 'border-brand bg-brand/10' : 'border-hairline bg-surface'"
-            @click="applyPreset(preset)"
-          >
-            <div class="flex w-full items-center justify-between">
-              <span class="font-semibold text-sm text-ink">{{ t(`vocabulary.presets.${preset.key}.title`) }}</span>
-              <span class="rounded-md bg-white/5 px-2 py-0.5 text-xs font-medium text-ink-muted">~{{ preset.rank.toLocaleString() }}</span>
+        <button
+          v-for="preset in LEVEL_PRESETS"
+          :key="preset.key"
+          type="button"
+          :disabled="working || loading"
+          class="nd-settings-item w-full text-left transition-colors hover:bg-lift disabled:opacity-50 cursor-pointer"
+          @click="applyPreset(preset)"
+        >
+          <div class="flex items-center justify-between gap-4">
+            <div class="min-w-0 flex-1">
+              <p class="nd-settings-row-title">{{ t(`vocabulary.presets.${preset.key}.title`) }}</p>
+              <p class="nd-settings-row-desc">{{ t(`vocabulary.presets.${preset.key}.desc`) }}</p>
             </div>
-            <p class="mt-1 text-xs text-ink-muted">{{ t(`vocabulary.presets.${preset.key}.desc`) }}</p>
-          </button>
-        </div>
+            <span
+              class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
+              :class="
+                overview?.frequencyBootstrapRank === preset.rank
+                  ? 'border-brand/50 nd-accent-bg-faint text-ink font-medium'
+                  : 'border-line-subtle bg-background text-ink-muted'
+              "
+            >
+              ~{{ preset.rank.toLocaleString() }}
+            </span>
+          </div>
+        </button>
 
-        <div class="rounded-xl border border-hairline bg-surface p-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-          <input v-model.number="bootstrapSlider" type="range" min="0" max="10000" step="500" class="flex-1 accent-brand" />
-          <span class="min-w-28 text-sm font-medium text-ink tabular-nums">
-            {{ bootstrapSlider > 0 ? t('vocabulary.bootstrap.topN', { n: bootstrapSlider.toLocaleString() }) : t('vocabulary.bootstrap.off') }}
-          </span>
-          <button
-            type="button"
-            :disabled="working"
-            class="rounded-lg bg-brand px-4 py-1.5 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50"
-            @click="applyCustomSlider()"
-          >
-            {{ t('vocabulary.bootstrap.apply') }}
-          </button>
+        <div class="nd-settings-item">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <input
+              v-model.number="bootstrapSlider"
+              type="range"
+              min="0"
+              max="10000"
+              step="500"
+              class="flex-1 accent-brand"
+            />
+            <span class="min-w-28 text-sm font-medium text-ink tabular-nums">
+              {{
+                bootstrapSlider > 0
+                  ? t('vocabulary.bootstrap.topN', { n: bootstrapSlider.toLocaleString() })
+                  : t('vocabulary.bootstrap.off')
+              }}
+            </span>
+            <button type="button" :disabled="working" class="nd-btn-accent shrink-0" @click="applyCustomSlider()">
+              {{ t('vocabulary.bootstrap.apply') }}
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- PANEL: Jiten JSON -->
-      <div v-else-if="activePanel === 'jiten'" class="flex flex-col gap-4">
-        <div>
-          <h2 class="text-base font-semibold text-ink">Jiten JSON</h2>
-          <p class="mt-1 text-sm text-ink-muted">{{ t('vocabulary.imports.jitenDesc') }}</p>
+      <div v-else-if="activePanel === 'jiten'" class="nd-settings-group">
+        <div class="nd-settings-item">
+          <p class="nd-settings-row-title">Jiten JSON</p>
+          <p class="nd-settings-row-desc">{{ t('vocabulary.imports.jitenDesc') }}</p>
+          <label
+            class="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-background p-8 text-center transition-colors hover:border-brand/50 hover:bg-lift"
+          >
+            <UiBaseIcon :path="mdiCloudUploadOutline" size="28" class="text-ink-muted" />
+            <span class="text-sm font-medium text-ink">{{ t('vocabulary.imports.uploadJiten') }}</span>
+            <span class="text-xs text-ink-faint">.json</span>
+            <input type="file" accept=".json,application/json" class="hidden" :disabled="working" @change="onJitenUpload" />
+          </label>
         </div>
-        <label class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-hairline bg-surface p-10 text-center transition-colors hover:border-brand/60 hover:bg-surface-hover">
-          <UiBaseIcon :path="mdiCloudUploadOutline" size="32" class="text-brand" />
-          <span class="text-sm font-semibold text-ink">{{ t('vocabulary.imports.uploadJiten') }}</span>
-          <span class="text-xs text-ink-muted">.json</span>
-          <input type="file" accept=".json,application/json" class="hidden" :disabled="working" @change="onJitenUpload" />
-        </label>
       </div>
 
       <!-- PANEL: Review -->
-      <div v-else-if="activePanel === 'review'" class="flex flex-col gap-4">
-        <h2 class="text-base font-semibold text-ink">
-          {{ t('vocabulary.review.title') }} ({{ totalUnmatched.toLocaleString() }})
-        </h2>
-        <p v-if="totalUnmatched === 0" class="text-sm text-ink-muted">{{ t('vocabulary.review.empty') }}</p>
-        <div v-else class="flex flex-col gap-2">
-          <div
-            v-for="item in unmatched.slice(0, 30)"
-            :key="item.id"
-            class="flex items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-3.5 py-2.5 text-sm"
-          >
+      <div v-else-if="activePanel === 'review'" class="nd-settings-group">
+        <div class="nd-settings-item">
+          <p class="nd-settings-row-title">
+            {{ t('vocabulary.review.title') }} ({{ totalUnmatched.toLocaleString() }})
+          </p>
+          <p v-if="totalUnmatched === 0" class="nd-settings-row-desc">{{ t('vocabulary.review.empty') }}</p>
+        </div>
+        <div v-for="item in unmatched.slice(0, 30)" :key="item.id" class="nd-settings-item">
+          <div class="flex items-center justify-between gap-3 text-sm">
             <div class="min-w-0">
-              <span class="font-medium text-ink">{{ item.raw }}</span>
-              <span class="ms-2 rounded bg-white/5 px-1.5 py-0.5 text-[11px] text-ink-muted">{{ item.reason }}</span>
+              <span class="font-medium text-ink" lang="ja">{{ item.raw }}</span>
+              <span class="ms-2 rounded-full border border-line-subtle bg-background px-2 py-0.5 text-[11px] text-ink-muted">
+                {{ item.reason }}
+              </span>
             </div>
-            <button
-              type="button"
-              class="shrink-0 rounded-md border border-hairline px-2.5 py-1 text-xs font-medium text-ink-muted hover:text-ink hover:bg-surface-hover"
-              @click="saveAlias(item.raw, null)"
-            >
+            <button type="button" class="nd-btn shrink-0" @click="saveAlias(item.raw, null)">
               {{ t('vocabulary.review.notAWord') }}
             </button>
           </div>
