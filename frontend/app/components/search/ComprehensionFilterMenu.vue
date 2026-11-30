@@ -75,8 +75,7 @@ function toggleMode() {
   <div
     v-if="isEnabled && overview"
     data-testid="comprehension-filter"
-    class="w-full rounded-lg border bg-button-primary-main text-sm"
-    :class="level !== null ? 'border-brand/60' : 'border-hairline'"
+    class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
   >
     <div class="flex items-stretch">
       <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink">

@@ -46,8 +46,7 @@ function onConnectClick() {
   <div
     v-if="isConnected"
     data-testid="tracker-filter"
-    class="w-full rounded-lg border bg-button-primary-main text-sm"
-    :class="isOn ? 'border-brand/60' : 'border-hairline'"
+    class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
   >
     <div class="flex items-stretch">
     <button
