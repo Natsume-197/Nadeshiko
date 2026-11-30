@@ -31,6 +31,10 @@ export class Tier extends BaseEntity {
   @Column({ name: 'monthly_request_boosts', type: 'int', default: 0 })
   monthlyRequestBoosts!: number;
 
+  /** Feature flags granted by this tier (e.g. `smart-search`). */
+  @Column({ name: 'features', type: 'text', array: true, default: '{}' })
+  features!: string[];
+
   /** Display order for the admin picker; the id is a slug, not a rank. */
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder!: number;

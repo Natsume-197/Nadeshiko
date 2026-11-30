@@ -1,0 +1,453 @@
+import { computed } from 'vue';
+import { userStore } from '~/stores/auth';
+import { handleApiError } from '~/utils/apiError';
+
+export type ComprehensionLevel = 0 | 1 | 2 | 3;
+export type ComprehensionMode = 'exact' | 'at_most';
+export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored';
+
+export interface VocabularyOverview {
+  enabled: boolean;
+  revision: number;
+  frequencyBootstrapRank: number | null;
+  counts: {
+    known: number;
+    learning: number;
+    ignored: number;
+    manualMarks: number;
+    activeWordSets: number;
+  };
+  sources: Array<{ source: string; count: number; updatedAt: string }>;
+  ankiConfig: {
+    decks_query: string;
+    note_type: string | null;
+    word_field: string | null;
+    reading_field: string | null;
+    mature_interval_days: number;
+    include_suspended: boolean;
+    last_refresh_at: string | null;
+  } | null;
+  unmatchedByReason: Record<string, number>;
+  access: {
+    unlimited: boolean;
+    trialActive: boolean;
+    trialAvailable: boolean;
+    trialEndsAt: string | null;
+  };
+  quota: {
+    used: number;
+    remaining: number;
+    limit: number;
+    resetAtUtc: string;
+  };
+}
+
+export interface WordSetItem {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  wordCount: number;
+  subscriptionState: 'known' | 'ignored' | null;
+}
+
+export interface UnmatchedItem {
+  id: number;
+  source: string;
+  noteId: number | null;
+  raw: string;
+  reason: string;
+  candidates: number[] | null;
+  createdAt: string;
+}
+
+function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
+  if (!import.meta.client) return;
+  usePostHog()?.capture(event, properties);
+}
+
+/**
+ * Shared client state for the reader's vocabulary profile, Word Sets, and "Sentences at your level" filter (task 56).
+ */
+export function useVocabulary() {
+  const user = userStore();
+  const overview = useState<VocabularyOverview | null>('vocab-overview', () => null);
+  const wordSets = useState<WordSetItem[]>('vocab-word-sets', () => []);
+  const unmatched = useState<UnmatchedItem[]>('vocab-unmatched', () => []);
+  const loading = useState<boolean>('vocab-loading', () => false);
+  const working = useState<boolean>('vocab-working', () => false);
+  const ankiProgress = useState<{ phase: string; done: number; total: number } | null>('vocab-anki-progress', () => null);
+
+  const level = useState<ComprehensionLevel | null>('smart-search-level', () => null);
+  const mode = useState<ComprehensionMode>('smart-search-mode', () => 'exact');
+  const classCounts = useState<{ 0: number; 1: number; 2: number; 3: number } | null>('smart-search-counts', () => null);
+  const classCountsLoading = useState<boolean>('smart-search-counts-loading', () => false);
+  /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
+  const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
+  /** Paywall / 7-day trial prompt triggered when a free user clicks i+2/i+3 or hits the 10/day quota. */
+  const paywallPrompt = useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>(
+    'smart-search-paywall',
+    () => null,
+  );
+
+  const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
+  const hasProfile = computed(
+    () =>
+      Boolean(
+        overview.value &&
+          (overview.value.counts.known > 0 ||
+            overview.value.counts.learning > 0 ||
+            overview.value.counts.ignored > 0 ||
+            overview.value.frequencyBootstrapRank !== null),
+      ),
+  );
+
+  async function loadOverview(force = false): Promise<VocabularyOverview | null> {
+    if (!user.isLoggedIn) {
+      overview.value = null;
+      level.value = null;
+      return null;
+    }
+    if (!force && overview.value !== null) return overview.value;
+
+    loading.value = true;
+    try {
+      const data = await $fetch<VocabularyOverview>('/v1/user/vocabulary');
+      overview.value = data;
+      return data;
+    } catch (error) {
+      handleApiError('vocabulary.loadOverview', error, { toastKey: false });
+      return null;
+    } finally {
+      loading.value = false;
+    }
+  }
+
+  async function loadWordSets(): Promise<WordSetItem[]> {
+    if (!user.isLoggedIn) return [];
+    try {
+      const { wordSets: list } = await $fetch<{ wordSets: WordSetItem[] }>('/v1/user/vocabulary/word-sets');
+      wordSets.value = list;
+      return list;
+    } catch (error) {
+      handleApiError('vocabulary.loadWordSets', error, { toastKey: false });
+      return [];
+    }
+  }
+
+  async function loadUnmatched(): Promise<UnmatchedItem[]> {
+    if (!user.isLoggedIn) return [];
+    try {
+      const { items } = await $fetch<{ items: UnmatchedItem[] }>('/v1/user/vocabulary/unmatched');
+      unmatched.value = items;
+      return items;
+    } catch (error) {
+      handleApiError('vocabulary.loadUnmatched', error, { toastKey: false });
+      return [];
+    }
+  }
+
+  async function setBootstrapRank(rank: number | null): Promise<void> {
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank } });
+      await loadOverview(true);
+    } catch (error) {
+      handleApiError('vocabulary.setBootstrap', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function markWord(wordId: number, state: VocabStateName | null, where = 'page'): Promise<void> {
+    // Optimistically update in-session overrides so badges & blue highlights update in 0 ms across all cards.
+    sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
+    working.value = true;
+    try {
+      await $fetch(`/v1/user/vocabulary/marks/${wordId}`, { method: 'PUT', body: { state } });
+      captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where });
+      await loadOverview(true);
+    } catch (error) {
+      handleApiError('vocabulary.markWord', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function loadClassCounts(body: { query?: { search: string; matchMode?: string }; filters?: Record<string, unknown> }): Promise<void> {
+    if (!user.isLoggedIn || !overview.value?.enabled) {
+      classCounts.value = null;
+      return;
+    }
+    classCountsLoading.value = true;
+    try {
+      const res = await $fetch<{ counts: { 0: number; 1: number; 2: number; 3: number } }>(
+        '/v1/search/comprehension/counts',
+        { method: 'POST', body },
+      );
+      classCounts.value = res.counts;
+    } catch {
+      // Non-fatal: chip still works without counts.
+    } finally {
+      classCountsLoading.value = false;
+    }
+  }
+
+  async function subscribeWordSet(setId: number, state: 'known' | 'ignored' | null): Promise<void> {
+    working.value = true;
+    try {
+      await $fetch(`/v1/user/vocabulary/word-sets/${setId}`, { method: 'PUT', body: { state } });
+      await Promise.all([loadWordSets(), loadOverview(true)]);
+    } catch (error) {
+      handleApiError('vocabulary.subscribeWordSet', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importJitenFile(file: File): Promise<{ matched: number } | null> {
+    working.value = true;
+    try {
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      const res = await $fetch<{ matched: number }>('/v1/user/vocabulary/import/jiten', {
+        method: 'POST',
+        body: parsed,
+      });
+      captureVocabEvent('vocabulary_import_completed', { source: 'jiten', matched: res.matched, unmatched: 0 });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importJiten', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importFromAnkiConnect(params: {
+    serverAddress: string;
+    decksQuery: string;
+    wordField: string;
+    readingField?: string;
+    matureIntervalDays: number;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
+
+    const invoke = async <T>(action: string, p: Record<string, unknown> = {}): Promise<T> => {
+      const resp = await fetch(params.serverAddress, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, version: 6, params: p }),
+      });
+      const json = (await resp.json()) as { result: T; error: string | null };
+      if (json.error) throw new Error(json.error);
+      return json.result;
+    };
+
+    try {
+      const query = params.decksQuery.trim() || 'deck:*';
+      const cardIds = await invoke<number[]>('findCards', { query });
+      if (cardIds.length === 0) {
+        return { matched: 0, ambiguous: 0, unmatched: 0 };
+      }
+      ankiProgress.value = { phase: 'reading', done: 0, total: cardIds.length };
+
+      const noteById = new Map<
+        number,
+        { noteId: number; rawWord: string; rawReading?: string; intervalDays: number; reps: number; suspended: boolean }
+      >();
+
+      const FALLBACK_WORD_FIELDS = [
+        'Expression',
+        'Word',
+        'Vocab',
+        'VocabKanji',
+        'Vocabulary-Kanji',
+        'TargetWord',
+        'Term',
+        'Key',
+        'Front',
+        'Kanji',
+      ];
+      const FALLBACK_READING_FIELDS = [
+        'Reading',
+        'ExpressionReading',
+        'VocabFurigana',
+        'Vocabulary-Kana',
+        'ExpressionFurigana',
+        'WordReading',
+        'Kana',
+      ];
+
+      const pickField = (
+        fields: Record<string, { value: string }> | undefined,
+        preferred: string | undefined,
+        fallbacks: readonly string[],
+      ): string => {
+        if (!fields) return '';
+        if (preferred && fields[preferred]?.value?.trim()) return fields[preferred]!.value;
+        for (const name of fallbacks) {
+          if (fields[name]?.value?.trim()) return fields[name]!.value;
+        }
+        // Last resort when note type uses a custom field name: pick the first non-empty field with Japanese text.
+        if (fallbacks === FALLBACK_WORD_FIELDS) {
+          for (const entry of Object.values(fields)) {
+            const v = entry?.value?.trim() ?? '';
+            if (v && /[\u3040-\u30ff\u3400-\u9fff]/.test(v)) return v;
+          }
+        }
+        return '';
+      };
+
+      const BATCH = 500;
+      for (let i = 0; i < cardIds.length; i += BATCH) {
+        const slice = cardIds.slice(i, i + BATCH);
+        const cards = await invoke<
+          Array<{ note: number; interval: number; reps: number; queue: number; fields: Record<string, { value: string }> }>
+        >('cardsInfo', { cards: slice });
+
+        for (const c of cards) {
+          const rawWord = pickField(c.fields, params.wordField, FALLBACK_WORD_FIELDS);
+          const rawReading = pickField(c.fields, params.readingField, FALLBACK_READING_FIELDS) || undefined;
+          const prev = noteById.get(c.note);
+          const intervalDays = Math.max(0, c.interval ?? 0);
+          const reps = Math.max(0, c.reps ?? 0);
+          const suspended = c.queue === -1;
+
+          if (!prev || intervalDays > prev.intervalDays) {
+            noteById.set(c.note, { noteId: c.note, rawWord, rawReading, intervalDays, reps, suspended });
+          }
+        }
+        ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
+      }
+
+      const allItems = [...noteById.values()];
+      if (allItems.length === 0) {
+        return { matched: 0, ambiguous: 0, unmatched: 0 };
+      }
+
+      // Send in chunks of 2,000 so large decks never exceed HTTP JSON payload limits.
+      const UPLOAD_CHUNK = 2_000;
+      let totalMatched = 0;
+      let totalAmbiguous = 0;
+      let totalUnmatched = 0;
+
+      for (let offset = 0; offset < allItems.length; offset += UPLOAD_CHUNK) {
+        ankiProgress.value = { phase: 'processing', done: offset, total: allItems.length };
+        const chunk = allItems.slice(offset, offset + UPLOAD_CHUNK);
+        const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+          '/v1/user/vocabulary/import/anki',
+          {
+            method: 'POST',
+            body: {
+              items: chunk,
+              config: {
+                decksQuery: params.decksQuery,
+                wordField: params.wordField,
+                readingField: params.readingField || undefined,
+                matureIntervalDays: params.matureIntervalDays,
+              },
+              replace: offset === 0,
+            },
+          },
+        );
+        totalMatched += res.matched;
+        totalAmbiguous += res.ambiguous;
+        totalUnmatched += res.unmatched;
+      }
+
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'anki',
+        matched: totalMatched,
+        unmatched: totalUnmatched + totalAmbiguous,
+      });
+      await Promise.all([loadOverview(true), loadUnmatched()]);
+      return { matched: totalMatched, ambiguous: totalAmbiguous, unmatched: totalUnmatched };
+    } catch (error) {
+      handleApiError('vocabulary.importAnki', error);
+      return null;
+    } finally {
+      working.value = false;
+      ankiProgress.value = null;
+    }
+  }
+
+  async function saveAlias(raw: string, wordId: number | null): Promise<void> {
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/aliases', { method: 'POST', body: { raw, wordId } });
+      await Promise.all([loadUnmatched(), loadOverview(true)]);
+    } catch (error) {
+      handleApiError('vocabulary.saveAlias', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function activateTrial(): Promise<boolean> {
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/trial', { method: 'POST' });
+      await loadOverview(true);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.activateTrial', error);
+      return false;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function resetAll(): Promise<void> {
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary', { method: 'DELETE' });
+      level.value = null;
+      await Promise.all([loadOverview(true), loadWordSets(), loadUnmatched()]);
+    } catch (error) {
+      handleApiError('vocabulary.reset', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  function setComprehensionFilter(nextLevel: ComprehensionLevel | null, nextMode: ComprehensionMode = mode.value): void {
+    if (nextLevel !== null && level.value === null) {
+      captureVocabEvent('smart_search_enabled', { level: nextLevel, mode: nextMode });
+    }
+    level.value = nextLevel;
+    mode.value = nextMode;
+  }
+
+  return {
+    overview,
+    wordSets,
+    unmatched,
+    loading,
+    working,
+    ankiProgress,
+    level,
+    mode,
+    classCounts,
+    classCountsLoading,
+    sessionOverrides,
+    paywallPrompt,
+    isEnabled,
+    hasProfile,
+    loadOverview,
+    loadWordSets,
+    loadUnmatched,
+    loadClassCounts,
+    setBootstrapRank,
+    markWord,
+    subscribeWordSet,
+    importJitenFile,
+    importFromAnkiConnect,
+    saveAlias,
+    activateTrial,
+    resetAll,
+    setComprehensionFilter,
+  };
+}

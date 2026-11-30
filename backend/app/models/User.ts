@@ -153,6 +153,18 @@ export class User extends BaseEntity {
   @Column({ type: 'jsonb', default: '{}' })
   preferences!: UserPreferences;
 
+  /** Incremented on every vocabulary profile change; keys the in-process LRU cache and search cursors (task 56). */
+  @Column({ name: 'vocabulary_revision', type: 'int', default: 0 })
+  vocabularyRevision!: number;
+
+  /** Optional onboarding frequency bootstrap: words with corpus rank <= this number count as known unless overridden. */
+  @Column({ name: 'frequency_bootstrap_rank', type: 'int', nullable: true })
+  frequencyBootstrapRank?: number | null;
+
+  /** Time-limited 7-day Smart Search trial grant managed by Nadeshiko (works regardless of payment provider). */
+  @Column({ name: 'smart_search_trial_ends_at', type: 'timestamptz', nullable: true })
+  smartSearchTrialEndsAt?: Date | null;
+
   // Relations
   @OneToMany('AccountQuotaUsage', 'user')
   accountQuotaUsages?: AccountQuotaUsage[];

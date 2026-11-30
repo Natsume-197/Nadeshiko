@@ -1,0 +1,225 @@
+import type { DataSource } from 'typeorm';
+import { mergeVocabularyProfile } from './merge';
+import { vocabularyProfileCache } from './profileCache';
+import { loadWordSetsMap } from './wordSets';
+import type {
+  CachedUserVocabulary,
+  ManualMarkEntry,
+  MergedVocabularyProfile,
+  PackedSourceEntries,
+  SubscribedWordSetInput,
+  VocabStateCode,
+  WordSetStateCode,
+} from './types';
+
+const MAX_CAS_RETRIES = 4;
+
+/** Loads the merged vocabulary profile for search, hitting the in-process LRU first. */
+export async function getCachedUserVocabulary(
+  dataSource: DataSource,
+  userId: number,
+  revision: number,
+): Promise<CachedUserVocabulary> {
+  const hit = vocabularyProfileCache.get(userId, revision);
+  if (hit) return hit;
+
+  const rows: Array<{ known_ids: number[]; ignored_ids: number[]; revision: number }> = await dataSource.query(
+    `SELECT known_ids, ignored_ids, revision FROM "UserVocabulary" WHERE user_id = $1`,
+    [userId],
+  );
+
+  const row = rows[0];
+  if (!row) {
+    return vocabularyProfileCache.set(userId, revision, [], []);
+  }
+  return vocabularyProfileCache.set(userId, row.revision, row.known_ids ?? [], row.ignored_ids ?? []);
+}
+
+/**
+ * Recomputes `UserVocabulary` from all per-user sources (`UserVocabularyMark`, `UserVocabularySource`,
+ * `UserWordSet`, and `User.frequency_bootstrap_rank`) and bumps `User.vocabulary_revision` with compare-and-set
+ * retry so concurrent writers never lose an update.
+ */
+export async function recomputeUserVocabulary(
+  dataSource: DataSource,
+  userId: number,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  const wordSetsMap = await loadWordSetsMap(dataSource);
+
+  for (let attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
+    const [userRows, markRows, sourceRows, subRows] = await Promise.all([
+      dataSource.query(
+        `SELECT vocabulary_revision, frequency_bootstrap_rank FROM "User" WHERE id = $1`,
+        [userId],
+      ) as Promise<Array<{ vocabulary_revision: number; frequency_bootstrap_rank: number | null }>>,
+      dataSource.query(
+        `SELECT word_id, state, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_ms
+           FROM "UserVocabularyMark" WHERE user_id = $1`,
+        [userId],
+      ) as Promise<Array<{ word_id: number; state: VocabStateCode; updated_ms: string }>>,
+      dataSource.query(
+        `SELECT source, word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1`,
+        [userId],
+      ) as Promise<
+        Array<{
+          source: PackedSourceEntries['source'];
+          word_ids: number[];
+          states: VocabStateCode[];
+          observed_at: string[];
+        }>
+      >,
+      dataSource.query(
+        `SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`,
+        [userId],
+      ) as Promise<Array<{ set_id: number; state: WordSetStateCode }>>,
+    ]);
+
+    const userRow = userRows[0];
+    if (!userRow) {
+      throw new Error(`User ${userId} not found`);
+    }
+
+    let bootstrapWordIds: number[] = [];
+    if (userRow.frequency_bootstrap_rank && userRow.frequency_bootstrap_rank > 0) {
+      const bootRows: Array<{ word_id: number }> = await dataSource.query(
+        `SELECT f.word_id
+           FROM dict.frequency f
+           JOIN dict.word w ON w.id = f.word_id
+          WHERE w.source = 'jmdict' AND w.active = true AND f.rank <= $1`,
+        [userRow.frequency_bootstrap_rank],
+      );
+      bootstrapWordIds = bootRows.map((r) => r.word_id);
+    }
+
+    const marks: ManualMarkEntry[] = markRows.map((r) => ({
+      wordId: r.word_id,
+      state: r.state,
+      updatedAtMs: Math.round(Number(r.updated_ms)),
+    }));
+
+    const sources: PackedSourceEntries[] = sourceRows.map((r) => ({
+      source: r.source,
+      wordIds: r.word_ids ?? [],
+      states: r.states ?? [],
+      observedAt: (r.observed_at ?? []).map((v) => Number(v)),
+    }));
+
+    const wordSets: SubscribedWordSetInput[] = [];
+    for (const sub of subRows) {
+      const ws = wordSetsMap.get(sub.set_id);
+      if (!ws) continue;
+      wordSets.push({
+        setId: ws.id,
+        slug: ws.slug,
+        state: sub.state,
+        wordIds: ws.wordIds,
+      });
+    }
+
+    const merged = mergeVocabularyProfile({ marks, sources, wordSets, bootstrapWordIds });
+    const nextRevision = userRow.vocabulary_revision + 1;
+
+    // Atomic CAS on User.vocabulary_revision + upsert UserVocabulary
+    const updated: Array<{ vocabulary_revision: number }> = await dataSource.query(
+      `UPDATE "User"
+          SET vocabulary_revision = $3
+        WHERE id = $1 AND vocabulary_revision = $2
+      RETURNING vocabulary_revision`,
+      [userId, userRow.vocabulary_revision, nextRevision],
+    );
+
+    if (updated.length === 0) {
+      // Another writer raced us; re-read and retry cleanly.
+      continue;
+    }
+
+    await dataSource.query(
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, known_count, learning_count, ignored_count, revision, updated_at)
+       VALUES ($1, $2::int[], $3::int[], $4, $5, $6, $7, now())
+       ON CONFLICT (user_id) DO UPDATE SET
+         known_ids = EXCLUDED.known_ids,
+         ignored_ids = EXCLUDED.ignored_ids,
+         known_count = EXCLUDED.known_count,
+         learning_count = EXCLUDED.learning_count,
+         ignored_count = EXCLUDED.ignored_count,
+         revision = EXCLUDED.revision,
+         updated_at = now()`,
+      [userId, merged.knownIds, merged.ignoredIds, merged.knownCount, merged.learningCount, merged.ignoredCount, nextRevision],
+    );
+
+    vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds);
+    return { ...merged, revision: nextRevision };
+  }
+
+  throw new Error(`Could not update vocabulary for user ${userId} after ${MAX_CAS_RETRIES} concurrent retries`);
+}
+
+export async function setManualMark(
+  dataSource: DataSource,
+  userId: number,
+  wordId: number,
+  state: VocabStateCode | null,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  if (state === null) {
+    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1 AND word_id = $2`, [userId, wordId]);
+  } else {
+    await dataSource.query(
+      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (user_id, word_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+      [userId, wordId, state],
+    );
+  }
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
+export async function setWordSetSubscription(
+  dataSource: DataSource,
+  userId: number,
+  setId: number,
+  state: WordSetStateCode | null,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  if (state === null) {
+    await dataSource.query(`DELETE FROM "UserWordSet" WHERE user_id = $1 AND set_id = $2`, [userId, setId]);
+  } else {
+    await dataSource.query(
+      `INSERT INTO "UserWordSet" (user_id, set_id, state, created_at)
+       VALUES ($1, $2, $3, now())
+       ON CONFLICT (user_id, set_id) DO UPDATE SET state = EXCLUDED.state, created_at = now()`,
+      [userId, setId, state],
+    );
+  }
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
+export async function setFrequencyBootstrap(
+  dataSource: DataSource,
+  userId: number,
+  rank: number | null,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  const clamped = rank === null ? null : Math.max(0, Math.min(50_000, Math.round(rank)));
+  await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, clamped]);
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
+export async function replaceSourceVocabulary(
+  dataSource: DataSource,
+  userId: number,
+  source: PackedSourceEntries['source'],
+  wordIds: readonly number[],
+  states: readonly VocabStateCode[],
+  observedAt: readonly number[],
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  await dataSource.query(
+    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, revision, updated_at)
+     VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], 1, now())
+     ON CONFLICT (user_id, source) DO UPDATE SET
+       word_ids = EXCLUDED.word_ids,
+       states = EXCLUDED.states,
+       observed_at = EXCLUDED.observed_at,
+       revision = "UserVocabularySource".revision + 1,
+       updated_at = now()`,
+    [userId, source, wordIds, states, observedAt],
+  );
+  return recomputeUserVocabulary(dataSource, userId);
+}

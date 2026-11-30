@@ -524,6 +524,7 @@
       "reports": "Reportes",
       "announcement": "Avisos",
       "dictionaries": "Diccionarios",
+      "vocabulary": "Mi vocabulario",
       "notifications": "Notificaciones",
       "general": "General",
       "account": "Perfil",
@@ -2339,5 +2340,133 @@
     "shown": "Spoilers visibles",
     "show": "Mostrar",
     "hide": "Ocultar"
+  },
+  "vocabulary": {
+    "title": "Mi vocabulario",
+    "subtitle": "Indica a Nadeshiko qué palabras conoces para ver frases a tu nivel.",
+    "startTrial": "Activar prueba gratis de 7 días",
+    "startTrialShort": "Prueba 7 días",
+    "openSearch": "Probar en búsqueda",
+    "presets": {
+      "title": "¿Cuánto japonés sabes aproximadamente?",
+      "desc": "Elige un nivel de partida en un clic; luego puedes afinarlo con Word Sets, Anki o marcas manuales.",
+      "applied": "¡Guardado! Top {n} palabras como base inicial.",
+      "n5": {
+        "title": "Principiante · JLPT N5",
+        "desc": "Vocabulario básico diario y JLPT N5."
+      },
+      "n4": {
+        "title": "Elemental · JLPT N4",
+        "desc": "Mazo inicial (~1.500 palabras) + JLPT N4."
+      },
+      "n3": {
+        "title": "Intermedio · JLPT N3",
+        "desc": "Cómodo con slice-of-life (~3.500 palabras) + JLPT N3."
+      },
+      "advanced": {
+        "title": "Intermedio-alto / Avanzado",
+        "desc": "Las 6.000 palabras más comunes del corpus."
+      }
+    },
+    "ankiDetect": {
+      "connected": "Anki conectado",
+      "offline": "Anki no está abierto",
+      "checking": "Buscando Anki…",
+      "offlineTip": "Abre Anki con el complemento AnkiConnect en este PC y pulsa Detectar de nuevo.",
+      "pickDeck": "Mazo",
+      "allDecks": "Todos los mazos",
+      "pickModel": "Tipo de nota",
+      "anyModel": "Cualquier tipo de nota",
+      "advanced": "Opciones avanzadas (consulta personalizada e intervalo)",
+      "cardsFound": "tarjetas encontradas",
+      "excludeNew": "Excluir tarjetas nuevas (sin repasar)",
+      "excludeSuspended": "Excluir suspendidas",
+      "redetect": "Refrescar",
+      "noCardsFound": "No se encontraron tarjetas para ese mazo / tipo de nota. Prueba eligiendo otro mazo o dejando el tipo de nota en 'Cualquier tipo de nota'."
+    },
+    "options": {
+      "back": "Volver a Mi vocabulario",
+      "ankiDesc": "Importa directo desde tus mazos de Anki vía AnkiConnect (solo lectura).",
+      "setsDesc": "Listas curadas en un clic: JLPT N5–N3, Starter 1.5k, Katakana, Onomatopeyas y Contadores.",
+      "frequencyTitle": "Frecuencia y nivel rápido",
+      "frequencyDesc": "Define una base inicial por nivel JLPT o las N palabras más comunes.",
+      "jitenDesc": "Sube tu exportación JSON de Jiten — los IDs coinciden 1:1.",
+      "manualMarks": "Manuales: {n}"
+    },
+    "recommendedSets": {
+      "title": "Consejo: evita falsos desconocidos",
+      "desc": "Activa Expresiones comunes, JLPT N5 y Katakana como Conocidas para que palabras básicas que nunca metiste a Anki no rompan tus i+1.",
+      "button": "Activar en 1 clic",
+      "applied": "¡Word Sets base activados! Ahora tus resultados i+1 serán mucho más precisos."
+    },
+    "wordSearch": {
+      "placeholder": "Comprueba o marca una palabra (ej. 卒業, ちょっと)…",
+      "button": "Buscar"
+    },
+    "counts": {
+      "known": "Conocidas",
+      "learning": "Aprendiendo",
+      "ignored": "Ignoradas"
+    },
+    "bootstrap": {
+      "topN": "Top {n} palabras",
+      "off": "Desactivado",
+      "apply": "Guardar"
+    },
+    "wordSets": {
+      "title": "Word Sets",
+      "desc": "Suscríbete en un clic a listas curadas como Conocidas o Ignoradas. Reversible en cualquier momento sin tocar tus palabras individuales.",
+      "off": "No",
+      "viewWords": "Ver palabras",
+      "hideWords": "Ocultar palabras",
+      "loadMore": "Cargar más ({shown} / {total})"
+    },
+    "imports": {
+      "readOnly": "Solo lectura · desde tu navegador",
+      "decksQuery": "Filtro de mazo / búsqueda en Anki",
+      "wordField": "Campo de palabra",
+      "readingField": "Campo de lectura (opcional)",
+      "matureDays": "Intervalo conocida (días)",
+      "syncAnki": "Importar desde Anki",
+      "jitenDesc": "Sube tu exportación JSON de Jiten (/api/user/vocabulary/export). Los IDs coinciden 1:1.",
+      "uploadJiten": "Subir JSON de Jiten"
+    },
+    "review": {
+      "title": "Por revisar",
+      "empty": "Nada pendiente por revisar: todas tus tarjetas emparejaron correctamente.",
+      "notAWord": "No es una palabra"
+    },
+    "reset": {
+      "title": "Reiniciar vocabulario",
+      "desc": "Elimina todas tus marcas, suscripciones a Word Sets, imports y alias.",
+      "button": "Borrar todo"
+    },
+    "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
+    "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
+    "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar."
+  },
+  "comprehensionFilter": {
+    "title": "Frases a tu nivel",
+    "manage": "Gestionar vocabulario",
+    "off": "Off",
+    "modeExact": "Exactamente {n} desconocidas",
+    "modeAtMost": "Hasta {n} desconocidas",
+    "quotaLeft": "{remaining}/{limit} gratis hoy",
+    "knownSummary": "{count} conocidas",
+    "badgeZero": "Ya conoces todas las palabras de esta frase. No se cuentan nombres, partículas ni auxiliares.",
+    "badgeUnknown": "{count} palabra(s) nueva(s) en esta frase ({words}). No se cuentan nombres, partículas ni auxiliares.",
+    "bannerExact": "Mostrando frases con exactamente {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
+    "bannerAtMost": "Mostrando frases con hasta {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
+    "tryNext": "Probar i+{n}",
+    "clearFilter": "Ver todas",
+    "legendSample": "Palabra",
+    "legendUnknown": "otra palabra desconocida",
+    "paywall": {
+      "upgradeTitle": "Desbloquea i+2, i+3 e ilimitado",
+      "quotaTitle": "Límite diario gratis alcanzado",
+      "body": "Escucha la palabra que estás aprendiendo en escenas reales donde es lo único que no conoces. i+0 a i+3 ilimitado con Seed, desde $5 al mes.",
+      "unlockSeed": "Desbloquear con Seed",
+      "continueRegular": "Continuar con búsqueda normal"
+    }
   }
 }
