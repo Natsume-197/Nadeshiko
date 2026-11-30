@@ -1244,9 +1244,9 @@ onBeforeRouteUpdate(async (to, from) => {
                     :plan-to-watch-count="trackerSearchFilters.planToWatchCount"
                     @dismiss="dismissTrackerPrompt()" />
                 <div
-                    v-if="comprehensionLevel !== null"
+                    v-if="comprehensionLevel !== null && !isLoading && searchData.results.length === 0"
                     data-testid="comprehension-context-banner"
-                    class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-surface-elevated px-3.5 py-2 text-xs text-ink-muted"
+                    class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-button-primary-main px-3.5 py-2 text-xs text-ink-muted"
                 >
                     <span>
                         {{

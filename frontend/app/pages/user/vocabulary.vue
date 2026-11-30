@@ -370,32 +370,39 @@ async function confirmReset() {
   banner.value = null;
 }
 
-const optionCards = computed(() => [
-  {
-    key: 'anki' as const,
-    title: 'AnkiConnect',
-    desc: t('vocabulary.options.ankiDesc'),
-    icon: mdiSync,
-  },
-  {
-    key: 'sets' as const,
-    title: t('vocabulary.wordSets.title'),
-    desc: t('vocabulary.options.setsDesc'),
-    icon: mdiPlaylistCheck,
-  },
-  {
-    key: 'frequency' as const,
-    title: t('vocabulary.options.frequencyTitle'),
-    desc: t('vocabulary.options.frequencyDesc'),
-    icon: mdiChartBar,
-  },
-  {
-    key: 'jiten' as const,
-    title: 'Jiten JSON',
-    desc: t('vocabulary.options.jitenDesc'),
-    icon: mdiCloudUploadOutline,
-  },
-]);
+const optionCards = computed(() => {
+  const ankiCount = overview.value?.sources.find((s) => s.source === 'anki')?.count ?? 0;
+  const activeSets = overview.value?.counts.activeWordSets ?? 0;
+  const freqRank = overview.value?.frequencyBootstrapRank ?? 0;
+  const jitenCount = overview.value?.sources.find((s) => s.source === 'jiten')?.count ?? 0;
+
+  return [
+    {
+      key: 'anki' as const,
+      title: 'AnkiConnect',
+      meta: ankiCount > 0 ? ankiCount.toLocaleString() : '',
+      icon: mdiSync,
+    },
+    {
+      key: 'sets' as const,
+      title: t('vocabulary.wordSets.title'),
+      meta: activeSets > 0 ? String(activeSets) : '',
+      icon: mdiPlaylistCheck,
+    },
+    {
+      key: 'frequency' as const,
+      title: t('vocabulary.options.frequencyTitle'),
+      meta: freqRank > 0 ? `~${freqRank.toLocaleString()}` : '',
+      icon: mdiChartBar,
+    },
+    {
+      key: 'jiten' as const,
+      title: 'Jiten JSON',
+      meta: jitenCount > 0 ? jitenCount.toLocaleString() : '',
+      icon: mdiCloudUploadOutline,
+    },
+  ];
+});
 </script>
 
 <template>
@@ -403,13 +410,32 @@ const optionCards = computed(() => [
     <!-- Overview -->
     <section class="nd-settings-section">
       <div class="nd-settings-group">
-        <!-- Intro & primary actions -->
+        <!-- Counts + primary actions -->
         <div class="nd-settings-item">
-          <div class="nd-settings-row">
-            <div class="min-w-0 flex-1">
-              <p class="nd-settings-row-title">{{ t('vocabulary.title') }}</p>
-              <p class="nd-settings-row-desc">{{ t('vocabulary.subtitle') }}</p>
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div v-if="overview" class="flex flex-wrap items-center gap-6">
+              <div>
+                <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.known') }}</p>
+                <p class="text-xl font-semibold text-ink tabular-nums">
+                  {{ overview.counts.known.toLocaleString() }}
+                </p>
+              </div>
+              <div class="h-7 w-px bg-line-subtle" />
+              <div>
+                <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.learning') }}</p>
+                <p class="text-xl font-semibold text-ink tabular-nums">
+                  {{ overview.counts.learning.toLocaleString() }}
+                </p>
+              </div>
+              <div class="h-7 w-px bg-line-subtle" />
+              <div>
+                <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.ignored') }}</p>
+                <p class="text-xl font-semibold text-ink tabular-nums">
+                  {{ overview.counts.ignored.toLocaleString() }}
+                </p>
+              </div>
             </div>
+
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 v-if="overview?.access.trialAvailable"
@@ -425,70 +451,6 @@ const optionCards = computed(() => [
                 <UiBaseIcon :path="mdiArrowRight" size="15" />
               </NuxtLink>
             </div>
-          </div>
-
-          <!-- Compact counts bar -->
-          <div
-            v-if="overview"
-            class="mt-4 grid grid-cols-3 divide-x divide-line-subtle rounded-lg border border-line-subtle bg-background"
-          >
-            <div class="px-3.5 py-2.5">
-              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
-                <span class="size-2 rounded-full bg-emerald-500/80 shrink-0" />
-                {{ t('vocabulary.counts.known') }}
-              </p>
-              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
-                {{ overview.counts.known.toLocaleString() }}
-              </p>
-            </div>
-            <div class="px-3.5 py-2.5">
-              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
-                <span class="size-2 rounded-full bg-sky-500/80 shrink-0" />
-                {{ t('vocabulary.counts.learning') }}
-              </p>
-              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
-                {{ overview.counts.learning.toLocaleString() }}
-              </p>
-            </div>
-            <div class="px-3.5 py-2.5">
-              <p class="flex items-center gap-1.5 text-xs text-ink-muted">
-                <span class="size-2 rounded-full bg-amber-500/80 shrink-0" />
-                {{ t('vocabulary.counts.ignored') }}
-              </p>
-              <p class="mt-0.5 text-lg font-semibold text-ink tabular-nums">
-                {{ overview.counts.ignored.toLocaleString() }}
-              </p>
-            </div>
-          </div>
-
-          <!-- Source breakdown pills -->
-          <div v-if="overview && hasProfile" class="mt-3 flex flex-wrap gap-1.5 text-xs text-ink-muted">
-            <span
-              v-for="src in overview.sources"
-              :key="src.source"
-              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5 capitalize"
-            >
-              {{ src.source }}: <strong class="font-medium text-ink tabular-nums">{{ src.count.toLocaleString() }}</strong>
-            </span>
-            <span
-              v-if="overview.counts.activeWordSets > 0"
-              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
-            >
-              {{ t('vocabulary.wordSets.title') }}:
-              <strong class="font-medium text-ink tabular-nums">{{ overview.counts.activeWordSets }}</strong>
-            </span>
-            <span
-              v-if="overview.frequencyBootstrapRank"
-              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
-            >
-              {{ t('vocabulary.bootstrap.topN', { n: overview.frequencyBootstrapRank.toLocaleString() }) }}
-            </span>
-            <span
-              v-if="overview.counts.manualMarks > 0"
-              class="rounded-full border border-line-subtle bg-background px-2.5 py-0.5"
-            >
-              {{ t('vocabulary.options.manualMarks', { n: overview.counts.manualMarks.toLocaleString() }) }}
-            </span>
           </div>
         </div>
 
@@ -513,7 +475,7 @@ const optionCards = computed(() => [
             <div
               v-for="w in wordSearchResults"
               :key="w.wordId"
-              class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"
+              class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2"
             >
               <div class="min-w-0">
                 <span class="font-medium text-sm text-ink" lang="ja">{{ w.headword }}</span>
@@ -561,31 +523,8 @@ const optionCards = computed(() => [
 
     <!-- HOME VIEW -->
     <template v-if="activePanel === null">
-      <!-- 1-click recommended base sets -->
-      <section v-if="hasProfile && missingRecommendedSets.length > 0" class="nd-settings-section">
-        <div class="nd-settings-group">
-          <div class="nd-settings-item">
-            <div class="nd-settings-row">
-              <div class="min-w-0 flex-1">
-                <p class="nd-settings-row-title">{{ t('vocabulary.recommendedSets.title') }}</p>
-                <p class="nd-settings-row-desc">{{ t('vocabulary.recommendedSets.desc') }}</p>
-              </div>
-              <button
-                type="button"
-                :disabled="working"
-                class="nd-btn-accent shrink-0"
-                @click="activateRecommendedBaseSets()"
-              >
-                {{ t('vocabulary.recommendedSets.button') }}
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Vocabulary sources & sets list -->
+      <!-- Sources & Word Sets -->
       <section class="nd-settings-section">
-        <h2 class="nd-settings-section-label">{{ t('vocabulary.wordSets.title') }} &amp; Import</h2>
         <div class="nd-settings-group">
           <button
             v-for="card in optionCards"
@@ -595,14 +534,14 @@ const optionCards = computed(() => [
             @click="openPanel(card.key)"
           >
             <div class="flex items-center justify-between gap-4">
-              <div class="flex items-start gap-3 min-w-0 flex-1">
-                <UiBaseIcon :path="card.icon" size="20" class="mt-0.5 shrink-0 text-ink-muted" />
-                <div class="min-w-0 flex-1">
-                  <p class="nd-settings-row-title">{{ card.title }}</p>
-                  <p class="nd-settings-row-desc">{{ card.desc }}</p>
-                </div>
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <UiBaseIcon :path="card.icon" size="18" class="shrink-0 text-ink-muted" />
+                <span class="nd-settings-row-title truncate">{{ card.title }}</span>
               </div>
-              <UiBaseIcon :path="mdiChevronRight" size="18" class="shrink-0 text-ink-faint" />
+              <div class="flex items-center gap-2 shrink-0">
+                <span v-if="card.meta" class="text-xs text-ink-muted tabular-nums">{{ card.meta }}</span>
+                <UiBaseIcon :path="mdiChevronRight" size="18" class="text-ink-faint" />
+              </div>
             </div>
           </button>
 
@@ -614,17 +553,13 @@ const optionCards = computed(() => [
           >
             <div class="flex items-center justify-between gap-4">
               <div class="flex items-center gap-3 min-w-0 flex-1">
-                <UiBaseIcon :path="mdiTuneVariant" size="20" class="shrink-0 text-ink-muted" />
-                <div class="min-w-0 flex-1">
-                  <p class="nd-settings-row-title">
-                    {{ t('vocabulary.review.title') }}
-                    <span class="ms-1.5 text-xs font-normal text-ink-muted tabular-nums">
-                      ({{ totalUnmatched.toLocaleString() }})
-                    </span>
-                  </p>
-                </div>
+                <UiBaseIcon :path="mdiTuneVariant" size="18" class="shrink-0 text-ink-muted" />
+                <span class="nd-settings-row-title truncate">{{ t('vocabulary.review.title') }}</span>
               </div>
-              <UiBaseIcon :path="mdiChevronRight" size="18" class="shrink-0 text-ink-faint" />
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="text-xs text-ink-muted tabular-nums">{{ totalUnmatched.toLocaleString() }}</span>
+                <UiBaseIcon :path="mdiChevronRight" size="18" class="text-ink-faint" />
+              </div>
             </div>
           </button>
         </div>
@@ -635,10 +570,7 @@ const optionCards = computed(() => [
         <div class="nd-settings-group">
           <div class="nd-settings-item">
             <div class="nd-settings-row">
-              <div class="min-w-0 flex-1">
-                <p class="nd-settings-row-title">{{ t('vocabulary.reset.title') }}</p>
-                <p class="nd-settings-row-desc">{{ t('vocabulary.reset.desc') }}</p>
-              </div>
+              <p class="nd-settings-row-title">{{ t('vocabulary.reset.title') }}</p>
               <button
                 type="button"
                 :disabled="working"
@@ -862,21 +794,28 @@ const optionCards = computed(() => [
       <!-- PANEL: Word Sets -->
       <div v-else-if="activePanel === 'sets'" class="nd-settings-group">
         <div class="nd-settings-item">
-          <p class="nd-settings-row-title">{{ t('vocabulary.wordSets.title') }}</p>
-          <p class="nd-settings-row-desc">{{ t('vocabulary.wordSets.desc') }}</p>
+          <div class="nd-settings-row">
+            <p class="nd-settings-row-title">{{ t('vocabulary.wordSets.title') }}</p>
+            <button
+              v-if="hasProfile && missingRecommendedSets.length > 0"
+              type="button"
+              :disabled="working"
+              class="nd-btn shrink-0"
+              @click="activateRecommendedBaseSets()"
+            >
+              {{ t('vocabulary.recommendedSets.button') }}
+            </button>
+          </div>
         </div>
 
         <div v-for="ws in wordSets" :key="ws.id" class="nd-settings-item">
           <div class="nd-settings-row">
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-2">
-                <p class="nd-settings-row-title">{{ ws.name }}</p>
-                <span class="text-xs text-ink-faint tabular-nums">{{ ws.wordCount.toLocaleString() }}</span>
-              </div>
-              <p v-if="ws.description" class="nd-settings-row-desc">{{ ws.description }}</p>
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+              <p class="nd-settings-row-title truncate" :title="ws.description ?? undefined">{{ ws.name }}</p>
+              <span class="text-xs text-ink-faint tabular-nums shrink-0">{{ ws.wordCount.toLocaleString() }}</span>
               <button
                 type="button"
-                class="mt-1.5 text-xs text-ink-muted hover:text-ink underline"
+                class="text-xs text-ink-muted hover:text-ink underline shrink-0"
                 @click="toggleInspectWordSet(ws.id)"
               >
                 {{ inspectedSetId === ws.id ? t('vocabulary.wordSets.hideWords') : t('vocabulary.wordSets.viewWords') }}

@@ -2342,10 +2342,7 @@
     "hide": "Ocultar"
   },
   "vocabulary": {
-    "title": "My vocabulary",
-    "subtitle": "Tell Nadeshiko what you know so search can show sentences at your level.",
     "startTrial": "Start 7-day free trial",
-    "startTrialShort": "7-day trial",
     "openSearch": "Try in search",
     "presets": {
       "title": "Roughly how much Japanese do you know?",
@@ -2386,16 +2383,9 @@
     },
     "options": {
       "back": "Back to My vocabulary",
-      "ankiDesc": "Import directly from your Anki decks via AnkiConnect (read-only).",
-      "setsDesc": "One-click curated lists: JLPT N5–N3, Starter 1.5k, Katakana, Onomatopoeia & Counters.",
-      "frequencyTitle": "Frequency & Quick level",
-      "frequencyDesc": "Set a starting baseline by JLPT level or top-N most common words.",
-      "jitenDesc": "Upload your Jiten JSON export — word IDs match 1:1.",
-      "manualMarks": "Manual: {n}"
+      "frequencyTitle": "Frequency & Quick level"
     },
     "recommendedSets": {
-      "title": "Tip: reduce false unknowns",
-      "desc": "Activate Common Expressions, JLPT N5 & Katakana Loanwords as Known so everyday words you never put in Anki don't break i+1.",
       "button": "Activate in 1 click",
       "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner."
     },
@@ -2415,7 +2405,6 @@
     },
     "wordSets": {
       "title": "Word Sets",
-      "desc": "Subscribe to curated lists as Known or Ignored in one click. Reversible anytime without touching your individual words.",
       "off": "Off",
       "viewWords": "View words",
       "hideWords": "Hide words",
@@ -2438,7 +2427,6 @@
     },
     "reset": {
       "title": "Reset vocabulary",
-      "desc": "Deletes all your marks, Word Set subscriptions, imports and aliases.",
       "button": "Delete all"
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
@@ -2459,8 +2447,6 @@
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
-    "legendSample": "Word",
-    "legendUnknown": "other unknown word",
     "paywall": {
       "upgradeTitle": "Unlock i+2, i+3 & unlimited",
       "quotaTitle": "Daily free limit reached",

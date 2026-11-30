@@ -78,26 +78,31 @@ function toggleMode() {
     class="w-full rounded-lg border bg-button-primary-main text-sm"
     :class="level !== null ? 'border-brand/60' : 'border-hairline'"
   >
-    <div class="flex items-center justify-between px-3.5 py-2.5">
-      <div class="flex items-center gap-2 font-semibold text-ink">
-        <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0 text-brand" />
-        <span>{{ t('comprehensionFilter.title') }}</span>
+    <div class="flex items-stretch">
+      <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink">
+        <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" :class="level !== null ? 'text-brand' : ''" />
+        <span class="min-w-0 flex-1 truncate">{{ t('comprehensionFilter.title') }}</span>
       </div>
       <NuxtLink
         :to="localePath('/user/vocabulary')"
-        :title="t('comprehensionFilter.manage')"
-        class="text-ink-muted hover:text-ink"
+        :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: overview.counts.known.toLocaleString() })}`"
+        :aria-label="t('comprehensionFilter.manage')"
+        class="flex shrink-0 items-center border-l border-hairline px-3 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"
       >
-        <UiBaseIcon :path="mdiCogOutline" size="16" />
+        <UiBaseIcon :path="mdiCogOutline" size="18" />
       </NuxtLink>
     </div>
 
-    <div class="px-3.5 pb-3 flex flex-col gap-2">
-      <div class="grid grid-cols-5 gap-1">
+    <div class="px-3 pb-3 pt-0.5 flex flex-col gap-2">
+      <div class="grid grid-cols-5 gap-1 rounded-lg border border-hairline bg-background p-0.5">
         <button
           type="button"
-          class="rounded border py-1 text-xs font-semibold transition-colors"
-          :class="level === null ? 'border-brand bg-brand/15 text-brand' : 'border-hairline text-ink-muted hover:text-ink'"
+          class="rounded-md py-1 text-xs transition-colors"
+          :class="
+            level === null
+              ? 'bg-lift-strong text-ink font-medium shadow-sm'
+              : 'text-ink-muted hover:text-ink'
+          "
           @click="selectLevel(null)"
         >
           {{ t('comprehensionFilter.off') }}
@@ -106,51 +111,34 @@ function toggleMode() {
           v-for="lvl in LEVELS"
           :key="lvl"
           type="button"
-          class="flex flex-col items-center justify-center rounded border py-1 text-xs font-semibold transition-colors"
+          class="flex flex-col items-center justify-center rounded-md py-1 text-xs transition-colors"
           :class="
             level === lvl
-              ? 'border-brand bg-brand/15 text-brand'
+              ? 'bg-lift-strong text-ink font-medium shadow-sm'
               : isLocked(lvl)
-                ? 'border-hairline/60 text-ink-muted/60'
-                : 'border-hairline text-ink-muted hover:text-ink'
+                ? 'text-ink-muted/50'
+                : 'text-ink-muted hover:text-ink'
           "
           @click="selectLevel(lvl)"
         >
           <span class="inline-flex items-center gap-0.5 leading-tight">
             <span>i+{{ lvl }}</span>
-            <UiBaseIcon v-if="isLocked(lvl)" :path="mdiLockOutline" size="11" />
+            <UiBaseIcon v-if="isLocked(lvl)" :path="mdiLockOutline" size="10" />
           </span>
-          <span v-if="classCounts" class="text-[10px] font-normal text-ink-muted/80 tabular-nums leading-tight">
+          <span v-if="classCounts" class="text-[10px] font-normal text-ink-faint tabular-nums leading-tight">
             {{ formatCount(classCounts[lvl]) }}
           </span>
         </button>
       </div>
 
-      <div v-if="level !== null" class="flex items-center justify-between text-xs text-ink-muted">
-        <button type="button" class="underline hover:text-ink" @click="toggleMode()">
+      <div v-if="level !== null" class="flex items-center justify-between px-0.5 text-xs text-ink-muted">
+        <button type="button" class="hover:text-ink underline" @click="toggleMode()">
           {{ mode === 'exact' ? t('comprehensionFilter.modeExact', { n: level }) : t('comprehensionFilter.modeAtMost', { n: level }) }}
         </button>
-        <span v-if="!overview.access.unlimited">
+        <span v-if="!overview.access.unlimited" class="tabular-nums">
           {{ t('comprehensionFilter.quotaLeft', { remaining: overview.quota.remaining, limit: overview.quota.limit }) }}
         </span>
       </div>
-
-      <div class="flex items-center justify-between text-xs text-ink-muted">
-        <span>{{ t('comprehensionFilter.knownSummary', { count: overview.counts.known.toLocaleString() }) }}</span>
-        <button
-          v-if="overview.access.trialAvailable"
-          type="button"
-          class="text-brand font-medium hover:underline"
-          @click="activateTrial()"
-        >
-          {{ t('vocabulary.startTrialShort') }}
-        </button>
-      </div>
-
-      <p class="text-[11px] text-ink-muted/80">
-        <span class="text-sky-400 border-b border-dotted border-sky-400/70">{{ t('comprehensionFilter.legendSample') }}</span>
-        = {{ t('comprehensionFilter.legendUnknown') }}
-      </p>
 
       <!-- Inline Paywall & 7-day Trial Prompt -->
       <div
@@ -172,15 +160,12 @@ function toggleMode() {
           <button
             v-if="overview.access.trialAvailable"
             type="button"
-            class="w-full rounded-md bg-brand px-3 py-1.5 text-center font-semibold text-white hover:opacity-90"
+            class="nd-btn-accent w-full"
             @click="onStartTrialFromPaywall()"
           >
             {{ t('vocabulary.startTrial') }}
           </button>
-          <NuxtLink
-            :to="localePath('/support')"
-            class="w-full rounded-md border border-brand/50 px-3 py-1.5 text-center font-semibold text-brand hover:bg-brand/10"
-          >
+          <NuxtLink :to="localePath('/support')" class="nd-btn w-full justify-center">
             {{ t('comprehensionFilter.paywall.unlockSeed') }}
           </NuxtLink>
           <button

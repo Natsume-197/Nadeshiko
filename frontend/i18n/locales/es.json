@@ -2342,10 +2342,7 @@
     "hide": "Ocultar"
   },
   "vocabulary": {
-    "title": "Mi vocabulario",
-    "subtitle": "Indica a Nadeshiko qué palabras conoces para ver frases a tu nivel.",
     "startTrial": "Activar prueba gratis de 7 días",
-    "startTrialShort": "Prueba 7 días",
     "openSearch": "Probar en búsqueda",
     "presets": {
       "title": "¿Cuánto japonés sabes aproximadamente?",
@@ -2386,16 +2383,9 @@
     },
     "options": {
       "back": "Volver a Mi vocabulario",
-      "ankiDesc": "Importa directo desde tus mazos de Anki vía AnkiConnect (solo lectura).",
-      "setsDesc": "Listas curadas en un clic: JLPT N5–N3, Starter 1.5k, Katakana, Onomatopeyas y Contadores.",
-      "frequencyTitle": "Frecuencia y nivel rápido",
-      "frequencyDesc": "Define una base inicial por nivel JLPT o las N palabras más comunes.",
-      "jitenDesc": "Sube tu exportación JSON de Jiten — los IDs coinciden 1:1.",
-      "manualMarks": "Manuales: {n}"
+      "frequencyTitle": "Frecuencia y nivel rápido"
     },
     "recommendedSets": {
-      "title": "Consejo: evita falsos desconocidos",
-      "desc": "Activa Expresiones comunes, JLPT N5 y Katakana como Conocidas para que palabras básicas que nunca metiste a Anki no rompan tus i+1.",
       "button": "Activar en 1 clic",
       "applied": "¡Word Sets base activados! Ahora tus resultados i+1 serán mucho más precisos."
     },
@@ -2415,7 +2405,6 @@
     },
     "wordSets": {
       "title": "Word Sets",
-      "desc": "Suscríbete en un clic a listas curadas como Conocidas o Ignoradas. Reversible en cualquier momento sin tocar tus palabras individuales.",
       "off": "No",
       "viewWords": "Ver palabras",
       "hideWords": "Ocultar palabras",
@@ -2438,7 +2427,6 @@
     },
     "reset": {
       "title": "Reiniciar vocabulario",
-      "desc": "Elimina todas tus marcas, suscripciones a Word Sets, imports y alias.",
       "button": "Borrar todo"
     },
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
@@ -2459,8 +2447,6 @@
     "bannerAtMost": "Mostrando frases con hasta {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
     "tryNext": "Probar i+{n}",
     "clearFilter": "Ver todas",
-    "legendSample": "Palabra",
-    "legendUnknown": "otra palabra desconocida",
     "paywall": {
       "upgradeTitle": "Desbloquea i+2, i+3 e ilimitado",
       "quotaTitle": "Límite diario gratis alcanzado",
