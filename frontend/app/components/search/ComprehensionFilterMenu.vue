@@ -79,7 +79,7 @@ function toggleMode() {
   >
     <div class="flex items-stretch">
       <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink">
-        <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" :class="level !== null ? 'text-brand' : ''" />
+        <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
         <span class="min-w-0 flex-1 truncate">{{ t('comprehensionFilter.title') }}</span>
       </div>
       <NuxtLink
@@ -143,7 +143,7 @@ function toggleMode() {
       <div
         v-if="paywallPrompt"
         data-testid="smart-search-paywall"
-        class="mt-1 rounded-lg border border-brand/40 bg-brand/10 p-3 text-xs flex flex-col gap-2"
+        class="mt-1 rounded-lg border border-hairline bg-background p-3 text-xs flex flex-col gap-2"
       >
         <p class="font-semibold text-ink">
           {{

@@ -903,7 +903,7 @@ const optionCards = computed(() => {
               class="shrink-0 rounded-full border px-2.5 py-0.5 text-xs tabular-nums"
               :class="
                 overview?.frequencyBootstrapRank === preset.rank
-                  ? 'border-brand/50 nd-accent-bg-faint text-ink font-medium'
+                  ? 'border-hairline bg-lift-strong text-ink font-medium'
                   : 'border-line-subtle bg-background text-ink-muted'
               "
             >
@@ -942,7 +942,7 @@ const optionCards = computed(() => {
           <p class="nd-settings-row-title">Jiten JSON</p>
           <p class="nd-settings-row-desc">{{ t('vocabulary.imports.jitenDesc') }}</p>
           <label
-            class="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-background p-8 text-center transition-colors hover:border-brand/50 hover:bg-lift"
+            class="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-hairline bg-background p-8 text-center transition-colors hover:bg-lift"
           >
             <UiBaseIcon :path="mdiCloudUploadOutline" size="28" class="text-ink-muted" />
             <span class="text-sm font-medium text-ink">{{ t('vocabulary.imports.uploadJiten') }}</span>
