@@ -1,4 +1,4 @@
-import { CategoryType } from '@app/models';
+import { CategoryType, ExternalSourceType } from '@app/models';
 import { config } from '@config/config';
 import { logger } from '@config/log';
 import {
@@ -13,6 +13,8 @@ export interface RequestMetadata {
   coverUrl: string | null;
   /** Filled when the lookup finds the identity the link alone does not carry (a YouTube handle's channel id). */
   externalId?: string;
+  /** Cross-provider identities for the same title (e.g. MAL id resolved alongside an AniList link, and vice versa). */
+  alternateIdentities?: Array<{ source: ExternalSourceType; id: string }>;
   /** Anime only (AniList): the episode count the source lists and whether it is final. */
   totalEpisodes?: number | null;
   finished?: boolean;
@@ -174,10 +176,14 @@ async function dramaFallback(query: string, mediaType: 'tv' | 'movie' = 'tv'): P
   };
 }
 
-function aniListMetadata(media: AniListMediaMetadata): RequestMetadata {
+function aniListMetadata(
+  media: AniListMediaMetadata,
+  alternate?: { source: ExternalSourceType; id: string } | null,
+): RequestMetadata {
   return {
     title: clean(media.title, 180),
     coverUrl: media.coverUrl,
+    ...(alternate ? { alternateIdentities: [alternate] } : {}),
     totalEpisodes: media.totalEpisodes,
     finished: media.finished,
   };
@@ -192,11 +198,15 @@ export async function lookupRequestMetadata(link: ParsedRequestLink, hintTitle?:
     switch (link.lookup.type) {
       case 'anilist': {
         const media = await getAniListMediaMetadata(`https://anilist.co/anime/${link.lookup.id}`);
-        return media ? aniListMetadata(media) : EMPTY;
+        return media
+          ? aniListMetadata(media, media.malId ? { source: ExternalSourceType.MAL, id: media.malId } : null)
+          : EMPTY;
       }
       case 'mal': {
         const media = await getAniListMediaMetadataByMalId(link.lookup.id);
-        return media ? aniListMetadata(media) : EMPTY;
+        return media
+          ? aniListMetadata(media, media.anilistId ? { source: ExternalSourceType.ANILIST, id: media.anilistId } : null)
+          : EMPTY;
       }
       case 'tmdb': {
         const direct = await tmdb(link.lookup.mediaType, link.lookup.id);

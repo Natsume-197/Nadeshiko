@@ -65,8 +65,11 @@ const isLightTheme = computed(() => {
   return false;
 });
 
+/** Same as the site header: the cookie for this browser, the account so other devices follow. */
 function toggleTheme() {
-  setThemePreference(isLightTheme.value ? 'dark' : 'light');
+  const next = isLightTheme.value ? 'dark' : 'light';
+  setThemePreference(next);
+  void store.saveThemePreference(next);
 }
 
 const { overview } = useAdminOverview();

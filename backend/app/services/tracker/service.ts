@@ -9,6 +9,7 @@ import {
 } from '@app/errors';
 import {
   ACTIVE_REQUEST_STATUSES,
+  CategoryType,
   ContentRequest,
   ContentRequestStatus,
   ContentRequestVote,
@@ -20,6 +21,7 @@ import {
   WatchStatus,
 } from '@app/models';
 import type { User } from '@app/models/User';
+import { type AnimeCrossIdSource, resolveAnimeCrossIds } from '@app/services/requests/anilist';
 import { canUseCustomTheme } from '@app/services/themes/customTheme';
 import { config } from '@config/config';
 import { logger } from '@config/log';
@@ -634,9 +636,22 @@ const REPORTED_REQUEST_STATUSES: readonly ReportedRequestStatus[] = [
   ContentRequestStatus.DECLINED,
 ];
 
+const COUNTERPART_SOURCE: Partial<Record<string, AnimeCrossIdSource>> = {
+  [ExternalSourceType.ANILIST]: ExternalSourceType.MAL,
+  [ExternalSourceType.MAL]: ExternalSourceType.ANILIST,
+};
+
+function preferRequest(current: ContentRequest | undefined, candidate: ContentRequest): ContentRequest {
+  if (!current) return candidate;
+  if (current.status !== ContentRequestStatus.DECLINED) return current;
+  if (candidate.status === ContentRequestStatus.DECLINED) return current;
+  return candidate;
+}
+
 /**
  * The content requests already filed for the reader's missing titles, keyed `<source>:<id>`, with whether the reader
- * voted on each. Requests carry the same external identity tracker rows do, so this is one lookup, not a title match.
+ * voted on each. Matches same-source ids directly first, then resolves AniList <-> MAL counterparts for any remaining
+ * titles so a request filed with a MAL link shows as votable for an AniList user (and vice versa).
  * An active request wins over a declined one for the same title.
  */
 async function findMissingAnimeRequests(
@@ -646,7 +661,7 @@ async function findMissingAnimeRequests(
   const result = new Map<string, TrackerMissingRequestDTO>();
   if (rows.length === 0) return result;
 
-  const requests = await ContentRequest.find({
+  const directRequests = await ContentRequest.find({
     where: rows.map((row) => ({
       externalSource: row.externalSource as ExternalSourceType,
       externalId: row.externalId,
@@ -654,18 +669,66 @@ async function findMissingAnimeRequests(
     })),
     order: { id: 'DESC' },
   });
-  if (requests.length === 0) return result;
 
+  const matchedByRowKey = new Map<string, ContentRequest>();
+  for (const request of directRequests) {
+    const key = `${request.externalSource}:${request.externalId}`;
+    matchedByRowKey.set(key, preferRequest(matchedByRowKey.get(key), request));
+  }
+
+  // Group rows still missing an active request by their tracker source, then resolve counterpart-source requests
+  // (e.g. MAL requests for an AniList user). Resolving the shared global set of anime requests keeps cache hit rates
+  // high across readers instead of querying every reader's personal missing list.
+  const unmatchedIdsBySource = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const key = `${row.externalSource}:${row.externalId}`;
+    const current = matchedByRowKey.get(key);
+    if (current && current.status !== ContentRequestStatus.DECLINED) continue;
+    let ids = unmatchedIdsBySource.get(row.externalSource);
+    if (!ids) {
+      ids = new Set();
+      unmatchedIdsBySource.set(row.externalSource, ids);
+    }
+    ids.add(row.externalId);
+  }
+
+  for (const [rowSource, rowIds] of unmatchedIdsBySource) {
+    const counterpartSource = COUNTERPART_SOURCE[rowSource];
+    if (!counterpartSource) continue;
+
+    const counterpartRequests = await ContentRequest.find({
+      where: {
+        category: CategoryType.ANIME,
+        externalSource: counterpartSource,
+        status: In([...REPORTED_REQUEST_STATUSES]),
+      },
+      order: { id: 'DESC' },
+    });
+    if (counterpartRequests.length === 0) continue;
+
+    const counterpartIds = counterpartRequests
+      .map((request) => request.externalId)
+      .filter((id): id is string => Boolean(id));
+    const resolvedToRowSource = await resolveAnimeCrossIds(counterpartSource, counterpartIds);
+
+    for (const request of counterpartRequests) {
+      if (!request.externalId) continue;
+      const mappedRowId = resolvedToRowSource.get(request.externalId);
+      if (!mappedRowId || !rowIds.has(mappedRowId)) continue;
+      const key = `${rowSource}:${mappedRowId}`;
+      matchedByRowKey.set(key, preferRequest(matchedByRowKey.get(key), request));
+    }
+  }
+
+  if (matchedByRowKey.size === 0) return result;
+
+  const uniqueRequestIds = [...new Set([...matchedByRowKey.values()].map((request) => request.id))];
   const votes = await ContentRequestVote.find({
-    where: { userId, requestId: In(requests.map((request) => request.id)) },
+    where: { userId, requestId: In(uniqueRequestIds) },
   });
   const votedIds = new Set(votes.map((vote) => vote.requestId));
 
-  for (const request of requests) {
-    const key = `${request.externalSource}:${request.externalId}`;
-    const current = result.get(key);
-    if (current && current.status !== ContentRequestStatus.DECLINED) continue;
-    if (current && request.status === ContentRequestStatus.DECLINED) continue;
+  for (const [key, request] of matchedByRowKey) {
     result.set(key, {
       publicId: request.publicId,
       status: request.status as ReportedRequestStatus,

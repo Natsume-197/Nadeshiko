@@ -20,6 +20,7 @@ const { contentRating } = useContentRating();
 const { includedLanguages } = useTranslationVisibility();
 const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
+const { searchFilters: trackerSearchFilters } = useTrackerSync();
 const { fetchSentences, fetchStats } = useSearchFetch();
 
 // Ignore a cleared slug while leaving this route; refetching it would 404 the outgoing Suspense page.
@@ -88,14 +89,22 @@ const searchScope = computed<SearchScope>(() => ({
   languages: includedLanguages.value,
   hiddenMediaExclude: hiddenMediaExcludeFilter.value,
   hiddenCategories: hiddenCategories.value,
+  ...(trackerSearchFilters.value.include.length > 0 ? { trackerMediaInclude: trackerSearchFilters.value.include } : {}),
+  ...(trackerSearchFilters.value.exclude.length > 0 ? { trackerMediaExclude: trackerSearchFilters.value.exclude } : {}),
 }));
+
+const trackerCacheSuffix = computed(() => {
+  const f = trackerSearchFilters.value;
+  if (f.include.length === 0 && f.exclude.length === 0) return '';
+  return `-tracker-${f.include.length}-${f.exclude.length}`;
+});
 
 const [
   { data: initialSentenceOutcome, refresh: refreshSentences },
   { data: initialStatsOutcome, refresh: refreshStats },
 ] = await Promise.all([
   useAsyncData(
-    () => `media-sentence-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}`,
+    () => `media-sentence-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}`,
     async () => {
       const outcome = await fetchSentences(searchScope.value);
       // Strip unread fields before serializing the hydration payload.
@@ -104,7 +113,7 @@ const [
     { server: true, lazy: false, watch: [] },
   ),
   useAsyncData(
-    () => `media-stats-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}`,
+    () => `media-stats-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}`,
     async () => {
       const outcome = await fetchStats(searchScope.value);
       // fetchStats reports failures while it still has the response status.

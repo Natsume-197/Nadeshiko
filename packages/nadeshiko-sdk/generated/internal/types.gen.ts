@@ -2832,6 +2832,14 @@ export type UserPreferences = {
         reports?: boolean;
     };
     /**
+     * The reader's chosen appearance, synced across devices. Mirrors the local
+     * theme cookie (which still renders SSR before preferences load and serves
+     * signed-out readers). When `custom` is stored without an unlocked
+     * `customTheme` (e.g. a lapsed membership), the client falls back to `dark`.
+     *
+     */
+    theme?: 'dark' | 'light' | 'system' | 'custom';
+    /**
      * A patron's custom theme: a light or dark base plus an accent and a page
      * background. Writing a non-null value needs an active Patreon membership
      * (any paid tier) or an admin account; `null` clears it. Kept when a

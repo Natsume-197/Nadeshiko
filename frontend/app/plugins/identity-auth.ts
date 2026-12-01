@@ -100,6 +100,7 @@ export default defineNuxtPlugin({
             // reading it here is what keeps the store's contract unchanged --
             // and the blob is not stored twice in the hydration payload.
             store.preferences = response?.user?.preferences ?? {};
+            store.syncThemePreference();
           }
         } catch (error) {
           const { logger } = await import('~~/server/utils/logger');
@@ -125,6 +126,7 @@ export default defineNuxtPlugin({
         // Do not block hydration on a retry after the backend just failed during SSR.
         store.getBasicInfo().then(identify);
       } else {
+        if (store.isLoggedIn) store.syncThemePreference();
         identify();
       }
     }

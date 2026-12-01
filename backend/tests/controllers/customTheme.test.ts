@@ -136,3 +136,22 @@ describe('custom themes are a patron perk', () => {
     fetchSpy.mockRestore();
   });
 });
+
+describe('theme preference', () => {
+  it('lets any signed-in reader save and read dark, light, or system theme', async () => {
+    for (const theme of ['light', 'system', 'dark'] as const) {
+      const patchRes = await request(app).patch('/v1/user/preferences').send({ theme });
+      expect(patchRes.status).toBe(200);
+      expect(patchRes.body.theme).toBe(theme);
+
+      const getRes = await request(app).get('/v1/user/preferences');
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.theme).toBe(theme);
+    }
+  });
+
+  it('rejects an unknown theme value', async () => {
+    const res = await request(app).patch('/v1/user/preferences').send({ theme: 'neon' });
+    expect(res.status).toBe(400);
+  });
+});

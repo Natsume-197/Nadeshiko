@@ -74,6 +74,8 @@ export interface UserPreferences {
   hiddenCategories?: CategoryType[];
   /** `ALL` (and unset) means every visible category; see `UserPreferences.yaml`. */
   defaultSearchCategory?: CategoryType | 'ALL';
+  /** The reader's chosen appearance, synced across devices; see `UserPreferences.yaml`. */
+  theme?: ThemePreference;
   /** A patron's custom theme. Writing it needs an active patron or an admin; see `customTheme.ts`. */
   customTheme?: CustomTheme | null;
   /** Built-in JMdict placement and toggle relative to the user's uploaded Yomitan dictionaries (task 48). */
@@ -82,6 +84,8 @@ export interface UserPreferences {
     builtinPosition?: number;
   };
 }
+
+export type ThemePreference = 'dark' | 'light' | 'system' | 'custom';
 
 export interface CustomTheme {
   preset?: 'sepia' | 'indigo' | 'midnight' | 'matcha' | 'ocean' | 'sunset' | 'lavender' | 'custom';

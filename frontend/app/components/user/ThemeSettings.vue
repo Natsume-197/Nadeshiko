@@ -2,6 +2,7 @@
 import { mdiPlus } from '@mdi/js';
 import { useI18n } from 'vue-i18n';
 
+import { DEFAULT_THEME } from '~/composables/useThemePreference';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
 import { useToastSuccess } from '~/utils/toast';
@@ -96,6 +97,7 @@ function selectAppearance(id: 'dark' | 'light' | 'system') {
     posthog.capture('theme_changed', { theme: id, is_custom: false, $set: { theme: id } });
   }
   setPreference(id);
+  void userStoreInstance.saveThemePreference(id);
 }
 
 async function applyCustom(theme: CustomTheme) {
@@ -104,8 +106,8 @@ async function applyCustom(theme: CustomTheme) {
   needsPatron.value = false;
   const value: CustomTheme = { ...theme };
   try {
-    await useNadeshikoSdk().updateUserPreferences({ customTheme: value });
-    userStoreInstance.preferences = { ...userStoreInstance.preferences, customTheme: value };
+    await useNadeshikoSdk().updateUserPreferences({ theme: 'custom', customTheme: value });
+    userStoreInstance.preferences = { ...userStoreInstance.preferences, theme: 'custom', customTheme: value };
     setCustomTheme(value);
     editing.value = false;
     posthog.capture('theme_changed', {
@@ -134,8 +136,16 @@ async function removeCustom() {
   if (saving.value) return;
   saving.value = true;
   try {
-    await useNadeshikoSdk().updateUserPreferences({ customTheme: null });
-    userStoreInstance.preferences = { ...userStoreInstance.preferences, customTheme: null };
+    const nextTheme = preference.value === 'custom' ? DEFAULT_THEME : undefined;
+    await useNadeshikoSdk().updateUserPreferences({
+      customTheme: null,
+      ...(nextTheme ? { theme: nextTheme } : {}),
+    });
+    userStoreInstance.preferences = {
+      ...userStoreInstance.preferences,
+      customTheme: null,
+      ...(nextTheme ? { theme: nextTheme } : {}),
+    };
     clearCustomTheme();
     posthog.capture('custom_theme_removed', { $set: { theme: 'dark' } });
     useToastSuccess(t('accountSettings.account.customTheme.removed'));
@@ -148,7 +158,7 @@ async function removeCustom() {
   }
 }
 
-/** Your own theme is already saved, so picking its tile again needs no round trip. */
+/** Your own theme is already saved, so switching back to it only needs to update the active `theme` choice. */
 function useOwnTheme(theme: CustomTheme) {
   if (saved.value && sameColours(saved.value, theme)) {
     if (!isActive(saved.value)) {
@@ -161,6 +171,7 @@ function useOwnTheme(theme: CustomTheme) {
       });
     }
     setCustomTheme(saved.value);
+    void userStoreInstance.saveThemePreference('custom');
     return;
   }
   applyCustom(theme);

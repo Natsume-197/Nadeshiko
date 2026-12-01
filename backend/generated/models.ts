@@ -1607,6 +1607,7 @@ export type t_UserPreferences = {
     requests?: boolean;
     words?: boolean;
   };
+  theme?: 'dark' | 'light' | 'system' | 'custom';
   translationLanguages?: ('EN' | 'ES')[];
   translationVisibilityPreferences?: {
     EN?: 'show' | 'spoiler' | 'hidden';
