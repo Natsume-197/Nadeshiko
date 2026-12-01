@@ -44,6 +44,8 @@ vi.mock('@app/workers/patreonMembershipRefreshWorker', () => ({ registerPatreonM
 vi.mock('@app/workers/userDictionaryImportWorker', () => ({ registerUserDictionaryImportWorker: vi.fn() }));
 vi.mock('@app/workers/wordWatchWorker', () => ({ registerWordWatchWorkers: vi.fn() }));
 vi.mock('@app/workers/trackerSyncWorker', () => ({ registerTrackerSyncWorker: vi.fn() }));
+vi.mock('@app/workers/notificationBroadcastWorker', () => ({ registerNotificationBroadcastWorker: vi.fn() }));
+vi.mock('@app/workers/emailBroadcastWorker', () => ({ registerEmailBroadcastWorker: vi.fn() }));
 vi.mock('@app/services/dictionary/custom/sqlitePool', () => ({ closeAllArtifactHandles: vi.fn() }));
 vi.mock('@app/workers/recurringLinesQueue', () => ({ sendRecurringSweepJob: vi.fn() }));
 

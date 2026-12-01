@@ -53,6 +53,7 @@ describe('the email metric contract', () => {
 
     const kinds = sent?.dataPoints.map((point) => point.attributes['email.kind']).sort();
     expect(kinds).toEqual([
+      'broadcast',
       'dormant-30',
       'feedback',
       'feedback-ask',
