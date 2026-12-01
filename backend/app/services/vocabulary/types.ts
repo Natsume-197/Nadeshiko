@@ -76,6 +76,8 @@ export interface ResolvedWordExplanation {
   wordSetSlug?: string;
 }
 
+import type { PackedWordIdSet } from '@app/services/search/segmentDocument/comprehensionFilter';
+
 export interface CachedUserVocabulary {
   userId: number;
   revision: number;
@@ -84,4 +86,7 @@ export interface CachedUserVocabulary {
   /** Sorted union of `knownIds` and `ignoredIds` when checking ES, or kept separate when `ignoredIds` is non-empty. */
   knownSet: ReadonlySet<number>;
   ignoredSet: ReadonlySet<number>;
+  /** Pre-encoded O(1) bitsets reused across every ES query for this `(userId, revision)`. */
+  packedKnown: PackedWordIdSet;
+  packedIgnored: PackedWordIdSet;
 }

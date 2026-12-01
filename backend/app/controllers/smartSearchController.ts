@@ -22,6 +22,79 @@ import {
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import { clampSegmentStatus, resolveMediaFilterIds, resolvePreferredMediaIds } from './searchFilters';
 
+/** Short-lived in-process cache of `Tier.features` (3–4 rows total) so search avoids a Postgres hit per request. */
+const TIER_CACHE_TTL_MS = 5 * 60 * 1000;
+const tierFeaturesCache = new Map<string, { features: string[] | null; expiresAt: number }>();
+
+async function getCachedTierFeatures(tierId: string | null | undefined): Promise<string[] | null> {
+  if (!tierId) return null;
+  const now = Date.now();
+  const hit = tierFeaturesCache.get(tierId);
+  if (hit && hit.expiresAt > now) return hit.features;
+  const tier = await Tier.findOne({ where: { id: tierId } });
+  const features = tier?.features ?? null;
+  tierFeaturesCache.set(tierId, { features, expiresAt: now + TIER_CACHE_TTL_MS });
+  return features;
+}
+
+/** Per-user LRU cache for `/v1/search/comprehension/counts` (never shared across users, invalidated by revision). */
+const COUNTS_CACHE_MAX = 500;
+const COUNTS_CACHE_TTL_MS = 60 * 1000;
+const comprehensionCountsCache = new Map<
+  string,
+  { counts: { 0: number; 1: number; 2: number; 3: number }; expiresAt: number }
+>();
+
+function getCachedCounts(key: string): { 0: number; 1: number; 2: number; 3: number } | null {
+  const hit = comprehensionCountsCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    comprehensionCountsCache.delete(key);
+    return null;
+  }
+  comprehensionCountsCache.delete(key);
+  comprehensionCountsCache.set(key, hit);
+  return hit.counts;
+}
+
+function setCachedCounts(key: string, counts: { 0: number; 1: number; 2: number; 3: number }): void {
+  comprehensionCountsCache.delete(key);
+  comprehensionCountsCache.set(key, { counts, expiresAt: Date.now() + COUNTS_CACHE_TTL_MS });
+  if (comprehensionCountsCache.size > COUNTS_CACHE_MAX) {
+    const oldest = comprehensionCountsCache.keys().next().value;
+    if (oldest !== undefined) comprehensionCountsCache.delete(oldest);
+  }
+}
+
+/**
+ * Short-lived per-user LRU response cache for switching between `Off / i+0 / i+1 / i+2 / i+3` tabs.
+ * Keyed strictly by `userId:revision:...` (never shared across users, invalidated immediately on any vocab edit).
+ */
+const SEARCH_CACHE_MAX = 150;
+const SEARCH_CACHE_TTL_MS = 30 * 1000;
+const smartSearchResponseCache = new Map<string, { payload: unknown; expiresAt: number }>();
+
+function getCachedSearchPayload(key: string): unknown | null {
+  const hit = smartSearchResponseCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    smartSearchResponseCache.delete(key);
+    return null;
+  }
+  smartSearchResponseCache.delete(key);
+  smartSearchResponseCache.set(key, hit);
+  return hit.payload;
+}
+
+function setCachedSearchPayload(key: string, payload: unknown): void {
+  smartSearchResponseCache.delete(key);
+  smartSearchResponseCache.set(key, { payload, expiresAt: Date.now() + SEARCH_CACHE_TTL_MS });
+  if (smartSearchResponseCache.size > SEARCH_CACHE_MAX) {
+    const oldest = smartSearchResponseCache.keys().next().value;
+    if (oldest !== undefined) smartSearchResponseCache.delete(oldest);
+  }
+}
+
 /**
  * Internal site-only Smart Search endpoint (`POST /v1/search/comprehension`).
  * Protected by `requireSessionAuth` + `noCache` — never exposed in the public API or SDKs.
@@ -49,13 +122,13 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     return;
   }
 
-  const [tier, vocab, wordLookup] = await Promise.all([
-    user.tierId ? Tier.findOne({ where: { id: user.tierId } }) : Promise.resolve(null),
+  const [tierFeatures, vocab, wordLookup] = await Promise.all([
+    getCachedTierFeatures(user.tierId),
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
     loadWordAttributionLookup(),
   ]);
 
-  const access = resolveSmartSearchAccess(user, tier?.features);
+  const access = resolveSmartSearchAccess(user, tierFeatures);
   let quotaInfo: Awaited<ReturnType<typeof consumeSmartSearchQuota>> | null = null;
   let pendingSearchHash: string | null = null;
 
@@ -100,6 +173,28 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   // sentences (`DIFFICULTY_ASC` puts `quality = GOOD` before fragments) so the top i+1 clips are real sentences.
   const effectiveSort =
     hasFilter && (!body.sort || body.sort.mode === 'RELEVANCE') ? { mode: 'DIFFICULTY_ASC' as const } : body.sort;
+  const isCacheable = effectiveSort?.mode !== 'RANDOM';
+  const responseCacheKey = isCacheable
+    ? `${user.id}:${vocab.revision}:${JSON.stringify({
+        q: body.query ?? null,
+        f: filters,
+        c: hasFilter ? { level, mode } : null,
+        s: effectiveSort ?? null,
+        cur: body.cursor ?? null,
+        take: body.take ?? null,
+        pm: body.preferMedia ?? null,
+        inc: body.include ?? null,
+      })}`
+    : null;
+
+  if (responseCacheKey) {
+    const cachedPayload = getCachedSearchPayload(responseCacheKey);
+    if (cachedPayload) {
+      res.json(cachedPayload);
+      return;
+    }
+  }
+
   const preferredMediaIds = await resolvePreferredMediaIds(effectiveSort, body.preferMedia);
 
   let smartSearchBusy = false;
@@ -109,6 +204,8 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     const clause = buildComprehensionFilterClause({
       knownIds: vocab.knownIds,
       ignoredIds: vocab.ignoredIds,
+      packedKnown: vocab.packedKnown,
+      packedIgnored: vocab.packedIgnored,
       level,
       mode,
     });
@@ -167,7 +264,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     return { ...seg, comprehension };
   });
 
-  res.json({
+  const payload = {
     ...dto,
     segments: annotatedSegments,
     smartSearch: {
@@ -177,7 +274,13 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
       access,
       ...(quotaInfo ? { quota: quotaInfo } : {}),
     },
-  });
+  };
+
+  if (responseCacheKey && !smartSearchBusy) {
+    setCachedSearchPayload(responseCacheKey, payload);
+  }
+
+  res.json(payload);
 }
 
 /** On-demand single-pass counts per class (`i+0..i+3`, capped at 1,000) for the Smart Search chip. */
@@ -202,13 +305,33 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
     resolveMediaFilterIds(clampSegmentStatus(rawFilters, req)),
   ]);
 
+  const cacheKey = `${user.id}:${vocab.revision}:${JSON.stringify({ q: body.query ?? null, f: filters })}`;
+  const cachedCounts = getCachedCounts(cacheKey);
+  if (cachedCounts) {
+    res.json({
+      counts: cachedCounts,
+      cappedAt: 1000,
+      revision: vocab.revision,
+    });
+    return;
+  }
+
   const slot = await smartSearchSemaphore.run(() =>
-    SegmentDocument.comprehensionCounts({ ...body, filters }, vocab.knownIds, vocab.ignoredIds),
+    SegmentDocument.comprehensionCounts(
+      { ...body, filters },
+      vocab.knownIds,
+      vocab.ignoredIds,
+      'strict',
+      vocab.packedKnown,
+      vocab.packedIgnored,
+    ),
   );
   if (slot.busy) {
     res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
     return;
   }
+
+  setCachedCounts(cacheKey, slot.value);
 
   res.json({
     counts: slot.value,

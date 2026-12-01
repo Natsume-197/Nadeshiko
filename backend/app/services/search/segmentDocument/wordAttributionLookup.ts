@@ -7,8 +7,8 @@ import {
   type WordAttributionLookup,
 } from './wordAttribution';
 
-/** JMdict updates weekly; 1 hour bounds how long a long-lived server keeps a previous snapshot for incremental indexing. */
-const TTL_MS = 60 * 60 * 1000;
+/** JMdict updates weekly; 24 hours with stale-while-revalidate avoids ever blocking a live search. */
+const TTL_MS = 24 * 60 * 60 * 1000;
 
 let cached: { lookup: WordAttributionLookup; loadedAt: number } | null = null;
 let pending: Promise<WordAttributionLookup> | null = null;
@@ -123,9 +123,14 @@ async function load(): Promise<WordAttributionLookup> {
   }
 }
 
-/** Shared JMdict attribution lookup for `SegmentIndexer`, loaded once and reused by concurrent callers. */
+/** Shared JMdict attribution lookup for `SegmentIndexer` and Smart Search, stale-while-revalidate once warm. */
 export function loadWordAttributionLookup(): Promise<WordAttributionLookup> {
-  if (cached && Date.now() - cached.loadedAt < TTL_MS) return Promise.resolve(cached.lookup);
+  if (cached) {
+    if (Date.now() - cached.loadedAt >= TTL_MS && !pending) {
+      pending = load();
+    }
+    return Promise.resolve(cached.lookup);
+  }
   pending ??= load();
   return pending;
 }

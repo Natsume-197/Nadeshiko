@@ -174,9 +174,20 @@ export function useVocabulary() {
     }
   }
 
+  const countsCache = useState<Record<string, { 0: number; 1: number; 2: number; 3: number }>>(
+    'vocabulary-class-counts-cache',
+    () => ({}),
+  );
+
   async function loadClassCounts(body: { query?: { search: string; matchMode?: string }; filters?: Record<string, unknown> }): Promise<void> {
     if (!user.isLoggedIn || !overview.value?.enabled) {
       classCounts.value = null;
+      return;
+    }
+    const cacheKey = `${overview.value.revision}:${JSON.stringify(body)}`;
+    const cached = countsCache.value[cacheKey];
+    if (cached) {
+      classCounts.value = cached;
       return;
     }
     classCountsLoading.value = true;
@@ -186,6 +197,15 @@ export function useVocabulary() {
         { method: 'POST', body },
       );
       classCounts.value = res.counts;
+      const keys = Object.keys(countsCache.value);
+      if (keys.length >= 40) {
+        const next = { ...countsCache.value };
+        delete next[keys[0]!];
+        next[cacheKey] = res.counts;
+        countsCache.value = next;
+      } else {
+        countsCache.value = { ...countsCache.value, [cacheKey]: res.counts };
+      }
     } catch {
       // Non-fatal: chip still works without counts.
     } finally {

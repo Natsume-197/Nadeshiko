@@ -1,3 +1,4 @@
+import { packWordIdSet } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { CachedUserVocabulary } from './types';
 
 const MAX_CACHED_PROFILES = 1_000;
@@ -33,6 +34,8 @@ class VocabularyProfileCache {
       ignoredIds,
       knownSet: new Set(knownIds),
       ignoredSet: new Set(ignoredIds),
+      packedKnown: packWordIdSet(knownIds),
+      packedIgnored: packWordIdSet(ignoredIds),
     };
     this.map.delete(k);
     this.map.set(k, entry);

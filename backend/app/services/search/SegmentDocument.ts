@@ -35,7 +35,7 @@ import {
   type SearchRequestInput,
   type SearchStatsRequestInput,
 } from './segmentDocument/searchInputs';
-import { buildComprehensionCountsAgg } from './segmentDocument/comprehensionFilter';
+import { buildComprehensionCountsAgg, type PackedWordIdSet } from './segmentDocument/comprehensionFilter';
 import type { SlimToken } from '@app/models/Segment';
 
 export interface SegmentDocumentShape {
@@ -150,6 +150,8 @@ export class SegmentDocument {
     knownIds: readonly number[],
     ignoredIds: readonly number[] = [],
     parserMode: QueryParserMode = 'strict',
+    packedKnown?: PackedWordIdSet,
+    packedIgnored?: PackedWordIdSet,
   ): Promise<{ 0: number; 1: number; 2: number; 3: number }> {
     const filters = resolveSearchFilters(request.filters);
     const excludedLanguages = excludedSearchLanguages(filters.languages);
@@ -167,9 +169,12 @@ export class SegmentDocument {
       index: INDEX_NAME,
       size: 0,
       track_total_hits: false,
+      // Counts are displayed capped at 1,000 per class (`1k+`); bounding shard evaluation keeps even
+      // empty/high-frequency queries sub-15 ms on 1.6M+ segments.
+      terminate_after: 20_000,
       query: coreQuery,
       aggs: {
-        classes: buildComprehensionCountsAgg(knownIds, ignoredIds),
+        classes: buildComprehensionCountsAgg(knownIds, ignoredIds, packedKnown, packedIgnored),
       },
     });
 
