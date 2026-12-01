@@ -13,7 +13,8 @@ vi.mock('~/utils/toast', () => ({ useToastSuccess: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
 
 const updateUserPreferences = vi.fn();
-const store = reactive({ preferences: {} as Record<string, unknown> });
+const saveThemePreference = vi.fn();
+const store = reactive({ preferences: {} as Record<string, unknown>, saveThemePreference });
 const preference = ref('dark');
 const customTheme = ref<unknown>(null);
 const setPreference = vi.fn((value: string) => {
@@ -64,9 +65,9 @@ describe('appearance', () => {
     await wrapper.get('[data-testid="theme-option-light"]').trigger('click');
 
     expect(setPreference).toHaveBeenCalledWith('light');
+    expect(saveThemePreference).toHaveBeenCalledWith('light');
     expect(pressed(wrapper, 'theme-option-light')).toBe('true');
     expect(pressed(wrapper, 'theme-option-dark')).toBe('false');
-    expect(updateUserPreferences).not.toHaveBeenCalled();
   });
 });
 
@@ -77,9 +78,10 @@ describe('patron themes', () => {
     await wrapper.get('[data-testid="custom-theme-preset-midnight"]').trigger('click');
     await flushPromises();
 
-    const sent = updateUserPreferences.mock.calls[0]?.[0].customTheme;
-    expect(sent).toMatchObject({ preset: 'midnight', base: 'dark' });
-    expect(setCustomTheme).toHaveBeenCalledWith(sent);
+    const sent = updateUserPreferences.mock.calls[0]?.[0];
+    expect(sent.theme).toBe('custom');
+    expect(sent.customTheme).toMatchObject({ preset: 'midnight', base: 'dark' });
+    expect(setCustomTheme).toHaveBeenCalledWith(sent.customTheme);
     expect(pressed(wrapper, 'custom-theme-preset-midnight')).toBe('true');
   });
 
@@ -97,13 +99,14 @@ describe('patron themes', () => {
     expect(handleApiError).not.toHaveBeenCalled();
   });
 
-  test('your own saved theme gets its own tile, which applies without a round trip', async () => {
+  test('your own saved theme gets its own tile, which applies and persists the active theme choice', async () => {
     store.preferences = { customTheme: OWN };
     const wrapper = mountIt();
 
     await wrapper.get('[data-testid="custom-theme-own"]').trigger('click');
 
     expect(setCustomTheme).toHaveBeenCalledWith(OWN);
+    expect(saveThemePreference).toHaveBeenCalledWith('custom');
     expect(updateUserPreferences).not.toHaveBeenCalled();
   });
 
@@ -128,12 +131,13 @@ describe('patron themes', () => {
 
   test('removing it clears the saved theme', async () => {
     store.preferences = { customTheme: OWN };
+    preference.value = 'custom';
     const wrapper = mountIt();
 
     await wrapper.get('[data-testid="custom-theme-remove"]').trigger('click');
     await flushPromises();
 
-    expect(updateUserPreferences).toHaveBeenCalledWith({ customTheme: null });
+    expect(updateUserPreferences).toHaveBeenCalledWith({ customTheme: null, theme: 'dark' });
     expect(clearCustomTheme).toHaveBeenCalled();
   });
 });

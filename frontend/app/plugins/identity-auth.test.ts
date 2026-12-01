@@ -15,6 +15,7 @@ const store = reactive({
   getBasicInfo: vi.fn(),
   applySession: vi.fn(),
   resetAuthState: vi.fn(),
+  syncThemePreference: vi.fn(),
   preferences: {} as Record<string, unknown>,
 });
 const reconcileAnalyticsIdentity = vi.fn();

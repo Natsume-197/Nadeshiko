@@ -266,6 +266,32 @@ describe('anime tracker connection endpoints', () => {
     const votedRes = await request(app).get('/v1/user/connections/tracker');
     expect(votedRes.body.missingAnime[0].request).toMatchObject({ voted: true });
 
+    // A request filed with a MAL link also matches the AniList missing row via AniList <-> MAL id mapping.
+    await ContentRequestVote.delete({ requestId: existingRequest.id });
+    await ContentRequest.delete({ id: existingRequest.id });
+    const malRequestForAnilist = await ContentRequest.create({
+      category: CategoryType.ANIME,
+      status: ContentRequestStatus.OPEN,
+      title: 'Unindexed Anime',
+      sourceUrl: 'https://myanimelist.net/anime/61211',
+      externalSource: ExternalSourceType.MAL,
+      externalId: '61211',
+      requesterUserId: fixtures.users.kevin.id,
+      voteCount: 3,
+    }).save();
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ data: { Page: { media: [{ id: 999999, idMal: 61211 }] } } }), { status: 200 }),
+    );
+    const crossRes = await request(app).get('/v1/user/connections/tracker');
+    expect(crossRes.status).toBe(200);
+    expect(crossRes.body.missingAnime[0].request).toEqual({
+      publicId: malRequestForAnilist.publicId,
+      status: ContentRequestStatus.OPEN,
+      voteCount: 3,
+      voted: false,
+    });
+    await ContentRequest.delete({ id: malRequestForAnilist.id });
+
     // Free account cannot enable patron toggles.
     const forbiddenRes = await request(app)
       .patch('/v1/user/connections/tracker/settings')

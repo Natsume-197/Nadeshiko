@@ -179,6 +179,40 @@ describe('filing a request', () => {
     expect(again.body.request.voteCount).toBe(2);
   });
 
+  it('votes on an existing MAL request when a second reader submits the matching AniList URL', async () => {
+    mockFetch({
+      'graphql.anilist.co': {
+        data: {
+          Media: {
+            id: 195515,
+            idMal: 61211,
+            title: { english: 'The Apothecary Diaries Season 3', romaji: 'Kusuriya no Hitorigoto 3rd Season' },
+            coverImage: { extraLarge: 'https://s4.anilist.co/file/anilistcdn/media/anime/cover/x.jpg' },
+            siteUrl: 'https://anilist.co/anime/195515',
+          },
+        },
+      },
+    });
+    const first = await request(app)
+      .post('/v1/requests')
+      .send({ sourceUrl: 'https://myanimelist.net/anime/61211/Kusuriya_no_Hitorigoto_3rd_Season' });
+    expect(first.status).toBe(201);
+
+    app.locals.testUser = await makeUser('second-anilist');
+    const preview = await request(app)
+      .post('/v1/requests/preview')
+      .send({ sourceUrl: 'https://anilist.co/anime/195515' });
+    expect(preview.status).toBe(200);
+    expect(preview.body.activeRequestId).toBe(first.body.request.id);
+
+    const second = await request(app).post('/v1/requests').send({ sourceUrl: 'https://anilist.co/anime/195515' });
+    expect(second.status).toBe(200);
+    expect(second.body.outcome).toBe('voted');
+    expect(second.body.request.id).toBe(first.body.request.id);
+    expect(second.body.request.voteCount).toBe(2);
+    expect(await ContentRequest.count()).toBe(1);
+  });
+
   it('files a request for a title already on Nadeshiko as an UPDATE for it, saying what is missing', async () => {
     mockFetch(ANILIST);
     const published = await publishedTitle(12);

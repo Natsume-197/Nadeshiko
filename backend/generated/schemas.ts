@@ -1294,6 +1294,7 @@ export const s_UserPreferences = z.object({
   siteNotifications: z
     .object({ words: PermissiveBoolean.optional(), requests: PermissiveBoolean.optional() })
     .optional(),
+  theme: z.enum(['dark', 'light', 'system', 'custom']).optional(),
   customTheme: z
     .object({
       preset: z.enum(['sepia', 'indigo', 'midnight', 'matcha', 'ocean', 'sunset', 'lavender', 'custom']).optional(),

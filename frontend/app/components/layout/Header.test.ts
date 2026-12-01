@@ -7,6 +7,7 @@ import { nextTick, reactive, ref } from 'vue';
 const isLoggedIn = ref(false);
 const isAdmin = ref(false);
 const logout = vi.fn();
+const saveThemePreference = vi.fn();
 const openFeedback = vi.fn();
 const showLoginModal = vi.fn();
 const navigateTo = vi.fn();
@@ -39,6 +40,7 @@ vi.stubGlobal('userStore', () => ({
     return isAdmin.value;
   },
   logout,
+  saveThemePreference,
   user: { id: 'u1', name: 'Reader' },
   userName: 'Reader',
 }));
@@ -115,6 +117,7 @@ describe('what a signed-OUT reader is offered', () => {
     await get(wrapper, 'nav-theme-toggle').trigger('click');
 
     expect(setThemePreference).toHaveBeenCalledWith('light');
+    expect(saveThemePreference).toHaveBeenCalledWith('light');
   });
 
   test('and none of the account pages, which would be dead ends', async () => {

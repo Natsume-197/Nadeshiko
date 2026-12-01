@@ -389,22 +389,59 @@ export const userStore = defineStore('user', {
     },
 
     /**
-     * The server is the judge of a custom theme: it returns one only while the reader may have it (an active patron,
-     * or an admin). Follow it, so a lapsed membership falls back to the default theme and a theme saved on another
-     * device shows up here. Only called after preferences really loaded, never on a failed fetch.
+     * Sync the reader's theme from account preferences into the local cookie/state so a choice saved in another
+     * browser follows the account on login and reload. The server is also the judge of a custom theme: it returns
+     * one only while the reader may have it (an active patron, or an admin), so a lapsed membership falls back to
+     * the default theme. Only called after preferences really loaded, never on a failed fetch.
      */
-    syncCustomTheme(): void {
+    syncThemePreference(): void {
       try {
         const theme = useThemePreference();
-        const saved = this.preferences.customTheme;
-        if (isCustomTheme(saved)) {
-          if (theme.preference.value === 'custom') theme.setCustomTheme(saved);
+        const savedTheme = this.preferences.theme;
+        const savedCustom = this.preferences.customTheme;
+
+        if (savedTheme === 'custom') {
+          if (isCustomTheme(savedCustom)) {
+            theme.setCustomTheme(savedCustom);
+          } else {
+            theme.clearCustomTheme();
+          }
+          return;
+        }
+
+        if (savedTheme === 'dark' || savedTheme === 'light' || savedTheme === 'system') {
+          theme.setPreference(savedTheme);
+          if (!isCustomTheme(savedCustom) && theme.customTheme.value) {
+            theme.clearCustomTheme();
+          }
+          return;
+        }
+
+        // Existing accounts that have not saved `theme` yet keep their local cookie choice, except custom themes
+        // which still follow server entitlement.
+        if (isCustomTheme(savedCustom)) {
+          if (theme.preference.value === 'custom') theme.setCustomTheme(savedCustom);
         } else if (theme.preference.value === 'custom') {
           theme.clearCustomTheme();
         }
       } catch (error) {
         // A theme must never break signing in.
         handleApiError('auth:custom-theme-sync-failed', error, { toastKey: false });
+      }
+    },
+
+    /**
+     * Persist the chosen theme on the account when signed in, so other browsers pick it up on login or reload.
+     * The local cookie is already updated by the caller, so a network failure degrades to local-only without
+     * reverting the UI.
+     */
+    async saveThemePreference(next: 'dark' | 'light' | 'system' | 'custom'): Promise<void> {
+      if (!this.isLoggedIn || this.preferences.theme === next) return;
+      this.preferences = { ...this.preferences, theme: next };
+      try {
+        await useNadeshikoSdk().updateUserPreferences({ theme: next });
+      } catch (error) {
+        handleApiError('account:theme-save-failed', error, { toastKey: false });
       }
     },
 
@@ -427,7 +464,7 @@ export const userStore = defineStore('user', {
             loaded = false;
             return {} as UserPreferences;
           });
-        if (loaded) this.syncCustomTheme();
+        if (loaded) this.syncThemePreference();
       } catch (error: any) {
         // Only a 401 means the session is really gone. Backend 5xx, a network
         // blip or a rate limit must not silently log out a valid session.
