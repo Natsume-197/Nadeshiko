@@ -3,6 +3,7 @@ import { mdiGrid, mdiFormatListBulletedSquare, mdiArrowRight, mdiPencilOutline, 
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
 import { userStore } from '@/stores/auth';
+import { useVocabulary } from '~/composables/useVocabulary';
 import { handleApiError } from '~/utils/apiError';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { reportError } from '~/utils/reportError';
@@ -301,6 +302,30 @@ const onSentinelVisible = () => {
 watch([searchQuery, filterCategory], () => {
   scrollToTop();
 });
+
+const {
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+  mediaComprehension,
+  loadOverview: loadVocabOverview,
+  loadMediaComprehension,
+} = useVocabulary();
+
+onMounted(async () => {
+  await loadVocabOverview();
+  if (vocabEnabled.value && vocabHasProfile.value && filteredMedia.value.length > 0) {
+    void loadMediaComprehension(filteredMedia.value.map((m) => m.publicId));
+  }
+});
+
+watch(
+  () => [filteredMedia.value.map((m) => m.publicId).join(','), vocabEnabled.value, vocabHasProfile.value] as const,
+  ([, enabled, hasProf]) => {
+    if (import.meta.client && enabled && hasProf && filteredMedia.value.length > 0) {
+      void loadMediaComprehension(filteredMedia.value.map((m) => m.publicId));
+    }
+  },
+);
 </script>
 
 <template>
@@ -449,6 +474,32 @@ watch([searchQuery, filterCategory], () => {
             <h3 class="text-sm text-center font-medium dark:text-gray-300">
               <MediaCountLabel :media="mediaInfo" />
             </h3>
+            <div
+              v-if="mediaComprehension[mediaInfo.publicId]?.totalRated"
+              class="mt-1 flex flex-col items-center gap-1 w-full max-w-[140px]"
+            >
+              <p class="text-xs text-ink-muted tabular-nums">
+                <span
+                  class="font-medium"
+                  :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
+                >
+                  {{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%
+                </span>
+                <template v-if="mediaComprehension[mediaInfo.publicId]!.i1Count > 0">
+                  <span> · </span>
+                  <span class="text-sky-400">
+                    {{ mediaComprehension[mediaInfo.publicId]!.i1Count.toLocaleString() }} i+1
+                  </span>
+                </template>
+              </p>
+              <div class="h-1 w-full overflow-hidden rounded-full bg-white/10">
+                <div
+                  class="h-full rounded-full transition-all"
+                  :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'bg-emerald-400/80' : 'bg-sky-400/70'"
+                  :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.knownWordPct}%` }"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -527,6 +578,23 @@ watch([searchQuery, filterCategory], () => {
                   class="text-sm font-semibold text-gray-500 dark:text-gray-300"
                 >
                   <MediaCountLabel :media="mediaInfo" label-first />
+                </p>
+                <p
+                  v-if="mediaComprehension[mediaInfo.publicId]?.totalRated"
+                  class="text-sm font-medium text-ink-muted tabular-nums"
+                >
+                  <span
+                    :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
+                  >
+                    {{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%
+                    {{ $t('vocabulary.counts.known').toLowerCase() }}
+                  </span>
+                  <template v-if="mediaComprehension[mediaInfo.publicId]!.i1Count > 0">
+                    <span> · </span>
+                    <span class="text-sky-400">
+                      {{ mediaComprehension[mediaInfo.publicId]!.i1Count.toLocaleString() }} i+1
+                    </span>
+                  </template>
                 </p>
               </div>
 

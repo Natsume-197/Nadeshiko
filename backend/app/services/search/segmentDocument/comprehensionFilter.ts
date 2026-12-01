@@ -299,6 +299,118 @@ export function buildComprehensionCountsAgg(
   };
 }
 
+/**
+ * Single-pass `scripted_metric` sub-aggregation for per-title comprehension stats.
+ * Accumulates `[i0Count, i1Count, totalRated, knownWordOccurrences, totalWordOccurrences]` per media bucket
+ * using the same O(1) packed bitset lookup.
+ */
+const MEDIA_COMP_INIT_SCRIPT = `state.acc = new long[] {0L, 0L, 0L, 0L, 0L};`;
+
+const MEDIA_COMP_MAP_SCRIPT = `
+  int len = doc['wordIds'].size();
+  if (len == 0) return;
+  String kBits = params.kBits;
+  int kBitsLen = kBits.length();
+  int kMin = params.kMin;
+  int kMax = params.kMax;
+  List kOv = params.kOv;
+  int kOvSize = kOv.size();
+  String iBits = params.iBits;
+  int iBitsLen = iBits.length();
+  int iMin = params.iMin;
+  int iMax = params.iMax;
+  List iOv = params.iOv;
+  int iOvSize = iOv.size();
+  int unknown = 0;
+  int rated = 0;
+  int knownHits = 0;
+  for (int i = 0; i < len; i++) {
+    int id = (int) doc['wordIds'][i];
+    if (iBitsLen > 0 && id >= iMin && id <= iMax) {
+      int off = id - iMin;
+      int idx = off / 15;
+      if ((((int) iBits.charAt(idx) - 256) & (1 << (off - idx * 15))) != 0) continue;
+    } else if (iOvSize > 0) {
+      int ilo = 0;
+      int ihi = iOvSize - 1;
+      boolean isIgn = false;
+      while (ilo <= ihi) {
+        int imid = (ilo + ihi) >>> 1;
+        int iv = (int) iOv.get(imid);
+        if (iv == id) { isIgn = true; break; }
+        if (iv < id) ilo = imid + 1;
+        else ihi = imid - 1;
+      }
+      if (isIgn) continue;
+    }
+    rated++;
+    boolean found = false;
+    if (kBitsLen > 0 && id >= kMin && id <= kMax) {
+      int off = id - kMin;
+      int idx = off / 15;
+      found = (((int) kBits.charAt(idx) - 256) & (1 << (off - idx * 15))) != 0;
+    } else if (kOvSize > 0) {
+      int lo = 0;
+      int hi = kOvSize - 1;
+      while (lo <= hi) {
+        int mid = (lo + hi) >>> 1;
+        int v = (int) kOv.get(mid);
+        if (v == id) { found = true; break; }
+        if (v < id) lo = mid + 1;
+        else hi = mid - 1;
+      }
+    }
+    if (found) knownHits++;
+    else unknown++;
+  }
+  if (rated == 0) return;
+  long[] a = state.acc;
+  if (unknown == 0) a[0] += 1L;
+  else if (unknown == 1) a[1] += 1L;
+  a[2] += 1L;
+  a[3] += (long) knownHits;
+  a[4] += (long) rated;
+`;
+
+const MEDIA_COMP_COMBINE_SCRIPT = `return state.acc;`;
+
+const MEDIA_COMP_REDUCE_SCRIPT = `
+  long[] total = new long[] {0L, 0L, 0L, 0L, 0L};
+  for (s in states) {
+    if (s == null) continue;
+    for (int i = 0; i < 5; i++) total[i] += ((Number) s[i]).longValue();
+  }
+  return total;
+`;
+
+export function buildMediaComprehensionAgg(
+  knownIds: readonly number[],
+  ignoredIds: readonly number[] = [],
+  packedKnown?: PackedWordIdSet,
+  packedIgnored?: PackedWordIdSet,
+): estypes.AggregationsAggregationContainer {
+  const known = packedKnown ?? packWordIdSet(knownIds);
+  const ignored = packedIgnored ?? packWordIdSet(ignoredIds);
+  return {
+    scripted_metric: {
+      init_script: { source: MEDIA_COMP_INIT_SCRIPT },
+      map_script: { source: MEDIA_COMP_MAP_SCRIPT },
+      combine_script: { source: MEDIA_COMP_COMBINE_SCRIPT },
+      reduce_script: { source: MEDIA_COMP_REDUCE_SCRIPT },
+      params: {
+        kBits: known.bits,
+        kMin: known.minId,
+        kMax: known.maxId,
+        kOv: known.overflow,
+        iBits: ignored.bits,
+        iMin: ignored.minId,
+        iMax: ignored.maxId,
+        iOv: ignored.overflow,
+      },
+    },
+  };
+}
+
 /** Kill switch: defaults to disabled until `SMART_SEARCH_ENABLED=true` is set in env. */
 export function isSmartSearchEnabled(): boolean {
   return process.env.SMART_SEARCH_ENABLED === 'true';

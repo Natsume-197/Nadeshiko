@@ -85,7 +85,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
         [userId],
       ) as Promise<Array<{ reason: string; count: number }>>,
       AppDataSource.query(
-        `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at
+        `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
         [userId],
       ),
@@ -383,7 +383,7 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
   if (configBody) {
     await AppDataSource.query(
       `INSERT INTO "AnkiSyncConfig" (user_id, decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, now(), now(), now())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, now(), CASE WHEN $8 THEN now() ELSE NULL END, now())
        ON CONFLICT (user_id) DO UPDATE SET
          decks_query = EXCLUDED.decks_query,
          note_type = EXCLUDED.note_type,
@@ -392,7 +392,7 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
          mature_interval_days = EXCLUDED.mature_interval_days,
          include_suspended = EXCLUDED.include_suspended,
          last_refresh_at = now(),
-         last_full_read_at = now(),
+         last_full_read_at = CASE WHEN $8 THEN now() ELSE "AnkiSyncConfig".last_full_read_at END,
          updated_at = now()`,
       [
         userId,
@@ -402,6 +402,7 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
         configBody.readingField ?? null,
         configBody.matureIntervalDays ?? 21,
         configBody.includeSuspended ?? false,
+        replace,
       ],
     );
   }

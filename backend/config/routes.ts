@@ -163,7 +163,11 @@ import {
   upsertManualMark,
   upsertVocabularyAlias,
 } from '@app/controllers/vocabularyController';
-import { getComprehensionCounts, searchWithComprehension } from '@app/controllers/smartSearchController';
+import {
+  getComprehensionCounts,
+  getMediaComprehension,
+  searchWithComprehension,
+} from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
 import {
   boostContentRequest,
@@ -577,6 +581,7 @@ router.delete('/v1/user/vocabulary', noCache, setRouteTemplate('/v1/user/vocabul
 router.post('/v1/user/vocabulary/trial', noCache, setRouteTemplate('/v1/user/vocabulary/trial'), requireSessionAuth, activateSmartSearchTrial);
 router.post('/v1/search/comprehension', noCache, setRouteTemplate('/v1/search/comprehension'), requireSessionAuth, searchInFlightLimit, searchWithComprehension);
 router.post('/v1/search/comprehension/counts', noCache, setRouteTemplate('/v1/search/comprehension/counts'), requireSessionAuth, searchInFlightLimit, getComprehensionCounts);
+router.post('/v1/search/comprehension/media', noCache, setRouteTemplate('/v1/search/comprehension/media'), requireSessionAuth, searchInFlightLimit, getMediaComprehension);
 
 export function mountRoutes(app: Application): Application {
   app.get('/up', noCache, healthCheck);

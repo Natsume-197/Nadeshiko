@@ -26,6 +26,7 @@ export interface VocabularyOverview {
     mature_interval_days: number;
     include_suspended: boolean;
     last_refresh_at: string | null;
+    last_full_read_at: string | null;
   } | null;
   unmatchedByReason: Record<string, number>;
   access: {
@@ -59,6 +60,19 @@ export interface UnmatchedItem {
   reason: string;
   candidates: number[] | null;
   createdAt: string;
+}
+
+export interface MediaComprehensionStats {
+  mediaPublicId: string;
+  /** Percentage (0..100) of unique countable words in this title that the reader knows. */
+  knownWordPct: number;
+  /** Percentage (0..100) of rated sentences in this title that are i+0 (100% known). */
+  knownSentencePct: number;
+  /** Percentage (0..100) of rated sentences in this title that are i+1. */
+  i1SentencePct: number;
+  i0Count: number;
+  i1Count: number;
+  totalRated: number;
 }
 
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
@@ -102,6 +116,10 @@ export function useVocabulary() {
       ),
   );
 
+  const autoRefreshAttempted = useState<boolean>('vocab-anki-auto-refresh-tried', () => false);
+  const mediaComprehension = useState<Record<string, MediaComprehensionStats>>('vocab-media-comprehension', () => ({}));
+  const mediaComprehensionRev = useState<number>('vocab-media-comprehension-rev', () => -1);
+
   async function loadOverview(force = false): Promise<VocabularyOverview | null> {
     if (!user.isLoggedIn) {
       overview.value = null;
@@ -114,6 +132,10 @@ export function useVocabulary() {
     try {
       const data = await $fetch<VocabularyOverview>('/v1/user/vocabulary');
       overview.value = data;
+      if (import.meta.client && !autoRefreshAttempted.value && data.enabled && data.ankiConfig) {
+        autoRefreshAttempted.value = true;
+        void maybeAutoRefreshAnki(data);
+      }
       return data;
     } catch (error) {
       handleApiError('vocabulary.loadOverview', error, { toastKey: false });
@@ -251,9 +273,15 @@ export function useVocabulary() {
     wordField: string;
     readingField?: string;
     matureIntervalDays: number;
+    silent?: boolean;
+    incremental?: boolean;
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
-    working.value = true;
-    ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
+    const silent = Boolean(params.silent);
+    const incremental = Boolean(params.incremental);
+    if (!silent) {
+      working.value = true;
+      ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
+    }
 
     const invoke = async <T>(action: string, p: Record<string, unknown> = {}): Promise<T> => {
       const resp = await fetch(params.serverAddress, {
@@ -267,12 +295,13 @@ export function useVocabulary() {
     };
 
     try {
-      const query = params.decksQuery.trim() || 'deck:*';
+      const baseQuery = params.decksQuery.trim() || 'deck:*';
+      const query = incremental ? `(${baseQuery}) (rated:2 OR edited:2 OR added:2)` : baseQuery;
       const cardIds = await invoke<number[]>('findCards', { query });
       if (cardIds.length === 0) {
         return { matched: 0, ambiguous: 0, unmatched: 0 };
       }
-      ankiProgress.value = { phase: 'reading', done: 0, total: cardIds.length };
+      if (!silent) ankiProgress.value = { phase: 'reading', done: 0, total: cardIds.length };
 
       const noteById = new Map<
         number,
@@ -340,7 +369,9 @@ export function useVocabulary() {
             noteById.set(c.note, { noteId: c.note, rawWord, rawReading, intervalDays, reps, suspended });
           }
         }
-        ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
+        if (!silent) {
+          ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
+        }
       }
 
       const allItems = [...noteById.values()];
@@ -355,7 +386,7 @@ export function useVocabulary() {
       let totalUnmatched = 0;
 
       for (let offset = 0; offset < allItems.length; offset += UPLOAD_CHUNK) {
-        ankiProgress.value = { phase: 'processing', done: offset, total: allItems.length };
+        if (!silent) ankiProgress.value = { phase: 'processing', done: offset, total: allItems.length };
         const chunk = allItems.slice(offset, offset + UPLOAD_CHUNK);
         const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
           '/v1/user/vocabulary/import/anki',
@@ -369,7 +400,7 @@ export function useVocabulary() {
                 readingField: params.readingField || undefined,
                 matureIntervalDays: params.matureIntervalDays,
               },
-              replace: offset === 0,
+              replace: !incremental && offset === 0,
             },
           },
         );
@@ -378,19 +409,97 @@ export function useVocabulary() {
         totalUnmatched += res.unmatched;
       }
 
-      captureVocabEvent('vocabulary_import_completed', {
-        source: 'anki',
-        matched: totalMatched,
-        unmatched: totalUnmatched + totalAmbiguous,
-      });
-      await Promise.all([loadOverview(true), loadUnmatched()]);
+      if (!silent) {
+        captureVocabEvent('vocabulary_import_completed', {
+          source: 'anki',
+          matched: totalMatched,
+          unmatched: totalUnmatched + totalAmbiguous,
+        });
+      }
+      await (silent ? loadOverview(true) : Promise.all([loadOverview(true), loadUnmatched()]));
       return { matched: totalMatched, ambiguous: totalAmbiguous, unmatched: totalUnmatched };
     } catch (error) {
-      handleApiError('vocabulary.importAnki', error);
+      if (!silent) handleApiError('vocabulary.importAnki', error);
       return null;
     } finally {
-      working.value = false;
-      ankiProgress.value = null;
+      if (!silent) {
+        working.value = false;
+        ankiProgress.value = null;
+      }
+    }
+  }
+
+  /**
+   * Silent background Anki refresh at most once per 24h, strictly for readers who already configured AnkiConnect.
+   * Uses incremental `rated:2 OR edited:2 OR added:2` daily and a full read once per week to catch deleted notes.
+   */
+  async function maybeAutoRefreshAnki(data: VocabularyOverview): Promise<void> {
+    const cfg = data.ankiConfig;
+    if (!cfg || !cfg.decks_query) return;
+
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const WEEK_MS = 7 * DAY_MS;
+    const BACKOFF_MS = 6 * 60 * 60 * 1000;
+    const now = Date.now();
+
+    if (cfg.last_refresh_at && now - Date.parse(cfg.last_refresh_at) < DAY_MS) return;
+
+    const ATTEMPT_KEY = 'nadeshiko:anki-auto-refresh-attempt';
+    try {
+      const lastAttempt = Number(localStorage.getItem(ATTEMPT_KEY) ?? 0);
+      if (lastAttempt && now - lastAttempt < BACKOFF_MS) return;
+      localStorage.setItem(ATTEMPT_KEY, String(now));
+    } catch {
+      // Ignore storage errors in private mode.
+    }
+
+    const serverAddress = 'http://127.0.0.1:8765';
+    try {
+      const ping = await fetch(serverAddress, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'version', version: 6 }),
+        signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(1500) : undefined,
+      });
+      if (!ping.ok) return;
+    } catch {
+      return;
+    }
+
+    const needsFullRead = !cfg.last_full_read_at || now - Date.parse(cfg.last_full_read_at) >= WEEK_MS;
+    await importFromAnkiConnect({
+      serverAddress,
+      decksQuery: cfg.decks_query,
+      wordField: cfg.word_field ?? 'Expression',
+      readingField: cfg.reading_field ?? undefined,
+      matureIntervalDays: cfg.mature_interval_days ?? 21,
+      silent: true,
+      incremental: !needsFullRead,
+    });
+  }
+
+  async function loadMediaComprehension(mediaPublicIds: readonly string[]): Promise<void> {
+    if (!user.isLoggedIn || !overview.value?.enabled || !hasProfile.value) return;
+    const rev = overview.value.revision;
+    if (mediaComprehensionRev.value !== rev) {
+      mediaComprehension.value = {};
+      mediaComprehensionRev.value = rev;
+    }
+    const missing = [...new Set(mediaPublicIds)].filter((id) => id && !mediaComprehension.value[id]);
+    if (missing.length === 0) return;
+
+    // Fetch in batches of 60 so large catalog pages stay snappy.
+    for (let i = 0; i < missing.length; i += 60) {
+      const batch = missing.slice(i, i + 60);
+      try {
+        const res = await $fetch<{ media: Record<string, MediaComprehensionStats> }>('/v1/search/comprehension/media', {
+          method: 'POST',
+          body: { mediaPublicIds: batch },
+        });
+        mediaComprehension.value = { ...mediaComprehension.value, ...res.media };
+      } catch {
+        // Non-fatal: catalog renders cleanly without comprehension badges.
+      }
     }
   }
 
@@ -456,10 +565,12 @@ export function useVocabulary() {
     paywallPrompt,
     isEnabled,
     hasProfile,
+    mediaComprehension,
     loadOverview,
     loadWordSets,
     loadUnmatched,
     loadClassCounts,
+    loadMediaComprehension,
     setBootstrapRank,
     markWord,
     subscribeWordSet,

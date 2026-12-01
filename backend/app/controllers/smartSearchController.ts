@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
-import { Tier } from '@app/models';
+import { Media, Tier } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
   buildComprehensionFilterClause,
@@ -338,4 +338,115 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
     cappedAt: 1000,
     revision: vocab.revision,
   });
+}
+
+interface MediaCompEntry {
+  mediaPublicId: string;
+  knownWordPct: number;
+  knownSentencePct: number;
+  i1SentencePct: number;
+  i0Count: number;
+  i1Count: number;
+  totalRated: number;
+}
+
+/** Per-user, per-title comprehension LRU cache (invalidated automatically when `vocabularyRevision` bumps). */
+const MEDIA_COMP_CACHE_MAX = 2_000;
+const MEDIA_COMP_CACHE_TTL_MS = 10 * 60 * 1000;
+const mediaCompCache = new Map<string, { value: MediaCompEntry; expiresAt: number }>();
+
+function getCachedMediaComp(key: string): MediaCompEntry | null {
+  const hit = mediaCompCache.get(key);
+  if (!hit) return null;
+  if (hit.expiresAt <= Date.now()) {
+    mediaCompCache.delete(key);
+    return null;
+  }
+  mediaCompCache.delete(key);
+  mediaCompCache.set(key, hit);
+  return hit.value;
+}
+
+function setCachedMediaComp(key: string, value: MediaCompEntry): void {
+  mediaCompCache.delete(key);
+  mediaCompCache.set(key, { value, expiresAt: Date.now() + MEDIA_COMP_CACHE_TTL_MS });
+  if (mediaCompCache.size > MEDIA_COMP_CACHE_MAX) {
+    const oldest = mediaCompCache.keys().next().value;
+    if (oldest !== undefined) mediaCompCache.delete(oldest);
+  }
+}
+
+/**
+ * Per-title comprehension stats (`% known words`, `% i+0`, `% i+1`, `i+1` count) for `/media` and title headers.
+ * Accepts up to 60 `mediaPublicIds` per call; serves cached titles in 0 ms and computes only uncached ones in one ES pass.
+ */
+export async function getMediaComprehension(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
+    return;
+  }
+  if (!isSmartSearchEnabled()) {
+    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
+    return;
+  }
+
+  const rawIds = Array.isArray(req.body?.mediaPublicIds) ? (req.body.mediaPublicIds as unknown[]) : [];
+  const publicIds = [...new Set(rawIds.filter((x): x is string => typeof x === 'string' && x.length > 0))].slice(0, 60);
+  if (publicIds.length === 0) {
+    res.json({ media: {}, revision: user.vocabularyRevision ?? 0 });
+    return;
+  }
+
+  const vocab = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
+  const result: Record<string, MediaCompEntry> = {};
+  const missingPublicIds: string[] = [];
+
+  for (const pid of publicIds) {
+    const cached = getCachedMediaComp(`${user.id}:${vocab.revision}:${pid}`);
+    if (cached) result[pid] = cached;
+    else missingPublicIds.push(pid);
+  }
+
+  if (missingPublicIds.length > 0) {
+    const mediaRows = await Media.createQueryBuilder('m')
+      .select(['m.id', 'm.publicId'])
+      .where('m.publicId IN (:...pids)', { pids: missingPublicIds })
+      .getMany();
+
+    const idToPublic = new Map<number, string>();
+    for (const m of mediaRows) idToPublic.set(m.id, m.publicId);
+
+    if (idToPublic.size > 0) {
+      const slot = await smartSearchSemaphore.run(() =>
+        SegmentDocument.mediaComprehensionStats(
+          [...idToPublic.keys()],
+          vocab.knownIds,
+          vocab.ignoredIds,
+          vocab.packedKnown,
+          vocab.packedIgnored,
+        ),
+      );
+      if (slot.busy) {
+        res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
+        return;
+      }
+
+      for (const [mid, pid] of idToPublic.entries()) {
+        const stats = slot.value.get(mid) ?? {
+          knownWordPct: 0,
+          knownSentencePct: 0,
+          i1SentencePct: 0,
+          i0Count: 0,
+          i1Count: 0,
+          totalRated: 0,
+        };
+        const entry: MediaCompEntry = { mediaPublicId: pid, ...stats };
+        result[pid] = entry;
+        setCachedMediaComp(`${user.id}:${vocab.revision}:${pid}`, entry);
+      }
+    }
+  }
+
+  res.json({ media: result, revision: vocab.revision });
 }
