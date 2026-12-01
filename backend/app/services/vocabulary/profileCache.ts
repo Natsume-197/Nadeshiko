@@ -26,6 +26,14 @@ class VocabularyProfileCache {
   }
 
   set(userId: number, revision: number, knownIds: readonly number[], ignoredIds: readonly number[]): CachedUserVocabulary {
+    // Evict any older cached revisions for this user so a stale auth-cache revision can never serve old words.
+    const prefix = `${userId}:`;
+    for (const existingKey of this.map.keys()) {
+      if (existingKey.startsWith(prefix)) {
+        this.map.delete(existingKey);
+      }
+    }
+
     const k = this.key(userId, revision);
     const entry: CachedUserVocabulary = {
       userId,
@@ -37,13 +45,21 @@ class VocabularyProfileCache {
       packedKnown: packWordIdSet(knownIds),
       packedIgnored: packWordIdSet(ignoredIds),
     };
-    this.map.delete(k);
     this.map.set(k, entry);
     if (this.map.size > MAX_CACHED_PROFILES) {
       const oldest = this.map.keys().next().value;
       if (oldest !== undefined) this.map.delete(oldest);
     }
     return entry;
+  }
+
+  evictUser(userId: number): void {
+    const prefix = `${userId}:`;
+    for (const existingKey of this.map.keys()) {
+      if (existingKey.startsWith(prefix)) {
+        this.map.delete(existingKey);
+      }
+    }
   }
 
   clear(): void {

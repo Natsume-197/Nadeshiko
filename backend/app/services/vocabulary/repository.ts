@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { mergeVocabularyProfile } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
@@ -148,6 +149,7 @@ export async function recomputeUserVocabulary(
     );
 
     vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds);
+    invalidateUserCache(userId);
     return { ...merged, revision: nextRevision };
   }
 

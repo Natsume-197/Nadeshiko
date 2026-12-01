@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
+import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { isSmartSearchEnabled } from '@app/services/search/segmentDocument/comprehensionFilter';
 import {
@@ -589,5 +590,6 @@ export async function activateSmartSearchTrial(req: Request, res: Response): Pro
     return;
   }
 
+  invalidateUserCache(userId);
   res.json({ trialActive: true, trialEndsAt: endsAt.toISOString() });
 }
