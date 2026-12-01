@@ -282,7 +282,7 @@ watch(
           data-testid="notifications-refresh"
           :disabled="mounted && isLoading"
           :aria-label="t('adminDashboard.nav.refresh')"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="loadData"
         >
           <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isLoading }" />
@@ -328,7 +328,7 @@ watch(
                     type="number"
                     min="1"
                     :placeholder="t('common.example', { value: 42 })"
-                    class="nd-input !h-8 max-w-[12rem] !text-[13px]"
+                    class="nd-input !h-8 max-w-[12rem] !text-sm"
                   />
                 </div>
               </div>
@@ -342,13 +342,13 @@ watch(
                     type="text"
                     maxlength="160"
                     :placeholder="t('adminNotifications.send.placeholders.title')"
-                    class="nd-input !h-8 !text-[13px]"
+                    class="nd-input !h-8 !text-sm"
                   />
                 </div>
                 <div>
                   <div class="flex items-center justify-between">
                     <label for="notif-message" class="nd-admin-label">{{ t('adminNotifications.send.message') }}</label>
-                    <span class="mb-1.5 text-[11px] tabular-nums text-ink-faint">{{ message.length }}/2000</span>
+                    <span class="mb-1.5 text-xs tabular-nums text-ink-muted">{{ message.length }}/2000</span>
                   </div>
                   <textarea
                     id="notif-message"
@@ -356,7 +356,7 @@ watch(
                     rows="4"
                     maxlength="2000"
                     :placeholder="t('adminNotifications.send.placeholders.message')"
-                    class="nd-input resize-y !text-[13px]"
+                    class="nd-input resize-y !text-sm"
                   />
                 </div>
               </div>
@@ -369,7 +369,7 @@ watch(
                     v-model="linkUrl"
                     type="text"
                     placeholder="/blog/…"
-                    class="nd-input !h-8 font-mono !text-[13px]"
+                    class="nd-input !h-8 font-mono !text-sm"
                   />
                 </div>
                 <div>
@@ -380,7 +380,7 @@ watch(
                     type="text"
                     maxlength="80"
                     :placeholder="t('notifications.bell.openLink')"
-                    class="nd-input !h-8 !text-[13px]"
+                    class="nd-input !h-8 !text-sm"
                   />
                 </div>
               </div>
@@ -390,7 +390,7 @@ watch(
                   type="submit"
                   data-testid="notifications-send"
                   :disabled="mounted && isSending"
-                  class="nd-btn-accent !h-8 !text-[13px]"
+                  class="nd-btn-accent !h-8 !text-sm"
                 >
                   <span v-if="mounted && isSending" class="nd-spinner" />
                   <UiBaseIcon v-else :path="mdiSend" :size="14" w="w-3.5" h="h-3.5" />
@@ -406,7 +406,7 @@ watch(
               <div class="overflow-hidden rounded-lg border border-hairline bg-background shadow-lg">
                 <div class="flex items-center justify-between border-b border-hairline px-4 py-2.5">
                   <span class="text-xs font-semibold text-ink">{{ t('notifications.bell.label') }}</span>
-                  <span class="text-[11px] text-ink-faint">{{ t('notifications.bell.markAllRead') }}</span>
+                  <span class="text-xs text-ink-muted">{{ t('notifications.bell.markAllRead') }}</span>
                 </div>
                 <div class="flex items-start gap-3 border-l-2 border-brand bg-brand/5 px-4 py-3.5">
                   <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
@@ -419,16 +419,16 @@ watch(
                   </span>
                   <div class="min-w-0 flex-1">
                     <div class="flex items-baseline justify-between gap-2">
-                      <span class="text-[13px] font-semibold leading-snug" :class="title ? 'text-ink' : 'text-ink-faint'">
+                      <span class="text-sm font-semibold leading-snug" :class="title ? 'text-ink' : 'text-ink-muted'">
                         {{ title || t('adminNotifications.send.placeholders.title') }}
                       </span>
-                      <span class="flex shrink-0 items-center gap-1 text-[11px] text-ink-faint">
+                      <span class="flex shrink-0 items-center gap-1 text-xs text-ink-muted">
                         <span class="size-1.5 rounded-full bg-brand" /> {{ t('common.justNow') }}
                       </span>
                     </div>
                     <p
                       class="mt-1 whitespace-pre-line break-words text-xs leading-relaxed"
-                      :class="message ? 'text-ink-muted' : 'text-ink-faint'"
+                      :class="message ? 'text-ink-muted' : 'text-ink-muted'"
                     >
                       {{ message || t('adminNotifications.send.placeholders.message') }}
                     </p>
@@ -445,7 +445,7 @@ watch(
 
         <!-- Recent broadcasts -->
         <div class="space-y-2.5">
-          <h2 class="text-[13px] font-semibold text-ink">{{ t('adminNotifications.history.title') }}</h2>
+          <h2 class="text-sm font-semibold text-ink">{{ t('adminNotifications.history.title') }}</h2>
           <div v-if="!loaded || (isLoading && !broadcasts.length)" class="nd-admin-table-wrap">
             <div v-for="n in 4" :key="n" class="flex items-center gap-4 border-b border-hairline px-4 py-3 last:border-0">
               <span class="h-3 w-48 animate-pulse rounded bg-surface-lift" />
@@ -476,11 +476,11 @@ watch(
                         :size="14"
                         w="w-3.5"
                         h="h-3.5"
-                        class="shrink-0 text-ink-faint"
+                        class="shrink-0 text-ink-muted"
                       />
                       <span class="max-w-[22rem] truncate font-medium text-ink" :title="row.message">{{ row.title }}</span>
                     </div>
-                    <div v-if="row.linkUrl" class="ml-5 max-w-[22rem] truncate font-mono text-xs text-ink-faint">
+                    <div v-if="row.linkUrl" class="ml-5 max-w-[22rem] truncate font-mono text-xs text-ink-muted">
                       {{ row.linkUrl }}
                     </div>
                   </td>
@@ -495,7 +495,7 @@ watch(
                   <td class="whitespace-nowrap text-right tabular-nums text-ink-muted">
                     {{ formatNumber(row.sentCount) }} / {{ formatNumber(row.recipientCount) }}
                   </td>
-                  <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-faint">
+                  <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-muted">
                     {{ formatDate(row.createdAt, 'dateTime') }}
                   </td>
                 </tr>
@@ -524,8 +524,8 @@ watch(
         <AdminUiCard v-for="group in groupedSiteSettings" :key="group.area" flush>
           <template #header>
             <div class="flex items-center gap-2">
-              <h2 class="text-[13px] font-semibold text-ink">{{ group.label }}</h2>
-              <span class="rounded bg-surface-lift px-1 text-[11px] tabular-nums text-ink-faint">{{ group.items.length }}</span>
+              <h2 class="text-sm font-semibold text-ink">{{ group.label }}</h2>
+              <span class="rounded bg-surface-lift px-1 text-xs tabular-nums text-ink-muted">{{ group.items.length }}</span>
             </div>
           </template>
 
@@ -538,12 +538,12 @@ watch(
             >
               <div class="min-w-0 flex-1" :title="item.description">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="text-[13px] font-medium text-ink">{{ item.label }}</span>
+                  <span class="text-sm font-medium text-ink">{{ item.label }}</span>
                   <AdminUiBadge :tone="triggerTone(item)">{{ triggerLabel(item) }}</AdminUiBadge>
                   <AdminUiBadge v-if="item.pinned" tone="brand">{{ t('adminNotifications.registry.pinned') }}</AdminUiBadge>
                   <AdminUiBadge v-if="item.groupable">{{ t('adminNotifications.registry.grouped') }}</AdminUiBadge>
                 </div>
-                <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
+                <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
                   <template v-if="item.siteCategory">
                     <span>{{ capitalize(item.siteCategory) }}</span>
                     <span>·</span>
@@ -564,7 +564,7 @@ watch(
                   <UiBaseIcon :path="mdiPencilOutline" :size="14" w="w-3.5" h="h-3.5" />
                   <span>{{ t('adminNotifications.registry.edit') }}</span>
                 </button>
-                <span v-if="item.alwaysEnabled" :title="t('adminNotifications.registry.locked')" class="text-ink-faint">
+                <span v-if="item.alwaysEnabled" :title="t('adminNotifications.registry.locked')" class="text-ink-muted">
                   <UiBaseIcon :path="mdiLockOutline" :size="14" w="w-3.5" h="h-3.5" />
                 </span>
                 <AdminUiSwitch
@@ -592,7 +592,7 @@ watch(
       <template v-if="editingParamsItem">
         <div class="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div class="min-w-0 space-y-1">
-            <h2 id="admin-notif-params-title" class="text-[15px] font-semibold leading-snug text-ink">
+            <h2 id="admin-notif-params-title" class="text-base font-semibold leading-snug text-ink">
               {{ editingParamsItem.label }}
             </h2>
             <p class="text-xs text-ink-muted">{{ editingParamsItem.description }}</p>
@@ -600,7 +600,7 @@ watch(
           <button
             type="button"
             :aria-label="t('common.close')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="editingParamsItem = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -616,9 +616,9 @@ watch(
               type="number"
               :min="field.min"
               :max="field.max"
-              class="nd-input !h-8 max-w-[10rem] !text-[13px]"
+              class="nd-input !h-8 max-w-[10rem] !text-sm"
             />
-            <p class="mt-1 text-xs text-ink-faint">{{ field.description }}</p>
+            <p class="mt-1 text-xs text-ink-muted">{{ field.description }}</p>
           </div>
         </div>
 
@@ -626,7 +626,7 @@ watch(
           <button
             type="button"
             :disabled="savingKind === editingParamsItem.kind"
-            class="nd-btn !h-8 !text-[13px]"
+            class="nd-btn !h-8 !text-sm"
             @click="saveParams(true)"
           >
             {{ t('adminNotifications.registry.reset') }}
@@ -634,7 +634,7 @@ watch(
           <button
             type="button"
             :disabled="savingKind === editingParamsItem.kind"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             @click="saveParams(false)"
           >
             <span v-if="savingKind === editingParamsItem.kind" class="nd-spinner" />
@@ -653,26 +653,26 @@ watch(
       @close="confirmOpen = false"
     >
       <div class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-        <h3 id="admin-notif-confirm-title" class="text-[15px] font-semibold text-ink">
+        <h3 id="admin-notif-confirm-title" class="text-base font-semibold text-ink">
           {{ t('adminNotifications.send.confirmTitle') }}
         </h3>
         <button
           type="button"
           :aria-label="t('common.close')"
-          class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+          class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
           @click="confirmOpen = false"
         >
           <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
         </button>
       </div>
-      <div class="px-5 py-4 text-[13px] text-ink-muted">
+      <div class="px-5 py-4 text-sm text-ink-muted">
         {{ t('adminNotifications.send.confirmBody', { audience: audienceLabel(audience), title }) }}
       </div>
       <div class="flex justify-end gap-2 border-t border-hairline px-5 py-3">
-        <button type="button" class="nd-btn !h-8 !text-[13px]" @click="confirmOpen = false">
+        <button type="button" class="nd-btn !h-8 !text-sm" @click="confirmOpen = false">
           {{ t('common.cancel') }}
         </button>
-        <button type="button" data-testid="notifications-confirm-send" class="nd-btn-accent !h-8 !text-[13px]" @click="doSend">
+        <button type="button" data-testid="notifications-confirm-send" class="nd-btn-accent !h-8 !text-sm" @click="doSend">
           {{ t('adminNotifications.send.confirmAction') }}
         </button>
       </div>

@@ -269,9 +269,9 @@
     color: var(--ink);
   }
   .nd-admin-table > thead > tr > th {
-    @apply whitespace-nowrap px-4 py-2 text-xs font-medium;
+    @apply whitespace-nowrap px-4 py-2 text-xs font-semibold;
     color: var(--ink-muted);
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
+    background: var(--surface-lift);
     border-bottom: 1px solid var(--line);
   }
   .nd-admin-table > tbody > tr > td {
@@ -862,6 +862,14 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* Admin cards and tables: on the light page a hairline alone washes out, so they get the firmer line and the
+     card shadow, as in the settings pages. */
+  :root[data-theme="light"] .nd-admin-card,
+  :root[data-theme="light"] .nd-admin-table-wrap {
+    border-color: var(--line-strong);
+    box-shadow: var(--shadow-card);
+  }
+
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] .nd-site-header {
       box-shadow: 0 1px 0 var(--line);
@@ -870,6 +878,12 @@
     :root[data-theme="system"] .nd-settings-card,
     :root[data-theme="system"] .nd-settings-group {
       border: 1px solid var(--line);
+      box-shadow: var(--shadow-card);
+    }
+
+    :root[data-theme="system"] .nd-admin-card,
+    :root[data-theme="system"] .nd-admin-table-wrap {
+      border-color: var(--line-strong);
       box-shadow: var(--shadow-card);
     }
   }

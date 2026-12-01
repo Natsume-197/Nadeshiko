@@ -1,0 +1,60 @@
+type: object
+required:
+  - id
+  - body
+  - email
+  - userId
+  - username
+  - pagePath
+  - locale
+  - country
+  - userAgent
+  - appVersion
+  - replayUrl
+  - createdAt
+  - handledAt
+properties:
+  id:
+    type: integer
+    example: 18
+  body:
+    type: string
+    description: The message as sent
+  email:
+    type: string
+    nullable: true
+    description: Reply address; the account's for signed-in senders
+  userId:
+    type: integer
+    nullable: true
+  username:
+    type: string
+    nullable: true
+    description: Account name when the sender was signed in and the account still exists
+  pagePath:
+    type: string
+    nullable: true
+    description: Path and query of the page the feedback was sent from
+  locale:
+    type: string
+    nullable: true
+  country:
+    type: string
+    nullable: true
+  userAgent:
+    type: string
+    nullable: true
+  appVersion:
+    type: string
+    nullable: true
+  replayUrl:
+    type: string
+    nullable: true
+    description: PostHog session replay, when the sender had a recorded session
+  createdAt:
+    type: string
+    format: date-time
+  handledAt:
+    type: string
+    format: date-time
+    nullable: true

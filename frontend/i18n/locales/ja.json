@@ -544,7 +544,6 @@
         "role": "権限",
         "providers": "ログイン方法",
         "registered": "登録日",
-        "lastUpdate": "最終更新",
         "status": "状態"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "停止",
         "unban": "停止解除"
       },
-      "loadError": "ユーザー一覧を読み込めませんでした。",
-      "banSuccess": "{name}のアカウントを停止しました",
-      "banError": "{name}のアカウントを停止できませんでした。",
-      "unbanSuccess": "{name}のアカウント停止を解除しました",
-      "unbanError": "{name}のアカウント停止を解除できませんでした。",
-      "confirmBan": {
-        "title": "{name} をBANしますか？",
-        "description": "このユーザーはログインできなくなります。"
-      }
+      "loadError": "ユーザー一覧を読み込めませんでした。"
     },
     "announcement": {
       "title": "お知らせ",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "お知らせ表示中"
     },
-    "categories": {
-      "moderation": "モデレーションと品質",
-      "community": "コミュニティ",
-      "site": "サイトとユーザー"
-    },
     "items": {
       "reportsDesc": "報告の絞り込みや一括処理を行います。",
       "requestsDesc": "コンテンツリクエスト、ブースト、公開通知を管理します。",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "メール",
       "emailsDesc": "送信したすべてのメール、配信状況、ブロック中のアドレス。",
       "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules"
+      "notificationsDesc": "Send official announcements and manage notification rules",
+      "feedbackDesc": "フィードバックボタンから送られたメッセージ",
+      "usageDesc": "今月 API を使っているアカウント",
+      "dictionariesDesc": "容量と失敗したインポート",
+      "auditDesc": "管理者による変更"
     },
     "kpi": {
       "open": "未対応",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "ホーム",
-      "moderation": "モデレーション",
+      "inbox": "受信箱",
+      "people": "ユーザー",
       "communication": "連絡",
-      "people": "ユーザー"
+      "system": "システム"
     },
     "on": "オン",
     "jumpTo": "移動…",
@@ -2592,5 +2583,119 @@
     "close": "閉じる",
     "toggleSidebar": "サイドバーの切り替え",
     "reload": "再読み込み"
+  },
+  "adminUsers": {
+    "lastSeen": "最終アクセス",
+    "emailVerified": "メール確認済み",
+    "yes": "はい",
+    "no": "いいえ",
+    "trackers": "トラッカー",
+    "activity": "アクティビティ",
+    "counts": {
+      "reports": "報告",
+      "requests": "リクエスト",
+      "feedback": "フィードバック",
+      "collections": "コレクション",
+      "apiKeys": "APIキー"
+    },
+    "quota": "APIクォータ",
+    "tier": "ティア",
+    "override": "上書き",
+    "save": "保存",
+    "sessions": "セッション",
+    "signOutAll": "すべてのセッションを終了",
+    "banReason": "理由",
+    "banDays": {
+      "0": "無期限",
+      "1": "1日",
+      "7": "7日",
+      "30": "30日"
+    },
+    "delete": "アカウントを削除",
+    "confirmDelete": "{name} を削除しますか？",
+    "confirmDeleteBody": "この操作は取り消せません。",
+    "confirmSignOut": "{name} のすべてのセッションを終了しますか？",
+    "actionError": "変更を保存できませんでした。",
+    "loadError": "ユーザーを読み込めませんでした。",
+    "filters": {
+      "allRoles": "すべてのロール",
+      "allStatuses": "すべての状態",
+      "everyone": "すべて",
+      "patrons": "パトロン",
+      "overrides": "上書きあり"
+    },
+    "sort": {
+      "newest": "新しい順",
+      "oldest": "古い順",
+      "lastSeen": "最終アクセス",
+      "name": "名前"
+    }
+  },
+  "adminFeedback": {
+    "title": "フィードバック",
+    "status": {
+      "open": "未対応",
+      "handled": "対応済み",
+      "all": "すべて"
+    },
+    "search": "メッセージを検索...",
+    "empty": "フィードバックはありません。",
+    "anonymous": "匿名",
+    "replay": "リプレイ",
+    "reply": "返信",
+    "replySubject": "Nadeshiko へのフィードバックについて",
+    "markHandled": "対応済みにする",
+    "reopen": "未対応に戻す",
+    "loadError": "フィードバックを読み込めませんでした。",
+    "updateError": "フィードバックを更新できませんでした。"
+  },
+  "adminUsage": {
+    "title": "API 使用量",
+    "requests": "リクエスト",
+    "accounts": "アカウント",
+    "nearLimit": "80%超",
+    "thisPage": "このページ",
+    "empty": "この期間の API 使用はありません。",
+    "loadError": "API 使用量を読み込めませんでした。"
+  },
+  "adminDictionaries": {
+    "title": "辞書",
+    "files": "ファイル",
+    "processing": "{n} 件インデックス中",
+    "failed": "失敗",
+    "indexed": "インデックス",
+    "links": "{n} 件の紐付け",
+    "off": "無効",
+    "pendingUploads": "{n} 件アップロード中",
+    "problems": "失敗・停止したインポート",
+    "noProblems": "問題はありません。",
+    "topAccounts": "使用容量の多いアカウント",
+    "status": {
+      "failed": "失敗",
+      "processing": "停止"
+    },
+    "loadError": "辞書を読み込めませんでした。"
+  },
+  "adminAudit": {
+    "title": "管理履歴",
+    "allActions": "すべての操作",
+    "empty": "まだ記録はありません。",
+    "loadError": "履歴を読み込めませんでした。",
+    "groups": {
+      "user": "アカウント",
+      "feedback": "フィードバック"
+    },
+    "actions": {
+      "user_role": "ロール変更",
+      "user_quota": "クォータ変更",
+      "user_ban": "BAN",
+      "user_unban": "BAN解除",
+      "user_impersonate": "代理ログイン",
+      "user_sessions_revoked": "セッション終了",
+      "user_deleted": "削除",
+      "patreon_unlinked": "Patreon 連携解除",
+      "feedback_handled": "フィードバック対応済み",
+      "feedback_reopened": "フィードバック再オープン"
+    }
   }
 }

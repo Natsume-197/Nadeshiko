@@ -544,7 +544,6 @@
         "role": "角色",
         "providers": "登录方式",
         "registered": "注册时间",
-        "lastUpdate": "更新时间",
         "status": "状态"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "封禁",
         "unban": "解除封禁"
       },
-      "loadError": "无法加载用户列表。",
-      "banSuccess": "已封禁 {name}。",
-      "banError": "无法封禁 {name}。",
-      "unbanSuccess": "已解除 {name} 的封禁。",
-      "unbanError": "无法解除 {name} 的封禁。",
-      "confirmBan": {
-        "title": "封禁 {name}？",
-        "description": "该用户将无法再登录。"
-      }
+      "loadError": "无法加载用户列表。"
     },
     "announcement": {
       "title": "网站公告",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "公告生效中"
     },
-    "categories": {
-      "moderation": "审核与质量",
-      "community": "社区",
-      "site": "站点与用户"
-    },
     "items": {
       "reportsDesc": "筛选并批量处理待审核的举报。",
       "requestsDesc": "管理内容请求、赞助者加速与上线通知。",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "邮件",
       "emailsDesc": "所有已发送邮件、投递状态和被屏蔽的地址。",
       "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules"
+      "notificationsDesc": "Send official announcements and manage notification rules",
+      "feedbackDesc": "通过反馈按钮发送的消息",
+      "usageDesc": "本月使用 API 的账户",
+      "dictionariesDesc": "存储与失败的导入",
+      "auditDesc": "管理员做过的更改"
     },
     "kpi": {
       "open": "待处理",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "首页",
-      "moderation": "审核",
+      "inbox": "收件箱",
+      "people": "用户",
       "communication": "通讯",
-      "people": "用户"
+      "system": "系统"
     },
     "on": "开启",
     "jumpTo": "跳转到…",
@@ -2592,5 +2583,119 @@
     "close": "关闭",
     "toggleSidebar": "切换侧栏",
     "reload": "刷新"
+  },
+  "adminUsers": {
+    "lastSeen": "最近访问",
+    "emailVerified": "邮箱已验证",
+    "yes": "是",
+    "no": "否",
+    "trackers": "追踪服务",
+    "activity": "活动",
+    "counts": {
+      "reports": "举报",
+      "requests": "请求",
+      "feedback": "反馈",
+      "collections": "收藏集",
+      "apiKeys": "API 密钥"
+    },
+    "quota": "API 配额",
+    "tier": "等级",
+    "override": "覆盖值",
+    "save": "保存",
+    "sessions": "会话",
+    "signOutAll": "退出所有会话",
+    "banReason": "原因",
+    "banDays": {
+      "0": "永久",
+      "1": "1 天",
+      "7": "7 天",
+      "30": "30 天"
+    },
+    "delete": "删除账户",
+    "confirmDelete": "删除 {name}？",
+    "confirmDeleteBody": "此操作无法撤销。",
+    "confirmSignOut": "退出 {name} 的所有会话？",
+    "actionError": "无法保存更改。",
+    "loadError": "无法加载该用户。",
+    "filters": {
+      "allRoles": "所有角色",
+      "allStatuses": "所有状态",
+      "everyone": "全部",
+      "patrons": "赞助者",
+      "overrides": "有覆盖值"
+    },
+    "sort": {
+      "newest": "最新",
+      "oldest": "最早",
+      "lastSeen": "最近访问",
+      "name": "名称"
+    }
+  },
+  "adminFeedback": {
+    "title": "反馈",
+    "status": {
+      "open": "待处理",
+      "handled": "已处理",
+      "all": "全部"
+    },
+    "search": "搜索消息...",
+    "empty": "暂无反馈。",
+    "anonymous": "匿名",
+    "replay": "回放",
+    "reply": "回复",
+    "replySubject": "关于你对 Nadeshiko 的反馈",
+    "markHandled": "标记为已处理",
+    "reopen": "重新打开",
+    "loadError": "无法加载反馈。",
+    "updateError": "无法更新反馈。"
+  },
+  "adminUsage": {
+    "title": "API 用量",
+    "requests": "请求",
+    "accounts": "账户",
+    "nearLimit": "超过 80%",
+    "thisPage": "本页",
+    "empty": "此期间没有 API 用量。",
+    "loadError": "无法加载 API 用量。"
+  },
+  "adminDictionaries": {
+    "title": "词典",
+    "files": "文件",
+    "processing": "{n} 个索引中",
+    "failed": "失败",
+    "indexed": "已索引",
+    "links": "{n} 个关联",
+    "off": "已关闭",
+    "pendingUploads": "{n} 个上传中",
+    "problems": "失败或卡住的导入",
+    "noProblems": "没有问题。",
+    "topAccounts": "占用空间最多",
+    "status": {
+      "failed": "失败",
+      "processing": "卡住"
+    },
+    "loadError": "无法加载词典。"
+  },
+  "adminAudit": {
+    "title": "管理记录",
+    "allActions": "所有操作",
+    "empty": "暂无记录。",
+    "loadError": "无法加载记录。",
+    "groups": {
+      "user": "账户",
+      "feedback": "反馈"
+    },
+    "actions": {
+      "user_role": "角色已更改",
+      "user_quota": "配额已更改",
+      "user_ban": "已封禁",
+      "user_unban": "已解封",
+      "user_impersonate": "已模拟登录",
+      "user_sessions_revoked": "已退出会话",
+      "user_deleted": "已删除",
+      "patreon_unlinked": "已解除 Patreon",
+      "feedback_handled": "反馈已处理",
+      "feedback_reopened": "反馈已重新打开"
+    }
   }
 }

@@ -3,25 +3,32 @@ import { onKeyStroke } from '@vueuse/core';
 import {
   mdiAccountGroupOutline,
   mdiBellOutline,
+  mdiBookOpenPageVariantOutline,
   mdiBullhornOutline,
+  mdiChartBar,
   mdiChevronRight,
   mdiClose,
+  mdiCommentTextOutline,
   mdiDockLeft,
   mdiEmailOutline,
   mdiHeartOutline,
+  mdiHistory,
   mdiHomeOutline,
+  mdiInboxOutline,
   mdiMagnify,
   mdiMenu,
   mdiOpenInNew,
   mdiPulse,
   mdiShieldCrownOutline,
   mdiThumbUpOutline,
+  mdiWeatherNight,
+  mdiWhiteBalanceSunny,
 } from '@mdi/js';
 import type { AdminOverview } from '@brigadasos/nadeshiko-sdk';
 import type { AdminTone } from '~/components/admin/ui/Badge.vue';
 import { splitLocalePrefix } from '~/utils/routes';
 
-type RailSectionId = 'home' | 'moderation' | 'communication' | 'people';
+type RailSectionId = 'home' | 'inbox' | 'people' | 'communication' | 'system';
 
 interface NavPageItem {
   id: string;
@@ -46,6 +53,20 @@ const localePath = useLocalePath();
 const route = useRoute();
 const router = useRouter();
 const store = userStore();
+const { attribute: themeAttribute, setPreference: setThemePreference } = useThemePreference();
+
+/** `system` resolves on the client only; the server renders the dark icon and the client corrects it. */
+const isLightTheme = computed(() => {
+  if (themeAttribute.value === 'light') return true;
+  if (themeAttribute.value === 'system' && import.meta.client) {
+    return window.matchMedia('(prefers-color-scheme: light)').matches;
+  }
+  return false;
+});
+
+function toggleTheme() {
+  setThemePreference(isLightTheme.value ? 'dark' : 'light');
+}
 
 const { overview } = useAdminOverview();
 
@@ -71,11 +92,11 @@ const sections = computed<RailSection[]>(() => [
     items: [{ id: 'overview', label: t('adminDashboard.title'), to: '/admin', icon: mdiHomeOutline }],
   },
   {
-    id: 'moderation',
-    label: t('adminLayout.sections.moderation'),
-    icon: mdiShieldCrownOutline,
+    id: 'inbox',
+    label: t('adminLayout.sections.inbox'),
+    icon: mdiInboxOutline,
     defaultTo: '/admin/reports',
-    matchPrefixes: ['/admin/reports', '/admin/requests'],
+    matchPrefixes: ['/admin/reports', '/admin/feedback', '/admin/requests'],
     items: [
       {
         id: 'reports',
@@ -83,6 +104,13 @@ const sections = computed<RailSection[]>(() => [
         to: '/admin/reports',
         icon: mdiShieldCrownOutline,
         badge: (o) => (o && o.reports.open > 0 ? { text: formatNumber(o.reports.open), tone: 'brand' } : null),
+      },
+      {
+        id: 'feedback',
+        label: t('adminFeedback.title'),
+        to: '/admin/feedback',
+        icon: mdiCommentTextOutline,
+        badge: (o) => (o?.feedback?.open ? { text: formatNumber(o.feedback.open), tone: 'brand' } : null),
       },
       {
         id: 'requests',
@@ -97,12 +125,49 @@ const sections = computed<RailSection[]>(() => [
     ],
   },
   {
+    id: 'people',
+    label: t('adminLayout.sections.people'),
+    icon: mdiAccountGroupOutline,
+    defaultTo: '/admin/users',
+    matchPrefixes: ['/admin/users', '/admin/patreon', '/admin/usage'],
+    items: [
+      {
+        id: 'users',
+        label: t('accountSettings.tabs.users'),
+        to: '/admin/users',
+        icon: mdiAccountGroupOutline,
+        badge: (o) => (o ? { text: formatNumber(o.users.total) } : null),
+      },
+      {
+        id: 'patreon',
+        label: t('adminDashboard.items.patreonTitle'),
+        to: '/admin/patreon',
+        icon: mdiHeartOutline,
+        badge: (o) =>
+          o && o.users.activePatrons > 0 ? { text: formatNumber(o.users.activePatrons), tone: 'success' } : null,
+      },
+      {
+        id: 'usage',
+        label: t('adminUsage.title'),
+        to: '/admin/usage',
+        icon: mdiChartBar,
+      },
+    ],
+  },
+  {
     id: 'communication',
     label: t('adminLayout.sections.communication'),
     icon: mdiBellOutline,
-    defaultTo: '/admin/notifications',
-    matchPrefixes: ['/admin/notifications', '/admin/emails', '/admin/announcement'],
+    defaultTo: '/admin/announcement',
+    matchPrefixes: ['/admin/announcement', '/admin/notifications', '/admin/emails'],
     items: [
+      {
+        id: 'announcement',
+        label: t('accountSettings.tabs.announcement'),
+        to: '/admin/announcement',
+        icon: mdiBullhornOutline,
+        badge: (o) => (o?.announcement.active ? { text: t('adminLayout.on'), tone: 'warning' } : null),
+      },
       {
         id: 'notifications',
         label: t('adminNotifications.title'),
@@ -119,36 +184,26 @@ const sections = computed<RailSection[]>(() => [
           return p > 0 ? { text: formatNumber(p), tone: o?.emails?.failed ? 'danger' : 'warning' } : null;
         },
       },
-      {
-        id: 'announcement',
-        label: t('accountSettings.tabs.announcement'),
-        to: '/admin/announcement',
-        icon: mdiBullhornOutline,
-        badge: (o) => (o?.announcement.active ? { text: t('adminLayout.on'), tone: 'warning' } : null),
-      },
     ],
   },
   {
-    id: 'people',
-    label: t('adminLayout.sections.people'),
-    icon: mdiAccountGroupOutline,
-    defaultTo: '/admin/users',
-    matchPrefixes: ['/admin/users', '/admin/patreon'],
+    id: 'system',
+    label: t('adminLayout.sections.system'),
+    icon: mdiHistory,
+    defaultTo: '/admin/audit',
+    matchPrefixes: ['/admin/audit', '/admin/dictionaries'],
     items: [
       {
-        id: 'users',
-        label: t('accountSettings.tabs.users'),
-        to: '/admin/users',
-        icon: mdiAccountGroupOutline,
-        badge: (o) => (o ? { text: formatNumber(o.users.total) } : null),
+        id: 'audit',
+        label: t('adminAudit.title'),
+        to: '/admin/audit',
+        icon: mdiHistory,
       },
       {
-        id: 'patreon',
-        label: t('adminDashboard.items.patreonTitle'),
-        to: '/admin/patreon',
-        icon: mdiHeartOutline,
-        badge: (o) =>
-          o && o.users.activePatrons > 0 ? { text: formatNumber(o.users.activePatrons), tone: 'success' } : null,
+        id: 'dictionaries',
+        label: t('adminDictionaries.title'),
+        to: '/admin/dictionaries',
+        icon: mdiBookOpenPageVariantOutline,
       },
     ],
   },
@@ -252,7 +307,7 @@ watch(
 
         <NuxtLink
           :to="localePath('/admin')"
-          class="flex items-center gap-2 rounded-md px-1.5 py-1 text-[13px] font-semibold text-ink transition-colors hover:bg-surface-hover"
+          class="flex items-center gap-2 rounded-md px-1.5 py-1 text-sm font-semibold text-ink transition-colors hover:bg-surface-hover"
         >
           <span class="flex size-6 items-center justify-center rounded-md bg-brand-solid text-xs font-bold text-on-accent">
             N
@@ -260,8 +315,8 @@ watch(
           <span class="hidden sm:inline">Nadeshiko</span>
         </NuxtLink>
 
-        <UiBaseIcon :path="mdiChevronRight" :size="14" w="w-3.5" h="h-3.5" class="hidden text-ink-faint sm:inline-flex" />
-        <span v-if="activeSection.id !== 'home'" class="hidden truncate text-[13px] text-ink-faint md:inline">
+        <UiBaseIcon :path="mdiChevronRight" :size="14" w="w-3.5" h="h-3.5" class="hidden text-ink-muted sm:inline-flex" />
+        <span v-if="activeSection.id !== 'home'" class="hidden truncate text-sm text-ink-muted md:inline">
           {{ activeSection.label }}
         </span>
         <UiBaseIcon
@@ -270,24 +325,34 @@ watch(
           :size="14"
           w="w-3.5"
           h="h-3.5"
-          class="hidden text-ink-faint md:inline-flex"
+          class="hidden text-ink-muted md:inline-flex"
         />
-        <span class="truncate text-[13px] font-medium text-ink">{{ currentPageLabel }}</span>
+        <span class="truncate text-sm font-medium text-ink">{{ currentPageLabel }}</span>
       </div>
 
       <button
         type="button"
-        class="hidden h-8 w-full max-w-sm items-center justify-between gap-2 rounded-md border border-hairline bg-background/70 px-2.5 text-[13px] text-ink-faint transition-colors hover:border-line-hover hover:text-ink-muted sm:flex"
+        class="hidden h-8 w-full max-w-sm items-center justify-between gap-2 rounded-md border border-hairline bg-background/70 px-2.5 text-sm text-ink-muted transition-colors hover:border-line-hover hover:text-ink-muted sm:flex"
         @click="openCommand"
       >
         <span class="flex items-center gap-2">
           <UiBaseIcon :path="mdiMagnify" :size="15" w="w-4" h="h-4" />
           <span>{{ t('adminLayout.jumpTo') }}</span>
         </span>
-        <kbd class="rounded border border-hairline bg-surface px-1.5 py-px font-mono text-[11px] text-ink-faint">Ctrl K</kbd>
+        <kbd class="rounded border border-hairline bg-surface px-1.5 py-px font-mono text-xs text-ink-muted">Ctrl K</kbd>
       </button>
 
       <div class="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          data-testid="admin-theme-toggle"
+          :aria-label="t(isLightTheme ? 'navbar.buttons.darkMode' : 'navbar.buttons.lightMode')"
+          :title="t(isLightTheme ? 'navbar.buttons.darkMode' : 'navbar.buttons.lightMode')"
+          class="inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+          @click="toggleTheme"
+        >
+          <UiBaseIcon :path="isLightTheme ? mdiWeatherNight : mdiWhiteBalanceSunny" :size="17" w="w-[17px]" h="h-[17px]" />
+        </button>
         <span
           v-if="store.userName"
           class="hidden size-7 items-center justify-center rounded-full bg-surface-lift text-xs font-semibold uppercase text-ink-muted md:flex"
@@ -297,7 +362,7 @@ watch(
         </span>
         <NuxtLink
           :to="localePath('/')"
-          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline px-2.5 text-[13px] text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+          class="inline-flex h-8 items-center gap-1.5 rounded-md border border-hairline px-2.5 text-sm text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
         >
           <span>{{ t('adminLayout.site') }}</span>
           <UiBaseIcon :path="mdiOpenInNew" :size="13" w="w-3.5" h="h-3.5" />
@@ -313,7 +378,7 @@ watch(
             v-for="sec in sections"
             :key="sec.id"
             :to="localePath(sec.defaultTo)"
-            class="flex w-full flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium transition-colors"
+            class="flex w-full flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium transition-colors"
             :class="activeSection.id === sec.id ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'"
           >
             <UiBaseIcon :path="sec.icon" :size="20" w="w-5" h="h-5" />
@@ -326,7 +391,7 @@ watch(
             href="https://status.nadeshiko.co"
             target="_blank"
             rel="noopener noreferrer"
-            class="flex w-full flex-col items-center gap-1 rounded-lg py-2 text-[11px] font-medium text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+            class="flex w-full flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
           >
             <UiBaseIcon :path="mdiPulse" :size="18" w="w-[18px]" h="h-[18px]" />
             <span>{{ t('adminLayout.status') }}</span>
@@ -335,7 +400,7 @@ watch(
             v-if="activeSection.items.length > 1"
             type="button"
             :aria-label="t('adminLayout.toggleSidebar')"
-            class="inline-flex size-9 items-center justify-center rounded-lg text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-9 items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
             @click="sidebarOpen = !sidebarOpen"
           >
             <UiBaseIcon :path="mdiDockLeft" :size="18" w="w-[18px]" h="h-[18px]" />
@@ -344,8 +409,9 @@ watch(
       </aside>
 
       <!-- Pages of the active area (only when it has more than one) -->
-      <aside v-if="showSidebar" class="hidden w-56 shrink-0 flex-col border-r border-hairline bg-surface/40 lg:flex">
-        <div class="px-4 pb-2 pt-4 text-xs font-medium text-ink-faint">
+      <aside v-if="showSidebar" class="hidden w-52 shrink-0 flex-col border-r border-hairline bg-surface/40 lg:flex">
+        <div class="flex items-center gap-2 px-4 pb-3 pt-4 text-base font-semibold text-ink">
+          <UiBaseIcon :path="activeSection.icon" :size="17" w="w-[17px]" h="h-[17px]" class="text-ink-muted" />
           {{ activeSection.label }}
         </div>
         <nav class="flex-1 space-y-0.5 overflow-y-auto px-2 pb-3">
@@ -354,7 +420,7 @@ watch(
             :key="item.id"
             :to="localePath(item.to)"
             class="flex h-8 items-center justify-between gap-2 rounded-md px-2.5 text-[13px] transition-colors"
-            :class="isItemActive(item) ? 'bg-surface-lift font-medium text-ink' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'"
+            :class="isItemActive(item) ? 'bg-surface-lift font-semibold text-ink' : 'text-ink hover:bg-surface-hover'"
           >
             <span class="flex min-w-0 items-center gap-2.5">
               <UiBaseIcon
@@ -363,7 +429,7 @@ watch(
                 w="w-4"
                 h="h-4"
                 class="shrink-0"
-                :class="isItemActive(item) ? 'text-brand' : ''"
+                :class="adminIconTone(item.id)"
               />
               <span class="truncate">{{ item.label }}</span>
             </span>
@@ -387,7 +453,7 @@ watch(
           <span id="admin-mobile-nav-title" class="text-sm font-semibold text-ink">Nadeshiko</span>
           <button
             type="button"
-            class="inline-flex size-8 items-center justify-center rounded-md text-ink-faint hover:text-ink"
+            class="inline-flex size-8 items-center justify-center rounded-md text-ink-muted hover:text-ink"
             :aria-label="t('adminLayout.close')"
             @click="mobileNavOpen = false"
           >
@@ -396,13 +462,13 @@ watch(
         </div>
         <div class="space-y-5 p-3">
           <div v-for="sec in sections" :key="sec.id" class="space-y-0.5">
-            <div class="px-2.5 pb-1 text-xs font-medium text-ink-faint">{{ sec.label }}</div>
+            <div class="px-2.5 pb-1 text-xs font-medium text-ink-muted">{{ sec.label }}</div>
             <NuxtLink
               v-for="item in sec.items"
               :key="item.id"
               :to="localePath(item.to)"
               class="flex h-9 items-center justify-between gap-2 rounded-md px-2.5 text-sm"
-              :class="isItemActive(item) ? 'bg-surface-lift font-medium text-ink' : 'text-ink-muted hover:bg-surface-hover hover:text-ink'"
+              :class="isItemActive(item) ? 'bg-surface-lift font-semibold text-ink' : 'text-ink hover:bg-surface-hover'"
             >
               <span class="flex items-center gap-2.5">
                 <UiBaseIcon :path="item.icon" :size="16" w="w-4" h="h-4" />
@@ -417,7 +483,7 @@ watch(
       </CommonBaseModal>
 
       <main class="min-w-0 flex-1 overflow-y-auto bg-background">
-        <div class="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-[1920px] px-4 py-5 sm:px-6">
           <slot />
         </div>
       </main>
@@ -432,38 +498,38 @@ watch(
       @close="commandOpen = false"
     >
       <div class="flex items-center gap-2.5 border-b border-hairline px-4 py-3">
-        <UiBaseIcon :path="mdiMagnify" :size="18" w="w-[18px]" h="h-[18px]" class="text-ink-faint" />
+        <UiBaseIcon :path="mdiMagnify" :size="18" w="w-[18px]" h="h-[18px]" class="text-ink-muted" />
         <input
           id="admin-command-palette-title"
           ref="commandInput"
           v-model="commandQuery"
           type="search"
           :placeholder="t('adminLayout.jumpTo')"
-          class="w-full bg-transparent text-sm text-ink placeholder:text-ink-faint focus:outline-none"
+          class="w-full bg-transparent text-sm text-ink placeholder:text-ink-muted focus:outline-none"
           @keydown.down.prevent="moveCommand(1)"
           @keydown.up.prevent="moveCommand(-1)"
           @keydown.enter="openSelectedCommand"
         />
-        <kbd class="rounded border border-hairline px-1.5 py-px font-mono text-[11px] text-ink-faint">Esc</kbd>
+        <kbd class="rounded border border-hairline px-1.5 py-px font-mono text-xs text-ink-muted">Esc</kbd>
       </div>
       <div class="max-h-80 overflow-y-auto p-1.5">
-        <div v-if="allCommandItems.length === 0" class="px-3 py-8 text-center text-[13px] text-ink-faint">
+        <div v-if="allCommandItems.length === 0" class="px-3 py-8 text-center text-sm text-ink-muted">
           {{ t('adminLayout.noMatches') }}
         </div>
         <button
           v-for="(item, i) in allCommandItems"
           :key="item.id"
           type="button"
-          class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-[13px] transition-colors"
+          class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors"
           :class="i === commandIndex ? 'bg-surface-lift text-ink' : 'text-ink-muted hover:bg-surface-hover'"
           @mouseenter="commandIndex = i"
           @click="goTo(item)"
         >
           <span class="flex items-center gap-2.5">
-            <UiBaseIcon :path="item.icon" :size="16" w="w-4" h="h-4" class="text-ink-faint" />
+            <UiBaseIcon :path="item.icon" :size="16" w="w-4" h="h-4" class="text-ink-muted" />
             <span class="font-medium text-ink">{{ item.label }}</span>
           </span>
-          <span class="text-xs text-ink-faint">{{ item.sectionLabel }}</span>
+          <span class="text-xs text-ink-muted">{{ item.sectionLabel }}</span>
         </button>
       </div>
     </CommonBaseModal>

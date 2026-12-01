@@ -1,19 +1,22 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
-import { nextTick } from 'vue';
+import { nextTick, reactive } from 'vue';
 
 const handleApiError = vi.fn();
 vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handleApiError(...a) }));
 
 const getAdminUsersWithProviders = vi.fn();
-const banUser = vi.fn();
-const unbanUser = vi.fn();
 const impersonateUser = vi.fn();
 
-vi.stubGlobal('useNadeshikoSdk', () => ({ getAdminUsersWithProviders, banUser, unbanUser }));
+vi.stubGlobal('useNadeshikoSdk', () => ({ getAdminUsersWithProviders }));
 vi.stubGlobal('userStore', () => ({ impersonateUser }));
-vi.stubGlobal('useRoute', () => ({ path: '/admin/users', params: {}, query: {} }));
+const routeState = reactive({ path: '/admin/users', params: {}, query: {} as Record<string, string> });
+vi.stubGlobal('useRoute', () => routeState);
+const replace = vi.fn(({ query }: { query: Record<string, string> }) => {
+  routeState.query = query;
+});
+vi.stubGlobal('useRouter', () => ({ replace }));
 // The count line is the only window onto which page the table thinks it is on,
 // so the stub has to carry its params -- one that returns the bare key makes
 // every pagination assertion below pass without looking at anything.
@@ -79,6 +82,10 @@ async function render() {
           template:
             '<div v-if="visible" data-testid="confirm-modal"><button data-testid="confirm-ok" @click="$emit(\'confirm\')" /></div>',
         },
+        AdminUserDetailDrawer: {
+          props: ['userId'],
+          template: '<div v-if="userId != null" data-testid="drawer" :data-user="userId" />',
+        },
         SearchDropdownItem: {
           props: ['text'],
           template: '<button :data-item="text" @click="$emit(\'click\')"><slot /></button>',
@@ -113,6 +120,7 @@ function nextButton(wrapper: { get: (s: string) => { trigger: (e: string) => Pro
 
 beforeEach(() => {
   vi.clearAllMocks();
+  routeState.query = {};
   vi.useFakeTimers();
   getAdminUsersWithProviders.mockResolvedValue(page('a', 20, 100));
 });
@@ -292,16 +300,30 @@ describe('searching', () => {
     expect(rows(wrapper)).toHaveLength(2);
   });
 
-  test('banning asks for confirmation first', async () => {
-    getAdminUsersWithProviders.mockResolvedValue(page('u', 1, 1));
+  test("clicking a user's name opens them in the drawer", async () => {
+    const numbered = page('u', 2, 2);
+    for (const [i, u] of numbered.users.entries()) Object.assign(u, { id: 100 + i });
+    getAdminUsersWithProviders.mockResolvedValue(numbered);
     const wrapper = await render();
+    expect(wrapper.find('[data-testid="drawer"]').exists()).toBe(false);
 
-    await wrapper.get('[data-item="accountSettings.dashboard.actions.ban"]').trigger('click');
-    expect(banUser).not.toHaveBeenCalled();
+    await wrapper.findAll('[data-testid="users-open"]')[1]?.trigger('click');
 
-    await wrapper.get('[data-testid="confirm-ok"]').trigger('click');
+    expect(replace).toHaveBeenCalledWith({ query: { user: '101' } });
     await flush();
-    expect(banUser).toHaveBeenCalledWith({ userId: 'u-0', banReason: '' });
+    expect(wrapper.get('[data-testid="drawer"]').attributes('data-user')).toBe('101');
+  });
+
+  test('opens the drawer from ?user= and closing it drops the parameter', async () => {
+    routeState.query = { user: '42', q: 'jo' };
+    const wrapper = await render();
+    expect(wrapper.get('[data-testid="drawer"]').attributes('data-user')).toBe('42');
+
+    (wrapper.vm as unknown as { $: { setupState: { selectedUserId: number | null } } }).$.setupState.selectedUserId =
+      null;
+    await flush();
+    expect(replace).toHaveBeenLastCalledWith({ query: { q: 'jo' } });
+    expect(wrapper.find('[data-testid="drawer"]').exists()).toBe(false);
   });
 
   test("opens the user's email history", async () => {
@@ -311,5 +333,36 @@ describe('searching', () => {
     await wrapper.get('[data-item="adminEmails.title"]').trigger('click');
 
     expect(navigateTo).toHaveBeenCalledWith({ path: '/admin/emails', query: { q: 'u-0@x.test', days: 365 } });
+  });
+});
+
+describe('filters', () => {
+  test('role, status, segment and sort reach the API and reset to page one', async () => {
+    const wrapper = await render();
+    getAdminUsersWithProviders.mockClear();
+
+    await wrapper.get('[data-testid="users-role"]').setValue('MOD');
+    await flush();
+    await wrapper.get('[data-testid="users-status"]').setValue('banned');
+    await flush();
+    await wrapper.get('[data-testid="users-segment"]').setValue('overrides');
+    await flush();
+    await wrapper.get('[data-testid="users-sort"]').setValue('lastSeen');
+    await flush();
+
+    expect(getAdminUsersWithProviders).toHaveBeenLastCalledWith({
+      limit: 20,
+      offset: 0,
+      role: 'MOD',
+      status: 'banned',
+      segment: 'overrides',
+      sort: 'lastSeenAt',
+      order: 'desc',
+    });
+  });
+
+  test('sorts newest first by default', async () => {
+    await render();
+    expect(getAdminUsersWithProviders).toHaveBeenCalledWith({ limit: 20, offset: 0, sort: 'createdAt', order: 'desc' });
   });
 });

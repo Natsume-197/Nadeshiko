@@ -4,7 +4,7 @@ import { createClient as createApiClient, createConfig, type Client } from './cl
 import type { Auth } from './core/auth.gen';
 import type { ClientOptions } from './types.gen';
 import type * as Types from './types.gen';
-import { search, getSearchStats, searchWords, searchMedia, getStatsOverview, listMedia, getSegment, getSegmentContext, getMedia, listEpisodes, getEpisode, getMe, createUserApiKey, listExcludedMedia, addExcludedMedia, removeExcludedMedia, listFavoriteMedia, addFavoriteMedia, removeFavoriteMedia, listFamiliarMedia, listUserActivity, getUserActivityHeatmap, getUserActivityStats, listCollections, createCollection, getCollection, deleteCollection, addSegmentToCollection, searchCollectionSegments, removeSegmentFromCollection, listContentRequests, createContentRequest, getContentRequestAllowance, previewContentRequest, listMyContentRequests, withdrawContentRequest, voteContentRequest, unvoteContentRequest, boostContentRequest, listNotifications, getUnreadNotificationCount, markNotificationsRead, listWordWatches, setWordWatch, checkWordWatch, updateWordWatch, deleteWordWatch, identifyDictionaryWord, getDictionaryKanjiIndex, getDictionaryKanji, getDictionaryKanjiCustom, getCoveredWords, triggerCoveredWordsUpdate, createMedia, updateSegment, listSegmentRevisions, restoreSegmentRevision, updateMedia, deleteMedia, createEpisode, updateEpisode, deleteEpisode, listSegments, createSegment, createSegmentsBatch, moderateEpisodeSegments, getPatreonConnection, startPatreonLink, unlinkPatreon, completePatreonLink, getTrackerConnection, startTrackerLink, unlinkTracker, completeTrackerLink, syncTrackerConnection, updateTrackerSettings, listUserDictionaries, updateUserDictionaries, deleteUserDictionary, reserveUserDictionaryUpload, completeUserDictionaryUpload, clearFamiliarMedia, forgetFamiliarMedia, createUserReport, getUserPreferences, updateUserPreferences, trackUserActivity, deleteUserActivity, deleteUserActivityByDate, deleteUserActivityById, exportUserData, createFeedback, getFeedbackFormToken, unsubscribeFromEmail, getEmailPreferencesByToken, updateEmailPreferencesByToken, updateCollection, updateCollectionSegment, getCollectionStats, getAdminOverview, listAdminReports, batchUpdateAdminReports, bulkUpdateAdminReports, bulkDeleteAdminReports, updateAdminReport, deleteAdminReport, getAnnouncement, updateAnnouncement, getAdminUsersWithProviders, listTiers, getAdminUserQuota, updateAdminUserQuota, listAdminContentRequests, updateAdminContentRequest, mergeAdminContentRequest, getAdminPatreonOverview, refreshAllAdminPatreonConnections, unlinkAdminPatreonConnection, refreshAdminPatreonConnection, listAdminEmails, getAdminEmail, resendAdminEmail, listAdminEmailSuppressions, liftAdminEmailSuppression, listAdminNotificationSettings, updateAdminNotificationSetting, previewAdminEmailTemplate, listAdminNotificationBroadcasts, sendAdminNotificationBroadcast, listAdminEmailBroadcasts, createAdminEmailBroadcast, estimateAdminEmailBroadcast, uploadAdminEmailAsset, updateAdminEmailBroadcast, deleteAdminEmailBroadcast, testAdminEmailBroadcast, sendAdminEmailBroadcast, cancelAdminEmailBroadcast, getSession, getSessionPost, signOut, socialSignIn, signInWithMagicLink, signInWithEmailOtp, listUserSessions, authRevokeSession, authRevokeSessions, authRevokeOtherSessions, deleteUser, changeEmail, authApiKeyCreate, authApiKeyList, authApiKeyUpdate, banUser, unbanUser, impersonateUser, authAdminStopImpersonating, type Options } from './sdk.gen';
+import { search, getSearchStats, searchWords, searchMedia, getStatsOverview, listMedia, getSegment, getSegmentContext, getMedia, listEpisodes, getEpisode, getMe, createUserApiKey, listExcludedMedia, addExcludedMedia, removeExcludedMedia, listFavoriteMedia, addFavoriteMedia, removeFavoriteMedia, listFamiliarMedia, listUserActivity, getUserActivityHeatmap, getUserActivityStats, listCollections, createCollection, getCollection, deleteCollection, addSegmentToCollection, searchCollectionSegments, removeSegmentFromCollection, listContentRequests, createContentRequest, getContentRequestAllowance, previewContentRequest, listMyContentRequests, withdrawContentRequest, voteContentRequest, unvoteContentRequest, boostContentRequest, listNotifications, getUnreadNotificationCount, markNotificationsRead, listWordWatches, setWordWatch, checkWordWatch, updateWordWatch, deleteWordWatch, identifyDictionaryWord, getDictionaryKanjiIndex, getDictionaryKanji, getDictionaryKanjiCustom, getCoveredWords, triggerCoveredWordsUpdate, createMedia, updateSegment, listSegmentRevisions, restoreSegmentRevision, updateMedia, deleteMedia, createEpisode, updateEpisode, deleteEpisode, listSegments, createSegment, createSegmentsBatch, moderateEpisodeSegments, getPatreonConnection, startPatreonLink, unlinkPatreon, completePatreonLink, getTrackerConnection, startTrackerLink, unlinkTracker, completeTrackerLink, syncTrackerConnection, updateTrackerSettings, listUserDictionaries, updateUserDictionaries, deleteUserDictionary, reserveUserDictionaryUpload, completeUserDictionaryUpload, clearFamiliarMedia, forgetFamiliarMedia, createUserReport, getUserPreferences, updateUserPreferences, trackUserActivity, deleteUserActivity, deleteUserActivityByDate, deleteUserActivityById, exportUserData, createFeedback, getFeedbackFormToken, unsubscribeFromEmail, getEmailPreferencesByToken, updateEmailPreferencesByToken, updateCollection, updateCollectionSegment, getCollectionStats, getAdminOverview, listAdminReports, batchUpdateAdminReports, bulkUpdateAdminReports, bulkDeleteAdminReports, updateAdminReport, deleteAdminReport, listAdminAuditLog, getAdminApiUsage, getAdminDictionaries, listAdminFeedback, updateAdminFeedback, getAnnouncement, updateAnnouncement, getAdminUsersWithProviders, listTiers, getAdminUser, deleteAdminUser, getAdminUserQuota, updateAdminUserQuota, updateAdminUserRole, revokeAdminUserSessions, listAdminContentRequests, updateAdminContentRequest, mergeAdminContentRequest, getAdminPatreonOverview, refreshAllAdminPatreonConnections, unlinkAdminPatreonConnection, refreshAdminPatreonConnection, listAdminEmails, getAdminEmail, resendAdminEmail, listAdminEmailSuppressions, liftAdminEmailSuppression, listAdminNotificationSettings, updateAdminNotificationSetting, previewAdminEmailTemplate, listAdminNotificationBroadcasts, sendAdminNotificationBroadcast, listAdminEmailBroadcasts, createAdminEmailBroadcast, estimateAdminEmailBroadcast, uploadAdminEmailAsset, updateAdminEmailBroadcast, deleteAdminEmailBroadcast, testAdminEmailBroadcast, sendAdminEmailBroadcast, cancelAdminEmailBroadcast, getSession, getSessionPost, signOut, socialSignIn, signInWithMagicLink, signInWithEmailOtp, listUserSessions, authRevokeSession, authRevokeSessions, authRevokeOtherSessions, deleteUser, changeEmail, authApiKeyCreate, authApiKeyList, authApiKeyUpdate, banUser, unbanUser, impersonateUser, authAdminStopImpersonating, type Options } from './sdk.gen';
 import { withRetry, type RetryOptions } from './retry';
 import { NadeshikoError, buildNadeshikoError, isProblemDetails, type NadeshikoErrorCode, type RateLimitReason } from './errors';
 import { flatPaginate } from './paginate';
@@ -510,6 +510,26 @@ export type NadeshikoClient = {
       (params: Types.DeleteAdminReportData['path'] & { throwOnError: false }): Promise<{ data: Types.DeleteAdminReportResponse; response: Response; request: Request } | { error: Types.DeleteAdminReportErrors; response: Response; request: Request }>;
       (params: Types.DeleteAdminReportData['path']): Promise<Types.DeleteAdminReportResponse>;
     };
+    listAdminAuditLog: {
+      (params: NonNullable<Types.ListAdminAuditLogData['query']> & { throwOnError: false }): Promise<{ data: Types.ListAdminAuditLogResponse; response: Response; request: Request } | { error: Types.ListAdminAuditLogErrors; response: Response; request: Request }>;
+      (params?: NonNullable<Types.ListAdminAuditLogData['query']>): Promise<Types.ListAdminAuditLogResponse>;
+    };
+    getAdminApiUsage: {
+      (params: NonNullable<Types.GetAdminApiUsageData['query']> & { throwOnError: false }): Promise<{ data: Types.GetAdminApiUsageResponse; response: Response; request: Request } | { error: Types.GetAdminApiUsageErrors; response: Response; request: Request }>;
+      (params?: NonNullable<Types.GetAdminApiUsageData['query']>): Promise<Types.GetAdminApiUsageResponse>;
+    };
+    getAdminDictionaries: {
+      (params: { throwOnError: false }): Promise<{ data: Types.GetAdminDictionariesResponse; response: Response; request: Request } | { error: Types.GetAdminDictionariesErrors; response: Response; request: Request }>;
+      (): Promise<Types.GetAdminDictionariesResponse>;
+    };
+    listAdminFeedback: {
+      (params: NonNullable<Types.ListAdminFeedbackData['query']> & { throwOnError: false }): Promise<{ data: Types.ListAdminFeedbackResponse; response: Response; request: Request } | { error: Types.ListAdminFeedbackErrors; response: Response; request: Request }>;
+      (params?: NonNullable<Types.ListAdminFeedbackData['query']>): Promise<Types.ListAdminFeedbackResponse>;
+    };
+    updateAdminFeedback: {
+      (params: Types.UpdateAdminFeedbackData['path'] & NonNullable<Types.UpdateAdminFeedbackData['body']> & { throwOnError: false }): Promise<{ data: Types.UpdateAdminFeedbackResponse; response: Response; request: Request } | { error: Types.UpdateAdminFeedbackErrors; response: Response; request: Request }>;
+      (params: Types.UpdateAdminFeedbackData['path'] & NonNullable<Types.UpdateAdminFeedbackData['body']>): Promise<Types.UpdateAdminFeedbackResponse>;
+    };
     getAnnouncement: {
       (params: { throwOnError: false }): Promise<{ data: Types.GetAnnouncementResponse; response: Response; request: Request } | { error: Types.GetAnnouncementErrors; response: Response; request: Request }>;
       (): Promise<Types.GetAnnouncementResponse>;
@@ -526,6 +546,16 @@ export type NadeshikoClient = {
       (params: { throwOnError: false }): Promise<{ data: Types.ListTiersResponse; response: Response; request: Request } | { error: Types.ListTiersErrors; response: Response; request: Request }>;
       (): Promise<Types.ListTiersResponse>;
     };
+    getAdminUser: {
+      (id: number): Promise<Types.GetAdminUserResponse>;
+      (params: Types.GetAdminUserData['path'] & { throwOnError: false }): Promise<{ data: Types.GetAdminUserResponse; response: Response; request: Request } | { error: Types.GetAdminUserErrors; response: Response; request: Request }>;
+      (params: Types.GetAdminUserData['path']): Promise<Types.GetAdminUserResponse>;
+    };
+    deleteAdminUser: {
+      (id: number): Promise<Types.DeleteAdminUserResponse>;
+      (params: Types.DeleteAdminUserData['path'] & { throwOnError: false }): Promise<{ data: Types.DeleteAdminUserResponse; response: Response; request: Request } | { error: Types.DeleteAdminUserErrors; response: Response; request: Request }>;
+      (params: Types.DeleteAdminUserData['path']): Promise<Types.DeleteAdminUserResponse>;
+    };
     getAdminUserQuota: {
       (id: number): Promise<Types.GetAdminUserQuotaResponse>;
       (params: Types.GetAdminUserQuotaData['path'] & { throwOnError: false }): Promise<{ data: Types.GetAdminUserQuotaResponse; response: Response; request: Request } | { error: Types.GetAdminUserQuotaErrors; response: Response; request: Request }>;
@@ -535,6 +565,15 @@ export type NadeshikoClient = {
       (id: number): Promise<Types.UpdateAdminUserQuotaResponse>;
       (params: Types.UpdateAdminUserQuotaData['path'] & NonNullable<Types.UpdateAdminUserQuotaData['body']> & { throwOnError: false }): Promise<{ data: Types.UpdateAdminUserQuotaResponse; response: Response; request: Request } | { error: Types.UpdateAdminUserQuotaErrors; response: Response; request: Request }>;
       (params: Types.UpdateAdminUserQuotaData['path'] & NonNullable<Types.UpdateAdminUserQuotaData['body']>): Promise<Types.UpdateAdminUserQuotaResponse>;
+    };
+    updateAdminUserRole: {
+      (params: Types.UpdateAdminUserRoleData['path'] & NonNullable<Types.UpdateAdminUserRoleData['body']> & { throwOnError: false }): Promise<{ data: Types.UpdateAdminUserRoleResponse; response: Response; request: Request } | { error: Types.UpdateAdminUserRoleErrors; response: Response; request: Request }>;
+      (params: Types.UpdateAdminUserRoleData['path'] & NonNullable<Types.UpdateAdminUserRoleData['body']>): Promise<Types.UpdateAdminUserRoleResponse>;
+    };
+    revokeAdminUserSessions: {
+      (id: number): Promise<Types.RevokeAdminUserSessionsResponse>;
+      (params: Types.RevokeAdminUserSessionsData['path'] & { throwOnError: false }): Promise<{ data: Types.RevokeAdminUserSessionsResponse; response: Response; request: Request } | { error: Types.RevokeAdminUserSessionsErrors; response: Response; request: Request }>;
+      (params: Types.RevokeAdminUserSessionsData['path']): Promise<Types.RevokeAdminUserSessionsResponse>;
     };
     listAdminContentRequests: {
       (params: NonNullable<Types.ListAdminContentRequestsData['query']> & { throwOnError: false }): Promise<{ data: Types.ListAdminContentRequestsResponse; response: Response; request: Request } | { error: Types.ListAdminContentRequestsErrors; response: Response; request: Request }>;
@@ -1639,6 +1678,36 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     return tOE === false ? p : p.then((r: any) => r.data);
   };
 
+  const _listAdminAuditLog = (params?: any) => {
+    const { throwOnError: tOE, ...query } = params ?? {};
+    const p = listAdminAuditLog({ ...(Object.keys(query).length > 0 ? { query } : {}), client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _getAdminApiUsage = (params?: any) => {
+    const { throwOnError: tOE, ...query } = params ?? {};
+    const p = getAdminApiUsage({ ...(Object.keys(query).length > 0 ? { query } : {}), client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _getAdminDictionaries = (params?: any) => {
+    const tOE = params?.throwOnError;
+    const p = getAdminDictionaries({ client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _listAdminFeedback = (params?: any) => {
+    const { throwOnError: tOE, ...query } = params ?? {};
+    const p = listAdminFeedback({ ...(Object.keys(query).length > 0 ? { query } : {}), client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _updateAdminFeedback = (params?: any) => {
+    const { throwOnError: tOE, feedbackId, ...body } = params ?? {};
+    const p = updateAdminFeedback({ path: { feedbackId }, body, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
   const _getAnnouncement = (params?: any) => {
     const tOE = params?.throwOnError;
     const p = getAnnouncement({ client: clientInstance, throwOnError: tOE === false ? false : true } as any);
@@ -1663,6 +1732,26 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     return tOE === false ? p : p.then((r: any) => r.data);
   };
 
+  const _getAdminUser = (paramsOrId?: any) => {
+    if (typeof paramsOrId === 'number') {
+      return getAdminUser({ throwOnError: true, path: { userId: paramsOrId }, client: clientInstance } as any).then((r: any) => r.data);
+    }
+    const params = paramsOrId;
+    const { throwOnError: tOE, userId } = params ?? {};
+    const p = getAdminUser({ path: { userId }, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _deleteAdminUser = (paramsOrId?: any) => {
+    if (typeof paramsOrId === 'number') {
+      return deleteAdminUser({ throwOnError: true, path: { userId: paramsOrId }, client: clientInstance } as any).then((r: any) => r.data);
+    }
+    const params = paramsOrId;
+    const { throwOnError: tOE, userId } = params ?? {};
+    const p = deleteAdminUser({ path: { userId }, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
   const _getAdminUserQuota = (paramsOrId?: any) => {
     if (typeof paramsOrId === 'number') {
       return getAdminUserQuota({ throwOnError: true, path: { userId: paramsOrId }, client: clientInstance } as any).then((r: any) => r.data);
@@ -1680,6 +1769,22 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     const params = paramsOrId;
     const { throwOnError: tOE, userId, ...body } = params ?? {};
     const p = updateAdminUserQuota({ path: { userId }, body, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _updateAdminUserRole = (params?: any) => {
+    const { throwOnError: tOE, userId, ...body } = params ?? {};
+    const p = updateAdminUserRole({ path: { userId }, body, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _revokeAdminUserSessions = (paramsOrId?: any) => {
+    if (typeof paramsOrId === 'number') {
+      return revokeAdminUserSessions({ throwOnError: true, path: { userId: paramsOrId }, client: clientInstance } as any).then((r: any) => r.data);
+    }
+    const params = paramsOrId;
+    const { throwOnError: tOE, userId } = params ?? {};
+    const p = revokeAdminUserSessions({ path: { userId }, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
     return tOE === false ? p : p.then((r: any) => r.data);
   };
 
@@ -2109,12 +2214,21 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     bulkDeleteAdminReports: _bulkDeleteAdminReports,
     updateAdminReport: _updateAdminReport,
     deleteAdminReport: _deleteAdminReport,
+    listAdminAuditLog: _listAdminAuditLog,
+    getAdminApiUsage: _getAdminApiUsage,
+    getAdminDictionaries: _getAdminDictionaries,
+    listAdminFeedback: _listAdminFeedback,
+    updateAdminFeedback: _updateAdminFeedback,
     getAnnouncement: _getAnnouncement,
     updateAnnouncement: _updateAnnouncement,
     getAdminUsersWithProviders: _getAdminUsersWithProviders,
     listTiers: _listTiers,
+    getAdminUser: _getAdminUser,
+    deleteAdminUser: _deleteAdminUser,
     getAdminUserQuota: _getAdminUserQuota,
     updateAdminUserQuota: _updateAdminUserQuota,
+    updateAdminUserRole: _updateAdminUserRole,
+    revokeAdminUserSessions: _revokeAdminUserSessions,
     listAdminContentRequests: _listAdminContentRequests,
     updateAdminContentRequest: _updateAdminContentRequest,
     mergeAdminContentRequest: _mergeAdminContentRequest,

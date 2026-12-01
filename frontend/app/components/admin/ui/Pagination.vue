@@ -14,7 +14,7 @@ const canNext = computed(() => (props.total != null ? props.page * props.pageSiz
 </script>
 
 <template>
-  <div v-if="page > 1 || canNext" class="flex items-center justify-end gap-3 pt-3 text-xs text-ink-faint">
+  <div v-if="page > 1 || canNext" class="flex items-center justify-end gap-3 pt-3 text-xs text-ink-muted">
     <span class="tabular-nums">
       {{ formatNumber(from) }}–{{ formatNumber(to) }}<template v-if="total != null"> / {{ formatNumber(total) }}</template>
     </span>

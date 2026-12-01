@@ -544,7 +544,6 @@
         "role": "Rol",
         "providers": "Métodos de acceso",
         "registered": "Fecha de registro",
-        "lastUpdate": "Última actualización",
         "status": "Estado"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "Bloquear",
         "unban": "Desbloquear"
       },
-      "loadError": "No se pudo cargar la lista de usuarios.",
-      "banSuccess": "Se ha bloqueado la cuenta de {name}.",
-      "banError": "No se pudo bloquear la cuenta de {name}.",
-      "unbanSuccess": "Se ha desbloqueado la cuenta de {name}.",
-      "unbanError": "No se pudo desbloquear la cuenta de {name}.",
-      "confirmBan": {
-        "title": "¿Banear a {name}?",
-        "description": "Ya no podrá iniciar sesión."
-      }
+      "loadError": "No se pudo cargar la lista de usuarios."
     },
     "announcement": {
       "title": "Aviso del sitio",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "Banner activo"
     },
-    "categories": {
-      "moderation": "Moderación y calidad",
-      "community": "Comunidad",
-      "site": "Sitio y usuarios"
-    },
     "items": {
       "reportsDesc": "Revisa, filtra y resuelve reportes abiertos en lote.",
       "requestsDesc": "Gestiona pedidos de contenido, boosts de mecenas y avisos de publicación.",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "Correos",
       "emailsDesc": "Cada correo enviado, su entrega y las direcciones bloqueadas.",
       "notificationsTitle": "Notificaciones",
-      "notificationsDesc": "Enviar anuncios oficiales y configurar reglas de notificación"
+      "notificationsDesc": "Enviar anuncios oficiales y configurar reglas de notificación",
+      "feedbackDesc": "Mensajes enviados con el botón de feedback",
+      "usageDesc": "Quién usa la API este mes",
+      "dictionariesDesc": "Almacenamiento e importaciones fallidas",
+      "auditDesc": "Qué cambiaron los admins"
     },
     "kpi": {
       "open": "abiertos",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "Inicio",
-      "moderation": "Moderación",
+      "inbox": "Bandeja",
+      "people": "Personas",
       "communication": "Avisos",
-      "people": "Personas"
+      "system": "Sistema"
     },
     "on": "Activo",
     "jumpTo": "Ir a…",
@@ -2592,5 +2583,119 @@
     "close": "Cerrar",
     "toggleSidebar": "Mostrar u ocultar panel",
     "reload": "Recargar"
+  },
+  "adminUsers": {
+    "lastSeen": "Última visita",
+    "emailVerified": "Email verificado",
+    "yes": "Sí",
+    "no": "No",
+    "trackers": "Trackers",
+    "activity": "Actividad",
+    "counts": {
+      "reports": "Reportes",
+      "requests": "Peticiones",
+      "feedback": "Feedback",
+      "collections": "Colecciones",
+      "apiKeys": "Claves API"
+    },
+    "quota": "Cuota de API",
+    "tier": "Tier",
+    "override": "Override",
+    "save": "Guardar",
+    "sessions": "Sesiones",
+    "signOutAll": "Cerrar todas las sesiones",
+    "banReason": "Motivo",
+    "banDays": {
+      "0": "Permanente",
+      "1": "1 día",
+      "7": "7 días",
+      "30": "30 días"
+    },
+    "delete": "Borrar cuenta",
+    "confirmDelete": "¿Borrar a {name}?",
+    "confirmDeleteBody": "No se puede deshacer.",
+    "confirmSignOut": "¿Cerrar todas las sesiones de {name}?",
+    "actionError": "No se pudo guardar el cambio.",
+    "loadError": "No se pudo cargar el usuario.",
+    "filters": {
+      "allRoles": "Todos los roles",
+      "allStatuses": "Todos los estados",
+      "everyone": "Todos",
+      "patrons": "Patrons",
+      "overrides": "Con override"
+    },
+    "sort": {
+      "newest": "Más recientes",
+      "oldest": "Más antiguos",
+      "lastSeen": "Última visita",
+      "name": "Nombre"
+    }
+  },
+  "adminFeedback": {
+    "title": "Feedback",
+    "status": {
+      "open": "Pendientes",
+      "handled": "Atendidos",
+      "all": "Todos"
+    },
+    "search": "Buscar mensajes...",
+    "empty": "Sin feedback.",
+    "anonymous": "Anónimo",
+    "replay": "Grabación",
+    "reply": "Responder",
+    "replySubject": "Tu feedback sobre Nadeshiko",
+    "markHandled": "Marcar atendido",
+    "reopen": "Reabrir",
+    "loadError": "No se pudo cargar el feedback.",
+    "updateError": "No se pudo actualizar el feedback."
+  },
+  "adminUsage": {
+    "title": "Uso de la API",
+    "requests": "Peticiones",
+    "accounts": "Cuentas",
+    "nearLimit": "Más del 80%",
+    "thisPage": "esta página",
+    "empty": "Sin uso de la API en este periodo.",
+    "loadError": "No se pudo cargar el uso de la API."
+  },
+  "adminDictionaries": {
+    "title": "Diccionarios",
+    "files": "Archivos",
+    "processing": "{n} indexando",
+    "failed": "Fallidos",
+    "indexed": "Indexado",
+    "links": "{n} vínculos",
+    "off": "Desactivado",
+    "pendingUploads": "{n} subiendo",
+    "problems": "Importaciones fallidas o atascadas",
+    "noProblems": "Sin problemas.",
+    "topAccounts": "Más espacio usado",
+    "status": {
+      "failed": "Fallida",
+      "processing": "Atascada"
+    },
+    "loadError": "No se pudieron cargar los diccionarios."
+  },
+  "adminAudit": {
+    "title": "Historial admin",
+    "allActions": "Todas las acciones",
+    "empty": "Nada registrado todavía.",
+    "loadError": "No se pudo cargar el historial.",
+    "groups": {
+      "user": "Cuentas",
+      "feedback": "Feedback"
+    },
+    "actions": {
+      "user_role": "Rol cambiado",
+      "user_quota": "Cuota cambiada",
+      "user_ban": "Baneado",
+      "user_unban": "Desbaneado",
+      "user_impersonate": "Suplantado",
+      "user_sessions_revoked": "Sesiones cerradas",
+      "user_deleted": "Borrado",
+      "patreon_unlinked": "Patreon desvinculado",
+      "feedback_handled": "Feedback atendido",
+      "feedback_reopened": "Feedback reabierto"
+    }
   }
 }

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { resolveComponent } from 'vue';
+import { adminIconTone } from '~/composables/useAdminOverview';
 
 /** Joined KPI strip. Each stat may link somewhere; `value: null` renders a skeleton. */
 export interface AdminStat {
@@ -29,7 +30,7 @@ const TONE: Record<NonNullable<AdminStat['tone']>, string> = {
 
 <template>
   <div
-    class="grid overflow-hidden rounded-lg border border-hairline bg-card-background"
+    class="nd-admin-card grid overflow-hidden rounded-lg border border-hairline bg-card-background"
     :class="{
       'grid-cols-2 sm:grid-cols-4': stats.length === 4,
       'grid-cols-2 sm:grid-cols-3 lg:grid-cols-5': stats.length === 5,
@@ -45,16 +46,15 @@ const TONE: Record<NonNullable<AdminStat['tone']>, string> = {
       class="group -ml-px -mt-px flex min-w-0 flex-col gap-1 border-l border-t border-hairline px-4 py-3.5"
       :class="stat.to ? 'transition-colors hover:bg-surface-hover' : ''"
     >
-      <div class="flex items-center justify-between gap-2 text-xs text-ink-muted">
+      <div class="flex items-center justify-between gap-2 text-sm font-medium text-ink">
         <span class="truncate">{{ stat.label }}</span>
-        <UiBaseIcon
+        <span
           v-if="stat.icon"
-          :path="stat.icon"
-          :size="14"
-          w="w-3.5"
-          h="h-3.5"
-          class="shrink-0 text-ink-faint transition-colors group-hover:text-brand"
-        />
+          class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-lift"
+          :class="adminIconTone(stat.id)"
+        >
+          <UiBaseIcon :path="stat.icon" :size="14" w="w-3.5" h="h-3.5" />
+        </span>
       </div>
       <span
         v-if="loading || stat.value === null"
@@ -63,12 +63,12 @@ const TONE: Record<NonNullable<AdminStat['tone']>, string> = {
       <span
         v-else
         :data-testid="stat.testid"
-        class="text-2xl font-semibold leading-8 tracking-tight tabular-nums"
+        class="text-[28px] font-bold leading-9 tracking-tight tabular-nums"
         :class="TONE[stat.tone ?? 'neutral']"
       >
         {{ stat.value }}
       </span>
-      <span v-if="stat.sub" class="truncate text-xs text-ink-faint">{{ stat.sub }}</span>
+      <span v-if="stat.sub" class="truncate text-xs text-ink-muted">{{ stat.sub }}</span>
     </component>
   </div>
 </template>

@@ -544,7 +544,6 @@
         "role": "Peran",
         "providers": "Metode masuk",
         "registered": "Terdaftar",
-        "lastUpdate": "Terakhir diperbarui",
         "status": "Status"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "Blokir",
         "unban": "Buka blokir"
       },
-      "loadError": "Gagal memuat daftar pengguna.",
-      "banSuccess": "{name} telah diblokir.",
-      "banError": "Gagal memblokir {name}.",
-      "unbanSuccess": "Blokir {name} telah dibuka.",
-      "unbanError": "Gagal membuka blokir {name}.",
-      "confirmBan": {
-        "title": "Blokir {name}?",
-        "description": "Pengguna ini tidak bisa masuk lagi."
-      }
+      "loadError": "Gagal memuat daftar pengguna."
     },
     "announcement": {
       "title": "Pengumuman",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "Banner aktif"
     },
-    "categories": {
-      "moderation": "Moderasi & Kualitas",
-      "community": "Komunitas",
-      "site": "Situs & Pengguna"
-    },
     "items": {
       "reportsDesc": "Tinjau, filter, dan selesaikan laporan secara massal.",
       "requestsDesc": "Kelola permintaan konten, boost patron, dan notifikasi rilis.",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "Email",
       "emailsDesc": "Setiap email terkirim, status pengiriman, dan alamat yang diblokir.",
       "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules"
+      "notificationsDesc": "Send official announcements and manage notification rules",
+      "feedbackDesc": "Pesan dari tombol masukan",
+      "usageDesc": "Siapa yang memakai API bulan ini",
+      "dictionariesDesc": "Penyimpanan dan impor gagal",
+      "auditDesc": "Apa yang diubah admin"
     },
     "kpi": {
       "open": "terbuka",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "Beranda",
-      "moderation": "Moderasi",
+      "inbox": "Kotak masuk",
+      "people": "Pengguna",
       "communication": "Komunikasi",
-      "people": "Pengguna"
+      "system": "Sistem"
     },
     "on": "Aktif",
     "jumpTo": "Buka…",
@@ -2592,5 +2583,119 @@
     "close": "Tutup",
     "toggleSidebar": "Buka/tutup panel",
     "reload": "Muat ulang"
+  },
+  "adminUsers": {
+    "lastSeen": "Terakhir dilihat",
+    "emailVerified": "Email terverifikasi",
+    "yes": "Ya",
+    "no": "Tidak",
+    "trackers": "Tracker",
+    "activity": "Aktivitas",
+    "counts": {
+      "reports": "Laporan",
+      "requests": "Permintaan",
+      "feedback": "Masukan",
+      "collections": "Koleksi",
+      "apiKeys": "Kunci API"
+    },
+    "quota": "Kuota API",
+    "tier": "Tier",
+    "override": "Override",
+    "save": "Simpan",
+    "sessions": "Sesi",
+    "signOutAll": "Keluarkan dari semua sesi",
+    "banReason": "Alasan",
+    "banDays": {
+      "0": "Permanen",
+      "1": "1 hari",
+      "7": "7 hari",
+      "30": "30 hari"
+    },
+    "delete": "Hapus akun",
+    "confirmDelete": "Hapus {name}?",
+    "confirmDeleteBody": "Tindakan ini tidak dapat dibatalkan.",
+    "confirmSignOut": "Akhiri semua sesi {name}?",
+    "actionError": "Tidak dapat menyimpan perubahan.",
+    "loadError": "Tidak dapat memuat pengguna.",
+    "filters": {
+      "allRoles": "Semua peran",
+      "allStatuses": "Semua status",
+      "everyone": "Semua",
+      "patrons": "Patron",
+      "overrides": "Dengan override"
+    },
+    "sort": {
+      "newest": "Terbaru",
+      "oldest": "Terlama",
+      "lastSeen": "Terakhir dilihat",
+      "name": "Nama"
+    }
+  },
+  "adminFeedback": {
+    "title": "Masukan",
+    "status": {
+      "open": "Terbuka",
+      "handled": "Ditangani",
+      "all": "Semua"
+    },
+    "search": "Cari pesan...",
+    "empty": "Tidak ada masukan.",
+    "anonymous": "Anonim",
+    "replay": "Rekaman",
+    "reply": "Balas",
+    "replySubject": "Masukan Anda tentang Nadeshiko",
+    "markHandled": "Tandai ditangani",
+    "reopen": "Buka lagi",
+    "loadError": "Tidak dapat memuat masukan.",
+    "updateError": "Tidak dapat memperbarui masukan."
+  },
+  "adminUsage": {
+    "title": "Penggunaan API",
+    "requests": "Permintaan",
+    "accounts": "Akun",
+    "nearLimit": "Di atas 80%",
+    "thisPage": "halaman ini",
+    "empty": "Tidak ada penggunaan API pada periode ini.",
+    "loadError": "Tidak dapat memuat penggunaan API."
+  },
+  "adminDictionaries": {
+    "title": "Kamus",
+    "files": "Berkas",
+    "processing": "{n} diindeks",
+    "failed": "Gagal",
+    "indexed": "Terindeks",
+    "links": "{n} tautan",
+    "off": "Nonaktif",
+    "pendingUploads": "{n} diunggah",
+    "problems": "Impor gagal atau macet",
+    "noProblems": "Tidak ada masalah.",
+    "topAccounts": "Ruang terbanyak",
+    "status": {
+      "failed": "Gagal",
+      "processing": "Macet"
+    },
+    "loadError": "Tidak dapat memuat kamus."
+  },
+  "adminAudit": {
+    "title": "Riwayat admin",
+    "allActions": "Semua tindakan",
+    "empty": "Belum ada catatan.",
+    "loadError": "Tidak dapat memuat riwayat.",
+    "groups": {
+      "user": "Akun",
+      "feedback": "Masukan"
+    },
+    "actions": {
+      "user_role": "Peran diubah",
+      "user_quota": "Kuota diubah",
+      "user_ban": "Diblokir",
+      "user_unban": "Blokir dibuka",
+      "user_impersonate": "Ditiru",
+      "user_sessions_revoked": "Sesi diakhiri",
+      "user_deleted": "Dihapus",
+      "patreon_unlinked": "Patreon diputus",
+      "feedback_handled": "Masukan ditangani",
+      "feedback_reopened": "Masukan dibuka lagi"
+    }
   }
 }

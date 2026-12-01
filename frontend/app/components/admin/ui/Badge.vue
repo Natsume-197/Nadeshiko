@@ -17,7 +17,7 @@ const TONES: Record<AdminTone, { pill: string; dot: string }> = {
 
 <template>
   <span
-    class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4 tabular-nums"
+    class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-xs font-medium leading-4 tabular-nums"
     :class="TONES[tone].pill"
   >
     <span v-if="dot" class="size-1.5 rounded-full" :class="TONES[tone].dot" />

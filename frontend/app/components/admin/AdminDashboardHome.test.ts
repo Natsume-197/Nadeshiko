@@ -52,10 +52,10 @@ afterEach(() => {
 });
 
 describe('AdminDashboardHome', () => {
-  test('renders all 3 categorized directory columns', () => {
+  test('renders the four menu sections as directory columns', () => {
     const wrapper = render();
 
-    for (const sec of ['moderation', 'community', 'site']) {
+    for (const sec of ['inbox', 'people', 'communication', 'system']) {
       expect(wrapper.find(`[data-testid="admin-section-${sec}"]`).exists()).toBe(true);
     }
     expect(wrapper.find('[data-testid="admin-section-catalogue"]').exists()).toBe(false);

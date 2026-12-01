@@ -287,7 +287,7 @@ const bulkDeleteAllMatching = async () => {
           type="button"
           data-testid="reports-refresh"
           :disabled="mounted && isReloading"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="fetchReports()"
         >
           <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isReloading }" />

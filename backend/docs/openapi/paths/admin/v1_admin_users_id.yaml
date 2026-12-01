@@ -1,0 +1,72 @@
+get:
+  tags:
+    - Admin
+  x-internal: true
+  operationId: getAdminUser
+  summary: Read one account for the admin user panel
+  description: |
+    The account, its quota state, Patreon and tracker links, live sessions and
+    how much it has filed (reports, requests, feedback).
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Account id
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/AdminUserDetail.yaml"
+    "401":
+      $ref: "../../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"
+
+delete:
+  tags:
+    - Admin
+  x-internal: true
+  operationId: deleteAdminUser
+  summary: Delete an account
+  description: |
+    Permanently deletes the account and everything that cascades from it, the
+    same as a reader deleting their own account. Refuses the caller's own
+    account and admin accounts (demote first).
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Account id
+  responses:
+    "204":
+      description: Account deleted
+    "400":
+      $ref: "../../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

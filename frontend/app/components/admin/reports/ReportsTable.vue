@@ -136,7 +136,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                   @change="emit('toggle-select', idx)"
                 />
               </td>
-              <td class="w-6 !px-1 text-ink-faint">
+              <td class="w-6 !px-1 text-ink-muted">
                 <UiBaseIcon
                   :path="mdiChevronRight"
                   :size="16"
@@ -157,7 +157,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                   </NuxtLink>
                   <div
                     v-if="episodeOf(group.target) || segmentOf(group.target)"
-                    class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-faint"
+                    class="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted"
                   >
                     <span v-if="episodeOf(group.target)" class="shrink-0">
                       {{ t('reports.admin.episode', { number: episodeOf(group.target) }) }}
@@ -165,7 +165,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                     <NuxtLink
                       v-if="segmentOf(group.target)"
                       :to="sentencePathOf(group.target)"
-                      class="truncate font-mono text-[11px] text-ink-muted hover:text-brand hover:underline"
+                      class="truncate font-mono text-xs text-ink-muted hover:text-brand hover:underline"
                       :title="segmentOf(group.target)"
                       @click.stop
                     >
@@ -182,7 +182,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                 <span class="font-medium tabular-nums text-ink">{{ formatNumber(group.reportCount) }}</span>
                 <span
                   v-if="group.reporterCount > 0"
-                  class="block cursor-help whitespace-nowrap text-[11px] text-ink-faint"
+                  class="block cursor-help whitespace-nowrap text-xs text-ink-muted"
                   :title="[...new Set(group.reports.map(r => r.reporterName))].join(', ')"
                 >
                   {{ t('reports.admin.reporters', { count: formatNumber(group.reporterCount) }) }}
@@ -211,7 +211,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                     <button
                       type="button"
                       data-testid="report-row-menu"
-                      class="inline-flex size-7 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+                      class="inline-flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
                       aria-haspopup="menu"
                       :aria-expanded="isOpen"
                       :aria-label="t('reports.admin.moreActions')"
@@ -226,7 +226,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                       v-for="status in ALL_STATUSES"
                       :key="status"
                       type="button"
-                      class="nd-menu-item !gap-x-2.5 !py-1.5 !text-[13px]"
+                      class="nd-menu-item !gap-x-2.5 !py-1.5 !text-sm"
                       :class="{ 'is-selected': group.status === status }"
                       @click="emit('update-status', first.id, status)"
                     >
@@ -237,7 +237,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                     <div class="nd-menu-divider" />
                     <button
                       type="button"
-                      class="nd-menu-item is-danger !gap-x-2.5 !py-1.5 !text-[13px]"
+                      class="nd-menu-item is-danger !gap-x-2.5 !py-1.5 !text-sm"
                       @click="emit('delete-report', first.id)"
                     >
                       <UiBaseIcon :path="mdiDeleteOutline" :size="16" w="w-4" h="h-4" />
@@ -267,8 +267,8 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                   >
                     {{ report.description }}
                   </span>
-                  <span class="text-xs text-ink-faint">{{ report.reporterName }}</span>
-                  <span class="text-xs text-ink-faint" :title="formatDate(report.createdAt, 'dateTime')">
+                  <span class="text-xs text-ink-muted">{{ report.reporterName }}</span>
+                  <span class="text-xs text-ink-muted" :title="formatDate(report.createdAt, 'dateTime')">
                     {{ formatRelativeTime(report.createdAt) }}
                   </span>
                   <div class="ml-auto flex min-w-0 items-center gap-1.5">
@@ -287,7 +287,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
                       v-else
                       type="button"
                       class="block max-w-[220px] cursor-pointer truncate rounded px-1.5 py-0.5 text-left text-xs transition-colors hover:bg-surface-hover"
-                      :class="report.adminNotes ? 'text-ink-muted hover:text-ink' : 'text-ink-faint hover:text-ink-muted'"
+                      :class="report.adminNotes ? 'text-ink-muted hover:text-ink' : 'text-ink-muted hover:text-ink-muted'"
                       :title="report.adminNotes || ''"
                       @click="startEditNotes(report.id, report.adminNotes)"
                     >
@@ -303,7 +303,7 @@ const notesEnterSubmit = (reportId: number) => useEnterSubmit(() => emit('save-n
     </div>
 
     <div v-if="hasMore" class="mt-3 flex justify-center">
-      <button type="button" :disabled="isLoading" class="nd-btn !h-8 !text-[13px]" @click="emit('load-more')">
+      <button type="button" :disabled="isLoading" class="nd-btn !h-8 !text-sm" @click="emit('load-more')">
         <span v-if="isLoading" class="nd-spinner" />
         {{ isLoading ? t('reports.loading') : t('reports.loadMore') }}
       </button>

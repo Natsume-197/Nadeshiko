@@ -5,6 +5,7 @@ required:
   - users
   - announcement
   - emails
+  - feedback
 properties:
   reports:
     type: object
@@ -66,3 +67,12 @@ properties:
         type: integer
         description: Bounces and complaints reported in the last 24 hours.
         example: 1
+  feedback:
+    type: object
+    required:
+      - open
+    properties:
+      open:
+        type: integer
+        description: Feedback not yet marked handled.
+        example: 2

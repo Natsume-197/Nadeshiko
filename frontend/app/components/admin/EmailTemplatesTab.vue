@@ -241,8 +241,8 @@ defineExpose({ refresh: load });
     <AdminUiCard v-for="group in groupedEmailItems" :key="group.area" flush>
       <template #header>
         <div class="flex items-center gap-2">
-          <h2 class="text-[13px] font-semibold text-ink">{{ group.label }}</h2>
-          <span class="rounded bg-surface-lift px-1 text-[11px] tabular-nums text-ink-faint">{{ group.items.length }}</span>
+          <h2 class="text-sm font-semibold text-ink">{{ group.label }}</h2>
+          <span class="rounded bg-surface-lift px-1 text-xs tabular-nums text-ink-muted">{{ group.items.length }}</span>
         </div>
       </template>
 
@@ -255,13 +255,13 @@ defineExpose({ refresh: load });
         >
           <div class="min-w-0 flex-1" :title="item.description">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[13px] font-medium text-ink">{{ item.label }}</span>
+              <span class="text-sm font-medium text-ink">{{ item.label }}</span>
               <AdminUiBadge :tone="triggerTone(item)">{{ triggerLabel(item) }}</AdminUiBadge>
               <AdminUiBadge v-if="item.subjectOverride || item.bodyOverride" tone="warning">
                 {{ t('adminNotifications.registry.customCopy') }}
               </AdminUiBadge>
             </div>
-            <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-faint">
+            <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
               <span>{{ item.emailFrom ? `${item.emailFrom}@` : '—' }}</span>
               <span>·</span>
               <span>{{ item.emailCategory ? capitalize(item.emailCategory) : t('adminNotifications.registry.transactional') }}</span>
@@ -288,7 +288,7 @@ defineExpose({ refresh: load });
               <UiBaseIcon :path="mdiPencilOutline" :size="14" w="w-3.5" h="h-3.5" />
               <span>{{ t('adminNotifications.registry.edit') }}</span>
             </button>
-            <span v-if="item.alwaysEnabled" :title="t('adminNotifications.registry.locked')" class="text-ink-faint">
+            <span v-if="item.alwaysEnabled" :title="t('adminNotifications.registry.locked')" class="text-ink-muted">
               <UiBaseIcon :path="mdiLockOutline" :size="14" w="w-3.5" h="h-3.5" />
             </span>
             <AdminUiSwitch
@@ -314,7 +314,7 @@ defineExpose({ refresh: load });
       <template v-if="editingParamsItem">
         <div class="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div class="min-w-0 space-y-1">
-            <h2 id="admin-email-params-title" class="text-[15px] font-semibold leading-snug text-ink">
+            <h2 id="admin-email-params-title" class="text-base font-semibold leading-snug text-ink">
               {{ editingParamsItem.label }}
             </h2>
             <p class="text-xs text-ink-muted">{{ editingParamsItem.description }}</p>
@@ -322,7 +322,7 @@ defineExpose({ refresh: load });
           <button
             type="button"
             :aria-label="t('common.close')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="editingParamsItem = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -339,9 +339,9 @@ defineExpose({ refresh: load });
               :min="field.min"
               :max="field.max"
               :title="field.description"
-              class="nd-input !h-8 max-w-[10rem] !text-[13px]"
+              class="nd-input !h-8 max-w-[10rem] !text-sm"
             />
-            <p class="mt-1 text-xs text-ink-faint">{{ field.description }}</p>
+            <p class="mt-1 text-xs text-ink-muted">{{ field.description }}</p>
           </div>
         </div>
 
@@ -349,7 +349,7 @@ defineExpose({ refresh: load });
           <button
             type="button"
             :disabled="savingKind === editingParamsItem.kind"
-            class="nd-btn !h-8 !text-[13px]"
+            class="nd-btn !h-8 !text-sm"
             @click="saveParams(true)"
           >
             {{ t('adminNotifications.registry.reset') }}
@@ -357,7 +357,7 @@ defineExpose({ refresh: load });
           <button
             type="button"
             :disabled="savingKind === editingParamsItem.kind"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             @click="saveParams(false)"
           >
             <span v-if="savingKind === editingParamsItem.kind" class="nd-spinner" />
@@ -379,7 +379,7 @@ defineExpose({ refresh: load });
         <div class="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
-              <h3 id="admin-email-template-title" class="text-[15px] font-semibold leading-snug text-ink">
+              <h3 id="admin-email-template-title" class="text-base font-semibold leading-snug text-ink">
                 {{ editingTemplate.label }}
               </h3>
               <AdminUiBadge :tone="triggerTone(editingTemplate)">{{ triggerLabel(editingTemplate) }}</AdminUiBadge>
@@ -389,7 +389,7 @@ defineExpose({ refresh: load });
           <button
             type="button"
             :aria-label="t('common.close')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="editingTemplate = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -405,7 +405,7 @@ defineExpose({ refresh: load });
                 id="admin-email-template-subject"
                 v-model="subjectDraft"
                 type="text"
-                class="nd-input !h-8 !text-[13px]"
+                class="nd-input !h-8 !text-sm"
               />
             </div>
 
@@ -419,7 +419,7 @@ defineExpose({ refresh: load });
                   :key="v"
                   type="button"
                   :title="t('adminEmails.templates.insertVariable')"
-                  class="rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-[11px] text-ink-muted transition-colors hover:bg-brand/15 hover:text-brand"
+                  class="rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-xs text-ink-muted transition-colors hover:bg-brand/15 hover:text-brand"
                   @click="insertVariable(v)"
                 >
                   {{ formatVar(v) }}
@@ -434,7 +434,7 @@ defineExpose({ refresh: load });
             </div>
 
             <div v-if="editingTemplate.paramFields.length > 0" class="space-y-3 border-t border-hairline pt-4">
-              <h4 class="text-[13px] font-semibold text-ink">{{ t('adminNotifications.registry.params') }}</h4>
+              <h4 class="text-sm font-semibold text-ink">{{ t('adminNotifications.registry.params') }}</h4>
               <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div v-for="field in editingTemplate.paramFields" :key="field.key">
                   <label :for="`email-tpl-param-${field.key}`" class="nd-admin-label">{{ field.label }}</label>
@@ -445,7 +445,7 @@ defineExpose({ refresh: load });
                     :min="field.min"
                     :max="field.max"
                     :title="field.description"
-                    class="nd-input !h-8 !text-[13px]"
+                    class="nd-input !h-8 !text-sm"
                   />
                 </div>
               </div>
@@ -455,8 +455,8 @@ defineExpose({ refresh: load });
           <!-- Live preview -->
           <div class="flex min-h-[460px] flex-col border-t border-hairline bg-surface lg:border-l lg:border-t-0">
             <div class="flex items-center gap-3 border-b border-hairline px-4 py-2.5">
-              <div class="min-w-0 flex-1 truncate text-[13px] text-ink">
-                <span class="text-ink-faint">{{ t('adminEmails.table.subject') }}:</span>
+              <div class="min-w-0 flex-1 truncate text-sm text-ink">
+                <span class="text-ink-muted">{{ t('adminEmails.table.subject') }}:</span>
                 {{ previewSubject || subjectDraft }}
               </div>
               <button
@@ -464,7 +464,7 @@ defineExpose({ refresh: load });
                 :disabled="isPreviewing"
                 :aria-label="t('adminEmails.templates.refreshPreview')"
                 :title="t('adminEmails.templates.refreshPreview')"
-                class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+                class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
                 @click="refreshPreview(false)"
               >
                 <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': isPreviewing }" />
@@ -480,7 +480,7 @@ defineExpose({ refresh: load });
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-hairline px-5 py-3">
-          <button type="button" :disabled="isSavingTemplate" class="nd-btn !h-8 !text-[13px]" @click="saveTemplate(true)">
+          <button type="button" :disabled="isSavingTemplate" class="nd-btn !h-8 !text-sm" @click="saveTemplate(true)">
             {{ t('adminEmails.templates.resetDefault') }}
           </button>
           <div class="flex flex-wrap items-center gap-2">
@@ -489,12 +489,12 @@ defineExpose({ refresh: load });
               type="email"
               :placeholder="t('adminEmails.templates.testTo')"
               :aria-label="t('adminEmails.templates.testTo')"
-              class="nd-input !h-8 w-56 !text-[13px]"
+              class="nd-input !h-8 w-56 !text-sm"
             />
             <button
               type="button"
               :disabled="isPreviewing || !testEmailTo.trim()"
-              class="nd-btn !h-8 !text-[13px]"
+              class="nd-btn !h-8 !text-sm"
               @click="refreshPreview(true)"
             >
               <span v-if="isSendingTest" class="nd-spinner" />
@@ -504,7 +504,7 @@ defineExpose({ refresh: load });
             <button
               type="button"
               :disabled="isSavingTemplate"
-              class="nd-btn-accent !h-8 !text-[13px]"
+              class="nd-btn-accent !h-8 !text-sm"
               @click="saveTemplate(false)"
             >
               <span v-if="isSavingTemplate" class="nd-spinner" />

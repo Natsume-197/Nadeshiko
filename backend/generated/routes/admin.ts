@@ -17,15 +17,20 @@ import { type NextFunction, type Request, type RequestHandler, type Response, Ro
 import { z } from 'zod/v4';
 import type {
   t_AccountQuotaState,
+  t_AdminApiUsageRow,
+  t_AdminAuditEntry,
   t_AdminContentRequest,
+  t_AdminDictionariesOverview,
   t_AdminEmailBroadcast,
   t_AdminEmailEvent,
   t_AdminEmailSend,
   t_AdminEmailSuppression,
+  t_AdminFeedback,
   t_AdminOverview,
   t_AdminPatreonConnection,
   t_AdminPatreonOverview,
   t_AdminReportListResponse,
+  t_AdminUserDetail,
   t_AdminUserWithProviders,
   t_AffectedCountResponse,
   t_Announcement,
@@ -36,6 +41,7 @@ import type {
   t_CreateAdminEmailBroadcastRequestBody,
   t_DeleteAdminEmailBroadcastParamSchema,
   t_DeleteAdminReportParamSchema,
+  t_DeleteAdminUserParamSchema,
   t_Error400,
   t_Error401,
   t_Error403,
@@ -44,14 +50,18 @@ import type {
   t_Error429,
   t_Error500,
   t_EstimateAdminEmailBroadcastRequestBody,
+  t_GetAdminApiUsageQuerySchema,
   t_GetAdminEmailParamSchema,
   t_GetAdminPatreonOverviewQuerySchema,
+  t_GetAdminUserParamSchema,
   t_GetAdminUserQuotaParamSchema,
   t_GetAdminUsersWithProvidersQuerySchema,
   t_LiftAdminEmailSuppressionRequestBody,
+  t_ListAdminAuditLogQuerySchema,
   t_ListAdminContentRequestsQuerySchema,
   t_ListAdminEmailSuppressionsQuerySchema,
   t_ListAdminEmailsQuerySchema,
+  t_ListAdminFeedbackQuerySchema,
   t_ListAdminNotificationBroadcastsQuerySchema,
   t_ListAdminReportsQuerySchema,
   t_MergeAdminContentRequestParamSchema,
@@ -61,6 +71,7 @@ import type {
   t_RefreshAdminPatreonConnectionParamSchema,
   t_Report,
   t_ResendAdminEmailParamSchema,
+  t_RevokeAdminUserSessionsParamSchema,
   t_SendAdminEmailBroadcastParamSchema,
   t_SendAdminNotificationBroadcastRequestBody,
   t_TestAdminEmailBroadcastParamSchema,
@@ -72,26 +83,35 @@ import type {
   t_UpdateAdminContentRequestRequestBody,
   t_UpdateAdminEmailBroadcastParamSchema,
   t_UpdateAdminEmailBroadcastRequestBody,
+  t_UpdateAdminFeedbackParamSchema,
+  t_UpdateAdminFeedbackRequestBody,
   t_UpdateAdminNotificationSettingParamSchema,
   t_UpdateAdminNotificationSettingRequestBody,
   t_UpdateAdminReportParamSchema,
   t_UpdateAdminUserQuotaParamSchema,
+  t_UpdateAdminUserRoleParamSchema,
+  t_UpdateAdminUserRoleRequestBody,
   t_UpdateReportRequest,
   t_UploadAdminEmailAssetRequestBody,
 } from '../models.ts';
-import type { AnnouncementOutput, BatchUpdateReportsRequestOutput, BulkDeleteReportsRequestOutput, BulkUpdateReportsRequestOutput, CreateAdminEmailBroadcastRequestBodyOutput, EstimateAdminEmailBroadcastRequestBodyOutput, GetAdminPatreonOverviewQueryOutput, GetAdminUsersWithProvidersQueryOutput, LiftAdminEmailSuppressionRequestBodyOutput, ListAdminContentRequestsQueryOutput, ListAdminEmailSuppressionsQueryOutput, ListAdminEmailsQueryOutput, ListAdminNotificationBroadcastsQueryOutput, ListAdminReportsQueryOutput, MergeAdminContentRequestRequestBodyOutput, PreviewAdminEmailTemplateRequestBodyOutput, SendAdminNotificationBroadcastRequestBodyOutput, UpdateAccountQuotaRequestOutput, UpdateAdminContentRequestRequestBodyOutput, UpdateAdminEmailBroadcastRequestBodyOutput, UpdateAdminNotificationSettingRequestBodyOutput, UpdateReportRequestOutput, UploadAdminEmailAssetRequestBodyOutput } from '../outputTypes.ts';
+import type { AnnouncementOutput, BatchUpdateReportsRequestOutput, BulkDeleteReportsRequestOutput, BulkUpdateReportsRequestOutput, CreateAdminEmailBroadcastRequestBodyOutput, EstimateAdminEmailBroadcastRequestBodyOutput, GetAdminApiUsageQueryOutput, GetAdminPatreonOverviewQueryOutput, GetAdminUsersWithProvidersQueryOutput, LiftAdminEmailSuppressionRequestBodyOutput, ListAdminAuditLogQueryOutput, ListAdminContentRequestsQueryOutput, ListAdminEmailSuppressionsQueryOutput, ListAdminEmailsQueryOutput, ListAdminFeedbackQueryOutput, ListAdminNotificationBroadcastsQueryOutput, ListAdminReportsQueryOutput, MergeAdminContentRequestRequestBodyOutput, PreviewAdminEmailTemplateRequestBodyOutput, SendAdminNotificationBroadcastRequestBodyOutput, UpdateAccountQuotaRequestOutput, UpdateAdminContentRequestRequestBodyOutput, UpdateAdminEmailBroadcastRequestBodyOutput, UpdateAdminFeedbackRequestBodyOutput, UpdateAdminNotificationSettingRequestBodyOutput, UpdateAdminUserRoleRequestBodyOutput, UpdateReportRequestOutput, UploadAdminEmailAssetRequestBodyOutput } from '../outputTypes.ts';
 import {
   PermissiveBoolean,
   s_AccountQuotaState,
+  s_AdminApiUsageRow,
+  s_AdminAuditEntry,
   s_AdminContentRequest,
+  s_AdminDictionariesOverview,
   s_AdminEmailBroadcast,
   s_AdminEmailEvent,
   s_AdminEmailSend,
   s_AdminEmailSuppression,
+  s_AdminFeedback,
   s_AdminOverview,
   s_AdminPatreonConnection,
   s_AdminPatreonOverview,
   s_AdminReportListResponse,
+  s_AdminUserDetail,
   s_AdminUserWithProviders,
   s_AffectedCountResponse,
   s_Announcement,
@@ -119,7 +139,9 @@ import {
   s_UpdateAccountQuotaRequest,
   s_UpdateAdminContentRequestRequestBody,
   s_UpdateAdminEmailBroadcastRequestBody,
+  s_UpdateAdminFeedbackRequestBody,
   s_UpdateAdminNotificationSettingRequestBody,
+  s_UpdateAdminUserRoleRequestBody,
   s_UpdateReportRequest,
   s_UploadAdminEmailAssetRequestBody,
 } from '../schemas.ts';
@@ -242,6 +264,101 @@ export type DeleteAdminReport = (
   next: NextFunction,
 ) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
 
+export type ListAdminAuditLogResponder = {
+  with200(): ExpressRuntimeResponse<{
+    items: t_AdminAuditEntry[];
+    total: number;
+  }>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type ListAdminAuditLog = (
+  params: Params<void, ListAdminAuditLogQueryOutput, void, void>,
+  respond: ListAdminAuditLogResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type GetAdminApiUsageResponder = {
+  with200(): ExpressRuntimeResponse<{
+    items: t_AdminApiUsageRow[];
+    period: number;
+    periods: number[];
+    total: number;
+    totalRequests: number;
+  }>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetAdminApiUsage = (
+  params: Params<void, GetAdminApiUsageQueryOutput, void, void>,
+  respond: GetAdminApiUsageResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type GetAdminDictionariesResponder = {
+  with200(): ExpressRuntimeResponse<t_AdminDictionariesOverview>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetAdminDictionaries = (
+  params: Params<void, void, void, void>,
+  respond: GetAdminDictionariesResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type ListAdminFeedbackResponder = {
+  with200(): ExpressRuntimeResponse<{
+    items: t_AdminFeedback[];
+    openCount: number;
+    total: number;
+  }>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type ListAdminFeedback = (
+  params: Params<void, ListAdminFeedbackQueryOutput, void, void>,
+  respond: ListAdminFeedbackResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type UpdateAdminFeedbackResponder = {
+  with200(): ExpressRuntimeResponse<t_AdminFeedback>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type UpdateAdminFeedback = (
+  params: Params<t_UpdateAdminFeedbackParamSchema, void, UpdateAdminFeedbackRequestBodyOutput, void>,
+  respond: UpdateAdminFeedbackResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
 export type GetAnnouncementResponder = {
   with200(): ExpressRuntimeResponse<t_Announcement>;
   with204(): ExpressRuntimeResponse<void>;
@@ -311,6 +428,41 @@ export type ListTiers = (
   next: NextFunction,
 ) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
 
+export type GetAdminUserResponder = {
+  with200(): ExpressRuntimeResponse<t_AdminUserDetail>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetAdminUser = (
+  params: Params<t_GetAdminUserParamSchema, void, void, void>,
+  respond: GetAdminUserResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type DeleteAdminUserResponder = {
+  with204(): ExpressRuntimeResponse<void>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type DeleteAdminUser = (
+  params: Params<t_DeleteAdminUserParamSchema, void, void, void>,
+  respond: DeleteAdminUserResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
 export type GetAdminUserQuotaResponder = {
   with200(): ExpressRuntimeResponse<t_AccountQuotaState>;
   with401(): ExpressRuntimeResponse<t_Error401>;
@@ -341,6 +493,43 @@ export type UpdateAdminUserQuotaResponder = {
 export type UpdateAdminUserQuota = (
   params: Params<t_UpdateAdminUserQuotaParamSchema, void, UpdateAccountQuotaRequestOutput, void>,
   respond: UpdateAdminUserQuotaResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type UpdateAdminUserRoleResponder = {
+  with200(): ExpressRuntimeResponse<t_AdminUserWithProviders>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type UpdateAdminUserRole = (
+  params: Params<t_UpdateAdminUserRoleParamSchema, void, UpdateAdminUserRoleRequestBodyOutput, void>,
+  respond: UpdateAdminUserRoleResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type RevokeAdminUserSessionsResponder = {
+  with200(): ExpressRuntimeResponse<{
+    revoked: number;
+  }>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type RevokeAdminUserSessions = (
+  params: Params<t_RevokeAdminUserSessionsParamSchema, void, void, void>,
+  respond: RevokeAdminUserSessionsResponder,
   req: Request,
   res: Response,
   next: NextFunction,
@@ -912,12 +1101,21 @@ export type AdminImplementation = {
   bulkDeleteAdminReports: BulkDeleteAdminReports;
   updateAdminReport: UpdateAdminReport;
   deleteAdminReport: DeleteAdminReport;
+  listAdminAuditLog: ListAdminAuditLog;
+  getAdminApiUsage: GetAdminApiUsage;
+  getAdminDictionaries: GetAdminDictionaries;
+  listAdminFeedback: ListAdminFeedback;
+  updateAdminFeedback: UpdateAdminFeedback;
   getAnnouncement: GetAnnouncement;
   updateAnnouncement: UpdateAnnouncement;
   getAdminUsersWithProviders: GetAdminUsersWithProviders;
   listTiers: ListTiers;
+  getAdminUser: GetAdminUser;
+  deleteAdminUser: DeleteAdminUser;
   getAdminUserQuota: GetAdminUserQuota;
   updateAdminUserQuota: UpdateAdminUserQuota;
+  updateAdminUserRole: UpdateAdminUserRole;
+  revokeAdminUserSessions: RevokeAdminUserSessions;
   listAdminContentRequests: ListAdminContentRequests;
   updateAdminContentRequest: UpdateAdminContentRequest;
   mergeAdminContentRequest: MergeAdminContentRequest;
@@ -1353,6 +1551,313 @@ export function createAdminRouter(
     }
   });
 
+  const listAdminAuditLogQuerySchema = z.object({
+    targetUserId: z.coerce.number().min(1).optional(),
+    action: z.string().max(48).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+
+  const listAdminAuditLogResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ items: z.array(s_AdminAuditEntry), total: z.coerce.number() })],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // listAdminAuditLog
+  router.get(`/v1/admin/audit`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(listAdminAuditLogQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            items: t_AdminAuditEntry[];
+            total: number;
+          }>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .listAdminAuditLog(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, listAdminAuditLogResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getAdminApiUsageQuerySchema = z.object({
+    period: z.coerce.number().min(202001).max(299912).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+
+  const getAdminApiUsageResponseBodyValidator = responseValidationFactory(
+    [
+      [
+        '200',
+        z.object({
+          period: z.coerce.number(),
+          periods: z.array(z.coerce.number()),
+          totalRequests: z.coerce.number(),
+          total: z.coerce.number(),
+          items: z.array(s_AdminApiUsageRow),
+        }),
+      ],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getAdminApiUsage
+  router.get(`/v1/admin/api-usage`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(getAdminApiUsageQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            items: t_AdminApiUsageRow[];
+            period: number;
+            periods: number[];
+            total: number;
+            totalRequests: number;
+          }>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getAdminApiUsage(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getAdminApiUsageResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getAdminDictionariesResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', s_AdminDictionariesOverview],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getAdminDictionaries
+  router.get(`/v1/admin/dictionaries`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<t_AdminDictionariesOverview>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getAdminDictionaries(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getAdminDictionariesResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const listAdminFeedbackQuerySchema = z.object({
+    status: z.enum(['open', 'handled', 'all']).optional().default('open'),
+    search: z.string().max(200).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+
+  const listAdminFeedbackResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ items: z.array(s_AdminFeedback), total: z.coerce.number(), openCount: z.coerce.number() })],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // listAdminFeedback
+  router.get(`/v1/admin/feedback`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(listAdminFeedbackQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            items: t_AdminFeedback[];
+            openCount: number;
+            total: number;
+          }>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .listAdminFeedback(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, listAdminFeedbackResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const updateAdminFeedbackParamSchema = z.object({ feedbackId: z.coerce.number().min(1) });
+
+  const updateAdminFeedbackResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', s_AdminFeedback],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // updateAdminFeedback
+  router.patch(`/v1/admin/feedback/:feedbackId`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(updateAdminFeedbackParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: parseRequestInput(s_UpdateAdminFeedbackRequestBody, req.body, RequestInputType.RequestBody),
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<t_AdminFeedback>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .updateAdminFeedback(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, updateAdminFeedbackResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const getAnnouncementResponseBodyValidator = responseValidationFactory(
     [
       ['200', s_Announcement],
@@ -1459,6 +1964,11 @@ export function createAdminRouter(
     limit: z.coerce.number().min(1).max(100).optional().default(20),
     offset: z.coerce.number().min(0).optional().default(0),
     search: z.string().optional(),
+    role: z.enum(['ADMIN', 'MOD', 'USER', 'PATREON']).optional(),
+    status: z.enum(['active', 'banned']).optional(),
+    segment: z.enum(['patrons', 'overrides']).optional(),
+    sort: z.enum(['createdAt', 'lastSeenAt', 'name']).optional().default('createdAt'),
+    order: z.enum(['asc', 'desc']).optional().default('desc'),
   });
 
   const getAdminUsersWithProvidersResponseBodyValidator = responseValidationFactory(
@@ -1563,6 +2073,124 @@ export function createAdminRouter(
         .listTiers(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, listTiersResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getAdminUserParamSchema = z.object({ userId: z.coerce.number().min(1) });
+
+  const getAdminUserResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', s_AdminUserDetail],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getAdminUser
+  router.get(`/v1/admin/users/:userId`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(getAdminUserParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<t_AdminUserDetail>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getAdminUser(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getAdminUserResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const deleteAdminUserParamSchema = z.object({ userId: z.coerce.number().min(1) });
+
+  const deleteAdminUserResponseBodyValidator = responseValidationFactory(
+    [
+      ['204', z.undefined()],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // deleteAdminUser
+  router.delete(`/v1/admin/users/:userId`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(deleteAdminUserParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with204() {
+          return new ExpressRuntimeResponse<void>(204);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .deleteAdminUser(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, deleteAdminUserResponseBodyValidator));
     } catch (error) {
       next(error);
     }
@@ -1681,6 +2309,126 @@ export function createAdminRouter(
         .updateAdminUserQuota(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, updateAdminUserQuotaResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const updateAdminUserRoleParamSchema = z.object({ userId: z.coerce.number().min(1) });
+
+  const updateAdminUserRoleResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', s_AdminUserWithProviders],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // updateAdminUserRole
+  router.patch(`/v1/admin/users/:userId/role`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(updateAdminUserRoleParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: parseRequestInput(s_UpdateAdminUserRoleRequestBody, req.body, RequestInputType.RequestBody),
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<t_AdminUserWithProviders>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .updateAdminUserRole(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, updateAdminUserRoleResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const revokeAdminUserSessionsParamSchema = z.object({ userId: z.coerce.number().min(1) });
+
+  const revokeAdminUserSessionsResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ revoked: z.coerce.number() })],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // revokeAdminUserSessions
+  router.delete(`/v1/admin/users/:userId/sessions`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(revokeAdminUserSessionsParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            revoked: number;
+          }>(200);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .revokeAdminUserSessions(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, revokeAdminUserSessionsResponseBodyValidator));
     } catch (error) {
       next(error);
     }

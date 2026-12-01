@@ -54,7 +54,7 @@ const confirming = ref(false);
     <button
       type="button"
       :data-testid="`${testidPrefix}-unlink-${userId}`"
-      class="nd-btn !h-7 !text-xs text-ink-faint hover:!text-red-400"
+      class="nd-btn !h-7 !text-xs text-ink-muted hover:!text-red-400"
       :class="compact ? '!px-1.5' : '!px-2.5'"
       :title="t('adminPatreon.actions.unlink')"
       :aria-label="t('adminPatreon.actions.unlink')"

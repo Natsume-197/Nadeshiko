@@ -28,7 +28,7 @@ const model = defineModel<T>({ required: true });
       <span v-if="opt.dot" class="size-1.5 rounded-full" :class="opt.dot" />
       <UiBaseIcon v-if="opt.icon" :path="opt.icon" :size="14" w="w-3.5" h="h-3.5" />
       <span>{{ opt.label }}</span>
-      <span v-if="opt.count !== undefined && opt.count !== null" class="tabular-nums text-ink-faint">{{ opt.count }}</span>
+      <span v-if="opt.count !== undefined && opt.count !== null" class="tabular-nums text-ink-muted">{{ opt.count }}</span>
     </button>
   </div>
 </template>

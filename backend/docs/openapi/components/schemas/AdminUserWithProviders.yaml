@@ -7,6 +7,10 @@ required:
   - emailVerified
   - banned
   - banReason
+  - banExpires
+  - lastSeenAt
+  - quotaOverride
+  - isPatron
   - createdAt
   - updatedAt
   - providers
@@ -43,6 +47,23 @@ properties:
     type: string
     nullable: true
     description: Reason recorded when the account was banned, if any.
+  banExpires:
+    type: string
+    format: date-time
+    nullable: true
+    description: When a temporary ban ends; null for a permanent ban or no ban.
+  lastSeenAt:
+    type: string
+    format: date-time
+    nullable: true
+    description: Last time the account was seen on the site.
+  quotaOverride:
+    type: integer
+    nullable: true
+    description: Per-account API quota override, when set.
+  isPatron:
+    type: boolean
+    description: Whether a linked Patreon membership is active and paying.
   createdAt:
     type: string
     format: date-time

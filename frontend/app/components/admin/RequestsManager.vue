@@ -453,15 +453,15 @@ function clearSearch() {
           type="button"
           data-testid="admin-requests-refresh"
           :disabled="mounted && loading"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="load()"
         >
           <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && loading }" />
           <span>{{ t('adminLayout.reload') }}</span>
         </button>
-        <NuxtLink :to="localePath('/requests')" class="nd-btn !h-8 !text-[13px]">
+        <NuxtLink :to="localePath('/requests')" class="nd-btn !h-8 !text-sm">
           <span>{{ t('requests.admin.publicBoard') }}</span>
-          <UiBaseIcon :path="mdiOpenInNew" :size="14" w="w-3.5" h="h-3.5" class="text-ink-faint" />
+          <UiBaseIcon :path="mdiOpenInNew" :size="14" w="w-3.5" h="h-3.5" class="text-ink-muted" />
         </NuxtLink>
       </template>
     </AdminUiPageHeader>
@@ -477,13 +477,13 @@ function clearSearch() {
           :size="15"
           w="w-4"
           h="h-4"
-          class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+          class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
         />
         <input
           v-model="searchInput"
           type="text"
           inputmode="search"
-          class="nd-input w-full !h-8 !pl-8 !text-[13px]"
+          class="nd-input w-full !h-8 !pl-8 !text-sm"
           :class="searchInput ? '!pr-8' : ''"
           :placeholder="t('requests.admin.searchPlaceholder')"
           :aria-label="t('requests.searchLabel')"
@@ -491,7 +491,7 @@ function clearSearch() {
         <button
           v-if="searchInput"
           type="button"
-          class="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+          class="absolute right-1.5 top-1/2 inline-flex size-6 -translate-y-1/2 items-center justify-center rounded text-ink-muted transition hover:bg-surface-hover hover:text-ink"
           :aria-label="t('common.clearSearch')"
           @click="clearSearch"
         >
@@ -534,7 +534,7 @@ function clearSearch() {
         <header class="flex h-8 items-center justify-between gap-2 px-1.5">
           <div class="flex min-w-0 items-center gap-2">
             <span class="size-2 shrink-0 rounded-full" :class="col.dot" aria-hidden="true" />
-            <h2 class="truncate text-[13px] font-semibold text-ink">{{ statusLabel(col.status) }}</h2>
+            <h2 class="truncate text-sm font-semibold text-ink">{{ statusLabel(col.status) }}</h2>
           </div>
           <AdminUiBadge>{{ itemsByStatus[col.status].length }}</AdminUiBadge>
         </header>
@@ -566,10 +566,10 @@ function clearSearch() {
               />
 
               <div class="min-w-0 flex-1">
-                <h3 class="line-clamp-2 text-[13px] font-medium leading-snug text-ink" :title="item.title">
+                <h3 class="line-clamp-2 text-sm font-medium leading-snug text-ink" :title="item.title">
                   {{ item.title }}
                 </h3>
-                <div class="mt-1 flex items-center gap-1.5 text-xs text-ink-faint">
+                <div class="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
                   <UiBaseIcon :path="CATEGORY_ICONS[item.category]" :size="12" w="w-3" h="h-3" class="shrink-0" />
                   <span class="truncate">{{ categoryLabel(item.category) }}</span>
                   <AdminUiBadge v-if="item.kind === 'UPDATE'" tone="brand">{{ t('requests.admin.kindUpdate') }}</AdminUiBadge>
@@ -603,7 +603,7 @@ function clearSearch() {
               <span class="truncate">{{ t('requests.admin.duplicateShort', { title: item.possibleDuplicateOf.title }) }}</span>
             </AdminUiBadge>
 
-            <div class="mt-2 flex items-center justify-between gap-2 text-xs text-ink-faint">
+            <div class="mt-2 flex items-center justify-between gap-2 text-xs text-ink-muted">
               <span class="truncate">
                 <template v-if="item.requester">{{ item.requester.username }} · </template>
                 <span class="tabular-nums">{{ formatShortDate(item.createdAt) }}</span>
@@ -613,7 +613,7 @@ function clearSearch() {
                 :href="httpUrl(item.sourceUrl) ?? undefined"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="inline-flex size-5 shrink-0 items-center justify-center rounded text-ink-faint opacity-60 transition hover:bg-surface-lift hover:text-ink group-hover:opacity-100"
+                class="inline-flex size-5 shrink-0 items-center justify-center rounded text-ink-muted opacity-60 transition hover:bg-surface-lift hover:text-ink group-hover:opacity-100"
                 :title="t('requests.viewSource')"
                 :aria-label="t('requests.viewSource')"
                 @click.stop
@@ -625,7 +625,7 @@ function clearSearch() {
 
           <div
             v-if="!itemsByStatus[col.status].length"
-            class="flex h-24 items-center justify-center rounded-lg border border-dashed border-hairline px-3 text-center text-xs text-ink-faint"
+            class="flex h-24 items-center justify-center rounded-lg border border-dashed border-hairline px-3 text-center text-xs text-ink-muted"
           >
             {{ draggingId ? t('requests.admin.dropHere') : t('requests.admin.noRequests') }}
           </div>
@@ -634,11 +634,11 @@ function clearSearch() {
     </div>
 
     <nav v-if="total > BOARD_TAKE" :aria-label="t('requests.pagination')" class="flex items-center justify-center gap-3">
-      <button type="button" class="nd-btn !h-8 !text-[13px]" :disabled="page <= 1" @click="page--">
+      <button type="button" class="nd-btn !h-8 !text-sm" :disabled="page <= 1" @click="page--">
         {{ t('requests.previous') }}
       </button>
       <span class="text-xs tabular-nums text-ink-muted">{{ page }} / {{ Math.ceil(total / BOARD_TAKE) }}</span>
-      <button type="button" class="nd-btn !h-8 !text-[13px]" :disabled="page * BOARD_TAKE >= total" @click="page++">
+      <button type="button" class="nd-btn !h-8 !text-sm" :disabled="page * BOARD_TAKE >= total" @click="page++">
         {{ t('requests.next') }}
       </button>
     </nav>
@@ -668,7 +668,7 @@ function clearSearch() {
                 <AdminUiBadge v-if="selectedItem.kind === 'UPDATE'" tone="brand">{{ t('requests.admin.kindUpdate') }}</AdminUiBadge>
                 <button
                   type="button"
-                  class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[11px] text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+                  class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-xs text-ink-muted transition hover:bg-surface-hover hover:text-ink"
                   :title="t('requests.admin.copyId')"
                   @click="copyId(selectedItem.id)"
                 >
@@ -681,7 +681,7 @@ function clearSearch() {
                   <span>{{ copiedId === selectedItem.id ? t('requests.admin.copied') : selectedItem.id.slice(0, 8) }}</span>
                 </button>
               </div>
-              <h2 id="admin-request-detail-title" class="text-[15px] font-semibold leading-snug text-ink">
+              <h2 id="admin-request-detail-title" class="text-base font-semibold leading-snug text-ink">
                 {{ selectedItem.title }}
               </h2>
             </div>
@@ -689,7 +689,7 @@ function clearSearch() {
           <button
             type="button"
             :aria-label="t('common.close')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="closeDetail"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -697,26 +697,26 @@ function clearSearch() {
         </div>
 
         <div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-[13px]">
-            <dt class="text-ink-faint">{{ t('requests.admin.fields.score') }}</dt>
+          <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
+            <dt class="text-ink-muted">{{ t('requests.admin.fields.score') }}</dt>
             <dd class="text-ink">
               <span class="font-semibold tabular-nums">{{ selectedItem.score }}</span>
               <span class="ml-1.5 text-xs text-ink-muted">
                 {{ t('requests.votes', selectedItem.voteCount) }} · {{ t('requests.boosts', selectedItem.boostCount) }}
               </span>
             </dd>
-            <dt class="text-ink-faint">{{ t('requests.categoryLabel') }}</dt>
+            <dt class="text-ink-muted">{{ t('requests.categoryLabel') }}</dt>
             <dd class="text-ink">{{ categoryLabel(selectedItem.category) }}</dd>
-            <dt class="text-ink-faint">{{ t('requests.admin.fields.requested') }}</dt>
+            <dt class="text-ink-muted">{{ t('requests.admin.fields.requested') }}</dt>
             <dd class="text-ink">
               <span class="tabular-nums">{{ formatShortDate(selectedItem.createdAt) }}</span>
               <span v-if="selectedItem.requester" class="ml-1.5 text-ink-muted">
                 {{ selectedItem.requester.username }}
-                <span class="text-xs text-ink-faint">#{{ selectedItem.requester.id }}</span>
+                <span class="text-xs text-ink-muted">#{{ selectedItem.requester.id }}</span>
               </span>
             </dd>
             <template v-if="selectedItem.externalSource || httpUrl(selectedItem.sourceUrl)">
-              <dt class="text-ink-faint">{{ t('requests.admin.fields.source') }}</dt>
+              <dt class="text-ink-muted">{{ t('requests.admin.fields.source') }}</dt>
               <dd class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span v-if="selectedItem.externalSource" class="font-mono text-xs text-ink-muted">
                   {{ selectedItem.externalSource }} {{ selectedItem.externalId }}
@@ -737,14 +737,14 @@ function clearSearch() {
 
           <p
             v-if="selectedItem.note"
-            class="whitespace-pre-line rounded-lg border border-hairline bg-surface px-3 py-2.5 text-[13px] text-ink-muted"
+            class="whitespace-pre-line rounded-lg border border-hairline bg-surface px-3 py-2.5 text-sm text-ink-muted"
           >
             {{ selectedItem.note }}
           </p>
 
           <div
             v-if="selectedItem.possibleDuplicateOf"
-            class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-[13px] text-amber-400"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-sm text-amber-400"
           >
             <span class="flex min-w-0 items-center gap-2">
               <UiBaseIcon :path="mdiAlertOutline" :size="14" w="w-3.5" h="h-3.5" class="shrink-0" />
@@ -774,7 +774,7 @@ function clearSearch() {
           </div>
 
           <section class="space-y-2">
-            <h3 class="text-[13px] font-semibold text-ink">{{ t('adminLayout.status') }}</h3>
+            <h3 class="text-sm font-semibold text-ink">{{ t('adminLayout.status') }}</h3>
             <AdminUiSegmented v-model="editDraft.status" :options="statusOptions" />
             <div v-if="editDraft.status === 'DECLINED'" class="space-y-2 pt-1">
               <label class="block">
@@ -782,7 +782,7 @@ function clearSearch() {
                 <input
                   v-model="editDraft.declineReason"
                   maxlength="500"
-                  class="nd-input w-full !h-8 !text-[13px]"
+                  class="nd-input w-full !h-8 !text-sm"
                   :aria-label="t('requests.admin.fields.declineReason')"
                 >
               </label>
@@ -801,13 +801,13 @@ function clearSearch() {
           </section>
 
           <section class="space-y-3">
-            <h3 class="text-[13px] font-semibold text-ink">{{ t('requests.admin.sections.details') }}</h3>
+            <h3 class="text-sm font-semibold text-ink">{{ t('requests.admin.sections.details') }}</h3>
             <label class="block">
               <span class="nd-admin-label">{{ t('requests.admin.fields.title') }}</span>
               <input
                 v-model="editDraft.title"
                 maxlength="180"
-                class="nd-input w-full !h-8 !text-[13px]"
+                class="nd-input w-full !h-8 !text-sm"
                 :aria-label="t('requests.admin.fields.title')"
               >
             </label>
@@ -834,7 +834,7 @@ function clearSearch() {
           <section class="rounded-lg border border-hairline">
             <button
               type="button"
-              class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-[13px] font-medium text-ink-muted transition hover:text-ink"
+              class="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-medium text-ink-muted transition hover:text-ink"
               :aria-expanded="showMerge"
               @click="showMerge = !showMerge"
             >
@@ -864,7 +864,7 @@ function clearSearch() {
               </datalist>
               <button
                 type="button"
-                class="nd-btn !h-8 shrink-0 !text-[13px]"
+                class="nd-btn !h-8 shrink-0 !text-sm"
                 :disabled="
                   savingId === selectedItem.id ||
                   !editDraft.mergeInto.trim() ||
@@ -879,10 +879,10 @@ function clearSearch() {
         </div>
 
         <div class="flex justify-end gap-2 border-t border-hairline px-5 py-3">
-          <button type="button" class="nd-btn !h-8 !text-[13px]" @click="closeDetail">{{ t('common.cancel') }}</button>
+          <button type="button" class="nd-btn !h-8 !text-sm" @click="closeDetail">{{ t('common.cancel') }}</button>
           <button
             type="button"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             :disabled="
               !isDetailDirty ||
               savingId === selectedItem.id ||
@@ -907,14 +907,14 @@ function clearSearch() {
     >
       <template v-if="pendingMove">
         <div class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-          <h2 id="admin-move-confirm-title" class="flex items-center gap-2 text-[15px] font-semibold text-ink">
+          <h2 id="admin-move-confirm-title" class="flex items-center gap-2 text-base font-semibold text-ink">
             <span class="size-2 rounded-full" :class="statusMeta(pendingMove.targetStatus).dot" aria-hidden="true" />
             <span>{{ t('requests.admin.move.title', { status: statusLabel(pendingMove.targetStatus) }) }}</span>
           </h2>
           <button
             type="button"
             :aria-label="t('common.cancel')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="pendingMove = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -922,7 +922,7 @@ function clearSearch() {
         </div>
 
         <div class="space-y-4 px-5 py-4">
-          <p class="text-[13px] leading-relaxed text-ink-muted">
+          <p class="text-sm leading-relaxed text-ink-muted">
             <strong class="font-medium text-ink">{{ pendingMove.item.title }}</strong>
             <template v-if="emailsVoters(pendingMove.targetStatus)">
               · {{ t('requests.admin.move.voters', pendingMove.item.voteCount) }}
@@ -936,7 +936,7 @@ function clearSearch() {
                 v-model="pendingMove.declineReason"
                 data-autofocus
                 maxlength="500"
-                class="nd-input w-full !h-8 !text-[13px]"
+                class="nd-input w-full !h-8 !text-sm"
                 :aria-label="t('requests.admin.fields.declineReason')"
               >
             </label>
@@ -963,12 +963,12 @@ function clearSearch() {
         </div>
 
         <div class="flex flex-wrap justify-end gap-2 border-t border-hairline px-5 py-3">
-          <button type="button" class="nd-btn !h-8 !text-[13px]" @click="pendingMove = null">{{ t('common.cancel') }}</button>
+          <button type="button" class="nd-btn !h-8 !text-sm" @click="pendingMove = null">{{ t('common.cancel') }}</button>
           <button
             v-if="emailsVoters(pendingMove.targetStatus)"
             type="button"
             data-testid="admin-move-quiet"
-            class="nd-btn !h-8 !text-[13px]"
+            class="nd-btn !h-8 !text-sm"
             :disabled="savingId === pendingMove.item.id"
             @click="confirmPendingMove(false)"
           >
@@ -977,7 +977,7 @@ function clearSearch() {
           <button
             type="button"
             data-testid="admin-move-confirm"
-            class="!h-8 !text-[13px]"
+            class="!h-8 !text-sm"
             :class="pendingMove.targetStatus === 'DECLINED' ? 'nd-btn-danger' : 'nd-btn-accent'"
             :disabled="
               savingId === pendingMove.item.id ||
@@ -1001,20 +1001,20 @@ function clearSearch() {
     >
       <template v-if="mergeConfirmTarget">
         <div class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
-          <h2 id="admin-merge-confirm-title" class="text-[15px] font-semibold text-ink">
+          <h2 id="admin-merge-confirm-title" class="text-base font-semibold text-ink">
             {{ t('requests.admin.mergeConfirm.title') }}
           </h2>
           <button
             type="button"
             :aria-label="t('common.cancel')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="mergeConfirmTarget = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
           </button>
         </div>
         <div class="px-5 py-4">
-          <p class="text-[13px] leading-relaxed text-ink-muted">
+          <p class="text-sm leading-relaxed text-ink-muted">
             {{
               t('requests.admin.mergeConfirm.body', {
                 source: mergeConfirmTarget.source.title,
@@ -1024,12 +1024,12 @@ function clearSearch() {
           </p>
         </div>
         <div class="flex justify-end gap-2 border-t border-hairline px-5 py-3">
-          <button type="button" class="nd-btn !h-8 !text-[13px]" @click="mergeConfirmTarget = null">
+          <button type="button" class="nd-btn !h-8 !text-sm" @click="mergeConfirmTarget = null">
             {{ t('common.cancel') }}
           </button>
           <button
             type="button"
-            class="nd-btn-danger !h-8 !text-[13px]"
+            class="nd-btn-danger !h-8 !text-sm"
             :disabled="savingId === mergeConfirmTarget.source.id"
             @click="confirmMerge"
           >

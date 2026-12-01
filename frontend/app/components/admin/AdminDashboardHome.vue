@@ -18,6 +18,7 @@ import AdminUiStatStrip, { type AdminStat } from './ui/StatStrip.vue';
 import {
   ADMIN_CATEGORIES,
   ADMIN_DIRECTORY_ITEMS,
+  adminIconTone,
   type AdminCategoryId,
   type AdminDirectoryBadge,
 } from '~/composables/useAdminOverview';
@@ -112,7 +113,7 @@ function badgeLabel(badge: AdminDirectoryBadge): string {
           data-testid="admin-refresh-overview"
           :disabled="mounted && isLoading"
           :aria-label="t('adminDashboard.nav.refresh')"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="refresh()"
         >
           <UiBaseIcon
@@ -141,15 +142,15 @@ function badgeLabel(badge: AdminDirectoryBadge): string {
               :to="localePath(item.to)"
               class="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-surface-hover"
             >
-              <UiBaseIcon :path="item.icon" :size="16" w="w-4" h="h-4" class="shrink-0 text-ink-faint" />
-              <span class="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{{ t(item.titleKey) }}</span>
+              <UiBaseIcon :path="item.icon" :size="16" w="w-4" h="h-4" class="shrink-0" :class="adminIconTone(item.id)" />
+              <span class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{{ t(item.titleKey) }}</span>
               <AdminUiBadge v-if="badge" :tone="badge.tone" dot>{{ badgeLabel(badge) }}</AdminUiBadge>
               <UiBaseIcon
                 :path="mdiArrowRight"
                 :size="14"
                 w="w-3.5"
                 h="h-3.5"
-                class="shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5"
+                class="shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5"
               />
             </NuxtLink>
           </li>
@@ -158,7 +159,7 @@ function badgeLabel(badge: AdminDirectoryBadge): string {
       </AdminUiCard>
 
       <!-- Directory -->
-      <section data-testid="admin-directory" class="grid grid-cols-1 gap-4 sm:grid-cols-3 lg:col-span-2">
+      <section data-testid="admin-directory" class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-2">
         <AdminUiCard
           v-for="cat in ADMIN_CATEGORIES"
           :key="cat.id"
@@ -180,10 +181,11 @@ function badgeLabel(badge: AdminDirectoryBadge): string {
                   :size="16"
                   w="w-4"
                   h="h-4"
-                  class="shrink-0 text-ink-faint transition-colors group-hover:text-brand"
+                  class="shrink-0"
+                  :class="adminIconTone(item.id)"
                 />
-                <span class="min-w-0 flex-1 truncate text-[13px] text-ink">{{ t(item.titleKey) }}</span>
-                <UiBaseIcon v-if="item.external" :path="mdiOpenInNew" :size="12" w="w-3" h="h-3" class="text-ink-faint" />
+                <span class="min-w-0 flex-1 truncate text-sm text-ink">{{ t(item.titleKey) }}</span>
+                <UiBaseIcon v-if="item.external" :path="mdiOpenInNew" :size="12" w="w-3" h="h-3" class="text-ink-muted" />
                 <AdminUiBadge v-if="badge" :tone="badge.tone">{{ badgeLabel(badge) }}</AdminUiBadge>
               </NuxtLink>
             </li>

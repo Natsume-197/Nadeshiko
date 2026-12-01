@@ -23,11 +23,11 @@ const { formatNumber } = useFormat();
     class="flex flex-wrap items-center gap-2 rounded-lg border border-brand/30 bg-brand/5 px-3 py-1.5"
     data-testid="reports-selection-bar"
   >
-    <span class="text-[13px] font-medium tabular-nums text-ink">
+    <span class="text-sm font-medium tabular-nums text-ink">
       {{ t('reports.admin.selectedGroups', { count: formatNumber(count) }) }}
     </span>
     <div class="ml-auto flex flex-wrap items-center gap-2">
-      <span v-if="isUpdating" class="nd-spinner text-ink-faint" />
+      <span v-if="isUpdating" class="nd-spinner text-ink-muted" />
       <SearchDropdownContainer
         dropdown-id="nd-reports-batch-status"
         teleport
@@ -37,14 +37,14 @@ const { formatNumber } = useFormat();
         <template #default="{ toggle, isOpen }">
           <button
             type="button"
-            class="nd-btn !h-8 !text-[13px]"
+            class="nd-btn !h-8 !text-sm"
             aria-haspopup="menu"
             :aria-expanded="isOpen"
             :disabled="isUpdating"
             @click="toggle"
           >
             {{ t('reports.admin.setStatus') }}
-            <UiBaseIcon :path="mdiChevronDown" :size="16" w="w-4" h="h-4" class="text-ink-faint" />
+            <UiBaseIcon :path="mdiChevronDown" :size="16" w="w-4" h="h-4" class="text-ink-muted" />
           </button>
         </template>
         <template #content>
@@ -52,7 +52,7 @@ const { formatNumber } = useFormat();
             v-for="status in ALL_STATUSES"
             :key="status"
             type="button"
-            class="nd-menu-item !gap-x-2.5 !py-1.5 !text-[13px]"
+            class="nd-menu-item !gap-x-2.5 !py-1.5 !text-sm"
             :disabled="isUpdating"
             @click="emit('update', status)"
           >
@@ -61,13 +61,13 @@ const { formatNumber } = useFormat();
           </button>
         </template>
       </SearchDropdownContainer>
-      <button type="button" class="nd-btn-danger !h-8 !px-3 !text-[13px]" :disabled="isUpdating" @click="emit('delete')">
+      <button type="button" class="nd-btn-danger !h-8 !px-3 !text-sm" :disabled="isUpdating" @click="emit('delete')">
         <UiBaseIcon :path="mdiDeleteOutline" :size="16" w="w-4" h="h-4" />
         {{ t('reports.admin.delete') }}
       </button>
       <button
         type="button"
-        class="inline-flex size-8 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+        class="inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
         :aria-label="t('reports.admin.clearSelection')"
         @click="emit('clear')"
       >

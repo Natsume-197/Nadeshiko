@@ -3165,6 +3165,12 @@ export type AdminOverview = {
          */
         bounced: number;
     };
+    feedback: {
+        /**
+         * Feedback not yet marked handled.
+         */
+        open: number;
+    };
 };
 
 /**
@@ -3318,6 +3324,133 @@ export type UpdateReportRequest = {
     adminNotes?: string;
 };
 
+export type AdminAuditEntry = {
+    id: number;
+    action: string;
+    actorId: number;
+    actorName: string;
+    targetUserId: number;
+    /**
+     * The account's email when the action happened
+     */
+    targetLabel: string;
+    /**
+     * Whether the target account still exists
+     */
+    targetExists: boolean;
+    /**
+     * Action-specific values (before and after, reason, counts)
+     */
+    details: {
+        [key: string]: unknown;
+    };
+    createdAt: string;
+};
+
+export type AdminApiUsageRow = {
+    userId: number;
+    name: string;
+    email: string;
+    role: string;
+    requestCount: number;
+    /**
+     * The limit in force now
+     */
+    monthlyQuotaLimit: number;
+    quotaSource: 'override' | 'tier' | 'patreon' | 'legacy_column' | 'default';
+    quotaOverride: number;
+};
+
+export type AdminDictionariesOverview = {
+    /**
+     * Whether custom dictionaries are switched on
+     */
+    enabled: boolean;
+    artifacts: {
+        ready: number;
+        processing: number;
+        failed: number;
+        /**
+         * Uploaded zips, summed over stored files
+         */
+        zipBytes: number;
+        /**
+         * Indexed databases, summed over stored files
+         */
+        indexedBytes: number;
+    };
+    /**
+     * Account-to-dictionary links
+     */
+    links: number;
+    /**
+     * Accounts with at least one dictionary
+     */
+    accounts: number;
+    /**
+     * Upload reservations not yet completed and not expired
+     */
+    pendingUploads: number;
+    /**
+     * Failed imports, and imports with no progress for over 30 minutes
+     */
+    problems: Array<{
+        id: number;
+        title: string;
+        revision: string;
+        status: 'processing' | 'failed';
+        errorMessage: string;
+        zipBytes: number;
+        createdAt: string;
+        importStartedAt: string;
+        accounts: Array<{
+            userId: number;
+            email: string;
+        }>;
+    }>;
+    /**
+     * Accounts by indexed space used, largest first (at most 15)
+     */
+    topAccounts: Array<{
+        userId: number;
+        name: string;
+        email: string;
+        dictionaries: number;
+        indexedBytes: number;
+    }>;
+};
+
+export type AdminFeedback = {
+    id: number;
+    /**
+     * The message as sent
+     */
+    body: string;
+    /**
+     * Reply address; the account's for signed-in senders
+     */
+    email: string;
+    userId: number;
+    /**
+     * Account name when the sender was signed in and the account still exists
+     */
+    username: string;
+    /**
+     * Path and query of the page the feedback was sent from
+     */
+    pagePath: string;
+    locale: string;
+    country: string;
+    userAgent: string;
+    appVersion: string;
+    /**
+     * PostHog session replay, when the sender had a recorded session
+     */
+    replayUrl: string;
+    createdAt: string;
+    handledAt: string;
+};
+
 /**
  * Site-wide announcement banner
  */
@@ -3360,6 +3493,22 @@ export type AdminUserWithProviders = {
      * Reason recorded when the account was banned, if any.
      */
     banReason: string;
+    /**
+     * When a temporary ban ends; null for a permanent ban or no ban.
+     */
+    banExpires: string;
+    /**
+     * Last time the account was seen on the site.
+     */
+    lastSeenAt: string;
+    /**
+     * Per-account API quota override, when set.
+     */
+    quotaOverride: number;
+    /**
+     * Whether a linked Patreon membership is active and paying.
+     */
+    isPatron: boolean;
     /**
      * When the account was created.
      */
@@ -3446,6 +3595,62 @@ export type AccountQuotaState = {
      * The billing period, as YYYYMM in UTC
      */
     periodYyyymm: number;
+};
+
+export type AdminUserSession = {
+    /**
+     * Session id
+     */
+    id: string;
+    createdAt: string;
+    /**
+     * Last time the session was renewed
+     */
+    updatedAt: string;
+    expiresAt: string;
+    userAgent: string;
+    /**
+     * ISO country code seen when the session was created
+     */
+    country: string;
+    /**
+     * Whether an admin opened this session by impersonation
+     */
+    impersonated: boolean;
+};
+
+export type AdminUserDetail = {
+    user: AdminUserWithProviders;
+    signupCountry: string;
+    lastSeenCountry: string;
+    quota: AccountQuotaState;
+    /**
+     * The linked Patreon membership, or null when none is linked
+     */
+    patreon: {
+        patronStatus: string;
+        entitledAmountCents: number;
+        entitledTierIds: Array<string>;
+        membershipCheckedAt: string;
+    };
+    /**
+     * Linked anime trackers
+     */
+    trackers: Array<{
+        provider: string;
+        username: string;
+    }>;
+    /**
+     * Unexpired sessions, newest first
+     */
+    sessions: Array<AdminUserSession>;
+    counts: {
+        reports: number;
+        requests: number;
+        feedback: number;
+        collections: number;
+        apiKeys: number;
+    };
 };
 
 /**
@@ -8886,6 +9091,284 @@ export type UpdateAdminReportResponses = {
 
 export type UpdateAdminReportResponse = UpdateAdminReportResponses[keyof UpdateAdminReportResponses];
 
+export type ListAdminAuditLogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only actions on this account
+         */
+        targetUserId?: number;
+        /**
+         * Only this action, or a prefix of it ending in a dot (`user.`)
+         */
+        action?: string;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/audit';
+};
+
+export type ListAdminAuditLogErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminAuditLogError = ListAdminAuditLogErrors[keyof ListAdminAuditLogErrors];
+
+export type ListAdminAuditLogResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<AdminAuditEntry>;
+        total: number;
+    };
+};
+
+export type ListAdminAuditLogResponse = ListAdminAuditLogResponses[keyof ListAdminAuditLogResponses];
+
+export type GetAdminApiUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Billing period as YYYYMM in UTC; the current one when left out
+         */
+        period?: number;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/api-usage';
+};
+
+export type GetAdminApiUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminApiUsageError = GetAdminApiUsageErrors[keyof GetAdminApiUsageErrors];
+
+export type GetAdminApiUsageResponses = {
+    /**
+     * OK
+     */
+    200: {
+        period: number;
+        /**
+         * Periods with any usage, newest first (at most 12)
+         */
+        periods: Array<number>;
+        /**
+         * Calls billed across every account in the period
+         */
+        totalRequests: number;
+        /**
+         * Accounts with usage in the period
+         */
+        total: number;
+        items: Array<AdminApiUsageRow>;
+    };
+};
+
+export type GetAdminApiUsageResponse = GetAdminApiUsageResponses[keyof GetAdminApiUsageResponses];
+
+export type GetAdminDictionariesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/dictionaries';
+};
+
+export type GetAdminDictionariesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminDictionariesError = GetAdminDictionariesErrors[keyof GetAdminDictionariesErrors];
+
+export type GetAdminDictionariesResponses = {
+    /**
+     * OK
+     */
+    200: AdminDictionariesOverview;
+};
+
+export type GetAdminDictionariesResponse = GetAdminDictionariesResponses[keyof GetAdminDictionariesResponses];
+
+export type ListAdminFeedbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only unhandled, only handled, or everything
+         */
+        status?: 'open' | 'handled' | 'all';
+        /**
+         * Case-insensitive match against the message, the reply address and the page
+         */
+        search?: string;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/feedback';
+};
+
+export type ListAdminFeedbackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminFeedbackError = ListAdminFeedbackErrors[keyof ListAdminFeedbackErrors];
+
+export type ListAdminFeedbackResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<AdminFeedback>;
+        /**
+         * Feedback matching the filters
+         */
+        total: number;
+        /**
+         * All unhandled feedback, regardless of filters
+         */
+        openCount: number;
+    };
+};
+
+export type ListAdminFeedbackResponse = ListAdminFeedbackResponses[keyof ListAdminFeedbackResponses];
+
+export type UpdateAdminFeedbackData = {
+    body: {
+        /**
+         * True stamps it handled now; false reopens it
+         */
+        handled: boolean;
+    };
+    path: {
+        /**
+         * Feedback id
+         */
+        feedbackId: number;
+    };
+    query?: never;
+    url: '/v1/admin/feedback/{feedbackId}';
+};
+
+export type UpdateAdminFeedbackErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminFeedbackError = UpdateAdminFeedbackErrors[keyof UpdateAdminFeedbackErrors];
+
+export type UpdateAdminFeedbackResponses = {
+    /**
+     * OK
+     */
+    200: AdminFeedback;
+};
+
+export type UpdateAdminFeedbackResponse = UpdateAdminFeedbackResponses[keyof UpdateAdminFeedbackResponses];
+
 export type GetAnnouncementData = {
     body?: never;
     path?: never;
@@ -8976,6 +9459,26 @@ export type GetAdminUsersWithProvidersData = {
          * Case-insensitive substring match against email and username
          */
         search?: string;
+        /**
+         * Only accounts with this role
+         */
+        role?: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
+        /**
+         * Only banned or only not-banned accounts
+         */
+        status?: 'active' | 'banned';
+        /**
+         * Only active patrons, or only accounts with a quota override
+         */
+        segment?: 'patrons' | 'overrides';
+        /**
+         * Sort column
+         */
+        sort?: 'createdAt' | 'lastSeenAt' | 'name';
+        /**
+         * Sort direction
+         */
+        order?: 'asc' | 'desc';
     };
     url: '/v1/admin/users-with-providers';
 };
@@ -9008,7 +9511,7 @@ export type GetAdminUsersWithProvidersResponses = {
     200: {
         users: Array<AdminUserWithProviders>;
         /**
-         * Total number of active accounts matching the search
+         * Total number of active accounts matching the search and filters
          */
         total: number;
     };
@@ -9054,6 +9557,102 @@ export type ListTiersResponses = {
 };
 
 export type ListTiersResponse = ListTiersResponses[keyof ListTiersResponses];
+
+export type DeleteAdminUserData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}';
+};
+
+export type DeleteAdminUserErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type DeleteAdminUserError = DeleteAdminUserErrors[keyof DeleteAdminUserErrors];
+
+export type DeleteAdminUserResponses = {
+    /**
+     * Account deleted
+     */
+    204: void;
+};
+
+export type DeleteAdminUserResponse = DeleteAdminUserResponses[keyof DeleteAdminUserResponses];
+
+export type GetAdminUserData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}';
+};
+
+export type GetAdminUserErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminUserError = GetAdminUserErrors[keyof GetAdminUserErrors];
+
+export type GetAdminUserResponses = {
+    /**
+     * OK
+     */
+    200: AdminUserDetail;
+};
+
+export type GetAdminUserResponse = GetAdminUserResponses[keyof GetAdminUserResponses];
 
 export type GetAdminUserQuotaData = {
     body?: never;
@@ -9150,6 +9749,112 @@ export type UpdateAdminUserQuotaResponses = {
 };
 
 export type UpdateAdminUserQuotaResponse = UpdateAdminUserQuotaResponses[keyof UpdateAdminUserQuotaResponses];
+
+export type UpdateAdminUserRoleData = {
+    body: {
+        /**
+         * The new role
+         */
+        role: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
+    };
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}/role';
+};
+
+export type UpdateAdminUserRoleErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminUserRoleError = UpdateAdminUserRoleErrors[keyof UpdateAdminUserRoleErrors];
+
+export type UpdateAdminUserRoleResponses = {
+    /**
+     * OK
+     */
+    200: AdminUserWithProviders;
+};
+
+export type UpdateAdminUserRoleResponse = UpdateAdminUserRoleResponses[keyof UpdateAdminUserRoleResponses];
+
+export type RevokeAdminUserSessionsData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}/sessions';
+};
+
+export type RevokeAdminUserSessionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type RevokeAdminUserSessionsError = RevokeAdminUserSessionsErrors[keyof RevokeAdminUserSessionsErrors];
+
+export type RevokeAdminUserSessionsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        /**
+         * Number of sessions deleted
+         */
+        revoked: number;
+    };
+};
+
+export type RevokeAdminUserSessionsResponse = RevokeAdminUserSessionsResponses[keyof RevokeAdminUserSessionsResponses];
 
 export type ListAdminContentRequestsData = {
     body?: never;

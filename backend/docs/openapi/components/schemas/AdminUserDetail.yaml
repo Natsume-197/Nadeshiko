@@ -1,0 +1,82 @@
+type: object
+required:
+  - user
+  - signupCountry
+  - lastSeenCountry
+  - quota
+  - patreon
+  - trackers
+  - sessions
+  - counts
+properties:
+  user:
+    $ref: "./AdminUserWithProviders.yaml"
+  signupCountry:
+    type: string
+    nullable: true
+  lastSeenCountry:
+    type: string
+    nullable: true
+  quota:
+    $ref: "./AccountQuotaState.yaml"
+  patreon:
+    type: object
+    nullable: true
+    description: The linked Patreon membership, or null when none is linked
+    required:
+      - patronStatus
+      - entitledAmountCents
+      - entitledTierIds
+      - membershipCheckedAt
+    properties:
+      patronStatus:
+        type: string
+        nullable: true
+      entitledAmountCents:
+        type: integer
+      entitledTierIds:
+        type: array
+        items:
+          type: string
+      membershipCheckedAt:
+        type: string
+        format: date-time
+  trackers:
+    type: array
+    description: Linked anime trackers
+    items:
+      type: object
+      required:
+        - provider
+        - username
+      properties:
+        provider:
+          type: string
+          example: ANILIST
+        username:
+          type: string
+          nullable: true
+  sessions:
+    type: array
+    description: Unexpired sessions, newest first
+    items:
+      $ref: "./AdminUserSession.yaml"
+  counts:
+    type: object
+    required:
+      - reports
+      - requests
+      - feedback
+      - collections
+      - apiKeys
+    properties:
+      reports:
+        type: integer
+      requests:
+        type: integer
+      feedback:
+        type: integer
+      collections:
+        type: integer
+      apiKeys:
+        type: integer

@@ -1,7 +1,6 @@
-import type { GetAdminOverview, GetAdminUsersWithProviders } from 'generated/routes/admin';
-import type { t_AdminOverview, t_AdminUserWithProviders } from 'generated/models';
-import { User, type UserRoleType } from '@app/models';
-import { AppDataSource } from '@config/database';
+import type { GetAdminOverview } from 'generated/routes/admin';
+import type { t_AdminOverview } from 'generated/models';
+import { User } from '@app/models';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { countSendsLast24h } from '@app/services/email/sendLog';
 
@@ -23,7 +22,8 @@ export const getAdminOverview: GetAdminOverview = async (_params, respond) => {
            cr.requests_boosted_open,
            (SELECT COUNT(*)::int FROM "User" WHERE is_active = true) AS users_total,
            (SELECT COUNT(*)::int FROM "PatreonConnection" WHERE patron_status = 'active_patron' AND entitled_amount_cents > 0) AS active_patrons,
-           EXISTS (SELECT 1 FROM "Announcement" WHERE active = true) AS announcement_active
+           EXISTS (SELECT 1 FROM "Announcement" WHERE active = true) AS announcement_active,
+           (SELECT COUNT(*)::int FROM "Feedback" WHERE handled_at IS NULL) AS feedback_open
          FROM
            (SELECT COUNT(*) FILTER (WHERE status = 'OPEN')::int AS reports_open FROM "Report") r,
            (SELECT
@@ -46,79 +46,10 @@ export const getAdminOverview: GetAdminOverview = async (_params, respond) => {
         },
         announcement: { active: Boolean(summary?.announcement_active) },
         emails: { failed: emails.failed, bounced: emails.bounced },
+        feedback: { open: Number(summary?.feedback_open ?? 0) },
       };
     },
   );
 
   return respond.with200().body(body);
-};
-
-interface AdminUserRow {
-  id: number;
-  name: string | null;
-  email: string;
-  role: UserRoleType;
-  emailVerified: boolean;
-  banned: boolean;
-  banReason: string | null;
-  createdAt: Date;
-  updatedAt: Date | null;
-  providers: string[];
-}
-
-function toAdminUserDTO(row: AdminUserRow): t_AdminUserWithProviders {
-  return {
-    id: row.id,
-    name: row.name ?? '',
-    email: row.email,
-    role: row.role,
-    emailVerified: row.emailVerified,
-    banned: row.banned,
-    banReason: row.banReason,
-    createdAt: row.createdAt.toISOString(),
-    updatedAt: (row.updatedAt ?? row.createdAt).toISOString(),
-    providers: row.providers,
-  };
-}
-
-export const getAdminUsersWithProviders: GetAdminUsersWithProviders = async ({ query }, respond) => {
-  const search = query.search?.trim() ?? '';
-
-  const searchCondition = search ? `AND (u.email ILIKE $3 OR u.username ILIKE $3)` : '';
-  const params: (string | number)[] = [query.limit, query.offset];
-  if (search) params.push(`%${search}%`);
-
-  const rows: AdminUserRow[] = await AppDataSource.query(
-    `SELECT
-        u.id,
-        u.username AS name,
-        u.email,
-        u.role,
-        u.is_verified AS "emailVerified",
-        u.banned,
-        u.ban_reason AS "banReason",
-        u.created_at AS "createdAt",
-        u.modified_at AS "updatedAt",
-        COALESCE(
-          array_agg(DISTINCT a.provider_id) FILTER (WHERE a.provider_id IS NOT NULL),
-          ARRAY[]::text[]
-        ) AS providers
-      FROM "User" u
-      LEFT JOIN account a ON a.user_id = u.id
-      WHERE u.is_active = true ${searchCondition}
-      GROUP BY u.id
-      ORDER BY u.created_at DESC
-      LIMIT $1 OFFSET $2`,
-    params,
-  );
-
-  const [{ count }] = await AppDataSource.query(
-    `SELECT COUNT(*) AS count FROM "User" u WHERE u.is_active = true ${search ? 'AND (u.email ILIKE $1 OR u.username ILIKE $1)' : ''}`,
-    search ? [`%${search}%`] : [],
-  );
-
-  return respond.with200().body({
-    users: rows.map(toAdminUserDTO),
-    total: Number(count),
-  });
 };

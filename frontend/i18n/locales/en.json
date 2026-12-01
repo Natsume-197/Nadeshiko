@@ -544,7 +544,6 @@
         "role": "Role",
         "providers": "Providers",
         "registered": "Registered",
-        "lastUpdate": "Last Update",
         "status": "Status"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "Ban",
         "unban": "Unban"
       },
-      "loadError": "Could not load the user list.",
-      "banSuccess": "{name} has been banned.",
-      "banError": "Could not ban {name}.",
-      "unbanSuccess": "{name} has been unbanned.",
-      "unbanError": "Could not unban {name}.",
-      "confirmBan": {
-        "title": "Ban {name}?",
-        "description": "They will no longer be able to sign in."
-      }
+      "loadError": "Could not load the user list."
     },
     "announcement": {
       "title": "Announcement",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "Banner live"
     },
-    "categories": {
-      "moderation": "Moderation & Quality",
-      "community": "Community",
-      "site": "Site & Users"
-    },
     "items": {
       "reportsDesc": "Review, filter and bulk-resolve open reports.",
       "requestsDesc": "Manage content requests, patron boosts and release notifications.",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "Emails",
       "emailsDesc": "Every email sent, its delivery and blocked addresses.",
       "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules"
+      "notificationsDesc": "Send official announcements and manage notification rules",
+      "feedbackDesc": "Messages sent from the feedback button",
+      "usageDesc": "Who is using the API this month",
+      "dictionariesDesc": "Storage and failed imports",
+      "auditDesc": "What admins changed"
     },
     "kpi": {
       "open": "open",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "Home",
-      "moderation": "Moderation",
+      "inbox": "Inbox",
+      "people": "People",
       "communication": "Comms",
-      "people": "People"
+      "system": "System"
     },
     "on": "On",
     "jumpTo": "Jump to…",
@@ -2592,5 +2583,119 @@
     "close": "Close",
     "toggleSidebar": "Toggle sidebar",
     "reload": "Reload"
+  },
+  "adminUsers": {
+    "lastSeen": "Last seen",
+    "emailVerified": "Email verified",
+    "yes": "Yes",
+    "no": "No",
+    "trackers": "Trackers",
+    "activity": "Activity",
+    "counts": {
+      "reports": "Reports",
+      "requests": "Requests",
+      "feedback": "Feedback",
+      "collections": "Collections",
+      "apiKeys": "API keys"
+    },
+    "quota": "API quota",
+    "tier": "Tier",
+    "override": "Override",
+    "save": "Save",
+    "sessions": "Sessions",
+    "signOutAll": "Sign out everywhere",
+    "banReason": "Reason",
+    "banDays": {
+      "0": "Permanent",
+      "1": "1 day",
+      "7": "7 days",
+      "30": "30 days"
+    },
+    "delete": "Delete account",
+    "confirmDelete": "Delete {name}?",
+    "confirmDeleteBody": "This cannot be undone.",
+    "confirmSignOut": "Sign out {name} everywhere?",
+    "actionError": "Could not save the change.",
+    "loadError": "Could not load the user.",
+    "filters": {
+      "allRoles": "All roles",
+      "allStatuses": "All statuses",
+      "everyone": "Everyone",
+      "patrons": "Patrons",
+      "overrides": "Quota override"
+    },
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "lastSeen": "Last seen",
+      "name": "Name"
+    }
+  },
+  "adminFeedback": {
+    "title": "Feedback",
+    "status": {
+      "open": "Open",
+      "handled": "Handled",
+      "all": "All"
+    },
+    "search": "Search messages...",
+    "empty": "No feedback.",
+    "anonymous": "Anonymous",
+    "replay": "Replay",
+    "reply": "Reply",
+    "replySubject": "Your feedback on Nadeshiko",
+    "markHandled": "Mark handled",
+    "reopen": "Reopen",
+    "loadError": "Could not load feedback.",
+    "updateError": "Could not update the feedback."
+  },
+  "adminUsage": {
+    "title": "API usage",
+    "requests": "Requests",
+    "accounts": "Accounts",
+    "nearLimit": "Over 80%",
+    "thisPage": "this page",
+    "empty": "No API usage in this period.",
+    "loadError": "Could not load API usage."
+  },
+  "adminDictionaries": {
+    "title": "Dictionaries",
+    "files": "Files",
+    "processing": "{n} indexing",
+    "failed": "Failed",
+    "indexed": "Indexed",
+    "links": "{n} links",
+    "off": "Off",
+    "pendingUploads": "{n} uploading",
+    "problems": "Failed or stalled imports",
+    "noProblems": "No problems.",
+    "topAccounts": "Most space used",
+    "status": {
+      "failed": "Failed",
+      "processing": "Stalled"
+    },
+    "loadError": "Could not load dictionaries."
+  },
+  "adminAudit": {
+    "title": "Admin history",
+    "allActions": "All actions",
+    "empty": "Nothing recorded yet.",
+    "loadError": "Could not load the history.",
+    "groups": {
+      "user": "Accounts",
+      "feedback": "Feedback"
+    },
+    "actions": {
+      "user_role": "Role changed",
+      "user_quota": "Quota changed",
+      "user_ban": "Banned",
+      "user_unban": "Unbanned",
+      "user_impersonate": "Impersonated",
+      "user_sessions_revoked": "Signed out",
+      "user_deleted": "Deleted",
+      "patreon_unlinked": "Patreon unlinked",
+      "feedback_handled": "Feedback handled",
+      "feedback_reopened": "Feedback reopened"
+    }
   }
 }

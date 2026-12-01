@@ -6,6 +6,7 @@ import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import { logger } from '@config/log';
+import { recordAdminAction } from '@app/services/admin/auditLog';
 
 const toTierDTO = (tier: Tier): t_Tier => ({
   id: tier.id,
@@ -17,7 +18,7 @@ const toTierDTO = (tier: Tier): t_Tier => ({
   sortOrder: tier.sortOrder,
 });
 
-async function quotaState(user: User): Promise<t_AccountQuotaState> {
+export async function quotaState(user: User): Promise<t_AccountQuotaState> {
   const resolved = await resolveEffectiveQuota(user);
   const usage = await AccountQuotaUsage.getForUser(user.id, resolved.limit);
 
@@ -103,6 +104,17 @@ export const updateAdminUserQuota: UpdateAdminUserQuota = async ({ params, body 
     },
     'Account quota updated',
   );
+  await recordAdminAction({
+    actorId: actor.id,
+    action: 'user.quota',
+    targetUserId: user.id,
+    targetLabel: user.email,
+    details: {
+      before: { tierId: before.tierId, override: before.quotaOverride, limit: before.monthlyQuotaLimit },
+      after: { tierId: after.tierId, override: after.quotaOverride, limit: after.monthlyQuotaLimit },
+      reason: body.reason ?? null,
+    },
+  });
 
   return respond.with200().body(after);
 };

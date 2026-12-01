@@ -91,7 +91,7 @@ function selectSuggestion(suggestion: MediaSuggestion) {
 
     <div
       v-if="modelValue"
-      class="flex items-center justify-between gap-2 rounded-lg border border-brand/30 bg-brand/10 px-3 py-2 text-[13px]"
+      class="flex items-center justify-between gap-2 rounded-lg border border-brand/30 bg-brand/10 px-3 py-2 text-sm"
     >
       <span class="flex min-w-0 items-center gap-2">
         <UiBaseIcon :path="mdiLinkVariant" :size="14" w="w-3.5" h="h-3.5" class="shrink-0 text-brand" />
@@ -102,7 +102,7 @@ function selectSuggestion(suggestion: MediaSuggestion) {
       </span>
       <button
         type="button"
-        class="inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+        class="inline-flex size-6 shrink-0 items-center justify-center rounded text-ink-muted transition hover:bg-surface-hover hover:text-ink"
         :aria-label="t('requests.admin.picker.clear')"
         @click="emit('update:modelValue', '')"
       >
@@ -116,12 +116,12 @@ function selectSuggestion(suggestion: MediaSuggestion) {
         :size="15"
         w="w-4"
         h="h-4"
-        class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+        class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
       />
       <input
         v-model="query"
         :data-testid="searchTestId"
-        class="nd-input w-full !h-8 !pl-8 !text-[13px]"
+        class="nd-input w-full !h-8 !pl-8 !text-sm"
         :placeholder="searchPlaceholder ?? t('requests.admin.picker.search')"
         :aria-label="t('requests.admin.picker.search')"
       >
@@ -129,7 +129,7 @@ function selectSuggestion(suggestion: MediaSuggestion) {
         v-if="results.length || searching"
         class="nd-menu absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto"
       >
-        <p v-if="searching && !results.length" class="px-3 py-2 text-xs text-ink-faint">
+        <p v-if="searching && !results.length" class="px-3 py-2 text-xs text-ink-muted">
           {{ t('requests.admin.picker.searching') }}
         </p>
         <button
@@ -137,11 +137,11 @@ function selectSuggestion(suggestion: MediaSuggestion) {
           :key="suggestion.publicId"
           type="button"
           :data-testid="optionTestIdPrefix ? `${optionTestIdPrefix}-${suggestion.publicId}` : undefined"
-          class="nd-menu-item justify-between gap-2 text-[13px]"
+          class="nd-menu-item justify-between gap-2 text-sm"
           @click="selectSuggestion(suggestion)"
         >
           <span class="truncate font-medium text-ink">{{ suggestion.label }}</span>
-          <span class="shrink-0 font-mono text-[11px] text-ink-faint">{{ suggestion.publicId }}</span>
+          <span class="shrink-0 font-mono text-xs text-ink-muted">{{ suggestion.publicId }}</span>
         </button>
       </div>
     </div>
@@ -158,7 +158,7 @@ function selectSuggestion(suggestion: MediaSuggestion) {
     <button
       v-else
       type="button"
-      class="text-xs text-ink-faint transition hover:text-ink"
+      class="text-xs text-ink-muted transition hover:text-ink"
       @click="showRawId = true"
     >
       {{ t('requests.admin.picker.pasteId') }}

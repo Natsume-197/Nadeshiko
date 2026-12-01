@@ -3,27 +3,35 @@ import type { NextFunction, Request, Response } from 'express';
 import { auth } from '@config/auth';
 import { invalidateAuthCachesAfterMutation } from '@app/middleware/authCacheInvalidation';
 import * as authCacheStore from '@app/middleware/authCacheStore';
+import * as auditLog from '@app/services/admin/auditLog';
 
 let mockGetSession: Mock<any>;
 let invalidateUserCacheSpy: Mock<any>;
 let invalidateApiKeyCacheSpy: Mock<any>;
+let recordAdminActionSpy: Mock<any>;
+let accountLabelSpy: Mock<any>;
 
 beforeAll(() => {
   mockGetSession = vi.spyOn(auth.api, 'getSession') as any;
   invalidateUserCacheSpy = vi.spyOn(authCacheStore, 'invalidateUserCache') as any;
   invalidateApiKeyCacheSpy = vi.spyOn(authCacheStore, 'invalidateApiKeyCacheForUser') as any;
+  recordAdminActionSpy = vi.spyOn(auditLog, 'recordAdminAction').mockResolvedValue(undefined) as any;
+  accountLabelSpy = vi.spyOn(auditLog, 'accountLabel').mockResolvedValue('target@x.test') as any;
 });
 
 afterAll(() => {
   mockGetSession.mockRestore();
   invalidateUserCacheSpy.mockRestore();
   invalidateApiKeyCacheSpy.mockRestore();
+  recordAdminActionSpy.mockRestore();
+  accountLabelSpy.mockRestore();
 });
 
 beforeEach(() => {
   mockGetSession.mockReset();
   invalidateUserCacheSpy.mockClear();
   invalidateApiKeyCacheSpy.mockClear();
+  recordAdminActionSpy.mockClear();
 });
 
 describe('invalidateAuthCachesAfterMutation', () => {
@@ -90,7 +98,7 @@ describe('invalidateAuthCachesAfterMutation', () => {
     expect(invalidateApiKeyCacheSpy).not.toHaveBeenCalled();
   });
 
-  it.each(['/v1/auth/admin/set-role', '/v1/auth/admin/ban-user', '/v1/auth/admin/update-user'])(
+  it.each(['/v1/auth/admin/set-role', '/v1/auth/admin/update-user'])(
     'invalidates the target user, not the admin, after %s',
     async (path) => {
       const req = createRequest({ method: 'POST', path, originalUrl: path, headers: {}, body: { userId: '77' } });
@@ -106,6 +114,47 @@ describe('invalidateAuthCachesAfterMutation', () => {
       expect(invalidateApiKeyCacheSpy).toHaveBeenCalledExactlyOnceWith(77);
     },
   );
+
+  it('records a ban in the admin audit log with the acting admin, reason and length', async () => {
+    mockGetSession.mockResolvedValue({ user: { id: '5' } });
+    const path = '/v1/auth/admin/ban-user';
+    const req = createRequest({
+      method: 'POST',
+      path,
+      originalUrl: path,
+      headers: {},
+      body: { userId: 77, banReason: 'spam', banExpiresIn: 86_400 },
+    });
+    const { res, emitFinish } = createResponse(200);
+    const next = vi.fn() as unknown as NextFunction;
+
+    await invalidateAuthCachesAfterMutation(req, res, next);
+    emitFinish();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(invalidateUserCacheSpy).toHaveBeenCalledExactlyOnceWith(77);
+    expect(recordAdminActionSpy).toHaveBeenCalledExactlyOnceWith({
+      actorId: 5,
+      action: 'user.ban',
+      targetUserId: 77,
+      targetLabel: 'target@x.test',
+      details: { reason: 'spam', expiresInSeconds: 86_400 },
+    });
+  });
+
+  it('does not audit a refused ban', async () => {
+    mockGetSession.mockResolvedValue({ user: { id: '5' } });
+    const path = '/v1/auth/admin/ban-user';
+    const req = createRequest({ method: 'POST', path, originalUrl: path, headers: {}, body: { userId: 77 } });
+    const { res, emitFinish } = createResponse(403);
+
+    await invalidateAuthCachesAfterMutation(req, res, vi.fn() as unknown as NextFunction);
+    emitFinish();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(recordAdminActionSpy).not.toHaveBeenCalled();
+  });
 
   it('does not invalidate the target when the admin mutation is refused', async () => {
     const req = createRequest({
@@ -157,12 +206,12 @@ function createRequest(overrides: Partial<Request>): Request {
 }
 
 function createResponse(statusCode: number): { res: Response; emitFinish: () => void } {
-  let finishHandler: (() => void) | null = null;
+  const finishHandlers: (() => void)[] = [];
   const res = {
     statusCode,
     on(event: string, handler: () => void) {
       if (event === 'finish') {
-        finishHandler = handler;
+        finishHandlers.push(handler);
       }
       return this;
     },
@@ -170,6 +219,8 @@ function createResponse(statusCode: number): { res: Response; emitFinish: () => 
 
   return {
     res,
-    emitFinish: () => finishHandler?.(),
+    emitFinish: () => {
+      for (const handler of finishHandlers) handler();
+    },
   };
 }

@@ -333,7 +333,7 @@ onMounted(() => fetchPatreon(false));
           type="button"
           data-testid="patreon-reload"
           :disabled="mounted && isLoading"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="fetchPatreon(true)"
         >
           <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isLoading }" />
@@ -343,7 +343,7 @@ onMounted(() => fetchPatreon(false));
           type="button"
           data-testid="patreon-sync-all"
           :disabled="!canResync || isSyncingAll || (data?.summary.totalLinked ?? 0) === 0"
-          class="nd-btn-accent !h-8 !text-[13px]"
+          class="nd-btn-accent !h-8 !text-sm"
           @click="syncAll"
         >
           <span v-if="isSyncingAll" class="nd-spinner" />
@@ -380,7 +380,7 @@ onMounted(() => fetchPatreon(false));
         <div
           v-if="!campaignOk"
           data-testid="patreon-campaign-alert"
-          class="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-[13px] text-amber-400"
+          class="flex items-center gap-2 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-400"
         >
           <UiBaseIcon :path="mdiAlertOutline" :size="16" w="w-4" h="h-4" class="shrink-0" />
           <span class="min-w-0 truncate">
@@ -398,17 +398,17 @@ onMounted(() => fetchPatreon(false));
                 :size="15"
                 w="w-4"
                 h="h-4"
-                class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+                class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
               />
               <input
                 v-model="campaignSearch"
                 data-testid="campaign-search"
                 type="search"
-                class="nd-input !h-8 !pl-8 !text-[13px]"
+                class="nd-input !h-8 !pl-8 !text-sm"
                 :placeholder="t('adminPatreon.searchPlaceholder')"
               />
             </div>
-            <span v-if="data.campaign.fetchedAt" class="ml-auto text-xs text-ink-faint">
+            <span v-if="data.campaign.fetchedAt" class="ml-auto text-xs text-ink-muted">
               {{ t('adminPatreon.campaign.fetchedAt', { when: formatRelativeTime(data.campaign.fetchedAt) }) }}
             </span>
           </div>
@@ -446,7 +446,7 @@ onMounted(() => fetchPatreon(false));
                 >
                   <td>
                     <div class="max-w-[14rem] truncate font-medium text-ink">{{ member.fullName }}</div>
-                    <div class="max-w-[14rem] truncate text-xs text-ink-faint">{{ member.email || '—' }}</div>
+                    <div class="max-w-[14rem] truncate text-xs text-ink-muted">{{ member.email || '—' }}</div>
                   </td>
 
                   <td>
@@ -477,7 +477,7 @@ onMounted(() => fetchPatreon(false));
                           member.patreonTierTitles.length === 0 &&
                           member.unmatchedTierIds.length === 0
                         "
-                        class="text-ink-faint"
+                        class="text-ink-muted"
                       >
                         —
                       </span>
@@ -491,21 +491,21 @@ onMounted(() => fetchPatreon(false));
                     >
                       {{ formatUsdCents(member.monthlyAmountCents) }}
                     </span>
-                    <span v-else class="text-ink-faint">—</span>
+                    <span v-else class="text-ink-muted">—</span>
                   </td>
 
                   <td class="whitespace-nowrap text-right tabular-nums">
                     <span v-if="member.lifetimeSupportCents > 0" class="text-ink">
                       {{ formatUsdCents(member.lifetimeSupportCents) }}
                     </span>
-                    <span v-else class="text-ink-faint">—</span>
+                    <span v-else class="text-ink-muted">—</span>
                   </td>
 
                   <td class="whitespace-nowrap">
                     <div class="text-xs tabular-nums text-ink-muted">
                       {{ member.pledgeStart ? formatDate(member.pledgeStart) : '—' }}
                     </div>
-                    <div v-if="member.lastChargeDate" class="text-xs text-ink-faint">
+                    <div v-if="member.lastChargeDate" class="text-xs text-ink-muted">
                       {{ t('adminPatreon.campaign.lastCharge', { date: formatDate(member.lastChargeDate) }) }}
                     </div>
                   </td>
@@ -546,16 +546,16 @@ onMounted(() => fetchPatreon(false));
                         <UiBaseIcon :path="mdiAccountSearchOutline" :size="14" w="w-3.5" h="h-3.5" />
                         <span>{{ member.matchedUsername }}</span>
                       </NuxtLink>
-                      <div class="text-xs text-ink-faint">
+                      <div class="text-xs text-ink-muted">
                         {{ t('adminPatreon.campaign.matchedAccount') }} · {{ t('adminPatreon.campaign.noOauthYet') }}
                       </div>
                     </div>
 
-                    <span v-else class="text-xs text-ink-faint">{{ t('adminPatreon.campaign.noAccount') }}</span>
+                    <span v-else class="text-xs text-ink-muted">{{ t('adminPatreon.campaign.noAccount') }}</span>
                   </td>
                 </tr>
               </tbody>
-              <tfoot data-testid="campaign-subtotal-row" class="border-t border-hairline bg-surface/60 text-[13px]">
+              <tfoot data-testid="campaign-subtotal-row" class="border-t border-hairline bg-surface/60 text-sm">
                 <tr>
                   <td colspan="3" class="px-4 py-2.5 text-xs font-medium text-ink-muted">
                     {{ t('adminPatreon.campaign.subtotal', { count: filteredCampaignMembers.length }) }}
@@ -584,13 +584,13 @@ onMounted(() => fetchPatreon(false));
               :size="15"
               w="w-4"
               h="h-4"
-              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
             />
             <input
               v-model="searchQuery"
               data-testid="patreon-search"
               type="search"
-              class="nd-input !h-8 !pl-8 !text-[13px]"
+              class="nd-input !h-8 !pl-8 !text-sm"
               :placeholder="t('adminPatreon.searchPlaceholder')"
             />
           </div>
@@ -617,12 +617,12 @@ onMounted(() => fetchPatreon(false));
                   <NuxtLink :to="userSearchPath(conn.username)" class="font-medium text-ink hover:underline">
                     {{ conn.username }}
                   </NuxtLink>
-                  <div class="max-w-[14rem] truncate text-xs text-ink-faint">{{ conn.email }}</div>
+                  <div class="max-w-[14rem] truncate text-xs text-ink-muted">{{ conn.email }}</div>
                 </td>
 
                 <td>
                   <div class="text-ink">{{ conn.fullName || '—' }}</div>
-                  <div class="font-mono text-[11px] text-ink-faint">#{{ conn.patreonUserId }}</div>
+                  <div class="font-mono text-xs text-ink-muted">#{{ conn.patreonUserId }}</div>
                 </td>
 
                 <td>
@@ -640,12 +640,12 @@ onMounted(() => fetchPatreon(false));
                     <AdminUiBadge v-for="rawId in conn.unmatchedTierIds" :key="rawId" tone="warning">
                       {{ t('adminPatreon.badges.unmatched', { id: rawId }) }}
                     </AdminUiBadge>
-                    <span v-if="!conn.resolvedTierName && conn.unmatchedTierIds.length === 0" class="text-ink-faint">—</span>
+                    <span v-if="!conn.resolvedTierName && conn.unmatchedTierIds.length === 0" class="text-ink-muted">—</span>
                     <span v-if="conn.monthlyAmountCents > 0" class="text-xs tabular-nums text-emerald-400">
                       {{ t('adminPatreon.pledgePerMonth', { amount: formatUsdCents(conn.monthlyAmountCents) }) }}
                     </span>
                   </div>
-                  <div class="mt-0.5 text-xs text-ink-faint">
+                  <div class="mt-0.5 text-xs text-ink-muted">
                     {{
                       t('adminPatreon.quotaPerMonth', {
                         limit: formatNumber(conn.effectiveQuotaLimit),
@@ -659,7 +659,7 @@ onMounted(() => fetchPatreon(false));
                   <div class="text-xs tabular-nums" :class="conn.isStale ? 'font-medium text-red-400' : 'text-ink-muted'">
                     {{ formatRelativeTime(conn.membershipCheckedAt) }}
                   </div>
-                  <div class="text-xs text-ink-faint">
+                  <div class="text-xs text-ink-muted">
                     {{ t('adminPatreon.linkedDate', { date: formatDate(conn.linkedAt) }) }}
                   </div>
                 </td>
@@ -700,39 +700,39 @@ onMounted(() => fetchPatreon(false));
                   <td>
                     <div class="flex items-baseline gap-1.5">
                       <span class="font-medium text-ink">{{ tier.displayName }}</span>
-                      <span class="font-mono text-[11px] text-ink-faint">{{ tier.id }}</span>
+                      <span class="font-mono text-xs text-ink-muted">{{ tier.id }}</span>
                     </div>
-                    <div v-if="tier.patreonTierId" class="font-mono text-[11px] text-ink-faint">
+                    <div v-if="tier.patreonTierId" class="font-mono text-xs text-ink-muted">
                       #{{ tier.patreonTierId }}
                     </div>
                   </td>
                   <td class="text-right tabular-nums">
                     <span
                       v-if="tier.patreonTierId"
-                      :class="tier.campaignPatronCount > 0 ? 'font-medium text-ink' : 'text-ink-faint'"
+                      :class="tier.campaignPatronCount > 0 ? 'font-medium text-ink' : 'text-ink-muted'"
                     >
                       {{ tier.campaignPatronCount }}
                     </span>
-                    <span v-else class="text-ink-faint">—</span>
+                    <span v-else class="text-ink-muted">—</span>
                   </td>
                   <td class="text-right tabular-nums">
                     <span
                       v-if="tier.patreonTierId"
-                      :class="tier.activePatronCount > 0 ? 'text-emerald-400' : 'text-ink-faint'"
+                      :class="tier.activePatronCount > 0 ? 'text-emerald-400' : 'text-ink-muted'"
                     >
                       {{ tier.activePatronCount }}
                     </span>
-                    <span v-else class="text-ink-faint">—</span>
+                    <span v-else class="text-ink-muted">—</span>
                   </td>
                   <td class="whitespace-nowrap text-right tabular-nums">
                     <span v-if="tier.patreonTierId && tier.campaignMonthlyCents > 0" class="font-medium text-emerald-400">
                       {{ formatUsdCents(tier.campaignMonthlyCents) }}
                     </span>
-                    <span v-else class="text-ink-faint">—</span>
+                    <span v-else class="text-ink-muted">—</span>
                   </td>
                   <td class="whitespace-nowrap text-right tabular-nums">
                     <div class="text-ink">{{ formatNumber(tier.monthlyQuotaLimit) }}</div>
-                    <div v-if="tier.monthlyRequestBoosts > 0" class="text-xs text-ink-faint">
+                    <div v-if="tier.monthlyRequestBoosts > 0" class="text-xs text-ink-muted">
                       +{{ tier.monthlyRequestBoosts }}
                     </div>
                   </td>
@@ -768,7 +768,7 @@ onMounted(() => fetchPatreon(false));
                     <NuxtLink :to="userSearchPath(grant.username)" class="font-medium text-ink hover:underline">
                       {{ grant.username }}
                     </NuxtLink>
-                    <div class="max-w-[14rem] truncate text-xs text-ink-faint">{{ grant.email }}</div>
+                    <div class="max-w-[14rem] truncate text-xs text-ink-muted">{{ grant.email }}</div>
                   </td>
                   <td>
                     <AdminUiBadge v-if="grant.quotaOverride != null" tone="warning">

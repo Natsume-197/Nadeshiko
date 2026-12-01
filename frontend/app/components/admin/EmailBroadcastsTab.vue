@@ -502,7 +502,7 @@ defineExpose({ refresh: load });
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
       <AdminUiSegmented v-if="broadcasts.length" v-model="statusFilter" :options="statusOptions" />
-      <button type="button" data-testid="broadcasts-new" class="nd-btn-accent ml-auto !h-8 !text-[13px]" @click="openNew">
+      <button type="button" data-testid="broadcasts-new" class="nd-btn-accent ml-auto !h-8 !text-sm" @click="openNew">
         <UiBaseIcon :path="mdiPlus" :size="16" w="w-4" h="h-4" />
         <span>{{ t('adminEmails.broadcasts.new') }}</span>
       </button>
@@ -518,7 +518,7 @@ defineExpose({ refresh: load });
     </div>
     <div v-else-if="visibleBroadcasts.length === 0" class="nd-admin-table-wrap">
       <AdminUiEmpty :icon="mdiEmailFastOutline" :text="t('adminEmails.broadcasts.empty')">
-        <button v-if="!broadcasts.length" type="button" class="nd-btn-accent !h-8 !text-[13px]" @click="openNew">
+        <button v-if="!broadcasts.length" type="button" class="nd-btn-accent !h-8 !text-sm" @click="openNew">
           <UiBaseIcon :path="mdiPlus" :size="16" w="w-4" h="h-4" />
           <span>{{ t('adminEmails.broadcasts.new') }}</span>
         </button>
@@ -542,14 +542,14 @@ defineExpose({ refresh: load });
           <tr v-for="row in visibleBroadcasts" :key="row.id" data-testid="broadcasts-row">
             <td>
               <div class="max-w-[22rem] truncate font-medium text-ink" :title="row.subject">{{ row.subject }}</div>
-              <div class="font-mono text-xs text-ink-faint">{{ row.campaignKey }}</div>
+              <div class="font-mono text-xs text-ink-muted">{{ row.campaignKey }}</div>
               <div v-if="row.error" class="mt-0.5 max-w-[22rem] truncate text-xs text-red-400" :title="row.error">
                 {{ row.error }}
               </div>
             </td>
             <td class="whitespace-nowrap">
               <div class="text-ink-muted">{{ t(`adminEmails.broadcasts.audiences.${row.audience}`) }}</div>
-              <div v-if="audienceDetail(row)" class="text-xs text-ink-faint">{{ audienceDetail(row) }}</div>
+              <div v-if="audienceDetail(row)" class="text-xs text-ink-muted">{{ audienceDetail(row) }}</div>
             </td>
             <td>
               <AdminUiBadge :tone="statusTone(row.status)" dot>{{ t(`adminEmails.broadcasts.status.${row.status}`) }}</AdminUiBadge>
@@ -557,7 +557,7 @@ defineExpose({ refresh: load });
                 <div class="h-1 w-20 overflow-hidden rounded-full bg-surface-lift">
                   <div class="h-full rounded-full bg-brand transition-all" :style="{ width: `${progress(row)}%` }" />
                 </div>
-                <span class="text-[11px] tabular-nums text-ink-faint">{{ progress(row) }}%</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ progress(row) }}%</span>
               </div>
             </td>
             <td class="text-right tabular-nums text-ink-muted">
@@ -566,10 +566,10 @@ defineExpose({ refresh: load });
             <td class="text-right tabular-nums text-ink-muted">
               {{ row.status === 'DRAFT' ? '—' : formatNumber(row.sentCount) }}
             </td>
-            <td class="text-right tabular-nums" :class="row.failedCount > 0 ? 'text-red-400' : 'text-ink-faint'">
+            <td class="text-right tabular-nums" :class="row.failedCount > 0 ? 'text-red-400' : 'text-ink-muted'">
               {{ row.status === 'DRAFT' ? '—' : formatNumber(row.failedCount) }}
             </td>
-            <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-faint">
+            <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-muted">
               {{ formatDate(row.sentAt ?? row.updatedAt ?? row.createdAt, 'dateTime') }}
             </td>
             <td>
@@ -591,7 +591,7 @@ defineExpose({ refresh: load });
                   :data-testid="`broadcasts-menu-${row.id}`"
                   :aria-label="t('adminEmails.broadcasts.actions')"
                   :aria-expanded="menu?.row.id === row.id"
-                  class="inline-flex size-7 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+                  class="inline-flex size-7 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
                   :class="{ 'bg-surface-hover text-ink': menu?.row.id === row.id }"
                   @click.stop="toggleMenu(row, $event)"
                 >
@@ -617,7 +617,7 @@ defineExpose({ refresh: load });
         v-if="menu.row.status === 'DRAFT' || menu.row.status === 'FAILED'"
         type="button"
         role="menuitem"
-        class="nd-menu-item !text-[13px]"
+        class="nd-menu-item !text-sm"
         @click="openSendConfirm(menu.row)"
       >
         <UiBaseIcon :path="mdiSend" :size="15" w="w-4" h="h-4" />
@@ -627,13 +627,13 @@ defineExpose({ refresh: load });
         v-if="menu.row.status === 'SENDING'"
         type="button"
         role="menuitem"
-        class="nd-menu-item !text-[13px]"
+        class="nd-menu-item !text-sm"
         @click="openLog(menu.row)"
       >
         <UiBaseIcon :path="mdiOpenInNew" :size="15" w="w-4" h="h-4" />
         <span>{{ t('adminEmails.broadcasts.viewLog') }}</span>
       </button>
-      <button type="button" role="menuitem" class="nd-menu-item !text-[13px]" @click="sendTest(menu.row)">
+      <button type="button" role="menuitem" class="nd-menu-item !text-sm" @click="sendTest(menu.row)">
         <UiBaseIcon :path="mdiSendOutline" :size="15" w="w-4" h="h-4" />
         <span>{{ t('adminEmails.templates.sendTest') }}</span>
       </button>
@@ -641,7 +641,7 @@ defineExpose({ refresh: load });
         v-if="menu.row.status === 'DRAFT'"
         type="button"
         role="menuitem"
-        class="nd-menu-item is-danger !text-[13px]"
+        class="nd-menu-item is-danger !text-sm"
         @click="askDelete(menu.row)"
       >
         <UiBaseIcon :path="mdiDeleteOutline" :size="15" w="w-4" h="h-4" />
@@ -658,13 +658,13 @@ defineExpose({ refresh: load });
       @close="composerOpen = false"
     >
       <div class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-3">
-        <h3 id="admin-email-broadcast-composer-title" class="text-[15px] font-semibold text-ink">
+        <h3 id="admin-email-broadcast-composer-title" class="text-base font-semibold text-ink">
           {{ editingId ? t('adminEmails.broadcasts.editTitle') : t('adminEmails.broadcasts.new') }}
         </h3>
         <button
           type="button"
           :aria-label="t('adminEmails.detail.close')"
-          class="inline-flex size-8 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+          class="inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
           @click="composerOpen = false"
         >
           <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
@@ -677,7 +677,7 @@ defineExpose({ refresh: load });
           <!-- Audience -->
           <section class="space-y-3 p-5">
             <div class="flex items-center justify-between gap-3">
-              <h4 class="text-[13px] font-semibold text-ink">{{ t('adminNotifications.send.audience') }}</h4>
+              <h4 class="text-sm font-semibold text-ink">{{ t('adminNotifications.send.audience') }}</h4>
               <AdminUiBadge
                 data-testid="broadcast-estimate"
                 tone="brand"
@@ -693,24 +693,24 @@ defineExpose({ refresh: load });
             <AdminUiSegmented v-model="audience" :options="audienceOptions" testid-prefix="broadcast-audience" />
             <label v-if="audience === 'ACTIVE_DAYS'" class="block">
               <span class="nd-admin-label">{{ t('adminEmails.broadcasts.activeDays') }}</span>
-              <input v-model.number="activeDays" type="number" min="1" max="365" class="nd-input !h-8 !w-28 !text-[13px]" />
+              <input v-model.number="activeDays" type="number" min="1" max="365" class="nd-input !h-8 !w-28 !text-sm" />
             </label>
             <label v-if="audience === 'SPECIFIC_USERS'" class="block">
               <span class="nd-admin-label">{{ t('adminEmails.broadcasts.userIds') }}</span>
-              <input v-model="userIdsText" type="text" placeholder="1, 42, 108" class="nd-input !h-8 !text-[13px]" @blur="estimate" />
+              <input v-model="userIdsText" type="text" placeholder="1, 42, 108" class="nd-input !h-8 !text-sm" @blur="estimate" />
             </label>
           </section>
 
           <!-- Content -->
           <section class="space-y-3 p-5">
-            <h4 class="text-[13px] font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionContent') }}</h4>
+            <h4 class="text-sm font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionContent') }}</h4>
             <label class="block">
               <span class="nd-admin-label">{{ t('adminEmails.table.subject') }}</span>
-              <input v-model="subject" type="text" class="nd-input !h-8 !text-[13px]" />
+              <input v-model="subject" type="text" class="nd-input !h-8 !text-sm" />
             </label>
             <label class="block">
               <span class="nd-admin-label">{{ t('adminEmails.broadcasts.previewText') }}</span>
-              <input v-model="previewText" type="text" class="nd-input !h-8 !text-[13px]" />
+              <input v-model="previewText" type="text" class="nd-input !h-8 !text-sm" />
             </label>
 
             <div>
@@ -751,7 +751,7 @@ defineExpose({ refresh: load });
                   />
                   <button
                     type="button"
-                    class="ml-auto rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-[11px] text-ink-muted transition hover:bg-brand/15 hover:text-brand"
+                    class="ml-auto rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-xs text-ink-muted transition hover:bg-brand/15 hover:text-brand"
                     @click="insertAtCursor(USERNAME_VAR)"
                   >
                     {{ USERNAME_VAR }}
@@ -777,26 +777,26 @@ defineExpose({ refresh: load });
               @click="showButton = !showButton"
             >
               <span class="flex min-w-0 items-center gap-2">
-                <span class="text-[13px] font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionButton') }}</span>
-                <span v-if="!showButton && ctaLabel" class="truncate text-xs text-ink-faint">{{ ctaLabel }}</span>
+                <span class="text-sm font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionButton') }}</span>
+                <span v-if="!showButton && ctaLabel" class="truncate text-xs text-ink-muted">{{ ctaLabel }}</span>
               </span>
               <UiBaseIcon
                 :path="mdiChevronDown"
                 :size="16"
                 w="w-4"
                 h="h-4"
-                class="shrink-0 text-ink-faint transition-transform"
+                class="shrink-0 text-ink-muted transition-transform"
                 :class="{ 'rotate-180': showButton }"
               />
             </button>
             <div v-if="showButton" class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <label class="block">
                 <span class="nd-admin-label">{{ t('adminEmails.broadcasts.ctaLabel') }}</span>
-                <input v-model="ctaLabel" type="text" class="nd-input !h-8 !text-[13px]" />
+                <input v-model="ctaLabel" type="text" class="nd-input !h-8 !text-sm" />
               </label>
               <label class="block">
                 <span class="nd-admin-label">{{ t('adminEmails.broadcasts.ctaUrl') }}</span>
-                <input v-model="ctaUrl" type="text" placeholder="/en/blog/…" class="nd-input !h-8 font-mono !text-[13px]" />
+                <input v-model="ctaUrl" type="text" placeholder="/en/blog/…" class="nd-input !h-8 font-mono !text-sm" />
               </label>
             </div>
           </section>
@@ -810,21 +810,21 @@ defineExpose({ refresh: load });
               @click="showAdvanced = !showAdvanced"
             >
               <span class="flex min-w-0 items-center gap-2">
-                <span class="text-[13px] font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionAdvanced') }}</span>
-                <span v-if="!showAdvanced && campaignKey" class="truncate font-mono text-xs text-ink-faint">{{ campaignKey }}</span>
+                <span class="text-sm font-semibold text-ink">{{ t('adminEmails.broadcasts.sectionAdvanced') }}</span>
+                <span v-if="!showAdvanced && campaignKey" class="truncate font-mono text-xs text-ink-muted">{{ campaignKey }}</span>
               </span>
               <UiBaseIcon
                 :path="mdiChevronDown"
                 :size="16"
                 w="w-4"
                 h="h-4"
-                class="shrink-0 text-ink-faint transition-transform"
+                class="shrink-0 text-ink-muted transition-transform"
                 :class="{ 'rotate-180': showAdvanced }"
               />
             </button>
             <label v-if="showAdvanced" class="mt-3 block">
               <span class="nd-admin-label">{{ t('adminEmails.detail.campaign') }}</span>
-              <input v-model="campaignKey" type="text" placeholder="release-3.0.0" class="nd-input !h-8 font-mono !text-[13px]" />
+              <input v-model="campaignKey" type="text" placeholder="release-3.0.0" class="nd-input !h-8 font-mono !text-sm" />
             </label>
           </section>
         </div>
@@ -833,7 +833,7 @@ defineExpose({ refresh: load });
         <div class="flex min-h-[480px] flex-col border-t border-hairline bg-surface/40 lg:min-h-0 lg:border-l lg:border-t-0">
           <div class="flex items-center justify-between gap-3 border-b border-hairline px-4 py-2">
             <div class="min-w-0 truncate text-xs">
-              <span class="text-ink-faint">{{ t('adminEmails.table.subject') }}:</span>
+              <span class="text-ink-muted">{{ t('adminEmails.table.subject') }}:</span>
               <span class="ml-1 font-medium text-ink">{{ previewSubject || subject || '—' }}</span>
             </div>
             <button
@@ -841,7 +841,7 @@ defineExpose({ refresh: load });
               :disabled="isPreviewing"
               :aria-label="t('adminEmails.templates.refreshPreview')"
               :title="t('adminEmails.templates.refreshPreview')"
-              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink disabled:opacity-50"
+              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink disabled:opacity-50"
               @click="refreshPreview(false)"
             >
               <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isPreviewing }" />
@@ -864,12 +864,12 @@ defineExpose({ refresh: load });
             type="email"
             :placeholder="t('adminEmails.broadcasts.testAddress')"
             :aria-label="t('adminEmails.broadcasts.testAddress')"
-            class="nd-input !h-8 min-w-0 flex-1 !text-[13px] sm:!w-56 sm:flex-none"
+            class="nd-input !h-8 min-w-0 flex-1 !text-sm sm:!w-56 sm:flex-none"
           />
           <button
             type="button"
             :disabled="isPreviewing"
-            class="nd-btn !h-8 shrink-0 !text-[13px]"
+            class="nd-btn !h-8 shrink-0 !text-sm"
             @click="refreshPreview(true)"
           >
             <span v-if="mounted && isSendingTest" class="nd-spinner" />
@@ -878,13 +878,13 @@ defineExpose({ refresh: load });
           </button>
         </div>
         <div class="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <button type="button" class="nd-btn !h-8 !text-[13px]" @click="composerOpen = false">
+          <button type="button" class="nd-btn !h-8 !text-sm" @click="composerOpen = false">
             {{ t('common.cancel') }}
           </button>
-          <button type="button" :disabled="isSaving" class="nd-btn !h-8 !text-[13px]" @click="saveDraft">
+          <button type="button" :disabled="isSaving" class="nd-btn !h-8 !text-sm" @click="saveDraft">
             {{ t('adminEmails.broadcasts.saveDraft') }}
           </button>
-          <button type="button" :disabled="isSaving" class="nd-btn-accent !h-8 !text-[13px]" @click="saveAndSend">
+          <button type="button" :disabled="isSaving" class="nd-btn-accent !h-8 !text-sm" @click="saveAndSend">
             <span v-if="mounted && isSaving" class="nd-spinner" />
             <UiBaseIcon v-else :path="mdiSend" :size="15" w="w-4" h="h-4" />
             <span>{{ t('adminEmails.broadcasts.sendBroadcast') }}</span>
@@ -903,19 +903,19 @@ defineExpose({ refresh: load });
     >
       <template v-if="confirmSendTarget">
         <div class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-3">
-          <h3 id="admin-email-broadcast-confirm-title" class="text-[15px] font-semibold text-ink">
+          <h3 id="admin-email-broadcast-confirm-title" class="text-base font-semibold text-ink">
             {{ t('adminEmails.broadcasts.confirmTitle') }}
           </h3>
           <button
             type="button"
             :aria-label="t('adminEmails.detail.close')"
-            class="inline-flex size-8 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="confirmSendTarget = null"
           >
             <UiBaseIcon :path="mdiClose" :size="16" w="w-4" h="h-4" />
           </button>
         </div>
-        <div class="px-5 py-4 text-[13px] text-ink-muted">
+        <div class="px-5 py-4 text-sm text-ink-muted">
           <template v-if="confirmCount === undefined">
             {{
               t('adminEmails.broadcasts.confirmBody', {
@@ -936,14 +936,14 @@ defineExpose({ refresh: load });
           </template>
         </div>
         <div class="flex justify-end gap-2 border-t border-hairline px-5 py-3">
-          <button type="button" class="nd-btn !h-8 !text-[13px]" @click="confirmSendTarget = null">
+          <button type="button" class="nd-btn !h-8 !text-sm" @click="confirmSendTarget = null">
             {{ t('common.cancel') }}
           </button>
           <button
             type="button"
             data-testid="broadcast-confirm-send"
             :disabled="confirmCount === null"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             @click="confirmAndSend"
           >
             {{ t('adminEmails.broadcasts.send') }}

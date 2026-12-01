@@ -288,7 +288,7 @@ onMounted(() => {
           data-testid="emails-refresh"
           :disabled="mounted && isLoading"
           :aria-label="t('adminDashboard.nav.refresh')"
-          class="nd-btn !h-8 !text-[13px]"
+          class="nd-btn !h-8 !text-sm"
           @click="handleRefresh()"
         >
           <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isLoading }" />
@@ -318,26 +318,26 @@ onMounted(() => {
               :size="15"
               w="w-4"
               h="h-4"
-              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-faint"
+              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
             />
             <input
               v-model="search"
               data-testid="emails-search"
               type="search"
               :placeholder="t('adminEmails.filters.search')"
-              class="nd-input !h-8 !pl-8 !text-[13px]"
+              class="nd-input !h-8 !pl-8 !text-sm"
             />
           </div>
           <template v-if="activeTab === 'sent'">
-            <select v-model="kind" data-testid="emails-kind" class="nd-select !h-8 !text-[13px]">
+            <select v-model="kind" data-testid="emails-kind" class="nd-select !h-8 !text-sm">
               <option value="">{{ t('adminEmails.filters.allKinds') }}</option>
               <option v-for="k in KINDS" :key="k" :value="k">{{ kindLabel(k) }}</option>
             </select>
-            <select v-model="status" data-testid="emails-status" class="nd-select !h-8 !text-[13px]">
+            <select v-model="status" data-testid="emails-status" class="nd-select !h-8 !text-sm">
               <option value="">{{ t('adminEmails.filters.allStatuses') }}</option>
               <option v-for="s in STATUSES" :key="s" :value="s">{{ t(`adminEmails.status.${s}`) }}</option>
             </select>
-            <select v-model.number="days" data-testid="emails-days" class="nd-select !h-8 !text-[13px]">
+            <select v-model.number="days" data-testid="emails-days" class="nd-select !h-8 !text-sm">
               <option v-for="d in DAY_RANGES" :key="d" :value="d">{{ t(`adminEmails.filters.days.${d}`) }}</option>
             </select>
             <button
@@ -350,7 +350,7 @@ onMounted(() => {
               <UiBaseIcon :path="mdiClose" :size="12" w="w-3" h="h-3" />
             </button>
           </template>
-          <span class="ml-auto text-xs tabular-nums text-ink-faint">{{ formatNumber(total) }}</span>
+          <span class="ml-auto text-xs tabular-nums text-ink-muted">{{ formatNumber(total) }}</span>
         </div>
 
         <div v-if="isLoading && !emails.length && !suppressions.length" class="nd-admin-table-wrap">
@@ -388,7 +388,7 @@ onMounted(() => {
                 >
                   <td>
                     <div class="max-w-[16rem] truncate font-medium text-ink">{{ email.address }}</div>
-                    <div v-if="email.username" class="text-xs text-ink-faint">{{ email.username }}</div>
+                    <div v-if="email.username" class="text-xs text-ink-muted">{{ email.username }}</div>
                   </td>
                   <td class="text-ink-muted">
                     <div class="max-w-[22rem] truncate">{{ email.subject ?? '—' }}</div>
@@ -399,7 +399,7 @@ onMounted(() => {
                       {{ t(`adminEmails.status.${email.status}`) }}
                     </AdminUiBadge>
                   </td>
-                  <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-faint">
+                  <td class="whitespace-nowrap text-right text-xs tabular-nums text-ink-muted">
                     {{ formatDate(email.sentAt, 'dateTime') }}
                   </td>
                 </tr>
@@ -432,12 +432,12 @@ onMounted(() => {
                       {{ t(`adminEmails.suppressions.causes.${row.cause}`) }}
                     </AdminUiBadge>
                   </td>
-                  <td class="text-xs text-ink-faint">
+                  <td class="text-xs text-ink-muted">
                     <div class="max-w-[18rem] truncate" :title="row.reason ?? undefined">{{ row.reason ?? '—' }}</div>
                   </td>
                   <td class="whitespace-nowrap text-xs tabular-nums text-ink-muted">{{ formatDate(row.suppressedAt) }}</td>
                   <td class="text-right">
-                    <span v-if="row.permanent" class="text-xs text-ink-faint">{{ t('adminEmails.suppressions.permanent') }}</span>
+                    <span v-if="row.permanent" class="text-xs text-ink-muted">{{ t('adminEmails.suppressions.permanent') }}</span>
                     <button
                       v-else
                       type="button"
@@ -472,32 +472,32 @@ onMounted(() => {
         <div class="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div class="min-w-0 space-y-1.5">
             <AdminUiBadge :tone="statusTone(selected.status)" dot>{{ t(`adminEmails.status.${selected.status}`) }}</AdminUiBadge>
-            <h2 id="admin-email-detail-title" class="text-[15px] font-semibold leading-snug text-ink">
+            <h2 id="admin-email-detail-title" class="text-base font-semibold leading-snug text-ink">
               {{ selected.subject ?? kindLabel(selected.kind) }}
             </h2>
           </div>
           <button
             type="button"
             :aria-label="t('adminEmails.detail.close')"
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-faint transition hover:bg-surface-hover hover:text-ink"
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-hover hover:text-ink"
             @click="closeDetail"
           >
             <UiBaseIcon :path="mdiClose" :size="16" />
           </button>
         </div>
 
-        <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 px-5 py-4 text-[13px]">
-          <dt class="text-ink-faint">{{ t('adminEmails.table.date') }}</dt>
+        <dl class="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2.5 px-5 py-4 text-sm">
+          <dt class="text-ink-muted">{{ t('adminEmails.table.date') }}</dt>
           <dd class="tabular-nums text-ink">
             {{ formatDate(selected.sentAt, 'dateTime') }}
-            <span v-if="selected.source === 'backfill'" class="ml-1.5 text-xs text-ink-faint">
+            <span v-if="selected.source === 'backfill'" class="ml-1.5 text-xs text-ink-muted">
               {{ t('adminEmails.detail.backfill') }}
             </span>
           </dd>
-          <dt class="text-ink-faint">{{ t('adminEmails.table.to') }}</dt>
+          <dt class="text-ink-muted">{{ t('adminEmails.table.to') }}</dt>
           <dd class="break-all text-ink">{{ selected.address }}</dd>
           <template v-if="selected.username">
-            <dt class="text-ink-faint">{{ t('adminEmails.detail.user') }}</dt>
+            <dt class="text-ink-muted">{{ t('adminEmails.detail.user') }}</dt>
             <dd>
               <NuxtLink
                 :to="localePath({ path: '/admin/users', query: { q: selected.address } })"
@@ -507,19 +507,19 @@ onMounted(() => {
               </NuxtLink>
             </dd>
           </template>
-          <dt class="text-ink-faint">{{ t('adminEmails.table.kind') }}</dt>
+          <dt class="text-ink-muted">{{ t('adminEmails.table.kind') }}</dt>
           <dd class="text-ink">{{ kindLabel(selected.kind) }}</dd>
           <template v-if="selected.campaign">
-            <dt class="text-ink-faint">{{ t('adminEmails.detail.campaign') }}</dt>
+            <dt class="text-ink-muted">{{ t('adminEmails.detail.campaign') }}</dt>
             <dd class="font-mono text-xs text-ink">{{ selected.campaign }}</dd>
           </template>
           <template v-if="selected.sesMessageId">
-            <dt class="text-ink-faint">{{ t('adminEmails.detail.messageId') }}</dt>
-            <dd class="break-all font-mono text-[11px] text-ink-muted">{{ selected.sesMessageId }}</dd>
+            <dt class="text-ink-muted">{{ t('adminEmails.detail.messageId') }}</dt>
+            <dd class="break-all font-mono text-xs text-ink-muted">{{ selected.sesMessageId }}</dd>
           </template>
         </dl>
 
-        <div v-if="selected.error" class="mx-5 mb-4 rounded-md bg-red-500/10 px-3 py-2 text-[13px] text-red-400">
+        <div v-if="selected.error" class="mx-5 mb-4 rounded-md bg-red-500/10 px-3 py-2 text-sm text-red-400">
           {{ selected.error }}
         </div>
 
@@ -528,7 +528,7 @@ onMounted(() => {
             type="button"
             data-testid="email-resend"
             :disabled="isResending"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             @click="resend"
           >
             <span v-if="isResending" class="nd-spinner" />
@@ -537,17 +537,17 @@ onMounted(() => {
         </div>
 
         <div v-if="selected.sesMessageId" class="border-t border-hairline px-5 py-4">
-          <h3 class="mb-3 text-xs font-medium text-ink-muted">{{ t('adminEmails.detail.events') }}</h3>
+          <h3 class="mb-3 text-sm font-semibold text-ink">{{ t('adminEmails.detail.events') }}</h3>
           <div v-if="isLoadingDetail" class="space-y-2">
             <span v-for="n in 3" :key="n" class="block h-3 animate-pulse rounded bg-surface-lift" />
           </div>
-          <p v-else-if="!selectedEvents.length" class="text-[13px] text-ink-faint">{{ t('adminEmails.detail.noEvents') }}</p>
+          <p v-else-if="!selectedEvents.length" class="text-sm text-ink-muted">{{ t('adminEmails.detail.noEvents') }}</p>
           <ol v-else class="relative space-y-4 border-l border-hairline pl-4" data-testid="email-detail-events">
-            <li v-for="event in selectedEvents" :key="event.id" class="relative text-[13px]">
+            <li v-for="event in selectedEvents" :key="event.id" class="relative text-sm">
               <span class="absolute -left-[21px] top-1.5 size-2 rounded-full bg-ink-faint ring-4 ring-background" />
               <div class="flex items-baseline justify-between gap-2">
                 <span class="font-medium text-ink">{{ kindLabel(event.event) }}</span>
-                <span class="text-xs tabular-nums text-ink-faint">{{ formatDate(event.occurredAt, 'dateTime') }}</span>
+                <span class="text-xs tabular-nums text-ink-muted">{{ formatDate(event.occurredAt, 'dateTime') }}</span>
               </div>
               <div v-if="event.diagnosticMessage || event.reason" class="mt-0.5 break-words text-xs text-ink-muted">
                 {{ event.diagnosticMessage ?? event.reason }}

@@ -544,7 +544,6 @@
         "role": "角色",
         "providers": "登入方式",
         "registered": "註冊時間",
-        "lastUpdate": "更新時間",
         "status": "狀態"
       },
       "providers": {
@@ -561,15 +560,7 @@
         "ban": "封禁",
         "unban": "解除封禁"
       },
-      "loadError": "無法載入使用者列表。",
-      "banSuccess": "已封禁 {name}。",
-      "banError": "無法封禁 {name}。",
-      "unbanSuccess": "已解除 {name} 的封禁。",
-      "unbanError": "無法解除 {name} 的封禁。",
-      "confirmBan": {
-        "title": "封鎖 {name}？",
-        "description": "該使用者將無法再登入。"
-      }
+      "loadError": "無法載入使用者列表。"
     },
     "announcement": {
       "title": "網站公告",
@@ -2108,11 +2099,6 @@
     "status": {
       "bannerActive": "公告啟用中"
     },
-    "categories": {
-      "moderation": "審核與品質",
-      "community": "社群",
-      "site": "網站與使用者"
-    },
     "items": {
       "reportsDesc": "篩選並批次處理待審核的檢舉。",
       "requestsDesc": "管理內容請求、贊助者加速與上線通知。",
@@ -2125,7 +2111,11 @@
       "emailsTitle": "郵件",
       "emailsDesc": "所有已寄出的郵件、投遞狀態與被封鎖的地址。",
       "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules"
+      "notificationsDesc": "Send official announcements and manage notification rules",
+      "feedbackDesc": "透過意見回饋按鈕傳送的訊息",
+      "usageDesc": "本月使用 API 的帳號",
+      "dictionariesDesc": "儲存空間與失敗的匯入",
+      "auditDesc": "管理員做過的變更"
     },
     "kpi": {
       "open": "待處理",
@@ -2579,9 +2569,10 @@
   "adminLayout": {
     "sections": {
       "home": "首頁",
-      "moderation": "審核",
+      "inbox": "收件匣",
+      "people": "使用者",
       "communication": "通訊",
-      "people": "使用者"
+      "system": "系統"
     },
     "on": "開啟",
     "jumpTo": "跳至…",
@@ -2592,5 +2583,119 @@
     "close": "關閉",
     "toggleSidebar": "切換側欄",
     "reload": "重新整理"
+  },
+  "adminUsers": {
+    "lastSeen": "最近造訪",
+    "emailVerified": "電子郵件已驗證",
+    "yes": "是",
+    "no": "否",
+    "trackers": "追蹤服務",
+    "activity": "活動",
+    "counts": {
+      "reports": "檢舉",
+      "requests": "請求",
+      "feedback": "意見回饋",
+      "collections": "收藏集",
+      "apiKeys": "API 金鑰"
+    },
+    "quota": "API 配額",
+    "tier": "等級",
+    "override": "覆寫值",
+    "save": "儲存",
+    "sessions": "工作階段",
+    "signOutAll": "登出所有工作階段",
+    "banReason": "原因",
+    "banDays": {
+      "0": "永久",
+      "1": "1 天",
+      "7": "7 天",
+      "30": "30 天"
+    },
+    "delete": "刪除帳號",
+    "confirmDelete": "刪除 {name}？",
+    "confirmDeleteBody": "此操作無法復原。",
+    "confirmSignOut": "登出 {name} 的所有工作階段？",
+    "actionError": "無法儲存變更。",
+    "loadError": "無法載入此使用者。",
+    "filters": {
+      "allRoles": "所有角色",
+      "allStatuses": "所有狀態",
+      "everyone": "全部",
+      "patrons": "贊助者",
+      "overrides": "有覆寫值"
+    },
+    "sort": {
+      "newest": "最新",
+      "oldest": "最舊",
+      "lastSeen": "最近造訪",
+      "name": "名稱"
+    }
+  },
+  "adminFeedback": {
+    "title": "意見回饋",
+    "status": {
+      "open": "待處理",
+      "handled": "已處理",
+      "all": "全部"
+    },
+    "search": "搜尋訊息...",
+    "empty": "沒有意見回饋。",
+    "anonymous": "匿名",
+    "replay": "重播",
+    "reply": "回覆",
+    "replySubject": "關於你對 Nadeshiko 的意見回饋",
+    "markHandled": "標記為已處理",
+    "reopen": "重新開啟",
+    "loadError": "無法載入意見回饋。",
+    "updateError": "無法更新意見回饋。"
+  },
+  "adminUsage": {
+    "title": "API 用量",
+    "requests": "請求",
+    "accounts": "帳號",
+    "nearLimit": "超過 80%",
+    "thisPage": "本頁",
+    "empty": "此期間沒有 API 用量。",
+    "loadError": "無法載入 API 用量。"
+  },
+  "adminDictionaries": {
+    "title": "字典",
+    "files": "檔案",
+    "processing": "{n} 個索引中",
+    "failed": "失敗",
+    "indexed": "已索引",
+    "links": "{n} 個關聯",
+    "off": "已關閉",
+    "pendingUploads": "{n} 個上傳中",
+    "problems": "失敗或卡住的匯入",
+    "noProblems": "沒有問題。",
+    "topAccounts": "佔用空間最多",
+    "status": {
+      "failed": "失敗",
+      "processing": "卡住"
+    },
+    "loadError": "無法載入字典。"
+  },
+  "adminAudit": {
+    "title": "管理紀錄",
+    "allActions": "所有操作",
+    "empty": "尚無紀錄。",
+    "loadError": "無法載入紀錄。",
+    "groups": {
+      "user": "帳號",
+      "feedback": "意見回饋"
+    },
+    "actions": {
+      "user_role": "角色已變更",
+      "user_quota": "配額已變更",
+      "user_ban": "已停權",
+      "user_unban": "已解除停權",
+      "user_impersonate": "已模擬登入",
+      "user_sessions_revoked": "已登出工作階段",
+      "user_deleted": "已刪除",
+      "patreon_unlinked": "已解除 Patreon",
+      "feedback_handled": "意見回饋已處理",
+      "feedback_reopened": "意見回饋已重新開啟"
+    }
   }
 }

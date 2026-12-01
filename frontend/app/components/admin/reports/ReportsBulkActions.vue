@@ -40,7 +40,7 @@ const { t } = useI18n();
     <template #content>
       <button
         type="button"
-        class="nd-menu-item !gap-x-2.5 !py-1.5 !text-[13px]"
+        class="nd-menu-item !gap-x-2.5 !py-1.5 !text-sm"
         :disabled="isDismissing || !hasResults"
         @click="emit('dismiss-all')"
       >
@@ -49,7 +49,7 @@ const { t } = useI18n();
       </button>
       <button
         type="button"
-        class="nd-menu-item is-danger !gap-x-2.5 !py-1.5 !text-[13px]"
+        class="nd-menu-item is-danger !gap-x-2.5 !py-1.5 !text-sm"
         :disabled="isDeleting || !hasResults"
         @click="emit('delete-all')"
       >

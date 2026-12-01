@@ -208,6 +208,9 @@ describe('GET /v1/admin/overview', () => {
     );
 
     const expectedActiveUsers = await User.countBy({ isActive: true });
+    const [{ open: expectedOpenFeedback }] = await User.query(
+      'SELECT COUNT(*)::int AS open FROM "Feedback" WHERE handled_at IS NULL',
+    );
     const res = await request(app).get('/v1/admin/overview');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
@@ -216,6 +219,7 @@ describe('GET /v1/admin/overview', () => {
       users: { total: expectedActiveUsers, activePatrons: 1 },
       announcement: { active: true },
       emails: { failed: 0, bounced: 0 },
+      feedback: { open: expectedOpenFeedback },
     });
     expect(res.body.users.total).toBeGreaterThanOrEqual(Object.keys(core.users).length);
   });

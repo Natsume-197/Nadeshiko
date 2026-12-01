@@ -31,7 +31,16 @@ import {
   getDictionaryKanjiIndex,
   identifyDictionaryWord,
 } from '@app/controllers/dictionaryController';
-import { getAdminOverview, getAdminUsersWithProviders } from '@app/controllers/adminDashboardController';
+import { getAdminOverview } from '@app/controllers/adminDashboardController';
+import { listAdminFeedback, updateAdminFeedback } from '@app/controllers/adminFeedbackController';
+import { getAdminApiUsage, getAdminDictionaries, listAdminAuditLog } from '@app/controllers/adminInsightsController';
+import {
+  deleteAdminUser,
+  getAdminUser,
+  getAdminUsersWithProviders,
+  revokeAdminUserSessions,
+  updateAdminUserRole,
+} from '@app/controllers/adminUsersController';
 import {
   getAdminPatreonOverview,
   refreshAdminPatreonConnection,
@@ -358,7 +367,16 @@ const AdminRoutes = createAdminRouter({
   deleteAdminReport,
   getAnnouncement,
   updateAnnouncement,
+  listAdminAuditLog,
+  getAdminApiUsage,
+  getAdminDictionaries,
+  listAdminFeedback,
+  updateAdminFeedback,
   getAdminUsersWithProviders,
+  getAdminUser,
+  deleteAdminUser,
+  updateAdminUserRole,
+  revokeAdminUserSessions,
   listTiers,
   getAdminUserQuota,
   updateAdminUserQuota,

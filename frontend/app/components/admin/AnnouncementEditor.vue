@@ -131,9 +131,9 @@ const previewTitle = computed(() => announcementTitle(t, form.type));
               maxlength="500"
               rows="3"
               :placeholder="t('accountSettings.announcement.placeholders.message')"
-              class="nd-input resize-none !text-[13px]"
+              class="nd-input resize-none !text-sm"
             />
-            <div class="mt-1 flex items-start justify-between gap-4 text-xs text-ink-faint">
+            <div class="mt-1 flex items-start justify-between gap-4 text-xs text-ink-muted">
               <p>{{ t('accountSettings.announcement.markdownHint') }}</p>
               <p class="shrink-0 tabular-nums">{{ form.message?.length ?? 0 }}/500</p>
             </div>
@@ -145,7 +145,7 @@ const previewTitle = computed(() => announcementTitle(t, form.type));
           </div>
 
           <div class="flex items-center justify-between gap-3">
-            <span :id="`${fieldId}-active`" class="text-[13px] font-medium text-ink">
+            <span :id="`${fieldId}-active`" class="text-sm font-medium text-ink">
               {{ t('accountSettings.announcement.fields.active') }}
             </span>
             <AdminUiSwitch v-model="form.active" :label="t('accountSettings.announcement.fields.active')" />
@@ -153,13 +153,13 @@ const previewTitle = computed(() => announcementTitle(t, form.type));
         </div>
 
         <div class="flex items-center justify-end gap-2 border-t border-hairline px-4 py-3">
-          <button v-if="existing?.active" type="button" :disabled="saving" class="nd-btn !h-8 !text-[13px]" @click="clear">
+          <button v-if="existing?.active" type="button" :disabled="saving" class="nd-btn !h-8 !text-sm" @click="clear">
             {{ t('accountSettings.announcement.deactivate') }}
           </button>
           <button
             type="button"
             :disabled="saving || !(form.message ?? '').trim() || !hasChanges"
-            class="nd-btn-accent !h-8 !text-[13px]"
+            class="nd-btn-accent !h-8 !text-sm"
             @click="save"
           >
             {{ saving ? t('accountSettings.announcement.saving') : t('accountSettings.announcement.save') }}
@@ -168,7 +168,7 @@ const previewTitle = computed(() => announcementTitle(t, form.type));
       </AdminUiCard>
 
       <AdminUiCard class="self-start lg:col-span-5" :title="t('accountSettings.announcement.fields.preview')">
-        <div class="rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-[13px]">
+        <div class="rounded-md border border-hairline bg-surface px-3.5 py-2.5 text-sm">
           <div class="flex items-center gap-2 font-semibold text-ink">
             <span class="size-1.5 shrink-0 rounded-full" :class="typeOptions.find((o) => o.value === form.type)?.dot" />
             {{ previewTitle }}
