@@ -522,7 +522,6 @@
       "developer": "Developer",
       "users": "Users",
       "reports": "Reports",
-      "announcement": "Announcement",
       "dictionaries": "Dictionaries",
       "notifications": "Notifications",
       "general": "General",
@@ -563,7 +562,7 @@
       "loadError": "Could not load the user list."
     },
     "announcement": {
-      "title": "Announcement",
+      "title": "Site banner",
       "fields": {
         "message": "Message",
         "type": "Type",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "Review, filter and bulk-resolve open reports.",
       "requestsDesc": "Manage content requests, patron boosts and release notifications.",
-      "announcementDesc": "Display a site-wide info, warning or maintenance banner.",
       "usersDesc": "Manage accounts, roles, bans and monthly API quota overrides.",
       "patreonTitle": "Patreon & Tiers",
       "patreonDesc": "Inspect linked Patreon memberships, tier limits and sync status.",
       "statusTitle": "Public Status Page",
       "statusDesc": "Open status.nadeshiko.co in a new tab.",
-      "emailsTitle": "Emails",
       "emailsDesc": "Every email sent, its delivery and blocked addresses.",
-      "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules",
       "feedbackDesc": "Messages sent from the feedback button",
       "usageDesc": "Who is using the API this month",
       "dictionariesDesc": "Storage and failed imports",
-      "auditDesc": "What admins changed"
+      "auditDesc": "What admins changed",
+      "sendDesc": "Banner, notification or mass email",
+      "automaticDesc": "What the site sends on its own"
     },
     "kpi": {
       "open": "open",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "Emails",
+    "title": "Email log",
     "tabs": {
       "sent": "Sent",
-      "suppressed": "Suppressed",
-      "types": "Types & templates",
-      "broadcasts": "Broadcasts"
+      "suppressed": "Suppressed"
     },
     "last24h": "Last 24 h",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Test address",
-      "new": "New broadcast",
-      "editTitle": "Edit draft broadcast",
-      "empty": "No email broadcasts yet.",
+      "new": "New mass email",
+      "editTitle": "Edit draft",
+      "empty": "No mass emails yet.",
       "actions": "Actions",
       "send": "Send",
       "cancel": "Cancel",
@@ -2325,11 +2320,11 @@
       "ctaLabel": "Button label (optional)",
       "ctaUrl": "Button URL (optional)",
       "saveDraft": "Save draft",
-      "savedToast": "Broadcast draft saved.",
-      "deletedToast": "Broadcast draft deleted.",
-      "launchedToast": "Broadcast queued for delivery.",
-      "cancelledToast": "Broadcast cancelled.",
-      "confirmTitle": "Launch email broadcast",
+      "savedToast": "Draft saved.",
+      "deletedToast": "Draft deleted.",
+      "launchedToast": "Mass email queued.",
+      "cancelledToast": "Mass email cancelled.",
+      "confirmTitle": "Send mass email",
       "confirmBody": "Send \"{subject}\" to {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "All opted-in",
@@ -2354,7 +2349,7 @@
       "sectionContent": "Content",
       "sectionButton": "Button",
       "sectionAdvanced": "Advanced",
-      "sendBroadcast": "Send broadcast",
+      "sendBroadcast": "Send",
       "preview": "Email preview",
       "previewSubjectFallback": "Preview",
       "previewBodyFallback": "Write your email body…",
@@ -2486,36 +2481,32 @@
     "hide": "Hide"
   },
   "adminNotifications": {
-    "title": "Notifications",
-    "tabs": {
-      "send": "Send & history",
-      "registry": "Catalog & rules"
-    },
     "send": {
-      "kind": "Kind",
-      "audience": "Audience",
+      "audience": "Send to",
       "audienceAll": "All active users",
       "audiencePatrons": "Patrons only",
       "audienceUser": "Single user",
-      "targetUserId": "Target user ID",
       "title": "Title",
-      "message": "Message (English)",
-      "linkUrl": "Link path (optional)",
-      "linkLabel": "Link label (optional)",
+      "message": "Message",
+      "linkUrl": "Link path",
+      "linkLabel": "Link text",
       "submit": "Send notification",
       "sending": "Sending…",
       "preview": "Bell preview",
       "missingFields": "Title and message are required.",
-      "missingUser": "Enter a target user ID.",
+      "missingUser": "Choose a user.",
       "invalidLink": "Link path must start with /.",
       "sentToast": "Notification queued.",
-      "confirmTitle": "Confirm broadcast",
+      "confirmTitle": "Send notification?",
       "confirmBody": "Send \"{title}\" to {audience}?",
       "confirmAction": "Send now",
       "placeholders": {
         "title": "Nadeshiko 3.0 is here!",
         "message": "Short text shown in the bell"
-      }
+      },
+      "pinned": "Pin to the top of the bell",
+      "findUser": "Search by name or email",
+      "addLink": "Add link"
     },
     "history": {
       "title": "Recent broadcasts",
@@ -2545,18 +2536,11 @@
         "cron": "Scheduled",
         "admin": "Manual"
       },
-      "pinned": "Pinned",
-      "grouped": "Grouped",
       "sent7d": "{count} sent · 7d",
       "failed7d": "{count} failed",
       "locked": "Always on",
       "customCopy": "Custom copy",
-      "transactional": "Transactional",
       "empty": "No notification types"
-    },
-    "kinds": {
-      "siteAnnouncement": "Announcement",
-      "adminMessage": "Direct message"
     },
     "areas": {
       "official": "Official",
@@ -2571,10 +2555,9 @@
       "home": "Home",
       "inbox": "Inbox",
       "people": "People",
-      "communication": "Comms",
+      "communication": "Messages",
       "system": "System"
     },
-    "on": "On",
     "jumpTo": "Jump to…",
     "site": "Site",
     "status": "Status",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "Patreon unlinked",
       "feedback_handled": "Feedback handled",
       "feedback_reopened": "Feedback reopened"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "Send message",
+    "automaticTitle": "Automatic messages",
+    "bannerOn": "Banner on",
+    "manualSettings": "Hand-sent message settings",
+    "tabs": {
+      "banner": "Site banner",
+      "notification": "Notification",
+      "email": "Mass email"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "Email"
+    },
+    "kinds": {
+      "site-announcement": "Official notice",
+      "admin-message": "Direct message",
+      "word-available": "Word first appears",
+      "word-digest": "Weekly word digest",
+      "request-update": "Request updates",
+      "report-resolved": "Report resolved",
+      "broadcast": "Mass email",
+      "welcome": "Welcome",
+      "feedback-ask": "Day-7 check-in",
+      "dormant-30": "Come-back email (30 days)",
+      "feedback": "Feedback received (to the team)",
+      "magic-link": "Sign-in link and code",
+      "verify-new-email": "Confirm new email"
     }
   }
 }

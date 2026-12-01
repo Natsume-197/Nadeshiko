@@ -522,7 +522,6 @@
       "developer": "開発者向け",
       "users": "ユーザー",
       "reports": "問題の報告",
-      "announcement": "お知らせ",
       "dictionaries": "辞書",
       "notifications": "通知",
       "general": "一般",
@@ -563,7 +562,7 @@
       "loadError": "ユーザー一覧を読み込めませんでした。"
     },
     "announcement": {
-      "title": "お知らせ",
+      "title": "サイトバナー",
       "fields": {
         "message": "メッセージ",
         "type": "種類",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "報告の絞り込みや一括処理を行います。",
       "requestsDesc": "コンテンツリクエスト、ブースト、公開通知を管理します。",
-      "announcementDesc": "サイト全体にお知らせやメンテナンスバナーを表示します。",
       "usersDesc": "アカウント、ロール、BAN、月間API上限オーバーライドを管理します。",
       "patreonTitle": "Patreonとティア",
       "patreonDesc": "連携済みPatreon会員、ティア上限、同期状態を確認します。",
       "statusTitle": "ステータスページ",
       "statusDesc": "status.nadeshiko.co を新しいタブで開きます。",
-      "emailsTitle": "メール",
       "emailsDesc": "送信したすべてのメール、配信状況、ブロック中のアドレス。",
-      "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules",
       "feedbackDesc": "フィードバックボタンから送られたメッセージ",
       "usageDesc": "今月 API を使っているアカウント",
       "dictionariesDesc": "容量と失敗したインポート",
-      "auditDesc": "管理者による変更"
+      "auditDesc": "管理者による変更",
+      "sendDesc": "バナー、通知、一斉メール",
+      "automaticDesc": "サイトが自動で送るもの"
     },
     "kpi": {
       "open": "未対応",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "メール",
+    "title": "メール送信ログ",
     "tabs": {
       "sent": "送信済み",
-      "suppressed": "ブロック中",
-      "types": "Types & templates",
-      "broadcasts": "Broadcasts"
+      "suppressed": "ブロック中"
     },
     "last24h": "過去24時間",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Test address",
-      "new": "New broadcast",
-      "editTitle": "Edit draft broadcast",
-      "empty": "No email broadcasts yet.",
+      "new": "新しい一斉メール",
+      "editTitle": "下書きを編集",
+      "empty": "一斉メールはまだありません。",
       "actions": "Actions",
       "send": "Send",
       "cancel": "Cancel",
@@ -2325,11 +2320,11 @@
       "ctaLabel": "Button label (optional)",
       "ctaUrl": "Button URL (optional)",
       "saveDraft": "Save draft",
-      "savedToast": "Broadcast draft saved.",
-      "deletedToast": "Broadcast draft deleted.",
-      "launchedToast": "Broadcast queued for delivery.",
-      "cancelledToast": "Broadcast cancelled.",
-      "confirmTitle": "Launch email broadcast",
+      "savedToast": "下書きを保存しました。",
+      "deletedToast": "下書きを削除しました。",
+      "launchedToast": "一斉メールを送信キューに入れました。",
+      "cancelledToast": "一斉メールを取り消しました。",
+      "confirmTitle": "一斉メールを送信",
       "confirmBody": "Send \"{subject}\" to {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "配信許可済み全員",
@@ -2354,7 +2349,7 @@
       "sectionContent": "内容",
       "sectionButton": "ボタン",
       "sectionAdvanced": "詳細設定",
-      "sendBroadcast": "一斉送信",
+      "sendBroadcast": "送信",
       "preview": "メールのプレビュー",
       "previewSubjectFallback": "プレビュー",
       "previewBodyFallback": "メール本文を入力…",
@@ -2486,36 +2481,32 @@
     "hide": "隠す"
   },
   "adminNotifications": {
-    "title": "Notifications",
-    "tabs": {
-      "send": "Send & history",
-      "registry": "Catalog & rules"
-    },
     "send": {
-      "kind": "Kind",
-      "audience": "Audience",
+      "audience": "送信先",
       "audienceAll": "All active users",
       "audiencePatrons": "Patrons only",
       "audienceUser": "Single user",
-      "targetUserId": "Target user ID",
       "title": "Title",
-      "message": "Message (English)",
-      "linkUrl": "Link path (optional)",
-      "linkLabel": "Link label (optional)",
+      "message": "メッセージ",
+      "linkUrl": "リンクのパス",
+      "linkLabel": "リンクの文言",
       "submit": "Send notification",
       "sending": "Sending…",
       "preview": "Bell preview",
       "missingFields": "Title and message are required.",
-      "missingUser": "Enter a target user ID.",
+      "missingUser": "ユーザーを選んでください。",
       "invalidLink": "Link path must start with /.",
       "sentToast": "Notification queued.",
-      "confirmTitle": "Confirm broadcast",
+      "confirmTitle": "通知を送信しますか？",
       "confirmBody": "Send \"{title}\" to {audience}?",
       "confirmAction": "Send now",
       "placeholders": {
         "title": "Nadeshiko 3.0 リリース！",
         "message": "ベルに表示される短い本文"
-      }
+      },
+      "pinned": "ベルの一番上に固定",
+      "findUser": "名前またはメールで検索",
+      "addLink": "リンクを追加"
     },
     "history": {
       "title": "Recent broadcasts",
@@ -2545,18 +2536,11 @@
         "cron": "定期",
         "admin": "手動"
       },
-      "pinned": "固定",
-      "grouped": "グループ化",
       "sent7d": "{count} 件送信 · 7日",
       "failed7d": "{count} 件失敗",
       "locked": "常にオン",
       "customCopy": "カスタム文面",
-      "transactional": "トランザクション",
       "empty": "通知タイプはありません"
-    },
-    "kinds": {
-      "siteAnnouncement": "お知らせ",
-      "adminMessage": "ダイレクトメッセージ"
     },
     "areas": {
       "official": "公式",
@@ -2574,7 +2558,6 @@
       "communication": "連絡",
       "system": "システム"
     },
-    "on": "オン",
     "jumpTo": "移動…",
     "site": "サイト",
     "status": "稼働状況",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "Patreon 連携解除",
       "feedback_handled": "フィードバック対応済み",
       "feedback_reopened": "フィードバック再オープン"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "メッセージを送る",
+    "automaticTitle": "自動メッセージ",
+    "bannerOn": "バナー表示中",
+    "manualSettings": "手動送信の設定",
+    "tabs": {
+      "banner": "サイトバナー",
+      "notification": "通知",
+      "email": "一斉メール"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "メール"
+    },
+    "kinds": {
+      "site-announcement": "公式のお知らせ",
+      "admin-message": "ダイレクトメッセージ",
+      "word-available": "単語の初登場",
+      "word-digest": "週間単語ダイジェスト",
+      "request-update": "リクエストの更新",
+      "report-resolved": "報告の解決",
+      "broadcast": "一斉メール",
+      "welcome": "ようこそメール",
+      "feedback-ask": "7日後のフォロー",
+      "dormant-30": "復帰のお誘い（30日）",
+      "feedback": "フィードバック受信（チーム宛て）",
+      "magic-link": "ログインリンクとコード",
+      "verify-new-email": "新しいメールの確認"
     }
   }
 }

@@ -68,7 +68,8 @@ describe('AdminDashboardHome', () => {
     for (const target of [
       '/en/admin/reports',
       '/en/admin/requests',
-      '/en/admin/announcement',
+      '/en/admin/send',
+      '/en/admin/automatic',
       '/en/admin/users',
       '/en/admin/patreon',
       '/en/admin/emails',
@@ -82,9 +83,7 @@ describe('AdminDashboardHome', () => {
 
     expect(wrapper.get('[data-testid="admin-dir-users"]').text()).toContain('4,200');
     expect(wrapper.get('[data-testid="admin-dir-reports"]').text()).toContain('7');
-    expect(wrapper.get('[data-testid="admin-dir-announcement"]').text()).toContain(
-      'adminDashboard.status.bannerActive',
-    );
+    expect(wrapper.get('[data-testid="admin-dir-send"]').text()).toContain('adminDashboard.status.bannerActive');
     expect(wrapper.get('[data-testid="admin-dir-emails"]').text()).toContain('3');
     const status = wrapper.get('[data-testid="admin-dir-status-page"]');
     expect(status.attributes('href')).toBe('https://status.nadeshiko.co');

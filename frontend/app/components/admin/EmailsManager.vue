@@ -8,8 +8,6 @@ import type {
   ListAdminEmailsResponse,
 } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
-import AdminEmailTemplatesTab from './EmailTemplatesTab.vue';
-import AdminEmailBroadcastsTab from './EmailBroadcastsTab.vue';
 import AdminUiBadge, { type AdminTone } from './ui/Badge.vue';
 import AdminUiEmpty from './ui/Empty.vue';
 import AdminUiPageHeader from './ui/PageHeader.vue';
@@ -17,7 +15,7 @@ import AdminUiPagination from './ui/Pagination.vue';
 import AdminUiStatStrip, { type AdminStat } from './ui/StatStrip.vue';
 import AdminUiTabs, { type AdminTab } from './ui/Tabs.vue';
 
-type Tab = 'sent' | 'suppressed' | 'types' | 'broadcasts';
+type Tab = 'sent' | 'suppressed';
 type Status = AdminEmailSend['status'];
 
 const KINDS = [
@@ -43,14 +41,8 @@ const { formatNumber, formatDate } = useFormat();
 const localePath = useLocalePath();
 const route = useRoute();
 const router = typeof useRouter === 'function' ? useRouter() : null;
-const templatesTabRef = ref<{ refresh: () => Promise<void> } | null>(null);
-const broadcastsTabRef = ref<{ refresh: () => Promise<void> } | null>(null);
 
-const activeTab = ref<Tab>(
-  route.query.tab === 'suppressed' || route.query.tab === 'types' || route.query.tab === 'broadcasts'
-    ? (route.query.tab as Tab)
-    : 'sent',
-);
+const activeTab = ref<Tab>(route.query.tab === 'suppressed' ? 'suppressed' : 'sent');
 
 function selectTab(tab: Tab) {
   activeTab.value = tab;
@@ -60,13 +52,7 @@ function selectTab(tab: Tab) {
 }
 
 function handleRefresh() {
-  if (activeTab.value === 'types') {
-    void templatesTabRef.value?.refresh();
-  } else if (activeTab.value === 'broadcasts') {
-    void broadcastsTabRef.value?.refresh();
-  } else {
-    void fetchPage();
-  }
+  void fetchPage();
 }
 const search = ref(typeof route.query.q === 'string' ? route.query.q : '');
 const kind = ref('');
@@ -107,7 +93,7 @@ const stats = computed<AdminStat[]>(() => {
 });
 
 const tabs = computed<AdminTab<Tab>[]>(() =>
-  (['sent', 'suppressed', 'types', 'broadcasts'] as const).map((value) => ({
+  (['sent', 'suppressed'] as const).map((value) => ({
     value,
     label: t(`adminEmails.tabs.${value}`),
   })),
@@ -139,7 +125,6 @@ function kindLabel(value: string): string {
 let latestRequest = 0;
 
 async function fetchPage(nextOffset = offset.value) {
-  if (activeTab.value === 'types' || activeTab.value === 'broadcasts') return;
   const request = ++latestRequest;
   isLoading.value = true;
   const q = search.value.trim();
@@ -190,7 +175,7 @@ watch([kind, campaign, status, days], fetchNow);
 watch(
   () => route.query.tab,
   (tab) => {
-    if (tab === 'sent' || tab === 'suppressed' || tab === 'types' || tab === 'broadcasts') {
+    if (tab === 'sent' || tab === 'suppressed') {
       activeTab.value = tab;
     }
   },
@@ -199,12 +184,6 @@ watch(activeTab, () => {
   total.value = 0;
   fetchNow();
 });
-
-function openCampaignLog(campaignKey: string) {
-  campaign.value = campaignKey;
-  kind.value = 'broadcast';
-  selectTab('sent');
-}
 
 async function openDetail(email: AdminEmailSend) {
   selected.value = email;
@@ -263,19 +242,8 @@ function goToPage(next: number) {
 const mounted = ref(false);
 onMounted(() => (mounted.value = true));
 
-/** The 24 h strip comes with the Sent list; other tabs fetch it once on their own. */
-async function fetchLast24h() {
-  try {
-    const result = await useNadeshikoSdk().listAdminEmails({ limit: 1, offset: 0, days: 1 });
-    last24h.value = result.last24h;
-  } catch (error) {
-    handleApiError('admin:emails-fetch-failed', error);
-  }
-}
-
 onMounted(() => {
   void fetchPage(0);
-  if (activeTab.value === 'types' || activeTab.value === 'broadcasts') void fetchLast24h();
 });
 </script>
 
@@ -302,14 +270,7 @@ onMounted(() => {
     <section class="space-y-4">
       <AdminUiTabs :model-value="activeTab" :tabs="tabs" testid-prefix="emails-tab" @update:model-value="selectTab" />
 
-      <AdminEmailTemplatesTab v-if="activeTab === 'types'" ref="templatesTabRef" />
-      <AdminEmailBroadcastsTab
-        v-else-if="activeTab === 'broadcasts'"
-        ref="broadcastsTabRef"
-        @open-campaign-log="openCampaignLog"
-      />
-
-      <template v-else>
+      <div class="space-y-4">
         <!-- Filters -->
         <div class="flex flex-wrap items-center gap-2">
           <div class="relative w-full sm:w-72">
@@ -456,7 +417,7 @@ onMounted(() => {
         </template>
 
         <AdminUiPagination :page="page" :page-size="LIMIT" :total="total" @update:page="goToPage" />
-      </template>
+      </div>
     </section>
 
     <CommonBaseModal

@@ -46,6 +46,8 @@ const STATIC_PAGES = new Set([
   '/admin/requests',
   '/admin/emails',
   '/admin/notifications',
+  '/admin/send',
+  '/admin/automatic',
   '/admin/feedback',
   '/admin/usage',
   '/admin/dictionaries',

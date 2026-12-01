@@ -522,7 +522,6 @@
       "developer": "开发者",
       "users": "用户",
       "reports": "问题反馈",
-      "announcement": "公告",
       "dictionaries": "词典",
       "notifications": "通知",
       "general": "常规",
@@ -563,7 +562,7 @@
       "loadError": "无法加载用户列表。"
     },
     "announcement": {
-      "title": "网站公告",
+      "title": "网站横幅",
       "fields": {
         "message": "公告内容",
         "type": "类型",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "筛选并批量处理待审核的举报。",
       "requestsDesc": "管理内容请求、赞助者加速与上线通知。",
-      "announcementDesc": "显示全站通知、警告或维护横幅。",
       "usersDesc": "管理账号、角色、封禁及每月 API 配额覆盖。",
       "patreonTitle": "Patreon 与等级",
       "patreonDesc": "查看已绑定的 Patreon 会员、等级限额与同步状态。",
       "statusTitle": "服务状态页",
       "statusDesc": "在新标签页打开 status.nadeshiko.co。",
-      "emailsTitle": "邮件",
       "emailsDesc": "所有已发送邮件、投递状态和被屏蔽的地址。",
-      "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules",
       "feedbackDesc": "通过反馈按钮发送的消息",
       "usageDesc": "本月使用 API 的账户",
       "dictionariesDesc": "存储与失败的导入",
-      "auditDesc": "管理员做过的更改"
+      "auditDesc": "管理员做过的更改",
+      "sendDesc": "横幅、通知或群发邮件",
+      "automaticDesc": "网站自动发送的内容"
     },
     "kpi": {
       "open": "待处理",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "邮件",
+    "title": "邮件记录",
     "tabs": {
       "sent": "已发送",
-      "suppressed": "已屏蔽",
-      "types": "Types & templates",
-      "broadcasts": "Broadcasts"
+      "suppressed": "已屏蔽"
     },
     "last24h": "最近 24 小时",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Test address",
-      "new": "New broadcast",
-      "editTitle": "Edit draft broadcast",
-      "empty": "No email broadcasts yet.",
+      "new": "新建群发邮件",
+      "editTitle": "编辑草稿",
+      "empty": "还没有群发邮件。",
       "actions": "Actions",
       "send": "Send",
       "cancel": "Cancel",
@@ -2325,11 +2320,11 @@
       "ctaLabel": "Button label (optional)",
       "ctaUrl": "Button URL (optional)",
       "saveDraft": "Save draft",
-      "savedToast": "Broadcast draft saved.",
-      "deletedToast": "Broadcast draft deleted.",
-      "launchedToast": "Broadcast queued for delivery.",
-      "cancelledToast": "Broadcast cancelled.",
-      "confirmTitle": "Launch email broadcast",
+      "savedToast": "草稿已保存。",
+      "deletedToast": "草稿已删除。",
+      "launchedToast": "群发邮件已进入队列。",
+      "cancelledToast": "群发邮件已取消。",
+      "confirmTitle": "发送群发邮件",
       "confirmBody": "Send \"{subject}\" to {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "所有已订阅用户",
@@ -2354,7 +2349,7 @@
       "sectionContent": "内容",
       "sectionButton": "按钮",
       "sectionAdvanced": "高级",
-      "sendBroadcast": "发送群发邮件",
+      "sendBroadcast": "发送",
       "preview": "邮件预览",
       "previewSubjectFallback": "预览",
       "previewBodyFallback": "撰写邮件正文…",
@@ -2486,36 +2481,32 @@
     "hide": "隐藏"
   },
   "adminNotifications": {
-    "title": "Notifications",
-    "tabs": {
-      "send": "Send & history",
-      "registry": "Catalog & rules"
-    },
     "send": {
-      "kind": "Kind",
-      "audience": "Audience",
+      "audience": "发送给",
       "audienceAll": "All active users",
       "audiencePatrons": "Patrons only",
       "audienceUser": "Single user",
-      "targetUserId": "Target user ID",
       "title": "Title",
-      "message": "Message (English)",
-      "linkUrl": "Link path (optional)",
-      "linkLabel": "Link label (optional)",
+      "message": "消息",
+      "linkUrl": "链接路径",
+      "linkLabel": "链接文字",
       "submit": "Send notification",
       "sending": "Sending…",
       "preview": "Bell preview",
       "missingFields": "Title and message are required.",
-      "missingUser": "Enter a target user ID.",
+      "missingUser": "请选择用户。",
       "invalidLink": "Link path must start with /.",
       "sentToast": "Notification queued.",
-      "confirmTitle": "Confirm broadcast",
+      "confirmTitle": "发送此通知？",
       "confirmBody": "Send \"{title}\" to {audience}?",
       "confirmAction": "Send now",
       "placeholders": {
         "title": "Nadeshiko 3.0 来了！",
         "message": "显示在铃铛中的简短文本"
-      }
+      },
+      "pinned": "固定在铃铛顶部",
+      "findUser": "按名称或邮箱搜索",
+      "addLink": "添加链接"
     },
     "history": {
       "title": "Recent broadcasts",
@@ -2545,18 +2536,11 @@
         "cron": "定时",
         "admin": "手动"
       },
-      "pinned": "置顶",
-      "grouped": "合并",
       "sent7d": "已发送 {count} · 7天",
       "failed7d": "{count} 失败",
       "locked": "始终开启",
       "customCopy": "自定义文案",
-      "transactional": "事务性",
       "empty": "没有通知类型"
-    },
-    "kinds": {
-      "siteAnnouncement": "公告",
-      "adminMessage": "私信"
     },
     "areas": {
       "official": "官方",
@@ -2571,10 +2555,9 @@
       "home": "首页",
       "inbox": "收件箱",
       "people": "用户",
-      "communication": "通讯",
+      "communication": "消息",
       "system": "系统"
     },
-    "on": "开启",
     "jumpTo": "跳转到…",
     "site": "网站",
     "status": "状态",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "已解除 Patreon",
       "feedback_handled": "反馈已处理",
       "feedback_reopened": "反馈已重新打开"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "发送消息",
+    "automaticTitle": "自动消息",
+    "bannerOn": "横幅已开启",
+    "manualSettings": "手动发送设置",
+    "tabs": {
+      "banner": "网站横幅",
+      "notification": "通知",
+      "email": "群发邮件"
+    },
+    "channels": {
+      "site": "网页",
+      "email": "邮件"
+    },
+    "kinds": {
+      "site-announcement": "官方公告",
+      "admin-message": "私信",
+      "word-available": "单词首次出现",
+      "word-digest": "每周单词摘要",
+      "request-update": "请求进展",
+      "report-resolved": "举报已处理",
+      "broadcast": "群发邮件",
+      "welcome": "欢迎邮件",
+      "feedback-ask": "第 7 天回访",
+      "dormant-30": "回归邮件（30 天）",
+      "feedback": "收到反馈（发给团队）",
+      "magic-link": "登录链接和验证码",
+      "verify-new-email": "确认新邮箱"
     }
   }
 }

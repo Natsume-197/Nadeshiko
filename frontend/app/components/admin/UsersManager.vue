@@ -193,8 +193,8 @@ function openEmails(user: AdminUser) {
 function openNotificationForUser(user: AdminUser) {
   navigateTo(
     localePath({
-      path: '/admin/notifications',
-      query: { tab: 'send', userId: String(user.id), username: user.name || user.email },
+      path: '/admin/send',
+      query: { tab: 'notification', userId: String(user.id), username: user.name || user.email },
     }),
   );
 }

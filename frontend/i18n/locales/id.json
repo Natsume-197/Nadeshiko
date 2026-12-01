@@ -522,7 +522,6 @@
       "developer": "Pengembang",
       "users": "Pengguna",
       "reports": "Laporan",
-      "announcement": "Pengumuman",
       "dictionaries": "Kamus",
       "notifications": "Notifikasi",
       "general": "Umum",
@@ -563,7 +562,7 @@
       "loadError": "Gagal memuat daftar pengguna."
     },
     "announcement": {
-      "title": "Pengumuman",
+      "title": "Banner situs",
       "fields": {
         "message": "Pesan",
         "type": "Jenis",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "Tinjau, filter, dan selesaikan laporan secara massal.",
       "requestsDesc": "Kelola permintaan konten, boost patron, dan notifikasi rilis.",
-      "announcementDesc": "Tampilkan banner info, peringatan, atau pemeliharaan situs.",
       "usersDesc": "Kelola akun, peran, pemblokiran, dan kuota API bulanan.",
       "patreonTitle": "Patreon & Tier",
       "patreonDesc": "Periksa keanggotaan Patreon tertaut, batas tier, dan status sinkronisasi.",
       "statusTitle": "Halaman Status Publik",
       "statusDesc": "Buka status.nadeshiko.co di tab baru.",
-      "emailsTitle": "Email",
       "emailsDesc": "Setiap email terkirim, status pengiriman, dan alamat yang diblokir.",
-      "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules",
       "feedbackDesc": "Pesan dari tombol masukan",
       "usageDesc": "Siapa yang memakai API bulan ini",
       "dictionariesDesc": "Penyimpanan dan impor gagal",
-      "auditDesc": "Apa yang diubah admin"
+      "auditDesc": "Apa yang diubah admin",
+      "sendDesc": "Banner, notifikasi, atau email massal",
+      "automaticDesc": "Yang dikirim situs secara otomatis"
     },
     "kpi": {
       "open": "terbuka",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "Email",
+    "title": "Log email",
     "tabs": {
       "sent": "Terkirim",
-      "suppressed": "Diblokir",
-      "types": "Types & templates",
-      "broadcasts": "Broadcasts"
+      "suppressed": "Diblokir"
     },
     "last24h": "24 jam terakhir",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Test address",
-      "new": "New broadcast",
-      "editTitle": "Edit draft broadcast",
-      "empty": "No email broadcasts yet.",
+      "new": "Email massal baru",
+      "editTitle": "Edit draf",
+      "empty": "Belum ada email massal.",
       "actions": "Actions",
       "send": "Send",
       "cancel": "Cancel",
@@ -2325,11 +2320,11 @@
       "ctaLabel": "Button label (optional)",
       "ctaUrl": "Button URL (optional)",
       "saveDraft": "Save draft",
-      "savedToast": "Broadcast draft saved.",
-      "deletedToast": "Broadcast draft deleted.",
-      "launchedToast": "Broadcast queued for delivery.",
-      "cancelledToast": "Broadcast cancelled.",
-      "confirmTitle": "Launch email broadcast",
+      "savedToast": "Draf disimpan.",
+      "deletedToast": "Draf dihapus.",
+      "launchedToast": "Email massal diantrekan.",
+      "cancelledToast": "Email massal dibatalkan.",
+      "confirmTitle": "Kirim email massal",
       "confirmBody": "Send \"{subject}\" to {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "Semua yang berlangganan",
@@ -2354,7 +2349,7 @@
       "sectionContent": "Konten",
       "sectionButton": "Tombol",
       "sectionAdvanced": "Lanjutan",
-      "sendBroadcast": "Kirim siaran",
+      "sendBroadcast": "Kirim",
       "preview": "Pratinjau email",
       "previewSubjectFallback": "Pratinjau",
       "previewBodyFallback": "Tulis isi email…",
@@ -2486,36 +2481,32 @@
     "hide": "Sembunyikan"
   },
   "adminNotifications": {
-    "title": "Notifications",
-    "tabs": {
-      "send": "Send & history",
-      "registry": "Catalog & rules"
-    },
     "send": {
-      "kind": "Kind",
-      "audience": "Audience",
+      "audience": "Kirim ke",
       "audienceAll": "All active users",
       "audiencePatrons": "Patrons only",
       "audienceUser": "Single user",
-      "targetUserId": "Target user ID",
       "title": "Title",
-      "message": "Message (English)",
-      "linkUrl": "Link path (optional)",
-      "linkLabel": "Link label (optional)",
+      "message": "Pesan",
+      "linkUrl": "Jalur tautan",
+      "linkLabel": "Teks tautan",
       "submit": "Send notification",
       "sending": "Sending…",
       "preview": "Bell preview",
       "missingFields": "Title and message are required.",
-      "missingUser": "Enter a target user ID.",
+      "missingUser": "Pilih pengguna.",
       "invalidLink": "Link path must start with /.",
       "sentToast": "Notification queued.",
-      "confirmTitle": "Confirm broadcast",
+      "confirmTitle": "Kirim notifikasi?",
       "confirmBody": "Send \"{title}\" to {audience}?",
       "confirmAction": "Send now",
       "placeholders": {
         "title": "Nadeshiko 3.0 telah hadir!",
         "message": "Teks singkat yang tampil di lonceng"
-      }
+      },
+      "pinned": "Sematkan di atas lonceng",
+      "findUser": "Cari nama atau email",
+      "addLink": "Tambah tautan"
     },
     "history": {
       "title": "Recent broadcasts",
@@ -2545,18 +2536,11 @@
         "cron": "Terjadwal",
         "admin": "Manual"
       },
-      "pinned": "Disematkan",
-      "grouped": "Dikelompokkan",
       "sent7d": "{count} terkirim · 7h",
       "failed7d": "{count} gagal",
       "locked": "Selalu aktif",
       "customCopy": "Teks kustom",
-      "transactional": "Transaksional",
       "empty": "Tidak ada jenis notifikasi"
-    },
-    "kinds": {
-      "siteAnnouncement": "Pengumuman",
-      "adminMessage": "Pesan langsung"
     },
     "areas": {
       "official": "Resmi",
@@ -2574,7 +2558,6 @@
       "communication": "Komunikasi",
       "system": "Sistem"
     },
-    "on": "Aktif",
     "jumpTo": "Buka…",
     "site": "Situs",
     "status": "Status",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "Patreon diputus",
       "feedback_handled": "Masukan ditangani",
       "feedback_reopened": "Masukan dibuka lagi"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "Kirim pesan",
+    "automaticTitle": "Pesan otomatis",
+    "bannerOn": "Banner aktif",
+    "manualSettings": "Pengaturan pesan manual",
+    "tabs": {
+      "banner": "Banner situs",
+      "notification": "Notifikasi",
+      "email": "Email massal"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "Email"
+    },
+    "kinds": {
+      "site-announcement": "Pengumuman resmi",
+      "admin-message": "Pesan langsung",
+      "word-available": "Kata tersedia",
+      "word-digest": "Ringkasan kata mingguan",
+      "request-update": "Kabar permintaan",
+      "report-resolved": "Laporan diselesaikan",
+      "broadcast": "Email massal",
+      "welcome": "Selamat datang",
+      "feedback-ask": "Tindak lanjut hari ke-7",
+      "dormant-30": "Email ajakan kembali (30 hari)",
+      "feedback": "Masukan diterima (untuk tim)",
+      "magic-link": "Tautan dan kode masuk",
+      "verify-new-email": "Konfirmasi email baru"
     }
   }
 }

@@ -8,6 +8,9 @@ import AdminUiPageHeader from './ui/PageHeader.vue';
 import AdminUiSegmented, { type AdminSegment } from './ui/Segmented.vue';
 import AdminUiSwitch from './ui/Switch.vue';
 
+/** `embedded`: shown as a tab of the Send page, which owns the page title. */
+const props = withDefaults(defineProps<{ embedded?: boolean }>(), { embedded: false });
+
 const { t } = useI18n();
 const fieldId = useId();
 const sdk = useNadeshikoSdk();
@@ -110,13 +113,21 @@ const previewTitle = computed(() => announcementTitle(t, form.type));
 
 <template>
   <div class="space-y-5">
-    <AdminUiPageHeader :title="t('accountSettings.announcement.title')">
+    <AdminUiPageHeader v-if="!props.embedded" :title="t('accountSettings.announcement.title')">
       <template #meta>
         <AdminUiBadge data-testid="announcement-status" :tone="existing?.active ? 'success' : 'neutral'" dot>
           {{ existing?.active ? t('accountSettings.announcement.fields.active') : t('accountSettings.announcement.inactive') }}
         </AdminUiBadge>
       </template>
     </AdminUiPageHeader>
+    <AdminUiBadge
+      v-else
+      data-testid="announcement-status"
+      :tone="existing?.active ? 'success' : 'neutral'"
+      dot
+    >
+      {{ existing?.active ? t('accountSettings.announcement.fields.active') : t('accountSettings.announcement.inactive') }}
+    </AdminUiBadge>
 
     <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
       <AdminUiCard class="lg:col-span-7" flush>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { watchDebounced } from '@vueuse/core';
 import { mdiClose, mdiEmailOutline, mdiLockOutline, mdiPencilOutline, mdiRefresh, mdiSend } from '@mdi/js';
+import AdminUiPageHeader from './ui/PageHeader.vue';
 import type { ListAdminNotificationSettingsResponse } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
 import { useToastSuccess } from '~/utils/toast';
@@ -11,7 +12,7 @@ import AdminUiSwitch from './ui/Switch.vue';
 
 type SettingItem = ListAdminNotificationSettingsResponse['items'][number];
 
-const { t } = useI18n();
+const { t, te } = useI18n();
 const { formatNumber } = useFormat();
 const sdk = useNadeshikoSdk();
 const store = userStore();
@@ -41,12 +42,6 @@ function formatVar(name: string): string {
   return `{{${name}}}`;
 }
 
-/** `checkins` → `Checkins`. */
-function capitalize(value: string): string {
-  const text = value.replace(/-/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function triggerTone(item: SettingItem): AdminTone {
   return item.trigger === 'cron' ? 'violet' : item.trigger === 'realtime' ? 'info' : 'neutral';
 }
@@ -60,15 +55,20 @@ function paramsSummary(item: SettingItem): string {
   return item.paramFields.map((f) => `${f.label}: ${item.params[f.key] ?? item.defaultParams[f.key]}`).join(' · ');
 }
 
-const emailItems = computed(() => items.value.filter((i) => i.channels.email));
+/** The backend's catalog labels are English; the panel shows the reader's language when it has the kind. */
+function kindLabel(item: SettingItem): string {
+  const key = `adminMessages.kinds.${item.kind}`;
+  return te(key) ? t(key) : item.label;
+}
 
-const AREA_ORDER = ['official', 'words', 'community', 'lifecycle', 'transactional'] as const;
+/** Automatic messages first; the settings of the hand-sent kinds (official area) go last, under their own name. */
+const AREA_ORDER = ['words', 'community', 'lifecycle', 'transactional', 'official'] as const;
 
-const groupedEmailItems = computed(() =>
+const groupedItems = computed(() =>
   AREA_ORDER.map((area) => ({
     area,
-    label: t(`adminNotifications.areas.${area}`),
-    items: emailItems.value.filter((i) => i.area === area),
+    label: area === 'official' ? t('adminMessages.manualSettings') : t(`adminNotifications.areas.${area}`),
+    items: items.value.filter((i) => i.area === area),
   })).filter((g) => g.items.length > 0),
 );
 
@@ -85,15 +85,18 @@ async function load() {
   }
 }
 
-async function toggleEmail(item: SettingItem) {
+/** One switch per channel; the change shows in the switch itself, so it is not toasted. */
+async function toggleChannel(item: SettingItem, channel: 'site' | 'email') {
   if (item.alwaysEnabled || savingKind.value) return;
   savingKind.value = item.kind;
   try {
-    const updated = await sdk.updateAdminNotificationSetting({ kind: item.kind, emailEnabled: !item.emailEnabled });
+    const updated = await sdk.updateAdminNotificationSetting(
+      channel === 'site' ? { kind: item.kind, siteEnabled: !item.siteEnabled } : { kind: item.kind, emailEnabled: !item.emailEnabled },
+    );
+    item.siteEnabled = updated.siteEnabled;
     item.emailEnabled = updated.emailEnabled;
-    useToastSuccess(t('adminNotifications.registry.saved'));
   } catch (err) {
-    handleApiError('admin:email-setting-toggle-failed', err);
+    handleApiError('admin:message-setting-toggle-failed', err);
   } finally {
     savingKind.value = null;
   }
@@ -218,13 +221,21 @@ async function saveTemplate(reset = false) {
 }
 
 onMounted(load);
-defineExpose({ refresh: load });
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div data-testid="admin-automatic" class="space-y-5">
+    <AdminUiPageHeader :title="t('adminMessages.automaticTitle')">
+      <template #actions>
+        <button type="button" :disabled="mounted && isLoading" class="nd-btn !h-8 !text-sm" @click="load">
+          <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isLoading }" />
+          <span>{{ t('adminLayout.reload') }}</span>
+        </button>
+      </template>
+    </AdminUiPageHeader>
+
     <!-- Loading -->
-    <AdminUiCard v-if="!loaded || (isLoading && emailItems.length === 0)" flush>
+    <AdminUiCard v-if="!loaded || (isLoading && items.length === 0)" flush>
       <div v-for="n in 5" :key="n" class="flex items-center gap-4 border-b border-hairline px-4 py-3.5 last:border-0">
         <div class="flex-1 space-y-2">
           <span class="block h-3 w-40 animate-pulse rounded bg-surface-lift" />
@@ -234,11 +245,11 @@ defineExpose({ refresh: load });
       </div>
     </AdminUiCard>
 
-    <AdminUiCard v-else-if="emailItems.length === 0" flush>
+    <AdminUiCard v-else-if="items.length === 0" flush>
       <AdminUiEmpty :icon="mdiEmailOutline" :text="t('adminNotifications.registry.empty')" />
     </AdminUiCard>
 
-    <AdminUiCard v-for="group in groupedEmailItems" :key="group.area" flush>
+    <AdminUiCard v-for="group in groupedItems" :key="group.area" flush>
       <template #header>
         <div class="flex items-center gap-2">
           <h2 class="text-sm font-semibold text-ink">{{ group.label }}</h2>
@@ -250,23 +261,25 @@ defineExpose({ refresh: load });
         <li
           v-for="item in group.items"
           :key="item.kind"
-          :data-testid="`email-type-${item.kind}`"
+          :data-testid="`message-kind-${item.kind}`"
           class="flex flex-col gap-2 px-4 py-3 transition-colors hover:bg-surface-hover/50 sm:flex-row sm:items-center sm:gap-6"
         >
           <div class="min-w-0 flex-1" :title="item.description">
             <div class="flex flex-wrap items-center gap-2">
-              <span class="text-sm font-medium text-ink">{{ item.label }}</span>
+              <span class="text-sm font-medium text-ink">{{ kindLabel(item) }}</span>
               <AdminUiBadge :tone="triggerTone(item)">{{ triggerLabel(item) }}</AdminUiBadge>
               <AdminUiBadge v-if="item.subjectOverride || item.bodyOverride" tone="warning">
                 {{ t('adminNotifications.registry.customCopy') }}
               </AdminUiBadge>
             </div>
             <div class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-muted">
-              <span>{{ item.emailFrom ? `${item.emailFrom}@` : '—' }}</span>
-              <span>·</span>
-              <span>{{ item.emailCategory ? capitalize(item.emailCategory) : t('adminNotifications.registry.transactional') }}</span>
-              <span>·</span>
-              <span class="tabular-nums">{{ t('adminNotifications.registry.sent7d', { count: formatNumber(item.stats7d.emailSent) }) }}</span>
+              <template v-if="item.channels.email">
+                <span>{{ item.emailFrom ? `${item.emailFrom}@` : '—' }}</span>
+                <span>·</span>
+              </template>
+              <span class="tabular-nums">
+                {{ t('adminNotifications.registry.sent7d', { count: formatNumber(item.stats7d.siteSent + item.stats7d.emailSent) }) }}
+              </span>
               <template v-if="item.stats7d.emailFailed > 0">
                 <span>·</span>
                 <span class="tabular-nums text-red-400">
@@ -280,7 +293,7 @@ defineExpose({ refresh: load });
             <button
               v-if="item.editableTemplate || item.paramFields.length > 0"
               type="button"
-              :data-testid="`email-type-edit-${item.kind}`"
+              :data-testid="`message-kind-edit-${item.kind}`"
               :title="item.paramFields.length > 0 ? paramsSummary(item) : undefined"
               class="nd-btn !h-7 !text-xs"
               @click="openEditor(item)"
@@ -291,12 +304,22 @@ defineExpose({ refresh: load });
             <span v-if="item.alwaysEnabled" :title="t('adminNotifications.registry.locked')" class="text-ink-muted">
               <UiBaseIcon :path="mdiLockOutline" :size="14" w="w-3.5" h="h-3.5" />
             </span>
-            <AdminUiSwitch
-              :model-value="item.emailEnabled"
-              :label="item.label"
-              :disabled="item.alwaysEnabled || (mounted && savingKind === item.kind)"
-              @update:model-value="toggleEmail(item)"
-            />
+            <div
+              v-for="channel in (['site', 'email'] as const)"
+              :key="channel"
+              class="flex w-24 items-center justify-end gap-2 text-xs font-medium"
+              :class="item.channels[channel] ? 'text-ink' : 'invisible'"
+            >
+              <span>{{ t(`adminMessages.channels.${channel}`) }}</span>
+              <AdminUiSwitch
+                v-if="item.channels[channel]"
+                :data-testid="`message-kind-${channel}-${item.kind}`"
+                :model-value="channel === 'site' ? item.siteEnabled : item.emailEnabled"
+                :label="`${kindLabel(item)} · ${t(`adminMessages.channels.${channel}`)}`"
+                :disabled="item.alwaysEnabled || (mounted && savingKind === item.kind)"
+                @update:model-value="toggleChannel(item, channel)"
+              />
+            </div>
           </div>
         </li>
       </ul>
@@ -315,7 +338,7 @@ defineExpose({ refresh: load });
         <div class="flex items-start justify-between gap-3 border-b border-hairline px-5 py-4">
           <div class="min-w-0 space-y-1">
             <h2 id="admin-email-params-title" class="text-base font-semibold leading-snug text-ink">
-              {{ editingParamsItem.label }}
+              {{ kindLabel(editingParamsItem) }}
             </h2>
             <p class="text-xs text-ink-muted">{{ editingParamsItem.description }}</p>
           </div>
@@ -380,7 +403,7 @@ defineExpose({ refresh: load });
           <div class="min-w-0 space-y-1">
             <div class="flex flex-wrap items-center gap-2">
               <h3 id="admin-email-template-title" class="text-base font-semibold leading-snug text-ink">
-                {{ editingTemplate.label }}
+                {{ kindLabel(editingTemplate) }}
               </h3>
               <AdminUiBadge :tone="triggerTone(editingTemplate)">{{ triggerLabel(editingTemplate) }}</AdminUiBadge>
             </div>

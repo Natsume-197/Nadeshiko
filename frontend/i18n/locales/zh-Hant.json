@@ -522,7 +522,6 @@
       "developer": "開發者",
       "users": "使用者",
       "reports": "問題回饋",
-      "announcement": "公告",
       "dictionaries": "辭典",
       "notifications": "通知",
       "general": "一般",
@@ -563,7 +562,7 @@
       "loadError": "無法載入使用者列表。"
     },
     "announcement": {
-      "title": "網站公告",
+      "title": "網站橫幅",
       "fields": {
         "message": "公告內容",
         "type": "型別",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "篩選並批次處理待審核的檢舉。",
       "requestsDesc": "管理內容請求、贊助者加速與上線通知。",
-      "announcementDesc": "顯示全站通知、警告或維護橫幅。",
       "usersDesc": "管理帳號、角色、停權與每月 API 配額覆寫。",
       "patreonTitle": "Patreon 與等級",
       "patreonDesc": "檢視已連結的 Patreon 會員、等級限額與同步狀態。",
       "statusTitle": "服務狀態頁",
       "statusDesc": "在新分頁開啟 status.nadeshiko.co。",
-      "emailsTitle": "郵件",
       "emailsDesc": "所有已寄出的郵件、投遞狀態與被封鎖的地址。",
-      "notificationsTitle": "Notifications",
-      "notificationsDesc": "Send official announcements and manage notification rules",
       "feedbackDesc": "透過意見回饋按鈕傳送的訊息",
       "usageDesc": "本月使用 API 的帳號",
       "dictionariesDesc": "儲存空間與失敗的匯入",
-      "auditDesc": "管理員做過的變更"
+      "auditDesc": "管理員做過的變更",
+      "sendDesc": "橫幅、通知或群發郵件",
+      "automaticDesc": "網站自動傳送的內容"
     },
     "kpi": {
       "open": "待處理",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "郵件",
+    "title": "郵件紀錄",
     "tabs": {
       "sent": "已寄出",
-      "suppressed": "已封鎖",
-      "types": "Types & templates",
-      "broadcasts": "Broadcasts"
+      "suppressed": "已封鎖"
     },
     "last24h": "最近 24 小時",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Test address",
-      "new": "New broadcast",
-      "editTitle": "Edit draft broadcast",
-      "empty": "No email broadcasts yet.",
+      "new": "新增群發郵件",
+      "editTitle": "編輯草稿",
+      "empty": "還沒有群發郵件。",
       "actions": "Actions",
       "send": "Send",
       "cancel": "Cancel",
@@ -2325,11 +2320,11 @@
       "ctaLabel": "Button label (optional)",
       "ctaUrl": "Button URL (optional)",
       "saveDraft": "Save draft",
-      "savedToast": "Broadcast draft saved.",
-      "deletedToast": "Broadcast draft deleted.",
-      "launchedToast": "Broadcast queued for delivery.",
-      "cancelledToast": "Broadcast cancelled.",
-      "confirmTitle": "Launch email broadcast",
+      "savedToast": "草稿已儲存。",
+      "deletedToast": "草稿已刪除。",
+      "launchedToast": "群發郵件已排入佇列。",
+      "cancelledToast": "群發郵件已取消。",
+      "confirmTitle": "傳送群發郵件",
       "confirmBody": "Send \"{subject}\" to {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "所有已訂閱使用者",
@@ -2354,7 +2349,7 @@
       "sectionContent": "內容",
       "sectionButton": "按鈕",
       "sectionAdvanced": "進階",
-      "sendBroadcast": "傳送群發郵件",
+      "sendBroadcast": "傳送",
       "preview": "郵件預覽",
       "previewSubjectFallback": "預覽",
       "previewBodyFallback": "撰寫郵件內文…",
@@ -2486,36 +2481,32 @@
     "hide": "隱藏"
   },
   "adminNotifications": {
-    "title": "Notifications",
-    "tabs": {
-      "send": "Send & history",
-      "registry": "Catalog & rules"
-    },
     "send": {
-      "kind": "Kind",
-      "audience": "Audience",
+      "audience": "傳送給",
       "audienceAll": "All active users",
       "audiencePatrons": "Patrons only",
       "audienceUser": "Single user",
-      "targetUserId": "Target user ID",
       "title": "Title",
-      "message": "Message (English)",
-      "linkUrl": "Link path (optional)",
-      "linkLabel": "Link label (optional)",
+      "message": "訊息",
+      "linkUrl": "連結路徑",
+      "linkLabel": "連結文字",
       "submit": "Send notification",
       "sending": "Sending…",
       "preview": "Bell preview",
       "missingFields": "Title and message are required.",
-      "missingUser": "Enter a target user ID.",
+      "missingUser": "請選擇使用者。",
       "invalidLink": "Link path must start with /.",
       "sentToast": "Notification queued.",
-      "confirmTitle": "Confirm broadcast",
+      "confirmTitle": "要傳送此通知嗎？",
       "confirmBody": "Send \"{title}\" to {audience}?",
       "confirmAction": "Send now",
       "placeholders": {
         "title": "Nadeshiko 3.0 來了！",
         "message": "顯示在鈴鐺中的簡短文字"
-      }
+      },
+      "pinned": "固定在鈴鐺頂部",
+      "findUser": "依名稱或信箱搜尋",
+      "addLink": "新增連結"
     },
     "history": {
       "title": "Recent broadcasts",
@@ -2545,18 +2536,11 @@
         "cron": "排程",
         "admin": "手動"
       },
-      "pinned": "置頂",
-      "grouped": "合併",
       "sent7d": "已傳送 {count} · 7天",
       "failed7d": "{count} 失敗",
       "locked": "永遠開啟",
       "customCopy": "自訂文案",
-      "transactional": "交易性",
       "empty": "沒有通知類型"
-    },
-    "kinds": {
-      "siteAnnouncement": "公告",
-      "adminMessage": "私訊"
     },
     "areas": {
       "official": "官方",
@@ -2571,10 +2555,9 @@
       "home": "首頁",
       "inbox": "收件匣",
       "people": "使用者",
-      "communication": "通訊",
+      "communication": "訊息",
       "system": "系統"
     },
-    "on": "開啟",
     "jumpTo": "跳至…",
     "site": "網站",
     "status": "狀態",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "已解除 Patreon",
       "feedback_handled": "意見回饋已處理",
       "feedback_reopened": "意見回饋已重新開啟"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "傳送訊息",
+    "automaticTitle": "自動訊息",
+    "bannerOn": "橫幅已開啟",
+    "manualSettings": "手動傳送設定",
+    "tabs": {
+      "banner": "網站橫幅",
+      "notification": "通知",
+      "email": "群發郵件"
+    },
+    "channels": {
+      "site": "網頁",
+      "email": "郵件"
+    },
+    "kinds": {
+      "site-announcement": "官方公告",
+      "admin-message": "私訊",
+      "word-available": "單字首次出現",
+      "word-digest": "每週單字摘要",
+      "request-update": "請求進度",
+      "report-resolved": "檢舉已處理",
+      "broadcast": "群發郵件",
+      "welcome": "歡迎郵件",
+      "feedback-ask": "第 7 天關懷",
+      "dormant-30": "回流郵件（30 天）",
+      "feedback": "收到意見回饋（給團隊）",
+      "magic-link": "登入連結與驗證碼",
+      "verify-new-email": "確認新信箱"
     }
   }
 }

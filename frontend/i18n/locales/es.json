@@ -522,7 +522,6 @@
       "developer": "Desarrolladores",
       "users": "Usuarios",
       "reports": "Reportes",
-      "announcement": "Avisos",
       "dictionaries": "Diccionarios",
       "notifications": "Notificaciones",
       "general": "General",
@@ -563,7 +562,7 @@
       "loadError": "No se pudo cargar la lista de usuarios."
     },
     "announcement": {
-      "title": "Aviso del sitio",
+      "title": "Banner del sitio",
       "fields": {
         "message": "Mensaje",
         "type": "Tipo",
@@ -2102,20 +2101,18 @@
     "items": {
       "reportsDesc": "Revisa, filtra y resuelve reportes abiertos en lote.",
       "requestsDesc": "Gestiona pedidos de contenido, boosts de mecenas y avisos de publicación.",
-      "announcementDesc": "Muestra un banner global informativo, de aviso o mantenimiento.",
       "usersDesc": "Gestiona cuentas, roles, baneos y excepciones de cuota mensual de API.",
       "patreonTitle": "Patreon y tiers",
       "patreonDesc": "Consulta membresías de Patreon vinculadas, límites por tier y sincronización.",
       "statusTitle": "Página de estado",
       "statusDesc": "Abre status.nadeshiko.co en una nueva pestaña.",
-      "emailsTitle": "Correos",
       "emailsDesc": "Cada correo enviado, su entrega y las direcciones bloqueadas.",
-      "notificationsTitle": "Notificaciones",
-      "notificationsDesc": "Enviar anuncios oficiales y configurar reglas de notificación",
       "feedbackDesc": "Mensajes enviados con el botón de feedback",
       "usageDesc": "Quién usa la API este mes",
       "dictionariesDesc": "Almacenamiento e importaciones fallidas",
-      "auditDesc": "Qué cambiaron los admins"
+      "auditDesc": "Qué cambiaron los admins",
+      "sendDesc": "Banner, notificación o correo masivo",
+      "automaticDesc": "Lo que el sitio envía solo"
     },
     "kpi": {
       "open": "abiertos",
@@ -2236,12 +2233,10 @@
     }
   },
   "adminEmails": {
-    "title": "Correos",
+    "title": "Registro de correos",
     "tabs": {
       "sent": "Enviados",
-      "suppressed": "Bloqueados",
-      "types": "Tipos y plantillas",
-      "broadcasts": "Broadcasts"
+      "suppressed": "Bloqueados"
     },
     "last24h": "Últimas 24 h",
     "kpi": {
@@ -2313,9 +2308,9 @@
     },
     "broadcasts": {
       "testAddress": "Correo de prueba",
-      "new": "Nuevo broadcast",
+      "new": "Nuevo correo masivo",
       "editTitle": "Editar borrador",
-      "empty": "Todavía no hay broadcasts de correo.",
+      "empty": "Todavía no hay correos masivos.",
       "actions": "Acciones",
       "send": "Enviar",
       "cancel": "Cancelar",
@@ -2327,9 +2322,9 @@
       "saveDraft": "Guardar borrador",
       "savedToast": "Borrador guardado.",
       "deletedToast": "Borrador eliminado.",
-      "launchedToast": "Broadcast puesto en cola.",
-      "cancelledToast": "Broadcast cancelado.",
-      "confirmTitle": "Lanzar broadcast de correo",
+      "launchedToast": "Correo masivo en cola.",
+      "cancelledToast": "Correo masivo cancelado.",
+      "confirmTitle": "Enviar correo masivo",
       "confirmBody": "¿Enviar \"{subject}\" a {audience}?",
       "audiences": {
         "ALL_OPTED_IN": "Todos los suscritos",
@@ -2354,7 +2349,7 @@
       "sectionContent": "Contenido",
       "sectionButton": "Botón",
       "sectionAdvanced": "Avanzado",
-      "sendBroadcast": "Enviar difusión",
+      "sendBroadcast": "Enviar",
       "preview": "Vista previa del correo",
       "previewSubjectFallback": "Vista previa",
       "previewBodyFallback": "Escribe el cuerpo del correo…",
@@ -2486,36 +2481,32 @@
     "hide": "Ocultar"
   },
   "adminNotifications": {
-    "title": "Notificaciones",
-    "tabs": {
-      "send": "Enviar e historial",
-      "registry": "Catálogo y reglas"
-    },
     "send": {
-      "kind": "Tipo",
-      "audience": "Audiencia",
+      "audience": "¿Para quién?",
       "audienceAll": "Todos los usuarios activos",
       "audiencePatrons": "Solo Patrons",
       "audienceUser": "Un usuario",
-      "targetUserId": "ID de usuario",
       "title": "Título",
-      "message": "Mensaje (inglés)",
-      "linkUrl": "Ruta del enlace (opcional)",
-      "linkLabel": "Texto del enlace (opcional)",
+      "message": "Mensaje",
+      "linkUrl": "Ruta del enlace",
+      "linkLabel": "Texto del enlace",
       "submit": "Enviar notificación",
       "sending": "Enviando…",
       "preview": "Vista previa en la campana",
       "missingFields": "El título y el mensaje son obligatorios.",
-      "missingUser": "Indica un ID de usuario.",
+      "missingUser": "Elige un usuario.",
       "invalidLink": "La ruta debe empezar por /.",
       "sentToast": "Notificación enviada.",
-      "confirmTitle": "Confirmar envío masivo",
+      "confirmTitle": "¿Enviar la notificación?",
       "confirmBody": "¿Enviar \"{title}\" a {audience}?",
       "confirmAction": "Enviar ahora",
       "placeholders": {
         "title": "¡Llegó Nadeshiko 3.0!",
         "message": "Texto breve que se muestra en la campana"
-      }
+      },
+      "pinned": "Fijar arriba en la campana",
+      "findUser": "Buscar por nombre o email",
+      "addLink": "Añadir enlace"
     },
     "history": {
       "title": "Envíos recientes",
@@ -2545,18 +2536,11 @@
         "cron": "Programado",
         "admin": "Manual"
       },
-      "pinned": "Fijada",
-      "grouped": "Agrupada",
       "sent7d": "{count} enviados · 7d",
       "failed7d": "{count} fallidos",
       "locked": "Siempre activo",
       "customCopy": "Texto propio",
-      "transactional": "Transaccional",
       "empty": "No hay tipos de notificación"
-    },
-    "kinds": {
-      "siteAnnouncement": "Anuncio",
-      "adminMessage": "Mensaje directo"
     },
     "areas": {
       "official": "Oficial",
@@ -2571,10 +2555,9 @@
       "home": "Inicio",
       "inbox": "Bandeja",
       "people": "Personas",
-      "communication": "Avisos",
+      "communication": "Mensajes",
       "system": "Sistema"
     },
-    "on": "Activo",
     "jumpTo": "Ir a…",
     "site": "Sitio",
     "status": "Estado",
@@ -2696,6 +2679,36 @@
       "patreon_unlinked": "Patreon desvinculado",
       "feedback_handled": "Feedback atendido",
       "feedback_reopened": "Feedback reabierto"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "Enviar mensaje",
+    "automaticTitle": "Mensajes automáticos",
+    "bannerOn": "Banner activo",
+    "manualSettings": "Ajustes de envíos manuales",
+    "tabs": {
+      "banner": "Banner del sitio",
+      "notification": "Notificación",
+      "email": "Correo masivo"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "Correo"
+    },
+    "kinds": {
+      "site-announcement": "Anuncio oficial",
+      "admin-message": "Mensaje directo",
+      "word-available": "Palabra disponible",
+      "word-digest": "Resumen semanal de palabras",
+      "request-update": "Novedades de peticiones",
+      "report-resolved": "Reporte resuelto",
+      "broadcast": "Correo masivo",
+      "welcome": "Bienvenida",
+      "feedback-ask": "Seguimiento a los 7 días",
+      "dormant-30": "Correo de regreso (30 días)",
+      "feedback": "Feedback recibido (al equipo)",
+      "magic-link": "Enlace y código de acceso",
+      "verify-new-email": "Confirmar correo nuevo"
     }
   }
 }
