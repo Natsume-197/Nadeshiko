@@ -1,0 +1,92 @@
+/** Compact numeric vocabulary states stored in Postgres `smallint` / `smallint[]`. */
+export const VOCAB_STATE = {
+  KNOWN: 1,
+  LEARNING: 2,
+  UNKNOWN: 3,
+  IGNORED: 4,
+} as const;
+
+export type VocabStateCode = (typeof VOCAB_STATE)[keyof typeof VOCAB_STATE];
+export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored';
+
+export const VOCAB_STATE_TO_NAME: Readonly<Record<VocabStateCode, VocabStateName>> = {
+  [VOCAB_STATE.KNOWN]: 'known',
+  [VOCAB_STATE.LEARNING]: 'learning',
+  [VOCAB_STATE.UNKNOWN]: 'unknown',
+  [VOCAB_STATE.IGNORED]: 'ignored',
+};
+
+export const NAME_TO_VOCAB_STATE: Readonly<Record<VocabStateName, VocabStateCode>> = {
+  known: VOCAB_STATE.KNOWN,
+  learning: VOCAB_STATE.LEARNING,
+  unknown: VOCAB_STATE.UNKNOWN,
+  ignored: VOCAB_STATE.IGNORED,
+};
+
+export type VocabSourceName =
+  | 'manual'
+  | 'word_set'
+  | 'frequency'
+  | 'anki'
+  | 'jiten'
+  | 'jpdb'
+  | 'wanikani'
+  | 'text'
+  | 'export';
+
+export type WordSetStateCode = typeof VOCAB_STATE.KNOWN | typeof VOCAB_STATE.IGNORED;
+
+export interface PackedSourceEntries {
+  source: Exclude<VocabSourceName, 'manual' | 'word_set' | 'frequency'>;
+  wordIds: readonly number[];
+  states: readonly VocabStateCode[];
+  /** Unix epoch milliseconds per word (0 when unknown). */
+  observedAt: readonly number[];
+}
+
+export interface ManualMarkEntry {
+  wordId: number;
+  state: VocabStateCode;
+  updatedAtMs: number;
+}
+
+export interface SubscribedWordSetInput {
+  setId: number;
+  slug: string;
+  state: WordSetStateCode;
+  wordIds: readonly number[];
+}
+
+export interface MergedVocabularyProfile {
+  /** Distinct sorted JMdict word ids confirmed known. */
+  knownIds: number[];
+  /** Distinct sorted JMdict word ids explicitly ignored (excluded from sentence counts). */
+  ignoredIds: number[];
+  /** Distinct words currently in `learning` state (counted as unknown in i+N, shown distinctly on the card). */
+  learningCount: number;
+  knownCount: number;
+  ignoredCount: number;
+}
+
+export interface ResolvedWordExplanation {
+  wordId: number;
+  state: VocabStateName;
+  source: VocabSourceName;
+  observedAtMs?: number;
+  wordSetSlug?: string;
+}
+
+import type { PackedWordIdSet } from '@app/services/search/segmentDocument/comprehensionFilter';
+
+export interface CachedUserVocabulary {
+  userId: number;
+  revision: number;
+  knownIds: readonly number[];
+  ignoredIds: readonly number[];
+  /** Sorted union of `knownIds` and `ignoredIds` when checking ES, or kept separate when `ignoredIds` is non-empty. */
+  knownSet: ReadonlySet<number>;
+  ignoredSet: ReadonlySet<number>;
+  /** Pre-encoded O(1) bitsets reused across every ES query for this `(userId, revision)`. */
+  packedKnown: PackedWordIdSet;
+  packedIgnored: PackedWordIdSet;
+}

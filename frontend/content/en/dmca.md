@@ -5,12 +5,12 @@ description: "Nadeshiko's DMCA takedown policy and instructions for submitting c
 
 # DMCA Policy
 
-**Last updated: August 20, 2026**
+**Last updated: November 30, 2026**
 
 ## Copyright and DMCA Compliance
 
 ### Educational Use and Fair Use
-Nadeshiko is an educational, non-profit service. The use of copyrighted materials on this service is done under the belief that it complies with the guidelines of "fair use" for educational purposes and without profit motive. We do not charge for access to this service, nor do we generate revenue from the content hosted on our platform.
+Nadeshiko is an educational Japanese language learning tool. Short excerpts of copyrighted works are indexed for language study under the belief that this transformative, educational use falls within fair use guidelines. Every indexed sentence, audio clip, screenshot, regular search, and standard Anki export is free and accessible without payment. Optional supporter memberships help fund hosting and development and unlock personalized study tools computed over a learner's own vocabulary data; we never charge for access to hosted media or clips.
 
 If you believe that any content on Nadeshiko infringes upon your copyrights, we encourage you to contact us directly. We are committed to addressing any legitimate concerns and will respond promptly.
 

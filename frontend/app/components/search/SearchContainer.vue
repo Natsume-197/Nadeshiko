@@ -15,6 +15,7 @@ import { isWordQuery } from '#shared/utils/wordEntry';
 import { episodeLabelKey } from '~/utils/media';
 import { EPISODE_HITS_LOADING, type FetchOutcome, type SearchScope } from '~/composables/useSearchFetch';
 import { useTrackerSync } from '~/composables/useTrackerSync';
+import { useVocabulary } from '~/composables/useVocabulary';
 import { categoryCountsFromMedia } from '~/utils/trackerFilter';
 import { canRetrySearchFailure, SEARCH_FAILURE_MESSAGES, type SearchFailure } from '~/utils/searchFailure';
 import type { SearchResponse, SearchStatsResponse, ResolvedMediaStats, ResolvedCategoryCount } from '~/types/search';
@@ -32,6 +33,15 @@ const {
   dismissPrompt: dismissTrackerPrompt,
   setFilterMode: setTrackerFilterMode,
 } = useTrackerSync();
+
+const {
+  level: comprehensionLevel,
+  mode: comprehensionMode,
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+  setComprehensionFilter,
+  loadClassCounts,
+} = useVocabulary();
 
 const props = defineProps<{
   initialSentenceOutcome?: FetchOutcome<SearchResponse> | null;
@@ -441,6 +451,10 @@ const searchScope = computed<SearchScope>(() => ({
     ? { trackerMediaExclude: trackerSearchFilters.value.exclude }
     : {}),
   ...(trackerSearchFilters.value.emptyIncludeMatch ? { trackerEmptyInclude: true } : {}),
+  ...(comprehensionLevel.value !== null
+    ? { comprehension: { level: comprehensionLevel.value, mode: comprehensionMode.value } }
+    : {}),
+  ...(vocabEnabled.value && vocabHasProfile.value ? { annotateComprehension: true } : {}),
 }));
 
 const trackerFilterFingerprint = computed(() => {
@@ -1012,6 +1026,24 @@ watch(trackerFilterFingerprint, () => {
   loadSentences({ append: false });
 });
 
+watch([comprehensionLevel, comprehensionMode], () => {
+  if (!import.meta.client || props.collectionId || uuid.value) return;
+  loadSentences({ append: false });
+});
+
+watch(
+  [query, matchMode, category, media, episode, trackerFilterFingerprint, vocabEnabled, vocabHasProfile],
+  () => {
+    if (!import.meta.client || props.collectionId || uuid.value) return;
+    if (!vocabEnabled.value || !vocabHasProfile.value) return;
+    void loadClassCounts({
+      query: query.value ? { search: query.value, ...(matchMode.value ? { matchMode: matchMode.value } : {}) } : undefined,
+      filters: buildSentenceFilters(searchScope.value) as unknown as Record<string, unknown>,
+    });
+  },
+  { immediate: true },
+);
+
 // The preference can land after this component has already picked a tab: an SSR
 // pass that could not reach the backend leaves the session to the client, and
 // until it answers the reader looks logged out and gets `all`.
@@ -1211,6 +1243,36 @@ onBeforeRouteUpdate(async (to, from) => {
                     :watching-titles="trackerSearchFilters.watchingPromptTitles"
                     :plan-to-watch-count="trackerSearchFilters.planToWatchCount"
                     @dismiss="dismissTrackerPrompt()" />
+                <div
+                    v-if="comprehensionLevel !== null && !isLoading && searchData.results.length === 0"
+                    data-testid="comprehension-context-banner"
+                    class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-button-primary-main px-3.5 py-2 text-xs text-ink-muted"
+                >
+                    <span>
+                        {{
+                          comprehensionMode === 'exact'
+                            ? $t('comprehensionFilter.bannerExact', { n: comprehensionLevel })
+                            : $t('comprehensionFilter.bannerAtMost', { n: comprehensionLevel })
+                        }}
+                    </span>
+                    <div class="flex items-center gap-2">
+                        <button
+                            v-if="!isLoading && searchData.results.length === 0 && comprehensionLevel < 3"
+                            type="button"
+                            class="font-semibold text-sky-400 hover:underline"
+                            @click="setComprehensionFilter((comprehensionLevel + 1) as 1 | 2 | 3, comprehensionMode)"
+                        >
+                            {{ $t('comprehensionFilter.tryNext', { n: comprehensionLevel + 1 }) }}
+                        </button>
+                        <button
+                            type="button"
+                            class="text-ink-muted hover:text-ink underline"
+                            @click="setComprehensionFilter(null)"
+                        >
+                            {{ $t('comprehensionFilter.clearFilter') }}
+                        </button>
+                    </div>
+                </div>
                 <SearchSegmentContainer :searchData="searchData" :isLoading="isLoading" :collectionId="collectionId"
                     :failure="sentenceFailure" @remove-from-collection="handleRemoveFromCollection">
                     <template #empty-actions>
@@ -1285,6 +1347,7 @@ onBeforeRouteUpdate(async (to, from) => {
                       <template #before>
                         <SearchSegmentFilterSortContent />
                         <SearchTrackerFilterMenu />
+                        <SearchComprehensionFilterMenu />
                       </template>
                     </SearchSegmentFilterContent>
                 </div>

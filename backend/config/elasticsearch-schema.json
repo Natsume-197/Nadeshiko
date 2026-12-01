@@ -792,6 +792,11 @@
       },
       "recurringRepeat": {
         "type": "boolean"
+      },
+      "wordIds": {
+        "type": "integer",
+        "index": false,
+        "doc_values": true
       }
     }
   }

@@ -526,7 +526,8 @@
       "notifications": "Notificações",
       "general": "Geral",
       "account": "Perfil",
-      "connections": "Conexões"
+      "connections": "Conexões",
+      "vocabulary": "My vocabulary"
     },
     "dashboard": {
       "roles": {
@@ -2709,6 +2710,120 @@
       "feedback": "Feedback recebido (para a equipe)",
       "magic-link": "Link e código de acesso",
       "verify-new-email": "Confirmar novo e-mail"
+    }
+  },
+  "vocabulary": {
+    "startTrial": "Start 7-day free trial",
+    "openSearch": "Try in search",
+    "presets": {
+      "title": "Roughly how much Japanese do you know?",
+      "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
+      "applied": "Saved! Top {n} words marked as your starting baseline.",
+      "n5": {
+        "title": "Beginner · JLPT N5",
+        "desc": "Basic everyday words and JLPT N5."
+      },
+      "n4": {
+        "title": "Elementary · JLPT N4",
+        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+      },
+      "n3": {
+        "title": "Intermediate · JLPT N3",
+        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+      },
+      "advanced": {
+        "title": "Upper-intermediate / Advanced",
+        "desc": "Top 6,000 words in our corpus."
+      }
+    },
+    "ankiDetect": {
+      "connected": "Anki connected",
+      "offline": "Anki not open",
+      "checking": "Checking Anki…",
+      "offlineTip": "Open Anki with AnkiConnect installed on this computer, then click Detect again.",
+      "pickDeck": "Deck",
+      "allDecks": "All decks",
+      "pickModel": "Note type",
+      "anyModel": "Any note type",
+      "advanced": "Advanced options (custom query & mature interval)",
+      "cardsFound": "cards found",
+      "excludeNew": "Exclude new (unreviewed) cards",
+      "excludeSuspended": "Exclude suspended",
+      "redetect": "Refresh",
+      "noCardsFound": "No cards matched that deck / note type. Try selecting another deck or leaving Note type on 'Any'."
+    },
+    "options": {
+      "back": "Back to My vocabulary",
+      "frequencyTitle": "Frequency & Quick level"
+    },
+    "recommendedSets": {
+      "button": "Activate in 1 click",
+      "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner."
+    },
+    "wordSearch": {
+      "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
+      "button": "Check"
+    },
+    "counts": {
+      "known": "Known",
+      "learning": "Learning",
+      "ignored": "Ignored"
+    },
+    "bootstrap": {
+      "topN": "Top {n} words",
+      "off": "Off",
+      "apply": "Save"
+    },
+    "wordSets": {
+      "title": "Word Sets",
+      "off": "Off",
+      "viewWords": "View words",
+      "hideWords": "Hide words",
+      "loadMore": "Load more ({shown} / {total})"
+    },
+    "imports": {
+      "readOnly": "Read-only · stays in your browser",
+      "decksQuery": "Anki search / deck filter",
+      "wordField": "Word field",
+      "readingField": "Reading field (optional)",
+      "matureDays": "Known interval (days)",
+      "syncAnki": "Import from Anki",
+      "jitenDesc": "Upload your Jiten JSON export (/api/user/vocabulary/export). Word IDs match 1:1.",
+      "uploadJiten": "Upload Jiten JSON"
+    },
+    "review": {
+      "title": "To review",
+      "empty": "Nothing to review — all your imported cards matched cleanly.",
+      "notAWord": "Not a word"
+    },
+    "reset": {
+      "title": "Reset vocabulary",
+      "button": "Delete all"
+    },
+    "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
+    "importSummaryJiten": "Imported {matched} words from Jiten.",
+    "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
+  },
+  "comprehensionFilter": {
+    "title": "Sentences at your level",
+    "manage": "Manage vocabulary",
+    "off": "Off",
+    "modeExact": "Exactly {n} unknown",
+    "modeAtMost": "Up to {n} unknown",
+    "quotaLeft": "{remaining}/{limit} free today",
+    "knownSummary": "{count} known",
+    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
+    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
+    "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
+    "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
+    "tryNext": "Try i+{n}",
+    "clearFilter": "Show all",
+    "paywall": {
+      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
+      "quotaTitle": "Daily free limit reached",
+      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
+      "unlockSeed": "Unlock with Seed",
+      "continueRegular": "Continue with regular search"
     }
   }
 }

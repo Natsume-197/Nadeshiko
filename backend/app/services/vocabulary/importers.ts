@@ -1,0 +1,306 @@
+/**
+ * Vocabulary importers for Jiten JSON exports and AnkiConnect batches (task 56).
+ * Pure matching logic so it is unit-tested independently of HTTP/DB and safe to run inside pg-boss chunks.
+ */
+
+import { scoreWord, type IdentifyQuery } from '@app/services/dictionary/identify';
+import { lookupKeys, toHiragana } from '@app/services/dictionary/import/entries';
+import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
+import { VOCAB_STATE, type VocabStateCode } from './types';
+
+export const MAX_IMPORT_WORDS = 50_000;
+
+export interface JitenExportItem {
+  wordId?: number;
+  WordId?: number;
+  state?: string | number;
+  State?: string | number;
+  states?: string[];
+  States?: string[];
+  /** Optional timestamp (ISO or epoch ms). */
+  lastReview?: string | number;
+}
+
+export interface ParsedImportEntry {
+  wordId: number;
+  state: VocabStateCode;
+  observedAtMs: number;
+}
+
+const STATE_PRIORITY: Readonly<Record<VocabStateCode, number>> = {
+  [VOCAB_STATE.KNOWN]: 4,
+  [VOCAB_STATE.LEARNING]: 3,
+  [VOCAB_STATE.IGNORED]: 2,
+  [VOCAB_STATE.UNKNOWN]: 1,
+};
+
+function mapJitenState(item: JitenExportItem): VocabStateCode | null {
+  const rawStates: string[] = [];
+  if (Array.isArray(item.states)) rawStates.push(...item.states);
+  if (Array.isArray(item.States)) rawStates.push(...item.States);
+  const single = item.state ?? item.State;
+  if (typeof single === 'string') rawStates.push(single);
+  if (typeof single === 'number') {
+    // Jiten KnownState enum: 1=New, 2=Young, 3=Mature, 4=Mastered, 5=Blacklisted (or flags)
+    if (single === 3 || single === 4) return VOCAB_STATE.KNOWN;
+    if (single === 5) return VOCAB_STATE.IGNORED;
+    if (single === 1 || single === 2) return VOCAB_STATE.LEARNING;
+  }
+
+  const lower = rawStates.map((s) => s.toLowerCase());
+  if (lower.some((s) => s.includes('master') || s.includes('mature') || s === 'known')) return VOCAB_STATE.KNOWN;
+  if (lower.some((s) => s.includes('blacklist') || s.includes('ignor'))) return VOCAB_STATE.IGNORED;
+  if (lower.some((s) => s.includes('young') || s.includes('learn') || s.includes('due') || s === 'new')) {
+    return VOCAB_STATE.LEARNING;
+  }
+  return null;
+}
+
+/**
+ * Parses Jiten's `/api/user/vocabulary/export` JSON payload into deduplicated JMdict `ent_seq` entries.
+ * Because Jiten keys by `(wordId, readingIndex)` and we key by `wordId`, multiple readings of the same word
+ * merge by keeping the strongest state (`known` > `learning` > `ignored`).
+ */
+export function parseJitenExportJson(payload: unknown, nowMs: number = Date.now()): ParsedImportEntry[] {
+  const rawList: unknown[] = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === 'object' && Array.isArray((payload as Record<string, unknown>).words)
+      ? ((payload as Record<string, unknown>).words as unknown[])
+      : [];
+
+  const byWordId = new Map<number, ParsedImportEntry>();
+
+  for (const raw of rawList) {
+    if (!raw || typeof raw !== 'object') continue;
+    const item = raw as JitenExportItem;
+    const wordId = Number(item.wordId ?? item.WordId);
+    if (!Number.isInteger(wordId) || wordId <= 0) continue;
+
+    const state = mapJitenState(item);
+    if (state === null) continue;
+
+    let observedAtMs = nowMs;
+    if (typeof item.lastReview === 'number' && Number.isFinite(item.lastReview)) {
+      observedAtMs = item.lastReview;
+    } else if (typeof item.lastReview === 'string') {
+      const parsed = Date.parse(item.lastReview);
+      if (Number.isFinite(parsed)) observedAtMs = parsed;
+    }
+
+    const prev = byWordId.get(wordId);
+    if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
+      byWordId.set(wordId, { wordId, state, observedAtMs });
+    }
+    if (byWordId.size >= MAX_IMPORT_WORDS) break;
+  }
+
+  return [...byWordId.values()].sort((a, b) => a.wordId - b.wordId);
+}
+
+const HAS_JAPANESE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+const SENTENCE_PUNCT = /[。！？!?]/;
+const MARKED_WORD = /<(?:b|strong|u)\b[^>]*>([^<]+)<\/(?:b|strong|u)>|\{\{c\d+::([^:}]+)(?:::[^}]*)?\}\}/i;
+
+/**
+ * Cleans a raw Anki field value: extracts bold/underlined/cloze target if it looks like a sentence,
+ * removes `<rt>` ruby readings and HTML tags, strips Anki bracket furigana (`食[た]べる` -> `食べる`),
+ * and trims surrounding punctuation/whitespace.
+ */
+export function cleanAnkiFieldValue(raw: string): { cleaned: string; extractedFromSentence: boolean } {
+  let text = raw.trim();
+  if (!text) return { cleaned: '', extractedFromSentence: false };
+
+  let extractedFromSentence = false;
+  // If the field looks like a sentence with a highlighted target word (`<b>`, `<u>`, cloze), take that target first.
+  const marked = MARKED_WORD.exec(text);
+  if (marked && (text.length > 16 || SENTENCE_PUNCT.test(text))) {
+    const inner = (marked[1] ?? marked[2] ?? '').trim();
+    if (inner && HAS_JAPANESE.test(inner)) {
+      text = inner;
+      extractedFromSentence = true;
+    }
+  }
+
+  // Strip <rt>...</rt> ruby readings before stripping remaining HTML tags.
+  text = text.replace(/<rt\b[^>]*>.*?<\/rt>/gis, '');
+  text = text.replace(/<rp\b[^>]*>.*?<\/rp>/gis, '');
+  text = text.replace(/<[^>]+>/g, '');
+  // Decode common HTML entities
+  text = text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
+  // Strip Anki bracket furigana: `食[た]べる` or ` 漢字[かんじ]` -> `食べる`, `漢字`
+  text = text.replace(/\[[^\]]+\]/g, '');
+  // Strip sound tags `[sound:...]` (already removed above) and surrounding spaces/tildes
+  text = text.replace(/\s+/g, '').replace(/^[〜~・]+|[〜~・]+$/g, '');
+
+  return { cleaned: text, extractedFromSentence };
+}
+
+export interface AnkiNoteItem {
+  noteId: number;
+  rawWord: string;
+  rawReading?: string;
+  /** Maximum review interval (days) across this note's cards; 0 = new / never reviewed. */
+  intervalDays: number;
+  /** Number of reviews (> 0 means studied even if interval is 0). */
+  reps: number;
+  suspended?: boolean;
+}
+
+export type UnmatchedReason = 'empty' | 'non_word' | 'sentence' | 'not_in_dict';
+
+export interface AnkiMatchResult {
+  matched: ParsedImportEntry[];
+  ambiguous: Array<{ noteId: number; raw: string; cleaned: string; candidates: number[] }>;
+  unmatched: Array<{ noteId: number; raw: string; reason: UnmatchedReason }>;
+  skipped: number;
+}
+
+export function matchAnkiItems(
+  items: readonly AnkiNoteItem[],
+  lookup: WordAttributionLookup,
+  aliases: ReadonlyMap<string, number | null> = new Map(),
+  options: { matureIntervalDays?: number; includeSuspended?: boolean; nowMs?: number } = {},
+): AnkiMatchResult {
+  const matureDays = options.matureIntervalDays ?? 21;
+  const includeSuspended = options.includeSuspended ?? false;
+  const nowMs = options.nowMs ?? Date.now();
+
+  const matchedMap = new Map<number, ParsedImportEntry>();
+  const ambiguous: AnkiMatchResult['ambiguous'] = [];
+  const unmatched: AnkiMatchResult['unmatched'] = [];
+  let skipped = 0;
+
+  for (const item of items) {
+    if (item.suspended && !includeSuspended) {
+      skipped++;
+      continue;
+    }
+    if (item.reps <= 0 && item.intervalDays <= 0) {
+      skipped++;
+      continue;
+    }
+
+    const state: VocabStateCode = item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING;
+
+    // 1. Reader's explicit alias rule always wins before automatic matching
+    if (aliases.has(item.rawWord)) {
+      const aliasWordId = aliases.get(item.rawWord);
+      if (aliasWordId === null || aliasWordId === undefined) {
+        skipped++; // marked "not a word"
+        continue;
+      }
+      const prev = matchedMap.get(aliasWordId);
+      if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
+        matchedMap.set(aliasWordId, { wordId: aliasWordId, state, observedAtMs: nowMs });
+      }
+      continue;
+    }
+
+    const { cleaned } = cleanAnkiFieldValue(item.rawWord);
+    if (!cleaned) {
+      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'empty' });
+      continue;
+    }
+    if (!HAS_JAPANESE.test(cleaned)) {
+      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'non_word' });
+      continue;
+    }
+    if (cleaned.length > 16 || SENTENCE_PUNCT.test(cleaned)) {
+      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'sentence' });
+      continue;
+    }
+
+    const readingClean = item.rawReading ? toHiragana(cleanAnkiFieldValue(item.rawReading).cleaned) : undefined;
+    const findCandidates = (term: string): Set<number> => {
+      const ids = new Set<number>();
+      for (const k of lookupKeys(term)) {
+        const found = lookup.lookup.get(k);
+        if (!found) continue;
+        for (const id of found) {
+          if (!lookup.nameIds.has(id)) ids.add(id);
+        }
+      }
+      return ids;
+    };
+
+    let matchedTerm = cleaned;
+    let candidateIds = findCandidates(cleaned);
+    // Common Anki pattern: suru-verbs stored with する attached (e.g. 勉強する -> 勉強) or trailing な on na-adjectives.
+    if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('する')) {
+      const stem = cleaned.slice(0, -2);
+      const stemIds = findCandidates(stem);
+      if (stemIds.size > 0) {
+        matchedTerm = stem;
+        candidateIds = stemIds;
+      }
+    }
+    if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('な')) {
+      const stem = cleaned.slice(0, -1);
+      const stemIds = findCandidates(stem);
+      if (stemIds.size > 0) {
+        matchedTerm = stem;
+        candidateIds = stemIds;
+      }
+    }
+
+    if (candidateIds.size === 0) {
+      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'not_in_dict' });
+      continue;
+    }
+
+    const query: IdentifyQuery = {
+      lemma: matchedTerm,
+      surface: matchedTerm,
+      reading: readingClean || undefined,
+      locale: 'en',
+    };
+
+    const scored = [...candidateIds]
+      .map((id) => {
+        const word = lookup.words.get(id);
+        return word ? { id, word, score: scoreWord(word, query) } : null;
+      })
+      .filter(
+        (x): x is { id: number; word: NonNullable<ReturnType<typeof lookup.words.get>>; score: number } => x !== null,
+      )
+      .sort((a, b) => b.score - a.score);
+
+    const best = scored[0];
+    if (!best) {
+      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'not_in_dict' });
+      continue;
+    }
+
+    // Only flag as ambiguous when the top two candidates are BOTH common or closely tied in frequency.
+    // If one candidate is clearly dominant in corpus frequency (>= 3x more frequent), pick it automatically.
+    const second = scored[1];
+    const bestPm = best.word.frequency?.perMillion ?? 0;
+    const secondPm = second?.word.frequency?.perMillion ?? 0;
+    const clearlyDominant = bestPm >= 5 && bestPm >= secondPm * 3;
+    if (second && !clearlyDominant && best.score - second.score < 10) {
+      ambiguous.push({
+        noteId: item.noteId,
+        raw: item.rawWord,
+        cleaned,
+        candidates: scored.slice(0, 5).map((s) => s.id),
+      });
+      continue;
+    }
+
+    const prev = matchedMap.get(best.id);
+    if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
+      matchedMap.set(best.id, { wordId: best.id, state, observedAtMs: nowMs });
+    }
+  }
+
+  return {
+    matched: [...matchedMap.values()].sort((a, b) => a.wordId - b.wordId),
+    ambiguous,
+    unmatched,
+    skipped,
+  };
+}

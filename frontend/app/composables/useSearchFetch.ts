@@ -63,6 +63,10 @@ export type SearchScope = {
   trackerMediaExclude?: MediaFilterItem[];
   /** True when the active tracker filter matched 0 titles in Nadeshiko (short-circuit to empty results). */
   trackerEmptyInclude?: boolean;
+  /** Optional Smart Search ("Sentences at your level") filter routed through the internal session-only endpoint. */
+  comprehension?: { level: 0 | 1 | 2 | 3; mode: 'exact' | 'at_most' } | null;
+  /** When true, routes through `/v1/search/comprehension` without filtering so every result carries free i+N badges. */
+  annotateComprehension?: boolean;
 };
 
 /**
@@ -397,17 +401,75 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
       }
 
       const sort = buildSort(scope.sort, scope.randomSeed);
+      const searchBody = {
+        query: buildQuery(scope),
+        take: SEARCH_PAGE_SIZE,
+        sort,
+        cursor: options.cursor ?? undefined,
+        filters: buildSentenceFilters(scope),
+        include: ['media' as const],
+        ...preferMediaBody(scope, sort),
+      };
+
+      if (scope.comprehension || scope.annotateComprehension) {
+        const t0 = performance.now();
+        try {
+          const compRes = await $fetch<any>('/v1/search/comprehension', {
+            method: 'POST',
+            signal: generation.signal,
+            body: {
+              ...searchBody,
+              ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
+            },
+          });
+          if (stale()) return { status: 'stale' };
+          const resolved = resolveSearchResponse(compRes);
+          if (scope.comprehension && import.meta.client) {
+            const latencyMs = Math.round(performance.now() - t0);
+            const quotaLeft = compRes?.smartSearch?.quota?.remaining ?? null;
+            if (resolved.results.length === 0) {
+              usePostHog()?.capture('smart_search_no_results', {
+                level: scope.comprehension.level,
+                mode: scope.comprehension.mode,
+              });
+            } else {
+              usePostHog()?.capture('smart_search_completed', {
+                level: scope.comprehension.level,
+                mode: scope.comprehension.mode,
+                results: resolved.results.length,
+                latency_ms: latencyMs,
+                quota_left: quotaLeft,
+              });
+            }
+          }
+          return { status: 'ok', data: resolved };
+        } catch (err: any) {
+          if (stale()) return { status: 'stale' };
+          const status = err?.statusCode ?? err?.response?.status;
+          if (status === 429 || status === 403) {
+            if (import.meta.client) {
+              usePostHog()?.capture('smart_search_limit_reached', {
+                level: scope.comprehension?.level,
+                status,
+              });
+              useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>('smart-search-paywall').value = {
+                reason: status === 429 ? 'quota' : 'upgrade',
+                level: scope.comprehension?.level,
+              };
+            }
+            // Fall back cleanly to regular search so the paywall never blocks search.
+            const fallback = await search({ ...requestOptions(generation), body: searchBody });
+            if (stale()) return { status: 'stale' };
+            if (!fallback.data) return failedResponseOutcome('corpus', 'sentences', fallback.response);
+            return { status: 'ok', data: resolveSearchResponse(fallback.data) };
+          }
+          throw err;
+        }
+      }
+
       const result = await search({
         ...requestOptions(generation),
-        body: {
-          query: buildQuery(scope),
-          take: SEARCH_PAGE_SIZE,
-          sort,
-          cursor: options.cursor ?? undefined,
-          filters: buildSentenceFilters(scope),
-          include: ['media'],
-          ...preferMediaBody(scope, sort),
-        },
+        body: searchBody,
       });
       if (stale()) return { status: 'stale' };
       if (!result.data) {
