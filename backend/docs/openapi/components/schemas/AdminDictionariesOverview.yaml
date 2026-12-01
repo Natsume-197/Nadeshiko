@@ -1,0 +1,114 @@
+type: object
+required:
+  - enabled
+  - artifacts
+  - links
+  - accounts
+  - pendingUploads
+  - problems
+  - topAccounts
+properties:
+  enabled:
+    type: boolean
+    description: Whether custom dictionaries are switched on
+  artifacts:
+    type: object
+    required:
+      - ready
+      - processing
+      - failed
+      - zipBytes
+      - indexedBytes
+    properties:
+      ready:
+        type: integer
+      processing:
+        type: integer
+      failed:
+        type: integer
+      zipBytes:
+        type: integer
+        description: Uploaded zips, summed over stored files
+      indexedBytes:
+        type: integer
+        description: Indexed databases, summed over stored files
+  links:
+    type: integer
+    description: Account-to-dictionary links
+  accounts:
+    type: integer
+    description: Accounts with at least one dictionary
+  pendingUploads:
+    type: integer
+    description: Upload reservations not yet completed and not expired
+  problems:
+    type: array
+    description: Failed imports, and imports with no progress for over 30 minutes
+    items:
+      type: object
+      required:
+        - id
+        - title
+        - revision
+        - status
+        - errorMessage
+        - zipBytes
+        - createdAt
+        - importStartedAt
+        - accounts
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        revision:
+          type: string
+        status:
+          type: string
+          enum: [processing, failed]
+        errorMessage:
+          type: string
+          nullable: true
+        zipBytes:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        importStartedAt:
+          type: string
+          format: date-time
+          nullable: true
+        accounts:
+          type: array
+          items:
+            type: object
+            required:
+              - userId
+              - email
+            properties:
+              userId:
+                type: integer
+              email:
+                type: string
+  topAccounts:
+    type: array
+    description: Accounts by indexed space used, largest first (at most 15)
+    items:
+      type: object
+      required:
+        - userId
+        - name
+        - email
+        - dictionaries
+        - indexedBytes
+      properties:
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        dictionaries:
+          type: integer
+        indexedBytes:
+          type: integer

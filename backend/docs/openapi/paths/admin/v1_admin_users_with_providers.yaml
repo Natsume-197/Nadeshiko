@@ -31,6 +31,51 @@ get:
       schema:
         type: string
       description: Case-insensitive substring match against email and username
+    - name: role
+      in: query
+      schema:
+        type: string
+        enum:
+          - ADMIN
+          - MOD
+          - USER
+          - PATREON
+      description: Only accounts with this role
+    - name: status
+      in: query
+      schema:
+        type: string
+        enum:
+          - active
+          - banned
+      description: Only banned or only not-banned accounts
+    - name: segment
+      in: query
+      schema:
+        type: string
+        enum:
+          - patrons
+          - overrides
+      description: Only active patrons, or only accounts with a quota override
+    - name: sort
+      in: query
+      schema:
+        type: string
+        enum:
+          - createdAt
+          - lastSeenAt
+          - name
+        default: createdAt
+      description: Sort column
+    - name: order
+      in: query
+      schema:
+        type: string
+        enum:
+          - asc
+          - desc
+        default: desc
+      description: Sort direction
   responses:
     "200":
       description: OK
@@ -48,7 +93,7 @@ get:
                   $ref: "../../components/schemas/AdminUserWithProviders.yaml"
               total:
                 type: integer
-                description: Total number of active accounts matching the search
+                description: Total number of active accounts matching the search and filters
     "401":
       $ref: "../../components/responses/Unauthorized.yaml"
     "403":

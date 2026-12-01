@@ -30,6 +30,88 @@ export const s_AddSegmentToCollectionRequest = z.object({
   segmentPublicId: z.string().regex(new RegExp('^[A-Za-z0-9_-]{12}$')),
 });
 
+export const s_AdminApiUsageRow = z.object({
+  userId: z.coerce.number(),
+  name: z.string(),
+  email: z.string(),
+  role: z.string(),
+  requestCount: z.coerce.number(),
+  monthlyQuotaLimit: z.coerce.number(),
+  quotaSource: z.enum(['override', 'tier', 'patreon', 'legacy_column', 'default']),
+  quotaOverride: z.coerce.number().nullable(),
+});
+
+export const s_AdminAuditEntry = z.object({
+  id: z.coerce.number(),
+  action: z.string(),
+  actorId: z.coerce.number().nullable(),
+  actorName: z.string().nullable(),
+  targetUserId: z.coerce.number().nullable(),
+  targetLabel: z.string().nullable(),
+  targetExists: PermissiveBoolean,
+  details: z.record(z.string(), z.unknown()),
+  createdAt: z.iso.datetime({ offset: true }),
+});
+
+export const s_AdminDictionariesOverview = z.object({
+  enabled: PermissiveBoolean,
+  artifacts: z.object({
+    ready: z.coerce.number(),
+    processing: z.coerce.number(),
+    failed: z.coerce.number(),
+    zipBytes: z.coerce.number(),
+    indexedBytes: z.coerce.number(),
+  }),
+  links: z.coerce.number(),
+  accounts: z.coerce.number(),
+  pendingUploads: z.coerce.number(),
+  problems: z.array(
+    z.object({
+      id: z.coerce.number(),
+      title: z.string(),
+      revision: z.string(),
+      status: z.enum(['processing', 'failed']),
+      errorMessage: z.string().nullable(),
+      zipBytes: z.coerce.number(),
+      createdAt: z.iso.datetime({ offset: true }),
+      importStartedAt: z.iso.datetime({ offset: true }).nullable(),
+      accounts: z.array(z.object({ userId: z.coerce.number(), email: z.string() })),
+    }),
+  ),
+  topAccounts: z.array(
+    z.object({
+      userId: z.coerce.number(),
+      name: z.string(),
+      email: z.string(),
+      dictionaries: z.coerce.number(),
+      indexedBytes: z.coerce.number(),
+    }),
+  ),
+});
+
+export const s_AdminEmailBroadcast = z.object({
+  id: z.string(),
+  campaignKey: z.string(),
+  subject: z.string(),
+  previewText: z.string().nullable().optional(),
+  bodyMarkdown: z.string(),
+  ctaLabel: z.string().nullable().optional(),
+  ctaUrl: z.string().nullable().optional(),
+  audience: z.enum(['ALL_OPTED_IN', 'PATRONS', 'ACTIVE_DAYS', 'SPECIFIC_USERS']),
+  audienceParams: z.object({
+    activeDays: z.coerce.number().optional(),
+    userIds: z.array(z.coerce.number()).optional(),
+  }),
+  status: z.enum(['DRAFT', 'SENDING', 'SENT', 'FAILED', 'CANCELLED']),
+  recipientCount: z.coerce.number(),
+  sentCount: z.coerce.number(),
+  failedCount: z.coerce.number(),
+  error: z.string().nullable().optional(),
+  sentAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
 export const s_AdminEmailEvent = z.object({
   id: z.coerce.number(),
   event: z.string(),
@@ -62,12 +144,29 @@ export const s_AdminEmailSuppression = z.object({
   permanent: PermissiveBoolean,
 });
 
+export const s_AdminFeedback = z.object({
+  id: z.coerce.number(),
+  body: z.string(),
+  email: z.string().nullable(),
+  userId: z.coerce.number().nullable(),
+  username: z.string().nullable(),
+  pagePath: z.string().nullable(),
+  locale: z.string().nullable(),
+  country: z.string().nullable(),
+  userAgent: z.string().nullable(),
+  appVersion: z.string().nullable(),
+  replayUrl: z.string().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  handledAt: z.iso.datetime({ offset: true }).nullable(),
+});
+
 export const s_AdminOverview = z.object({
   reports: z.object({ open: z.coerce.number() }),
   requests: z.object({ open: z.coerce.number(), boostedOpen: z.coerce.number() }),
   users: z.object({ total: z.coerce.number(), activePatrons: z.coerce.number() }),
   announcement: z.object({ active: PermissiveBoolean }),
   emails: z.object({ failed: z.coerce.number(), bounced: z.coerce.number() }),
+  feedback: z.object({ open: z.coerce.number() }),
 });
 
 export const s_AdminPatreonCampaignMember = z.object({
@@ -112,6 +211,16 @@ export const s_AdminPatreonConnection = z.object({
   linkedAt: z.iso.datetime({ offset: true }),
 });
 
+export const s_AdminUserSession = z.object({
+  id: z.string(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }),
+  userAgent: z.string().nullable(),
+  country: z.string().nullable(),
+  impersonated: PermissiveBoolean,
+});
+
 export const s_AdminUserWithProviders = z.object({
   id: z.coerce.number(),
   name: z.string(),
@@ -120,6 +229,10 @@ export const s_AdminUserWithProviders = z.object({
   emailVerified: PermissiveBoolean,
   banned: PermissiveBoolean,
   banReason: z.string().nullable(),
+  banExpires: z.iso.datetime({ offset: true }).nullable(),
+  lastSeenAt: z.iso.datetime({ offset: true }).nullable(),
+  quotaOverride: z.coerce.number().nullable(),
+  isPatron: PermissiveBoolean,
   createdAt: z.iso.datetime({ offset: true }),
   updatedAt: z.iso.datetime({ offset: true }),
   providers: z.array(z.string()),
@@ -515,9 +628,18 @@ export const s_MediaSearchStats = z.object({
 
 export const s_Notification = z.object({
   id: z.string(),
-  kind: z.enum(['word-available', 'word-digest', 'request-update']),
+  kind: z.enum([
+    'word-available',
+    'word-digest',
+    'request-update',
+    'report-resolved',
+    'site-announcement',
+    'admin-message',
+  ]),
   payload: z.record(z.string(), z.unknown()),
   read: PermissiveBoolean,
+  pinned: PermissiveBoolean,
+  groupCount: z.coerce.number().min(1),
   createdAt: z.iso.datetime({ offset: true }),
 });
 
@@ -884,6 +1006,30 @@ export const s_AdminReportGroupItem = z.object({
   reporterName: z.string(),
   createdAt: z.iso.datetime({ offset: true }),
   adminNotes: z.string().nullable(),
+});
+
+export const s_AdminUserDetail = z.object({
+  user: s_AdminUserWithProviders,
+  signupCountry: z.string().nullable(),
+  lastSeenCountry: z.string().nullable(),
+  quota: s_AccountQuotaState,
+  patreon: z
+    .object({
+      patronStatus: z.string().nullable(),
+      entitledAmountCents: z.coerce.number(),
+      entitledTierIds: z.array(z.string()),
+      membershipCheckedAt: z.iso.datetime({ offset: true }),
+    })
+    .nullable(),
+  trackers: z.array(z.object({ provider: z.string(), username: z.string().nullable() })),
+  sessions: z.array(s_AdminUserSession),
+  counts: z.object({
+    reports: z.coerce.number(),
+    requests: z.coerce.number(),
+    feedback: z.coerce.number(),
+    collections: z.coerce.number(),
+    apiKeys: z.coerce.number(),
+  }),
 });
 
 export const s_BatchUpdateReportsRequest = z.object({
@@ -1292,7 +1438,11 @@ export const s_UserPreferences = z.object({
     })
     .optional(),
   siteNotifications: z
-    .object({ words: PermissiveBoolean.optional(), requests: PermissiveBoolean.optional() })
+    .object({
+      words: PermissiveBoolean.optional(),
+      requests: PermissiveBoolean.optional(),
+      reports: PermissiveBoolean.optional(),
+    })
     .optional(),
   theme: z.enum(['dark', 'light', 'system', 'custom']).optional(),
   customTheme: z
@@ -1551,6 +1701,10 @@ export const s_UpdateEmailPreferencesByTokenRequestBody = z.object({
   words: PermissiveBoolean.optional(),
 });
 
+export const s_UpdateAdminFeedbackRequestBody = z.object({ handled: PermissiveBoolean });
+
+export const s_UpdateAdminUserRoleRequestBody = z.object({ role: z.enum(['ADMIN', 'MOD', 'USER', 'PATREON']) });
+
 export const s_UpdateAdminContentRequestRequestBody = z.object({
   status: z.enum(['OPEN', 'PLANNED', 'IN_PROGRESS', 'RELEASED', 'DECLINED']).optional(),
   title: z.string().min(1).max(180).optional(),
@@ -1567,3 +1721,78 @@ export const s_UpdateAdminContentRequestRequestBody = z.object({
 export const s_MergeAdminContentRequestRequestBody = z.object({ intoId: z.string() });
 
 export const s_LiftAdminEmailSuppressionRequestBody = z.object({ address: z.string().min(3).max(320) });
+
+export const s_UpdateAdminNotificationSettingRequestBody = z.object({
+  siteEnabled: PermissiveBoolean.optional(),
+  emailEnabled: PermissiveBoolean.optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
+  subjectOverride: z.string().max(240).nullable().optional(),
+  bodyOverride: z.string().max(20000).nullable().optional(),
+  resetParams: PermissiveBoolean.optional(),
+  resetTemplate: PermissiveBoolean.optional(),
+});
+
+export const s_PreviewAdminEmailTemplateRequestBody = z.object({
+  subjectOverride: z.string().max(240).nullable().optional(),
+  bodyOverride: z.string().max(40000).nullable().optional(),
+  previewText: z.string().max(240).nullable().optional(),
+  ctaLabel: z.string().max(80).nullable().optional(),
+  ctaUrl: z.string().max(512).nullable().optional(),
+  sendTestTo: z.email().nullable().optional(),
+});
+
+export const s_SendAdminNotificationBroadcastRequestBody = z.object({
+  kind: z.enum(['site-announcement', 'admin-message']),
+  audience: z.enum(['ALL', 'PATRONS', 'USER']),
+  targetUserId: z.coerce.number().nullable().optional(),
+  title: z.string().min(1).max(160),
+  message: z.string().min(1).max(2000),
+  linkUrl: z.string().max(512).nullable().optional(),
+  linkLabel: z.string().max(80).nullable().optional(),
+});
+
+export const s_CreateAdminEmailBroadcastRequestBody = z.object({
+  campaignKey: z.string().min(1).max(80),
+  subject: z.string().min(1).max(200),
+  previewText: z.string().max(240).nullable().optional(),
+  bodyMarkdown: z.string().min(1).max(40000),
+  ctaLabel: z.string().max(80).nullable().optional(),
+  ctaUrl: z.string().max(512).nullable().optional(),
+  audience: z.enum(['ALL_OPTED_IN', 'PATRONS', 'ACTIVE_DAYS', 'SPECIFIC_USERS']),
+  audienceParams: z
+    .object({
+      activeDays: z.coerce.number().min(1).max(365).optional(),
+      userIds: z.array(z.coerce.number()).optional(),
+    })
+    .optional(),
+});
+
+export const s_EstimateAdminEmailBroadcastRequestBody = z.object({
+  audience: z.enum(['ALL_OPTED_IN', 'PATRONS', 'ACTIVE_DAYS', 'SPECIFIC_USERS']),
+  audienceParams: z
+    .object({
+      activeDays: z.coerce.number().min(1).max(365).optional(),
+      userIds: z.array(z.coerce.number()).optional(),
+    })
+    .optional(),
+});
+
+export const s_UploadAdminEmailAssetRequestBody = z.object({ dataUrl: z.string() });
+
+export const s_UpdateAdminEmailBroadcastRequestBody = z.object({
+  campaignKey: z.string().min(1).max(80).optional(),
+  subject: z.string().min(1).max(200).optional(),
+  previewText: z.string().max(240).nullable().optional(),
+  bodyMarkdown: z.string().min(1).max(40000).optional(),
+  ctaLabel: z.string().max(80).nullable().optional(),
+  ctaUrl: z.string().max(512).nullable().optional(),
+  audience: z.enum(['ALL_OPTED_IN', 'PATRONS', 'ACTIVE_DAYS', 'SPECIFIC_USERS']).optional(),
+  audienceParams: z
+    .object({
+      activeDays: z.coerce.number().min(1).max(365).optional(),
+      userIds: z.array(z.coerce.number()).optional(),
+    })
+    .optional(),
+});
+
+export const s_TestAdminEmailBroadcastRequestBody = z.object({ toEmail: z.email().optional() });

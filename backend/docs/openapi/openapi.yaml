@@ -275,14 +275,30 @@ paths:
     $ref: "./paths/admin/v1_admin_reports_bulk.yaml"
   "/v1/admin/reports/{reportId}":
     $ref: "./paths/admin/v1_admin_reports_id.yaml"
+  "/v1/admin/audit":
+    $ref: "./paths/admin/v1_admin_audit.yaml"
+  "/v1/admin/api-usage":
+    $ref: "./paths/admin/v1_admin_api_usage.yaml"
+  "/v1/admin/dictionaries":
+    $ref: "./paths/admin/v1_admin_dictionaries.yaml"
+  "/v1/admin/feedback":
+    $ref: "./paths/admin/v1_admin_feedback.yaml"
+  "/v1/admin/feedback/{feedbackId}":
+    $ref: "./paths/admin/v1_admin_feedback_id.yaml"
   "/v1/admin/announcement":
     $ref: "./paths/admin/v1_admin_announcement.yaml"
   "/v1/admin/users-with-providers":
     $ref: "./paths/admin/v1_admin_users_with_providers.yaml"
   "/v1/admin/tiers":
     $ref: "./paths/admin/v1_admin_tiers.yaml"
+  "/v1/admin/users/{userId}":
+    $ref: "./paths/admin/v1_admin_users_id.yaml"
   "/v1/admin/users/{userId}/quota":
     $ref: "./paths/admin/v1_admin_users_id_quota.yaml"
+  "/v1/admin/users/{userId}/role":
+    $ref: "./paths/admin/v1_admin_users_id_role.yaml"
+  "/v1/admin/users/{userId}/sessions":
+    $ref: "./paths/admin/v1_admin_users_id_sessions.yaml"
   "/v1/admin/requests":
     $ref: "./paths/admin/v1_admin_requests.yaml"
   "/v1/admin/requests/{requestId}":
@@ -307,6 +323,28 @@ paths:
     $ref: "./paths/admin/v1_admin_email_suppressions.yaml"
   "/v1/admin/email-suppressions/lift":
     $ref: "./paths/admin/v1_admin_email_suppressions_lift.yaml"
+  "/v1/admin/notification-settings":
+    $ref: "./paths/admin/v1_admin_notification_settings.yaml"
+  "/v1/admin/notification-settings/{kind}":
+    $ref: "./paths/admin/v1_admin_notification_settings_kind.yaml"
+  "/v1/admin/notification-settings/{kind}/preview":
+    $ref: "./paths/admin/v1_admin_notification_settings_preview.yaml"
+  "/v1/admin/notifications/broadcasts":
+    $ref: "./paths/admin/v1_admin_notification_broadcasts.yaml"
+  "/v1/admin/email-broadcasts":
+    $ref: "./paths/admin/v1_admin_email_broadcasts.yaml"
+  "/v1/admin/email-broadcasts/estimate":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_estimate.yaml"
+  "/v1/admin/email-broadcasts/images":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_images.yaml"
+  "/v1/admin/email-broadcasts/{broadcastId}":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_id.yaml"
+  "/v1/admin/email-broadcasts/{broadcastId}/test":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_id_test.yaml"
+  "/v1/admin/email-broadcasts/{broadcastId}/send":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_id_send.yaml"
+  "/v1/admin/email-broadcasts/{broadcastId}/cancel":
+    $ref: "./paths/admin/v1_admin_email_broadcasts_id_cancel.yaml"
 
 components:
   securitySchemes:

@@ -1,0 +1,49 @@
+patch:
+  tags:
+    - Admin
+  x-internal: true
+  operationId: updateAdminFeedback
+  summary: Mark feedback handled or open again
+  description: |
+    Marking it handled keeps the first handled time; reopening clears it.
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - name: feedbackId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Feedback id
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - handled
+          properties:
+            handled:
+              type: boolean
+              description: True stamps it handled now; false reopens it
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/AdminFeedback.yaml"
+    "400":
+      $ref: "../../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

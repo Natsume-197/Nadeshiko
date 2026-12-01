@@ -1,0 +1,55 @@
+patch:
+  tags:
+    - Admin
+  x-internal: true
+  operationId: updateAdminUserRole
+  summary: Change an account's role
+  description: |
+    Takes effect on the account's next request. Refuses the caller's own
+    account so an admin cannot lock themselves out.
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Account id
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - role
+          properties:
+            role:
+              type: string
+              enum:
+                - ADMIN
+                - MOD
+                - USER
+                - PATREON
+              description: The new role
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            $ref: "../../components/schemas/AdminUserWithProviders.yaml"
+    "400":
+      $ref: "../../components/responses/BadRequest.yaml"
+    "401":
+      $ref: "../../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

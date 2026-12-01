@@ -1,16 +1,45 @@
 import type { AdminOverview } from '@brigadasos/nadeshiko-sdk';
 import {
   mdiAccountGroupOutline,
-  mdiBullhornOutline,
+  mdiBookOpenPageVariantOutline,
+  mdiCalendarSyncOutline,
+  mdiChartBar,
+  mdiCommentTextOutline,
   mdiEmailOutline,
   mdiHeartOutline,
+  mdiHistory,
   mdiOpenInNew,
   mdiShieldCrownOutline,
+  mdiSend,
   mdiThumbUpOutline,
 } from '@mdi/js';
 import { handleApiError } from '~/utils/apiError';
 
-export type AdminCategoryId = 'moderation' | 'community' | 'site';
+/** The same four sections as the admin side menu, in the same order. */
+/** Each admin page keeps one icon colour everywhere it appears (menu, home, KPIs), so it is recognised at a
+ * glance. The palette steps are re-pointed per theme (themePalette.js), so one class reads on light and dark. */
+const ADMIN_ICON_TONES: Record<string, string> = {
+  overview: 'text-brand',
+  reports: 'text-red-500',
+  feedback: 'text-violet-500',
+  requests: 'text-amber-500',
+  users: 'text-sky-500',
+  patreon: 'text-pink-500',
+  patrons: 'text-pink-500',
+  usage: 'text-emerald-500',
+  send: 'text-orange-500',
+  automatic: 'text-yellow-500',
+  emails: 'text-blue-500',
+  audit: 'text-indigo-500',
+  dictionaries: 'text-teal-500',
+  'status-page': 'text-lime-500',
+};
+
+export function adminIconTone(id: string): string {
+  return ADMIN_ICON_TONES[id] ?? 'text-ink-faint';
+}
+
+export type AdminCategoryId = 'inbox' | 'people' | 'communication' | 'system';
 
 export interface AdminDirectoryBadge {
   /** Formatted with the reader's locale; ignored when `key` is set. */
@@ -32,27 +61,34 @@ export interface AdminDirectoryItem {
 }
 
 export const ADMIN_CATEGORIES: readonly { id: AdminCategoryId; labelKey: string }[] = [
-  { id: 'moderation', labelKey: 'adminDashboard.categories.moderation' },
-  { id: 'community', labelKey: 'adminDashboard.categories.community' },
-  { id: 'site', labelKey: 'adminDashboard.categories.site' },
+  { id: 'inbox', labelKey: 'adminLayout.sections.inbox' },
+  { id: 'people', labelKey: 'adminLayout.sections.people' },
+  { id: 'communication', labelKey: 'adminLayout.sections.communication' },
+  { id: 'system', labelKey: 'adminLayout.sections.system' },
 ] as const;
 
 export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
-  // Moderation
   {
     id: 'reports',
-    category: 'moderation',
+    category: 'inbox',
     titleKey: 'accountSettings.tabs.reports',
     descriptionKey: 'adminDashboard.items.reportsDesc',
     icon: mdiShieldCrownOutline,
     to: '/admin/reports',
     badge: (o) => (o && o.reports.open > 0 ? { count: o.reports.open, tone: 'brand' } : null),
   },
-
-  // Community
+  {
+    id: 'feedback',
+    category: 'inbox',
+    titleKey: 'adminFeedback.title',
+    descriptionKey: 'adminDashboard.items.feedbackDesc',
+    icon: mdiCommentTextOutline,
+    to: '/admin/feedback',
+    badge: (o) => (o?.feedback?.open ? { count: o.feedback.open, tone: 'brand' } : null),
+  },
   {
     id: 'requests',
-    category: 'community',
+    category: 'inbox',
     titleKey: 'requests.admin.tab',
     descriptionKey: 'adminDashboard.items.requestsDesc',
     icon: mdiThumbUpOutline,
@@ -63,19 +99,8 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
         : null,
   },
   {
-    id: 'announcement',
-    category: 'community',
-    titleKey: 'accountSettings.tabs.announcement',
-    descriptionKey: 'adminDashboard.items.announcementDesc',
-    icon: mdiBullhornOutline,
-    to: '/admin/announcement',
-    badge: (o) => (o?.announcement.active ? { key: 'adminDashboard.status.bannerActive', tone: 'warning' } : null),
-  },
-
-  // Site & users
-  {
     id: 'users',
-    category: 'site',
+    category: 'people',
     titleKey: 'accountSettings.tabs.users',
     descriptionKey: 'adminDashboard.items.usersDesc',
     icon: mdiAccountGroupOutline,
@@ -84,7 +109,7 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
   },
   {
     id: 'patreon',
-    category: 'site',
+    category: 'people',
     titleKey: 'adminDashboard.items.patreonTitle',
     descriptionKey: 'adminDashboard.items.patreonDesc',
     icon: mdiHeartOutline,
@@ -92,9 +117,34 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
     badge: (o) => (o && o.users.activePatrons > 0 ? { count: o.users.activePatrons, tone: 'success' } : null),
   },
   {
+    id: 'usage',
+    category: 'people',
+    titleKey: 'adminUsage.title',
+    descriptionKey: 'adminDashboard.items.usageDesc',
+    icon: mdiChartBar,
+    to: '/admin/usage',
+  },
+  {
+    id: 'send',
+    category: 'communication',
+    titleKey: 'adminMessages.sendTitle',
+    descriptionKey: 'adminDashboard.items.sendDesc',
+    icon: mdiSend,
+    to: '/admin/send',
+    badge: (o) => (o?.announcement.active ? { key: 'adminDashboard.status.bannerActive', tone: 'warning' } : null),
+  },
+  {
+    id: 'automatic',
+    category: 'communication',
+    titleKey: 'adminMessages.automaticTitle',
+    descriptionKey: 'adminDashboard.items.automaticDesc',
+    icon: mdiCalendarSyncOutline,
+    to: '/admin/automatic',
+  },
+  {
     id: 'emails',
-    category: 'site',
-    titleKey: 'adminDashboard.items.emailsTitle',
+    category: 'communication',
+    titleKey: 'adminEmails.title',
     descriptionKey: 'adminDashboard.items.emailsDesc',
     icon: mdiEmailOutline,
     to: '/admin/emails',
@@ -104,8 +154,24 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
     },
   },
   {
+    id: 'audit',
+    category: 'system',
+    titleKey: 'adminAudit.title',
+    descriptionKey: 'adminDashboard.items.auditDesc',
+    icon: mdiHistory,
+    to: '/admin/audit',
+  },
+  {
+    id: 'dictionaries',
+    category: 'system',
+    titleKey: 'adminDictionaries.title',
+    descriptionKey: 'adminDashboard.items.dictionariesDesc',
+    icon: mdiBookOpenPageVariantOutline,
+    to: '/admin/dictionaries',
+  },
+  {
     id: 'status-page',
-    category: 'site',
+    category: 'system',
     titleKey: 'adminDashboard.items.statusTitle',
     descriptionKey: 'adminDashboard.items.statusDesc',
     icon: mdiOpenInNew,

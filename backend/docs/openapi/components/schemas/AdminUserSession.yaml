@@ -1,0 +1,33 @@
+type: object
+required:
+  - id
+  - createdAt
+  - updatedAt
+  - expiresAt
+  - userAgent
+  - country
+  - impersonated
+properties:
+  id:
+    type: string
+    description: Session id
+  createdAt:
+    type: string
+    format: date-time
+  updatedAt:
+    type: string
+    format: date-time
+    description: Last time the session was renewed
+  expiresAt:
+    type: string
+    format: date-time
+  userAgent:
+    type: string
+    nullable: true
+  country:
+    type: string
+    nullable: true
+    description: ISO country code seen when the session was created
+  impersonated:
+    type: boolean
+    description: Whether an admin opened this session by impersonation

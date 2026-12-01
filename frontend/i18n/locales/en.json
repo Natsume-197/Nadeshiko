@@ -522,7 +522,6 @@
       "developer": "Developer",
       "users": "Users",
       "reports": "Reports",
-      "announcement": "Announcement",
       "dictionaries": "Dictionaries",
       "vocabulary": "My vocabulary",
       "notifications": "Notifications",
@@ -539,15 +538,12 @@
       },
       "title": "Users",
       "searchPlaceholder": "Search by email...",
-      "count": "{count} users",
       "empty": "No users found.",
       "table": {
         "name": "Name",
-        "email": "Email",
         "role": "Role",
         "providers": "Providers",
         "registered": "Registered",
-        "lastUpdate": "Last Update",
         "status": "Status"
       },
       "providers": {
@@ -564,20 +560,10 @@
         "ban": "Ban",
         "unban": "Unban"
       },
-      "pagination": {
-        "showing": "Showing {start}-{end} of {total}",
-        "previous": "Previous",
-        "next": "Next"
-      },
-      "loadError": "Could not load the user list.",
-      "banSuccess": "{name} has been banned.",
-      "banError": "Could not ban {name}.",
-      "unbanSuccess": "{name} has been unbanned.",
-      "unbanError": "Could not unban {name}."
+      "loadError": "Could not load the user list."
     },
     "announcement": {
-      "title": "Announcement",
-      "description": "Set a site-wide announcement banner visible to all users.",
+      "title": "Site banner",
       "fields": {
         "message": "Message",
         "type": "Type",
@@ -588,7 +574,6 @@
         "message": "Write an announcement message..."
       },
       "markdownHint": "Supports **bold**, *italic*, `code` and [links](/media). Site paths like /media stay in the app.",
-      "activeDescription": "When active, the banner is shown to all visitors.",
       "types": {
         "INFO": "Info",
         "WARNING": "Warning",
@@ -601,7 +586,8 @@
       "updateError": "Failed to update announcement",
       "deactivated": "Announcement deactivated",
       "deactivateError": "Failed to deactivate announcement",
-      "fallbackMessage": "No announcement"
+      "fallbackMessage": "No announcement",
+      "inactive": "Inactive"
     },
     "activity": {
       "confirmClearHistory": "Are you sure you want to clear all activity history? This cannot be undone.",
@@ -1070,7 +1056,9 @@
       "requestsTitle": "Your requests",
       "requestsDescription": "News on the titles you voted for: work started, title released.",
       "wordsTitle": "Word alerts",
-      "wordsDescription": "New words and weekly digests."
+      "wordsDescription": "New words and weekly digests.",
+      "reportsTitle": "Resolved reports",
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
     },
     "dictionaries": {
       "title": "Custom Dictionaries",
@@ -1422,14 +1410,11 @@
       "status": "Status"
     },
     "admin": {
-      "title": "Report Management",
       "count": "Count",
-      "actions": "Actions",
       "filters": {
         "all": "All",
-        "user": "User Reports",
-        "auto": "Auto Checks",
-        "orphaned": "Orphaned"
+        "orphaned": "Orphaned",
+        "allSources": "All sources"
       },
       "selectedGroups": "{count} group(s) selected",
       "dismiss": "Dismiss",
@@ -1440,7 +1425,6 @@
       "deletingAll": "Deleting all...",
       "deleteAllMatching": "Delete All Matching",
       "save": "Save",
-      "addNote": "Click to add note...",
       "updateSuccess": "Report updated",
       "updateError": "Failed to update report",
       "batchUpdated": "{count} report(s) updated",
@@ -1475,7 +1459,11 @@
         "deleteAllButton": "Delete All",
         "deleteGroupTitle": "Delete this report group?",
         "deleteGroupDescription": "This will permanently delete this report and all duplicates with the same target and reason."
-      }
+      },
+      "setStatus": "Set status",
+      "moreActions": "More actions",
+      "selectAll": "Select all",
+      "notePlaceholder": "Add note"
     }
   },
   "modalauth": {
@@ -2039,38 +2027,103 @@
       "news": "We email you when a title you voted for is being worked on and when it is released. You can turn this off in your settings."
     },
     "admin": {
-      "tab": "Requests"
+      "tab": "Requests",
+      "title": "Content requests",
+      "publicBoard": "Public board",
+      "searchPlaceholder": "Search title…",
+      "noRequests": "No requests",
+      "dropHere": "Drop here",
+      "kindUpdate": "Update",
+      "duplicateShort": "Dup: {title}",
+      "duplicateOf": "Possible duplicate of “{title}”",
+      "notDuplicate": "Not a duplicate",
+      "mergeIntoIt": "Merge into it",
+      "copyId": "Copy ID",
+      "copied": "Copied",
+      "fields": {
+        "score": "Score",
+        "requested": "Requested",
+        "source": "Source",
+        "title": "Title",
+        "cover": "Cover image URL",
+        "media": "Linked media",
+        "mediaOptional": "Link media (optional)",
+        "declineReason": "Decline reason (public)"
+      },
+      "sections": {
+        "details": "Details",
+        "merge": "Merge into another request"
+      },
+      "mergePlaceholder": "Pick a request or paste its ID",
+      "merge": "Merge",
+      "save": "Save",
+      "move": {
+        "title": "Move to {status}",
+        "voters": "{count} voter | {count} voters",
+        "quiet": "Move without email",
+        "email": "Move and email",
+        "decline": "Decline request"
+      },
+      "mergeConfirm": {
+        "title": "Merge requests?",
+        "body": "Merge “{source}” into “{target}”? Its votes and boosts move over and this request is declined.",
+        "confirm": "Merge requests"
+      },
+      "declinePresets": {
+        "noSubtitles": "No Japanese subtitles exist.",
+        "alreadyOn": "Already on Nadeshiko.",
+        "unsupported": "Unsupported source or format."
+      },
+      "toast": {
+        "saved": "Request saved.",
+        "merged": "Requests merged.",
+        "duplicateDismissed": "Duplicate flag dismissed.",
+        "moved": "Moved to {status}.",
+        "movedQuiet": "Moved to {status}, no email sent."
+      },
+      "picker": {
+        "search": "Search Nadeshiko media…",
+        "searching": "Searching…",
+        "pasteId": "Paste ID instead",
+        "rawId": "Media public ID",
+        "clear": "Clear linked media"
+      }
     }
   },
   "adminDashboard": {
     "title": "Admin Dashboard",
-    "subtitle": "Moderation, community, accounts and system health in one place.",
-    "loading": "Loading live counts…",
     "nav": {
-      "home": "Dashboard",
       "openDashboard": "Admin Dashboard",
       "refresh": "Refresh counts"
     },
     "status": {
       "bannerActive": "Banner live"
     },
-    "categories": {
-      "moderation": "Moderation & Quality",
-      "community": "Community",
-      "site": "Site & Users"
-    },
     "items": {
       "reportsDesc": "Review, filter and bulk-resolve open reports.",
       "requestsDesc": "Manage content requests, patron boosts and release notifications.",
-      "announcementDesc": "Display a site-wide info, warning or maintenance banner.",
       "usersDesc": "Manage accounts, roles, bans and monthly API quota overrides.",
       "patreonTitle": "Patreon & Tiers",
       "patreonDesc": "Inspect linked Patreon memberships, tier limits and sync status.",
       "statusTitle": "Public Status Page",
       "statusDesc": "Open status.nadeshiko.co in a new tab.",
-      "emailsTitle": "Emails",
-      "emailsDesc": "Every email sent, its delivery and blocked addresses."
-    }
+      "emailsDesc": "Every email sent, its delivery and blocked addresses.",
+      "feedbackDesc": "Messages sent from the feedback button",
+      "usageDesc": "Who is using the API this month",
+      "dictionariesDesc": "Storage and failed imports",
+      "auditDesc": "What admins changed",
+      "sendDesc": "Banner, notification or mass email",
+      "automaticDesc": "What the site sends on its own"
+    },
+    "kpi": {
+      "open": "open",
+      "boosted": "{n} boosted",
+      "accounts": "accounts",
+      "activePatrons": "active patrons",
+      "issues24h": "issues · 24 h"
+    },
+    "attention": "Needs attention",
+    "allClear": "All clear"
   },
   "adminPatreon": {
     "title": "Patreon & Tiers",
@@ -2089,11 +2142,6 @@
     "syncAllError": "Could not run Patreon sync.",
     "quotaPerMonth": "{limit}/mo · {source}",
     "linkedDate": "Linked {date}",
-    "filters": {
-      "all": "All ({count})",
-      "active": "Active ({count})",
-      "issues": "Issues ({count})"
-    },
     "status": {
       "activePatron": "Active",
       "declinedPatron": "Declined",
@@ -2120,7 +2168,6 @@
     },
     "tiers": {
       "title": "Tier mapping",
-      "subtitle": "Read-only view of configured Patreon tier IDs, monthly API quotas and request boosts.",
       "tier": "Tier",
       "quota": "API / mo",
       "patreon": "Patreon",
@@ -2130,7 +2177,6 @@
     },
     "manualGrants": {
       "title": "Manual tiers & overrides",
-      "subtitle": "Accounts with a non-free tier or custom API quota override outside Patreon.",
       "manageInUsers": "Edit in Users",
       "assignment": "Assignment",
       "override": "Quota override",
@@ -2156,9 +2202,6 @@
       "noAccount": "No account",
       "subtotal": "Subtotal ({count})"
     },
-    "linkedSection": {
-      "subtitle": "Users who connected Patreon via OAuth and receive automatic perks."
-    },
     "pledgePerMonth": "{amount}/mo",
     "kpi": {
       "monthlyLabel": "Monthly revenue",
@@ -2171,12 +2214,27 @@
       "issuesSub": "of {count} linked in Nadeshiko"
     },
     "tabs": {
-      "campaign": "Patreon campaign ({count})",
-      "linked": "Linked accounts ({count})"
+      "members": "Patreon campaign",
+      "accounts": "Linked accounts",
+      "tiers": "Tiers"
+    },
+    "segments": {
+      "all": "All",
+      "active": "Active",
+      "issues": "Issues",
+      "unlinked": "Not linked",
+      "paid": "Ever paid"
+    },
+    "quotaSource": {
+      "override": "override",
+      "tier": "tier",
+      "patreon": "Patreon",
+      "legacy_column": "legacy",
+      "default": "default"
     }
   },
   "adminEmails": {
-    "title": "Emails",
+    "title": "Email log",
     "tabs": {
       "sent": "Sent",
       "suppressed": "Suppressed"
@@ -2219,7 +2277,6 @@
       "campaign": "Campaign",
       "user": "User",
       "messageId": "SES ID",
-      "error": "Error",
       "events": "SES events",
       "noEvents": "No events",
       "backfill": "Rebuilt",
@@ -2239,6 +2296,83 @@
         "repeated_soft_bounce": "Repeated soft bounce",
         "manual": "Manual"
       }
+    },
+    "templates": {
+      "bodyMarkdown": "Body (Markdown)",
+      "sendTest": "Send test",
+      "refreshPreview": "Refresh preview",
+      "resetDefault": "Reset to default",
+      "testSentToast": "Test email sent to {email}.",
+      "preview": "Email preview",
+      "testTo": "Test recipient",
+      "insertVariable": "Insert variable"
+    },
+    "broadcasts": {
+      "testAddress": "Test address",
+      "new": "New mass email",
+      "editTitle": "Edit draft",
+      "empty": "No mass emails yet.",
+      "actions": "Actions",
+      "send": "Send",
+      "cancel": "Cancel",
+      "viewLog": "View log",
+      "respectsOptOut": "respects opt-out & suppressions",
+      "previewText": "Preview text (optional)",
+      "ctaLabel": "Button label (optional)",
+      "ctaUrl": "Button URL (optional)",
+      "saveDraft": "Save draft",
+      "savedToast": "Draft saved.",
+      "deletedToast": "Draft deleted.",
+      "launchedToast": "Mass email queued.",
+      "cancelledToast": "Mass email cancelled.",
+      "confirmTitle": "Send mass email",
+      "confirmBody": "Send \"{subject}\" to {audience}?",
+      "audiences": {
+        "ALL_OPTED_IN": "All opted-in",
+        "PATRONS": "Patrons",
+        "ACTIVE_DAYS": "Active users",
+        "SPECIFIC_USERS": "Specific users"
+      },
+      "status": {
+        "DRAFT": "Draft",
+        "SENDING": "Sending",
+        "SENT": "Sent",
+        "FAILED": "Failed",
+        "CANCELLED": "Cancelled"
+      },
+      "filterAll": "All",
+      "recipients": "Recipients",
+      "recipientsCount": "{count} recipient | {count} recipients",
+      "activeDays": "Active in the last (days)",
+      "activeDaysShort": "Last {days} days",
+      "userIds": "User IDs",
+      "usersCount": "{count} user | {count} users",
+      "sectionContent": "Content",
+      "sectionButton": "Button",
+      "sectionAdvanced": "Advanced",
+      "sendBroadcast": "Send",
+      "preview": "Email preview",
+      "previewSubjectFallback": "Preview",
+      "previewBodyFallback": "Write your email body…",
+      "deleteDraft": "Delete draft",
+      "deleteTitle": "Delete draft?",
+      "deleteBody": "\"{subject}\" will be deleted.",
+      "confirmBodyCount": "Send \"{subject}\" to {count} recipient? | Send \"{subject}\" to {count} recipients?",
+      "imageTypeError": "Only PNG, JPEG, WebP or GIF images.",
+      "imageSizeError": "Image must be 2 MB or smaller.",
+      "toolbar": {
+        "title": "Title",
+        "heading": "Heading",
+        "bold": "Bold",
+        "list": "Bullet list",
+        "quote": "Note",
+        "link": "Link",
+        "image": "Image",
+        "uploading": "Uploading…",
+        "pasteHint": "Or paste with Ctrl+V",
+        "boldPlaceholder": "bold text",
+        "linkPlaceholder": "link text"
+      }
     }
   },
   "notifications": {
@@ -2250,7 +2384,8 @@
       "loading": "Loading…",
       "markAllRead": "Mark all as read",
       "settings": "Notification settings",
-      "loadMore": "Show older"
+      "loadMore": "Show older",
+      "openLink": "Open"
     },
     "kinds": {
       "wordAvailable": "{word} is on Nadeshiko",
@@ -2258,7 +2393,12 @@
       "wordDigest": "{count} new sentences for {word}",
       "wordDigestMany": "New sentences for {count} of your words",
       "requestInProgress": "Work started on {title}",
-      "requestReleased": "{title} is on Nadeshiko"
+      "requestReleased": "{title} is on Nadeshiko",
+      "officialFallback": "Announcement from Nadeshiko",
+      "reportResolved": "Your report was fixed",
+      "reportResolvedMany": "{count} of your reports were fixed",
+      "requestDeclined": "{title} was declined",
+      "requestMerged": "{title} was merged into {target}"
     },
     "alerts": {
       "title": "Word alerts",
@@ -2340,6 +2480,237 @@
     "shown": "Spoilers shown",
     "show": "Show",
     "hide": "Hide"
+  },
+  "adminNotifications": {
+    "send": {
+      "audience": "Send to",
+      "audienceAll": "All active users",
+      "audiencePatrons": "Patrons only",
+      "audienceUser": "Single user",
+      "title": "Title",
+      "message": "Message",
+      "linkUrl": "Link path",
+      "linkLabel": "Link text",
+      "submit": "Send notification",
+      "sending": "Sending…",
+      "preview": "Bell preview",
+      "missingFields": "Title and message are required.",
+      "missingUser": "Choose a user.",
+      "invalidLink": "Link path must start with /.",
+      "sentToast": "Notification queued.",
+      "confirmTitle": "Send notification?",
+      "confirmBody": "Send \"{title}\" to {audience}?",
+      "confirmAction": "Send now",
+      "placeholders": {
+        "title": "Nadeshiko 3.0 is here!",
+        "message": "Short text shown in the bell"
+      },
+      "pinned": "Pin to the top of the bell",
+      "findUser": "Search by name or email",
+      "addLink": "Add link"
+    },
+    "history": {
+      "title": "Recent broadcasts",
+      "empty": "No official notifications sent yet.",
+      "date": "Date",
+      "titleCol": "Title",
+      "audience": "Audience",
+      "sent": "Sent",
+      "status": "Status",
+      "userFallback": "User #{id}",
+      "statuses": {
+        "queued": "Queued",
+        "sending": "Sending",
+        "sent": "Sent",
+        "failed": "Failed"
+      }
+    },
+    "registry": {
+      "trigger": "Trigger",
+      "params": "Parameters",
+      "edit": "Edit",
+      "save": "Save",
+      "reset": "Reset",
+      "saved": "Settings saved.",
+      "triggers": {
+        "realtime": "Realtime",
+        "cron": "Scheduled",
+        "admin": "Manual"
+      },
+      "sent7d": "{count} sent · 7d",
+      "failed7d": "{count} failed",
+      "locked": "Always on",
+      "customCopy": "Custom copy",
+      "empty": "No notification types"
+    },
+    "areas": {
+      "official": "Official",
+      "words": "Word alerts",
+      "community": "Community",
+      "lifecycle": "Lifecycle",
+      "transactional": "Transactional"
+    }
+  },
+  "adminLayout": {
+    "sections": {
+      "home": "Home",
+      "inbox": "Inbox",
+      "people": "People",
+      "communication": "Messages",
+      "system": "System"
+    },
+    "jumpTo": "Jump to…",
+    "site": "Site",
+    "status": "Status",
+    "noMatches": "No matches",
+    "menu": "Menu",
+    "close": "Close",
+    "toggleSidebar": "Toggle sidebar",
+    "reload": "Reload"
+  },
+  "adminUsers": {
+    "lastSeen": "Last seen",
+    "emailVerified": "Email verified",
+    "yes": "Yes",
+    "no": "No",
+    "trackers": "Trackers",
+    "activity": "Activity",
+    "counts": {
+      "reports": "Reports",
+      "requests": "Requests",
+      "feedback": "Feedback",
+      "collections": "Collections",
+      "apiKeys": "API keys"
+    },
+    "quota": "API quota",
+    "tier": "Tier",
+    "override": "Override",
+    "save": "Save",
+    "sessions": "Sessions",
+    "signOutAll": "Sign out everywhere",
+    "banReason": "Reason",
+    "banDays": {
+      "0": "Permanent",
+      "1": "1 day",
+      "7": "7 days",
+      "30": "30 days"
+    },
+    "delete": "Delete account",
+    "confirmDelete": "Delete {name}?",
+    "confirmDeleteBody": "This cannot be undone.",
+    "confirmSignOut": "Sign out {name} everywhere?",
+    "actionError": "Could not save the change.",
+    "loadError": "Could not load the user.",
+    "filters": {
+      "allRoles": "All roles",
+      "allStatuses": "All statuses",
+      "everyone": "Everyone",
+      "patrons": "Patrons",
+      "overrides": "Quota override"
+    },
+    "sort": {
+      "newest": "Newest",
+      "oldest": "Oldest",
+      "lastSeen": "Last seen",
+      "name": "Name"
+    }
+  },
+  "adminFeedback": {
+    "title": "Feedback",
+    "status": {
+      "open": "Open",
+      "handled": "Handled",
+      "all": "All"
+    },
+    "search": "Search messages...",
+    "empty": "No feedback.",
+    "anonymous": "Anonymous",
+    "replay": "Replay",
+    "reply": "Reply",
+    "replySubject": "Your feedback on Nadeshiko",
+    "markHandled": "Mark handled",
+    "reopen": "Reopen",
+    "loadError": "Could not load feedback.",
+    "updateError": "Could not update the feedback."
+  },
+  "adminUsage": {
+    "title": "API usage",
+    "requests": "Requests",
+    "accounts": "Accounts",
+    "nearLimit": "Over 80%",
+    "thisPage": "this page",
+    "empty": "No API usage in this period.",
+    "loadError": "Could not load API usage."
+  },
+  "adminDictionaries": {
+    "title": "Dictionaries",
+    "files": "Files",
+    "processing": "{n} indexing",
+    "failed": "Failed",
+    "indexed": "Indexed",
+    "links": "{n} links",
+    "off": "Off",
+    "pendingUploads": "{n} uploading",
+    "problems": "Failed or stalled imports",
+    "noProblems": "No problems.",
+    "topAccounts": "Most space used",
+    "status": {
+      "failed": "Failed",
+      "processing": "Stalled"
+    },
+    "loadError": "Could not load dictionaries."
+  },
+  "adminAudit": {
+    "title": "Admin history",
+    "allActions": "All actions",
+    "empty": "Nothing recorded yet.",
+    "loadError": "Could not load the history.",
+    "groups": {
+      "user": "Accounts",
+      "feedback": "Feedback"
+    },
+    "actions": {
+      "user_role": "Role changed",
+      "user_quota": "Quota changed",
+      "user_ban": "Banned",
+      "user_unban": "Unbanned",
+      "user_impersonate": "Impersonated",
+      "user_sessions_revoked": "Signed out",
+      "user_deleted": "Deleted",
+      "patreon_unlinked": "Patreon unlinked",
+      "feedback_handled": "Feedback handled",
+      "feedback_reopened": "Feedback reopened"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "Send message",
+    "automaticTitle": "Automatic messages",
+    "bannerOn": "Banner on",
+    "manualSettings": "Hand-sent message settings",
+    "tabs": {
+      "banner": "Site banner",
+      "notification": "Notification",
+      "email": "Mass email"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "Email"
+    },
+    "kinds": {
+      "site-announcement": "Official notice",
+      "admin-message": "Direct message",
+      "word-available": "Word first appears",
+      "word-digest": "Weekly word digest",
+      "request-update": "Request updates",
+      "report-resolved": "Report resolved",
+      "broadcast": "Mass email",
+      "welcome": "Welcome",
+      "feedback-ask": "Day-7 check-in",
+      "dormant-30": "Come-back email (30 days)",
+      "feedback": "Feedback received (to the team)",
+      "magic-link": "Sign-in link and code",
+      "verify-new-email": "Confirm new email"
+    }
   },
   "vocabulary": {
     "startTrial": "Start 7-day free trial",

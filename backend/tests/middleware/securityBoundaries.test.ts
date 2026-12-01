@@ -96,6 +96,15 @@ describe('admin route protection', () => {
     { method: 'post' as const, path: '/v1/admin/email-suppressions/lift' },
     { method: 'get' as const, path: '/v1/admin/reports' },
     { method: 'get' as const, path: '/v1/admin/users-with-providers' },
+    { method: 'get' as const, path: '/v1/admin/users/1' },
+    { method: 'get' as const, path: '/v1/admin/feedback' },
+    { method: 'get' as const, path: '/v1/admin/audit' },
+    { method: 'get' as const, path: '/v1/admin/api-usage' },
+    { method: 'get' as const, path: '/v1/admin/dictionaries' },
+    { method: 'patch' as const, path: '/v1/admin/feedback/1' },
+    { method: 'delete' as const, path: '/v1/admin/users/1' },
+    { method: 'patch' as const, path: '/v1/admin/users/1/role' },
+    { method: 'delete' as const, path: '/v1/admin/users/1/sessions' },
   ];
 
   for (const route of adminRoutes) {

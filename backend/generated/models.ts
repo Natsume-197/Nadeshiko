@@ -19,6 +19,29 @@ export type t_AddSegmentToCollectionRequest = {
   segmentPublicId: string;
 };
 
+export type t_AdminApiUsageRow = {
+  email: string;
+  monthlyQuotaLimit: number;
+  name: string;
+  quotaOverride: number | null;
+  quotaSource: 'override' | 'tier' | 'patreon' | 'legacy_column' | 'default';
+  requestCount: number;
+  role: string;
+  userId: number;
+};
+
+export type t_AdminAuditEntry = {
+  action: string;
+  actorId: number | null;
+  actorName: string | null;
+  createdAt: string;
+  details: Record<string, unknown>;
+  id: number;
+  targetExists: boolean;
+  targetLabel: string | null;
+  targetUserId: number | null;
+};
+
 export type t_AdminContentRequest = t_ContentRequest & {
   externalId: string | null;
   externalSource: 'ANILIST' | 'MAL' | 'IMDB' | 'TVDB' | 'TMDB' | 'YOUTUBE' | 'ASIN' | null;
@@ -31,6 +54,64 @@ export type t_AdminContentRequest = t_ContentRequest & {
     id: number;
     username: string;
   } | null;
+};
+
+export type t_AdminDictionariesOverview = {
+  accounts: number;
+  artifacts: {
+    failed: number;
+    indexedBytes: number;
+    processing: number;
+    ready: number;
+    zipBytes: number;
+  };
+  enabled: boolean;
+  links: number;
+  pendingUploads: number;
+  problems: {
+    accounts: {
+      email: string;
+      userId: number;
+    }[];
+    createdAt: string;
+    errorMessage: string | null;
+    id: number;
+    importStartedAt: string | null;
+    revision: string;
+    status: 'processing' | 'failed';
+    title: string;
+    zipBytes: number;
+  }[];
+  topAccounts: {
+    dictionaries: number;
+    email: string;
+    indexedBytes: number;
+    name: string;
+    userId: number;
+  }[];
+};
+
+export type t_AdminEmailBroadcast = {
+  audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+  audienceParams: {
+    activeDays?: number;
+    userIds?: number[];
+  };
+  bodyMarkdown: string;
+  campaignKey: string;
+  createdAt: string;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  error?: string | null;
+  failedCount: number;
+  id: string;
+  previewText?: string | null;
+  recipientCount: number;
+  sentAt?: string | null;
+  sentCount: number;
+  status: 'DRAFT' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
+  subject: string;
+  updatedAt: string;
 };
 
 export type t_AdminEmailEvent = {
@@ -65,6 +146,22 @@ export type t_AdminEmailSuppression = {
   suppressedAt: string;
 };
 
+export type t_AdminFeedback = {
+  appVersion: string | null;
+  body: string;
+  country: string | null;
+  createdAt: string;
+  email: string | null;
+  handledAt: string | null;
+  id: number;
+  locale: string | null;
+  pagePath: string | null;
+  replayUrl: string | null;
+  userAgent: string | null;
+  userId: number | null;
+  username: string | null;
+};
+
 export type t_AdminOverview = {
   announcement: {
     active: boolean;
@@ -72,6 +169,9 @@ export type t_AdminOverview = {
   emails: {
     bounced: number;
     failed: number;
+  };
+  feedback: {
+    open: number;
   };
   reports: {
     open: number;
@@ -196,15 +296,54 @@ export type t_AdminReportListResponse = {
   pagination: t_CursorPagination;
 };
 
+export type t_AdminUserDetail = {
+  counts: {
+    apiKeys: number;
+    collections: number;
+    feedback: number;
+    reports: number;
+    requests: number;
+  };
+  lastSeenCountry: string | null;
+  patreon: {
+    entitledAmountCents: number;
+    entitledTierIds: string[];
+    membershipCheckedAt: string;
+    patronStatus: string | null;
+  } | null;
+  quota: t_AccountQuotaState;
+  sessions: t_AdminUserSession[];
+  signupCountry: string | null;
+  trackers: {
+    provider: string;
+    username: string | null;
+  }[];
+  user: t_AdminUserWithProviders;
+};
+
+export type t_AdminUserSession = {
+  country: string | null;
+  createdAt: string;
+  expiresAt: string;
+  id: string;
+  impersonated: boolean;
+  updatedAt: string;
+  userAgent: string | null;
+};
+
 export type t_AdminUserWithProviders = {
+  banExpires: string | null;
   banReason: string | null;
   banned: boolean;
   createdAt: string;
   email: string;
   emailVerified: boolean;
   id: number;
+  isPatron: boolean;
+  lastSeenAt: string | null;
   name: string;
   providers: string[];
+  quotaOverride: number | null;
   role: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
   updatedAt: string;
 };
@@ -835,9 +974,11 @@ export type t_ModerateEpisodeSegmentsRequest = {
 
 export type t_Notification = {
   createdAt: string;
+  groupCount: number;
   id: string;
-  kind: 'word-available' | 'word-digest' | 'request-update';
+  kind: 'word-available' | 'word-digest' | 'request-update' | 'report-resolved' | 'site-announcement' | 'admin-message';
   payload: Record<string, unknown>;
+  pinned: boolean;
   read: boolean;
 };
 
@@ -1462,6 +1603,7 @@ export type t_UserPreferences = {
     enabled?: boolean;
   };
   siteNotifications?: {
+    reports?: boolean;
     requests?: boolean;
     words?: boolean;
   };
@@ -1531,6 +1673,10 @@ export type t_BoostContentRequestParamSchema = {
   requestId: string;
 };
 
+export type t_CancelAdminEmailBroadcastParamSchema = {
+  broadcastId: string;
+};
+
 export type t_CheckWordWatchQuerySchema = {
   matchMode?: 'WORD' | 'EXACT' | 'CONTAINS';
   query: string;
@@ -1549,6 +1695,20 @@ export type t_CompleteTrackerLinkRequestBody = {
 
 export type t_CompleteUserDictionaryUploadParamSchema = {
   id: string;
+};
+
+export type t_CreateAdminEmailBroadcastRequestBody = {
+  audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+  audienceParams?: {
+    activeDays?: number;
+    userIds?: number[];
+  };
+  bodyMarkdown: string;
+  campaignKey: string;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  previewText?: string | null;
+  subject: string;
 };
 
 export type t_CreateContentRequestRequestBody = {
@@ -1576,8 +1736,16 @@ export type t_CreateUserApiKeyRequestBody = {
   scopes: t_ApiKeyScope[];
 };
 
+export type t_DeleteAdminEmailBroadcastParamSchema = {
+  broadcastId: string;
+};
+
 export type t_DeleteAdminReportParamSchema = {
   reportId: number;
+};
+
+export type t_DeleteAdminUserParamSchema = {
+  userId: number;
 };
 
 export type t_DeleteCollectionParamSchema = {
@@ -1613,8 +1781,22 @@ export type t_DeleteWordWatchParamSchema = {
   watchId: string;
 };
 
+export type t_EstimateAdminEmailBroadcastRequestBody = {
+  audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+  audienceParams?: {
+    activeDays?: number;
+    userIds?: number[];
+  };
+};
+
 export type t_ForgetFamiliarMediaParamSchema = {
   mediaPublicId: string;
+};
+
+export type t_GetAdminApiUsageQuerySchema = {
+  limit?: number;
+  offset?: number;
+  period?: number;
 };
 
 export type t_GetAdminEmailParamSchema = {
@@ -1625,6 +1807,10 @@ export type t_GetAdminPatreonOverviewQuerySchema = {
   refreshCampaign?: boolean;
 };
 
+export type t_GetAdminUserParamSchema = {
+  userId: number;
+};
+
 export type t_GetAdminUserQuotaParamSchema = {
   userId: number;
 };
@@ -1632,7 +1818,12 @@ export type t_GetAdminUserQuotaParamSchema = {
 export type t_GetAdminUsersWithProvidersQuerySchema = {
   limit?: number;
   offset?: number;
+  order?: 'asc' | 'desc';
+  role?: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
   search?: string;
+  segment?: 'patrons' | 'overrides';
+  sort?: 'createdAt' | 'lastSeenAt' | 'name';
+  status?: 'active' | 'banned';
 };
 
 export type t_GetCollectionParamSchema = {
@@ -1715,6 +1906,13 @@ export type t_LiftAdminEmailSuppressionRequestBody = {
   address: string;
 };
 
+export type t_ListAdminAuditLogQuerySchema = {
+  action?: string;
+  limit?: number;
+  offset?: number;
+  targetUserId?: number;
+};
+
 export type t_ListAdminContentRequestsQuerySchema = {
   category?: 'ANIME' | 'JDRAMA' | 'YOUTUBE' | 'AUDIOBOOK';
   flagged?: boolean;
@@ -1731,12 +1929,24 @@ export type t_ListAdminEmailSuppressionsQuerySchema = {
 };
 
 export type t_ListAdminEmailsQuerySchema = {
+  campaign?: string;
   days?: number;
   kind?: string;
   limit?: number;
   offset?: number;
   search?: string;
   status?: 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
+};
+
+export type t_ListAdminFeedbackQuerySchema = {
+  limit?: number;
+  offset?: number;
+  search?: string;
+  status?: 'open' | 'handled' | 'all';
+};
+
+export type t_ListAdminNotificationBroadcastsQuerySchema = {
+  limit?: number;
 };
 
 export type t_ListAdminReportsQuerySchema = {
@@ -1835,6 +2045,19 @@ export type t_ModerateEpisodeSegmentsParamSchema = {
   mediaPublicId: string;
 };
 
+export type t_PreviewAdminEmailTemplateParamSchema = {
+  kind: string;
+};
+
+export type t_PreviewAdminEmailTemplateRequestBody = {
+  bodyOverride?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  previewText?: string | null;
+  sendTestTo?: string | null;
+  subjectOverride?: string | null;
+};
+
 export type t_PreviewContentRequestRequestBody = {
   sourceUrl: string;
   title?: string;
@@ -1870,8 +2093,26 @@ export type t_RestoreSegmentRevisionParamSchema = {
   segmentPublicId: string;
 };
 
+export type t_RevokeAdminUserSessionsParamSchema = {
+  userId: number;
+};
+
 export type t_SearchCollectionSegmentsParamSchema = {
   collectionPublicId: string;
+};
+
+export type t_SendAdminEmailBroadcastParamSchema = {
+  broadcastId: string;
+};
+
+export type t_SendAdminNotificationBroadcastRequestBody = {
+  audience: 'ALL' | 'PATRONS' | 'USER';
+  kind: 'site-announcement' | 'admin-message';
+  linkLabel?: string | null;
+  linkUrl?: string | null;
+  message: string;
+  targetUserId?: number | null;
+  title: string;
 };
 
 export type t_SetWordWatchRequestBody = {
@@ -1882,6 +2123,14 @@ export type t_SetWordWatchRequestBody = {
 
 export type t_StartTrackerLinkRequestBody = {
   provider: 'ANILIST' | 'MAL';
+};
+
+export type t_TestAdminEmailBroadcastParamSchema = {
+  broadcastId: string;
+};
+
+export type t_TestAdminEmailBroadcastRequestBody = {
+  toEmail?: string;
 };
 
 export type t_UnlinkAdminPatreonConnectionParamSchema = {
@@ -1913,12 +2162,60 @@ export type t_UpdateAdminContentRequestRequestBody = {
   title?: string;
 };
 
+export type t_UpdateAdminEmailBroadcastParamSchema = {
+  broadcastId: string;
+};
+
+export type t_UpdateAdminEmailBroadcastRequestBody = {
+  audience?: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+  audienceParams?: {
+    activeDays?: number;
+    userIds?: number[];
+  };
+  bodyMarkdown?: string;
+  campaignKey?: string;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  previewText?: string | null;
+  subject?: string;
+};
+
+export type t_UpdateAdminFeedbackParamSchema = {
+  feedbackId: number;
+};
+
+export type t_UpdateAdminFeedbackRequestBody = {
+  handled: boolean;
+};
+
+export type t_UpdateAdminNotificationSettingParamSchema = {
+  kind: string;
+};
+
+export type t_UpdateAdminNotificationSettingRequestBody = {
+  bodyOverride?: string | null;
+  emailEnabled?: boolean;
+  params?: Record<string, unknown>;
+  resetParams?: boolean;
+  resetTemplate?: boolean;
+  siteEnabled?: boolean;
+  subjectOverride?: string | null;
+};
+
 export type t_UpdateAdminReportParamSchema = {
   reportId: number;
 };
 
 export type t_UpdateAdminUserQuotaParamSchema = {
   userId: number;
+};
+
+export type t_UpdateAdminUserRoleParamSchema = {
+  userId: number;
+};
+
+export type t_UpdateAdminUserRoleRequestBody = {
+  role: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
 };
 
 export type t_UpdateCollectionParamSchema = {
@@ -1973,6 +2270,10 @@ export type t_UpdateWordWatchParamSchema = {
 export type t_UpdateWordWatchRequestBody = {
   mode?: 'FIRST' | 'NEW_SENTENCES';
   paused?: boolean;
+};
+
+export type t_UploadAdminEmailAssetRequestBody = {
+  dataUrl: string;
 };
 
 export type t_VoteContentRequestParamSchema = {

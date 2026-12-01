@@ -522,7 +522,6 @@
       "developer": "Desenvolvedor",
       "users": "Usuários",
       "reports": "Problemas relatados",
-      "announcement": "Aviso",
       "dictionaries": "Dicionários",
       "notifications": "Notificações",
       "general": "Geral",
@@ -539,15 +538,12 @@
       },
       "title": "Usuários",
       "searchPlaceholder": "Buscar por e-mail…",
-      "count": "Usuários: {count}",
       "empty": "Nenhum usuário encontrado.",
       "table": {
         "name": "Nome",
-        "email": "E-mail",
         "role": "Função",
         "providers": "Métodos de acesso",
         "registered": "Cadastro",
-        "lastUpdate": "Última atualização",
         "status": "Status"
       },
       "providers": {
@@ -564,20 +560,10 @@
         "ban": "Banir",
         "unban": "Remover banimento"
       },
-      "pagination": {
-        "showing": "Exibindo {start}–{end} de {total}",
-        "previous": "Anterior",
-        "next": "Próxima"
-      },
-      "loadError": "Não foi possível carregar a lista de usuários.",
-      "banSuccess": "A conta de {name} foi banida.",
-      "banError": "Não foi possível banir a conta de {name}.",
-      "unbanSuccess": "O banimento da conta de {name} foi removido.",
-      "unbanError": "Não foi possível remover o banimento da conta de {name}."
+      "loadError": "Não foi possível carregar a lista de usuários."
     },
     "announcement": {
-      "title": "Aviso",
-      "description": "Publique um aviso no site para todos os usuários.",
+      "title": "Banner do site",
       "fields": {
         "message": "Mensagem",
         "type": "Tipo",
@@ -588,7 +574,6 @@
         "message": "Escreva o aviso…"
       },
       "markdownHint": "Aceita **negrito**, *itálico*, `código` e [links](/media). Caminhos como /media levam a páginas do próprio site.",
-      "activeDescription": "Quando ativo, o aviso aparece para todos os visitantes.",
       "types": {
         "INFO": "Informação",
         "WARNING": "Alerta",
@@ -601,7 +586,8 @@
       "updateError": "Não foi possível atualizar o aviso",
       "deactivated": "Aviso desativado",
       "deactivateError": "Não foi possível desativar o aviso",
-      "fallbackMessage": "Nenhum aviso"
+      "fallbackMessage": "Nenhum aviso",
+      "inactive": "Inativo"
     },
     "activity": {
       "confirmClearHistory": "Excluir todo o histórico de atividades? Esta ação não pode ser desfeita.",
@@ -1070,7 +1056,9 @@
       "requestsTitle": "Seus pedidos",
       "requestsDescription": "Novidades dos títulos em que você votou: quando começamos e quando são publicados.",
       "wordsTitle": "Alertas de palavras",
-      "wordsDescription": "Palavras novas e resumo semanal."
+      "wordsDescription": "Palavras novas e resumo semanal.",
+      "reportsTitle": "Resolved reports",
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
     },
     "dictionaries": {
       "title": "Dicionários personalizados",
@@ -1422,14 +1410,11 @@
       "status": "Status"
     },
     "admin": {
-      "title": "Gerenciar problemas relatados",
       "count": "Quantidade",
-      "actions": "Ações",
       "filters": {
         "all": "Todos",
-        "user": "Relatos de usuários",
-        "auto": "Verificações automáticas",
-        "orphaned": "Título excluído"
+        "orphaned": "Título excluído",
+        "allSources": "Todas as origens"
       },
       "selectedGroups": "Grupos selecionados: {count}",
       "dismiss": "Descartar",
@@ -1440,7 +1425,6 @@
       "deletingAll": "Excluindo todos…",
       "deleteAllMatching": "Excluir todos os filtrados",
       "save": "Salvar",
-      "addNote": "Clique para adicionar uma observação…",
       "updateSuccess": "Relato atualizado",
       "updateError": "Não foi possível atualizar o relato",
       "batchUpdated": "Relatos atualizados: {count}",
@@ -1475,7 +1459,11 @@
         "deleteAllButton": "Excluir todos",
         "deleteGroupTitle": "Excluir este grupo de relatos?",
         "deleteGroupDescription": "Este relato e todos os duplicados com o mesmo conteúdo afetado e motivo serão excluídos permanentemente."
-      }
+      },
+      "setStatus": "Alterar status",
+      "moreActions": "Mais ações",
+      "selectAll": "Selecionar tudo",
+      "notePlaceholder": "Adicionar nota"
     }
   },
   "modalauth": {
@@ -2039,38 +2027,103 @@
       "news": "Avisamos por email quando um título em que você votou começa a ser preparado e quando é publicado. Você pode desativar isso nas configurações."
     },
     "admin": {
-      "tab": "Pedidos"
+      "tab": "Pedidos",
+      "title": "Pedidos de conteúdo",
+      "publicBoard": "Quadro público",
+      "searchPlaceholder": "Buscar título…",
+      "noRequests": "Nenhum pedido",
+      "dropHere": "Solte aqui",
+      "kindUpdate": "Atualização",
+      "duplicateShort": "Duplicado: {title}",
+      "duplicateOf": "Possível duplicado de “{title}”",
+      "notDuplicate": "Não é duplicado",
+      "mergeIntoIt": "Mesclar",
+      "copyId": "Copiar ID",
+      "copied": "Copiado",
+      "fields": {
+        "score": "Pontuação",
+        "requested": "Pedido em",
+        "source": "Fonte",
+        "title": "Título",
+        "cover": "URL da capa",
+        "media": "Mídia vinculada",
+        "mediaOptional": "Vincular mídia (opcional)",
+        "declineReason": "Motivo da recusa (público)"
+      },
+      "sections": {
+        "details": "Detalhes",
+        "merge": "Mesclar com outro pedido"
+      },
+      "mergePlaceholder": "Escolha um pedido ou cole o ID",
+      "merge": "Mesclar",
+      "save": "Salvar",
+      "move": {
+        "title": "Mover para {status}",
+        "voters": "{count} votante | {count} votantes",
+        "quiet": "Mover sem e-mail",
+        "email": "Mover e enviar e-mail",
+        "decline": "Recusar pedido"
+      },
+      "mergeConfirm": {
+        "title": "Mesclar pedidos?",
+        "body": "Mesclar “{source}” com “{target}”? Os votos e impulsos são transferidos e este pedido é recusado.",
+        "confirm": "Mesclar pedidos"
+      },
+      "declinePresets": {
+        "noSubtitles": "Não existem legendas em japonês.",
+        "alreadyOn": "Já está no Nadeshiko.",
+        "unsupported": "Fonte ou formato não suportado."
+      },
+      "toast": {
+        "saved": "Pedido salvo.",
+        "merged": "Pedidos mesclados.",
+        "duplicateDismissed": "Marca de duplicado descartada.",
+        "moved": "Movido para {status}.",
+        "movedQuiet": "Movido para {status}, sem e-mail."
+      },
+      "picker": {
+        "search": "Buscar mídia no Nadeshiko…",
+        "searching": "Buscando…",
+        "pasteId": "Colar ID",
+        "rawId": "ID público da mídia",
+        "clear": "Remover mídia vinculada"
+      }
     }
   },
   "adminDashboard": {
     "title": "Painel Admin",
-    "subtitle": "Moderação, comunidade, contas e saúde do sistema em um só lugar.",
-    "loading": "Carregando contagens…",
     "nav": {
-      "home": "Painel",
       "openDashboard": "Painel Admin",
       "refresh": "Atualizar contagens"
     },
     "status": {
       "bannerActive": "Banner ativo"
     },
-    "categories": {
-      "moderation": "Moderação e qualidade",
-      "community": "Comunidade",
-      "site": "Site e usuários"
-    },
     "items": {
       "reportsDesc": "Revise, filtre e resolva denúncias abertas em lote.",
       "requestsDesc": "Gerencie pedidos de conteúdo, boosts de apoiadores e avisos de lançamento.",
-      "announcementDesc": "Exiba um banner global de aviso, alerta ou manutenção.",
       "usersDesc": "Gerencie contas, cargos, banimentos e limites mensais da API.",
       "patreonTitle": "Patreon e tiers",
       "patreonDesc": "Confira assinaturas Patreon vinculadas, limites por tier e sincronização.",
       "statusTitle": "Página de status",
       "statusDesc": "Abre status.nadeshiko.co em uma nova aba.",
-      "emailsTitle": "E-mails",
-      "emailsDesc": "Cada e-mail enviado, sua entrega e os endereços bloqueados."
-    }
+      "emailsDesc": "Cada e-mail enviado, sua entrega e os endereços bloqueados.",
+      "feedbackDesc": "Mensagens enviadas pelo botão de feedback",
+      "usageDesc": "Quem usa a API este mês",
+      "dictionariesDesc": "Armazenamento e importações com falha",
+      "auditDesc": "O que os admins alteraram",
+      "sendDesc": "Banner, notificação ou e-mail em massa",
+      "automaticDesc": "O que o site envia sozinho"
+    },
+    "kpi": {
+      "open": "abertos",
+      "boosted": "{n} impulsionados",
+      "accounts": "contas",
+      "activePatrons": "patronos ativos",
+      "issues24h": "problemas · 24 h"
+    },
+    "attention": "Requer atenção",
+    "allClear": "Tudo certo"
   },
   "adminPatreon": {
     "title": "Patreon e tiers",
@@ -2089,11 +2142,6 @@
     "syncAllError": "Não foi possível sincronizar o Patreon.",
     "quotaPerMonth": "{limit}/mês · {source}",
     "linkedDate": "Vinculado em {date}",
-    "filters": {
-      "all": "Todos ({count})",
-      "active": "Ativos ({count})",
-      "issues": "Com problemas ({count})"
-    },
     "status": {
       "activePatron": "Ativo",
       "declinedPatron": "Pagamento recusado",
@@ -2120,7 +2168,6 @@
     },
     "tiers": {
       "title": "Mapeamento de tiers",
-      "subtitle": "Visão somente leitura dos IDs do Patreon, cotas mensais da API e boosts.",
       "tier": "Tier",
       "quota": "API / mês",
       "patreon": "Patreon",
@@ -2130,7 +2177,6 @@
     },
     "manualGrants": {
       "title": "Tiers e overrides manuais",
-      "subtitle": "Contas com tier atribuído manualmente ou cota personalizada fora do Patreon.",
       "manageInUsers": "Editar em Usuários",
       "assignment": "Atribuição",
       "override": "Cota manual",
@@ -2156,9 +2202,6 @@
       "noAccount": "Sem conta",
       "subtotal": "Subtotal ({count})"
     },
-    "linkedSection": {
-      "subtitle": "Usuários que conectaram o Patreon via OAuth para benefícios automáticos."
-    },
     "pledgePerMonth": "{amount}/mês",
     "kpi": {
       "monthlyLabel": "Receita mensal",
@@ -2171,12 +2214,27 @@
       "issuesSub": "de {count} vinculadas no Nadeshiko"
     },
     "tabs": {
-      "campaign": "Apoiadores no Patreon ({count})",
-      "linked": "Contas vinculadas ({count})"
+      "members": "Campanha do Patreon",
+      "accounts": "Contas vinculadas",
+      "tiers": "Níveis"
+    },
+    "segments": {
+      "all": "Todos",
+      "active": "Ativos",
+      "issues": "Problemas",
+      "unlinked": "Não vinculados",
+      "paid": "Já pagaram"
+    },
+    "quotaSource": {
+      "override": "personalizada",
+      "tier": "nível",
+      "patreon": "Patreon",
+      "legacy_column": "legada",
+      "default": "padrão"
     }
   },
   "adminEmails": {
-    "title": "E-mails",
+    "title": "Registro de e-mails",
     "tabs": {
       "sent": "Enviados",
       "suppressed": "Bloqueados"
@@ -2219,7 +2277,6 @@
       "campaign": "Campanha",
       "user": "Usuário",
       "messageId": "ID do SES",
-      "error": "Erro",
       "events": "Eventos do SES",
       "noEvents": "Sem eventos",
       "backfill": "Reconstruído",
@@ -2239,6 +2296,83 @@
         "repeated_soft_bounce": "Devoluções temporárias repetidas",
         "manual": "Manual"
       }
+    },
+    "templates": {
+      "bodyMarkdown": "Body (Markdown)",
+      "sendTest": "Send test",
+      "refreshPreview": "Refresh preview",
+      "resetDefault": "Reset to default",
+      "testSentToast": "Test email sent to {email}.",
+      "preview": "Prévia do e-mail",
+      "testTo": "Destinatário de teste",
+      "insertVariable": "Inserir variável"
+    },
+    "broadcasts": {
+      "testAddress": "Test address",
+      "new": "Novo e-mail em massa",
+      "editTitle": "Editar rascunho",
+      "empty": "Ainda não há e-mails em massa.",
+      "actions": "Actions",
+      "send": "Send",
+      "cancel": "Cancel",
+      "viewLog": "View log",
+      "respectsOptOut": "respects opt-out & suppressions",
+      "previewText": "Preview text (optional)",
+      "ctaLabel": "Button label (optional)",
+      "ctaUrl": "Button URL (optional)",
+      "saveDraft": "Save draft",
+      "savedToast": "Rascunho salvo.",
+      "deletedToast": "Rascunho excluído.",
+      "launchedToast": "E-mail em massa na fila.",
+      "cancelledToast": "E-mail em massa cancelado.",
+      "confirmTitle": "Enviar e-mail em massa",
+      "confirmBody": "Send \"{subject}\" to {audience}?",
+      "audiences": {
+        "ALL_OPTED_IN": "Todos inscritos",
+        "PATRONS": "Patronos",
+        "ACTIVE_DAYS": "Usuários ativos",
+        "SPECIFIC_USERS": "Usuários específicos"
+      },
+      "status": {
+        "DRAFT": "Rascunho",
+        "SENDING": "Enviando",
+        "SENT": "Enviado",
+        "FAILED": "Falhou",
+        "CANCELLED": "Cancelado"
+      },
+      "filterAll": "Todos",
+      "recipients": "Destinatários",
+      "recipientsCount": "{count} destinatário | {count} destinatários",
+      "activeDays": "Ativos nos últimos (dias)",
+      "activeDaysShort": "Últimos {days} dias",
+      "userIds": "IDs de usuário",
+      "usersCount": "{count} usuário | {count} usuários",
+      "sectionContent": "Conteúdo",
+      "sectionButton": "Botão",
+      "sectionAdvanced": "Avançado",
+      "sendBroadcast": "Enviar",
+      "preview": "Prévia do e-mail",
+      "previewSubjectFallback": "Prévia",
+      "previewBodyFallback": "Escreva o corpo do e-mail…",
+      "deleteDraft": "Excluir rascunho",
+      "deleteTitle": "Excluir rascunho?",
+      "deleteBody": "\"{subject}\" será excluído.",
+      "confirmBodyCount": "Enviar \"{subject}\" para {count} destinatário? | Enviar \"{subject}\" para {count} destinatários?",
+      "imageTypeError": "Apenas imagens PNG, JPEG, WebP ou GIF.",
+      "imageSizeError": "A imagem deve ter no máximo 2 MB.",
+      "toolbar": {
+        "title": "Título",
+        "heading": "Subtítulo",
+        "bold": "Negrito",
+        "list": "Lista",
+        "quote": "Nota",
+        "link": "Link",
+        "image": "Imagem",
+        "uploading": "Enviando…",
+        "pasteHint": "Ou cole com Ctrl+V",
+        "boldPlaceholder": "texto em negrito",
+        "linkPlaceholder": "texto do link"
+      }
     }
   },
   "notifications": {
@@ -2250,7 +2384,8 @@
       "loading": "Carregando…",
       "markAllRead": "Marcar tudo como lido",
       "settings": "Configurações de notificações",
-      "loadMore": "Ver anteriores"
+      "loadMore": "Ver anteriores",
+      "openLink": "Open"
     },
     "kinds": {
       "wordAvailable": "{word} já está no Nadeshiko",
@@ -2258,7 +2393,12 @@
       "wordDigest": "{count} frases novas de {word}",
       "wordDigestMany": "Frases novas de {count} das suas palavras",
       "requestInProgress": "Começamos {title}",
-      "requestReleased": "{title} já está no Nadeshiko"
+      "requestReleased": "{title} já está no Nadeshiko",
+      "officialFallback": "Announcement from Nadeshiko",
+      "reportResolved": "Your report was fixed",
+      "reportResolvedMany": "{count} of your reports were fixed",
+      "requestDeclined": "{title} was declined",
+      "requestMerged": "{title} was merged into {target}"
     },
     "alerts": {
       "title": "Alertas de palavras",
@@ -2340,6 +2480,237 @@
     "shown": "Spoilers visíveis",
     "show": "Mostrar",
     "hide": "Ocultar"
+  },
+  "adminNotifications": {
+    "send": {
+      "audience": "Para quem?",
+      "audienceAll": "All active users",
+      "audiencePatrons": "Patrons only",
+      "audienceUser": "Single user",
+      "title": "Title",
+      "message": "Mensagem",
+      "linkUrl": "Caminho do link",
+      "linkLabel": "Texto do link",
+      "submit": "Send notification",
+      "sending": "Sending…",
+      "preview": "Bell preview",
+      "missingFields": "Title and message are required.",
+      "missingUser": "Escolha um usuário.",
+      "invalidLink": "Link path must start with /.",
+      "sentToast": "Notification queued.",
+      "confirmTitle": "Enviar a notificação?",
+      "confirmBody": "Send \"{title}\" to {audience}?",
+      "confirmAction": "Send now",
+      "placeholders": {
+        "title": "Chegou o Nadeshiko 3.0!",
+        "message": "Texto curto exibido no sino"
+      },
+      "pinned": "Fixar no topo do sino",
+      "findUser": "Buscar por nome ou e-mail",
+      "addLink": "Adicionar link"
+    },
+    "history": {
+      "title": "Recent broadcasts",
+      "empty": "No official notifications sent yet.",
+      "date": "Date",
+      "titleCol": "Title",
+      "audience": "Audience",
+      "sent": "Sent",
+      "status": "Status",
+      "userFallback": "Usuário #{id}",
+      "statuses": {
+        "queued": "Na fila",
+        "sending": "Enviando",
+        "sent": "Enviado",
+        "failed": "Falhou"
+      }
+    },
+    "registry": {
+      "trigger": "Trigger",
+      "params": "Parameters",
+      "edit": "Edit",
+      "save": "Save",
+      "reset": "Reset",
+      "saved": "Settings saved.",
+      "triggers": {
+        "realtime": "Tempo real",
+        "cron": "Agendado",
+        "admin": "Manual"
+      },
+      "sent7d": "{count} enviados · 7d",
+      "failed7d": "{count} falharam",
+      "locked": "Sempre ativo",
+      "customCopy": "Texto próprio",
+      "empty": "Nenhum tipo de notificação"
+    },
+    "areas": {
+      "official": "Oficial",
+      "words": "Alertas de palavras",
+      "community": "Comunidade",
+      "lifecycle": "Ciclo de vida",
+      "transactional": "Transacionais"
+    }
+  },
+  "adminLayout": {
+    "sections": {
+      "home": "Início",
+      "inbox": "Caixa",
+      "people": "Pessoas",
+      "communication": "Mensagens",
+      "system": "Sistema"
+    },
+    "jumpTo": "Ir para…",
+    "site": "Site",
+    "status": "Status",
+    "noMatches": "Nenhum resultado",
+    "menu": "Menu",
+    "close": "Fechar",
+    "toggleSidebar": "Alternar painel",
+    "reload": "Recarregar"
+  },
+  "adminUsers": {
+    "lastSeen": "Visto por último",
+    "emailVerified": "E-mail verificado",
+    "yes": "Sim",
+    "no": "Não",
+    "trackers": "Trackers",
+    "activity": "Atividade",
+    "counts": {
+      "reports": "Denúncias",
+      "requests": "Pedidos",
+      "feedback": "Feedback",
+      "collections": "Coleções",
+      "apiKeys": "Chaves de API"
+    },
+    "quota": "Cota da API",
+    "tier": "Nível",
+    "override": "Override",
+    "save": "Salvar",
+    "sessions": "Sessões",
+    "signOutAll": "Encerrar todas as sessões",
+    "banReason": "Motivo",
+    "banDays": {
+      "0": "Permanente",
+      "1": "1 dia",
+      "7": "7 dias",
+      "30": "30 dias"
+    },
+    "delete": "Excluir conta",
+    "confirmDelete": "Excluir {name}?",
+    "confirmDeleteBody": "Isso não pode ser desfeito.",
+    "confirmSignOut": "Encerrar todas as sessões de {name}?",
+    "actionError": "Não foi possível salvar a alteração.",
+    "loadError": "Não foi possível carregar o usuário.",
+    "filters": {
+      "allRoles": "Todas as funções",
+      "allStatuses": "Todos os status",
+      "everyone": "Todos",
+      "patrons": "Patronos",
+      "overrides": "Com override"
+    },
+    "sort": {
+      "newest": "Mais recentes",
+      "oldest": "Mais antigos",
+      "lastSeen": "Visto por último",
+      "name": "Nome"
+    }
+  },
+  "adminFeedback": {
+    "title": "Feedback",
+    "status": {
+      "open": "Abertos",
+      "handled": "Resolvidos",
+      "all": "Todos"
+    },
+    "search": "Buscar mensagens...",
+    "empty": "Nenhum feedback.",
+    "anonymous": "Anônimo",
+    "replay": "Gravação",
+    "reply": "Responder",
+    "replySubject": "Seu feedback sobre o Nadeshiko",
+    "markHandled": "Marcar resolvido",
+    "reopen": "Reabrir",
+    "loadError": "Não foi possível carregar o feedback.",
+    "updateError": "Não foi possível atualizar o feedback."
+  },
+  "adminUsage": {
+    "title": "Uso da API",
+    "requests": "Requisições",
+    "accounts": "Contas",
+    "nearLimit": "Acima de 80%",
+    "thisPage": "esta página",
+    "empty": "Sem uso da API neste período.",
+    "loadError": "Não foi possível carregar o uso da API."
+  },
+  "adminDictionaries": {
+    "title": "Dicionários",
+    "files": "Arquivos",
+    "processing": "{n} indexando",
+    "failed": "Com falha",
+    "indexed": "Indexado",
+    "links": "{n} vínculos",
+    "off": "Desativado",
+    "pendingUploads": "{n} enviando",
+    "problems": "Importações com falha ou travadas",
+    "noProblems": "Sem problemas.",
+    "topAccounts": "Mais espaço usado",
+    "status": {
+      "failed": "Falhou",
+      "processing": "Travada"
+    },
+    "loadError": "Não foi possível carregar os dicionários."
+  },
+  "adminAudit": {
+    "title": "Histórico admin",
+    "allActions": "Todas as ações",
+    "empty": "Nada registrado ainda.",
+    "loadError": "Não foi possível carregar o histórico.",
+    "groups": {
+      "user": "Contas",
+      "feedback": "Feedback"
+    },
+    "actions": {
+      "user_role": "Função alterada",
+      "user_quota": "Cota alterada",
+      "user_ban": "Banido",
+      "user_unban": "Desbanido",
+      "user_impersonate": "Personificado",
+      "user_sessions_revoked": "Sessões encerradas",
+      "user_deleted": "Excluído",
+      "patreon_unlinked": "Patreon desvinculado",
+      "feedback_handled": "Feedback resolvido",
+      "feedback_reopened": "Feedback reaberto"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "Enviar mensagem",
+    "automaticTitle": "Mensagens automáticas",
+    "bannerOn": "Banner ativo",
+    "manualSettings": "Ajustes de envios manuais",
+    "tabs": {
+      "banner": "Banner do site",
+      "notification": "Notificação",
+      "email": "E-mail em massa"
+    },
+    "channels": {
+      "site": "Web",
+      "email": "E-mail"
+    },
+    "kinds": {
+      "site-announcement": "Anúncio oficial",
+      "admin-message": "Mensagem direta",
+      "word-available": "Palavra disponível",
+      "word-digest": "Resumo semanal de palavras",
+      "request-update": "Novidades de pedidos",
+      "report-resolved": "Denúncia resolvida",
+      "broadcast": "E-mail em massa",
+      "welcome": "Boas-vindas",
+      "feedback-ask": "Acompanhamento de 7 dias",
+      "dormant-30": "E-mail de retorno (30 dias)",
+      "feedback": "Feedback recebido (para a equipe)",
+      "magic-link": "Link e código de acesso",
+      "verify-new-email": "Confirmar novo e-mail"
+    }
   },
   "vocabulary": {
     "startTrial": "Start 7-day free trial",

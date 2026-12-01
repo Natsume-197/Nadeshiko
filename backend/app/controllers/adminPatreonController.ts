@@ -28,6 +28,7 @@ import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { assertUser } from '@app/middleware/authentication';
 import { NotFoundError } from '@app/errors';
 import { Cache } from '@lib/cache';
+import { accountLabel, recordAdminAction } from '@app/services/admin/auditLog';
 import { config } from '@config/config';
 import { logger } from '@config/log';
 
@@ -282,6 +283,12 @@ export const unlinkAdminPatreonConnection: UnlinkAdminPatreonConnection = async 
     },
     'Admin unlinked Patreon connection',
   );
+  await recordAdminAction({
+    actorId: actor.id,
+    action: 'patreon.unlinked',
+    targetUserId: params.userId,
+    targetLabel: await accountLabel(params.userId),
+  });
 
   return respond.with204().body();
 };

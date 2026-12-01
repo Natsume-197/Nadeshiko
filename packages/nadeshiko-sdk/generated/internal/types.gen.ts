@@ -301,21 +301,25 @@ export type Notification = {
     /**
      * `word-available`: watched words that started returning sentences.
      * `word-digest`: new sentences for followed words this week.
-     * `request-update`: a content request the reader backed started or shipped.
+     * `request-update`: a content request the reader backed changed status.
+     * `report-resolved`: one or more of the reader's sentence reports were fixed.
+     * `site-announcement`: official release or site-wide announcement (pinned until read).
+     * `admin-message`: direct official message from an admin (pinned until read).
      *
      */
-    kind: 'word-available' | 'word-digest' | 'request-update';
-    /**
-     * What the site needs to draw the entry. Word kinds carry `words`, a list of
-     * `{ query, matchMode, titles, sentences | newSentences }` (the site builds the
-     * link from the query and match mode); `request-update` carries
-     * `{ status, title, path }`.
-     *
-     */
+    kind: 'word-available' | 'word-digest' | 'request-update' | 'report-resolved' | 'site-announcement' | 'admin-message';
     payload: {
         [key: string]: unknown;
     };
     read: boolean;
+    /**
+     * True for unread official notices pinned at the top of the bell.
+     */
+    pinned: boolean;
+    /**
+     * Number of folded events represented by this row (1 when not grouped).
+     */
+    groupCount: number;
     createdAt: string;
 };
 
@@ -2825,6 +2829,7 @@ export type UserPreferences = {
     siteNotifications?: {
         words?: boolean;
         requests?: boolean;
+        reports?: boolean;
     };
     /**
      * The reader's chosen appearance, synced across devices. Mirrors the local
@@ -3168,6 +3173,12 @@ export type AdminOverview = {
          */
         bounced: number;
     };
+    feedback: {
+        /**
+         * Feedback not yet marked handled.
+         */
+        open: number;
+    };
 };
 
 /**
@@ -3321,6 +3332,133 @@ export type UpdateReportRequest = {
     adminNotes?: string;
 };
 
+export type AdminAuditEntry = {
+    id: number;
+    action: string;
+    actorId: number;
+    actorName: string;
+    targetUserId: number;
+    /**
+     * The account's email when the action happened
+     */
+    targetLabel: string;
+    /**
+     * Whether the target account still exists
+     */
+    targetExists: boolean;
+    /**
+     * Action-specific values (before and after, reason, counts)
+     */
+    details: {
+        [key: string]: unknown;
+    };
+    createdAt: string;
+};
+
+export type AdminApiUsageRow = {
+    userId: number;
+    name: string;
+    email: string;
+    role: string;
+    requestCount: number;
+    /**
+     * The limit in force now
+     */
+    monthlyQuotaLimit: number;
+    quotaSource: 'override' | 'tier' | 'patreon' | 'legacy_column' | 'default';
+    quotaOverride: number;
+};
+
+export type AdminDictionariesOverview = {
+    /**
+     * Whether custom dictionaries are switched on
+     */
+    enabled: boolean;
+    artifacts: {
+        ready: number;
+        processing: number;
+        failed: number;
+        /**
+         * Uploaded zips, summed over stored files
+         */
+        zipBytes: number;
+        /**
+         * Indexed databases, summed over stored files
+         */
+        indexedBytes: number;
+    };
+    /**
+     * Account-to-dictionary links
+     */
+    links: number;
+    /**
+     * Accounts with at least one dictionary
+     */
+    accounts: number;
+    /**
+     * Upload reservations not yet completed and not expired
+     */
+    pendingUploads: number;
+    /**
+     * Failed imports, and imports with no progress for over 30 minutes
+     */
+    problems: Array<{
+        id: number;
+        title: string;
+        revision: string;
+        status: 'processing' | 'failed';
+        errorMessage: string;
+        zipBytes: number;
+        createdAt: string;
+        importStartedAt: string;
+        accounts: Array<{
+            userId: number;
+            email: string;
+        }>;
+    }>;
+    /**
+     * Accounts by indexed space used, largest first (at most 15)
+     */
+    topAccounts: Array<{
+        userId: number;
+        name: string;
+        email: string;
+        dictionaries: number;
+        indexedBytes: number;
+    }>;
+};
+
+export type AdminFeedback = {
+    id: number;
+    /**
+     * The message as sent
+     */
+    body: string;
+    /**
+     * Reply address; the account's for signed-in senders
+     */
+    email: string;
+    userId: number;
+    /**
+     * Account name when the sender was signed in and the account still exists
+     */
+    username: string;
+    /**
+     * Path and query of the page the feedback was sent from
+     */
+    pagePath: string;
+    locale: string;
+    country: string;
+    userAgent: string;
+    appVersion: string;
+    /**
+     * PostHog session replay, when the sender had a recorded session
+     */
+    replayUrl: string;
+    createdAt: string;
+    handledAt: string;
+};
+
 /**
  * Site-wide announcement banner
  */
@@ -3363,6 +3501,22 @@ export type AdminUserWithProviders = {
      * Reason recorded when the account was banned, if any.
      */
     banReason: string;
+    /**
+     * When a temporary ban ends; null for a permanent ban or no ban.
+     */
+    banExpires: string;
+    /**
+     * Last time the account was seen on the site.
+     */
+    lastSeenAt: string;
+    /**
+     * Per-account API quota override, when set.
+     */
+    quotaOverride: number;
+    /**
+     * Whether a linked Patreon membership is active and paying.
+     */
+    isPatron: boolean;
     /**
      * When the account was created.
      */
@@ -3449,6 +3603,62 @@ export type AccountQuotaState = {
      * The billing period, as YYYYMM in UTC
      */
     periodYyyymm: number;
+};
+
+export type AdminUserSession = {
+    /**
+     * Session id
+     */
+    id: string;
+    createdAt: string;
+    /**
+     * Last time the session was renewed
+     */
+    updatedAt: string;
+    expiresAt: string;
+    userAgent: string;
+    /**
+     * ISO country code seen when the session was created
+     */
+    country: string;
+    /**
+     * Whether an admin opened this session by impersonation
+     */
+    impersonated: boolean;
+};
+
+export type AdminUserDetail = {
+    user: AdminUserWithProviders;
+    signupCountry: string;
+    lastSeenCountry: string;
+    quota: AccountQuotaState;
+    /**
+     * The linked Patreon membership, or null when none is linked
+     */
+    patreon: {
+        patronStatus: string;
+        entitledAmountCents: number;
+        entitledTierIds: Array<string>;
+        membershipCheckedAt: string;
+    };
+    /**
+     * Linked anime trackers
+     */
+    trackers: Array<{
+        provider: string;
+        username: string;
+    }>;
+    /**
+     * Unexpired sessions, newest first
+     */
+    sessions: Array<AdminUserSession>;
+    counts: {
+        reports: number;
+        requests: number;
+        feedback: number;
+        collections: number;
+        apiKeys: number;
+    };
 };
 
 /**
@@ -3680,6 +3890,29 @@ export type AdminEmailSuppression = {
      * Complaints are never lifted from the dashboard.
      */
     permanent: boolean;
+};
+
+export type AdminEmailBroadcast = {
+    id: string;
+    campaignKey: string;
+    subject: string;
+    previewText?: string | null;
+    bodyMarkdown: string;
+    ctaLabel?: string | null;
+    ctaUrl?: string | null;
+    audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+    audienceParams: {
+        activeDays?: number;
+        userIds?: Array<number>;
+    };
+    status: 'DRAFT' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
+    recipientCount: number;
+    sentCount: number;
+    failedCount: number;
+    error?: string | null;
+    sentAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
 };
 
 export type AuthUser = {
@@ -8866,6 +9099,284 @@ export type UpdateAdminReportResponses = {
 
 export type UpdateAdminReportResponse = UpdateAdminReportResponses[keyof UpdateAdminReportResponses];
 
+export type ListAdminAuditLogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only actions on this account
+         */
+        targetUserId?: number;
+        /**
+         * Only this action, or a prefix of it ending in a dot (`user.`)
+         */
+        action?: string;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/audit';
+};
+
+export type ListAdminAuditLogErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminAuditLogError = ListAdminAuditLogErrors[keyof ListAdminAuditLogErrors];
+
+export type ListAdminAuditLogResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<AdminAuditEntry>;
+        total: number;
+    };
+};
+
+export type ListAdminAuditLogResponse = ListAdminAuditLogResponses[keyof ListAdminAuditLogResponses];
+
+export type GetAdminApiUsageData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Billing period as YYYYMM in UTC; the current one when left out
+         */
+        period?: number;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/api-usage';
+};
+
+export type GetAdminApiUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminApiUsageError = GetAdminApiUsageErrors[keyof GetAdminApiUsageErrors];
+
+export type GetAdminApiUsageResponses = {
+    /**
+     * OK
+     */
+    200: {
+        period: number;
+        /**
+         * Periods with any usage, newest first (at most 12)
+         */
+        periods: Array<number>;
+        /**
+         * Calls billed across every account in the period
+         */
+        totalRequests: number;
+        /**
+         * Accounts with usage in the period
+         */
+        total: number;
+        items: Array<AdminApiUsageRow>;
+    };
+};
+
+export type GetAdminApiUsageResponse = GetAdminApiUsageResponses[keyof GetAdminApiUsageResponses];
+
+export type GetAdminDictionariesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/dictionaries';
+};
+
+export type GetAdminDictionariesErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminDictionariesError = GetAdminDictionariesErrors[keyof GetAdminDictionariesErrors];
+
+export type GetAdminDictionariesResponses = {
+    /**
+     * OK
+     */
+    200: AdminDictionariesOverview;
+};
+
+export type GetAdminDictionariesResponse = GetAdminDictionariesResponses[keyof GetAdminDictionariesResponses];
+
+export type ListAdminFeedbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Only unhandled, only handled, or everything
+         */
+        status?: 'open' | 'handled' | 'all';
+        /**
+         * Case-insensitive match against the message, the reply address and the page
+         */
+        search?: string;
+        /**
+         * Number of results per page
+         */
+        limit?: number;
+        /**
+         * Number of results to skip
+         */
+        offset?: number;
+    };
+    url: '/v1/admin/feedback';
+};
+
+export type ListAdminFeedbackErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminFeedbackError = ListAdminFeedbackErrors[keyof ListAdminFeedbackErrors];
+
+export type ListAdminFeedbackResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<AdminFeedback>;
+        /**
+         * Feedback matching the filters
+         */
+        total: number;
+        /**
+         * All unhandled feedback, regardless of filters
+         */
+        openCount: number;
+    };
+};
+
+export type ListAdminFeedbackResponse = ListAdminFeedbackResponses[keyof ListAdminFeedbackResponses];
+
+export type UpdateAdminFeedbackData = {
+    body: {
+        /**
+         * True stamps it handled now; false reopens it
+         */
+        handled: boolean;
+    };
+    path: {
+        /**
+         * Feedback id
+         */
+        feedbackId: number;
+    };
+    query?: never;
+    url: '/v1/admin/feedback/{feedbackId}';
+};
+
+export type UpdateAdminFeedbackErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminFeedbackError = UpdateAdminFeedbackErrors[keyof UpdateAdminFeedbackErrors];
+
+export type UpdateAdminFeedbackResponses = {
+    /**
+     * OK
+     */
+    200: AdminFeedback;
+};
+
+export type UpdateAdminFeedbackResponse = UpdateAdminFeedbackResponses[keyof UpdateAdminFeedbackResponses];
+
 export type GetAnnouncementData = {
     body?: never;
     path?: never;
@@ -8956,6 +9467,26 @@ export type GetAdminUsersWithProvidersData = {
          * Case-insensitive substring match against email and username
          */
         search?: string;
+        /**
+         * Only accounts with this role
+         */
+        role?: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
+        /**
+         * Only banned or only not-banned accounts
+         */
+        status?: 'active' | 'banned';
+        /**
+         * Only active patrons, or only accounts with a quota override
+         */
+        segment?: 'patrons' | 'overrides';
+        /**
+         * Sort column
+         */
+        sort?: 'createdAt' | 'lastSeenAt' | 'name';
+        /**
+         * Sort direction
+         */
+        order?: 'asc' | 'desc';
     };
     url: '/v1/admin/users-with-providers';
 };
@@ -8988,7 +9519,7 @@ export type GetAdminUsersWithProvidersResponses = {
     200: {
         users: Array<AdminUserWithProviders>;
         /**
-         * Total number of active accounts matching the search
+         * Total number of active accounts matching the search and filters
          */
         total: number;
     };
@@ -9034,6 +9565,102 @@ export type ListTiersResponses = {
 };
 
 export type ListTiersResponse = ListTiersResponses[keyof ListTiersResponses];
+
+export type DeleteAdminUserData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}';
+};
+
+export type DeleteAdminUserErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type DeleteAdminUserError = DeleteAdminUserErrors[keyof DeleteAdminUserErrors];
+
+export type DeleteAdminUserResponses = {
+    /**
+     * Account deleted
+     */
+    204: void;
+};
+
+export type DeleteAdminUserResponse = DeleteAdminUserResponses[keyof DeleteAdminUserResponses];
+
+export type GetAdminUserData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}';
+};
+
+export type GetAdminUserErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetAdminUserError = GetAdminUserErrors[keyof GetAdminUserErrors];
+
+export type GetAdminUserResponses = {
+    /**
+     * OK
+     */
+    200: AdminUserDetail;
+};
+
+export type GetAdminUserResponse = GetAdminUserResponses[keyof GetAdminUserResponses];
 
 export type GetAdminUserQuotaData = {
     body?: never;
@@ -9130,6 +9757,112 @@ export type UpdateAdminUserQuotaResponses = {
 };
 
 export type UpdateAdminUserQuotaResponse = UpdateAdminUserQuotaResponses[keyof UpdateAdminUserQuotaResponses];
+
+export type UpdateAdminUserRoleData = {
+    body: {
+        /**
+         * The new role
+         */
+        role: 'ADMIN' | 'MOD' | 'USER' | 'PATREON';
+    };
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}/role';
+};
+
+export type UpdateAdminUserRoleErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminUserRoleError = UpdateAdminUserRoleErrors[keyof UpdateAdminUserRoleErrors];
+
+export type UpdateAdminUserRoleResponses = {
+    /**
+     * OK
+     */
+    200: AdminUserWithProviders;
+};
+
+export type UpdateAdminUserRoleResponse = UpdateAdminUserRoleResponses[keyof UpdateAdminUserRoleResponses];
+
+export type RevokeAdminUserSessionsData = {
+    body?: never;
+    path: {
+        /**
+         * Account id
+         */
+        userId: number;
+    };
+    query?: never;
+    url: '/v1/admin/users/{userId}/sessions';
+};
+
+export type RevokeAdminUserSessionsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type RevokeAdminUserSessionsError = RevokeAdminUserSessionsErrors[keyof RevokeAdminUserSessionsErrors];
+
+export type RevokeAdminUserSessionsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        /**
+         * Number of sessions deleted
+         */
+        revoked: number;
+    };
+};
+
+export type RevokeAdminUserSessionsResponse = RevokeAdminUserSessionsResponses[keyof RevokeAdminUserSessionsResponses];
 
 export type ListAdminContentRequestsData = {
     body?: never;
@@ -9505,6 +10238,10 @@ export type ListAdminEmailsData = {
          */
         kind?: string;
         /**
+         * Only sends belonging to this campaign key
+         */
+        campaign?: string;
+        /**
          * Only this delivery status
          */
         status?: 'sent' | 'delivered' | 'bounced' | 'complained' | 'failed' | 'suppressed';
@@ -9771,6 +10508,735 @@ export type LiftAdminEmailSuppressionResponses = {
 };
 
 export type LiftAdminEmailSuppressionResponse = LiftAdminEmailSuppressionResponses[keyof LiftAdminEmailSuppressionResponses];
+
+export type ListAdminNotificationSettingsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/notification-settings';
+};
+
+export type ListAdminNotificationSettingsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminNotificationSettingsError = ListAdminNotificationSettingsErrors[keyof ListAdminNotificationSettingsErrors];
+
+export type ListAdminNotificationSettingsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<{
+            kind: string;
+            label: string;
+            description: string;
+            area: 'official' | 'words' | 'community' | 'lifecycle' | 'transactional';
+            trigger: 'realtime' | 'cron' | 'admin';
+            schedule?: string | null;
+            channels: {
+                site: boolean;
+                email: boolean;
+            };
+            siteCategory?: string | null;
+            emailCategory?: string | null;
+            emailFrom?: string | null;
+            pinned: boolean;
+            groupable: boolean;
+            alwaysEnabled: boolean;
+            siteEnabled: boolean;
+            emailEnabled: boolean;
+            editableTemplate: boolean;
+            defaultSubject?: string | null;
+            defaultBodyMarkdown?: string | null;
+            subjectOverride?: string | null;
+            bodyOverride?: string | null;
+            allowedVariables?: Array<string>;
+            requiredVariables?: Array<string>;
+            params: {
+                [key: string]: unknown;
+            };
+            defaultParams: {
+                [key: string]: unknown;
+            };
+            paramFields: Array<{
+                key: string;
+                label: string;
+                description: string;
+                type: 'integer' | 'number';
+                min: number;
+                max: number;
+            }>;
+            updatedAt?: string | null;
+            stats7d: {
+                siteSent: number;
+                emailSent: number;
+                emailFailed: number;
+            };
+        }>;
+    };
+};
+
+export type ListAdminNotificationSettingsResponse = ListAdminNotificationSettingsResponses[keyof ListAdminNotificationSettingsResponses];
+
+export type UpdateAdminNotificationSettingData = {
+    body: {
+        siteEnabled?: boolean;
+        emailEnabled?: boolean;
+        params?: {
+            [key: string]: unknown;
+        };
+        subjectOverride?: string | null;
+        bodyOverride?: string | null;
+        resetParams?: boolean;
+        resetTemplate?: boolean;
+    };
+    path: {
+        kind: string;
+    };
+    query?: never;
+    url: '/v1/admin/notification-settings/{kind}';
+};
+
+export type UpdateAdminNotificationSettingErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminNotificationSettingError = UpdateAdminNotificationSettingErrors[keyof UpdateAdminNotificationSettingErrors];
+
+export type UpdateAdminNotificationSettingResponses = {
+    /**
+     * OK
+     */
+    200: {
+        kind: string;
+        siteEnabled: boolean;
+        emailEnabled: boolean;
+        params: {
+            [key: string]: unknown;
+        };
+        subjectOverride?: string | null;
+        bodyOverride?: string | null;
+        updatedAt?: string | null;
+    };
+};
+
+export type UpdateAdminNotificationSettingResponse = UpdateAdminNotificationSettingResponses[keyof UpdateAdminNotificationSettingResponses];
+
+export type PreviewAdminEmailTemplateData = {
+    body: {
+        subjectOverride?: string | null;
+        bodyOverride?: string | null;
+        previewText?: string | null;
+        ctaLabel?: string | null;
+        ctaUrl?: string | null;
+        sendTestTo?: string | null;
+    };
+    path: {
+        kind: string;
+    };
+    query?: never;
+    url: '/v1/admin/notification-settings/{kind}/preview';
+};
+
+export type PreviewAdminEmailTemplateErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type PreviewAdminEmailTemplateError = PreviewAdminEmailTemplateErrors[keyof PreviewAdminEmailTemplateErrors];
+
+export type PreviewAdminEmailTemplateResponses = {
+    /**
+     * OK
+     */
+    200: {
+        subject: string;
+        html: string;
+        testSent: boolean;
+    };
+};
+
+export type PreviewAdminEmailTemplateResponse = PreviewAdminEmailTemplateResponses[keyof PreviewAdminEmailTemplateResponses];
+
+export type ListAdminNotificationBroadcastsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        limit?: number;
+    };
+    url: '/v1/admin/notifications/broadcasts';
+};
+
+export type ListAdminNotificationBroadcastsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminNotificationBroadcastsError = ListAdminNotificationBroadcastsErrors[keyof ListAdminNotificationBroadcastsErrors];
+
+export type ListAdminNotificationBroadcastsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<{
+            id: string;
+            kind: 'site-announcement' | 'admin-message';
+            audience: 'ALL' | 'PATRONS' | 'USER';
+            targetUserId?: number | null;
+            targetUsername?: string | null;
+            title: string;
+            message: string;
+            linkUrl?: string | null;
+            linkLabel?: string | null;
+            status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED';
+            recipientCount: number;
+            sentCount: number;
+            error?: string | null;
+            sentAt?: string | null;
+            createdAt: string;
+        }>;
+    };
+};
+
+export type ListAdminNotificationBroadcastsResponse = ListAdminNotificationBroadcastsResponses[keyof ListAdminNotificationBroadcastsResponses];
+
+export type SendAdminNotificationBroadcastData = {
+    body: {
+        kind: 'site-announcement' | 'admin-message';
+        audience: 'ALL' | 'PATRONS' | 'USER';
+        targetUserId?: number | null;
+        title: string;
+        message: string;
+        linkUrl?: string | null;
+        linkLabel?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/notifications/broadcasts';
+};
+
+export type SendAdminNotificationBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type SendAdminNotificationBroadcastError = SendAdminNotificationBroadcastErrors[keyof SendAdminNotificationBroadcastErrors];
+
+export type SendAdminNotificationBroadcastResponses = {
+    /**
+     * Created
+     */
+    201: {
+        id: string;
+        kind: 'site-announcement' | 'admin-message';
+        audience: 'ALL' | 'PATRONS' | 'USER';
+        targetUserId?: number | null;
+        targetUsername?: string | null;
+        title: string;
+        message: string;
+        linkUrl?: string | null;
+        linkLabel?: string | null;
+        status: 'QUEUED' | 'SENDING' | 'SENT' | 'FAILED';
+        recipientCount: number;
+        sentCount: number;
+        error?: string | null;
+        sentAt?: string | null;
+        createdAt: string;
+    };
+};
+
+export type SendAdminNotificationBroadcastResponse = SendAdminNotificationBroadcastResponses[keyof SendAdminNotificationBroadcastResponses];
+
+export type ListAdminEmailBroadcastsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-broadcasts';
+};
+
+export type ListAdminEmailBroadcastsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminEmailBroadcastsError = ListAdminEmailBroadcastsErrors[keyof ListAdminEmailBroadcastsErrors];
+
+export type ListAdminEmailBroadcastsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<AdminEmailBroadcast>;
+    };
+};
+
+export type ListAdminEmailBroadcastsResponse = ListAdminEmailBroadcastsResponses[keyof ListAdminEmailBroadcastsResponses];
+
+export type CreateAdminEmailBroadcastData = {
+    body: {
+        campaignKey: string;
+        subject: string;
+        previewText?: string | null;
+        bodyMarkdown: string;
+        ctaLabel?: string | null;
+        ctaUrl?: string | null;
+        audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+        audienceParams?: {
+            activeDays?: number;
+            userIds?: Array<number>;
+        };
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-broadcasts';
+};
+
+export type CreateAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Conflict
+     */
+    409: Error409;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type CreateAdminEmailBroadcastError = CreateAdminEmailBroadcastErrors[keyof CreateAdminEmailBroadcastErrors];
+
+export type CreateAdminEmailBroadcastResponses = {
+    /**
+     * Created
+     */
+    201: AdminEmailBroadcast;
+};
+
+export type CreateAdminEmailBroadcastResponse = CreateAdminEmailBroadcastResponses[keyof CreateAdminEmailBroadcastResponses];
+
+export type EstimateAdminEmailBroadcastData = {
+    body: {
+        audience: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+        audienceParams?: {
+            activeDays?: number;
+            userIds?: Array<number>;
+        };
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-broadcasts/estimate';
+};
+
+export type EstimateAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type EstimateAdminEmailBroadcastError = EstimateAdminEmailBroadcastErrors[keyof EstimateAdminEmailBroadcastErrors];
+
+export type EstimateAdminEmailBroadcastResponses = {
+    /**
+     * OK
+     */
+    200: {
+        recipientCount: number;
+    };
+};
+
+export type EstimateAdminEmailBroadcastResponse = EstimateAdminEmailBroadcastResponses[keyof EstimateAdminEmailBroadcastResponses];
+
+export type UploadAdminEmailAssetData = {
+    body: {
+        /**
+         * Base64 data URL (image/png, image/jpeg, image/webp, or image/gif; max 2 MB)
+         */
+        dataUrl: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/email-broadcasts/images';
+};
+
+export type UploadAdminEmailAssetErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UploadAdminEmailAssetError = UploadAdminEmailAssetErrors[keyof UploadAdminEmailAssetErrors];
+
+export type UploadAdminEmailAssetResponses = {
+    /**
+     * Created
+     */
+    201: {
+        id: string;
+        url: string;
+        mimeType: string;
+        byteSize: number;
+    };
+};
+
+export type UploadAdminEmailAssetResponse = UploadAdminEmailAssetResponses[keyof UploadAdminEmailAssetResponses];
+
+export type DeleteAdminEmailBroadcastData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/admin/email-broadcasts/{broadcastId}';
+};
+
+export type DeleteAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type DeleteAdminEmailBroadcastError = DeleteAdminEmailBroadcastErrors[keyof DeleteAdminEmailBroadcastErrors];
+
+export type DeleteAdminEmailBroadcastResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteAdminEmailBroadcastResponse = DeleteAdminEmailBroadcastResponses[keyof DeleteAdminEmailBroadcastResponses];
+
+export type UpdateAdminEmailBroadcastData = {
+    body: {
+        campaignKey?: string;
+        subject?: string;
+        previewText?: string | null;
+        bodyMarkdown?: string;
+        ctaLabel?: string | null;
+        ctaUrl?: string | null;
+        audience?: 'ALL_OPTED_IN' | 'PATRONS' | 'ACTIVE_DAYS' | 'SPECIFIC_USERS';
+        audienceParams?: {
+            activeDays?: number;
+            userIds?: Array<number>;
+        };
+    };
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/admin/email-broadcasts/{broadcastId}';
+};
+
+export type UpdateAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Conflict
+     */
+    409: Error409;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminEmailBroadcastError = UpdateAdminEmailBroadcastErrors[keyof UpdateAdminEmailBroadcastErrors];
+
+export type UpdateAdminEmailBroadcastResponses = {
+    /**
+     * OK
+     */
+    200: AdminEmailBroadcast;
+};
+
+export type UpdateAdminEmailBroadcastResponse = UpdateAdminEmailBroadcastResponses[keyof UpdateAdminEmailBroadcastResponses];
+
+export type TestAdminEmailBroadcastData = {
+    body?: {
+        toEmail?: string;
+    };
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/admin/email-broadcasts/{broadcastId}/test';
+};
+
+export type TestAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type TestAdminEmailBroadcastError = TestAdminEmailBroadcastErrors[keyof TestAdminEmailBroadcastErrors];
+
+export type TestAdminEmailBroadcastResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type TestAdminEmailBroadcastResponse = TestAdminEmailBroadcastResponses[keyof TestAdminEmailBroadcastResponses];
+
+export type SendAdminEmailBroadcastData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/admin/email-broadcasts/{broadcastId}/send';
+};
+
+export type SendAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type SendAdminEmailBroadcastError = SendAdminEmailBroadcastErrors[keyof SendAdminEmailBroadcastErrors];
+
+export type SendAdminEmailBroadcastResponses = {
+    /**
+     * OK
+     */
+    200: AdminEmailBroadcast;
+};
+
+export type SendAdminEmailBroadcastResponse = SendAdminEmailBroadcastResponses[keyof SendAdminEmailBroadcastResponses];
+
+export type CancelAdminEmailBroadcastData = {
+    body?: never;
+    path: {
+        broadcastId: string;
+    };
+    query?: never;
+    url: '/v1/admin/email-broadcasts/{broadcastId}/cancel';
+};
+
+export type CancelAdminEmailBroadcastErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type CancelAdminEmailBroadcastError = CancelAdminEmailBroadcastErrors[keyof CancelAdminEmailBroadcastErrors];
+
+export type CancelAdminEmailBroadcastResponses = {
+    /**
+     * OK
+     */
+    200: AdminEmailBroadcast;
+};
+
+export type CancelAdminEmailBroadcastResponse = CancelAdminEmailBroadcastResponses[keyof CancelAdminEmailBroadcastResponses];
 
 export type GetSessionData = {
     body?: never;

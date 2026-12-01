@@ -1,8 +1,45 @@
 <script setup lang="ts">
 import { useTimeoutFn } from '@vueuse/core';
-import { mdiDotsVertical } from '@mdi/js';
+import { mdiAccountSearchOutline, mdiDotsVertical, mdiMagnify, mdiRefresh } from '@mdi/js';
 import type { AdminUserWithProviders as AdminUser } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
+import AdminUiBadge, { type AdminTone } from './ui/Badge.vue';
+import AdminUiEmpty from './ui/Empty.vue';
+import AdminUiPageHeader from './ui/PageHeader.vue';
+import AdminUiPagination from './ui/Pagination.vue';
+import AdminUserDetailDrawer from './UserDetailDrawer.vue';
+
+type RoleFilter = '' | AdminUser['role'];
+type StatusFilter = '' | 'active' | 'banned';
+type SegmentFilter = '' | 'patrons' | 'overrides';
+type SortKey = 'newest' | 'oldest' | 'lastSeen' | 'name';
+
+const ROLE_FILTERS: AdminUser['role'][] = ['USER', 'PATREON', 'MOD', 'ADMIN'];
+const SORTS: Record<SortKey, { sort: 'createdAt' | 'lastSeenAt' | 'name'; order: 'asc' | 'desc' }> = {
+  newest: { sort: 'createdAt', order: 'desc' },
+  oldest: { sort: 'createdAt', order: 'asc' },
+  lastSeen: { sort: 'lastSeenAt', order: 'desc' },
+  name: { sort: 'name', order: 'asc' },
+};
+
+const AVATAR_TONES = [
+  'bg-rose-500/20 text-rose-300',
+  'bg-amber-500/20 text-amber-300',
+  'bg-emerald-500/20 text-emerald-300',
+  'bg-sky-500/20 text-sky-300',
+  'bg-violet-500/20 text-violet-300',
+  'bg-pink-500/20 text-pink-300',
+] as const;
+
+function avatarTone(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length] ?? AVATAR_TONES[0];
+}
+
+function avatarLetter(user: AdminUser): string {
+  return (user.name || user.email || '?').trim().charAt(0).toUpperCase();
+}
 
 const { t } = useI18n();
 const { formatNumber, formatDate, formatRelativeTime } = useFormat();
@@ -16,6 +53,22 @@ const isLoading = ref(false);
 const searchQuery = ref(typeof route.query.q === 'string' ? route.query.q : '');
 const currentOffset = ref(0);
 const limit = 20;
+const roleFilter = ref<RoleFilter>('');
+const statusFilter = ref<StatusFilter>('');
+const segmentFilter = ref<SegmentFilter>('');
+const sortKey = ref<SortKey>('newest');
+/** The open drawer lives in `?user=<id>`, so other admin pages can link straight to an account. */
+const router = useRouter();
+const selectedUserId = computed<number | null>({
+  get: () => {
+    const id = Number(route.query.user);
+    return Number.isInteger(id) && id > 0 ? id : null;
+  },
+  set: (id) => {
+    const { user: _user, ...rest } = route.query;
+    void router.replace({ query: id == null ? rest : { ...rest, user: String(id) } });
+  },
+});
 
 function roleLabel(role: string | undefined): string {
   switch (role) {
@@ -46,6 +99,31 @@ const providerLabel = (provider: string) => {
   }
 };
 
+function roleTone(role: string | undefined): AdminTone {
+  switch (role) {
+    case 'ADMIN':
+      return 'violet';
+    case 'MOD':
+      return 'info';
+    case 'PATREON':
+      return 'brand';
+    default:
+      return 'neutral';
+  }
+}
+
+/** Providers as badge labels; an account with none signed up by email. */
+function providerLabels(user: AdminUser): string[] {
+  const labels = (user.providers ?? []).map(providerLabel);
+  return labels.length ? [...new Set(labels)] : [t('accountSettings.dashboard.providers.email')];
+}
+
+/** A lapsed temporary ban stays flagged until the account signs in again; it no longer bans. */
+function isBanned(user: AdminUser): boolean {
+  if (!user.banned) return false;
+  return !user.banExpires || new Date(user.banExpires).getTime() > Date.now();
+}
+
 const statusLabel = (banned: boolean) =>
   banned ? t('accountSettings.dashboard.status.banned') : t('accountSettings.dashboard.status.active');
 
@@ -60,10 +138,14 @@ async function fetchUsers(offset = currentOffset.value) {
     const query: Record<string, string | number> = {
       limit,
       offset,
+      ...SORTS[sortKey.value],
     };
     if (searchQuery.value.trim()) {
       query.search = searchQuery.value.trim();
     }
+    if (roleFilter.value) query.role = roleFilter.value;
+    if (statusFilter.value) query.status = statusFilter.value;
+    if (segmentFilter.value) query.segment = segmentFilter.value;
     const result = await useNadeshikoSdk().getAdminUsersWithProviders(query);
     if (request !== latestRequest) return;
     users.value = result.users ?? [];
@@ -91,51 +173,44 @@ const { start: scheduleSearch } = useTimeoutFn(
 );
 
 watch(searchQuery, () => scheduleSearch());
+watch([roleFilter, statusFilter, segmentFilter, sortKey], () => fetchUsers(0));
 
-function goToPrev() {
-  if (currentOffset.value <= 0) return;
-  fetchUsers(Math.max(0, currentOffset.value - limit));
+const page = computed(() => Math.floor(currentOffset.value / limit) + 1);
+
+function goToPage(next: number) {
+  const offset = (next - 1) * limit;
+  if (offset < 0 || offset >= total.value) return;
+  fetchUsers(offset);
 }
 
-function goToNext() {
-  if (currentOffset.value + limit >= total.value) return;
-  fetchUsers(currentOffset.value + limit);
-}
+const mounted = ref(false);
+onMounted(() => (mounted.value = true));
 
 function openEmails(user: AdminUser) {
   navigateTo(localePath({ path: '/admin/emails', query: { q: user.email, days: 365 } }));
+}
+
+function openNotificationForUser(user: AdminUser) {
+  navigateTo(
+    localePath({
+      path: '/admin/send',
+      query: { tab: 'notification', userId: String(user.id), username: user.name || user.email },
+    }),
+  );
 }
 
 async function handleImpersonate(user: AdminUser) {
   await store.impersonateUser(user.id);
 }
 
-async function handleBan(user: AdminUser) {
-  try {
-    await useNadeshikoSdk().banUser({ userId: user.id, banReason: '' });
-  } catch (error) {
-    // Toasted here rather than via `toastKey`: the copy interpolates the user's name.
-    handleApiError('admin:ban-user-failed', error, { toastKey: false, context: { 'user.id': String(user.id) } });
-    useToastError(t('accountSettings.dashboard.banError', { name: user.name || user.email }));
-    return;
-  }
-
-  useToastSuccess(t('accountSettings.dashboard.banSuccess', { name: user.name || user.email }));
-  await fetchUsers();
+function onUserChanged(updated: AdminUser) {
+  const index = users.value.findIndex((u) => u.id === updated.id);
+  if (index !== -1) users.value[index] = updated;
 }
 
-async function handleUnban(user: AdminUser) {
-  try {
-    await useNadeshikoSdk().unbanUser({ userId: user.id });
-  } catch (error) {
-    // Toasted here rather than via `toastKey`: the copy interpolates the user's name.
-    handleApiError('admin:unban-user-failed', error, { toastKey: false, context: { 'user.id': String(user.id) } });
-    useToastError(t('accountSettings.dashboard.unbanError', { name: user.name || user.email }));
-    return;
-  }
-
-  useToastSuccess(t('accountSettings.dashboard.unbanSuccess', { name: user.name || user.email }));
-  await fetchUsers();
+function onUserDeleted() {
+  selectedUserId.value = null;
+  void fetchUsers();
 }
 
 onMounted(() => {
@@ -144,159 +219,166 @@ onMounted(() => {
 </script>
 
 <template>
-  <div>
-    <h1 class="text-2xl font-bold text-white mb-6">{{ t('accountSettings.dashboard.title') }}</h1>
+  <div data-testid="admin-users" class="space-y-5">
+    <AdminUiPageHeader :title="t('accountSettings.dashboard.title')" :count="formatNumber(total)">
+      <template #actions>
+        <button
+          type="button"
+          data-testid="users-refresh"
+          :disabled="mounted && isLoading"
+          class="nd-btn !h-8 !text-sm"
+          @click="fetchUsers()"
+        >
+          <UiBaseIcon :path="mdiRefresh" :size="15" w="w-4" h="h-4" :class="{ 'animate-spin': mounted && isLoading }" />
+          <span>{{ t('adminLayout.reload') }}</span>
+        </button>
+      </template>
+    </AdminUiPageHeader>
 
-    <div class="flex items-center justify-between mb-4 gap-3">
-      <input
-        v-model="searchQuery"
-        type="text"
-        :placeholder="t('accountSettings.dashboard.searchPlaceholder')"
-        class="nd-input max-w-sm"
-      />
-      <span class="text-sm text-gray-400 whitespace-nowrap">{{ t('accountSettings.dashboard.count', { count: formatNumber(total) }) }}</span>
-    </div>
-
-    <div v-if="isLoading" class="text-center py-12">
-      <div class="animate-spin inline-block w-6 h-6 border-[3px] border-current border-t-transparent text-white rounded-full" role="status" />
-    </div>
-
-    <template v-else>
-      <div v-if="users.length === 0" class="text-center py-12 text-gray-500 text-sm">
-        {{ t('accountSettings.dashboard.empty') }}
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="relative w-full sm:w-72">
+        <UiBaseIcon
+          :path="mdiMagnify"
+          :size="15"
+          w="w-4"
+          h="h-4"
+          class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
+        />
+        <input
+          v-model="searchQuery"
+          data-testid="users-search"
+          type="search"
+          :placeholder="t('accountSettings.dashboard.searchPlaceholder')"
+          class="nd-input !h-8 !pl-8 !text-sm"
+        />
       </div>
+      <select v-model="roleFilter" data-testid="users-role" class="nd-select !h-8 !text-sm">
+        <option value="">{{ t('adminUsers.filters.allRoles') }}</option>
+        <option v-for="r in ROLE_FILTERS" :key="r" :value="r">{{ roleLabel(r) }}</option>
+      </select>
+      <select v-model="statusFilter" data-testid="users-status" class="nd-select !h-8 !text-sm">
+        <option value="">{{ t('adminUsers.filters.allStatuses') }}</option>
+        <option value="active">{{ statusLabel(false) }}</option>
+        <option value="banned">{{ statusLabel(true) }}</option>
+      </select>
+      <select v-model="segmentFilter" data-testid="users-segment" class="nd-select !h-8 !text-sm">
+        <option value="">{{ t('adminUsers.filters.everyone') }}</option>
+        <option value="patrons">{{ t('adminUsers.filters.patrons') }}</option>
+        <option value="overrides">{{ t('adminUsers.filters.overrides') }}</option>
+      </select>
+      <select v-model="sortKey" data-testid="users-sort" class="nd-select !h-8 !text-sm sm:ml-auto">
+        <option v-for="key in Object.keys(SORTS)" :key="key" :value="key">{{ t(`adminUsers.sort.${key}`) }}</option>
+      </select>
+    </div>
 
-      <div v-else class="rounded-lg border border-hairline bg-control overflow-x-auto">
-        <table class="w-full text-sm min-w-[800px]">
-          <thead>
-            <tr class="border-b border-hairline text-left text-ink-muted">
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.name') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.email') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.role') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.providers') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.registered') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.lastUpdate') }}</th>
-              <th class="px-4 py-3 font-medium">{{ t('accountSettings.dashboard.table.status') }}</th>
-              <th class="px-4 py-3 font-medium w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="user in users"
-              :key="user.id"
-              class="border-b border-hairline last:border-0"
-            >
-              <td class="px-4 py-3 text-gray-200">{{ user.name || '—' }}</td>
-              <td class="px-4 py-3 text-gray-300">{{ user.email }}</td>
-              <td class="px-4 py-3 text-gray-400 capitalize">
-                {{ roleLabel(user.role) }}
-              </td>
-              <td class="px-4 py-3">
-                <div class="flex flex-wrap gap-1">
-                  <template v-if="!user.providers || user.providers.length === 0">
-                    <span class="px-1.5 py-0.5 text-xs font-medium rounded bg-lift-strong text-ink-muted border border-hairline">{{ t('accountSettings.dashboard.providers.email') }}</span>
-                  </template>
-                  <template v-for="provider in user.providers" :key="provider">
-                    <span
-                      v-if="provider === 'google'"
-                      class="px-1.5 py-0.5 text-xs font-medium rounded bg-blue-500/20 text-blue-400 border border-blue-600"
-                    >{{ providerLabel(provider) }}</span>
-                    <span
-                      v-else-if="provider === 'discord'"
-                      class="px-1.5 py-0.5 text-xs font-medium rounded bg-indigo-500/20 text-indigo-400 border border-indigo-600"
-                    >{{ providerLabel(provider) }}</span>
-                    <span
-                      v-else-if="provider === 'magic-link' || provider === 'credential'"
-                      class="px-1.5 py-0.5 text-xs font-medium rounded bg-lift-strong text-ink-muted border border-hairline"
-                    >{{ providerLabel(provider) }}</span>
-                    <span
-                      v-else
-                      class="px-1.5 py-0.5 text-xs font-medium rounded bg-lift-strong text-ink-muted border border-hairline"
-                    >{{ provider }}</span>
-                  </template>
-                </div>
-              </td>
-              <td class="px-4 py-3 text-gray-400">{{ formatDate(user.createdAt) }}</td>
-              <td class="px-4 py-3 text-gray-400">{{ formatRelativeTime(user.updatedAt) }}</td>
-              <td class="px-4 py-3">
+    <div v-if="isLoading" role="status" class="nd-admin-table-wrap">
+      <div v-for="n in 8" :key="n" class="flex items-center gap-4 border-b border-hairline px-4 py-3 last:border-0">
+        <span class="size-7 shrink-0 animate-pulse rounded-full bg-surface-lift" />
+        <span class="h-3 w-48 animate-pulse rounded bg-surface-lift" />
+        <span class="h-3 w-20 animate-pulse rounded bg-surface-lift" />
+        <span class="h-3 flex-1 animate-pulse rounded bg-surface-lift" />
+      </div>
+    </div>
+
+    <div v-else-if="users.length === 0" class="nd-admin-table-wrap">
+      <AdminUiEmpty :icon="mdiAccountSearchOutline" :text="t('accountSettings.dashboard.empty')" />
+    </div>
+
+    <div v-else class="nd-admin-table-wrap">
+      <table class="nd-admin-table min-w-[820px]">
+        <thead>
+          <tr>
+            <th>{{ t('accountSettings.dashboard.table.name') }}</th>
+            <th>{{ t('accountSettings.dashboard.table.role') }}</th>
+            <th>{{ t('accountSettings.dashboard.table.providers') }}</th>
+            <th>{{ t('accountSettings.dashboard.table.registered') }}</th>
+            <th>{{ t('adminUsers.lastSeen') }}</th>
+            <th>{{ t('accountSettings.dashboard.table.status') }}</th>
+            <th class="w-12" />
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="user in users" :key="user.id" data-testid="users-row">
+            <td>
+              <div class="flex min-w-0 items-center gap-2.5">
                 <span
-                  v-if="user.banned"
-                  class="px-2 py-1 text-xs font-medium rounded border bg-red-500/20 text-red-400 border-red-600"
+                  :class="[
+                    'flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                    avatarTone(user.email || String(user.id)),
+                  ]"
                 >
-                  {{ statusLabel(true) }}
+                  {{ avatarLetter(user) }}
                 </span>
-                <span
-                  v-else
-                  class="px-2 py-1 text-xs font-medium rounded border bg-green-500/20 text-green-400 border-green-600"
-                >
-                  {{ statusLabel(false) }}
-                </span>
-              </td>
-              <td class="px-4 py-3 relative">
-                <SearchDropdownContainer
-                  dropdown-id="nd-user-actions"
-                  teleport
-                  teleport-align="end"
-                  dropdown-container-class="z-[60] min-w-[10rem]"
-                >
-                  <SearchDropdownMainButton
-                    :show-chevron="false"
-                    test-id="user-menu-toggle"
-                    dropdown-button-class="p-1 rounded text-gray-400 hover:text-white hover:bg-neutral-700 transition-colors"
+                <div class="min-w-0">
+                  <button
+                    type="button"
+                    data-testid="users-open"
+                    class="block max-w-[16rem] truncate text-left font-medium text-ink hover:underline"
+                    @click="selectedUserId = user.id"
                   >
-                    <UiBaseIcon :path="mdiDotsVertical" w="w-4" h="h-4" size="16" />
-                  </SearchDropdownMainButton>
-                  <template #content>
-                    <SearchDropdownItem
-                      :text="t('accountSettings.dashboard.actions.impersonate')"
-                      @click="handleImpersonate(user)"
-                    />
-                    <SearchDropdownItem
-                      :text="t('adminEmails.title')"
-                      @click="openEmails(user)"
-                    />
-                    <SearchDropdownItem
-                      v-if="!user.banned"
-                      danger
-                      :text="t('accountSettings.dashboard.actions.ban')"
-                      @click="handleBan(user)"
-                    />
-                    <SearchDropdownItem
-                      v-else
-                      :text="t('accountSettings.dashboard.actions.unban')"
-                      @click="handleUnban(user)"
-                    />
-                  </template>
-                </SearchDropdownContainer>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+                    {{ user.name || '—' }}
+                  </button>
+                  <div class="max-w-[16rem] truncate text-xs text-ink-muted">{{ user.email }}</div>
+                </div>
+              </div>
+            </td>
+            <td>
+              <AdminUiBadge :tone="roleTone(user.role)">{{ roleLabel(user.role) }}</AdminUiBadge>
+            </td>
+            <td>
+              <div class="flex flex-wrap gap-1">
+                <AdminUiBadge v-for="label in providerLabels(user)" :key="label">{{ label }}</AdminUiBadge>
+              </div>
+            </td>
+            <td class="whitespace-nowrap text-xs tabular-nums text-ink-muted">{{ formatDate(user.createdAt) }}</td>
+            <td class="whitespace-nowrap text-xs tabular-nums text-ink-muted">
+              {{ user.lastSeenAt ? formatRelativeTime(user.lastSeenAt) : '—' }}
+            </td>
+            <td>
+              <div class="flex flex-wrap gap-1">
+                <AdminUiBadge :tone="isBanned(user) ? 'danger' : 'success'" dot>{{ statusLabel(isBanned(user)) }}</AdminUiBadge>
+                <AdminUiBadge v-if="user.quotaOverride != null" tone="warning">{{ formatNumber(user.quotaOverride) }}</AdminUiBadge>
+              </div>
+            </td>
+            <td class="text-right">
+              <SearchDropdownContainer
+                dropdown-id="nd-user-actions"
+                teleport
+                teleport-align="end"
+                dropdown-container-class="z-[60] min-w-[11rem]"
+              >
+                <SearchDropdownMainButton
+                  :show-chevron="false"
+                  test-id="user-menu-toggle"
+                  dropdown-button-class="inline-flex size-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+                >
+                  <UiBaseIcon :path="mdiDotsVertical" :size="16" w="w-4" h="h-4" />
+                </SearchDropdownMainButton>
+                <template #content>
+                  <SearchDropdownItem
+                    :text="t('accountSettings.dashboard.actions.impersonate')"
+                    @click="handleImpersonate(user)"
+                  />
+                  <SearchDropdownItem :text="t('adminEmails.title')" @click="openEmails(user)" />
+                  <SearchDropdownItem
+                    :text="t('adminNotifications.send.submit')"
+                    @click="openNotificationForUser(user)"
+                  />
+                </template>
+              </SearchDropdownContainer>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-      <div v-if="total > limit" class="flex items-center justify-between mt-4 text-sm text-gray-400">
-        <span>{{ t('accountSettings.dashboard.pagination.showing', {
-          start: formatNumber(currentOffset + 1),
-          end: formatNumber(Math.min(currentOffset + limit, total)),
-          total: formatNumber(total),
-        }) }}</span>
-        <div class="flex gap-2">
-          <button type="button"
-            :disabled="currentOffset <= 0"
-            class="px-3 py-1.5 rounded-lg bg-neutral-700 text-white hover:bg-neutral-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            @click="goToPrev"
-          >
-            {{ t('accountSettings.dashboard.pagination.previous') }}
-          </button>
-          <button type="button"
-            :disabled="currentOffset + limit >= total"
-            class="px-3 py-1.5 rounded-lg bg-neutral-700 text-white hover:bg-neutral-600 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-            @click="goToNext"
-          >
-            {{ t('accountSettings.dashboard.pagination.next') }}
-          </button>
-        </div>
-      </div>
-    </template>
+    <AdminUiPagination :page="page" :page-size="limit" :total="total" @update:page="goToPage" />
+
+    <AdminUserDetailDrawer
+      :user-id="selectedUserId"
+      @close="selectedUserId = null"
+      @changed="onUserChanged"
+      @deleted="onUserDeleted"
+    />
   </div>
 </template>

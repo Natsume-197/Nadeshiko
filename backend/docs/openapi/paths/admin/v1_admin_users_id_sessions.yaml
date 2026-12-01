@@ -1,0 +1,41 @@
+delete:
+  tags:
+    - Admin
+  x-internal: true
+  operationId: revokeAdminUserSessions
+  summary: Sign an account out everywhere
+  description: |
+    Deletes every session of the account. API keys are not touched.
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      description: Account id
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - revoked
+            properties:
+              revoked:
+                type: integer
+                description: Number of sessions deleted
+    "401":
+      $ref: "../../components/responses/Unauthorized.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

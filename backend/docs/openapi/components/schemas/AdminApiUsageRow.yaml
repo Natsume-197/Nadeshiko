@@ -1,0 +1,30 @@
+type: object
+required:
+  - userId
+  - name
+  - email
+  - role
+  - requestCount
+  - monthlyQuotaLimit
+  - quotaSource
+  - quotaOverride
+properties:
+  userId:
+    type: integer
+  name:
+    type: string
+  email:
+    type: string
+  role:
+    type: string
+  requestCount:
+    type: integer
+  monthlyQuotaLimit:
+    type: integer
+    description: The limit in force now
+  quotaSource:
+    type: string
+    enum: [override, tier, patreon, legacy_column, default]
+  quotaOverride:
+    type: integer
+    nullable: true

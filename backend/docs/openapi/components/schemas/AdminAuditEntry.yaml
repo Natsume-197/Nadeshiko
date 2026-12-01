@@ -1,0 +1,40 @@
+type: object
+required:
+  - id
+  - action
+  - actorId
+  - actorName
+  - targetUserId
+  - targetLabel
+  - targetExists
+  - details
+  - createdAt
+properties:
+  id:
+    type: integer
+  action:
+    type: string
+    example: user.role
+  actorId:
+    type: integer
+    nullable: true
+  actorName:
+    type: string
+    nullable: true
+  targetUserId:
+    type: integer
+    nullable: true
+  targetLabel:
+    type: string
+    nullable: true
+    description: The account's email when the action happened
+  targetExists:
+    type: boolean
+    description: Whether the target account still exists
+  details:
+    type: object
+    additionalProperties: true
+    description: Action-specific values (before and after, reason, counts)
+  createdAt:
+    type: string
+    format: date-time

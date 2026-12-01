@@ -6,10 +6,13 @@ const props = withDefaults(
     description: string;
     confirmLabel?: string;
     confirmClass?: string;
+    /** Raise it when confirming from inside another modal (a drawer sits at `z-[60]`). */
+    zIndexClass?: string;
   }>(),
   {
     confirmLabel: undefined,
     confirmClass: 'bg-red-600 text-on-accent hover:bg-red-500',
+    zIndexClass: 'z-50',
   },
 );
 
@@ -28,14 +31,14 @@ const resolvedConfirmLabel = computed(() => props.confirmLabel ?? t('common.conf
 <template>
   <CommonBaseModal
     :open="visible"
-    z-index-class="z-50"
+    :z-index-class="zIndexClass"
     overlay-class="items-center justify-center bg-fixed-black/60"
     panel-class="bg-background border border-hairline rounded-xl p-6 w-full max-w-sm"
     :label="title"
     @close="emit('cancel')"
   >
-    <h3 class="text-lg font-bold text-white mb-2">{{ title }}</h3>
-    <p class="text-sm text-gray-400 mb-5">
+    <h3 class="text-base font-semibold text-ink mb-2">{{ title }}</h3>
+    <p class="text-sm text-ink-muted mb-5">
       <slot>{{ description }}</slot>
     </p>
     <div class="flex justify-end gap-2">

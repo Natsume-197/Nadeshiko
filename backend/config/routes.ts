@@ -31,7 +31,16 @@ import {
   getDictionaryKanjiIndex,
   identifyDictionaryWord,
 } from '@app/controllers/dictionaryController';
-import { getAdminOverview, getAdminUsersWithProviders } from '@app/controllers/adminDashboardController';
+import { getAdminOverview } from '@app/controllers/adminDashboardController';
+import { listAdminFeedback, updateAdminFeedback } from '@app/controllers/adminFeedbackController';
+import { getAdminApiUsage, getAdminDictionaries, listAdminAuditLog } from '@app/controllers/adminInsightsController';
+import {
+  deleteAdminUser,
+  getAdminUser,
+  getAdminUsersWithProviders,
+  revokeAdminUserSessions,
+  updateAdminUserRole,
+} from '@app/controllers/adminUsersController';
 import {
   getAdminPatreonOverview,
   refreshAdminPatreonConnection,
@@ -45,6 +54,23 @@ import {
   listAdminEmails,
   resendAdminEmail,
 } from '@app/controllers/adminEmailController';
+import {
+  cancelAdminEmailBroadcast,
+  createAdminEmailBroadcast,
+  deleteAdminEmailBroadcast,
+  estimateAdminEmailBroadcast,
+  listAdminEmailBroadcasts,
+  listAdminNotificationBroadcasts,
+  listAdminNotificationSettings,
+  previewAdminEmailTemplate,
+  sendAdminEmailBroadcast,
+  sendAdminNotificationBroadcast,
+  serveEmailAsset,
+  testAdminEmailBroadcast,
+  updateAdminEmailBroadcast,
+  updateAdminNotificationSetting,
+  uploadAdminEmailAsset,
+} from '@app/controllers/adminNotificationController';
 import { handleSesWebhook, WEBHOOK_SES_PATH } from '@app/controllers/webhooks/sesController';
 import { listTiers, getAdminUserQuota, updateAdminUserQuota } from '@app/controllers/adminQuotaController';
 import { getAnnouncement, updateAnnouncement } from '@app/controllers/announcementController';
@@ -361,7 +387,16 @@ const AdminRoutes = createAdminRouter({
   deleteAdminReport,
   getAnnouncement,
   updateAnnouncement,
+  listAdminAuditLog,
+  getAdminApiUsage,
+  getAdminDictionaries,
+  listAdminFeedback,
+  updateAdminFeedback,
   getAdminUsersWithProviders,
+  getAdminUser,
+  deleteAdminUser,
+  updateAdminUserRole,
+  revokeAdminUserSessions,
   listTiers,
   getAdminUserQuota,
   updateAdminUserQuota,
@@ -377,6 +412,20 @@ const AdminRoutes = createAdminRouter({
   resendAdminEmail,
   listAdminEmailSuppressions,
   liftAdminEmailSuppression,
+  listAdminNotificationSettings,
+  updateAdminNotificationSetting,
+  previewAdminEmailTemplate,
+  listAdminNotificationBroadcasts,
+  sendAdminNotificationBroadcast,
+  listAdminEmailBroadcasts,
+  estimateAdminEmailBroadcast,
+  createAdminEmailBroadcast,
+  updateAdminEmailBroadcast,
+  deleteAdminEmailBroadcast,
+  testAdminEmailBroadcast,
+  sendAdminEmailBroadcast,
+  cancelAdminEmailBroadcast,
+  uploadAdminEmailAsset,
 });
 
 const FeedbackRoutes = createFeedbackRouter({
@@ -551,6 +600,7 @@ router.use('/', EmailRoutes);
 // Redirects need `noCache` to prevent cross-recipient leaks and only the global limiter, since scanners share reader
 // egress addresses.
 router.get(EMAIL_LINK_PATH, noCache, setRouteTemplate(EMAIL_LINK_PATH), handleEmailLinkClick);
+router.get('/v1/email/assets/:assetId', setRouteTemplate('/v1/email/assets/:assetId'), serveEmailAsset);
 
 router.post(WEBHOOK_SES_PATH, noCache, setRouteTemplate(WEBHOOK_SES_PATH), handleSesWebhook);
 

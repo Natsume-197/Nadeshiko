@@ -10,12 +10,18 @@ import * as schemas from './schemas';
 export type AccountQuotaStateOutput = z.output<typeof schemas.s_AccountQuotaState>;
 export type ActivityTypeOutput = z.output<typeof schemas.s_ActivityType>;
 export type AddSegmentToCollectionRequestOutput = z.output<typeof schemas.s_AddSegmentToCollectionRequest>;
+export type AdminApiUsageRowOutput = z.output<typeof schemas.s_AdminApiUsageRow>;
+export type AdminAuditEntryOutput = z.output<typeof schemas.s_AdminAuditEntry>;
+export type AdminDictionariesOverviewOutput = z.output<typeof schemas.s_AdminDictionariesOverview>;
+export type AdminEmailBroadcastOutput = z.output<typeof schemas.s_AdminEmailBroadcast>;
 export type AdminEmailEventOutput = z.output<typeof schemas.s_AdminEmailEvent>;
 export type AdminEmailSendOutput = z.output<typeof schemas.s_AdminEmailSend>;
 export type AdminEmailSuppressionOutput = z.output<typeof schemas.s_AdminEmailSuppression>;
+export type AdminFeedbackOutput = z.output<typeof schemas.s_AdminFeedback>;
 export type AdminOverviewOutput = z.output<typeof schemas.s_AdminOverview>;
 export type AdminPatreonCampaignMemberOutput = z.output<typeof schemas.s_AdminPatreonCampaignMember>;
 export type AdminPatreonConnectionOutput = z.output<typeof schemas.s_AdminPatreonConnection>;
+export type AdminUserSessionOutput = z.output<typeof schemas.s_AdminUserSession>;
 export type AdminUserWithProvidersOutput = z.output<typeof schemas.s_AdminUserWithProviders>;
 export type AffectedCountResponseOutput = z.output<typeof schemas.s_AffectedCountResponse>;
 export type AnnouncementOutput = z.output<typeof schemas.s_Announcement>;
@@ -84,6 +90,7 @@ export type WordWatchOutput = z.output<typeof schemas.s_WordWatch>;
 export type AdminContentRequestOutput = z.output<typeof schemas.s_AdminContentRequest>;
 export type AdminPatreonOverviewOutput = z.output<typeof schemas.s_AdminPatreonOverview>;
 export type AdminReportGroupItemOutput = z.output<typeof schemas.s_AdminReportGroupItem>;
+export type AdminUserDetailOutput = z.output<typeof schemas.s_AdminUserDetail>;
 export type BatchUpdateReportsRequestOutput = z.output<typeof schemas.s_BatchUpdateReportsRequest>;
 export type BulkDeleteReportsRequestOutput = z.output<typeof schemas.s_BulkDeleteReportsRequest>;
 export type BulkUpdateReportsRequestOutput = z.output<typeof schemas.s_BulkUpdateReportsRequest>;
@@ -149,9 +156,19 @@ export type ReserveUserDictionaryUploadRequestBodyOutput = z.output<typeof schem
 export type AddExcludedMediaRequestBodyOutput = z.output<typeof schemas.s_AddExcludedMediaRequestBody>;
 export type AddFavoriteMediaRequestBodyOutput = z.output<typeof schemas.s_AddFavoriteMediaRequestBody>;
 export type UpdateEmailPreferencesByTokenRequestBodyOutput = z.output<typeof schemas.s_UpdateEmailPreferencesByTokenRequestBody>;
+export type UpdateAdminFeedbackRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminFeedbackRequestBody>;
+export type UpdateAdminUserRoleRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminUserRoleRequestBody>;
 export type UpdateAdminContentRequestRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminContentRequestRequestBody>;
 export type MergeAdminContentRequestRequestBodyOutput = z.output<typeof schemas.s_MergeAdminContentRequestRequestBody>;
 export type LiftAdminEmailSuppressionRequestBodyOutput = z.output<typeof schemas.s_LiftAdminEmailSuppressionRequestBody>;
+export type UpdateAdminNotificationSettingRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminNotificationSettingRequestBody>;
+export type PreviewAdminEmailTemplateRequestBodyOutput = z.output<typeof schemas.s_PreviewAdminEmailTemplateRequestBody>;
+export type SendAdminNotificationBroadcastRequestBodyOutput = z.output<typeof schemas.s_SendAdminNotificationBroadcastRequestBody>;
+export type CreateAdminEmailBroadcastRequestBodyOutput = z.output<typeof schemas.s_CreateAdminEmailBroadcastRequestBody>;
+export type EstimateAdminEmailBroadcastRequestBodyOutput = z.output<typeof schemas.s_EstimateAdminEmailBroadcastRequestBody>;
+export type UploadAdminEmailAssetRequestBodyOutput = z.output<typeof schemas.s_UploadAdminEmailAssetRequestBody>;
+export type UpdateAdminEmailBroadcastRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminEmailBroadcastRequestBody>;
+export type TestAdminEmailBroadcastRequestBodyOutput = z.output<typeof schemas.s_TestAdminEmailBroadcastRequestBody>;
 
 // ============================================
 // Inline query schemas and their output types
@@ -186,10 +203,38 @@ export const listAdminReportsQuerySchema = z.object({
   });
 export type ListAdminReportsQueryOutput = z.output<typeof listAdminReportsQuerySchema>;
 
+export const listAdminAuditLogQuerySchema = z.object({
+    targetUserId: z.coerce.number().min(1).optional(),
+    action: z.string().max(48).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+export type ListAdminAuditLogQueryOutput = z.output<typeof listAdminAuditLogQuerySchema>;
+
+export const getAdminApiUsageQuerySchema = z.object({
+    period: z.coerce.number().min(202001).max(299912).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+export type GetAdminApiUsageQueryOutput = z.output<typeof getAdminApiUsageQuerySchema>;
+
+export const listAdminFeedbackQuerySchema = z.object({
+    status: z.enum(['open', 'handled', 'all']).optional().default('open'),
+    search: z.string().max(200).optional(),
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+    offset: z.coerce.number().min(0).optional().default(0),
+  });
+export type ListAdminFeedbackQueryOutput = z.output<typeof listAdminFeedbackQuerySchema>;
+
 export const getAdminUsersWithProvidersQuerySchema = z.object({
     limit: z.coerce.number().min(1).max(100).optional().default(20),
     offset: z.coerce.number().min(0).optional().default(0),
     search: z.string().optional(),
+    role: z.enum(['ADMIN', 'MOD', 'USER', 'PATREON']).optional(),
+    status: z.enum(['active', 'banned']).optional(),
+    segment: z.enum(['patrons', 'overrides']).optional(),
+    sort: z.enum(['createdAt', 'lastSeenAt', 'name']).optional().default('createdAt'),
+    order: z.enum(['asc', 'desc']).optional().default('desc'),
   });
 export type GetAdminUsersWithProvidersQueryOutput = z.output<typeof getAdminUsersWithProvidersQuerySchema>;
 
@@ -211,6 +256,7 @@ export const listAdminEmailsQuerySchema = z.object({
     offset: z.coerce.number().min(0).optional().default(0),
     search: z.string().max(320).optional(),
     kind: z.string().max(32).optional(),
+    campaign: z.string().max(80).optional(),
     status: z.enum(['sent', 'delivered', 'bounced', 'complained', 'failed', 'suppressed']).optional(),
     days: z.coerce.number().min(1).max(366).optional(),
   });
@@ -222,6 +268,11 @@ export const listAdminEmailSuppressionsQuerySchema = z.object({
     search: z.string().max(320).optional(),
   });
 export type ListAdminEmailSuppressionsQueryOutput = z.output<typeof listAdminEmailSuppressionsQuerySchema>;
+
+export const listAdminNotificationBroadcastsQuerySchema = z.object({
+    limit: z.coerce.number().min(1).max(100).optional().default(25),
+  });
+export type ListAdminNotificationBroadcastsQueryOutput = z.output<typeof listAdminNotificationBroadcastsQuerySchema>;
 
 export const listCollectionsQuerySchema = z.object({
     visibility: schemas.s_CollectionVisibility.optional(),

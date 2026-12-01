@@ -522,7 +522,6 @@
       "developer": "开发者",
       "users": "用户",
       "reports": "问题反馈",
-      "announcement": "公告",
       "dictionaries": "词典",
       "notifications": "通知",
       "general": "常规",
@@ -539,15 +538,12 @@
       },
       "title": "用户管理",
       "searchPlaceholder": "按邮箱搜索…",
-      "count": "{count} 位用户",
       "empty": "未找到用户。",
       "table": {
         "name": "名称",
-        "email": "邮箱",
         "role": "角色",
         "providers": "登录方式",
         "registered": "注册时间",
-        "lastUpdate": "更新时间",
         "status": "状态"
       },
       "providers": {
@@ -564,20 +560,10 @@
         "ban": "封禁",
         "unban": "解除封禁"
       },
-      "pagination": {
-        "showing": "第 {start}–{end} 项，共 {total} 项",
-        "previous": "上一页",
-        "next": "下一页"
-      },
-      "loadError": "无法加载用户列表。",
-      "banSuccess": "已封禁 {name}。",
-      "banError": "无法封禁 {name}。",
-      "unbanSuccess": "已解除 {name} 的封禁。",
-      "unbanError": "无法解除 {name} 的封禁。"
+      "loadError": "无法加载用户列表。"
     },
     "announcement": {
-      "title": "网站公告",
-      "description": "设置面向所有用户的网站公告横幅。",
+      "title": "网站横幅",
       "fields": {
         "message": "公告内容",
         "type": "类型",
@@ -588,7 +574,6 @@
         "message": "输入公告内容…"
       },
       "markdownHint": "支持 **粗体**、*斜体*、`代码` 和[链接](/media)。/media 等站内路径会在应用内打开。",
-      "activeDescription": "启用后，所有访客都能看到此公告。",
       "types": {
         "INFO": "通知",
         "WARNING": "警告",
@@ -601,7 +586,8 @@
       "updateError": "无法更新公告",
       "deactivated": "公告已停用",
       "deactivateError": "无法停用公告",
-      "fallbackMessage": "暂无公告"
+      "fallbackMessage": "暂无公告",
+      "inactive": "未启用"
     },
     "activity": {
       "confirmClearHistory": "确定要清空全部学习记录吗？此操作无法撤销。",
@@ -1070,7 +1056,9 @@
       "requestsTitle": "你的请求",
       "requestsDescription": "你投票的作品的消息：开始制作和正式上线。",
       "wordsTitle": "单词提醒",
-      "wordsDescription": "新单词和每周汇总。"
+      "wordsDescription": "新单词和每周汇总。",
+      "reportsTitle": "Resolved reports",
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
     },
     "dictionaries": {
       "title": "自定义词典",
@@ -1422,14 +1410,11 @@
       "status": "状态"
     },
     "admin": {
-      "title": "问题反馈管理",
       "count": "数量",
-      "actions": "操作",
       "filters": {
         "all": "全部",
-        "user": "用户反馈",
-        "auto": "自动检查",
-        "orphaned": "所属作品已删除"
+        "orphaned": "所属作品已删除",
+        "allSources": "全部来源"
       },
       "selectedGroups": "已选择 {count} 组",
       "dismiss": "忽略",
@@ -1440,7 +1425,6 @@
       "deletingAll": "正在全部删除…",
       "deleteAllMatching": "删除所有匹配项",
       "save": "保存",
-      "addNote": "点击添加备注…",
       "updateSuccess": "反馈已更新",
       "updateError": "无法更新反馈",
       "batchUpdated": "已更新 {count} 条反馈",
@@ -1475,7 +1459,11 @@
         "deleteAllButton": "全部删除",
         "deleteGroupTitle": "删除这一组反馈？",
         "deleteGroupDescription": "这将永久删除此反馈，以及针对同一内容、同一问题类型的全部重复反馈。"
-      }
+      },
+      "setStatus": "设置状态",
+      "moreActions": "更多操作",
+      "selectAll": "全选",
+      "notePlaceholder": "添加备注"
     }
   },
   "modalauth": {
@@ -2039,38 +2027,103 @@
       "news": "当你投票的作品开始制作和上线时，我们会发邮件通知你。你可以在设置中关闭。"
     },
     "admin": {
-      "tab": "请求"
+      "tab": "请求",
+      "title": "内容请求",
+      "publicBoard": "公开看板",
+      "searchPlaceholder": "搜索标题…",
+      "noRequests": "暂无请求",
+      "dropHere": "拖放到此处",
+      "kindUpdate": "更新",
+      "duplicateShort": "重复：{title}",
+      "duplicateOf": "可能与“{title}”重复",
+      "notDuplicate": "不是重复",
+      "mergeIntoIt": "合并到该请求",
+      "copyId": "复制 ID",
+      "copied": "已复制",
+      "fields": {
+        "score": "得分",
+        "requested": "请求时间",
+        "source": "来源",
+        "title": "标题",
+        "cover": "封面图片 URL",
+        "media": "关联媒体",
+        "mediaOptional": "关联媒体（可选）",
+        "declineReason": "拒绝原因（公开）"
+      },
+      "sections": {
+        "details": "详情",
+        "merge": "合并到其他请求"
+      },
+      "mergePlaceholder": "选择请求或粘贴其 ID",
+      "merge": "合并",
+      "save": "保存",
+      "move": {
+        "title": "移至{status}",
+        "voters": "{count} 位投票者",
+        "quiet": "移动但不发邮件",
+        "email": "移动并发邮件",
+        "decline": "拒绝请求"
+      },
+      "mergeConfirm": {
+        "title": "合并请求？",
+        "body": "将“{source}”合并到“{target}”？其投票和助推将转移，此请求将被拒绝。",
+        "confirm": "合并请求"
+      },
+      "declinePresets": {
+        "noSubtitles": "没有日语字幕。",
+        "alreadyOn": "Nadeshiko 上已有。",
+        "unsupported": "不支持的来源或格式。"
+      },
+      "toast": {
+        "saved": "请求已保存。",
+        "merged": "请求已合并。",
+        "duplicateDismissed": "已忽略重复标记。",
+        "moved": "已移至{status}。",
+        "movedQuiet": "已移至{status}，未发送邮件。"
+      },
+      "picker": {
+        "search": "搜索 Nadeshiko 媒体…",
+        "searching": "搜索中…",
+        "pasteId": "改为粘贴 ID",
+        "rawId": "媒体公开 ID",
+        "clear": "清除关联媒体"
+      }
     }
   },
   "adminDashboard": {
     "title": "管理控制台",
-    "subtitle": "在一个界面集中处理审核、社区、账号与系统健康状态。",
-    "loading": "正在加载实时计数…",
     "nav": {
-      "home": "控制台",
       "openDashboard": "管理控制台",
       "refresh": "刷新计数"
     },
     "status": {
       "bannerActive": "公告生效中"
     },
-    "categories": {
-      "moderation": "审核与质量",
-      "community": "社区",
-      "site": "站点与用户"
-    },
     "items": {
       "reportsDesc": "筛选并批量处理待审核的举报。",
       "requestsDesc": "管理内容请求、赞助者加速与上线通知。",
-      "announcementDesc": "显示全站通知、警告或维护横幅。",
       "usersDesc": "管理账号、角色、封禁及每月 API 配额覆盖。",
       "patreonTitle": "Patreon 与等级",
       "patreonDesc": "查看已绑定的 Patreon 会员、等级限额与同步状态。",
       "statusTitle": "服务状态页",
       "statusDesc": "在新标签页打开 status.nadeshiko.co。",
-      "emailsTitle": "邮件",
-      "emailsDesc": "所有已发送邮件、投递状态和被屏蔽的地址。"
-    }
+      "emailsDesc": "所有已发送邮件、投递状态和被屏蔽的地址。",
+      "feedbackDesc": "通过反馈按钮发送的消息",
+      "usageDesc": "本月使用 API 的账户",
+      "dictionariesDesc": "存储与失败的导入",
+      "auditDesc": "管理员做过的更改",
+      "sendDesc": "横幅、通知或群发邮件",
+      "automaticDesc": "网站自动发送的内容"
+    },
+    "kpi": {
+      "open": "待处理",
+      "boosted": "{n} 个已加速",
+      "accounts": "账户",
+      "activePatrons": "活跃赞助者",
+      "issues24h": "问题 · 24 小时"
+    },
+    "attention": "需要处理",
+    "allClear": "一切正常"
   },
   "adminPatreon": {
     "title": "Patreon 与等级",
@@ -2089,11 +2142,6 @@
     "syncAllError": "执行全量 Patreon 同步失败。",
     "quotaPerMonth": "{limit}/月 · {source}",
     "linkedDate": "绑定于 {date}",
-    "filters": {
-      "all": "全部 ({count})",
-      "active": "有效 ({count})",
-      "issues": "异常 ({count})"
-    },
     "status": {
       "activePatron": "有效",
       "declinedPatron": "扣款失败",
@@ -2120,7 +2168,6 @@
     },
     "tiers": {
       "title": "等级映射",
-      "subtitle": "当前配置的 Patreon 等级 ID、每月 API 配额与请求加速次数（只读）。",
       "tier": "等级",
       "quota": "API / 月",
       "patreon": "Patreon",
@@ -2130,7 +2177,6 @@
     },
     "manualGrants": {
       "title": "手动等级与配额覆盖",
-      "subtitle": "未通过 Patreon 而手动分配等级或自定义 API 配额的账号。",
       "manageInUsers": "前往用户管理",
       "assignment": "分配类型",
       "override": "自定义配额",
@@ -2156,9 +2202,6 @@
       "noAccount": "无账号",
       "subtotal": "小计 ({count})"
     },
-    "linkedSection": {
-      "subtitle": "通过 OAuth 绑定 Patreon 并自动享受权益的用户。"
-    },
     "pledgePerMonth": "{amount}/月",
     "kpi": {
       "monthlyLabel": "每月收入",
@@ -2171,12 +2214,27 @@
       "issuesSub": "Nadeshiko 已绑定共 {count} 个"
     },
     "tabs": {
-      "campaign": "Patreon 赞助者 ({count})",
-      "linked": "已绑定账号 ({count})"
+      "members": "Patreon 项目",
+      "accounts": "已关联账户",
+      "tiers": "等级"
+    },
+    "segments": {
+      "all": "全部",
+      "active": "活跃",
+      "issues": "问题",
+      "unlinked": "未关联",
+      "paid": "曾付费"
+    },
+    "quotaSource": {
+      "override": "自定义",
+      "tier": "等级",
+      "patreon": "Patreon",
+      "legacy_column": "旧设置",
+      "default": "默认"
     }
   },
   "adminEmails": {
-    "title": "邮件",
+    "title": "邮件记录",
     "tabs": {
       "sent": "已发送",
       "suppressed": "已屏蔽"
@@ -2219,7 +2277,6 @@
       "campaign": "活动",
       "user": "用户",
       "messageId": "SES ID",
-      "error": "错误",
       "events": "SES 事件",
       "noEvents": "无事件",
       "backfill": "重建",
@@ -2239,6 +2296,83 @@
         "repeated_soft_bounce": "多次软退信",
         "manual": "手动"
       }
+    },
+    "templates": {
+      "bodyMarkdown": "Body (Markdown)",
+      "sendTest": "Send test",
+      "refreshPreview": "Refresh preview",
+      "resetDefault": "Reset to default",
+      "testSentToast": "Test email sent to {email}.",
+      "preview": "邮件预览",
+      "testTo": "测试收件人",
+      "insertVariable": "插入变量"
+    },
+    "broadcasts": {
+      "testAddress": "Test address",
+      "new": "新建群发邮件",
+      "editTitle": "编辑草稿",
+      "empty": "还没有群发邮件。",
+      "actions": "Actions",
+      "send": "Send",
+      "cancel": "Cancel",
+      "viewLog": "View log",
+      "respectsOptOut": "respects opt-out & suppressions",
+      "previewText": "Preview text (optional)",
+      "ctaLabel": "Button label (optional)",
+      "ctaUrl": "Button URL (optional)",
+      "saveDraft": "Save draft",
+      "savedToast": "草稿已保存。",
+      "deletedToast": "草稿已删除。",
+      "launchedToast": "群发邮件已进入队列。",
+      "cancelledToast": "群发邮件已取消。",
+      "confirmTitle": "发送群发邮件",
+      "confirmBody": "Send \"{subject}\" to {audience}?",
+      "audiences": {
+        "ALL_OPTED_IN": "所有已订阅用户",
+        "PATRONS": "赞助者",
+        "ACTIVE_DAYS": "活跃用户",
+        "SPECIFIC_USERS": "指定用户"
+      },
+      "status": {
+        "DRAFT": "草稿",
+        "SENDING": "发送中",
+        "SENT": "已发送",
+        "FAILED": "失败",
+        "CANCELLED": "已取消"
+      },
+      "filterAll": "全部",
+      "recipients": "收件人",
+      "recipientsCount": "{count} 位收件人",
+      "activeDays": "最近活跃（天）",
+      "activeDaysShort": "最近 {days} 天",
+      "userIds": "用户 ID",
+      "usersCount": "{count} 位用户",
+      "sectionContent": "内容",
+      "sectionButton": "按钮",
+      "sectionAdvanced": "高级",
+      "sendBroadcast": "发送",
+      "preview": "邮件预览",
+      "previewSubjectFallback": "预览",
+      "previewBodyFallback": "撰写邮件正文…",
+      "deleteDraft": "删除草稿",
+      "deleteTitle": "删除草稿？",
+      "deleteBody": "将删除“{subject}”。",
+      "confirmBodyCount": "将“{subject}”发送给 {count} 位收件人？",
+      "imageTypeError": "仅支持 PNG、JPEG、WebP 或 GIF 图片。",
+      "imageSizeError": "图片不能超过 2 MB。",
+      "toolbar": {
+        "title": "标题",
+        "heading": "小标题",
+        "bold": "粗体",
+        "list": "项目列表",
+        "quote": "注释",
+        "link": "链接",
+        "image": "图片",
+        "uploading": "上传中…",
+        "pasteHint": "也可按 Ctrl+V 粘贴",
+        "boldPlaceholder": "粗体文本",
+        "linkPlaceholder": "链接文本"
+      }
     }
   },
   "notifications": {
@@ -2250,7 +2384,8 @@
       "loading": "加载中…",
       "markAllRead": "全部标为已读",
       "settings": "通知设置",
-      "loadMore": "显示更早的"
+      "loadMore": "显示更早的",
+      "openLink": "Open"
     },
     "kinds": {
       "wordAvailable": "{word} 已上线 Nadeshiko",
@@ -2258,7 +2393,12 @@
       "wordDigest": "{word} 有 {count} 条新句子",
       "wordDigestMany": "你的 {count} 个单词有新句子",
       "requestInProgress": "已开始处理 {title}",
-      "requestReleased": "{title} 已上线 Nadeshiko"
+      "requestReleased": "{title} 已上线 Nadeshiko",
+      "officialFallback": "Announcement from Nadeshiko",
+      "reportResolved": "Your report was fixed",
+      "reportResolvedMany": "{count} of your reports were fixed",
+      "requestDeclined": "{title} was declined",
+      "requestMerged": "{title} was merged into {target}"
     },
     "alerts": {
       "title": "单词提醒",
@@ -2340,6 +2480,237 @@
     "shown": "显示剧透",
     "show": "显示",
     "hide": "隐藏"
+  },
+  "adminNotifications": {
+    "send": {
+      "audience": "发送给",
+      "audienceAll": "All active users",
+      "audiencePatrons": "Patrons only",
+      "audienceUser": "Single user",
+      "title": "Title",
+      "message": "消息",
+      "linkUrl": "链接路径",
+      "linkLabel": "链接文字",
+      "submit": "Send notification",
+      "sending": "Sending…",
+      "preview": "Bell preview",
+      "missingFields": "Title and message are required.",
+      "missingUser": "请选择用户。",
+      "invalidLink": "Link path must start with /.",
+      "sentToast": "Notification queued.",
+      "confirmTitle": "发送此通知？",
+      "confirmBody": "Send \"{title}\" to {audience}?",
+      "confirmAction": "Send now",
+      "placeholders": {
+        "title": "Nadeshiko 3.0 来了！",
+        "message": "显示在铃铛中的简短文本"
+      },
+      "pinned": "固定在铃铛顶部",
+      "findUser": "按名称或邮箱搜索",
+      "addLink": "添加链接"
+    },
+    "history": {
+      "title": "Recent broadcasts",
+      "empty": "No official notifications sent yet.",
+      "date": "Date",
+      "titleCol": "Title",
+      "audience": "Audience",
+      "sent": "Sent",
+      "status": "Status",
+      "userFallback": "用户 #{id}",
+      "statuses": {
+        "queued": "排队中",
+        "sending": "发送中",
+        "sent": "已发送",
+        "failed": "失败"
+      }
+    },
+    "registry": {
+      "trigger": "Trigger",
+      "params": "Parameters",
+      "edit": "Edit",
+      "save": "Save",
+      "reset": "Reset",
+      "saved": "Settings saved.",
+      "triggers": {
+        "realtime": "实时",
+        "cron": "定时",
+        "admin": "手动"
+      },
+      "sent7d": "已发送 {count} · 7天",
+      "failed7d": "{count} 失败",
+      "locked": "始终开启",
+      "customCopy": "自定义文案",
+      "empty": "没有通知类型"
+    },
+    "areas": {
+      "official": "官方",
+      "words": "单词提醒",
+      "community": "社区",
+      "lifecycle": "生命周期",
+      "transactional": "事务性"
+    }
+  },
+  "adminLayout": {
+    "sections": {
+      "home": "首页",
+      "inbox": "收件箱",
+      "people": "用户",
+      "communication": "消息",
+      "system": "系统"
+    },
+    "jumpTo": "跳转到…",
+    "site": "网站",
+    "status": "状态",
+    "noMatches": "无匹配结果",
+    "menu": "菜单",
+    "close": "关闭",
+    "toggleSidebar": "切换侧栏",
+    "reload": "刷新"
+  },
+  "adminUsers": {
+    "lastSeen": "最近访问",
+    "emailVerified": "邮箱已验证",
+    "yes": "是",
+    "no": "否",
+    "trackers": "追踪服务",
+    "activity": "活动",
+    "counts": {
+      "reports": "举报",
+      "requests": "请求",
+      "feedback": "反馈",
+      "collections": "收藏集",
+      "apiKeys": "API 密钥"
+    },
+    "quota": "API 配额",
+    "tier": "等级",
+    "override": "覆盖值",
+    "save": "保存",
+    "sessions": "会话",
+    "signOutAll": "退出所有会话",
+    "banReason": "原因",
+    "banDays": {
+      "0": "永久",
+      "1": "1 天",
+      "7": "7 天",
+      "30": "30 天"
+    },
+    "delete": "删除账户",
+    "confirmDelete": "删除 {name}？",
+    "confirmDeleteBody": "此操作无法撤销。",
+    "confirmSignOut": "退出 {name} 的所有会话？",
+    "actionError": "无法保存更改。",
+    "loadError": "无法加载该用户。",
+    "filters": {
+      "allRoles": "所有角色",
+      "allStatuses": "所有状态",
+      "everyone": "全部",
+      "patrons": "赞助者",
+      "overrides": "有覆盖值"
+    },
+    "sort": {
+      "newest": "最新",
+      "oldest": "最早",
+      "lastSeen": "最近访问",
+      "name": "名称"
+    }
+  },
+  "adminFeedback": {
+    "title": "反馈",
+    "status": {
+      "open": "待处理",
+      "handled": "已处理",
+      "all": "全部"
+    },
+    "search": "搜索消息...",
+    "empty": "暂无反馈。",
+    "anonymous": "匿名",
+    "replay": "回放",
+    "reply": "回复",
+    "replySubject": "关于你对 Nadeshiko 的反馈",
+    "markHandled": "标记为已处理",
+    "reopen": "重新打开",
+    "loadError": "无法加载反馈。",
+    "updateError": "无法更新反馈。"
+  },
+  "adminUsage": {
+    "title": "API 用量",
+    "requests": "请求",
+    "accounts": "账户",
+    "nearLimit": "超过 80%",
+    "thisPage": "本页",
+    "empty": "此期间没有 API 用量。",
+    "loadError": "无法加载 API 用量。"
+  },
+  "adminDictionaries": {
+    "title": "词典",
+    "files": "文件",
+    "processing": "{n} 个索引中",
+    "failed": "失败",
+    "indexed": "已索引",
+    "links": "{n} 个关联",
+    "off": "已关闭",
+    "pendingUploads": "{n} 个上传中",
+    "problems": "失败或卡住的导入",
+    "noProblems": "没有问题。",
+    "topAccounts": "占用空间最多",
+    "status": {
+      "failed": "失败",
+      "processing": "卡住"
+    },
+    "loadError": "无法加载词典。"
+  },
+  "adminAudit": {
+    "title": "管理记录",
+    "allActions": "所有操作",
+    "empty": "暂无记录。",
+    "loadError": "无法加载记录。",
+    "groups": {
+      "user": "账户",
+      "feedback": "反馈"
+    },
+    "actions": {
+      "user_role": "角色已更改",
+      "user_quota": "配额已更改",
+      "user_ban": "已封禁",
+      "user_unban": "已解封",
+      "user_impersonate": "已模拟登录",
+      "user_sessions_revoked": "已退出会话",
+      "user_deleted": "已删除",
+      "patreon_unlinked": "已解除 Patreon",
+      "feedback_handled": "反馈已处理",
+      "feedback_reopened": "反馈已重新打开"
+    }
+  },
+  "adminMessages": {
+    "sendTitle": "发送消息",
+    "automaticTitle": "自动消息",
+    "bannerOn": "横幅已开启",
+    "manualSettings": "手动发送设置",
+    "tabs": {
+      "banner": "网站横幅",
+      "notification": "通知",
+      "email": "群发邮件"
+    },
+    "channels": {
+      "site": "网页",
+      "email": "邮件"
+    },
+    "kinds": {
+      "site-announcement": "官方公告",
+      "admin-message": "私信",
+      "word-available": "单词首次出现",
+      "word-digest": "每周单词摘要",
+      "request-update": "请求进展",
+      "report-resolved": "举报已处理",
+      "broadcast": "群发邮件",
+      "welcome": "欢迎邮件",
+      "feedback-ask": "第 7 天回访",
+      "dormant-30": "回归邮件（30 天）",
+      "feedback": "收到反馈（发给团队）",
+      "magic-link": "登录链接和验证码",
+      "verify-new-email": "确认新邮箱"
+    }
   },
   "vocabulary": {
     "startTrial": "Start 7-day free trial",
