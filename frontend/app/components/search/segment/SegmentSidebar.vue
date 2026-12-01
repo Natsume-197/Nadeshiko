@@ -151,6 +151,7 @@ onUnmounted(() => {
           <template #before>
             <SearchSegmentFilterSortContent @sort-selected="isFilterDrawerOpen = false" />
             <SearchTrackerFilterMenu @selected="isFilterDrawerOpen = false" />
+            <SearchComprehensionFilterMenu @selected="isFilterDrawerOpen = false" />
           </template>
         </SearchSegmentFilterContent>
   </div>

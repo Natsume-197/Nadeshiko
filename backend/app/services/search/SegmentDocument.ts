@@ -35,6 +35,11 @@ import {
   type SearchRequestInput,
   type SearchStatsRequestInput,
 } from './segmentDocument/searchInputs';
+import {
+  buildComprehensionCountsAgg,
+  buildMediaComprehensionAgg,
+  type PackedWordIdSet,
+} from './segmentDocument/comprehensionFilter';
 import type { SlimToken } from '@app/models/Segment';
 
 export interface SegmentDocumentShape {
@@ -68,6 +73,9 @@ export interface SegmentDocumentShape {
    * (one word, or cut off mid-sentence); absent without tokens. The first key of the difficulty sorts. A number so
    * its sort value and the keyset cursor stay plain integers. See `sentenceQuality` in `difficulty.ts`. */
   quality?: 0 | 1 | 2;
+  /** Distinct sorted JMdict word ids of the segment's countable tokens (`doc_values` only, unindexed). Absent when
+   * the segment has no tokens or no countable JMdict words. See `wordAttribution.ts`. */
+  wordIds?: number[];
 }
 
 export interface ReindexMediaItem {
@@ -127,6 +135,144 @@ export class SegmentDocument {
     preferredMediaIds?: ReadonlySet<number>,
   ): Promise<SearchResponseOutput> {
     return SegmentDocument.executeSearch(request, parserMode, [], preferredMediaIds);
+  }
+
+  /** Internal site search with extra filter clauses (e.g. Smart Search comprehension script filter).
+   * Bypasses the shared variety rounds cache so per-user queries are never shared across accounts. */
+  static async searchWithFilters(
+    request: SearchRequestInput,
+    extraFilters: estypes.QueryDslQueryContainer[],
+    parserMode: QueryParserMode = 'strict',
+    preferredMediaIds?: ReadonlySet<number>,
+  ): Promise<SearchResponseOutput> {
+    return SegmentDocument.executeSearch(request, parserMode, extraFilters, preferredMediaIds);
+  }
+
+  /** Single-pass i+0..i+3 counts aggregation for the Smart Search chip (on demand, capped). */
+  static async comprehensionCounts(
+    request: SearchRequestInput,
+    knownIds: readonly number[],
+    ignoredIds: readonly number[] = [],
+    parserMode: QueryParserMode = 'strict',
+    packedKnown?: PackedWordIdSet,
+    packedIgnored?: PackedWordIdSet,
+  ): Promise<{ 0: number; 1: number; 2: number; 3: number }> {
+    const filters = resolveSearchFilters(request.filters);
+    const excludedLanguages = excludedSearchLanguages(filters.languages);
+    const { must } = SegmentQuery.buildSearchMust({ query: request.query, filters }, parserMode, excludedLanguages);
+    const { filter, must_not } = SegmentQuery.buildCommonFilters(filters);
+    const coreQuery: estypes.QueryDslQueryContainer = {
+      bool: {
+        filter,
+        must,
+        must_not: [...must_not, ...(await readerViewExclusions(filters))],
+      },
+    };
+
+    const res = await client.search({
+      index: INDEX_NAME,
+      size: 0,
+      track_total_hits: false,
+      // Counts are displayed capped at 1,000 per class (`1k+`); bounding shard evaluation keeps even
+      // empty/high-frequency queries sub-15 ms on 1.6M+ segments.
+      terminate_after: 20_000,
+      query: coreQuery,
+      aggs: {
+        classes: buildComprehensionCountsAgg(knownIds, ignoredIds, packedKnown, packedIgnored),
+      },
+    });
+
+    const buckets = ((res.aggregations?.classes as { buckets?: Array<{ key: number | string; doc_count: number }> })
+      ?.buckets ?? []) as Array<{ key: number | string; doc_count: number }>;
+    const counts = { 0: 0, 1: 0, 2: 0, 3: 0 };
+    for (const b of buckets) {
+      const k = Number(b.key);
+      if (k === 0 || k === 1 || k === 2 || k === 3) {
+        counts[k] = Math.min(1000, b.doc_count);
+      }
+    }
+    return counts;
+  }
+
+  /**
+   * Single-pass per-title comprehension stats (`% known words`, `% i+0`, `% i+1`, `i0Count`, `i1Count`, `totalRated`)
+   * for a batch of media IDs.
+   */
+  static async mediaComprehensionStats(
+    mediaIds: readonly number[],
+    knownIds: readonly number[],
+    ignoredIds: readonly number[] = [],
+    packedKnown?: PackedWordIdSet,
+    packedIgnored?: PackedWordIdSet,
+  ): Promise<
+    Map<
+      number,
+      {
+        knownWordPct: number;
+        knownSentencePct: number;
+        i1SentencePct: number;
+        i0Count: number;
+        i1Count: number;
+        totalRated: number;
+      }
+    >
+  > {
+    const out = new Map<
+      number,
+      {
+        knownWordPct: number;
+        knownSentencePct: number;
+        i1SentencePct: number;
+        i0Count: number;
+        i1Count: number;
+        totalRated: number;
+      }
+    >();
+    if (mediaIds.length === 0) return out;
+
+    const res = await client.search({
+      index: INDEX_NAME,
+      size: 0,
+      track_total_hits: false,
+      query: {
+        bool: {
+          filter: [{ term: { status: 'ACTIVE' } }, { terms: { mediaId: [...mediaIds] } }],
+          must_not: [HIDE_RECURRING_REPEATS],
+        },
+      },
+      aggs: {
+        by_media: {
+          terms: { field: 'mediaId', size: mediaIds.length },
+          aggs: {
+            stats: buildMediaComprehensionAgg(knownIds, ignoredIds, packedKnown, packedIgnored),
+          },
+        },
+      },
+    });
+
+    const buckets = ((
+      res.aggregations?.by_media as { buckets?: Array<{ key: number | string; stats?: { value?: number[] } }> }
+    )?.buckets ?? []) as Array<{ key: number | string; stats?: { value?: number[] } }>;
+
+    for (const b of buckets) {
+      const mid = Number(b.key);
+      const v = b.stats?.value;
+      if (!Array.isArray(v) || v.length < 5) continue;
+      const i0Count = Number(v[0] ?? 0);
+      const i1Count = Number(v[1] ?? 0);
+      const totalRated = Number(v[2] ?? 0);
+      const knownWords = Number(v[3] ?? 0);
+      const totalWords = Number(v[4] ?? 0);
+      out.set(mid, {
+        knownWordPct: totalWords > 0 ? Math.round((knownWords / totalWords) * 100) : 0,
+        knownSentencePct: totalRated > 0 ? Math.round((i0Count / totalRated) * 100) : 0,
+        i1SentencePct: totalRated > 0 ? Math.round((i1Count / totalRated) * 100) : 0,
+        i0Count,
+        i1Count,
+        totalRated,
+      });
+    }
+    return out;
   }
 
   static async searchInIds(

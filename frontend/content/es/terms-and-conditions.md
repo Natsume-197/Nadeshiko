@@ -5,7 +5,7 @@ description: "Lee los términos y condiciones del servicio de Nadeshiko."
 
 # Términos y Condiciones
 
-**Última actualización: 14 de agosto de 2026**
+**Última actualización: 30 de noviembre de 2026**
 
 Por favor, lea estos términos y condiciones detenidamente antes de usar el sitio web de Nadeshiko.
 
@@ -17,6 +17,10 @@ El contenido proporcionado por Nadeshiko es solo para uso educativo y personal. 
 Nadeshiko respeta los derechos de propiedad intelectual de otros y espera que los usuarios del servicio hagan lo mismo. Cumplimos con la Digital Millennium Copyright Act (DMCA) y responderemos a los avisos de presunta infracción de derechos de autor que cumplan con la DMCA y otras leyes aplicables.
 
 Para obtener información detallada sobre nuestra política DMCA, incluido cómo enviar un aviso de eliminación, consulte nuestra página de [Política DMCA](/dmca).
+
+## Membresías de Apoyo y Herramientas de Estudio
+
+La búsqueda regular, las frases indexadas, los clips de audio, las capturas y la exportación estándar a Anki son de acceso gratuito. Las membresías pagas opcionales (gestionadas a través de Patreon u otros proveedores de pago indicados) financian la infraestructura y el desarrollo continuo, y pueden desbloquear herramientas personalizadas de estudio calculadas sobre su propio perfil de vocabulario y preferencias. Las membresías no otorgan propiedad sobre ningún contenido multimedia de terceros y están sujetas a las políticas de reembolso y cancelación del proveedor de pago.
 
 ## Acceso a la API
 Si se le proporciona acceso a la API, usted acepta utilizarla de acuerdo con estos términos y cualquier término adicional proporcionado junto con su clave de API. El uso de la API está sujeto a las siguientes condiciones:

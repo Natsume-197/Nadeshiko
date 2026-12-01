@@ -38,6 +38,7 @@ const STATIC_PAGES = new Set([
   '/user/themes',
   '/user/dictionaries',
   '/user/notifications',
+  '/user/vocabulary',
   '/admin',
   '/admin/announcement',
   '/admin/patreon',

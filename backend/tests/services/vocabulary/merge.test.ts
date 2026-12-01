@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { explainWordState, mergeVocabularyProfile, resolveEffectiveVocabulary } from '@app/services/vocabulary/merge';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
+
+describe('vocabulary merge rule', () => {
+  it('manual mark always beats every source, word set and bootstrap', () => {
+    const result = mergeVocabularyProfile({
+      marks: [{ wordId: 100, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 10 }],
+      sources: [
+        {
+          source: 'anki',
+          wordIds: [100, 200],
+          states: [VOCAB_STATE.KNOWN, VOCAB_STATE.KNOWN],
+          observedAt: [999_999, 999_999],
+        },
+      ],
+      wordSets: [{ setId: 1, slug: 'jlpt-n5', state: VOCAB_STATE.KNOWN, wordIds: [100, 300] }],
+      bootstrapWordIds: [100, 400],
+    });
+
+    expect(result.knownIds).toEqual([200, 300, 400]);
+    expect(result.ignoredIds).toEqual([]);
+  });
+
+  it('most recent source observation wins: a fresher Anki lapse beats an older Jiten known', () => {
+    const input = {
+      marks: [],
+      sources: [
+        {
+          source: 'jiten' as const,
+          wordIds: [100, 200],
+          states: [VOCAB_STATE.KNOWN, VOCAB_STATE.KNOWN],
+          observedAt: [1_000, 2_000],
+        },
+        {
+          source: 'anki' as const,
+          wordIds: [100, 200],
+          states: [VOCAB_STATE.LEARNING, VOCAB_STATE.LEARNING],
+          observedAt: [5_000, 1_500],
+        },
+      ],
+      wordSets: [],
+      bootstrapWordIds: [],
+    };
+
+    const effective = resolveEffectiveVocabulary(input);
+    const merged = mergeVocabularyProfile(input);
+
+    // 100: Anki (5000) > Jiten (1000) -> learning (not in knownIds)
+    expect(explainWordState(100, effective)).toEqual({
+      wordId: 100,
+      state: 'learning',
+      source: 'anki',
+      observedAtMs: 5_000,
+    });
+    // 200: Jiten (2000) > Anki (1500) -> known
+    expect(explainWordState(200, effective)).toEqual({
+      wordId: 200,
+      state: 'known',
+      source: 'jiten',
+      observedAtMs: 2_000,
+    });
+    expect(merged.knownIds).toEqual([200]);
+    expect(merged.learningCount).toBe(1);
+  });
+
+  it('individual sources beat Word Sets, and overlapping Word Sets prefer known over ignored', () => {
+    const input = {
+      marks: [],
+      sources: [
+        {
+          source: 'anki' as const,
+          wordIds: [10],
+          states: [VOCAB_STATE.LEARNING],
+          observedAt: [100],
+        },
+      ],
+      wordSets: [
+        { setId: 1, slug: 'onomatopoeia', state: VOCAB_STATE.IGNORED, wordIds: [10, 20, 30] },
+        { setId: 2, slug: 'jlpt-n5', state: VOCAB_STATE.KNOWN, wordIds: [10, 20] },
+      ],
+      bootstrapWordIds: [30, 40],
+    };
+
+    const effective = resolveEffectiveVocabulary(input);
+    const merged = mergeVocabularyProfile(input);
+
+    // 10: Anki learning beats both Word Sets
+    expect(explainWordState(10, effective)?.state).toBe('learning');
+    // 20: jlpt-n5 (known) beats onomatopoeia (ignored)
+    expect(explainWordState(20, effective)).toEqual({
+      wordId: 20,
+      state: 'known',
+      source: 'word_set',
+      wordSetSlug: 'jlpt-n5',
+    });
+    // 30: onomatopoeia (ignored) beats frequency bootstrap
+    expect(explainWordState(30, effective)).toEqual({
+      wordId: 30,
+      state: 'ignored',
+      source: 'word_set',
+      wordSetSlug: 'onomatopoeia',
+    });
+    // 40: frequency bootstrap fills remaining gap
+    expect(explainWordState(40, effective)).toEqual({
+      wordId: 40,
+      state: 'known',
+      source: 'frequency',
+    });
+
+    expect(merged.knownIds).toEqual([20, 40]);
+    expect(merged.ignoredIds).toEqual([30]);
+    expect(merged.learningCount).toBe(1);
+  });
+
+  it('unsubscribing from a Word Set leaves individual marks and Anki intact', () => {
+    const withSet = mergeVocabularyProfile({
+      marks: [{ wordId: 1, state: VOCAB_STATE.KNOWN, updatedAtMs: 1 }],
+      sources: [{ source: 'anki', wordIds: [2], states: [VOCAB_STATE.KNOWN], observedAt: [1] }],
+      wordSets: [{ setId: 1, slug: 'kaishi-1500', state: VOCAB_STATE.KNOWN, wordIds: [1, 2, 3, 4] }],
+      bootstrapWordIds: [],
+    });
+    const withoutSet = mergeVocabularyProfile({
+      marks: [{ wordId: 1, state: VOCAB_STATE.KNOWN, updatedAtMs: 1 }],
+      sources: [{ source: 'anki', wordIds: [2], states: [VOCAB_STATE.KNOWN], observedAt: [1] }],
+      wordSets: [],
+      bootstrapWordIds: [],
+    });
+
+    expect(withSet.knownIds).toEqual([1, 2, 3, 4]);
+    expect(withoutSet.knownIds).toEqual([1, 2]);
+  });
+});

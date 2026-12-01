@@ -44,6 +44,7 @@ import type { SearchResult } from '~/types/search';
 // retain.
 import { posthog } from '~/utils/posthogClient';
 import { NESTED_IN_TOKEN_TOOLTIP_KEY } from '~/composables/useDropdownState';
+import { useVocabulary, type VocabStateName } from '~/composables/useVocabulary';
 
 type Props = {
   tokens: Token[];
@@ -71,6 +72,36 @@ const emit = defineEmits<{
 const enrichedTokens = computed<EnrichedToken[]>(() => {
   return enrichTokens(props.tokens as SlimToken[], props.highlight);
 });
+
+const { isEnabled: vocabEnabled, markWord, sessionOverrides, level: comprehensionLevel } = useVocabulary();
+const unknownTokenSet = computed<Set<number>>(() => {
+  const comp = (props.result?.segment as any)?.comprehension;
+  if (Array.isArray(comp?.unknownTokens)) {
+    const out = new Set<number>();
+    for (const tok of comp.unknownTokens as Array<{ idx: number; wordId: number }>) {
+      const ov = sessionOverrides.value[tok.wordId];
+      if (ov === 'known' || ov === 'ignored') continue;
+      out.add(tok.idx);
+    }
+    return out;
+  }
+  const list = comp?.unknownTokenIndices;
+  return Array.isArray(list) ? new Set<number>(list) : new Set<number>();
+});
+const currentJmdictWordId = computed<number | null>(() => {
+  const w = word.value;
+  if (!w || w.dictionary !== 'jmdict') return null;
+  const id = Number(w.sourceId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+});
+async function onMarkWord(state: VocabStateName) {
+  const wid = currentJmdictWordId.value;
+  if (!wid) return;
+  void markWord(wid, state, 'word-card');
+  if (state === 'known' || state === 'ignored') {
+    hoveredToken.value = null;
+  }
+}
 
 const { closeAllDropdowns, tokenTooltipEpoch, isTokenTooltipOpen } = useDropdownState();
 provide(NESTED_IN_TOKEN_TOOLTIP_KEY, true);
@@ -719,12 +750,23 @@ const viewMinedNote = () => {
   void openMinedNote();
 };
 
-const mineThisSentence = () => {
-  void mineSentence();
+function recordMinedLearning() {
+  if (!vocabEnabled.value) return;
+  const wid = currentJmdictWordId.value;
+  if (wid) void markWord(wid, 'learning', 'anki-export');
+  if (comprehensionLevel.value !== null) {
+    posthog.capture('smart_search_anki_export_completed', { level: comprehensionLevel.value });
+  }
+}
+
+const mineThisSentence = async () => {
+  await mineSentence();
+  recordMinedLearning();
 };
 
-const mineSurface = () => {
-  void mineSurfaceSentence();
+const mineSurface = async () => {
+  await mineSurfaceSentence();
+  recordMinedLearning();
 };
 
 const viewSurfaceMinedNote = () => {
@@ -823,7 +865,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
 
 <template>
   <span ref="rootRef" lang="ja" class="token-text">
-    <template v-for="token in enrichedTokens" :key="token.b">
+    <template v-for="(token, tokenIdx) in enrichedTokens" :key="token.b">
       <!-- A button, not a span with a click handler: the whole dictionary used
            to be pointer-only. `aria-label` is the plain surface because the
            ruby inside would otherwise be read out interleaved with it, one
@@ -845,6 +887,8 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
             // A match that covers only part of this token: Elasticsearch found
             // it with its own analyzer, which cuts words where we do not.
             'token--compound': token.matchType === 'partial',
+            // Unknown vocabulary word for the signed-in reader (task 56).
+            'token--unknown': unknownTokenSet.has(tokenIdx),
             // The word the open card is about. Same condition as `aria-expanded`
             // below, which is the point: the two say the same thing to two
             // different readers.
@@ -1086,6 +1130,36 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
             />
           </div>
           <div v-else class="token-tooltip__body" aria-live="polite">
+            <div
+              v-if="vocabEnabled && currentJmdictWordId"
+              class="mb-2 flex items-center gap-1.5"
+              data-testid="word-card-vocab-actions"
+            >
+              <button
+                v-for="st in (['known', 'learning', 'ignored'] as const)"
+                :key="st"
+                type="button"
+                class="flex-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors"
+                :class="
+                  sessionOverrides[currentJmdictWordId] === st
+                    ? st === 'known'
+                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                      : st === 'learning'
+                        ? 'border-brand/50 bg-brand/15 text-brand'
+                        : 'border-amber-500/50 bg-amber-500/15 text-amber-300'
+                    : 'border-hairline bg-white/5 text-ink-muted hover:text-ink hover:bg-white/10'
+                "
+                @click="onMarkWord(st)"
+              >
+                {{
+                  st === 'known'
+                    ? $t('vocabulary.counts.known')
+                    : st === 'learning'
+                      ? $t('vocabulary.counts.learning')
+                      : $t('vocabulary.counts.ignored')
+                }}
+              </button>
+            </div>
             <p v-if="inflectionLine" class="token-tooltip__inflection">{{ inflectionLine }}</p>
 
             <div v-if="badges.length > 0 || customFrequencies.length > 0" class="token-tooltip__badges">
@@ -1497,6 +1571,11 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
 /* Keep the open word marked after the pointer moves away. Match .token:hover specificity so source order
  * preserves the accent.
  */
+.token.token--unknown:not(.token--match) {
+  color: #38bdf8;
+  border-bottom: 1.5px dotted rgba(56, 189, 248, 0.7);
+}
+
 .token.token--open {
   background-color: color-mix(in srgb, var(--accent-soft) 28%, transparent);
 }

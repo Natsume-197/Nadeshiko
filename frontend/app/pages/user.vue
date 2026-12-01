@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n';
 import {
   mdiAccountOutline,
   mdiBellOutline,
+  mdiBookCheckOutline,
   mdiBookOpenVariantOutline,
   mdiChevronRight,
   mdiCodeTags,
@@ -38,6 +39,7 @@ const tabsAccount = computed(() => [
 ]);
 
 const tabsStudy = computed(() => [
+  { name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' },
   { name: t('accountSettings.tabs.sync'), icon: mdiSync, route: '/user/sync' },
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },

@@ -148,6 +148,26 @@ import {
   uploadUserDictionary,
   USER_DICTIONARY_UPLOAD_PATH,
 } from '@app/controllers/userDictionaryController';
+import {
+  activateSmartSearchTrial,
+  getVocabularyOverview,
+  getWordSetWords,
+  importAnkiChunk,
+  importJitenVocabulary,
+  listUnmatchedItems,
+  listWordSets,
+  resetUserVocabulary,
+  searchUserVocabulary,
+  updateFrequencyBootstrap,
+  updateWordSetSubscription,
+  upsertManualMark,
+  upsertVocabularyAlias,
+} from '@app/controllers/vocabularyController';
+import {
+  getComprehensionCounts,
+  getMediaComprehension,
+  searchWithComprehension,
+} from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
 import {
   boostContentRequest,
@@ -542,6 +562,124 @@ router.post(
   setRouteTemplate(USER_DICTIONARY_UPLOAD_PATH),
   requireSessionAuth,
   uploadUserDictionary,
+);
+
+// Smart Search & User Vocabulary (task 56): internal session-only site routes (never exposed to public API / SDKs
+// and never cached by Cloudflare/Nitro).
+router.get(
+  '/v1/user/vocabulary',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary'),
+  requireSessionAuth,
+  getVocabularyOverview,
+);
+router.get(
+  '/v1/user/vocabulary/search',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/search'),
+  requireSessionAuth,
+  searchUserVocabulary,
+);
+router.patch(
+  '/v1/user/vocabulary/bootstrap',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/bootstrap'),
+  requireSessionAuth,
+  updateFrequencyBootstrap,
+);
+router.put(
+  '/v1/user/vocabulary/marks/:wordId',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/marks/:wordId'),
+  requireSessionAuth,
+  upsertManualMark,
+);
+router.get(
+  '/v1/user/vocabulary/word-sets',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/word-sets'),
+  requireSessionAuth,
+  listWordSets,
+);
+router.get(
+  '/v1/user/vocabulary/word-sets/:setId/words',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/word-sets/:setId/words'),
+  requireSessionAuth,
+  getWordSetWords,
+);
+router.put(
+  '/v1/user/vocabulary/word-sets/:setId',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/word-sets/:setId'),
+  requireSessionAuth,
+  updateWordSetSubscription,
+);
+router.post(
+  '/v1/user/vocabulary/import/jiten',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/jiten'),
+  requireSessionAuth,
+  importJitenVocabulary,
+);
+router.post(
+  '/v1/user/vocabulary/import/anki',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/anki'),
+  requireSessionAuth,
+  importAnkiChunk,
+);
+router.get(
+  '/v1/user/vocabulary/unmatched',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/unmatched'),
+  requireSessionAuth,
+  listUnmatchedItems,
+);
+router.post(
+  '/v1/user/vocabulary/aliases',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/aliases'),
+  requireSessionAuth,
+  upsertVocabularyAlias,
+);
+router.delete(
+  '/v1/user/vocabulary',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary'),
+  requireSessionAuth,
+  resetUserVocabulary,
+);
+router.post(
+  '/v1/user/vocabulary/trial',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/trial'),
+  requireSessionAuth,
+  activateSmartSearchTrial,
+);
+router.post(
+  '/v1/search/comprehension',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  searchWithComprehension,
+);
+router.post(
+  '/v1/search/comprehension/counts',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/counts'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  getComprehensionCounts,
+);
+router.post(
+  '/v1/search/comprehension/media',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  getMediaComprehension,
 );
 
 export function mountRoutes(app: Application): Application {

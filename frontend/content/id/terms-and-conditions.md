@@ -7,7 +7,7 @@ description: "Baca syarat dan ketentuan layanan Nadeshiko."
 
 > **Catatan terjemahan:** Terjemahan ini disediakan untuk memudahkan pemahaman dan belum ditinjau oleh tenaga profesional di bidang hukum. Jika terdapat perbedaan atau persoalan penafsiran, [versi bahasa Inggris](/en/terms-and-conditions) menjadi acuan yang berlaku.
 
-**Terakhir diperbarui: 14 Agustus 2026**
+**Terakhir diperbarui: 30 November 2026**
 
 Harap baca syarat dan ketentuan ini dengan saksama sebelum menggunakan situs web Nadeshiko.
 
@@ -20,6 +20,10 @@ Konten yang disediakan oleh Nadeshiko hanya ditujukan untuk penggunaan pendidika
 Nadeshiko menghormati hak kekayaan intelektual pihak lain dan mengharapkan pengguna layanan melakukan hal yang sama. Kami mematuhi Digital Millennium Copyright Act (DMCA) dan akan menanggapi pemberitahuan dugaan pelanggaran hak cipta yang memenuhi persyaratan DMCA dan hukum lain yang berlaku.
 
 Untuk informasi terperinci tentang kebijakan DMCA kami, termasuk cara mengajukan pemberitahuan permintaan penghapusan konten, silakan lihat halaman [Kebijakan DMCA](/dmca) kami.
+
+## Keanggotaan Pendukung dan Alat Belajar
+
+Pencarian biasa, kalimat yang diindeks, klip audio, tangkapan layar, dan ekspor Anki standar dapat diakses secara gratis. Keanggotaan berbayar opsional (dikelola melalui Patreon atau penyedia pembayaran lain yang dinyatakan) mendanai infrastruktur dan pengembangan berkelanjutan, serta dapat membuka fitur belajar personal yang dihitung dari profil kosakata dan preferensi Anda sendiri. Keanggotaan tidak memberikan kepemilikan atas media pihak ketiga mana pun dan tunduk pada ketentuan pengembalian dana serta pembatalan dari penyedia pembayaran terkait.
 
 ## Akses API
 

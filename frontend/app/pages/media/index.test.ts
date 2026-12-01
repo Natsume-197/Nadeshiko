@@ -13,6 +13,7 @@ const push = vi.fn();
 const listMedia = vi.fn();
 
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
+vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useRouter', () => ({ push }));
 vi.stubGlobal('useLocalePath', () => (p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p)));

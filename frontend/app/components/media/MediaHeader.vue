@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronDown } from '@mdi/js';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
+import { useVocabulary } from '~/composables/useVocabulary';
 
 /** Reuse one heading/poster across disclosure states. Collapse details without v-if so they remain in the page
  * markup.
@@ -162,6 +163,36 @@ const catalogLinks = computed(() => {
 
 /** useId gives each card stable SSR/client aria-controls without collisions between cards. */
 const detailsId = `media-header-details-${useId()}`;
+
+const {
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+  mediaComprehension,
+  loadOverview: loadVocabOverview,
+  loadMediaComprehension,
+  setComprehensionFilter,
+} = useVocabulary();
+
+const comprehensionStats = computed(() => {
+  const s = mediaComprehension.value[props.media.publicId];
+  return s && s.totalRated > 0 ? s : null;
+});
+
+onMounted(async () => {
+  await loadVocabOverview();
+  if (vocabEnabled.value && vocabHasProfile.value) {
+    void loadMediaComprehension([props.media.publicId]);
+  }
+});
+
+watch(
+  () => [props.media.publicId, vocabEnabled.value, vocabHasProfile.value] as const,
+  ([pid, enabled, hasProf]) => {
+    if (import.meta.client && enabled && hasProf && pid) {
+      void loadMediaComprehension([pid]);
+    }
+  },
+);
 </script>
 
 <template>
@@ -230,6 +261,25 @@ const detailsId = `media-header-details-${useId()}`;
           {{ formatNumber(media.segmentCount) }} {{ $t('animeList.sentenceCount') }}
           <span class="dark:text-gray-500"> · </span>
           <MediaCountLabel :media="media" />
+          <template v-if="comprehensionStats">
+            <span class="dark:text-gray-500"> · </span>
+            <span
+              class="font-medium tabular-nums"
+              :class="comprehensionStats.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
+            >
+              {{ comprehensionStats.knownWordPct }}% {{ t('vocabulary.counts.known').toLowerCase() }}
+            </span>
+            <template v-if="comprehensionStats.i1Count > 0">
+              <span class="dark:text-gray-500"> · </span>
+              <button
+                type="button"
+                class="font-medium text-sky-400 hover:underline tabular-nums"
+                @click.stop="setComprehensionFilter(1, 'exact')"
+              >
+                {{ formatNumber(comprehensionStats.i1Count) }} i+1
+              </button>
+            </template>
+          </template>
         </p>
 
         <MediaTrackerStatus :media="media" />
