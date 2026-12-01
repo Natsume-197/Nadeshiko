@@ -13555,6 +13555,24 @@ components:
               type: boolean
             requests:
               type: boolean
+        theme:
+          type: string
+          enum:
+            - dark
+            - light
+            - system
+            - custom
+          description: >
+            The reader's chosen appearance, synced across devices. Mirrors the
+            local
+
+            theme cookie (which still renders SSR before preferences load and
+            serves
+
+            signed-out readers). When `custom` is stored without an unlocked
+
+            `customTheme` (e.g. a lapsed membership), the client falls back to
+            `dark`.
         customTheme:
           type:
             - object

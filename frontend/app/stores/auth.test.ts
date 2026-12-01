@@ -7,12 +7,28 @@ import { describe, test, expect, beforeEach, vi } from 'vitest';
 const sdk = {
   getSession: vi.fn(),
   getUserPreferences: vi.fn().mockResolvedValue({}),
+  updateUserPreferences: vi.fn().mockResolvedValue({}),
   socialSignIn: vi.fn(),
   signInWithMagicLink: vi.fn(),
   signInWithEmailOtp: vi.fn(),
   signOut: vi.fn().mockResolvedValue({}),
   impersonateUser: vi.fn().mockResolvedValue({}),
   authAdminStopImpersonating: vi.fn().mockResolvedValue({}),
+};
+const themeState = {
+  preference: { value: 'dark' as string },
+  customTheme: { value: null as unknown },
+  setPreference: vi.fn((value: string) => {
+    themeState.preference.value = value;
+  }),
+  setCustomTheme: vi.fn((value: unknown) => {
+    themeState.customTheme.value = value;
+    themeState.preference.value = 'custom';
+  }),
+  clearCustomTheme: vi.fn(() => {
+    themeState.customTheme.value = null;
+    if (themeState.preference.value === 'custom') themeState.preference.value = 'dark';
+  }),
 };
 const posthog = { capture: vi.fn(), reset: vi.fn() };
 const toasts = { error: vi.fn(), success: vi.fn() };
@@ -28,6 +44,7 @@ const setReaderStack = vi.fn();
 vi.mock('~/utils/wordLookup', () => ({ setReaderStack: (...a: unknown[]) => setReaderStack(...a) }));
 
 vi.stubGlobal('useNadeshikoSdk', () => sdk);
+vi.stubGlobal('useThemePreference', () => themeState);
 vi.stubGlobal('usePostHog', () => posthog);
 vi.stubGlobal('useRouter', () => router);
 vi.stubGlobal('useLocalePath', () => (path: string) => `/en${path === '/' ? '' : path}`);
@@ -67,7 +84,10 @@ function httpError(status: number, extra: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   sdk.getUserPreferences.mockResolvedValue({});
+  sdk.updateUserPreferences.mockResolvedValue({});
   sdk.signOut.mockResolvedValue({});
+  themeState.preference.value = 'dark';
+  themeState.customTheme.value = null;
   router.currentRoute.value = { path: '/en/search' };
 });
 
@@ -279,6 +299,63 @@ describe('getBasicInfo', () => {
     await store.getBasicInfo();
 
     expect(store.isLoggedIn).toBe(false);
+  });
+
+  test('syncs a saved light/dark/system theme from account preferences on login', async () => {
+    sdk.getSession.mockResolvedValue(session());
+    sdk.getUserPreferences.mockResolvedValue({ theme: 'light' });
+    const store = userStore();
+
+    await store.getBasicInfo();
+
+    expect(themeState.setPreference).toHaveBeenCalledWith('light');
+    expect(themeState.preference.value).toBe('light');
+  });
+
+  test('syncs a saved custom theme onto a fresh browser', async () => {
+    const customTheme = { preset: 'sepia', base: 'light', accent: '#a0522d', background: '#f4ecd8' };
+    sdk.getSession.mockResolvedValue(session());
+    sdk.getUserPreferences.mockResolvedValue({ theme: 'custom', customTheme });
+    const store = userStore();
+
+    await store.getBasicInfo();
+
+    expect(themeState.setCustomTheme).toHaveBeenCalledWith(customTheme);
+    expect(themeState.preference.value).toBe('custom');
+  });
+
+  test('falls back to dark when account theme is custom but membership lapsed', async () => {
+    themeState.preference.value = 'custom';
+    sdk.getSession.mockResolvedValue(session());
+    sdk.getUserPreferences.mockResolvedValue({ theme: 'custom' });
+    const store = userStore();
+
+    await store.getBasicInfo();
+
+    expect(themeState.clearCustomTheme).toHaveBeenCalled();
+    expect(themeState.preference.value).toBe('dark');
+  });
+});
+
+describe('saveThemePreference', () => {
+  test('persists the chosen theme when signed in and skips duplicate writes', async () => {
+    const store = userStore();
+    store.applySession(session());
+
+    await store.saveThemePreference('light');
+    expect(sdk.updateUserPreferences).toHaveBeenCalledWith({ theme: 'light' });
+    expect(store.preferences.theme).toBe('light');
+
+    await store.saveThemePreference('light');
+    expect(sdk.updateUserPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  test('does nothing when signed out', async () => {
+    const store = userStore();
+
+    await store.saveThemePreference('light');
+
+    expect(sdk.updateUserPreferences).not.toHaveBeenCalled();
   });
 });
 

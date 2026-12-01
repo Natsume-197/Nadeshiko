@@ -158,6 +158,8 @@ interface ResolvedRequestLink {
   link: NonNullable<ReturnType<typeof parseRequestLink>>;
   metadata: Awaited<ReturnType<typeof lookupRequestMetadata>>;
   identity: { source: ExternalSourceType; id: string } | null;
+  /** Primary identity plus any cross-provider counterparts (e.g. AniList <-> MAL) for duplicate and catalog matching. */
+  identities: Array<{ source: ExternalSourceType; id: string }>;
   existing: ExistingTitle | null;
 }
 
@@ -170,14 +172,30 @@ async function resolveRequestLink(sourceUrl: string, hintTitle?: string): Promis
   const resolvedId = link.externalId ?? metadata.externalId ?? null;
   // The identity a request is matched on: the same pair `MediaExternalId` stores for published media.
   const identity = resolvedId && link.externalSource ? { source: link.externalSource, id: resolvedId } : null;
-  const external = identity
-    ? await MediaExternalId.findOne({
-        where: { source: identity.source, externalId: identity.id },
-        relations: { media: true },
-      })
-    : null;
+  const identities: Array<{ source: ExternalSourceType; id: string }> = [];
+  const seen = new Set<string>();
+  for (const candidate of [identity, ...(metadata.alternateIdentities ?? [])]) {
+    if (!candidate) continue;
+    const key = `${candidate.source}:${candidate.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    identities.push(candidate);
+  }
+  const external =
+    identities.length > 0
+      ? await MediaExternalId.findOne({
+          where: identities.map(({ source, id }) => ({ source, externalId: id })),
+          relations: { media: true },
+        })
+      : null;
 
-  return { link, metadata, identity, existing: external?.media ? existingTitle(external.media, metadata) : null };
+  return {
+    link,
+    metadata,
+    identity,
+    identities,
+    existing: external?.media ? existingTitle(external.media, metadata) : null,
+  };
 }
 
 /**
@@ -213,13 +231,18 @@ export interface RequestPreview {
 
 /** What filing this link would do, so the form can say it before the reader sends it. */
 export async function previewRequest(input: { sourceUrl: string; title?: string }): Promise<RequestPreview> {
-  const { link, metadata, identity, existing } = await resolveRequestLink(input.sourceUrl, input.title);
-  const active = identity
-    ? await ContentRequest.findOne({
-        where: { externalSource: identity.source, externalId: identity.id, status: In([...ACTIVE_REQUEST_STATUSES]) },
-        select: { id: true, publicId: true },
-      })
-    : null;
+  const { link, metadata, identities, existing } = await resolveRequestLink(input.sourceUrl, input.title);
+  const active =
+    identities.length > 0
+      ? await ContentRequest.findOne({
+          where: identities.map(({ source, id }) => ({
+            externalSource: source,
+            externalId: id,
+            status: In([...ACTIVE_REQUEST_STATUSES]),
+          })),
+          select: { id: true, publicId: true },
+        })
+      : null;
 
   return {
     category: link.category,
@@ -251,7 +274,7 @@ export async function createRequest(
   input: CreateRequestInput,
 ): Promise<{ request: ContentRequest; outcome: CreateRequestOutcome }> {
   // The allowance depends only on the account, so read it while the external metadata loads.
-  const [{ link, metadata, identity, existing }, benefits] = await Promise.all([
+  const [{ link, metadata, identity, identities, existing }, benefits] = await Promise.all([
     resolveRequestLink(input.sourceUrl, input.title),
     patronBenefits(user),
   ]);
@@ -264,9 +287,13 @@ export async function createRequest(
   const result = await ContentRequest.getRepository().manager.transaction(async (manager) => {
     await lockAccount(manager, user.id);
 
-    if (identity) {
+    if (identities.length > 0) {
       const active = await manager.findOne(ContentRequest, {
-        where: { externalSource: identity.source, externalId: identity.id, status: In([...ACTIVE_REQUEST_STATUSES]) },
+        where: identities.map(({ source, id }) => ({
+          externalSource: source,
+          externalId: id,
+          status: In([...ACTIVE_REQUEST_STATUSES]),
+        })),
       });
       if (active) {
         const voted = await addVote(manager, active.id, user.id);

@@ -33,6 +33,7 @@ const { includedLanguages } = useTranslationVisibility();
 const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
 const { defaultCategorySlug } = useDefaultSearchCategory();
+const { searchFilters: trackerSearchFilters, filterMode: trackerFilterMode } = useTrackerSync();
 
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
 const mediaQueryParam = computed(() => routeFilters.value.mediaPublicId);
@@ -80,7 +81,16 @@ const searchScope = computed<SearchScope>(() => ({
   hiddenMediaExclude: hiddenMediaExcludeFilter.value,
   hiddenCategories: hiddenCategories.value,
   preferMedia: preferMedia.value,
+  ...(trackerSearchFilters.value.include.length > 0 ? { trackerMediaInclude: trackerSearchFilters.value.include } : {}),
+  ...(trackerSearchFilters.value.exclude.length > 0 ? { trackerMediaExclude: trackerSearchFilters.value.exclude } : {}),
+  ...(trackerSearchFilters.value.emptyIncludeMatch ? { trackerEmptyInclude: true } : {}),
 }));
+
+const trackerCacheTag = computed(() => {
+  const f = trackerSearchFilters.value;
+  if (f.include.length === 0 && f.exclude.length === 0 && !f.emptyIncludeMatch) return '';
+  return `tracker-${trackerFilterMode.value}-${f.include.length}-${f.exclude.length}-${f.emptyIncludeMatch ? 1 : 0}`;
+});
 
 const fetchSentenceData = async () => {
   const outcome = await fetchSentences(searchScope.value);
@@ -98,7 +108,7 @@ const fetchStatsData = async () => {
   return outcome;
 };
 
-// Include the resolved default category: the same URL can represent different searches.
+// Include the resolved default category and active tracker filter: the same URL can represent different searches.
 const sentenceCacheKey = computed(() => {
   const params = [
     searchQuery.value,
@@ -108,6 +118,7 @@ const sentenceCacheKey = computed(() => {
     episodeQueryParam.value,
     route.query.sort,
     routeFilters.value.matchMode,
+    trackerCacheTag.value,
   ]
     .filter(Boolean)
     .join('-');
@@ -121,6 +132,7 @@ const statsCacheKey = computed(() => {
     mediaQueryParam.value,
     episodeQueryParam.value,
     routeFilters.value.matchMode,
+    trackerCacheTag.value,
   ]
     .filter(Boolean)
     .join('-');

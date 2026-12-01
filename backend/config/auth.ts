@@ -22,6 +22,7 @@ import { countryFromAuthContext } from '@app/services/auth/requestCountry';
 import { recordLastSeen, resolveUserId, shouldRecordLastSeen } from '@app/services/auth/lastSeen';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { gcOrphanArtifacts, getSessionCustomDictionaries } from '@app/services/dictionary/custom/service';
+import { withUnlockedCustomTheme } from '@app/services/themes/customTheme';
 
 const postgres = getAppPostgresConfig();
 
@@ -279,10 +280,14 @@ export async function resolveGrantableApiPermissions(
 export async function enrichSessionUser(user: BetterAuthSessionUser, findUserById: FindUserById = defaultFindUserById) {
   const userId = Number(user.id);
   const [dbUser, customDictionaries] = await Promise.all([findUserById(userId), getSessionCustomDictionaries(userId)]);
+  const role = dbUser?.role ?? UserRoleType.USER;
+  const preferences = dbUser?.preferences
+    ? await withUnlockedCustomTheme({ id: userId, role }, dbUser.preferences)
+    : {};
   return {
     ...user,
-    role: dbUser?.role ?? UserRoleType.USER,
-    preferences: dbUser?.preferences ?? {},
+    role,
+    preferences,
     customDictionaries,
   };
 }

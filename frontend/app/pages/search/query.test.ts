@@ -79,6 +79,11 @@ vi.stubGlobal('useDefaultSearchCategory', () => ({
   defaultCategorySlug: ref('all'),
   isDefaultCategoryHidden: ref(false),
 }));
+const defaultTrackerSync = () => ({
+  filterMode: ref('all'),
+  searchFilters: ref({ include: [], exclude: [], emptyIncludeMatch: false }),
+});
+vi.stubGlobal('useTrackerSync', defaultTrackerSync);
 vi.stubGlobal('useTranslationVisibility', () => ({
   englishMode: ref('visible'),
   spanishMode: ref('visible'),
@@ -197,6 +202,7 @@ beforeEach(() => {
     defaultCategorySlug: ref('all'),
     isDefaultCategoryHidden: ref(false),
   }));
+  vi.stubGlobal('useTrackerSync', defaultTrackerSync);
   vi.stubGlobal('useNadeshikoSdk', useNadeshikoSdk);
   vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
   vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n), formatDate: (d: unknown) => String(d) }));
@@ -606,6 +612,29 @@ describe('route-to-scope priming', () => {
       filters: { media: { include: [{ mediaPublicId: 'm1' }] } },
       sentenceKey: 'search-sentence-outcomes-cat-all-m1',
       heading: 'cat' as string | false,
+    },
+    {
+      label: 'an active tracker watched filter carries into subsequent searches and cache keys',
+      path: '/en/search/dog',
+      query: {},
+      setup: () =>
+        vi.stubGlobal('useTrackerSync', () => ({
+          filterMode: ref('watched'),
+          searchFilters: ref({
+            include: [{ mediaPublicId: 'm-watched' }],
+            exclude: [{ mediaPublicId: 'm-plan' }],
+            emptyIncludeMatch: false,
+          }),
+        })),
+      scope: {
+        query: 'dog',
+        trackerMediaInclude: [{ mediaPublicId: 'm-watched' }],
+        trackerMediaExclude: [{ mediaPublicId: 'm-plan' }],
+      },
+      wire: { query: { search: 'dog' } },
+      filters: { media: { include: [{ mediaPublicId: 'm-watched' }], exclude: [{ mediaPublicId: 'm-plan' }] } },
+      sentenceKey: 'search-sentence-outcomes-dog-all-tracker-watched-1-1-0',
+      heading: 'dog' as string | false,
     },
   ])('$label', async ({ path, query, setup, scope, wire, filters, sentenceKey, heading }) => {
     setup?.();
