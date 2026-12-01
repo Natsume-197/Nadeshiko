@@ -60,7 +60,7 @@ export function packWordIdSet(sortedIds: readonly number[]): PackedWordIdSet {
     if (id >= minId && id <= maxId) {
       const off = id - minId;
       const idx = Math.floor(off / BITS_PER_CHAR);
-      masks[idx] |= 1 << (off - idx * BITS_PER_CHAR);
+      masks[idx] = (masks[idx] ?? 0) | (1 << (off - idx * BITS_PER_CHAR));
     } else {
       overflow.push(id);
     }

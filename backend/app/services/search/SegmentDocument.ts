@@ -182,8 +182,8 @@ export class SegmentDocument {
       },
     });
 
-    const buckets = ((res.aggregations?.classes as { buckets?: Array<{ key: number | string; doc_count: number }> })?.buckets ??
-      []) as Array<{ key: number | string; doc_count: number }>;
+    const buckets = ((res.aggregations?.classes as { buckets?: Array<{ key: number | string; doc_count: number }> })
+      ?.buckets ?? []) as Array<{ key: number | string; doc_count: number }>;
     const counts = { 0: 0, 1: 0, 2: 0, 3: 0 };
     for (const b of buckets) {
       const k = Number(b.key);
@@ -250,8 +250,9 @@ export class SegmentDocument {
       },
     });
 
-    const buckets = ((res.aggregations?.by_media as { buckets?: Array<{ key: number | string; stats?: { value?: number[] } }> })
-      ?.buckets ?? []) as Array<{ key: number | string; stats?: { value?: number[] } }>;
+    const buckets = ((
+      res.aggregations?.by_media as { buckets?: Array<{ key: number | string; stats?: { value?: number[] } }> }
+    )?.buckets ?? []) as Array<{ key: number | string; stats?: { value?: number[] } }>;
 
     for (const b of buckets) {
       const mid = Number(b.key);

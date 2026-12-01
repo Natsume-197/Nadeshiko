@@ -10,6 +10,7 @@ import { reportError } from '~/utils/reportError';
 import { mediaBrowsePath } from '~/utils/routes';
 
 const { t } = useI18n();
+const { formatNumber } = useFormat();
 
 useSeoMeta({
   title: () => t('seo.media.title'),
@@ -488,7 +489,7 @@ watch(
                 <template v-if="mediaComprehension[mediaInfo.publicId]!.i1Count > 0">
                   <span> · </span>
                   <span class="text-sky-400">
-                    {{ mediaComprehension[mediaInfo.publicId]!.i1Count.toLocaleString() }} i+1
+                    {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }} i+1
                   </span>
                 </template>
               </p>
@@ -592,7 +593,7 @@ watch(
                   <template v-if="mediaComprehension[mediaInfo.publicId]!.i1Count > 0">
                     <span> · </span>
                     <span class="text-sky-400">
-                      {{ mediaComprehension[mediaInfo.publicId]!.i1Count.toLocaleString() }} i+1
+                      {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }} i+1
                     </span>
                   </template>
                 </p>

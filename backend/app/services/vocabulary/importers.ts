@@ -126,7 +126,11 @@ export function cleanAnkiFieldValue(raw: string): { cleaned: string; extractedFr
   text = text.replace(/<rp\b[^>]*>.*?<\/rp>/gis, '');
   text = text.replace(/<[^>]+>/g, '');
   // Decode common HTML entities
-  text = text.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  text = text
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>');
   // Strip Anki bracket furigana: `食[た]べる` or ` 漢字[かんじ]` -> `食べる`, `漢字`
   text = text.replace(/\[[^\]]+\]/g, '');
   // Strip sound tags `[sound:...]` (already removed above) and surrounding spaces/tildes
@@ -260,7 +264,9 @@ export function matchAnkiItems(
         const word = lookup.words.get(id);
         return word ? { id, word, score: scoreWord(word, query) } : null;
       })
-      .filter((x): x is { id: number; word: NonNullable<ReturnType<typeof lookup.words.get>>; score: number } => x !== null)
+      .filter(
+        (x): x is { id: number; word: NonNullable<ReturnType<typeof lookup.words.get>>; score: number } => x !== null,
+      )
       .sort((a, b) => b.score - a.score);
 
     const best = scored[0];

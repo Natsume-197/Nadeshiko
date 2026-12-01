@@ -25,7 +25,12 @@ class VocabularyProfileCache {
     return hit;
   }
 
-  set(userId: number, revision: number, knownIds: readonly number[], ignoredIds: readonly number[]): CachedUserVocabulary {
+  set(
+    userId: number,
+    revision: number,
+    knownIds: readonly number[],
+    ignoredIds: readonly number[],
+  ): CachedUserVocabulary {
     // Evict any older cached revisions for this user so a stale auth-cache revision can never serve old words.
     const prefix = `${userId}:`;
     for (const existingKey of this.map.keys()) {

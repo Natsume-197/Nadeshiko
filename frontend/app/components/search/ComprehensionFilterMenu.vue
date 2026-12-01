@@ -3,6 +3,7 @@ import { mdiBookCheckOutline, mdiCogOutline, mdiLockOutline } from '@mdi/js';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
 
 const { t } = useI18n();
+const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const {
   overview,
@@ -84,7 +85,7 @@ function toggleMode() {
       </div>
       <NuxtLink
         :to="localePath('/user/vocabulary')"
-        :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: overview.counts.known.toLocaleString() })}`"
+        :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: formatNumber(overview.counts.known) })}`"
         :aria-label="t('comprehensionFilter.manage')"
         class="flex shrink-0 items-center border-l border-hairline px-3 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"
       >

@@ -49,19 +49,17 @@ export async function recomputeUserVocabulary(
 
   for (let attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
     const [userRows, markRows, sourceRows, subRows] = await Promise.all([
-      dataSource.query(
-        `SELECT vocabulary_revision, frequency_bootstrap_rank FROM "User" WHERE id = $1`,
-        [userId],
-      ) as Promise<Array<{ vocabulary_revision: number; frequency_bootstrap_rank: number | null }>>,
+      dataSource.query(`SELECT vocabulary_revision, frequency_bootstrap_rank FROM "User" WHERE id = $1`, [
+        userId,
+      ]) as Promise<Array<{ vocabulary_revision: number; frequency_bootstrap_rank: number | null }>>,
       dataSource.query(
         `SELECT word_id, state, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_ms
            FROM "UserVocabularyMark" WHERE user_id = $1`,
         [userId],
       ) as Promise<Array<{ word_id: number; state: VocabStateCode; updated_ms: string }>>,
-      dataSource.query(
-        `SELECT source, word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1`,
-        [userId],
-      ) as Promise<
+      dataSource.query(`SELECT source, word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1`, [
+        userId,
+      ]) as Promise<
         Array<{
           source: PackedSourceEntries['source'];
           word_ids: number[];
@@ -69,10 +67,9 @@ export async function recomputeUserVocabulary(
           observed_at: string[];
         }>
       >,
-      dataSource.query(
-        `SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`,
-        [userId],
-      ) as Promise<Array<{ set_id: number; state: WordSetStateCode }>>,
+      dataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
+        Array<{ set_id: number; state: WordSetStateCode }>
+      >,
     ]);
 
     const userRow = userRows[0];
@@ -145,7 +142,15 @@ export async function recomputeUserVocabulary(
          ignored_count = EXCLUDED.ignored_count,
          revision = EXCLUDED.revision,
          updated_at = now()`,
-      [userId, merged.knownIds, merged.ignoredIds, merged.knownCount, merged.learningCount, merged.ignoredCount, nextRevision],
+      [
+        userId,
+        merged.knownIds,
+        merged.ignoredIds,
+        merged.knownCount,
+        merged.learningCount,
+        merged.ignoredCount,
+        nextRevision,
+      ],
     );
 
     vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds);

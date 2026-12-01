@@ -18,7 +18,17 @@ function makeWord(
 ): StoredWord {
   const forms = [
     ...(kanji
-      ? [{ idx: 0, text: kanji, kana: false, common: opts.common ?? true, tags: [], applies_to_kanji: [], active: true }]
+      ? [
+          {
+            idx: 0,
+            text: kanji,
+            kana: false,
+            common: opts.common ?? true,
+            tags: [],
+            applies_to_kanji: [],
+            active: true,
+          },
+        ]
       : []),
     {
       idx: kanji ? 1 : 0,
@@ -100,15 +110,11 @@ describe('wordAttribution', () => {
   });
 
   it('attributes conjugated forms to their lemma and disambiguates homographs by reading', () => {
-    expect(
-      attributeToken(tok({ s: '食べました', d: '食べる', r: 'タベマシタ', p: '動詞', pt: 'verb' }), lookup),
-    ).toBe(1358280);
-    expect(
-      attributeToken(tok({ s: '開いた', d: '開く', r: 'ヒライタ', p: '動詞', pt: 'verb' }), lookup),
-    ).toBe(1196010);
-    expect(
-      attributeToken(tok({ s: '開いた', d: '開く', r: 'アイタ', p: '動詞', pt: 'verb' }), lookup),
-    ).toBe(1196020);
+    expect(attributeToken(tok({ s: '食べました', d: '食べる', r: 'タベマシタ', p: '動詞', pt: 'verb' }), lookup)).toBe(
+      1358280,
+    );
+    expect(attributeToken(tok({ s: '開いた', d: '開く', r: 'ヒライタ', p: '動詞', pt: 'verb' }), lookup)).toBe(1196010);
+    expect(attributeToken(tok({ s: '開いた', d: '開く', r: 'アイタ', p: '動詞', pt: 'verb' }), lookup)).toBe(1196020);
   });
 
   it('excludes JMdict name-only entries even if not tagged Proper noun by the parser', () => {

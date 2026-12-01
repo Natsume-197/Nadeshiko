@@ -198,7 +198,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   const preferredMediaIds = await resolvePreferredMediaIds(effectiveSort, body.preferMedia);
 
   let smartSearchBusy = false;
-  let searchResults;
+  let searchResults: Awaited<ReturnType<typeof SegmentDocument.search>>;
 
   if (hasFilter && level !== undefined) {
     const clause = buildComprehensionFilterClause({

@@ -17,6 +17,7 @@ import {
 import { useVocabulary } from '~/composables/useVocabulary';
 
 const { t } = useI18n();
+const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const {
   overview,
@@ -311,7 +312,7 @@ async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
     const ws = wordSets.value.find((w) => w.slug === preset.setSlug);
     if (ws && ws.subscriptionState !== 'known') await subscribeWordSet(ws.id, 'known');
   }
-  banner.value = { kind: 'ok', text: t('vocabulary.presets.applied', { n: preset.rank.toLocaleString() }) };
+  banner.value = { kind: 'ok', text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
 }
 
 async function applyCustomSlider() {
@@ -321,7 +322,7 @@ async function applyCustomSlider() {
     kind: 'ok',
     text:
       bootstrapSlider.value > 0
-        ? t('vocabulary.presets.applied', { n: bootstrapSlider.value.toLocaleString() })
+        ? t('vocabulary.presets.applied', { n: formatNumber(bootstrapSlider.value) })
         : t('vocabulary.bootstrap.off'),
   };
 }
@@ -333,7 +334,7 @@ async function onJitenUpload(event: Event) {
   banner.value = null;
   const res = await importJitenFile(file);
   if (res) {
-    banner.value = { kind: 'ok', text: t('vocabulary.importSummaryJiten', { matched: res.matched.toLocaleString() }) };
+    banner.value = { kind: 'ok', text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
   }
   input.value = '';
 }
@@ -354,9 +355,9 @@ async function runAnkiImport() {
         : {
             kind: 'ok',
             text: t('vocabulary.importSummaryAnki', {
-              matched: res.matched.toLocaleString(),
-              ambiguous: res.ambiguous.toLocaleString(),
-              unmatched: res.unmatched.toLocaleString(),
+              matched: formatNumber(res.matched),
+              ambiguous: formatNumber(res.ambiguous),
+              unmatched: formatNumber(res.unmatched),
             }),
           };
   }
@@ -380,7 +381,7 @@ const optionCards = computed(() => {
     {
       key: 'anki' as const,
       title: 'AnkiConnect',
-      meta: ankiCount > 0 ? ankiCount.toLocaleString() : '',
+      meta: ankiCount > 0 ? formatNumber(ankiCount) : '',
       icon: mdiSync,
     },
     {
@@ -392,13 +393,13 @@ const optionCards = computed(() => {
     {
       key: 'frequency' as const,
       title: t('vocabulary.options.frequencyTitle'),
-      meta: freqRank > 0 ? `~${freqRank.toLocaleString()}` : '',
+      meta: freqRank > 0 ? `~${formatNumber(freqRank)}` : '',
       icon: mdiChartBar,
     },
     {
       key: 'jiten' as const,
       title: 'Jiten JSON',
-      meta: jitenCount > 0 ? jitenCount.toLocaleString() : '',
+      meta: jitenCount > 0 ? formatNumber(jitenCount) : '',
       icon: mdiCloudUploadOutline,
     },
   ];
@@ -417,21 +418,21 @@ const optionCards = computed(() => {
               <div>
                 <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.known') }}</p>
                 <p class="text-xl font-semibold text-ink tabular-nums">
-                  {{ overview.counts.known.toLocaleString() }}
+                  {{ formatNumber(overview.counts.known) }}
                 </p>
               </div>
               <div class="h-7 w-px bg-line-subtle" />
               <div>
                 <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.learning') }}</p>
                 <p class="text-xl font-semibold text-ink tabular-nums">
-                  {{ overview.counts.learning.toLocaleString() }}
+                  {{ formatNumber(overview.counts.learning) }}
                 </p>
               </div>
               <div class="h-7 w-px bg-line-subtle" />
               <div>
                 <p class="text-xs text-ink-muted">{{ t('vocabulary.counts.ignored') }}</p>
                 <p class="text-xl font-semibold text-ink tabular-nums">
-                  {{ overview.counts.ignored.toLocaleString() }}
+                  {{ formatNumber(overview.counts.ignored) }}
                 </p>
               </div>
             </div>
@@ -557,7 +558,7 @@ const optionCards = computed(() => {
                 <span class="nd-settings-row-title truncate">{{ t('vocabulary.review.title') }}</span>
               </div>
               <div class="flex items-center gap-2 shrink-0">
-                <span class="text-xs text-ink-muted tabular-nums">{{ totalUnmatched.toLocaleString() }}</span>
+                <span class="text-xs text-ink-muted tabular-nums">{{ formatNumber(totalUnmatched) }}</span>
                 <UiBaseIcon :path="mdiChevronRight" size="18" class="text-ink-faint" />
               </div>
             </div>
@@ -674,7 +675,7 @@ const optionCards = computed(() => {
                   />
                   <span class="truncate text-ink">{{ d.name }}</span>
                 </span>
-                <span class="shrink-0 text-xs text-ink-muted tabular-nums">{{ d.count.toLocaleString() }}</span>
+                <span class="shrink-0 text-xs text-ink-muted tabular-nums">{{ formatNumber(d.count) }}</span>
               </label>
             </div>
 
@@ -703,7 +704,7 @@ const optionCards = computed(() => {
               v-if="ankiDeckCardCount !== null"
               class="mt-3 rounded-lg border border-line-subtle bg-background px-3.5 py-2.5 text-xs text-ink-muted"
             >
-              <span class="font-medium text-ink tabular-nums">{{ ankiDeckCardCount.toLocaleString() }}</span>
+              <span class="font-medium text-ink tabular-nums">{{ formatNumber(ankiDeckCardCount) }}</span>
               {{ t('vocabulary.ankiDetect.cardsFound') }}
               <span v-if="ankiSampleValues.length" class="block mt-1 text-sm text-ink truncate" lang="ja">
                 {{ ankiSampleValues.join(' · ') }}
@@ -766,7 +767,7 @@ const optionCards = computed(() => {
             <div class="flex justify-between text-xs text-ink-muted font-medium">
               <span>{{ ankiProgress.phase }}</span>
               <span class="tabular-nums">
-                {{ ankiProgress.done.toLocaleString() }} / {{ ankiProgress.total.toLocaleString() }}
+                {{ formatNumber(ankiProgress.done) }} / {{ formatNumber(ankiProgress.total) }}
               </span>
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-background">
@@ -812,7 +813,7 @@ const optionCards = computed(() => {
           <div class="nd-settings-row">
             <div class="flex items-center gap-2.5 min-w-0 flex-1">
               <p class="nd-settings-row-title truncate" :title="ws.description ?? undefined">{{ ws.name }}</p>
-              <span class="text-xs text-ink-faint tabular-nums shrink-0">{{ ws.wordCount.toLocaleString() }}</span>
+              <span class="text-xs text-ink-faint tabular-nums shrink-0">{{ formatNumber(ws.wordCount) }}</span>
               <button
                 type="button"
                 class="text-xs text-ink-muted hover:text-ink underline shrink-0"
@@ -862,7 +863,7 @@ const optionCards = computed(() => {
                   <span v-if="w.gloss" class="ms-2 text-ink-muted">{{ w.gloss }}</span>
                 </div>
                 <span v-if="w.rank" class="shrink-0 text-[11px] text-ink-faint tabular-nums">
-                  #{{ w.rank.toLocaleString() }}
+                  #{{ formatNumber(w.rank) }}
                 </span>
               </div>
             </div>
@@ -873,7 +874,7 @@ const optionCards = computed(() => {
               class="mt-2.5 w-full rounded-md border border-line-subtle py-1.5 text-center font-medium text-ink-muted hover:text-ink hover:bg-lift transition-colors"
               @click="loadMoreInspectedWords()"
             >
-              {{ t('vocabulary.wordSets.loadMore', { shown: inspectedWords.length, total: inspectedTotal.toLocaleString() }) }}
+              {{ t('vocabulary.wordSets.loadMore', { shown: inspectedWords.length, total: formatNumber(inspectedTotal) }) }}
             </button>
           </div>
         </div>
@@ -907,7 +908,7 @@ const optionCards = computed(() => {
                   : 'border-line-subtle bg-background text-ink-muted'
               "
             >
-              ~{{ preset.rank.toLocaleString() }}
+              ~{{ formatNumber(preset.rank) }}
             </span>
           </div>
         </button>
@@ -925,7 +926,7 @@ const optionCards = computed(() => {
             <span class="min-w-28 text-sm font-medium text-ink tabular-nums">
               {{
                 bootstrapSlider > 0
-                  ? t('vocabulary.bootstrap.topN', { n: bootstrapSlider.toLocaleString() })
+                  ? t('vocabulary.bootstrap.topN', { n: formatNumber(bootstrapSlider) })
                   : t('vocabulary.bootstrap.off')
               }}
             </span>
@@ -956,7 +957,7 @@ const optionCards = computed(() => {
       <div v-else-if="activePanel === 'review'" class="nd-settings-group">
         <div class="nd-settings-item">
           <p class="nd-settings-row-title">
-            {{ t('vocabulary.review.title') }} ({{ totalUnmatched.toLocaleString() }})
+            {{ t('vocabulary.review.title') }} ({{ formatNumber(totalUnmatched) }})
           </p>
           <p v-if="totalUnmatched === 0" class="nd-settings-row-desc">{{ t('vocabulary.review.empty') }}</p>
         </div>

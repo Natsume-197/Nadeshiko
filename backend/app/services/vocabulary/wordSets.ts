@@ -93,7 +93,8 @@ export const INITIAL_WORD_SET_SEEDS: readonly WordSetSeed[] = [
   {
     slug: 'english-loanwords',
     name: 'Katakana Loanwords',
-    description: 'Katakana-only loanwords (gairaigo) — handy to mark known or ignore if you recognize them from English.',
+    description:
+      'Katakana-only loanwords (gairaigo) — handy to mark known or ignore if you recognize them from English.',
     rule: { katakanaOnly: true },
   },
   {
@@ -176,7 +177,9 @@ export async function resolveWordSetRule(
   }
 
   if (rule.katakanaOnly) {
-    where.push(`NOT EXISTS (SELECT 1 FROM dict.form fm WHERE fm.word_id = w.id AND fm.active = true AND fm.kana = false)`);
+    where.push(
+      `NOT EXISTS (SELECT 1 FROM dict.form fm WHERE fm.word_id = w.id AND fm.active = true AND fm.kana = false)`,
+    );
     where.push(
       `EXISTS (SELECT 1 FROM dict.form fm WHERE fm.word_id = w.id AND fm.active = true AND fm.kana = true AND fm.text ~ '^[ァ-ヶー・]+$')`,
     );

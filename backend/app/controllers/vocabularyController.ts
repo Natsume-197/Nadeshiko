@@ -68,16 +68,22 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
            FROM "UserVocabulary" WHERE user_id = $1`,
         [userId],
       ) as Promise<
-        Array<{ known_count: number; learning_count: number; ignored_count: number; revision: number; updated_at: Date }>
+        Array<{
+          known_count: number;
+          learning_count: number;
+          ignored_count: number;
+          revision: number;
+          updated_at: Date;
+        }>
       >,
       AppDataSource.query(
         `SELECT source, array_length(word_ids, 1) AS count, updated_at
            FROM "UserVocabularySource" WHERE user_id = $1`,
         [userId],
       ) as Promise<Array<{ source: string; count: number | null; updated_at: Date }>>,
-      AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [userId]) as Promise<
-        Array<{ count: number }>
-      >,
+      AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
+        userId,
+      ]) as Promise<Array<{ count: number }>>,
       AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
         Array<{ set_id: number; state: WordSetStateCode }>
       >,
@@ -90,10 +96,10 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
         [userId],
       ),
-      AppDataSource.query(
-        `SELECT count FROM "SmartSearchQuotaUsage" WHERE user_id = $1 AND usage_date = $2::date`,
-        [userId, todayUtc],
-      ) as Promise<Array<{ count: number }>>,
+      AppDataSource.query(`SELECT count FROM "SmartSearchQuotaUsage" WHERE user_id = $1 AND usage_date = $2::date`, [
+        userId,
+        todayUtc,
+      ]) as Promise<Array<{ count: number }>>,
       req.user?.tierId ? Tier.findOne({ where: { id: req.user.tierId } }) : Promise.resolve(null),
     ]);
 
@@ -165,7 +171,9 @@ export async function upsertManualMark(req: Request, res: Response): Promise<voi
   const stateName = req.body?.state as VocabStateName | null | undefined;
   const stateCode = stateName === null || stateName === undefined ? null : NAME_TO_VOCAB_STATE[stateName];
   if (stateName !== null && stateName !== undefined && !stateCode) {
-    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, unknown, ignored, or null.' });
+    res
+      .status(400)
+      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, unknown, ignored, or null.' });
     return;
   }
 
@@ -358,19 +366,26 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
   }
 
   const reviewRows: Array<[number, string, number, string, string, number[] | null]> = [
-    ...result.unmatched.slice(0, 2000).map(
-      (u): [number, string, number, string, string, number[] | null] => [userId, 'anki', u.noteId, u.raw, u.reason, null],
-    ),
-    ...result.ambiguous.slice(0, 2000).map(
-      (a): [number, string, number, string, string, number[] | null] => [
+    ...result.unmatched
+      .slice(0, 2000)
+      .map((u): [number, string, number, string, string, number[] | null] => [
+        userId,
+        'anki',
+        u.noteId,
+        u.raw,
+        u.reason,
+        null,
+      ]),
+    ...result.ambiguous
+      .slice(0, 2000)
+      .map((a): [number, string, number, string, string, number[] | null] => [
         userId,
         'anki',
         a.noteId,
         a.raw,
         'ambiguous',
         a.candidates,
-      ],
-    ),
+      ]),
   ];
 
   for (const r of reviewRows) {
@@ -437,14 +452,7 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
     }
   }
 
-  const merged = await replaceSourceVocabulary(
-    AppDataSource,
-    userId,
-    'anki',
-    finalWordIds,
-    finalStates,
-    finalObserved,
-  );
+  const merged = await replaceSourceVocabulary(AppDataSource, userId, 'anki', finalWordIds, finalStates, finalObserved);
 
   res.json({
     source: 'anki',

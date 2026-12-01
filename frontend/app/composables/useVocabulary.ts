@@ -90,11 +90,17 @@ export function useVocabulary() {
   const unmatched = useState<UnmatchedItem[]>('vocab-unmatched', () => []);
   const loading = useState<boolean>('vocab-loading', () => false);
   const working = useState<boolean>('vocab-working', () => false);
-  const ankiProgress = useState<{ phase: string; done: number; total: number } | null>('vocab-anki-progress', () => null);
+  const ankiProgress = useState<{ phase: string; done: number; total: number } | null>(
+    'vocab-anki-progress',
+    () => null,
+  );
 
   const level = useState<ComprehensionLevel | null>('smart-search-level', () => null);
   const mode = useState<ComprehensionMode>('smart-search-mode', () => 'exact');
-  const classCounts = useState<{ 0: number; 1: number; 2: number; 3: number } | null>('smart-search-counts', () => null);
+  const classCounts = useState<{ 0: number; 1: number; 2: number; 3: number } | null>(
+    'smart-search-counts',
+    () => null,
+  );
   const classCountsLoading = useState<boolean>('smart-search-counts-loading', () => false);
   /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
   const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
@@ -105,15 +111,14 @@ export function useVocabulary() {
   );
 
   const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
-  const hasProfile = computed(
-    () =>
-      Boolean(
-        overview.value &&
-          (overview.value.counts.known > 0 ||
-            overview.value.counts.learning > 0 ||
-            overview.value.counts.ignored > 0 ||
-            overview.value.frequencyBootstrapRank !== null),
-      ),
+  const hasProfile = computed(() =>
+    Boolean(
+      overview.value &&
+        (overview.value.counts.known > 0 ||
+          overview.value.counts.learning > 0 ||
+          overview.value.counts.ignored > 0 ||
+          overview.value.frequencyBootstrapRank !== null),
+    ),
   );
 
   const autoRefreshAttempted = useState<boolean>('vocab-anki-auto-refresh-tried', () => false);
@@ -201,7 +206,10 @@ export function useVocabulary() {
     () => ({}),
   );
 
-  async function loadClassCounts(body: { query?: { search: string; matchMode?: string }; filters?: Record<string, unknown> }): Promise<void> {
+  async function loadClassCounts(body: {
+    query?: { search: string; matchMode?: string };
+    filters?: Record<string, unknown>;
+  }): Promise<void> {
     if (!user.isLoggedIn || !overview.value?.enabled) {
       classCounts.value = null;
       return;
@@ -251,7 +259,7 @@ export function useVocabulary() {
     working.value = true;
     try {
       const text = await file.text();
-      const parsed: unknown = JSON.parse(text);
+      const parsed = JSON.parse(text) as Record<string, unknown>;
       const res = await $fetch<{ matched: number }>('/v1/user/vocabulary/import/jiten', {
         method: 'POST',
         body: parsed,
@@ -354,7 +362,13 @@ export function useVocabulary() {
       for (let i = 0; i < cardIds.length; i += BATCH) {
         const slice = cardIds.slice(i, i + BATCH);
         const cards = await invoke<
-          Array<{ note: number; interval: number; reps: number; queue: number; fields: Record<string, { value: string }> }>
+          Array<{
+            note: number;
+            interval: number;
+            reps: number;
+            queue: number;
+            fields: Record<string, { value: string }>;
+          }>
         >('cardsInfo', { cards: slice });
 
         for (const c of cards) {
@@ -542,7 +556,10 @@ export function useVocabulary() {
     }
   }
 
-  function setComprehensionFilter(nextLevel: ComprehensionLevel | null, nextMode: ComprehensionMode = mode.value): void {
+  function setComprehensionFilter(
+    nextLevel: ComprehensionLevel | null,
+    nextMode: ComprehensionMode = mode.value,
+  ): void {
     if (nextLevel !== null && level.value === null) {
       captureVocabEvent('smart_search_enabled', { level: nextLevel, mode: nextMode });
     }
