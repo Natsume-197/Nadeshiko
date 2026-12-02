@@ -320,20 +320,19 @@ export async function kanjiCard(
 /** Our most frequent words written with the kanji, with each one's furigana so the readings can be told apart. */
 function wordsWith(dataSource: DataSource, character: string): Promise<WordRowResult[]> {
   return dataSource.query(
-    // Words our corpus counted, spelled with this kanji in one of their active written forms. The forms are found
-    // through `form_chars_idx`, so the cost follows how many spellings use the kanji (a few thousand at most), not the
-    // size of the ranking. The spelling shown is the most common form with the kanji; the reading is the first kana
-    // form that applies to it.
-    `WITH top AS (
-       SELECT fr.word_id, fr.rank,
-              (SELECT f.text FROM dict.form f
-                WHERE f.word_id = fr.word_id AND NOT f.kana AND f.active AND string_to_array(f.text, NULL) @> ARRAY[$1]
-                ORDER BY f.common DESC, f.idx LIMIT 1) AS text
-         FROM dict.frequency fr
+    // Words our corpus counted, spelled with this kanji in one of their active written forms. Starting from `dict.form`
+    // in a materialized CTE forces Postgres to drive from `form_chars_idx` once (a few thousand forms at most) instead
+    // of scanning `dict.frequency` in rank order and probing `dict.form` twice per candidate word.
+    `WITH forms AS MATERIALIZED (
+       SELECT DISTINCT ON (f.word_id) f.word_id, f.text
+         FROM dict.form f
+        WHERE NOT f.kana AND f.active AND string_to_array(f.text, NULL) @> ARRAY[$1]
+        ORDER BY f.word_id, f.common DESC, f.idx
+     ), top AS (
+       SELECT fr.word_id, fr.rank, forms.text
+         FROM forms
+         JOIN dict.frequency fr ON fr.word_id = forms.word_id
          JOIN dict.word w ON w.id = fr.word_id AND w.active AND w.source = 'jmdict'
-        WHERE EXISTS (SELECT 1 FROM dict.form f
-                       WHERE f.word_id = fr.word_id AND NOT f.kana AND f.active
-                         AND string_to_array(f.text, NULL) @> ARRAY[$1])
         ORDER BY fr.rank
         LIMIT $2
      ), read AS (

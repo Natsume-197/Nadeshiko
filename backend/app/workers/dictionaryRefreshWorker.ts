@@ -3,6 +3,7 @@ import { AppDataSource } from '@config/database';
 import { config } from '@config/config';
 import { logger } from '@config/log';
 import { refreshDictionary } from '@app/services/dictionary/refresh';
+import { resetDictionaryCaches } from '@app/controllers/dictionaryController';
 import { DICTIONARY_REFRESH_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
 
@@ -16,6 +17,7 @@ export async function registerDictionaryRefreshWorker(boss: PgBoss): Promise<voi
         return;
       }
       const outcomes = await refreshDictionary(AppDataSource);
+      resetDictionaryCaches();
       logger.info({ outcomes }, 'Dictionary refresh finished');
     }),
   );
