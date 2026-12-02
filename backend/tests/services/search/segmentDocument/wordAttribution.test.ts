@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { SlimToken } from '@app/models/Segment';
-import type { StoredWord } from '@app/services/dictionary/identify';
+import { scoreWord, type IdentifyQuery, type StoredWord } from '@app/services/dictionary/identify';
 import {
   attributeToken,
+  buildCompactWordAttributionLookup,
   buildWordAttributionLookup,
   computeComprehension,
   extractSegmentWordIds,
   isCountableToken,
+  scoreAttributionWord,
+  toAttributionWord,
 } from '@app/services/search/segmentDocument/wordAttribution';
 
 function makeWord(
@@ -150,5 +153,178 @@ describe('wordAttribution', () => {
     // Empty or missing wordIds -> not rated (null)
     expect(computeComprehension([], known, ignored)).toBeNull();
     expect(computeComprehension(undefined, known, ignored)).toBeNull();
+  });
+
+  it('scores compact AttributionWord identically to identify.scoreWord across all branches', () => {
+    const corpus: StoredWord[] = [
+      // Usually kana kanji word with JLPT + frequency
+      {
+        id: 2001,
+        source: 'jmdict',
+        common: true,
+        active: true,
+        jlpt: 5,
+        frequency: { rank: 10, perMillion: 450 },
+        forms: [
+          { idx: 0, text: '事', kana: false, common: true, tags: [], applies_to_kanji: [], active: true },
+          { idx: 1, text: 'こと', kana: true, common: true, tags: [], applies_to_kanji: ['*'], active: true },
+        ],
+        senses: [
+          {
+            idx: 0,
+            lang: 'eng',
+            pos: ['n'],
+            misc: ['uk'],
+            field: [],
+            dialect: [],
+            info: [],
+            applies_to_kanji: [],
+            applies_to_kana: [],
+            glosses: [],
+          },
+        ],
+      },
+      // Non-uk kanji word with uncommon kana + search-only and rare variants + inactive form
+      {
+        id: 2002,
+        source: 'jmdict',
+        common: false,
+        active: true,
+        jlpt: null,
+        frequency: null,
+        forms: [
+          { idx: 0, text: '嘘', kana: false, common: false, tags: ['rK'], applies_to_kanji: [], active: true },
+          { idx: 1, text: 'うそ', kana: true, common: false, tags: [], applies_to_kanji: ['*'], active: true },
+          { idx: 2, text: 'ウソ', kana: true, common: false, tags: ['sK'], applies_to_kanji: ['*'], active: false },
+        ],
+        senses: [
+          {
+            idx: 0,
+            lang: 'eng',
+            pos: ['n', 'adj-na'],
+            misc: [],
+            field: [],
+            dialect: [],
+            info: [],
+            applies_to_kanji: [],
+            applies_to_kana: [],
+            glosses: [],
+          },
+        ],
+      },
+      // Mixed senses: first sense is place name, second is regular noun -> NOT a name-only entry
+      {
+        id: 2003,
+        source: 'jmdict',
+        common: true,
+        active: true,
+        jlpt: 3,
+        frequency: { rank: 500, perMillion: 12.5 },
+        forms: [
+          { idx: 0, text: '日本', kana: false, common: true, tags: [], applies_to_kanji: [], active: true },
+          { idx: 1, text: 'にほん', kana: true, common: true, tags: [], applies_to_kanji: ['*'], active: true },
+        ],
+        senses: [
+          {
+            idx: 0,
+            lang: 'eng',
+            pos: ['n'],
+            misc: ['place'],
+            field: [],
+            dialect: [],
+            info: [],
+            applies_to_kanji: [],
+            applies_to_kana: [],
+            glosses: [],
+          },
+          {
+            idx: 1,
+            lang: 'eng',
+            pos: ['n'],
+            misc: [],
+            field: [],
+            dialect: [],
+            info: [],
+            applies_to_kanji: [],
+            applies_to_kana: [],
+            glosses: [],
+          },
+        ],
+      },
+      // All-name entry (should get -50) + inactive word (-30)
+      {
+        id: 2004,
+        source: 'jmdict',
+        common: false,
+        active: false,
+        jlpt: null,
+        frequency: { rank: 1000, perMillion: 0 },
+        forms: [
+          { idx: 0, text: '東京', kana: false, common: false, tags: [], applies_to_kanji: [], active: true },
+          { idx: 1, text: 'とうきょう', kana: true, common: false, tags: [], applies_to_kanji: ['*'], active: true },
+        ],
+        senses: [
+          {
+            idx: 0,
+            lang: 'eng',
+            pos: ['n'],
+            misc: ['place'],
+            field: [],
+            dialect: [],
+            info: [],
+            applies_to_kanji: [],
+            applies_to_kana: [],
+            glosses: [],
+          },
+        ],
+      },
+      // Verb with kanji stem reading + vt/vi edge case
+      makeWord(2005, '開く', 'ひらく', ['v5k', 'vt', 'vi'], { perMillion: 120 }),
+    ];
+
+    const queries: IdentifyQuery[] = [
+      { lemma: 'こと', surface: 'こと', pos: 'noun', locale: 'en' },
+      { lemma: '事', surface: '事', reading: 'コト', pos: 'noun', locale: 'en' },
+      { lemma: 'うそ', surface: 'うそ', pos: 'noun', locale: 'en' },
+      { lemma: 'ウソ', surface: 'ウソ', pos: 'adj', locale: 'en' },
+      { lemma: '嘘', surface: '嘘', reading: 'ウソ', pos: 'verb', locale: 'en' },
+      { lemma: '日本', surface: '日本', reading: 'ニホン', pos: 'noun', locale: 'en' },
+      { lemma: '東京', surface: '東京', reading: 'トウキョウ', pos: 'noun', locale: 'en' },
+      { lemma: '開く', surface: '開いた', reading: 'ヒライタ', pos: 'verb', locale: 'en' },
+      { lemma: '開く', surface: '開いた', reading: 'アイタ', pos: 'verb', locale: 'en' },
+    ];
+
+    for (const w of corpus) {
+      const compact = toAttributionWord(w);
+      for (const q of queries) {
+        expect(scoreAttributionWord(compact, q)).toBeCloseTo(scoreWord(w, q), 12);
+      }
+    }
+
+    // Verify SQL-row compact builder produces the exact same AttributionWord as buildWordAttributionLookup
+    const firstWord = corpus[0];
+    expect(firstWord).toBeDefined();
+    if (!firstWord) return;
+    const fromRows = buildCompactWordAttributionLookup(
+      [{ id: 2001, common: true, jlpt: 5, per_million: 450 }],
+      [
+        { word_id: 2001, text: '事', kana: false, common: true, tags: [], active: true },
+        { word_id: 2001, text: 'こと', kana: true, common: true, tags: [], active: true },
+      ],
+      [{ word_id: 2001, pos: ['n'], misc: ['uk'] }],
+      [
+        { key: '事', word_id: 2001 },
+        { key: 'こと', word_id: 2001 },
+      ],
+    );
+    const fromStored = buildWordAttributionLookup(
+      [firstWord],
+      [
+        { key: '事', word_id: 2001 },
+        { key: 'こと', word_id: 2001 },
+      ],
+    );
+    expect(fromRows.words.get(2001)).toEqual(fromStored.words.get(2001));
+    expect(fromRows.lookup.get('こと')).toBe(2001);
   });
 });

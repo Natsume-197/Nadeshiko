@@ -9,8 +9,13 @@ import {
   type ComprehensionLevel,
   type ComprehensionMode,
 } from '@app/services/search/segmentDocument/comprehensionFilter';
-import { attributeToken, computeComprehension } from '@app/services/search/segmentDocument/wordAttribution';
-import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
+import {
+  computeComprehension,
+  isCountableToken,
+  tokenAttributionCacheKey,
+  type AttributableToken,
+} from '@app/services/search/segmentDocument/wordAttribution';
+import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 import {
   buildSmartSearchHash,
@@ -122,10 +127,9 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     return;
   }
 
-  const [tierFeatures, vocab, wordLookup] = await Promise.all([
+  const [tierFeatures, vocab] = await Promise.all([
     getCachedTierFeatures(user.tierId),
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
-    loadWordAttributionLookup(),
   ]);
 
   const access = resolveSmartSearchAccess(user, tierFeatures);
@@ -234,6 +238,20 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   }
 
   const dto = toSearchResponseDTO(searchResults, body.include);
+  const pageTokens: AttributableToken[] = [];
+  for (const seg of dto.segments as Array<{
+    textJa?: { tokens?: AttributableToken[] };
+    tokens?: AttributableToken[];
+  }>) {
+    const tokens = seg.textJa?.tokens ?? seg.tokens;
+    if (Array.isArray(tokens)) {
+      for (const token of tokens) {
+        pageTokens.push(token);
+      }
+    }
+  }
+  const attributedTokens = await attributeTokensOnDemand(pageTokens);
+
   const annotatedSegments = dto.segments.map((seg: any) => {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
     const wordIdSet = new Set<number>();
@@ -243,11 +261,12 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     const seenUnknown = new Set<number>();
     if (Array.isArray(tokens)) {
       for (let i = 0; i < tokens.length; i++) {
-        const wid = attributeToken(tokens[i], wordLookup);
+        const tok = tokens[i];
+        const wid = isCountableToken(tok) ? (attributedTokens.get(tokenAttributionCacheKey(tok)) ?? null) : null;
         if (wid !== null) {
           wordIdSet.add(wid);
           if (!vocab.ignoredSet.has(wid) && !vocab.knownSet.has(wid)) {
-            const label = tokens[i].d || tokens[i].s;
+            const label = tok.d || tok.s;
             unknownTokenIndices.push(i);
             unknownTokens.push({ idx: i, wordId: wid, word: label });
             if (!seenUnknown.has(wid)) {

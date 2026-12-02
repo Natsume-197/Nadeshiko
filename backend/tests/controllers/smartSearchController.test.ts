@@ -8,7 +8,6 @@ import * as repoSvc from '@app/services/vocabulary/repository';
 import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as searchFilters from '@app/controllers/searchFilters';
 import * as searchMapper from '@app/controllers/mappers/searchMapper';
-import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
 import {
   getComprehensionCounts,
   getMediaComprehension,
@@ -71,7 +70,7 @@ describe('smartSearchController', () => {
 
     vi.spyOn(Tier, 'findOne').mockResolvedValue({ id: 'tier-free', features: [] } as unknown as Tier);
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
-    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
+    vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
 
     // Free user requesting i+2 gets 403 upgrade required
     const upgrade = makeRes();

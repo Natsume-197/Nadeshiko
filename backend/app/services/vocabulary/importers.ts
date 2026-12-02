@@ -3,9 +3,13 @@
  * Pure matching logic so it is unit-tested independently of HTTP/DB and safe to run inside pg-boss chunks.
  */
 
-import { scoreWord, type IdentifyQuery } from '@app/services/dictionary/identify';
+import type { IdentifyQuery } from '@app/services/dictionary/identify';
 import { lookupKeys, toHiragana } from '@app/services/dictionary/import/entries';
-import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
+import {
+  addCandidatesForKey,
+  scoreAttributionWord,
+  type WordAttributionLookup,
+} from '@app/services/search/segmentDocument/wordAttribution';
 import { VOCAB_STATE, type VocabStateCode } from './types';
 
 export const MAX_IMPORT_WORDS = 50_000;
@@ -218,11 +222,7 @@ export function matchAnkiItems(
     const findCandidates = (term: string): Set<number> => {
       const ids = new Set<number>();
       for (const k of lookupKeys(term)) {
-        const found = lookup.lookup.get(k);
-        if (!found) continue;
-        for (const id of found) {
-          if (!lookup.nameIds.has(id)) ids.add(id);
-        }
+        addCandidatesForKey(lookup, k, ids, true);
       }
       return ids;
     };
@@ -262,7 +262,7 @@ export function matchAnkiItems(
     const scored = [...candidateIds]
       .map((id) => {
         const word = lookup.words.get(id);
-        return word ? { id, word, score: scoreWord(word, query) } : null;
+        return word ? { id, word, score: scoreAttributionWord(word, query) } : null;
       })
       .filter(
         (x): x is { id: number; word: NonNullable<ReturnType<typeof lookup.words.get>>; score: number } => x !== null,
@@ -278,8 +278,8 @@ export function matchAnkiItems(
     // Only flag as ambiguous when the top two candidates are BOTH common or closely tied in frequency.
     // If one candidate is clearly dominant in corpus frequency (>= 3x more frequent), pick it automatically.
     const second = scored[1];
-    const bestPm = best.word.frequency?.perMillion ?? 0;
-    const secondPm = second?.word.frequency?.perMillion ?? 0;
+    const bestPm = best.word.perMillion;
+    const secondPm = second?.word.perMillion ?? 0;
     const clearlyDominant = bestPm >= 5 && bestPm >= secondPm * 3;
     if (second && !clearlyDominant && best.score - second.score < 10) {
       ambiguous.push({
