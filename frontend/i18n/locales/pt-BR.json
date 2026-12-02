@@ -2371,7 +2371,12 @@
         "uploading": "Enviando…",
         "pasteHint": "Ou cole com Ctrl+V",
         "boldPlaceholder": "texto em negrito",
-        "linkPlaceholder": "texto do link"
+        "linkPlaceholder": "texto do link",
+        "italic": "Itálico",
+        "code": "Código inline",
+        "table": "Tabela",
+        "italicPlaceholder": "texto em itálico",
+        "codePlaceholder": "código"
       }
     }
   },

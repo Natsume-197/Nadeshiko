@@ -2371,7 +2371,12 @@
         "uploading": "上傳中…",
         "pasteHint": "也可按 Ctrl+V 貼上",
         "boldPlaceholder": "粗體文字",
-        "linkPlaceholder": "連結文字"
+        "linkPlaceholder": "連結文字",
+        "italic": "斜體",
+        "code": "行內程式碼",
+        "table": "表格",
+        "italicPlaceholder": "斜體文字",
+        "codePlaceholder": "程式碼"
       }
     }
   },

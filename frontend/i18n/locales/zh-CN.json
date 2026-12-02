@@ -2371,7 +2371,12 @@
         "uploading": "上传中…",
         "pasteHint": "也可按 Ctrl+V 粘贴",
         "boldPlaceholder": "粗体文本",
-        "linkPlaceholder": "链接文本"
+        "linkPlaceholder": "链接文本",
+        "italic": "斜体",
+        "code": "行内代码",
+        "table": "表格",
+        "italicPlaceholder": "斜体文本",
+        "codePlaceholder": "代码"
       }
     }
   },
