@@ -103,11 +103,12 @@ Echa un vistazo a todos los cambios en nuestra [documentación de la API](https:
 
 Esta actualización trae bastante más. Estos son algunos de los cambios más pequeños:
 
-- **Un reproductor nuevo:** ahora está en la parte inferior de la ventana y funciona con las teclas multimedia del teclado, los botones de los auriculares y la pantalla de bloqueo del móvil.
+- **Un reproductor nuevo y modo escucha:** ahora está en la parte inferior de la ventana y funciona con las teclas multimedia del teclado, los botones de los auriculares y la pantalla de bloqueo del móvil. Cambia al nuevo **Modo escucha** (botón de auriculares o `F`) para practicar *shadowing* frase a frase, con pausas y repeticiones ajustables.
 - **Temas para todos:** elige Oscuro, Claro o Como mi dispositivo en los Ajustes.
+- **Ajustes reorganizados:** hemos ordenado los Ajustes con secciones dedicadas para Temas, Diccionarios y Conexiones, y las preferencias de correo ahora están junto a tus alertas de palabras en [Notificaciones](/es/user/notifications).
 - **Mina la forma que ves:** exporta la palabra tal como aparece en la frase (食べた) además de su forma de diccionario (食べる).
 - **Frecuencia por categoría:** mira lo común que es una palabra en anime, imagen real, YouTube y audiolibros por separado.
-- **Todos los kanji:** explora [todos los kanji](/es/kanji) por nivel JLPT o curso escolar.
+- **Páginas de kanji:** cada kanji tiene ahora su propia página (por ejemplo [食](/es/kanji/食)) con orden de trazos animado, lecturas, palabras frecuentes y frases reales que puedes filtrar por lectura. También puedes explorar [todos los kanji](/es/kanji) por nivel JLPT o curso escolar.
 - **Filtros más claros:** los títulos de imagen real, YouTube y audiolibros llevan una pequeña etiqueta, y los vídeos de YouTube se llaman por su título en vez de "Episodio N".
 - **Fuentes:** una nueva página de [Fuentes](/es/sources) da crédito a los datos en los que se basa nuestro diccionario.
 - **Arreglos:** los enlaces compartidos a una frase vuelven a abrirse en esa frase, el reproductor ya no se detiene al final de la primera página de resultados, y los correos de la cuenta ahora llegan desde un nuevo proveedor.

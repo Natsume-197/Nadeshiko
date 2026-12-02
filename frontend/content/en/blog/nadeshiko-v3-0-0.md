@@ -103,11 +103,12 @@ Explore all the changes in our [API documentation](https://nadeshiko.co/docs/api
 
 There's quite a bit more to this update. Here are some of the smaller changes:
 
-- **A new player:** The player now sits along the bottom of the window and works with your keyboard's media keys, headphone buttons, and your phone's lock screen.
+- **A new player & listening mode:** The player now sits along the bottom of the window and works with your keyboard's media keys, headphone buttons, and your phone's lock screen. Switch to the new **Listening mode** (headphones button or `F`) to practice shadowing one sentence at a time, with custom pauses and repeats.
 - **Themes for everyone:** Choose Dark, Light, or Match my device in Settings.
+- **Reorganized settings:** Settings have been tidied up with dedicated sections for Themes, Dictionaries, and Connections, and email preferences now live alongside your word alerts in [Notifications](/user/notifications).
 - **Mine the form you see:** Export the word exactly as it appears in the sentence (食べた) as well as its dictionary form (食べる).
 - **Frequency by category:** See how common a word is in anime, live action, YouTube, and audiobooks separately.
-- **All the kanji:** Browse [every kanji](/kanji) by JLPT level or school grade.
+- **Kanji pages:** Every kanji now has its own page (for example [食](/kanji/食)) with animated stroke order, readings, common words, and real sentences you can filter by reading. You can also browse [every kanji](/kanji) by JLPT level or school grade.
 - **Clearer filters:** Live-action, YouTube, and audiobook titles now carry a small tag, and YouTube videos are named by their title instead of "Episode N".
 - **Sources:** A new [Sources](/sources) page credits the data behind our dictionary.
 - **Fixes:** Shared links to a sentence open on that sentence again, the player no longer stops at the end of the first page of results, and account emails now come from a new provider.
