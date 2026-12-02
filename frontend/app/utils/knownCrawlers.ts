@@ -1,42 +1,114 @@
 /**
- * Browsers whose exact screen-and-window shape belongs to a known crawler, so analytics never starts
- * for them. The page still works for them; only PostHog stays off (like the `nb=1` email-scanner case).
+ * Telling the permalink crawler and other automation apart from readers, without losing a reader.
  *
  * WHY. Since 2026-09-17 one distributed crawler has loaded sentence permalinks and searches about
- * 2,000 times a day: each load a new identity on a new residential-looking IP (about 45k IPs in 173
- * countries over three weeks), never a second visit, never a play, export, login or any interaction,
- * no day/night rhythm, enumerating search term × title × episode. It reported a 2560×1600 screen with
- * a 375×812 window -- a phone viewport inside desktop Chrome -- on every load. Over 2026-10-23 → 11-14
- * that shape was 263k of 938k PostHog events (28%): 99% of `locale_nudge_shown`, 79% of
- * `shared_link_viewed`, 55% of `$pageview`, 24% of `sentence_searched`. No real reader in that window
- * had it; 16 had the window size alone and 4 the screen size alone, which this match leaves alone.
- * Same behaviour as the permalink crawler documented in nadeshiko-infra's cloudflare-security.tf;
- * the shape is new. Plan and numbers: the operations docs, plans/posthog-event-budget.md.
+ * 2,000 times a day: each load a new identity on a new residential-looking IP, never a second visit,
+ * never a play, export, login or any interaction (0 INP readings), enumerating search term × title ×
+ * episode. It reports a 375×812 window -- a phone viewport -- inside desktop Chrome on Windows, at
+ * first on a 2560×1600 screen and from 2026-11-26 also on 1920×1080 and 1707×1067. Over 2026-10-23 →
+ * 11-14 it was 28% of all PostHog events. Plan and numbers: the operations docs,
+ * plans/posthog-event-budget.md.
  *
- * Exact matches only. A crawler that changes its shape is back in the numbers, and the daily
- * PostHog digest's event-budget line is what shows it.
+ * "NO INPUT". The browser reports no hover, no coarse pointer and no touch points: no mouse, trackpad
+ * or touchscreen. A desktop reader has hover; a phone, tablet or devtools phone emulation reports
+ * touch. Every crawler load measured has been "no input"; outside crawlers it is a few dozen headless
+ * browsers a week and perhaps a handful of people.
  *
- * OFF FOR ONE WEEK FIRST. `utils/botSignals.ts` records sturdier browser signals for a week, which
- * needs the crawler's events still arriving. After that, turn this on, adding whichever signals
- * separated the crawler from readers with none caught.
+ * THE RULE (2026-12-02):
+ * - 375×812 window on a desktop OS and "no input" → analytics does not start. Over 11-15 → 12-03 that
+ *   matched 27,742 identities, each with exactly one page view, none of which played, clicked a
+ *   result, exported, downloaded, logged in or signed up.
+ * - Safety net: if such a page gets a real click, tap or key press, analytics starts from then on.
+ *   The crawler never interacts; a reader caught by mistake loses only that first page view.
+ * - Any other "no input" load is counted as usual, its events tagged `suspected_bot: true` until the
+ *   first interaction, so dashboards can leave it out (PostHog's test-account filter) without dropping
+ *   a reader with an odd setup.
+ * A browser whose signals cannot be read is never treated as a crawler.
  */
-export const KNOWN_CRAWLER_FILTER_ACTIVE = false;
+export const KNOWN_CRAWLER_FILTER_ACTIVE = true;
 
-interface ShapeSource {
-  screen: { width: number; height: number };
-  innerWidth: number;
-  innerHeight: number;
+export interface InputSignals {
+  hover: boolean | null;
+  pointerCoarse: boolean | null;
+  touchPoints: number | null;
 }
 
-const CRAWLER_SHAPES = [{ screenWidth: 2560, screenHeight: 1600, innerWidth: 375, innerHeight: 812 }] as const;
+type Scope = Pick<Window, 'innerWidth' | 'innerHeight'> & {
+  navigator?: Partial<Pick<Navigator, 'maxTouchPoints' | 'userAgent'>>;
+  matchMedia?: Window['matchMedia'];
+};
 
-export function isKnownCrawlerShape(source: ShapeSource | undefined = globalThis.window): boolean {
-  if (!source?.screen) return false;
-  return CRAWLER_SHAPES.some(
-    (shape) =>
-      source.screen.width === shape.screenWidth &&
-      source.screen.height === shape.screenHeight &&
-      source.innerWidth === shape.innerWidth &&
-      source.innerHeight === shape.innerHeight,
-  );
+function matches(scope: Scope, query: string): boolean | null {
+  try {
+    return typeof scope.matchMedia === 'function' ? scope.matchMedia(query).matches : null;
+  } catch {
+    return null;
+  }
+}
+
+export function readInputSignals(scope: Scope | undefined = globalThis.window): InputSignals {
+  if (!scope) return { hover: null, pointerCoarse: null, touchPoints: null };
+  const touch = scope.navigator?.maxTouchPoints;
+  return {
+    hover: matches(scope, '(hover: hover)'),
+    pointerCoarse: matches(scope, '(pointer: coarse)'),
+    touchPoints: typeof touch === 'number' ? touch : null,
+  };
+}
+
+/** No mouse, trackpad or touchscreen. Unknown values never count as "no input". */
+export function hasNoInput(signals: InputSignals): boolean {
+  return signals.hover === false && signals.pointerCoarse === false && signals.touchPoints === 0;
+}
+
+/** Windows, macOS, ChromeOS or desktop Linux, i.e. not a phone or tablet user agent. */
+function isDesktopUserAgent(userAgent: string): boolean {
+  if (/Android|iPhone|iPad|iPod|Mobile/i.test(userAgent)) return false;
+  return /Windows NT|Macintosh|CrOS|X11|Linux/i.test(userAgent);
+}
+
+const CRAWLER_WINDOW = { width: 375, height: 812 } as const;
+
+/** The rule above: phone-sized window, desktop browser, no input. */
+export function isKnownCrawler(scope: Scope | undefined = globalThis.window): boolean {
+  if (!scope?.navigator?.userAgent) return false;
+  if (scope.innerWidth !== CRAWLER_WINDOW.width || scope.innerHeight !== CRAWLER_WINDOW.height) return false;
+  if (!isDesktopUserAgent(scope.navigator.userAgent)) return false;
+  return hasNoInput(readInputSignals(scope));
+}
+
+/** The input signals as event properties, so a new crawler shape can be spotted in PostHog. */
+export function inputSignalProperties(signals: InputSignals): Record<string, boolean | number | null> {
+  return {
+    bot_signal_hover: signals.hover,
+    bot_signal_pointer_coarse: signals.pointerCoarse,
+    bot_signal_touch_points: signals.touchPoints,
+  };
+}
+
+/** Events that carry the input signals: one per page load, plus the dwell events. */
+export const INPUT_SIGNAL_EVENTS: ReadonlySet<string> = new Set(['$pageview', 'page_engaged', 'shared_link_read']);
+
+const INTERACTIONS = ['pointerdown', 'keydown', 'touchstart'] as const;
+
+/**
+ * Run `callback` once, on the first real (trusted) click, tap or key press.
+ * @returns Cleanup that removes the listeners without running the callback.
+ */
+export function onFirstInteraction(
+  callback: () => void,
+  target: EventTarget | undefined = globalThis.window,
+): () => void {
+  if (!target) return () => {};
+  const options = { capture: true, passive: true } as const;
+  const stop = () => {
+    for (const type of INTERACTIONS) target.removeEventListener(type, handler, options);
+  };
+  function handler(event: Event) {
+    if (!event.isTrusted) return;
+    stop();
+    callback();
+  }
+  for (const type of INTERACTIONS) target.addEventListener(type, handler, options);
+  return stop;
 }

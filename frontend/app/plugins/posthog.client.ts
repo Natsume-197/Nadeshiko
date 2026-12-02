@@ -1,8 +1,15 @@
 import type { CaptureResult } from 'posthog-js';
 import { createExceptionDeduper, exceptionSignature } from '~/utils/exceptionDedupe';
 import { isCloudflareChallengeException, isUnactionableException } from '~/utils/exceptionNoise';
-import { BOT_SIGNAL_EVENTS, collectBotSignals, primeBotSignals } from '~/utils/botSignals';
-import { KNOWN_CRAWLER_FILTER_ACTIVE, isKnownCrawlerShape } from '~/utils/knownCrawlers';
+import {
+  INPUT_SIGNAL_EVENTS,
+  KNOWN_CRAWLER_FILTER_ACTIVE,
+  hasNoInput,
+  inputSignalProperties,
+  isKnownCrawler,
+  onFirstInteraction,
+  readInputSignals,
+} from '~/utils/knownCrawlers';
 import { posthog, startPostHog } from '~/utils/posthogClient';
 import { shapeWebVitals } from '~/utils/webVitalsBudget';
 
@@ -30,48 +37,60 @@ export default defineNuxtPlugin({
     // Email scanners may execute the redirected page in fresh browser profiles. Let them reach the page, but
     // do not start analytics: withholding the SDK also disables engaged-view counting.
     if (analyticsSuppressed()) return;
-    // The same for a crawler identified by its exact screen-and-window shape (`utils/knownCrawlers.ts`),
-    // once the measurement week that looks for sturdier signals is over.
-    if (KNOWN_CRAWLER_FILTER_ACTIVE && isKnownCrawlerShape()) return;
 
-    // Temporary: read the browser signals that `before_send` attaches (`utils/botSignals.ts`).
-    primeBotSignals();
-
-    // Install error coverage before requesting the SDK so hydration failures enter the deferred queue.
-    const capturesExceptions = captureExceptionsEnabled(clientConfig);
-    let stopErrorBridge = () => {};
-
-    if (capturesExceptions) {
-      nuxtApp.hook('vue:error', (error, _target, info) => {
-        posthog.captureException(error, { info });
+    // Crawlers and other automation (`utils/knownCrawlers.ts`). "No input" loads are tagged
+    // `suspected_bot` until a real click, tap or key press proves otherwise.
+    const inputSignals = readInputSignals();
+    let suspectedBot = hasNoInput(inputSignals);
+    if (suspectedBot) {
+      onFirstInteraction(() => {
+        suspectedBot = false;
       });
-      stopErrorBridge = installLoadWindowErrorBridge();
     }
 
-    startPostHog(async () => {
-      try {
-        const { default: client } = await import('posthog-js');
+    const start = () => {
+      // Install error coverage before requesting the SDK so hydration failures enter the deferred queue.
+      const capturesExceptions = captureExceptionsEnabled(clientConfig);
+      let stopErrorBridge = () => {};
 
-        client.init(publicKey, {
-          api_host: common?.host,
-          ...clientConfig,
-          /**
-           * Install `before_send` during init, before any automatic event. Functions cannot survive
-           * serialized runtime config. Filter exception noise before recording dedupe signatures.
-           */
-          before_send: buildBeforeSend(appVersion),
+      if (capturesExceptions) {
+        nuxtApp.hook('vue:error', (error, _target, info) => {
+          posthog.captureException(error, { info });
         });
-
-        if (common?.debug) client.debug(true);
-
-        return client;
-      } finally {
-        // After `init`, so posthog-js's own global handlers are already in place
-        // and nothing is uncovered between the two. Also on the failure path: a
-        // client that is not coming is no reason to keep listening.
-        stopErrorBridge();
+        stopErrorBridge = installLoadWindowErrorBridge();
       }
-    });
+
+      startPostHog(async () => {
+        try {
+          const { default: client } = await import('posthog-js');
+
+          client.init(publicKey, {
+            api_host: common?.host,
+            ...clientConfig,
+            /**
+             * Install `before_send` during init, before any automatic event. Functions cannot survive
+             * serialized runtime config. Filter exception noise before recording dedupe signatures.
+             */
+            before_send: buildBeforeSend(appVersion, inputSignalProperties(inputSignals), () => suspectedBot),
+          });
+
+          if (common?.debug) client.debug(true);
+
+          return client;
+        } finally {
+          // After `init`, so posthog-js's own global handlers are already in place
+          // and nothing is uncovered between the two. Also on the failure path: a
+          // client that is not coming is no reason to keep listening.
+          stopErrorBridge();
+        }
+      });
+    };
+
+    // The known crawler: the page works, analytics waits for an interaction it never makes. A reader
+    // caught by mistake starts being counted at their first click, tap or key press. Plugins that
+    // decide at setup whether analytics is on (engaged views, RUM) stay off for that tab.
+    if (KNOWN_CRAWLER_FILTER_ACTIVE && isKnownCrawler()) onFirstInteraction(start);
+    else start();
 
     // Provide the stable proxy so composables holding a setup-time reference keep working after the SDK
     // loads.
@@ -80,7 +99,11 @@ export default defineNuxtPlugin({
 });
 
 /** Filter noise before deduplication so a discarded event cannot suppress a later real exception. */
-function buildBeforeSend(appVersion?: string): (event: CaptureResult | null) => CaptureResult | null {
+function buildBeforeSend(
+  appVersion: string | undefined,
+  inputSignals: Record<string, unknown>,
+  isSuspectedBot: () => boolean,
+): (event: CaptureResult | null) => CaptureResult | null {
   const isDuplicate = createExceptionDeduper();
 
   return (event) => {
@@ -90,8 +113,11 @@ function buildBeforeSend(appVersion?: string): (event: CaptureResult | null) => 
     if (event && appVersion) {
       event.properties = { ...event.properties, $app_version: appVersion };
     }
-    if (event && BOT_SIGNAL_EVENTS.has(event.event)) {
-      event.properties = { ...event.properties, ...collectBotSignals() };
+    if (event && INPUT_SIGNAL_EVENTS.has(event.event)) {
+      event.properties = { ...event.properties, ...inputSignals };
+    }
+    if (event && isSuspectedBot()) {
+      event.properties = { ...event.properties, suspected_bot: true };
     }
 
     if (event?.event === '$web_vitals') return shapeWebVitals(event);
