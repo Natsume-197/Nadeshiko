@@ -11,10 +11,51 @@ import { config } from '@config/config';
 import { logger } from '@config/log';
 import { AccessDeniedError, InvalidRequestError, NotFoundError } from '@app/errors';
 import { isInternalProxyRequest } from '@lib/internalProxy';
-import { identifyWord } from '@app/services/dictionary/identify';
+import { identifyWord, type DictionaryCandidate } from '@app/services/dictionary/identify';
 import { customKanjiFor, enrichCandidatesWithCustomDictionaries } from '@app/services/dictionary/custom/lookup';
 import { withPitchAudio } from '@app/services/dictionary/pitchAudio/audioUrl';
-import { isSingleCharacter, kanjiCard, kanjiIndex } from '@app/services/dictionary/kanji';
+import { isSingleCharacter, kanjiCard, kanjiIndex, type KanjiCard } from '@app/services/dictionary/kanji';
+
+const IDENTIFY_CACHE_MAX = 5_000;
+const IDENTIFY_CACHE_TTL_MS = 30 * 60_000;
+const KANJI_CACHE_MAX = 2_000;
+const KANJI_CACHE_TTL_MS = 60 * 60_000;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const identifyCache = new Map<string, CacheEntry<DictionaryCandidate[]>>();
+const kanjiCache = new Map<string, CacheEntry<KanjiCard | null>>();
+
+function getCached<T>(cache: Map<string, CacheEntry<T>>, key: string): T | undefined {
+  const entry = cache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    cache.delete(key);
+    return undefined;
+  }
+  cache.delete(key);
+  cache.set(key, entry);
+  return entry.value;
+}
+
+function setCached<T>(cache: Map<string, CacheEntry<T>>, key: string, value: T, maxSize: number, ttlMs: number): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= maxSize) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
+/** Clears the in-process dictionary LRU caches (called after weekly dictionary refresh and in tests). */
+export function resetDictionaryCaches(): void {
+  identifyCache.clear();
+  kanjiCache.clear();
+}
 
 /** Resolve the authenticated user ID when Nitro forwards a reader session cookie for custom dictionaries.
  *  Fails closed to `null` (anonymous JMdict-only answer) so an expired session never breaks word cards. */
@@ -48,8 +89,16 @@ export const identifyDictionaryWord: IdentifyDictionaryWord = async ({ query }, 
     locale: query.locale ?? ('en' as const),
   };
 
+  const identifyKey = `${identifyQuery.lemma}\0${identifyQuery.surface ?? ''}\0${identifyQuery.reading ?? ''}\0${identifyQuery.pos ?? ''}\0${identifyQuery.locale}`;
+  const cachedCandidates = getCached(identifyCache, identifyKey);
+
   const [candidates, userId] = await Promise.all([
-    identifyWord(AppDataSource, identifyQuery),
+    cachedCandidates !== undefined
+      ? Promise.resolve(cachedCandidates)
+      : identifyWord(AppDataSource, identifyQuery).then((res) => {
+          setCached(identifyCache, identifyKey, res, IDENTIFY_CACHE_MAX, IDENTIFY_CACHE_TTL_MS);
+          return res;
+        }),
     resolveOptionalSessionUserId(req),
   ]);
   const enriched: Awaited<ReturnType<typeof enrichCandidatesWithCustomDictionaries>> = userId
@@ -75,9 +124,14 @@ export const getDictionaryKanji: GetDictionaryKanji = async ({ params, query }, 
     throw new InvalidRequestError('character must be a single kanji');
   }
 
-  const card = await kanjiCard(AppDataSource, params.character, query.locale ?? 'en', {
-    related: query.related ?? 'short',
-  });
+  const locale = query.locale ?? 'en';
+  const related = query.related ?? 'short';
+  const kanjiKey = `${params.character}\0${locale}\0${related}`;
+  let card = getCached(kanjiCache, kanjiKey);
+  if (card === undefined) {
+    card = await kanjiCard(AppDataSource, params.character, locale, { related });
+    setCached(kanjiCache, kanjiKey, card, KANJI_CACHE_MAX, KANJI_CACHE_TTL_MS);
+  }
   if (!card) throw new NotFoundError(`No kanji card for ${params.character}`);
 
   return respond.with200().body(card);

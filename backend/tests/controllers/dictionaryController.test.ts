@@ -2,6 +2,7 @@ import { request } from '../helpers/http';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestApp, setupTestSuite, TestDataSource, type TestServer } from '../helpers/setup';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
+import { resetDictionaryCaches } from '@app/controllers/dictionaryController';
 
 /** Whether the request looks like it came through our own frontend proxy. */
 let fromInternalProxy = false;
@@ -40,6 +41,7 @@ let app: TestServer;
 
 beforeEach(() => {
   fromInternalProxy = false;
+  resetDictionaryCaches();
   identifyWord.mockReset();
   identifyWord.mockResolvedValue([CANDIDATE]);
   app ??= createTestApp();

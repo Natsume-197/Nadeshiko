@@ -14,7 +14,6 @@ import { registerTrackerSyncWorker } from '@app/workers/trackerSyncWorker';
 import { registerNotificationBroadcastWorker } from '@app/workers/notificationBroadcastWorker';
 import { registerEmailBroadcastWorker } from '@app/workers/emailBroadcastWorker';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
-import { sendRecurringSweepJob } from '@app/workers/recurringLinesQueue';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
 import {
@@ -331,9 +330,6 @@ export const workersInitializer: RuntimeInitializer = {
     await registerTrackerSyncWorker(boss);
     await registerNotificationBroadcastWorker(boss);
     await registerEmailBroadcastWorker(boss);
-    // Also sweep at boot: the first deploy fills the flags with no manual step, and any later deploy converges them.
-    // Collapsed to one sweep per ten minutes, so a burst of restarts does not queue several.
-    await sendRecurringSweepJob('boot');
   },
   shutdown: async () => {
     closeAllArtifactHandles();

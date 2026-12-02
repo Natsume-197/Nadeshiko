@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 
 const mocks = vi.hoisted(() => ({
+  sendRecurringSweepJob: vi.fn(),
   boss: {
     on: vi.fn(),
     start: vi.fn(),
@@ -47,7 +48,7 @@ vi.mock('@app/workers/trackerSyncWorker', () => ({ registerTrackerSyncWorker: vi
 vi.mock('@app/workers/notificationBroadcastWorker', () => ({ registerNotificationBroadcastWorker: vi.fn() }));
 vi.mock('@app/workers/emailBroadcastWorker', () => ({ registerEmailBroadcastWorker: vi.fn() }));
 vi.mock('@app/services/dictionary/custom/sqlitePool', () => ({ closeAllArtifactHandles: vi.fn() }));
-vi.mock('@app/workers/recurringLinesQueue', () => ({ sendRecurringSweepJob: vi.fn() }));
+vi.mock('@app/workers/recurringLinesQueue', () => ({ sendRecurringSweepJob: mocks.sendRecurringSweepJob }));
 
 import { workersInitializer } from '@config/initializers/workers';
 import { ES_SYNC_CREATE_QUEUE, ES_SYNC_DELETE_QUEUE, ES_SYNC_UPDATE_QUEUE } from '@app/workers/queueNames';
@@ -87,6 +88,9 @@ describe('workers initializer', () => {
     for (const [name, options] of mocks.boss.createQueue.mock.calls) {
       expect(options.retryDelay, name).toBeLessThanOrEqual(300);
     }
+
+    // Boot must not trigger a full-corpus recurring sweep (nightly cron + write-time jobs cover it).
+    expect(mocks.sendRecurringSweepJob).not.toHaveBeenCalled();
 
     await workersInitializer.shutdown?.(context);
   });
