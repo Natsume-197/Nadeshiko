@@ -7,50 +7,69 @@
  */
 
 import type { SlimToken } from '@app/models/Segment';
-import {
-  NAME_TYPES,
-  POS_FAMILIES,
-  RARE,
-  SEARCH_ONLY,
-  stemReading,
-  type IdentifyQuery,
-  type StoredWord,
-} from '@app/services/dictionary/identify';
+import { stemReading, type IdentifyQuery, type StoredWord } from '@app/services/dictionary/identify';
 import { hasKanji, lookupKeys, toHiragana } from '@app/services/dictionary/import/entries';
 import { isContentToken } from './difficulty';
 
 export type AttributableToken = Pick<SlimToken, 's' | 'd' | 'r' | 'p' | 'kind' | 'pt' | 'posLabel'>;
 
+// Mirrors `NAME_TYPES`, `SEARCH_ONLY`, `RARE`, and `POS_FAMILIES` in `identify.ts` (verified 1:1 by unit tests).
+// Kept local so tests that partially mock `@app/services/dictionary/identify` don't break module initialization.
+const NAME_TYPES = new Set([
+  'char',
+  'company',
+  'creat',
+  'dei',
+  'doc',
+  'ev',
+  'fem',
+  'fict',
+  'given',
+  'group',
+  'leg',
+  'masc',
+  'myth',
+  'obj',
+  'organization',
+  'oth',
+  'person',
+  'place',
+  'product',
+  'relig',
+  'serv',
+  'ship',
+  'station',
+  'surname',
+  'unclass',
+  'work',
+]);
+
+const SEARCH_ONLY = new Set(['sK', 'sk']);
+const RARE = new Set(['rK', 'rk', 'oK', 'ok', 'iK', 'ik', 'io', 'ateji', 'gikun']);
+
 // Bit layout for `AttributionWord.flags`:
-//   bits 0..12: POS_FAMILIES match mask (same order as POS_FAMILY_KEYS)
+//   bits 0..12: POS_FAMILIES match mask (same order as POS_FAMILY_CHECKS)
 //   bit 13:     usuallyKana (first English sense misc includes 'uk')
 //   bit 14:     isName (source === 'jmnedict' or every English sense has a NAME_TYPES misc tag)
 //   bit 15:     hasKanjiForms (at least one form has kana === false)
-const POS_FAMILY_KEYS = [
-  'verb',
-  'noun',
-  'adj',
-  'adv',
-  'prt',
-  'aux',
-  'pron',
-  'det',
-  'conj',
-  'intj',
-  'pref',
-  'suf',
-  'exp',
-] as const;
+const POS_FAMILY_CHECKS: ReadonlyArray<readonly [string, number, (code: string) => boolean]> = [
+  ['verb', 1 << 0, (c) => (/^v/.test(c) && c !== 'vt' && c !== 'vi') || c === 'aux-v'],
+  ['noun', 1 << 1, (c) => /^n($|-)/.test(c) || c === 'num' || c === 'ctr'],
+  ['adj', 1 << 2, (c) => /^adj-/.test(c) && c !== 'adj-pn'],
+  ['adv', 1 << 3, (c) => /^adv/.test(c) || c === 'n-adv'],
+  ['prt', 1 << 4, (c) => c === 'prt'],
+  ['aux', 1 << 5, (c) => /^aux/.test(c) || c === 'cop'],
+  ['pron', 1 << 6, (c) => c === 'pn'],
+  ['det', 1 << 7, (c) => c === 'adj-pn'],
+  ['conj', 1 << 8, (c) => c === 'conj'],
+  ['intj', 1 << 9, (c) => c === 'int'],
+  ['pref', 1 << 10, (c) => c === 'pref' || c === 'n-pref'],
+  ['suf', 1 << 11, (c) => c === 'suf' || c === 'n-suf' || c === 'ctr'],
+  ['exp', 1 << 12, (c) => c === 'exp'],
+];
 
 const POS_FAMILY_BIT: Readonly<Record<string, number>> = Object.fromEntries(
-  POS_FAMILY_KEYS.map((key, idx) => [key, 1 << idx]),
-);
-
-const POS_FAMILY_CHECKS: ReadonlyArray<readonly [number, (code: string) => boolean]> = POS_FAMILY_KEYS.flatMap(
-  (key, idx) => {
-    const check = POS_FAMILIES[key];
-    return check ? [[1 << idx, check] as const] : [];
-  },
+  POS_FAMILY_CHECKS.map(([key, bit]) => [key, bit]),
 );
 
 const WORD_FLAG_USUALLY_KANA = 1 << 13;
@@ -166,7 +185,7 @@ function packFormFlags(form: { kana: boolean; common: boolean; active: boolean; 
 function computePosMask(posCodes: readonly string[]): number {
   let mask = 0;
   for (const code of posCodes) {
-    for (const [bit, check] of POS_FAMILY_CHECKS) {
+    for (const [, bit, check] of POS_FAMILY_CHECKS) {
       if ((mask & bit) === 0 && check(code)) {
         mask |= bit;
       }

@@ -81,7 +81,7 @@ const MAX_FETCHED = 60;
 
 /** JMnedict's name types. A JMdict entry whose every sense is tagged with one of these is a name too: ~7,300
  * entries live in both dictionaries under the same ent_seq. */
-export const NAME_TYPES = new Set([
+const NAME_TYPES = new Set([
   'char',
   'company',
   'creat',
@@ -110,11 +110,11 @@ export const NAME_TYPES = new Set([
   'work',
 ]);
 
-export const SEARCH_ONLY = new Set(['sK', 'sk']);
-export const RARE = new Set(['rK', 'rk', 'oK', 'ok', 'iK', 'ik', 'io', 'ateji', 'gikun']);
+const SEARCH_ONLY = new Set(['sK', 'sk']);
+const RARE = new Set(['rK', 'rk', 'oK', 'ok', 'iK', 'ik', 'io', 'ateji', 'gikun']);
 
 /** JMdict part-of-speech codes each short tag stands for. */
-export const POS_FAMILIES: Record<string, (code: string) => boolean> = {
+const POS_FAMILIES: Record<string, (code: string) => boolean> = {
   verb: (c) => (/^v/.test(c) && c !== 'vt' && c !== 'vi') || c === 'aux-v',
   noun: (c) => /^n($|-)/.test(c) || c === 'num' || c === 'ctr',
   adj: (c) => /^adj-/.test(c) && c !== 'adj-pn',
