@@ -2,8 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import { config } from '@config/config';
 import { loadCopy, renderCopyBlock } from './copy';
-import type { Sender } from './senders';
-import type { CatalogueSize } from '@app/services/stats/catalogueSize';
+import { SENDERS, type Sender } from './senders';
+import { catalogueSize, type CatalogueSize } from '@app/services/stats/catalogueSize';
 import { returnUrl, withCampaignTags } from '@app/services/email/returnLink';
 import type { RegistryKind } from '@app/services/notifications/registry';
 import { getNotificationSetting } from '@app/services/notifications/settings';
@@ -529,10 +529,11 @@ export async function buildBroadcastEmail(input: BroadcastEmailInput): Promise<{
       ? withCampaignTags(rawCtaUrl, input.campaign, 'cta')
       : rawCtaUrl
     : '';
+  const catalogue = body.includes('{{stats}}') ? await catalogueSize().catch(() => null) : null;
   const html = await renderTemplate('broadcast', {
     subject,
     previewText: (input.previewText?.trim() || '').replaceAll('{{username}}', name),
-    bodyHtml: renderCopyBlock(body),
+    bodyHtml: renderCopyBlock(body, { catalogue, sender: SENDERS[0], discordUrl: DISCORD_INVITE_URL }),
     ctaUrl,
     ctaLabel: input.ctaLabel?.trim() || 'Learn more',
     unsubscribeUrl: input.unsubscribeUrl,

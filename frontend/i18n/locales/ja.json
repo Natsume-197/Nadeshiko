@@ -2371,7 +2371,12 @@
         "uploading": "アップロード中…",
         "pasteHint": "Ctrl+Vで貼り付けも可",
         "boldPlaceholder": "太字テキスト",
-        "linkPlaceholder": "リンクテキスト"
+        "linkPlaceholder": "リンクテキスト",
+        "italic": "斜体",
+        "code": "インラインコード",
+        "table": "表",
+        "italicPlaceholder": "斜体テキスト",
+        "codePlaceholder": "コード"
       }
     }
   },

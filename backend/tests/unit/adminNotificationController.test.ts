@@ -394,6 +394,7 @@ describe('adminNotificationController', () => {
       vi.fn(),
     );
     expect(resFound.headers['Content-Type']).toBe('image/png');
+    expect(resFound.headers['Cross-Origin-Resource-Policy']).toBe('cross-origin');
     expect(resFound.sent).toEqual(savedAsset.data);
   });
 });

@@ -3,12 +3,14 @@ import { useEventListener, useTimeoutFn } from '@vueuse/core';
 import {
   mdiChevronDown,
   mdiClose,
+  mdiCodeTags,
   mdiDeleteOutline,
   mdiDotsHorizontal,
   mdiEmailFastOutline,
   mdiFormatBold,
   mdiFormatHeader1,
   mdiFormatHeader3,
+  mdiFormatItalic,
   mdiFormatListBulleted,
   mdiFormatQuoteClose,
   mdiImagePlusOutline,
@@ -20,6 +22,7 @@ import {
   mdiSend,
   mdiSendOutline,
   mdiStopCircleOutline,
+  mdiTable,
 } from '@mdi/js';
 import type { AdminEmailBroadcast } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
@@ -127,6 +130,7 @@ function progress(row: AdminEmailBroadcast): number {
 }
 
 const USERNAME_VAR = '{{username}}';
+const EMAIL_BLOCK_VARS = ['{{stats}}', '{{discord}}', '{{signature}}'] as const;
 
 async function load() {
   isLoading.value = true;
@@ -291,8 +295,23 @@ const markdownTools = computed(() => [
     icon: mdiFormatBold,
     run: () => wrapSelection('**', '**', t('adminEmails.broadcasts.toolbar.boldPlaceholder')),
   },
+  {
+    key: 'italic',
+    icon: mdiFormatItalic,
+    run: () => wrapSelection('*', '*', t('adminEmails.broadcasts.toolbar.italicPlaceholder')),
+  },
+  {
+    key: 'code',
+    icon: mdiCodeTags,
+    run: () => wrapSelection('`', '`', t('adminEmails.broadcasts.toolbar.codePlaceholder')),
+  },
   { key: 'list', icon: mdiFormatListBulleted, run: () => insertAtCursor('\n- ') },
   { key: 'quote', icon: mdiFormatQuoteClose, run: () => insertAtCursor('\n> ') },
+  {
+    key: 'table',
+    icon: mdiTable,
+    run: () => insertAtCursor('\n\n| Column 1 | Column 2 |\n| --- | --- |\n| Value 1 | Value 2 |\n\n'),
+  },
   {
     key: 'link',
     icon: mdiLinkVariant,
@@ -304,7 +323,7 @@ function openNew() {
   editingId.value = null;
   campaignKey.value = 'release-3.0.0';
   subject.value = 'Nadeshiko 3.0.0 is here!';
-  previewText.value = 'Our biggest release yet — dictionary, pitch audio, word alerts and more.';
+  previewText.value = 'Our biggest release yet: dictionary, pitch audio, word alerts and more.';
   bodyMarkdown.value =
     '# Hey {{username}}, Nadeshiko 3.0.0 is here!\n\nWe just shipped our biggest update yet.\n\n### What is new\n\n- Built-in dictionary & pitch accent audio\n- Word alerts and in-site notifications\n- Content requests with votes and Patron boosts\n\n> Tip: you can paste screenshots directly here with Ctrl+V!';
   ctaLabel.value = 'Read the 3.0.0 blog post';
@@ -749,13 +768,24 @@ defineExpose({ refresh: load });
                     class="hidden"
                     @change="onFilePicked"
                   />
-                  <button
-                    type="button"
-                    class="ml-auto rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-xs text-ink-muted transition hover:bg-brand/15 hover:text-brand"
-                    @click="insertAtCursor(USERNAME_VAR)"
-                  >
-                    {{ USERNAME_VAR }}
-                  </button>
+                  <div class="ml-auto flex flex-wrap items-center gap-1">
+                    <button
+                      type="button"
+                      class="rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-xs text-ink-muted transition hover:bg-brand/15 hover:text-brand"
+                      @click="insertAtCursor(USERNAME_VAR)"
+                    >
+                      {{ USERNAME_VAR }}
+                    </button>
+                    <button
+                      v-for="blockVar in EMAIL_BLOCK_VARS"
+                      :key="blockVar"
+                      type="button"
+                      class="rounded-md bg-surface-lift px-1.5 py-0.5 font-mono text-xs text-ink-muted transition hover:bg-brand/15 hover:text-brand"
+                      @click="insertAtCursor(`\n\n${blockVar}\n\n`)"
+                    >
+                      {{ blockVar }}
+                    </button>
+                  </div>
                 </div>
                 <textarea
                   ref="bodyTextarea"

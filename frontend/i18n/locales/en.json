@@ -2371,7 +2371,12 @@
         "uploading": "Uploading…",
         "pasteHint": "Or paste with Ctrl+V",
         "boldPlaceholder": "bold text",
-        "linkPlaceholder": "link text"
+        "linkPlaceholder": "link text",
+        "italic": "Italic",
+        "code": "Inline code",
+        "table": "Table",
+        "italicPlaceholder": "italic text",
+        "codePlaceholder": "code"
       }
     }
   },

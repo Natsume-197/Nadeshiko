@@ -84,6 +84,49 @@ describe('renderCopyBlock', () => {
   it('leaves template variables alone for the template to fill in', () => {
     expect(renderCopyBlock('Hello {{username}}.')).toContain('{{username}}');
   });
+
+  it('renders italic, inline code (protecting asterisks), section headings, dividers, tables and linked images', () => {
+    const html = renderCopyBlock(
+      [
+        '## Highlights',
+        '',
+        'Use `*憬*` for *wildcards* and [Requests](/en/requests).',
+        '',
+        '| Tier | Requests |',
+        '| --- | --- |',
+        '| **Free** | 10,000 |',
+        '',
+        '---',
+        '',
+        '[![Kanji](/v1/email/assets/123)](/en/kanji)',
+      ].join('\n'),
+    );
+
+    expect(html).toContain('font-size: 18px');
+    expect(html).toContain('<code ');
+    expect(html).toContain('*憬*</code>');
+    expect(html).toContain('<em>wildcards</em>');
+    expect(html).toContain('/en/requests');
+    expect(html).toContain('<table role="presentation"');
+    expect(html).toContain('<th ');
+    expect(html).toContain('<strong>Free</strong>');
+    expect(html).toContain('<hr ');
+    expect(html).toContain('<a href=');
+    expect(html).toContain('/v1/email/assets/123');
+  });
+
+  it('renders reusable welcome-style blocks (discord, stats, signature) in any email', () => {
+    const html = renderCopyBlock('{{discord}}\n\n{{stats}}\n\n{{signature}}', {
+      catalogue: { sentences: 1_600_000, titles: 355, hours: 1_240 },
+    });
+
+    expect(html).toContain('Come and meet the community');
+    expect(html).toContain('discord.gg/KBeDmTUKZX');
+    expect(html).toContain('1,600,000');
+    expect(html).toContain('355');
+    expect(html).toContain('1,240');
+    expect(html).toContain('Co-founder of Nadeshiko');
+  });
 });
 
 describe('parseCopy', () => {

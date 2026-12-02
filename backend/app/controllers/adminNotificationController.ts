@@ -307,6 +307,7 @@ export const serveEmailAsset: RequestHandler = async (req, res) => {
   }
   res.setHeader('Content-Type', asset.mimeType);
   res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.setHeader('Content-Length', String(asset.byteSize));
   res.send(asset.data);
 };

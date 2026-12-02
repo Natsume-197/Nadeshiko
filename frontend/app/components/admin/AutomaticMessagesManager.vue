@@ -149,8 +149,42 @@ async function openTemplateEditor(item: SettingItem) {
   await refreshPreview();
 }
 
+const SHARED_EMAIL_BLOCKS = ['stats', 'discord', 'signature'] as const;
+
 function insertVariable(name: string) {
-  bodyDraft.value = `${bodyDraft.value}${formatVar(name)}`;
+  const isBlock = (SHARED_EMAIL_BLOCKS as readonly string[]).includes(name);
+  const snippet = isBlock ? `\n\n${formatVar(name)}\n\n` : formatVar(name);
+  bodyDraft.value = `${bodyDraft.value}${snippet}`;
+}
+
+async function onTemplateBodyPaste(event: ClipboardEvent) {
+  const items = event.clipboardData?.items;
+  if (!items) return;
+  for (const item of items) {
+    if (!item.type.startsWith('image/')) continue;
+    const file = item.getAsFile();
+    if (!file) continue;
+    event.preventDefault();
+    if (file.size > 2 * 1024 * 1024) {
+      handleApiError('admin:email-asset-upload-failed', new Error(t('adminEmails.broadcasts.imageSizeError')));
+      return;
+    }
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(new Error('Could not read image'));
+        reader.readAsDataURL(file);
+      });
+      const uploaded = await sdk.uploadAdminEmailAsset({ dataUrl });
+      const alt = file.name ? file.name.replace(/\.[^.]+$/, '') : 'image';
+      bodyDraft.value = `${bodyDraft.value}\n\n![${alt}](${uploaded.url})\n\n`;
+      void refreshPreview(false);
+    } catch (err) {
+      handleApiError('admin:email-asset-upload-failed', err);
+    }
+    return;
+  }
 }
 
 async function refreshPreview(sendTest = false) {
@@ -436,9 +470,9 @@ onMounted(load);
               <label for="admin-email-template-body" class="nd-admin-label">
                 {{ t('adminEmails.templates.bodyMarkdown') }}
               </label>
-              <div v-if="(editingTemplate.allowedVariables ?? []).length > 0" class="mb-2 flex flex-wrap gap-1">
+              <div class="mb-2 flex flex-wrap gap-1">
                 <button
-                  v-for="v in editingTemplate.allowedVariables ?? []"
+                  v-for="v in [...(editingTemplate.allowedVariables ?? []), ...SHARED_EMAIL_BLOCKS]"
                   :key="v"
                   type="button"
                   :title="t('adminEmails.templates.insertVariable')"
@@ -453,6 +487,7 @@ onMounted(load);
                 v-model="bodyDraft"
                 rows="16"
                 class="nd-input resize-y font-mono !text-xs leading-relaxed"
+                @paste="onTemplateBodyPaste"
               />
             </div>
 

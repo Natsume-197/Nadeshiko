@@ -2371,7 +2371,12 @@
         "uploading": "Mengunggah…",
         "pasteHint": "Atau tempel dengan Ctrl+V",
         "boldPlaceholder": "teks tebal",
-        "linkPlaceholder": "teks tautan"
+        "linkPlaceholder": "teks tautan",
+        "italic": "Miring",
+        "code": "Kode sebaris",
+        "table": "Tabel",
+        "italicPlaceholder": "teks miring",
+        "codePlaceholder": "kode"
       }
     }
   },

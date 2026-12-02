@@ -110,10 +110,12 @@ export function extractPlaceholders(text: string): string[] {
   return [...found];
 }
 
+const SHARED_EMAIL_BLOCK_VARS = new Set<string>(['discord', 'stats', 'signature']);
+
 export function validateTemplateVariables(entry: RegistryEntry, text: string): void {
   const allowed = new Set(entry.allowedVariables ?? []);
   const used = extractPlaceholders(text);
-  const unknown = used.filter((v) => !allowed.has(v));
+  const unknown = used.filter((v) => !allowed.has(v) && !SHARED_EMAIL_BLOCK_VARS.has(v));
   if (unknown.length > 0) {
     throw new InvalidRequestError(
       `Unknown template variable(s): ${unknown.map((v) => `{{${v}}}`).join(', ')}. Allowed: ${
