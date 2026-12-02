@@ -519,6 +519,7 @@ watch(playingVideoId, (id) => {
                   @token-click="handleTokenSearch"
                 />
                 <span v-else class="leading-snug" v-html="segmentTextHtml(result.segment.textJa)"></span>
+                <CommonYomitanStop />
               </h3>
               <span
                 v-if="liveComprehension(result.segment)"

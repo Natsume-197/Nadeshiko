@@ -66,6 +66,7 @@ vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('storeToRefs', storeToRefs);
 
 import SegmentContainer from './SegmentContainer.vue';
+import YomitanStop from '~/components/common/YomitanStop.vue';
 
 function segment(publicId: string, over: Record<string, unknown> = {}) {
   return {
@@ -113,6 +114,7 @@ function render(results: unknown[], props: Record<string, unknown> = {}) {
         SearchModalReport: true,
         SearchModalAnkiNotes: true,
         SearchSegmentAudioButton: true,
+        CommonYomitanStop: YomitanStop,
       },
       config: { warnHandler: () => {} },
     },
@@ -155,6 +157,14 @@ describe('the card list', () => {
         .get('[data-testid="segment-japanese-text"]')
         .text(),
     ).toContain('日本語 a');
+  });
+
+  // The row around the sentence is `yomitan-ignore`. Without text right after the sentence, Yomitan's range ran
+  // to the end of the document and a match taking the trailing punctuation selected the whole page.
+  test('ends the Japanese with a hidden marker that Yomitan reads as text', () => {
+    const stop = render([segment('a')]).get('[data-testid="segment-japanese-text"] .yomitan-stop');
+    expect(stop.attributes('aria-hidden')).toBe('true');
+    expect(stop.element.textContent).toBe('\n⁣');
   });
 
   test('renders corpus markup as text while preserving search highlights', () => {
