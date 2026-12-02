@@ -40,9 +40,6 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  // Warm the shared JMdict attribution lookup in the background so the reader's first search never pays cold-load cost.
-  void loadWordAttributionLookup();
-
   const todayUtc = new Date().toISOString().slice(0, 10);
   const nextMidnight = new Date(
     Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1, 0, 0, 0, 0),
