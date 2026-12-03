@@ -54,9 +54,12 @@ const SEARCH_TYPE_KEYS = {
   CONTAINS: 'modalBatch.searchTypeContains',
 } as const;
 
-/** A matched word opens the main search in the same mode it was counted in. */
-const wordResultPath = (word: string) =>
-  searchedMode.value === 'CONTAINS' ? `${buildWordSearchPath(word)}?match=contains` : buildWordSearchPath(word);
+/** A matched word opens the main search in the same mode it was counted in; the main search spells exact as quotes. */
+const wordResultPath = (word: string) => {
+  if (searchedMode.value === 'CONTAINS') return `${buildWordSearchPath(word)}?match=contains`;
+  if (searchedMode.value === 'EXACT') return buildWordSearchPath(`"${word}"`);
+  return buildWordSearchPath(word);
+};
 const isLoading = ref(false);
 const showResults = ref(false);
 const localePath = useLocalePath();

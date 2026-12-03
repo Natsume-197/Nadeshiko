@@ -170,6 +170,16 @@ describe('the match mode', () => {
     expect(wrapper.get('a').attributes('href')).toBe(`/en/search/${encodeURIComponent('憬')}?match=contains`);
   });
 
+  test('links an exact match to the quoted, exact main search', async () => {
+    sdk.searchWords.mockResolvedValue(reply(['若しかして'], 1));
+    const wrapper = await openWith(['若しかして']);
+    await wrapper.get('[data-testid="batch-exact-toggle"]').setValue(true);
+    await search(wrapper);
+
+    expect(sdk.searchWords).toHaveBeenCalledWith({ query: { words: ['若しかして'], matchMode: 'EXACT' } });
+    expect(wrapper.get('a').attributes('href')).toBe(`/en/search/${encodeURIComponent('"若しかして"')}`);
+  });
+
   test('keeps exact and inside-words exclusive', async () => {
     const wrapper = await openWith(['憬']);
     const exact = wrapper.get('[data-testid="batch-exact-toggle"]');

@@ -325,7 +325,9 @@ export class SegmentQuery {
 
       const boost = boosts[boostKey];
       if (exactMatch) {
-        languageQueries.push({ multi_match: { query, fields: [`${exactField}^${boost}`] } });
+        // A phrase, like the Japanese side: a plain match ORs the tokens, and the `.exact` analyzer splits Japanese
+        // into single characters, so `若しかして` matched any translation quoting a `か`.
+        languageQueries.push({ match_phrase: { [exactField]: { query, boost } } });
       } else {
         const baseQuery = SegmentQuery.buildStringQuery({
           query,
