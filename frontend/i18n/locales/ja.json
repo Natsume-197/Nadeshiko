@@ -262,6 +262,7 @@
       "miningCard": "Ankiに書き出し中…",
       "noCardToExport": "エクスポート先のAnkiカードがありません。まずカードを追加してください。",
       "cardFoundInOtherDeck": "カードが見つかりましたが、デッキ「{deck}」にありません。YomitanとNadeshikoが同じデッキを使用しているか確認してください。",
+      "cardFoundWithOtherModel": "このデッキにカードが見つかりましたが、ノートタイプが「{model}」ではありません。YomitanとNadeshikoが同じノートタイプを使用しているか確認してください。",
       "cardAdded": "Ankiに書き出しました",
       "cardAddError": "Ankiにカードを追加できませんでした。エラー: {error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "単語など、ノートの検索に使うフィールドを選択",
       "keyFieldRequiredTitle": "キーフィールドが未設定です",
       "keyFieldRequiredMessage": "単語のポップアップからAnkiに書き出す場合や、Ankiのノートを検索して書き出し先を選ぶ場合は、キーフィールドを指定してください。最後に追加したカードへの書き出しは、未設定でも使えます。",
+      "missingDeckWarning": "デッキ「{deck}」がAnkiに見つかりません。既存のデッキを選択してください。",
+      "missingModelWarning": "ノートタイプ「{model}」がAnkiに見つかりません。既存のノートタイプを選択してください。",
       "fieldColumn": "フィールド",
       "contentColumn": "内容",
       "fieldComposeHelp": "メニューで選んだ項目は入力欄の末尾に追加されます。1つのフィールドに複数の項目を指定できるので、辞書の語義を2つ並べることもできます。順序や区切りは入力欄で直接編集できます。",

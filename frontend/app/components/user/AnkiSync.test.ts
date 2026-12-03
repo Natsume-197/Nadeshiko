@@ -434,3 +434,23 @@ describe('Safari mixed-content warning', () => {
     expect(wrapper.find('[data-testid="anki-safari-warning"]').exists()).toBe(false);
   });
 });
+
+describe('saved Anki selections that no longer exist', () => {
+  test('warns about a missing deck and note type after connecting', async () => {
+    activeProfile.value = profile({ deck: 'Removed deck', model: 'Removed model' });
+    const wrapper = await render();
+    await wrapper.get('[data-testid="anki-test-connection"]').trigger('click');
+    await vi.runOnlyPendingTimersAsync();
+    expect(wrapper.find('[data-testid="anki-missing-deck-warning"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="anki-missing-model-warning"]').exists()).toBe(true);
+    expect(updateActiveProfile).not.toHaveBeenCalled();
+  });
+
+  test('does not warn when the saved selections exist', async () => {
+    const wrapper = await render();
+    await wrapper.get('[data-testid="anki-test-connection"]').trigger('click');
+    await vi.runOnlyPendingTimersAsync();
+    expect(wrapper.find('[data-testid="anki-missing-deck-warning"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="anki-missing-model-warning"]').exists()).toBe(false);
+  });
+});

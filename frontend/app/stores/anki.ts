@@ -144,6 +144,10 @@ const MODEL_SAMPLE_SIZE = 100;
 const DEFAULT_ANKI_EXPORTS_COLLECTION = 'Anki Exports';
 const DEFAULT_SERVER_ADDRESS = 'http://127.0.0.1:8765';
 
+function isProfileConfigured(profile: AnkiProfile): boolean {
+  return Boolean(profile.deck && profile.model && profile.fields.length > 0);
+}
+
 function createDefaultProfile(name = 'Default'): AnkiProfile {
   return {
     id: crypto.randomUUID(),
@@ -185,9 +189,13 @@ export const ankiStore = defineStore('anki', {
       const store = userStore();
       const sdk = useNadeshikoSdk();
       await sdk.updateUserPreferences({ ankiProfiles: profiles });
+      const wasConfiguredCount = this.profiles.filter(isProfileConfigured).length;
       store.preferences = { ...store.preferences, ankiProfiles: profiles };
-      const posthog = usePostHog();
-      posthog?.capture('anki_profile_configured', { profile_count: profiles.length });
+      const nowConfiguredCount = profiles.filter(isProfileConfigured).length;
+      if (nowConfiguredCount > wasConfiguredCount) {
+        const posthog = usePostHog();
+        posthog?.capture('anki_profile_configured', { profile_count: profiles.length });
+      }
     },
 
     async createProfile(name: string): Promise<AnkiProfile> {
@@ -628,12 +636,33 @@ export const ankiStore = defineStore('anki', {
             const globalResponse = (await this.executeAction('findNotes', {
               query: globalQuery,
             })) as FindNotesResponse | null;
-            if (globalResponse?.result && globalResponse.result.length > 0) {
+            if (!globalResponse?.result) {
+              const reason = this.connectFailure ?? 'unreachable';
+              trackExportFailed('anki_unavailable', { 'anki.reason': reason });
+              useToastError($i18n.t(`accountSettings.anki.connectFailure.${reason}.title`));
+              return;
+            }
+            if (globalResponse.result.length > 0) {
               trackExportFailed('card_in_other_deck');
               useToastError($i18n.t('anki.toast.cardFoundInOtherDeck', { deck: profile.deck }));
             } else {
-              trackExportFailed('no_card_found');
-              useToastError($i18n.t('anki.toast.noCardToExport'));
+              const deckQuery = `"deck:${profile.deck}" added:2 is:new`;
+              const deckResponse = (await this.executeAction('findNotes', {
+                query: deckQuery,
+              })) as FindNotesResponse | null;
+              if (!deckResponse?.result) {
+                const reason = this.connectFailure ?? 'unreachable';
+                trackExportFailed('anki_unavailable', { 'anki.reason': reason });
+                useToastError($i18n.t(`accountSettings.anki.connectFailure.${reason}.title`));
+                return;
+              }
+              if (deckResponse.result.length > 0) {
+                trackExportFailed('card_wrong_model');
+                useToastError($i18n.t('anki.toast.cardFoundWithOtherModel', { model: profile.model }));
+              } else {
+                trackExportFailed('no_card_found');
+                useToastError($i18n.t('anki.toast.noCardToExport'));
+              }
             }
             return;
           }

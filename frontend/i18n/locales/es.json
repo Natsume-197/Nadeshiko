@@ -262,6 +262,7 @@
       "miningCard": "Exportando a Anki…",
       "noCardToExport": "No hay ninguna tarjeta de Anki a la que exportar. Añade una primero.",
       "cardFoundInOtherDeck": "Se encontró la tarjeta, pero no está en el mazo «{deck}». Comprueba que Yomitan y Nadeshiko usen el mismo mazo.",
+      "cardFoundWithOtherModel": "Se encontró la tarjeta en este mazo, pero su tipo de nota no es «{model}». Comprueba que Yomitan y Nadeshiko usen el mismo tipo de nota.",
       "cardAdded": "Exportado a Anki",
       "cardAddError": "No se pudo exportar a Anki. Error: {error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "Selecciona el campo para buscar las notas",
       "keyFieldRequiredTitle": "No has seleccionado un campo clave",
       "keyFieldRequiredMessage": "Selecciona un campo clave para exportar desde la ventana de una palabra o buscar una nota de Anki a la que exportar. No es necesario para exportar a la última tarjeta añadida.",
+      "missingDeckWarning": "No se encontró el mazo «{deck}» en Anki. Selecciona un mazo existente.",
+      "missingModelWarning": "No se encontró el tipo de nota «{model}» en Anki. Selecciona un tipo de nota existente.",
       "fieldColumn": "Campo",
       "contentColumn": "Contenido",
       "fieldComposeHelp": "Los marcadores que elijas se añaden al final del campo. Puedes combinar varios, como las definiciones de dos diccionarios. Edita el texto del campo para cambiar su orden o separación.",

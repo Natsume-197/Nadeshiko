@@ -262,6 +262,7 @@
       "miningCard": "正在匯出到 Anki…",
       "noCardToExport": "沒有可匯出的目標卡片，請先在 Anki 中新增一張卡片。",
       "cardFoundInOtherDeck": "找到了卡片，但它不在“{deck}”牌組中。請確認 Yomitan 和 Nadeshiko 使用同一個牌組。",
+      "cardFoundWithOtherModel": "在此牌組中找到了卡片，但它的筆記類型不是「{model}」。請確認 Yomitan 和 Nadeshiko 使用同一個筆記類型。",
       "cardAdded": "已成功新增到 Anki",
       "cardAddError": "無法新增到 Anki。錯誤：{error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "選擇用於查詢筆記的欄位",
       "keyFieldRequiredTitle": "尚未設定檢索欄位",
       "keyFieldRequiredMessage": "不設定檢索欄位也可匯出到最近新增的卡片。如需從詞語彈窗建立卡片，或搜尋並選擇已有筆記，請先設定檢索欄位。",
+      "missingDeckWarning": "在 Anki 中找不到牌組「{deck}」。請選擇一個現有牌組。",
+      "missingModelWarning": "在 Anki 中找不到筆記類型「{model}」。請選擇一個現有筆記類型。",
       "fieldColumn": "欄位",
       "contentColumn": "內容",
       "fieldComposeHelp": "選擇佔位符後，會將其追加到欄位中，保留原有內容。因此，一個欄位可以組合多個佔位符，例如放入兩部詞典的釋義。可直接編輯文字框來調整它們的排列方式。",
