@@ -21,6 +21,7 @@ interface AnkiProfile {
   serverAddress: string;
   openBrowserOnExport?: boolean;
   tags?: string[];
+  exportVolume?: 25 | 50 | 75 | 100;
 }
 
 export interface HiddenMediaItem {

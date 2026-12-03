@@ -1576,6 +1576,7 @@ export type t_UserMe = {
 export type t_UserPreferences = {
   ankiProfiles?: {
     deck?: string | null;
+    exportVolume?: 25 | 50 | 75 | 100;
     fields?: {
       key: string;
       value: string;

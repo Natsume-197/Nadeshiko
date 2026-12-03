@@ -1435,6 +1435,7 @@ export const s_UserPreferences = z.object({
           .array(z.string().min(1).max(100).regex(new RegExp('^\\S+$')))
           .max(20)
           .optional(),
+        exportVolume: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
       }),
     )
     .optional(),

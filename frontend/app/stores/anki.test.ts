@@ -42,6 +42,13 @@ vi.mock('~/utils/cspViolations', () => ({
   cspViolationLog: { refusedSince: (...a: unknown[]) => refusedSince(...(a as [])) },
 }));
 
+/** Lowering is the media module's job (tested there); here only what the export does with its answer. */
+const fetchAttenuatedAudio = vi.fn();
+vi.mock('~/utils/media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/media')>()),
+  fetchAttenuatedAudio: (...a: unknown[]) => fetchAttenuatedAudio(...a),
+}));
+
 vi.stubGlobal('useNadeshikoSdk', () => sdk);
 vi.stubGlobal('usePostHog', () => posthog);
 vi.stubGlobal('useNuxtApp', () => ({
@@ -1524,6 +1531,69 @@ describe('addResultToAnki: audio that came from the page', () => {
 
     expect(stored?.params.url).toBe('https://cdn.test/seg-1.mp3');
     expect(stored?.params.filename).toBe('seg-1.mp3');
+  });
+
+  describe('at a lowered export volume', () => {
+    const lowered = new Blob(['lowered-wav'], { type: 'audio/wav' });
+
+    async function exportLowered(result: unknown) {
+      const store = withProfile(
+        makeProfile({
+          fields: [{ key: 'Audio', value: '{sentence-audio}' }],
+          openBrowserOnExport: false,
+          exportVolume: 50,
+        } as never),
+      );
+      queueFetch(ankiOk([12]), ankiOk([{ noteId: 12, fields: {}, modelName: 'Lapis' }]), ankiOk('f.wav'), ankiOk(null));
+      await store.addResultToAnki(asResult(result), {});
+    }
+
+    test('sends the lowered clip as data under its own name', async () => {
+      fetchAttenuatedAudio.mockResolvedValue(lowered);
+      await exportLowered(sentence);
+
+      expect(fetchAttenuatedAudio).toHaveBeenCalledWith('https://cdn.test/seg-1.mp3', 0.5);
+      const stored = ankiCall('storeMediaFile')!;
+      expect(stored.params.filename).toBe('seg-1.v50.wav');
+      expect(Buffer.from(stored.params.data, 'base64').toString()).toBe('lowered-wav');
+      expect(stored.params.url).toBeUndefined();
+    });
+
+    test('lowers an expanded clip from its blob, named apart from the plain one', async () => {
+      fetchAttenuatedAudio.mockResolvedValue(lowered);
+      await exportLowered(withBlobAudio);
+
+      expect(fetchAttenuatedAudio).toHaveBeenCalledWith(withBlobAudio.blobAudio, 0.5);
+      expect(ankiCall('storeMediaFile')!.params.filename).toBe('seg-1.expanded.v50.wav');
+    });
+
+    test('stops the export when the clip cannot be lowered, sending neither the original nor a note', async () => {
+      fetchAttenuatedAudio.mockRejectedValue(new Error('decode failed'));
+      await exportLowered(sentence);
+
+      expect(ankiCall('storeMediaFile')).toBeUndefined();
+      expect(ankiCall('updateNoteFields')).toBeUndefined();
+      expect(toasts.error).toHaveBeenCalledWith('anki.toast.cardAddError');
+      expect(posthog.capture).toHaveBeenCalledWith(
+        'anki_export_failed',
+        expect.objectContaining({ reason: 'audio_volume_failed' }),
+      );
+    });
+
+    test('leaves the original by URL at 100%', async () => {
+      const store = withProfile(
+        makeProfile({
+          fields: [{ key: 'Audio', value: '{sentence-audio}' }],
+          openBrowserOnExport: false,
+          exportVolume: 100,
+        } as never),
+      );
+      queueFetch(ankiOk([12]), ankiOk([{ noteId: 12, fields: {}, modelName: 'Lapis' }]), ankiOk('f.mp3'), ankiOk(null));
+      await store.addResultToAnki(asResult(sentence), {});
+
+      expect(fetchAttenuatedAudio).not.toHaveBeenCalled();
+      expect(ankiCall('storeMediaFile')!.params.url).toBe('https://cdn.test/seg-1.mp3');
+    });
   });
 });
 

@@ -995,6 +995,7 @@
       "selectModel": "Selecione um tipo de nota",
       "keyFieldLabel": "Campo de busca",
       "tagsLabel": "Tags",
+      "exportVolumeLabel": "Volume de exportação",
       "selectKeyField": "Selecione o campo usado para buscar notas",
       "keyFieldRequiredTitle": "Nenhum campo de busca definido",
       "keyFieldRequiredMessage": "Você pode exportar para o último cartão adicionado sem definir este campo. Para exportar palavras pelo painel da palavra ou escolher uma nota na sua coleção, defina o campo de busca.",

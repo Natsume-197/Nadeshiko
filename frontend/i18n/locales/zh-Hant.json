@@ -995,6 +995,7 @@
       "selectModel": "選擇筆記型別",
       "keyFieldLabel": "檢索欄位",
       "tagsLabel": "標籤",
+      "exportVolumeLabel": "匯出音量",
       "selectKeyField": "選擇用於查詢筆記的欄位",
       "keyFieldRequiredTitle": "尚未設定檢索欄位",
       "keyFieldRequiredMessage": "不設定檢索欄位也可匯出到最近新增的卡片。如需從詞語彈窗建立卡片，或搜尋並選擇已有筆記，請先設定檢索欄位。",
