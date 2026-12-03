@@ -74,6 +74,12 @@ const languages: {
 
 const wireValue = (value: unknown): unknown => JSON.parse(JSON.stringify(value));
 
+/** The exact-mode translation clause for a `field^boost` entry: a phrase, never a token OR. */
+const exactPhrase = (fieldWithBoost: string, query: string) => {
+  const [field, boost] = fieldWithBoost.split('^');
+  return { match_phrase: { [field!]: { query, boost: Number(boost) } } };
+};
+
 describe.each(scripts)('buildMultiLanguage: $name', (script) => {
   describe.each(parsers)('$mode parser', ({ mode, key, options, japaneseOptions }) => {
     describe.each([false, true])('exactMatch=%s', (exactMatch) => {
@@ -113,7 +119,7 @@ describe.each(scripts)('buildMultiLanguage: $name', (script) => {
           : [];
         const expectedTranslations = {
           ES: exactMatch
-            ? { multi_match: { query, fields: [script.spanishExactField] } }
+            ? exactPhrase(script.spanishExactField, query)
             : {
                 bool: {
                   must: [
@@ -132,7 +138,7 @@ describe.each(scripts)('buildMultiLanguage: $name', (script) => {
                 },
               },
           EN: exactMatch
-            ? { multi_match: { query, fields: [script.englishExactField] } }
+            ? exactPhrase(script.englishExactField, query)
             : {
                 bool: {
                   must: [

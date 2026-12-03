@@ -61,14 +61,19 @@ function msearchRequest(): any {
   return esMsearch.mock.calls.at(-1)?.[0];
 }
 
+/** An exact-mode translation phrase clause as `field^boost`, the shape the cases below list. */
+function phraseFields(clause: any): string[] {
+  return Object.entries(clause.match_phrase).map(([field, body]: [string, any]) => `${field}^${body.boost}`);
+}
+
 function exactTranslationFields(query: any): string[][] {
   const queries = query.bool.must[0].function_score.query.dis_max.queries;
-  return queries.filter((clause: any) => clause.multi_match).map((clause: any) => clause.multi_match.fields);
+  return queries.filter((clause: any) => clause.match_phrase).map(phraseFields);
 }
 
 function wordExactTranslationFields(body: any): string[][] {
   const queries = body.searches[1].query.bool.must[0].dis_max.queries;
-  return queries.filter((clause: any) => clause.multi_match).map((clause: any) => clause.multi_match.fields);
+  return queries.filter((clause: any) => clause.match_phrase).map(phraseFields);
 }
 
 async function postSearch(filters?: Record<string, unknown>) {
