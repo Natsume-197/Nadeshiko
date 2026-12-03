@@ -14,15 +14,17 @@ async function root() {
 afterEach(async () => {
   await Promise.all(roots.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
+const stylesheet =
+  '<?xml version="1.0" encoding="UTF-8"?><?xml-stylesheet type="text/xsl" href="/__sitemap__/style.xsl"?>';
 function output(slug = 'first') {
-  const index = `<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locales.map((l) => `<sitemap><loc>https://nadeshiko.co/__sitemap__/${l}.xml</loc></sitemap>`).join('')}</sitemapindex>`;
+  const index = `${stylesheet}<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${locales.map((l) => `<sitemap><loc>https://nadeshiko.co/__sitemap__/${l}.xml</loc></sitemap>`).join('')}</sitemapindex>`;
   return {
     'sitemap.xml': index,
     'sitemap_index.xml': index,
     ...Object.fromEntries(
       locales.map((l) => [
         `${l}.xml`,
-        `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nadeshiko.co/${l}/media/${slug}</loc></url></urlset>`,
+        `${stylesheet}<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://nadeshiko.co/${l}/media/${slug}</loc></url></urlset>`,
       ]),
     ),
   };
@@ -89,6 +91,9 @@ describe('persistent sitemap publication', () => {
     );
     await expect(
       publishSnapshot(dir, async () => ({ ...output(), 'en.xml': `${output()['en.xml']}<!-- error_messages -->` })),
+    ).rejects.toThrow('Invalid sitemap XML');
+    await expect(
+      publishSnapshot(dir, async () => ({ ...output(), 'en.xml': output()['en.xml']!.replace(stylesheet, '') })),
     ).rejects.toThrow('Invalid sitemap XML');
     expect(await readPublished(dir)).toBeNull();
   });

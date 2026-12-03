@@ -32,9 +32,14 @@ export async function readPublished(dir) {
   }
 }
 
+// The sitemap module flags failed sources only in the stylesheet href (`errors=true`). Without the stylesheet a
+// sitemap built during an API outage looks valid, so a missing one is an error too.
+const stylesheet = /<\?xml-stylesheet [^>]*href="\/__sitemap__\/style\.xsl[?"]/;
+
 export function validateXml(body, locale) {
   const root = locale ? 'urlset' : 'sitemapindex';
   if (
+    !stylesheet.test(body) ||
     !body.includes(`<${root}`) ||
     !body.includes(`</${root}>`) ||
     !body.includes('http://www.sitemaps.org/schemas/sitemap/0.9') ||
