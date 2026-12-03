@@ -2706,6 +2706,13 @@ export type UserPreferences = {
          *
          */
         openBrowserOnExport?: boolean;
+        /**
+         * Extra Anki tags for cards exported with this profile, besides `nadeshiko`.
+         * Added to new cards and to existing cards an export fills in. Anki tags
+         * have no spaces, so each item is one tag.
+         *
+         */
+        tags?: Array<string>;
     }>;
     /**
      * Category tab a search opens on when the URL names none. `ALL` -- the value

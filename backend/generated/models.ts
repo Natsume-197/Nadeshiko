@@ -1586,6 +1586,7 @@ export type t_UserPreferences = {
     name: string;
     openBrowserOnExport?: boolean;
     serverAddress: string;
+    tags?: string[];
   }[];
   contentRatingPreferences?: {
     nsfw?: 'SHOW' | 'BLUR' | 'HIDE';

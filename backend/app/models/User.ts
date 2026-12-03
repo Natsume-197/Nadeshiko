@@ -19,6 +19,8 @@ interface AnkiProfile {
   fields?: { key: string; value: string }[];
   key?: string | null;
   serverAddress: string;
+  openBrowserOnExport?: boolean;
+  tags?: string[];
 }
 
 export interface HiddenMediaItem {

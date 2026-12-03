@@ -16,7 +16,7 @@ import {
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 import type { AnkiConnectFailure, AnkiProfile } from '@/stores/anki';
-import { isAnkiUnavailable } from '@/stores/anki';
+import { isAnkiUnavailable, parseAnkiTags } from '@/stores/anki';
 import { isHttpAnkiAddress, isSafariBrowser } from '~/utils/ankiAddress';
 import { ANKI_CARD_CSS } from '~/utils/ankiWord';
 import { copyToClipboard } from '~/utils/media';
@@ -40,6 +40,8 @@ const selectedModel = ref('');
 const modelKey = ref<string | null>(null);
 const ankiconnectAddress = ref('http://127.0.0.1:8765');
 const openBrowserOnExport = ref(true);
+/** The profile's extra tags as typed, space-separated like Anki's own tag box. */
+const tagsInput = ref('');
 
 const showNameModal = ref(false);
 const nameModalInput = ref('');
@@ -68,6 +70,7 @@ const loadFromActiveProfile = () => {
   modelKey.value = profile.key ?? null;
   ankiconnectAddress.value = profile.serverAddress ?? 'http://127.0.0.1:8765';
   openBrowserOnExport.value = profile.openBrowserOnExport !== false;
+  tagsInput.value = (profile.tags ?? []).join(' ');
 };
 
 let pendingSaveData: Partial<AnkiProfile> = {};
@@ -407,6 +410,10 @@ watch(openBrowserOnExport, (newValue) => {
   debouncedSave({ openBrowserOnExport: newValue });
 });
 
+watch(tagsInput, (newValue) => {
+  debouncedSave({ tags: parseAnkiTags(newValue) });
+});
+
 watch(canEditProfile, (editable) => {
   if (editable) return;
   cancelSave();
@@ -625,6 +632,11 @@ watch(canEditProfile, (editable) => {
                   {{ option }}
                 </option>
               </select>
+            </div>
+            <div class="flex-grow">
+              <label :for="`${fieldId}-tags`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.tagsLabel') }}</label>
+              <input :id="`${fieldId}-tags`" v-model="tagsInput" data-testid="anki-tags" :disabled="!canEditProfile"
+                autocomplete="off" spellcheck="false" class="nd-input resize-none" />
             </div>
           </div>
         </div>

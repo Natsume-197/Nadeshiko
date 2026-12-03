@@ -994,6 +994,7 @@
       "modelLabel": "Tipo de nota",
       "selectModel": "Selecciona un tipo de nota",
       "keyFieldLabel": "Campo clave",
+      "tagsLabel": "Etiquetas",
       "selectKeyField": "Selecciona el campo para buscar las notas",
       "keyFieldRequiredTitle": "No has seleccionado un campo clave",
       "keyFieldRequiredMessage": "Selecciona un campo clave para exportar desde la ventana de una palabra o buscar una nota de Anki a la que exportar. No es necesario para exportar a la última tarjeta añadida.",

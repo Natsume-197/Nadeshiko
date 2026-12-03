@@ -994,6 +994,7 @@
       "modelLabel": "ノートタイプ",
       "selectModel": "ノートタイプを選択",
       "keyFieldLabel": "キーフィールド",
+      "tagsLabel": "タグ",
       "selectKeyField": "単語など、ノートの検索に使うフィールドを選択",
       "keyFieldRequiredTitle": "キーフィールドが未設定です",
       "keyFieldRequiredMessage": "単語のポップアップからAnkiに書き出す場合や、Ankiのノートを検索して書き出し先を選ぶ場合は、キーフィールドを指定してください。最後に追加したカードへの書き出しは、未設定でも使えます。",
