@@ -20,7 +20,7 @@ import { posthog } from '~/utils/posthogClient';
  */
 let ankiUnreachable = false;
 
-type FindNotesResponse = { result?: number[] } | null;
+type FindNotesResponse = { result?: number[] | null } | null;
 
 /**
  * @param currentResult The segment the open card belongs to -- what a mine sends.
@@ -53,6 +53,9 @@ export function useWordMining(
    *  are several. Null means "asked, and there is none" or "not asked". */
   const minedNoteId = ref<number | null>(null);
   const mining = ref(false);
+  /** Word for which Anki answered the last probe; distinguishes "none found" from "not yet probed". */
+  let probedWord: string | null = null;
+  let inFlightProbe: { word: string; promise: Promise<void> } | null = null;
 
   // Profiles live in user preferences, so a signed-out reader has none and every
   // control below stays hidden -- which is the same gate the segment's own Anki
@@ -125,52 +128,65 @@ export function useWordMining(
    */
   async function probeMined({ report = true }: { report?: boolean } = {}): Promise<void> {
     const word = currentWord();
+    if (inFlightProbe?.word === word) return inFlightProbe.promise;
     minedNoteId.value = null;
+    probedWord = null;
 
     if (!import.meta.client || !word || !canCheckMined.value || ankiUnreachable) return;
 
-    /** Note ids for this word, `null` when Anki did not answer at all. */
-    const ask = async (deck?: string): Promise<number[] | null> => {
-      const query = minedNoteQuery({ word, key: profile.value?.key, deck });
-      if (!query) return [];
-      const response = (await anki.executeAction('findNotes', { query }, { silent: true })) as FindNotesResponse;
-      // Null is the transport failing rather than the collection answering
-      // "none": Anki is closed, the add-on is off, or CORS refused us.
-      return response === null ? null : (response.result ?? []);
-    };
+    const run = (async () => {
+      /** Note ids for this word, `null` when Anki did not answer at all. */
+      const ask = async (deck?: string): Promise<number[] | null> => {
+        const query = minedNoteQuery({ word, key: profile.value?.key, deck });
+        if (!query) return [];
+        const response = (await anki.executeAction('findNotes', { query }, { silent: true })) as FindNotesResponse;
+        // Null is the transport failing rather than the collection answering
+        // "none": Anki is closed, the add-on is off, or CORS refused us.
+        return response?.result ?? null;
+      };
 
-    let ids = await ask(profile.value?.deck);
+      let ids = await ask(profile.value?.deck);
 
-    // The reader has moved to another word, or closed the card, while Anki was
-    // answering about this one. Dropping the answer is the whole job of the
-    // guard: a card is re-opened on a different word long before a slow probe
-    // lands, and this one would otherwise star a word nobody has mined.
-    if (currentWord() !== word) return;
-    if (ids === null) {
-      // Trip the breaker so the rest of the page stops asking.
-      ankiUnreachable = true;
-      return;
-    }
-
-    /**
-     * If the deck has no match, probe the whole collection: Anki's duplicate check is
-     * note-type-scoped, not deck-scoped. Prefer the deck's copy when present.
-     */
-    if (ids.length === 0 && profile.value?.deck) {
-      ids = await ask(undefined);
+      // The reader has moved to another word, or closed the card, while Anki was
+      // answering about this one. Dropping the answer is the whole job of the
+      // guard: a card is re-opened on a different word long before a slow probe
+      // lands, and this one would otherwise star a word nobody has mined.
       if (currentWord() !== word) return;
       if (ids === null) {
+        // Trip the breaker so the rest of the page stops asking.
         ankiUnreachable = true;
         return;
       }
-    }
-    // The newest, when a word has been mined more than once. Note ids are
-    // creation timestamps, so the largest is the most recent -- and a reader
-    // with a duplicate wants the card they just made, not the one from a year
-    // ago. Same reduction the last-added-card export uses.
-    minedNoteId.value = ids.length > 0 ? Math.max(...ids) : null;
 
-    if (report && reportProbes) reportProbe(word, minedNoteId.value !== null);
+      /**
+       * If the deck has no match, probe the whole collection: Anki's duplicate check is
+       * note-type-scoped, not deck-scoped. Prefer the deck's copy when present.
+       */
+      if (ids.length === 0 && profile.value?.deck) {
+        ids = await ask(undefined);
+        if (currentWord() !== word) return;
+        if (ids === null) {
+          ankiUnreachable = true;
+          return;
+        }
+      }
+      // The newest, when a word has been mined more than once. Note ids are
+      // creation timestamps, so the largest is the most recent -- and a reader
+      // with a duplicate wants the card they just made, not the one from a year
+      // ago. Same reduction the last-added-card export uses.
+      minedNoteId.value = ids.length > 0 ? Math.max(...ids) : null;
+      probedWord = word;
+
+      if (report && reportProbes) reportProbe(word, minedNoteId.value !== null);
+    })();
+
+    const entry = { word, promise: run };
+    inFlightProbe = entry;
+    try {
+      await run;
+    } finally {
+      if (inFlightProbe === entry) inFlightProbe = null;
+    }
   }
 
   /**
@@ -191,6 +207,7 @@ export function useWordMining(
    *  `currentWord` no longer answers what it was asked about. */
   function clearMined(): void {
     minedNoteId.value = null;
+    probedWord = null;
   }
 
   /** Bring Anki's browser forward on the note this word is already in. */
@@ -213,10 +230,24 @@ export function useWordMining(
     // The reader is asking for Anki by name, so give it another chance: the
     // breaker exists to stop pointless probes, not to lock the feature out for
     // the rest of the session once Anki is finally running.
+    const wasUnreachable = ankiUnreachable;
     ankiUnreachable = false;
     mining.value = true;
-    const creating = minedNoteId.value === null && canCreate.value;
     try {
+      // Ensure a live probe completes before creating a note: an in-flight probe or a
+      // previously tripped breaker would otherwise leave `minedNoteId` null and trigger
+      // a duplicate `addNote`.
+      if (inFlightProbe?.word === word) {
+        await inFlightProbe.promise;
+        if (currentWord() !== word) return;
+      }
+      if (minedNoteId.value === null && probedWord !== word && (canCreate.value || wasUnreachable)) {
+        ankiUnreachable = false;
+        await probeMined({ report: false });
+        if (currentWord() !== word) return;
+      }
+
+      const creating = minedNoteId.value === null && canCreate.value && probedWord === word;
       await anki.addResultToAnki(sentence, {
         noteId: minedNoteId.value ?? undefined,
         method:

@@ -262,6 +262,7 @@
       "miningCard": "正在导出到 Anki…",
       "noCardToExport": "没有可导出的目标卡片，请先在 Anki 中添加一张卡片。",
       "cardFoundInOtherDeck": "找到了卡片，但它不在“{deck}”牌组中。请确认 Yomitan 和 Nadeshiko 使用同一个牌组。",
+      "cardFoundWithOtherModel": "在此牌组中找到了卡片，但它的笔记类型不是“{model}”。请确认 Yomitan 和 Nadeshiko 使用同一个笔记类型。",
       "cardAdded": "已成功添加到 Anki",
       "cardAddError": "无法添加到 Anki。错误：{error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "选择用于查找笔记的字段",
       "keyFieldRequiredTitle": "尚未设置检索字段",
       "keyFieldRequiredMessage": "不设置检索字段也可导出到最近添加的卡片。如需从词语弹窗创建卡片，或搜索并选择已有笔记，请先设置检索字段。",
+      "missingDeckWarning": "在 Anki 中未找到牌组“{deck}”。请选择一个现有牌组。",
+      "missingModelWarning": "在 Anki 中未找到笔记类型“{model}”。请选择一个现有笔记类型。",
       "fieldColumn": "字段",
       "contentColumn": "内容",
       "fieldComposeHelp": "选择占位符后，会将其追加到字段中，保留原有内容。因此，一个字段可以组合多个占位符，例如放入两部词典的释义。可直接编辑文本框来调整它们的排列方式。",

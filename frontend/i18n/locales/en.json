@@ -262,6 +262,7 @@
       "miningCard": "Mining the card...",
       "noCardToExport": "No Anki card to export to. Please add a card first.",
       "cardFoundInOtherDeck": "Card found but not in deck \"{deck}\". Check that Yomitan and Nadeshiko are using the same deck.",
+      "cardFoundWithOtherModel": "Card found in this deck, but its note type is not \"{model}\". Check that Yomitan and Nadeshiko use the same note type.",
       "cardAdded": "Card has been successfully added to Anki",
       "cardAddError": "Could not add card to Anki. Error: {error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "Select the field used to look up notes",
       "keyFieldRequiredTitle": "No key field set",
       "keyFieldRequiredMessage": "Adding to your last added card works without one. Set a Key Field to mine words from a word card, and to choose a note by searching your collection.",
+      "missingDeckWarning": "Deck \"{deck}\" was not found in Anki. Pick an existing deck.",
+      "missingModelWarning": "Note type \"{model}\" was not found in Anki. Pick an existing note type.",
       "fieldColumn": "Field",
       "contentColumn": "Content",
       "fieldComposeHelp": "Each placeholder you pick is added to the field rather than replacing what is already there, so one field can carry several, such as two dictionaries stacked. Edit the box directly to change how they are joined.",

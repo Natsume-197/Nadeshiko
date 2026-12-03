@@ -262,6 +262,7 @@
       "miningCard": "Mengekspor ke Anki…",
       "noCardToExport": "Belum ada kartu Anki untuk tujuan ekspor. Tambahkan kartu terlebih dahulu.",
       "cardFoundInOtherDeck": "Kartu ditemukan, tetapi bukan di dek \"{deck}\". Pastikan Yomitan dan Nadeshiko menggunakan dek yang sama.",
+      "cardFoundWithOtherModel": "Kartu ditemukan di dek ini, tetapi jenis catatannya bukan \"{model}\". Pastikan Yomitan dan Nadeshiko menggunakan jenis catatan yang sama.",
       "cardAdded": "Kartu berhasil ditambahkan ke Anki",
       "cardAddError": "Gagal menambahkan kartu ke Anki. Kesalahan: {error}"
     }
@@ -999,6 +1000,8 @@
       "selectKeyField": "Pilih bidang untuk mencari catatan",
       "keyFieldRequiredTitle": "Bidang pencarian belum dipilih",
       "keyFieldRequiredMessage": "Anda tetap dapat mengekspor ke kartu yang terakhir ditambahkan tanpa bidang ini. Pilih bidang pencarian untuk mengekspor dari panel kata atau memilih catatan dengan mencari di koleksi Anki.",
+      "missingDeckWarning": "Dek \"{deck}\" tidak ditemukan di Anki. Pilih dek yang tersedia.",
+      "missingModelWarning": "Jenis catatan \"{model}\" tidak ditemukan di Anki. Pilih jenis catatan yang tersedia.",
       "fieldColumn": "Bidang",
       "contentColumn": "Isi",
       "fieldComposeHelp": "Setiap penanda yang Anda pilih ditambahkan ke bidang tanpa mengganti isi sebelumnya. Satu bidang dapat memuat beberapa penanda, misalnya definisi dari dua kamus. Edit kotaknya langsung untuk mengatur pemisah di antaranya.",

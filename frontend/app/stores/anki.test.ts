@@ -1,4 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { reactive } from 'vue';
 import { formatMs } from '~/utils/misc';
 
 /**
@@ -15,11 +16,11 @@ const sdk = {
 const posthog = { capture: vi.fn() };
 const toasts = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 
-const user = {
+const user = reactive({
   isLoggedIn: true,
   preferences: { ankiProfiles: [] as unknown[], mediaNameLanguage: undefined as string | undefined },
   resetAuthState: vi.fn(),
-};
+});
 vi.mock('@/stores/auth', () => ({ userStore: () => user }));
 
 const reportError = vi.fn();
@@ -1052,7 +1053,7 @@ describe('addResultToAnki: choosing what to write to', () => {
     // The most common abandoned export by far, and it used to be invisible:
     // these early returns reached neither error tracking nor the failure event,
     // so the failure rate read as ~0.5% against 8.7k exports.
-    queueFetch(ankiOk([]), ankiOk([]));
+    queueFetch(ankiOk([]), ankiOk([]), ankiOk([]));
     const store = withProfile(makeProfile({ openBrowserOnExport: false }));
 
     await store.addResultToAnki(asResult(sentence), {});
@@ -1783,4 +1784,54 @@ describe('opening the browser on a card', () => {
 
     expect(await ankiStore().guiBrowse('nid:12')).toEqual([]);
   });
+});
+
+describe('Anki export diagnostics', () => {
+  test('reports a recent note in the configured deck with another model', async () => {
+    queueFetch(ankiOk([]), ankiOk([]), ankiOk([99]));
+    const store = withProfile(makeProfile());
+    await store.addResultToAnki(asResult(sentence), {});
+    expect(ankiCalls().map((call) => call.params.query)).toEqual([
+      '"deck:Mining" "note:Lapis" added:2 is:new',
+      '"note:Lapis" added:2 is:new',
+      '"deck:Mining" added:2 is:new',
+    ]);
+    expect(toasts.error).toHaveBeenCalledWith('anki.toast.cardFoundWithOtherModel');
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'anki_export_failed',
+      expect.objectContaining({ reason: 'card_wrong_model' }),
+    );
+    expect(ankiCall('updateNoteFields')).toBeUndefined();
+  });
+
+  test('reports configuration completion once and ignores later autosaves and deletion', async () => {
+    const incomplete = makeProfile();
+    const store = withProfile(incomplete);
+    await store.saveProfiles([incomplete]);
+    expect(posthog.capture).not.toHaveBeenCalled();
+    const complete = makeProfile({ fields: [{ key: 'Expression', value: '{word}' }] });
+    await store.saveProfiles([complete]);
+    await store.saveProfiles([{ ...complete, tags: ['mining'] }]);
+    await store.deleteProfile(complete.id);
+    expect(posthog.capture).toHaveBeenCalledTimes(1);
+    expect(posthog.capture).toHaveBeenCalledWith('anki_profile_configured', { profile_count: 1 });
+  });
+});
+
+test.each([1, 2])('does not report an empty collection when diagnostic search %i fails', async (successfulSearches) => {
+  queueFetch(...Array.from({ length: successfulSearches }, () => ankiOk([])), new TypeError('Failed to fetch'));
+  const store = withProfile(makeProfile());
+  await store.addResultToAnki(asResult(sentence), {});
+  expect(posthog.capture).not.toHaveBeenCalledWith(
+    'anki_export_failed',
+    expect.objectContaining({ reason: 'no_card_found' }),
+  );
+  expect(ankiCall('updateNoteFields')).toBeUndefined();
+});
+
+test('overlapping profile saves report configuration completion once', async () => {
+  const store = withProfile(makeProfile());
+  const complete = makeProfile({ fields: [{ key: 'Expression', value: '{word}' }] });
+  await Promise.all([store.saveProfiles([complete]), store.saveProfiles([complete])]);
+  expect(posthog.capture).toHaveBeenCalledTimes(1);
 });

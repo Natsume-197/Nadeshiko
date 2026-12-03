@@ -61,6 +61,12 @@ const displayedKeys = computed(() => [
 ]);
 const displayedModels = computed(() => [...new Set([selectedModel.value, ...modelOptions.value].filter(Boolean))]);
 const hasKeyField = computed(() => !!modelKey.value?.trim());
+const missingDeck = computed(
+  () => isSuccess.value && !!selectedDeck.value && !deckOptions.value.includes(selectedDeck.value),
+);
+const missingModel = computed(
+  () => isSuccess.value && !!selectedModel.value && !modelOptions.value.includes(selectedModel.value),
+);
 
 const loadFromActiveProfile = () => {
   const profile = store.activeProfile;
@@ -614,6 +620,13 @@ watch(canEditProfile, (editable) => {
                   {{ option }}
                 </option>
               </select>
+              <p
+                v-if="missingDeck"
+                data-testid="anki-missing-deck-warning"
+                role="alert"
+                class="mt-1.5 text-sm text-amber-800 dark:text-amber-200">
+                {{ $t('accountSettings.anki.missingDeckWarning', { deck: selectedDeck }) }}
+              </p>
             </div>
             <div class="flex-grow">
               <label :for="`${fieldId}-selectedModel`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.modelLabel') }}</label>
@@ -624,6 +637,13 @@ watch(canEditProfile, (editable) => {
                   {{ option }}
                 </option>
               </select>
+              <p
+                v-if="missingModel"
+                data-testid="anki-missing-model-warning"
+                role="alert"
+                class="mt-1.5 text-sm text-amber-800 dark:text-amber-200">
+                {{ $t('accountSettings.anki.missingModelWarning', { model: selectedModel }) }}
+              </p>
             </div>
           </div>
         </div>

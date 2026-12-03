@@ -385,6 +385,7 @@ describe('mining a sentence', () => {
     anki.addResultToAnki.mockReturnValue(new Promise((resolve) => (release = resolve)));
     const m = await mining();
 
+    await m.probeMined();
     const first = m.mineSentence();
     await m.mineSentence();
 
@@ -445,6 +446,7 @@ describe('mining a sentence', () => {
     // long enough for the reader to have opened another word, and re-probing
     // then would answer the new card with the previous word's collection.
     const m = await mining('手加減');
+    await m.probeMined();
     anki.addResultToAnki.mockImplementation(async () => m.moveTo('別の言葉'));
     anki.executeAction.mockClear();
 
@@ -482,4 +484,53 @@ describe('opening the note a word is already in', () => {
 
     expect(anki.guiBrowse).not.toHaveBeenCalled();
   });
+});
+
+describe('probing before creating', () => {
+  test('waits for a pending probe and updates the existing note', async () => {
+    const m = await mining();
+    const pending = Promise.withResolvers<ReturnType<typeof found>>();
+    anki.executeAction.mockReturnValueOnce(pending.promise);
+    const probe = m.probeMined();
+    const mine = m.mineSentence();
+    expect(anki.addResultToAnki).not.toHaveBeenCalled();
+    pending.resolve(found([42]));
+    await Promise.all([probe, mine]);
+    expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ noteId: 42, create: false }));
+  });
+
+  test('retries a failed probe before deciding whether to create', async () => {
+    const m = await mining();
+    anki.executeAction.mockResolvedValueOnce(null);
+    await m.probeMined();
+    anki.executeAction.mockResolvedValue(found([42]));
+    await m.mineSentence();
+    expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ noteId: 42, create: false }));
+  });
+
+  test('never creates a note if the retry also fails', async () => {
+    const m = await mining();
+    anki.executeAction.mockResolvedValue(null);
+    await m.probeMined();
+    await m.mineSentence();
+    expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ create: false }));
+  });
+});
+
+test('retries when a pending probe fails during the export click', async () => {
+  const m = await mining();
+  const pending = Promise.withResolvers<null>();
+  anki.executeAction.mockReturnValueOnce(pending.promise).mockResolvedValue(found([42]));
+  const probe = m.probeMined();
+  const mine = m.mineSentence();
+  pending.resolve(null);
+  await Promise.all([probe, mine]);
+  expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ noteId: 42, create: false }));
+});
+
+test('an AnkiConnect error response never authorizes note creation', async () => {
+  const m = await mining();
+  anki.executeAction.mockResolvedValue({ result: null, error: 'invalid query' });
+  await m.mineSentence();
+  expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ create: false }));
 });
