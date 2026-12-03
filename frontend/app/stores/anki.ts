@@ -77,6 +77,8 @@ export interface AnkiProfile {
   openBrowserOnExport?: boolean;
   /** Extra Anki tags for this profile's exports, besides `nadeshiko`. */
   tags?: string[];
+  /** Sentence audio volume for exports and downloads, in percent; unset is the original file. */
+  exportVolume?: 25 | 50 | 75 | 100;
 }
 
 /** Anki tags have no spaces: split what the reader typed into tags, dropping repeats. */
@@ -130,7 +132,7 @@ import { defineStore } from 'pinia';
 import { tokensToAnkiFurigana } from '~/utils/tokenEnrichment';
 import { userStore } from '@/stores/auth';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
-import { episodeUnitName, withChapterTitle } from '~/utils/media';
+import { attenuatedFilename, episodeUnitName, exportGain, fetchAttenuatedAudio, withChapterTitle } from '~/utils/media';
 import { reportError, reportEvent } from '~/utils/reportError';
 import { cspViolationLog, installCspViolationLog } from '~/utils/cspViolations';
 import { classifyAnkiAddress } from '~/utils/ankiAddress';
@@ -658,6 +660,24 @@ export const ankiStore = defineStore('anki', {
         const needsWordAudio =
           withWordFields && profile.fields.some((f) => f.value?.includes('{word-audio}')) && !!minedWord?.audioUrl;
 
+        // A lowered volume is converted before anything is written, so a failed conversion stops the export
+        // instead of sending the louder original or a card without its audio.
+        const gain = exportGain(profile.exportVolume);
+        let loweredAudio: Blob | null = null;
+        if (needsAudio && gain < 1) {
+          try {
+            loweredAudio = await fetchAttenuatedAudio(
+              sentence.blobAudioUrl && sentence.blobAudio ? sentence.blobAudio : sentence.segment.urls.audioUrl,
+              gain,
+            );
+          } catch (error) {
+            reportError('anki:lower-audio-failed', error, { 'segment.publicId': sentence.segment.publicId });
+            trackExportFailed('audio_volume_failed');
+            useToastError($i18n.t('anki.toast.cardAddError', { error: 'could not lower the audio volume' }));
+            return;
+          }
+        }
+
         let imageResult: any = null;
         let audioResult: any = null;
         let wordAudioResult: any = null;
@@ -683,7 +703,14 @@ export const ankiStore = defineStore('anki', {
 
         if (needsAudio) {
           let req;
-          if (sentence.blobAudioUrl && sentence.blobAudio) {
+          if (loweredAudio) {
+            const blob64 = await blobToBase64(loweredAudio);
+            const expanded = sentence.blobAudioUrl && sentence.blobAudio ? '.expanded' : '';
+            req = this.executeAction('storeMediaFile', {
+              filename: attenuatedFilename(`${sentence.segment.publicId}${expanded}.mp3`, gain),
+              data: blob64.substring(blob64.indexOf(',') + 1),
+            });
+          } else if (sentence.blobAudioUrl && sentence.blobAudio) {
             const blob64 = await blobToBase64(sentence.blobAudio);
             const raw = blob64.substring(blob64.indexOf(',') + 1);
             req = this.executeAction('storeMediaFile', {

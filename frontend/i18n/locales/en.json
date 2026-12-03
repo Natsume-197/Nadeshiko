@@ -995,6 +995,7 @@
       "selectModel": "Select a note type",
       "keyFieldLabel": "Key field",
       "tagsLabel": "Tags",
+      "exportVolumeLabel": "Export volume",
       "selectKeyField": "Select the field used to look up notes",
       "keyFieldRequiredTitle": "No key field set",
       "keyFieldRequiredMessage": "Adding to your last added card works without one. Set a Key Field to mine words from a word card, and to choose a note by searching your collection.",

@@ -66,6 +66,8 @@ type Props = {
 
 const props = defineProps<Props>();
 const anki = ankiStore();
+/** Downloaded sentence audio follows the active Anki profile's export volume. */
+const audioExportGain = computed(() => exportGain(anki.activeProfile?.exportVolume));
 const user = userStore();
 const sdk = useNadeshikoSdk();
 const posthog = usePostHog();
@@ -366,11 +368,11 @@ const sharedMediaName = computed(() =>
             @click="downloadAudioOrImage(content.segment.urls.imageUrl, content.segment.urls.imageUrl.split('/').pop() ?? '')"
             :text="$t('searchpage.main.buttons.image')" :iconPath="mdiImage" />
           <SearchDropdownItem
-            @click="downloadAudioOrImage(content.segment.urls.audioUrl, content.segment.urls.audioUrl.split('/').pop() ?? '')"
+            @click="downloadAudioOrImage(content.segment.urls.audioUrl, content.segment.urls.audioUrl.split('/').pop() ?? '', false, audioExportGain)"
             :text="$t('searchpage.main.buttons.audio')" :iconPath="mdiVolumeHigh" />
           <SearchDropdownItem
             v-if="content.blobAudioUrl"
-            @click="downloadAudioOrImage(content.blobAudioUrl, `expanded_${content.segment.urls.audioUrl.split('/').pop()}`, true)"
+            @click="downloadAudioOrImage(content.blobAudioUrl, `expanded_${content.segment.urls.audioUrl.split('/').pop()}`, true, audioExportGain)"
             :text="$t('searchpage.main.buttons.dl-expanded')" :iconPath="mdiVolumeHigh" />
         </div>
       </SearchDropdownContent>

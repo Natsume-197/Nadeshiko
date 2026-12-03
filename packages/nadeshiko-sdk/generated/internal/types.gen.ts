@@ -2713,6 +2713,15 @@ export type UserPreferences = {
          *
          */
         tags?: Array<string>;
+        /**
+         * Volume, in percent of the original, of sentence audio this profile
+         * exports to Anki or downloads. Absent means 100: the original file,
+         * sent by URL. Below 100 the audio is lowered in the browser and sent
+         * as a mono WAV. Only lowers; it does not normalize loudness, and it
+         * does not change playback.
+         *
+         */
+        exportVolume?: 25 | 50 | 75 | 100;
     }>;
     /**
      * Category tab a search opens on when the URL names none. `ALL` -- the value

@@ -556,3 +556,95 @@ describe('concatenateAudios', () => {
     await expect(concatenate([])).rejects.toThrow(/No audio buffers/);
   });
 });
+
+describe('lowered export audio', () => {
+  /** A decoded buffer whose channels hold the given samples. */
+  function decoded(channels: number[][], sampleRate = 48_000) {
+    const data = channels.map((samples) => Float32Array.from(samples));
+    return {
+      numberOfChannels: data.length,
+      length: data[0]?.length ?? 0,
+      sampleRate,
+      getChannelData: (channel: number) => data[channel]!,
+    };
+  }
+
+  /** The media module with a fresh audio context that decodes everything to `buffer`. */
+  async function freshMedia(buffer: ReturnType<typeof decoded>) {
+    vi.resetModules();
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        decodeAudioData = vi.fn(async () => buffer);
+      },
+    );
+    return import('~/utils/media');
+  }
+
+  it('keeps the original for an unset or unknown volume', async () => {
+    const { exportGain } = await import('~/utils/media');
+    expect(exportGain(undefined)).toBe(1);
+    expect(exportGain(100)).toBe(1);
+    expect(exportGain(60)).toBe(1);
+    expect(exportGain(50)).toBe(0.5);
+  });
+
+  it('names each volume apart from the original and from each other', async () => {
+    const { attenuatedFilename } = await import('~/utils/media');
+    expect(attenuatedFilename('abc.mp3', 0.5)).toBe('abc.v50.wav');
+    expect(attenuatedFilename('expanded_abc.mp3', 0.25)).toBe('expanded_abc.v25.wav');
+    expect(attenuatedFilename('abc.expanded.mp3', 0.75)).toBe('abc.expanded.v75.wav');
+  });
+
+  it('averages the channels into one and scales it', async () => {
+    const { downmixWithGain } = await import('~/utils/media');
+    const out = downmixWithGain([Float32Array.from([0.8, 0.4]), Float32Array.from([0.4, 0])], 0.5);
+    expect(Array.from(out).map((s) => Number(s.toFixed(4)))).toEqual([0.3, 0.1]);
+  });
+
+  it('only lowers: a gain of zero or above one is refused', async () => {
+    const { downmixWithGain } = await import('~/utils/media');
+    expect(() => downmixWithGain([new Float32Array(1)], 1.5)).toThrow(RangeError);
+    expect(() => downmixWithGain([new Float32Array(1)], 0)).toThrow(RangeError);
+  });
+
+  it('writes a mono 16-bit WAV with the samples lowered', async () => {
+    const { attenuateAudio } = await freshMedia(
+      decoded([
+        [0.5, -0.5],
+        [0.5, -0.5],
+      ]),
+    );
+
+    const blob = await attenuateAudio(new ArrayBuffer(4), 0.5);
+    const view = new DataView(await blob.arrayBuffer());
+
+    expect(blob.type).toBe('audio/wav');
+    expect(view.getUint16(22, true)).toBe(1);
+    expect(view.getUint32(24, true)).toBe(48_000);
+    expect(view.getUint32(40, true)).toBe(4);
+    expect(view.getInt16(44, true)).toBe(Math.trunc(0.25 * 0x7fff));
+    expect(view.getInt16(46, true)).toBe(-0.25 * 0x8000);
+  });
+
+  it('lowers an expanded clip from its blob without fetching', async () => {
+    const { fetchAttenuatedAudio } = await freshMedia(decoded([[0.5]]));
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+
+    const blob = await fetchAttenuatedAudio(new Blob([new Uint8Array(4)]), 0.5);
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(blob.type).toBe('audio/wav');
+  });
+
+  it('fails rather than hand back the original when the clip cannot be fetched', async () => {
+    const { fetchAttenuatedAudio } = await freshMedia(decoded([[0.5]]));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 404 })),
+    );
+
+    await expect(fetchAttenuatedAudio(AUDIO_URL, 0.5)).rejects.toMatchObject({ name: 'AudioFetchError', status: 404 });
+  });
+});

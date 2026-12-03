@@ -19,6 +19,7 @@ import type { AnkiConnectFailure, AnkiProfile } from '@/stores/anki';
 import { isAnkiUnavailable, parseAnkiTags } from '@/stores/anki';
 import { isHttpAnkiAddress, isSafariBrowser } from '~/utils/ankiAddress';
 import { ANKI_CARD_CSS } from '~/utils/ankiWord';
+import { EXPORT_VOLUMES, type ExportVolume } from '~/utils/media';
 import { copyToClipboard } from '~/utils/media';
 import { handleApiError } from '~/utils/apiError';
 
@@ -42,6 +43,7 @@ const ankiconnectAddress = ref('http://127.0.0.1:8765');
 const openBrowserOnExport = ref(true);
 /** The profile's extra tags as typed, space-separated like Anki's own tag box. */
 const tagsInput = ref('');
+const exportVolume = ref<ExportVolume>(100);
 
 const showNameModal = ref(false);
 const nameModalInput = ref('');
@@ -71,6 +73,7 @@ const loadFromActiveProfile = () => {
   ankiconnectAddress.value = profile.serverAddress ?? 'http://127.0.0.1:8765';
   openBrowserOnExport.value = profile.openBrowserOnExport !== false;
   tagsInput.value = (profile.tags ?? []).join(' ');
+  exportVolume.value = profile.exportVolume ?? 100;
 };
 
 let pendingSaveData: Partial<AnkiProfile> = {};
@@ -414,6 +417,10 @@ watch(tagsInput, (newValue) => {
   debouncedSave({ tags: parseAnkiTags(newValue) });
 });
 
+watch(exportVolume, (newValue) => {
+  debouncedSave({ exportVolume: newValue });
+});
+
 watch(canEditProfile, (editable) => {
   if (editable) return;
   cancelSave();
@@ -637,6 +644,13 @@ watch(canEditProfile, (editable) => {
               <label :for="`${fieldId}-tags`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.tagsLabel') }}</label>
               <input :id="`${fieldId}-tags`" v-model="tagsInput" data-testid="anki-tags" :disabled="!canEditProfile"
                 autocomplete="off" spellcheck="false" class="nd-input resize-none" />
+            </div>
+            <div class="flex-grow">
+              <label :for="`${fieldId}-exportVolume`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.exportVolumeLabel') }}</label>
+              <select :id="`${fieldId}-exportVolume`" v-model.number="exportVolume" data-testid="anki-export-volume"
+                :disabled="!canEditProfile" class="nd-input resize-none">
+                <option v-for="volume in EXPORT_VOLUMES" :key="volume" :value="volume">{{ volume }}%</option>
+              </select>
             </div>
           </div>
         </div>

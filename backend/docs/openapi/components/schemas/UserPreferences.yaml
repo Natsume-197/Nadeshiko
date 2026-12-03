@@ -111,6 +111,15 @@ properties:
             Extra Anki tags for cards exported with this profile, besides `nadeshiko`.
             Added to new cards and to existing cards an export fills in. Anki tags
             have no spaces, so each item is one tag.
+        exportVolume:
+          type: integer
+          enum: [25, 50, 75, 100]
+          description: |
+            Volume, in percent of the original, of sentence audio this profile
+            exports to Anki or downloads. Absent means 100: the original file,
+            sent by URL. Below 100 the audio is lowered in the browser and sent
+            as a mono WAV. Only lowers; it does not normalize loudness, and it
+            does not change playback.
   defaultSearchCategory:
     type: string
     enum: [ALL, ANIME, JDRAMA, YOUTUBE, AUDIOBOOK]

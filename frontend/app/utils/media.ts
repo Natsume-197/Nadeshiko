@@ -257,78 +257,131 @@ export async function fetchAudioSegment(url: string): Promise<{ response: Respon
   }
 }
 
+// https://ccrma.stanford.edu/courses/422-winter-2014/projects/WaveFormat/
+export function encodeWAV(samples: Float32Array, channels: number, sampleRate: number): DataView {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+
+  function writeString(view: DataView, offset: number, string: string) {
+    for (let i = 0; i < string.length; i++) {
+      view.setUint8(offset + i, string.charCodeAt(i));
+    }
+  }
+
+  // ChunkID: Contains the letters "RIFF" in ASCII form
+  writeString(view, 0, 'RIFF');
+
+  // ChunkSize: 36 + SubChunk2Size
+  view.setUint32(4, 36 + samples.length * 2, true);
+
+  // Format: Contains the letters "WAVE"
+  writeString(view, 8, 'WAVE');
+
+  // Subchunk1ID: the letters "fmt "
+  writeString(view, 12, 'fmt ');
+
+  // Subchunk1Size: 16 for PCM.
+  view.setUint32(16, 16, true);
+
+  // AudioFormat: PCM = 1 (i.e. Linear quantization)
+  // Values other than 1 indicate some form of compression.
+  view.setUint16(20, 1, true);
+
+  // NumChannels: Mono = 1, Stereo = 2, etc
+  view.setUint16(22, channels, true);
+
+  // SampleRate: 8000, 44100
+  view.setUint32(24, sampleRate, true);
+
+  // ByteRate: == SampleRate * NumChannels * BitsPerSample/8
+  view.setUint32(28, sampleRate * channels * 2, true);
+
+  // BlockAlign: == NumChannels * BitsPerSample/8
+  view.setUint16(32, channels * 2, true);
+
+  // BitsPerSample: 8 bits = 8, 16 bits = 16, etc.
+  view.setUint16(34, 16, true);
+
+  // The "data" subchunk contains the size of the data and the actual sound:
+
+  // Subchunk2ID: Contains the letters "data"
+  writeString(view, 36, 'data');
+
+  // Subchunk2Size: == NumSamples * NumChannels * BitsPerSample/8
+  view.setUint32(40, samples.length * 2, true);
+
+  // Data: The actual sound data.
+  floatTo16BitPCM(view, 44, samples);
+
+  return view;
+}
+
+function floatTo16BitPCM(view: DataView, offset: number, input: Float32Array) {
+  for (let i = 0; i < input.length; i++, offset += 2) {
+    const s = Math.max(-1, Math.min(1, input[i] ?? 0));
+    view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+}
+
 let audioContext: AudioContext | null;
+
+function sharedAudioContext(): AudioContext {
+  if (!audioContext) audioContext = new AudioContext();
+  return audioContext;
+}
+
+/** Export volumes a profile can pick, in percent of the original. 100 sends the original file untouched. */
+export const EXPORT_VOLUMES = [100, 75, 50, 25] as const;
+export type ExportVolume = (typeof EXPORT_VOLUMES)[number];
+
+/** The gain for a profile's saved volume; anything unset or unknown is the original. */
+export function exportGain(volume: number | null | undefined): number {
+  return EXPORT_VOLUMES.includes(volume as ExportVolume) ? (volume as number) / 100 : 1;
+}
+
+/** `abc.mp3` -> `abc.v50.wav`: a lowered file never takes the name of the original or of another volume. */
+export function attenuatedFilename(filename: string, gain: number): string {
+  const base = filename.replace(/\.(mp3|wav)$/i, '');
+  return `${base}.v${Math.round(gain * 100)}.wav`;
+}
+
+/** Average the channels into one and scale it: lowering only, so a gain above 1 is refused rather than clipped. */
+export function downmixWithGain(channels: Float32Array[], gain: number): Float32Array {
+  if (!(gain > 0 && gain <= 1)) throw new RangeError(`Export gain must be in (0, 1], got ${gain}`);
+  const length = Math.max(0, ...channels.map((channel) => channel.length));
+  const out = new Float32Array(length);
+  if (channels.length === 0) return out;
+  const scale = gain / channels.length;
+  for (const channel of channels) {
+    for (let i = 0; i < channel.length; i++) out[i] = (out[i] ?? 0) + (channel[i] ?? 0) * scale;
+  }
+  return out;
+}
+
+/**
+ * Decode audio bytes (mp3 or wav) and write them back lowered, as a mono 16-bit WAV: no MP3 encoder ships with
+ * the browser, and mono halves the WAV for speech that loses nothing by it. Throws rather than return the original.
+ */
+export async function attenuateAudio(bytes: ArrayBuffer, gain: number): Promise<Blob> {
+  const decoded = await sharedAudioContext().decodeAudioData(bytes);
+  const channels = Array.from({ length: decoded.numberOfChannels }, (_, index) => decoded.getChannelData(index));
+  const wav = encodeWAV(downmixWithGain(channels, gain), 1, decoded.sampleRate);
+  // `encodeWAV` fills a buffer of its own, exactly the file's size.
+  return new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' });
+}
+
+/** A sentence's audio, lowered: the clip from its URL, or an expanded clip already built in the page. */
+export async function fetchAttenuatedAudio(source: string | Blob, gain: number): Promise<Blob> {
+  const bytes =
+    typeof source === 'string'
+      ? await (await fetchAudioSegment(source)).response.arrayBuffer()
+      : await source.arrayBuffer();
+  return attenuateAudio(bytes, gain);
+}
+
 export async function concatenateAudios(urls: string[]): Promise<ConcatenatedAudio> {
-  // https://ccrma.stanford.edu/courses/422-winter-2014/projects/WaveFormat/
-  function encodeWAV(samples: Float32Array, channels: number, sampleRate: number): DataView {
-    const buffer = new ArrayBuffer(44 + samples.length * 2);
-    const view = new DataView(buffer);
-
-    function writeString(view: DataView, offset: number, string: string) {
-      for (let i = 0; i < string.length; i++) {
-        view.setUint8(offset + i, string.charCodeAt(i));
-      }
-    }
-
-    // ChunkID: Contains the letters "RIFF" in ASCII form
-    writeString(view, 0, 'RIFF');
-
-    // ChunkSize: 36 + SubChunk2Size
-    view.setUint32(4, 36 + samples.length * 2, true);
-
-    // Format: Contains the letters "WAVE"
-    writeString(view, 8, 'WAVE');
-
-    // Subchunk1ID: the letters "fmt "
-    writeString(view, 12, 'fmt ');
-
-    // Subchunk1Size: 16 for PCM.
-    view.setUint32(16, 16, true);
-
-    // AudioFormat: PCM = 1 (i.e. Linear quantization)
-    // Values other than 1 indicate some form of compression.
-    view.setUint16(20, 1, true);
-
-    // NumChannels: Mono = 1, Stereo = 2, etc
-    view.setUint16(22, channels, true);
-
-    // SampleRate: 8000, 44100
-    view.setUint32(24, sampleRate, true);
-
-    // ByteRate: == SampleRate * NumChannels * BitsPerSample/8
-    view.setUint32(28, sampleRate * channels * 2, true);
-
-    // BlockAlign: == NumChannels * BitsPerSample/8
-    view.setUint16(32, channels * 2, true);
-
-    // BitsPerSample: 8 bits = 8, 16 bits = 16, etc.
-    view.setUint16(34, 16, true);
-
-    // The "data" subchunk contains the size of the data and the actual sound:
-
-    // Subchunk2ID: Contains the letters "data"
-    writeString(view, 36, 'data');
-
-    // Subchunk2Size: == NumSamples * NumChannels * BitsPerSample/8
-    view.setUint32(40, samples.length * 2, true);
-
-    // Data: The actual sound data.
-    floatTo16BitPCM(view, 44, samples);
-
-    return view;
-  }
-
-  function floatTo16BitPCM(view: DataView, offset: number, input: Float32Array) {
-    for (let i = 0; i < input.length; i++, offset += 2) {
-      const s = Math.max(-1, Math.min(1, input[i] ?? 0));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    }
-  }
-
   const audioBuffers = [];
-  if (!audioContext) {
-    audioContext = new AudioContext();
-  }
+  const audioContext = sharedAudioContext();
 
   // Wait for every fetch to settle before decoding or propagating a failure.
   const settled = await Promise.allSettled(urls.map(fetchAudioSegment));
@@ -388,7 +441,11 @@ export async function concatenateAudios(urls: string[]): Promise<ConcatenatedAud
   };
 }
 
-export function downloadAudioOrImage(url: string | URL | Request, filename: string, isBlobUrl = false) {
+/**
+ * `gain` below 1 lowers sentence audio before saving it (see `attenuateAudio`); a failure is reported and saves
+ * nothing, never the louder original.
+ */
+export function downloadAudioOrImage(url: string | URL | Request, filename: string, isBlobUrl = false, gain = 1) {
   const ext = String(filename).split('.').pop()?.toLowerCase();
   const typeMap: Record<string, string> = { mp4: 'video', png: 'image', jpg: 'image', mp3: 'audio', wav: 'audio' };
   const posthog = usePostHog();
@@ -396,6 +453,19 @@ export function downloadAudioOrImage(url: string | URL | Request, filename: stri
 
   // Raise the download signup offer centrally so every download call site follows the same policy.
   useSignupNudge().nudgeAfterDownload();
+
+  if (gain < 1 && (ext === 'mp3' || ext === 'wav')) {
+    // A blob URL is the expanded clip built in this page; fetch reads it like any other.
+    fetchAttenuatedAudio(String(url), gain)
+      .then((blob) => saveBlob(blob, attenuatedFilename(filename, gain)))
+      .catch((error: unknown) => {
+        handleApiError('media:download-failed', error, {
+          toastKey: 'searchpage.main.labels.downloadFailed',
+          context: { 'download.filename': filename, 'download.gain': String(gain) },
+        });
+      });
+    return;
+  }
 
   if (isBlobUrl) {
     const a = document.createElement('a');
@@ -412,22 +482,24 @@ export function downloadAudioOrImage(url: string | URL | Request, filename: stri
       if (!response.ok) throw new Error(`Download failed with status ${response.status}`);
       return response.blob();
     })
-    .then((blob) => {
-      const objectUrl = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.download = filename;
-      a.href = objectUrl;
-      a.click();
-      // Revoking in the same tick can race the browser starting the download,
-      // which leaves the user with a click that silently did nothing.
-      setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
-    })
+    .then((blob) => saveBlob(blob, filename))
     .catch((error: unknown) => {
       handleApiError('media:download-failed', error, {
         toastKey: 'searchpage.main.labels.downloadFailed',
         context: { 'download.filename': filename },
       });
     });
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const objectUrl = window.URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.download = filename;
+  a.href = objectUrl;
+  a.click();
+  // Revoking in the same tick can race the browser starting the download,
+  // which leaves the user with a click that silently did nothing.
+  setTimeout(() => window.URL.revokeObjectURL(objectUrl), 60_000);
 }
 
 export function youtubeWatchUrl(videoId: string, startMs: number): string {
