@@ -60,6 +60,7 @@ export type MediaGlobalStatsOutput = z.output<typeof schemas.s_MediaGlobalStats>
 export type MediaSearchStatsOutput = z.output<typeof schemas.s_MediaSearchStats>;
 export type NotificationOutput = z.output<typeof schemas.s_Notification>;
 export type PatreonConnectionOutput = z.output<typeof schemas.s_PatreonConnection>;
+export type PollOutput = z.output<typeof schemas.s_Poll>;
 export type ReportReasonOutput = z.output<typeof schemas.s_ReportReason>;
 export type ReportSourceOutput = z.output<typeof schemas.s_ReportSource>;
 export type ReportStatusOutput = z.output<typeof schemas.s_ReportStatus>;
@@ -143,6 +144,7 @@ export type AdminReportListResponseOutput = z.output<typeof schemas.s_AdminRepor
 export type UserExportResponseOutput = z.output<typeof schemas.s_UserExportResponse>;
 export type CreateContentRequestRequestBodyOutput = z.output<typeof schemas.s_CreateContentRequestRequestBody>;
 export type PreviewContentRequestRequestBodyOutput = z.output<typeof schemas.s_PreviewContentRequestRequestBody>;
+export type VotePollRequestBodyOutput = z.output<typeof schemas.s_VotePollRequestBody>;
 export type MarkNotificationsReadRequestBodyOutput = z.output<typeof schemas.s_MarkNotificationsReadRequestBody>;
 export type SetWordWatchRequestBodyOutput = z.output<typeof schemas.s_SetWordWatchRequestBody>;
 export type UpdateWordWatchRequestBodyOutput = z.output<typeof schemas.s_UpdateWordWatchRequestBody>;
@@ -160,6 +162,8 @@ export type UpdateAdminFeedbackRequestBodyOutput = z.output<typeof schemas.s_Upd
 export type UpdateAdminUserRoleRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminUserRoleRequestBody>;
 export type UpdateAdminContentRequestRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminContentRequestRequestBody>;
 export type MergeAdminContentRequestRequestBodyOutput = z.output<typeof schemas.s_MergeAdminContentRequestRequestBody>;
+export type CreateAdminPollRequestBodyOutput = z.output<typeof schemas.s_CreateAdminPollRequestBody>;
+export type UpdateAdminPollRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminPollRequestBody>;
 export type LiftAdminEmailSuppressionRequestBodyOutput = z.output<typeof schemas.s_LiftAdminEmailSuppressionRequestBody>;
 export type UpdateAdminNotificationSettingRequestBodyOutput = z.output<typeof schemas.s_UpdateAdminNotificationSettingRequestBody>;
 export type PreviewAdminEmailTemplateRequestBodyOutput = z.output<typeof schemas.s_PreviewAdminEmailTemplateRequestBody>;
@@ -248,6 +252,12 @@ export const listAdminContentRequestsQuerySchema = z.object({
   });
 export type ListAdminContentRequestsQueryOutput = z.output<typeof listAdminContentRequestsQuerySchema>;
 
+export const listAdminPollsQuerySchema = z.object({
+    page: z.coerce.number().min(1).max(1000).optional().default(1),
+    take: z.coerce.number().min(1).max(100).optional().default(50),
+  });
+export type ListAdminPollsQueryOutput = z.output<typeof listAdminPollsQuerySchema>;
+
 export const getAdminPatreonOverviewQuerySchema = z.object({ refreshCampaign: schemas.PermissiveBoolean.optional().default(false) });
 export type GetAdminPatreonOverviewQueryOutput = z.output<typeof getAdminPatreonOverviewQuerySchema>;
 
@@ -330,6 +340,13 @@ export const checkWordWatchQuerySchema = z.object({
     matchMode: z.enum(['WORD', 'EXACT', 'CONTAINS']).optional().default('WORD'),
   });
 export type CheckWordWatchQueryOutput = z.output<typeof checkWordWatchQuerySchema>;
+
+export const listPollsQuerySchema = z.object({
+    status: z.enum(['OPEN', 'CLOSED']).optional().default('OPEN'),
+    page: z.coerce.number().min(1).max(1000).optional().default(1),
+    take: z.coerce.number().min(1).max(50).optional().default(20),
+  });
+export type ListPollsQueryOutput = z.output<typeof listPollsQuerySchema>;
 
 export const listContentRequestsQuerySchema = z.object({
     status: z.enum(['ACTIVE', 'IN_PROGRESS', 'RELEASED', 'DECLINED']).optional().default('ACTIVE'),

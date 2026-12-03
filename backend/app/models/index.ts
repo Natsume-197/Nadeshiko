@@ -22,6 +22,9 @@ export {
 } from './ContentRequest';
 export { ContentRequestVote } from './ContentRequestVote';
 export { ContentRequestBoost } from './ContentRequestBoost';
+export { Poll, PollAudience, POLL_MIN_OPTIONS, POLL_MAX_OPTIONS } from './Poll';
+export { PollOption } from './PollOption';
+export { PollVote } from './PollVote';
 export { WordWatch, WordWatchMode, WordWatchStatus, WordWatchMatchMode } from './WordWatch';
 export { Notification } from './Notification';
 export type { NotificationKind } from './Notification';

@@ -19,6 +19,7 @@ export const AUTH_GATES = [
   'depth_nudge',
   'content_request',
   'word_alert',
+  'poll_vote',
 ] as const;
 
 export type AuthGate = (typeof AUTH_GATES)[number];

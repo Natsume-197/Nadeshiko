@@ -1,0 +1,65 @@
+patch:
+  tags: [Admin]
+  x-internal: true
+  operationId: updateAdminPoll
+  summary: Change or close a poll
+  description: |
+    The question and the close date can always change; `closeNow` closes the poll at once. Options, `multiple` and
+    `audience` can only change while nobody has voted (409 otherwise).
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - in: path
+      name: pollId
+      required: true
+      description: Public UUID of the poll.
+      schema: { type: string, format: uuid }
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          minProperties: 1
+          properties:
+            question: { type: string, minLength: 1, maxLength: 200 }
+            options:
+              type: array
+              minItems: 2
+              maxItems: 6
+              items: { type: string, minLength: 1, maxLength: 120 }
+            multiple: { type: boolean }
+            audience: { type: string, enum: [ALL, PATRONS] }
+            closesAt: { type: [string, "null"], format: date-time }
+            closeNow: { type: boolean }
+  responses:
+    "200":
+      description: Updated
+      content:
+        application/json:
+          schema: { $ref: "../../components/schemas/Poll.yaml" }
+    "400": { $ref: "../../components/responses/BadRequest.yaml" }
+    "401": { $ref: "../../components/responses/Unauthorized.yaml" }
+    "403": { $ref: "../../components/responses/Forbidden.yaml" }
+    "404": { $ref: "../../components/responses/NotFound.yaml" }
+    "409": { $ref: "../../components/responses/Conflict.yaml" }
+    "500": { $ref: "../../components/responses/InternalServerError.yaml" }
+delete:
+  tags: [Admin]
+  x-internal: true
+  operationId: deleteAdminPoll
+  summary: Delete a poll and its votes
+  security:
+    - SessionCookie: [ADMIN]
+  parameters:
+    - in: path
+      name: pollId
+      required: true
+      description: Public UUID of the poll.
+      schema: { type: string, format: uuid }
+  responses:
+    "204": { description: Deleted }
+    "401": { $ref: "../../components/responses/Unauthorized.yaml" }
+    "403": { $ref: "../../components/responses/Forbidden.yaml" }
+    "404": { $ref: "../../components/responses/NotFound.yaml" }
+    "500": { $ref: "../../components/responses/InternalServerError.yaml" }

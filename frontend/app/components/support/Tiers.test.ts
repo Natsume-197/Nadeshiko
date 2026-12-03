@@ -100,7 +100,7 @@ describe('Support section', () => {
     mounted.push(perks);
     const shared = perks.get('[data-testid="support-shared-perks"]').text();
 
-    for (const key of ['spoilers', 'dictionaries', 'planning', 'sync', 'lists', 'boosts']) {
+    for (const key of ['spoilers', 'dictionaries', 'planning', 'sync', 'lists', 'boosts', 'polls']) {
       expect(shared).toContain(`support.shared.titles.${key}`);
     }
     for (const card of wrapper.findAll('[data-testid="support-tier-cards"] > li')) {

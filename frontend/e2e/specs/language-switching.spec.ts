@@ -40,6 +40,7 @@ test.describe('Language switching', () => {
     await expect(page).toHaveURL(/\/es/, { timeout: 10_000 });
     await expect(page.locator('header').getByTestId('nav-about')).toHaveText('Sobre Nadeshiko', { timeout: 10_000 });
 
+    await page.locator('header').getByTestId('nav-menu-explore').click();
     await page.locator('header').getByTestId('nav-catalog').click();
     await expect(page).toHaveURL(/\/es\/media/);
 

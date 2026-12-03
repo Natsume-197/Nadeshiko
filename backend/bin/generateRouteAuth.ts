@@ -32,6 +32,9 @@ export const INTENTIONALLY_PUBLIC_OPERATIONS = new Set<string>([
   // The request list is public so anyone can see what is asked for before signing in to vote; requester identities
   // are left out by its controller.
   'listContentRequests',
+  // Polls are public so a signed-out reader sees the question and the closed results; the controller reads the
+  // session only to add the reader's own vote, and hides per-option counts of open polls they have not voted on.
+  'listPolls',
   // Anonymous readers get word cards too, so no session is required; the route is server-only (the proxy refuses
   // browsers) and its controller refuses anything but our own frontend server's internal secret.
   'identifyDictionaryWord',

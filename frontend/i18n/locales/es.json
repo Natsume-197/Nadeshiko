@@ -45,7 +45,20 @@
       "requests": "Pedidos",
       "admin": "Admin",
       "lightMode": "Modo claro",
-      "darkMode": "Modo oscuro"
+      "darkMode": "Modo oscuro",
+      "kanji": "Kanji",
+      "polls": "Encuestas"
+    },
+    "menu": {
+      "explore": "Explorar",
+      "community": "Comunidad"
+    },
+    "descriptions": {
+      "media": "Anime, dramas, películas y YouTube",
+      "kanji": "Kanji jōyō con frases de ejemplo",
+      "stats": "El corpus en cifras",
+      "requests": "Pide títulos y vota los de otros",
+      "polls": "Ayuda a decidir qué viene después"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "Oculta «Planeo ver»",
         "sync": "Sincronización diaria",
         "lists": "Tus listas de AniList",
-        "boosts": "Impulsa tus pedidos"
+        "boosts": "Impulsa tus pedidos",
+        "polls": "Encuestas de mecenas"
       },
       "descriptions": {
         "spoilers": "Las escenas de episodios que no has visto quedan ocultas, según tu lista de anime.",
@@ -1837,7 +1851,14 @@
         "sync": "Tu progreso de AniList o MyAnimeList llega a Nadeshiko cada día.",
         "lists": "Limita cualquier búsqueda a una de tus listas personalizadas de AniList.",
         "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
-        "alerts": "Sigue hasta 100 palabras y entérate cuando lleguen frases nuevas con ellas."
+        "alerts": "Sigue hasta 100 palabras y entérate cuando lleguen frases nuevas con ellas.",
+        "polls": "Vota en las encuestas que solo los mecenas pueden responder."
+      },
+      "pollExample": {
+        "question": "¿Qué construimos después?",
+        "vocabulary": "Vocabulario de cada título",
+        "names": "Nombres de personajes",
+        "anki": "Modo repaso con Anki"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "Almacenamiento e importaciones fallidas",
       "auditDesc": "Qué cambiaron los admins",
       "sendDesc": "Banner, notificación o correo masivo",
-      "automaticDesc": "Lo que el sitio envía solo"
+      "automaticDesc": "Lo que el sitio envía solo",
+      "pollsDesc": "Haz una pregunta a los lectores"
     },
     "kpi": {
       "open": "abiertos",
@@ -2829,6 +2851,39 @@
       "body": "Escucha la palabra que estás aprendiendo en escenas reales donde es lo único que no conoces. i+0 a i+3 ilimitado con Seed, desde $5 al mes.",
       "unlockSeed": "Desbloquear con Seed",
       "continueRegular": "Continuar con búsqueda normal"
+    }
+  },
+  "polls": {
+    "label": "Encuesta",
+    "title": "Encuestas",
+    "open": "Abiertas",
+    "closedTitle": "Cerradas",
+    "closed": "Cerrada",
+    "closes": "Cierra {when}",
+    "votes": "{n} voto | {n} votos",
+    "vote": "Votar",
+    "next": "Siguiente",
+    "dismiss": "Ocultar encuesta",
+    "patrons": "Mecenas",
+    "noneOpen": "No hay encuestas abiertas",
+    "more": "Ver más",
+    "admin": {
+      "title": "Encuestas",
+      "new": "Nueva encuesta",
+      "question": "Pregunta",
+      "options": "Opciones",
+      "option": "Opción {n}",
+      "addOption": "Añadir opción",
+      "removeOption": "Quitar opción",
+      "multiple": "Varias respuestas",
+      "audience": "Quién vota",
+      "audienceAll": "Todos",
+      "closesAt": "Cierra",
+      "create": "Crear encuesta",
+      "closeNow": "Cerrar ya",
+      "delete": "Borrar encuesta",
+      "deleteConfirm": "¿Borrar esta encuesta y sus votos?",
+      "empty": "Todavía no hay encuestas"
     }
   }
 }

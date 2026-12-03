@@ -45,7 +45,20 @@
       "requests": "Requests",
       "admin": "Admin",
       "lightMode": "Light mode",
-      "darkMode": "Dark mode"
+      "darkMode": "Dark mode",
+      "kanji": "Kanji",
+      "polls": "Polls"
+    },
+    "menu": {
+      "explore": "Explore",
+      "community": "Community"
+    },
+    "descriptions": {
+      "media": "Anime, dramas, films and YouTube",
+      "kanji": "Jōyō kanji with example sentences",
+      "stats": "The corpus in numbers",
+      "requests": "Ask for titles and vote on others",
+      "polls": "Help decide what comes next"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "Hide Plan to Watch",
         "sync": "Daily sync",
         "lists": "Your AniList lists",
-        "boosts": "Boost your requests"
+        "boosts": "Boost your requests",
+        "polls": "Patron polls"
       },
       "descriptions": {
         "spoilers": "Scenes from episodes you haven't watched stay hidden, following your anime list.",
@@ -1837,7 +1851,14 @@
         "sync": "Your AniList or MyAnimeList progress reaches Nadeshiko every day.",
         "lists": "Narrow any search to one of your AniList custom lists.",
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
-        "alerts": "Follow up to 100 words and hear when new sentences with them arrive."
+        "alerts": "Follow up to 100 words and hear when new sentences with them arrive.",
+        "polls": "Vote in the polls only patrons can answer."
+      },
+      "pollExample": {
+        "question": "What should we build next?",
+        "vocabulary": "Vocabulary of each title",
+        "names": "Character names",
+        "anki": "Anki review mode"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "Storage and failed imports",
       "auditDesc": "What admins changed",
       "sendDesc": "Banner, notification or mass email",
-      "automaticDesc": "What the site sends on its own"
+      "automaticDesc": "What the site sends on its own",
+      "pollsDesc": "Ask readers a question"
     },
     "kpi": {
       "open": "open",
@@ -2829,6 +2851,39 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
+    }
+  },
+  "polls": {
+    "label": "Poll",
+    "title": "Polls",
+    "open": "Open",
+    "closedTitle": "Closed",
+    "closed": "Closed",
+    "closes": "Closes {when}",
+    "votes": "{n} vote | {n} votes",
+    "vote": "Vote",
+    "next": "Next",
+    "dismiss": "Hide poll",
+    "patrons": "Patrons",
+    "noneOpen": "No open polls",
+    "more": "Show more",
+    "admin": {
+      "title": "Polls",
+      "new": "New poll",
+      "question": "Question",
+      "options": "Options",
+      "option": "Option {n}",
+      "addOption": "Add option",
+      "removeOption": "Remove option",
+      "multiple": "Several answers",
+      "audience": "Who votes",
+      "audienceAll": "Everyone",
+      "closesAt": "Closes",
+      "create": "Create poll",
+      "closeNow": "Close now",
+      "delete": "Delete poll",
+      "deleteConfirm": "Delete this poll and its votes?",
+      "empty": "No polls yet"
     }
   }
 }

@@ -294,6 +294,52 @@ export type Error409 = {
 };
 
 /**
+ * A question the admin asks readers. Per-option counts are null until the reader has voted or the poll has closed.
+ */
+export type Poll = {
+    id: string;
+    question: string;
+    /**
+     * True when a vote may pick several options.
+     */
+    multiple: boolean;
+    /**
+     * ALL lets every signed-in account vote; PATRONS only accounts with an active Patreon membership.
+     */
+    audience: 'ALL' | 'PATRONS';
+    /**
+     * Null keeps the poll open until it is closed by hand.
+     */
+    closesAt: string | null;
+    isOpen: boolean;
+    /**
+     * Accounts that voted.
+     */
+    voterCount: number;
+    options: Array<{
+        id: string;
+        label: string;
+        /**
+         * Accounts that picked this option; null while hidden.
+         */
+        voteCount: number | null;
+    }>;
+    /**
+     * The option ids the reader picked, or null when they have not voted (or are signed out).
+     */
+    myVote: Array<string> | null;
+    /**
+     * The reader is signed in
+     */
+    canVote: boolean;
+    /**
+     * A patron poll the reader may not vote on (signed out or not a patron).
+     */
+    restricted: boolean;
+    createdAt: string;
+};
+
+/**
  * One entry in the reader's notification centre (the bell).
  */
 export type Notification = {
@@ -4529,6 +4575,102 @@ export type BoostContentRequestResponses = {
 };
 
 export type BoostContentRequestResponse = BoostContentRequestResponses[keyof BoostContentRequestResponses];
+
+export type ListPollsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        status?: 'OPEN' | 'CLOSED';
+        page?: number;
+        take?: number;
+    };
+    url: '/v1/polls';
+};
+
+export type ListPollsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListPollsError = ListPollsErrors[keyof ListPollsErrors];
+
+export type ListPollsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<Poll>;
+        total: number;
+    };
+};
+
+export type ListPollsResponse = ListPollsResponses[keyof ListPollsResponses];
+
+export type VotePollData = {
+    body: {
+        optionIds: Array<string>;
+    };
+    path: {
+        /**
+         * Public UUID of the poll.
+         */
+        pollId: string;
+    };
+    query?: never;
+    url: '/v1/polls/{pollId}/vote';
+};
+
+export type VotePollErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Conflict
+     */
+    409: Error409;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type VotePollError = VotePollErrors[keyof VotePollErrors];
+
+export type VotePollResponses = {
+    /**
+     * OK
+     */
+    200: Poll;
+};
+
+export type VotePollResponse = VotePollResponses[keyof VotePollResponses];
 
 export type ListNotificationsData = {
     body?: never;
@@ -10034,6 +10176,191 @@ export type MergeAdminContentRequestResponses = {
 };
 
 export type MergeAdminContentRequestResponse = MergeAdminContentRequestResponses[keyof MergeAdminContentRequestResponses];
+
+export type ListAdminPollsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        page?: number;
+        take?: number;
+    };
+    url: '/v1/admin/polls';
+};
+
+export type ListAdminPollsErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ListAdminPollsError = ListAdminPollsErrors[keyof ListAdminPollsErrors];
+
+export type ListAdminPollsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        items: Array<Poll>;
+        total: number;
+    };
+};
+
+export type ListAdminPollsResponse = ListAdminPollsResponses[keyof ListAdminPollsResponses];
+
+export type CreateAdminPollData = {
+    body: {
+        question: string;
+        options: Array<string>;
+        multiple?: boolean;
+        audience?: 'ALL' | 'PATRONS';
+        closesAt?: string | null;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/admin/polls';
+};
+
+export type CreateAdminPollErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type CreateAdminPollError = CreateAdminPollErrors[keyof CreateAdminPollErrors];
+
+export type CreateAdminPollResponses = {
+    /**
+     * Created
+     */
+    201: Poll;
+};
+
+export type CreateAdminPollResponse = CreateAdminPollResponses[keyof CreateAdminPollResponses];
+
+export type DeleteAdminPollData = {
+    body?: never;
+    path: {
+        /**
+         * Public UUID of the poll.
+         */
+        pollId: string;
+    };
+    query?: never;
+    url: '/v1/admin/polls/{pollId}';
+};
+
+export type DeleteAdminPollErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type DeleteAdminPollError = DeleteAdminPollErrors[keyof DeleteAdminPollErrors];
+
+export type DeleteAdminPollResponses = {
+    /**
+     * Deleted
+     */
+    204: void;
+};
+
+export type DeleteAdminPollResponse = DeleteAdminPollResponses[keyof DeleteAdminPollResponses];
+
+export type UpdateAdminPollData = {
+    body: {
+        question?: string;
+        options?: Array<string>;
+        multiple?: boolean;
+        audience?: 'ALL' | 'PATRONS';
+        closesAt?: string | null;
+        closeNow?: boolean;
+    };
+    path: {
+        /**
+         * Public UUID of the poll.
+         */
+        pollId: string;
+    };
+    query?: never;
+    url: '/v1/admin/polls/{pollId}';
+};
+
+export type UpdateAdminPollErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Conflict
+     */
+    409: Error409;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type UpdateAdminPollError = UpdateAdminPollErrors[keyof UpdateAdminPollErrors];
+
+export type UpdateAdminPollResponses = {
+    /**
+     * Updated
+     */
+    200: Poll;
+};
+
+export type UpdateAdminPollResponse = UpdateAdminPollResponses[keyof UpdateAdminPollResponses];
 
 export type GetAdminPatreonOverviewData = {
     body?: never;

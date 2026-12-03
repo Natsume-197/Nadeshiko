@@ -354,3 +354,20 @@ export function assertUser(req: Request): User {
   }
   return req.user;
 }
+
+/** The signed-in account's id on a public route, or null. Never throws: a public route must answer a reader whose
+ * session cannot be read as if they were signed out. The cookie is only read, never renewed. */
+export async function resolveOptionalSessionUserId(req: Request): Promise<number | null> {
+  if (!req.headers.cookie) return null;
+  try {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+      query: { disableRefresh: true },
+    });
+    const userId = Number(session?.user?.id);
+    return Number.isInteger(userId) && userId > 0 ? userId : null;
+  } catch (error) {
+    logger.warn({ err: error }, 'Could not resolve an optional session; answering as signed out');
+    return null;
+  }
+}

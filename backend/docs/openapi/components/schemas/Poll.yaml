@@ -1,0 +1,30 @@
+type: object
+description: A question the admin asks readers. Per-option counts are null until the reader has voted or the poll has closed.
+required: [id, question, multiple, audience, closesAt, isOpen, voterCount, options, myVote, canVote, restricted, createdAt]
+properties:
+  id: { type: string, format: uuid }
+  question: { type: string, maxLength: 200 }
+  multiple: { type: boolean, description: True when a vote may pick several options. }
+  audience:
+    type: string
+    enum: [ALL, PATRONS]
+    description: ALL lets every signed-in account vote; PATRONS only accounts with an active Patreon membership.
+  closesAt: { type: [string, "null"], format: date-time, description: Null keeps the poll open until it is closed by hand. }
+  isOpen: { type: boolean }
+  voterCount: { type: integer, description: Accounts that voted. }
+  options:
+    type: array
+    items:
+      type: object
+      required: [id, label, voteCount]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string, maxLength: 120 }
+        voteCount: { type: [integer, "null"], description: Accounts that picked this option; null while hidden. }
+  myVote:
+    type: [array, "null"]
+    description: The option ids the reader picked, or null when they have not voted (or are signed out).
+    items: { type: string, format: uuid }
+  canVote: { type: boolean, description: The reader is signed in, allowed to, has not voted, and the poll is open. }
+  restricted: { type: boolean, description: A patron poll the reader may not vote on (signed out or not a patron). }
+  createdAt: { type: string, format: date-time }

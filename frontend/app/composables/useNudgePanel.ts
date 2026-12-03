@@ -1,5 +1,12 @@
 import { POSITION, useToast } from 'vue-toastification';
+import { ref } from 'vue';
 import SignupNudgeToast from '~/components/common/SignupNudgeToast.vue';
+
+/**
+ * How many nudge panels are on screen. They take the bottom-left corner, which the home page's poll card also uses, so
+ * the poll waits until none is open. Only ever changed in the browser.
+ */
+export const openNudgePanels = ref(0);
 
 export interface NudgePanel {
   /** An `@mdi/js` path. The mark of the thing being offered, not a generic alert glyph. */
@@ -18,6 +25,11 @@ export interface NudgePanel {
  */
 export function raiseNudgePanel(panel: NudgePanel) {
   const toaster = useToast();
+  openNudgePanels.value += 1;
+  const close = () => {
+    toaster.dismiss(id);
+    openNudgePanels.value = Math.max(0, openNudgePanels.value - 1);
+  };
 
   const id = toaster(
     {
@@ -31,11 +43,11 @@ export function raiseNudgePanel(panel: NudgePanel) {
       },
       listeners: {
         action: () => {
-          toaster.dismiss(id);
+          close();
           panel.onAction();
         },
         dismiss: () => {
-          toaster.dismiss(id);
+          close();
           panel.onDismiss();
         },
       },

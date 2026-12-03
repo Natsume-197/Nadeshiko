@@ -30,6 +30,8 @@ vi.stubGlobal('useLoginModal', () => ({
   closeLoginModal: vi.fn(),
   isLoginModalOpen: ref(false),
 }));
+const hasPendingPoll = ref(false);
+vi.stubGlobal('useOpenPolls', () => ({ hasPendingPoll, loadOpenPolls: vi.fn(), replacePoll: vi.fn(), polls: ref([]) }));
 vi.stubGlobal('useFeedbackWidget', () => ({ openFeedback, isFeedbackOpen: ref(false) }));
 vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('userStore', () => ({
@@ -72,6 +74,7 @@ function render() {
         // fails -- or worse, passes for the wrong reason.
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
         LayoutLocaleSwitcher: true,
+        LayoutNavMenu: true,
         CommonFeedbackWidget: true,
       },
     },
