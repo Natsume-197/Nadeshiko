@@ -9,6 +9,7 @@ import {
   mdiHeartOutline,
   mdiHistory,
   mdiOpenInNew,
+  mdiChartBoxOutline,
   mdiShieldCrownOutline,
   mdiSend,
   mdiThumbUpOutline,
@@ -132,6 +133,14 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
     icon: mdiSend,
     to: '/admin/send',
     badge: (o) => (o?.announcement.active ? { key: 'adminDashboard.status.bannerActive', tone: 'warning' } : null),
+  },
+  {
+    id: 'polls',
+    category: 'communication',
+    titleKey: 'polls.admin.title',
+    descriptionKey: 'adminDashboard.items.pollsDesc',
+    icon: mdiChartBoxOutline,
+    to: '/admin/polls',
   },
   {
     id: 'automatic',

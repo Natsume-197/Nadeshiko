@@ -67,6 +67,9 @@ tags:
   - name: Requests
     x-internal: true
     description: Content requests from readers, with votes and patron boosts.
+  - name: Polls
+    x-internal: true
+    description: Questions the admin asks readers, one vote per account.
   - name: Notifications
     x-internal: true
     description: The reader's notification centre and word alerts.
@@ -116,6 +119,10 @@ paths:
     $ref: "./paths/requests/v1_requests_id_vote.yaml"
   "/v1/requests/{requestId}/boost":
     $ref: "./paths/requests/v1_requests_id_boost.yaml"
+  "/v1/polls":
+    $ref: "./paths/polls/v1_polls.yaml"
+  "/v1/polls/{pollId}/vote":
+    $ref: "./paths/polls/v1_polls_id_vote.yaml"
   "/v1/notifications":
     $ref: "./paths/notifications/v1_notifications.yaml"
   "/v1/notifications/unread-count":
@@ -305,6 +312,10 @@ paths:
     $ref: "./paths/admin/v1_admin_requests_id.yaml"
   "/v1/admin/requests/{requestId}/merge":
     $ref: "./paths/admin/v1_admin_requests_id_merge.yaml"
+  "/v1/admin/polls":
+    $ref: "./paths/admin/v1_admin_polls.yaml"
+  "/v1/admin/polls/{pollId}":
+    $ref: "./paths/admin/v1_admin_polls_id.yaml"
   "/v1/admin/patreon":
     $ref: "./paths/admin/v1_admin_patreon.yaml"
   "/v1/admin/patreon/refresh-all":

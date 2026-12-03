@@ -45,7 +45,20 @@
       "requests": "请求",
       "admin": "管理",
       "lightMode": "浅色模式",
-      "darkMode": "深色模式"
+      "darkMode": "深色模式",
+      "kanji": "汉字",
+      "polls": "投票"
+    },
+    "menu": {
+      "explore": "探索",
+      "community": "社区"
+    },
+    "descriptions": {
+      "media": "动画、日剧、电影和 YouTube",
+      "kanji": "常用汉字及例句",
+      "stats": "语料库数据一览",
+      "requests": "申请作品并为他人投票",
+      "polls": "一起决定接下来做什么"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "隐藏想看",
         "sync": "每日同步",
         "lists": "你的 AniList 列表",
-        "boosts": "助推你的请求"
+        "boosts": "助推你的请求",
+        "polls": "赞助者投票"
       },
       "descriptions": {
         "spoilers": "根据你的动画列表，隐藏你还没看过的集数中的画面。",
@@ -1837,7 +1851,14 @@
         "sync": "你在 AniList 或 MyAnimeList 的进度每天同步到 Nadeshiko。",
         "lists": "用你的 AniList 自定义列表缩小任何搜索。",
         "boosts": "每次助推算作 5 票，你想要的作品会更快上线。",
-        "alerts": "关注最多 100 个单词，有新例句时第一时间知道。"
+        "alerts": "关注最多 100 个单词，有新例句时第一时间知道。",
+        "polls": "参与只有赞助者才能回答的投票。"
+      },
+      "pollExample": {
+        "question": "接下来做什么？",
+        "vocabulary": "每部作品的词汇",
+        "names": "角色名",
+        "anki": "Anki 复习模式"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "存储与失败的导入",
       "auditDesc": "管理员做过的更改",
       "sendDesc": "横幅、通知或群发邮件",
-      "automaticDesc": "网站自动发送的内容"
+      "automaticDesc": "网站自动发送的内容",
+      "pollsDesc": "向读者提问"
     },
     "kpi": {
       "open": "待处理",
@@ -2829,6 +2851,39 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
+    }
+  },
+  "polls": {
+    "label": "投票",
+    "title": "投票",
+    "open": "进行中",
+    "closedTitle": "已结束",
+    "closed": "已结束",
+    "closes": "{when}截止",
+    "votes": "{n} 票",
+    "vote": "投票",
+    "next": "下一个",
+    "dismiss": "隐藏投票",
+    "patrons": "赞助者",
+    "noneOpen": "暂无进行中的投票",
+    "more": "显示更多",
+    "admin": {
+      "title": "投票",
+      "new": "新投票",
+      "question": "问题",
+      "options": "选项",
+      "option": "选项 {n}",
+      "addOption": "添加选项",
+      "removeOption": "删除选项",
+      "multiple": "多选",
+      "audience": "谁可以投票",
+      "audienceAll": "所有人",
+      "closesAt": "截止",
+      "create": "创建投票",
+      "closeNow": "立即结束",
+      "delete": "删除投票",
+      "deleteConfirm": "删除此投票及其所有票数？",
+      "empty": "还没有投票"
     }
   }
 }

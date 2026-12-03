@@ -397,5 +397,6 @@ function reportBotInstallClick(): void {
                     </div>
                 </div>
             </div>
-        </div>
+            <PollsHomePoll />
+    </div>
 </template>

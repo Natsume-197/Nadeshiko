@@ -56,6 +56,12 @@ const REQUESTS = [
 
 const ALERT_WORD = '会う';
 const ALERT_SHOTS = ['ep2', 'ep5', 'row-bocchi'];
+/** A made-up patron poll with made-up results, for the polls card. */
+const POLL_EXAMPLE = [
+  { key: 'vocabulary', percent: 54 },
+  { key: 'names', percent: 28 },
+  { key: 'anki', percent: 18 },
+] as const;
 
 const watched = ref(3);
 const activeDictionary = ref(0);
@@ -431,6 +437,27 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
           </div>
         </div>
       </li>
+
+      <!-- Patron polls (task 60): a full-width last row, the text beside its example on large screens -->
+      <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-polls">
+        <div class="lg:self-center">
+          <div class="perk-head">
+            <h3 class="perk-title">{{ t('support.shared.titles.polls') }}</h3>
+            <span class="perk-example">{{ t('support.shared.example') }}</span>
+          </div>
+          <p class="perk-desc">{{ t('support.shared.descriptions.polls') }}</p>
+        </div>
+        <div class="perk-stage flex flex-col justify-center gap-1.5 p-4 lg:!h-auto" aria-hidden="true">
+          <p class="mb-1 text-sm font-semibold text-ink">{{ t('support.shared.pollExample.question') }}</p>
+          <div v-for="option in POLL_EXAMPLE" :key="option.key" class="perk-sub relative overflow-hidden text-sm">
+            <div class="absolute inset-y-0 left-0 bg-brand/15" :style="{ width: `${option.percent}%` }" />
+            <div class="relative flex items-center justify-between gap-3 px-3 py-2">
+              <span class="truncate text-ink">{{ t(`support.shared.pollExample.${option.key}`) }}</span>
+              <span class="shrink-0 tabular-nums text-ink-muted">{{ option.percent }}%</span>
+            </div>
+          </div>
+        </div>
+      </li>
     </ul>
   </div>
 </template>
@@ -476,6 +503,17 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--ink-muted);
+}
+/* A card across the whole grid: text and stage side by side on large screens. */
+@media (min-width: 1024px) {
+  .perk-wide {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1.5rem;
+  }
+  .perk-wide .perk-desc {
+    margin-bottom: 0;
+  }
 }
 /* The stage every demo sits on: one height across the grid, a step below the card. */
 .perk-stage {

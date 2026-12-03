@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
+import { NAV_MENU } from '~/utils/navMenu';
 import {
   mdiAccountCircleOutline,
   mdiMagnify,
-  mdiMovieOpenOutline,
-  mdiNewspaperVariantOutline,
-  mdiInformationOutline,
-  mdiChartBar,
   mdiApi,
+  mdiInformationOutline,
+  mdiNewspaperVariantOutline,
   mdiCogOutline,
   mdiSync,
   mdiFormatListBulletedSquare,
@@ -15,7 +14,6 @@ import {
   mdiLogout,
   mdiMessageTextOutline,
   mdiHandHeartOutline,
-  mdiThumbUpOutline,
   mdiShieldCrownOutline,
   mdiWeatherNight,
   mdiWhiteBalanceSunny,
@@ -81,6 +79,11 @@ const sidebarEnterSubmit = useEnterSubmit(submitSidebarSearch);
 // the new page.
 const route = useRoute();
 watch(() => route.fullPath, closeNavSidebar);
+
+// The dot on Community/Polls: fetched once per visit, again when signing in or out changes who can vote.
+const { hasPendingPoll, loadOpenPolls } = useOpenPolls();
+onMounted(() => void loadOpenPolls());
+watch(isAuth, () => void loadOpenPolls(true));
 </script>
 <template>
     <header
@@ -111,6 +114,9 @@ watch(() => route.fullPath, closeNavSidebar);
                             <line x1="4" x2="20" y1="12" y2="12" />
                             <line x1="4" x2="20" y1="18" y2="18" />
                         </svg>
+                        <ClientOnly>
+                            <span v-if="hasPendingPoll" class="absolute right-1.5 top-1.5 size-2 rounded-full bg-white" />
+                        </ClientOnly>
                     </button>
                 </div>
             </div>
@@ -119,33 +125,22 @@ watch(() => route.fullPath, closeNavSidebar);
                  menu was pushed off screen. -->
             <div class="hidden lg:flex lg:flex-1 lg:items-center lg:ps-5">
                 <div class="gap-6 flex lg:flex-row lg:mr-auto whitespace-nowrap">
-                    <NuxtLink :to="localePath('/media')" data-testid="nav-catalog"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.media") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/blog')"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.blog") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/stats')"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.stats") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/about')" data-testid="nav-about"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.about") }}
-                    </NuxtLink>
+                    <LayoutNavMenu />
                     <NuxtLink :to="localePath('/supporters')" data-testid="nav-supporters"
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
-                    <NuxtLink :to="localePath('/requests')" data-testid="nav-requests"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.requests") }}
-                    </NuxtLink>
                     <NuxtLink to="/docs/api/index.html" external
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.api") }}
+                    </NuxtLink>
+                    <NuxtLink :to="localePath('/blog')" data-testid="nav-blog"
+                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
+                        {{ $t("navbar.buttons.blog") }}
+                    </NuxtLink>
+                    <NuxtLink :to="localePath('/about')" data-testid="nav-about"
+                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
+                        {{ $t("navbar.buttons.about") }}
                     </NuxtLink>
                 </div>
                 <div class="gap-2 flex flex-row">
@@ -264,40 +259,45 @@ watch(() => route.fullPath, closeNavSidebar);
             </div>
 
             <div class="flex flex-col py-2">
-                <NuxtLink :to="localePath('/media')"
+                <template v-for="group in NAV_MENU" :key="group.key">
+                    <p class="px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
+                        {{ $t(`navbar.menu.${group.key}`) }}
+                    </p>
+                    <NuxtLink v-for="item in group.items" :key="item.key"
+                        :to="localePath(item.to)"
+                        class="nd-sidebar-link flex items-start gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="item.icon" :size="18" class="mt-0.5 shrink-0" />
+                        <span class="min-w-0">
+                            <span class="flex items-center gap-1.5">
+                                {{ $t(`navbar.buttons.${item.key}`) }}
+                                <ClientOnly>
+                                    <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
+                                </ClientOnly>
+                            </span>
+                            <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
+                        </span>
+                    </NuxtLink>
+                </template>
+                <div class="nd-menu-divider my-2" />
+                <NuxtLink :to="localePath('/supporters')"
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiMovieOpenOutline" :size="18" />
-                    {{ $t("navbar.buttons.media") }}
+                    <UiBaseIcon :path="mdiHandHeartOutline" :size="18" />
+                    {{ $t("navbar.buttons.supporters") }}
+                </NuxtLink>
+                <NuxtLink to="/docs/api/index.html" external
+                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                    <UiBaseIcon :path="mdiApi" :size="18" />
+                    {{ $t("navbar.buttons.api") }}
                 </NuxtLink>
                 <NuxtLink :to="localePath('/blog')"
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiNewspaperVariantOutline" :size="18" />
                     {{ $t("navbar.buttons.blog") }}
                 </NuxtLink>
-                <NuxtLink :to="localePath('/stats')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiChartBar" :size="18" />
-                    {{ $t("navbar.buttons.stats") }}
-                </NuxtLink>
                 <NuxtLink :to="localePath('/about')"
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiInformationOutline" :size="18" />
                     {{ $t("navbar.buttons.about") }}
-                </NuxtLink>
-                <NuxtLink :to="localePath('/supporters')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiHandHeartOutline" :size="18" />
-                    {{ $t("navbar.buttons.supporters") }}
-                </NuxtLink>
-                <NuxtLink :to="localePath('/requests')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiThumbUpOutline" :size="18" />
-                    {{ $t("navbar.buttons.requests") }}
-                </NuxtLink>
-                <NuxtLink to="/docs/api/index.html" external
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiApi" :size="18" />
-                    {{ $t("navbar.buttons.api") }}
                 </NuxtLink>
                 <!-- The floating button is hidden below `sm`, so on a phone this
                      is the way into the feedback panel. -->

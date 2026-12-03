@@ -45,7 +45,20 @@
       "requests": "Permintaan",
       "admin": "Admin",
       "lightMode": "Mode terang",
-      "darkMode": "Mode gelap"
+      "darkMode": "Mode gelap",
+      "kanji": "Kanji",
+      "polls": "Polling"
+    },
+    "menu": {
+      "explore": "Jelajahi",
+      "community": "Komunitas"
+    },
+    "descriptions": {
+      "media": "Anime, drama, film, dan YouTube",
+      "kanji": "Kanji jōyō dengan contoh kalimat",
+      "stats": "Korpus dalam angka",
+      "requests": "Minta judul dan dukung usulan lain",
+      "polls": "Bantu tentukan apa berikutnya"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "Sembunyikan Rencana Ditonton",
         "sync": "Sinkron harian",
         "lists": "Daftar AniList-mu",
-        "boosts": "Boost permintaanmu"
+        "boosts": "Boost permintaanmu",
+        "polls": "Polling patron"
       },
       "descriptions": {
         "spoilers": "Adegan dari episode yang belum kamu tonton tetap tersembunyi, sesuai daftar animemu.",
@@ -1837,7 +1851,14 @@
         "sync": "Progres AniList atau MyAnimeList-mu masuk ke Nadeshiko setiap hari.",
         "lists": "Persempit pencarian ke salah satu daftar kustom AniList-mu.",
         "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
-        "alerts": "Ikuti hingga 100 kata dan dapat kabar saat kalimat baru dengannya tiba."
+        "alerts": "Ikuti hingga 100 kata dan dapat kabar saat kalimat baru dengannya tiba.",
+        "polls": "Ikut memilih di polling yang hanya bisa dijawab patron."
+      },
+      "pollExample": {
+        "question": "Apa yang kita buat berikutnya?",
+        "vocabulary": "Kosakata tiap judul",
+        "names": "Nama karakter",
+        "anki": "Mode ulasan Anki"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "Penyimpanan dan impor gagal",
       "auditDesc": "Apa yang diubah admin",
       "sendDesc": "Banner, notifikasi, atau email massal",
-      "automaticDesc": "Yang dikirim situs secara otomatis"
+      "automaticDesc": "Yang dikirim situs secara otomatis",
+      "pollsDesc": "Ajukan pertanyaan kepada pembaca"
     },
     "kpi": {
       "open": "terbuka",
@@ -2829,6 +2851,39 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
+    }
+  },
+  "polls": {
+    "label": "Polling",
+    "title": "Polling",
+    "open": "Dibuka",
+    "closedTitle": "Ditutup",
+    "closed": "Ditutup",
+    "closes": "Ditutup {when}",
+    "votes": "{n} suara",
+    "vote": "Pilih",
+    "next": "Berikutnya",
+    "dismiss": "Sembunyikan polling",
+    "patrons": "Patron",
+    "noneOpen": "Tidak ada polling yang dibuka",
+    "more": "Lihat lainnya",
+    "admin": {
+      "title": "Polling",
+      "new": "Polling baru",
+      "question": "Pertanyaan",
+      "options": "Pilihan",
+      "option": "Pilihan {n}",
+      "addOption": "Tambah pilihan",
+      "removeOption": "Hapus pilihan",
+      "multiple": "Beberapa jawaban",
+      "audience": "Siapa yang memilih",
+      "audienceAll": "Semua",
+      "closesAt": "Ditutup",
+      "create": "Buat polling",
+      "closeNow": "Tutup sekarang",
+      "delete": "Hapus polling",
+      "deleteConfirm": "Hapus polling ini beserta suaranya?",
+      "empty": "Belum ada polling"
     }
   }
 }

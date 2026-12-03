@@ -653,6 +653,21 @@ export const s_PatreonConnection = z.object({
   linkedAt: z.iso.datetime({ offset: true }),
 });
 
+export const s_Poll = z.object({
+  id: z.string(),
+  question: z.string().max(200),
+  multiple: PermissiveBoolean,
+  audience: z.enum(['ALL', 'PATRONS']),
+  closesAt: z.iso.datetime({ offset: true }).nullable(),
+  isOpen: PermissiveBoolean,
+  voterCount: z.coerce.number(),
+  options: z.array(z.object({ id: z.string(), label: z.string().max(120), voteCount: z.coerce.number().nullable() })),
+  myVote: z.array(z.string()).nullable(),
+  canVote: PermissiveBoolean,
+  restricted: PermissiveBoolean,
+  createdAt: z.iso.datetime({ offset: true }),
+});
+
 export const s_ReportReason = z.enum([
   'WRONG_TRANSLATION',
   'WRONG_TIMING',
@@ -1643,6 +1658,14 @@ export const s_PreviewContentRequestRequestBody = z.object({
   title: z.string().min(1).max(180).optional(),
 });
 
+export const s_VotePollRequestBody = z.object({
+  optionIds: z
+    .array(z.string())
+    .min(1)
+    .max(6)
+    .refine((array) => new Set([...array]).size === array.length, { message: 'Array must contain unique element(s)' }),
+});
+
 export const s_MarkNotificationsReadRequestBody = z.object({ ids: z.array(z.string()).max(100).optional() });
 
 export const s_SetWordWatchRequestBody = z.object({
@@ -1719,6 +1742,23 @@ export const s_UpdateAdminContentRequestRequestBody = z.object({
 });
 
 export const s_MergeAdminContentRequestRequestBody = z.object({ intoId: z.string() });
+
+export const s_CreateAdminPollRequestBody = z.object({
+  question: z.string().min(1).max(200),
+  options: z.array(z.string().min(1).max(120)).min(2).max(6),
+  multiple: PermissiveBoolean.optional().default(false),
+  audience: z.enum(['ALL', 'PATRONS']).optional().default('ALL'),
+  closesAt: z.iso.datetime({ offset: true }).nullable().optional(),
+});
+
+export const s_UpdateAdminPollRequestBody = z.object({
+  question: z.string().min(1).max(200).optional(),
+  options: z.array(z.string().min(1).max(120)).min(2).max(6).optional(),
+  multiple: PermissiveBoolean.optional(),
+  audience: z.enum(['ALL', 'PATRONS']).optional(),
+  closesAt: z.iso.datetime({ offset: true }).nullable().optional(),
+  closeNow: PermissiveBoolean.optional(),
+});
 
 export const s_LiftAdminEmailSuppressionRequestBody = z.object({ address: z.string().min(3).max(320) });
 

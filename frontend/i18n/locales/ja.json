@@ -45,7 +45,20 @@
       "requests": "リクエスト",
       "admin": "管理",
       "lightMode": "ライトモード",
-      "darkMode": "ダークモード"
+      "darkMode": "ダークモード",
+      "kanji": "漢字",
+      "polls": "アンケート"
+    },
+    "menu": {
+      "explore": "探す",
+      "community": "コミュニティ"
+    },
+    "descriptions": {
+      "media": "アニメ・ドラマ・映画・YouTube",
+      "kanji": "常用漢字と例文",
+      "stats": "コーパスの数字",
+      "requests": "作品のリクエストと投票",
+      "polls": "次に作るものを一緒に決める"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "視聴予定を隠す",
         "sync": "毎日自動で同期",
         "lists": "AniList のリスト",
-        "boosts": "リクエストをブースト"
+        "boosts": "リクエストをブースト",
+        "polls": "パトロン限定アンケート"
       },
       "descriptions": {
         "spoilers": "アニメリストに合わせて、まだ見ていない話数の場面を隠します。",
@@ -1837,7 +1851,14 @@
         "sync": "AniList や MyAnimeList の視聴状況が毎日 Nadeshiko に反映されます。",
         "lists": "AniList のカスタムリストで検索を絞り込めます。",
         "boosts": "ブースト1回は5票分。見たい作品がより早く追加されます。",
-        "alerts": "最大100語をフォローし、新しい例文が届いたら通知を受け取れます。"
+        "alerts": "最大100語をフォローし、新しい例文が届いたら通知を受け取れます。",
+        "polls": "パトロンだけが答えられるアンケートに投票できます。"
+      },
+      "pollExample": {
+        "question": "次に何を作りましょう？",
+        "vocabulary": "作品ごとの語彙",
+        "names": "キャラクター名",
+        "anki": "Anki復習モード"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "容量と失敗したインポート",
       "auditDesc": "管理者による変更",
       "sendDesc": "バナー、通知、一斉メール",
-      "automaticDesc": "サイトが自動で送るもの"
+      "automaticDesc": "サイトが自動で送るもの",
+      "pollsDesc": "読者に質問する"
     },
     "kpi": {
       "open": "未対応",
@@ -2829,6 +2851,39 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
+    }
+  },
+  "polls": {
+    "label": "アンケート",
+    "title": "アンケート",
+    "open": "受付中",
+    "closedTitle": "終了",
+    "closed": "終了",
+    "closes": "{when}に締切",
+    "votes": "{n}票",
+    "vote": "投票",
+    "next": "次へ",
+    "dismiss": "アンケートを隠す",
+    "patrons": "パトロン",
+    "noneOpen": "受付中のアンケートはありません",
+    "more": "もっと見る",
+    "admin": {
+      "title": "アンケート",
+      "new": "新しいアンケート",
+      "question": "質問",
+      "options": "選択肢",
+      "option": "選択肢 {n}",
+      "addOption": "選択肢を追加",
+      "removeOption": "選択肢を削除",
+      "multiple": "複数回答",
+      "audience": "投票できる人",
+      "audienceAll": "全員",
+      "closesAt": "締切",
+      "create": "アンケートを作成",
+      "closeNow": "今すぐ締め切る",
+      "delete": "アンケートを削除",
+      "deleteConfirm": "このアンケートと投票を削除しますか？",
+      "empty": "アンケートはまだありません"
     }
   }
 }

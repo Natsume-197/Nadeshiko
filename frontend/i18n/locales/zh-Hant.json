@@ -45,7 +45,20 @@
       "requests": "請求",
       "admin": "管理",
       "lightMode": "淺色模式",
-      "darkMode": "深色模式"
+      "darkMode": "深色模式",
+      "kanji": "漢字",
+      "polls": "投票"
+    },
+    "menu": {
+      "explore": "探索",
+      "community": "社群"
+    },
+    "descriptions": {
+      "media": "動畫、日劇、電影和 YouTube",
+      "kanji": "常用漢字及例句",
+      "stats": "語料庫數據一覽",
+      "requests": "申請作品並為他人投票",
+      "polls": "一起決定接下來做什麼"
     }
   },
   "announcementBanner": {
@@ -1828,7 +1841,8 @@
         "planning": "隱藏想看",
         "sync": "每日同步",
         "lists": "你的 AniList 清單",
-        "boosts": "助推你的請求"
+        "boosts": "助推你的請求",
+        "polls": "贊助者投票"
       },
       "descriptions": {
         "spoilers": "依你的動畫清單，隱藏你還沒看過的集數中的畫面。",
@@ -1837,7 +1851,14 @@
         "sync": "你在 AniList 或 MyAnimeList 的進度每天同步到 Nadeshiko。",
         "lists": "用你的 AniList 自訂清單縮小任何搜尋。",
         "boosts": "每次助推算作 5 票，你想要的作品會更快上線。",
-        "alerts": "關注最多 100 個單字，有新例句時第一時間知道。"
+        "alerts": "關注最多 100 個單字，有新例句時第一時間知道。",
+        "polls": "參與只有贊助者才能回答的投票。"
+      },
+      "pollExample": {
+        "question": "接下來要做什麼？",
+        "vocabulary": "每部作品的詞彙",
+        "names": "角色名稱",
+        "anki": "Anki 複習模式"
       }
     },
     "limits": {
@@ -2113,7 +2134,8 @@
       "dictionariesDesc": "儲存空間與失敗的匯入",
       "auditDesc": "管理員做過的變更",
       "sendDesc": "橫幅、通知或群發郵件",
-      "automaticDesc": "網站自動傳送的內容"
+      "automaticDesc": "網站自動傳送的內容",
+      "pollsDesc": "向讀者提問"
     },
     "kpi": {
       "open": "待處理",
@@ -2829,6 +2851,39 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
+    }
+  },
+  "polls": {
+    "label": "投票",
+    "title": "投票",
+    "open": "進行中",
+    "closedTitle": "已結束",
+    "closed": "已結束",
+    "closes": "{when}截止",
+    "votes": "{n} 票",
+    "vote": "投票",
+    "next": "下一個",
+    "dismiss": "隱藏投票",
+    "patrons": "贊助者",
+    "noneOpen": "目前沒有進行中的投票",
+    "more": "顯示更多",
+    "admin": {
+      "title": "投票",
+      "new": "新投票",
+      "question": "問題",
+      "options": "選項",
+      "option": "選項 {n}",
+      "addOption": "新增選項",
+      "removeOption": "移除選項",
+      "multiple": "多選",
+      "audience": "誰可以投票",
+      "audienceAll": "所有人",
+      "closesAt": "截止",
+      "create": "建立投票",
+      "closeNow": "立即結束",
+      "delete": "刪除投票",
+      "deleteConfirm": "刪除這個投票及其所有票數？",
+      "empty": "還沒有投票"
     }
   }
 }

@@ -992,6 +992,25 @@ export type t_PatreonConnection = {
   patronStatus: string | null;
 };
 
+export type t_Poll = {
+  audience: 'ALL' | 'PATRONS';
+  canVote: boolean;
+  closesAt: string | null;
+  createdAt: string;
+  id: string;
+  isOpen: boolean;
+  multiple: boolean;
+  myVote: string[] | null;
+  options: {
+    id: string;
+    label: string;
+    voteCount: number | null;
+  }[];
+  question: string;
+  restricted: boolean;
+  voterCount: number;
+};
+
 export type t_Report = {
   adminNotes: string | null;
   createdAt: string;
@@ -1711,6 +1730,14 @@ export type t_CreateAdminEmailBroadcastRequestBody = {
   subject: string;
 };
 
+export type t_CreateAdminPollRequestBody = {
+  audience?: 'ALL' | 'PATRONS';
+  closesAt?: string | null;
+  multiple?: boolean;
+  options: string[];
+  question: string;
+};
+
 export type t_CreateContentRequestRequestBody = {
   note?: string;
   sourceUrl: string;
@@ -1738,6 +1765,10 @@ export type t_CreateUserApiKeyRequestBody = {
 
 export type t_DeleteAdminEmailBroadcastParamSchema = {
   broadcastId: string;
+};
+
+export type t_DeleteAdminPollParamSchema = {
+  pollId: string;
 };
 
 export type t_DeleteAdminReportParamSchema = {
@@ -1949,6 +1980,11 @@ export type t_ListAdminNotificationBroadcastsQuerySchema = {
   limit?: number;
 };
 
+export type t_ListAdminPollsQuerySchema = {
+  page?: number;
+  take?: number;
+};
+
 export type t_ListAdminReportsQuerySchema = {
   cursor?: string;
   orphaned?: boolean;
@@ -2004,6 +2040,12 @@ export type t_ListMyContentRequestsQuerySchema = {
 
 export type t_ListNotificationsQuerySchema = {
   before?: string;
+  take?: number;
+};
+
+export type t_ListPollsQuerySchema = {
+  page?: number;
+  status?: 'OPEN' | 'CLOSED';
   take?: number;
 };
 
@@ -2202,6 +2244,19 @@ export type t_UpdateAdminNotificationSettingRequestBody = {
   subjectOverride?: string | null;
 };
 
+export type t_UpdateAdminPollParamSchema = {
+  pollId: string;
+};
+
+export type t_UpdateAdminPollRequestBody = {
+  audience?: 'ALL' | 'PATRONS';
+  closeNow?: boolean;
+  closesAt?: string | null;
+  multiple?: boolean;
+  options?: string[];
+  question?: string;
+};
+
 export type t_UpdateAdminReportParamSchema = {
   reportId: number;
 };
@@ -2278,6 +2333,14 @@ export type t_UploadAdminEmailAssetRequestBody = {
 
 export type t_VoteContentRequestParamSchema = {
   requestId: string;
+};
+
+export type t_VotePollParamSchema = {
+  pollId: string;
+};
+
+export type t_VotePollRequestBody = {
+  optionIds: string[];
 };
 
 export type t_WithdrawContentRequestParamSchema = {

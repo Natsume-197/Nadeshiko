@@ -18,6 +18,7 @@ import {
   mdiMagnify,
   mdiMenu,
   mdiOpenInNew,
+  mdiChartBoxOutline,
   mdiPulse,
   mdiShieldCrownOutline,
   mdiSend,
@@ -163,7 +164,7 @@ const sections = computed<RailSection[]>(() => [
     label: t('adminLayout.sections.communication'),
     icon: mdiBellOutline,
     defaultTo: '/admin/send',
-    matchPrefixes: ['/admin/send', '/admin/automatic', '/admin/emails', '/admin/announcement', '/admin/notifications'],
+    matchPrefixes: ['/admin/send', '/admin/automatic', '/admin/emails', '/admin/announcement', '/admin/notifications', '/admin/polls'],
     items: [
       {
         id: 'send',
@@ -171,6 +172,12 @@ const sections = computed<RailSection[]>(() => [
         to: '/admin/send',
         icon: mdiSend,
         badge: (o) => (o?.announcement.active ? { text: t('adminMessages.bannerOn'), tone: 'warning' } : null),
+      },
+      {
+        id: 'polls',
+        label: t('polls.admin.title'),
+        to: '/admin/polls',
+        icon: mdiChartBoxOutline,
       },
       {
         id: 'automatic',

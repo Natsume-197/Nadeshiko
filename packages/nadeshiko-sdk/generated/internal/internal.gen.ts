@@ -2,6 +2,7 @@
 // Internal endpoints - organized by tag group (like Python SDK's internal modules)
 
 export * as requests from './internal/requests.gen';
+export * as polls from './internal/polls.gen';
 export * as notifications from './internal/notifications.gen';
 export * as search from './internal/search.gen';
 export * as stats from './internal/stats.gen';

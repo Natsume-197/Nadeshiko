@@ -209,6 +209,14 @@ import {
   voteContentRequest,
   withdrawContentRequest,
 } from '@app/controllers/contentRequestController';
+import {
+  createAdminPoll,
+  deleteAdminPoll,
+  listAdminPolls,
+  listPolls,
+  updateAdminPoll,
+  votePoll,
+} from '@app/controllers/pollController';
 import { getStatsOverview, getCoveredWords, triggerCoveredWordsUpdate } from '@app/controllers/statsController';
 import { createRouter as createSearchRouter } from 'generated/routes/search';
 import { createRouter as createMediaRouter } from 'generated/routes/media';
@@ -220,6 +228,7 @@ import { createRouter as createFeedbackRouter } from 'generated/routes/feedback'
 import { createRouter as createEmailRouter } from 'generated/routes/email';
 import { createRouter as createStatsRouter } from 'generated/routes/stats';
 import { createRouter as createRequestsRouter } from 'generated/routes/requests';
+import { createRouter as createPollsRouter } from 'generated/routes/polls';
 import { createRouter as createNotificationsRouter } from 'generated/routes/notifications';
 import {
   checkWordWatch,
@@ -403,6 +412,10 @@ const AdminRoutes = createAdminRouter({
   listAdminContentRequests,
   updateAdminContentRequest,
   mergeAdminContentRequest,
+  listAdminPolls,
+  createAdminPoll,
+  updateAdminPoll,
+  deleteAdminPoll,
   getAdminPatreonOverview,
   refreshAllAdminPatreonConnections,
   refreshAdminPatreonConnection,
@@ -455,6 +468,11 @@ const RequestsRoutes = createRequestsRouter({
   voteContentRequest,
   unvoteContentRequest,
   boostContentRequest,
+});
+
+const PollsRoutes = createPollsRouter({
+  listPolls,
+  votePoll,
 });
 
 const NotificationsRoutes = createNotificationsRouter({
@@ -572,6 +590,7 @@ for (const { method, path, middleware } of routeAuth) {
 // frontend limiter.
 router.get('/v1/admin/announcement', setRouteTemplate('/v1/admin/announcement'));
 router.get('/v1/requests', setRouteTemplate('/v1/requests'));
+router.get('/v1/polls', setRouteTemplate('/v1/polls'));
 router.post('/v1/feedback', setRouteTemplate('/v1/feedback'), feedbackRateLimit);
 router.get('/v1/feedback/token', setRouteTemplate('/v1/feedback/token'), feedbackRateLimit);
 router.post('/v1/email/unsubscribe', setRouteTemplate('/v1/email/unsubscribe'), unsubscribeRateLimit);
@@ -587,6 +606,7 @@ router.post(['/v1/search', '/v1/search/stats'], searchInFlightLimit);
 router.use('/', SearchRoutes);
 router.use('/', StatsRoutes);
 router.use('/', RequestsRoutes);
+router.use('/', PollsRoutes);
 router.use('/', NotificationsRoutes);
 router.use('/', MediaRoutes);
 router.use('/', ActivityRoutes);
@@ -767,6 +787,7 @@ export {
   SearchRoutes,
   StatsRoutes,
   RequestsRoutes,
+  PollsRoutes,
   NotificationsRoutes,
   ActivityRoutes,
   CollectionsRoutes,

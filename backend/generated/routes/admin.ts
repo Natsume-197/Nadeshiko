@@ -39,7 +39,9 @@ import type {
   t_BulkUpdateReportsRequest,
   t_CancelAdminEmailBroadcastParamSchema,
   t_CreateAdminEmailBroadcastRequestBody,
+  t_CreateAdminPollRequestBody,
   t_DeleteAdminEmailBroadcastParamSchema,
+  t_DeleteAdminPollParamSchema,
   t_DeleteAdminReportParamSchema,
   t_DeleteAdminUserParamSchema,
   t_Error400,
@@ -63,9 +65,11 @@ import type {
   t_ListAdminEmailsQuerySchema,
   t_ListAdminFeedbackQuerySchema,
   t_ListAdminNotificationBroadcastsQuerySchema,
+  t_ListAdminPollsQuerySchema,
   t_ListAdminReportsQuerySchema,
   t_MergeAdminContentRequestParamSchema,
   t_MergeAdminContentRequestRequestBody,
+  t_Poll,
   t_PreviewAdminEmailTemplateParamSchema,
   t_PreviewAdminEmailTemplateRequestBody,
   t_RefreshAdminPatreonConnectionParamSchema,
@@ -87,6 +91,8 @@ import type {
   t_UpdateAdminFeedbackRequestBody,
   t_UpdateAdminNotificationSettingParamSchema,
   t_UpdateAdminNotificationSettingRequestBody,
+  t_UpdateAdminPollParamSchema,
+  t_UpdateAdminPollRequestBody,
   t_UpdateAdminReportParamSchema,
   t_UpdateAdminUserQuotaParamSchema,
   t_UpdateAdminUserRoleParamSchema,
@@ -94,7 +100,7 @@ import type {
   t_UpdateReportRequest,
   t_UploadAdminEmailAssetRequestBody,
 } from '../models.ts';
-import type { AnnouncementOutput, BatchUpdateReportsRequestOutput, BulkDeleteReportsRequestOutput, BulkUpdateReportsRequestOutput, CreateAdminEmailBroadcastRequestBodyOutput, EstimateAdminEmailBroadcastRequestBodyOutput, GetAdminApiUsageQueryOutput, GetAdminPatreonOverviewQueryOutput, GetAdminUsersWithProvidersQueryOutput, LiftAdminEmailSuppressionRequestBodyOutput, ListAdminAuditLogQueryOutput, ListAdminContentRequestsQueryOutput, ListAdminEmailSuppressionsQueryOutput, ListAdminEmailsQueryOutput, ListAdminFeedbackQueryOutput, ListAdminNotificationBroadcastsQueryOutput, ListAdminReportsQueryOutput, MergeAdminContentRequestRequestBodyOutput, PreviewAdminEmailTemplateRequestBodyOutput, SendAdminNotificationBroadcastRequestBodyOutput, UpdateAccountQuotaRequestOutput, UpdateAdminContentRequestRequestBodyOutput, UpdateAdminEmailBroadcastRequestBodyOutput, UpdateAdminFeedbackRequestBodyOutput, UpdateAdminNotificationSettingRequestBodyOutput, UpdateAdminUserRoleRequestBodyOutput, UpdateReportRequestOutput, UploadAdminEmailAssetRequestBodyOutput } from '../outputTypes.ts';
+import type { AnnouncementOutput, BatchUpdateReportsRequestOutput, BulkDeleteReportsRequestOutput, BulkUpdateReportsRequestOutput, CreateAdminEmailBroadcastRequestBodyOutput, CreateAdminPollRequestBodyOutput, EstimateAdminEmailBroadcastRequestBodyOutput, GetAdminApiUsageQueryOutput, GetAdminPatreonOverviewQueryOutput, GetAdminUsersWithProvidersQueryOutput, LiftAdminEmailSuppressionRequestBodyOutput, ListAdminAuditLogQueryOutput, ListAdminContentRequestsQueryOutput, ListAdminEmailSuppressionsQueryOutput, ListAdminEmailsQueryOutput, ListAdminFeedbackQueryOutput, ListAdminNotificationBroadcastsQueryOutput, ListAdminPollsQueryOutput, ListAdminReportsQueryOutput, MergeAdminContentRequestRequestBodyOutput, PreviewAdminEmailTemplateRequestBodyOutput, SendAdminNotificationBroadcastRequestBodyOutput, UpdateAccountQuotaRequestOutput, UpdateAdminContentRequestRequestBodyOutput, UpdateAdminEmailBroadcastRequestBodyOutput, UpdateAdminFeedbackRequestBodyOutput, UpdateAdminNotificationSettingRequestBodyOutput, UpdateAdminPollRequestBodyOutput, UpdateAdminUserRoleRequestBodyOutput, UpdateReportRequestOutput, UploadAdminEmailAssetRequestBodyOutput } from '../outputTypes.ts';
 import {
   PermissiveBoolean,
   s_AccountQuotaState,
@@ -119,6 +125,7 @@ import {
   s_BulkDeleteReportsRequest,
   s_BulkUpdateReportsRequest,
   s_CreateAdminEmailBroadcastRequestBody,
+  s_CreateAdminPollRequestBody,
   s_Error400,
   s_Error401,
   s_Error403,
@@ -129,6 +136,7 @@ import {
   s_EstimateAdminEmailBroadcastRequestBody,
   s_LiftAdminEmailSuppressionRequestBody,
   s_MergeAdminContentRequestRequestBody,
+  s_Poll,
   s_PreviewAdminEmailTemplateRequestBody,
   s_Report,
   s_ReportSource,
@@ -141,6 +149,7 @@ import {
   s_UpdateAdminEmailBroadcastRequestBody,
   s_UpdateAdminFeedbackRequestBody,
   s_UpdateAdminNotificationSettingRequestBody,
+  s_UpdateAdminPollRequestBody,
   s_UpdateAdminUserRoleRequestBody,
   s_UpdateReportRequest,
   s_UploadAdminEmailAssetRequestBody,
@@ -584,6 +593,75 @@ export type MergeAdminContentRequestResponder = {
 export type MergeAdminContentRequest = (
   params: Params<t_MergeAdminContentRequestParamSchema, void, MergeAdminContentRequestRequestBodyOutput, void>,
   respond: MergeAdminContentRequestResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type ListAdminPollsResponder = {
+  with200(): ExpressRuntimeResponse<{
+    items: t_Poll[];
+    total: number;
+  }>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type ListAdminPolls = (
+  params: Params<void, ListAdminPollsQueryOutput, void, void>,
+  respond: ListAdminPollsResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type CreateAdminPollResponder = {
+  with201(): ExpressRuntimeResponse<t_Poll>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type CreateAdminPoll = (
+  params: Params<void, void, CreateAdminPollRequestBodyOutput, void>,
+  respond: CreateAdminPollResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type UpdateAdminPollResponder = {
+  with200(): ExpressRuntimeResponse<t_Poll>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with409(): ExpressRuntimeResponse<t_Error409>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type UpdateAdminPoll = (
+  params: Params<t_UpdateAdminPollParamSchema, void, UpdateAdminPollRequestBodyOutput, void>,
+  respond: UpdateAdminPollResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type DeleteAdminPollResponder = {
+  with204(): ExpressRuntimeResponse<void>;
+  with401(): ExpressRuntimeResponse<t_Error401>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type DeleteAdminPoll = (
+  params: Params<t_DeleteAdminPollParamSchema, void, void, void>,
+  respond: DeleteAdminPollResponder,
   req: Request,
   res: Response,
   next: NextFunction,
@@ -1119,6 +1197,10 @@ export type AdminImplementation = {
   listAdminContentRequests: ListAdminContentRequests;
   updateAdminContentRequest: UpdateAdminContentRequest;
   mergeAdminContentRequest: MergeAdminContentRequest;
+  listAdminPolls: ListAdminPolls;
+  createAdminPoll: CreateAdminPoll;
+  updateAdminPoll: UpdateAdminPoll;
+  deleteAdminPoll: DeleteAdminPoll;
   getAdminPatreonOverview: GetAdminPatreonOverview;
   refreshAllAdminPatreonConnections: RefreshAllAdminPatreonConnections;
   unlinkAdminPatreonConnection: UnlinkAdminPatreonConnection;
@@ -2610,6 +2692,230 @@ export function createAdminRouter(
         .mergeAdminContentRequest(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, mergeAdminContentRequestResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const listAdminPollsQuerySchema = z.object({
+    page: z.coerce.number().min(1).max(1000).optional().default(1),
+    take: z.coerce.number().min(1).max(100).optional().default(50),
+  });
+
+  const listAdminPollsResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ items: z.array(s_Poll), total: z.coerce.number() })],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // listAdminPolls
+  router.get(`/v1/admin/polls`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(listAdminPollsQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            items: t_Poll[];
+            total: number;
+          }>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .listAdminPolls(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, listAdminPollsResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const createAdminPollResponseBodyValidator = responseValidationFactory(
+    [
+      ['201', s_Poll],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // createAdminPoll
+  router.post(`/v1/admin/polls`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: undefined,
+        body: parseRequestInput(s_CreateAdminPollRequestBody, req.body, RequestInputType.RequestBody),
+        headers: undefined,
+      };
+
+      const responder = {
+        with201() {
+          return new ExpressRuntimeResponse<t_Poll>(201);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .createAdminPoll(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, createAdminPollResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const updateAdminPollParamSchema = z.object({ pollId: z.string() });
+
+  const updateAdminPollResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', s_Poll],
+      ['400', s_Error400],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['409', s_Error409],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // updateAdminPoll
+  router.patch(`/v1/admin/polls/:pollId`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(updateAdminPollParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: parseRequestInput(s_UpdateAdminPollRequestBody, req.body, RequestInputType.RequestBody),
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<t_Poll>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with409() {
+          return new ExpressRuntimeResponse<t_Error409>(409);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .updateAdminPoll(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, updateAdminPollResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const deleteAdminPollParamSchema = z.object({ pollId: z.string() });
+
+  const deleteAdminPollResponseBodyValidator = responseValidationFactory(
+    [
+      ['204', z.undefined()],
+      ['401', s_Error401],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // deleteAdminPoll
+  router.delete(`/v1/admin/polls/:pollId`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(deleteAdminPollParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with204() {
+          return new ExpressRuntimeResponse<void>(204);
+        },
+        with401() {
+          return new ExpressRuntimeResponse<t_Error401>(401);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .deleteAdminPoll(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, deleteAdminPollResponseBodyValidator));
     } catch (error) {
       next(error);
     }

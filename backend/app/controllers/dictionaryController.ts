@@ -4,13 +4,11 @@ import type {
   GetDictionaryKanjiIndex,
   IdentifyDictionaryWord,
 } from 'generated/routes/search';
-import { fromNodeHeaders } from 'better-auth/node';
 import { AppDataSource } from '@config/database';
-import { auth } from '@config/auth';
 import { config } from '@config/config';
-import { logger } from '@config/log';
 import { AccessDeniedError, InvalidRequestError, NotFoundError } from '@app/errors';
 import { isInternalProxyRequest } from '@lib/internalProxy';
+import { resolveOptionalSessionUserId as resolveSessionUserId } from '@app/middleware/authentication';
 import { identifyWord, type DictionaryCandidate } from '@app/services/dictionary/identify';
 import { customKanjiFor, enrichCandidatesWithCustomDictionaries } from '@app/services/dictionary/custom/lookup';
 import { withPitchAudio } from '@app/services/dictionary/pitchAudio/audioUrl';
@@ -60,18 +58,8 @@ export function resetDictionaryCaches(): void {
 /** Resolve the authenticated user ID when Nitro forwards a reader session cookie for custom dictionaries.
  *  Fails closed to `null` (anonymous JMdict-only answer) so an expired session never breaks word cards. */
 async function resolveOptionalSessionUserId(req: Parameters<IdentifyDictionaryWord>[2]): Promise<number | null> {
-  if (!config.USER_DICTIONARIES_ENABLED || !req.headers.cookie) return null;
-  try {
-    const session = await auth.api.getSession({
-      headers: fromNodeHeaders(req.headers),
-      query: { disableRefresh: true },
-    });
-    const userId = Number(session?.user?.id);
-    return Number.isInteger(userId) && userId > 0 ? userId : null;
-  } catch (error) {
-    logger.warn({ err: error }, 'Could not resolve session for custom dictionary lookup; using built-in JMdict');
-    return null;
-  }
+  if (!config.USER_DICTIONARIES_ENABLED) return null;
+  return resolveSessionUserId(req);
 }
 
 /** Our own dictionary's word lookup (task 40 + task 48). Only the frontend server calls it: it owns the shared cache
