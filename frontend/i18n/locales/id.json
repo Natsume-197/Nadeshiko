@@ -994,6 +994,7 @@
       "modelLabel": "Jenis catatan",
       "selectModel": "Pilih jenis catatan",
       "keyFieldLabel": "Bidang pencarian",
+      "tagsLabel": "Tag",
       "selectKeyField": "Pilih bidang untuk mencari catatan",
       "keyFieldRequiredTitle": "Bidang pencarian belum dipilih",
       "keyFieldRequiredMessage": "Anda tetap dapat mengekspor ke kartu yang terakhir ditambahkan tanpa bidang ini. Pilih bidang pencarian untuk mengekspor dari panel kata atau memilih catatan dengan mencari di koleksi Anki.",

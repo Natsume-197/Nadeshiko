@@ -142,6 +142,13 @@ describe('loading the reader’s profile into the form', () => {
     activeProfile.value = profile({ openBrowserOnExport: false });
     expect(((await render()).find('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false);
   });
+
+  test('shows the profile tags space-separated, as Anki writes them', async () => {
+    activeProfile.value = profile({ tags: ['mining', 'anime'] });
+    const wrapper = await render();
+
+    expect((wrapper.get('[data-testid="anki-tags"]').element as HTMLInputElement).value).toBe('mining anime');
+  });
 });
 
 describe('the key field warning', () => {

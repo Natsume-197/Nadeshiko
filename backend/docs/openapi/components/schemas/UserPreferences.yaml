@@ -99,6 +99,18 @@ properties:
             along, but a profile saved with it off came back from the server
             without the field at all, so turning it off appeared to save and then
             did nothing.
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            minLength: 1
+            maxLength: 100
+            pattern: '^\S+$'
+          description: |
+            Extra Anki tags for cards exported with this profile, besides `nadeshiko`.
+            Added to new cards and to existing cards an export fills in. Anki tags
+            have no spaces, so each item is one tag.
   defaultSearchCategory:
     type: string
     enum: [ALL, ANIME, JDRAMA, YOUTUBE, AUDIOBOOK]

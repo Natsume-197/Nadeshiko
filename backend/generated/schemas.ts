@@ -1431,6 +1431,10 @@ export const s_UserPreferences = z.object({
         key: z.string().nullable().optional(),
         serverAddress: z.string(),
         openBrowserOnExport: PermissiveBoolean.optional(),
+        tags: z
+          .array(z.string().min(1).max(100).regex(new RegExp('^\\S+$')))
+          .max(20)
+          .optional(),
       }),
     )
     .optional(),

@@ -56,7 +56,7 @@ vi.stubGlobal('window', { location: { origin: 'https://nadeshiko.co' } });
 // timestamp a card actually gets rather than a stand-in.
 vi.stubGlobal('formatMs', formatMs);
 
-import { ankiStore, type AnkiProfile } from './anki';
+import { ankiStore, parseAnkiTags, type AnkiProfile } from './anki';
 
 /** An AnkiConnect reply, as the add-on sends it: 200 with the outcome in the body. */
 function ankiOk(result: unknown) {
@@ -1079,6 +1079,52 @@ describe('addResultToAnki: choosing what to write to', () => {
 
     const add = ankiCall('addNote')!;
     expect(add.params.note).toMatchObject({ deckName: 'Mining', modelName: 'Lapis', tags: ['nadeshiko'] });
+  });
+
+  test("adds the profile's own tags to a created note, after nadeshiko", async () => {
+    queueFetch(ankiOk(555), ankiOk(null));
+    const store = withProfile(
+      makeProfile({
+        fields: [{ key: 'S', value: '{sentence-jp}' }],
+        openBrowserOnExport: false,
+        tags: ['mining', 'nadeshiko', 'anime'],
+      } as never),
+    );
+
+    await store.addResultToAnki(asResult(sentence), { create: true });
+
+    expect(ankiCall('addNote')!.params.note.tags).toEqual(['nadeshiko', 'mining', 'anime']);
+  });
+
+  test("adds the profile's own tags to a filled-in note, and only those", async () => {
+    queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk(null), ankiOk(null));
+    const store = withProfile(
+      makeProfile({
+        fields: [{ key: 'S', value: '{sentence-jp}' }],
+        openBrowserOnExport: false,
+        tags: ['mining', 'anime'],
+      } as never),
+    );
+
+    await store.addResultToAnki(asResult(sentence), { noteId: 77 });
+
+    expect(ankiCall('addTags')!.params).toEqual({ notes: [77], tags: 'mining anime' });
+  });
+
+  test('leaves a filled-in note untagged when the profile has no tags', async () => {
+    queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk(null));
+    const store = withProfile(
+      makeProfile({ fields: [{ key: 'S', value: '{sentence-jp}' }], openBrowserOnExport: false } as never),
+    );
+
+    await store.addResultToAnki(asResult(sentence), { noteId: 77 });
+
+    expect(ankiCall('addTags')).toBeUndefined();
+  });
+
+  test('reads typed tags the way Anki does', () => {
+    expect(parseAnkiTags('  mining  anime\tmining ')).toEqual(['mining', 'anime']);
+    expect(parseAnkiTags('')).toEqual([]);
   });
 
   test('refuses a duplicate on create, because a wrong note is worse than a refused one', async () => {

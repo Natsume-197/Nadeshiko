@@ -75,6 +75,13 @@ export interface AnkiProfile {
   key?: string;
   serverAddress: string;
   openBrowserOnExport?: boolean;
+  /** Extra Anki tags for this profile's exports, besides `nadeshiko`. */
+  tags?: string[];
+}
+
+/** Anki tags have no spaces: split what the reader typed into tags, dropping repeats. */
+export function parseAnkiTags(input: string): string[] {
+  return [...new Set(input.split(/\s+/).filter(Boolean))].slice(0, 20).map((tag) => tag.slice(0, 100));
 }
 
 interface PermissionResponse {
@@ -920,7 +927,7 @@ export const ankiStore = defineStore('anki', {
               fields: fieldsNew,
               // Findable as a group later, and the thing that tells a reader
               // months from now where a card came from.
-              tags: ['nadeshiko'],
+              tags: [...new Set(['nadeshiko', ...(profile.tags ?? [])])],
               // Keep Anki's duplicate check as a backstop: it scopes by note type rather than
               // the probe's deck. Refusing is safer than duplicating.
               options: { allowDuplicate: false },
@@ -947,6 +954,10 @@ export const ankiStore = defineStore('anki', {
               id: noteInfo.noteId,
             },
           });
+          // The reader's own tags go on the card they filled in too; `nadeshiko` stays a mark of cards we created.
+          if (profile.tags?.length) {
+            await this.executeAction('addTags', { notes: [noteInfo.noteId], tags: profile.tags.join(' ') });
+          }
           writtenNoteId = noteInfo.noteId;
         }
 
