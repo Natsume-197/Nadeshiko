@@ -392,6 +392,9 @@ export default defineNuxtConfig({
     ? false
     : {
         cacheMaxAgeSeconds: 86400,
+        // The module reports failed sources only as `errors=true` in the stylesheet href, and 9.2 turned the stylesheet
+        // off by default. Keep it on: publish-sitemaps.mjs requires it to reject a sitemap built during an API outage.
+        xsl: true,
         // Share warmed sitemaps across workers and worker replacements. Container-local storage starts fresh on release.
         runtimeCacheStorage: { driver: 'fs', base: '/tmp/nadeshiko-sitemap-cache' },
         autoI18n: false,
