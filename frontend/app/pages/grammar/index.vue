@@ -13,6 +13,7 @@ const { t } = useI18n();
 const route = useRoute();
 const router = useRouter();
 const localePath = useLocalePath();
+const { url: siteUrl } = useSiteConfig();
 const { formatNumber } = useFormat();
 
 const level = computed<GrammarLevel>(() => {
@@ -66,16 +67,40 @@ const levelItems = computed<LevelRowItem[]>(() =>
   })),
 );
 
-const title = computed(() => `${t('grammar.title')} ${level.value}`);
-useSeoMeta({ title: () => title.value, ogTitle: () => title.value });
+const levelUrl = computed(() => localePath(level.value === 'N5' ? '/grammar' : `/grammar?level=${level.value.toLowerCase()}`));
+const lessonCount = computed(() => levels.value.find((item) => item.level === level.value)?.points ?? 0);
+const title = computed(() => t('seo.grammar.title', { level: level.value }));
+const description = computed(() =>
+  t('seo.grammar.description', { level: level.value, count: formatNumber(lessonCount.value) }),
+);
+useSeoMeta({
+  title: () => title.value,
+  description: () => description.value,
+  ogTitle: () => title.value,
+  ogDescription: () => description.value,
+});
+// The level's lessons as a list, so search engines see every lesson the page links to.
 useSchemaOrg(
   computed(() => [
-    defineWebPage(),
+    defineWebPage({
+      '@type': 'CollectionPage',
+      mainEntity: {
+        '@type': 'ItemList',
+        itemListElement: (index.value?.units ?? [])
+          .flatMap((unit) => unit.points)
+          .map((point, at) => ({
+            '@type': 'ListItem',
+            position: at + 1,
+            name: `${point.pattern}: ${point.meaning}`,
+            url: new URL(localePath(buildGrammarPath(point.slug)), siteUrl).href,
+          })),
+      },
+    }),
     defineBreadcrumb({
       itemListElement: [
         { name: t('navbar.buttons.home'), item: localePath('/') },
         { name: t('navbar.menu.learn'), item: localePath('/learn') },
-        { name: title.value, item: localePath('/grammar') },
+        { name: `${t('grammar.title')} ${level.value}`, item: levelUrl.value },
       ],
     }),
   ]),

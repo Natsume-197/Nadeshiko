@@ -1640,6 +1640,13 @@
     "vocabulary": {
       "title": "Vocabulario del JLPT {level} con frases reales de ejemplo",
       "description": "Las {count} palabras del JLPT {level}, primero las que más se usan en anime y dramas, cada una con frases reales de anime, dramas, audiolibros y YouTube."
+    },
+    "grammar": {
+      "title": "Lecciones de gramática del JLPT {level} con frases reales",
+      "description": "Los {count} puntos de gramática del JLPT {level}, cada uno con su estructura, su uso y frases reales de anime, dramas, audiolibros y YouTube."
+    },
+    "grammarLesson": {
+      "title": "{pattern}: {meaning} · Gramática del JLPT {level}"
     }
   },
   "statsPage": {

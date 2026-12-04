@@ -12,16 +12,25 @@ import type { SearchResponse, SearchResult } from '~/types/search';
 const { t } = useI18n();
 const route = useRoute();
 const localePath = useLocalePath();
+const { url: siteUrl } = useSiteConfig();
 const { formatNumber } = useFormat();
 
 const slug = computed(() => String(route.params.slug ?? ''));
 
-const { data: lesson } = await useAsyncData(
+const { data: lesson, error } = await useAsyncData(
   () => `grammar-${slug.value}`,
   () => $fetch<GrammarLesson>(`/api/grammar/${slug.value}`),
   { server: true, lazy: false },
 );
-if (!lesson.value) throw createError({ statusCode: 404, statusMessage: 'Grammar point not found' });
+// A backend outage is a 503, not a 404: a crawler must not drop the lesson for it.
+if (!lesson.value) {
+  const unavailable = error.value && error.value.statusCode !== 404;
+  throw createError(
+    unavailable
+      ? { statusCode: 503, statusMessage: 'Grammar temporarily unavailable' }
+      : { statusCode: 404, statusMessage: 'Grammar point not found' },
+  );
+}
 
 const text = computed(() => lesson.value!.text);
 const position = computed(() => `${lesson.value!.order}/${lesson.value!.unit.size}`);
@@ -124,19 +133,45 @@ const marked = (paragraph: string) =>
     .filter(Boolean)
     .map((piece) => (piece.startsWith('{') ? { t: piece.slice(1, -1), mark: true } : { t: piece, mark: false }));
 
-const title = computed(() => `${lesson.value!.pattern} · ${text.value.meaning} · ${t('grammar.title')} ${lesson.value!.level}`);
+const title = computed(() =>
+  t('seo.grammarLesson.title', {
+    pattern: lesson.value!.pattern,
+    meaning: text.value.meaning,
+    level: lesson.value!.level,
+  }),
+);
+const description = computed(
+  () => `${lesson.value!.pattern} (JLPT ${lesson.value!.level}): ${text.value.meaning}. ${text.value.summary}`,
+);
 useSeoMeta({
   title: () => title.value,
-  description: () => `${lesson.value!.pattern} (${lesson.value!.level}): ${text.value.meaning}. ${text.value.summary}`,
+  description: () => description.value,
   ogTitle: () => title.value,
+  ogDescription: () => description.value,
 });
+const levelUrl = computed(() =>
+  localePath(lesson.value!.level === 'N5' ? '/grammar' : `/grammar?level=${lesson.value!.level.toLowerCase()}`),
+);
+// The lesson as a free learning resource at its JLPT level; the text is English for now, its sentences Japanese.
 useSchemaOrg(
   computed(() => [
     defineWebPage(),
+    {
+      '@type': 'LearningResource',
+      name: `${lesson.value!.pattern}: ${text.value.meaning}`,
+      description: text.value.summary,
+      url: new URL(route.path, siteUrl).href,
+      inLanguage: ['en', 'ja'],
+      learningResourceType: 'Lesson',
+      educationalLevel: `JLPT ${lesson.value!.level}`,
+      teaches: `${lesson.value!.pattern}: ${text.value.meaning}`,
+      isAccessibleForFree: true,
+    },
     defineBreadcrumb({
       itemListElement: [
         { name: t('navbar.buttons.home'), item: localePath('/') },
-        { name: t('grammar.title'), item: localePath('/grammar') },
+        { name: t('navbar.menu.learn'), item: localePath('/learn') },
+        { name: `${t('grammar.title')} ${lesson.value!.level}`, item: levelUrl.value },
         { name: lesson.value!.pattern, item: route.path },
       ],
     }),
