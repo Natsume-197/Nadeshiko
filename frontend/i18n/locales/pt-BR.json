@@ -1444,7 +1444,21 @@
     "applyHint": "para adicionar",
     "grammarBack": "Voltar aos filtros",
     "grammarTypeHint": "Continue digitando: padrão, significado ou N5",
-    "removeFilter": "Remover filtro {filter}"
+    "removeFilter": "Remover filtro {filter}",
+    "excludedGrammar": "Excluído:",
+    "grammarExcludeHint": "Escolha pontos para excluir",
+    "editFilter": "Editar filtro {filter}",
+    "announceAdded": "Filtro {filter} adicionado",
+    "announceRemoved": "Filtro {filter} removido",
+    "announceEditing": "Editando filtro {filter}",
+    "placeholderTry": "Busque uma palavra, ou tente {example}",
+    "syntaxToggle": "Sintaxe de busca",
+    "syntaxKeys": "Enter, Tab ou espaço transformam um filtro em chip. Clique em um chip para editá-lo; Backspace edita o último.",
+    "exampleExact": "Esta forma exata, sem conjugações",
+    "exampleContains": "Dentro de palavras mais longas",
+    "exampleExclude": "Ocultar frases com uma palavra",
+    "exampleGrammar": "Pontos gramaticais de um nível JLPT",
+    "exampleNotGrammar": "Excluir um ponto gramatical"
   },
   "reports": {
     "modalTitle": "Relatar um problema",

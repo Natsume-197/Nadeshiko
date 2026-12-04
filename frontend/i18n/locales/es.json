@@ -1444,7 +1444,21 @@
     "applyHint": "para agregar",
     "grammarBack": "Volver a los filtros",
     "grammarTypeHint": "Sigue escribiendo: patrón, significado o N5",
-    "removeFilter": "Quitar filtro {filter}"
+    "removeFilter": "Quitar filtro {filter}",
+    "excludedGrammar": "Excluido:",
+    "grammarExcludeHint": "Elige puntos a excluir",
+    "editFilter": "Editar filtro {filter}",
+    "announceAdded": "Filtro {filter} agregado",
+    "announceRemoved": "Filtro {filter} quitado",
+    "announceEditing": "Editando filtro {filter}",
+    "placeholderTry": "Busca una palabra, o prueba {example}",
+    "syntaxToggle": "Sintaxis de búsqueda",
+    "syntaxKeys": "Enter, Tab o un espacio convierten un filtro en chip. Haz clic en un chip para editarlo; Backspace edita el último.",
+    "exampleExact": "Esta forma exacta, sin conjugaciones",
+    "exampleContains": "Dentro de palabras más largas",
+    "exampleExclude": "Ocultar frases con una palabra",
+    "exampleGrammar": "Puntos gramaticales de un nivel JLPT",
+    "exampleNotGrammar": "Excluir un punto gramatical"
   },
   "reports": {
     "modalTitle": "Informar de un problema",

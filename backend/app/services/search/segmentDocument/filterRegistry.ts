@@ -134,6 +134,10 @@ export function buildCommonFilters(filters: ResolvedSearchFilters<SearchFiltersO
       filter.push({ term: { grammarPoints: slug } });
     }
   }
+  // Ruled-out points: matching any one of them leaves the segment out.
+  if (filters.grammarExclude && filters.grammarExclude.length > 0) {
+    must_not.push({ terms: { grammarPoints: filters.grammarExclude } });
+  }
 
   return { filter, must_not };
 }

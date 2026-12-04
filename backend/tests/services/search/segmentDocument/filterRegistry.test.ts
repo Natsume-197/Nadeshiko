@@ -157,6 +157,12 @@ describe('buildCommonFilters', () => {
         { term: { grammarPoints: 'kara-because' } },
       ]);
     });
+
+    it('leaves out a segment matching any ruled-out point', () => {
+      expect(buildCommonFilters(base({ grammarExclude: ['node', 'kara-because'] })).must_not).toEqual([
+        { terms: { grammarPoints: ['node', 'kara-because'] } },
+      ]);
+    });
   });
 
   it.each([

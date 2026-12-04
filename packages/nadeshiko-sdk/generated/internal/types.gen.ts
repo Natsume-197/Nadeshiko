@@ -613,6 +613,12 @@ export type SearchFilters = {
      *
      */
     grammar?: Array<string>;
+    /**
+     * Grammar point slugs to rule out: a segment matching any listed point is left out.
+     * Resolved and validated like `grammar`; a point cannot be both required and ruled out.
+     *
+     */
+    grammarExclude?: Array<string>;
 };
 
 /**

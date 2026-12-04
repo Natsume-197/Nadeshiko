@@ -45,7 +45,12 @@ vi.stubGlobal('useRouter', () => ({
   currentRoute: shallowRef(route),
 }));
 vi.stubGlobal('navigateTo', navigateTo);
-vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()));
+// Keyed, as Nuxt's is: the bar and the search share state through it (`useSearchFilterUsage`).
+const states = new Map<string, ReturnType<typeof ref>>();
+vi.stubGlobal('useState', (key: string, init: () => unknown) => {
+  if (!states.has(key)) states.set(key, ref(init()));
+  return states.get(key);
+});
 vi.stubGlobal('useLocalePath', () => (p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p)));
 const useEventListener = vi.fn();
 vi.stubGlobal('useEventListener', useEventListener);
@@ -77,6 +82,9 @@ import { useEnterSubmit } from '~/composables/useEnterSubmit';
 // The real one: Enter here has to survive an IME confirming a conversion, which
 // is the whole reason that composable exists (#399).
 vi.stubGlobal('useEnterSubmit', useEnterSubmit);
+import { useSearchFilterUsage } from '~/composables/useSearchFilterUsage';
+// The real one, over the stubbed `useState`: the tests read back what a search reported.
+vi.stubGlobal('useSearchFilterUsage', useSearchFilterUsage);
 
 import InputSegment from './InputSegment.vue';
 
@@ -91,9 +99,23 @@ function render(items: ReturnType<typeof recent>[] = []) {
       mocks: { $t: (k: string) => k },
       stubs: {
         SearchCommandMenu: {
-          props: ['mode', 'filterOptions', 'recents', 'showRecentsSection', 'grammarPoints', 'activeOptionId'],
-          emits: ['select-filter', 'select-recent', 'toggle-grammar', 'exit-grammar'],
-          template: `<div data-testid="command-menu" :data-mode="mode" :data-active-id="activeOptionId ?? ''">
+          props: [
+            'mode',
+            'filterOptions',
+            'recents',
+            'recentRows',
+            'showRecentsSection',
+            'grammarPoints',
+            'grammarNegated',
+            'valueHint',
+            'activeOptionId',
+          ],
+          emits: ['select-filter', 'select-recent', 'toggle-grammar', 'exit-grammar', 'insert-example', 'apply-value'],
+          template: `<div data-testid="command-menu" :data-mode="mode" :data-active-id="activeOptionId ?? ''"
+            :data-negated="grammarNegated">
+            <button data-testid="stub-example" @click="$emit('insert-example', '-grammar:から')" />
+            <button v-if="valueHint" data-testid="stub-apply" @click="$emit('apply-value')" />
+            <output data-testid="stub-recent-rows">{{ JSON.stringify(recentRows ?? []) }}</output>
             <ul data-testid="filters">
               <li v-for="f in filterOptions" :key="f.kind" :data-filter="f.kind" :data-enabled="f.enabled"
                 :data-active="activeOptionId === 'search-filter-' + f.kind"
@@ -112,9 +134,10 @@ function render(items: ReturnType<typeof recent>[] = []) {
         },
         SearchModalBatch: true,
         SearchFilterChip: {
-          props: ['kind', 'label', 'removeLabel'],
-          emits: ['remove'],
-          template: `<span :data-operator="kind">{{ kind }}: {{ label }}<button data-testid="search-chip-remove"
+          props: ['kind', 'negated', 'label', 'removeLabel', 'editLabel'],
+          emits: ['remove', 'edit'],
+          template: `<span :data-operator="kind"><button data-testid="search-chip-edit" :aria-label="editLabel"
+            @click.stop="$emit('edit')">{{ negated ? '-' : '' }}{{ kind }}: {{ label }}</button><button data-testid="search-chip-remove"
             :aria-label="removeLabel" @click.stop="$emit('remove')" /></span>`,
         },
         UiBaseIcon: true,
@@ -145,6 +168,7 @@ async function arrow(w: ReturnType<typeof render>, key: 'ArrowDown' | 'ArrowUp')
 
 beforeEach(() => {
   vi.clearAllMocks();
+  states.clear();
   route.path = '/search/word';
   route.params = { query: 'word' };
   route.query = {};
@@ -540,5 +564,169 @@ describe('keyboard navigation across filters and recents', () => {
     await input(wrapper).trigger('keydown', { key: 'ArrowDown', keyCode: 229 });
 
     expect(activeRow(wrapper)).toBeNull();
+  });
+});
+
+describe('ruling a grammar point out', () => {
+  beforeEach(() => {
+    route.params = { query: '' };
+  });
+
+  test('-grammar: lists the points to rule out and makes a struck chip, searched as ?grammarExclude=', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('-grammar:');
+    await flush();
+
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-negated')).toBe('true');
+    await wrapper.get('[data-grammar="kara-because"]').trigger('click');
+    await flush();
+
+    expect(lastTarget()).toEqual({ path: '/search', query: { grammarExclude: 'kara-because' } });
+    expect(wrapper.get('[data-testid="search-chip-not-grammar"]').attributes('data-value')).toBe('kara-because');
+  });
+
+  test('a ruled-out point in the URL reads back as its chip', () => {
+    route.query = { grammarExclude: 'te-mo-ii' };
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="search-chip-not-grammar"]').text()).toContain('〜てもいい');
+  });
+});
+
+describe('editing a chip', () => {
+  test('clicking a chip puts it back into the box as text, after what is typed, without searching', async () => {
+    route.params = { query: encodeURIComponent('食べる -車') };
+    const wrapper = render();
+
+    await wrapper.get('[data-testid="search-chip-exclude"] [data-testid="search-chip-edit"]').trigger('click');
+    await flush();
+
+    expect(wrapper.find('[data-testid="search-chip-exclude"]').exists()).toBe(false);
+    expect(value(wrapper)).toBe('食べる exclude:車');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('value');
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('telling a screen reader', () => {
+  const announced = (w: ReturnType<typeof render>) => w.get('[data-testid="search-chip-announcement"]').text();
+
+  test('says when a chip is added, edited and removed', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    expect(wrapper.get('[data-testid="search-chip-announcement"]').attributes('aria-live')).toBe('polite');
+
+    await input(wrapper).setValue('contains:糊');
+    await input(wrapper).trigger('keydown', { key: ' ' });
+    await flush();
+    expect(announced(wrapper)).toBe('searchFilters.announceAdded');
+
+    await wrapper.get('[data-testid="search-chip-contains"] [data-testid="search-chip-edit"]').trigger('click');
+    await flush();
+    expect(announced(wrapper)).toBe('searchFilters.announceEditing');
+  });
+
+  test('says when one is removed', async () => {
+    route.params = { query: encodeURIComponent('食べる -車') };
+    const wrapper = render();
+
+    await wrapper.get('[data-testid="search-chip-exclude"] [data-testid="search-chip-remove"]').trigger('click');
+    await flush();
+
+    expect(announced(wrapper)).toBe('searchFilters.announceRemoved');
+  });
+});
+
+describe('recent searches keep their chips', () => {
+  test('each row shows its filters as chips', async () => {
+    const wrapper = render([recent('食べる grammar:te-mo-ii -grammar:kara-because')]);
+    await input(wrapper).trigger('focus');
+
+    expect(JSON.parse(wrapper.get('[data-testid="stub-recent-rows"]').text())).toEqual([
+      {
+        plain: '食べる',
+        chips: [
+          { kind: 'grammar', negated: false, label: '〜てもいい' },
+          { kind: 'grammar', negated: true, label: 'から' },
+        ],
+      },
+    ]);
+  });
+
+  test('running one brings its chips back and searches with them', async () => {
+    const wrapper = render([recent('食べる exact:"て いる" grammar:te-mo-ii')]);
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-recent="0"]').trigger('click');
+    await flush();
+
+    expect(lastTarget()).toEqual({
+      path: `/search/${encodeURIComponent('食べる "て いる"')}`,
+      query: { grammar: 'te-mo-ii' },
+    });
+    expect(wrapper.get('[data-testid="search-chip-exact"]').attributes('data-value')).toBe('て いる');
+  });
+});
+
+describe('on a phone', () => {
+  test('tapping the chip-to-be adds it, as Tab would', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('exclude:車');
+
+    await wrapper.get('[data-testid="stub-apply"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('');
+    expect(wrapper.get('[data-testid="search-chip-exclude"]').attributes('data-value')).toBe('車');
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('learning the syntax', () => {
+  test('the syntax guide’s examples are written into the box to try', async () => {
+    route.params = { query: '食べる' };
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-testid="stub-example"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('食べる -grammar:から');
+  });
+
+  test('an empty bar suggests a key in its placeholder', () => {
+    route.params = { query: '' };
+    expect(input(render()).attributes('placeholder')).toBe('searchFilters.placeholderTry');
+  });
+});
+
+describe('reporting how filters were made', () => {
+  const reported = () => (states.get('search-filter-usage')?.value ?? null) as Record<string, unknown> | null;
+
+  test('a key picked from the menu and one typed are told apart', async () => {
+    route.params = { query: '食べる' };
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await wrapper.get('[data-filter="exact"]').trigger('click');
+    await flush();
+    await input(wrapper).setValue(`${value(wrapper)} grammar:te-mo-ii`);
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(reported()).toEqual({ keys: ['exact', 'grammar'], sources: { exact: 'menu', grammar: 'typed' } });
+  });
+
+  test('re-running a recent search reports nothing: no filter was made', async () => {
+    const wrapper = render([recent('食べる grammar:te-mo-ii')]);
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-recent="0"]').trigger('click');
+    await flush();
+
+    expect(reported()).toBeNull();
   });
 });

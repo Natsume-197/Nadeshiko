@@ -11,8 +11,12 @@ import {
   insertOperator,
   isExactWrapped,
   operatorForName,
+  parseOperatorName,
   parseSearchState,
   readTrailingOperator,
+  searchStateToText,
+  searchTextToState,
+  tokenAsText,
   resolveGrammarValue,
   suggestOperators,
   unwrapExact,
@@ -79,13 +83,23 @@ describe('operator names', () => {
 
 describe('readTrailingOperator', () => {
   it('reads the key:value being typed at the end of the box', () => {
-    expect(readTrailingOperator('grammar:n5')).toEqual({ kind: 'grammar', value: 'n5', before: '' });
-    expect(readTrailingOperator('食べる exclude:')).toEqual({ kind: 'exclude', value: '', before: '食べる' });
-    expect(readTrailingOperator('exact:"食べ る')).toEqual({ kind: 'exact', value: '"食べ る', before: '' });
+    expect(readTrailingOperator('grammar:n5')).toEqual({ kind: 'grammar', negated: false, value: 'n5', before: '' });
+    expect(readTrailingOperator('食べる exclude:')).toEqual({
+      kind: 'exclude',
+      negated: false,
+      value: '',
+      before: '食べる',
+    });
+    expect(readTrailingOperator('exact:"食べ る')).toEqual({
+      kind: 'exact',
+      negated: false,
+      value: '"食べ る',
+      before: '',
+    });
   });
 
   it('takes the full-width colon a Japanese IME types', () => {
-    expect(readTrailingOperator('文法：ても')).toEqual({ kind: 'grammar', value: 'ても', before: '' });
+    expect(readTrailingOperator('文法：ても')).toEqual({ kind: 'grammar', negated: false, value: 'ても', before: '' });
   });
 
   it('ignores words that are not one of the keys, and keys that are not at the end', () => {
@@ -198,11 +212,12 @@ describe('buildSearchTerm', () => {
         { kind: 'exclude', value: '車' },
         { kind: 'grammar', value: 'te-iru' },
       ]),
-    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'] });
+    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'], grammarExclude: [] });
     expect(buildSearchTerm('', [{ kind: 'contains', value: '糊' }])).toEqual({
       term: '糊',
       contains: true,
       grammar: [],
+      grammarExclude: [],
     });
   });
 
@@ -311,5 +326,70 @@ describe('resolveGrammarValue', () => {
     expect(resolveGrammarValue(SAMPLE_POINTS, 'n5')).toBeNull();
     expect(resolveGrammarValue(SAMPLE_POINTS, 'zzz')).toBeNull();
     expect(resolveGrammarValue(SAMPLE_POINTS, '')).toBeNull();
+  });
+});
+
+describe('ruled-out grammar (-grammar:)', () => {
+  it('reads a leading minus as ruling out, for grammar only', () => {
+    expect(parseOperatorName('-grammar')).toEqual({ kind: 'grammar', negated: true });
+    expect(parseOperatorName('-文法')).toEqual({ kind: 'grammar', negated: true });
+    expect(parseOperatorName('-exact')).toBeNull();
+    expect(parseOperatorName('grammar')).toEqual({ kind: 'grammar', negated: false });
+    expect(readTrailingOperator('食べる -grammar:から')).toEqual({
+      kind: 'grammar',
+      negated: true,
+      value: 'から',
+      before: '食べる',
+    });
+  });
+
+  it('lifts, reads back and writes out ruled-out points apart from required ones', () => {
+    expect(extractOperatorTokens('-grammar:node grammar:kara').tokens).toEqual([
+      { kind: 'grammar', value: 'node', negated: true },
+      { kind: 'grammar', value: 'kara' },
+    ]);
+    const state = parseSearchState('食べる', null, ['kara'], ['node']);
+    expect(state.tokens).toEqual([
+      { kind: 'grammar', value: 'kara' },
+      { kind: 'grammar', value: 'node', negated: true },
+    ]);
+    expect(buildSearchTerm(state.plain, state.tokens)).toMatchObject({ grammar: ['kara'], grammarExclude: ['node'] });
+  });
+
+  it('keeps a point required or ruled out, never both: the newer chip wins', () => {
+    const required = addSearchToken('', [], { kind: 'grammar', value: 'kara' });
+    expect(addSearchToken('', required.tokens, { kind: 'grammar', value: 'kara', negated: true }).tokens).toEqual([
+      { kind: 'grammar', value: 'kara', negated: true },
+    ]);
+  });
+});
+
+describe('a search as the bar types it', () => {
+  it('writes chips out as their typed syntax, quoting values with spaces', () => {
+    expect(tokenAsText({ kind: 'exact', value: 'て いる' })).toBe('exact:"て いる"');
+    expect(tokenAsText({ kind: 'grammar', value: 'node', negated: true })).toBe('-grammar:node');
+    expect(
+      searchStateToText('食べる', [
+        { kind: 'exclude', value: '車' },
+        { kind: 'grammar', value: 'te-iru' },
+      ]),
+    ).toBe('食べる exclude:車 grammar:te-iru');
+    expect(searchStateToText('', [{ kind: 'grammar', value: 'te-iru' }])).toBe('grammar:te-iru');
+  });
+
+  it('reads it back into the same chips, and older searches spelled with quotes and minuses too', () => {
+    const tokens = [
+      { kind: 'contains' as const, value: '糊' },
+      { kind: 'exact' as const, value: 'て いる' },
+      { kind: 'grammar' as const, value: 'node', negated: true },
+    ];
+    expect(searchTextToState(searchStateToText('猫', tokens))).toEqual({ plain: '猫', tokens });
+    expect(searchTextToState('食べる "飲む" -車')).toEqual({
+      plain: '食べる',
+      tokens: [
+        { kind: 'exact', value: '飲む' },
+        { kind: 'exclude', value: '車' },
+      ],
+    });
   });
 });

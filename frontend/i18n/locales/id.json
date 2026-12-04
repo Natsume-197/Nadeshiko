@@ -1444,7 +1444,21 @@
     "applyHint": "untuk menambah",
     "grammarBack": "Kembali ke filter",
     "grammarTypeHint": "Terus ketik: pola, arti, atau N5",
-    "removeFilter": "Hapus filter {filter}"
+    "removeFilter": "Hapus filter {filter}",
+    "excludedGrammar": "Dikecualikan:",
+    "grammarExcludeHint": "Pilih poin yang dikecualikan",
+    "editFilter": "Edit filter {filter}",
+    "announceAdded": "Filter {filter} ditambahkan",
+    "announceRemoved": "Filter {filter} dihapus",
+    "announceEditing": "Mengedit filter {filter}",
+    "placeholderTry": "Cari kata, atau coba {example}",
+    "syntaxToggle": "Sintaks pencarian",
+    "syntaxKeys": "Enter, Tab, atau spasi mengubah filter menjadi chip. Klik chip untuk mengeditnya; Backspace mengedit yang terakhir.",
+    "exampleExact": "Bentuk persis ini, tanpa konjugasi",
+    "exampleContains": "Di dalam kata yang lebih panjang",
+    "exampleExclude": "Sembunyikan kalimat dengan kata ini",
+    "exampleGrammar": "Poin tata bahasa satu level JLPT",
+    "exampleNotGrammar": "Kecualikan poin tata bahasa"
   },
   "reports": {
     "modalTitle": "Laporkan masalah",

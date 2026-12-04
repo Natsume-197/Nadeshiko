@@ -385,6 +385,7 @@ export class SegmentQuery {
       segmentLengthChars: f.segmentLengthChars ?? null,
       segmentDurationMs: f.segmentDurationMs ?? null,
       grammar: SegmentQuery.normalizeStringArray(f.grammar),
+      grammarExclude: SegmentQuery.normalizeStringArray(f.grammarExclude),
     });
   }
 

@@ -180,6 +180,73 @@ export async function tagGrammar(
   return report;
 }
 
+/** The imported rules, read once a minute at most: indexing tags every batch with them, and they change only on import. */
+const RULES_TTL_MS = 60_000;
+let rulesCache: { at: number; rules: GrammarPoint[] } | null = null;
+
+async function importedRules(ds: DataSource): Promise<GrammarPoint[]> {
+  if (rulesCache && Date.now() - rulesCache.at < RULES_TTL_MS) return rulesCache.rules;
+  const rows: Array<{ slug: string; rule: GrammarPoint['patterns'] }> = await ds.query(
+    'select slug, rule from grammar.point order by slug',
+  );
+  const rules = rows.map((row) => ({ slug: row.slug, patterns: row.rule }) as GrammarPoint);
+  rulesCache = { at: Date.now(), rules };
+  return rules;
+}
+
+/** Forget the cached rules, for tests that import between taggings. */
+export function resetImportedRulesCache(): void {
+  rulesCache = null;
+}
+
+/**
+ * Tag the given sentences with every imported point, replacing what they had: what indexing does to a sentence it
+ * writes, so an upload or an edit is in the grammar filters and lessons' candidates as soon as it is searchable.
+ * Without it a new title matched nothing until someone ran `grammar:tag --all`, which by default only re-tags the
+ * points whose rule changed. A sentence that is no longer served, or has no tokens yet, is left with no matches.
+ *
+ * Point totals (`grammar.point.sentences`) are not recounted here, per batch of 100; the next `grammar:tag` does.
+ */
+export async function tagSegments(
+  ds: DataSource,
+  segments: ReadonlyArray<{ id: number; status: string; tokens?: SlimToken[] | null; contentJa: string }>,
+): Promise<number> {
+  if (segments.length === 0) return 0;
+  const rules = await importedRules(ds);
+  if (rules.length === 0) return 0;
+
+  await ds.query('delete from grammar.segment_match where segment_id = any($1)', [segments.map((s) => s.id)]);
+
+  const point: string[] = [];
+  const segment: number[] = [];
+  const begin: number[] = [];
+  const end: number[] = [];
+  const length: number[] = [];
+  for (const row of segments) {
+    if (row.status !== 'ACTIVE' || !row.tokens?.length) continue;
+    // `char_length`, as `tagGrammar` stores it: code points, not UTF-16 units.
+    const len = Math.min([...row.contentJa].length, 32767);
+    for (const rule of rules) {
+      for (const m of matchRule(row.tokens, rule)) {
+        point.push(rule.slug);
+        segment.push(row.id);
+        begin.push(m.b);
+        end.push(m.e);
+        length.push(len);
+      }
+    }
+  }
+  if (point.length > 0) {
+    await ds.query(
+      `insert into grammar.segment_match (point, segment_id, b, e, len)
+       select * from unnest($1::text[], $2::int[], $3::smallint[], $4::smallint[], $5::smallint[])
+       on conflict do nothing`,
+      [point, segment, begin, end, length],
+    );
+  }
+  return point.length;
+}
+
 export interface GrammarIndexPoint {
   slug: string;
   pattern: string;

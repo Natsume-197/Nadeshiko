@@ -38,6 +38,8 @@ export type SearchScope = {
   matchMode?: 'CONTAINS' | null;
   /** Grammar point slugs required on every result (AND semantics, `?grammar=slug1,slug2`). */
   grammar?: string[];
+  /** Grammar point slugs no result may match (`?grammarExclude=slug1,slug2`, typed as `-grammar:`). */
+  grammarExclude?: string[];
   /** Category tab slug as it appears in the URL (`all`, `anime`, `liveaction`, `youtube`). */
   category: string;
   mediaPublicId: string | null;
@@ -210,6 +212,9 @@ const buildFilters = (
 
   if (scope.grammar && scope.grammar.length > 0) {
     filters.grammar = scope.grammar;
+  }
+  if (scope.grammarExclude && scope.grammarExclude.length > 0) {
+    filters.grammarExclude = scope.grammarExclude;
   }
 
   return filters;

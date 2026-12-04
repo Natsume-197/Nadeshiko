@@ -26,19 +26,34 @@ export function clampSegmentStatus<TFilters extends t_SearchFilters>(
 export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters>(
   filters?: TFilters,
 ): Promise<TFilters | undefined> {
-  if (!filters?.grammar || filters.grammar.length === 0) return filters;
+  const hasRequired = Boolean(filters?.grammar?.length);
+  const hasExcluded = Boolean(filters?.grammarExclude?.length);
+  if (!filters || (!hasRequired && !hasExcluded)) return filters;
 
-  const { resolved, unknown, nonSearchable } = await resolveSearchableGrammarSlugs(AppDataSource, filters.grammar);
-  if (unknown.length > 0) {
-    throw new InvalidRequestError(`Unknown grammar point in filters.grammar: ${unknown.join(', ')}`);
-  }
-  if (nonSearchable.length > 0) {
-    throw new InvalidRequestError(`Grammar point is not searchable in filters.grammar: ${nonSearchable.join(', ')}`);
+  const resolve = async (field: 'grammar' | 'grammarExclude'): Promise<string[] | undefined> => {
+    const slugs = filters[field];
+    if (!slugs || slugs.length === 0) return slugs;
+    const { resolved, unknown, nonSearchable } = await resolveSearchableGrammarSlugs(AppDataSource, slugs);
+    if (unknown.length > 0) {
+      throw new InvalidRequestError(`Unknown grammar point in filters.${field}: ${unknown.join(', ')}`);
+    }
+    if (nonSearchable.length > 0) {
+      throw new InvalidRequestError(`Grammar point is not searchable in filters.${field}: ${nonSearchable.join(', ')}`);
+    }
+    return resolved;
+  };
+
+  const [grammar, grammarExclude] = await Promise.all([resolve('grammar'), resolve('grammarExclude')]);
+  // Requiring and ruling out the same point can only ever answer nothing: say so rather than search for it.
+  const both = (grammar ?? []).filter((slug) => grammarExclude?.includes(slug));
+  if (both.length > 0) {
+    throw new InvalidRequestError(`Grammar point is both required and excluded: ${both.join(', ')}`);
   }
 
   return {
     ...filters,
-    grammar: resolved,
+    ...(grammar ? { grammar } : {}),
+    ...(grammarExclude ? { grammarExclude } : {}),
   };
 }
 

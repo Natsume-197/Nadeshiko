@@ -1444,7 +1444,21 @@
     "applyHint": "で追加",
     "grammarBack": "フィルターに戻る",
     "grammarTypeHint": "続けて入力：パターン・意味・N5",
-    "removeFilter": "フィルター {filter} を解除"
+    "removeFilter": "フィルター {filter} を解除",
+    "excludedGrammar": "除外：",
+    "grammarExcludeHint": "除外する文法を選択",
+    "editFilter": "フィルター {filter} を編集",
+    "announceAdded": "フィルター {filter} を追加しました",
+    "announceRemoved": "フィルター {filter} を解除しました",
+    "announceEditing": "フィルター {filter} を編集中",
+    "placeholderTry": "単語を検索、または {example} を試す",
+    "syntaxToggle": "検索の書き方",
+    "syntaxKeys": "Enter・Tab・スペースでフィルターがチップになります。チップをクリックで編集、Backspace で最後のチップを編集。",
+    "exampleExact": "活用せずこの形だけ",
+    "exampleContains": "長い語の中も検索",
+    "exampleExclude": "この語を含む文を除外",
+    "exampleGrammar": "JLPT レベルの文法",
+    "exampleNotGrammar": "この文法を含む文を除外"
   },
   "reports": {
     "modalTitle": "問題を報告する",

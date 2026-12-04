@@ -1444,7 +1444,21 @@
     "applyHint": "to add",
     "grammarBack": "Back to filters",
     "grammarTypeHint": "Keep typing: pattern, meaning or N5",
-    "removeFilter": "Remove filter {filter}"
+    "removeFilter": "Remove filter {filter}",
+    "excludedGrammar": "Excluded:",
+    "grammarExcludeHint": "Pick points to rule out",
+    "editFilter": "Edit filter {filter}",
+    "announceAdded": "Filter {filter} added",
+    "announceRemoved": "Filter {filter} removed",
+    "announceEditing": "Editing filter {filter}",
+    "placeholderTry": "Search a word, or try {example}",
+    "syntaxToggle": "Search syntax",
+    "syntaxKeys": "Enter, Tab or a space turns a filter into a chip. Click a chip to edit it; Backspace edits the last one.",
+    "exampleExact": "This exact form, not its conjugations",
+    "exampleContains": "Inside longer words",
+    "exampleExclude": "Hide sentences with a word",
+    "exampleGrammar": "Grammar points of a JLPT level",
+    "exampleNotGrammar": "Rule a grammar point out"
   },
   "reports": {
     "modalTitle": "Report an issue",

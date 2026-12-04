@@ -9109,6 +9109,17 @@ components:
             minLength: 1
             maxLength: 64
             pattern: ^[a-z0-9-]+$
+        grammarExclude:
+          type: array
+          description: |
+            Grammar point slugs to rule out: a segment matching any listed point is left out.
+            Resolved and validated like `grammar`; a point cannot be both required and ruled out.
+          maxItems: 5
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9-]+$
     IncludeExpansion:
       type: string
       description: |

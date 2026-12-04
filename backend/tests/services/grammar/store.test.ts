@@ -3,7 +3,15 @@ import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { loadFixtures } from '../../fixtures/loader';
 import { ContentRating, Segment, SegmentStatus, SegmentStorage, type SlimToken } from '@app/models/Segment';
 import type { GrammarLessonText, GrammarPoint, GrammarUnit } from '@app/services/grammar/loadPoints';
-import { grammarIndex, grammarLesson, importGrammar, ruleHash, tagGrammar } from '@app/services/grammar/store';
+import {
+  grammarIndex,
+  grammarLesson,
+  importGrammar,
+  resetImportedRulesCache,
+  ruleHash,
+  tagGrammar,
+  tagSegments,
+} from '@app/services/grammar/store';
 
 setupTestSuite();
 
@@ -160,6 +168,58 @@ describe('tagGrammar', () => {
     // The next read chooses them again and keeps them.
     expect((await grammarLesson(TestDataSource, 'desu'))?.picks.scenes).toEqual([]);
     expect((await picks()).desu).toBe(true);
+  });
+
+  it('tags the sentences indexing writes, replacing what they had, and none that are not served', async () => {
+    resetImportedRulesCache();
+    const { media } = await loadFixtures(['mediaWithEpisode']);
+    const mediaId = Object.values(media)[0]!.id;
+    const save = (n: number, words: string[], status = SegmentStatus.ACTIVE) => {
+      let at = 0;
+      const tokens = words.map((s) => {
+        const token = { s, d: s, r: '', b: at, e: at + s.length, p: '', pt: 'noun', kind: 'word' } as SlimToken;
+        at += s.length;
+        return token;
+      });
+      return Segment.save({
+        uuid: `tag-${n}`,
+        publicId: `tagx${String(n).padStart(8, '0')}`,
+        mediaId,
+        episode: 1,
+        position: n,
+        status,
+        startTimeMs: 0,
+        endTimeMs: 1000,
+        contentJa: words.join(''),
+        contentEn: 'English',
+        contentEs: 'Español',
+        contentEnMt: false,
+        contentEsMt: false,
+        contentRating: ContentRating.SAFE,
+        ratingAnalysis: { scores: {}, tags: {} },
+        storage: SegmentStorage.R2,
+        storageBasePath: 'media/1',
+        hashedId: 'test',
+        tokens,
+      });
+    };
+    const fresh = await save(1, ['desu', 'wa']);
+    const hidden = await save(2, ['desu'], SegmentStatus.HIDDEN);
+    const matchesOf = (id: number) =>
+      TestDataSource.query('select point, b, e, len from grammar.segment_match where segment_id = $1 order by b', [id]);
+
+    expect(await tagSegments(TestDataSource, [fresh, hidden])).toBe(2);
+    expect(await matchesOf(fresh.id)).toEqual([
+      { point: 'desu', b: 0, e: 4, len: 6 },
+      { point: 'wa', b: 4, e: 6, len: 6 },
+    ]);
+    expect(await matchesOf(hidden.id)).toEqual([]);
+
+    // An edit re-tags from scratch: the match the sentence lost is gone.
+    fresh.tokens = [{ s: 'wa', d: 'wa', r: '', b: 0, e: 2, p: '', pt: 'noun', kind: 'word' } as SlimToken];
+    fresh.contentJa = 'wa';
+    await tagSegments(TestDataSource, [fresh]);
+    expect(await matchesOf(fresh.id)).toEqual([{ point: 'wa', b: 0, e: 2, len: 2 }]);
   });
 
   it('skips points that were never imported', async () => {

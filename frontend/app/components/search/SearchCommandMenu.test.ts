@@ -254,3 +254,69 @@ describe('typing a value', () => {
     expect(hint.text()).toContain('Enter');
   });
 });
+
+describe('on a phone', () => {
+  test('the chip-to-be is a button that adds it', async () => {
+    const wrapper = render({ mode: 'value', valueHint: { kind: 'exact', value: '食べる' } });
+
+    await wrapper.get('[data-testid="search-value-apply"]').trigger('click');
+
+    expect(wrapper.emitted('apply-value')).toHaveLength(1);
+  });
+});
+
+describe('the syntax guide', () => {
+  test('opens from the foot of the menu and writes an example into the box', async () => {
+    const wrapper = render();
+    const toggle = wrapper.get('[data-testid="search-syntax-toggle"]');
+    expect(toggle.attributes('aria-expanded')).toBe('false');
+    expect(wrapper.find('[data-testid="search-syntax-guide"]').exists()).toBe(false);
+
+    await toggle.trigger('click');
+    const examples = wrapper.findAll('[data-testid="search-syntax-example"]');
+    expect(examples.map((example) => example.get('code').text())).toEqual([
+      'exact:食べる',
+      'contains:糊',
+      'exclude:車',
+      'grammar:n5',
+      '-grammar:から',
+    ]);
+    expect(wrapper.text()).toContain('searchFilters.syntaxKeys');
+
+    await examples[4]?.trigger('click');
+    expect(wrapper.emitted('insert-example')).toEqual([['-grammar:から']]);
+  });
+});
+
+describe('recent rows', () => {
+  test('show their filters as chips beside their words', () => {
+    const wrapper = render({
+      recents: [{ query: 'x', searchedAt: '2026-12-04T00:00:00Z', ids: [] }],
+      recentRows: [
+        {
+          plain: '食べる',
+          chips: [
+            { kind: 'exact', negated: false, label: 'て いる' },
+            { kind: 'grammar', negated: true, label: 'から' },
+          ],
+        },
+      ],
+    });
+
+    const row = wrapper.get('[data-testid="search-recents-item"]');
+    expect(row.text()).toContain('食べる');
+    expect(row.findAll('[data-testid="search-recents-chip"]').map((chip) => chip.text().replace(/\s+/g, ''))).toEqual([
+      'exact:ている',
+      '-grammar:から',
+    ]);
+  });
+});
+
+describe('ruling grammar out', () => {
+  test('the grammar list says it is picking points to rule out', () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: [point('kara')], grammarNegated: true });
+
+    expect(wrapper.get('[data-testid="search-grammar-back"] [data-operator]').text()).toBe('-grammar:');
+    expect(wrapper.text()).toContain('searchFilters.grammarExcludeHint');
+  });
+});

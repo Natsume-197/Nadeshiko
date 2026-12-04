@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { mdiArrowLeft, mdiCheck, mdiClose, mdiKeyboardReturn, mdiMagnify } from '@mdi/js';
+import {
+  mdiArrowLeft,
+  mdiCheck,
+  mdiChevronDown,
+  mdiClose,
+  mdiHelpCircleOutline,
+  mdiKeyboardReturn,
+  mdiMagnify,
+} from '@mdi/js';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
 import {
   filterOptionId,
   grammarOptionId,
   OPERATOR_HUES,
+  operatorLabel,
   SEARCH_COMMAND_LISTBOX_ID,
   type SearchFilterOption,
   type SearchOperatorKind,
@@ -24,11 +33,18 @@ const props = defineProps<{
   mode: 'main' | 'value' | 'grammar';
   filterOptions: SearchFilterOption[];
   recents: RecentSearch[];
+  /** Each recent's words and filters, read from its stored text (`searchTextToState`), in the same order. */
+  recentRows?: Array<{
+    plain: string;
+    chips: Array<{ kind: SearchOperatorKind; negated: boolean; label: string }>;
+  }>;
   showRecentsSection: boolean;
   grammarPoints: SearchableGrammarPoint[];
   grammarLoading?: boolean;
   grammarFailed?: boolean;
   selectedGrammarSlugs: readonly string[];
+  /** A `-grammar:` is being typed: the points picked are ruled out, and the selection shown is the ruled-out one. */
+  grammarNegated?: boolean;
   /** The `key:value` being typed in `value` mode, its value as the chip will hold it. */
   valueHint?: { kind: Exclude<SearchOperatorKind, 'grammar'>; value: string } | null;
   /** Active option id across whichever section is visible, or `null` when Enter belongs to typed input. */
@@ -46,6 +62,8 @@ const emit = defineEmits<{
   'clear-recents': [];
   'toggle-grammar': [point: SearchableGrammarPoint];
   'exit-grammar': [];
+  'insert-example': [text: string];
+  'apply-value': [];
   activate: [optionId: string];
   deactivate: [];
 }>();
@@ -89,6 +107,17 @@ function filterSubtitle(option: SearchFilterOption): string {
   }
 }
 
+/** One example per key, written out so the guide shows the syntax and a click tries it. */
+const SYNTAX_EXAMPLES = [
+  { text: 'exact:食べる', description: 'searchFilters.exampleExact' },
+  { text: 'contains:糊', description: 'searchFilters.exampleContains' },
+  { text: 'exclude:車', description: 'searchFilters.exampleExclude' },
+  { text: 'grammar:n5', description: 'searchFilters.exampleGrammar' },
+  { text: '-grammar:から', description: 'searchFilters.exampleNotGrammar' },
+] as const;
+
+const showSyntax = ref(false);
+
 const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
   exact: 'searchFilters.typeValueExact',
   contains: 'searchFilters.typeValueContains',
@@ -113,7 +142,17 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
     >
       <SearchOperatorPill v-if="!valueHint.value" :kind="valueHint.kind" />
       <span v-if="!valueHint.value" class="text-ink-muted">{{ t(VALUE_PROMPTS[valueHint.kind]) }}</span>
-      <template v-else>
+      <!--
+        A button as well as a hint: on a phone there is no Tab, and Android keyboards send most keys as the IME's 229,
+        so tapping the chip-to-be is the way to add it there.
+      -->
+      <button
+        v-else
+        type="button"
+        data-testid="search-value-apply"
+        class="-mx-2 flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-1 text-left transition-colors hover:bg-surface-hover"
+        @click="emit('apply-value')"
+      >
         <!-- The chip Enter will add, as it will look in the bar. -->
         <span
           class="inline-flex min-w-0 items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 leading-6"
@@ -125,14 +164,14 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
         </span>
         <span class="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-ink-muted">
           <kbd
-            class="inline-flex items-center gap-1 rounded border border-hairline bg-control px-1.5 py-0.5 text-[11px] text-ink-muted"
+            class="hidden items-center gap-1 rounded border border-hairline bg-control px-1.5 py-0.5 text-[11px] text-ink-muted md:inline-flex"
           >
             <UiBaseIcon :path="mdiKeyboardReturn" w="w-3" h="h-3" size="12" />
             Enter
           </kbd>
           {{ t('searchFilters.applyHint') }}
         </span>
-      </template>
+      </button>
     </div>
 
     <!-- GRAMMAR: `grammar:` is typed, its value narrows the points -->
@@ -146,9 +185,11 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
           @click="emit('exit-grammar')"
         >
           <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
-          <SearchOperatorPill kind="grammar" />
+          <SearchOperatorPill kind="grammar" :negated="grammarNegated" />
         </button>
-        <span class="truncate text-xs text-ink-faint">{{ t('searchFilters.grammarTypeHint') }}</span>
+        <span class="truncate text-xs text-ink-faint">
+          {{ grammarNegated ? t('searchFilters.grammarExcludeHint') : t('searchFilters.grammarTypeHint') }}
+        </span>
         <span class="shrink-0 text-xs text-ink-faint">{{ selectedGrammarSlugs.length }}/{{ MAX_GRAMMAR_FILTERS }}</span>
       </div>
 
@@ -304,7 +345,26 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
             @mouseleave="emit('deactivate')"
           >
             <UiBaseIcon :path="mdiMagnify" w="w-4" h="h-4" size="16" class="shrink-0 text-ink-faint" />
-            <span class="truncate">{{ item.query }}</span>
+            <span class="flex min-w-0 items-center gap-1.5 overflow-hidden">
+              <span v-if="recentRows?.[index]?.plain ?? item.query" class="truncate">
+                {{ recentRows?.[index]?.plain ?? item.query }}
+              </span>
+              <!-- The filters it ran with, as the chips they come back as. -->
+              <span
+                v-for="(chip, chipIndex) in recentRows?.[index]?.chips ?? []"
+                :key="chipIndex"
+                data-testid="search-recents-chip"
+                class="inline-flex max-w-[10rem] shrink-0 items-center gap-1 rounded bg-lift-strong px-1.5 text-xs leading-5"
+                :style="{ '--op': OPERATOR_HUES[chip.negated ? 'exclude' : chip.kind] }"
+              >
+                <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">
+                  {{ operatorLabel(chip.kind, chip.negated) }}:
+                </span>
+                <span class="truncate text-ink" :class="chip.negated ? 'line-through' : ''" lang="ja">
+                  {{ chip.label }}
+                </span>
+              </span>
+            </span>
             <span
               v-if="item.media"
               data-testid="search-recents-media"
@@ -328,6 +388,45 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
         <p v-if="recentsLoading" class="px-4 pb-2 text-xs text-ink-faint">
           {{ t('searchRecents.loading') }}
         </p>
+      </div>
+
+      <!-- Syntax guide: every key with an example to try, and the keys that build and edit chips. -->
+      <div class="border-t border-hairline">
+        <button
+          type="button"
+          data-testid="search-syntax-toggle"
+          class="flex w-full items-center gap-2 px-4 py-2 text-xs text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+          :aria-expanded="showSyntax"
+          aria-controls="search-syntax-guide"
+          @click="showSyntax = !showSyntax"
+        >
+          <UiBaseIcon :path="mdiHelpCircleOutline" w="w-4" h="h-4" size="16" class="shrink-0" />
+          <span>{{ t('searchFilters.syntaxToggle') }}</span>
+          <UiBaseIcon
+            :path="mdiChevronDown"
+            w="w-4"
+            h="h-4"
+            size="16"
+            class="ml-auto shrink-0 transition-transform motion-reduce:transition-none"
+            :class="showSyntax ? 'rotate-180' : ''"
+          />
+        </button>
+        <div v-if="showSyntax" id="search-syntax-guide" data-testid="search-syntax-guide" class="px-4 pb-3">
+          <ul class="space-y-1">
+            <li v-for="example in SYNTAX_EXAMPLES" :key="example.text">
+              <button
+                type="button"
+                data-testid="search-syntax-example"
+                class="flex w-full items-center gap-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-surface-hover"
+                @click="emit('insert-example', example.text)"
+              >
+                <code class="shrink-0 font-mono text-xs text-ink" lang="ja">{{ example.text }}</code>
+                <span class="truncate text-xs text-ink-muted">{{ t(example.description) }}</span>
+              </button>
+            </li>
+          </ul>
+          <p class="mt-2 px-2 text-[11px] leading-4 text-ink-faint">{{ t('searchFilters.syntaxKeys') }}</p>
+        </div>
       </div>
     </div>
   </div>

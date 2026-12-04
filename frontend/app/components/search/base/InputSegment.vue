@@ -20,9 +20,13 @@ import {
   filterOptionId,
   grammarOptionId,
   insertOperator,
+  operatorLabel,
+  parseOperatorName,
   isExactWrapped,
   parseSearchState,
   readTrailingOperator,
+  searchTextToState,
+  tokenAsText,
   resolveGrammarValue,
   SEARCH_COMMAND_LISTBOX_ID,
   suggestOperators,
@@ -31,6 +35,7 @@ import {
   type SearchToken,
 } from '~/utils/searchPopover';
 import { RECENTS_LISTBOX_ID, recentOptionId } from '~/utils/searchRecents';
+import type { SearchFilterSource } from '~/composables/useSearchFilterUsage';
 
 const props = withDefaults(
   defineProps<{
@@ -60,6 +65,9 @@ const { t } = useI18n();
 const route = router.currentRoute;
 const user = userStore();
 const grammarCatalog = useSearchGrammarCatalog();
+const filterUsage = useSearchFilterUsage();
+/** Keys picked from the menu's rows or tried from the syntax guide since the last search; any other key was typed. */
+const pickedSources = new Map<string, SearchFilterSource>();
 
 /**
  * The search the URL is on, from either shape the route can carry it in: the
@@ -77,6 +85,9 @@ const searchInUrl = computed(() => {
 
 const matchModeInUrl = computed(() => readMatchMode(route.value.query.match as string | null | undefined));
 const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar as string | string[] | null | undefined));
+const grammarExcludeInUrl = computed(() =>
+  parseGrammarParam(route.value.query.grammarExclude as string | string[] | null | undefined),
+);
 const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).localizedPath.startsWith('/search'));
 
 /**
@@ -85,22 +96,33 @@ const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).locali
  * the address bar is always the search in the search bar -- typed, clicked off a token, restored from history or
  * pasted in cold. Refs rather than the computed itself because the reader edits them between navigations.
  */
-const urlSearch = computed(() => parseSearchState(searchInUrl.value, matchModeInUrl.value, grammarInUrl.value));
+const urlSearch = computed(() =>
+  parseSearchState(searchInUrl.value, matchModeInUrl.value, grammarInUrl.value, grammarExcludeInUrl.value),
+);
 const query = ref(urlSearch.value.plain);
 const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
 
 // Keyed on the search alone: a `?sort=` or `?media=` change must not throw away what the reader is typing.
 watch(
-  () => `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}`,
+  () =>
+    `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}\u0000${grammarExcludeInUrl.value.join(',')}`,
   () => {
     query.value = urlSearch.value.plain;
     tokens.value = urlSearch.value.tokens;
-    if (grammarInUrl.value.length > 0) void grammarCatalog.load();
+    if (grammarInUrl.value.length > 0 || grammarExcludeInUrl.value.length > 0) void grammarCatalog.load();
   },
   { immediate: true },
 );
 
-const grammarSlugs = computed(() => tokens.value.filter((token) => token.kind === 'grammar').map((token) => token.value));
+/** Grammar chips' slugs: the required ones, or with `negated` the ruled-out (`-grammar:`) ones. */
+const grammarChipSlugs = (negated: boolean) =>
+  tokens.value
+    .filter((token) => token.kind === 'grammar' && Boolean(token.negated) === negated)
+    .map((token) => token.value);
+const grammarSlugs = computed(() => grammarChipSlugs(false));
+/** The list the grammar menu is picking for: ruled-out points while a `-grammar:` is typed. */
+const pickingExcluded = computed(() => Boolean(trailing.value?.kind === 'grammar' && trailing.value.negated));
+const pickedGrammarSlugs = computed(() => grammarChipSlugs(pickingExcluded.value));
 
 const forceSearchCounter = useState('force-search-counter', () => 0);
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -133,6 +155,16 @@ const filterOptions = computed(() => buildFilterOptions({ query: query.value, to
 
 const showRecentsSection = computed(() => menuMode.value === 'main' && suggested.value === null);
 const recentItems = computed(() => (isMenuOpen.value && showRecentsSection.value ? recents.narrow(query.value) : []));
+/** What each recent row shows: its words, and its filters as the chips they will come back as. */
+const recentRows = computed(() =>
+  recentItems.value.map((item) => {
+    const state = searchTextToState(item.query);
+    return {
+      plain: state.plain,
+      chips: state.tokens.map((token) => ({ kind: token.kind, negated: Boolean(token.negated), label: tokenLabel(token) })),
+    };
+  }),
+);
 const filteredGrammarPoints = computed(() =>
   trailing.value?.kind === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value) : [],
 );
@@ -147,8 +179,8 @@ const ariaControls = computed(() =>
 const hasActiveChips = computed(() => tokens.value.length > 0);
 const hasAnyContent = computed(() => Boolean(query.value) || hasActiveChips.value);
 
-const selectedGrammarSet = computed(() => new Set(grammarSlugs.value));
-const grammarAtLimit = computed(() => grammarSlugs.value.length >= MAX_GRAMMAR_FILTERS);
+const selectedGrammarSet = computed(() => new Set(pickedGrammarSlugs.value));
+const grammarAtLimit = computed(() => pickedGrammarSlugs.value.length >= MAX_GRAMMAR_FILTERS);
 
 /** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */
 const navigableOptionIds = computed<string[]>(() => {
@@ -298,8 +330,8 @@ const tokenLabel = (token: SearchToken): string =>
 
 /**
  * Navigate to the search route carrying the current box text plus active chips (`?match=contains`, `?grammar=...`).
- * When `options.scope` is supplied (re-running a recent search), title scope, match mode, and grammar chips reset to
- * that recent's own scope.
+ * When `options.scope` is supplied (re-running a recent search), the title scope becomes that recent's own; its chips
+ * are already in the bar by then (`runRecent`).
  *
  * `scope` replaces whatever title the current URL is filtered to -- including
  * replacing it with nothing. A recent carries its own scope, so a general 食べる
@@ -308,19 +340,24 @@ const tokenLabel = (token: SearchToken): string =>
  * it narrowed a search the reader had already decided on.
  */
 const navigateSearchSentence = async (
-  options: { scope?: string | null; resetChips?: boolean; queryOverride?: string } = {},
+  options: { scope?: string | null; fromRecent?: boolean } = {},
 ) => {
   const { query: _query, hideLangs: _, blurLangs: __, ...restOfQuery } = route.value.query;
-  const built = buildSearchTerm(options.queryOverride ?? query.value, options.resetChips ? [] : tokens.value);
+  const built = buildSearchTerm(query.value, tokens.value);
   // Curly double quotes fold to the straight form before the URL is built so an
   // exact-phrase search matches the same lines as if the reader had typed them
   // by hand. See `normalizeSearchQuery`.
   const term = normalizeSearchQuery(built.term);
   // Show what is about to be searched the way the bar reads it back from the URL: a `"…"` or `-word` typed by hand
   // becomes its chip too, even when the URL does not change and nothing re-seeds the bar.
-  const reread = parseSearchState(term, built.contains ? 'CONTAINS' : null, built.grammar);
+  const reread = parseSearchState(term, built.contains ? 'CONTAINS' : null, built.grammar, built.grammarExclude);
   query.value = reread.plain;
   tokens.value = reread.tokens;
+  const keys = [...new Set(reread.tokens.map((token) => operatorLabel(token.kind, token.negated)))];
+  filterUsage.record(
+    options.fromRecent ? null : { keys, sources: Object.fromEntries(keys.map((key) => [key, pickedSources.get(key) ?? 'typed'])) },
+  );
+  pickedSources.clear();
 
   let nextQuery: Record<string, unknown> = { ...restOfQuery };
   if (options.scope !== undefined) {
@@ -340,6 +377,10 @@ const navigateSearchSentence = async (
   const grammarParam = serializeGrammarParam(built.grammar);
   if (grammarParam) nextQuery.grammar = grammarParam;
   else delete nextQuery.grammar;
+
+  const grammarExcludeParam = serializeGrammarParam(built.grammarExclude);
+  if (grammarExcludeParam) nextQuery.grammarExclude = grammarExcludeParam;
+  else delete nextQuery.grammarExclude;
 
   const remaining = Object.keys(nextQuery).length > 0 ? (nextQuery as typeof restOfQuery) : undefined;
 
@@ -365,18 +406,21 @@ const runRecent = (index: number) => {
   const item = recentItems.value[index];
   if (!item) return;
 
-  query.value = item.query;
-  tokens.value = [];
+  // Stored as the bar's typed syntax, so its chips come back with it (`searchStateToText`).
+  const state = searchTextToState(item.query);
+  query.value = state.plain;
+  tokens.value = state.tokens;
   closeMenu();
-  navigateSearchSentence({ scope: item.media?.publicId ?? null, resetChips: true, queryOverride: item.query });
+  navigateSearchSentence({ scope: item.media?.publicId ?? null, fromRecent: true });
 };
 
 /** Add a chip (`addSearchToken` keeps Exact and Contains exclusive); a grammar one only below the limit. */
 const addToken = (token: SearchToken) => {
-  if (token.kind === 'grammar' && grammarSlugs.value.length >= MAX_GRAMMAR_FILTERS) return;
+  if (token.kind === 'grammar' && grammarChipSlugs(Boolean(token.negated)).length >= MAX_GRAMMAR_FILTERS) return;
   const next = addSearchToken(query.value, tokens.value, token);
   query.value = next.plain;
   tokens.value = next.tokens;
+  announce(t('searchFilters.announceAdded', { filter: chipName(token) }));
 };
 
 /**
@@ -395,7 +439,7 @@ const applyTypedOperators = async (): Promise<boolean> => {
     }
     await grammarCatalog.load();
     const slug = resolveGrammarValue(grammarCatalog.points.value, token.value);
-    if (slug) addToken({ kind: 'grammar', value: slug });
+    if (slug) addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
     else unresolved ??= token.value;
   }
   if (!unresolved) return true;
@@ -419,7 +463,7 @@ const commitTrailingOperator = (): boolean => {
     const slug = resolveGrammarValue(grammarCatalog.points.value, value);
     if (!slug) return false;
     query.value = token.before;
-    addToken({ kind: 'grammar', value: slug });
+    addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
     return true;
   }
   query.value = token.before;
@@ -428,7 +472,22 @@ const commitTrailingOperator = (): boolean => {
 };
 
 /** A chip's remove button: drop it, and on the search page search again without it. */
+/**
+ * What a screen reader hears when the chips change: they are added by Enter, a space or a click, removed by a button
+ * that then disappears, and edited back into text -- none of which moves focus to say so itself. Cleared first so the
+ * same message twice in a row is still announced.
+ */
+const announcement = ref('');
+const announce = (message: string) => {
+  announcement.value = '';
+  void nextTick(() => {
+    announcement.value = message;
+  });
+};
+
 const removeToken = async (index: number) => {
+  const removed = tokens.value[index];
+  if (removed) announce(t('searchFilters.announceRemoved', { filter: chipName(removed) }));
   tokens.value = tokens.value.filter((_, at) => at !== index);
   if (isOnSearchPage.value) {
     await navigateSearchSentence();
@@ -437,8 +496,41 @@ const removeToken = async (index: number) => {
   inputRef.value?.focus();
 };
 
-const removeFilterLabel = (token: SearchToken): string =>
-  t('searchFilters.removeFilter', { filter: `${token.kind}: ${tokenLabel(token)}`.trim() });
+/**
+ * Editing a chip, as clicking one in Discord does: it leaves the bar and its text goes to the end of the box, caret
+ * after it, where the menu picks it up again (a `grammar:` value lists its points). The search does not change until
+ * Enter.
+ */
+const editToken = async (index: number) => {
+  const token = tokens.value[index];
+  if (!token) return;
+  tokens.value = tokens.value.filter((_, at) => at !== index);
+  query.value = [query.value.trimEnd(), tokenAsText(token)].filter(Boolean).join(' ');
+  openMenu();
+  announce(t('searchFilters.announceEditing', { filter: chipName(token) }));
+  await focusAtEnd();
+};
+
+/** How a chip is named to a screen reader and in its buttons' labels: `exact: 食べる`. */
+const chipName = (token: SearchToken): string =>
+  `${operatorLabel(token.kind, token.negated)}: ${tokenLabel(token)}`.trim();
+
+const removeFilterLabel = (token: SearchToken): string => t('searchFilters.removeFilter', { filter: chipName(token) });
+const editFilterLabel = (token: SearchToken): string => t('searchFilters.editFilter', { filter: chipName(token) });
+
+/** The syntax guide's examples: written into the box to try, where the menu picks them up like typed text. */
+const insertExample = async (example: string) => {
+  query.value = [query.value.trimEnd(), example].filter(Boolean).join(' ');
+  const parsed = parseOperatorName(example.split(':')[0] ?? '');
+  if (parsed) pickedSources.set(operatorLabel(parsed.kind, parsed.negated), 'example');
+  activeOptionId.value = null;
+  await focusAtEnd();
+};
+
+/** Tapping the chip-to-be in the menu: what Tab does, for a phone that has none. */
+const applyTypedValue = async () => {
+  if (commitTrailingOperator()) await focusAtEnd();
+};
 
 const submitSearch = async () => {
   if (!(await applyTypedOperators())) return;
@@ -463,17 +555,21 @@ const handleSelectFilter = async (kind: SearchOperatorKind) => {
     return;
   }
   query.value = insertOperator(query.value, kind);
+  pickedSources.set(kind, 'menu');
   activeOptionId.value = null;
   await focusAtEnd();
 };
 
 const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
   const slug = point.searchSlug;
+  const negated = pickingExcluded.value;
   if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
-  if (grammarSlugs.value.includes(slug)) {
-    tokens.value = tokens.value.filter((token) => !(token.kind === 'grammar' && token.value === slug));
-  } else if (grammarSlugs.value.length < MAX_GRAMMAR_FILTERS) {
-    addToken({ kind: 'grammar', value: slug });
+  if (grammarChipSlugs(negated).includes(slug)) {
+    tokens.value = tokens.value.filter(
+      (token) => !(token.kind === 'grammar' && token.value === slug && Boolean(token.negated) === negated),
+    );
+  } else if (grammarChipSlugs(negated).length < MAX_GRAMMAR_FILTERS) {
+    addToken({ kind: 'grammar', value: slug, ...(negated ? { negated: true } : {}) });
   } else {
     return;
   }
@@ -560,10 +656,7 @@ const onInputKeydown = (event: KeyboardEvent) => {
   // does not change until the reader presses Enter again.
   if (event.key === 'Backspace' && !query.value && hasActiveChips.value) {
     event.preventDefault();
-    const last = tokens.value[tokens.value.length - 1];
-    if (!last) return;
-    tokens.value = tokens.value.slice(0, -1);
-    query.value = `${last.kind}:${/\s/.test(last.value) ? `"${last.value}"` : last.value}`;
+    void editToken(tokens.value.length - 1);
     return;
   }
 
@@ -648,11 +741,29 @@ watch(query, () => {
   activeOptionId.value = null;
 });
 
+/**
+ * Keys an empty bar suggests in its placeholder, one at a time, so the syntax is seen before anyone opens the menu.
+ * Index 0 on the server and the first client render, so the two agree; it moves on only while the bar is empty and
+ * not being typed in, and holds still for a reader who asked for less motion.
+ */
+const PLACEHOLDER_EXAMPLES = ['grammar:n5', 'exact:食べる', '-grammar:から', 'contains:糊', 'exclude:車'] as const;
+const exampleIndex = ref(0);
+let exampleTimer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  exampleTimer = setInterval(() => {
+    const idle = !query.value && tokens.value.length === 0 && document.activeElement !== inputRef.value;
+    if (idle) exampleIndex.value = (exampleIndex.value + 1) % PLACEHOLDER_EXAMPLES.length;
+  }, 4000);
+});
+onBeforeUnmount(() => clearInterval(exampleTimer));
+
 const inputPlaceholder = computed(() => {
   if (grammarSlugs.value.length > 0 && !query.value) {
     return t('searchFilters.placeholderWithGrammar');
   }
-  return t('common.searchAnything');
+  if (tokens.value.length > 0) return t('common.searchAnything');
+  return t('searchFilters.placeholderTry', { example: PLACEHOLDER_EXAMPLES[exampleIndex.value] });
 });
 
 const showBatchModal = ref(false);
@@ -681,13 +792,16 @@ const showBatchModal = ref(false);
           <!-- Every applied filter is one `key: value` block, its key in the colour of the menu's pill for it. -->
           <SearchFilterChip
             v-for="(token, index) in tokens"
-            :key="`${token.kind}\u0000${token.value}`"
+            :key="`${token.negated ? '-' : ''}${token.kind}\u0000${token.value}`"
             :kind="token.kind"
+            :negated="token.negated"
             :label="tokenLabel(token)"
             :remove-label="removeFilterLabel(token)"
-            :data-testid="`search-chip-${token.kind}`"
+            :edit-label="editFilterLabel(token)"
+            :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
             :data-value="token.value"
             @remove="removeToken(index)"
+            @edit="editToken(index)"
           />
 
           <input
@@ -707,6 +821,7 @@ const showBatchModal = ref(false);
             :placeholder="inputPlaceholder"
           />
         </div>
+        <span class="sr-only" role="status" aria-live="polite" data-testid="search-chip-announcement">{{ announcement }}</span>
 
         <Transition
           enter-active-class="origin-top transition-[opacity,transform,border-radius] duration-200 ease-out motion-reduce:transition-none"
@@ -719,11 +834,13 @@ const showBatchModal = ref(false);
             :mode="menuMode"
             :filter-options="filterOptions"
             :recents="recentItems"
+            :recent-rows="recentRows"
             :show-recents-section="showRecentsSection"
             :grammar-points="filteredGrammarPoints"
             :grammar-loading="grammarCatalog.loading.value"
             :grammar-failed="grammarCatalog.failed.value"
-            :selected-grammar-slugs="grammarSlugs"
+            :selected-grammar-slugs="pickedGrammarSlugs"
+            :grammar-negated="pickingExcluded"
             :value-hint="valueHint"
             :active-option-id="activeOptionId"
             :recents-loading="recents.loading.value"
@@ -736,6 +853,8 @@ const showBatchModal = ref(false);
             @clear-recents="clearRecents"
             @toggle-grammar="toggleGrammarPoint"
             @exit-grammar="exitGrammarSubmenu"
+            @insert-example="insertExample"
+            @apply-value="applyTypedValue"
             @activate="activeOptionId = $event"
             @deactivate="activeOptionId = null"
           />

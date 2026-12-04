@@ -1276,6 +1276,10 @@ export const s_SearchFilters = z.object({
     .array(z.string().min(1).max(64).regex(new RegExp('^[a-z0-9-]+$')))
     .max(5)
     .optional(),
+  grammarExclude: z
+    .array(z.string().min(1).max(64).regex(new RegExp('^[a-z0-9-]+$')))
+    .max(5)
+    .optional(),
 });
 
 export const s_SearchMediaFilters = z.object({

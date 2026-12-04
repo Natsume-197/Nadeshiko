@@ -379,6 +379,7 @@ describe('readSearchRouteFilters', () => {
     segmentPublicId: null,
     matchMode: null,
     grammar: [],
+    grammarExclude: [],
   };
 
   it.each([
@@ -411,6 +412,7 @@ describe('readSearchRouteFilters', () => {
       segmentPublicId: 'segment',
       matchMode: null,
       grammar: [],
+      grammarExclude: [],
     });
   });
 
@@ -461,6 +463,13 @@ describe('grammar URL parameter helpers', () => {
   it('serializes unique slugs or returns null when empty', () => {
     expect(serializeGrammarParam(['te-mo-ii', 'kara-because', 'te-mo-ii'])).toBe('te-mo-ii,kara-because');
     expect(serializeGrammarParam([])).toBeNull();
+  });
+
+  it('reads ?grammarExclude= the same way, apart from ?grammar=', () => {
+    expect(readSearchRouteFilters({ grammar: 'kara-because', grammarExclude: 'te-iru,node' })).toMatchObject({
+      grammar: ['kara-because'],
+      grammarExclude: ['te-iru', 'node'],
+    });
   });
 
   it('reads ?grammar= through readSearchRouteFilters', () => {

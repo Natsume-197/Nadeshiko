@@ -238,6 +238,37 @@ describe('resolveGrammarFilterSlugs', () => {
     );
   });
 
+  it('resolves ruled-out points the same way, and alone', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'te-iru', search: true, search_as: null },
+      { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
+    ]);
+
+    const resolved = await resolveGrammarFilterSlugs({ grammarExclude: ['te-iru-state'] } as t_SearchFilters);
+
+    expect(resolved?.grammarExclude).toEqual(['te-iru']);
+    expect(resolved?.grammar).toBeUndefined();
+  });
+
+  it('rejects a point both required and ruled out, after resolving aliases', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'te-iru', search: true, search_as: null },
+      { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
+    ]);
+
+    await expect(
+      resolveGrammarFilterSlugs({ grammar: ['te-iru'], grammarExclude: ['te-iru-state'] } as t_SearchFilters),
+    ).rejects.toThrow(/both required and excluded: te-iru/);
+  });
+
+  it('names the field an unknown ruled-out point came in', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([]);
+
+    await expect(resolveGrammarFilterSlugs({ grammarExclude: ['nope'] } as t_SearchFilters)).rejects.toThrow(
+      /filters\.grammarExclude: nope/,
+    );
+  });
+
   it('enforces schema maxItems (5) and slug format', () => {
     expect(s_SearchFilters.safeParse({ grammar: ['te-mo-ii', 'kara-because'] }).success).toBe(true);
     expect(s_SearchFilters.safeParse({ grammar: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(false);

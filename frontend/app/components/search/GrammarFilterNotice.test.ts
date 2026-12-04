@@ -52,6 +52,23 @@ describe('grammar filter notice', () => {
     expect(remove.attributes('aria-label')).toBe('searchFilters.removeGrammar:{"pattern":"〜ている"}');
     await remove.trigger('click');
 
-    expect(wrapper.emitted('remove')).toEqual([['te-iru']]);
+    expect(wrapper.emitted('remove')).toEqual([['te-iru', false]]);
+  });
+});
+
+describe('ruled-out points', () => {
+  test('are listed after the required ones, struck, and removed as ruled out', async () => {
+    const wrapper = mount(GrammarFilterNotice, {
+      props: { slugs: [], excluded: ['te-iru'], catalog: new Map([['te-iru', teIru]]) },
+      global: { stubs: { UiBaseIcon: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+    });
+
+    const chip = wrapper.get('[data-testid="grammar-filter-notice-chip"]');
+    expect(chip.attributes('data-excluded')).toBe('true');
+    expect(chip.get('a').classes()).toContain('line-through');
+    expect(chip.text()).toContain('searchFilters.excludedGrammar');
+
+    await chip.get('button').trigger('click');
+    expect(wrapper.emitted('remove')).toEqual([['te-iru', true]]);
   });
 });

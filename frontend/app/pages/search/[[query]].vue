@@ -76,6 +76,7 @@ const searchScope = computed<SearchScope>(() => ({
   segmentPublicId: routeFilters.value.segmentPublicId,
   matchMode: routeFilters.value.matchMode,
   ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar } : {}),
+  ...(routeFilters.value.grammarExclude.length > 0 ? { grammarExclude: routeFilters.value.grammarExclude } : {}),
   collectionId: null,
   contentRating: contentRating.value,
   languages: includedLanguages.value,
@@ -120,6 +121,7 @@ const sentenceCacheKey = computed(() => {
     route.query.sort,
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
+    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
     trackerCacheTag.value,
   ]
     .filter(Boolean)
@@ -135,6 +137,7 @@ const statsCacheKey = computed(() => {
     episodeQueryParam.value,
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
+    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
     trackerCacheTag.value,
   ]
     .filter(Boolean)

@@ -24,7 +24,8 @@ vi.stubGlobal('useRouter', () => ({ push: vi.fn(), replace: vi.fn() }));
 vi.stubGlobal('useLocalePath', () => (p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p)));
 const setQuery = vi.fn();
 vi.stubGlobal('useQuerySync', () => ({ setQuery }));
-vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+const capture = vi.fn();
+vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('useEventListener', vi.fn());
 vi.stubGlobal('onBeforeRouteUpdate', vi.fn());
@@ -68,17 +69,20 @@ vi.stubGlobal('useSearchFetch', () => ({
   cancelSentences: vi.fn(),
   cancelStats: vi.fn(),
 }));
+const remember = vi.fn();
 vi.stubGlobal('useSearchRecents', () => ({
   recents: ref([]),
   loading: ref(false),
   clearing: ref(false),
   isRecording: ref(false),
   load: vi.fn(),
-  remember: vi.fn(),
+  remember,
   forget: vi.fn(),
   clear: vi.fn(),
   narrow: vi.fn(),
 }));
+const consumeFilterUsage = vi.fn(() => ({}));
+vi.stubGlobal('useSearchFilterUsage', () => ({ record: vi.fn(), consume: consumeFilterUsage }));
 vi.stubGlobal('useSearchGrammarCatalog', () => ({
   points: ref([]),
   loaded: ref(true),
@@ -580,5 +584,42 @@ describe('route-update search ownership', () => {
     expect(wrapper.findComponent({ name: 'SearchSegmentContainer' }).props('searchData').results).toEqual([
       { segment: { publicId: 'scoped-row' } },
     ]);
+  });
+});
+
+describe('what a search leaves behind', () => {
+  test('its recent entry is the whole search as the bar types it, chips included', async () => {
+    route.path = `/search/${encodeURIComponent('word -車')}`;
+    route.params = { query: encodeURIComponent('word -車') };
+    route.query = { grammar: 'te-iru', grammarExclude: 'kara' };
+    render({
+      sentenceData: { results: [{ segment: { publicId: 'a' } }], pagination: { cursor: null, hasMore: false } },
+    });
+    await flushPromises();
+
+    expect(remember).toHaveBeenCalledWith('word exclude:車 grammar:te-iru -grammar:kara', undefined);
+  });
+
+  test('a grammar-only search is remembered too', async () => {
+    route.path = '/search';
+    route.params = { query: '' };
+    route.query = { grammar: 'te-iru' };
+    render({
+      sentenceData: { results: [{ segment: { publicId: 'a' } }], pagination: { cursor: null, hasMore: false } },
+    });
+    await flushPromises();
+
+    expect(remember).toHaveBeenCalledWith('grammar:te-iru', undefined);
+  });
+
+  test('sentence_searched carries how the bar’s filters were made', async () => {
+    consumeFilterUsage.mockReturnValueOnce({ filter_keys: ['exact'], filter_keys_menu: ['exact'] });
+    render({
+      sentenceData: { results: [{ segment: { publicId: 'a' } }], pagination: { cursor: null, hasMore: false } },
+    });
+    await flushPromises();
+
+    const searched = capture.mock.calls.find(([event]) => event === 'sentence_searched');
+    expect(searched?.[1]).toMatchObject({ filter_keys: ['exact'], filter_keys_menu: ['exact'] });
   });
 });

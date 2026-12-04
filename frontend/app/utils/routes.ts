@@ -232,6 +232,7 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     segmentPublicId: getStringQueryValue(query.uuid),
     matchMode: readMatchMode(query.match),
     grammar: parseGrammarParam(query.grammar),
+    grammarExclude: parseGrammarParam(query.grammarExclude),
   };
 }
 

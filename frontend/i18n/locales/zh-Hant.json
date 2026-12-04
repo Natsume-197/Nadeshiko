@@ -1444,7 +1444,21 @@
     "applyHint": "新增",
     "grammarBack": "返回篩選",
     "grammarTypeHint": "繼續輸入：句型、含義或 N5",
-    "removeFilter": "移除篩選 {filter}"
+    "removeFilter": "移除篩選 {filter}",
+    "excludedGrammar": "已排除：",
+    "grammarExcludeHint": "選擇要排除的文法點",
+    "editFilter": "編輯篩選 {filter}",
+    "announceAdded": "已新增篩選 {filter}",
+    "announceRemoved": "已移除篩選 {filter}",
+    "announceEditing": "正在編輯篩選 {filter}",
+    "placeholderTry": "搜尋詞語，或試試 {example}",
+    "syntaxToggle": "搜尋語法",
+    "syntaxKeys": "按 Enter、Tab 或空格將篩選變成標籤。點擊標籤可編輯；Backspace 編輯最後一個。",
+    "exampleExact": "只要這個形式，不含活用形",
+    "exampleContains": "在較長的詞中尋找",
+    "exampleExclude": "隱藏含有某詞的句子",
+    "exampleGrammar": "某個 JLPT 級別的文法點",
+    "exampleNotGrammar": "排除某個文法點"
   },
   "reports": {
     "modalTitle": "回饋內容問題",

@@ -43,6 +43,21 @@ export function operatorForName(name: string): SearchOperatorKind | null {
   return KIND_BY_NAME.get(name.toLowerCase()) ?? null;
 }
 
+/**
+ * A typed key, with a leading `-` read as "rule this out". Only `grammar` takes it (`-grammar:から`): a phrase or a
+ * word is excluded with `exclude:` already, and Contains has no opposite.
+ */
+export function parseOperatorName(name: string): { kind: SearchOperatorKind; negated: boolean } | null {
+  if (name.startsWith('-')) {
+    return operatorForName(name.slice(1)) === 'grammar' ? { kind: 'grammar', negated: true } : null;
+  }
+  const kind = operatorForName(name);
+  return kind ? { kind, negated: false } : null;
+}
+
+/** The key as a chip or pill shows it: `-grammar` for a ruled-out point. */
+export const operatorLabel = (kind: SearchOperatorKind, negated = false): string => `${negated ? '-' : ''}${kind}`;
+
 export interface SearchFilterOption {
   kind: SearchOperatorKind;
   enabled: boolean;
@@ -87,6 +102,8 @@ const TRAILING_OPERATOR = /(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)$/u;
 
 export interface TrailingOperator {
   kind: SearchOperatorKind;
+  /** `-grammar:`: the point picked is ruled out rather than required. */
+  negated: boolean;
   /** What follows the colon, as typed. */
   value: string;
   /** The box's text before the token, trailing space removed. */
@@ -97,9 +114,9 @@ export interface TrailingOperator {
 export function readTrailingOperator(raw: string): TrailingOperator | null {
   const match = TRAILING_OPERATOR.exec(raw);
   if (!match) return null;
-  const kind = operatorForName(match[2] ?? '');
-  if (!kind) return null;
-  return { kind, value: match[3] ?? '', before: raw.slice(0, match.index).trimEnd() };
+  const parsed = parseOperatorName(match[2] ?? '');
+  if (!parsed) return null;
+  return { ...parsed, value: match[3] ?? '', before: raw.slice(0, match.index).trimEnd() };
 }
 
 /**
@@ -128,7 +145,12 @@ const stripQuotes = (value: string): string => value.replace(/^"|"$/g, '').repla
 export interface SearchToken {
   kind: SearchOperatorKind;
   value: string;
+  /** A `-grammar:` chip: sentences with this point are left out. */
+  negated?: boolean;
 }
+
+const sameToken = (a: SearchToken, b: SearchToken): boolean =>
+  a.kind === b.kind && a.value === b.value && Boolean(a.negated) === Boolean(b.negated);
 
 /** A typed value as its chip holds it: no quotes, and no leading `-` on an exclusion. */
 export function cleanOperatorValue(kind: SearchOperatorKind, value: string): string {
@@ -145,10 +167,10 @@ export function extractOperatorTokens(raw: string): { plain: string; tokens: Sea
   const tokens: SearchToken[] = [];
   const plain = raw
     .replace(/(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)/gu, (whole, lead: string, name: string, value: string) => {
-      const kind = operatorForName(name);
-      if (!kind) return whole;
-      const clean = cleanOperatorValue(kind, value);
-      if (clean) tokens.push({ kind, value: clean });
+      const parsed = parseOperatorName(name);
+      if (!parsed) return whole;
+      const clean = cleanOperatorValue(parsed.kind, value);
+      if (clean) tokens.push({ kind: parsed.kind, value: clean, ...(parsed.negated ? { negated: true } : {}) });
       return lead;
     })
     .replace(/\s+/g, ' ')
@@ -165,6 +187,7 @@ export function parseSearchState(
   term: string,
   matchMode: 'CONTAINS' | null,
   grammar: readonly string[],
+  grammarExclude: readonly string[] = [],
 ): { plain: string; tokens: SearchToken[] } {
   const tokens: SearchToken[] = [];
   let rest = term;
@@ -184,16 +207,43 @@ export function parseSearchState(
     rest = '';
   }
   tokens.push(...grammar.map((slug) => ({ kind: 'grammar' as const, value: slug })));
+  tokens.push(...grammarExclude.map((slug) => ({ kind: 'grammar' as const, value: slug, negated: true })));
   return { plain: rest, tokens };
+}
+
+/** A chip as the text it came from (`exact:"て いる"`, `-grammar:te-iru`): what editing it puts back in the box. */
+export function tokenAsText(token: SearchToken): string {
+  const value = /\s/.test(token.value) ? `"${token.value}"` : token.value;
+  return `${operatorLabel(token.kind, token.negated)}:${value}`;
+}
+
+/**
+ * A whole search as the bar's typed syntax (`食べる exact:"て いる" grammar:te-iru`): how a recent search is stored, on
+ * this device and in the account's history, so running it again brings its chips back. It needs no new column, and a
+ * reader reading their history sees the search the way they would type it.
+ */
+export function searchStateToText(plain: string, tokens: readonly SearchToken[]): string {
+  return [plain.trim(), ...tokens.map(tokenAsText)].filter(Boolean).join(' ');
+}
+
+/**
+ * The search a stored text stands for: its `key:value` tokens as chips, and the older spellings a search recorded
+ * before chips (`"…"`, `-word`) as their chips too. A grammar value there is already a slug.
+ */
+export function searchTextToState(text: string): { plain: string; tokens: SearchToken[] } {
+  const typed = extractOperatorTokens(text);
+  const spelled = parseSearchState(typed.plain, null, []);
+  return { plain: spelled.plain, tokens: [...spelled.tokens, ...typed.tokens] };
 }
 
 /** The search the chips and the free text stand for, as the URL carries it. */
 export function buildSearchTerm(
   plain: string,
   tokens: readonly SearchToken[],
-): { term: string; contains: boolean; grammar: string[] } {
+): { term: string; contains: boolean; grammar: string[]; grammarExclude: string[] } {
   const contains = tokens.find((token) => token.kind === 'contains');
-  const of = (kind: SearchOperatorKind) => tokens.filter((token) => token.kind === kind).map((token) => token.value);
+  const of = (kind: SearchOperatorKind, negated = false) =>
+    tokens.filter((token) => token.kind === kind && Boolean(token.negated) === negated).map((token) => token.value);
   const term = [
     contains?.value,
     plain.trim(),
@@ -202,7 +252,7 @@ export function buildSearchTerm(
   ]
     .filter(Boolean)
     .join(' ');
-  return { term, contains: Boolean(contains), grammar: of('grammar') };
+  return { term, contains: Boolean(contains), grammar: of('grammar'), grammarExclude: of('grammar', true) };
 }
 
 /**
@@ -225,8 +275,14 @@ export function addSearchToken(
     next = next.filter((item) => item.kind !== 'contains' && item.kind !== 'exact');
     return { plain: nextPlain, tokens: [token, ...next] };
   }
-  if (next.some((item) => item.kind === token.kind && item.value === token.value))
-    return { plain: nextPlain, tokens: next };
+  if (token.kind === 'grammar') {
+    // A point is either required or ruled out: the newer chip replaces its opposite (both would answer nothing).
+    next = next.filter(
+      (item) =>
+        !(item.kind === 'grammar' && item.value === token.value && Boolean(item.negated) !== Boolean(token.negated)),
+    );
+  }
+  if (next.some((item) => sameToken(item, token))) return { plain: nextPlain, tokens: next };
   return { plain: nextPlain, tokens: [...next, token] };
 }
 
