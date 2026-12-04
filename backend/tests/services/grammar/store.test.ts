@@ -142,6 +142,26 @@ describe('tagGrammar', () => {
     expect((await grammarLesson(TestDataSource, 'desu'))?.sentences).toBe(2);
   });
 
+  it('chooses the re-tagged lessons’ sentences, cleared again when a lesson’s text changes', async () => {
+    const picks = async () =>
+      Object.fromEntries(
+        (await TestDataSource.query('select slug, picks from grammar.point order by slug')).map(
+          (r: { slug: string; picks: unknown }) => [r.slug, r.picks !== null],
+        ),
+      );
+
+    await tagGrammar(TestDataSource, POINTS, { all: true });
+    expect(await picks()).toEqual({ da: true, desu: true, 'te-iru': false, wa: true });
+
+    const rewritten = { ...POINTS[0], text: text('to be, rewritten') } as GrammarPoint;
+    await importGrammar(TestDataSource, [rewritten, ...POINTS.slice(1)], UNITS);
+    expect(await picks()).toEqual({ da: true, desu: false, 'te-iru': false, wa: true });
+
+    // The next read chooses them again and keeps them.
+    expect((await grammarLesson(TestDataSource, 'desu'))?.picks.scenes).toEqual([]);
+    expect((await picks()).desu).toBe(true);
+  });
+
   it('skips points that were never imported', async () => {
     const report = await tagGrammar(TestDataSource, [point('nai')], { all: true });
 
