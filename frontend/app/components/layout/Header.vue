@@ -248,7 +248,9 @@ watch(isAuth, () => void loadOpenPolls(true));
             </button>
         </div>
 
-        <div class="flex flex-col h-[calc(100%-57px)]">
+        <!-- The menu is taller than a phone screen (more so signed in, with admin), and the page behind is scroll
+             locked: the drawer scrolls itself, without passing the scroll on to the page. -->
+        <div class="flex flex-col h-[calc(100%-57px)] overflow-y-auto overscroll-contain" data-testid="nav-menu-body">
             <div class="px-4 py-3 border-b border-hairline">
                 <div class="relative">
                     <input v-model="sidebarSearch" v-on="sidebarEnterSubmit"

@@ -2,14 +2,15 @@
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js';
 import type { LevelRowItem } from '~/components/learn/LevelRow.vue';
 import { learnQuery } from '#shared/utils/learnSearch';
-import { buildWordSearchPath } from '~/utils/routes';
+import { buildVocabularyPath, buildWordSearchPath } from '~/utils/routes';
 import { glossLanguageFor } from '~/utils/wordCard';
 
 /**
  * The JLPT vocabulary lists (task 57): every word of one level, the ones our subtitles use most first, a hundred to a
- * page. Each word leads to its search, so a learner goes from the list to real sentences. The level and page are in
- * the address (`?level=n4&page=2`), each a plain link, so every page is crawlable. The search box looks through every
- * level at once (`?q=勉強`), each match tagged with its level.
+ * page. Each word leads to its search, so a learner goes from the list to real sentences. The level is in the path
+ * and the page in the query (`/vocabulary/n4?page=2`, N5 the bare `/vocabulary`), each a plain link, so every page is
+ * crawlable; a level or page that does not exist is a 404. The search box looks through every level at once
+ * (`?q=勉強`), each match tagged with its level.
  */
 type Level = 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
 const LEVELS: Level[] = ['n5', 'n4', 'n3', 'n2', 'n1'];
@@ -42,9 +43,12 @@ const router = useRouter();
 const localePath = useLocalePath();
 const { formatNumber } = useFormat();
 
-const level = computed<Level>(() =>
-  LEVELS.includes(route.query.level as Level) ? (route.query.level as Level) : 'n5',
-);
+const levelParam = String(route.params.level ?? 'n5');
+if (!LEVELS.includes(levelParam as Level)) throw createError({ statusCode: 404, statusMessage: 'Vocabulary level not found' });
+if (route.params.level === 'n5') {
+  await navigateTo({ path: localePath('/vocabulary'), query: route.query }, { redirectCode: 301, replace: true });
+}
+const level = computed<Level>(() => String(route.params.level ?? 'n5') as Level);
 const page = computed(() => {
   const value = typeof route.query.page === 'string' ? Number(route.query.page) : 1;
   return Number.isInteger(value) && value > 1 ? value : 1;
@@ -72,11 +76,15 @@ const { data, error } = await useAsyncData(
   { server: true, lazy: false, watch: [level, page, query] },
 );
 if (error.value) throw createError({ statusCode: 503, statusMessage: 'Dictionary temporarily unavailable' });
+// The list answers a page past the end with its last page: that address is not a page.
+if (!query.value && data.value && data.value.page !== page.value) {
+  throw createError({ statusCode: 404, statusMessage: 'Vocabulary page not found' });
+}
 
 /** A level's page: N5 is the bare `/vocabulary`, so it has one address. */
 const levelPath = (id: Level, pageNumber = 1) => ({
-  path: localePath('/vocabulary'),
-  query: { ...(id === 'n5' ? {} : { level: id }), ...(pageNumber > 1 ? { page: String(pageNumber) } : {}) },
+  path: localePath(buildVocabularyPath(id)),
+  query: pageNumber > 1 ? { page: String(pageNumber) } : {},
 });
 const searchPath = (word: string) => localePath(buildWordSearchPath(word));
 
@@ -106,10 +114,25 @@ const levelItems = computed<LevelRowItem[]>(() =>
 );
 
 const levelName = computed(() => level.value.toUpperCase());
-const title = computed(() => t('seo.vocabulary.title', { level: levelName.value }));
-const description = computed(() =>
-  t('seo.vocabulary.description', { level: levelName.value, count: formatNumber(data.value?.total ?? 0) }),
+/** Page 2 and on name their page and words, so no two pages of a level share a title or description. */
+const pageNumber = computed(() => (query.value ? 1 : (data.value?.page ?? 1)));
+const title = computed(() =>
+  pageNumber.value > 1
+    ? t('seo.vocabulary.titlePage', { level: levelName.value, page: formatNumber(pageNumber.value) })
+    : t('seo.vocabulary.title', { level: levelName.value }),
 );
+const description = computed(() => {
+  const count = formatNumber(data.value?.total ?? 0);
+  if (pageNumber.value <= 1) return t('seo.vocabulary.description', { level: levelName.value, count });
+  const from = (pageNumber.value - 1) * PAGE_SIZE + 1;
+  const to = Math.min(pageNumber.value * PAGE_SIZE, data.value?.total ?? 0);
+  return t('seo.vocabulary.descriptionPage', {
+    level: levelName.value,
+    count,
+    from: formatNumber(from),
+    to: formatNumber(to),
+  });
+});
 useSeoMeta({
   title: () => title.value,
   description: () => description.value,
@@ -123,7 +146,7 @@ useSchemaOrg(
       itemListElement: [
         { name: t('navbar.buttons.home'), item: localePath('/') },
         { name: t('navbar.menu.learn'), item: localePath('/learn') },
-        { name: `${t('vocabularyList.title')} ${levelName.value}`, item: localePath(level.value === 'n5' ? '/vocabulary' : `/vocabulary?level=${level.value}`) },
+        { name: `${t('vocabularyList.title')} ${levelName.value}`, item: localePath(buildVocabularyPath(level.value)) },
       ],
     }),
   ]),
@@ -133,7 +156,8 @@ useSchemaOrg(
 <template>
   <div class="nd-page vocabulary px-4 md:px-0 pb-16 pt-8">
     <header class="vocabulary__head">
-      <h1 class="vocabulary__title">{{ t('vocabularyList.title') }}</h1>
+      <!-- A search looks through every level, so its heading names none. -->
+      <h1 class="vocabulary__title">{{ query ? t('vocabularyList.title') : t('learn.heading.vocabulary', { level: levelName }) }}</h1>
       <LearnSearchBox :model-value="query" @update:model-value="setQuery" />
     </header>
 

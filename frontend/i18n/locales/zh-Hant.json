@@ -1641,7 +1641,9 @@
     },
     "vocabulary": {
       "title": "JLPT {level} 詞彙表，附真實例句",
-      "description": "JLPT {level} 的全部 {count} 個詞，依動畫和日劇中的常用程度排列，每個詞都附有來自動畫、日劇、有聲書和 YouTube 的真實例句。"
+      "description": "JLPT {level} 的全部 {count} 個詞，依動畫和日劇中的常用程度排列，每個詞都附有來自動畫、日劇、有聲書和 YouTube 的真實例句。",
+      "titlePage": "JLPT {level} 詞彙表，第 {page} 頁",
+      "descriptionPage": "JLPT {level} 全部 {count} 個詞中的第 {from} 至 {to} 個，依動畫和日劇中的常用程度排列，每個詞都附有真實例句。"
     },
     "grammar": {
       "title": "JLPT {level} 文法課程，附真實例句",
@@ -2949,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} 個漢字",
+    "heading": {
+      "grammar": "JLPT {level} 文法",
+      "vocabulary": "JLPT {level} 詞彙",
+      "kanji": "漢字：{group}"
+    },
     "wordCount": "{count} 個詞",
     "noResults": "沒有結果"
   }

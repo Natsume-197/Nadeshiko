@@ -81,7 +81,10 @@ const ROUTE_PATTERNS = [
   [/^\/search\/[^/]+$/, '/search/:query'],
   [/^\/blog\/[^/]+$/, '/blog/:slug'],
   [/^\/kanji\/[^/]+$/, '/kanji/:character'],
+  [/^\/kanji\/[^/]+\/[^/]+$/, '/kanji/:by/:group'],
+  // A level (`/grammar/n4`) or a lesson by its Japanese name (`/grammar/です`).
   [/^\/grammar\/[^/]+$/, '/grammar/:slug'],
+  [/^\/vocabulary\/[^/]+$/, '/vocabulary/:level'],
   [/^\/og\/kanji\/[^/]+\/[^/]+$/, '/og/kanji/:locale/:file'],
   [/^\/og\/kanji-index\/[^/]+$/, '/og/kanji-index/:file'],
   // Media slugs need an explicit bounded label. Use :id to merge with the existing numeric-media series.

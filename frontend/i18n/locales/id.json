@@ -1641,7 +1641,9 @@
     },
     "vocabulary": {
       "title": "Daftar kosakata JLPT {level} dengan contoh kalimat nyata",
-      "description": "Semua {count} kata JLPT {level}, yang paling sering dipakai di anime dan drama lebih dulu, masing-masing dengan kalimat nyata dari anime, drama, buku audio, dan YouTube."
+      "description": "Semua {count} kata JLPT {level}, yang paling sering dipakai di anime dan drama lebih dulu, masing-masing dengan kalimat nyata dari anime, drama, buku audio, dan YouTube.",
+      "titlePage": "Daftar kosakata JLPT {level}, halaman {page}",
+      "descriptionPage": "Kata {from} sampai {to} dari {count} kata JLPT {level}, yang paling sering dipakai di anime dan drama lebih dulu, masing-masing dengan kalimat nyata."
     },
     "grammar": {
       "title": "Pelajaran tata bahasa JLPT {level} dengan contoh kalimat nyata",
@@ -2949,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} kanji",
+    "heading": {
+      "grammar": "Tata bahasa JLPT {level}",
+      "vocabulary": "Kosakata JLPT {level}",
+      "kanji": "Kanji: {group}"
+    },
     "wordCount": "{count} kata",
     "noResults": "Tidak ada hasil"
   }

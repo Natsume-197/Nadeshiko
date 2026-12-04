@@ -1641,7 +1641,9 @@
     },
     "vocabulary": {
       "title": "Vocabulário do JLPT {level} com frases reais de exemplo",
-      "description": "As {count} palavras do JLPT {level}, primeiro as mais usadas em animes e doramas, cada uma com frases reais de animes, doramas, audiolivros e YouTube."
+      "description": "As {count} palavras do JLPT {level}, primeiro as mais usadas em animes e doramas, cada uma com frases reais de animes, doramas, audiolivros e YouTube.",
+      "titlePage": "Vocabulário do JLPT {level}, página {page}",
+      "descriptionPage": "Palavras {from} a {to} das {count} do JLPT {level}, primeiro as mais usadas em animes e doramas, cada uma com frases reais."
     },
     "grammar": {
       "title": "Lições de gramática do JLPT {level} com frases reais",
@@ -2949,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} kanji",
+    "heading": {
+      "grammar": "Gramática do JLPT {level}",
+      "vocabulary": "Vocabulário do JLPT {level}",
+      "kanji": "Kanji: {group}"
+    },
     "wordCount": "{count} palavras",
     "noResults": "Nenhum resultado"
   }

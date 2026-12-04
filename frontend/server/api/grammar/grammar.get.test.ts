@@ -24,31 +24,55 @@ vi.mock('h3', async (importOriginal) => ({
 
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn);
 vi.stubGlobal('defineCachedEventHandler', (fn: unknown) => fn);
+vi.stubGlobal('defineCachedFunction', (fn: unknown) => fn);
 vi.stubGlobal('useRuntimeConfig', () => ({}));
 vi.stubGlobal('$fetch', fetchMock);
 
 type Handler = (event: FakeEvent) => Promise<unknown>;
 const index = (await import('./index.get')).default as unknown as Handler;
-const lesson = (await import('./[slug].get')).default as unknown as Handler;
+const lesson = (await import('./[name].get')).default as unknown as Handler;
 const event = (query: Record<string, unknown> = {}, params: Record<string, string> = {}): FakeEvent => ({
   query,
   params,
   headers: {},
 });
 
+const N5 = {
+  level: 'N5',
+  levels: [
+    { level: 'N5', points: 2 },
+    { level: 'N4', points: 0 },
+  ],
+  units: [
+    {
+      number: 1,
+      title: 'Unit',
+      points: [
+        { slug: 'desu', pattern: 'です' },
+        { slug: 'kara-from', pattern: 'から' },
+      ],
+    },
+  ],
+};
+
+/** The backend: level indexes at /v1/grammar, lessons at /v1/grammar/<slug>. */
+const backend = (lessonAnswer: () => unknown = () => ({ slug: 'desu', previous: null, next: null, text: {} })) =>
+  fetchMock.mockImplementation(async (url: string) => (url === 'http://backend/v1/grammar' ? N5 : lessonAnswer()));
+
 beforeEach(() => {
   fetchMock.mockReset();
-  fetchMock.mockResolvedValue({ ok: true });
+  backend();
 });
 
 describe('grammar index route', () => {
-  test('asks the backend for the level, N5 by default, and caches the answer a day', async () => {
+  test('asks the backend for the level, N5 by default, names each lesson and caches the answer a day', async () => {
     const request = event({ level: 'n4' });
 
-    expect(await index(request)).toEqual({ ok: true });
+    const answer = (await index(request)) as typeof N5;
     await index(event({ level: 'n9' }));
 
     expect(fetchMock.mock.calls.map(([, options]) => options.query.level)).toEqual(['N4', 'N5']);
+    expect(answer.units[0]?.points.map((point) => (point as { name?: string }).name)).toEqual(['です', 'から-起点']);
     expect(request.headers['cache-control']).toBe('public, max-age=86400');
   });
 
@@ -62,24 +86,40 @@ describe('grammar index route', () => {
 });
 
 describe('grammar lesson route', () => {
-  test('fetches a lesson by its slug', async () => {
-    const request = event({}, { slug: 'te-mo-ii' });
+  test('finds a lesson by its Japanese name and names the points it links to', async () => {
+    backend(() => ({
+      slug: 'desu',
+      previous: null,
+      next: { slug: 'kara-from', pattern: 'から' },
+      text: { synonyms: [{ slug: 'da' }], related: [{ slug: 'kara-from' }] },
+    }));
+    const request = event({}, { name: 'です' });
 
-    expect(await lesson(request)).toEqual({ ok: true });
-    expect(fetchMock).toHaveBeenCalledWith('http://backend/v1/grammar/te-mo-ii', expect.anything());
+    const answer = (await lesson(request)) as Record<string, any>;
+
+    expect(fetchMock).toHaveBeenCalledWith('http://backend/v1/grammar/desu', expect.anything());
+    expect(answer.name).toBe('です');
+    expect(answer.next.name).toBe('から-起点');
+    expect(answer.text.synonyms).toEqual([{ slug: 'da', name: null }]);
+    expect(answer.text.related).toEqual([{ slug: 'kara-from', name: 'から-起点' }]);
     expect(request.headers['cache-control']).toBe('public, max-age=86400');
   });
 
-  test('answers 404 for a malformed slug without asking the backend', async () => {
-    await expect(lesson(event({}, { slug: 'Te Mo' }))).rejects.toMatchObject({ statusCode: 404 });
+  test('answers 404 for a malformed name without asking the backend', async () => {
+    await expect(lesson(event({}, { name: 'で/す' }))).rejects.toMatchObject({ statusCode: 404 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test('passes on a 404 from the backend and turns other failures into a 503', async () => {
-    fetchMock.mockRejectedValueOnce({ statusCode: 404 });
-    await expect(lesson(event({}, { slug: 'nope' }))).rejects.toMatchObject({ statusCode: 404 });
+  test('answers 404 for a name no lesson has, the romaji slug included', async () => {
+    await expect(lesson(event({}, { name: 'desu' }))).rejects.toMatchObject({ statusCode: 404 });
+    expect(fetchMock).not.toHaveBeenCalledWith('http://backend/v1/grammar/desu', expect.anything());
+  });
 
-    fetchMock.mockRejectedValueOnce(new Error('down'));
-    await expect(lesson(event({}, { slug: 'desu' }))).rejects.toMatchObject({ statusCode: 503 });
+  test('passes on a 404 from the backend and turns other failures into a 503', async () => {
+    backend(() => Promise.reject({ statusCode: 404 }));
+    await expect(lesson(event({}, { name: 'です' }))).rejects.toMatchObject({ statusCode: 404 });
+
+    backend(() => Promise.reject(new Error('down')));
+    await expect(lesson(event({}, { name: 'です' }))).rejects.toMatchObject({ statusCode: 503 });
   });
 });

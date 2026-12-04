@@ -1,5 +1,7 @@
 import type { SearchResult } from '~/types/search';
 
+export { GRAMMAR_LEVEL_PARAM, grammarName } from '#shared/utils/grammarName';
+
 /*
  * Grammar lessons (task 57): what the frontend server's `/api/grammar` routes return, and how a lesson's sentences
  * become the search's own `SearchResult`, so the search components draw them.
@@ -9,6 +11,8 @@ export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
 
 export interface GrammarIndexPoint {
   slug: string;
+  /** The lesson's name in its address (`です`), see `grammarName`. */
+  name: string;
   pattern: string;
   meaning: string;
   order: number;
@@ -23,6 +27,8 @@ export interface GrammarIndex {
 
 export interface GrammarLinkedPoint {
   slug: string;
+  /** Null when the point has no lesson yet. */
+  name: string | null;
   pattern: string;
   meaning: string;
   level: GrammarLevel;
@@ -52,6 +58,7 @@ export interface GrammarSentence {
 
 export interface GrammarLesson {
   slug: string;
+  name: string;
   level: GrammarLevel;
   unit: { number: number; title: string; size: number };
   order: number;
@@ -60,8 +67,8 @@ export interface GrammarLesson {
   searchSlug: string;
   sentenceCount: number;
   text: GrammarLessonText;
-  previous: { slug: string; pattern: string } | null;
-  next: { slug: string; pattern: string } | null;
+  previous: { slug: string; name: string; pattern: string } | null;
+  next: { slug: string; name: string; pattern: string } | null;
   existing: string[];
   examples: Array<GrammarSentence & { slot: string }>;
   scenes: GrammarSentence[];
@@ -70,9 +77,14 @@ export interface GrammarLesson {
 
 export const GRAMMAR_LEVELS: GrammarLevel[] = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
-/** A grammar lesson's page (`/grammar/te-mo-ii`). */
-export function buildGrammarPath(slug: string): string {
-  return `/grammar/${encodeURIComponent(slug)}`;
+/** A grammar lesson's page (`/grammar/です`), from its name. */
+export function buildGrammarPath(name: string): string {
+  return `/grammar/${encodeURIComponent(name)}`;
+}
+
+/** A level's lessons: N5 is the bare `/grammar`, so it has one address. */
+export function buildGrammarLevelPath(level: GrammarLevel): string {
+  return level === 'N5' ? '/grammar' : `/grammar/${level.toLowerCase()}`;
 }
 
 const escapeHtml = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

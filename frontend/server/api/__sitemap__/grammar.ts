@@ -1,35 +1,30 @@
 import type { SitemapUrlInput } from '#sitemap/types';
+import { grammarDirectory } from '~~/server/utils/grammarDirectory';
 import { getSitemapLocale, localizeSitemapPath } from './utils';
 
-interface GrammarIndex {
-  levels: Array<{ level: string; points: number }>;
-  units: Array<{ points: Array<{ slug: string }> }>;
-}
-
-// The grammar index of every level that has lessons, and each lesson (task 57). Read through our own cached
-// `/api/grammar`, so a sitemap build costs the backend nothing it has not answered already today.
+// The grammar index of every level that has lessons, in every language, and each lesson (task 57). Lessons are
+// English for now and every other language's copy names the English one canonical (canonical.ts), so they are
+// listed in the English sitemap only. Read through the cached grammar directory, so a sitemap build costs the
+// backend nothing it has not answered already today.
 export default defineSitemapEventHandler(async (event) => {
   const locale = getSitemapLocale(event);
-  const first = await $fetch<GrammarIndex>('/api/grammar', { query: { level: 'N5' } });
-  const levels = first.levels.filter((l) => l.points > 0).map((l) => l.level);
-  const indexes = await Promise.all(
-    levels.map((level) => (level === 'N5' ? first : $fetch<GrammarIndex>('/api/grammar', { query: { level } }))),
-  );
+  const directory = await grammarDirectory();
+  const levels = [...new Set(directory.map((entry) => entry.level))];
 
   const urls: SitemapUrlInput[] = [];
-  levels.forEach((level, i) => {
+  for (const level of levels) {
     if (level !== 'N5') {
-      urls.push({ loc: localizeSitemapPath(`/grammar?level=${level.toLowerCase()}`, locale), changefreq: 'monthly' });
+      urls.push({ loc: localizeSitemapPath(`/grammar/${level.toLowerCase()}`, locale), changefreq: 'monthly' });
     }
-    for (const unit of indexes[i]?.units ?? []) {
-      for (const point of unit.points) {
-        urls.push({
-          loc: localizeSitemapPath(`/grammar/${point.slug}`, locale),
-          changefreq: 'monthly',
-          _i18nTransform: false,
-        });
-      }
+    if (locale !== 'en') continue;
+    for (const entry of directory.filter((item) => item.level === level)) {
+      // The raw name: @nuxtjs/sitemap applies encodeURI itself.
+      urls.push({
+        loc: localizeSitemapPath(`/grammar/${entry.name}`, locale),
+        changefreq: 'monthly',
+        _i18nTransform: false,
+      });
     }
-  });
+  }
   return urls;
 });
