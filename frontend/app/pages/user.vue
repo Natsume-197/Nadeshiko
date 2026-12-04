@@ -18,7 +18,7 @@ import {
   mdiViewDashboardOutline,
 } from '@mdi/js';
 import { useDragScroll } from '~/composables/useDragScroll';
-import { VOCABULARY_HIDDEN } from '~/composables/useVocabulary';
+import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
 import { splitLocalePrefix } from '~/utils/routes';
 
 const { t } = useI18n();

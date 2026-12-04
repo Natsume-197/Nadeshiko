@@ -14,7 +14,8 @@ import {
   mdiSync,
   mdiTuneVariant,
 } from '@mdi/js';
-import { useVocabulary, VOCABULARY_HIDDEN } from '~/composables/useVocabulary';
+import { useVocabulary } from '~/composables/useVocabulary';
+import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
 
 definePageMeta({
   middleware: defineNuxtRouteMiddleware(() => {

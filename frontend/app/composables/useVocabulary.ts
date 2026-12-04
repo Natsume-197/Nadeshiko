@@ -1,9 +1,7 @@
 import { computed } from 'vue';
 import { userStore } from '~/stores/auth';
 import { handleApiError } from '~/utils/apiError';
-
-/** My vocabulary is hidden for now: no settings tab, no page, no comprehension features. */
-export const VOCABULARY_HIDDEN = true;
+import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
