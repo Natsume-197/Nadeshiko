@@ -100,10 +100,63 @@ describe('the word entry above a word search', () => {
     });
 
     const chips = wrapper.findAll('[data-testid="word-entry-other"]');
-    expect(chips.map((chip) => chip.find('.word-entry__choice-word').text())).toEqual(['橋', '箸', '端']);
+    // Each chip's word, with its reading over it when it has kanji.
+    expect(chips.map((chip) => chip.find('.word-entry__choice-word').element.firstChild?.textContent)).toEqual([
+      '橋',
+      '箸',
+      '端',
+    ]);
+    expect(chips[1]?.find('rt').text()).toBe('はし');
     expect(chips[0]?.attributes('aria-pressed')).toBe('true');
     expect(chips[1]?.findComponent(RouterLinkStub).props('to')).toBe(`/search/${encodeURIComponent('箸')}`);
     expect(render().find('[data-testid="word-entry-others"]').exists()).toBe(false);
+  });
+
+  test('an English search glosses each chip with what sets it apart, from the meaning it matched', () => {
+    const itadaku = {
+      ...TABERU,
+      headword: 'いただく',
+      entries: [{ dictionary: 'jmdict', dictionaryName: 'JMdict', senses: [sense('to receive', null, 'v5k')] }],
+    } as DictionaryWord;
+    const wrapper = mount(SearchWordEntry, {
+      props: {
+        entry: TABERU,
+        // 食べる says only "to eat", the search: no gloss on its chip.
+        entryMatched: '',
+        others: [
+          {
+            headword: 'いただく',
+            reading: 'イタダク',
+            gloss: 'to receive',
+            matched: 'drink',
+            entry: itadaku,
+          },
+        ],
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink: RouterLinkStub } },
+    });
+    const glosses = wrapper.findAll('.word-entry__choice-gloss').map((gloss) => gloss.text());
+    expect(glosses).toEqual(['drink']);
+  });
+
+  test('past six chips the rest wait behind "+N"', async () => {
+    const others = ['箸', '端', '階', '嘴', '土師', '波止', '把持'].map((headword) => ({
+      headword,
+      reading: 'ハシ',
+      gloss: null,
+    }));
+    const wrapper = mount(SearchWordEntry, {
+      props: { entry: { ...TABERU, headword: '橋' } as DictionaryWord, others },
+      global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink: RouterLinkStub } },
+    });
+
+    expect(wrapper.findAll('[data-testid="word-entry-other"]')).toHaveLength(6);
+    const more = wrapper.find('[data-testid="word-entry-more-chips"]');
+    expect(more.text()).toBe('+2');
+
+    await more.trigger('click');
+    expect(wrapper.findAll('[data-testid="word-entry-other"]')).toHaveLength(8);
+    expect(wrapper.find('[data-testid="word-entry-more-chips"]').exists()).toBe(false);
   });
 
   test('a chip with its entry opens that word in place, glossed in English', async () => {
@@ -191,7 +244,9 @@ describe('the word entry above a word search', () => {
       .findAllComponents(RouterLinkStub)
       .map((link) => link.props('to'));
 
-    expect(links).toContain(`/search/${encodeURIComponent('たべる')}`);
+    expect(links).toContain(`/search/${encodeURIComponent('喰べる')}`);
+    // The reading in kana is already the headword's furigana: not repeated as a spelling.
+    expect(links).not.toContain(`/search/${encodeURIComponent('たべる')}`);
     expect(links).toContain(`/kanji/${encodeURIComponent('食')}`);
     expect(links).not.toContain('/sources');
   });

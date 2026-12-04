@@ -13,6 +13,7 @@ import { importDictionary, importFurigana } from './import/importDictionary';
 import { importKanjidic, importKradfile } from './import/importKanji';
 import { type FuriganaEntry, readDictionary, readJsonArray } from './import/readers';
 import { extractTgz } from './import/untar';
+import { buildGlossTerms } from './glossTerms';
 
 /**
  * The weekly refresh of `dict.*` from the latest upstream releases (task 40): jmdict-simplified (JMdict, JMnedict,
@@ -126,6 +127,10 @@ export async function refreshDictionary(dataSource: DataSource): Promise<Refresh
 
       await rm(archive, { force: true });
       await rm(file, { force: true });
+    }
+    // New JMdict meanings reach the English → Japanese lookup (task 62).
+    if (outcomes.some((outcome) => outcome.source === 'jmdict' && outcome.result === 'imported')) {
+      await buildGlossTerms(dataSource);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });

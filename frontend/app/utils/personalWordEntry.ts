@@ -1,11 +1,15 @@
 import { brief, type EntryBrief, pickEntries } from '#shared/utils/wordEntry';
 import type { DictionaryWord } from '~/utils/wordCard';
 
-/** What `/api/dictionary/word-entry/:word` answers, and what the personal version below builds. */
+/** What `/api/dictionary/word-entry/:word` and `/api/dictionary/reverse/:query` answer, and what the personal version
+ * below builds. */
 export interface WordEntryAnswer {
   entry: DictionaryWord | null;
-  /** Other words the search can be, each with its whole entry so the box can show it in place. */
-  others: Array<EntryBrief & { entry?: DictionaryWord }>;
+  /** Other words the search can be, each with its whole entry so the box can show it in place; for an English search
+   * (`/api/dictionary/reverse/:query`), with the meaning each was found under. */
+  others: Array<EntryBrief & { entry?: DictionaryWord; matched?: string }>;
+  /** The meaning an English search found the entry under. */
+  entryMatched?: string;
   inflected: boolean;
   /** Each kanji's first reading and meaning, by character; the shared entry's, which the personal one reuses. */
   kanji?: Record<string, { reading: string | null; meaning: string | null }>;

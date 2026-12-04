@@ -32,6 +32,7 @@ import type {
   t_GetDictionaryKanjiQuerySchema,
   t_IdentifyDictionaryWordQuerySchema,
   t_MediaAutocompleteResponse,
+  t_ReverseDictionaryLookupQuerySchema,
   t_SearchMediaRequest,
   t_SearchMultipleRequest,
   t_SearchMultipleResponse,
@@ -40,7 +41,7 @@ import type {
   t_SearchStatsRequest,
   t_SearchStatsResponse,
 } from '../models.ts';
-import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, IdentifyDictionaryWordQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
+import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, IdentifyDictionaryWordQueryOutput, ReverseDictionaryLookupQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
 import {
   PermissiveBoolean,
   s_DictionaryCandidate,
@@ -153,6 +154,24 @@ export type IdentifyDictionaryWord = (
   next: NextFunction,
 ) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
 
+export type ReverseDictionaryLookupResponder = {
+  with200(): ExpressRuntimeResponse<{
+    candidates: t_DictionaryCandidate[];
+  }>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type ReverseDictionaryLookup = (
+  params: Params<void, ReverseDictionaryLookupQueryOutput, void, void>,
+  respond: ReverseDictionaryLookupResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
 export type GetDictionaryKanjiIndexResponder = {
   with200(): ExpressRuntimeResponse<{
     kanji: {
@@ -216,6 +235,7 @@ export type SearchImplementation = {
   searchWords: SearchWords;
   searchMedia: SearchMedia;
   identifyDictionaryWord: IdentifyDictionaryWord;
+  reverseDictionaryLookup: ReverseDictionaryLookup;
   getDictionaryKanjiIndex: GetDictionaryKanjiIndex;
   getDictionaryKanji: GetDictionaryKanji;
   getDictionaryKanjiCustom: GetDictionaryKanjiCustom;
@@ -524,6 +544,64 @@ export function createSearchRouter(
         .identifyDictionaryWord(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, identifyDictionaryWordResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const reverseDictionaryLookupQuerySchema = z.object({
+    query: z.string().min(1).max(40),
+    locale: z.enum(['en', 'es']).optional().default('en'),
+  });
+
+  const reverseDictionaryLookupResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ candidates: z.array(s_DictionaryCandidate) })],
+      ['400', s_Error400],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // reverseDictionaryLookup
+  router.get(`/v1/dictionary/reverse`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(reverseDictionaryLookupQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            candidates: t_DictionaryCandidate[];
+          }>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .reverseDictionaryLookup(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, reverseDictionaryLookupResponseBodyValidator));
     } catch (error) {
       next(error);
     }
