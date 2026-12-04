@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
+import { loadFixtures } from '../../fixtures/loader';
+import { ContentRating, Segment, SegmentStatus, SegmentStorage, type SlimToken } from '@app/models/Segment';
 import type { GrammarLessonText, GrammarPoint, GrammarUnit } from '@app/services/grammar/loadPoints';
 import { grammarIndex, grammarLesson, importGrammar, ruleHash, tagGrammar } from '@app/services/grammar/store';
 
@@ -85,6 +87,59 @@ describe('tagGrammar', () => {
     expect((await tagGrammar(TestDataSource, POINTS)).points).toEqual([]);
     expect((await tagGrammar(TestDataSource, POINTS, { slugs: ['wa'] })).points).toEqual(['wa']);
     expect((await tagGrammar(TestDataSource, POINTS, { all: true })).points).toHaveLength(4);
+  });
+
+  it('stores each match with its sentence length and each point with its sentence count', async () => {
+    const { media } = await loadFixtures(['mediaWithEpisode']);
+    const mediaId = Object.values(media)[0]!.id;
+    // Tokens whose surface is the point's slug, so the point's one-token rule matches them.
+    const sentence = async (n: number, content: string, words: string[]) => {
+      let at = 0;
+      const tokens: SlimToken[] = words.map((s) => {
+        const token = { s, d: s, r: '', b: at, e: at + s.length, p: '', pt: 'noun', kind: 'word' } as SlimToken;
+        at += s.length;
+        return token;
+      });
+      return Segment.save({
+        uuid: `grammar-${n}`,
+        publicId: `gram${String(n).padStart(8, '0')}`,
+        mediaId,
+        episode: 1,
+        position: n,
+        status: SegmentStatus.ACTIVE,
+        startTimeMs: 0,
+        endTimeMs: 1000,
+        contentJa: content,
+        contentEn: 'English',
+        contentEs: 'Español',
+        contentEnMt: false,
+        contentEsMt: false,
+        contentRating: ContentRating.SAFE,
+        ratingAnalysis: { scores: {}, tags: {} },
+        storage: SegmentStorage.R2,
+        storageBasePath: 'media/1',
+        hashedId: 'test',
+        tokens,
+      });
+    };
+    await sentence(1, 'あいうえおかきくけこ', ['desu', 'x']);
+    await sentence(2, 'あいう', ['desu', 'desu']);
+    await sentence(3, 'あいうえお', ['wa']);
+
+    const report = await tagGrammar(TestDataSource, POINTS, { all: true });
+
+    expect(report).toMatchObject({ sentences: 3, matches: 4 });
+    const matches = await TestDataSource.query(`select point, len from grammar.segment_match order by point, len, b`);
+    expect(matches).toEqual([
+      { point: 'desu', len: 3 },
+      { point: 'desu', len: 3 },
+      { point: 'desu', len: 10 },
+      { point: 'wa', len: 5 },
+    ]);
+    const index = await grammarIndex(TestDataSource, 'N5');
+    expect(index.units[0]?.points[0]).toMatchObject({ slug: 'desu', sentences: 2 });
+    expect(index.units[1]?.points[0]).toMatchObject({ slug: 'wa', sentences: 1 });
+    expect((await grammarLesson(TestDataSource, 'desu'))?.sentences).toBe(2);
   });
 
   it('skips points that were never imported', async () => {
