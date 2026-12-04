@@ -9,6 +9,7 @@ import {
   dictionaryUnavailable,
 } from '~~/server/utils/dictionaryRoute';
 import { buildInternalBackendHeaders, internalBackendUrl } from '~~/server/utils/internalBackend';
+import { matchedGloss } from '~~/server/utils/dictionary/matchedGloss';
 import { kanjiBriefs } from '~~/server/utils/kanjiBriefs';
 import { logger } from '~~/server/utils/logger';
 
@@ -17,43 +18,6 @@ import { logger } from '~~/server/utils/logger';
 // no word means it, so that answer is cached too. Same for every reader: cached a day here and in the browser.
 
 const TIMEOUT_MS = 3000;
-
-/** How many of the matched sense's other meanings a chip shows: enough to tell 喫する ("drink, smoke") from 食う. */
-const CHIP_MEANINGS = 2;
-
-/** What sets a word apart from the search, from the sense that matched: its other meanings, without the one every
- * chip shares (喫する for `eat`: "drink, smoke"; いただく: "drink", not its first sense, "to receive"). Empty when the
- * sense says only the search (食う: "to eat"), null when no sense says it in so many words: the chip then shows the
- * word's first meaning. */
-function matchedGloss(candidate: Candidate, query: string): string | null {
-  const searched = wordsOf(query.replace(/^to /, '')).join(' ');
-  const wanted = ` ${searched} `;
-  const isSearch = (text: string) => wordsOf(text.replace(/^to /, '')).join(' ') === searched;
-  const word = candidate as {
-    entries?: Array<{ senses?: Array<{ definitions?: Array<{ lang?: string; text?: string }> }> }>;
-  };
-  const says = (text: string) => ` ${wordsOf(text).join(' ')} `.includes(wanted);
-  for (const sense of (word.entries ?? []).flatMap((entry) => entry.senses ?? [])) {
-    const english = (sense.definitions ?? []).flatMap((definition) =>
-      definition.lang === 'en' && definition.text ? [definition.text] : [],
-    );
-    if (english.some(says)) {
-      return english
-        .filter((text) => !isSearch(text))
-        .slice(0, CHIP_MEANINGS)
-        .map((text) => text.replace(/^to /, ''))
-        .join(', ');
-    }
-  }
-  return null;
-}
-
-/** Lower-case words, for matching whole words: `eat` is in "to eat; to drink", not in "great". */
-const wordsOf = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .split(/[^a-z0-9']+/)
-    .filter(Boolean);
 
 function input(event: H3Event): { query: string; locale: DictionaryLocale } | null {
   const query = getRouterParam(event, 'query')?.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -96,6 +60,6 @@ export default defineCachedEventHandler(handler, {
   maxAge: DICTIONARY_CACHE_SECONDS,
   getKey: (event) => {
     const request = input(event);
-    return request ? stableCacheKey('reverse-entry-v2', request.locale, request.query) : 'invalid-query';
+    return request ? stableCacheKey('reverse-entry-v3', request.locale, request.query) : 'invalid-query';
   },
 });
