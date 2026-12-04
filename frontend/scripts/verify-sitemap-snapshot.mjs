@@ -18,6 +18,17 @@ const backend = http.createServer((req, res) => {
     return;
   }
   const pagination = { hasMore: false, cursor: null };
+  // The grammar sitemap source reads every level index (task 57).
+  if (req.url.startsWith('/v1/grammar')) {
+    res.end(
+      JSON.stringify({
+        level: 'N5',
+        levels: [{ level: 'N5', points: 1 }],
+        units: [{ number: 1, title: 'Fixture', points: [{ slug: 'desu', pattern: '〜です' }] }],
+      }),
+    );
+    return;
+  }
   res.end(
     JSON.stringify(
       req.url.startsWith('/v1/media?')
