@@ -1,0 +1,89 @@
+slug: ka-question
+level: N5
+unit: 1
+order: 5
+pattern: か
+notes: >
+  Sentence-final か (before the end, or before ね, な, よ, しら). Covers questions, rhetorical questions (知るか)
+  and realizations (そうか), which the lesson explains. Not 何か / 誰か and not か inside a sentence (AかB "or",
+  embedded questions). Final sample 49/50.
+
+meaning: question marker
+summary: To turn a sentence into a question.
+details:
+  category: Particle
+  attachesTo: End of a sentence
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Polite
+      form: [{ t: Verb (ます) / Noun です }, { t: か, g: core }]
+    - attachesTo: Plain verb
+      form: [{ t: Verb (plain) }, { t: か, g: core }]
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: か, g: core }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {か} at the end of a sentence makes it a question: 学生です{か}, "are you a student?"; 行きます{か}, "are
+        you going?". The word order does not change.
+      - "In polite speech it follows です and ます. In writing a question mark is optional after it."
+    examples: ["(です|ます)か[?？]?$", "ませんか"]
+  - heading: How it attaches
+    paragraphs:
+      - "Polite: add {か} to です or ます. 本ですか, 来ますか, 高いですか."
+      - >-
+        Plain: add {か} to the plain form, and drop だ after a noun: 行く{か}, 本{か}. Plain か questions sound
+        blunt; in casual speech most people use a rising tone or の instead (行く?, 行くの?).
+  - heading: Other uses at the end
+    paragraphs:
+      - >-
+        With a falling tone, か shows that the speaker has just understood: そう{か}, "I see"; 雨{か}, "rain,
+        huh". No answer is expected.
+      - >-
+        It also makes rhetorical questions that mean the opposite: 知る{か}, "how should I know"; 負ける{か}, "as
+        if I'd lose".
+      - "With the volitional it offers or suggests: 行こう{か}, \"shall we go?\"; 手伝いましょう{か}, \"shall I help?\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {かな} and {かしら} turn the question inward: 来るかな, "I wonder if they'll come". ませんか invites:
+        行きませんか, "won't you come?".
+      - "Inside a sentence, か means \"or\" (コーヒーか紅茶) or marks an embedded question (行くかどうか)."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not add だ before a plain question か: 本だか? is wrong; it is 本か? or 本?"
+      - "A bare plain か can sound like a challenge. With superiors, use ですか / ますか."
+
+synonyms:
+  - slug: no-question
+    pattern: 〜の?
+    meaning: casual question
+    level: N5
+    difference: The usual way to ask in casual speech (行くの?). Softer than a plain か, and it asks for an explanation.
+related:
+  - slug: masen-ka
+    pattern: 〜ませんか
+    meaning: won't you…?
+    level: N5
+    difference: A negative question with か that works as an invitation.
+  - slug: mashou-ka
+    pattern: 〜ましょうか
+    meaning: shall I, shall we
+    level: N5
+    difference: The volitional plus か, used to offer help or suggest doing something together.
+  - slug: kana
+    pattern: 〜かな
+    meaning: I wonder
+    level: N4
+    difference: か plus な asks oneself rather than the listener.
+
+rule:
+  patterns:
+    - seq: [{ s: か, pt: prt }]
+      before: { not: { s: [何, なに, なん, 誰, だれ, どこ, いつ, か] } }
+      notAfter: { not: { anyOf: [{ sRe: "^[。．！？!?]+$" }, { s: [ね, ねえ, ねぇ, な, なあ, よ, い, しら] }] } }

@@ -1,0 +1,92 @@
+slug: n-desu
+level: N5
+unit: 7
+order: 9
+pattern: 〜んです・〜のです
+notes: >
+  The joined tokens んだ, んです, なんだ, なんです, のだ, のです (also with よ, か, けど, から, ろう…), not after a particle
+  or at the start of a sentence (なんだ alone is "what?"). And split ん / なん / の + だ, です, じゃない, だろう after a
+  predicate; の + です after a noun (私のです, "it's mine") is left out. 〜んで ("so") is not matched.
+
+meaning: it's that, you see
+summary: To explain, give a reason, or ask for an explanation.
+details:
+  category: Expression
+  attachesTo: Verbs, adjectives, nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adj
+      form: [{ t: Verb / い-adj (plain) }, { t: ん, g: link }, { t: だ, g: core }]
+    - attachesTo: Noun / な-adj
+      form: [{ t: Noun / な-adj }, { t: な, g: link }, { t: んだ, g: core }]
+    - attachesTo: Question
+      form: [{ t: Plain form }, { t: ん, g: link }, { t: だ, g: core }, { t: "?" }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Plain form }, { t: ん, g: link }, { t: です, g: core }]
+    - attachesTo: Polite question
+      form: [{ t: Plain form }, { t: ん, g: link }, { t: ですか, g: core }]
+    - attachesTo: Written
+      form: [{ t: Plain form }, { t: の, g: link }, { t: です / だ, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {んです} (plain {んだ}) presents a sentence as an explanation: "the thing is…". 頭が痛い{んです}, "I have a
+        headache, you see", tells why you are leaving or why you look unwell.
+      - >-
+        In a question it asks about a situation the speaker has noticed: どうした{んですか}?, "what happened?";
+        どこ行く{んだ}?, "where are you going (I see you're off)?".
+    examples: ["[^な]んです$", "んですか"]
+  - heading: How it attaches
+    paragraphs:
+      - "Verbs and い-adjectives in the plain form: 行く{んです}, 行った{んです}, 高い{んです}."
+      - "Nouns and な-adjectives take な: 学生{なんです}, 好き{なんです}."
+      - "{のです} and {のだ} are the full forms, used in writing and formal speech; {ん} is the spoken one."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        It is everywhere in conversation: it gives reasons (遅れてすみません。電車が止まった{んです}), adds feeling
+        (本当に好き{なんだ}, "I really do love it"), and softens a request (ちょっとお願いがある{んです}けど…).
+      - "{んだよ} insists, {んだね} shows understanding, {んでしょう} and {んだろう} guess at the reason."
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Do not use it for plain facts nobody asked about: 私は学生です introduces you; 私は学生{なんです} sounds like an
+        excuse or a reveal.
+      - >-
+        どうした{んですか} is natural; どうしましたか is formal and distant. But a question with {んですか} can sound
+        pushy about personal matters (なぜ来た{んですか}?).
+      - "Do not drop な after a noun: 学生{なんです}, not 学生んです."
+
+synonyms: []
+related:
+  - slug: no-question
+    pattern: 〜の?
+    meaning: casual question
+    level: N5
+    difference: "The casual question form of the same の: 行くの? is 行くんですか? among friends."
+  - slug: kara-because
+    pattern: 〜から
+    meaning: because
+    level: N5
+    difference: "States a reason outright; んです explains without naming it as a reason."
+  - slug: deshou
+    pattern: 〜でしょう・〜だろう
+    meaning: probably
+    level: N5
+    difference: "Combines with it: 〜んでしょう, \"it's probably that…\"."
+
+rule:
+  patterns:
+    # Joined forms: んだ, んです, なんだ, なんです, のだ, のです (and んだよ, んですか…)
+    - seq: [{ sRe: "^(な?んだ|な?んです|な?のだ|な?のです)(よ|ね|な|か|けど|から|が|って|ろう|ろ|った|した|しょう|しょ)?$", pt: [exp, aux] }]
+      before: { not: { anyOf: [{ pt: [prt, intj, conj] }, { sRe: "^[。．！？!?]+$" }] } }
+    # Split forms: ん / なん / の + だ, です, じゃない, だろう… after a predicate
+    - seq:
+        - { s: [ん, なん, の], pt: [prt, aux] }
+        - { s: [だ, です, ですか, でした, だった, じゃない, じゃないか, じゃん, だろう, だろ, でしょう, でしょ, だよ], pt: [aux, exp] }
+      before: { anyOf: [{ pt: [verb, adj, aux, exp] }, { kind: inflected }] }

@@ -1,0 +1,75 @@
+slug: de-means
+level: N5
+unit: 2
+order: 6
+pattern: で ②
+notes: >
+  で after a noun from a list of tools, languages, body parts, media and money (日本語, 手, ナイフ, テレビ, お金…).
+  Transport (電車, バス, 車) only counts before a verb of moving, since 電車で寝た is a place. The tokens cannot tell
+  a means from a place or the copula, so the rule trusts only these nouns. Place: de-place.
+
+meaning: by, with, in (means)
+summary: To mark the tool, transport, language or method used to do something.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Tool, method
+      form: [{ t: Tool / method }, { t: で, g: core }, { t: Verb }]
+    - attachesTo: Transport
+      form: [{ t: Vehicle }, { t: で, g: core }, { t: 行く / 来る / 帰る }]
+    - attachesTo: Language
+      form: [{ t: Language }, { t: で, g: core }, { t: 話す / 書く / 言う }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {で} after a noun can mark what you use to do something: a tool, a vehicle, a language, a medium.
+        ペン{で}書く, "write with a pen"; バス{で}行く, "go by bus"; 英語{で}話す, "speak in English".
+    examples: ["(日本語|英語)で", "(手|ナイフ)で"]
+  - heading: Kinds of means
+    paragraphs:
+      - "Tools and body parts: 箸{で}食べる, \"eat with chopsticks\"; 手{で}持つ, \"hold in your hand\"."
+      - "Transport: 電車{で}来た, \"I came by train\". On foot is 歩いて, not 足で."
+      - "Language and voice: 日本語{で}何と言いますか, \"how do you say it in Japanese?\"; 小さい声{で}話す, \"speak quietly\"."
+      - "Media and money: テレビ{で}見た, \"I saw it on TV\"; カード{で}払う, \"pay by card\"."
+  - heading: Nuances
+    paragraphs:
+      - "The question form is 何{で}: 何{で}来たの?, \"how did you get here?\"."
+      - >-
+        {で} with a means and {で} with a place look the same. 電車{で}行く is "go by train", but 電車{で}寝る is
+        "sleep on the train". The noun and the verb decide.
+  - heading: Common mistakes
+    paragraphs:
+      - "\"With\" a person is と, not {で}: 友達と行く, \"go with a friend\"."
+      - "Do not use を for the tool: ナイフ{で}切る, not ナイフを切る (that is \"cut the knife\")."
+
+synonyms: []
+related:
+  - slug: de-place
+    pattern: で ①
+    meaning: at, in (place of action)
+    level: N5
+    difference: "The same particle marking where the action happens."
+  - slug: to-and-with
+    pattern: と
+    meaning: and, with
+    level: N5
+    difference: "\"With\" a person or partner; で is \"with\" a tool."
+
+rule:
+  patterns:
+    # 日本語で / 手で / ナイフで: a noun of language, tool, body part, medium or money before で
+    - seq: [{ s: で, pt: prt }]
+      before:
+        d: [徒歩, 日本語, 英語, 中国語, フランス語, 言葉, 声, 小声, 大声, 手, 左手, 右手, 両手, 素手, 口, 指, 足, ナイフ, 剣, 刀, 銃, 箸, ペン, 鉛筆, 電話, メール, 手紙, ネット, インターネット, テレビ, ニュース, ラジオ, カメラ, スマホ, 携帯, パソコン, お金, 金, カネ, 現金, カード, 魔法, 技, 力, 方法, やり方, 道具, 機械, 鍵, 地図, 写真, 映像, 動画, 筆, はさみ, ハサミ, 包丁, ロープ, 武器, 拳, 銀貨, 金貨, ドル, 紙, 糸, 針, 薬, 毒, 弓, 矢, 槍, 鎖, 魔術, LINE, ライン, SNS, 漢字, ひらがな, カタカナ, ローマ字, 文字, 数字, ギター, ピアノ, 絵, 頭, 体, 全身]
+      notAfter: { anyOf: [{ d: [いい, 良い, よい, ええ, 結構, 十分, 大丈夫, ござる, ある] }, { s: の, pt: prt }] }
+    # 電車で / 車で only before a verb of moving: 電車で寝た is "on the train", a place
+    - seq: [{ s: で, pt: prt }]
+      before: { d: [電車, バス, 車, 自転車, タクシー, 飛行機, 船, 新幹線, 地下鉄, バイク, 列車, 馬車] }
+      after: { lemma: [行く, 来る, 帰る, 通う, 移動する, 向かう, 戻る, 送る, 追う, 出かける, 運ぶ, 迎える, 旅する, 逃げる, 着く, 渡る, 下る, 上る, 走る, 出る, 追送する, 通勤する, 通学する] }

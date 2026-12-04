@@ -1,0 +1,96 @@
+slug: node
+level: N5
+unit: 7
+order: 2
+pattern: 〜ので
+notes: >
+  ので after a predicate (verb, い-adjective, auxiliary, any inflected form), and the joined なので after a noun or
+  な-adjective. Left out: の + で ("with the one": 今ので, こんなので) and sentence-initial なので ("so", a
+  conjunction). Pilot 50/50 on a fresh sample.
+
+meaning: because, since
+summary: To give a reason in a soft, matter-of-fact way.
+details:
+  category: Conjunction
+  attachesTo: Verbs, adjectives, nouns + な
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adjective
+      form: [{ t: Verb / い-adj }, { t: ので, g: core }]
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: な, g: link }, { t: ので, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ます) }, { t: ので, g: core }]
+    - attachesTo: Polite negative
+      form: [{ t: Verb (ません) }, { t: ので, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ので} gives a reason, like から, but presents it as a natural circumstance rather than the speaker's
+        argument: 疲れた{ので}帰ります, "I'm tired, so I'll head home".
+    examples: ["た?ので ?[^ 　。]", "ないので"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Verbs and い-adjectives take it directly: 行く{ので}, 行かない{ので}, 多い{ので}.
+      - >-
+        Nouns and な-adjectives take な (not だ): 一人{なので}, 親切{なので}. In the past, だった: 雨だった{ので}.
+    examples: ["[一-龯ァ-ヶ]なので"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        In polite speech it often follows ます or ません: 確保はこちらでします{ので}, "we'll take care of it, so…".
+        The sentence frequently stops there and the request is understood.
+      - >-
+        Casually it is shortened to {んで}: 急いでるんで.
+    examples: ["(ます|ません)ので"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Because it sounds less pushy, {ので} is the usual choice for apologies and excuses to people above you:
+        遅れてすみません、電車が止まった{ので}.
+      - >-
+        It does not fit well before an order or a strong opinion; から is more natural there.
+    examples: ["ので$"]
+  - heading: Common mistakes
+    paragraphs:
+      - "After a noun it is なので, never だので."
+      - >-
+        Not every ので is this point: 今ので is の + で, "with that one just now".
+
+synonyms:
+  - slug: kara-because
+    pattern: 〜から (reason)
+    meaning: because, so
+    level: N5
+    difference: >-
+      Same meaning, more direct and personal; fits orders, opinions and casual talk better. A noun takes だ
+      (雨だから).
+related:
+  - slug: no-question
+    pattern: 〜の
+    meaning: explanatory の
+    level: N5
+    difference: "The の inside ので is this explanatory の, which is why nouns take な before it."
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, so
+    level: N5
+    difference: "The て form can also link a cause (遅れてすみません), but more loosely than ので."
+
+rule:
+  patterns:
+    - seq: [{ s: ので, d: ので }]
+      before:
+        anyOf:
+          - { pt: [verb, aux, exp] }
+          - { kind: inflected }
+          - { pt: adj, sRe: "い$" }
+    # 学生なので (joined)
+    - seq: [{ s: [なので, んので] }]
+      before: { pt: [noun, pron, suf, adj] }

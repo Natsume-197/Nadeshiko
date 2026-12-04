@@ -1,0 +1,119 @@
+slug: te-mo-ii
+level: N5
+unit: 4
+order: 3
+pattern: 〜てもいい
+notes: >
+  Verbs and adjectives (〜ても), nouns and な-adjectives (〜でも). Not 〜なくてもいい (its own point) and not
+  question word + でもいい (何でもいい, its own point). Pilot: 50/50 locally, 49/50 on staging.
+
+meaning: may, it is fine to
+summary: To ask for permission or give it.
+details:
+  category: Expression
+  attachesTo: Verbs, adjectives, nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (て) }, { t: も, g: link }, { t: いい, g: core }]
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: く }, { t: ても, g: link }, { t: いい, g: core }]
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: でも, g: link }, { t: いい, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (て) }, { t: も, g: link }, { t: いいですか, g: core }]
+    - attachesTo: More polite
+      form: [{ t: Verb (て) }, { t: も, g: link }, { t: いいでしょうか, g: core }]
+    - attachesTo: Very formal
+      form: [{ t: Verb (て) }, { t: も, g: link }, { t: よろしいでしょうか, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        Literally, {てもいい} means "it is fine even if…": the {て} form, the particle {も} ("even") and {いい}
+        ("good"). Its two uses come from there.
+      - >-
+        With a verb, it gives or asks for permission: 食べてもいい is "you can eat" and 食べてもいい? "can I eat?".
+        What makes it a question is the intonation, or a か at the end.
+      - >-
+        With a noun, it says something will do even if it is not ideal: 明日でもいい, "tomorrow is fine too".
+    examples: ["てもいいですよ"]
+  - heading: How it attaches
+    paragraphs:
+      - "Verbs: put them in the て form and add {もいい}. 行く → 行って{もいい}, 見る → 見て{もいい}, する → して{もいい}."
+      - "い-adjectives: the final い becomes く before て. 高い → 高く{てもいい}, 冷たい → 冷たく{てもいい}."
+      - >-
+        Nouns and な-adjectives take {でもいい}, because their て form is で. 今度 → 今度{でもいい},
+        静か → 静か{でもいい}.
+    examples: ["でもいいから"]
+  - heading: Asking and answering
+    paragraphs:
+      - >-
+        Among friends a rising tone is enough: 入ってもいい? It is often softened with の or かな (入ってもいいの?,
+        入ってもいいかな?). With someone you are not close to, use ですか (入ってもいいですか?), and to be very
+        polite, でしょうか (入ってもよろしいでしょうか?).
+      - >-
+        To say yes: いいよ, どうぞ, もちろん. A direct "no" is usually avoided: ちょっと…, すみません、それは…; if it is
+        a rule, 〜てはいけません.
+    examples: ["てもらってもいいですか"]
+  - heading: Nuances
+    paragraphs:
+      - "Without も, {ていい} says the same more directly and casually: 帰っていいよ, \"you can go now\"."
+      - "With よ at the end, it offers something unprompted: 使ってもいいよ, \"feel free to use it\"."
+      - "With かな, the speaker is thinking it over: 行ってもいいかな, \"I wouldn't mind going\"."
+      - "In formal speech {いい} becomes {よろしい}: 〜てもよろしいですか, 〜てもよろしいでしょうか."
+    examples: ["てもいいかな", "てもよろしい"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Do not confuse it with {なくてもいい}: 来なくてもいい is not "you can come" but "you don't have to come".
+      - "い-adjectives do not take でも: it is 高くてもいい, not 高いでもいい."
+      - >-
+        Answering an offer with a bare いいです usually means "no, thanks", not "yes": tone and context decide.
+
+synonyms:
+  - slug: te-mo-kamawanai
+    pattern: 〜てもかまわない
+    meaning: it doesn't matter if
+    level: N3
+    difference: >-
+      Also gives or asks for permission, but sounds more polite and distant: "I don't mind if…". With a customer
+      or a superior it fits better than てもいい.
+related:
+  - slug: te-mo
+    pattern: 〜ても
+    meaning: even if, even though
+    level: N4
+    difference: 'The piece inside it: "even if…". てもいい is that ても followed by いい, "it is fine even if…".'
+  - slug: nakute-mo-ii
+    pattern: 〜なくてもいい
+    meaning: don't have to
+    level: N4
+    difference: >-
+      The same build on the negative form: "it is fine even if you don't…", that is, "you don't have to".
+  - slug: te-wa-ikenai
+    pattern: 〜てはいけない
+    meaning: must not
+    level: N5
+    difference: "The opposite: it forbids. 〜てもいいですか? is often answered with 〜てはいけません."
+
+rule:
+  patterns:
+    # 食べて も いい / 高くて も いい
+    - seq:
+        - { sRe: "[てで]$", not: { anyOf: [{ sRe: "なくて$" }, { pt: prt }] } }
+        - { s: も }
+        - { d: [いい, 良い, よい, 宜しい, よろしい] }
+    # してもいい joined into one expression
+    - seq:
+        - sRe: "[てで]も(いい|良い|よい|よろしい|宜しい|よかっ|良かっ|よく|良く)"
+          not: { sRe: "なくても|^(どう|何|なん|誰|だれ|いつ|どこ|どれ|どっち|どちら|いくら)" }
+    # 電車 でも いい
+    - seq:
+        - { pt: [noun, pron], not: { d: [何, なに, なん, 誰, だれ, いつ, どこ, どれ, どっち, どちら, いくら] } }
+        - { s: でも }
+        - { d: [いい, 良い, よい, 宜しい, よろしい] }

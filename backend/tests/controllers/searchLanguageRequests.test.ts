@@ -45,6 +45,9 @@ app.use(
     getDictionaryKanjiIndex: (() => undefined) as any,
     reverseDictionaryLookup: (() => undefined) as any,
     getDictionaryKanjiCustom: (() => undefined) as any,
+    getDictionaryVocabulary: (() => undefined) as any,
+    getGrammarIndex: (() => undefined) as any,
+    getGrammarLesson: (() => undefined) as any,
   }),
 );
 app.use(handleErrors);

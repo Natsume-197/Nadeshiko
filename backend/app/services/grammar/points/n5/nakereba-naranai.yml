@@ -1,0 +1,110 @@
+slug: nakereba-naranai
+level: N5
+unit: 4
+order: 5
+pattern: 〜なければならない・〜なくてはいけない
+notes: >
+  なければ / なくては / なきゃ / なくちゃ / ないと + ならない / いけない / だめ (any form), plus なきゃ / なくちゃ left
+  alone at the end of a sentence (行かなきゃ。), where the second half is understood. なきゃ followed by
+  more words is left out: it can be a plain condition (言わなきゃ伝わらない, "if you don't say it…"). Pilot: 50/50.
+
+meaning: must, have to
+summary: To say something is necessary or required.
+details:
+  category: Expression
+  attachesTo: Verbs (ない form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (ない stem) }, { t: なければ, g: link }, { t: ならない, g: core }]
+    - attachesTo: Verb
+      form: [{ t: Verb (ない stem) }, { t: なくては, g: link }, { t: いけない, g: core }]
+    - attachesTo: Casual
+      form: [{ t: Verb (ない stem) }, { t: なきゃ・なくちゃ, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ない stem) }, { t: なければ, g: link }, { t: なりません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {なければならない} means "must": 行か{なければならない}, "I have to go". Literally it is a double negative:
+        "if I don't go, it won't do".
+      - >-
+        {ならない} sounds like a general duty or rule; {いけない} sounds more personal or tied to the situation. In
+        practice both are heard, and the same holds for the なくては forms.
+    examples: ["なければならない", "なければなりません"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the ない form, drop い, and add {ければ} or {くては}: 行かない → 行か{なければ}, 食べない → 食べ{なくては},
+        しない → し{なければ}, 来ない → 来({こ}){なければ}. Then ならない or いけない.
+      - "Polite: {なければなりません}, {なくてはいけません}."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Speech shortens it: なければ → {なきゃ}, なくては → {なくちゃ}: 行か{なきゃいけない}, 帰ら{なくちゃ}.
+        {ないと} + いけない / だめ is also common: 急が{ないとだめ}だよ.
+      - >-
+        Often the second half is dropped: 行か{なきゃ}, "I've got to go"; そろそろ帰ら{なくちゃ}, "I should be going".
+      - "With なんで / どうして it complains: なんで私が謝ら{なきゃいけない}の? \"Why should I apologise?\""
+    examples: ["なきゃ$", "なきゃ ?(いけ|なら|なん)"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        The negative is on both halves, and both are needed: 行かなければならない. Dropping one gives the opposite
+        (行ってはいけない, "must not go").
+      - "Not ないければ: it is 行かなければ (ない loses い before ければ)."
+      - "To say \"don't have to\", use なくてもいい: 行かなくてもいい."
+
+related:
+  - slug: te-wa-ikenai
+    pattern: 〜てはいけない
+    meaning: must not
+    level: N5
+    difference: "Forbids instead of requiring: 行ってはいけない, \"must not go\"."
+  - slug: nakute-mo-ii
+    pattern: 〜なくてもいい
+    meaning: don't have to
+    level: N4
+    difference: "The answer to \"must I?\": no need. 行かなくてもいい, \"you don't have to go\"."
+  - slug: beki
+    pattern: 〜べき
+    meaning: should
+    level: N3
+    difference: "What is right or proper to do. なければならない is what is necessary."
+
+rule:
+  patterns:
+    # 行かなければ ならない / いけない / だめ
+    - seq:
+        - { sRe: "なければ$", label: provisional }
+        - &must
+          anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }
+    # 行かなくて は いけない / ならない
+    - seq:
+        - { sRe: "なくて$" }
+        - { s: は }
+        - *must
+    # 行かなきゃ / 行かなくちゃ + いけない
+    - seq:
+        - { sRe: "(なきゃ|なくちゃ)$" }
+        - *must
+    # 行かないと いけない / だめ
+    - seq:
+        - { sRe: "ない$", outer: negative, pt: [verb, noun, exp] }
+        - { s: と }
+        - *must
+    # 行かなきゃ。 / 帰らなくちゃね: the second half left unsaid, at the end of the sentence
+    - seq:
+        - { sRe: "(なきゃ|なくちゃ)[ーっッ]*$", not: { sRe: "^(じゃ|でな)" } }
+      notAfter:
+        not:
+          anyOf:
+            - { s: [。, ！, ？, "!", "?", ．] }
+            - { s: [ね, な, よ, ねえ, なあ, わ, ぞ, って, ってば, けど, し, か, だ, です, だし, ですから] }

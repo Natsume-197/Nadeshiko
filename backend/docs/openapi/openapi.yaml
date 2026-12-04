@@ -154,6 +154,12 @@ paths:
     $ref: "./paths/search/v1_dictionary_kanji.yaml"
   "/v1/dictionary/kanji/{character}/custom":
     $ref: "./paths/search/v1_dictionary_kanji_custom.yaml"
+  "/v1/dictionary/vocabulary":
+    $ref: "./paths/search/v1_dictionary_vocabulary.yaml"
+  "/v1/grammar":
+    $ref: "./paths/grammar/v1_grammar_index.yaml"
+  "/v1/grammar/{slug}":
+    $ref: "./paths/grammar/v1_grammar_lesson.yaml"
   # Stats endpoints
   "/v1/stats/overview":
     $ref: "./paths/stats/v1_stats_overview.yaml"

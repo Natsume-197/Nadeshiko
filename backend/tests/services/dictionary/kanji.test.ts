@@ -337,11 +337,23 @@ describe('kanjiIndex', () => {
       character: '食',
       grade: 2,
       jlpt: 5,
+      kanken: '9級',
+      strokeCount: 9,
       frequency: 328,
       reading: 'ショク',
       meaning: 'eat',
+      readings: ['ショク', 'ジキ', 'く.う', 'た.べる'],
+      meanings: ['eat', 'food'],
     });
-    expect(list.find((k) => k.character === '飢')).toMatchObject({ grade: null, jlpt: 1, meaning: 'hungry' });
+    expect(list.find((k) => k.character === '飢')).toMatchObject({
+      grade: null,
+      jlpt: 1,
+      kanken: null,
+      strokeCount: 10,
+      meaning: 'hungry',
+      readings: ['キ'],
+      meanings: ['hungry'],
+    });
   });
 });
 

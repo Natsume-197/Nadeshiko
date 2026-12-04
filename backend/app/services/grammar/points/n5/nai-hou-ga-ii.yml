@@ -1,0 +1,87 @@
+slug: nai-hou-ga-ii
+level: N5
+unit: 4
+order: 10
+pattern: 〜ないほうがいい
+notes: >
+  A verb's ない form + ほうがいい, joined or split. い-adjectives (少ないほうが) are left out. Few local sentences
+  (12), every one checked: 12/12.
+
+meaning: you had better not
+summary: To advise someone not to do something.
+details:
+  category: Expression
+  attachesTo: Verbs (ない form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (ない) }, { t: ほうが, g: link }, { t: いい, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ない) }, { t: ほうが, g: link }, { t: いいです, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ないほうがいい} advises against something: あまり考え{ないほうがいい}, "you'd better not think about it too
+        much". Literally "the side of not doing it is good".
+    examples: ["ない(ほう|方)がいい$", "ない(ほう|方)がいい(よ|ぞ|かも|です|んだ)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Use the plain ない form: 行く → 行か{ないほうがいい}, 食べる → 食べ{ないほうがいい},
+        する → し{ないほうがいい}. ほう is often written 方.
+      - "Polite: {ないほうがいいです}."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        あまり / あんまり often come before it: あんまり頑張ら{ないほうがいい}, "don't push yourself too hard". With
+        かも it is tentative: 話さ{ないほうがいい}かも, "maybe better not to say".
+      - "A firm warning often starts with 悪いことは言いません (\"take my advice\")."
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        The negative is the ない form, not the past negative: 行かないほうがいい, not 行かなかったほうがいい.
+      - "Affirmative advice uses the た form instead: 行ったほうがいい."
+
+related:
+  - slug: ta-hou-ga-ii
+    pattern: 〜たほうがいい
+    meaning: you had better
+    level: N5
+    difference: "The affirmative advice: 行ったほうがいい."
+  - slug: naide-kudasai
+    pattern: 〜ないでください
+    meaning: please don't
+    level: N5
+    difference: "A request not to do something. ないほうがいい gives advice and leaves the choice to the listener."
+  - slug: te-wa-ikenai
+    pattern: 〜てはいけない
+    meaning: must not
+    level: N5
+    difference: "Forbids. ないほうがいい only recommends."
+
+rule:
+  patterns:
+    # 行かない ほうがいい (joined)
+    - seq:
+        - &neg
+          pt: [verb, noun, exp]
+          outer: negative
+          sRe: "ない$"
+          not: { sRe: "くない$" }
+        - { sRe: "^(ほう|方)が(いい|良い|よい|よかっ|良かっ|よろし|宜し)" }
+    # しないほうがいい: the whole thing joined into one expression
+    - seq:
+        - { pt: exp, sRe: "[^く]ない(ほう|方)が(いい|良い|よい|よかっ|良かっ|よろし|宜し)" }
+    # 行かない ほう が いい / 行かない ほうが いい
+    - seq:
+        - *neg
+        - anyOf:
+            - { s: [ほうが, 方が] }
+            - { s: [ほう, 方] }
+        - { s: が, optional: true }
+        - { d: [いい, 良い, よい, よろしい, 宜しい] }

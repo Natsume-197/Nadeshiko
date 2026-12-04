@@ -1,0 +1,77 @@
+slug: masen-deshita
+level: N5
+unit: 3
+order: 4
+pattern: 〜ませんでした
+notes: >
+  One token (行きませんでした, 知りませんでした, 感じていませんでした). Leaves out the apologies すみませんでした and
+  申し訳ありませんでした, and ありませんでした after では / じゃ (a noun's negative past). Few local sentences (about 17);
+  every one checked.
+
+meaning: polite negative past of verbs
+summary: The polite way to say that something did not happen or someone did not do something.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ません, g: link }, { t: でした, g: core }]
+  formal:
+    - attachesTo: Wasn't doing
+      form: [{ t: Verb (て) }, { t: いません, g: link }, { t: でした, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ませんでした} is the polite negative past: 行き{ませんでした}, "I didn't go". It is ません with でした, the
+        past of です, added after it.
+      - >-
+        A very common use is admitting what you did not know or expect: 知り{ませんでした} "I didn't know",
+        思い{ませんでした} "I never thought…".
+    examples: ["思いませんでした", "知りませんでした"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the ません form and add {でした}: 食べません → 食べ{ませんでした}, 分かりません → 分かり{ませんでした},
+        しません → し{ませんでした}, 来ません → 来({き}){ませんでした}.
+      - "With ている, for something that was not going on or not yet done: 気づいてい{ませんでした}, \"I hadn't noticed\"."
+    examples: ["ていませんでした"]
+  - heading: In conversation
+    paragraphs:
+      - "As a question: 見{ませんでした}か? \"Didn't you see it?\" or \"Did you see it, by any chance?\"."
+      - >-
+        In plain speech the same is 行かなかった. ませんでした belongs to polite talk: with customers, at work,
+        with people you have just met.
+  - heading: Common mistakes
+    paragraphs:
+      - "Not ませんだった: the past part is always でした here."
+      - "Not ないでした in careful speech: 行かなかったです is possible, but 行きませんでした is the standard polite form."
+
+related:
+  - slug: masen
+    pattern: 〜ません
+    meaning: polite negative
+    level: N5
+    difference: "The non-past it comes from: 行きません, \"I don't go\"."
+  - slug: mashita
+    pattern: 〜ました
+    meaning: polite past
+    level: N5
+    difference: "The affirmative past: 行きました, \"I went\"."
+  - slug: nai-form
+    pattern: 〜ない
+    meaning: plain negative
+    level: N5
+    difference: "Its past 行かなかった is the plain way to say the same thing."
+
+rule:
+  patterns:
+    # 行きませんでした: one token. Not the apologies.
+    - seq:
+        - sRe: "ませんでした[ーっッ]*$"
+          not: { sRe: "^(す[みい]ません|みません|申し訳|(じゃ|では|のでは)(あり|ござい)ません)" }
+      notBefore: { s: [では, じゃ, で, じゃあ, 申し訳] }

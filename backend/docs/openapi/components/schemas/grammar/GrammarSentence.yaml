@@ -1,0 +1,12 @@
+type: object
+description: A sentence a grammar point's rule matched, with the span of the grammar in it.
+required: [segment, b, e]
+properties:
+  segment:
+    $ref: "../segment/Segment.yaml"
+  b:
+    type: integer
+    description: Start of the grammar in `segment.textJa.content` (characters).
+  e:
+    type: integer
+    description: End of the grammar, exclusive.

@@ -1,0 +1,83 @@
+slug: deshita-datta
+level: N5
+unit: 1
+order: 11
+pattern: でした・だった
+notes: >
+  だった and でした after a noun, pronoun, な-adjective, adverb or particle. Not だったら / でしたら (conditional),
+  not のだった / んだった, and not the negative past (じゃなかった, in ja-nai). Final sample 50/50.
+
+meaning: was, were
+summary: To say what something was.
+details:
+  category: Copula
+  attachesTo: Nouns, な-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Plain
+      form: [{ t: Noun / な-adj }, { t: だった, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun / な-adj }, { t: でした, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {だった} is the past of だ and {でした} the past of です: 雨{だった}, "it was rainy"; 学生{でした}, "I was a
+        student".
+      - "Use だった with friends and family, でした with everyone else."
+    examples: ["だった[。！!]?$", "でした[。！!]?$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives: 先生{だった}, 元気{だった}, 好き{でした}, 大変{でした}."
+      - >-
+        い-adjectives have their own past and do not use these: 楽しかった, 楽しかったです. 楽しいでした is
+        wrong.
+  - heading: In real speech
+    paragraphs:
+      - "Set phrases: ごちそうさまでした (after a meal), お疲れさまでした (after work), すみませんでした (\"I'm sorry\")."
+      - >-
+        Before a noun, だった works like a description: 先生だった人, "a person who used to be a teacher".
+      - "〜はずだった means \"was supposed to\": 来るはずだった."
+    examples: ["ごちそうさまでした|お疲れ様でした"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        The past is also used when you suddenly remember or realize something: そうだった, "oh right, that's
+        how it was"; 何の話でしたっけ?, "what were we talking about again?".
+      - "だったら (\"if it was\", \"in that case\") is a conditional built on this form."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use でした with い-adjectives: 高かったです, not 高いでした."
+      - "Do not stack だった and です: 学生だったです is non-standard; use 学生でした."
+
+synonyms: []
+related:
+  - slug: desu
+    pattern: です
+    meaning: to be (polite)
+    level: N5
+    difference: The present tense. でした is its past.
+  - slug: da
+    pattern: だ
+    meaning: to be (plain)
+    level: N5
+    difference: The present tense. だった is its past.
+  - slug: i-adj-past
+    pattern: 〜かった
+    meaning: was (adjective)
+    level: N5
+    difference: The past of い-adjectives, which do not use だった.
+  - slug: ta-past
+    pattern: 〜た
+    meaning: past
+    level: N5
+    difference: The past tense of verbs. だった is the same た on the copula.
+
+rule:
+  patterns:
+    - seq: [{ s: [だった, でした, だったー, でしたー], not: { s: [だったら, でしたら] } }]
+      before: { pt: [noun, pron, adj, adv, suf, exp, prt], not: { s: [の, ん] } }

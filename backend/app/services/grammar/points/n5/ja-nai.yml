@@ -1,0 +1,93 @@
+slug: ja-nai
+level: N5
+unit: 1
+order: 10
+pattern: じゃない・ではありません
+notes: >
+  Negative copula after a noun, pronoun, な-adjective or adverb: じゃない, ではない, じゃありません, じゃねえ,
+  じゃなかった, じゃなくて… Not after an い-adjective, a verb or ん/の (いいじゃない, 行くんじゃない are tag questions
+  or other points), and not when か, ですか, の or ? follows (じゃないか "isn't it!"). Final sample 49/50.
+
+meaning: is not
+summary: To say that something is not something.
+details:
+  category: Copula
+  attachesTo: Nouns, な-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Casual
+      form: [{ t: Noun / な-adj }, { t: じゃない, g: core }]
+    - attachesTo: Written
+      form: [{ t: Noun / な-adj }, { t: ではない, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun / な-adj }, { t: じゃありません, g: core }]
+    - attachesTo: Polite, softer
+      form: [{ t: Noun / な-adj }, { t: じゃないです, g: core }]
+    - attachesTo: Formal
+      form: [{ t: Noun / な-adj }, { t: ではありません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {じゃない} is the negative of だ: 学生{じゃない}, "(I'm) not a student". It denies what something is:
+        僕はキラ{じゃない}, "I'm not Kira".
+      - >-
+        {じゃ} is the spoken contraction of {では}. ではない sounds careful or written; じゃない is everyday speech.
+    examples: ["じゃない[。！!]?$", "ではない"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives take it directly: 本{じゃない}, 好き{じゃない}, 静か{じゃない}."
+      - >-
+        It inflects like an い-adjective, because ない is one: past {じゃなかった}, て form {じゃなくて}.
+        学生じゃなかった, "wasn't a student".
+      - "い-adjectives have their own negative: 高くない, not 高いじゃない."
+  - heading: Polite forms
+    paragraphs:
+      - >-
+        {じゃありません} and {ではありません} are the classic polite forms; {じゃないです} is a softer, very common
+        alternative. Past: じゃありませんでした or じゃなかったです.
+      - "In rough male speech, じゃない becomes {じゃねえ}: 冗談じゃねえ, \"no way\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {じゃなくて} means "not A but B": 赤じゃなくて青, "not red, blue".
+      - >-
+        With a rising tone, or with か, じゃない stops being a denial and asks for agreement: いいじゃない?, "isn't
+        it nice?"; 先生じゃないか, "why, it's the teacher!". Context and intonation decide.
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use じゃない after an い-adjective to negate it: 高いじゃない means \"it's expensive, isn't it!\"."
+      - "Do not say ではない in casual talk with friends; it sounds like a written report."
+
+synonyms: []
+related:
+  - slug: desu
+    pattern: です
+    meaning: to be (polite)
+    level: N5
+    difference: The positive polite copula. じゃありません is its negative.
+  - slug: da
+    pattern: だ
+    meaning: to be (plain)
+    level: N5
+    difference: The positive plain copula. じゃない is its negative.
+  - slug: i-adj-negative
+    pattern: 〜くない
+    meaning: not (adjective)
+    level: N5
+    difference: The negative of い-adjectives, which do not use じゃない.
+  - slug: deshita-datta
+    pattern: でした・だった
+    meaning: was
+    level: N5
+    difference: The positive past. じゃなかった is its negative.
+
+rule:
+  patterns:
+    - seq: [{ s: [じゃない, じゃないです, じゃありません, ではない, ではありません, じゃねえ, じゃねぇ, じゃねー, じゃなかった, ではなかった, じゃなくて, ではなく, ではなくて] }]
+      before: { pt: [noun, pron, adj, adv, suf], not: { sRe: "い$", pt: adj } }
+      notAfter: { anyOf: [{ s: [か, ですか, の, かな, か?] }, { sRe: "^[?？]" }] }

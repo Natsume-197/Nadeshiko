@@ -1,0 +1,136 @@
+slug: te-iru-progressive
+level: N5
+unit: 5
+order: 2
+pattern: 〜ている ①
+search: false
+searchAs: te-iru
+examples: pinned
+pinned:
+  - k9eYPYyUk5WX
+  - 1zgVfIGbleh0
+  - bowJYcGPYbYm
+  - Qah1RjXQbNgg
+  - AhtTV8CZW-LM
+  - UIJFsoHHGxZi
+  - C-fpOnqMHV1T
+  - 8LYO-iXmQIFL
+  - ErEFAbspEXjV
+  - n_UfVveIiNJa
+  - gX9pyQZwUXPK
+notes: >
+  Same label as 〜ている ② (`progressive`); told apart by the verb. Verbs of change of state or of a single moment
+  (知る, 結婚する, 死ぬ, なる…) read as ② and are listed in te-iru-state.yml. Negative, passive and potential forms
+  are left out of ① (mostly ②: 告白してない, 隠されている). Pilot ~44/50 (habits and states such as 思っている slip in),
+  so the lesson shows 11 hand-checked sentences and its search link opens te-iru.
+
+meaning: be doing, -ing
+summary: To say an action is going on right now, or was going on at a given time.
+details:
+  category: Verb ending
+  attachesTo: Verbs (て form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (て) }, { t: いる, g: core }]
+    - attachesTo: Casual
+      form: [{ t: Verb (て) }, { t: る, g: core }]
+    - attachesTo: Past
+      form: [{ t: Verb (て) }, { t: いた, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (て) }, { t: います, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ている} after the て form of an action verb says the action is in progress: 読む is "read", 読んでいる
+        is "is reading". It is the closest thing Japanese has to the English "-ing".
+      - >-
+        The same form also describes a state left by a change (結婚している, "is married"): that is
+        〜ている ②. Which one you get depends on the verb, not on the form.
+    examples: ["[てで]いる"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the て form and add {いる}, which then conjugates like any る verb: 食べて{いる}, 待って{いる},
+        して{いる}; past 食べて{いた}, negative 食べて{いない}, polite 食べて{います}.
+      - >-
+        The verb's own meaning stays in the て form; only {いる} changes. 見ていない is "is not watching", not
+        "did not watch".
+    examples: ["[てで]いた"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        In conversation the い drops: 読んで{る}, 待って{る}, 何して{る}の? "what are you doing?". The polite
+        form loses it too: 待って{ます}.
+      - >-
+        With 今 it answers "what is happening now": 今やってる, "I'm on it right now".
+    examples: ["[てで]る"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        It also covers actions repeated over a period, like a habit or a job: 毎日走っている, "I run every day";
+        銀行で働いている, "I work at a bank".
+      - >-
+        In the past, {ていた} sets a scene: "was doing" at the moment something else happened.
+    examples: ["[てで]います|[てで]いるのですか"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Not every verb gives "-ing". 知っている is "I know", 来ている is "has come, is here": these are
+        〜ている ②, a state.
+      - >-
+        Japanese does not use {ている} for the future the way English uses "I'm leaving tomorrow": that is just
+        明日出かける.
+    examples: ["[てで]る[のん]"]
+
+related:
+  - slug: te-iru-state
+    pattern: 〜ている ②
+    meaning: have done, be in a state
+    level: N5
+    difference: >-
+      The same form with verbs of change (知る, 結婚する, 来る): it describes the state the change left, not an
+      action in progress.
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, the て form
+    level: N5
+    difference: "The て form on its own links actions. ている is that form followed by いる."
+  - slug: nagara
+    pattern: 〜ながら
+    meaning: while doing
+    level: N5
+    difference: >-
+      Joins two actions done at the same time by one person. ている describes one action that is going on.
+  - slug: te-aru
+    pattern: 〜てある
+    meaning: has been done (on purpose)
+    level: N4
+    difference: >-
+      Describes a state someone left on purpose (窓が開けてある). ている with an action verb is about the action
+      itself.
+
+rule:
+  patterns:
+    - seq:
+        - label: progressive
+          pt: [verb, noun]
+          # the parser also labels plain いる (一緒にいる) and げんきー as progressive
+          sRe: "[てで]"
+          not:
+            anyOf:
+              # 告白してない "haven't confessed", 隠されている "is hidden": usually ②, left out of ① on purpose
+              - { label: [negative, passive, potential] }
+              - lemma:
+                  [知る, 結婚する, 住む, 持つ, 似る, 死ぬ, 来る, 行く, 帰る, 着る, 太る, 痩せる, 疲れる, 起きる,
+                   座る, 立つ, 止まる, 開く, 閉まる, 壊れる, 落ちる, 残る, 決まる, 覚える, 忘れる, 分かる, わかる,
+                   入る, 出る, 晴れる, 消える, 汚れる, 割れる, 生きる, 違う, 似合う, 空く, 混む, 濡れる, 曲がる,
+                   優れる, 向く, 慣れる, 付く, つく, 治る, 結ぶ, 離れる, 集まる, 並ぶ, 隠れる, 終わる, 始まる,
+                   眠る, 黙る, 惚れる, 狂う, 腐る, 枯れる, 欠ける, 外れる, 倒れる, 乗る, 迷う, 揃う,
+                   なる, なくなる, くる, いく, しる, できる, 出来る, 気付く, 気づく, 履く, かぶる, 被る, かける, 掛ける, 付き合う, 立ち止まる,
+                   戻る, 載る, 当たる, 経る, 届く, 溜まる, 貯まる, 揃う, 済む, 片付く, 上がる, 下がる, 冷える, 暖まる]

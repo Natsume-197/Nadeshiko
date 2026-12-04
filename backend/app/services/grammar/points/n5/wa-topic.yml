@@ -1,0 +1,83 @@
+slug: wa-topic
+level: N5
+unit: 1
+order: 3
+pattern: は
+notes: >
+  Every particle は (written は, read わ), except after a て form (〜ては, which belongs to 〜てはいけない and
+  conditional uses). Joined では / には / とは are separate tokens and are left out. Contrastive は is included:
+  it is the same particle and the lesson covers it. Final sample 50/50.
+
+meaning: as for (topic marker)
+summary: To name what the sentence is about.
+details:
+  category: Particle
+  attachesTo: Nouns, other particles
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: は, g: core }, { t: comment }]
+    - attachesTo: Particle
+      form: [{ t: Noun }, { t: に / で / と }, { t: は, g: core }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {は} marks the topic: what the rest of the sentence talks about. 私{は}学生です is literally "as for me, (I)
+        am a student". The part after は is the comment on that topic.
+      - >-
+        As a particle it is written は but read わ. The topic is usually something both speakers already know
+        about: a person present, a thing just mentioned, the speaker.
+    examples: ["^(私|俺|僕|あたし)は.{2,12}$", "は[^ ]{1,6}です$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Put {は} right after the noun: 猫{は}, 明日{は}, これ{は}."
+      - >-
+        It can follow other particles and make a topic of them: 学校で{は} ("at school"), 彼に{は} ("to him").
+        It replaces が and を instead of following them: 本{は}読んだ, not 本をは.
+  - heading: Topic and contrast
+    paragraphs:
+      - >-
+        A topic sets the scene and can hold for several sentences: 田中さんは先生です。毎日学校に行きます。 The
+        second sentence is still about 田中さん.
+      - >-
+        は also contrasts: 肉{は}食べる, "meat, I do eat (but not fish)". In negatives it often carries this
+        sense: 嫌いではない, "it's not that I dislike it".
+      - "Question words never take は: これは何? \"what is this?\". To ask \"who came?\", use が: 誰が来た?"
+  - heading: は or が
+    paragraphs:
+      - >-
+        は presents something known and puts the weight on what follows; が puts the weight on the word it marks.
+        私は田中です answers "who are you?"; 私が田中です answers "which of you is Tanaka?".
+      - "Describing a part or quality uses both: 象は鼻が長い, \"elephants have long noses\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Write は but say わ."
+      - "Do not use は after a question word: 誰は来た is wrong; it is 誰が来た."
+
+synonyms: []
+related:
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: が marks the subject and puts the focus on it; は marks what the sentence is about.
+  - slug: mo
+    pattern: も
+    meaning: also, too
+    level: N5
+    difference: も takes the place of は to say the same comment holds for another topic too.
+  - slug: te-wa-ikenai
+    pattern: 〜てはいけない
+    meaning: must not
+    level: N5
+    difference: The は in 〜ては is the same particle, but after a て form it builds a prohibition.
+
+rule:
+  patterns:
+    - seq: [{ s: は, pt: prt }]
+      notBefore: { anyOf: [{ label: te-form }, { sRe: "[てで]$", pt: [verb, adj, aux] }] }

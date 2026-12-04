@@ -1,0 +1,91 @@
+slug: ni-suru
+level: N5
+unit: 6
+order: 6
+pattern: 〜にする
+notes: >
+  Noun / な-adjective + に + する and い-adjective 〜く + する. Not ようにする, ことにする or 気にする (other points
+  or idioms), not にしても / にしては / にしたって / にしてみれば, not literary にして ("as, in": 一夜にして), not
+  a person + に + する as the target of an action (君にしてもらう). A few adverbs + に + する remain (まともにしな
+  かった). Final sample 49/50.
+
+meaning: to make (into), to decide on
+summary: To change something into a state, or to choose something.
+details:
+  category: Expression
+  attachesTo: Nouns, adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: に, g: link }, { t: する, g: core }]
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: する, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun }, { t: に, g: link }, { t: します, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {にする} has two uses. The first is "make something into a state": 部屋をきれい{にする}, "make the room
+        clean"; 音を小さ{くする}, "turn the sound down".
+      - >-
+        The second is choosing: これ{にする}, "I'll take this one"; コーヒー{にします}, "I'll have coffee". This is
+        the usual way to order or decide among options.
+    examples: ["(に|く)しよう", "^[^ ]{1,8}にする"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives take {に}: 静か{にする}, 秘密{にする}, 半分{にする}."
+      - "い-adjectives drop い and take {く}: 大きい → 大き{くする}, 早い → 早{くする}."
+      - "The thing being changed takes を: 髪を短くする, \"cut one's hair short\"."
+  - heading: In real speech
+    paragraphs:
+      - "{早くして} / 早くしろ is the everyday \"hurry up\": literally \"make it quick\"."
+      - "{静かにして} means \"be quiet\", and 大人しくして \"behave yourself\"."
+      - "When choosing: 何にする?, \"what will you have?\"; じゃあ、これにする, \"OK, I'll go with this\"."
+    examples: ["早くし"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        なる and する form a pair: 静かになる ("it gets quiet") happens; 静かにする ("make it quiet", "be quiet")
+        is done by someone.
+      - "〜にされる is the passive: 犯人にされた, \"I was made out to be the culprit\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use に with い-adjectives: 大きくする, not 大きいにする."
+      - "〜ことにする (\"decide to do\") follows a verb and is a separate point."
+
+synonyms: []
+related:
+  - slug: ni-naru
+    pattern: 〜になる・〜くなる
+    meaning: to become
+    level: N5
+    difference: The same build with なる. する says someone causes the change; なる says it happens.
+  - slug: koto-ni-suru
+    pattern: 〜ことにする
+    meaning: to decide to
+    level: N4
+    difference: Deciding on an action, after a verb. にする after a noun decides on a thing.
+  - slug: you-ni-suru
+    pattern: 〜ようにする
+    meaning: to make sure to
+    level: N4
+    difference: Making an effort to do something regularly, after a verb.
+
+rule:
+  patterns:
+    # 静かにする / これにする. Not にして = "as, in" (一夜にして, 銀貨にして二千枚), にしたって, にしてみれば.
+    - seq:
+        - { anyOf: [{ pt: [noun, adj] }, { s: [これ, あれ, どれ, こっち, あっち, そっち] }], not: { d: [よう, こと, 気, 様, 一夜, 一瞬, 久しぶり, 出し抜け, 同時, 本当, 確か, 一度, 下, 前, 最後, 最初] } }
+        - { s: に, d: [に, だ] }
+        - { lemma: する, pt: verb, not: { sRe: "したって$|しても$|しては$|て(み|見)" } }
+      notBefore: { s: [お, ご] }
+      notAfter: { anyOf: [{ s: [って, たって] }, { pt: [adj, adv] }, { sRe: "^[0-9０-９一二三四五六七八九十百千万]" }, { lemma: [見る, みる, ほしい, 欲しい, もらう, 貰う] }] }
+    # 早くする / 暗くする
+    - seq:
+        - { pt: adj, outer: adverbial, sRe: "く$", not: { d: [ない, 無い] } }
+        - { lemma: する, pt: verb, not: { sRe: "^せ$" } }

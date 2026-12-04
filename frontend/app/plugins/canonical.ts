@@ -15,6 +15,8 @@ const CANONICAL_PARAMS: Record<string, string[]> = {
   '/stats/words': ['tier', 'filter'],
   // The kanji index: each grouping and level is a different set of kanji (task 44).
   '/kanji': ['by', 'level'],
+  // The JLPT vocabulary lists: each level and page is a different set of words (task 57).
+  '/vocabulary': ['level', 'page'],
 };
 
 /**

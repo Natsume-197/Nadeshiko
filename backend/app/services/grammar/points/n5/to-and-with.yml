@@ -1,0 +1,83 @@
+slug: to-and-with
+level: N5
+unit: 2
+order: 7
+pattern: と
+notes: >
+  と after a noun or pronoun, followed by another noun (A と B), by の (友達との約束) or by a word that takes a
+  partner (会う, 話す, 戦う, 一緒, 同じ, 違う…). Quotation と (〜と言う, 〜と思う, 〜と断定) and onomatopoeia + と are
+  left out by that requirement; と after a predicate (quotation, conditional) never matches.
+
+meaning: and, with
+summary: To join nouns in a complete list, or to mark the person you do something with.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: List
+      form: [{ t: Noun A }, { t: と, g: core }, { t: Noun B }]
+    - attachesTo: Partner
+      form: [{ t: Person }, { t: と, g: core }, { t: Verb }]
+    - attachesTo: Together
+      form: [{ t: Person }, { t: と, g: core }, { t: 一緒に }, { t: Verb }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        Between nouns, {と} means "and": パン{と}牛乳, "bread and milk". The list is complete: these and nothing
+        else.
+      - >-
+        After a person, it marks the partner of an action: 友達{と}遊ぶ, "play with a friend"; 先生{と}話す, "talk
+        with the teacher".
+    examples: ["と一緒", "と(遊|話|会)"]
+  - heading: Verbs that take a partner
+    paragraphs:
+      - >-
+        Actions that need two sides take {と}: 結婚する, 会う, 戦う, 喧嘩する, 付き合う. 彼{と}結婚する, "marry him".
+        With 会う both work: 彼{と}会う is a meeting both arranged, 彼に会う can be one-sided.
+      - "Comparisons too: 前{と}同じ, \"the same as before\"; 私{と}違う, \"different from me\"."
+  - heading: Nuances
+    paragraphs:
+      - "Add 一緒に to stress \"together\": 家族{と}一緒に住む."
+      - "Before a noun, {と} takes の: 友達{との}約束, \"a promise with a friend\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "{と} joins nouns only. To join adjectives or verbs use the て form: 安くて美味しい, not 安いと美味しい."
+      - >-
+        After a sentence, と is another word: it quotes (行くと言った, "said he would go") or means "when, if"
+        (押すと開く, "it opens when you push").
+
+synonyms:
+  - slug: ya
+    pattern: や
+    meaning: and (among others)
+    level: N5
+    difference: "Lists examples and implies there are more; と lists everything."
+related:
+  - slug: de-means
+    pattern: で ②
+    meaning: by, with (means)
+    level: N5
+    difference: "\"With\" a tool or method; と is \"with\" a person."
+
+rule:
+  patterns:
+    # A と B (a noun follows) or A と + a verb or word that takes a partner (会う, 戦う, 一緒, 同じ). Quotation と
+    # (〜と言う, 〜と思う, 〜と断定) and onomatopoeia + と are left out by requiring one of these after it.
+    - seq: [{ s: と, pt: prt }]
+      before: { pt: [noun, pron, suf], not: { anyOf: [{ kind: inflected }, { sRe: "[ッっ]$" }, { d: [自然, 意外, 割, 次々, 段々, 堂々, 平然, 呆然, 唖然, 依然, 当然, 黙々, 淡々, 延々, 着々, 長々, 悠々, 早々, 続々, 一段, 一層, 二度, 今度] }] } }
+      after:
+        anyOf:
+          - pt: [noun, pron, pref, det]
+            not:
+              anyOf:
+                - { kind: inflected }
+                - d: [断定, 判断, 推測, 推定, 予想, 勘違い, 認定, 発表, 判明, 確認, 記載, 表示, 説明, 回答, 返事, 宣言, 主張, 解釈, 認識, 結論, 評価, 想定, 仮定, 命名, 誤解, 呼称, 同時, 共, とも]
+          - { s: の, pt: prt }
+          - lemma: [会う, 出会う, 話す, 話し合う, 遊ぶ, 戦う, 闘う, 結婚する, いる, 居る, 行く, 来る, 付き合う, 暮らす, 別れる, 似る, 違う, 喧嘩する, 踊る, 比べる, 組む, 争う, 対決する, 対戦する, 握手する, 交換する, 約束する, 相談する, 再会する, 合流する, 協力する, 契約する, 取引する, 繋がる, つながる, 寝る, 食べる, 飲む, 帰る, 過ごす, 住む, 撮る, 歩く, 同居する, 仲良くする, 一緒, いっしょ, 一緒に, 同じ, 同様, 仲良く, 仲, 関係, 関わる, 会話する, 話をする, やり合う, 勝負する, 対面する, 交わる, 混ぜる, 並べる, 並ぶ, 合わせる, 共に, ともに]
+          - d: [一緒, いっしょ, 同じ, 違う, 仲, 関係, 共に, ともに, 一緒に, 2人, 二人, 二人きり, 二人っきり, 2人っきり]

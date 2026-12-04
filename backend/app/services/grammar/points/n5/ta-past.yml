@@ -1,0 +1,95 @@
+slug: ta-past
+level: N5
+unit: 3
+order: 6
+pattern: 〜た
+notes: >
+  A verb's plain past, affirmative, in one token (行った, 食べた, 見ていた, 言われた). Leaves out ました (mashita),
+  なかった (nai-form), たかった (tai) and adjectives (i-adj-past). Unlabelled -じる verbs (感じた) get a second
+  pattern. Pilot: 50/50.
+
+meaning: plain past of verbs
+summary: The plain way to say that something happened or someone did something.
+details:
+  category: Verb ending
+  attachesTo: Verbs (た form)
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: る-verb
+      form: [{ t: Verb (stem) }, { t: た, g: core }]
+    - attachesTo: う-verb
+      form: [{ t: Verb (て → た) }, { t: た・だ, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (stem) }, { t: ました, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        The {た} form is the plain past of a verb: 行く "go", 行っ{た} "went". It is the past used among friends, and
+        the one used inside sentences of any register.
+      - >-
+        Like ました, it also marks something as done or just noticed: 終わっ{た}! "Done!", あっ{た}! "Found it!"
+        ("it was there").
+    examples: ["[^い]った$", "言った"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Make the て form and change て to {た}, で to {だ}. Every rule of the て form applies: 食べて → 食べ{た},
+        書いて → 書い{た}, 待って → 待っ{た}, 読んで → 読ん{だ}, 話して → 話し{た}.
+      - "Irregular as in the て form: 行く → 行っ{た}, する → し{た}, 来る → 来({き}){た}."
+    examples: ["んだ$"]
+  - heading: In real speech
+    paragraphs:
+      - "A rising tone makes a question: 食べ{た}? \"Did you eat?\". Answer: うん、食べ{た}."
+      - >-
+        The た form also goes before a noun to describe it: 昨日見{た}映画, "the film I saw yesterday".
+      - "With ている, for an ongoing past action or state: 待ってい{た}, casually 待って{た}, \"I was waiting\"."
+    examples: ["てた"]
+  - heading: Common mistakes
+    paragraphs:
+      - "う-verbs do not just add た: 書く → 書いた, not 書くた."
+      - "行く is irregular: 行った, not 行いた."
+      - "The negative past is なかった (行かなかった), covered with the ない form."
+
+related:
+  - slug: mashita
+    pattern: 〜ました
+    meaning: polite past
+    level: N5
+    difference: "The polite form of the same past: 行きました."
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, and then
+    level: N5
+    difference: "The て form the た form is built from: same sound changes, て → た."
+  - slug: ta-koto-ga-aru
+    pattern: 〜たことがある
+    meaning: have done before
+    level: N5
+    difference: "Built on the た form to talk about experience."
+  - slug: tari-tari
+    pattern: 〜たり〜たりする
+    meaning: things like
+    level: N5
+    difference: "Also built on the た form (たり), to list examples of actions."
+
+rule:
+  patterns:
+    # 行った / 食べた / 見ていた: a verb's plain past, affirmative
+    - seq:
+        - pt: [verb, noun, exp]
+          kind: [inflected, expression]
+          outer: past
+          sRe: "[ただ][ーっッ]*$"
+          not:
+            anyOf:
+              - { label: [polite, negative, n-slang] }
+              - { labelSeq: [past, desiderative] }
+              - { sRe: "(なかった|澄ました)$" }
+    # 感じた / 信じた: -じる verbs the parser leaves unlabelled
+    - seq:
+        - { pt: verb, kind: inflected, sRe: "じた$", not: { label: "" } }

@@ -1,0 +1,78 @@
+slug: no-question
+level: N5
+unit: 7
+order: 10
+pattern: 〜の?
+notes: >
+  Sentence-final の after a verb, adjective or な (or a joined exp ending in の: なの, 何なの, どうしたの) followed by
+  a question mark. The question mark is required: without it the same の is a statement. の right after a noun
+  (誰の?, "whose?") is the possessive and is left out.
+
+meaning: casual question
+summary: To ask a friendly question, usually about something the speaker has noticed.
+details:
+  category: Particle
+  attachesTo: Verbs, adjectives, nouns
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adj
+      form: [{ t: Verb / い-adj (plain) }, { t: の, g: core }, { t: "?" }]
+    - attachesTo: Noun / な-adj
+      form: [{ t: Noun / な-adj }, { t: な, g: link }, { t: の, g: core }, { t: "?" }]
+    - attachesTo: Question word
+      form: [{ t: 何 / どこ / どう }, { t: Plain form }, { t: の, g: core }, { t: "?" }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Plain form }, { t: ん, g: link }, { t: ですか, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        A plain sentence plus {の}, said with a rising tone, is a casual question. It asks for an explanation of
+        something the speaker has noticed: 行く{の}?, "are you going?"; どうした{の}?, "what's wrong?".
+    examples: ["どうしたの", "(知らない|ない)の[?？]"]
+  - heading: How it attaches
+    paragraphs:
+      - "Verbs and い-adjectives in the plain form: 食べる{の}?, 食べた{の}?, 寒い{の}?."
+      - "Nouns and な-adjectives take な: 学生{なの}?, 本当{なの}?, 好き{なの}?."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        It is the everyday question among friends and family, softer than a bare plain form. It often carries
+        concern or surprise: 知らない{の}?, "you don't know?".
+      - "With a question word: 何してる{の}?, \"what are you doing?\"; いつ帰る{の}?, \"when are you going home?\"."
+  - heading: Nuances
+    paragraphs:
+      - "The polite version is 〜んですか. {のか} is rougher, mostly in men's speech or self-questions."
+      - "With a falling tone, the same {の} explains instead of asking: 頭が痛い{の}, \"my head hurts\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use it with people you should be polite to: 行く{の}? to a teacher sounds too familiar."
+      - "Do not drop な after a noun: 学生{なの}?, not 学生の? (which means \"the student's?\")."
+
+synonyms:
+  - slug: ka-question
+    pattern: か
+    meaning: question marker
+    level: N5
+    difference: "The neutral question particle, mostly with です / ます; の? is the casual, explanation-seeking one."
+related:
+  - slug: n-desu
+    pattern: 〜んです・〜のです
+    meaning: it's that…
+    level: N5
+    difference: "The same explanatory の; its question form 〜んですか is the polite version of 〜の?."
+
+rule:
+  patterns:
+    # Predicate + の + ? (知らないの? / 行くの? / 何してたの?). The question mark is required: without it the same
+    # の is a statement.
+    - seq: [{ s: の, pt: prt }]
+      before: { anyOf: [{ pt: [verb, adj, aux, exp] }, { kind: inflected }, { s: [な, ん] }, { sRe: "な$", label: "polite imperative" }] }
+      after: { s: [？, "?"] }
+    # Joined: なの? / 何なの? / どうしたの?
+    - seq: [{ sRe: "の$", pt: exp }]
+      after: { s: [？, "?"] }

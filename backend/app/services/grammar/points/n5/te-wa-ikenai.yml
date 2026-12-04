@@ -1,0 +1,102 @@
+slug: te-wa-ikenai
+level: N5
+unit: 4
+order: 4
+pattern: 〜てはいけない
+notes: >
+  て + は + いけない / ならない / だめ (in any form: いけません, いけねえ, ならぬ), and the contracted ちゃ / じゃ + the
+  same. Leaves out なくてはいけない and なくちゃいけない ("must", nakereba-naranai) and noun + じゃだめ (俺じゃダメ?).
+  Pilot: 50/50.
+
+meaning: must not, may not
+summary: To forbid something or say it is not allowed.
+details:
+  category: Expression
+  attachesTo: Verbs (て form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (て) }, { t: は, g: link }, { t: いけない, g: core }]
+    - attachesTo: Casual
+      form: [{ t: Verb (て → ちゃ) }, { t: だめ, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (て) }, { t: は, g: link }, { t: いけません, g: core }]
+    - attachesTo: Rules, written
+      form: [{ t: Verb (て) }, { t: は, g: link }, { t: ならない, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {てはいけない} forbids: ここで写真を撮っ{てはいけない}, "you must not take photos here". Literally "as for
+        doing it, it won't go", that is, it is not acceptable.
+      - >-
+        Parents, teachers and rules use it. Said about oneself it is a resolution: 負け{てはいけない}, "I must not
+        lose".
+    examples: ["てはいけない", "ちゃダメ"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Put the verb in the て form, add {は} and {いけない}: 見る → 見{てはいけない}, 飲む → 飲ん{ではいけない},
+        する → し{てはいけない}.
+      - "Polite: {てはいけません}. In writing and formal speech: {てはならない}, {てはなりません}."
+    examples: ["てはならない"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        In speech ては contracts to {ちゃ} and では to {じゃ}: 言っ{ちゃいけない}, 飲ん{じゃいけない}.
+      - >-
+        だめ often replaces いけない and is softer and more everyday: 触っ{ちゃだめ}, "don't touch". With よ it is a
+        warning, with でしょ a reproach: 言っ{ちゃダメ}でしょ.
+    examples: ["ちゃいけない", "ちゃダメだよ"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        なくてはいけない is the opposite: 行かなくてはいけない is "must go". The negative before ては changes
+        everything.
+      - "Not ていけない without は: 行っていけない means something else (\"can go and…\")."
+      - >-
+        To ask permission, use てもいいですか; てはいけませんか asks "is it not allowed?", which sounds like you
+        expect a no.
+
+related:
+  - slug: te-mo-ii
+    pattern: 〜てもいい
+    meaning: may, it is fine to
+    level: N5
+    difference: "The opposite: it allows. 〜てもいいですか is often answered with 〜てはいけません."
+  - slug: naide-kudasai
+    pattern: 〜ないでください
+    meaning: please don't
+    level: N5
+    difference: "A request not to do something. てはいけない states that it is forbidden."
+  - slug: nakereba-naranai
+    pattern: 〜なければならない
+    meaning: must
+    level: N5
+    difference: "Obligation, built the same way on the negative: 行かなくてはいけない, \"must go\"."
+
+rule:
+  patterns:
+    # 行って は いけない / ならない / だめ
+    - seq:
+        - { outer: te-form, not: { anyOf: [{ label: negative }, { sRe: "なくて$" }] } }
+        - { s: は }
+        - anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }
+    # 行っちゃ いけない / 飲んじゃ だめ
+    - seq:
+        - { label: contracted, not: { anyOf: [{ label: negative }, { sRe: "なくちゃ$" }] } }
+        - anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }
+    # いちゃいけない / むげにしちゃダメ: left unlabelled by the parser
+    - seq:
+        - { sRe: ".(ちゃ|んじゃ)$", not: { anyOf: [{ label: "" }, { sRe: "(なくちゃ|なきゃ)$" }] } }
+        - anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }

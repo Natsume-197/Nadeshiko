@@ -1,0 +1,84 @@
+slug: te-kara
+level: N5
+unit: 3
+order: 8
+pattern: 〜てから
+notes: >
+  A て form token followed by the particle から (見てから, 来てから, 結成されてから). Quotative って read as て
+  (行くってから) is left out. Pilot: 50/50.
+
+meaning: after doing, since
+summary: To say one action comes after another is finished, or since when something has been so.
+details:
+  category: Conjunction
+  attachesTo: Verbs (て form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (て) }, { t: から, g: core }, { t: Verb }]
+    - attachesTo: Since
+      form: [{ t: Verb (て) }, { t: から, g: core }, { t: Time, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {てから} says that the second action happens once the first is done: 宿題をし{てから}遊ぶ, "I'll play after I
+        do my homework". The order is stressed: first this, only then that.
+      - >-
+        It also counts time from an event: 日本に来{てから}一年, "a year since I came to Japan". With ずっと it says
+        something has been so ever since: 会っ{てから}ずっと…, "ever since we met…".
+    examples: ["てから[、 ]?[^ず]", "てから.*(ずっと|年|日|月)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Put the verb in the て form and add {から}: 食べる → 食べ{てから}, 読む → 読ん{でから}, する → し{てから},
+        来る → 来{てから}.
+      - "The tense and politeness go on the final verb: 見{てから}決めます, \"I'll decide after I see it\"."
+  - heading: In real speech
+    paragraphs:
+      - "As a condition or instruction: よく考え{てから}返事して, \"think it over before you answer\" (literally \"after\")."
+      - >-
+        It can end a sentence with だ / です: それは終わっ{てから}だ, "that comes after it's over". Followed by は,
+        it contrasts with before: 大学を出{てから}は…, "since leaving university…".
+    examples: ["てからは", "てから(だ|です)"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Do not confuse it with から "because": 行くから is "because I go", 行ってから is "after going". Only the
+        て form gives "after".
+      - "Only verbs take てから. For a noun, use の後で: 食事の後で."
+
+related:
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, and then
+    level: N5
+    difference: "Plain て also links actions in order. てから makes the \"after\" explicit."
+  - slug: ta-ato-de
+    pattern: 〜たあとで
+    meaning: after
+    level: N5
+    difference: "Also \"after\", built on the た form. てから stresses the order; たあとで the time that follows."
+  - slug: kara-because
+    pattern: 〜から
+    meaning: because
+    level: N5
+    difference: "The same から after a plain form means \"because\", not \"after\"."
+  - slug: mae-ni
+    pattern: 〜まえに
+    meaning: before
+    level: N5
+    difference: "The opposite order: 寝る前に, \"before sleeping\"."
+
+rule:
+  patterns:
+    # 食べて から
+    - seq:
+        - outer: te-form
+          pt: [verb, noun, exp]
+          not: { sRe: "([うくすつぬむるぐぶ]|ない|た)って$" }
+        - { s: から, pt: prt }

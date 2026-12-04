@@ -1,0 +1,103 @@
+slug: tsumori
+level: N5
+unit: 5
+order: 6
+pattern: 〜つもり
+notes: >
+  Verb (dictionary or negative form) + つもり. Not past + つもり (〜たつもり "thought I had", its own point) and not
+  その つもり. Pilot 44/44 locally (every match), 50/50 on staging.
+
+meaning: intend to, plan to
+summary: To say what you have decided or plan to do.
+details:
+  category: Noun
+  attachesTo: Verbs (dictionary or ない form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (dictionary) }, { t: つもり, g: core }, { t: だ, g: link }]
+    - attachesTo: Negative
+      form: [{ t: Verb (ない) }, { t: つもり, g: core }, { t: だ, g: link }]
+    - attachesTo: Strong denial
+      form: [{ t: Verb (dictionary) }, { t: つもり, g: core }, { t: はない, g: link }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (dictionary) }, { t: つもり, g: core }, { t: です, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {つもり} is a noun meaning "intention". After a verb it says the speaker has made up their mind:
+        卒業したら教師になる{つもり}だ, "after I graduate I intend to become a teacher".
+      - >-
+        It is firmer than a wish (〜たい) and more personal than a schedule (予定).
+    examples: ["るつもり(だ|なんだ)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Dictionary form + {つもり}だ: 行く{つもり}だ, する{つもり}です. To intend not to do something, use the
+        negative form: 行かない{つもり}だ.
+      - >-
+        {つもり} itself is a noun, so what follows it changes: だった for a past plan (帰る{つもり}だった, "I meant to
+        go home"), らしい or みたい for someone else's plan.
+    examples: ["つもりだった", "つもり(らしい|みたい)"]
+  - heading: Asking about plans
+    paragraphs:
+      - >-
+        どうする{つもり}?, 何をする{つもり}だ? ask "what are you going to do?", often with suspicion or
+        concern: "what do you think you're doing?".
+      - >-
+        〜{つもり}じゃないでしょうね? warns: "you're not planning to …, are you?".
+    examples: ["する(つもり|つもりだ)[?？]", "つもりじゃ"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {つもりはない} is a strong denial: 君を責める{つもりはない}, "I have no intention of blaming you". It is
+        stronger than 行かないつもりだ.
+      - >-
+        With a past verb, たつもり means "thought I had …" or "as if": 言ったつもり, "I thought I'd said it". That
+        is a different point.
+    examples: ["つもりは(ない|ねえ|ありません)"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Avoid 〜つもりですか? to ask a superior about their plans: it sounds like a challenge. お〜になりますか?
+        or a plain 〜ますか? is safer.
+      - >-
+        Do not use it for things outside your control (the weather, a timetable): use 予定 or a plain verb.
+    examples: ["つもり(です|か)"]
+
+synonyms:
+  - slug: you-to-omou
+    pattern: 〜ようと思う
+    meaning: I'm thinking of doing
+    level: N4
+    difference: "Softer: a plan being considered, where つもり is a decision already taken."
+related:
+  - slug: tai
+    pattern: 〜たい
+    meaning: want to
+    level: N5
+    difference: "たい is a wish; つもり says you have decided to act on it."
+  - slug: yotei
+    pattern: 〜予定
+    meaning: scheduled to
+    level: N4
+    difference: "An arrangement or timetable, often involving others; つもり is a personal intention."
+  - slug: ta-tsumori
+    pattern: 〜たつもり
+    meaning: thought I had, as if
+    level: N3
+    difference: "つもり after a past verb: what you believed you did, or pretend you did."
+
+rule:
+  patterns:
+    - seq: [{ d: [つもり, 積もり] }]
+      before:
+        anyOf:
+          - { pt: verb, kind: [word, compound] }
+          - { kind: inflected, pt: [verb, noun], outer: negative }
+          - { kind: inflected, pt: noun, not: { label: [past, te-form] } }

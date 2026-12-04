@@ -1,0 +1,78 @@
+slug: kara-from
+level: N5
+unit: 2
+order: 9
+pattern: から
+notes: >
+  から after a noun or pronoun (or まで / だけ). から after a verb, adjective or だ / です is "because"
+  (kara-because) and is left out by requiring a noun-like word before; 〜てから is its own point. それから is left
+  out (often "and then, also").
+
+meaning: from
+summary: To mark the starting point in place or time, or the source of something.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Place
+      form: [{ t: Place }, { t: から, g: core }, { t: Verb }]
+    - attachesTo: Time
+      form: [{ t: Time }, { t: から, g: core }, { t: Verb }]
+    - attachesTo: Source
+      form: [{ t: Person }, { t: から, g: core }, { t: もらう / 聞く }]
+    - attachesTo: From … to
+      form: [{ t: Noun A }, { t: から, g: core }, { t: Noun B }, { t: まで, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {から} marks where something starts: a place, a moment, or a person things come from. 駅{から}歩く, "walk
+        from the station"; 明日{から}休み, "off from tomorrow"; 母{から}聞いた, "I heard it from my mother".
+    examples: ["(今日|明日|今)から", "から(来|電話|聞)"]
+  - heading: Starting points
+    paragraphs:
+      - "Place: 窓{から}見る, \"look out of the window\"; どこ{から}来たの?, \"where are you from?\"."
+      - "Time: 九時{から}始まる, \"it starts at nine\". これ{から} is \"from now on\", さっき{から} \"for a while now\"."
+      - "Source: 友達{から}手紙が来た, \"a letter came from a friend\"."
+  - heading: から and まで
+    paragraphs:
+      - "{から} and まで frame a span: 月曜日{から}金曜日まで, \"Monday to Friday\"; ここ{から}駅まで, \"from here to the station\"."
+      - "It can end a sentence: 授業は九時{から}です, \"class is from nine\"."
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        After a verb or adjective, から means "because": 寒い{から}, "because it is cold". After a noun it is
+        "from": 寒い日{から}, "from the cold days".
+      - "With もらう, both {から} and に mark the giver: 先生{から}もらった, 先生にもらった."
+
+synonyms: []
+related:
+  - slug: made
+    pattern: まで
+    meaning: until, as far as
+    level: N5
+    difference: "The end point; から is the start."
+  - slug: kara-because
+    pattern: 〜から
+    meaning: because
+    level: N5
+    difference: "The same word after a verb, adjective or だ / です: it gives a reason."
+  - slug: te-kara
+    pattern: 〜てから
+    meaning: after doing
+    level: N5
+    difference: "て form plus から: one action follows another."
+
+rule:
+  patterns:
+    # Noun + から. から after a predicate is "because" (kara-because); それから is left out (often "and then, also").
+    - seq: [{ s: から, pt: prt }]
+      before:
+        anyOf:
+          - { pt: [noun, pron, suf], not: { anyOf: [{ kind: inflected }, { d: [それ, 其れ] }] } }
+          - { s: [まで, だけ], pt: prt }

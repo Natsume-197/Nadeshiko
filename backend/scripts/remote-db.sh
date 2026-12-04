@@ -24,10 +24,12 @@ Usage: scripts/remote-db.sh <env> <command> [${PROD_FLAG}]
 
   env:      staging (aliases: stg, dev) | prod
   command:  status | prepare | migrate | reindex | reindex-media <publicId>
-            | audit-wakati | create-service-key -- --user <id|email> --name <label> --permissions <scopes>
+            | audit-wakati | grammar-pilot -- --out <file> [--sample N] [--seed N]
+            | create-service-key -- --user <id|email> --name <label> --permissions <scopes>
 
 For prepare/migrate against prod, ${PROD_FLAG} is required as a safety check.
-status and audit-wakati are read-only and never require the flag.
+status and audit-wakati are read-only and never require the flag. grammar-pilot is read-only too, but still needs
+the flag against prod: its counts are meant for staging.
 Connects through an SSH tunnel to the host's loopback-only Postgres (5432) and Elasticsearch (9200).
 
 Examples:
@@ -38,6 +40,7 @@ Examples:
   scripts/remote-db.sh prod status
   scripts/remote-db.sh prod reindex-media BKncctxoiaJH ${PROD_FLAG}
   scripts/remote-db.sh prod audit-wakati
+  scripts/remote-db.sh staging grammar-pilot -- --out /tmp/grammar-pilot.md
   scripts/remote-db.sh prod create-service-key ${PROD_FLAG} -- --user <id|email> --name roxy-moderation --permissions READ_MEDIA,UPDATE_MEDIA,READ_ADMIN
   scripts/remote-db.sh prod prepare ${PROD_FLAG}
   scripts/remote-db.sh prod backfill-session-country ${PROD_FLAG} -- --db ~/GeoLite2-Country.mmdb
@@ -70,8 +73,8 @@ case "$ENV" in
 esac
 
 case "$CMD" in
-  status|prepare|migrate|reindex|reindex-media|audit-wakati|backfill-session-country|backfill-last-seen|backfill-mal-ids|create-service-key) ;;
-  *) echo "error: command must be status, prepare, migrate, reindex, reindex-media, audit-wakati, backfill-session-country, backfill-last-seen, backfill-mal-ids or create-service-key (got '$CMD')" >&2; exit 1 ;;
+  status|prepare|migrate|reindex|reindex-media|audit-wakati|grammar-pilot|backfill-session-country|backfill-last-seen|backfill-mal-ids|create-service-key) ;;
+  *) echo "error: command must be status, prepare, migrate, reindex, reindex-media, audit-wakati, grammar-pilot, backfill-session-country, backfill-last-seen, backfill-mal-ids or create-service-key (got '$CMD')" >&2; exit 1 ;;
 esac
 
 # Reindex rebuilds Elasticsearch from authoritative PostgreSQL, swaps a versioned alias with zero downtime, and is the
@@ -238,6 +241,11 @@ case "$CMD" in
     # Read-only: ranks every media by how morpheme-segmented its subtitles look,
     # using the same metric the ingest guard turns batches away on.
     run_with_env node --import tsx scripts/audit-wakati.ts "${@:3}"
+    ;;
+  grammar-pilot)
+    # Read-only (task 57): runs every grammar rule over the ACTIVE sentences and writes a review report locally.
+    # Arguments after -- pass through.
+    run_with_env node --import tsx bin/grammarPilot.ts "${@:4}"
     ;;
   reindex-media)
     MEDIA_ID=""

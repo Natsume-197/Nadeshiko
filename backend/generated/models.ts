@@ -848,6 +848,19 @@ export type t_FeedbackReceipt = {
   received: boolean;
 };
 
+export type t_GrammarExample = {
+  b: number;
+  e: number;
+  segment: t_Segment;
+  slot: string;
+};
+
+export type t_GrammarSentence = {
+  b: number;
+  e: number;
+  segment: t_Segment;
+};
+
 export type t_HeatmapDayCounts = {
   ANKI_EXPORT?: number;
   SEARCH?: number;
@@ -1892,6 +1905,11 @@ export type t_GetDictionaryKanjiIndexQuerySchema = {
   locale?: 'en' | 'es';
 };
 
+export type t_GetDictionaryVocabularyQuerySchema = {
+  level?: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+  locale?: 'en' | 'es';
+};
+
 export type t_GetEmailPreferencesByTokenQuerySchema = {
   token: string;
 };
@@ -1899,6 +1917,14 @@ export type t_GetEmailPreferencesByTokenQuerySchema = {
 export type t_GetEpisodeParamSchema = {
   episodeNumber: number;
   mediaPublicId: string;
+};
+
+export type t_GetGrammarIndexQuerySchema = {
+  level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+};
+
+export type t_GetGrammarLessonParamSchema = {
+  slug: string;
 };
 
 export type t_GetMediaParamSchema = {

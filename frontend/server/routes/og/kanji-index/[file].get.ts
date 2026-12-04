@@ -1,17 +1,16 @@
 import { createError, getRouterParam, setResponseHeader } from 'h3';
 import { stableCacheKey } from '~~/server/utils/cacheKey';
-import { kanjiIndexGroups } from '~~/server/utils/kanjiIndex';
+import { type KanjiIndexGrouping, kanjiIndexGroups } from '~~/server/utils/kanjiIndex';
 import { fetchKanjiIndexList } from '~~/server/utils/kanjiIndexList';
 import { kanjiIndexOgRequest, kanjiIndexOgTree, renderOgTree } from '~~/server/utils/kanjiOgImage';
 import { logger } from '~~/server/utils/logger';
 
-// `/og/kanji-index/jlpt-n3.png`: the share image of a kanji index group (task 44). Thirteen images in all, drawn once
-// and kept a week.
+// `/og/kanji-index/jlpt-n3.png`: the share image of a kanji index group (task 44), drawn once and kept a week.
 
 const CACHE_SECONDS = 60 * 60 * 24 * 7;
 
 const drawImage = defineCachedFunction(
-  async (by: 'jlpt' | 'grade', level: string): Promise<string | null> => {
+  async (by: KanjiIndexGrouping, level: string): Promise<string | null> => {
     const group = kanjiIndexGroups(await fetchKanjiIndexList('en'), by).find((candidate) => candidate.id === level);
     if (!group) return null;
     const png = await renderOgTree(kanjiIndexOgTree({ id: group.id, kanji: group.kanji.map((k) => k.character) }));

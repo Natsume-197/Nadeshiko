@@ -1,4 +1,11 @@
-import { mdiChartBar, mdiChartBoxOutline, mdiMovieOpenOutline, mdiThumbUpOutline, mdiTranslate } from '@mdi/js';
+import {
+  mdiChartBar,
+  mdiChartBoxOutline,
+  mdiMovieOpenOutline,
+  mdiSchoolOutline,
+  mdiThumbUpOutline,
+  mdiTranslate,
+} from '@mdi/js';
 
 export interface NavMenuItem {
   /** `navbar.buttons.<key>` names it, `navbar.descriptions.<key>` describes it. */
@@ -23,10 +30,16 @@ export interface NavMenuGroup {
  */
 export const NAV_MENU: NavMenuGroup[] = [
   {
+    key: 'learn',
+    items: [
+      { key: 'learn', icon: mdiSchoolOutline, to: '/learn', testId: 'nav-learn' },
+      { key: 'kanji', icon: mdiTranslate, to: '/kanji', testId: 'nav-kanji' },
+    ],
+  },
+  {
     key: 'explore',
     items: [
       { key: 'media', icon: mdiMovieOpenOutline, to: '/media', testId: 'nav-catalog' },
-      { key: 'kanji', icon: mdiTranslate, to: '/kanji', testId: 'nav-kanji' },
       { key: 'stats', icon: mdiChartBar, to: '/stats', testId: 'nav-stats' },
     ],
   },

@@ -41,11 +41,15 @@ export const INTENTIONALLY_PUBLIC_OPERATIONS = new Set<string>([
   // The word card's kanji view (task 44), same reasons as the word lookup above.
   'getDictionaryKanji',
   'getDictionaryKanjiIndex',
+  'getDictionaryVocabulary',
   // English → Japanese lookup (task 62), same reasons as the word lookup above.
   'reverseDictionaryLookup',
   // The reader's own kanji dictionaries on that view: the session is optional (an anonymous reader gets an empty
   // answer), and the route is server-only like the two above.
   'getDictionaryKanjiCustom',
+  // Grammar lessons (task 57): public pages, server-only routes like the kanji ones.
+  'getGrammarIndex',
+  'getGrammarLesson',
 ]);
 
 /** A security scheme without scopes is malformed; refusing generation prevents a weaker guard from being emitted

@@ -1,0 +1,63 @@
+slug: ya
+level: N5
+unit: 2
+order: 8
+pattern: や
+notes: >
+  や tagged as a particle with a noun on both sides (A や B). That leaves out 今や, かたや, 爺や and the Kansai
+  copula や (嘘や, 子猫や, 〜やない).
+
+meaning: and (among others)
+summary: To list a few examples out of a larger set.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Examples
+      form: [{ t: Noun A }, { t: や, g: core }, { t: Noun B }]
+    - attachesTo: With など
+      form: [{ t: Noun A }, { t: や, g: core }, { t: Noun B }, { t: など, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {や} joins nouns as examples: there are others not named. 本{や}雑誌を読む, "I read books, magazines and
+        such". The listener understands "things like these".
+    examples: ["や[一-龯ァ-ヶ]+(が|を|に|は|で)"]
+  - heading: や and と
+    paragraphs:
+      - >-
+        と gives the whole list; {や} gives a sample. かばんにペンとノートがある says that is all; かばんにペン{や}ノートが
+        ある leaves room for more.
+  - heading: With など
+    paragraphs:
+      - "など, \"and so on\", often closes the list and makes the open end explicit: 犬{や}猫など, \"dogs, cats and the like\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "{や} joins nouns only, not verbs or adjectives. For actions, use 〜たり〜たり."
+      - "In Kansai speech, や after a noun is the copula, not this particle: 嘘や, \"it's a lie\"."
+
+synonyms:
+  - slug: to-and-with
+    pattern: と
+    meaning: and, with
+    level: N5
+    difference: "A complete list: と names all the items, や only some."
+related:
+  - slug: tari-tari
+    pattern: 〜たり〜たり
+    meaning: doing things like
+    level: N5
+    difference: "The same idea, examples out of more, for actions instead of nouns."
+
+rule:
+  patterns:
+    # A や B: a noun on both sides. This leaves out 今や, かたや and the Kansai copula や (子猫や, 嘘やない).
+    - seq: [{ s: や, pt: prt }]
+      before: { pt: [noun, pron, suf], not: { anyOf: [{ kind: inflected }, { d: [今, かた, 片, 爺, 婆, 感じ] }] } }
+      after: { pt: [noun, pron, suf, pref, det], not: { anyOf: [{ kind: inflected }, { d: [けん, けど, ねん, ん, な] }] } }

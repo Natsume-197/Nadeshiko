@@ -1,0 +1,100 @@
+slug: masen
+level: N5
+unit: 3
+order: 2
+pattern: 〜ません
+notes: >
+  One token (行きません, 分かりません, 待っていません). Leaves out the set phrases すみません, 申し訳ありません and
+  かもしれません, and ありません after では / じゃ (the polite negative of a noun, see ja-nai). ませんか stays in: a
+  plain negative question is still ません (the invitation is masen-ka). Pilot: 50/50.
+
+meaning: polite negative of verbs
+summary: The polite way to say that someone does not do, or will not do, something.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ません, g: core }]
+    - attachesTo: Can't
+      form: [{ t: Verb (potential stem) }, { t: ません, g: core }]
+  formal:
+    - attachesTo: Not doing now
+      form: [{ t: Verb (て) }, { t: い, g: link }, { t: ません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ません} is the negative of {ます}: 行きます "I go", 行き{ません} "I don't go" or "I won't go". Like ます, it
+        has no separate future; context decides.
+      - >-
+        It is polite. Among friends the same thing is said with the plain ない form: 行かない.
+    examples: ["分かりません", "できません"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Exactly like ます: take the stem and add {ません}. 食べる → 食べ{ません}, 書く → 書き{ません},
+        する → し{ません}, 来る → 来({き}){ません}.
+      - "ある becomes あり{ません}, \"there isn't\", \"I don't have\". いる becomes い{ません}, \"isn't here\"."
+      - "On a potential verb it says \"can't\": 言え{ません}, できません, 分かりません (\"I don't know\")."
+    examples: ["ありません"]
+  - heading: In conversation
+    paragraphs:
+      - >-
+        Short answers often stand alone: 知り{ません} "I don't know", できません "I can't", 分かりません "I don't
+        understand".
+      - "With ている: 食べてい{ません}, \"I haven't eaten (yet)\" or \"I am not eating\"; casually 食べて{ません}."
+      - >-
+        With よ it is firm: 行き{ません}よ, "I'm not going". With か it asks: 行き{ません}か? can be "Aren't you
+        going?" or an invitation, "Won't you come?" (see 〜ませんか).
+    examples: ["ませんよ", "てません"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Nouns and な-adjectives do not take ません directly: 学生じゃありません (or ではありません), not 学生ません.
+      - "い-adjectives use くないです or くありません: 高くないです, not 高いません."
+      - >-
+        すみません comes from a verb, but it is a set phrase ("sorry", "excuse me"), not a negative you build
+        yourself.
+
+related:
+  - slug: masu
+    pattern: 〜ます
+    meaning: polite present and future
+    level: N5
+    difference: "The affirmative it negates: 行きます / 行きません."
+  - slug: masen-deshita
+    pattern: 〜ませんでした
+    meaning: polite negative past
+    level: N5
+    difference: "The past of ません: 行きませんでした, \"I didn't go\"."
+  - slug: nai-form
+    pattern: 〜ない
+    meaning: plain negative
+    level: N5
+    difference: "The same meaning in plain speech: 行かない. ません is its polite form."
+  - slug: masen-ka
+    pattern: 〜ませんか
+    meaning: won't you, shall we
+    level: N5
+    difference: "ません plus か used to invite: 一緒に行きませんか, \"won't you come with me?\"."
+
+rule:
+  patterns:
+    # 行きません / 分かりません: one token. Not the set phrases.
+    - seq:
+        - sRe: "ません[ーっッ]*$"
+          not:
+            anyOf:
+              - { lemma: [ある, 有る] }
+              - sRe: "^(す[みい]ません|申し訳|もうしわけ|かも(しれ|知れ)ません|(じゃ|では|のでは|んじゃ|じゃあ)(あり|ござい)ません)"
+    # ありません: not after では / じゃ (a noun's negative) or かも
+    - seq:
+        - sRe: "ません[ーっッ]*$"
+          lemma: [ある, 有る]
+          not: { sRe: "^(申し訳|もうしわけ|かも|(じゃ|では|のでは|んじゃ|じゃあ)(あり|ござい)ません)" }
+      notBefore: { s: [では, じゃ, で, じゃあ, かも, 申し訳] }

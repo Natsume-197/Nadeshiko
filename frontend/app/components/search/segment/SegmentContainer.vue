@@ -24,6 +24,7 @@ type Props = {
   highlightedPosition?: number | null;
   collectionId?: string | null;
   hideContextButton?: boolean;
+  hideActions?: boolean;
 };
 
 const { scrollBehavior } = useMotionPreference();
@@ -612,7 +613,7 @@ watch(playingVideoId, (id) => {
           </div>
 
           <div>
-            <div class="pt-2 pb-2">
+            <div v-if="!hideActions" class="pt-2 pb-2">
               <SearchSegmentActionsContainer :content="result" :hide-context-button="hideContextButton" :is-expanding="isConcatenating" :is-expanded="isConcatenated(result)" @open-context-modal="openModal"
                 @open-anki-modal="openAnkiModal(result)" @open-edit-modal="openEditModal" @open-report-modal="openReportModal" @concat-sentence="(s, dir) => loadNextSegment(s, dir, props.isLoading)" @revert-concat="() => revertActiveConcatenation()" />
             </div>

@@ -1,0 +1,80 @@
+slug: na-adjective
+level: N5
+unit: 6
+order: 3
+pattern: 〜な
+notes: >
+  A な-adjective with な right before a noun (静かな部屋). Mostly the joined adjective token (大切な); also a short
+  list of common な-adjectives the parser tags as nouns, followed by な. Not ような / みたいな / そうな. Final
+  sample 50/50.
+
+meaning: な-adjective before a noun
+summary: To describe a noun with a な-adjective.
+details:
+  category: Adjective ending
+  attachesTo: な-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Before a noun
+      form: [{ t: な-adj }, { t: な, g: core }, { t: Noun }]
+    - attachesTo: At the end
+      form: [{ t: な-adj }, { t: だ / です, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        Japanese has two kinds of adjectives. な-adjectives take {な} when they come before a noun: 静か{な}部屋,
+        "a quiet room"; 大切{な}こと, "an important thing".
+      - >-
+        Many of them come from Chinese or other languages and look like nouns: 簡単, 有名, 元気, 便利, 大丈夫. Some
+        common ones end in い but are still な-adjectives: きれい, 嫌い.
+    examples: ["大切な", "好きな(人|もの|こと)"]
+  - heading: How it attaches
+    paragraphs:
+      - "Before a noun: な-adj + {な} + noun. 有名{な}人, 好き{な}食べ物, 特別{な}日."
+      - >-
+        At the end of a sentence there is no な: use だ or です. この部屋は静かだ / 静かです. 静かな is never the
+        end of a sentence.
+  - heading: The rest of the forms
+    paragraphs:
+      - >-
+        A な-adjective changes like a noun, through the copula: 静かじゃない ("not quiet"), 静かだった ("was
+        quiet"), 静かで ("quiet and…"), 静かに ("quietly").
+      - "好き and 嫌い are な-adjectives too: 好きな人, \"the person I like\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use の: 静かな部屋, not 静かの部屋."
+      - "Do not use な at the end: この部屋は静かだ, not この部屋は静かな."
+      - >-
+        Do not treat きれい as an い-adjective: きれいな花, not きれい花; きれいじゃない, not きれくない.
+
+synonyms: []
+related:
+  - slug: adj-te
+    pattern: 〜くて・〜で
+    meaning: and (adjectives)
+    level: N5
+    difference: The て form of adjectives. な-adjectives use で there instead of な.
+  - slug: no-possessive
+    pattern: の
+    meaning: "'s, of"
+    level: N5
+    difference: Nouns link to a noun with の; な-adjectives use な.
+  - slug: ga-suki
+    pattern: 〜が好き・〜が嫌い
+    meaning: like, dislike
+    level: N5
+    difference: Built on the な-adjectives 好き and 嫌い.
+
+rule:
+  patterns:
+    - seq: [{ pt: adj, sRe: "な$", label: polite imperative }]
+      after: { pt: [noun, pron, pref] }
+    - seq:
+        - { d: [上手, 下手, 暇, 元気, 便利, 不便, 有名, 綺麗, きれい, 静か, 親切, 簡単, 大切, 大事, 大丈夫, 嫌, 好き, 嫌い, 大好き, 大嫌い, 丈夫, 変, 失礼, 退屈, 適当, 大変, 特別, 素敵, 残念, 必要, 心配] }
+        - { s: な, d: だ }
+      after: { pt: [noun, pron, pref] }

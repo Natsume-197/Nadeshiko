@@ -19,4 +19,7 @@ export const serverOnlyRoutes: ServerOnlyRoute[] = [
   { method: 'GET', path: '/v1/dictionary/kanji' },
   { method: 'GET', path: '/v1/dictionary/kanji/{character}' },
   { method: 'GET', path: '/v1/dictionary/kanji/{character}/custom' },
+  { method: 'GET', path: '/v1/dictionary/vocabulary' },
+  { method: 'GET', path: '/v1/grammar' },
+  { method: 'GET', path: '/v1/grammar/{slug}' },
 ];

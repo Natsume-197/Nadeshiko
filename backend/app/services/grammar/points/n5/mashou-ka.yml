@@ -1,0 +1,68 @@
+slug: mashou-ka
+level: N5
+unit: 4
+order: 7
+pattern: 〜ましょうか
+notes: >
+  A token ending in ましょう followed by か. Few local sentences (9), every one checked: 9/9.
+
+meaning: shall we, shall I
+summary: To suggest doing something together, or to offer to do something for someone.
+details:
+  category: Expression
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ましょう, g: link }, { t: か, g: core }]
+  formal:
+    - attachesTo: Casual
+      form: [{ t: Verb (volitional) }, { t: か, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ましょうか} has two uses. With the listener included it suggests: そろそろ始め{ましょうか}, "shall we start?".
+        With the speaker acting alone it offers help: 私が弾き{ましょうか}?, "shall I play it?".
+      - >-
+        Both are softer than ましょう: they leave room for the other person to agree or decline.
+    examples: ["始めましょうか", "[私僕俺]が.*ましょうか"]
+  - heading: How it attaches
+    paragraphs:
+      - "Use the ます stem, then {ましょうか}: 行く → 行き{ましょうか}, 持つ → 持ち{ましょうか}, する → し{ましょうか}."
+      - "With a question word it asks what to do: 何をし{ましょうか}? \"What shall we do?\"; どこで会い{ましょうか}? \"Where shall we meet?\"."
+    examples: ["何.*ましょうか"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Offers often start with よければ or なんなら: よければ取り次ぎ{ましょうか}?, "shall I put you through, if you
+        like?".
+      - "Among friends: 行こうか?, 持とうか? (plain volitional + か)."
+      - "To accept an offer: お願いします. To decline: いえ、大丈夫です."
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        An offer uses ましょうか, not ますか: 持ちますか? asks "will you carry it?", 持ちましょうか? offers "shall I
+        carry it?".
+
+related:
+  - slug: mashou
+    pattern: 〜ましょう
+    meaning: let's
+    level: N5
+    difference: "Decides instead of asking: 行きましょう, \"let's go\"."
+  - slug: masen-ka
+    pattern: 〜ませんか
+    meaning: won't you
+    level: N5
+    difference: "Invites the listener. ましょうか suggests a joint plan or offers the speaker's help."
+
+rule:
+  patterns:
+    # 行きましょう か
+    - seq:
+        - { sRe: "ましょう$" }
+        - { s: [か, かね] }

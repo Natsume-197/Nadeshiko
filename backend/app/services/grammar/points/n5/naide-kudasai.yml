@@ -1,0 +1,83 @@
+slug: naide-kudasai
+level: N5
+unit: 4
+order: 2
+pattern: 〜ないでください
+notes: >
+  One token (行かないでください, 無理しないでください) or ないで + ください split. Kept from the task 57 pilot (17/17);
+  every local match checked again (17/17).
+
+meaning: please don't
+summary: To ask someone politely not to do something.
+details:
+  category: Expression
+  attachesTo: Verbs (ない form)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (ない) }, { t: で, g: link }, { t: ください, g: core }]
+  formal:
+    - attachesTo: Casual
+      form: [{ t: Verb (ない) }, { t: で, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ないでください} asks someone not to do something: 心配し{ないでください}, "please don't worry". It is the
+        negative partner of てください.
+      - >-
+        It can be a polite warning (触ら{ないでください}, "please don't touch") or a reassurance (気にし{ないでください},
+        "don't mind it", "it's fine").
+    examples: ["気にしないでください", "しないでください$"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the ない form and add {でください}: 行く → 行かない → 行か{ないでください}, 食べる → 食べ{ないでください},
+        する → し{ないでください}, 来る → 来({こ}){ないでください}.
+      - "The で is part of the pattern: the negative て form of a verb is ないで here, not なくて."
+  - heading: Softer and more casual
+    paragraphs:
+      - >-
+        Among friends ないで alone is enough: 行か{ないで}!, "don't go!". With ね it becomes gentle: 忘れ{ないで}ね,
+        "don't forget, OK?".
+      - "With よ it pushes back: ごね{ないでください}よ, \"don't make a fuss\"."
+    examples: ["ないでくださいよ"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Not なくてください: it is 行かないでください."
+      - >-
+        Not てくださいない or てくださらない: the negative goes on the verb, not on ください.
+      - >-
+        For a firm rule, Japanese often uses 〜てはいけません or ご遠慮ください on signs; ないでください stays a request.
+
+related:
+  - slug: te-kudasai
+    pattern: 〜てください
+    meaning: please do
+    level: N5
+    difference: "The positive request: 行ってください."
+  - slug: te-wa-ikenai
+    pattern: 〜てはいけない
+    meaning: must not
+    level: N5
+    difference: "States a prohibition. ないでください asks, more softly."
+  - slug: nai-form
+    pattern: 〜ない
+    meaning: plain negative
+    level: N5
+    difference: "The form ないでください is built on."
+  - slug: nai-hou-ga-ii
+    pattern: 〜ないほうがいい
+    meaning: you'd better not
+    level: N5
+    difference: "Advises against something, without asking."
+
+rule:
+  patterns:
+    - seq: [{ sRe: "ないで(ください|下さい)" }]
+    - seq:
+        - { sRe: "ないで$" }
+        - { sRe: "^(ください|下さい)" }

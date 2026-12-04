@@ -1,0 +1,96 @@
+slug: te-kudasai
+level: N5
+unit: 4
+order: 1
+pattern: 〜てください
+notes: >
+  Mostly one token labelled polite request (待ってください, 見てみてください); てあげてください, which the parser leaves
+  unlabelled, and a split て + ください get their own patterns. Leaves out ないでください (naide-kudasai) and noun +
+  をください. Pilot: 50/50.
+
+meaning: please do
+summary: To ask someone politely to do something.
+details:
+  category: Expression
+  attachesTo: Verbs (て form)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (て) }, { t: ください, g: core }]
+  formal:
+    - attachesTo: Softer
+      form: [{ t: Verb (て) }, { t: ください, g: core }, { t: ませんか, g: link }]
+    - attachesTo: Casual
+      form: [{ t: Verb (て), g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {てください} asks someone to do something: 待っ{てください}, "please wait". ください comes from a verb meaning
+        "give (to me)", so the literal sense is "give me your doing it".
+      - >-
+        It is polite but still direct. Teachers, staff, doctors and announcements use it for instructions;
+        among equals it is a clear request.
+    examples: ["^[^ ]{1,6}てください$", "を.{1,6}てください"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Put the verb in the て form and add {ください}: 見る → 見{てください}, 書く → 書い{てください},
+        読む → 読ん{でください}, する → し{てください}, 来る → 来({き}){てください}.
+      - "It combines with other て forms: 食べてみ{てください} (\"please try eating it\"), 待ってい{てください} (\"please keep waiting\")."
+  - heading: Softer and more casual
+    paragraphs:
+      - >-
+        To soften it, ask instead of telling: 待っ{てくださいませんか}, 待ってもらえますか, "could you wait?".
+        お願いします added before or after also softens: ちょっと待っ{てください}、お願いします.
+      - >-
+        Among friends the て form alone is the request: 待って!, "wait!". ちょうだい and くれ are casual variants
+        (待ってくれ is blunt, mostly male speech).
+    examples: ["ちょっと.*てください", "てくださいね"]
+  - heading: Common mistakes
+    paragraphs:
+      - "For \"please don't\", use ないでください: 行かないでください, not 行ってくださいない."
+      - >-
+        With a noun, ください asks for the thing itself and takes を: 水をください, "water, please". That is not
+        てください.
+      - "てください is not for superiors in formal settings: there, use ていただけますか or お〜ください."
+
+related:
+  - slug: naide-kudasai
+    pattern: 〜ないでください
+    meaning: please don't
+    level: N5
+    difference: "The negative request: 行かないでください."
+  - slug: te-mo-ii
+    pattern: 〜てもいい
+    meaning: may, it is fine to
+    level: N5
+    difference: "Gives or asks for permission instead of asking someone to act."
+  - slug: masen-ka
+    pattern: 〜ませんか
+    meaning: won't you, shall we
+    level: N5
+    difference: "Invites rather than requests: 一緒に行きませんか."
+  - slug: te-moraemasu-ka
+    pattern: 〜てもらえますか
+    meaning: could you
+    level: N4
+    difference: "A softer request, asked as a question about whether the person can do it."
+
+rule:
+  patterns:
+    # 待ってください / 見てください (one token labelled polite request)
+    - seq:
+        - label: polite request
+          sRe: "(ください|下さい)$"
+          not: { anyOf: [{ label: negative }, { sRe: "ないで(ください|下さい)$" }] }
+    # 許してあげてください: left unlabelled by the parser
+    - seq:
+        - { sRe: "[てで](ください|下さい)$", not: { anyOf: [{ label: "" }, { sRe: "ないで(ください|下さい)$" }] } }
+    # 待って ください, split
+    - seq:
+        - { outer: te-form, not: { sRe: "ないで$" } }
+        - { s: [ください, 下さい] }

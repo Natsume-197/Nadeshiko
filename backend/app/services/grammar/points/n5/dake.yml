@@ -1,0 +1,97 @@
+slug: dake
+level: N5
+unit: 7
+order: 7
+pattern: 〜だけ
+notes: >
+  The particle だけ (and the expressions だけでなく, だけでいい) in its "only, just" sense. Extent uses are left out:
+  これだけ / あれだけ / どんだけ / 好きなだけ ("this much", "as much as you like"), できるだけ, だけあって ("as
+  expected of") and だけに after a verb ("precisely because"). だけど is kedo. Pilot 49/50.
+
+meaning: only, just
+summary: To limit something to what is named, and nothing more.
+details:
+  category: Particle
+  attachesTo: Nouns, verbs, adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: だけ, g: core }]
+    - attachesTo: Verb / い-adjective
+      form: [{ t: Verb / い-adj }, { t: だけ, g: core }]
+    - attachesTo: な-adjective
+      form: [{ t: な-adj }, { t: な, g: link }, { t: だけ, g: core }]
+    - attachesTo: Just doing
+      form: [{ t: Verb }, { t: だけ, g: core }, { t: だ, g: link }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb / Noun }, { t: だけ, g: core }, { t: です, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {だけ} limits what comes before it: 私{だけ}, "only me"; 一つ{だけ}, "just one". After a verb it says the
+        action is all there is: 見る{だけ}, "just looking".
+    examples: ["[一-龯ァ-ヶ]だけ[がはでの]", "(る|た)だけ(だ|です)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Nouns and numbers take it directly: 家族{だけ}, 一度{だけ}. Verbs and い-adjectives too: 言う{だけ},
+        苦しい{だけ}. な-adjectives keep な: 鈍感な{だけ}.
+      - >-
+        Particles like が and を usually disappear after it ({だけ}食べる) or come after it (顔{だけ}が); で, に and
+        と stay after it: 視線{だけ}で.
+    examples: ["だけが|だけを"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        〜た{だけ}だ is a common way to downplay: 偶然スライスした{だけ}だよ, "it just sliced by chance".
+      - >-
+        ちょっと{だけ}, もう少し{だけ} soften a request: もう少しだけ待って, "just wait a bit longer".
+      - "{だけでいい} is \"… is enough\"; {だけでなく} is \"not only …\"."
+    examples: ["(少し|ちょっと)だけ", "だけで(いい|なく)"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {だけ} is neutral: it only states a limit. しか + negative stresses that the amount is small or not
+        enough: 一つしかない, "there's only one (and that's not much)".
+      - >-
+        〜{だけ}は sets one thing apart: 名前{だけ}は聞いてる, "I've heard the name, at least".
+    examples: ["だけは"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use a negative verb with だけ to mean \"only\": that is しか (一つしかない, not 一つだけない)."
+      - >-
+        これだけ and あれだけ often mean "this much" rather than "only this": あれだけ言われたら, "after being told
+        that much".
+
+related:
+  - slug: shika-nai
+    pattern: 〜しか〜ない
+    meaning: nothing but, only
+    level: N4
+    difference: "Needs a negative verb and suggests the amount is too little; だけ is neutral."
+  - slug: mo
+    pattern: も
+    meaning: also, even
+    level: N5
+    difference: "The opposite direction: も adds something, だけ keeps everything else out."
+  - slug: kedo
+    pattern: 〜けど・〜けれど
+    meaning: but
+    level: N5
+    difference: "だけど is だ + けど (but), not だけ."
+
+rule:
+  patterns:
+    # これだけ / あれだけ / どんだけ / 好きなだけ "this much", "how much", "as much as you like" (extent) and できるだけ "as much as possible" are left out
+    - seq: [{ s: だけ, pt: prt }]
+      notBefore: { s: [できる, 出来る, これ, あれ, どれ, 何れ, どん, あん, こん, そん, 好きな] }
+      notAfter: { s: [に, あって, あり, ある] }
+    # 体育祭のためだけに: に after a noun is still "only"; after a verb (言っただけに) it is "precisely because"
+    - seq: [{ s: だけ, pt: prt }, { s: に }]
+      before: { pt: [noun, pron, suf], not: { s: [これ, あれ, どれ, 何れ, どん, あん, こん, そん, 好きな] } }
+    - seq: [{ pt: exp, sRe: "^だけ(で|じゃ|しか|は|も)" }]

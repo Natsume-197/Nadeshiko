@@ -1,0 +1,80 @@
+slug: tari-tari
+level: N5
+unit: 3
+order: 12
+pattern: 〜たり〜たりする
+notes: >
+  Every token labelled representative (〜たり), on verbs and adjectives, whether one たり or two, and whatever
+  follows (する, して, も, は, or nothing). Pilot: 50/50.
+
+meaning: things like, sometimes … sometimes
+summary: To give a few examples of what someone does, out of more.
+details:
+  category: Verb ending
+  attachesTo: Verbs (た form), adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verbs
+      form: [{ t: Verb (た) }, { t: り, g: core }, { t: Verb (た) }, { t: り, g: core }, { t: する, g: link }]
+    - attachesTo: One example
+      form: [{ t: Verb (た) }, { t: り, g: core }, { t: する, g: link }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (た) }, { t: り, g: core }, { t: Verb (た) }, { t: り, g: core }, { t: します, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {たり} picks out a few actions as examples, leaving others unsaid: 本を読ん{だり}、映画を見{たり}する, "I do
+        things like reading and watching films". It does not say they happen in that order.
+      - >-
+        With opposites it means "sometimes this, sometimes that": 行っ{たり}来{たり}する, "go back and forth";
+        暑かっ{たり}寒かっ{たり}, "now hot, now cold".
+    examples: ["たり.*たり", "[ただ]り(する|して|した|します)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the た form and add {り}: 食べた → 食べ{たり}, 読んだ → 読ん{だり}, した → し{たり}. い-adjectives:
+        高かった → 高かっ{たり}. Nouns: 雨だった → 雨だっ{たり}.
+      - "The list ends with する, which carries tense and politeness: 掃除し{たり}洗濯し{たり}しました."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        One たり is very common. It softens or hints that there is more: 映画を見{たり}する?, "do you watch films
+        and so on?".
+      - >-
+        With a negative it rules out a whole kind of thing: 人を殺し{たり}はしない, "I wouldn't do something like
+        killing people".
+      - "In casual speech the final する is often dropped: 歌っ{たり}、踊っ{たり}."
+    examples: ["[ただ]りは", "[ただ]りも"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not leave the second verb plain: 食べたり飲んだりする, not 食べたり飲む."
+      - >-
+        For actions done in order, use the て form: 起きて、食べて、出かけた. たり only gives examples.
+
+related:
+  - slug: ya
+    pattern: や
+    meaning: and (among others)
+    level: N5
+    difference: "Lists nouns as examples, as たり lists actions."
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, and then
+    level: N5
+    difference: "Lists actions in order and gives all of them. たり picks a few, with no order."
+  - slug: nagara
+    pattern: 〜ながら
+    meaning: while doing
+    level: N5
+    difference: "Two actions at the same time. たり is examples of things done at different times."
+
+rule:
+  patterns:
+    # 読んだり 書いたり する
+    - seq:
+        - { label: representative }

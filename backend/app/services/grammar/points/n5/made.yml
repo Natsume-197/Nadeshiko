@@ -1,0 +1,66 @@
+slug: made
+level: N5
+unit: 2
+order: 10
+pattern: まで
+notes: >
+  Every まで tagged as a particle, after nouns and after verbs (帰るまで). The "even" use (君まで) and 〜までに (by)
+  are the same particle and the lesson covers them. Pilot: 50/50.
+
+meaning: until, as far as
+summary: To mark the end point of a distance or a period of time.
+details:
+  category: Particle
+  attachesTo: Nouns, verbs
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Place
+      form: [{ t: Place }, { t: まで, g: core }, { t: Verb }]
+    - attachesTo: Time
+      form: [{ t: Time }, { t: まで, g: core }, { t: Verb }]
+    - attachesTo: Verb
+      form: [{ t: Verb (dictionary) }, { t: まで, g: core }]
+    - attachesTo: Deadline
+      form: [{ t: Time }, { t: まで, g: core }, { t: に, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {まで} marks where something stops: in space, "as far as"; in time, "until". 駅{まで}歩く, "walk to the
+        station"; 五時{まで}働く, "work until five".
+    examples: ["(ここ|最後|駅)まで"]
+  - heading: After a verb
+    paragraphs:
+      - "A verb in the dictionary form plus {まで} means \"until it happens\": 雨がやむ{まで}待つ, \"wait until the rain stops\"."
+  - heading: まで and までに
+    paragraphs:
+      - >-
+        {まで} covers the whole span: 五時{まで}いる, "stay until five". {までに} is a deadline for one action:
+        五時{までに}帰る, "be back by five".
+      - "Paired with から: 一時から三時{まで}, \"from one to three\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        After a noun it can also mean "even", going as far as something surprising: 先生{まで}笑った, "even the
+        teacher laughed". ここ{まで} and そこ{まで} often mean "this far, to that extent".
+
+synonyms: []
+related:
+  - slug: kara-from
+    pattern: から
+    meaning: from
+    level: N5
+    difference: "The starting point; まで is the end."
+  - slug: e-direction
+    pattern: へ
+    meaning: toward
+    level: N5
+    difference: "A direction with no end point; まで says where the movement stops."
+
+rule:
+  patterns:
+    - seq: [{ s: まで, pt: prt }]

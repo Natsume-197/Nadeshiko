@@ -1,0 +1,86 @@
+slug: i-adj-negative
+level: N5
+unit: 6
+order: 2
+pattern: 〜くない
+notes: >
+  An い-adjective in the negative: 〜くない, 〜くなかった, 〜くねえ, and 〜く + ありません. Not ない itself (なくない),
+  not 〜たくない (a verb with たい). Questions like すごくない? ("isn't it great?") are kept: the form is the
+  same and the lesson explains them. Final sample 50/50.
+
+meaning: not (adjective)
+summary: To say that something is not a certain way.
+details:
+  category: Adjective ending
+  attachesTo: い-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: ない, g: core }]
+    - attachesTo: Past
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: なかった, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: ないです, g: core }]
+    - attachesTo: Formal
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: ありません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        To deny an い-adjective, change the final い to {くない}: 高い → 高{くない}, "not expensive"; 寒い → 寒
+        {くない}, "not cold".
+      - "The result behaves like a new い-adjective, so it can be put in the past or made polite in turn."
+    examples: ["^[^ ]{1,6}くない[。！!]?$", "怖くない"]
+  - heading: How it attaches
+    paragraphs:
+      - "Drop the い and add {くない}: 面白い → 面白{くない}, 楽しい → 楽し{くない}."
+      - "いい becomes {よくない}: いくない does not exist."
+      - >-
+        Past: the final い of ない becomes かった, giving {くなかった}: 楽しくなかった, "it wasn't fun".
+  - heading: Polite forms
+    paragraphs:
+      - >-
+        Add です ({くないです}) for everyday politeness, or use {くありません} for a more formal tone. Past:
+        くなかったです or くありませんでした.
+      - "Rough speech turns ない into ねえ: うまくねえ, \"not tasty\"."
+  - heading: As a question
+    paragraphs:
+      - >-
+        With a rising tone, 〜くない? is not a denial but an invitation to agree: すごくない?, "isn't that amazing?";
+        寒くない?, "isn't it cold?".
+      - "As an answer, 悪くない (\"not bad\") is a warm compliment."
+    examples: ["くない[?？]"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use じゃない with い-adjectives: 高くない, not 高いじゃない."
+      - "な-adjectives use じゃない instead: 静かじゃない, not 静かくない."
+      - "Remember いい: よくない, not いくない."
+
+synonyms: []
+related:
+  - slug: i-adj-past
+    pattern: 〜かった
+    meaning: was (adjective)
+    level: N5
+    difference: The past. くなかった combines both.
+  - slug: ja-nai
+    pattern: じゃない・ではありません
+    meaning: is not
+    level: N5
+    difference: The negative for nouns and な-adjectives.
+  - slug: nai-form
+    pattern: 〜ない
+    meaning: not (verb)
+    level: N5
+    difference: The negative of verbs. The ない is the same word, joined to a verb instead of an adjective.
+
+rule:
+  patterns:
+    - seq: [{ pt: adj, label: negative, sRe: "く(ない|なかった|ねえ|ねぇ|ねー|ありません)$", not: { d: [ない, 無い] } }]
+    - seq:
+        - { pt: adj, outer: adverbial, sRe: "く$", not: { d: [ない, 無い] } }
+        - { sRe: "^(ありません|ない|なかった)" }

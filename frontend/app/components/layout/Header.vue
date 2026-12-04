@@ -87,8 +87,8 @@ watch(isAuth, () => void loadOpenPolls(true));
 </script>
 <template>
     <header
-        class="nd-site-header relative flex flex-wrap lg:justify-start lg:flex-nowrap w-[100vw] bg-white py-3 lg:py-2 dark:bg-header-background yomitan-ignore">
-        <nav class="nd-page px-4 lg:px-0 lg:flex lg:items-center lg:justify-between text-xs">
+        class="nd-site-header relative flex flex-wrap xl:justify-start xl:flex-nowrap w-[100vw] bg-white py-3 xl:py-2 dark:bg-header-background yomitan-ignore">
+        <nav class="nd-page px-4 xl:px-0 xl:flex xl:items-center xl:justify-between text-xs">
             <div class="flex items-center justify-between">
                 <div class="flex mr-7">
                     <NuxtLink :to="localePath('/')"
@@ -98,7 +98,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </NuxtLink>
                 </div>
 
-                <div class="lg:hidden flex items-center gap-2">
+                <div class="xl:hidden flex items-center gap-2">
                     <ClientOnly>
                         <NotificationsNotificationBell v-if="isAuth" variant="mobile" />
                     </ClientOnly>
@@ -121,10 +121,10 @@ watch(isAuth, () => void loadOpenPolls(true));
                 </div>
             </div>
 
-            <!-- From lg, not md: in Spanish the links and the two menus need ~950px, and at tablet width the Profile
-                 menu was pushed off screen. -->
-            <div class="hidden lg:flex lg:flex-1 lg:items-center lg:ps-5">
-                <div class="gap-6 flex lg:flex-row lg:mr-auto whitespace-nowrap">
+            <!-- From xl, not xl: with the three menus the Spanish header needs ~1,090px, so at 1024px the Profile menu
+                 was pushed off screen. -->
+            <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
+                <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu />
                     <NuxtLink :to="localePath('/supporters')" data-testid="nav-supporters"
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
@@ -147,7 +147,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                     <div class="flex items-center">
                     <!-- biome-ignore lint/a11y/useAnchorContent: aria-label names the link; Biome 2.6 misses it in Vue templates -->
                     <a :href="DISCORD_INVITE_URL"
-                        class="mx-2 hidden lg:flex text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
+                        class="mx-2 hidden xl:flex text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
                         target="_blank" aria-label="Discord">
                         <svg aria-hidden="true" class="w-5 h-5 fill-white" xmlns="http://www.w3.org/2000/svg"
                             xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -25 260 260" version="1.1">
@@ -160,7 +160,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </a>
                     <!-- biome-ignore lint/a11y/useAnchorContent: aria-label names the link; Biome 2.6 misses it in Vue templates -->
                     <a href="https://github.com/Natsume-197/Nadeshiko"
-                        class="hidden lg:flex mx-2 text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
+                        class="hidden xl:flex mx-2 text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
                         target="_blank" aria-label="Github">
                         <svg aria-hidden="true" class="w-5 h-5 fill-white" viewBox="0 0 24 24" fill="none"
                             xmlns="http://www.w3.org/2000/svg">
@@ -226,7 +226,7 @@ watch(isAuth, () => void loadOpenPolls(true));
         :open="isNavSidebarOpen"
         transition="nd-drawer"
         z-index-class="z-[80]"
-        overlay-class="lg:hidden"
+        overlay-class="xl:hidden"
         panel-class="h-full max-w-xs w-full bg-surface border-s border-hairline"
         :label="$t('common.navigationMenu')"
         @close="closeNavSidebar"

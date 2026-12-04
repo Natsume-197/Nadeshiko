@@ -1,0 +1,81 @@
+slug: kono-sono-ano
+level: N5
+unit: 1
+order: 8
+pattern: この・その・あの
+notes: >
+  この, その, あの followed by a noun or prefix. The filler あの ("um…") is left out because it is not followed by
+  a noun. Joined expressions (このまま, その時, この前) are one token and are missed. Final sample 50/50.
+
+meaning: this, that (+ noun)
+summary: To point at a specific thing or person with a noun.
+details:
+  category: Demonstrative
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Near the speaker
+      form: [{ t: この, g: core }, { t: Noun }]
+    - attachesTo: Near the listener
+      form: [{ t: その, g: core }, { t: Noun }]
+    - attachesTo: Far from both
+      form: [{ t: あの, g: core }, { t: Noun }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {この}, {その} and {あの} come before a noun and say which one you mean: {この}本 ("this book"), {その}かばん
+        ("that bag, near you"), {あの}人 ("that person over there").
+      - >-
+        The distances are the same as これ, それ, あれ: この is near the speaker, その near the listener, あの
+        away from both.
+    examples: ["^この[^ ]{1,4}(は|が|を)", "^あの(人|子)"]
+  - heading: How they work
+    paragraphs:
+      - >-
+        They never stand alone; a noun always follows: {この}本, {その}時, {あの}店. The noun then takes its own
+        particle: この本は高い.
+      - "The question word of the set is どの, \"which?\": どの本?"
+  - heading: In conversation
+    paragraphs:
+      - >-
+        {その} also points back to something just mentioned: その話, "that story (you just told)". {あの} points
+        to something both speakers know from the past: あの時, "back then"; あの店, "that shop (we went to)".
+      - "あの人 is a common, slightly distant way to say \"him\" or \"her\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        At the start of a sentence, a lone あの (or あのう) is a hesitation: "um, excuse me…". It points at
+        nothing.
+      - "この is often used with words of time and place: この前 (\"the other day\"), この辺 (\"around here\")."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use この without a noun: この is wrong where これ is needed (これは何?, not この は何?)."
+      - "Do not add の: この本, not このの本 or これの本."
+
+synonyms: []
+related:
+  - slug: kore-sore-are
+    pattern: これ・それ・あれ
+    meaning: this, that (alone)
+    level: N5
+    difference: The same distances as pronouns that stand alone. この needs a noun after it.
+  - slug: koko-soko-asoko
+    pattern: ここ・そこ・あそこ
+    meaning: here, there, over there
+    level: N5
+    difference: The same distances for places.
+  - slug: no-possessive
+    pattern: の
+    meaning: "'s, of"
+    level: N5
+    difference: Links a noun to a noun (私の本). この already holds a の and needs no other.
+
+rule:
+  patterns:
+    - seq: [{ s: [この, その, あの], pt: det }]
+      after: { pt: [noun, pron, pref] }

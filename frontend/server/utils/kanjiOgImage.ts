@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import satori from 'satori';
 import { isJoyoKanji } from '#shared/data/joyoKanji';
+import type { KanjiIndexGrouping } from './kanjiIndex';
 
 // The share image of a kanji page (task 44): the kanji large on a practice grid, its meanings and readings, and its
 // levels, 1200×630. Drawn by satori (a tree of flex boxes → SVG) and rasterised by resvg. The font is Noto Sans JP cut
@@ -284,18 +285,29 @@ export function kanjiIndexGroupLabel(id: string): string | null {
   if (id === 'none') return 'JLPTなし';
   if (id === 'secondary') return '中学以降';
   if (id === 'other') return 'その他';
+  if (/^k([3-9]|10)$/.test(id)) return `漢検 ${id.slice(1)}級`;
+  if (/^kp?[12]$/.test(id)) return `漢検 ${id.startsWith('kp') ? '準' : ''}${id.slice(-1)}級`;
+  if (id === 'knone') return '漢検なし';
+  if (/^s[1-9]\d?$/.test(id)) return `${id.slice(1)}画`;
   return null;
 }
 
 /** The group of `/og/kanji-index/<by>-<group>.png`, or null when there is no such image. */
-export function kanjiIndexOgRequest(file: string | undefined): { by: 'jlpt' | 'grade'; level: string } | null {
-  const match = /^(jlpt|grade)-([a-z0-9]+)\.png$/.exec(file ?? '');
+export function kanjiIndexOgRequest(file: string | undefined): { by: KanjiIndexGrouping; level: string } | null {
+  const match = /^(jlpt|grade|kanken|strokes)-([a-z0-9]+)\.png$/.exec(file ?? '');
   if (!match) return null;
-  const by = match[1] as 'jlpt' | 'grade';
+  const by = match[1] as KanjiIndexGrouping;
   const level = match[2] ?? '';
-  const fits = by === 'jlpt' ? /^(n[1-5]|none)$/.test(level) : /^(g[1-6]|secondary|other)$/.test(level);
-  return fits ? { by, level } : null;
+  return KANJI_INDEX_GROUP_ID[by].test(level) ? { by, level } : null;
 }
+
+/** The group ids each grouping can have (`kanjiIndexGroups`). */
+const KANJI_INDEX_GROUP_ID: Record<KanjiIndexGrouping, RegExp> = {
+  jlpt: /^(n[1-5]|none)$/,
+  grade: /^(g[1-6]|secondary|other)$/,
+  kanken: /^(k([1-9]|10)|kp[12]|knone)$/,
+  strokes: /^s[1-9]\d?$/,
+};
 
 const SAMPLE_SIZE = 10;
 

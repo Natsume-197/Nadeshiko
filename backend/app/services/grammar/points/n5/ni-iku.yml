@@ -1,0 +1,92 @@
+slug: ni-iku
+level: N5
+unit: 5
+order: 7
+pattern: 〜にいく・〜にくる
+notes: >
+  Verb stem (or a する noun's stem: 勉強し) + に + 行く / 来る / 帰る / 戻る, and a short list of activity nouns
+  (買い物, 散歩, 旅行…) + に + the same verbs. Other nouns + に行く are destinations (学校に行く: ni-target), not
+  purpose. Pilot 50/50 (75 sentences).
+
+meaning: go to do, come to do
+summary: To say what you are going somewhere, or coming, to do.
+details:
+  category: Expression
+  attachesTo: Verbs (stem), activity nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Going
+      form: [{ t: Verb (stem) }, { t: に, g: link }, { t: 行く, g: core }]
+    - attachesTo: Coming
+      form: [{ t: Verb (stem) }, { t: に, g: link }, { t: 来る, g: core }]
+    - attachesTo: Activity noun
+      form: [{ t: Noun }, { t: に, g: link }, { t: 行く, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (stem) }, { t: に, g: link }, { t: 行きます / 来ます, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {に} after a verb stem gives the purpose of a movement: 会い{に行く}, "go to see (someone)"; 届け{に来た},
+        "came to deliver it". The verb of movement comes last and carries the tense.
+    examples: ["に(行|い)[くこっきか]", "に(来|き)[たてま]"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Use the stem, the form before ます: 食べます → 食べ{に行く}, 買います → 買い{に行く}, します → し{に来る}.
+        For する verbs the noun can often stand alone: 勉強{に行く} and 勉強し{に行く} both work.
+      - >-
+        Some nouns of activity take {に行く} directly: 買い物{に行く}, 散歩{に行く}, 旅行{に行く}.
+      - >-
+        The place, if any, goes first with に or へ: 図書館へ本を返し{に行く}.
+    examples: ["しに(来|き)"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Invitations use the volitional or a negative question: ごはん食べ{に行こう}よ, 飲み{に行かない}?, "want to
+        go for a drink?".
+      - >-
+        何し{に来た}? asks "what are you here for?", often bluntly.
+    examples: ["に(行|い)(こう|かない)"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Only verbs of movement follow: 行く, 来る, 帰る, 戻る. For other purposes Japanese uses ために:
+        買うために働く.
+      - "Do not use the dictionary form: it is 食べ{に行く}, not 食べるに行く."
+      - >-
+        Not every noun + に行く is a purpose: 学校に行く is just "go to school", a destination.
+
+related:
+  - slug: ni-target
+    pattern: に
+    meaning: to, at (target)
+    level: N5
+    difference: "に after a place is the destination of the movement; after a verb stem it is its purpose."
+  - slug: te-kuru
+    pattern: 〜てくる
+    meaning: go and do, come back
+    level: N4
+    difference: '買ってくる is "go buy it and come back": the action happens first, then the return.'
+  - slug: tame-ni
+    pattern: 〜ために
+    meaning: in order to
+    level: N4
+    difference: "A purpose for any action, not only movement; it follows the dictionary form."
+
+rule:
+  patterns:
+    # 食べ に 行く / 会い に 来た / 散歩し に 行く
+    - seq:
+        - { outer: continuative, pt: [verb, noun, exp] }
+        - { s: に }
+        - { lemma: [行く, 来る, いく, くる, 帰る, 戻る, 行ける, 来れる] }
+    # 買い物 に 行く: nouns of activity
+    - seq:
+        - { d: [買い物, 散歩, 旅行, 食事, 遊び, 見物, 釣り, 泳ぎ, 迎え, 見舞い, 手伝い, 勉強, 仕事, 練習, 掃除, 応援, 取材, 観光, 花見, 見学, 偵察, 捜索, 狩り, ドライブ, ハイキング, スキー, キャンプ, デート] }
+        - { s: に }
+        - { lemma: [行く, 来る, いく, くる, 帰る, 戻る, 行ける, 来れる] }

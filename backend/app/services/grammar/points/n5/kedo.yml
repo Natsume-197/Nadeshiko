@@ -1,0 +1,94 @@
+slug: kedo
+level: N5
+unit: 7
+order: 3
+pattern: 〜けど・〜けれど
+notes: >
+  けど, けれど, けれども, けども after a clause (particle or conjunction token), and expressions ending in them
+  (だけど, ですけど, 別にいいけど). Sentence-initial けど / だけど ("but" opening a sentence) and やけど (a burn) are
+  left out. Pilot 50/50.
+
+meaning: but, although
+summary: To join two contrasting statements, or to soften what you say.
+details:
+  category: Conjunction
+  attachesTo: Verbs, adjectives, nouns + だ / です
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adjective
+      form: [{ t: Verb / い-adj }, { t: けど, g: core }]
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: だ, g: link }, { t: けど, g: core }]
+    - attachesTo: Explaining
+      form: [{ t: Sentence }, { t: んだ, g: link }, { t: けど, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ます) / Noun + です }, { t: けど, g: core }]
+    - attachesTo: More formal
+      form: [{ t: Sentence }, { t: けれど(も), g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {けど} joins two clauses that contrast: 悪い{けど}今日は無理, "sorry, but today's no good". The first
+        clause is said, and then something against it.
+    examples: ["(い|た)けど ?[^ 　。ね]", "けど[^ねー。]"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        After verbs and い-adjectives directly: 行く{けど}, 行かない{けど}, 寂しい{けど}. Nouns and な-adjectives
+        take だ: 日曜日だ{けど}, 静かだ{けど}. Polite: 行きます{けど}, 学生です{けど}.
+      - >-
+        {けれど} and {けれども} are the fuller, slightly more formal forms; {けど} is what you hear in conversation.
+    examples: ["[一-龯ァ-ヶ]だけど"]
+  - heading: Softening and setting up
+    paragraphs:
+      - >-
+        {けど} often does not contrast at all. It introduces a topic before a question or request:
+        話したんだ{けど}さ, "so, I talked to them"; 参考までに聞く{けど}, "just so I know".
+      - >-
+        At the end of a sentence it leaves the rest unsaid, which softens a statement or a refusal:
+        別にいいです{けど}, "well, it's fine, I guess…".
+    examples: ["んだけど", "けど[ねー…。]*$"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {んですけど} is the standard polite way to open a request or complaint: これ、渡してほしいんです{けど}.
+      - >-
+        In writing and formal speech, が does the same job: 高いですが, 高いけど.
+    examples: ["んですけど"]
+  - heading: Common mistakes
+    paragraphs:
+      - "After a noun, do not forget だ or です: 学生だけど, not 学生けど."
+      - >-
+        Sentence-final {けど} is not rude in itself, but used on its own after a request it can sound like an
+        unfinished complaint.
+
+synonyms:
+  - slug: ga-but
+    pattern: 〜が (but)
+    meaning: but
+    level: N5
+    difference: "Same uses, more formal and written. けど is the everyday spoken form."
+related:
+  - slug: demo
+    pattern: でも
+    meaning: but (at the start of a sentence)
+    level: N5
+    difference: "Starts a new sentence (でも、…); けど ends the first clause."
+  - slug: noni
+    pattern: 〜のに
+    meaning: even though
+    level: N4
+    difference: "Adds surprise or frustration that things went against expectation; けど is neutral."
+
+rule:
+  patterns:
+    - seq:
+        - anyOf:
+            - { d: [けど, けれど, けれども, けども], pt: [prt, conj] }
+            - { pt: exp, sRe: "(けど|けれど|けれども|けども)[ーっ]*$" }
+      before: { not: { anyOf: [{ pt: [conj, intj] }, { kind: symbol }] } }

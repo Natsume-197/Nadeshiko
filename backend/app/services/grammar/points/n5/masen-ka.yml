@@ -1,0 +1,96 @@
+slug: masen-ka
+level: N5
+unit: 4
+order: 8
+pattern: 〜ませんか
+search: false
+examples: pinned
+pinned:
+  - VO6AGfKEiPCn
+  - yAUA4t3vZ6se
+  - 0ZejT079krb1
+  - qdqg6u7gs_v4
+  - XM-i8m5BLpDa
+  - oOorQCUJ26um
+  - 5t2upcGkrFUs
+  - gYq86BVzJ3gp
+  - WX_qkYYNNBiH
+notes: >
+  ません + か. The tokens cannot tell the invitation (食べませんか, "won't you eat?") from a plain negative question
+  (なりませんか?, "won't it become…?") or a request (くれませんか): in the pilot about 8 of 14 were invitations. The
+  rule leaves out potentials, ている, くれる / もらう and state verbs (知る, 分かる, ある, いる), but it stays a
+  search: false point with nine hand-checked invitations pinned.
+
+meaning: won't you, shall we
+summary: To invite someone politely, leaving them free to say no.
+details:
+  category: Expression
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ません, g: link }, { t: か, g: core }]
+  formal:
+    - attachesTo: Casual
+      form: [{ t: Verb (ない) }, { t: "?", g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ませんか} invites: 一緒に食べ{ませんか}?, "won't you eat with me?", "how about eating together?". Asking in
+        the negative makes it modest: the speaker does not assume the answer is yes.
+      - >-
+        It is the most considerate of the ways to propose something. ましょう decides for both; ませんか asks.
+    examples: ["一緒に.*ませんか", "ませんか[?？]"]
+  - heading: How it attaches
+    paragraphs:
+      - "Take the ません form and add {か}: 行きません → 行き{ませんか}, しません → し{ませんか}."
+      - "Among friends the plain negative does the same with a rising tone: 行かない?, 食べない?."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Invitations often open with a reason or a softener: 雨が降ってきたし、帰り{ませんか}?, "it's started raining,
+        shall we head home?"; よかったら, "if you like".
+      - "To accept: いいですね, ぜひ. To decline gently: ちょっと…, すみません、今日は…."
+      - >-
+        As a suggestion it can also push a little: 他を当たり{ませんか}?, "why don't you try somewhere else?".
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Not every ませんか invites. 分かりませんか? is "don't you understand?"; 知りませんか? is "do you happen to
+        know?". The verb and the situation decide.
+      - >-
+        With くれる / もらえる it becomes a request, not an invitation: 手伝ってくれませんか?, "could you help
+        me?".
+
+related:
+  - slug: mashou
+    pattern: 〜ましょう
+    meaning: let's
+    level: N5
+    difference: "Proposes firmly. ませんか asks whether the other person wants to."
+  - slug: mashou-ka
+    pattern: 〜ましょうか
+    meaning: shall we, shall I
+    level: N5
+    difference: "Also asks, but about a plan both already share, or offers help."
+  - slug: masen
+    pattern: 〜ません
+    meaning: polite negative
+    level: N5
+    difference: "The form ませんか is built on."
+
+rule:
+  patterns:
+    # 行きません か
+    - seq:
+        - sRe: "ません$"
+          pt: [verb, noun]
+          not:
+            anyOf:
+              - { label: [potential, progressive, done for me, having someone do] }
+              - { lemma: [知る, 分かる, わかる, ある, いる, 見える, 思う, いける, 行ける, つく] }
+        - { s: [か, かね] }

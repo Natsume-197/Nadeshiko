@@ -8,8 +8,8 @@ get:
   summary: Every jōyō and JLPT kanji, for our own server only
   description: |
     The kanji index page's list: the 2,136 jōyō kanji and any other JLPT kanji,
-    each with its school grade, JLPT level, newspaper rank, one reading and one
-    meaning. Called by the frontend server, which caches it.
+    each with its school grade, JLPT level, Kanji Kentei level, stroke count,
+    newspaper rank, one reading and one meaning to show, and every reading and meaning to search. Called by the frontend server, which caches it.
 
   security: []
   parameters:
@@ -34,7 +34,7 @@ get:
                 description: School kanji first by grade, then by newspaper frequency.
                 items:
                   type: object
-                  required: [character, grade, jlpt, frequency, reading, meaning]
+                  required: [character, grade, jlpt, kanken, strokeCount, frequency, reading, meaning, readings, meanings]
                   properties:
                     character:
                       type: string
@@ -47,6 +47,14 @@ get:
                       type: integer
                       nullable: true
                       example: 5
+                    kanken:
+                      type: string
+                      nullable: true
+                      description: Kanji Kentei level, from 10級 (easiest) to 1級.
+                      example: 10級
+                    strokeCount:
+                      type: integer
+                      example: 4
                     frequency:
                       type: integer
                       nullable: true
@@ -59,6 +67,18 @@ get:
                       type: string
                       nullable: true
                       example: day
+                    readings:
+                      type: array
+                      description: Every on and kun reading, for the index's search.
+                      items:
+                        type: string
+                      example: [ニチ, ジツ, ひ, -び, -か]
+                    meanings:
+                      type: array
+                      description: Every English meaning, for the index's search.
+                      items:
+                        type: string
+                      example: [day, sun, Japan]
     "403":
       $ref: "../../components/responses/Forbidden.yaml"
     "429":

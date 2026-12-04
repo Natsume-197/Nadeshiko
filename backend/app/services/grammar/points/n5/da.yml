@@ -1,0 +1,97 @@
+slug: da
+level: N5
+unit: 1
+order: 2
+pattern: だ
+notes: >
+  Plain だ after a noun, pronoun, な-adjective, adverb (そうだ) or particle (からだ). Not the joined んだ / なんだ
+  (n-desu), not だった (deshita-datta), not のだ, and not the だ inside ようだ, みたいだ or hearsay そうだ. Final
+  sample 50/50.
+
+meaning: to be (plain)
+summary: The casual way to say that something is something.
+details:
+  category: Copula
+  attachesTo: Nouns, な-adjectives
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: だ, g: core }]
+    - attachesTo: な-adjective
+      form: [{ t: な-adj }, { t: だ, g: core }]
+    - attachesTo: With a particle
+      form: [{ t: Noun / な-adj }, { t: だ, g: core }, { t: よ / ね, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {だ} is the plain form of です. It says that something is something: これはペン{だ}, "this is a pen". You
+        hear it among friends, in families, in thoughts and in writing.
+      - >-
+        Because it states things flatly, a bare だ at the end of a sentence can sound firm or blunt. Many speakers
+        soften it with よ or ね, or simply leave it out.
+    examples: ["^[^ ]{1,8}だ[。！!]?$", "だよ$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives take {だ} directly: 先生{だ}, 雨{だ}, 好き{だ}, 大丈夫{だ}."
+      - "い-adjectives never take だ: 高い alone is already a complete sentence. 高いだ is wrong."
+      - "It also follows some adverbs and words like そう: そう{だ}, \"that's right\"."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        {だよ} tells the listener something: 明日だよ, "it's tomorrow". {だね} looks for agreement: きれいだね,
+        "pretty, isn't it?". {だな} is a remark half to oneself: 雨だな.
+      - >-
+        In casual questions だ is dropped: 学生? rather than 学生だ?. 学生なの? is also common. Gentle speech often
+        drops だ before よ and ね too: 雨よ, きれいね.
+      - "何だ? (\"what is it?\") and そうだ (\"that's right\", or \"oh, I know\") are everyday set phrases."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Inside a sentence, だ appears before quoting particles and some conjunctions: 学生だと思う, "I think
+        they're a student"; 雨だから, "because it's raining".
+      - >-
+        In writing (novels, articles, notes), だ and its formal cousin である are the normal sentence ending and
+        are not rude at all.
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use だ after a verb or an い-adjective: 行くだ and 高いだ are wrong."
+      - "Do not use だ with a superior or a customer; use です."
+
+synonyms:
+  - slug: desu
+    pattern: です
+    meaning: to be (polite)
+    level: N5
+    difference: The polite form of だ. Same meaning, used with people you are not close to.
+related:
+  - slug: deshita-datta
+    pattern: でした・だった
+    meaning: was
+    level: N5
+    difference: だった is the past of だ.
+  - slug: ja-nai
+    pattern: じゃない・ではありません
+    meaning: is not
+    level: N5
+    difference: じゃない is the negative of だ.
+  - slug: n-desu
+    pattern: 〜んです
+    meaning: explanation, it's that
+    level: N5
+    difference: >-
+      んだ / なんだ is だ with an explaining の in front: 雨なんだ, "it's that it's raining".
+  - slug: deshou
+    pattern: でしょう
+    meaning: probably, right?
+    level: N5
+    difference: Its plain form だろう is だ turned into a guess.
+
+rule:
+  patterns:
+    - seq: [{ s: [だ, だー], d: だ, pt: aux }]
+      before: { pt: [noun, pron, adj, adv, suf, exp, prt], not: { anyOf: [{ s: [の, ん, なん, だ] }, { d: [よう, みたい, みてえ, そう], pt: adj }] } }

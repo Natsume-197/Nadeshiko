@@ -1,0 +1,77 @@
+slug: ta-ato-de
+level: N5
+unit: 3
+order: 10
+pattern: 〜たあとで
+notes: >
+  A verb's plain past + 後 / あと (食べたあとで, 送った後に, 死んだ後の). The particle after it is free: で, に, は, の
+  or none. Progressive past (忘れてた あとで, "I forgot, later…") is left out. Noun + の後で is left out (後 after の is
+  also "behind"). Few local sentences (about 27), every one checked.
+
+meaning: after doing
+summary: To say one action happens after another.
+details:
+  category: Expression
+  attachesTo: Verbs (た form), nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (た) }, { t: あと, g: core }, { t: で, g: link }]
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: の, g: link }, { t: あと, g: core }, { t: で, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {たあとで} means "after doing": 食べ{たあとで}散歩する, "I take a walk after eating". 後 ({あと}) is "after,
+        later", and で marks the time of the main action.
+    examples: ["[ただ](あと|後)(で|に)", "[ただ](あと|後)"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        The verb is always in the た form, even when the sentence is about the future: 終わっ{たあとで}行きます,
+        "I'll go after it's over". Nouns take の: 授業の{あとで}, "after class".
+      - >-
+        The particle can change: {あとに} points at the moment right after, {あと}、 alone joins two events loosely,
+        {あとは} contrasts with before, {あとの} describes a noun (死んだ後の動き, "what happened after his death").
+    examples: ["[ただ](あと|後)は", "[ただ](あと|後)の"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {てから} is close, but stresses order ("only after"); {たあとで} focuses on the time after the first event,
+        and fits better when a gap of time is implied.
+  - heading: Common mistakes
+    paragraphs:
+      - "Not the dictionary form: 食べたあとで, not 食べるあとで. (前に is the one that takes the dictionary form.)"
+      - "On its own, あとで means \"later\": あとで電話する, \"I'll call later\", with no verb before it."
+
+related:
+  - slug: mae-ni
+    pattern: 〜まえに
+    meaning: before
+    level: N5
+    difference: "The opposite order, and it takes the dictionary form: 食べる前に."
+  - slug: te-kara
+    pattern: 〜てから
+    meaning: after doing
+    level: N5
+    difference: "Built on the て form and stresses the order. たあとで stresses the time after."
+  - slug: ta-past
+    pattern: 〜た
+    meaning: plain past
+    level: N5
+    difference: "The form たあとで is built on."
+
+rule:
+  patterns:
+    # 食べた 後 で / 終わった あと
+    - seq:
+        - pt: [verb, noun, exp]
+          outer: past
+          sRe: "[ただ]$"
+          not: { anyOf: [{ label: [polite, negative, progressive] }, { labelSeq: [past, desiderative] }] }
+        - { s: [後, あと], pt: noun }

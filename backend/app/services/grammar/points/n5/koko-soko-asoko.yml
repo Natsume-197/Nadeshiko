@@ -1,0 +1,75 @@
+slug: koko-soko-asoko
+level: N5
+unit: 1
+order: 9
+pattern: ここ・そこ・あそこ
+notes: >
+  The pronouns ここ, そこ, あそこ. Not ここ最近 ("lately"). Joined forms (ここら辺, そこそこ) are other tokens. Final
+  sample 49/50 (one stutter).
+
+meaning: here, there, over there
+summary: To point at a place.
+details:
+  category: Pronoun
+  attachesTo: Used alone, like a noun
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Near the speaker
+      form: [{ t: ここ, g: core }, { t: に / で / は }]
+    - attachesTo: Near the listener
+      form: [{ t: そこ, g: core }, { t: に / で / は }]
+    - attachesTo: Far from both
+      form: [{ t: あそこ, g: core }, { t: に / で / は }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ここ} is "here", where the speaker is. {そこ} is "there", near the listener. {あそこ} is "over there",
+        away from both.
+      - >-
+        They are nouns for places and take place particles: {ここ}に いる ("is here"), {そこ}で 待って ("wait
+        there"), {あそこ}へ 行こう ("let's go over there").
+    examples: ["^ここ(で|に|は)", "ここに"]
+  - heading: How they work
+    paragraphs:
+      - "Add particles: {ここ}は, {ここ}に, {ここ}で, {ここ}から, {ここ}まで. ここです means \"it's here\"."
+      - "The question word of the set is どこ, \"where?\": トイレはどこ?"
+      - >-
+        Polite speech uses こちら, そちら, あちら for directions and places: こちらへどうぞ, "this way, please".
+  - heading: In conversation
+    paragraphs:
+      - >-
+        {そこ} also points to a place or a point just mentioned: そこまで言う?, "you'd go that far?"; そこが問題だ,
+        "that's the problem".
+      - "{ここまで} (\"up to here\") often means \"this far\" or \"that's enough\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "ここ is a place, not a thing: \"this one\" is これ, \"this place\" is ここ."
+      - "Do not use で for where something exists: ここにある, not ここである."
+
+synonyms: []
+related:
+  - slug: kore-sore-are
+    pattern: これ・それ・あれ
+    meaning: this, that
+    level: N5
+    difference: The same three distances for things.
+  - slug: kono-sono-ano
+    pattern: この・その・あの
+    meaning: this, that (+ noun)
+    level: N5
+    difference: The same three distances before a noun.
+  - slug: ga-aru-iru
+    pattern: 〜がある・〜がいる
+    meaning: there is
+    level: N5
+    difference: Often follows ここに / そこに to say what is in a place.
+
+rule:
+  patterns:
+    - seq: [{ s: [ここ, そこ, あそこ], pt: pron }]
+      notAfter: { s: [最近] }

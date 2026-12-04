@@ -1,0 +1,100 @@
+slug: nai-form
+level: N5
+unit: 3
+order: 5
+pattern: 〜ない
+notes: >
+  A verb's plain negative in one token, present (行かない, 分かんない, 待ってない) or past (行かなかった). Leaves out
+  い-adjectives (高くない: i-adj-negative), たくない (tai), じゃない (ja-nai), the adjective ない on its own, and
+  いけない / ならない after なければ, ちゃ (other points). The parser leaves some -じる verbs unlabelled (信じない):
+  a second pattern catches them. Pilot: 50/50.
+
+meaning: plain negative of verbs
+summary: The plain way to say that someone does not, will not or did not do something.
+details:
+  category: Verb ending
+  attachesTo: Verbs (ない form)
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (ない stem) }, { t: ない, g: core }]
+    - attachesTo: Past
+      form: [{ t: Verb (ない stem) }, { t: な, g: core }, { t: かった, g: link }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (stem) }, { t: ません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        The {ない} form is the plain negative of a verb: 行く "go", 行か{ない} "don't go", "won't go". It is what
+        friends and family use, and what goes inside longer sentences, even polite ones.
+      - "Its past is {なかった}: 行か{なかった}, \"didn't go\"."
+    examples: ["知らない", "分からない"]
+  - heading: How it attaches
+    paragraphs:
+      - "る-verbs drop る: 食べる → 食べ{ない}, 見る → 見{ない}."
+      - >-
+        う-verbs change the last sound to the あ row: 書く → 書か{ない}, 話す → 話さ{ない}, 待つ → 待た{ない},
+        読む → 読ま{ない}, 帰る → 帰ら{ない}. A verb ending in う takes わ: 買う → 買わ{ない}, 言う → 言わ{ない}.
+      - "Irregular: する → し{ない}, 来る → 来({こ}){ない}, and ある → just {ない} (\"there isn't\")."
+    examples: ["しない"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        With a rising tone it can invite: 行か{ない}? "Won't you come?", "Shall we go?". With よ it refuses or
+        insists: 行か{ない}よ, "I'm not going".
+      - >-
+        In fast speech ら row sounds before ない often become ん: 分からない → 分かん{ない}, つまらない → つまん{ない}.
+      - "With ている: 食べて{ない}, \"I haven't eaten\", \"I'm not eating\"."
+    examples: ["んない", "てない"]
+  - heading: Common mistakes
+    paragraphs:
+      - "う-verbs take わ, not あ: 買わない, not 買あない."
+      - "ある has no あらない: the negative of ある is simply ない."
+      - >-
+        Not every word ending in ない is a verb's negative: 少ない ("few") is an い-adjective of its own, and
+        高くない ("not expensive") is the negative of an adjective, built differently.
+
+related:
+  - slug: masen
+    pattern: 〜ません
+    meaning: polite negative
+    level: N5
+    difference: "The polite form of the same meaning: 行きません."
+  - slug: i-adj-negative
+    pattern: 〜くない
+    meaning: not (adjective)
+    level: N5
+    difference: "The negative of い-adjectives (高くない). It looks similar but attaches differently."
+  - slug: naide-kudasai
+    pattern: 〜ないでください
+    meaning: please don't
+    level: N5
+    difference: "Built on the ない form: 行かないでください, \"please don't go\"."
+  - slug: nai-hou-ga-ii
+    pattern: 〜ないほうがいい
+    meaning: you'd better not
+    level: N5
+    difference: "Also built on the ない form, to advise against something."
+
+rule:
+  patterns:
+    # 行かない / 食べなかった / 分かんない: a verb's plain negative, present or past
+    - seq:
+        - pt: [verb, noun, exp]
+          kind: [inflected, expression]
+          sRe: "な(い|かった)[ーっッ]*$"
+          anyOf:
+            - { outer: negative }
+            - { labelSeq: [past, negative] }
+            - { labelSeq: [n-slang, negative] }
+            - { labelSeq: [past, n-slang, negative] }
+          not: { anyOf: [{ sRe: "(くな(い|かった)|[うくすつぬむるぐぶ]でない)$" }, { label: desiderative }, { lemma: [いける] }] }
+      notBefore: { sRe: "(なければ|なきゃ|なくちゃ|ちゃ|ねば)$" }
+    # 信じない / 感じなかった: -じる verbs the parser leaves unlabelled
+    - seq:
+        - { pt: verb, kind: inflected, sRe: "じ(られ)?な(い|かった)$", not: { label: "" } }

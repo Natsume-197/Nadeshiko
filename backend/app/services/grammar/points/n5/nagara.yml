@@ -1,0 +1,86 @@
+slug: nagara
+level: N5
+unit: 3
+order: 11
+pattern: 〜ながら
+notes: >
+  Tokens labelled simultaneous (〜ながら). Leaves out the "although" reading where the tokens show it: ていながら,
+  ておきながら, ながらも, 知りながら, ありながら, 生まれながら. Unlabelled -じる verbs (感じながら) get a second
+  pattern. Pilot: 48/50; the two misses (ておきながら, 生まれながら) are now excluded.
+
+meaning: while doing
+summary: To say someone does two things at the same time.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ながら, g: core }, { t: Verb }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (stem) }, { t: ながら, g: core }, { t: Verb (stem) }, { t: ます, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ながら} says two actions happen at once, by the same person: 音楽を聴き{ながら}勉強する, "I study while
+        listening to music". The main action is the last verb; the ながら one goes along with it.
+    examples: ["(見|笑い|言い)ながら", "ながら.{1,6}$"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Use the ます stem: 食べる → 食べ{ながら}, 歩く → 歩き{ながら}, 飲む → 飲み{ながら}, する → し{ながら},
+        来る → 来({き}){ながら}.
+      - "Tense and politeness go on the last verb: 歌い{ながら}歩きました, \"I walked along singing\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        The action that matters more comes last. テレビを見{ながら}食べる is mainly eating; 食べ{ながら}テレビを見る is
+        mainly watching.
+      - >-
+        Over a long period it describes two things done side by side: 働き{ながら}大学に通う, "attend university
+        while working".
+    examples: ["しながら"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Both actions must have the same subject. For two people, use 間 or とき instead."
+      - >-
+        After a state (知る, いる, ある) ながら usually means "although": 知り{ながら}黙っていた, "he kept quiet
+        although he knew". That use is a separate, later point.
+
+related:
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, and then
+    level: N5
+    difference: "Links actions one after another, or says how something is done. ながら is \"at the same time\"."
+  - slug: tari-tari
+    pattern: 〜たり〜たりする
+    meaning: things like
+    level: N5
+    difference: "Lists some of the things someone does, not necessarily at once."
+  - slug: aida
+    pattern: 〜間
+    meaning: while, during
+    level: N4
+    difference: "Also \"while\", but the two actions can belong to different people."
+
+rule:
+  patterns:
+    # 歩きながら: two actions at once (not ながら "although")
+    - seq:
+        - label: simultaneous
+          not:
+            anyOf:
+              - { label: [progressive, preparatory] }
+              - { lemma: [知る, ある, いる, 生きる, 生まれる] }
+              - { sRe: "^(生まれ|居)ながら" }
+      notAfter: { s: [も, に] }
+    # 感じながら: -じる verbs the parser leaves unlabelled
+    - seq:
+        - { pt: verb, sRe: "じながら$" }
+      notAfter: { s: [も, に] }

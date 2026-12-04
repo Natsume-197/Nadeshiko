@@ -1,0 +1,84 @@
+slug: deshou
+level: N5
+unit: 7
+order: 8
+pattern: 〜でしょう・〜だろう
+notes: >
+  でしょう / でしょ / だろう / だろ as their own token (aux, or exp for でしょう), and joined forms that end in them
+  (いいだろ, わけないだろ). ましょう is not matched. いいだろう as "all right then" is the same form and the lesson
+  covers it. Pilot: 50/50.
+
+meaning: probably, right?
+summary: To guess what is likely, or to ask the listener to agree.
+details:
+  category: Copula
+  attachesTo: Verbs, adjectives, nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adj
+      form: [{ t: Verb / い-adj (plain) }, { t: だろう, g: core }]
+    - attachesTo: Noun / な-adj
+      form: [{ t: Noun / な-adj }, { t: だろう, g: core }]
+    - attachesTo: Casual check
+      form: [{ t: Plain form }, { t: だろ / でしょ, g: core }, { t: "?" }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Plain form / Noun }, { t: でしょう, g: core }]
+    - attachesTo: Polite question
+      form: [{ t: Plain form / Noun }, { t: でしょう, g: core }, { t: か, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {でしょう} and its plain form {だろう} say the speaker thinks something is likely without being sure:
+        明日は雨{でしょう}, "it will probably rain tomorrow"; 彼は来る{だろう}, "he'll probably come".
+      - >-
+        Said with a rising tone, they ask the listener to agree: きれい{でしょ}?, "pretty, isn't it?"; 言った{だろ}?,
+        "I told you, didn't I?".
+    examples: ["でしょ[?？]", "だろう$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Verbs and い-adjectives in the plain form, present or past: 行く{だろう}, 寒かった{でしょう}."
+      - "Nouns and な-adjectives directly, with no だ: 学生{だろう}, 静か{でしょう}."
+      - "Negatives the same way: 来ない{でしょう}, \"probably won't come\"."
+  - heading: Register
+    paragraphs:
+      - >-
+        {でしょう} is polite and fits forecasts and careful guesses. {だろう} is plain and mostly heard from men or
+        in writing; the short {だろ} is rough. {でしょ} is the casual check used by everyone.
+      - "{でしょうか} is a soft, polite question: いかが{でしょうか}, \"how would that be?\"."
+  - heading: Nuances
+    paragraphs:
+      - "{だろうな} and {だろうね} muse to oneself: 疲れた{だろう}な, \"he must be tired\"."
+      - "Question word + {だろう}: \"I wonder\". どうして{だろう}, \"I wonder why\"."
+      - "いい{だろう} from someone in charge is consent: \"all right then\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not put だ before it: 学生{だろう}, not 学生だだろう."
+      - "It is a guess, not a plan: 行く{でしょう} is \"will probably go\". \"Let's go\" is 行きましょう."
+
+synonyms:
+  - slug: kamoshirenai
+    pattern: 〜かもしれない
+    meaning: might, maybe
+    level: N4
+    difference: "A weaker guess: \"it's possible\". でしょう leans toward \"probably\"."
+related:
+  - slug: ne
+    pattern: ね
+    meaning: right?
+    level: N5
+    difference: "Also seeks agreement, but more softly; でしょ? presses the listener to admit it."
+  - slug: n-desu
+    pattern: 〜んです・〜のです
+    meaning: it's that…
+    level: N5
+    difference: "Often combined as 〜んでしょう / 〜んだろう: a guess about the reason or situation."
+
+rule:
+  patterns:
+    - seq: [{ sRe: "^(でしょ|だろ)[うー〜]?$", pt: [aux, exp] }]
+    - seq: [{ sRe: ".(でしょ|だろ)[うー〜]?$", pt: [exp, adj, verb] }]

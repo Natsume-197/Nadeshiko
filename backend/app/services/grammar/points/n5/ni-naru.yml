@@ -1,0 +1,85 @@
+slug: ni-naru
+level: N5
+unit: 6
+order: 5
+pattern: 〜になる・〜くなる
+notes: >
+  Noun / な-adjective + に + なる and い-adjective 〜く + なる, in any form of なる. Not ようになる, ことになる or
+  気になる (other points or idioms), not the honorific お〜になる, not verb 〜なくなる. Final sample 50/50.
+
+meaning: to become
+summary: To say that something changes into a new state.
+details:
+  category: Expression
+  attachesTo: Nouns, adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: に, g: link }, { t: なる, g: core }]
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: く, g: link }, { t: なる, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun / な-adj }, { t: に, g: link }, { t: なります, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {なる} means "to become". It says that something changes and ends up in a new state: 医者{になる}, "become
+        a doctor"; 暗{くなる}, "get dark".
+      - "It describes a change that happens, not one someone causes. To make something change, use する."
+    examples: ["くなった", "(に|く)なりたい"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives take {に}: 先生{になる}, 有名{になる}, 元気{になった}."
+      - "い-adjectives drop い and take {く}: 大きい → 大き{くなる}, 寒い → 寒{くなった}. いい becomes {よくなる}."
+      - "なる is a normal verb: なった (became), なりたい (want to become), なって (becoming, and)."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        The past {なった} often describes the present state: 大きくなったね, "you've grown!". 寒くなった, "it's got
+        cold".
+      - "Time and age also use it: もう十時になる, \"it's almost ten\"; 二十歳になった, \"I turned twenty\"."
+      - "Feelings: 好きになる, \"come to like\"; 嫌いになった, \"I've come to hate it\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Decisions made by others or by circumstance are often put as なる, which sounds less personal: 来月転勤に
+        なりました, "I'm being transferred next month".
+      - "〜ようになる (\"come to be able to, start to\") and 〜ことになる (\"it has been decided\") are separate points."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use に with い-adjectives: 高くなる, not 高いになる."
+      - "Do not use く with nouns or な-adjectives: 静かになる, not 静かくなる."
+
+synonyms: []
+related:
+  - slug: ni-suru
+    pattern: 〜にする
+    meaning: to make, to decide on
+    level: N5
+    difference: The same build with する. なる says something changes; する says someone changes it.
+  - slug: you-ni-naru
+    pattern: 〜ようになる
+    meaning: to come to (do)
+    level: N4
+    difference: Change in what someone does or can do, after a verb.
+  - slug: koto-ni-naru
+    pattern: 〜ことになる
+    meaning: it has been decided that
+    level: N4
+    difference: A decision that results from circumstances, after a verb.
+
+rule:
+  patterns:
+    - seq:
+        - { pt: [noun, pron, adj, suf], not: { d: [よう, こと, 気, 様] } }
+        - { s: に, d: [に, だ] }
+        - { lemma: なる, pt: verb }
+      notBefore: { s: [お, ご] }
+    - seq:
+        - { pt: adj, outer: adverbial, sRe: "く$" }
+        - { lemma: なる, pt: verb }

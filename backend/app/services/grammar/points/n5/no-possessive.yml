@@ -1,0 +1,80 @@
+slug: no-possessive
+level: N5
+unit: 1
+order: 6
+pattern: の
+notes: >
+  の between two nouns or pronouns (私の本, 日本の車, 机の上). Not the nominalizer after a verb or adjective, not
+  the explaining の (n-desu, no-question), not の as a subject in a relative clause (背の高い人). Joined
+  expressions (子供のころ) are one token and are missed. Final sample 50/50.
+
+meaning: "'s, of"
+summary: To link two nouns, most often to show who owns something.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Owner
+      form: [{ t: Noun / Pronoun }, { t: の, g: core }, { t: Noun }]
+    - attachesTo: Position
+      form: [{ t: Noun }, { t: の, g: core }, { t: 上 / 中 / 前 }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {の} joins two nouns. The first one tells you something about the second: 私{の}本, "my book"; 先生{の}車,
+        "the teacher's car". The main noun comes last.
+      - >-
+        Ownership is the most common case, but の covers any link: 日本{の}車 ("a Japanese car"), 音楽{の}先生
+        ("a music teacher"), 三月{の}雨 ("rain in March").
+    examples: ["^(私|俺|僕|あたし)の", "の名前"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Noun + {の} + noun. Pronouns work the same: 私{の}, あなた{の}, 彼{の}. There is no separate word for
+        "my" or "your".
+      - "Several can chain: 私の友達の兄, \"my friend's older brother\"."
+  - heading: Position words
+    paragraphs:
+      - >-
+        Japanese says where things are with a noun of position after の: 机{の}上 ("on the desk"), 箱{の}中 ("in
+        the box"), 駅{の}前 ("in front of the station").
+    examples: ["の(上|中|前|後ろ|横|隣)"]
+  - heading: Nuances
+    paragraphs:
+      - "When the second noun is clear, it can be dropped: これは私{の}です, \"this is mine\"."
+      - "With こと, の turns a person into a topic: 彼のこと, \"about him\" or simply \"him\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "な-adjectives take な, not の: 静かな部屋, not 静かの部屋."
+      - "い-adjectives join nouns directly: 高い本, not 高いの本."
+
+synonyms: []
+related:
+  - slug: kono-sono-ano
+    pattern: この・その・あの
+    meaning: this, that
+    level: N5
+    difference: この, その and あの already contain a の. They point at a noun instead of naming its owner.
+  - slug: na-adjective
+    pattern: 〜な
+    meaning: な-adjective before a noun
+    level: N5
+    difference: な-adjectives link to a noun with な; nouns use の.
+  - slug: no-question
+    pattern: 〜の?
+    meaning: casual question
+    level: N5
+    difference: The same sound at the end of a sentence, where it asks or explains.
+
+rule:
+  patterns:
+    - seq:
+        - { pt: [noun, pron, suf] }
+        - { s: の, pt: prt }
+        - { pt: [noun, pron, pref] }

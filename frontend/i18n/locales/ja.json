@@ -47,15 +47,20 @@
       "lightMode": "ライトモード",
       "darkMode": "ダークモード",
       "kanji": "漢字",
-      "polls": "アンケート"
+      "learn": "JLPT",
+      "grammar": "文法",
+      "polls": "アンケート",
+      "vocabulary": "語彙"
     },
     "menu": {
       "explore": "探す",
+      "learn": "学ぶ",
       "community": "コミュニティ"
     },
     "descriptions": {
       "media": "アニメ・ドラマ・映画・YouTube",
       "kanji": "常用漢字と例文",
+      "learn": "N5〜N1の文法・語彙・漢字",
       "stats": "コーパスの数字",
       "requests": "作品のリクエストと投票",
       "polls": "次に作るものを一緒に決める"
@@ -1261,14 +1266,43 @@
       }
     }
   },
+  "grammar": {
+    "title": "文法",
+    "unit": "ユニット{number}",
+    "lessons": "{count}レッスン",
+    "sentences": "{count}文",
+    "share": "共有",
+    "copied": "リンクをコピーしました",
+    "previous": "前へ",
+    "next": "次へ",
+    "adjacent": "近くの文法項目",
+    "episode": "話",
+    "play": "再生",
+    "nearby": "関連する文法",
+    "synonyms": "類義",
+    "related": "関連",
+    "openLesson": "{pattern}を開く",
+    "inScenes": "シーンで見る",
+    "structure": "接続",
+    "standard": "普通",
+    "formal": "丁寧",
+    "details": "詳細",
+    "category": "品詞",
+    "attachesTo": "接続する語",
+    "register": "文体",
+    "levels": "JLPTレベル"
+  },
   "kanjiIndex": {
     "title": "漢字",
-    "intro": "常用漢字とJLPTの漢字をレベル別に。漢字を開くと、読み方・書き順・その漢字を使うアニメ・ドラマ・オーディオブック・YouTubeの例文が見られます。",
     "groupBy": "漢字の分け方",
     "byGrade": "学年",
+    "byKanken": "漢検",
+    "byStrokes": "画数",
     "groups": "漢字のグループ",
     "secondary": "中学以降",
-    "noJlpt": "JLPTなし"
+    "noJlpt": "JLPTなし",
+    "noKanken": "漢検なし",
+    "strokeGroup": "{count}画"
   },
   "tokenTooltip": {
     "lookupIn": "辞書で調べる",
@@ -1598,6 +1632,14 @@
     },
     "collection": {
       "description": "Nadeshikoの「{name}」コレクションを閲覧"
+    },
+    "learn": {
+      "title": "JLPTレベル別に日本語を学ぶ",
+      "description": "JLPT N5〜N1の文法レッスン、語彙、漢字。アニメ・ドラマ・オーディオブック・YouTubeの実際の例文つき。"
+    },
+    "vocabulary": {
+      "title": "JLPT {level}の語彙リスト：実際の例文つき",
+      "description": "JLPT {level}の全{count}語を、アニメやドラマでよく使われる順に。どの単語もアニメ、ドラマ、オーディオブック、YouTubeの実際の例文つき。"
     }
   },
   "statsPage": {
@@ -2836,6 +2878,11 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
   },
+  "vocabularyList": {
+    "title": "語彙",
+    "levels": "JLPTレベル",
+    "pages": "ページ"
+  },
   "comprehensionFilter": {
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
@@ -2890,5 +2937,10 @@
       "deleteConfirm": "このアンケートと投票を削除しますか？",
       "empty": "アンケートはまだありません"
     }
+  },
+  "learn": {
+    "kanjiCount": "漢字{count}字",
+    "wordCount": "{count}語",
+    "noResults": "見つかりませんでした"
   }
 }

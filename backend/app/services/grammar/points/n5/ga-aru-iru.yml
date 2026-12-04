@@ -1,0 +1,85 @@
+slug: ga-aru-iru
+level: N5
+unit: 5
+order: 9
+pattern: 〜がある・〜がいる
+notes: >
+  A noun + が + ある / いる (any form, also ござる). Not こと + がある (ta-koto-ga-aru and its N4 sibling) and not
+  the いる of 〜ている. は + ある is left out to keep the point on が. Pilot 50/50.
+
+meaning: there is, have
+summary: To say that something or someone exists, is somewhere, or that you have it.
+details:
+  category: Verb
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Thing
+      form: [{ t: Noun }, { t: が, g: link }, { t: ある, g: core }]
+    - attachesTo: Person, animal
+      form: [{ t: Noun }, { t: が, g: link }, { t: いる, g: core }]
+    - attachesTo: With a place
+      form: [{ t: Place }, { t: に }, { t: Noun }, { t: が, g: link }, { t: ある / いる, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun }, { t: が, g: link }, { t: あります / います, g: core }]
+    - attachesTo: Polite negative
+      form: [{ t: Noun }, { t: が, g: link }, { t: ありません / いません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ある} and {いる} say that something exists. {ある} is for things, plants and events; {いる} for people
+        and animals: 時間{がある}, "there is time"; 犬{がいる}, "there is a dog".
+      - >-
+        With a person as the topic it often means "have": 俺には家族{がいます}, "I have a family".
+    examples: ["がある", "がいる"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        The thing that exists takes {が}; the place takes に: 机の上に本{がある}. Both verbs conjugate normally:
+        {あった}, {いた}, {あります}, {います}.
+      - >-
+        The negative of ある is the adjective ない (本がない), not あらない. いる has a regular negative: いない.
+    examples: ["がいない|がいません"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Events "exist" too: 明日大会{がある}, "there's a tournament tomorrow". So do abilities and feelings:
+        自信{がある}, "I'm confident"; 可能性{がある}, "it's possible". 〜必要{がある} is "it is necessary to".
+      - >-
+        Conditionals are frequent: 機会{があれば}, "if I get the chance"; 何か{があったら}, "if something
+        happens".
+    examples: ["があれば|があったら"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Use いる for people and animals: 猫がいる, not 猫がある."
+      - "Do not confuse it with 〜ている: in 待っている the いる is part of the verb ending."
+
+related:
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: "The が here marks what exists. は replaces it when the thing is already the topic (本はある)."
+  - slug: ta-koto-ga-aru
+    pattern: 〜たことがある
+    meaning: have done before
+    level: N5
+    difference: 'Uses this ある with こと: "there is the experience of having done".'
+  - slug: ni-target
+    pattern: に
+    meaning: at, in (location of existence)
+    level: N5
+    difference: "Marks where the thing is: 部屋に猫がいる."
+
+rule:
+  patterns:
+    # 犬 が いる / 時間 が ある / 問題 が あります
+    - seq:
+        - { s: が, pt: prt }
+        - { lemma: [ある, 有る, 在る, いる, 居る, ござる], pt: verb, not: { label: [volitional] } }
+      before: { pt: [noun, pron, suf] , not: { d: [こと, 事] } }

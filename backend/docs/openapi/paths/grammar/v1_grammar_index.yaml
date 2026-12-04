@@ -1,0 +1,82 @@
+get:
+  tags:
+    - Search
+  x-internal: true
+  # Server-only: the frontend proxy blocks browsers and the controller re-checks the internal secret.
+  x-server-only: true
+  operationId: getGrammarIndex
+  summary: One JLPT level's grammar lessons, for our own server only
+  description: |
+    The grammar index page (task 57): a level's units in study order, each with
+    its lessons (pattern, meaning) and how many served sentences each matches,
+    plus how many lessons every level has. Called by the frontend server, which
+    caches it.
+
+  security: []
+  parameters:
+    - name: level
+      in: query
+      schema:
+        type: string
+        enum: [N5, N4, N3, N2, N1]
+        default: N5
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [level, levels, units]
+            properties:
+              level:
+                type: string
+                enum: [N5, N4, N3, N2, N1]
+              levels:
+                type: array
+                description: Levels that have lessons, N5 first.
+                items:
+                  type: object
+                  required: [level, points]
+                  properties:
+                    level:
+                      type: string
+                      enum: [N5, N4, N3, N2, N1]
+                    points:
+                      type: integer
+              units:
+                type: array
+                items:
+                  type: object
+                  required: [number, title, points]
+                  properties:
+                    number:
+                      type: integer
+                    title:
+                      type: string
+                    points:
+                      type: array
+                      items:
+                        type: object
+                        required: [slug, pattern, meaning, order, sentences]
+                        properties:
+                          slug:
+                            type: string
+                            example: te-mo-ii
+                          pattern:
+                            type: string
+                            example: 〜てもいい
+                          meaning:
+                            type: string
+                            example: may, it is fine to
+                          order:
+                            type: integer
+                          sentences:
+                            type: integer
+                            description: Served sentences the point's rule matches.
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

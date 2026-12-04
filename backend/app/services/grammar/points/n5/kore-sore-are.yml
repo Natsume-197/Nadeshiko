@@ -1,0 +1,80 @@
+slug: kore-sore-are
+level: N5
+unit: 1
+order: 7
+pattern: これ・それ・あれ
+notes: >
+  The pronouns これ, それ, あれ. Not それで / それに / それじゃ / それなら / それから and これから used as
+  conjunctions or adverbs ("so", "besides", "well then", "from now on"), and not あれ at the end of a sentence,
+  which is mostly the interjection "huh?". Final sample 49/50.
+
+meaning: this, that, that over there
+summary: To point at a thing without naming it.
+details:
+  category: Pronoun
+  attachesTo: Used alone, like a noun
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Near the speaker
+      form: [{ t: これ, g: core }, { t: は / が / を }]
+    - attachesTo: Near the listener
+      form: [{ t: それ, g: core }, { t: は / が / を }]
+    - attachesTo: Far from both
+      form: [{ t: あれ, g: core }, { t: は / が / を }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {これ}, {それ} and {あれ} stand for a thing, like "this" and "that". They work as nouns: they take
+        particles and can be the subject or the object.
+      - >-
+        {これ} is near the speaker, {それ} is near the listener, and {あれ} is away from both: これは何?, "what is
+        this (I'm holding)?"; それ、ちょうだい, "give me that (you have)"; あれを見て, "look at that (over there)".
+    examples: ["^これ(は|が|を)", "^それ(は|が|を)"]
+  - heading: How they work
+    paragraphs:
+      - "Add particles directly: {これ}は, {それ}を, {あれ}が. Before です they make simple sentences: これです, \"it's this one\"."
+      - >-
+        They stand for things, not people. For people, use この人 / その人 / あの人, or more politely こちら /
+        そちら / あちら.
+      - "The question word of the set is どれ, \"which one?\" (among three or more)."
+  - heading: In conversation
+    paragraphs:
+      - >-
+        {それ} also points back to something just said: それは本当?, "is that true?". {これ} can point at something
+        about to be said or shown.
+      - >-
+        {あれ} can refer to something both speakers remember but neither names: あれ、どこに置いた?, "where did you
+        put that thing?".
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Several common words grew out of these: それで ("so"), それに ("besides"), これから ("from now on"). They
+        no longer point at a thing.
+      - "あれ? on its own, with a rising tone, is an interjection: \"huh?\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "これ cannot come before a noun: これ本 is wrong; it is この本."
+      - "Do not use これ / それ / あれ for people in front of you; it is rude."
+
+synonyms: []
+related:
+  - slug: kono-sono-ano
+    pattern: この・その・あの
+    meaning: this, that (+ noun)
+    level: N5
+    difference: The same three distances, but always followed by a noun (この本). これ stands alone.
+  - slug: koko-soko-asoko
+    pattern: ここ・そこ・あそこ
+    meaning: here, there, over there
+    level: N5
+    difference: The same three distances for places instead of things.
+
+rule:
+  patterns:
+    - seq: [{ s: [これ, それ, あれ], pt: pron }]
+      after: { not: { anyOf: [{ sRe: "^[。．！？!?]+$" }, { s: [で, に, じゃ, じゃあ, なら, から] }] } }

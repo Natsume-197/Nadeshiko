@@ -12,6 +12,9 @@ const STATIC_PAGES = new Set([
   '/changelog',
   '/media',
   '/kanji',
+  '/grammar',
+  '/learn',
+  '/vocabulary',
   '/requests',
   '/polls',
   '/supporters',
@@ -78,6 +81,7 @@ const ROUTE_PATTERNS = [
   [/^\/search\/[^/]+$/, '/search/:query'],
   [/^\/blog\/[^/]+$/, '/blog/:slug'],
   [/^\/kanji\/[^/]+$/, '/kanji/:character'],
+  [/^\/grammar\/[^/]+$/, '/grammar/:slug'],
   [/^\/og\/kanji\/[^/]+\/[^/]+$/, '/og/kanji/:locale/:file'],
   [/^\/og\/kanji-index\/[^/]+$/, '/og/kanji-index/:file'],
   // Media slugs need an explicit bounded label. Use :id to merge with the existing numeric-media series.

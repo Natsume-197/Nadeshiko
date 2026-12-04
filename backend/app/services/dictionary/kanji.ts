@@ -475,9 +475,16 @@ export interface KanjiIndexEntry {
   character: string;
   grade: number | null;
   jlpt: number | null;
+  /** Kanji Kentei level as the source writes it: `10級`…`3級`, `準2級`, `2級`, `準1級`, `1級`. */
+  kanken: string | null;
+  strokeCount: number;
   frequency: number | null;
   reading: string | null;
   meaning: string | null;
+  /** Every on and kun reading, as KANJIDIC2 writes them, for the index's search. */
+  readings: string[];
+  /** Every English meaning, for the index's search. */
+  meanings: string[];
 }
 
 /**
@@ -486,11 +493,14 @@ export interface KanjiIndexEntry {
  */
 export async function kanjiIndex(dataSource: DataSource, _locale: 'en' | 'es'): Promise<KanjiIndexEntry[]> {
   return dataSource.query(
-    `SELECT k.character, k.grade, j.level AS jlpt, k.frequency,
+    `SELECT k.character, k.grade, j.level AS jlpt, kk.level AS kanken, k.stroke_count AS "strokeCount", k.frequency,
             coalesce(k.on_readings[1], k.kun_readings[1]) AS reading,
-            k.meanings_en[1] AS meaning
+            k.meanings_en[1] AS meaning,
+            coalesce(k.on_readings, '{}') || coalesce(k.kun_readings, '{}') AS readings,
+            coalesce(k.meanings_en, '{}') AS meanings
        FROM dict.kanji k
        LEFT JOIN dict.kanji_jlpt j ON j.character = k.character
+       LEFT JOIN dict.kanji_kanken kk ON kk.character = k.character
       WHERE (k.grade BETWEEN 1 AND 8 AND k.grade <> 7) OR j.level IS NOT NULL
       ORDER BY coalesce(k.grade, 99), coalesce(k.frequency, 9999), k.character`,
   );

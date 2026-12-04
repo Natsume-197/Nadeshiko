@@ -1,0 +1,104 @@
+slug: te-iru-state
+level: N5
+unit: 5
+order: 3
+pattern: 〜ている ②
+search: false
+searchAs: te-iru
+notes: >
+  The same verb list as te-iru-progressive.yml, positively: verbs of change of state or of a single moment.
+  Verbs that can be either (行っている "is going" / "has gone") stay here. Pilot ~48/50; search: false because
+  the list is not the whole story, and the search link opens te-iru.
+
+meaning: be in a state, have done
+summary: To describe the state that a change has left, rather than an action going on.
+details:
+  category: Verb ending
+  attachesTo: Verbs (て form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb of change
+      form: [{ t: Verb (て) }, { t: いる, g: core }]
+    - attachesTo: Casual
+      form: [{ t: Verb (て) }, { t: る, g: core }]
+    - attachesTo: Not yet
+      form: [{ t: Verb (て) }, { t: いない, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (て) }, { t: います, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        With verbs that describe a change or a single moment, {ている} does not mean "-ing". It says the change
+        has happened and its result is still there: 結婚する "get married" → 結婚して{いる} "is married";
+        来る "come" → 来て{いる} "has come, is here".
+      - >-
+        English often uses an adjective or a present tense for these: 疲れている "I'm tired", 知っている "I know".
+    examples: ["知って(い|る)"]
+  - heading: Verbs that work this way
+    paragraphs:
+      - >-
+        Knowing and understanding: 知って{いる}, 分かって{いる}, 覚えて{いる}. Wearing: 着て{いる}, かけて{いる}
+        (glasses). Moving somewhere: 来て{いる}, 行って{いる}, 帰って{いる}.
+      - >-
+        Change of condition: 疲れて{いる}, 壊れて{いる}, 死んで{いる}, 生きて{いる}, なって{いる}.
+    examples: ["(なって|来て)(い|る)"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        As with ① the い drops in conversation: 知って{る}, 分かって{る}よ "I know, I know".
+      - >-
+        The negative says the change has not happened (yet): まだ来て{ない}, "he hasn't come yet";
+        覚えて{ない}, "I don't remember".
+    examples: ["(分|わ)かってる", "[てで]ない"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        "I know" is 知っている, but "I don't know" is 知らない, not 知っていない.
+      - >-
+        行っている is usually "has gone (and is there)", not "is on the way". To stress the movement in
+        progress, Japanese says 向かっている, "is heading to".
+      - >-
+        Do not translate every {ている} as "-ing": ask whether the verb names a change. 死んでいる is "is dead".
+    examples: ["(生き|死ん)で(い|る)"]
+
+related:
+  - slug: te-iru-progressive
+    pattern: 〜ている ①
+    meaning: be doing
+    level: N5
+    difference: >-
+      The same form with action verbs (読む, 食べる, 待つ): the action is in progress, "-ing".
+  - slug: ta-past
+    pattern: 〜た
+    meaning: past
+    level: N5
+    difference: >-
+      結婚した reports the event; 結婚している says the result is still true now.
+  - slug: te-aru
+    pattern: 〜てある
+    meaning: has been done (on purpose)
+    level: N4
+    difference: >-
+      Also a resulting state, but of something a person did on purpose, with the thing as subject: 窓が開けてある.
+      窓が開いている only says the window is open.
+
+rule:
+  patterns:
+    - seq:
+        - label: progressive
+          pt: [verb, noun]
+          # the parser also labels plain いる (一緒にいる) and げんきー as progressive
+          sRe: "[てで]"
+          lemma:
+            [知る, 結婚する, 住む, 持つ, 似る, 死ぬ, 来る, 行く, 帰る, 着る, 太る, 痩せる, 疲れる, 起きる,
+             座る, 立つ, 止まる, 開く, 閉まる, 壊れる, 落ちる, 残る, 決まる, 覚える, 忘れる, 分かる, わかる,
+             入る, 出る, 晴れる, 消える, 汚れる, 割れる, 生きる, 違う, 似合う, 空く, 混む, 濡れる, 曲がる,
+             優れる, 向く, 慣れる, 付く, つく, 治る, 結ぶ, 離れる, 集まる, 並ぶ, 隠れる, 終わる, 始まる,
+             眠る, 黙る, 惚れる, 狂う, 腐る, 枯れる, 欠ける, 外れる, 倒れる, 乗る, 迷う, 揃う,
+               なる, なくなる, くる, いく, しる, できる, 出来る, 気付く, 気づく, 履く, かぶる, 被る, かける, 掛ける, 付き合う, 立ち止まる,
+               戻る, 載る, 当たる, 経る, 届く, 溜まる, 貯まる, 揃う, 済む, 片付く, 上がる, 下がる, 冷える, 暖まる]
