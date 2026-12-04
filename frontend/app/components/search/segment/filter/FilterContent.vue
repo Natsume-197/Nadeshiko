@@ -298,7 +298,7 @@ const applyPendingFocus = () => {
                  card: this only reorders the titles, never the sentences. -->
             <fieldset
                 data-testid="media-filter-sort"
-                class="mt-3 flex min-w-0 gap-0.5 rounded-md border border-hairline p-0.5 text-xs">
+                class="nd-segmented mt-3 flex min-w-0 gap-0.5 rounded-md border border-hairline p-0.5 text-xs">
                 <legend class="sr-only">{{ $t('filterContent.sort.label') }}</legend>
                 <button
                     v-for="option in MEDIA_SORT_MODES"

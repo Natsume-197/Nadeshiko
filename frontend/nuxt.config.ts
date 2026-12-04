@@ -140,6 +140,13 @@ export default defineNuxtConfig({
         { rel: 'icon', type: 'image/x-icon', href: '/favicon.ico' },
         { rel: 'search', type: 'application/opensearchdescription+xml', title: 'Nadeshiko', href: '/opensearch.xml' },
         { rel: 'preconnect', href: CDN_ORIGIN },
+        // Zen Maru Gothic, the light theme's face for Japanese sentences and headwords. The browser only fetches its
+        // font files where a rendered element uses it, so the dark theme pays for the small stylesheet alone.
+        { rel: 'preconnect', href: GOOGLE_FONTS_STATIC_ORIGIN, crossorigin: '' },
+        {
+          rel: 'stylesheet',
+          href: `${GOOGLE_FONTS_ORIGIN}/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap`,
+        },
         ...(isProd ? [{ rel: 'preconnect' as const, href: POSTHOG_ORIGIN }] : []),
       ],
     },

@@ -86,7 +86,7 @@ onUnmounted(() => {
       <Transition>
         <button type="button" v-if="showScrollButton" data-testid="scroll-to-top" @click="scrollToTop"
           class="nd-fab">
-          <UiBaseIcon :path="mdiArrowUp" w="5" h="5" size="20" fill="white" strokewidth="1" stroke="white" />
+          <UiBaseIcon :path="mdiArrowUp" w="5" h="5" size="20" fill="currentColor" strokewidth="1" stroke="currentColor" />
         </button>
       </Transition>
       <button v-if="showFilterDrawer" type="button" aria-haspopup="dialog" :aria-expanded="isFilterDrawerOpen"
@@ -98,7 +98,7 @@ onUnmounted(() => {
           xmlns="http://www.w3.org/2000/svg">
           <path xmlns="http://www.w3.org/2000/svg" fill-rule="evenodd" clip-rule="evenodd"
             d="M3 7C3 6.44772 3.44772 6 4 6H20C20.5523 6 21 6.44772 21 7C21 7.55228 20.5523 8 20 8H4C3.44772 8 3 7.55228 3 7ZM6 12C6 11.4477 6.44772 11 7 11H17C17.5523 11 18 11.4477 18 12C18 12.5523 17.5523 13 17 13H7C6.44772 13 6 12.5523 6 12ZM9 17C9 16.4477 9.44772 16 10 16H14C14.5523 16 15 16.4477 15 17C15 17.5523 14.5523 18 14 18H10C9.44772 18 9 17.5523 9 17Z"
-            fill="#ffffff" />
+            fill="currentColor" />
         </svg>
         <span class="sr-only">{{ $t('segmentSidebar.openFilters') }}</span>
       </button>

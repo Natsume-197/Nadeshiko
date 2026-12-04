@@ -337,7 +337,7 @@ function reportBotInstallClick(): void {
                                                         class="w-full relative">
                                                         <div class="w-full">
                                                             <div
-                                                                class="border-none pb-[145%] rounded-lg overflow-hidden relative bg-[rgb(var(--c-white)_/_0.06)] block">
+                                                                class="nd-cover-frame border-none pb-[145%] rounded-lg overflow-hidden relative bg-[rgb(var(--c-white)_/_0.06)] block">
                                                                 <MediaCover
                                                                     :media="media_info"
                                                                     :alt="mediaName(media_info) || media_info.nameEn || media_info.nameRomaji || media_info.nameJa || 'Media cover image'" />
@@ -380,7 +380,7 @@ function reportBotInstallClick(): void {
                                     </p>
                                 </div>
                                 <div class="md:flex-1 mx-2 flex items-center justify-end space-x-4">
-                                    <div class="mt-5 w-auto bg-white p-1 rounded-md">
+                                    <div class="mt-5 w-auto bg-fixed-white p-1 rounded-md">
                                         <a href="https://github.com/Natsume-197/Nadeshiko">
                                             <img class="h-10 object-contain" src="/github-c80c5ec0.png" alt="GitHub" height="48" loading="lazy" />
                                         </a>

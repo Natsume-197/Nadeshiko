@@ -66,7 +66,7 @@ function onConnectClick() {
         :class="isOn ? 'bg-brand' : 'bg-white/15'"
       >
         <span
-          class="inline-block size-3.5 rounded-full bg-white transition-transform"
+          class="inline-block size-3.5 rounded-full bg-fixed-white transition-transform"
           :class="isOn ? 'translate-x-[1.1rem]' : 'translate-x-[0.2rem]'"
         />
       </span>

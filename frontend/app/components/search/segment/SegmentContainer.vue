@@ -509,7 +509,7 @@ watch(playingVideoId, (id) => {
             </button>
 
             <div class="flex flex-1 relative items-start justify-start my-auto gap-2">
-              <h3 lang="ja" data-testid="segment-japanese-text" class="ml-2 text-xl xxl:text-lg leading-snug">
+              <h3 lang="ja" data-testid="segment-japanese-text" class="nd-sentence-ja ml-2 text-xl xxl:text-lg leading-snug">
                 <SearchSegmentTokenText
                   v-if="(result.segment.textJa as any).tokens"
                   :tokens="(result.segment.textJa as any).tokens"

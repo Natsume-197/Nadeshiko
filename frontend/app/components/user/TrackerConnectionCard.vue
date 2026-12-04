@@ -385,7 +385,7 @@ async function toggleSetting(key: keyof TrackerSettings) {
                   @click="toggleSetting(setting.key)"
                 >
                   <span
-                    class="inline-block size-4 rounded-full bg-white transition-transform"
+                    class="inline-block size-4 rounded-full bg-fixed-white transition-transform"
                     :class="connection.effectiveSettings[setting.key] ? 'translate-x-6' : 'translate-x-1'"
                   />
                 </button>
