@@ -1641,7 +1641,9 @@
     },
     "vocabulary": {
       "title": "JLPT {level} 词汇表，附真实例句",
-      "description": "JLPT {level} 的全部 {count} 个词，按动画和日剧中的常用程度排列，每个词都附有来自动画、日剧、有声书和 YouTube 的真实例句。"
+      "description": "JLPT {level} 的全部 {count} 个词，按动画和日剧中的常用程度排列，每个词都附有来自动画、日剧、有声书和 YouTube 的真实例句。",
+      "titlePage": "JLPT {level} 词汇表，第 {page} 页",
+      "descriptionPage": "JLPT {level} 全部 {count} 个词中的第 {from} 至 {to} 个，按动画和日剧中的常用程度排列，每个词都附有真实例句。"
     },
     "grammar": {
       "title": "JLPT {level} 语法课程，附真实例句",

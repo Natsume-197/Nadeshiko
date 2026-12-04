@@ -23,6 +23,27 @@ export function buildKanjiPath(character: string): string {
   return `/kanji/${encodeURIComponent(character)}`;
 }
 
+export type KanjiIndexGrouping = 'jlpt' | 'grade' | 'kanken' | 'strokes';
+export const KANJI_INDEX_GROUPINGS: KanjiIndexGrouping[] = ['jlpt', 'grade', 'kanken', 'strokes'];
+
+/** Each grouping's first group, the one its tab opens. */
+export const KANJI_INDEX_FIRST_GROUP: Record<KanjiIndexGrouping, string> = {
+  jlpt: 'n5',
+  grade: 'g1',
+  kanken: 'k10',
+  strokes: 's1',
+};
+
+/** A kanji index group (`/kanji/grade/g3`); JLPT N5 is the bare `/kanji`, so it has one address. */
+export function buildKanjiIndexPath(by: KanjiIndexGrouping, group = KANJI_INDEX_FIRST_GROUP[by]): string {
+  return by === 'jlpt' && group === 'n5' ? '/kanji' : `/kanji/${by}/${group}`;
+}
+
+/** A JLPT vocabulary level (`/vocabulary/n4`); N5 is the bare `/vocabulary`. */
+export function buildVocabularyPath(level: string): string {
+  return level === 'n5' ? '/vocabulary' : `/vocabulary/${level}`;
+}
+
 /**
  * Re-run a recent search with query and title scope only; episode, sort and cursor describe a previous
  * position, not the remembered search.

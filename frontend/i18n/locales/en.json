@@ -1641,7 +1641,9 @@
     },
     "vocabulary": {
       "title": "JLPT {level} vocabulary list with real example sentences",
-      "description": "All {count} words of JLPT {level}, the ones anime and dramas use most first, each with real sentences from anime, dramas, audiobooks and YouTube."
+      "description": "All {count} words of JLPT {level}, the ones anime and dramas use most first, each with real sentences from anime, dramas, audiobooks and YouTube.",
+      "titlePage": "JLPT {level} vocabulary list, page {page}",
+      "descriptionPage": "Words {from} to {to} of the {count} in JLPT {level}, the ones anime and dramas use most first, each with real sentences."
     },
     "grammar": {
       "title": "JLPT {level} grammar lessons with real example sentences",

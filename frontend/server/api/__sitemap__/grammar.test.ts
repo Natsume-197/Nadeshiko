@@ -3,35 +3,33 @@ import { describe, expect, it, vi } from 'vitest';
 vi.stubGlobal('defineSitemapEventHandler', (fn: unknown) => fn);
 vi.stubGlobal('getQuery', (event: { query: Record<string, string> }) => event.query);
 
-const INDEXES: Record<string, unknown> = {
-  N5: {
-    levels: [
-      { level: 'N5', points: 2 },
-      { level: 'N4', points: 1 },
-      { level: 'N3', points: 0 },
-    ],
-    units: [{ points: [{ slug: 'desu' }, { slug: 'da' }] }],
-  },
-  N4: { levels: [], units: [{ points: [{ slug: 'te-aru' }] }] },
-};
-const fetch = vi.fn(async (_path: string, { query }: { query: { level: string } }) => INDEXES[query.level]);
-vi.stubGlobal('$fetch', fetch);
+vi.mock('~~/server/utils/grammarDirectory', () => ({
+  grammarDirectory: async () => [
+    { slug: 'desu', name: 'です', level: 'N5' },
+    { slug: 'kara-from', name: 'から-起点', level: 'N5' },
+    { slug: 'te-aru', name: 'てある', level: 'N4' },
+  ],
+}));
 
 const handler = (await import('./grammar')).default as (event: {
   query: Record<string, string>;
 }) => Promise<Array<{ loc: string }>>;
 
 describe('the grammar sitemap', () => {
-  it('lists the other levels with lessons and every lesson, in the requested language', async () => {
-    const urls = await handler({ query: { locale: 'es' } });
+  it('lists the other levels and, in English, every lesson by its Japanese name', async () => {
+    const urls = await handler({ query: { locale: 'en' } });
 
     expect(urls.map((url) => url.loc)).toEqual([
-      '/es/grammar/desu',
-      '/es/grammar/da',
-      '/es/grammar?level=n4',
-      '/es/grammar/te-aru',
+      '/en/grammar/です',
+      '/en/grammar/から-起点',
+      '/en/grammar/n4',
+      '/en/grammar/てある',
     ]);
-    // N5 is read once; empty levels are never asked for.
-    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('lists only the levels in the other languages, as the lessons are English for now', async () => {
+    const urls = await handler({ query: { locale: 'es' } });
+
+    expect(urls.map((url) => url.loc)).toEqual(['/es/grammar/n4']);
   });
 });

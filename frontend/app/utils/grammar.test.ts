@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildGrammarPath, grammarHighlight, sentenceResult } from './grammar';
+import { buildGrammarLevelPath, buildGrammarPath, grammarHighlight, sentenceResult } from './grammar';
 
 describe('grammar utils', () => {
-  it('builds a lesson path', () => {
-    expect(buildGrammarPath('te-mo-ii')).toBe('/grammar/te-mo-ii');
+  it('builds a lesson path from its Japanese name', () => {
+    expect(buildGrammarPath('です')).toBe(`/grammar/${encodeURIComponent('です')}`);
+  });
+
+  it('builds a level path, N5 bare', () => {
+    expect(buildGrammarLevelPath('N5')).toBe('/grammar');
+    expect(buildGrammarLevelPath('N4')).toBe('/grammar/n4');
   });
 
   it('highlights the matched span and escapes the rest', () => {

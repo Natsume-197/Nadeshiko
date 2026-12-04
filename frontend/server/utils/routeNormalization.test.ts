@@ -47,6 +47,13 @@ describe('normalizeRoute locales', () => {
 });
 
 describe('normalizeRoute', () => {
+  it('templates the Learn lists and lessons', () => {
+    expect(normalizeRoute('/en/kanji/grade/g3')).toBe('/:locale/kanji/:by/:group');
+    expect(normalizeRoute('/en/kanji/%E9%A3%9F')).toBe('/:locale/kanji/:character');
+    expect(normalizeRoute('/en/vocabulary/n4?page=2')).toBe('/:locale/vocabulary/:level');
+    expect(normalizeRoute('/en/grammar/%E3%81%A7%E3%81%99')).toBe('/:locale/grammar/:slug');
+  });
+
   it('templates ids regardless of case, which the mixed-case rule used to miss', () => {
     // Single-case public ids leaked through as raw label values before.
     expect(normalizeRoute('/v1/media/segments/-OFOANT699SJ')).toBe('/v1/media/segments/:id');

@@ -239,3 +239,49 @@ describe('the hreflang set', () => {
     ]);
   });
 });
+
+describe('the Learn lists', () => {
+  test('keep a vocabulary page and drop the level query, which is in the path now', async () => {
+    at('/en/vocabulary/n4', { page: '2', level: 'n3', q: 'x' });
+
+    expect((await render()).canonical).toBe('https://nadeshiko.moe/en/vocabulary/n4?page=2');
+  });
+
+  test('drop the old kanji and grammar query parameters', async () => {
+    at('/en/kanji/grade/g3', { by: 'jlpt', level: 'n5' });
+    expect((await render()).canonical).toBe('https://nadeshiko.moe/en/kanji/grade/g3');
+
+    at('/es/grammar', { level: 'n4' });
+    expect((await render()).canonical).toBe('https://nadeshiko.moe/es/grammar');
+  });
+});
+
+describe('grammar lessons, English only for now', () => {
+  const lesson = `/grammar/${encodeURIComponent('です')}`;
+
+  test('every language names the English page canonical', async () => {
+    at(`/es${lesson}`, {}, { slug: 'です' });
+
+    const { canonical, ogUrl } = await render();
+    expect(canonical).toBe(`https://nadeshiko.moe/en${lesson}`);
+    expect(ogUrl).toBe(canonical);
+  });
+
+  test('hreflang offers only the English page', async () => {
+    at(`/es${lesson}`, {}, { slug: 'です' });
+
+    const { alternates } = await render();
+    expect(alternates.map((link) => [link.hreflang, link.href])).toEqual([
+      ['en', `https://nadeshiko.moe/en${lesson}`],
+      ['x-default', `https://nadeshiko.moe/en${lesson}`],
+    ]);
+  });
+
+  test('the level pages stay in every language', async () => {
+    at('/es/grammar/n4', {}, { slug: 'n4' });
+
+    const { canonical, alternates } = await render();
+    expect(canonical).toBe('https://nadeshiko.moe/es/grammar/n4');
+    expect(alternates).toHaveLength(7);
+  });
+});

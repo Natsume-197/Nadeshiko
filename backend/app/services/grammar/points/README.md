@@ -12,7 +12,7 @@ sentences the rule finds. Lesson text is English only for now.
 |---|---|
 | `slug` | lowercase romaji, hyphens (`te-mo-ii`, `ga-subject`) |
 | `level`, `unit`, `order` | `N5`, the unit number from `_units.yml`, position inside the unit from 1 |
-| `pattern` | how the point is written (`〜てもいい`, `が`, `〜ている ①`) |
+| `pattern` | how the point is written (`〜てもいい`, `が`, `〜ている ①`). It is also the lesson's address (`/grammar/てもいい`: no 〜, circled number, note in brackets or `?`, only the first of `・` forms), so editing it moves the lesson. Two points that would share an address get a sense word in `GRAMMAR_NAME_OVERRIDES` (`frontend/shared/utils/grammarName.ts`, `から-理由`); its test fails until they do |
 | `notes` | why the rule is shaped as it is, what it leaves to other points, pilot precision |
 | `lesson`, `search`, `searchAs` | defaults `true`, `true`, none. A point the rule cannot catch at 95 % has `search: false` |
 | `examples`, `pinned`, `hidden` | `auto` (default) picks sentences from the matches; `pinned` shows only `pinned` public ids. `hidden` public ids are never shown |

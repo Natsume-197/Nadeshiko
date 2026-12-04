@@ -13,13 +13,15 @@ const CANONICAL_PARAMS: Record<string, string[]> = {
   // Tier and filter define distinct word sets. Preserve the sitemap's COVERED filter rather than
   // canonicalizing it to noindexed word results.
   '/stats/words': ['tier', 'filter'],
-  // The kanji index: each grouping and level is a different set of kanji (task 44).
-  '/kanji': ['by', 'level'],
-  // The JLPT vocabulary lists: each level and page is a different set of words (task 57).
-  '/vocabulary': ['level', 'page'],
-  // The grammar index: each level is a different list of lessons (task 57).
-  '/grammar': ['level'],
+  // The JLPT vocabulary lists: each page is a different set of words; the level is in the path (task 57).
+  '/vocabulary': ['page'],
 };
+
+/**
+ * Pages whose content exists in one language only, whatever the locale prefix: every copy names that language's page
+ * as canonical, and hreflang offers only it. Grammar lessons are English for now (not the level pages, `/grammar/n4`).
+ */
+const SINGLE_LANGUAGE_PAGES: Array<[RegExp, string]> = [[/^\/grammar\/(?!n[1-5]$)[^/]+$/, 'en']];
 
 /**
  * Which locale answers `hreflang="x-default"` -- the copy a search engine shows
@@ -38,7 +40,12 @@ export default defineNuxtPlugin(() => {
     // is what turned one search URL into an unbounded family of ever-longer
     // ones, so every href below is built from this and never from route.path.
     const path = canonicalPath(route.path, route.params.query as string | string[] | undefined);
-    const { localePrefix, localizedPath } = splitLocalePrefix(path);
+    const split = splitLocalePrefix(path);
+    const { localizedPath } = split;
+    const only = split.localePrefix
+      ? SINGLE_LANGUAGE_PAGES.find(([pattern]) => pattern.test(localizedPath))?.[1]
+      : undefined;
+    const localePrefix = only ? `/${only}` : split.localePrefix;
 
     const rewrite = CANONICAL_REWRITES[localizedPath];
     if (rewrite) {
@@ -46,7 +53,7 @@ export default defineNuxtPlugin(() => {
       for (const [k, v] of Object.entries(route.query)) {
         if (typeof v === 'string') queryMap[k] = v;
       }
-      return { localePrefix, target: rewrite(queryMap), suffix: '' };
+      return { localePrefix, target: rewrite(queryMap), suffix: '', only };
     }
 
     const allowedParams =
@@ -63,7 +70,7 @@ export default defineNuxtPlugin(() => {
     const query = params.toString();
     const suffix = query ? `?${query}` : '';
 
-    return { localePrefix, target: localizedPath, suffix };
+    return { localePrefix, target: localizedPath, suffix, only };
   };
 
   const href = () => {
@@ -73,8 +80,8 @@ export default defineNuxtPlugin(() => {
 
   useHead({
     link: () => {
-      const { localePrefix, target, suffix } = resolveCanonical();
-      return [{ rel: 'canonical', href: href() }, ...alternates(siteUrl, localePrefix, target, suffix)];
+      const { localePrefix, target, suffix, only } = resolveCanonical();
+      return [{ rel: 'canonical', href: href() }, ...alternates(siteUrl, localePrefix, target, suffix, only)];
     },
     meta: () => [{ property: 'og:url', content: href() }],
   });
@@ -85,13 +92,14 @@ export default defineNuxtPlugin(() => {
  * Match i18n link ids for head deduplication and retain literal rel types for Unhead. Unprefixed paths have
  * no locale variants to advertise.
  */
-function alternates(siteUrl: string, localePrefix: string, localizedPath: string, suffix: string) {
+function alternates(siteUrl: string, localePrefix: string, localizedPath: string, suffix: string, onlyLocale?: string) {
   if (!localePrefix) return [];
 
   // INDEXED_LOCALES, not SUPPORTED_LOCALES: `ja` renders but is `robots: false`
   // everywhere, and an hreflang set that points at noindexed URLs is a set that
   // contradicts itself. See the comment on INDEXED_LOCALES.
-  const links = INDEXED_LOCALES.map((locale) => ({
+  const locales = onlyLocale ? INDEXED_LOCALES.filter((locale) => locale === onlyLocale) : INDEXED_LOCALES;
+  const links = locales.map((locale) => ({
     id: `i18n-alt-${locale}`,
     rel: 'alternate' as const,
     hreflang: LOCALE_LANGUAGE_TAGS[locale],
@@ -104,7 +112,7 @@ function alternates(siteUrl: string, localePrefix: string, localizedPath: string
       id: 'i18n-xd',
       rel: 'alternate' as const,
       hreflang: 'x-default',
-      href: `${siteUrl}${withLocalePrefix(`/${X_DEFAULT_LOCALE}`, localizedPath)}${suffix}`,
+      href: `${siteUrl}${withLocalePrefix(`/${onlyLocale ?? X_DEFAULT_LOCALE}`, localizedPath)}${suffix}`,
     },
   ];
 }

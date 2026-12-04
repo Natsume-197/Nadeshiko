@@ -75,16 +75,16 @@ const SITEMAP_STATIC_PATHS = [
   // Expose every tier so crawlers can reach word pages. COVERED excludes words whose empty search pages are
   // noindex; canonical.ts allowlists both query params.
   ...[1000, 2000, 5000, 10000, 20000, 50000, 100000].map((tier) => `/stats/words?tier=${tier}&filter=COVERED`),
-  // The kanji index and each of its groups (task 44); canonical.ts allowlists both query params.
+  // The kanji index and each of its groups (task 44), JLPT N5 the bare /kanji.
   '/kanji',
-  ...['n4', 'n3', 'n2', 'n1', 'none'].map((level) => `/kanji?by=jlpt&level=${level}`),
-  ...['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'secondary'].map((level) => `/kanji?by=grade&level=${level}`),
+  ...['n4', 'n3', 'n2', 'n1', 'none'].map((level) => `/kanji/jlpt/${level}`),
+  ...['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'secondary'].map((level) => `/kanji/grade/${level}`),
   ...['k10', 'k9', 'k8', 'k7', 'k6', 'k5', 'k4', 'k3', 'kp2', 'k2', 'kp1', 'k1'].map(
-    (level) => `/kanji?by=kanken&level=${level}`,
+    (level) => `/kanji/kanken/${level}`,
   ),
-  // The JLPT vocabulary lists, the first page of each level (task 57); canonical.ts allowlists `level` and `page`.
+  // The JLPT vocabulary lists, the first page of each level (task 57), N5 the bare /vocabulary.
   '/vocabulary',
-  ...['n4', 'n3', 'n2', 'n1'].map((level) => `/vocabulary?level=${level}`),
+  ...['n4', 'n3', 'n2', 'n1'].map((level) => `/vocabulary/${level}`),
   // The Learn hub and the N5 grammar index; the other grammar levels and the lessons come from the grammar source.
   '/learn',
   '/grammar',

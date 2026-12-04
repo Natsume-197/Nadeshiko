@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronRight } from '@mdi/js';
-import { GRAMMAR_LEVELS, type GrammarIndex, type GrammarLevel } from '~/utils/grammar';
+import { buildGrammarLevelPath, GRAMMAR_LEVELS, type GrammarIndex, type GrammarLevel } from '~/utils/grammar';
+import { buildKanjiIndexPath, buildVocabularyPath } from '~/utils/routes';
 import { glossLanguageFor } from '~/utils/wordCard';
 
 /**
@@ -41,7 +42,7 @@ const [{ data: grammar }, { data: kanji }, { data: vocabulary }] = await Promise
 interface LearnLink {
   key: 'grammar' | 'vocabulary' | 'kanji';
   count: string;
-  to: { path: string; query?: Record<string, string> };
+  to: string;
 }
 
 const levels = computed(() =>
@@ -55,21 +56,21 @@ const levels = computed(() =>
       links.push({
         key: 'grammar',
         count: t('grammar.lessons', { count: formatNumber(lessons) }),
-        to: { path: localePath('/grammar'), query: level === 'N5' ? undefined : { level: id } },
+        to: localePath(buildGrammarLevelPath(level)),
       });
     }
     if (words > 0) {
       links.push({
         key: 'vocabulary',
         count: t('learn.wordCount', { count: formatNumber(words) }),
-        to: { path: localePath('/vocabulary'), query: level === 'N5' ? undefined : { level: id } },
+        to: localePath(buildVocabularyPath(id)),
       });
     }
     if (kanjiCount > 0) {
       links.push({
         key: 'kanji',
         count: t('learn.kanjiCount', { count: formatNumber(kanjiCount) }),
-        to: { path: localePath('/kanji'), query: { by: 'jlpt', level: id } },
+        to: localePath(buildKanjiIndexPath('jlpt', id)),
       });
     }
     return { level, id, links };
