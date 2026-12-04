@@ -380,6 +380,12 @@ export const identifyDictionaryWordQuerySchema = z.object({
   });
 export type IdentifyDictionaryWordQueryOutput = z.output<typeof identifyDictionaryWordQuerySchema>;
 
+export const reverseDictionaryLookupQuerySchema = z.object({
+    query: z.string().min(1).max(40),
+    locale: z.enum(['en', 'es']).optional().default('en'),
+  });
+export type ReverseDictionaryLookupQueryOutput = z.output<typeof reverseDictionaryLookupQuerySchema>;
+
 export const getDictionaryKanjiIndexQuerySchema = z.object({ locale: z.enum(['en', 'es']).optional().default('en') });
 export type GetDictionaryKanjiIndexQueryOutput = z.output<typeof getDictionaryKanjiIndexQuerySchema>;
 

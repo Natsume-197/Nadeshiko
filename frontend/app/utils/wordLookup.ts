@@ -3,8 +3,6 @@ import { lruRecall, lruRemember } from '~/utils/lruMap';
 import type { DictionaryCandidate } from '~/utils/wordCard';
 import type { WordRef } from '~/utils/tokenEnrichment';
 
-export type { WordRef };
-
 /**
  * Share lookups across component instances. Cache in-flight promises to deduplicate simultaneous hovers and
  * resolved missing entries to avoid repeated requests; failures remain retryable. Identify includes the card

@@ -31,6 +31,7 @@ import {
   getDictionaryKanjiIndex,
   getDictionaryVocabulary,
   identifyDictionaryWord,
+  reverseDictionaryLookup,
 } from '@app/controllers/dictionaryController';
 import { getGrammarIndex, getGrammarLesson } from '@app/controllers/grammarController';
 import { getAdminOverview } from '@app/controllers/adminDashboardController';
@@ -341,6 +342,7 @@ const SearchRoutes = createSearchRouter({
   searchWords,
   searchMedia,
   identifyDictionaryWord,
+  reverseDictionaryLookup,
   getDictionaryKanji,
   getDictionaryKanjiIndex,
   getDictionaryKanjiCustom,

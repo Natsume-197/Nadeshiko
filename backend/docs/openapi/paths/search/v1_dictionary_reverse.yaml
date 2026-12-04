@@ -1,0 +1,54 @@
+get:
+  tags:
+    - Search
+  x-internal: true
+  # Server-only: the frontend proxy blocks browsers and the controller re-checks the internal secret.
+  x-server-only: true
+  operationId: reverseDictionaryLookup
+  summary: Japanese words for an English meaning, for our own server only
+  description: |
+    English → Japanese lookup (`eat` gives 食べる, 食う, 喫する…): the words whose
+    English meanings contain the query, best first, in the word card's shape.
+    Called by the frontend server, which caches it.
+
+  security: []
+  parameters:
+    - name: query
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 40
+      description: An English word or short phrase; a leading "to" is ignored.
+      example: eat
+    - name: locale
+      in: query
+      schema:
+        type: string
+        enum: [en, es]
+        default: en
+      description: Language whose senses come first.
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - candidates
+            properties:
+              candidates:
+                type: array
+                description: Best first; empty when no word means it.
+                items:
+                  $ref: "../../components/schemas/DictionaryCandidate.yaml"
+    "400":
+      $ref: "../../components/responses/BadRequest.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

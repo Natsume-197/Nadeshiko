@@ -2163,6 +2163,11 @@ export type t_RestoreSegmentRevisionParamSchema = {
   segmentPublicId: string;
 };
 
+export type t_ReverseDictionaryLookupQuerySchema = {
+  locale?: 'en' | 'es';
+  query: string;
+};
+
 export type t_RevokeAdminUserSessionsParamSchema = {
   userId: number;
 };
