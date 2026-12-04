@@ -1561,6 +1561,34 @@ export type DictionaryKanjiCustom = {
 };
 
 /**
+ * The sentence chosen for one slot of a lesson (a structure row or a usage example).
+ */
+export type GrammarExample = {
+    /**
+     * `standard.N`, `formal.N` or `usage.N.M`.
+     */
+    slot: string;
+    segment: Segment;
+    b: number;
+    e: number;
+};
+
+/**
+ * A sentence a grammar point's rule matched, with the span of the grammar in it.
+ */
+export type GrammarSentence = {
+    segment: Segment;
+    /**
+     * Start of the grammar in `segment.textJa.content` (characters).
+     */
+    b: number;
+    /**
+     * End of the grammar, exclusive.
+     */
+    e: number;
+};
+
+/**
  * Coverage statistics for a frequency tier
  */
 export type WordCoverageTier = {
@@ -5378,9 +5406,22 @@ export type GetDictionaryKanjiIndexResponses = {
             character: string;
             grade: number;
             jlpt: number;
+            /**
+             * Kanji Kentei level, from 10級 (easiest) to 1級.
+             */
+            kanken: string;
+            strokeCount: number;
             frequency: number;
             reading: string;
             meaning: string;
+            /**
+             * Every on and kun reading, for the index's search.
+             */
+            readings: Array<string>;
+            /**
+             * Every English meaning, for the index's search.
+             */
+            meanings: Array<string>;
         }>;
     };
 };
@@ -5483,6 +5524,231 @@ export type GetDictionaryKanjiCustomResponses = {
 };
 
 export type GetDictionaryKanjiCustomResponse = GetDictionaryKanjiCustomResponses[keyof GetDictionaryKanjiCustomResponses];
+
+export type GetDictionaryVocabularyData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * The JLPT level.
+         */
+        level?: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+        /**
+         * Language of the meanings; English where there is none in it.
+         */
+        locale?: 'en' | 'es';
+    };
+    url: '/v1/dictionary/vocabulary';
+};
+
+export type GetDictionaryVocabularyErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetDictionaryVocabularyError = GetDictionaryVocabularyErrors[keyof GetDictionaryVocabularyErrors];
+
+export type GetDictionaryVocabularyResponses = {
+    /**
+     * OK
+     */
+    200: {
+        level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+        /**
+         * Every level with its word count, N5 first.
+         */
+        levels: Array<{
+            level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+            count: number;
+        }>;
+        /**
+         * The most frequent in our corpus first, then the rest in kana order.
+         */
+        words: Array<{
+            id: string;
+            /**
+             * Its most common kanji spelling, or kana when it is usually written in kana.
+             */
+            headword: string;
+            /**
+             * The kana reading, when the headword has kanji.
+             */
+            reading: string;
+            /**
+             * The headword split into runs, ruby over each kanji run.
+             */
+            furigana: Array<{
+                text: string;
+                ruby?: string;
+            }>;
+            gloss: string;
+            /**
+             * Rank in our corpus, 1 being the most frequent word.
+             */
+            frequency: number;
+        }>;
+    };
+};
+
+export type GetDictionaryVocabularyResponse = GetDictionaryVocabularyResponses[keyof GetDictionaryVocabularyResponses];
+
+export type GetGrammarIndexData = {
+    body?: never;
+    path?: never;
+    query?: {
+        level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    };
+    url: '/v1/grammar';
+};
+
+export type GetGrammarIndexErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetGrammarIndexError = GetGrammarIndexErrors[keyof GetGrammarIndexErrors];
+
+export type GetGrammarIndexResponses = {
+    /**
+     * OK
+     */
+    200: {
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        /**
+         * Levels that have lessons, N5 first.
+         */
+        levels: Array<{
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            points: number;
+        }>;
+        units: Array<{
+            number: number;
+            title: string;
+            points: Array<{
+                slug: string;
+                pattern: string;
+                meaning: string;
+                order: number;
+                /**
+                 * Served sentences the point's rule matches.
+                 */
+                sentences: number;
+            }>;
+        }>;
+    };
+};
+
+export type GetGrammarIndexResponse = GetGrammarIndexResponses[keyof GetGrammarIndexResponses];
+
+export type GetGrammarLessonData = {
+    body?: never;
+    path: {
+        slug: string;
+    };
+    query?: never;
+    url: '/v1/grammar/{slug}';
+};
+
+export type GetGrammarLessonErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetGrammarLessonError = GetGrammarLessonErrors[keyof GetGrammarLessonErrors];
+
+export type GetGrammarLessonResponses = {
+    /**
+     * OK
+     */
+    200: {
+        slug: string;
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        unit: {
+            number: number;
+            title: string;
+            /**
+             * Lessons in the unit.
+             */
+            size: number;
+        };
+        order: number;
+        pattern: string;
+        /**
+         * Whether the point's rule is precise enough to filter search by.
+         */
+        search: boolean;
+        /**
+         * The point whose sentences "every sentence" lists (this one, or its parent).
+         */
+        searchSlug: string;
+        sentenceCount: number;
+        /**
+         * The lesson text as written in the point's YAML (meaning, summary, details, structure, usage, synonyms, related).
+         */
+        text: {
+            [key: string]: unknown;
+        };
+        previous: {
+            slug: string;
+            pattern: string;
+        };
+        next: {
+            slug: string;
+            pattern: string;
+        };
+        /**
+         * Linked points (synonyms, related) that have a lesson.
+         */
+        existing: Array<string>;
+        /**
+         * The sentence chosen for each slot (`standard.0`, `formal.1`, `usage.2.0`); a slot with no fitting sentence is absent.
+         */
+        examples: Array<GrammarExample>;
+        scenes: Array<GrammarSentence>;
+        /**
+         * The titles of the sentences, by media public id.
+         */
+        media: {
+            [key: string]: Media;
+        };
+    };
+};
+
+export type GetGrammarLessonResponse = GetGrammarLessonResponses[keyof GetGrammarLessonResponses];
 
 export type GetStatsOverviewData = {
     body?: never;
