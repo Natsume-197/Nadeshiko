@@ -13,7 +13,7 @@ import { seoEpisodeLabel } from '~/utils/media';
 import { buildMediaPath, decodeSearchQuery, readSearchRouteFilters } from '~/utils/routes';
 import { cardSenses, glossLanguageFor, pageGlossPreference } from '~/utils/wordCard';
 import { personalEntryFor, type WordEntryAnswer } from '~/utils/personalWordEntry';
-import { isWordQuery } from '#shared/utils/wordEntry';
+import { isEnglishWordQuery, isWordQuery } from '#shared/utils/wordEntry';
 
 definePageMeta({
   // Leaving a title scope changes the route, not the list's scroll position.
@@ -154,13 +154,18 @@ const familiarMediaCacheKey = computed(() => `familiar-media-${userStore().userE
 // A search for one word is that word's page: its dictionary entry goes above the sentences. Only on the word's own
 // page (not scoped to a title or a single sentence), and only for a query that can be one word.
 const entryLocale = computed(() => glossLanguageFor(locale.value));
-const wantsWordEntry = computed(
+const isUnscopedSearch = computed(
   () =>
-    isWordQuery(searchQuery.value) &&
     !mediaQueryParam.value &&
     episodeNumberParam.value == null &&
     !route.query.uuid &&
     !routeFilters.value.segmentPublicId,
+);
+const wantsWordEntry = computed(() => isWordQuery(searchQuery.value) && isUnscopedSearch.value);
+// An English search (`eat`) gets the Japanese words that mean it, in the same box (task 62). Not the word's own page:
+// no word title, description or structured data comes from it.
+const wantsReverseEntry = computed(
+  () => !wantsWordEntry.value && isEnglishWordQuery(searchQuery.value) && isUnscopedSearch.value,
 );
 
 const [
@@ -169,6 +174,7 @@ const [
   ,
   { data: scopedMedia },
   { data: wordEntryAnswer },
+  { data: reverseEntryAnswer },
 ] = await Promise.all([
   useAsyncData(sentenceCacheKey.value, () => fetchSentenceData(), {
     server: true,
@@ -213,6 +219,22 @@ const [
       try {
         return await $fetch<WordEntryAnswer>(
           `/api/dictionary/word-entry/${encodeURIComponent(searchQuery.value.trim())}`,
+          { query: { locale: entryLocale.value } },
+        );
+      } catch {
+        return null;
+      }
+    },
+    { server: true, lazy: false, default: () => null as WordEntryAnswer | null },
+  ),
+  // Same for an English search: extra, and fetched alongside the sentences, so it never delays the page.
+  useAsyncData(
+    () => `search-reverse-entry-${entryLocale.value}-${wantsReverseEntry.value ? searchQuery.value.trim().toLowerCase() : ''}`,
+    async (): Promise<WordEntryAnswer | null> => {
+      if (!wantsReverseEntry.value) return null;
+      try {
+        return await $fetch<WordEntryAnswer>(
+          `/api/dictionary/reverse/${encodeURIComponent(searchQuery.value.trim().toLowerCase())}`,
           { query: { locale: entryLocale.value } },
         );
       } catch {
@@ -464,6 +486,12 @@ useSchemaOrg(schemaOrgNodes);
                                     :inflected-from="shownWordEntry.inflected ? searchQuery.trim() : null"
                                     :kanji-info="wordEntryAnswer?.kanji ?? {}"
                                     :watch-query="searchQuery.trim()" />
+                                <SearchWordEntry
+                                    v-else-if="reverseEntryAnswer?.entry && wantsReverseEntry"
+                                    :entry="reverseEntryAnswer.entry"
+                                    :others="reverseEntryAnswer.others ?? []"
+                                    :entry-matched="reverseEntryAnswer.entryMatched ?? null"
+                                    :kanji-info="reverseEntryAnswer.kanji ?? {}" />
                             </template>
                         </SearchContainer>
                     </div>

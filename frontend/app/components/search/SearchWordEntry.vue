@@ -28,13 +28,16 @@ import { type EntryBrief, toHiragana } from '#shared/utils/wordEntry';
  *
  * Two zones on a wide screen: what the word is and means on the left, the reference matter (pitch, spellings,
  * parts, kanji) in a quieter column on the right; one column on a phone. A search that can be several words
- * (はし: 端, 橋, 箸) shows them as chips on top, and each opens in place.
+ * (はし: 端, 橋, 箸) shows them as chips above the entry, and each opens in place.
  */
 const props = withDefaults(
   defineProps<{
     entry: DictionaryWord;
-    /** Other words the search can be (はし: 箸, 端). With their entry they open in place, else as a link. */
-    others?: Array<EntryBrief & { entry?: DictionaryWord }>;
+    /** Other words the search can be (はし: 箸, 端). With their entry they open in place, else as a link. `matched` is
+     * the meaning an English search found the word under (いただく: "to eat"), shown on its chip. */
+    others?: Array<EntryBrief & { entry?: DictionaryWord; matched?: string }>;
+    /** The meaning an English search found the entry under, for its chip; null for a Japanese search. */
+    entryMatched?: string | null;
     /** The search when it is a conjugated form of the entry (食べた for 食べる); null otherwise. */
     inflectedFrom?: string | null;
     /** Each kanji's first reading and meaning, by character (商: ショウ, "make a deal"). */
@@ -42,7 +45,13 @@ const props = withDefaults(
     /** The search, when the reader can follow its new sentences from here (task 52); null hides the button. */
     watchQuery?: string | null;
   }>(),
-  { others: () => [], inflectedFrom: null, kanjiInfo: () => ({}), watchQuery: null },
+  {
+    others: () => [],
+    entryMatched: null,
+    inflectedFrom: null,
+    kanjiInfo: () => ({}),
+    watchQuery: null,
+  },
 );
 
 const { t, locale } = useI18n();
@@ -60,6 +69,7 @@ watch(
   () => props.entry,
   () => {
     selected.value = 0;
+    allChips.value = false;
     allSenses.value = false;
     frequencyOpen.value = false;
     pickedSource.value = '';
@@ -91,18 +101,34 @@ const choices = computed<Choice[]>(() => {
   if (props.others.length === 0) return [];
   const readingOf = (reading?: string | null) => (reading ? toHiragana(reading) : '');
   return [
-    { headword: props.entry.headword, reading: readingOf(props.entry.reading), gloss: chipGloss(props.entry), word: props.entry },
+    { headword: props.entry.headword, reading: readingOf(props.entry.reading), gloss: props.entryMatched ?? chipGloss(props.entry), word: props.entry },
     ...props.others.map((other) => ({
       headword: other.headword,
       reading: readingOf(other.reading),
-      gloss: other.entry ? chipGloss(other.entry) : (other.gloss?.split(';')[0]?.trim() ?? ''),
+      gloss: other.matched ?? (other.entry ? chipGloss(other.entry) : (other.gloss?.split(';')[0]?.trim() ?? '')),
       word: other.entry ?? null,
     })),
   ];
 });
 
+/** How many chips show before "+N": a row to pick from, not a wall. The chosen one always shows. */
+const CHIPS_SHOWN = 6;
+const allChips = ref(false);
+const shownChoices = computed(() =>
+  choices.value
+    .map((choice, index) => ({ choice, index }))
+    .filter(({ index }) => allChips.value || index < CHIPS_SHOWN || index === selected.value),
+);
+const hiddenChips = computed(() => choices.value.length - shownChoices.value.length);
+
 const shown = computed<DictionaryWord>(() => choices.value[selected.value]?.word ?? props.entry);
 const isPrimary = computed(() => selected.value === 0);
+
+/** A word with kanji gets its reading on its chip: someone who searched in English may not read 喫する. */
+const hasKanji = (text: string): boolean => /[\u3400-\u9fff\u3005]/.test(text);
+
+/** The chips' row, to keep the chosen chip in view where it slides sideways. */
+const choicesEl = ref<HTMLElement | null>(null);
 
 function choose(index: number) {
   if (index !== selected.value) {
@@ -115,6 +141,16 @@ function choose(index: number) {
   selected.value = index;
   allSenses.value = false;
   frequencyOpen.value = false;
+  // On a phone the chips are one sliding row: keep the chosen one in view.
+  // Only the row scrolls, never the page.
+  nextTick(() => {
+    const row = choicesEl.value;
+    const chip = row?.querySelector<HTMLElement>('.word-entry__choice[aria-pressed="true"]');
+    if (!row || !chip || row.scrollWidth <= row.clientWidth) return;
+    const offset = chip.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    const left = row.scrollLeft + offset - (row.clientWidth - chip.offsetWidth) / 2;
+    row.scrollTo?.({ left: Math.max(0, left), behavior: 'smooth' });
+  });
 }
 
 const allSenses = ref(false);
@@ -234,7 +270,13 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onDocumentKeydown);
 });
 
-const otherForms = computed(() => cardForms(shown.value).filter((form) => form !== shown.value.headword));
+/** The reading in kana is already the headword's furigana: as a spelling it only repeats it (食べる: たべる). Kept
+ * when the forms carry how often each is written, since then it says something. */
+const otherForms = computed(() => {
+  const kana = shown.value.reading ? toHiragana(shown.value.reading) : '';
+  const repeatsReading = (form: string) => !hasFormShares.value && kana !== '' && toHiragana(form) === kana;
+  return cardForms(shown.value).filter((form) => form !== shown.value.headword && !repeatsReading(form));
+});
 const hasFormShares = computed(() => (shown.value.forms ?? []).some((f) => typeof f.share === 'number' && f.share > 0));
 const formItems = computed(() => {
   const byText = new Map((shown.value.forms ?? []).map((f) => [f.text, f]));
@@ -284,11 +326,11 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 </script>
 
 <template>
-  <section class="word-entry" :aria-label="$t('wordEntry.label')" data-testid="word-entry">
-    <!-- Homographs: the search can be several words (はし: 端, 橋, 箸). Each opens here, in place. -->
-    <fieldset v-if="choices.length > 1" class="word-entry__choices" data-testid="word-entry-others">
+  <div class="word-entry-wrap">
+    <!-- Homographs: the search can be several words (はし: 端, 橋, 箸). Each opens in the entry below, in place. -->
+    <fieldset v-if="choices.length > 1" ref="choicesEl" class="word-entry__choices" data-testid="word-entry-others">
       <legend class="sr-only">{{ $t('wordEntry.others') }}</legend>
-      <template v-for="(choice, index) in choices" :key="choice.headword">
+      <template v-for="{ choice, index } in shownChoices" :key="choice.headword">
         <button
           v-if="choice.word"
           type="button"
@@ -298,439 +340,497 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
           data-testid="word-entry-other"
           @click="choose(index)"
         >
-          <span class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
+          <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
+            choice.headword
+          }}<rt>{{ choice.reading }}</rt></ruby>
+          <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
           <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
         </button>
         <NuxtLink v-else :to="wordPath(choice.headword)" class="word-entry__choice" data-testid="word-entry-other">
-          <span class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
+          <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
+            choice.headword
+          }}<rt>{{ choice.reading }}</rt></ruby>
+          <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
           <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
         </NuxtLink>
       </template>
+      <button
+        v-if="hiddenChips > 0"
+        type="button"
+        class="word-entry__choice word-entry__choice--more"
+        :aria-expanded="false"
+        data-testid="word-entry-more-chips"
+        @click="allChips = true"
+      >
+        +{{ hiddenChips }}
+      </button>
     </fieldset>
 
-    <div class="word-entry__header" :class="{ 'is-collapsed': isCollapsed }">
-      <div class="word-entry__title">
-        <span class="word-entry__word" lang="ja">
-          <template v-if="furigana.length > 0">
-            <template v-for="(segment, index) in furigana" :key="index">
-              <ruby v-if="segment.reading">{{ segment.text }}<rt>{{ segment.reading }}</rt></ruby>
-              <template v-else>{{ segment.text }}</template>
+    <section class="word-entry" :aria-label="$t('wordEntry.label')" data-testid="word-entry">
+      <div class="word-entry__header" :class="{ 'is-collapsed': isCollapsed }">
+        <div class="word-entry__title">
+          <span class="word-entry__word" lang="ja">
+            <template v-if="furigana.length > 0">
+              <template v-for="(segment, index) in furigana" :key="index">
+                <ruby v-if="segment.reading">{{ segment.text }}<rt>{{ segment.reading }}</rt></ruby>
+                <template v-else>{{ segment.text }}</template>
+              </template>
             </template>
-          </template>
-          <template v-else>{{ shown.headword }}</template>
-        </span>
-        <span v-if="reading && furigana.length === 0" class="word-entry__reading" lang="ja">{{ reading }}</span>
-      </div>
+            <template v-else>{{ shown.headword }}</template>
+          </span>
+          <span v-if="reading && furigana.length === 0" class="word-entry__reading" lang="ja">{{ reading }}</span>
+        </div>
 
-      <div v-if="hasHeaderMeta" class="word-entry__meta">
-        <!-- How the word is said, on the word's line: the card's graph, smaller. -->
-        <span
-          v-if="pitch.length > 0"
-          class="word-entry__pitch-line"
-          :title="$t('tokenTooltip.pitchAccent')"
-          data-testid="word-entry-pitch"
-        >
-          <PitchPattern
-            v-for="(pattern, index) in pitch"
-            :key="index"
-            class="word-entry__pitch-pattern"
-            :pattern="pattern"
-            :playing="playingUrl === pattern.audioUrl"
-            :scale="0.8"
-            @play="playHeadword"
-          />
-        </span>
+        <div v-if="hasHeaderMeta" class="word-entry__meta">
+          <!-- How the word is said, on the word's line: the card's graph, smaller. -->
+          <span
+            v-if="pitch.length > 0"
+            class="word-entry__pitch-line"
+            :title="$t('tokenTooltip.pitchAccent')"
+            data-testid="word-entry-pitch"
+          >
+            <PitchPattern
+              v-for="(pattern, index) in pitch"
+              :key="index"
+              class="word-entry__pitch-pattern"
+              :pattern="pattern"
+              :playing="playingUrl === pattern.audioUrl"
+              :scale="0.8"
+              @play="playHeadword"
+            />
+          </span>
 
-        <div
-          v-if="shown.common || shown.jlpt || typeof shown.frequency === 'number'"
-          class="word-entry__badges"
-        >
-          <span v-if="shown.common" class="word-entry__badge is-common">{{ $t('wordEntry.common') }}</span>
-          <span v-if="shown.jlpt" class="word-entry__badge is-jlpt">{{ shown.jlpt }}</span>
-          <button
-            v-if="typeof shown.frequency === 'number' && byCategory.length > 0"
-            type="button"
-            class="word-entry__badge is-freq word-entry__badge--button"
-            :aria-expanded="frequencyOpen"
-            :title="$t('tokenTooltip.frequencyByCategory')"
-            data-testid="word-entry-rank"
-            @click="toggleFrequency"
-          >#{{ formatNumber(shown.frequency) }} <span aria-hidden="true">{{ frequencyOpen ? '▴' : '▾' }}</span></button>
-          <span v-else-if="typeof shown.frequency === 'number'" class="word-entry__badge is-freq" data-testid="word-entry-rank">
-            #{{ formatNumber(shown.frequency) }}
+          <div
+            v-if="shown.common || shown.jlpt || typeof shown.frequency === 'number'"
+            class="word-entry__badges"
+          >
+            <span v-if="shown.common" class="word-entry__badge is-common">{{ $t('wordEntry.common') }}</span>
+            <span v-if="shown.jlpt" class="word-entry__badge is-jlpt">{{ shown.jlpt }}</span>
+            <button
+              v-if="typeof shown.frequency === 'number' && byCategory.length > 0"
+              type="button"
+              class="word-entry__badge is-freq word-entry__badge--button"
+              :aria-expanded="frequencyOpen"
+              :title="$t('tokenTooltip.frequencyByCategory')"
+              data-testid="word-entry-rank"
+              @click="toggleFrequency"
+            >#{{ formatNumber(shown.frequency) }} <span aria-hidden="true">{{ frequencyOpen ? '▴' : '▾' }}</span></button>
+            <span v-else-if="typeof shown.frequency === 'number'" class="word-entry__badge is-freq" data-testid="word-entry-rank">
+              #{{ formatNumber(shown.frequency) }}
+            </span>
+          </div>
+
+          <span v-if="isCollapsed && firstGlossPreview" class="word-entry__collapsed-gloss">
+            {{ firstGlossPreview }}
           </span>
         </div>
 
-        <span v-if="isCollapsed && firstGlossPreview" class="word-entry__collapsed-gloss">
-          {{ firstGlossPreview }}
-        </span>
-      </div>
+        <div class="word-entry__header-actions">
+          <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
 
-      <div class="word-entry__header-actions">
-        <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
-
-        <button
-          v-if="conjugations"
-          type="button"
-          class="word-entry__icon-btn"
-          :aria-label="$t('wordEntry.conjugations.button')"
-          :title="$t('wordEntry.conjugations.button')"
-          data-testid="word-entry-conjugations-btn"
-          @click="openConjugations"
-        >
-          <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path :d="mdiTable" />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          class="word-entry__icon-btn"
-          :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-          :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-          :aria-expanded="!isCollapsed"
-          data-testid="word-entry-collapse"
-          @click="toggleCollapsed"
-        >
-          <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
-          </svg>
-        </button>
-
-        <div ref="settingsEl" class="word-entry__settings-wrap">
           <button
+            v-if="conjugations"
             type="button"
             class="word-entry__icon-btn"
-            :class="{ 'is-open': settingsOpen }"
-            :aria-label="$t('wordEntry.settings.title')"
-            :title="$t('wordEntry.settings.title')"
-            :aria-expanded="settingsOpen"
-            aria-haspopup="menu"
-            data-testid="word-entry-settings-btn"
-            @click.stop="settingsOpen = !settingsOpen"
+            :aria-label="$t('wordEntry.conjugations.button')"
+            :title="$t('wordEntry.conjugations.button')"
+            data-testid="word-entry-conjugations-btn"
+            @click="openConjugations"
           >
             <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path :d="mdiCogOutline" />
+              <path :d="mdiTable" />
             </svg>
           </button>
 
-          <div
-            v-if="settingsOpen"
-            class="word-entry__settings-menu"
-            role="menu"
-            data-testid="word-entry-settings-menu"
+          <button
+            type="button"
+            class="word-entry__icon-btn"
+            :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
+            :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
+            :aria-expanded="!isCollapsed"
+            data-testid="word-entry-collapse"
+            @click="toggleCollapsed"
           >
-            <div class="word-entry__settings-title">{{ $t('wordEntry.settings.title') }}</div>
+            <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
+            </svg>
+          </button>
 
-            <label class="word-entry__settings-row">
-              <span>{{ $t('wordEntry.settings.collapsed') }}</span>
-              <input
-                type="checkbox"
-                class="word-entry__switch"
-                :checked="prefs.collapsed"
-                data-testid="word-entry-pref-collapsed"
-                @change="
-                  setPref('collapsed', ($event.target as HTMLInputElement).checked);
-                  localCollapsed = null;
-                "
-              />
-            </label>
+          <div ref="settingsEl" class="word-entry__settings-wrap">
+            <button
+              type="button"
+              class="word-entry__icon-btn"
+              :class="{ 'is-open': settingsOpen }"
+              :aria-label="$t('wordEntry.settings.title')"
+              :title="$t('wordEntry.settings.title')"
+              :aria-expanded="settingsOpen"
+              aria-haspopup="menu"
+              data-testid="word-entry-settings-btn"
+              @click.stop="settingsOpen = !settingsOpen"
+            >
+              <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path :d="mdiCogOutline" />
+              </svg>
+            </button>
 
-            <div class="word-entry__settings-footer">
-              <NuxtLink
-                :to="dictionariesPath"
-                class="word-entry__settings-link"
-                data-testid="word-entry-manage-dicts"
-                @click="settingsOpen = false"
-              >
-                <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path :d="mdiBookOpenPageVariantOutline" />
-                </svg>
-                <span>{{ $t('wordEntry.settings.manageDictionaries') }}</span>
-              </NuxtLink>
+            <div
+              v-if="settingsOpen"
+              class="word-entry__settings-menu"
+              role="menu"
+              data-testid="word-entry-settings-menu"
+            >
+              <div class="word-entry__settings-title">{{ $t('wordEntry.settings.title') }}</div>
+
+              <label class="word-entry__settings-row">
+                <span>{{ $t('wordEntry.settings.collapsed') }}</span>
+                <input
+                  type="checkbox"
+                  class="word-entry__switch"
+                  :checked="prefs.collapsed"
+                  data-testid="word-entry-pref-collapsed"
+                  @change="
+                    setPref('collapsed', ($event.target as HTMLInputElement).checked);
+                    localCollapsed = null;
+                  "
+                />
+              </label>
+
+              <div class="word-entry__settings-footer">
+                <NuxtLink
+                  :to="dictionariesPath"
+                  class="word-entry__settings-link"
+                  data-testid="word-entry-manage-dicts"
+                  @click="settingsOpen = false"
+                >
+                  <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path :d="mdiBookOpenPageVariantOutline" />
+                  </svg>
+                  <span>{{ $t('wordEntry.settings.manageDictionaries') }}</span>
+                </NuxtLink>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- A conjugated search (食べた) says what the conjugation does, as the card does for a word met in a
-           sentence: "past", "negative · polite". Same labels, from the same parser. -->
-      <p
-        v-if="!isCollapsed && isPrimary && inflectedFrom && inflectionLine"
-        class="word-entry__inflection"
-        data-testid="word-entry-inflected"
-      >
-        {{ inflectionLine }}
-      </p>
-
-      <ul
-        v-if="!isCollapsed && frequencyOpen && byCategory.length > 0"
-        class="word-entry__freq-split"
-        :aria-label="$t('tokenTooltip.frequencyByCategory')"
-        data-testid="word-entry-ranks"
-      >
-        <li v-for="split in byCategory" :key="split.category">
-          {{ t(split.labelKey) }} <strong>#{{ formatNumber(split.rank) }}</strong>
-        </li>
-      </ul>
-    </div>
-
-    <div v-if="!isCollapsed" class="word-entry__body">
-      <div class="word-entry__main">
-        <div v-if="sources.length > 1" class="word-entry__meaning-head">
-        <span class="word-entry__label">{{ $t('wordEntry.meaning') }}</span>
-        <!-- The reader's own dictionaries (task 48): one tab each, one dictionary on show at a time. -->
-        <div
-          class="word-entry__sources"
-          role="tablist"
-          :aria-label="$t('wordEntry.dictionaries')"
-          data-testid="word-entry-sources"
+        <!-- A conjugated search (食べた) says what the conjugation does, as the card does for a word met in a
+             sentence: "past", "negative · polite". Same labels, from the same parser. -->
+        <p
+          v-if="!isCollapsed && isPrimary && inflectedFrom && inflectionLine"
+          class="word-entry__inflection"
+          data-testid="word-entry-inflected"
         >
-          <button
-            v-for="source in sources"
-            :key="source"
-            type="button"
-            role="tab"
-            class="word-entry__source-tab"
-            :class="{ 'is-active': source === activeSource }"
-            :aria-selected="source === activeSource"
-            data-testid="word-entry-source"
-            @click="pickSource(source)"
-          >
-            {{ source }}
-          </button>
-        </div>
-        </div>
+          {{ inflectionLine }}
+        </p>
 
-        <ol
-          class="word-entry__senses"
-          :class="{ 'is-clamped': hasLongContent && !allSenses }"
-          data-testid="word-entry-senses"
+        <ul
+          v-if="!isCollapsed && frequencyOpen && byCategory.length > 0"
+          class="word-entry__freq-split"
+          :aria-label="$t('tokenTooltip.frequencyByCategory')"
+          data-testid="word-entry-ranks"
         >
-          <li
-            v-for="(sense, index) in senses"
-            :key="index"
-            class="word-entry__sense"
-            :class="[`is-indent-${sense.indent}`, { 'is-single': sensesTotal === 1 }]"
-          >
-            <!-- A dictionary that gives one entry numbers its own senses inside it (❶❷): ours would be a second number. -->
-            <span v-if="sensesTotal > 1" class="word-entry__sense-number">{{ sense.number }}</span>
-            <div class="word-entry__sense-body">
-              <div class="word-entry__sense-inline">
-                <span v-for="row in sense.glosses" :key="row.lang" class="word-entry__gloss-row">
-                  <YomitanContent v-if="row.structuredContent !== undefined" :content="row.structuredContent" />
-                  <span v-else class="word-entry__gloss">{{ row.text }}</span>
-                </span>
-                <span v-if="sense.partsOfSpeech.length > 0 || sense.tags.length > 0" class="word-entry__chips">
-                  <span
-                    v-for="chip in sense.partsOfSpeech"
-                    :key="`p-${chip.label}`"
-                    class="word-entry__chip"
-                    :class="`word-entry__chip--pos-${posChipTone(chip.code)}`"
-                    :title="chip.title"
-                  >{{ chip.label }}</span>
-                  <span
-                    v-for="chip in sense.tags"
-                    :key="`t-${chip.label}`"
-                    class="word-entry__chip"
-                    :class="`word-entry__chip--${chip.category}`"
-                    :title="chip.title"
-                  >{{ chip.label }}</span>
-                </span>
-              </div>
-              <span v-for="note in sense.notes" :key="note" class="word-entry__note">{{ note }}</span>
-              <span v-if="sense.seeAlso?.length" class="word-entry__xrefs" data-testid="word-entry-see-also">
-                <span class="word-entry__xref-label">{{ $t('wordEntry.seeAlso') }}</span>
-                <template v-for="(refItem, rIdx) in sense.seeAlso" :key="refItem.text">
-                  <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
-                  <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
-                    {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
-                  </NuxtLink>
-                </template>
-              </span>
-              <span v-if="sense.antonyms?.length" class="word-entry__xrefs" data-testid="word-entry-antonyms">
-                <span class="word-entry__xref-label">{{ $t('wordEntry.antonym') }}</span>
-                <template v-for="(refItem, rIdx) in sense.antonyms" :key="refItem.text">
-                  <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
-                  <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
-                    {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
-                  </NuxtLink>
-                </template>
-              </span>
-            </div>
+          <li v-for="split in byCategory" :key="split.category">
+            {{ t(split.labelKey) }} <strong>#{{ formatNumber(split.rank) }}</strong>
           </li>
-        </ol>
-        <button
-          v-if="canExpand"
-          type="button"
-          class="word-entry__more"
-          :aria-expanded="allSenses"
-          data-testid="word-entry-more"
-          @click="allSenses = !allSenses"
-        >
-          {{
-            allSenses
-              ? $t('wordEntry.fewerSenses')
-              : sensesTotal > SENSES_SHOWN
-                ? $t('wordEntry.allSenses', { count: sensesTotal })
-                : $t('wordEntry.showMore')
-          }}
-          <span aria-hidden="true">{{ allSenses ? '▴' : '▾' }}</span>
-        </button>
-
-        <!-- Another word than the one searched is on show: its own sentences are one click away. -->
-        <NuxtLink v-if="!isPrimary" :to="wordPath(shown.headword)" class="word-entry__search" data-testid="word-entry-search">
-          {{ $t('tokenTooltip.moreSentences') }} →
-        </NuxtLink>
+        </ul>
       </div>
 
-      <aside v-if="hasSide" class="word-entry__side">
-        <!-- The kanji first, each with its reading and meaning, as a dictionary page lists them. -->
-        <div v-if="kanji.length > 0" class="word-entry__section word-entry__kanji">
-          <span class="word-entry__label">{{ $t('kanjiIndex.title') }}</span>
-          <ul class="word-entry__kanji-list">
-            <li v-for="character in kanji" :key="character" class="word-entry__kanji-row">
-              <NuxtLink
-                :to="kanjiPath(character)"
-                class="word-entry__kanji-link"
-                lang="ja"
-                data-testid="word-entry-kanji"
-              >{{ character }}</NuxtLink>
-              <div v-if="kanjiInfo[character]?.reading || kanjiInfo[character]?.meaning" class="word-entry__kanji-meta">
-                <span v-if="kanjiInfo[character]?.reading" class="word-entry__kanji-reading" lang="ja">{{
-                  kanjiInfo[character]?.reading
-                }}</span>
-                <span v-if="kanjiInfo[character]?.meaning" class="word-entry__kanji-meaning">{{
-                  kanjiInfo[character]?.meaning
-                }}</span>
+      <div v-if="!isCollapsed" class="word-entry__body">
+        <div class="word-entry__main">
+          <div v-if="sources.length > 1" class="word-entry__meaning-head">
+          <span class="word-entry__label">{{ $t('wordEntry.meaning') }}</span>
+          <!-- The reader's own dictionaries (task 48): one tab each, one dictionary on show at a time. -->
+          <div
+            class="word-entry__sources"
+            role="tablist"
+            :aria-label="$t('wordEntry.dictionaries')"
+            data-testid="word-entry-sources"
+          >
+            <button
+              v-for="source in sources"
+              :key="source"
+              type="button"
+              role="tab"
+              class="word-entry__source-tab"
+              :class="{ 'is-active': source === activeSource }"
+              :aria-selected="source === activeSource"
+              data-testid="word-entry-source"
+              @click="pickSource(source)"
+            >
+              {{ source }}
+            </button>
+          </div>
+          </div>
+
+          <ol
+            class="word-entry__senses"
+            :class="{ 'is-clamped': hasLongContent && !allSenses }"
+            data-testid="word-entry-senses"
+          >
+            <li
+              v-for="(sense, index) in senses"
+              :key="index"
+              class="word-entry__sense"
+              :class="[`is-indent-${sense.indent}`, { 'is-single': sensesTotal === 1 }]"
+            >
+              <!-- A dictionary that gives one entry numbers its own senses inside it (❶❷): ours would be a second number. -->
+              <span v-if="sensesTotal > 1" class="word-entry__sense-number">{{ sense.number }}</span>
+              <div class="word-entry__sense-body">
+                <div class="word-entry__sense-inline">
+                  <span v-for="row in sense.glosses" :key="row.lang" class="word-entry__gloss-row">
+                    <YomitanContent v-if="row.structuredContent !== undefined" :content="row.structuredContent" />
+                    <span v-else class="word-entry__gloss">{{ row.text }}</span>
+                  </span>
+                  <span v-if="sense.partsOfSpeech.length > 0 || sense.tags.length > 0" class="word-entry__chips">
+                    <span
+                      v-for="chip in sense.partsOfSpeech"
+                      :key="`p-${chip.label}`"
+                      class="word-entry__chip"
+                      :class="`word-entry__chip--pos-${posChipTone(chip.code)}`"
+                      :title="chip.title"
+                    >{{ chip.label }}</span>
+                    <span
+                      v-for="chip in sense.tags"
+                      :key="`t-${chip.label}`"
+                      class="word-entry__chip"
+                      :class="`word-entry__chip--${chip.category}`"
+                      :title="chip.title"
+                    >{{ chip.label }}</span>
+                  </span>
+                </div>
+                <span v-for="note in sense.notes" :key="note" class="word-entry__note">{{ note }}</span>
+                <span v-if="sense.seeAlso?.length" class="word-entry__xrefs" data-testid="word-entry-see-also">
+                  <span class="word-entry__xref-label">{{ $t('wordEntry.seeAlso') }}</span>
+                  <template v-for="(refItem, rIdx) in sense.seeAlso" :key="refItem.text">
+                    <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
+                    <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
+                      {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
+                    </NuxtLink>
+                  </template>
+                </span>
+                <span v-if="sense.antonyms?.length" class="word-entry__xrefs" data-testid="word-entry-antonyms">
+                  <span class="word-entry__xref-label">{{ $t('wordEntry.antonym') }}</span>
+                  <template v-for="(refItem, rIdx) in sense.antonyms" :key="refItem.text">
+                    <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
+                    <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
+                      {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
+                    </NuxtLink>
+                  </template>
+                </span>
               </div>
             </li>
-          </ul>
+          </ol>
+          <button
+            v-if="canExpand"
+            type="button"
+            class="word-entry__more"
+            :aria-expanded="allSenses"
+            data-testid="word-entry-more"
+            @click="allSenses = !allSenses"
+          >
+            {{
+              allSenses
+                ? $t('wordEntry.fewerSenses')
+                : sensesTotal > SENSES_SHOWN
+                  ? $t('wordEntry.allSenses', { count: sensesTotal })
+                  : $t('wordEntry.showMore')
+            }}
+            <span aria-hidden="true">{{ allSenses ? '▴' : '▾' }}</span>
+          </button>
+
+          <!-- Another word than the one searched is on show: its own sentences are one click away. -->
+          <NuxtLink v-if="!isPrimary" :to="wordPath(shown.headword)" class="word-entry__search" data-testid="word-entry-search">
+            {{ $t('tokenTooltip.moreSentences') }} →
+          </NuxtLink>
         </div>
 
-        <div v-if="formItems.length > 0" class="word-entry__section word-entry__forms">
-          <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
-          <div class="word-entry__row">
-            <template v-for="item in formItems" :key="item.text">
-              <span
-                v-if="item.isCurrent"
-                class="word-entry__form is-current"
-                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
-                lang="ja"
-                data-testid="word-entry-form"
-              >
-                <span>{{ item.text }}</span>
-                <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                  formatFormShare(item.share)
-                }}</span>
-              </span>
+        <aside v-if="hasSide" class="word-entry__side">
+          <!-- The kanji first, each with its reading and meaning, as a dictionary page lists them. -->
+          <div v-if="kanji.length > 0" class="word-entry__section word-entry__kanji">
+            <span class="word-entry__label">{{ $t('kanjiIndex.title') }}</span>
+            <ul class="word-entry__kanji-list">
+              <li v-for="character in kanji" :key="character" class="word-entry__kanji-row">
+                <NuxtLink
+                  :to="kanjiPath(character)"
+                  class="word-entry__kanji-link"
+                  lang="ja"
+                  data-testid="word-entry-kanji"
+                >{{ character }}</NuxtLink>
+                <div v-if="kanjiInfo[character]?.reading || kanjiInfo[character]?.meaning" class="word-entry__kanji-meta">
+                  <span v-if="kanjiInfo[character]?.reading" class="word-entry__kanji-reading" lang="ja">{{
+                    kanjiInfo[character]?.reading
+                  }}</span>
+                  <span v-if="kanjiInfo[character]?.meaning" class="word-entry__kanji-meaning">{{
+                    kanjiInfo[character]?.meaning
+                  }}</span>
+                </div>
+              </li>
+            </ul>
+          </div>
+
+          <div v-if="formItems.length > 0" class="word-entry__section word-entry__forms">
+            <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
+            <div class="word-entry__row">
+              <template v-for="item in formItems" :key="item.text">
+                <span
+                  v-if="item.isCurrent"
+                  class="word-entry__form is-current"
+                  :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                  lang="ja"
+                  data-testid="word-entry-form"
+                >
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </span>
+                <NuxtLink
+                  v-else
+                  :to="wordPath(item.text)"
+                  class="word-entry__form"
+                  :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                  lang="ja"
+                  data-testid="word-entry-form"
+                >
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </NuxtLink>
+              </template>
+            </div>
+          </div>
+
+          <div v-if="parts.length > 0" class="word-entry__section word-entry__parts">
+            <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
+            <div class="word-entry__row">
               <NuxtLink
-                v-else
-                :to="wordPath(item.text)"
-                class="word-entry__form"
-                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                v-for="part in parts"
+                :key="part.id || part.lemma"
+                :to="wordPath(part.lemma)"
+                class="word-entry__part"
                 lang="ja"
-                data-testid="word-entry-form"
-              >
-                <span>{{ item.text }}</span>
-                <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                  formatFormShare(item.share)
-                }}</span>
-              </NuxtLink>
-            </template>
+                data-testid="word-entry-part"
+              >{{ part.text }}</NuxtLink>
+            </div>
           </div>
-        </div>
+        </aside>
+      </div>
 
-        <div v-if="parts.length > 0" class="word-entry__section word-entry__parts">
-          <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
-          <div class="word-entry__row">
-            <NuxtLink
-              v-for="part in parts"
-              :key="part.id || part.lemma"
-              :to="wordPath(part.lemma)"
-              class="word-entry__part"
-              lang="ja"
-              data-testid="word-entry-part"
-            >{{ part.text }}</NuxtLink>
-          </div>
-        </div>
-      </aside>
-    </div>
-
-    <ModalConjugations
-      v-if="conjugations"
-      :open="conjugationsOpen"
-      :table="conjugations"
-      @close="conjugationsOpen = false"
-    />
-  </section>
+      <ModalConjugations
+        v-if="conjugations"
+        :open="conjugationsOpen"
+        :table="conjugations"
+        @close="conjugationsOpen = false"
+      />
+    </section>
+  </div>
 </template>
 
 <style scoped>
 /* Colours and chips are the word card's (SegmentTokenText.vue, `.token-tooltip__*`); sizes are larger, for a page. */
+/* The chips above, then the entry's card. */
+.word-entry-wrap {
+  min-width: 0;
+  max-width: 100%;
+  margin: 8px 16px 12px;
+}
+
+@media (min-width: 768px) {
+  .word-entry-wrap {
+    margin: 10px 0 14px;
+  }
+}
+
 .word-entry {
   position: relative;
   min-width: 0;
   max-width: 100%;
-  margin: 8px 16px 12px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
   color: var(--ink);
 }
 
-@media (min-width: 768px) {
-  .word-entry {
-    margin: 10px 0 14px;
-  }
-}
-
-/* Homograph chips */
+/* Homograph chips: a quiet row above the card; only the chosen one has colour. */
 .word-entry__choices {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   margin: 0;
-  padding: 9px 14px;
+  padding: 0 0 10px;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  border-radius: 13px 13px 0 0;
-  background: color-mix(in srgb, var(--background) 25%, transparent);
 }
 
-@media (min-width: 768px) {
-  .word-entry__choices {
-    padding: 9px 18px;
-  }
-}
-
+/* The word's last line, its kanji under any furigana, sits on one baseline at the chip's foot: 食べる with its
+   reading and いただく without one read as one line across the row. */
 .word-entry__choice {
   display: inline-flex;
-  align-items: baseline;
+  align-items: last baseline;
   gap: 6px;
   max-width: 100%;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
+  padding: 4px 12px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink-muted);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: var(--ink-faint);
   font-family: inherit;
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
+.word-entry__choice--more {
+  /* No word to line up with: centred in a chip as tall as the others. */
+  align-self: stretch;
+  align-items: center;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .word-entry__choice:hover,
 .word-entry__choice:focus-visible {
-  background: var(--surface-lift);
-  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--ink-muted);
 }
 
 .word-entry__choice.is-active {
-  border-color: var(--accent-soft);
-  background: color-mix(in srgb, var(--accent-soft) 14%, transparent);
-  color: var(--ink);
+  border-color: color-mix(in srgb, rgb(var(--c-brand)) 70%, transparent);
+  background: color-mix(in srgb, rgb(var(--c-brand)) 20%, transparent);
+  color: var(--ink-muted);
 }
+
+/* On a phone the chips are one row that slides sideways, so the entry and the first sentences stay on the first
+   screen; the right edge fades to show there is more. */
+@media (max-width: 767px) {
+  .word-entry__choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  .word-entry__choices::-webkit-scrollbar {
+    display: none;
+  }
+
+  .word-entry__choice {
+    flex: none;
+    scroll-snap-align: center;
+  }
+
+  .word-entry__choice-gloss {
+    max-width: 10em;
+  }
+}
+
+.word-entry__choice-word rt {
+  font-size: 10px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
 
 .word-entry__choice-word {
   font-size: 14px;
@@ -959,11 +1059,9 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 8px 18px;
-  padding: 9px 14px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  border-radius: 0 0 11px 11px;
-  background: color-mix(in srgb, var(--background) 28%, transparent);
+  gap: 8px 22px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
 }
 
 @media (min-width: 640px) {
@@ -981,10 +1079,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__word {
-  font-size: 27px;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: -0.015em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
   color: rgb(var(--c-white));
 }
 
@@ -1165,7 +1263,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__sense + .word-entry__sense {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
 .word-entry__sense.is-indent-1 {
@@ -1332,25 +1430,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   gap: 6px 8px;
 }
 
-.word-entry__section + .word-entry__section {
-  padding-top: 8px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-}
-
-@media (min-width: 640px) {
-  .word-entry__section + .word-entry__section {
-    padding-top: 0;
-    border-top: 0;
-    padding-left: 14px;
-    border-left: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  }
-}
 
 .word-entry__label {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--ink-faint);
 }
 
@@ -1358,25 +1441,19 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  gap: 4px 14px;
 }
 
 .word-entry__form {
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  font-size: 12px;
-  color: var(--ink);
-  transition: border-color 0.12s ease, color 0.12s ease;
+  font-size: 14px;
+  color: var(--ink-muted);
+  transition: color 0.12s ease;
 }
 
 .word-entry__form.is-current {
-  border-color: color-mix(in srgb, var(--accent-soft) 45%, var(--line));
-  background: color-mix(in srgb, var(--accent-soft) 10%, var(--surface));
   color: rgb(var(--c-white));
   font-weight: 600;
 }
@@ -1389,31 +1466,25 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__form:hover {
-  border-color: var(--accent-soft);
   color: var(--accent-soft);
 }
 
 .word-entry__part {
-  padding: 2px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: var(--surface);
-  color: var(--ink);
-  font-size: 12px;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
+  color: var(--ink-muted);
+  font-size: 14px;
+  transition: color 0.12s ease;
 }
 
 .word-entry__part:hover {
-  background: var(--surface-lift);
-  border-color: var(--accent-soft);
+  color: var(--accent-soft);
 }
 
-/* Horizontal kanji chips: [武 warrior · ブ] [勇 courage · ユウ] */
+/* The kanji in a row: 武 warrior ブ   勇 courage ユウ */
 .word-entry__kanji-list {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 6px 14px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1423,10 +1494,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px 2px 3px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
   min-width: 0;
 }
 
@@ -1462,10 +1529,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 .word-entry__kanji-meaning {
   max-width: 11em;
   overflow: hidden;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 400;
   line-height: 1.2;
-  color: var(--ink);
+  color: var(--ink-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

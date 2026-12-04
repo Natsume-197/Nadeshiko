@@ -10,6 +10,7 @@ import { insertChunks, recordSource } from './import/db';
 import { hasKanji, lookupKeys, toHiragana } from './import/entries';
 import { type IdentifyQuery, loadWords, scoreWord, type StoredWord } from './identify';
 import { type CollocationCounts, collocationRows, countCollocations, writeCollocations } from './collocations';
+import { buildGlossTerms } from './glossTerms';
 
 /**
  * Word frequency from our own corpus (task 40), per JMdict word. Every served sentence is analysed by the Sudachi
@@ -481,5 +482,7 @@ export async function computeFrequency(
     await writeCollocations(manager, collocationTable);
     await recordSource(manager, 'corpus-frequency', `${new Date().toISOString().slice(0, 10)}, ${segments} segments`);
   });
+  // The English → Japanese ranking (task 62) uses the frequency just written.
+  await buildGlossTerms(dataSource);
   return report;
 }

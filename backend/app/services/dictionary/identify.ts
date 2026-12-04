@@ -433,8 +433,15 @@ export async function loadWords(dataSource: DataSource, keys: string[]): Promise
       LIMIT $2`,
     [keys, MAX_FETCHED],
   );
-  if (ids.length === 0) return [];
-  const wordIds = ids.map((row) => row.id);
+  return loadWordsById(
+    dataSource,
+    ids.map((row) => row.id),
+  );
+}
+
+/** The words with these ids, with their forms, senses, JLPT level and frequency, in the order of `wordIds`. */
+export async function loadWordsById(dataSource: DataSource, wordIds: number[]): Promise<StoredWord[]> {
+  if (wordIds.length === 0) return [];
 
   const [words, forms, senses] = await Promise.all([
     dataSource.query(
@@ -461,6 +468,8 @@ export async function loadWords(dataSource: DataSource, keys: string[]): Promise
 
   const formsByWord = groupByWord(forms);
   const sensesByWord = groupByWord(senses);
+  const order = new Map(wordIds.map((id, index) => [id, index]));
+  words.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
   return words.map(({ rank, per_million, ...word }) => ({
     ...word,
     frequency: rank === null ? null : { rank, perMillion: per_million ?? 0 },
@@ -582,6 +591,21 @@ export async function identifyWord(dataSource: DataSource, query: IdentifyQuery)
   const others = baseWords.filter((word) => !rankedIds.has(word.id));
   for (const word of others) if (ranked.length < MAX_CANDIDATES) ranked.push(word);
 
+  return describeWords(dataSource, ranked, query, queryFor, fromBase);
+}
+
+/**
+ * The card's candidates for words already chosen and ordered: headword, reading, furigana, pitch, parts and the
+ * per-kind and per-spelling frequencies. `queryFor` says what each word was looked up as; `fromBase` which words were
+ * found only as the dictionary form of the query.
+ */
+export async function describeWords(
+  dataSource: DataSource,
+  ranked: StoredWord[],
+  query: IdentifyQuery,
+  queryFor: (word: StoredWord) => IdentifyQuery = () => query,
+  fromBase: ReadonlySet<number> = new Set(),
+): Promise<DictionaryCandidate[]> {
   const picks = ranked.map((word) => {
     const headword = headwordOf(word, queryFor(word));
     return { word, headword, reading: headword ? readingOf(word, headword, queryFor(word)) : undefined };
@@ -728,7 +752,7 @@ async function categoryFrequency(
 function baseFormFields(
   surface: string,
   word: StoredWord | undefined,
-  fromBase: Set<number>,
+  fromBase: ReadonlySet<number>,
 ): Pick<DictionaryCandidate, 'baseForm' | 'inflection'> {
   if (!word || !fromBase.has(word.id)) return {};
   const labels = baseFormLabels(surface, word);

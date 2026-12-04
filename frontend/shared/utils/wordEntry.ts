@@ -3,7 +3,7 @@
  * already lists. Shared by the search page, which decides whether to ask, and the Nitro route, which picks the entry.
  */
 
-export { isWordQuery } from '@brigadasos/nadeshiko-shared/wordQuery';
+export { isEnglishWordQuery, isWordQuery } from '@brigadasos/nadeshiko-shared/wordQuery';
 
 /** Katakana to hiragana, so ヨム and よむ are the same spelling. */
 export function toHiragana(text: string): string {

@@ -5286,6 +5286,57 @@ export type IdentifyDictionaryWordResponses = {
 
 export type IdentifyDictionaryWordResponse = IdentifyDictionaryWordResponses[keyof IdentifyDictionaryWordResponses];
 
+export type ReverseDictionaryLookupData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * An English word or short phrase; a leading "to" is ignored.
+         */
+        query: string;
+        /**
+         * Language whose senses come first.
+         */
+        locale?: 'en' | 'es';
+    };
+    url: '/v1/dictionary/reverse';
+};
+
+export type ReverseDictionaryLookupErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ReverseDictionaryLookupError = ReverseDictionaryLookupErrors[keyof ReverseDictionaryLookupErrors];
+
+export type ReverseDictionaryLookupResponses = {
+    /**
+     * OK
+     */
+    200: {
+        /**
+         * Best first; empty when no word means it.
+         */
+        candidates: Array<DictionaryCandidate>;
+    };
+};
+
+export type ReverseDictionaryLookupResponse = ReverseDictionaryLookupResponses[keyof ReverseDictionaryLookupResponses];
+
 export type GetDictionaryKanjiIndexData = {
     body?: never;
     path?: never;
