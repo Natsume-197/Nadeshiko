@@ -1,0 +1,102 @@
+get:
+  tags:
+    - Search
+  x-internal: true
+  # Server-only: the frontend proxy blocks browsers and the controller re-checks the internal secret.
+  x-server-only: true
+  operationId: getDictionaryVocabulary
+  summary: Every word of one JLPT level, for our own server only
+  description: |
+    The vocabulary page's list: every word of a JLPT level with its usual spelling,
+    reading, furigana, a short meaning and its rank in our corpus, plus how many words
+    each level has. Called by the frontend server, which caches it.
+
+  security: []
+  parameters:
+    - name: level
+      in: query
+      schema:
+        type: string
+        enum: [n5, n4, n3, n2, n1]
+        default: n5
+      description: The JLPT level.
+    - name: locale
+      in: query
+      schema:
+        type: string
+        enum: [en, es]
+        default: en
+      description: Language of the meanings; English where there is none in it.
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [level, levels, words]
+            properties:
+              level:
+                type: string
+                enum: [n5, n4, n3, n2, n1]
+              levels:
+                type: array
+                description: Every level with its word count, N5 first.
+                items:
+                  type: object
+                  required: [level, count]
+                  properties:
+                    level:
+                      type: string
+                      enum: [n5, n4, n3, n2, n1]
+                    count:
+                      type: integer
+                      example: 673
+              words:
+                type: array
+                description: The most frequent in our corpus first, then the rest in kana order.
+                items:
+                  type: object
+                  required: [id, headword, reading, furigana, gloss, frequency]
+                  properties:
+                    id:
+                      type: string
+                      example: "jmdict:1587040"
+                    headword:
+                      type: string
+                      description: Its most common kanji spelling, or kana when it is usually written in kana.
+                      example: 言う
+                    reading:
+                      type: string
+                      nullable: true
+                      description: The kana reading, when the headword has kanji.
+                      example: いう
+                    furigana:
+                      type: array
+                      nullable: true
+                      description: The headword split into runs, ruby over each kanji run.
+                      items:
+                        type: object
+                        required: [text]
+                        properties:
+                          text:
+                            type: string
+                            example: 言
+                          ruby:
+                            type: string
+                            example: い
+                    gloss:
+                      type: string
+                      nullable: true
+                      example: to say; to call
+                    frequency:
+                      type: integer
+                      nullable: true
+                      description: Rank in our corpus, 1 being the most frequent word.
+                      example: 3
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

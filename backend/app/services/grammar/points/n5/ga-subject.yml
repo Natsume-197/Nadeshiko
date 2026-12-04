@@ -1,0 +1,88 @@
+slug: ga-subject
+level: N5
+unit: 2
+order: 1
+pattern: が
+notes: >
+  が right after a noun, pronoun, suffix or a particle like の / だけ: the case particle. が after a predicate
+  (行くが, 高いですが) is "but" (ga-but) and is left out by requiring a noun-like word before. 我が is left out.
+  Also counts が marking the object of 好き, 分かる, できる, ほしい, which the lesson explains.
+
+meaning: subject marker
+summary: To mark who or what does something, or what a description is about.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: が, g: core }, { t: Verb / adjective }]
+    - attachesTo: Question word
+      form: [{ t: 誰 / 何 / どこ }, { t: が, g: core }, { t: Verb / adjective }]
+    - attachesTo: Clause (with の)
+      form: [{ t: Verb (dictionary) }, { t: の }, { t: が, g: core }, { t: 好き / 上手 }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {が} comes after a noun and marks the subject: the one who does the action or the thing a description is
+        about. 猫{が}いる, "there is a cat"; 雨{が}降っている, "it is raining".
+      - >-
+        It points at the subject as new or important information. That is why question words take {が}, never は:
+        誰{が}来たの?, "who came?", and the answer keeps it: 田中さん{が}来た.
+    examples: ["誰が", "が(いる|ある)"]
+  - heading: が and は
+    paragraphs:
+      - >-
+        は sets the topic, "as for…"; {が} picks out the subject. 私は学生です talks about me; 私{が}学生です answers
+        "who is the student?": "I am (the one)".
+      - >-
+        Inside a longer sentence, the subject of a smaller clause takes {が}: 母{が}作った料理, "the food my mother
+        made".
+  - heading: Objects of feelings and abilities
+    paragraphs:
+      - >-
+        With words for likes, wants, skills and understanding, {が} marks what English treats as the object:
+        犬{が}好き, "I like dogs"; 日本語{が}分かる, "I understand Japanese"; 車{が}ほしい, "I want a car";
+        ピアノ{が}できる, "I can play the piano".
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use は after a question word: 何{が}いい? is right, 何はいい? is not."
+      - >-
+        Do not confuse it with {が} after a full sentence, which means "but": 行きたいです{が}、時間がありません.
+        That one follows a verb, adjective or です, not a bare noun.
+
+synonyms: []
+related:
+  - slug: wa-topic
+    pattern: は
+    meaning: topic marker
+    level: N5
+    difference: "は sets what the sentence is about; が singles out the subject, often as new information."
+  - slug: ga-but
+    pattern: 〜が
+    meaning: but
+    level: N5
+    difference: "The same kana after a predicate (〜ですが, 〜けど in formal speech): it joins two clauses."
+  - slug: ga-aru-iru
+    pattern: 〜がある・〜がいる
+    meaning: there is, to have
+    level: N5
+    difference: "A common frame built on this が: the thing that exists is marked with が."
+  - slug: ga-suki
+    pattern: 〜が好き
+    meaning: to like
+    level: N5
+    difference: "Uses this が for the thing liked, not を."
+
+rule:
+  patterns:
+    - seq: [{ s: が, pt: prt }]
+      before:
+        anyOf:
+          - { pt: [noun, pron, suf], not: { anyOf: [{ kind: inflected }, { s: [我, わ, 吾] }] } }
+          - { s: [の, だけ, ばかり, まで, ほど, くらい, ぐらい, こそ, なんか, など, ん], pt: prt }

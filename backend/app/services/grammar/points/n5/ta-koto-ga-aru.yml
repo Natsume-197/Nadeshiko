@@ -1,0 +1,99 @@
+slug: ta-koto-ga-aru
+level: N5
+unit: 5
+order: 8
+pattern: 〜たことがある
+notes: >
+  Past form + こと + (が/は/も) + ある, including the joined ことがある expression and the casual form with no
+  particle. The negative (〜たことがない) is part of this point. Dictionary form + ことがある ("sometimes") is not.
+  Pilot 49/50 on staging, 49/49 locally.
+
+meaning: have done before (experience)
+summary: To say whether you have ever done something.
+details:
+  category: Expression
+  attachesTo: Verbs (た form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Have done
+      form: [{ t: Verb (た) }, { t: こと, g: link }, { t: がある, g: core }]
+    - attachesTo: Never
+      form: [{ t: Verb (た) }, { t: こと, g: link }, { t: がない, g: core }]
+    - attachesTo: Casual
+      form: [{ t: Verb (た) }, { t: こと, g: link }, { t: ある / ない, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (た) }, { t: こと, g: link }, { t: があります, g: core }]
+    - attachesTo: Polite, never
+      form: [{ t: Verb (た) }, { t: こと, g: link }, { t: がありません, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        Literally "there is the fact of having done": 行った{ことがある}, "I have been there". It talks about
+        experience at some point in your life, not about one event.
+    examples: ["たことがある", "たことない"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Put the verb in the past (た) form and add {ことがある}: 見た{ことがある}, 食べた{ことがある},
+        した{ことがある}. For "never", replace ある with ない: 見た{ことがない}.
+      - "Polite: 〜た{ことがあります}, 〜た{ことがありません}."
+    examples: ["たことがあります|たことがありません"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        In conversation が is dropped: 聞いた{ことある}, やった{ことない}. As a question it asks about experience:
+        行った{ことある}?, "have you ever been?".
+      - "一度も (\"not even once\") strengthens the negative: 一度も撮った{ことない}."
+    examples: ["ことある[?？の]", "一度も"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        は or も can replace が for contrast or "even": 考えた{こともなかった}, "it never even crossed my mind".
+      - "With a past ending, 〜た{ことがあった} recalls an experience from a time in the past."
+    examples: ["たことも"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Not for recent or routine events: \"I ate breakfast\" is just 朝ごはんを食べた."
+      - >-
+        With the dictionary form, 〜る{ことがある} means "sometimes": 寝坊することがある, "I sometimes oversleep".
+        That is a frequency, not an experience.
+
+related:
+  - slug: ta-past
+    pattern: 〜た
+    meaning: past
+    level: N5
+    difference: "The plain past reports one event; たことがある says it is part of your experience."
+  - slug: ru-koto-ga-aru
+    pattern: 〜ることがある
+    meaning: sometimes
+    level: N4
+    difference: "The same frame with the dictionary form: something that happens from time to time."
+  - slug: ga-aru-iru
+    pattern: 〜がある・〜がいる
+    meaning: there is
+    level: N5
+    difference: 'The ある at the end is this existence verb: "there is (such) a fact".'
+
+rule:
+  patterns:
+    # 聞いた ことがある (the parser joins ことがある into one expression)
+    - seq:
+        - { sRe: "[ただ]$", not: { anyOf: [{ pt: [prt, aux] }, { d: [大した, たいした] }, { lemma: [越す, 超す] }] } }
+        - { sRe: "^こと(が|は|も)?(ある|あり|あっ|ない|なかっ|ござ)" }
+    # 聞いた こと が/は/も ある
+    - seq:
+        - { sRe: "[ただ]$", not: { anyOf: [{ pt: [prt, aux] }, { d: [大した, たいした] }, { lemma: [越す, 超す] }] } }
+        - { s: こと }
+        - { s: [が, は, も, なんて, など], optional: true }
+        - { d: [ある, 有る, ない, 無い, ござる] }
+    # 聞いた こと ある (casual, no particle)
+    - seq:
+        - { sRe: "[ただ]$", not: { anyOf: [{ pt: [prt, aux] }, { d: [大した, たいした] }, { lemma: [越す, 超す] }] } }
+        - { s: こと }
+        - { d: [ある, 有る, ない, 無い] }

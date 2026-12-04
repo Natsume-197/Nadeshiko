@@ -1,0 +1,14 @@
+type: object
+description: The sentence chosen for one slot of a lesson (a structure row or a usage example).
+required: [slot, segment, b, e]
+properties:
+  slot:
+    type: string
+    description: "`standard.N`, `formal.N` or `usage.N.M`."
+    example: standard.0
+  segment:
+    $ref: "../segment/Segment.yaml"
+  b:
+    type: integer
+  e:
+    type: integer

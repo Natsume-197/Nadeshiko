@@ -30,7 +30,13 @@ import type {
   t_GetDictionaryKanjiIndexQuerySchema,
   t_GetDictionaryKanjiParamSchema,
   t_GetDictionaryKanjiQuerySchema,
+  t_GetDictionaryVocabularyQuerySchema,
+  t_GetGrammarIndexQuerySchema,
+  t_GetGrammarLessonParamSchema,
+  t_GrammarExample,
+  t_GrammarSentence,
   t_IdentifyDictionaryWordQuerySchema,
+  t_Media,
   t_MediaAutocompleteResponse,
   t_SearchMediaRequest,
   t_SearchMultipleRequest,
@@ -40,7 +46,7 @@ import type {
   t_SearchStatsRequest,
   t_SearchStatsResponse,
 } from '../models.ts';
-import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, IdentifyDictionaryWordQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
+import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, GetDictionaryVocabularyQueryOutput, GetGrammarIndexQueryOutput, IdentifyDictionaryWordQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
 import {
   PermissiveBoolean,
   s_DictionaryCandidate,
@@ -53,6 +59,9 @@ import {
   s_Error429,
   s_Error500,
   s_Error503,
+  s_GrammarExample,
+  s_GrammarSentence,
+  s_Media,
   s_MediaAutocompleteResponse,
   s_SearchMediaRequest,
   s_SearchMultipleRequest,
@@ -160,8 +169,12 @@ export type GetDictionaryKanjiIndexResponder = {
       frequency: number | null;
       grade: number | null;
       jlpt: number | null;
+      kanken: string | null;
       meaning: string | null;
+      meanings: string[];
       reading: string | null;
+      readings: string[];
+      strokeCount: number;
     }[];
   }>;
   with403(): ExpressRuntimeResponse<t_Error403>;
@@ -210,6 +223,114 @@ export type GetDictionaryKanjiCustom = (
   next: NextFunction,
 ) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
 
+export type GetDictionaryVocabularyResponder = {
+  with200(): ExpressRuntimeResponse<{
+    level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+    levels: {
+      count: number;
+      level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+    }[];
+    words: {
+      frequency: number | null;
+      furigana:
+        | {
+            ruby?: string;
+            text: string;
+          }[]
+        | null;
+      gloss: string | null;
+      headword: string;
+      id: string;
+      reading: string | null;
+    }[];
+  }>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetDictionaryVocabulary = (
+  params: Params<void, GetDictionaryVocabularyQueryOutput, void, void>,
+  respond: GetDictionaryVocabularyResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type GetGrammarIndexResponder = {
+  with200(): ExpressRuntimeResponse<{
+    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    levels: {
+      level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+      points: number;
+    }[];
+    units: {
+      number: number;
+      points: {
+        meaning: string;
+        order: number;
+        pattern: string;
+        sentences: number;
+        slug: string;
+      }[];
+      title: string;
+    }[];
+  }>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetGrammarIndex = (
+  params: Params<void, GetGrammarIndexQueryOutput, void, void>,
+  respond: GetGrammarIndexResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type GetGrammarLessonResponder = {
+  with200(): ExpressRuntimeResponse<{
+    examples: t_GrammarExample[];
+    existing: string[];
+    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    media: Record<string, t_Media>;
+    next: {
+      pattern: string;
+      slug: string;
+    } | null;
+    order: number;
+    pattern: string;
+    previous: {
+      pattern: string;
+      slug: string;
+    } | null;
+    scenes: t_GrammarSentence[];
+    search: boolean;
+    searchSlug: string;
+    sentenceCount: number;
+    slug: string;
+    text: Record<string, unknown>;
+    unit: {
+      number: number;
+      size: number;
+      title: string;
+    };
+  }>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with404(): ExpressRuntimeResponse<t_Error404>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetGrammarLesson = (
+  params: Params<t_GetGrammarLessonParamSchema, void, void, void>,
+  respond: GetGrammarLessonResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
 export type SearchImplementation = {
   search: Search;
   getSearchStats: GetSearchStats;
@@ -219,6 +340,9 @@ export type SearchImplementation = {
   getDictionaryKanjiIndex: GetDictionaryKanjiIndex;
   getDictionaryKanji: GetDictionaryKanji;
   getDictionaryKanjiCustom: GetDictionaryKanjiCustom;
+  getDictionaryVocabulary: GetDictionaryVocabulary;
+  getGrammarIndex: GetGrammarIndex;
+  getGrammarLesson: GetGrammarLesson;
 };
 
 export function createSearchRouter(
@@ -541,9 +665,13 @@ export function createSearchRouter(
               character: z.string(),
               grade: z.coerce.number().nullable(),
               jlpt: z.coerce.number().nullable(),
+              kanken: z.string().nullable(),
+              strokeCount: z.coerce.number(),
               frequency: z.coerce.number().nullable(),
               reading: z.string().nullable(),
               meaning: z.string().nullable(),
+              readings: z.array(z.string()),
+              meanings: z.array(z.string()),
             }),
           ),
         }),
@@ -573,8 +701,12 @@ export function createSearchRouter(
               frequency: number | null;
               grade: number | null;
               jlpt: number | null;
+              kanken: string | null;
               meaning: string | null;
+              meanings: string[];
               reading: string | null;
+              readings: string[];
+              strokeCount: number;
             }[];
           }>(200);
         },
@@ -711,6 +843,280 @@ export function createSearchRouter(
         .getDictionaryKanjiCustom(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, getDictionaryKanjiCustomResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getDictionaryVocabularyQuerySchema = z.object({
+    level: z.enum(['n5', 'n4', 'n3', 'n2', 'n1']).optional().default('n5'),
+    locale: z.enum(['en', 'es']).optional().default('en'),
+  });
+
+  const getDictionaryVocabularyResponseBodyValidator = responseValidationFactory(
+    [
+      [
+        '200',
+        z.object({
+          level: z.enum(['n5', 'n4', 'n3', 'n2', 'n1']),
+          levels: z.array(z.object({ level: z.enum(['n5', 'n4', 'n3', 'n2', 'n1']), count: z.coerce.number() })),
+          words: z.array(
+            z.object({
+              id: z.string(),
+              headword: z.string(),
+              reading: z.string().nullable(),
+              furigana: z.array(z.object({ text: z.string(), ruby: z.string().optional() })).nullable(),
+              gloss: z.string().nullable(),
+              frequency: z.coerce.number().nullable(),
+            }),
+          ),
+        }),
+      ],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getDictionaryVocabulary
+  router.get(`/v1/dictionary/vocabulary`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(getDictionaryVocabularyQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+            levels: {
+              count: number;
+              level: 'n5' | 'n4' | 'n3' | 'n2' | 'n1';
+            }[];
+            words: {
+              frequency: number | null;
+              furigana:
+                | {
+                    ruby?: string;
+                    text: string;
+                  }[]
+                | null;
+              gloss: string | null;
+              headword: string;
+              id: string;
+              reading: string | null;
+            }[];
+          }>(200);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getDictionaryVocabulary(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getDictionaryVocabularyResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getGrammarIndexQuerySchema = z.object({
+    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional().default('N5'),
+  });
+
+  const getGrammarIndexResponseBodyValidator = responseValidationFactory(
+    [
+      [
+        '200',
+        z.object({
+          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']),
+          levels: z.array(z.object({ level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']), points: z.coerce.number() })),
+          units: z.array(
+            z.object({
+              number: z.coerce.number(),
+              title: z.string(),
+              points: z.array(
+                z.object({
+                  slug: z.string(),
+                  pattern: z.string(),
+                  meaning: z.string(),
+                  order: z.coerce.number(),
+                  sentences: z.coerce.number(),
+                }),
+              ),
+            }),
+          ),
+        }),
+      ],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getGrammarIndex
+  router.get(`/v1/grammar`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: parseRequestInput(getGrammarIndexQuerySchema, req.query, RequestInputType.QueryString),
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            levels: {
+              level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+              points: number;
+            }[];
+            units: {
+              number: number;
+              points: {
+                meaning: string;
+                order: number;
+                pattern: string;
+                sentences: number;
+                slug: string;
+              }[];
+              title: string;
+            }[];
+          }>(200);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getGrammarIndex(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getGrammarIndexResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const getGrammarLessonParamSchema = z.object({ slug: z.string().max(64).regex(new RegExp('^[a-z0-9-]+$')) });
+
+  const getGrammarLessonResponseBodyValidator = responseValidationFactory(
+    [
+      [
+        '200',
+        z.object({
+          slug: z.string(),
+          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']),
+          unit: z.object({ number: z.coerce.number(), title: z.string(), size: z.coerce.number() }),
+          order: z.coerce.number(),
+          pattern: z.string(),
+          search: PermissiveBoolean,
+          searchSlug: z.string(),
+          sentenceCount: z.coerce.number(),
+          text: z.record(z.string(), z.unknown()),
+          previous: z.object({ slug: z.string(), pattern: z.string() }).nullable(),
+          next: z.object({ slug: z.string(), pattern: z.string() }).nullable(),
+          existing: z.array(z.string()),
+          examples: z.array(s_GrammarExample),
+          scenes: z.array(s_GrammarSentence),
+          media: z.record(z.string(), s_Media),
+        }),
+      ],
+      ['403', s_Error403],
+      ['404', s_Error404],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getGrammarLesson
+  router.get(`/v1/grammar/:slug`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: parseRequestInput(getGrammarLessonParamSchema, req.params, RequestInputType.RouteParam),
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            examples: t_GrammarExample[];
+            existing: string[];
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            media: Record<string, t_Media>;
+            next: {
+              pattern: string;
+              slug: string;
+            } | null;
+            order: number;
+            pattern: string;
+            previous: {
+              pattern: string;
+              slug: string;
+            } | null;
+            scenes: t_GrammarSentence[];
+            search: boolean;
+            searchSlug: string;
+            sentenceCount: number;
+            slug: string;
+            text: Record<string, unknown>;
+            unit: {
+              number: number;
+              size: number;
+              title: string;
+            };
+          }>(200);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with404() {
+          return new ExpressRuntimeResponse<t_Error404>(404);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getGrammarLesson(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getGrammarLessonResponseBodyValidator));
     } catch (error) {
       next(error);
     }

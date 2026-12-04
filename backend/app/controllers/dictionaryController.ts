@@ -2,6 +2,7 @@ import type {
   GetDictionaryKanji,
   GetDictionaryKanjiCustom,
   GetDictionaryKanjiIndex,
+  GetDictionaryVocabulary,
   IdentifyDictionaryWord,
 } from 'generated/routes/search';
 import { AppDataSource } from '@config/database';
@@ -13,6 +14,7 @@ import { identifyWord, type DictionaryCandidate } from '@app/services/dictionary
 import { customKanjiFor, enrichCandidatesWithCustomDictionaries } from '@app/services/dictionary/custom/lookup';
 import { withPitchAudio } from '@app/services/dictionary/pitchAudio/audioUrl';
 import { isSingleCharacter, kanjiCard, kanjiIndex, type KanjiCard } from '@app/services/dictionary/kanji';
+import { jlptVocabulary, jlptVocabularyCounts } from '@app/services/dictionary/vocabulary';
 
 const IDENTIFY_CACHE_MAX = 5_000;
 const IDENTIFY_CACHE_TTL_MS = 30 * 60_000;
@@ -133,6 +135,25 @@ export const getDictionaryKanjiIndex: GetDictionaryKanjiIndex = async ({ query }
   }
 
   return respond.with200().body({ kanji: await kanjiIndex(AppDataSource, query.locale ?? 'en') });
+};
+
+/** Every word of one JLPT level with the word count of each level (task 57), for the vocabulary page. Server-only: the
+ * frontend server caches it for every reader. */
+export const getDictionaryVocabulary: GetDictionaryVocabulary = async ({ query }, respond, req) => {
+  if (!isInternalProxyRequest(req)) {
+    throw new AccessDeniedError('This route is only callable by the Nadeshiko frontend server');
+  }
+
+  const level = query.level ?? 'n5';
+  const [words, counts] = await Promise.all([
+    jlptVocabulary(AppDataSource, Number(level.slice(1)), query.locale ?? 'en'),
+    jlptVocabularyCounts(AppDataSource),
+  ]);
+  return respond.with200().body({
+    level,
+    levels: counts.map(({ level: n, count }) => ({ level: `n${n}` as typeof level, count })),
+    words,
+  });
 };
 
 /** The reader's own kanji dictionaries for one kanji (task 48), the personal part of the kanji card. Separate from

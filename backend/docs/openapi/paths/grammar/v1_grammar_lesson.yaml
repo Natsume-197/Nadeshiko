@@ -1,0 +1,112 @@
+get:
+  tags:
+    - Search
+  x-internal: true
+  # Server-only: the frontend proxy blocks browsers and the controller re-checks the internal secret.
+  x-server-only: true
+  operationId: getGrammarLesson
+  summary: One grammar lesson with its sentences, for our own server only
+  description: |
+    A grammar point's lesson (task 57): its text (English for now), its place in
+    its unit and level, and real sentences its rule matched, each with the span
+    of the grammar: one per structure row and usage example (by slot) and up to
+    nine scenes. Only safe sentences with a scene are chosen. Called by the
+    frontend server, which caches it.
+
+  security: []
+  parameters:
+    - name: slug
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: "^[a-z0-9-]+$"
+        maxLength: 64
+      example: te-mo-ii
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              [slug, level, unit, order, pattern, search, searchSlug, sentenceCount, text, previous, next, existing, examples, scenes, media]
+            properties:
+              slug:
+                type: string
+              level:
+                type: string
+                enum: [N5, N4, N3, N2, N1]
+              unit:
+                type: object
+                required: [number, title, size]
+                properties:
+                  number:
+                    type: integer
+                  title:
+                    type: string
+                  size:
+                    type: integer
+                    description: Lessons in the unit.
+              order:
+                type: integer
+              pattern:
+                type: string
+              search:
+                type: boolean
+                description: Whether the point's rule is precise enough to filter search by.
+              searchSlug:
+                type: string
+                description: The point whose sentences "every sentence" lists (this one, or its parent).
+              sentenceCount:
+                type: integer
+              text:
+                type: object
+                additionalProperties: true
+                description: The lesson text as written in the point's YAML (meaning, summary, details, structure, usage, synonyms, related).
+              previous:
+                type: object
+                nullable: true
+                required: [slug, pattern]
+                properties:
+                  slug:
+                    type: string
+                  pattern:
+                    type: string
+              next:
+                type: object
+                nullable: true
+                required: [slug, pattern]
+                properties:
+                  slug:
+                    type: string
+                  pattern:
+                    type: string
+              existing:
+                type: array
+                description: Linked points (synonyms, related) that have a lesson.
+                items:
+                  type: string
+              examples:
+                type: array
+                description: The sentence chosen for each slot (`standard.0`, `formal.1`, `usage.2.0`); a slot with no fitting sentence is absent.
+                items:
+                  $ref: "../../components/schemas/grammar/GrammarExample.yaml"
+              scenes:
+                type: array
+                items:
+                  $ref: "../../components/schemas/grammar/GrammarSentence.yaml"
+              media:
+                type: object
+                description: The titles of the sentences, by media public id.
+                additionalProperties:
+                  $ref: "../../components/schemas/Media.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "404":
+      $ref: "../../components/responses/NotFound.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

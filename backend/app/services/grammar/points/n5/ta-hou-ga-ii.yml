@@ -1,0 +1,95 @@
+slug: ta-hou-ga-ii
+level: N5
+unit: 4
+order: 9
+pattern: 〜たほうがいい
+notes: >
+  A verb's plain past + ほうがいい, whether the parser joins it (ほうがいい, 方がいい) or splits it (ほう / ほうが, が,
+  いい). Comparisons that only start the same way (勝ったほうが負けたほうに…, "the winner … the loser") are left out
+  because いい must follow. Pilot: 50/50.
+
+meaning: you had better, it would be best to
+summary: To give advice or a recommendation.
+details:
+  category: Expression
+  attachesTo: Verbs (た form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (た) }, { t: ほうが, g: link }, { t: いい, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (た) }, { t: ほうが, g: link }, { t: いいです, g: core }]
+    - attachesTo: Softer
+      form: [{ t: Verb (た) }, { t: ほうが, g: link }, { t: いいと思います, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {たほうがいい} advises: 早く寝{たほうがいい}よ, "you'd better go to bed early". Literally "the side of having
+        slept early is good": of two choices, this one is better.
+      - "It can be about the speaker too: 帰っ{たほうがいい}かな, \"maybe I should go home\"."
+    examples: ["[ただ](ほう|方)がいいよ", "[ただ](ほう|方)がいい$"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Use the た form, even for future advice: 行く → 行っ{たほうがいい}, 見る → 見{たほうがいい},
+        する → し{たほうがいい}. ほう is often written 方.
+      - "Polite: {たほうがいいです}. More tactful: {たほうがいいと思います}, \"I think it would be better to…\"."
+    examples: ["と思う"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Endings set the tone: よ is firm advice, んじゃない? is a gentle suggestion (変えたほうがいいんじゃない?),
+        かも is hesitant (聞いたほうがいいかも).
+      - >-
+        Direct advice to a superior can sound pushy; in polite talk, と思います or かもしれません soften it.
+    examples: ["んじゃない", "です"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        The dictionary form (行くほうがいい) also exists, but for advice about a specific situation the た form is
+        the usual choice.
+      - "For advice not to do something, use the ない form, not the past: 行かないほうがいい (not 行かなかったほうがいい)."
+
+related:
+  - slug: nai-hou-ga-ii
+    pattern: 〜ないほうがいい
+    meaning: you'd better not
+    level: N5
+    difference: "The negative advice: 行かないほうがいい."
+  - slug: yori-hou-ga
+    pattern: 〜より〜のほうが
+    meaning: more than
+    level: N5
+    difference: "The same ほう, \"side\", used to compare two things."
+  - slug: beki
+    pattern: 〜べき
+    meaning: should
+    level: N3
+    difference: "What is right or proper. たほうがいい is practical advice."
+
+rule:
+  patterns:
+    # 行った ほうがいい (joined)
+    - seq:
+        - &past
+          pt: [verb, noun, exp]
+          outer: past
+          sRe: "[ただ]$"
+          not: { anyOf: [{ label: [polite, negative, n-slang] }, { labelSeq: [past, desiderative] }] }
+        - { sRe: "^(ほう|方)が(いい|良い|よい|よかっ|良かっ|よろし|宜し)" }
+    # したほうがいい: the whole thing joined into one expression
+    - seq:
+        - { pt: exp, sRe: "[ただ](ほう|方)が(いい|良い|よい|よかっ|良かっ|よろし|宜し)", not: { sRe: "(ない|なかっ)[ただ]?(ほう|方)" } }
+    # 行った ほう が いい / 行った ほうが いい
+    - seq:
+        - *past
+        - anyOf:
+            - { s: [ほうが, 方が] }
+            - { s: [ほう, 方] }
+        - { s: が, optional: true }
+        - { d: [いい, 良い, よい, よろしい, 宜しい] }

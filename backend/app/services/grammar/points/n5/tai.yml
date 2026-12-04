@@ -1,0 +1,99 @@
+slug: tai
+level: N5
+unit: 5
+order: 4
+pattern: 〜たい
+notes: >
+  Every form the parser labels desiderative (〜たい). Left out: て + long vowel (助けてー, a parser bug) and 〜たがる
+  (showing signs, labelled desiderative too), which is about other people and belongs to its own point. Pilot 50/50.
+
+meaning: want to
+summary: To say what you want to do.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: たい, g: core }]
+    - attachesTo: Negative
+      form: [{ t: Verb (stem) }, { t: たくない, g: core }]
+    - attachesTo: Past
+      form: [{ t: Verb (stem) }, { t: たかった, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (stem) }, { t: たい, g: core }, { t: です, g: link }]
+    - attachesTo: Soft request
+      form: [{ t: Verb (stem) }, { t: たい, g: core }, { t: んですが, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {たい} turns a verb into a wish of the speaker: 食べる "eat" → 食べ{たい} "I want to eat". In a question
+        it asks the listener: 何が食べ{たい}? "what do you want to eat?".
+      - >-
+        It is for actions. To want a thing, Japanese uses ほしい: 水がほしい, "I want water".
+    examples: ["たい[!！?？]?$"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the stem (the form before ます) and add {たい}: 行きます → 行き{たい}, 見ます → 見{たい}, します →
+        し{たい}, 来ます → 来{たい}.
+      - >-
+        The result conjugates like an い-adjective: negative 行き{たくない}, past 行き{たかった}, past negative
+        行き{たくなかった}, て form 行き{たくて}.
+    examples: ["たくない", "たかった"]
+  - heading: The object
+    paragraphs:
+      - >-
+        The thing you want to do something to takes を, as with the plain verb: 映画を見{たい}. With a short
+        object you will also hear が: 水が飲み{たい}, with the same meaning and a little more weight on the
+        object.
+    examples: ["を[^をが]{1,6}たい"]
+  - heading: Politeness
+    paragraphs:
+      - >-
+        Add です to be polite: 行き{たい}です. Before asking for something, 〜{たい}んですが softens the request:
+        ちょっとお聞きし{たい}んですが, "I'd like to ask you something".
+      - >-
+        Do not ask a superior 〜たいですか?: asking someone's wishes directly sounds pushy. Offer instead:
+        〜ませんか?, 〜ましょうか?.
+    examples: ["たいん(です|だ)けど|たいの?ですが"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        {たい} is about the speaker (or the listener in a question). For a third person, Japanese reports it:
+        彼は行きたいと言っている, 行きたいそうだ, or uses 〜たがっている.
+      - >-
+        Because it is an adjective, the negative is 〜たくない, not 〜たいない.
+    examples: ["と思(う|っ)"]
+
+synonyms:
+  - slug: ga-hoshii
+    pattern: 〜がほしい
+    meaning: want (a thing)
+    level: N5
+    difference: "ほしい wants a noun (車がほしい); たい wants to do an action (車を買いたい)."
+related:
+  - slug: tsumori
+    pattern: 〜つもり
+    meaning: intend to
+    level: N5
+    difference: "つもり is a decision or plan; たい is only a wish."
+  - slug: te-hoshii
+    pattern: 〜てほしい
+    meaning: want someone to do
+    level: N4
+    difference: "たい is what I want to do; 〜てほしい is what I want someone else to do."
+  - slug: tagaru
+    pattern: 〜たがる
+    meaning: (someone) shows they want to
+    level: N4
+    difference: "The form for other people's wishes, seen from outside: 弟が行きたがっている."
+
+rule:
+  patterns:
+    - seq: [{ label: desiderative, not: { anyOf: [{ sRe: "[てで]ー+$" }, { label: showing signs }] } }]

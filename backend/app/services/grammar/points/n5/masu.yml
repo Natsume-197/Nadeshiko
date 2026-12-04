@@ -1,0 +1,94 @@
+slug: masu
+level: N5
+unit: 3
+order: 1
+pattern: 〜ます
+notes: >
+  One token: the parser joins the verb and ます (行きます, 勉強します, 待っています). Every ます form counts, including
+  ございます and set greetings (お願いします). Not ましょう (its own point), not ません / ました (their own points).
+  Excludes verbs whose dictionary form already ends in ます (冷ます, 澄ます) and the adverb ますます. Pilot: 50/50.
+
+meaning: polite present and future of verbs
+summary: The polite ending of a verb, for what someone does, does regularly or will do.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ます, g: core }]
+    - attachesTo: Question
+      form: [{ t: Verb (stem) }, { t: ます, g: core }, { t: か, g: link }]
+  formal:
+    - attachesTo: Ongoing action
+      form: [{ t: Verb (て) }, { t: い, g: link }, { t: ます, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ます} is the polite ending of a verb. It does not change the meaning of the verb, only the tone: 行く and
+        行きます both mean "go", but 行きます is what you say to a stranger, a customer, a teacher, or anyone you are
+        not close to.
+      - >-
+        It has no future tense of its own: 行きます is "I go" or "I will go", and context tells which. With a time
+        word it is clearly future (明日行きます, "I will go tomorrow"); with a frequency word it is a habit
+        (毎日行きます, "I go every day").
+    examples: ["と思います", "ますよ"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Take the verb's stem (the form before ます, also called the ます stem) and add {ます}. For る-verbs, drop る:
+        食べる → 食べ{ます}, 見る → 見{ます}. For う-verbs, change the last sound to the い row: 書く → 書き{ます},
+        話す → 話し{ます}, 待つ → 待ち{ます}, 読む → 読み{ます}, 帰る → 帰り{ます}.
+      - "The two irregular verbs: する → し{ます}, 来る → 来({き}){ます}. Every noun + する verb follows する: 勉強し{ます}."
+    examples: ["します$"]
+  - heading: In conversation
+    paragraphs:
+      - "Add か for a question: 行き{ます}か? \"Are you going?\". The answer repeats the verb: はい、行き{ます}."
+      - >-
+        ます also goes on the ている form, for what is going on now or a state: 待ってい{ます}, "I am waiting". In
+        quick speech the い drops: 待って{ます}.
+      - >-
+        Many everyday phrases are ます forms: お願いし{ます} ("please"), 失礼し{ます} ("excuse me"), いただき{ます}
+        (before eating), ありがとうござい{ます}.
+    examples: ["ますか[?？]", "て(い)?ます"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not add ます to the dictionary form: it is 食べます, not 食べるます."
+      - >-
+        Mixing levels inside one sentence sounds odd. If the sentence ends in ます, the end is what sets the tone;
+        verbs inside it (before から, けど, と思います) usually stay plain: 行くと思います.
+      - "い-adjectives do not take ます: 高いです, not 高います."
+
+related:
+  - slug: masen
+    pattern: 〜ません
+    meaning: polite negative
+    level: N5
+    difference: "The negative of ます: 行きません, \"I don't go\"."
+  - slug: mashita
+    pattern: 〜ました
+    meaning: polite past
+    level: N5
+    difference: "The past of ます: 行きました, \"I went\"."
+  - slug: mashou
+    pattern: 〜ましょう
+    meaning: let's
+    level: N5
+    difference: "Built on the same stem, but it invites or proposes: 行きましょう, \"let's go\"."
+  - slug: desu
+    pattern: です
+    meaning: polite copula
+    level: N5
+    difference: "The polite ending for nouns and adjectives. ます goes on verbs, です on everything else."
+
+rule:
+  patterns:
+    # 行きます / 勉強します / 待っています: one token, polite non-past
+    - seq:
+        - sRe: "ます[ーっッ]*$"
+          anyOf: [{ kind: [inflected, expression] }, { pt: aux }]
+          not: { anyOf: [{ sRe: "(冷|覚|醒|済|澄)ます$" }, { d: ますます }] }

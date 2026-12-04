@@ -1,0 +1,123 @@
+slug: te-and
+level: N5
+unit: 3
+order: 7
+pattern: 〜て
+notes: >
+  A verb's て form directly followed by the next verb (引いて座った, 帰って寝ろ, 落ち着いて聞いてください): the cases
+  the parser shows reliably as two linked actions. Leaves out て + helper verbs (ている, てしまう, てくる, てみる,
+  てもらう, てください…: their own points), てから (te-kara), て + も / は / いい, なくて, quotative って read as て
+  (行くって), and fixed て words (について, によって, 初めて, 決して, 違って, 向かって…). Sequence, manner and cause all
+  count (the lesson covers the three). A て form followed by another て form is left out: it is often a repeated
+  request (入って 入って). Pilot: 47/50 and 49/50 on later fresh samples (seed 59, 61) after adding guards.
+
+meaning: and, and then
+summary: To join actions, usually in the order they happen.
+details:
+  category: Verb ending
+  attachesTo: Verbs (て form)
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Two actions
+      form: [{ t: Verb (て), g: core }, { t: Verb }]
+    - attachesTo: Three or more
+      form: [{ t: Verb (て), g: core }, { t: Verb (て), g: core }, { t: Verb }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (て), g: core }, { t: Verb (stem) }, { t: ます, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        The {て} form joins one action to the next: 起き{て}、顔を洗う, "I get up and wash my face". The actions
+        happen in the order they are said, so it often means "and then".
+      - >-
+        Only the last verb carries tense and politeness. The て forms before it take them from the end:
+        帰っ{て}寝た, "I went home and slept"; 帰っ{て}寝ます, "I'll go home and sleep".
+    examples: ["[^っ]て(座|立|振り|俯|歩|帰|言|呟)", "帰って"]
+  - heading: How to make the て form
+    paragraphs:
+      - "る-verbs: drop る and add {て}. 食べる → 食べ{て}, 見る → 見{て}."
+      - >-
+        う-verbs change by their last sound: う・つ・る → っ{て} (買って, 待って, 帰って); む・ぶ・ぬ → ん{で}
+        (読んで, 遊んで, 死んで); く → い{て} (書いて); ぐ → い{で} (泳いで); す → し{て} (話して).
+      - "Irregular: 行く → 行っ{て}, する → し{て}, 来る → 来({き}){て}."
+    examples: ["んで"]
+  - heading: Three ways of linking
+    paragraphs:
+      - "Sequence, the core use: ご飯を食べ{て}、出かけた, \"I ate and went out\"."
+      - >-
+        Manner, how the next action is done: 歩い{て}行く "go on foot", 笑っ{て}答える "answer with a smile",
+        急い{で}帰る "hurry home".
+      - >-
+        Cause, when the first part explains the second: 遅れ{て}すみません, "sorry for being late"; 疲れ{て}寝た,
+        "I was tired and fell asleep".
+    examples: ["笑って", "思って"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Do not put the tense on every verb: 起きて、食べて、出かけた, not 起きた、食べた、出かけた (that is a
+        list of separate sentences).
+      - "行く is irregular: 行って, not 行いて."
+      - >-
+        A て form at the end of a sentence is usually a casual request, not "and": 見て! "Look!". That use belongs
+        with てください.
+
+related:
+  - slug: te-kara
+    pattern: 〜てから
+    meaning: after doing
+    level: N5
+    difference: "Stresses that the first action is finished before the second starts. Plain て just links them."
+  - slug: ta-past
+    pattern: 〜た
+    meaning: plain past
+    level: N5
+    difference: "Built from the て form by changing て to た."
+  - slug: te-kudasai
+    pattern: 〜てください
+    meaning: please do
+    level: N5
+    difference: "The て form plus ください makes a request."
+  - slug: adj-te
+    pattern: 〜くて・〜で
+    meaning: and (adjectives)
+    level: N5
+    difference: "The て form of adjectives and nouns, to join descriptions: 安くておいしい."
+
+rule:
+  patterns:
+    # 引いて 座った / 帰って 寝ろ: a verb's て form right before the next verb
+    - seq:
+        - outer: te-form
+          pt: [verb, noun, exp]
+          not:
+            anyOf:
+              - { sRe: "([うくすつぬむるぐぶ]|ない|た)って$" }
+              - { sRe: "(なくて|向かって|代わって|誤って|間違って|渡って|わたって|際して|めがけて|目掛けて|てって)$" }
+              - { label: [desiderative, negative] }
+              - { sRe: "^(いただ|頂い|くれ|呉れ|もらっ|貰っ|下さっ|くださっ)" }
+              - s: [して, ようにして, はじめまして, 初めまして, 初めて, 決して, 改めて, 待って, 黙って, 限って, 違って,
+                    対して, 比べて, 合わせて, ついて, よって, とって, 従って, したがって, 加えて, 除いて, 通して, 関して,
+                    際して, おいて, 至って, 揃って, 敢えて, あえて, 強いて, 生まれて, 入れて, 頼んで, 寄って, 揃えて,
+                    重ねて, 続けて, 続いて, 慌てて, 急いで]
+      after: &next
+        anyOf:
+          - { pt: verb }
+          - { pt: [noun, exp], kind: [inflected, expression], label: "" }
+        not:
+          anyOf:
+            - { outer: te-form }
+            - { sRe: "^(く|ちゃ|じゃ|る|た|ん|なんて|なんか|いただ|頂|くだ|下さ)" }
+            - lemma: [いる, ある, おく, しまう, くる, 来る, いく, 行く, みる, 見る, もらう, くれる, あげる, やる, いただく,
+                      くださる, ください, 下さい, おる, やがる, みせる, 見せる, 構う, たまる, すむ, 済む, 見える, もらえる,
+                      言う, いう, 頂く, 差し上げる, 参る, 行ける, いける, なる, 欲しい, ほしい, 置く, 貰う, 呉れる, 遣る,
+                      始める, 出す, 下さる, 御座る, ゆく, 逝く, まいる, ござる]
+    # して: not どう して / と して / に して
+    - seq:
+        - { outer: te-form, s: して }
+      notBefore: { s: [と, に, どう, こう, そう, ああ, として, にして] }
+      after: *next

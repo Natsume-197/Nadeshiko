@@ -1,0 +1,69 @@
+slug: e-direction
+level: N5
+unit: 2
+order: 4
+pattern: へ
+notes: >
+  へ tagged as a particle after a noun or pronoun. Includes へと and への (the direction before a noun). A へ
+  with no word before it is a stammer (へ、変な…) and is left out.
+
+meaning: toward, to
+summary: To mark the direction someone or something moves in.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Direction
+      form: [{ t: Place }, { t: へ, g: core }, { t: 行く / 来る / 向かう }]
+    - attachesTo: Before a noun
+      form: [{ t: Noun }, { t: へ, g: core }, { t: の, g: link }, { t: Noun }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {へ} marks the direction of a movement: where someone is heading. 日本{へ}行く, "go to Japan"; 北{へ}向かう,
+        "head north". As a particle it is written へ and said え.
+    examples: ["へ(行|来|帰|向か|戻)"]
+  - heading: へ and に
+    paragraphs:
+      - >-
+        With verbs of going and coming, {へ} and に both work: 学校{へ}行く, 学校に行く. {へ} keeps the eye on the
+        direction and the way there; に on the point of arrival. In speech, に is more common.
+      - "Only に works for a place of existence or a target that is not a direction: 部屋にいる, not 部屋へいる."
+  - heading: へと and への
+    paragraphs:
+      - >-
+        {へと} stresses the movement, often in writing: 部屋{へと}向かった. Before a noun, {へ} takes の:
+        友達{への}手紙, "a letter to a friend", where に cannot be used.
+  - heading: Nuances
+    paragraphs:
+      - "Greetings and signs use it on its own: ようこそ日本{へ}, \"welcome to Japan\"."
+      - "A sentence can end on {へ} with the verb left out: さあ、部屋{へ}, \"now, to your room\"."
+
+synonyms:
+  - slug: ni-target
+    pattern: に
+    meaning: at, to
+    level: N5
+    difference: "Also marks a destination, with the focus on arriving. に has many other uses へ does not."
+related:
+  - slug: made
+    pattern: まで
+    meaning: until, as far as
+    level: N5
+    difference: "Marks the end point of a movement or a period: 駅まで歩く, \"walk as far as the station\"."
+  - slug: kara-from
+    pattern: から
+    meaning: from
+    level: N5
+    difference: "The starting point; へ is the direction you go in."
+
+rule:
+  patterns:
+    - seq: [{ s: へ, pt: prt }]
+      before: { pt: [noun, pron, suf], not: { kind: inflected } }

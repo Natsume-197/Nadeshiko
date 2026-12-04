@@ -1,0 +1,96 @@
+slug: ga-suki
+level: N5
+unit: 6
+order: 7
+pattern: 〜が好き・〜が嫌い
+notes: >
+  が / は / も, at most one word, then 好き, 大好き, 嫌い or 大嫌い. Not 好きに ("as one likes"), except 好きになる.
+  Final sample 50/50.
+
+meaning: like, dislike
+summary: To say what you like or dislike.
+details:
+  category: Expression
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Like
+      form: [{ t: Noun }, { t: が, g: link }, { t: 好き, g: core }]
+    - attachesTo: Dislike
+      form: [{ t: Noun }, { t: が, g: link }, { t: 嫌い, g: core }]
+    - attachesTo: Verb
+      form: [{ t: Verb (plain) }, { t: の, g: link }, { t: が, g: link }, { t: 好き, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun }, { t: が, g: link }, { t: 好きです, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {好き} and {嫌い} are な-adjectives, not verbs. 猫{が好き}だ is literally "cats are pleasing (to me)", which
+        is how Japanese says "I like cats". The thing liked takes {が}, not を.
+      - "The person who likes is the topic, with は: 私は猫が好きです, \"I like cats\"."
+    examples: ["が好きだ", "が(大)?好き(です|だよ|だ|じゃ)?[。！!]?$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Noun + {が好き} / {が嫌い}: 音楽が好き, 雨が嫌い. Add だ or です at the end: 好きです, 嫌いだ."
+      - >-
+        For activities, turn the verb into a noun with の: 歌うの{が好き}, "I like singing"; 走るの{が嫌い}, "I
+        hate running".
+      - "Before a noun it takes な: 好きな食べ物, \"favourite food\"; 嫌いな人, \"someone I dislike\"."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        {大好き} and {大嫌い} are the strong forms: "love" and "hate". 好き alone, said to a person, is a
+        confession of love: 君が好きだ.
+      - >-
+        In contrasts and negatives, が often becomes は: 肉は好きだけど魚は嫌い; 野菜は好きじゃない. も adds:
+        犬も好き.
+      - "嫌い is strong. To be gentle, Japanese speakers often say あまり好きじゃない, \"I don't really like it\"."
+    examples: ["は好き"]
+  - heading: Nuances
+    paragraphs:
+      - "好きになる means \"come to like\" or \"fall for\": 彼を好きになった."
+      - "好きにして (\"do as you like\") uses 好き in another sense, \"one's own way\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use を: 猫が好き, not 猫を好き (heard sometimes, but が is the standard)."
+      - "Do not treat 好き as a verb: 好きです, not 好きます; 好きじゃない, not 好きない."
+      - "嫌い ends in い but is a な-adjective: 嫌いじゃない, not 嫌くない."
+
+synonyms: []
+related:
+  - slug: ga-hoshii
+    pattern: 〜がほしい
+    meaning: want (a thing)
+    level: N5
+    difference: Also marks its object with が, but expresses wanting rather than liking.
+  - slug: na-adjective
+    pattern: 〜な
+    meaning: な-adjective before a noun
+    level: N5
+    difference: 好き and 嫌い are な-adjectives and follow its rules (好きな人).
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: The same particle. With 好き it marks what is liked.
+
+rule:
+  patterns:
+    # 猫が好き / 犬は嫌い / 歌が大好きな人. Not 好きに "as one likes" (好きにしろ).
+    - seq:
+        - { s: [が, は, も], pt: prt }
+        - { gap: 1 }
+        - { d: [好き, 大好き, 嫌い, 大嫌い, すき, きらい] }
+      notAfter: { s: に }
+    # 〜が好きになる
+    - seq:
+        - { s: [が, は, も], pt: prt }
+        - { gap: 1 }
+        - { d: [好き, 大好き, 嫌い, 大嫌い, すき, きらい] }
+        - { s: に }
+        - { lemma: なる }

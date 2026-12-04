@@ -1,0 +1,66 @@
+slug: yo
+level: N5
+unit: 2
+order: 12
+pattern: よ
+notes: >
+  よ / よー / よっ tagged as a particle after a word, not after an interjection. After a bare noun only at the end
+  of a sentence (嘘よ), since noun + よ followed by more is the vocative (マオよ、…).
+
+meaning: I tell you, you know
+summary: To give the listener information or press a point.
+details:
+  category: Particle
+  attachesTo: End of a sentence
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Plain sentence
+      form: [{ t: Sentence (plain) }, { t: よ, g: core }]
+    - attachesTo: Noun / な-adj
+      form: [{ t: Noun / な-adj }, { t: だ, g: link }, { t: よ, g: core }]
+    - attachesTo: Command, invitation
+      form: [{ t: Command / Verb (よう) }, { t: よ, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Sentence (です / ます) }, { t: よ, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {よ} at the end of a sentence tells the listener something the speaker thinks they do not know, or should
+        take note of. 電車が来た{よ}, "the train's here"; これ、美味しい{よ}, "this is good, you know".
+    examples: ["(だ|です)よ$", "(いい|る|た)よ$"]
+  - heading: Uses in conversation
+    paragraphs:
+      - "Informing: 財布、落ちた{よ}, \"you dropped your wallet\"."
+      - "Pushing a request or a command: 早くして{よ}, \"come on, hurry\"; 行こう{よ}, \"let's go\"."
+      - "Answering firmly: 違う{よ}, \"no, that's wrong\"; いいです{よ}, \"sure, go ahead\"."
+  - heading: Nuances
+    paragraphs:
+      - "{よね} adds a check: \"…, right?\". That one asks for agreement as well."
+      - "With a falling tone and a question word it sounds annoyed: 何だ{よ}, \"what is it?\"."
+      - "In feminine speech it can follow a noun directly: 本当{よ}, \"it's true\"; with わ: 行くわ{よ}."
+  - heading: Common mistakes
+    paragraphs:
+      - "Too much {よ} toward a superior sounds pushy, as if correcting them. In polite talk it is used sparingly."
+      - "Do not use it for things the listener already knows and you want them to confirm: that is ね."
+
+synonyms: []
+related:
+  - slug: ne
+    pattern: ね
+    meaning: right?, isn't it
+    level: N5
+    difference: "Seeks agreement on something shared; よ brings something new."
+
+rule:
+  patterns:
+    - seq: [{ sRe: "^よ[おぉーっ〜]*$", pt: prt }]
+      before: { not: { anyOf: [{ pt: [intj, noun, pron, suf] }, { sRe: "^[。．！？!?]+$" }] } }
+    # Noun + よ only at the end of a sentence (嘘よ, パンクロックよ): mid-sentence it is the vocative (マオよ、…)
+    - seq: [{ sRe: "^よ[おぉーっ〜]*$", pt: prt }]
+      before: { pt: [noun, pron, suf] }
+      notAfter: { not: { sRe: "^[。．！？!?]+$" } }

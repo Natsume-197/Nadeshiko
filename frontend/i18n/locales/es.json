@@ -47,15 +47,20 @@
       "lightMode": "Modo claro",
       "darkMode": "Modo oscuro",
       "kanji": "Kanji",
-      "polls": "Encuestas"
+      "learn": "JLPT",
+      "grammar": "Gramática",
+      "polls": "Encuestas",
+      "vocabulary": "Vocabulario"
     },
     "menu": {
       "explore": "Explorar",
+      "learn": "Aprender",
       "community": "Comunidad"
     },
     "descriptions": {
       "media": "Anime, dramas, películas y YouTube",
       "kanji": "Kanji jōyō con frases de ejemplo",
+      "learn": "Gramática, vocabulario y kanji del N5 al N1",
       "stats": "El corpus en cifras",
       "requests": "Pide títulos y vota los de otros",
       "polls": "Ayuda a decidir qué viene después"
@@ -1261,14 +1266,43 @@
       }
     }
   },
+  "grammar": {
+    "title": "Gramática",
+    "unit": "Unidad {number}",
+    "lessons": "{count} lecciones",
+    "sentences": "{count} frases",
+    "share": "Compartir",
+    "copied": "Enlace copiado",
+    "previous": "Anterior",
+    "next": "Siguiente",
+    "adjacent": "Puntos de gramática cercanos",
+    "episode": "ep.",
+    "play": "Escuchar",
+    "nearby": "Puntos cercanos",
+    "synonyms": "Sinónimos",
+    "related": "Relacionados",
+    "openLesson": "Abrir {pattern}",
+    "inScenes": "En escena",
+    "structure": "Estructura",
+    "standard": "Estándar",
+    "formal": "Formal",
+    "details": "Detalles",
+    "category": "Categoría",
+    "attachesTo": "Se une a",
+    "register": "Registro",
+    "levels": "Niveles JLPT"
+  },
   "kanjiIndex": {
     "title": "Kanji",
-    "intro": "Todos los kanji jōyō y del JLPT, por nivel. Abre uno para ver cómo se lee, cómo se escribe y frases reales que lo usan de anime, dramas, audiolibros y YouTube.",
     "groupBy": "Agrupar kanji por",
     "byGrade": "Curso escolar",
+    "byKanken": "Kanken",
+    "byStrokes": "Trazos",
     "groups": "Grupos de kanji",
     "secondary": "Secundaria",
-    "noJlpt": "Sin nivel JLPT"
+    "noJlpt": "Sin nivel JLPT",
+    "noKanken": "Sin nivel Kanken",
+    "strokeGroup": "{count} trazos"
   },
   "tokenTooltip": {
     "lookupIn": "Buscar en",
@@ -1598,6 +1632,14 @@
     },
     "collection": {
       "description": "Explora la colección «{name}» en Nadeshiko"
+    },
+    "learn": {
+      "title": "Aprende japonés por nivel JLPT",
+      "description": "Lecciones de gramática, vocabulario y kanji del JLPT N5 al N1, cada uno con frases reales de anime, dramas, audiolibros y YouTube."
+    },
+    "vocabulary": {
+      "title": "Vocabulario del JLPT {level} con frases reales de ejemplo",
+      "description": "Las {count} palabras del JLPT {level}, primero las que más se usan en anime y dramas, cada una con frases reales de anime, dramas, audiolibros y YouTube."
     }
   },
   "statsPage": {
@@ -2836,6 +2878,11 @@
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
     "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar."
   },
+  "vocabularyList": {
+    "title": "Vocabulario",
+    "levels": "Niveles JLPT",
+    "pages": "Páginas"
+  },
   "comprehensionFilter": {
     "title": "Frases a tu nivel",
     "manage": "Gestionar vocabulario",
@@ -2890,5 +2937,10 @@
       "deleteConfirm": "¿Borrar esta encuesta y sus votos?",
       "empty": "Todavía no hay encuestas"
     }
+  },
+  "learn": {
+    "kanjiCount": "{count} kanji",
+    "wordCount": "{count} palabras",
+    "noResults": "Sin resultados"
   }
 }

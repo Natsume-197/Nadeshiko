@@ -1,0 +1,101 @@
+slug: desu
+level: N5
+unit: 1
+order: 1
+pattern: です
+notes: >
+  The polite copula as its own token (です, でーす) and the joined ですか. Not でした (deshita-datta), でしょう
+  (deshou) or the joined んです / なんです (n-desu). Also catches です after an い-adjective (楽しいです), which the
+  lesson covers. Converted from the pilot rule (50/50); final sample 50/50.
+
+meaning: to be (polite)
+summary: The polite way to say that something is something.
+details:
+  category: Copula
+  attachesTo: Nouns, adjectives
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: です, g: core }]
+    - attachesTo: な-adjective
+      form: [{ t: な-adj }, { t: です, g: core }]
+    - attachesTo: い-adjective
+      form: [{ t: い-adj }, { t: です, g: core }]
+    - attachesTo: Question
+      form: [{ t: Noun / な-adj }, { t: です, g: core }, { t: か, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {です} joins a subject to what it is: 私は学生{です}, "I am a student". It does the work of "is", "am" and
+        "are" in English, but it comes at the end of the sentence.
+      - >-
+        It is the polite form of {だ}. You use it with people you do not know well, at work, with customers and
+        with anyone older or higher than you. Among close friends it usually sounds stiff.
+    examples: ["^[^ ]{2,10}です[。！!]?$", "^はい[、 ].+です$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Nouns and な-adjectives take {です} directly: 先生{です}, 学生{です}, 静か{です}, 大丈夫{です}."
+      - >-
+        い-adjectives keep their い and add {です}: 高い{です}, 楽しい{です}. Here です does no grammatical work; it
+        only makes the adjective polite.
+      - "The subject is often left out when it is clear: 学生です alone answers \"what do you do?\"."
+  - heading: Questions and answers
+    paragraphs:
+      - >-
+        Add {か} to ask: 学生{ですか}, "are you a student?". A question mark is optional in writing; the か already
+        makes it a question.
+      - >-
+        Answers repeat です: はい、学生です. ね after it asks for agreement (いい天気ですね, "nice weather, isn't
+        it?") and よ adds information the listener may not have (高いですよ, "it's expensive, you know").
+    examples: ["ですか[?？]?$", "ですね"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        です cannot link to a following noun: a noun is described with な or の. 静かな部屋, never 静かです部屋.
+      - >-
+        Past and negative have their own forms: でした ("was") and じゃありません / じゃないです ("is not").
+      - >-
+        In speech, です is sometimes stretched (でーす) to sound cheerful, as in a greeting or a shop.
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not put です after a plain verb to make it polite: 行きます, not 行くです."
+      - "Do not stack だ and です. It is either 学生だ (plain) or 学生です (polite), never both."
+
+synonyms:
+  - slug: da
+    pattern: だ
+    meaning: to be (plain)
+    level: N5
+    difference: The same copula in plain speech, for friends and family. です is the polite form.
+related:
+  - slug: deshita-datta
+    pattern: でした・だった
+    meaning: was
+    level: N5
+    difference: The past of the copula. でした is the polite past of です.
+  - slug: ja-nai
+    pattern: じゃない・ではありません
+    meaning: is not
+    level: N5
+    difference: The negative of the copula. Its polite forms are じゃありません and じゃないです.
+  - slug: n-desu
+    pattern: 〜んです
+    meaning: explanation, it's that
+    level: N5
+    difference: >-
+      の or ん before です turns a statement into an explanation: 行くんです, "(the thing is) I'm going".
+  - slug: masu
+    pattern: 〜ます
+    meaning: polite verb ending
+    level: N5
+    difference: The polite ending for verbs. です makes nouns and adjectives polite; ます does the same for verbs.
+
+rule:
+  patterns:
+    - seq: [{ s: [です, でーす, ですー], pt: aux }]
+    - seq: [{ s: ですか, pt: exp }]

@@ -1,0 +1,110 @@
+slug: kara-because
+level: N5
+unit: 7
+order: 1
+pattern: 〜から (reason)
+notes: >
+  から after a predicate (verb, adjective, だ / です, past or negative), plus the joined だから / ですから / んだから
+  after a word. After a noun or pronoun alone it is "from" (kara-from); after a て form it is 〜てから (te-kara);
+  sentence-initial だから (no predicate before it) is the conjunction "so", left out. Pilot 48/50 on staging, 49/50
+  locally.
+
+meaning: because, so
+summary: To give the reason for what you say or do.
+details:
+  category: Conjunction
+  attachesTo: Verbs, adjectives, nouns + だ
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adjective
+      form: [{ t: Verb / い-adj }, { t: から, g: core }]
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: だ, g: link }, { t: から, g: core }]
+    - attachesTo: Explaining
+      form: [{ t: Sentence }, { t: んだ, g: link }, { t: から, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ます) / Noun + です }, { t: から, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {から} after a clause makes it the reason for what follows: 用事ある{から}帰るわ, "I've got things to do,
+        so I'm going home". The reason comes first, the result second, the reverse of English "because".
+    examples: ["ある(から|んだから) ?[^ 　。]", "(い|た)から ?[^ 　。だで]"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Verbs and い-adjectives take {から} directly, in any form: 行く{から}, 行かない{から}, 行った{から},
+        寒い{から}.
+      - >-
+        Nouns and な-adjectives need だ (or です): 学生だ{から}, 静かだ{から}. Without だ, 学生から means
+        "from the student".
+    examples: ["[一-龯ァ-ヶ](だから|ですから)"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Very often the result is left unsaid and {から} ends the sentence: もう遅い{から}, "it's late (so let's
+        stop)". With ね or よ it reassures or warns: すぐ戻る{から}ね.
+      - >-
+        As an answer to なぜ or どうして, the reason ends in {からだ} or {からです}: 恥ずかしい{から}だ.
+    examples: ["から[ねなよ]?$", "からだ|からです"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {んだから} presses a reason the listener should already accept: 子供じゃないんだ{から}, "I'm not a child,
+        you know".
+      - >-
+        Compared with ので, {から} is more personal and direct. It is fine for your own reasons, requests and
+        orders, but in a formal apology ので sounds softer.
+    examples: ["んだから"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not drop だ after a noun: 雨だから, not 雨から (that is \"from the rain\")."
+      - >-
+        Do not confuse it with 〜てから, "after doing": 食べてから行く is "go after eating", not "go because you
+        ate".
+
+synonyms:
+  - slug: node
+    pattern: 〜ので
+    meaning: because, since
+    level: N5
+    difference: >-
+      Same meaning, softer and more objective: the reason sounds like a plain fact. Preferred in polite
+      explanations and apologies; a noun needs な (雨なので).
+related:
+  - slug: kara-from
+    pattern: から
+    meaning: from
+    level: N5
+    difference: "After a noun alone, から marks a starting point: 東京から, 九時から."
+  - slug: te-kara
+    pattern: 〜てから
+    meaning: after doing
+    level: N5
+    difference: "After a て form, から is about order in time, not reason."
+  - slug: n-desu
+    pattern: 〜んです
+    meaning: explanation
+    level: N5
+    difference: "Gives a reason as an explanation on its own; combined with から it becomes んだから / んですから."
+
+rule:
+  patterns:
+    - seq: [{ s: から, pt: prt }]
+      before:
+        anyOf:
+          - { pt: [verb, adj, aux] }
+          - { kind: inflected, not: { outer: te-form } }
+          - { pt: exp, sRe: "([うくすつぬぶむぐるいだた]|です|ます|ません)$" }
+      notBefore: { outer: te-form }
+    # シャワー派だから / 優しそうな人ですから / 忘れただけだから: the parser joins だ/です + から
+    - seq: [{ s: [だから, ですから, なんだから, なんですから, んだから, んですから, のだから, のですから] }]
+      before:
+        anyOf:
+          - { pt: [noun, pron, suf, adj, verb] }
+          - { s: [だけ, ばかり, まで, ほど, くらい, ぐらい, の] }

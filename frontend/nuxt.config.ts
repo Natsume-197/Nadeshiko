@@ -79,6 +79,12 @@ const SITEMAP_STATIC_PATHS = [
   '/kanji',
   ...['n4', 'n3', 'n2', 'n1', 'none'].map((level) => `/kanji?by=jlpt&level=${level}`),
   ...['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'secondary'].map((level) => `/kanji?by=grade&level=${level}`),
+  ...['k10', 'k9', 'k8', 'k7', 'k6', 'k5', 'k4', 'k3', 'kp2', 'k2', 'kp1', 'k1'].map(
+    (level) => `/kanji?by=kanken&level=${level}`,
+  ),
+  // The JLPT vocabulary lists, the first page of each level (task 57); canonical.ts allowlists `level` and `page`.
+  '/vocabulary',
+  ...['n4', 'n3', 'n2', 'n1'].map((level) => `/vocabulary?level=${level}`),
 ];
 const sitemapStaticUrls = (locale: string) => [
   `/${locale}`,

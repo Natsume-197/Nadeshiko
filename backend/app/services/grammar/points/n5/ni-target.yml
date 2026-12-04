@@ -1,0 +1,99 @@
+slug: ni-target
+level: N5
+unit: 2
+order: 3
+pattern: に
+notes: >
+  に after a noun or pronoun. Left out: に before なる / する (ni-naru, ni-suru), に before a passive verb (the
+  agent, "by"), 〜に決まってる, the verb stem + に of purpose (ni-iku), and nouns that make adverbs with に (本当に,
+  一緒に, 特に, 最初に, それに "besides"). The lesson counts as correct the point a change ends at (味に変わる) and
+  rates (一日に二回), and the purpose noun of 買い物に行く.
+
+meaning: at, to, in (time, destination, target)
+summary: To mark the point something happens at, goes to, or is aimed at.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Time
+      form: [{ t: Time }, { t: に, g: core }, { t: Verb }]
+    - attachesTo: Destination
+      form: [{ t: Place }, { t: に, g: core }, { t: 行く / 来る / 帰る }]
+    - attachesTo: Person, target
+      form: [{ t: Person / thing }, { t: に, g: core }, { t: あげる / 言う / 会う }]
+    - attachesTo: Place of existence
+      form: [{ t: Place }, { t: に, g: core }, { t: いる / ある }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {に} marks a point the action is fixed to: a point in time, a place you arrive at, a person you give or
+        speak to, or the place where something is. In each use it answers "at what point?".
+      - "学校{に}行く, \"go to school\"; 友達{に}言う, \"tell a friend\"; 部屋{に}いる, \"be in the room\"."
+    examples: ["(家|学校|ここ)に(い|あ|来|行)", "に(会|渡|言)"]
+  - heading: The four common uses
+    paragraphs:
+      - "Time: a clock time, a day or a date. 七時{に}起きる, \"get up at seven\"; 日曜日{に}会おう, \"let's meet on Sunday\"."
+      - "Destination: where you go, come or put something. 東京{に}行く; 箱{に}入れる, \"put it in the box\"."
+      - "Target: the person who receives or is spoken to. 妹{に}本をあげる, \"give my sister a book\"; 先生{に}聞く, \"ask the teacher\"."
+      - "Existence: where something is, with いる and ある. 机の上{に}本がある, \"there is a book on the desk\"."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Words like 今日, 明日, 毎日, 今 take no {に}: 明日行く, not 明日に行く. Clock times, dates and days of the
+        week take it.
+      - >-
+        {に} also marks where a change ends (水が氷{に}変わる, "water turns into ice"), a rate (一日{に}三回,
+        "three times a day"), and, after an activity, the purpose of going: 買い物{に}行く, "go shopping".
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        The place where an action happens takes で, not {に}: 図書館で勉強する. {に} is for where something is or
+        where it goes: 図書館{に}いる, 図書館{に}行く.
+      - "会う takes {に}: 友達{に}会う. Using を here is a common slip."
+
+synonyms:
+  - slug: e-direction
+    pattern: へ
+    meaning: toward
+    level: N5
+    difference: "Also marks where you go, but stresses the direction rather than the arrival. 東京に行く and 東京へ行く are both fine."
+related:
+  - slug: de-place
+    pattern: で
+    meaning: at, in (place of action)
+    level: N5
+    difference: "Marks the place where an action happens; に marks where something exists or arrives."
+  - slug: ni-naru
+    pattern: 〜になる
+    meaning: to become
+    level: N5
+    difference: "に plus なる: the result of a change. It has its own lesson."
+  - slug: ni-iku
+    pattern: 〜に行く
+    meaning: go to do
+    level: N5
+    difference: "A verb stem plus に gives the purpose of going: 食べに行く, \"go to eat\"."
+
+rule:
+  patterns:
+    - seq: [{ s: に, pt: prt }]
+      before:
+        anyOf:
+          - pt: [noun, pron, suf]
+            not:
+              anyOf:
+                - { kind: inflected }
+                - { sRe: "^ほん[っとう]" }
+                - d: [誠, まま, 儘, なり, 単刀直入, 直接, 正直, 丁寧, 大切, 大事, 自由, 真剣, 真面目, 正式, 個人的, ため, 為, よう, 様, 一緒, 本当, ホント, ほんと, マジ, 特, 別, 実, 実際, 共, 既, 更, 遂, 互い, お互い, 他, ほか, 代わり, 代り, かわり, 確か, 正確, 的, 主, 逆, 次, 最後, 最初, 先, 共々, 一気, 同時, 久しぶり, ついで, ちなみ, とおり, 通り, それ, 意外, 普通, 絶対, 本気, 適当, 簡単, 素直, 無理, 一斉, 一度, 一緒, 全体, 必死, 結果, 順番, 早め, 早, 自然, 勝手, 確実, 完全, 十分, 充分]
+          - { s: [まで, だけ], pt: prt }
+      notAfter:
+        anyOf:
+          - lemma: [なる, 成る, する, 為る, 決まる]
+          - d: [なる, 成る, なれる, 成れる, する, 為る, 決まる]
+          - label: [passive, "potential / passive"]

@@ -1,0 +1,87 @@
+slug: adj-te
+level: N5
+unit: 6
+order: 4
+pattern: 〜くて・〜で
+notes: >
+  い-adjective て form (〜くて) and な-adjective + で. Not 〜くても (te-mo), not ないで / なくて from ない, not で
+  followed by ない (でない, a negative), not adverbial で (マジで, ガチで, 直で), not 〜でいる. Nouns + で are left out:
+  the tokens cannot tell 学生で ("a student and") from で as a place or means. Final sample 50/50.
+
+meaning: and (adjectives), so
+summary: To link an adjective to what follows, either listing qualities or giving a reason.
+details:
+  category: Adjective ending
+  attachesTo: い-adjectives, な-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: くて, g: core }, { t: … }]
+    - attachesTo: いい
+      form: [{ t: よ }, { t: くて, g: core }, { t: … }]
+    - attachesTo: な-adjective
+      form: [{ t: な-adj }, { t: で, g: core }, { t: … }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        The て form of an adjective joins it to what comes next. With another adjective it means "and": 安{くて}
+        おいしい, "cheap and tasty"; 静か{で}きれい, "quiet and pretty".
+      - >-
+        Followed by a result, it gives the reason: 忙し{くて}行けない, "I'm busy, so I can't go"; 怖{くて}眠れな
+        かった, "it was so scary I couldn't sleep".
+    examples: ["(くて|[^ ]で) ?[^ ]{1,6}(い|な)[^ ]{0,4}$", "怖くて"]
+  - heading: How it attaches
+    paragraphs:
+      - "い-adjectives: drop い, add {くて}. 高い → 高{くて}, 優しい → 優し{くて}. いい becomes {よくて}."
+      - "な-adjectives: add {で}. 静か → 静か{で}, 真面目 → 真面目{で}, 好き → 好き{で}."
+      - "The tense and politeness of the whole sentence come from the last word: 安くておいしかったです."
+  - heading: Listing and reasons
+    paragraphs:
+      - >-
+        When listing, the qualities should point the same way (both good or both bad). For a contrast, use けど
+        or が: 安いけどまずい, "cheap but bad".
+      - >-
+        As a reason, it often describes a feeling or a state that causes something you cannot help: うれし{くて}
+        泣いた, "I was so happy I cried". It is not used for a reason behind a request or a decision; use から
+        there.
+    examples: ["うれしくて|嬉しくて"]
+  - heading: Nuances
+    paragraphs:
+      - "A sentence can end on くて, leaving the result unsaid: ちょっと忙しくて…, \"I've been a bit busy, so…\"."
+      - "〜くてもいい and 〜くても are a separate build: ても, \"even if\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not join い-adjectives with と: 安くておいしい, not 安いとおいしい."
+      - "Do not use くて with な-adjectives: 静かで, not 静かくて."
+
+synonyms: []
+related:
+  - slug: te-and
+    pattern: 〜て
+    meaning: and, and then
+    level: N5
+    difference: The て form of verbs. くて and で are the same link for adjectives.
+  - slug: kara-because
+    pattern: 〜から
+    meaning: because
+    level: N5
+    difference: States a reason openly, and can come before a request or a decision. くて cannot.
+  - slug: na-adjective
+    pattern: 〜な
+    meaning: な-adjective before a noun
+    level: N5
+    difference: The form of a な-adjective before a noun. で is its form before another phrase.
+
+rule:
+  patterns:
+    - seq: [{ pt: adj, outer: te-form, sRe: "くて$", not: { d: [ない, 無い] } }]
+      notAfter: { anyOf: [{ s: も }, { sRe: "^[0-9０-９一二三四五六七八九十百千万]" }] }
+    - seq:
+        - { pt: adj, not: { anyOf: [{ d: [みたい, よう, みてえ, そう, マジ, まじ, ガチ, 直, じか, スロー, 素, 生] }, { label: "" }, { d: [そんなこんな] }] } }
+        - { s: で, d: だ, pt: aux }
+      notAfter: { anyOf: [{ s: [も, は, いる, いた, いて, い] }, { sRe: "^(ない|なく|なかっ|ねえ|ねぇ|ありません|ございま)" }] }

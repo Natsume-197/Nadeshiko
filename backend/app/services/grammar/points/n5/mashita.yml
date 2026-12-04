@@ -1,0 +1,88 @@
+slug: mashita
+level: N5
+unit: 3
+order: 3
+pattern: 〜ました
+notes: >
+  One token (行きました, 分かりました, 待っていました), set phrases included (ありがとうございました, お待たせしました).
+  Excludes 澄ました (a verb ending in ます, not ました). Pilot: 50/50.
+
+meaning: polite past of verbs
+summary: The polite way to say that something happened or someone did something.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ました, g: core }]
+    - attachesTo: Question
+      form: [{ t: Verb (stem) }, { t: ました, g: core }, { t: か, g: link }]
+  formal:
+    - attachesTo: Was doing
+      form: [{ t: Verb (て) }, { t: い, g: link }, { t: ました, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ました} is the past of {ます}: 行きます "I go", 行き{ました} "I went". It reports what happened, politely.
+      - >-
+        It also marks that something has just come about: 分かり{ました} "understood", "got it"; 来{ました}
+        "here it comes", "it's here". English often uses "have" here: 終わり{ました}, "it has finished".
+    examples: ["分かりました", "来ました"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Same stem as ます, then {ました}: 食べる → 食べ{ました}, 書く → 書き{ました}, 話す → 話し{ました},
+        する → し{ました}, 来る → 来({き}){ました}.
+      - "There are no irregular past forms to learn here: whatever the verb, the stem + ました is the polite past."
+    examples: ["しました$"]
+  - heading: In conversation
+    paragraphs:
+      - "As a question with か: 見{ました}か? \"Did you see it?\". Answer: はい、見{ました}."
+      - >-
+        With ている it describes an ongoing past action or state: 待ってい{ました}, "I was waiting". Casually the
+        い drops: 待って{ました}.
+      - >-
+        Polite thanks and apologies for something already done use ました: ありがとうござい{ました} (after help is
+        given), お待たせし{ました} ("sorry to keep you waiting").
+    examples: ["ましたか", "てました"]
+  - heading: Common mistakes
+    paragraphs:
+      - "The negative past is not ませんました: it is ませんでした (行きませんでした)."
+      - "い-adjectives take かったです, not ました: 楽しかったです."
+      - >-
+        Japanese past is about completion as much as time: 分かりました answers "do you understand?" even though
+        English would say "I understand".
+
+related:
+  - slug: masu
+    pattern: 〜ます
+    meaning: polite present and future
+    level: N5
+    difference: "The non-past form on the same stem."
+  - slug: masen-deshita
+    pattern: 〜ませんでした
+    meaning: polite negative past
+    level: N5
+    difference: "The negative of ました: 行きませんでした, \"I didn't go\"."
+  - slug: ta-past
+    pattern: 〜た
+    meaning: plain past
+    level: N5
+    difference: "The same past in plain speech: 行った. ました is its polite form."
+  - slug: deshita-datta
+    pattern: でした・だった
+    meaning: was
+    level: N5
+    difference: "The past of です for nouns and な-adjectives. ました is for verbs."
+
+rule:
+  patterns:
+    # 行きました / 分かりました: one token, polite past
+    - seq:
+        - sRe: "ました[ーっッ]*$"
+          not: { sRe: "澄ました$" }

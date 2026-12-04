@@ -1,0 +1,79 @@
+slug: mae-ni
+level: N5
+unit: 3
+order: 9
+pattern: 〜まえに
+notes: >
+  A plain non-past verb + 前 + に / は / には / にも (寝る前に, 帰る前は). Noun + の前に is left out: the tokens cannot
+  tell "before" (食事の前に) from "in front of" (駅の前に). Few local sentences (38), all checked: 38/38.
+
+meaning: before doing
+summary: To say one action comes before another.
+details:
+  category: Expression
+  attachesTo: Verbs (dictionary form), nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (dictionary) }, { t: 前, g: core }, { t: に, g: link }]
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: の, g: link }, { t: 前, g: core }, { t: に, g: link }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {前に} means "before": 寝る{前に}歯を磨く, "I brush my teeth before I go to bed". 前 is "front" or "earlier",
+        and に marks it as the time of the main action.
+    examples: ["る前に", "前に.*(た|う|ろ)$"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        The verb before {前に} is always in the dictionary form, even when the sentence is about the past:
+        出かける{前に}電話した, "I called before I left". The tense goes on the last verb only.
+      - >-
+        Nouns take の: 食事の{前に}, "before the meal"; 試験の{前に}, "before the exam". A length of time takes it
+        directly: 三年{前に}, "three years ago".
+  - heading: In real speech
+    paragraphs:
+      - "With は it contrasts with after: 始める{前は}不安だった, \"before I started I was worried\"."
+      - >-
+        It often warns or urges: 手遅れになる{前に}, "before it's too late"; 誰かに見られる{前に}, "before
+        someone sees".
+    examples: ["前は", "なる前に"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Not the た form: 寝る前に, not 寝た前に."
+      - >-
+        With a place noun, の前に means "in front of", not "before": 駅の前に is "in front of the station".
+        Context tells which.
+
+related:
+  - slug: ta-ato-de
+    pattern: 〜たあとで
+    meaning: after
+    level: N5
+    difference: "The opposite order, and it takes the た form: 食べたあとで."
+  - slug: te-kara
+    pattern: 〜てから
+    meaning: after doing
+    level: N5
+    difference: "Also \"after\", built on the て form."
+  - slug: uchi-ni
+    pattern: 〜うちに
+    meaning: while, before (it changes)
+    level: N4
+    difference: "\"While it is still so\": 熱いうちに食べて, \"eat it while it's hot\". 前に just orders two events."
+
+rule:
+  patterns:
+    # 寝る 前 に: a plain non-past verb before 前
+    - seq:
+        - anyOf:
+            - { pt: verb, not: { label: "" } }
+            - { pt: [noun, exp], kind: [inflected, expression], sRe: "[うくすつぬふむるぐぶ]$", not: { label: "" } }
+        - { s: 前 }
+        - { s: [に, には, にも, は] }

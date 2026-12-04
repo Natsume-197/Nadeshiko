@@ -1,0 +1,94 @@
+slug: yori-hou-ga
+level: N5
+unit: 7
+order: 5
+pattern: 〜より〜のほうが
+notes: >
+  A comparison: の + kana ほう + が, or より followed (within 6 tokens) by ほう + が. 方 after の is often かた
+  "person" (スタッフの方が), so only kana ほう is taken there. Not 〜たほうがいい (advice) and not のほうは ("as
+  for"), their own points. Pilot 45/50 on staging before the kana restriction; ~48/50 locally after it.
+
+meaning: X is more … than Y
+summary: To compare two things and say which one is more so.
+details:
+  category: Expression
+  attachesTo: Nouns, verbs
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Two nouns
+      form: [{ t: Noun }, { t: より, g: link }, { t: Noun }, { t: のほうが, g: core }, { t: Adjective }]
+    - attachesTo: One side only
+      form: [{ t: Noun }, { t: のほうが, g: core }, { t: Adjective }]
+    - attachesTo: Two actions
+      form: [{ t: Verb (dictionary) }, { t: より, g: link }, { t: Verb (dictionary) }, { t: ほうが, g: core }, { t: Adjective }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ほう} means "side". {AよりBのほうが}… is "compared with A, B's side is more …": 本人より親{のほうが}辛い,
+        "it's harder on the parents than on the person himself". Japanese adjectives have no "-er" form: this
+        frame does the comparing.
+    examples: ["より.{1,12}(のほう|の方)が", "のほうが"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Nouns take {のほうが}: 私{のほうが}, ゲーム{のほうが}. {より} goes right after the thing being beaten:
+        バラバラの服{より}おそろい{のほうが}.
+      - >-
+        Verbs take {ほうが} directly, without の: 責めるより説明する{ほうが}早い.
+    examples: ["より(も)?[、 ]?.{1,10}のほうが"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Often only one side is said, because the other is obvious: こっち{のほうが}重要だ, "this matters more".
+      - >-
+        {のほうがいい} expresses a preference: そっち{のほうがいい}よ, "that one's better".
+    examples: ["(こっち|そっち|あっち)のほうが", "のほうが(いい|よ)"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        {よりも} is a little more emphatic than {より}. Adverbs such as ずっと, よっぽど or 断然 stress the
+        difference: 断然上だ, "far better".
+    examples: ["よりも"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        {より} marks the loser, not the winner: 犬より猫のほうが好き means you prefer the cat.
+      - "Do not use 〜たほうがいい here: after a past verb it is advice (ta-hou-ga-ii), not a comparison."
+
+related:
+  - slug: no-naka-de-ichiban
+    pattern: 〜の中で〜がいちばん
+    meaning: the most … of all
+    level: N5
+    difference: "For three or more things: the one at the top of a group, not the winner of a pair."
+  - slug: ta-hou-ga-ii
+    pattern: 〜たほうがいい
+    meaning: you had better
+    level: N5
+    difference: "The same ほうがいい after a past verb gives advice rather than comparing."
+  - slug: to-dochira
+    pattern: 〜と〜とどちらが
+    meaning: which is more …, A or B?
+    level: N4
+    difference: "The question form of the comparison; the answer uses のほうが."
+
+rule:
+  patterns:
+    # の + kana ほう only: 方 after の is often かた "person" (スタッフの方が, 市民の方が) and the parser reads it ホウ
+    - seq:
+        - { s: の }
+        - { s: ほう }
+        - { s: が }
+    - seq:
+        - { s: の }
+        - { sRe: "^ほうが" }
+    - seq:
+        - { s: より }
+        - { gap: 6 }
+        - { d: [ほう, 方], r: ホウ }
+        - { s: が }

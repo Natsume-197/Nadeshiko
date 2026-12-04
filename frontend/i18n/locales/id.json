@@ -47,15 +47,20 @@
       "lightMode": "Mode terang",
       "darkMode": "Mode gelap",
       "kanji": "Kanji",
-      "polls": "Polling"
+      "learn": "JLPT",
+      "grammar": "Tata bahasa",
+      "polls": "Polling",
+      "vocabulary": "Kosakata"
     },
     "menu": {
       "explore": "Jelajahi",
+      "learn": "Belajar",
       "community": "Komunitas"
     },
     "descriptions": {
       "media": "Anime, drama, film, dan YouTube",
       "kanji": "Kanji jōyō dengan contoh kalimat",
+      "learn": "Tata bahasa, kosakata, dan kanji N5 sampai N1",
       "stats": "Korpus dalam angka",
       "requests": "Minta judul dan dukung usulan lain",
       "polls": "Bantu tentukan apa berikutnya"
@@ -1261,14 +1266,43 @@
       }
     }
   },
+  "grammar": {
+    "title": "Tata bahasa",
+    "unit": "Unit {number}",
+    "lessons": "{count} pelajaran",
+    "sentences": "{count} kalimat",
+    "share": "Bagikan",
+    "copied": "Tautan disalin",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "adjacent": "Poin tata bahasa terdekat",
+    "episode": "ep.",
+    "play": "Putar",
+    "nearby": "Poin terdekat",
+    "synonyms": "Sinonim",
+    "related": "Terkait",
+    "openLesson": "Buka {pattern}",
+    "inScenes": "Dalam adegan",
+    "structure": "Struktur",
+    "standard": "Standar",
+    "formal": "Formal",
+    "details": "Detail",
+    "category": "Kategori",
+    "attachesTo": "Melekat pada",
+    "register": "Register",
+    "levels": "Level JLPT"
+  },
   "kanjiIndex": {
     "title": "Kanji",
-    "intro": "Semua kanji jōyō dan JLPT, per level. Buka salah satunya untuk melihat cara baca, cara tulis, dan kalimat nyata yang memakainya dari anime, drama, buku audio, dan YouTube.",
     "groupBy": "Kelompokkan kanji menurut",
     "byGrade": "Kelas sekolah",
+    "byKanken": "Kanken",
+    "byStrokes": "Goresan",
     "groups": "Kelompok kanji",
     "secondary": "Sekolah menengah",
-    "noJlpt": "Tanpa level JLPT"
+    "noJlpt": "Tanpa level JLPT",
+    "noKanken": "Tanpa level Kanken",
+    "strokeGroup": "{count} goresan"
   },
   "tokenTooltip": {
     "lookupIn": "Cari di",
@@ -1598,6 +1632,14 @@
     },
     "collection": {
       "description": "Jelajahi koleksi \"{name}\" di Nadeshiko"
+    },
+    "learn": {
+      "title": "Belajar bahasa Jepang per level JLPT",
+      "description": "Pelajaran tata bahasa, kosakata, dan kanji JLPT N5 sampai N1, masing-masing dengan kalimat asli dari anime, drama, buku audio, dan YouTube."
+    },
+    "vocabulary": {
+      "title": "Daftar kosakata JLPT {level} dengan contoh kalimat nyata",
+      "description": "Semua {count} kata JLPT {level}, yang paling sering dipakai di anime dan drama lebih dulu, masing-masing dengan kalimat nyata dari anime, drama, buku audio, dan YouTube."
     }
   },
   "statsPage": {
@@ -2836,6 +2878,11 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
   },
+  "vocabularyList": {
+    "title": "Kosakata",
+    "levels": "Level JLPT",
+    "pages": "Halaman"
+  },
   "comprehensionFilter": {
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
@@ -2890,5 +2937,10 @@
       "deleteConfirm": "Hapus polling ini beserta suaranya?",
       "empty": "Belum ada polling"
     }
+  },
+  "learn": {
+    "kanjiCount": "{count} kanji",
+    "wordCount": "{count} kata",
+    "noResults": "Tidak ada hasil"
   }
 }

@@ -1,0 +1,65 @@
+slug: wo
+level: N5
+unit: 2
+order: 2
+pattern: を
+notes: >
+  Every を tagged as a particle. を has one job, so the rule is the token alone. Pilot: 50/50.
+
+meaning: object marker
+summary: To mark the thing an action is done to, or the place you move through or leave.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Object
+      form: [{ t: Noun }, { t: を, g: core }, { t: Verb }]
+    - attachesTo: Place passed or left
+      form: [{ t: Place }, { t: を, g: core }, { t: 歩く / 出る / 渡る }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {を} marks the direct object: the thing the action is done to. パン{を}食べる, "eat bread"; 手紙{を}書く,
+        "write a letter". It is written with the old kana を but said お.
+    examples: ["を(食べ|見|書)", "を(殺|止め)"]
+  - heading: Places you move through or leave
+    paragraphs:
+      - >-
+        With verbs of motion, {を} marks the space you go along or across: 道{を}歩く, "walk along the road";
+        橋{を}渡る, "cross the bridge". With 出る and 降りる it marks the place left: 家{を}出る, "leave home".
+  - heading: In real speech
+    paragraphs:
+      - >-
+        In casual talk {を} is often dropped: 水{を}飲む becomes 水飲む. It comes back when the object needs
+        weight: それ{を}言うな, "don't say that".
+      - >-
+        Many する verbs take their noun with {を}: 勉強{を}する, 電話{を}する. 勉強する alone says the same.
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        Words for likes, wants and abilities take が, not {を}: 猫が好き, 日本語が分かる. With 〜たい both work:
+        水{を}飲みたい and 水が飲みたい.
+      - "会う takes に, not を: 友達に会う, \"meet a friend\"."
+
+synonyms: []
+related:
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: "Marks the subject, and the object of 好き, 分かる, できる, ほしい, where を is not used."
+  - slug: tai
+    pattern: 〜たい
+    meaning: want to
+    level: N5
+    difference: "Its object can take を or が: 映画を見たい, 映画が見たい."
+
+rule:
+  patterns:
+    - seq: [{ s: を, pt: prt }]

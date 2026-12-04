@@ -1,0 +1,76 @@
+slug: i-adj-past
+level: N5
+unit: 6
+order: 1
+pattern: 〜かった
+notes: >
+  An い-adjective whose outermost form is the past (〜かった). Not なかった from ない (a negative past, other
+  points), not 〜たかった (a verb with たい) and not 〜かったら / 〜かったり. よかった is a large share of the
+  matches. Final sample 50/50.
+
+meaning: was (adjective)
+summary: To describe something in the past.
+details:
+  category: Adjective ending
+  attachesTo: い-adjectives
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: い-adjective
+      form: [{ t: い-adj (−い) }, { t: かった, g: core }]
+    - attachesTo: いい
+      form: [{ t: よ }, { t: かった, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: い-adj (−い) }, { t: かった, g: core }, { t: です, g: link }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        An い-adjective puts itself in the past by changing its final い to {かった}: 楽しい → 楽し{かった}, "it
+        was fun"; 寒い → 寒{かった}, "it was cold".
+      - "Unlike English, the adjective itself carries the tense. No word for \"was\" is added."
+    examples: ["楽しかった", "^[^ ]{2,6}かった[。！!]?$"]
+  - heading: How it attaches
+    paragraphs:
+      - "Drop the final い and add {かった}: 高い → 高{かった}, 痛い → 痛{かった}, 怖い → 怖{かった}."
+      - >-
+        いい is irregular: its past is {よかった}, from the older form よい. いかった does not exist. The same goes
+        for words built on いい: かっこいい → かっこよかった.
+      - "For politeness, add です: 楽し{かったです}. The です does not change."
+  - heading: よかった
+    paragraphs:
+      - >-
+        {よかった} is one of the most frequent words in Japanese. Alone it means "thank goodness" or "I'm glad":
+        間に合ってよかった, "I'm glad we made it".
+      - "With 〜ばよかった it is a regret: 行けばよかった, \"I should have gone\"."
+    examples: ["てよかった"]
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use でした with い-adjectives: 楽しかったです, not 楽しいでした."
+      - "Do not use だった either: 楽しかった, not 楽しいだった."
+      - "な-adjectives work differently: 静かだった, not 静かかった."
+
+synonyms: []
+related:
+  - slug: i-adj-negative
+    pattern: 〜くない
+    meaning: not (adjective)
+    level: N5
+    difference: The negative. Its past is 〜くなかった, "was not".
+  - slug: deshita-datta
+    pattern: でした・だった
+    meaning: was
+    level: N5
+    difference: The past for nouns and な-adjectives (静かだった). い-adjectives use かった.
+  - slug: ta-past
+    pattern: 〜た
+    meaning: past
+    level: N5
+    difference: The past of verbs. かった is the same た joined to an adjective.
+
+rule:
+  patterns:
+    - seq: [{ pt: adj, outer: past, sRe: "かった$", not: { d: [ない, 無い] } }]

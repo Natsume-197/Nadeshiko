@@ -1530,6 +1530,15 @@ export const s_CreateReportRequest = z.object({
   description: z.string().max(1000).optional(),
 });
 
+export const s_GrammarExample = z.object({
+  slot: z.string(),
+  segment: s_Segment,
+  b: z.coerce.number(),
+  e: z.coerce.number(),
+});
+
+export const s_GrammarSentence = z.object({ segment: s_Segment, b: z.coerce.number(), e: z.coerce.number() });
+
 export const s_MediaAutocompleteResponse = z.object({ media: z.array(s_MediaSummary) });
 
 export const s_MediaListResponse = z.object({

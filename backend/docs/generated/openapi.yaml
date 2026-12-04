@@ -1395,8 +1395,8 @@ paths:
       summary: Every jōyō and JLPT kanji, for our own server only
       description: |
         The kanji index page's list: the 2,136 jōyō kanji and any other JLPT kanji,
-        each with its school grade, JLPT level, newspaper rank, one reading and one
-        meaning. Called by the frontend server, which caches it.
+        each with its school grade, JLPT level, Kanji Kentei level, stroke count,
+        newspaper rank, one reading and one meaning to show, and every reading and meaning to search. Called by the frontend server, which caches it.
       security: []
       parameters:
         - name: locale
@@ -1427,9 +1427,13 @@ paths:
                         - character
                         - grade
                         - jlpt
+                        - kanken
+                        - strokeCount
                         - frequency
                         - reading
                         - meaning
+                        - readings
+                        - meanings
                       properties:
                         character:
                           type: string
@@ -1442,6 +1446,14 @@ paths:
                           type: integer
                           nullable: true
                           example: 5
+                        kanken:
+                          type: string
+                          nullable: true
+                          description: Kanji Kentei level, from 10級 (easiest) to 1級.
+                          example: 10級
+                        strokeCount:
+                          type: integer
+                          example: 4
                         frequency:
                           type: integer
                           nullable: true
@@ -1454,6 +1466,26 @@ paths:
                           type: string
                           nullable: true
                           example: day
+                        readings:
+                          type: array
+                          description: Every on and kun reading, for the index's search.
+                          items:
+                            type: string
+                          example:
+                            - ニチ
+                            - ジツ
+                            - ひ
+                            - -び
+                            - -か
+                        meanings:
+                          type: array
+                          description: Every English meaning, for the index's search.
+                          items:
+                            type: string
+                          example:
+                            - day
+                            - sun
+                            - Japan
         '403':
           $ref: '#/components/responses/Forbidden'
         '429':
@@ -1555,6 +1587,382 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/dictionary/vocabulary:
+    get:
+      tags:
+        - Search
+      x-internal: true
+      x-server-only: true
+      operationId: getDictionaryVocabulary
+      summary: Every word of one JLPT level, for our own server only
+      description: |
+        The vocabulary page's list: every word of a JLPT level with its usual spelling,
+        reading, furigana, a short meaning and its rank in our corpus, plus how many words
+        each level has. Called by the frontend server, which caches it.
+      security: []
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum:
+              - n5
+              - n4
+              - n3
+              - n2
+              - n1
+            default: n5
+          description: The JLPT level.
+        - name: locale
+          in: query
+          schema:
+            type: string
+            enum:
+              - en
+              - es
+            default: en
+          description: Language of the meanings; English where there is none in it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                  - levels
+                  - words
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - n5
+                      - n4
+                      - n3
+                      - n2
+                      - n1
+                  levels:
+                    type: array
+                    description: Every level with its word count, N5 first.
+                    items:
+                      type: object
+                      required:
+                        - level
+                        - count
+                      properties:
+                        level:
+                          type: string
+                          enum:
+                            - n5
+                            - n4
+                            - n3
+                            - n2
+                            - n1
+                        count:
+                          type: integer
+                          example: 673
+                  words:
+                    type: array
+                    description: The most frequent in our corpus first, then the rest in kana order.
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - headword
+                        - reading
+                        - furigana
+                        - gloss
+                        - frequency
+                      properties:
+                        id:
+                          type: string
+                          example: jmdict:1587040
+                        headword:
+                          type: string
+                          description: Its most common kanji spelling, or kana when it is usually written in kana.
+                          example: 言う
+                        reading:
+                          type: string
+                          nullable: true
+                          description: The kana reading, when the headword has kanji.
+                          example: いう
+                        furigana:
+                          type: array
+                          nullable: true
+                          description: The headword split into runs, ruby over each kanji run.
+                          items:
+                            type: object
+                            required:
+                              - text
+                            properties:
+                              text:
+                                type: string
+                                example: 言
+                              ruby:
+                                type: string
+                                example: い
+                        gloss:
+                          type: string
+                          nullable: true
+                          example: to say; to call
+                        frequency:
+                          type: integer
+                          nullable: true
+                          description: Rank in our corpus, 1 being the most frequent word.
+                          example: 3
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/grammar:
+    get:
+      tags:
+        - Search
+      x-internal: true
+      x-server-only: true
+      operationId: getGrammarIndex
+      summary: One JLPT level's grammar lessons, for our own server only
+      description: |
+        The grammar index page (task 57): a level's units in study order, each with
+        its lessons (pattern, meaning) and how many served sentences each matches,
+        plus how many lessons every level has. Called by the frontend server, which
+        caches it.
+      security: []
+      parameters:
+        - name: level
+          in: query
+          schema:
+            type: string
+            enum:
+              - N5
+              - N4
+              - N3
+              - N2
+              - N1
+            default: N5
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - level
+                  - levels
+                  - units
+                properties:
+                  level:
+                    type: string
+                    enum:
+                      - N5
+                      - N4
+                      - N3
+                      - N2
+                      - N1
+                  levels:
+                    type: array
+                    description: Levels that have lessons, N5 first.
+                    items:
+                      type: object
+                      required:
+                        - level
+                        - points
+                      properties:
+                        level:
+                          type: string
+                          enum:
+                            - N5
+                            - N4
+                            - N3
+                            - N2
+                            - N1
+                        points:
+                          type: integer
+                  units:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - number
+                        - title
+                        - points
+                      properties:
+                        number:
+                          type: integer
+                        title:
+                          type: string
+                        points:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - slug
+                              - pattern
+                              - meaning
+                              - order
+                              - sentences
+                            properties:
+                              slug:
+                                type: string
+                                example: te-mo-ii
+                              pattern:
+                                type: string
+                                example: 〜てもいい
+                              meaning:
+                                type: string
+                                example: may, it is fine to
+                              order:
+                                type: integer
+                              sentences:
+                                type: integer
+                                description: Served sentences the point's rule matches.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/grammar/{slug}:
+    get:
+      tags:
+        - Search
+      x-internal: true
+      x-server-only: true
+      operationId: getGrammarLesson
+      summary: One grammar lesson with its sentences, for our own server only
+      description: |
+        A grammar point's lesson (task 57): its text (English for now), its place in
+        its unit and level, and real sentences its rule matched, each with the span
+        of the grammar: one per structure row and usage example (by slot) and up to
+        nine scenes. Only safe sentences with a scene are chosen. Called by the
+        frontend server, which caches it.
+      security: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-z0-9-]+$
+            maxLength: 64
+          example: te-mo-ii
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - slug
+                  - level
+                  - unit
+                  - order
+                  - pattern
+                  - search
+                  - searchSlug
+                  - sentenceCount
+                  - text
+                  - previous
+                  - next
+                  - existing
+                  - examples
+                  - scenes
+                  - media
+                properties:
+                  slug:
+                    type: string
+                  level:
+                    type: string
+                    enum:
+                      - N5
+                      - N4
+                      - N3
+                      - N2
+                      - N1
+                  unit:
+                    type: object
+                    required:
+                      - number
+                      - title
+                      - size
+                    properties:
+                      number:
+                        type: integer
+                      title:
+                        type: string
+                      size:
+                        type: integer
+                        description: Lessons in the unit.
+                  order:
+                    type: integer
+                  pattern:
+                    type: string
+                  search:
+                    type: boolean
+                    description: Whether the point's rule is precise enough to filter search by.
+                  searchSlug:
+                    type: string
+                    description: The point whose sentences "every sentence" lists (this one, or its parent).
+                  sentenceCount:
+                    type: integer
+                  text:
+                    type: object
+                    additionalProperties: true
+                    description: The lesson text as written in the point's YAML (meaning, summary, details, structure, usage, synonyms, related).
+                  previous:
+                    type: object
+                    nullable: true
+                    required:
+                      - slug
+                      - pattern
+                    properties:
+                      slug:
+                        type: string
+                      pattern:
+                        type: string
+                  next:
+                    type: object
+                    nullable: true
+                    required:
+                      - slug
+                      - pattern
+                    properties:
+                      slug:
+                        type: string
+                      pattern:
+                        type: string
+                  existing:
+                    type: array
+                    description: Linked points (synonyms, related) that have a lesson.
+                    items:
+                      type: string
+                  examples:
+                    type: array
+                    description: The sentence chosen for each slot (`standard.0`, `formal.1`, `usage.2.0`); a slot with no fitting sentence is absent.
+                    items:
+                      $ref: '#/components/schemas/GrammarExample'
+                  scenes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/GrammarSentence'
+                  media:
+                    type: object
+                    description: The titles of the sentences, by media public id.
+                    additionalProperties:
+                      $ref: '#/components/schemas/Media'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
@@ -10240,6 +10648,41 @@ components:
         customDictionariesPending:
           type: boolean
           description: True when the answer lacks one of the reader's enabled dictionaries, still indexing or still being fetched. Such an answer must not be cached.
+    GrammarExample:
+      type: object
+      description: The sentence chosen for one slot of a lesson (a structure row or a usage example).
+      required:
+        - slot
+        - segment
+        - b
+        - e
+      properties:
+        slot:
+          type: string
+          description: '`standard.N`, `formal.N` or `usage.N.M`.'
+          example: standard.0
+        segment:
+          $ref: '#/components/schemas/Segment'
+        b:
+          type: integer
+        e:
+          type: integer
+    GrammarSentence:
+      type: object
+      description: A sentence a grammar point's rule matched, with the span of the grammar in it.
+      required:
+        - segment
+        - b
+        - e
+      properties:
+        segment:
+          $ref: '#/components/schemas/Segment'
+        b:
+          type: integer
+          description: Start of the grammar in `segment.textJa.content` (characters).
+        e:
+          type: integer
+          description: End of the grammar, exclusive.
     WordCoverageTier:
       type: object
       description: Coverage statistics for a frequency tier

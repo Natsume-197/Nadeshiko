@@ -1,0 +1,103 @@
+slug: ga-but
+level: N5
+unit: 7
+order: 4
+pattern: 〜が (but)
+notes: >
+  が after a predicate: a verb, an い-adjective, だ / です / ます / た / ない, or an inflected form (past, negative,
+  polite…), and the joined ですが / だが after a word. が as subject marker (after a noun) is ga-subject. Left out:
+  〜ようが (volitional, "no matter"), が故に ("because"), sentence-initial だが ("however"), and さん misread as
+  する + ん. Pilot 49/50.
+
+meaning: but, and
+summary: To join two contrasting statements in a more formal way, or to lead into a question.
+details:
+  category: Conjunction
+  attachesTo: Verbs, adjectives, nouns + だ / です
+  register: Formal
+
+structure:
+  standard:
+    - attachesTo: Verb / い-adjective
+      form: [{ t: Verb / い-adj }, { t: が, g: core }]
+    - attachesTo: Noun / な-adjective
+      form: [{ t: Noun / な-adj }, { t: だ, g: link }, { t: が, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Verb (ます) }, { t: が, g: core }]
+    - attachesTo: Polite, noun
+      form: [{ t: Noun / な-adj }, { t: です, g: link }, { t: が, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        After a full clause, {が} means "but": 理屈はわかる{が}納得はいかん, "I get the logic, but I can't accept
+        it". It is the formal, written counterpart of けど.
+    examples: ["(る|た|い)が ?[^ 　。…]"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        It always follows a complete predicate: 行く{が}, 行った{が}, 高い{が}, 学生だ{が}, 学生です{が},
+        行きます{が}.
+      - >-
+        This is how you tell it from the subject が: 雨{が}降る (after a noun, subject) vs 雨だ{が} (after だ, "but").
+    examples: ["[一-龯ァ-ヶ]だが"]
+  - heading: Leading into something
+    paragraphs:
+      - >-
+        Like けど, {が} often does not contrast. It sets up a question, request or topic: 質問があるのです{が},
+        "I have a question"; お聞きしたいんです{が}, "I'd like to ask…".
+      - >-
+        Set phrases open polite speech this way: 失礼ですが, "excuse me, but…"; 残念ですが, "unfortunately".
+    examples: ["(んです|のです)が"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        Ending a sentence with {が} leaves the rest implied, a polite hesitation: 手は尽くしているんです{が}…,
+        "we're doing all we can, but…".
+      - >-
+        In speech, {が} sounds formal or old-fashioned. Older male characters and narrators use it a lot.
+    examples: ["ですが$|ますが$"]
+  - heading: Common mistakes
+    paragraphs:
+      - "After a noun you need だ or です: 学生だが. 学生が is the subject marker."
+      - >-
+        Do not start a sentence with が. To open with "but", use でも or しかし; だが at the start is also
+        possible in writing.
+
+synonyms:
+  - slug: kedo
+    pattern: 〜けど・〜けれど
+    meaning: but
+    level: N5
+    difference: "Same uses, more casual. けど is what you hear in conversation; が in writing and formal speech."
+related:
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: "The same sound after a noun marks the subject. The conjunction が follows a predicate."
+  - slug: noni
+    pattern: 〜のに
+    meaning: even though
+    level: N4
+    difference: "Adds surprise or frustration; が is a neutral contrast."
+
+rule:
+  patterns:
+    # 行ったが / 高いが / 学生ですが
+    - seq: [{ s: が, pt: prt }]
+      notAfter: { d: [故, ゆえ] }
+      before:
+        # 海砂さん が: the parser can read さん as する + ん
+        not: { s: [さん, ちゃん, くん, さま, 様] }
+        anyOf:
+          - { pt: verb, kind: word }
+          - { pt: [verb, adj, noun, exp], kind: [inflected, expression], outer: [past, negative, polite, progressive, desiderative, potential] }
+          - { pt: adj, kind: word, sRe: "い$" }
+          - { pt: aux, sRe: "(だ|です|ます|た|ない|ん|ぬ|でした|ました|ません|だった|なかった|らしい)$" }
+          - { pt: exp, kind: expression, sRe: "([うくすつぬぶむぐるいだた]|です|ます|ません)$", not: { label: [volitional] } }
+    # だが / ですが joined: not sentence-initial (that is the conjunction "however")
+    - seq: [{ pt: exp, sRe: "(ですが|だが|ますが|ないが)$" }]
+      before: { not: { anyOf: [{ pt: [conj, intj, adv] }, { kind: symbol }] } }

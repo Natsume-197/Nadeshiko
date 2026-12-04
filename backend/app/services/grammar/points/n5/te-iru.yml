@@ -1,0 +1,18 @@
+slug: te-iru
+level: N5
+unit: 5
+order: 1
+pattern: 〜ている
+lesson: false
+notes: >
+  Search filter only: every 〜ている (and its contractions 〜てる, 〜ておる, 〜とる), the parent of ① (te-iru-progressive)
+  and ② (te-iru-state), whose lessons link here. ① vs ② from the verb alone reaches ~90 % / ~96 %; the form itself
+  ~100 % (50/50 locally).
+
+rule:
+  patterns:
+    - seq:
+        - label: progressive
+          pt: [verb, noun]
+          # the parser also labels plain いる (一緒にいる) and げんきー as progressive
+          sRe: "[てで]"

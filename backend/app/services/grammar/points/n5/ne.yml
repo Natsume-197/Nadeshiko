@@ -1,0 +1,80 @@
+slug: ne
+level: N5
+unit: 2
+order: 11
+pattern: ね
+notes: >
+  ね / ねえ / ねー tagged as a particle, after a word (not at the start of a sentence, not after an interjection,
+  where ねえ is "hey"). ねえ after a particle or a verb stem is slang for ない (後がねえ) and is left out. Mid-sentence
+  ね (私ね、…) is the same particle and the lesson covers it.
+
+meaning: right?, isn't it
+summary: To seek agreement or share a feeling with the listener.
+details:
+  category: Particle
+  attachesTo: End of a sentence
+  register: Casual
+
+structure:
+  standard:
+    - attachesTo: Plain sentence
+      form: [{ t: Sentence (plain) }, { t: ね, g: core }]
+    - attachesTo: Noun / な-adj
+      form: [{ t: Noun / な-adj }, { t: だ, g: link }, { t: ね, g: core }]
+    - attachesTo: With よ
+      form: [{ t: Sentence }, { t: よ, g: link }, { t: ね, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Sentence (です / ます) }, { t: ね, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ね} at the end of a sentence invites the listener to agree: the speaker assumes they share the view.
+        いい天気だ{ね}, "nice weather, isn't it"; 美味しい{ね}, "it's good, right?".
+    examples: ["(いい|よかった|すごい|大変)です?ね$", "ですね"]
+  - heading: Uses in conversation
+    paragraphs:
+      - "Agreeing: そうです{ね}, \"that's right\" or \"let me see\". It is also a common way to buy time before answering."
+      - "Checking: 明日は休みです{ね}?, \"tomorrow is a day off, right?\"."
+      - "Soft requests and promises: 待ってて{ね}, \"wait for me, okay?\"; また{ね}, \"see you\"."
+  - heading: Nuances
+    paragraphs:
+      - "{ねえ} and {ねー} are longer and more emotional: 寒い{ねえ}."
+      - >-
+        {よね} combines よ and ね: the speaker states something and checks it at once. そうだよ{ね}, "that's how it is,
+        right?".
+      - "Inside a sentence, {ね} makes a small pause to keep the listener with you: 私{ね}、昨日{ね}…."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use {ね} for news the listener cannot know: that takes よ. 明日休みだよ tells; 明日休みだ{ね} checks."
+      - "ねえ at the start of a sentence is \"hey\", calling for attention, not this particle."
+
+synonyms: []
+related:
+  - slug: yo
+    pattern: よ
+    meaning: I tell you
+    level: N5
+    difference: "Gives the listener new information; ね assumes they already share it."
+  - slug: deshou
+    pattern: 〜でしょう・〜だろう
+    meaning: probably, right?
+    level: N5
+    difference: "With a rising tone it also checks agreement, but presses harder: \"you know, don't you?\"."
+
+rule:
+  patterns:
+    - seq: [{ s: ね, pt: prt }]
+      before: { not: { anyOf: [{ pt: intj }, { sRe: "^[。．！？!?]+$" }] } }
+      notAfter: { s: [え, ぇ] }
+    # ねえ / ねー: never after a particle or a verb stem, where ねえ is slang for ない (後がねえ, 終わっちゃいねえ)
+    - seq: [{ sRe: "^ね[えぇー〜っ]+$", pt: prt }]
+      before:
+        not:
+          anyOf:
+            - { pt: intj }
+            - { sRe: "^[。．！？!?]+$" }
+            - { s: [が, は, も, の, に, を, で, と], pt: prt }
+            - { outer: continuative }

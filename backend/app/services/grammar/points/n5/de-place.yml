@@ -1,0 +1,74 @@
+slug: de-place
+level: N5
+unit: 2
+order: 5
+pattern: で ①
+notes: >
+  で after a noun from a list of places and events (学校, 部屋, 公園, 前, 文化祭…). The tokens do not say whether
+  で marks a place, a means or the copula, so the rule only trusts nouns that name a place. ここで / そこで are
+  left out: at the start of a sentence they are often "at this point" or the conjunction "so, then". で before
+  いい / 大丈夫 (the copula) is left out. Means and tools: de-means.
+
+meaning: at, in (where an action happens)
+summary: To mark the place where an action takes place.
+details:
+  category: Particle
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Place
+      form: [{ t: Place }, { t: で, g: core }, { t: Action verb }]
+    - attachesTo: Event
+      form: [{ t: Event }, { t: で, g: core }, { t: Action verb }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {で} after a place says where an action happens: 公園{で}遊ぶ, "play in the park"; 家{で}勉強する, "study at
+        home".
+      - "It also works with events, the occasion where something happens: 会議{で}話す, \"speak at the meeting\"."
+    examples: ["(学校|家|公園)で", "前で"]
+  - heading: で and に
+    paragraphs:
+      - >-
+        Both translate as "at" or "in", but they do different jobs. {で} goes with actions: 部屋{で}寝る, "sleep in
+        the room". に goes with being somewhere or arriving: 部屋にいる, "be in the room"; 部屋に入る, "go into the
+        room".
+      - "The verb decides: 住む takes に (東京に住む), 働く takes {で} (東京{で}働く)."
+  - heading: Nuances
+    paragraphs:
+      - >-
+        The place can be a position: 駅の前{で}待つ, "wait in front of the station"; 隣{で}寝る, "sleep next to
+        someone".
+      - "With a question word: どこ{で}買ったの?, \"where did you buy it?\"."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not use {で} with いる or ある for where something is: 公園に猫がいる, not 公園で猫がいる."
+      - >-
+        Not every で after a noun is this one. It can mark a means (電車で行く), or be the copula joining two
+        sentences (ここは学校で、あそこは病院です).
+
+synonyms: []
+related:
+  - slug: ni-target
+    pattern: に
+    meaning: at, to
+    level: N5
+    difference: "Marks where something is or where it goes; で marks where an action happens."
+  - slug: de-means
+    pattern: で ②
+    meaning: by, with, in (means)
+    level: N5
+    difference: "The same particle marking the tool, transport or language used."
+
+rule:
+  patterns:
+    # 学校で / 部屋で: a place noun before で.
+    - seq: [{ s: で, pt: prt }]
+      before:
+        d: [あそこ, どこ, どこか, どっか, こっち, そっち, あっち, こちら, そちら, あちら, 学校, 教室, 日本, 外, 部屋, 町, 街, 家, 公園, 世界, トイレ, 店, 大学, 小学校, 中学, 高校, 駅, 図書館, 会社, 病院, 東京, 大阪, 渋谷, 地元, 繁華街, ライブハウス, ゲーセン, 現場, 屋上, 廊下, 台所, キッチン, 庭, 海, 山, 川, 村, 国, 道, 路上, 部室, 職場, 事務所, 宿, 地獄, 天国, 戦場, 舞台, ステージ, 会場, 劇場, 映画館, ホテル, 空港, 前, 目の前, 隣, 近く, 横, 後ろ, 裏, 場所, 所, 人前, 現地, 店内, 室内, 屋外, 外国, 海外, 都会, 田舎, 森, 島, 城, 教会, 神社, 寺, 銀行, 郵便局, 本屋, 喫茶店, カフェ, レストラン, 食堂, 寮, 実家, 自宅, 文化祭, 会議, 授業, 大会, パーティー, 体育館, グラウンド, プール, 浜辺, 砂浜, ビーチ, 校舎, 校庭, 職員室, 保健室, 玄関, 窓口, 受付, 車内, 店先, 市場, 広場, 京都, 辺, あたり, 周辺, 足元, 地下, 夢, 夢の中, 心の中, スタジオ, コンビニ, スーパー, 部活, バイト先, 現実世界, ネット上, 教会, 宮殿, 港, 隣の部屋]
+      notAfter: { d: [いい, 良い, よい, ええ, 結構, 十分, 大丈夫, ござる, ある, 構う] }

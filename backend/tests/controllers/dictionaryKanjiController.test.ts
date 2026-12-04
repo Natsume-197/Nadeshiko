@@ -111,7 +111,18 @@ describe('GET /v1/dictionary/kanji/{character}', () => {
 });
 
 describe('GET /v1/dictionary/kanji', () => {
-  const ENTRY = { character: '日', grade: 1, jlpt: 5, frequency: 1, reading: 'ニチ', meaning: 'day' };
+  const ENTRY = {
+    character: '日',
+    grade: 1,
+    jlpt: 5,
+    kanken: '10級',
+    strokeCount: 4,
+    frequency: 1,
+    reading: 'ニチ',
+    meaning: 'day',
+    readings: ['ニチ', 'ひ'],
+    meanings: ['day', 'sun'],
+  };
 
   beforeEach(() => {
     kanjiIndex.mockReset();

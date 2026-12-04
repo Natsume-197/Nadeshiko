@@ -1,0 +1,75 @@
+slug: mashou
+level: N5
+unit: 4
+order: 6
+pattern: 〜ましょう
+notes: >
+  One token ending in ましょう, not followed by か (ましょうか is mashou-ka). Kept from the task 57 pilot (50/50).
+  The hypothetical としましょう ("let's say") is included: it is the same form and the same "let's".
+
+meaning: let's, I'll
+summary: To invite someone to do something together, or to offer to do it.
+details:
+  category: Verb ending
+  attachesTo: Verbs (stem)
+  register: Polite
+
+structure:
+  standard:
+    - attachesTo: Verb
+      form: [{ t: Verb (stem) }, { t: ましょう, g: core }]
+  formal:
+    - attachesTo: Casual
+      form: [{ t: Verb (volitional) }, { t: う・よう, g: core }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ましょう} proposes doing something together: 行き{ましょう}, "let's go". It is the polite volitional form of a
+        verb, the form for intentions.
+      - >-
+        Said by the speaker alone it is a polite "I'll…": 私が持ち{ましょう}, "I'll carry it". A teacher or a guide
+        uses it to direct a group: 始め{ましょう}, "let's begin".
+    examples: ["一緒に.*ましょう", "^.{0,10}ましょう"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Use the ます stem: 食べる → 食べ{ましょう}, 書く → 書き{ましょう}, する → し{ましょう},
+        来る → 来({き}){ましょう}.
+      - "Among friends the plain volitional says the same: 行こう, 食べよう, しよう."
+  - heading: In real speech
+    paragraphs:
+      - >-
+        さあ, じゃあ or では often come first: じゃあ、帰り{ましょう}. With よ it urges: やり{ましょう}よ, "come on,
+        let's do it". With ね it agrees on a plan: 頑張り{ましょう}ね.
+      - "With と + する it supposes: 仮にそうだとし{ましょう}, \"let's say that is so\"."
+    examples: ["ましょうよ", "ましょうね"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        ましょう does not ask what the other person wants. To ask first, use ませんか (行きませんか?); to suggest
+        or offer as a question, use ましょうか.
+      - "It does not mean \"probably\": that is でしょう, which goes on any word, not on the ます stem."
+
+related:
+  - slug: mashou-ka
+    pattern: 〜ましょうか
+    meaning: shall we, shall I
+    level: N5
+    difference: "The same with か: asks whether to do it, or offers. ましょう decides."
+  - slug: masen-ka
+    pattern: 〜ませんか
+    meaning: won't you
+    level: N5
+    difference: "Invites by asking, leaving the choice to the listener. More considerate than ましょう."
+  - slug: deshou
+    pattern: でしょう
+    meaning: probably
+    level: N5
+    difference: "Looks similar but guesses: 雨でしょう, \"it will probably rain\"."
+
+rule:
+  patterns:
+    - seq: [{ sRe: "ましょう$" }]
+      notAfter: { s: [か, かね] }

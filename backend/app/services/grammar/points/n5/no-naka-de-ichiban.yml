@@ -1,0 +1,71 @@
+slug: no-naka-de-ichiban
+level: N5
+unit: 7
+order: 6
+pattern: 〜の中で〜がいちばん
+notes: >
+  A group noun (の中, うち, 世界, 人生…) + で / では, up to three tokens, then 一番 / いちばん followed by what it
+  qualifies. Includes the short form without の中 (人生で一番), the same superlative. Left out: 一番 followed by a
+  copula or particle (ここで別れるのが一番じゃ, "the best thing is"). Rare locally: 11 sentences, all correct.
+
+meaning: the most … of all
+summary: To say which one in a group is the most.
+details:
+  category: Expression
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Group
+      form: [{ t: Noun }, { t: の中で, g: link }, { t: Noun }, { t: が }, { t: 一番, g: core }, { t: Adjective }]
+    - attachesTo: Place, time
+      form: [{ t: Noun }, { t: で, g: link }, { t: 一番, g: core }, { t: Adjective }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {一番} ("number one") before an adjective makes it a superlative: 一番長い, "the longest". {の中で} sets the
+        group: この{中で一番}頭いい, "the smartest of us all".
+    examples: ["(中|うち)で ?一番", "で ?一番"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Group + {の中で}, then the winner + が, then {一番} + adjective: 果物{の中で}りんご{が一番}好き.
+      - >-
+        With places and periods, で alone is enough: 世界{で一番}, クラス{で一番}, 人生{で一番}.
+    examples: ["(人生|世界|界)で ?一番"]
+  - heading: Asking
+    paragraphs:
+      - >-
+        The question uses a question word with が: この中で何{が一番}好き?, "what do you like best of these?";
+        誰{が一番}速い?, "who's the fastest?". For people use 誰, for things 何, for places どこ.
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        {一番} goes right before the adjective or verb it raises: 一番好き, 一番許せない.
+      - "To compare only two things, use より〜のほうが, not 一番."
+
+related:
+  - slug: yori-hou-ga
+    pattern: 〜より〜のほうが
+    meaning: more … than
+    level: N5
+    difference: "Compares two things; 一番 picks the top of a group of three or more."
+  - slug: de-place
+    pattern: で
+    meaning: at, in
+    level: N5
+    difference: "The で here marks the range (the group or place) the comparison covers."
+
+rule:
+  patterns:
+    # クラスの中で 一番 / 世界で 一番 / この中で 誰が 一番
+    - seq:
+        - { pt: [noun, pron, suf, exp], not: { d: [何, なに, 誰, だれ] } }
+        - { s: [で, では] }
+        - { gap: 3 }
+        - { d: [一番, いちばん] }
+      notAfter: { anyOf: [{ pt: [aux, prt, conj] }, { kind: symbol }] }

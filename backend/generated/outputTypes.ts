@@ -125,6 +125,8 @@ export type WordWatchSetResponseOutput = z.output<typeof schemas.s_WordWatchSetR
 export type AdminReportGroupOutput = z.output<typeof schemas.s_AdminReportGroup>;
 export type CollectionListResponseOutput = z.output<typeof schemas.s_CollectionListResponse>;
 export type CreateReportRequestOutput = z.output<typeof schemas.s_CreateReportRequest>;
+export type GrammarExampleOutput = z.output<typeof schemas.s_GrammarExample>;
+export type GrammarSentenceOutput = z.output<typeof schemas.s_GrammarSentence>;
 export type MediaAutocompleteResponseOutput = z.output<typeof schemas.s_MediaAutocompleteResponse>;
 export type MediaListResponseOutput = z.output<typeof schemas.s_MediaListResponse>;
 export type ReportOutput = z.output<typeof schemas.s_Report>;
@@ -386,6 +388,17 @@ export const getDictionaryKanjiQuerySchema = z.object({
     related: z.enum(['short', 'all']).optional().default('short'),
   });
 export type GetDictionaryKanjiQueryOutput = z.output<typeof getDictionaryKanjiQuerySchema>;
+
+export const getDictionaryVocabularyQuerySchema = z.object({
+    level: z.enum(['n5', 'n4', 'n3', 'n2', 'n1']).optional().default('n5'),
+    locale: z.enum(['en', 'es']).optional().default('en'),
+  });
+export type GetDictionaryVocabularyQueryOutput = z.output<typeof getDictionaryVocabularyQuerySchema>;
+
+export const getGrammarIndexQuerySchema = z.object({
+    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional().default('N5'),
+  });
+export type GetGrammarIndexQueryOutput = z.output<typeof getGrammarIndexQuerySchema>;
 
 export const getCoveredWordsQuerySchema = z.object({
     tier: z.coerce.number().min(1),

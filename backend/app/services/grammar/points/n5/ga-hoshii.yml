@@ -1,0 +1,98 @@
+slug: ga-hoshii
+level: N5
+unit: 5
+order: 5
+pattern: 〜がほしい
+notes: >
+  A noun + が/は/も/を + ほしい (欲しい), or a noun + ほしい with no particle in casual speech. Not 〜てほしい (want
+  someone to do, N4), which follows a て form, and not ほしがる. Time nouns before a bare ほしい (今欲しい) are left
+  out. Pilot 23/23.
+
+meaning: want (something)
+summary: To say you want a thing.
+details:
+  category: Adjective
+  attachesTo: Nouns
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: が, g: link }, { t: ほしい, g: core }]
+    - attachesTo: Negative
+      form: [{ t: Noun }, { t: は, g: link }, { t: ほしくない, g: core }]
+    - attachesTo: Past
+      form: [{ t: Noun }, { t: が, g: link }, { t: ほしかった, g: core }]
+  formal:
+    - attachesTo: Polite
+      form: [{ t: Noun }, { t: が, g: link }, { t: ほしい, g: core }, { t: です }]
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {ほしい} is an い-adjective meaning "wanted". The thing you want is marked with {が}: 時間{がほしい},
+        literally "time is wanted", "I want time".
+    examples: ["が(欲|ほ)しい"]
+  - heading: How it attaches
+    paragraphs:
+      - >-
+        Noun + {がほしい}. As an い-adjective it conjugates on its own: negative {ほしくない}, past
+        {ほしかった}, polite {ほしい}です.
+      - >-
+        In a contrast or a negative, は often replaces が: お金{はほしくない}, "money, I don't want". も gives
+        "too": 私{もほしい}, "I want one too".
+    examples: ["(は|も) ?(欲|ほ)し"]
+  - heading: In real speech
+    paragraphs:
+      - >-
+        Among friends the particle is often dropped: 彼女{ほしい}, "I want a girlfriend". As a question it asks
+        about the listener: 何{がほしい}?, "what do you want?".
+      - >-
+        It is often followed by explanations: 〜{がほしい}っていうか, 〜{がほしい}から.
+    examples: ["(欲|ほ)しい[?？の]", "(欲|ほ)しいって"]
+  - heading: Common mistakes
+    paragraphs:
+      - >-
+        {ほしい} is for things. For actions, use たい: 映画を見たい, "I want to see a movie".
+      - >-
+        Like たい, it speaks for the speaker. For another person, Japanese says 〜をほしがっている or
+        〜がほしいそうだ.
+      - >-
+        Offering with ほしいですか? to a superior sounds blunt; いかがですか? is the polite way.
+    examples: ["(欲|ほ)しい"]
+
+synonyms:
+  - slug: tai
+    pattern: 〜たい
+    meaning: want to
+    level: N5
+    difference: "たい is for wanting to do an action; ほしい is for wanting a thing."
+related:
+  - slug: te-hoshii
+    pattern: 〜てほしい
+    meaning: want someone to do
+    level: N4
+    difference: "The same ほしい after a て form: the wish is for someone else's action (来てほしい, \"I want you to come\")."
+  - slug: ga-subject
+    pattern: が
+    meaning: subject marker
+    level: N5
+    difference: "The が in がほしい: it marks the thing wanted, as it marks the subject of adjectives."
+  - slug: ga-suki
+    pattern: 〜がすき
+    meaning: like
+    level: N5
+    difference: "Built the same way (noun + が + adjective), about liking rather than wanting."
+
+rule:
+  patterns:
+    # 時間 が/は/も ほしい
+    - seq:
+        - { s: [が, は, も, を] }
+        - { d: [欲しい, ほしい], sRe: "^(欲|ほ)し(い|く|かっ|けれ|けりゃ|さ)" }
+      notBefore: { outer: te-form }
+    # 水ほしい (casual, no particle)
+    - seq:
+        - { pt: [noun, pron], kind: [word, compound], not: { d: [今, 今日, 明日, 昨日, 今度, いつも, 本当, ほんと, 本当は, もう, 一番, 特に] } }
+        - { d: [欲しい, ほしい], sRe: "^(欲|ほ)し(い|く|かっ|けれ|けりゃ)" }

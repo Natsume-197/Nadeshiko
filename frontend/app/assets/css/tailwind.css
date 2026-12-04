@@ -12,6 +12,26 @@
 
 /* Shared shorthands for combinations repeated across templates; one-off styling stays with its markup. */
 @layer components {
+  /* `--level`: the JLPT hue of `data-level="n5"`…`"n1"`, the accent for anything else. */
+  .nd-level {
+    --level: var(--accent-soft);
+  }
+  .nd-level[data-level="n5"] {
+    --level: var(--level-n5);
+  }
+  .nd-level[data-level="n4"] {
+    --level: var(--level-n4);
+  }
+  .nd-level[data-level="n3"] {
+    --level: var(--level-n3);
+  }
+  .nd-level[data-level="n2"] {
+    --level: var(--level-n2);
+  }
+  .nd-level[data-level="n1"] {
+    --level: var(--level-n1);
+  }
+
   /*
    * Align page columns using the smaller of percentage width and absolute maximum from md upward. Pages own
    * horizontal padding; below md is full-bleed. The shared navbar gap belongs to main, not this class.
@@ -743,6 +763,12 @@
     --accent: #ef5552;
     --accent-hover: #c74f4d;
     --accent-soft: #df848d;
+    /* JLPT level hues, N5 easiest: one colour per level wherever a page shows levels (learn hub, kanji index). */
+    --level-n5: #e5677a;
+    --level-n4: #d99a2b;
+    --level-n3: #3fa673;
+    --level-n2: #3e8bd6;
+    --level-n1: #9a68d4;
     --danger: #f87171;
     --danger-hover: #fca5a5;
     --control: var(--surface);

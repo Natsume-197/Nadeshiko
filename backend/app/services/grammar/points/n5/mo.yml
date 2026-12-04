@@ -1,0 +1,84 @@
+slug: mo
+level: N5
+unit: 1
+order: 4
+pattern: も
+notes: >
+  も after a noun, pronoun or particle. Not after a て form (〜ても, "even if"), not でも, not after numbers or
+  question words (三回も "as many as three times", 何も, いつも, 誰も) and not よりも; those are other uses. A few
+  emphatic uses with a negative remain (何の疑いもない). Final sample 48/50.
+
+meaning: also, too
+summary: To say that something holds for one more thing.
+details:
+  category: Particle
+  attachesTo: Nouns, other particles
+  register: Standard
+
+structure:
+  standard:
+    - attachesTo: Noun
+      form: [{ t: Noun }, { t: も, g: core }]
+    - attachesTo: Particle
+      form: [{ t: Noun }, { t: に / で / と }, { t: も, g: core }]
+    - attachesTo: Both
+      form: [{ t: Noun }, { t: も, g: core }, { t: Noun }, { t: も, g: core }]
+  formal: []
+
+usage:
+  - heading: What it expresses
+    paragraphs:
+      - >-
+        {も} means "also" or "too". It adds the word before it to something already said: 私{も}行く, "I'm going
+        too". In negative sentences it means "either": 私{も}行かない, "I'm not going either".
+      - >-
+        It takes the place of は, が or を: 私は → 私{も}, 猫が好き → 犬{も}好き, パンを食べた → ご飯{も}食べた.
+    examples: ["^(私|俺|僕|あたし)も[!！]?$", "(私|俺|僕)も"]
+  - heading: How it attaches
+    paragraphs:
+      - "After a noun or pronoun: 私{も}, これ{も}, 明日{も}."
+      - >-
+        After other particles it is added, not swapped: 学校に{も}, 友達と{も}, 東京で{も}. Only は, が and を
+        disappear when も comes.
+  - heading: AもBも
+    paragraphs:
+      - >-
+        Two も's cover both: 犬{も}猫{も}好き, "I like both dogs and cats". With a negative it means "neither…
+        nor": 肉{も}魚{も}食べない.
+      - "\"Me too\" is just 私も or 僕も; in polite speech, 私もです."
+    examples: ["も.{1,8}も"]
+  - heading: Nuances
+    paragraphs:
+      - >-
+        After a number, も stresses how much: 三時間{も}待った, "I waited a whole three hours". After a question
+        word with a negative it makes "no one, nothing": 誰{も}いない. These are separate uses of the same
+        particle.
+      - "In 今日も (\"today too\"), も often means \"as usual\": 今日もいい天気だ."
+  - heading: Common mistakes
+    paragraphs:
+      - "Do not keep が or を before も: 犬がも and 本をも are wrong in everyday Japanese."
+      - "Do not confuse it with ても after a verb: 行っても means \"even if I go\", not \"also go\"."
+
+synonyms: []
+related:
+  - slug: wa-topic
+    pattern: は
+    meaning: topic marker
+    level: N5
+    difference: は marks a topic; も marks one more topic that the same comment applies to.
+  - slug: to-and-with
+    pattern: と
+    meaning: and, with
+    level: N5
+    difference: と joins nouns into one list (犬と猫); AもBも says the same thing about each in turn.
+  - slug: te-mo
+    pattern: 〜ても
+    meaning: even if
+    level: N4
+    difference: >-
+      After a て form, も means "even": 雨が降っても, "even if it rains".
+
+rule:
+  patterns:
+    - seq: [{ s: も, pt: prt }]
+      before: { pt: [noun, pron, suf, prt], not: { anyOf: [{ sRe: "[0-9０-９]|^[一二三四五六七八九十百千万何数]|^なん" }, { s: [で, て, と, か, なん, なに, はず, わけ, より, いつ, 誰, だれ, どこ, どれ, 何百年, 何年, 頼] }, { sRe: "[てで]$", pt: [verb, adj, aux] }, { label: te-form }] } }

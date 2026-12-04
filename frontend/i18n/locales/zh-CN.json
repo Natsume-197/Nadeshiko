@@ -47,15 +47,20 @@
       "lightMode": "浅色模式",
       "darkMode": "深色模式",
       "kanji": "汉字",
-      "polls": "投票"
+      "learn": "JLPT",
+      "grammar": "语法",
+      "polls": "投票",
+      "vocabulary": "词汇"
     },
     "menu": {
       "explore": "探索",
+      "learn": "学习",
       "community": "社区"
     },
     "descriptions": {
       "media": "动画、日剧、电影和 YouTube",
       "kanji": "常用汉字及例句",
+      "learn": "N5 到 N1 的语法、词汇和汉字",
       "stats": "语料库数据一览",
       "requests": "申请作品并为他人投票",
       "polls": "一起决定接下来做什么"
@@ -1261,14 +1266,43 @@
       }
     }
   },
+  "grammar": {
+    "title": "语法",
+    "unit": "第{number}单元",
+    "lessons": "{count}课",
+    "sentences": "{count}个句子",
+    "share": "分享",
+    "copied": "链接已复制",
+    "previous": "上一个",
+    "next": "下一个",
+    "adjacent": "相近的语法点",
+    "episode": "集",
+    "play": "播放",
+    "nearby": "相近的语法点",
+    "synonyms": "近义",
+    "related": "相关",
+    "openLesson": "打开{pattern}",
+    "inScenes": "场景例句",
+    "structure": "接续",
+    "standard": "普通",
+    "formal": "礼貌",
+    "details": "详情",
+    "category": "类别",
+    "attachesTo": "接续对象",
+    "register": "语体",
+    "levels": "JLPT 级别"
+  },
   "kanjiIndex": {
     "title": "汉字",
-    "intro": "所有常用汉字和 JLPT 汉字，按等级排列。打开一个汉字，查看读音、笔顺以及使用它的动画、日剧、有声书和 YouTube 例句。",
     "groupBy": "汉字分组方式",
     "byGrade": "学年",
+    "byKanken": "汉检",
+    "byStrokes": "笔画",
     "groups": "汉字分组",
     "secondary": "中学及以上",
-    "noJlpt": "无 JLPT 等级"
+    "noJlpt": "无 JLPT 等级",
+    "noKanken": "无汉检级别",
+    "strokeGroup": "{count} 画"
   },
   "tokenTooltip": {
     "lookupIn": "在词典中查询",
@@ -1598,6 +1632,14 @@
     },
     "collection": {
       "description": "在 Nadeshiko 浏览“{name}”例句集"
+    },
+    "learn": {
+      "title": "按 JLPT 级别学日语",
+      "description": "JLPT N5 到 N1 的语法课程、词汇和汉字，每一项都配有来自动画、日剧、有声书和 YouTube 的真实例句。"
+    },
+    "vocabulary": {
+      "title": "JLPT {level} 词汇表，附真实例句",
+      "description": "JLPT {level} 的全部 {count} 个词，按动画和日剧中的常用程度排列，每个词都附有来自动画、日剧、有声书和 YouTube 的真实例句。"
     }
   },
   "statsPage": {
@@ -2836,6 +2878,11 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
   },
+  "vocabularyList": {
+    "title": "词汇",
+    "levels": "JLPT 级别",
+    "pages": "页码"
+  },
   "comprehensionFilter": {
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
@@ -2890,5 +2937,10 @@
       "deleteConfirm": "删除此投票及其所有票数？",
       "empty": "还没有投票"
     }
+  },
+  "learn": {
+    "kanjiCount": "{count} 个汉字",
+    "wordCount": "{count} 个词",
+    "noResults": "没有结果"
   }
 }
