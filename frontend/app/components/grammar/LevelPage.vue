@@ -110,7 +110,7 @@ useSchemaOrg(
 <template>
   <div class="nd-page grammar-index px-4 md:px-0 pb-16 pt-8">
     <header class="grammar-index__head">
-      <h1 class="grammar-index__title">{{ t('grammar.title') }}</h1>
+      <h1 class="grammar-index__title">{{ t('learn.heading.grammar', { level }) }}</h1>
       <LearnSearchBox :model-value="query" @update:model-value="setQuery" />
     </header>
 

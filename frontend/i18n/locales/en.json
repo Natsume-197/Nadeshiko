@@ -1582,7 +1582,7 @@
   "seo": {
     "kanjiIndex": {
       "title": "{group} kanji: readings, meanings and stroke order",
-      "description": "The {count} kanji of {group}, each with its readings, meaning, stroke order and real sentences from anime, drama, audiobooks and YouTube."
+      "description": "The {count} kanji of {group}, each with its readings, meaning, stroke order and real sentences from anime, dramas, audiobooks and YouTube."
     },
     "kanji": {
       "title": "{kanji}: kanji meaning, readings and stroke order",
@@ -2951,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} kanji",
+    "heading": {
+      "grammar": "JLPT {level} grammar",
+      "vocabulary": "JLPT {level} vocabulary",
+      "kanji": "Kanji: {group}"
+    },
     "wordCount": "{count} words",
     "noResults": "No results"
   }

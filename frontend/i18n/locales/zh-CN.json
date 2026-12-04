@@ -2951,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} 个汉字",
+    "heading": {
+      "grammar": "JLPT {level} 语法",
+      "vocabulary": "JLPT {level} 词汇",
+      "kanji": "汉字：{group}"
+    },
     "wordCount": "{count} 个词",
     "noResults": "没有结果"
   }

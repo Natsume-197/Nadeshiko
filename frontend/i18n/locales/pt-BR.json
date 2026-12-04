@@ -2951,6 +2951,11 @@
   },
   "learn": {
     "kanjiCount": "{count} kanji",
+    "heading": {
+      "grammar": "Gramática do JLPT {level}",
+      "vocabulary": "Vocabulário do JLPT {level}",
+      "kanji": "Kanji: {group}"
+    },
     "wordCount": "{count} palavras",
     "noResults": "Nenhum resultado"
   }

@@ -139,7 +139,8 @@ useSeoMeta({
 <template>
   <div class="nd-page kanji-index px-4 md:px-0 pb-16 pt-8">
     <header class="kanji-index__head">
-      <h1 class="kanji-index__title">{{ $t('kanjiIndex.title') }}</h1>
+      <!-- A search looks through every kanji, so its heading names no group. -->
+      <h1 class="kanji-index__title">{{ query || !currentLabel ? $t('kanjiIndex.title') : $t('learn.heading.kanji', { group: currentLabel }) }}</h1>
 
       <div class="kanji-index__tools">
         <!-- How to group them: the ways a learner already counts their kanji. -->
