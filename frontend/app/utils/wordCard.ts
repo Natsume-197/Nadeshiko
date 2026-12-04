@@ -1,6 +1,7 @@
 import type { TranslationVisibilityMode } from '~/composables/useTranslationVisibility';
 import { tagLabel, tagLanguage, type TagLanguage } from '~/utils/wordTagLabels';
 import { CATEGORY_LABEL_KEYS } from '~/utils/categories';
+import type { FuriganaSegment } from '~/utils/tokenEnrichment';
 
 /** Word-card response shapes and language selection, independent of tooltip layout. */
 
@@ -150,13 +151,6 @@ export function cardHeadword(word: DictionaryWord | null, tokenDictForm: string 
  * Render ruby only when its segment texts concatenate to the headword; mismatched candidate ruby falls back
  * to plain text.
  */
-/** A run of text with optional ruby over it. Mirrors the shape the token
- *  enrichment uses, so the card and the note draw from one idea of furigana. */
-export interface FuriganaSegment {
-  text: string;
-  reading: string;
-}
-
 export function headwordFurigana(word: DictionaryWord | null): FuriganaSegment[] {
   const segments = (word?.furigana ?? []).filter((segment) => segment.text);
   if (segments.length === 0 || !word?.headword) return [];

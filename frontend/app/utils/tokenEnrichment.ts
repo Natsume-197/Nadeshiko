@@ -74,6 +74,8 @@ export interface EnrichedToken extends SlimToken {
   highlightRanges: Array<{ start: number; end: number }>;
 }
 
+/** A run of text with optional ruby over it: the card, the entry and the note draw from this one idea of
+ * furigana. */
 export interface FuriganaSegment {
   text: string;
   reading: string;
