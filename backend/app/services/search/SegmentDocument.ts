@@ -404,12 +404,19 @@ export class SegmentDocument {
           });
         };
 
+        /**
+         * Mark the matched grammar on sentences the query did not already mark -- a grammar-only search. Where the
+         * query matched, its word stays the only highlight: the first `<em>` is what the Anki note lookup reads as
+         * "the word", and a grammar span next to it would fuse into one (`<em>食べてもいい</em>`).
+         */
         const attachGrammarHighlights = async (response: SearchResponseOutput): Promise<SearchResponseOutput> => {
           const grammarSlugs = filters.grammar;
-          if (!grammarSlugs || grammarSlugs.length === 0 || response.segments.length === 0) return response;
+          if (!grammarSlugs || grammarSlugs.length === 0) return response;
+          const unmarked = response.segments.filter((seg) => !seg.textJa.highlight);
+          if (unmarked.length === 0) return response;
 
           const spansByPublicId = await loadSegmentGrammarSpans(
-            response.segments.map((seg) => seg.publicId),
+            unmarked.map((seg) => seg.publicId),
             grammarSlugs,
           );
           if (spansByPublicId.size === 0) return response;
@@ -417,13 +424,13 @@ export class SegmentDocument {
           return {
             ...response,
             segments: response.segments.map((seg) => {
-              const spans = spansByPublicId.get(seg.publicId);
+              const spans = seg.textJa.highlight ? undefined : spansByPublicId.get(seg.publicId);
               if (!spans || spans.length === 0) return seg;
               return {
                 ...seg,
                 textJa: {
                   ...seg.textJa,
-                  highlight: mergeHighlightSpans(seg.textJa.content, seg.textJa.highlight, spans),
+                  highlight: mergeHighlightSpans(seg.textJa.content, null, spans),
                 },
               };
             }),

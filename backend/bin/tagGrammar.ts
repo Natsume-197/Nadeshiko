@@ -10,6 +10,9 @@ import { runWithDatabase } from './lib/runWithDatabase';
  * Tag the served sentences with the grammar points they use (task 57): runs each point's rule and replaces its rows
  * in `grammar.segment_match`. By default only the points whose rule changed since their last tagging.
  *
+ * Only Postgres is written: search filters read `grammarPoints` from Elasticsearch, so follow a tagging that changed
+ * anything with `npm run grammar:sync-es`.
+ *
  *   node --import tsx bin/tagGrammar.ts [--all] [--points a,b]
  */
 const { values } = parseArgs({
@@ -35,6 +38,9 @@ async function main(): Promise<void> {
     },
     'grammar tagged',
   );
+  if (report.points.length > 0) {
+    logger.info('grammar: run `npm run grammar:sync-es` so search filters see the new matches');
+  }
 }
 
 runWithDatabase('grammar-tag', main);

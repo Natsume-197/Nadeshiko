@@ -179,16 +179,50 @@ describe('grammarIndex', () => {
         number: 1,
         title: 'Saying what something is',
         points: [
-          { slug: 'desu', pattern: 'desu', meaning: 'desu meaning', order: 1, sentences: 0 },
-          { slug: 'da', pattern: 'da', meaning: 'to be (plain)', order: 2, sentences: 0 },
+          {
+            slug: 'desu',
+            pattern: 'desu',
+            meaning: 'desu meaning',
+            order: 1,
+            sentences: 0,
+            search: true,
+            searchSlug: 'desu',
+          },
+          {
+            slug: 'da',
+            pattern: 'da',
+            meaning: 'to be (plain)',
+            order: 2,
+            sentences: 0,
+            search: true,
+            searchSlug: 'da',
+          },
         ],
       },
       {
         number: 2,
         title: 'Particles',
-        points: [{ slug: 'wa', pattern: 'wa', meaning: 'wa meaning', order: 1, sentences: 0 }],
+        points: [
+          { slug: 'wa', pattern: 'wa', meaning: 'wa meaning', order: 1, sentences: 0, search: true, searchSlug: 'wa' },
+        ],
       },
     ]);
+  });
+
+  it('gives a lesson that does not search the point it searches as, for the search filter', async () => {
+    await importGrammar(
+      TestDataSource,
+      [
+        ...POINTS.slice(0, 2),
+        point('wa', { unit: 2, order: 1, search: false, searchAs: 'te-iru' }),
+        POINTS[3] as GrammarPoint,
+      ],
+      UNITS,
+    );
+
+    const index = await grammarIndex(TestDataSource, 'N5');
+
+    expect(index.units[1]?.points[0]).toMatchObject({ slug: 'wa', search: false, searchSlug: 'te-iru' });
   });
 
   it('answers an empty level with no units', async () => {

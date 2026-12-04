@@ -1017,7 +1017,7 @@ watch(
 
 onMounted(async () => {
   syncSidebarHeight();
-  if (userStore().isLoggedIn && query.value) {
+  if (userStore().isLoggedIn) {
     void loadTrackerSync();
   }
   if (props.initialSentenceOutcome?.status === 'forbidden' || props.initialStatsOutcome?.status === 'forbidden') {

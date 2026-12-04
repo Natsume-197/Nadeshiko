@@ -19,7 +19,7 @@ import {
   type SearchOperatorKind,
 } from '~/utils/searchPopover';
 import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
-import { recentOptionId, type RecentSearch } from '~/utils/searchRecents';
+import { RECENTS_LISTBOX_ID, recentOptionId, type RecentSearch } from '~/utils/searchRecents';
 
 /**
  * Discord-style search popover merged visually beneath `InputSegment.vue`:
@@ -366,7 +366,7 @@ function onGrammarFilterKeydown(event: KeyboardEvent) {
           </div>
         </div>
 
-        <div :aria-label="t('searchRecents.title')">
+        <div :id="RECENTS_LISTBOX_ID" role="listbox" :aria-label="t('searchRecents.title')">
           <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
           <div
             v-for="(item, index) in recents"

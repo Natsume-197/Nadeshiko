@@ -126,7 +126,7 @@ describe('grammar lesson route', () => {
 });
 
 describe('searchable grammar route', () => {
-  test('returns only searchable points across active levels and caches the answer a day', async () => {
+  test('returns the points a search can filter by across active levels and caches the answer a day', async () => {
     const request = event();
 
     const answer = (await searchable(request)) as {
@@ -137,5 +137,35 @@ describe('searchable grammar route', () => {
       expect.objectContaining({ slug: 'desu', searchSlug: 'desu', name: 'です', level: 'N5' }),
     ]);
     expect(request.headers['cache-control']).toBe('public, max-age=86400');
+  });
+
+  test('keeps a lesson that cannot search on its own but searches as another point, by that point', async () => {
+    // 〜ている ① and ② are told apart only by reading; both filter by their search-only parent `te-iru`.
+    const unit = N5.units[0] as (typeof N5.units)[number];
+    fetchMock.mockImplementation(async () => ({
+      ...N5,
+      units: [
+        {
+          ...unit,
+          points: [
+            ...unit.points,
+            {
+              slug: 'te-iru-progressive',
+              pattern: '〜ている',
+              meaning: 'be doing',
+              search: false,
+              searchSlug: 'te-iru',
+            },
+          ],
+        },
+      ],
+    }));
+
+    const answer = (await searchable(event())) as { points: Array<{ slug: string; searchSlug: string }> };
+
+    expect(answer.points.map((point) => [point.slug, point.searchSlug])).toEqual([
+      ['desu', 'desu'],
+      ['te-iru-progressive', 'te-iru'],
+    ]);
   });
 });

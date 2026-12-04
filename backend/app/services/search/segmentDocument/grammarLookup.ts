@@ -111,6 +111,9 @@ export function mergeHighlightSpans(
 /**
  * Load distinct sorted searchable grammar slugs per segment id for indexing into Elasticsearch's `grammarPoints`
  * keyword field. Returns an empty map when the database is not initialized (e.g. isolated unit tests).
+ *
+ * Only points that search on their own are indexed: a point that searches as another (〜ている ① → `te-iru`) is
+ * resolved to that point before the query is built (`resolveSearchableGrammarSlugs`), so its own matches never filter.
  */
 export async function loadSegmentGrammarPoints(segmentIds: readonly number[]): Promise<Map<number, string[]>> {
   const out = new Map<number, string[]>();
@@ -122,10 +125,7 @@ export async function loadSegmentGrammarPoints(segmentIds: readonly number[]): P
     `select distinct m.segment_id, m.point
        from grammar.segment_match m
        join grammar.point p on p.slug = m.point
-      where m.segment_id = any($1)
-        and (p.search = true or exists (
-          select 1 from grammar.point alias where alias.search = true and alias.search_as = m.point
-        ))
+      where m.segment_id = any($1) and p.search
       order by m.segment_id, m.point`,
     [[...segmentIds]],
   );

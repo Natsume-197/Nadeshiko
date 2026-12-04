@@ -23,7 +23,7 @@ import {
   unwrapExact,
   type SearchOperatorKind,
 } from '~/utils/searchPopover';
-import { recentOptionId } from '~/utils/searchRecents';
+import { RECENTS_LISTBOX_ID, recentOptionId } from '~/utils/searchRecents';
 
 const props = withDefaults(
   defineProps<{
@@ -54,6 +54,15 @@ const route = router.currentRoute;
 const user = userStore();
 const grammarCatalog = useSearchGrammarCatalog();
 
+/**
+ * The search the URL is on, from either shape the route can carry it in: the
+ * `/search/:query` segment, or `?query=` on the pages that still use it.
+ *
+ * `decodeSearchQuery` and not a bare `decodeURIComponent`: the router hands the
+ * param through raw, and a malformed escape (`%E8%AD`, `%C0%80`) throws a
+ * `URIError` out of an unguarded decode -- here that would have been a throw
+ * inside setup, which is a 500.
+ */
 const searchInUrl = computed(() => {
   const { params, query: queryParams } = route.value;
   return params.query ? decodeSearchQuery(String(params.query)) : String(queryParams.query || '');
@@ -63,6 +72,13 @@ const matchModeInUrl = computed(() => readMatchMode(route.value.query.match as s
 const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar as string | string[] | null | undefined));
 const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).localizedPath.startsWith('/search'));
 
+/**
+ * What the box shows. Seeded from the URL and re-seeded whenever it changes, so
+ * a search that is in the address bar is always the search in the search bar --
+ * typed, clicked off a token, restored from history or pasted in cold. It stays
+ * a ref rather than the computed itself because the reader edits it between
+ * navigations. The chips (`?match=contains`, `?grammar=`) follow the same rule.
+ */
 const query = ref(searchInUrl.value);
 const matchMode = ref<'CONTAINS' | null>(matchModeInUrl.value);
 const grammarSlugs = ref<string[]>([...grammarInUrl.value]);
@@ -120,6 +136,12 @@ const filteredGrammarPoints = computed(() =>
 );
 
 const showMenu = computed(() => isMenuOpen.value);
+/** The filter (or grammar) list, and the recents' own list while it is showing: the rows Arrow keys move through. */
+const ariaControls = computed(() =>
+  showRecentsSection.value && recentItems.value.length > 0
+    ? `${SEARCH_COMMAND_LISTBOX_ID} ${RECENTS_LISTBOX_ID}`
+    : SEARCH_COMMAND_LISTBOX_ID,
+);
 const hasActiveChips = computed(() => matchMode.value === 'CONTAINS' || grammarSlugs.value.length > 0);
 const hasAnyContent = computed(() => Boolean(query.value) || hasActiveChips.value);
 
@@ -142,11 +164,33 @@ const navigableOptionIds = computed<string[]>(() => {
   return [...enabledFilters, ...recentsIds];
 });
 
+/**
+ * Whether the reader is actually in this window.
+ *
+ * The field keeps DOM focus while they are in another window or tab, so `:focus`
+ * cannot express "nobody is here" and the bar would sit lit on a page the reader
+ * has walked away from. This says it instead, and both halves of the card read
+ * from it, so the accent leaves and returns as one surface.
+ *
+ * Defaults to focused rather than to `document.hasFocus()` so the server and the
+ * first client render agree; the real answer arrives on mount.
+ */
 const isWindowFocused = ref(true);
 onMounted(() => {
   isWindowFocused.value = document.hasFocus();
 });
 
+/**
+ * Set when the reader leaves the window or tab with the box focused. Coming
+ * back, the browser hands that focus back to the box and fires `focus` on it
+ * again, which is the browser restoring where they were, not the reader asking
+ * for the menu -- without this the menu sprang open on every return to the
+ * tab. A menu that was already open when they left stays open regardless (see
+ * `onClickOutside` below); this only stops a closed one from opening.
+ *
+ * Cleared a task after the window regains focus, so if focus went somewhere
+ * else on the way back the flag cannot swallow a later, real focus.
+ */
 let restoringWindowFocus = false;
 
 useEventListener(window, 'focus', () => {
@@ -160,17 +204,35 @@ useEventListener(window, 'blur', () => {
   restoringWindowFocus = document.activeElement === inputRef.value;
 });
 
+/**
+ * The bar's half of the shared open border.
+ *
+ * Away, `!` is load-bearing: the input still matches `:focus`, and a plain
+ * border utility loses to `border-hairline` on the same node. Here, the
+ * lighter line is held for as long as the menu is standing whether or not the
+ * field itself still has focus, since the two are one card. This is the 1px
+ * border, not the offset focus ring.
+ */
 const barAccentClass = computed(() => {
   if (!isWindowFocused.value) return '!border-hairline';
   return showMenu.value ? '!border-open' : '';
 });
 
+/**
+ * The box is focused programmatically below, and that focus is not the reader
+ * asking for the menu: without this the menu would be open on arrival at
+ * every page the bar renders on. Cleared on the next task as well as on use,
+ * so a `focus()` on an already-focused input -- which fires no event -- cannot
+ * leave it armed for the reader's next click.
+ */
 let ignoreNextFocus = false;
 
 const openMenu = () => {
   if (isMenuOpen.value) return;
   isMenuOpen.value = true;
   activeOptionId.value = null;
+  // Loaded on the first open rather than on mount: the bar renders on four
+  // pages, and a reader who never opens the menu should cost no request.
   recents.load();
 };
 
@@ -199,6 +261,7 @@ const exitGrammarSubmenu = () => {
   nextTick(() => inputRef.value?.focus());
 };
 
+/** Return focus to the cleared input so the next keystroke edits it and opens the menu. */
 const clearAll = () => {
   query.value = '';
   matchMode.value = null;
@@ -219,6 +282,9 @@ onMounted(() => {
   }
 });
 
+// Only a press elsewhere in the page dismisses the menu. Leaving the window does
+// not: you looked a word up in order to use it somewhere else, so the list has to
+// still be there when you come back.
 onClickOutside(searchBarRef, closeMenu);
 
 watch(
@@ -237,12 +303,21 @@ const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.g
  * Navigate to the search route carrying the current box text plus active chips (`?match=contains`, `?grammar=...`).
  * When `options.scope` is supplied (re-running a recent search), title scope, match mode, and grammar chips reset to
  * that recent's own scope.
+ *
+ * `scope` replaces whatever title the current URL is filtered to -- including
+ * replacing it with nothing. A recent carries its own scope, so a general 食べる
+ * clicked from inside a show has to leave that show, and one recorded inside a
+ * show has to go back to it from anywhere. The episode goes with it either way:
+ * it narrowed a search the reader had already decided on.
  */
 const navigateSearchSentence = async (
   options: { scope?: string | null; resetChips?: boolean; queryOverride?: string } = {},
 ) => {
   const { query: _query, hideLangs: _, blurLangs: __, ...restOfQuery } = route.value.query;
   const rawTerm = options.queryOverride ?? (typedGrammar.value.active ? typedGrammar.value.baseQuery : query.value);
+  // Curly double quotes fold to the straight form before the URL is built so an
+  // exact-phrase search matches the same lines as if the reader had typed them
+  // by hand. See `normalizeSearchQuery`.
   const term = normalizeSearchQuery(rawTerm?.trim());
 
   let nextQuery: Record<string, unknown> = { ...restOfQuery };
@@ -250,6 +325,10 @@ const navigateSearchSentence = async (
     const { media: _m, mediaId: _mi, episode: _e, episodeId: _ei, ...unscoped } = nextQuery;
     nextQuery = options.scope ? { ...unscoped, media: options.scope } : unscoped;
   } else if (props.scopeMediaId && !restOfQuery.media && !restOfQuery.mediaId) {
+    // Carry the page's own scope into the search URL, which is where the scope
+    // has to live once the destination is `/search/<word>` rather than the title
+    // page. Not applied when a recent search supplied its own (`options.scope`),
+    // and not when the URL already names a title.
     nextQuery = { ...nextQuery, media: props.scopeMediaId };
   }
 
@@ -272,6 +351,7 @@ const navigateSearchSentence = async (
     query: remaining,
   };
 
+  // If already at the target URL, skip navigation and signal SearchContainer to re-fetch.
   if (router.resolve(target).fullPath === route.value.fullPath) {
     forceSearchCounter.value++;
     return;
@@ -280,6 +360,10 @@ const navigateSearchSentence = async (
   await navigateTo(target);
 };
 
+/**
+ * Re-runs a remembered search: the row's text becomes the query, and the row's
+ * own scope becomes the filter, rather than whichever one the page is wearing.
+ */
 const runRecent = (index: number) => {
   const item = recentItems.value[index];
   if (!item) return;
@@ -506,6 +590,12 @@ const onInputKeydown = (event: KeyboardEvent) => {
 // Enter submits, except when it is confirming an IME conversion -- see #399.
 const enterSubmit = useEnterSubmit(submitFromInput);
 
+/**
+ * One merged handler set rather than `v-on` plus a second `@keydown`, so the
+ * order the two see a key in is stated here instead of falling out of the
+ * template: the menu's own keys are handled first, and `useEnterSubmit` still
+ * owns Enter.
+ */
 const inputHandlers = {
   ...enterSubmit,
   focus: onInputFocus,
@@ -515,6 +605,8 @@ const inputHandlers = {
   },
 };
 
+// A typed key changes what the menu is showing, so a row highlighted before it
+// is no longer the row Enter would take.
 watch(query, () => {
   activeOptionId.value = null;
 });
@@ -599,7 +691,7 @@ const showBatchModal = ref(false);
             role="combobox"
             aria-autocomplete="list"
             :aria-expanded="showMenu"
-            :aria-controls="SEARCH_COMMAND_LISTBOX_ID"
+            :aria-controls="ariaControls"
             :aria-activedescendant="activeOptionId ?? undefined"
             autocomplete="off"
             @pointerdown="openMenu"
@@ -643,6 +735,13 @@ const showBatchModal = ref(false);
           />
         </Transition>
 
+        <!--
+          The clear button and the shortcut hint share one strip, the button
+          first so it sits inboard of the hint and the two never overlap: the
+          box reserves both (`pr-32`, and `md:pr-44` where the hint is also
+          showing). The strip stays `pointer-events-none` so the hint cannot
+          swallow a click meant for the field, and only the buttons opt back in.
+        -->
         <div class="absolute inset-y-0 end-3 flex items-center gap-x-2 pointer-events-none">
           <button
             v-if="hasAnyContent"
@@ -654,6 +753,14 @@ const showBatchModal = ref(false);
             @click="clearAll">
             <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
           </button>
+          <!--
+            Normal search, below `md` only, where the full-size search button is
+            gone. The keyboard's Go key still submits, but it is only there while
+            the keyboard is up: a reader who pasted a query, took one off the
+            history, or simply put the keyboard away had nothing left to press.
+            Inboard of simultaneous search, so the two keep the order they have
+            above `md` and that button does not move from where it already sits.
+          -->
           <button
             type="button"
             data-testid="search-inline"
@@ -663,6 +770,16 @@ const showBatchModal = ref(false);
             @click="submitFromSearchButton">
             <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" size="20" />
           </button>
+          <!--
+            Simultaneous search, below `md` only. Its standalone button went with
+            the search button when the pair was dropped for the keyboard's Go
+            key, and it took the feature with it: Go replaces "search", but
+            nothing replaced "search several at once", so on a phone there was no
+            way in at all. It lands in this strip because the strip is already
+            here and already reserved for by the box's padding -- and outboard
+            of the clear button, so it keeps one position whether or not there is
+            a query to clear.
+          -->
           <button
             type="button"
             data-testid="search-batch-inline"
@@ -691,6 +808,13 @@ const showBatchModal = ref(false);
         </div>
 
       </div>
+      <!--
+        Gone below `md`, where two full-size buttons cost a third of the bar. The
+        input column takes the width back, and the menu is anchored to that
+        column (`inset-x-0` in SearchCommandMenu), so it runs the full width of
+        the bar without being repositioned. Neither action is lost with them:
+        the strip inside the field carries both at icon size.
+      -->
       <div class="hidden md:grid grid-cols-2 gap-2">
         <button type="button"
           data-testid="search-button"

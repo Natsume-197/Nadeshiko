@@ -86,13 +86,19 @@ export async function fetchGrammarDirectory(): Promise<GrammarDirectoryEntry[]> 
   );
 }
 
-/** Every grammar lesson marked `search: true`, across all active JLPT levels, for the search bar filter popover. */
+/**
+ * Every grammar lesson a search can be filtered by, across all active JLPT levels, for the search bar filter popover:
+ * the ones that search on their own, and the ones that search as another point (〜ている ① and ② both filter by
+ * `te-iru`, which is search-only and has no lesson to list).
+ */
 export async function fetchSearchableGrammarPoints(): Promise<SearchableGrammarPoint[]> {
   const levels = await fetchAllLevelIndexes();
   return levels.flatMap(({ level, index }) =>
     index.units.flatMap((unit) =>
       unit.points
-        .filter((point) => point.search !== false)
+        .filter(
+          (point) => point.search !== false || (point.searchSlug !== undefined && point.searchSlug !== point.slug),
+        )
         .map((point) => ({
           slug: point.slug,
           searchSlug: point.searchSlug ?? point.slug,

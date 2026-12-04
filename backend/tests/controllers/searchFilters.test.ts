@@ -192,28 +192,48 @@ describe('resolveGrammarFilterSlugs', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it('resolves search_as targets and deduplicates slugs', async () => {
+  it('resolves a point that searches as another to that point, and deduplicates', async () => {
+    // 〜ている ① and ② cannot search on their own: both search as their parent `te-iru`.
     vi.spyOn(AppDataSource, 'query').mockResolvedValue([
-      { slug: 'te-mo-ii', search: true, search_as: null },
-      { slug: 'de-mo-ii', search: true, search_as: 'te-mo-ii' },
+      { slug: 'te-iru', search: true, search_as: null },
+      { slug: 'te-iru-progressive', search: false, search_as: 'te-iru' },
+      { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
       { slug: 'kara-because', search: true, search_as: null },
     ]);
 
     const resolved = await resolveGrammarFilterSlugs({
-      grammar: ['te-mo-ii', 'de-mo-ii', 'kara-because'],
+      grammar: ['te-iru-progressive', 'te-iru-state', 'kara-because'],
     } as t_SearchFilters);
 
-    expect(resolved?.grammar).toEqual(['te-mo-ii', 'kara-because']);
+    expect(resolved?.grammar).toEqual(['te-iru', 'kara-because']);
   });
 
-  it('rejects unknown or non-searchable slugs', async () => {
-    vi.spyOn(AppDataSource, 'query').mockResolvedValue([{ slug: 'unsearchable-pt', search: false, search_as: null }]);
+  it('keeps a searchable point as itself even when it carries a stray search_as', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'te-mo-ii', search: true, search_as: 'other' },
+      { slug: 'other', search: true, search_as: null },
+    ]);
+
+    expect((await resolveGrammarFilterSlugs({ grammar: ['te-mo-ii'] } as t_SearchFilters))?.grammar).toEqual([
+      'te-mo-ii',
+    ]);
+  });
+
+  it('rejects unknown slugs, points that do not search, and points that search as one that does not', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'unsearchable-pt', search: false, search_as: null },
+      { slug: 'alias-pt', search: false, search_as: 'unsearchable-pt' },
+    ]);
 
     await expect(resolveGrammarFilterSlugs({ grammar: ['does-not-exist'] } as t_SearchFilters)).rejects.toThrow(
       /Unknown grammar point/,
     );
 
     await expect(resolveGrammarFilterSlugs({ grammar: ['unsearchable-pt'] } as t_SearchFilters)).rejects.toThrow(
+      /not searchable/,
+    );
+
+    await expect(resolveGrammarFilterSlugs({ grammar: ['alias-pt'] } as t_SearchFilters)).rejects.toThrow(
       /not searchable/,
     );
   });

@@ -234,16 +234,25 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
           order: p.ord,
           sentences: p.sentences,
           search: p.search,
-          searchSlug: p.search_as ?? p.slug,
+          searchSlug: searchSlugOf(p),
         })),
     })),
   };
 }
 
 /**
- * Validate grammar filter slugs against `grammar.point`, resolving `search_as` aliases and deduplicating.
- * Only points with `search = true` can filter search results; unknown or non-searchable slugs are reported
- * separately so callers can reject them with a clear 400.
+ * The point whose matches stand for this one in search: itself when its rule is precise enough (`search`), else the
+ * point it searches as. `search_as` only means something on a point that does not search on its own -- 〜ている ①
+ * and ② cannot be told apart from the verb alone, so both search as their parent `te-iru`.
+ */
+export function searchSlugOf(point: { slug: string; search: boolean; search_as: string | null }): string {
+  return point.search ? point.slug : (point.search_as ?? point.slug);
+}
+
+/**
+ * Validate grammar filter slugs against `grammar.point`: a searchable point stands for itself, a point that searches
+ * as another resolves to that one (when it is searchable), and the result is deduplicated. Unknown slugs, and points
+ * that neither search nor search as a searchable point, are reported separately so callers can reject them with a 400.
  */
 export async function resolveSearchableGrammarSlugs(
   ds: DataSource,
@@ -252,8 +261,10 @@ export async function resolveSearchableGrammarSlugs(
   const unique = [...new Set(slugs.map((s) => s.trim()).filter(Boolean))];
   if (unique.length === 0) return { resolved: [], unknown: [], nonSearchable: [] };
 
+  // The asked-for points and every point one of them searches as, in one read.
   const rows: Array<{ slug: string; search: boolean; search_as: string | null }> = await ds.query(
-    'select slug, search, search_as from grammar.point where slug = any($1)',
+    `select slug, search, search_as from grammar.point
+      where slug = any($1) or slug in (select search_as from grammar.point where slug = any($1))`,
     [unique],
   );
   const bySlug = new Map(rows.map((r) => [r.slug, r]));
@@ -267,11 +278,12 @@ export async function resolveSearchableGrammarSlugs(
       unknown.push(slug);
       continue;
     }
-    if (!row.search) {
+    const target = bySlug.get(searchSlugOf(row));
+    if (!target?.search) {
       nonSearchable.push(slug);
       continue;
     }
-    resolved.add(row.search_as ?? row.slug);
+    resolved.add(target.slug);
   }
 
   return { resolved: [...resolved], unknown, nonSearchable };
@@ -407,7 +419,7 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
   const existing: Array<{ slug: string }> = linked.length
     ? await ds.query('select slug from grammar.point where slug = any($1) and lesson', [linked])
     : [];
-  const searchSlug = point.search ? point.slug : (point.search_as ?? point.slug);
+  const searchSlug = searchSlugOf(point);
   const [counted]: Array<{ sentences: number }> = await ds.query(
     'select sentences from grammar.point where slug = $1',
     [searchSlug],

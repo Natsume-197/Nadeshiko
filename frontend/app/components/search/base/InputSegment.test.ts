@@ -25,6 +25,8 @@ const grammarPoints = ref<SearchableGrammarPoint[]>([
 
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
 vi.stubGlobal('useRoute', () => route);
+// `currentRoute`, not `useRoute()`: this component reads the router's own ref so
+// it updates when a navigation is CONFIRMED rather than when it starts.
 vi.stubGlobal('useRouter', () => ({
   push,
   replace: vi.fn(),
@@ -63,6 +65,8 @@ vi.stubGlobal('useSearchGrammarCatalog', () => ({
 }));
 
 import { useEnterSubmit } from '~/composables/useEnterSubmit';
+// The real one: Enter here has to survive an IME confirming a conversion, which
+// is the whole reason that composable exists (#399).
 vi.stubGlobal('useEnterSubmit', useEnterSubmit);
 
 import InputSegment from './InputSegment.vue';
@@ -109,6 +113,7 @@ function render(items: ReturnType<typeof recent>[] = []) {
 }
 
 const input = (w: ReturnType<typeof render>) => w.get('[data-testid="search-input"]');
+/** The row a screen reader would announce as current, or null for the input. */
 const activeRow = (w: ReturnType<typeof render>) => input(w).attributes('aria-activedescendant') ?? null;
 const rowsShown = (w: ReturnType<typeof render>) => w.findAll('[data-recent]').map((n) => n.text());
 
@@ -249,12 +254,15 @@ describe('keyboard navigation across filters and recents', () => {
   }
 
   test('nothing is preselected, so Enter submits what was typed', async () => {
+    // A preselected first row turns Enter into "search something else".
     const wrapper = await open([recent('猫'), recent('犬')]);
 
     expect(activeRow(wrapper)).toBeNull();
   });
 
   test('down walks enabled filters then recents and returns to typing at the end', async () => {
+    // Not a wrap to the first row: the query is a position in this list, and
+    // skipping past it means the box can never be got back to with the keyboard.
     const wrapper = await open([recent('猫')]);
 
     await arrow(wrapper, 'ArrowDown');
@@ -307,6 +315,8 @@ describe('keyboard navigation across filters and recents', () => {
   });
 
   test('a key the IME is still holding is not navigation', async () => {
+    // 229 is the legacy spelling of "this went to the IME, not to you", and
+    // arrowing through conversion candidates must not move this list.
     const wrapper = await open([recent('猫'), recent('犬')]);
 
     await input(wrapper).trigger('keydown', { key: 'ArrowDown', keyCode: 229 });
