@@ -1001,6 +1001,8 @@
       "selectModel": "Selecione um tipo de nota",
       "keyFieldLabel": "Campo de busca",
       "tagsLabel": "Tags",
+      "tagsPlaceholder": "Adicionar tag",
+      "removeTag": "Remover {tag}",
       "exportVolumeLabel": "Volume de exportação",
       "selectKeyField": "Selecione o campo usado para buscar notas",
       "keyFieldRequiredTitle": "Nenhum campo de busca definido",

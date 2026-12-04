@@ -41,8 +41,10 @@ const selectedModel = ref('');
 const modelKey = ref<string | null>(null);
 const ankiconnectAddress = ref('http://127.0.0.1:8765');
 const openBrowserOnExport = ref(true);
-/** The profile's extra tags as typed, space-separated like Anki's own tag box. */
-const tagsInput = ref('');
+/** The profile's extra tags, added to every exported note. */
+const tags = ref<string[]>([]);
+/** The collection's existing tags, offered while typing a new one. */
+const tagOptions = ref<string[]>([]);
 const exportVolume = ref<ExportVolume>(100);
 
 const showNameModal = ref(false);
@@ -78,7 +80,7 @@ const loadFromActiveProfile = () => {
   modelKey.value = profile.key ?? null;
   ankiconnectAddress.value = profile.serverAddress ?? 'http://127.0.0.1:8765';
   openBrowserOnExport.value = profile.openBrowserOnExport !== false;
-  tagsInput.value = (profile.tags ?? []).join(' ');
+  tags.value = [...(profile.tags ?? [])];
   exportVolume.value = profile.exportVolume ?? 100;
 };
 
@@ -337,6 +339,9 @@ const fetchAndLoad = async () => {
     deckOptions.value = store.availableDecks;
     modelOptions.value = store.availableModels;
     isSuccess.value = true;
+    void store.getAllTags().then((names) => {
+      tagOptions.value = names ?? [];
+    });
   } catch (error) {
     // AnkiConnect runs on the user's own machine; `isError` already renders the
     // "can't reach Anki" panel with setup instructions, so no toast on top of it.
@@ -419,8 +424,8 @@ watch(openBrowserOnExport, (newValue) => {
   debouncedSave({ openBrowserOnExport: newValue });
 });
 
-watch(tagsInput, (newValue) => {
-  debouncedSave({ tags: parseAnkiTags(newValue) });
+watch(tags, (newValue) => {
+  debouncedSave({ tags: parseAnkiTags(newValue.join(' ')) });
 });
 
 watch(exportVolume, (newValue) => {
@@ -662,8 +667,9 @@ watch(canEditProfile, (editable) => {
             </div>
             <div class="flex-grow">
               <label :for="`${fieldId}-tags`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.tagsLabel') }}</label>
-              <input :id="`${fieldId}-tags`" v-model="tagsInput" data-testid="anki-tags" :disabled="!canEditProfile"
-                autocomplete="off" spellcheck="false" class="nd-input resize-none" />
+              <UiTagInput :id="`${fieldId}-tags`" v-model="tags" data-testid="anki-tags" :disabled="!canEditProfile"
+                :suggestions="tagOptions" :placeholder="$t('accountSettings.anki.tagsPlaceholder')"
+                :remove-label="(tag: string) => $t('accountSettings.anki.removeTag', { tag })" />
             </div>
             <div class="flex-grow">
               <label :for="`${fieldId}-exportVolume`" class="block mb-1 font-medium text-white">{{ $t('accountSettings.anki.exportVolumeLabel') }}</label>

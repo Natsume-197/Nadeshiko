@@ -1001,6 +1001,8 @@
       "selectModel": "選擇筆記型別",
       "keyFieldLabel": "檢索欄位",
       "tagsLabel": "標籤",
+      "tagsPlaceholder": "新增標籤",
+      "removeTag": "移除 {tag}",
       "exportVolumeLabel": "匯出音量",
       "selectKeyField": "選擇用於查詢筆記的欄位",
       "keyFieldRequiredTitle": "尚未設定檢索欄位",

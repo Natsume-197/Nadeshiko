@@ -1001,6 +1001,8 @@
       "selectModel": "Select a note type",
       "keyFieldLabel": "Key field",
       "tagsLabel": "Tags",
+      "tagsPlaceholder": "Add a tag",
+      "removeTag": "Remove {tag}",
       "exportVolumeLabel": "Export volume",
       "selectKeyField": "Select the field used to look up notes",
       "keyFieldRequiredTitle": "No key field set",

@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import TagInput from '~/components/ui/TagInput.vue';
 
 /** Autosave must preserve existing field templates and mappings when Anki stops answering. */
 const handleApiError = vi.fn();
@@ -75,6 +76,7 @@ async function render(attachToDocument = false) {
   const wrapper = mount(AnkiSync, {
     attachTo: attachToDocument ? document.body : undefined,
     global: {
+      components: { UiTagInput: TagInput },
       mocks: { $t: (k: string) => k },
       stubs: {
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
@@ -143,11 +145,15 @@ describe('loading the reader’s profile into the form', () => {
     expect(((await render()).find('input[type="checkbox"]').element as HTMLInputElement).checked).toBe(false);
   });
 
-  test('shows the profile tags space-separated, as Anki writes them', async () => {
+  test('shows each profile tag as its own chip', async () => {
     activeProfile.value = profile({ tags: ['mining', 'anime'] });
     const wrapper = await render();
 
-    expect((wrapper.get('[data-testid="anki-tags"]').element as HTMLInputElement).value).toBe('mining anime');
+    const chips = wrapper
+      .get('[data-testid="anki-tags"]')
+      .findAll('span > span')
+      .map((chip) => chip.text());
+    expect(chips).toEqual(['mining', 'anime']);
   });
 });
 

@@ -404,6 +404,12 @@ export const ankiStore = defineStore('anki', {
       return response?.result ?? null;
     },
 
+    /** Every tag in the reader's collection, or `null` when Anki did not answer. */
+    async getAllTags(): Promise<string[] | null> {
+      const response = (await this.executeAction('getTags', {}, { silent: true })) as { result?: string[] } | null;
+      return response?.result ?? null;
+    },
+
     /** The reader's note types, or `null` when Anki did not answer. */
     async getAllModels(): Promise<string[] | null> {
       const response = (await this.executeAction('modelNames')) as ModelNamesResponse | null;

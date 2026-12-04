@@ -15,6 +15,13 @@ import {
   mdiTuneVariant,
 } from '@mdi/js';
 import { useVocabulary } from '~/composables/useVocabulary';
+import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
+
+definePageMeta({
+  middleware: defineNuxtRouteMiddleware(() => {
+    if (VOCABULARY_HIDDEN) return navigateTo(useLocalePath()('/user/settings'), { replace: true });
+  }),
+});
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
