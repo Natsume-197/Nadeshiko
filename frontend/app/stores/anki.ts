@@ -799,6 +799,8 @@ export const ankiStore = defineStore('anki', {
           'sentence-audio',
           'sentence-info',
           'word-furigana',
+          'word-reading-hiragana',
+          'word-reading-katakana',
           'word-reading',
           'word-audio',
           'word-pitch-num',
@@ -823,7 +825,7 @@ export const ankiStore = defineStore('anki', {
          * eligible for context-only exports.
          */
         const WORD_PLACEHOLDER =
-          /^\{(?:definition|definition:[^}]+|definition-first|word|word-reading|word-furigana|word-audio|word-pitch|word-pitch-num|word-pitch-categories|word-frequency|word-jlpt|word-info|word-surface|word-dictionary)\}$/;
+          /^\{(?:definition|definition:[^}]+|definition-first|word|word-reading|word-reading-hiragana|word-reading-katakana|word-furigana|word-audio|word-pitch|word-pitch-num|word-pitch-categories|word-frequency|word-jlpt|word-info|word-surface|word-dictionary)\}$/;
 
         /**
          * undefined supplies no replacement; an empty string deliberately clears. Missing word
@@ -899,6 +901,10 @@ export const ankiStore = defineStore('anki', {
               return word(plain(minedWord?.word));
             case 'word-reading':
               return word(plain(minedWord?.reading));
+            case 'word-reading-hiragana':
+              return word(plain(minedWord?.readingHiragana));
+            case 'word-reading-katakana':
+              return word(plain(minedWord?.readingKatakana));
             case 'word-surface':
               return word(plain(minedWord?.surface));
             case 'word-dictionary':

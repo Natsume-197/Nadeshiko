@@ -790,6 +790,15 @@ describe('addResultToAnki: which fields get written', () => {
     expect(written).toEqual({ Word: '食べる', Reading: 'たべる', Def: 'to eat' });
   });
 
+  test('writes the reading in the script the field asks for', async () => {
+    const written = await exportWith(
+      { H: '{word-reading-hiragana}', K: '{word-reading-katakana}' },
+      { word: { ...(minedWord as object), readingHiragana: 'たべる', readingKatakana: 'タベル' } as never },
+    );
+
+    expect(written).toEqual({ H: 'たべる', K: 'タベル' });
+  });
+
   test('leaves every word field ALONE when no word was selected', async () => {
     // The invariant the whole feature rests on. Two paths reach here without a
     // word -- the dropdown's "last added card" and the note picker -- and on a

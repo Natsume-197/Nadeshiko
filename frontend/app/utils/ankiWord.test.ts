@@ -738,6 +738,40 @@ describe('minedWord surface form', () => {
   });
 });
 
+describe('minedWord reading scripts', () => {
+  it('gives the dictionary reading in both scripts, leaving the legacy field as it was', () => {
+    const word: DictionaryWord = { ...TEKAGEN, reading: 'テカゲン' };
+    const mined = minedWord(word, token(), EN);
+    expect(mined.reading).toBe('テカゲン');
+    expect(mined.readingHiragana).toBe('てかげん');
+    expect(mined.readingKatakana).toBe('テカゲン');
+  });
+
+  it('gives the sentence form reading in both scripts', () => {
+    const tabeta = token({ displaySurface: '食べた', dictForm: '食べる', readingHiragana: 'たべた', furigana: [] });
+    const mined = minedWord(TEKAGEN, tabeta, EN, '', undefined, 'surface');
+    expect(mined.readingHiragana).toBe('たべた');
+    expect(mined.readingKatakana).toBe('タベタ');
+  });
+
+  it('leaves both empty for a kana headword read the same way in the other script', () => {
+    const wakaru: DictionaryWord = { id: 'w', headword: 'わかる', reading: 'ワカル' };
+    const terebi: DictionaryWord = { id: 't', headword: 'テレビ', reading: 'テレビ' };
+    for (const word of [wakaru, terebi]) {
+      const mined = minedWord(word, token(), EN);
+      expect(mined.readingHiragana).toBe('');
+      expect(mined.readingKatakana).toBe('');
+    }
+  });
+
+  it('keeps the long-vowel mark, which has no hiragana form', () => {
+    const word: DictionaryWord = { id: 'c', headword: '珈琲', reading: 'コーヒー' };
+    const mined = minedWord(word, token(), EN);
+    expect(mined.readingHiragana).toBe('こーひー');
+    expect(mined.readingKatakana).toBe('コーヒー');
+  });
+});
+
 describe('distinctSurface', () => {
   it('offers the surface only when it differs from the headword', () => {
     expect(distinctSurface(token({ displaySurface: '食べた' }), '食べる')).toBe('食べた');
