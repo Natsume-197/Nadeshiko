@@ -36,6 +36,8 @@ export type SearchScope = {
   query: string;
   /** `CONTAINS` (`?match=contains`) matches the query inside longer words; unset is the normal word search. */
   matchMode?: 'CONTAINS' | null;
+  /** Grammar point slugs required on every result (AND semantics, `?grammar=slug1,slug2`). */
+  grammar?: string[];
   /** Category tab slug as it appears in the URL (`all`, `anime`, `liveaction`, `youtube`). */
   category: string;
   mediaPublicId: string | null;
@@ -204,6 +206,10 @@ const buildFilters = (
 
   if (scope.languages) {
     filters.languages = scope.languages;
+  }
+
+  if (scope.grammar && scope.grammar.length > 0) {
+    filters.grammar = scope.grammar;
   }
 
   return filters;

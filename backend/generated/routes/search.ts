@@ -289,6 +289,8 @@ export type GetGrammarIndexResponder = {
         meaning: string;
         order: number;
         pattern: string;
+        search?: boolean;
+        searchSlug?: string;
         sentences: number;
         slug: string;
       }[];
@@ -1035,6 +1037,8 @@ export function createSearchRouter(
                   meaning: z.string(),
                   order: z.coerce.number(),
                   sentences: z.coerce.number(),
+                  search: PermissiveBoolean.optional(),
+                  searchSlug: z.string().optional(),
                 }),
               ),
             }),
@@ -1072,6 +1076,8 @@ export function createSearchRouter(
                 meaning: string;
                 order: number;
                 pattern: string;
+                search?: boolean;
+                searchSlug?: string;
                 sentences: number;
                 slug: string;
               }[];

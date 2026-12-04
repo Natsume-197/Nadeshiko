@@ -1,6 +1,11 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { Media } from '@app/models';
-import { resolveMediaFilterIds, resolvePreferredMediaIds } from '@app/controllers/searchFilters';
+import { AppDataSource } from '@config/database';
+import {
+  resolveGrammarFilterSlugs,
+  resolveMediaFilterIds,
+  resolvePreferredMediaIds,
+} from '@app/controllers/searchFilters';
 import { s_SearchFilters } from 'generated/schemas';
 import type { t_SearchFilters } from 'generated/models';
 
@@ -14,7 +19,7 @@ function mockMediaInfoMap(entries: Array<[number, { publicId: string; anilist?: 
 }
 
 afterEach(() => {
-  vi.spyOn(Media, 'getMediaInfoMap').mockRestore();
+  vi.restoreAllMocks();
 });
 
 describe('resolveMediaFilterIds', () => {
@@ -172,5 +177,50 @@ describe('resolvePreferredMediaIds', () => {
     expect(await resolvePreferredMediaIds({ mode: 'RELEVANCE' }, undefined)).toEqual(new Set());
     expect(await resolvePreferredMediaIds({ mode: 'RELEVANCE' }, [])).toEqual(new Set());
     expect(mediaInfo).not.toHaveBeenCalled();
+  });
+});
+
+describe('resolveGrammarFilterSlugs', () => {
+  it('passes through when grammar is omitted or empty without querying Postgres', async () => {
+    const query = vi.spyOn(AppDataSource, 'query');
+    const filters = { status: ['ACTIVE'] } as t_SearchFilters;
+    expect(await resolveGrammarFilterSlugs(filters)).toBe(filters);
+    expect(await resolveGrammarFilterSlugs({ status: ['ACTIVE'], grammar: [] } as t_SearchFilters)).toEqual({
+      status: ['ACTIVE'],
+      grammar: [],
+    });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it('resolves search_as targets and deduplicates slugs', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'te-mo-ii', search: true, search_as: null },
+      { slug: 'de-mo-ii', search: true, search_as: 'te-mo-ii' },
+      { slug: 'kara-because', search: true, search_as: null },
+    ]);
+
+    const resolved = await resolveGrammarFilterSlugs({
+      grammar: ['te-mo-ii', 'de-mo-ii', 'kara-because'],
+    } as t_SearchFilters);
+
+    expect(resolved?.grammar).toEqual(['te-mo-ii', 'kara-because']);
+  });
+
+  it('rejects unknown or non-searchable slugs', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([{ slug: 'unsearchable-pt', search: false, search_as: null }]);
+
+    await expect(resolveGrammarFilterSlugs({ grammar: ['does-not-exist'] } as t_SearchFilters)).rejects.toThrow(
+      /Unknown grammar point/,
+    );
+
+    await expect(resolveGrammarFilterSlugs({ grammar: ['unsearchable-pt'] } as t_SearchFilters)).rejects.toThrow(
+      /not searchable/,
+    );
+  });
+
+  it('enforces schema maxItems (5) and slug format', () => {
+    expect(s_SearchFilters.safeParse({ grammar: ['te-mo-ii', 'kara-because'] }).success).toBe(true);
+    expect(s_SearchFilters.safeParse({ grammar: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(false);
+    expect(s_SearchFilters.safeParse({ grammar: ['Bad_Slug!'] }).success).toBe(false);
   });
 });

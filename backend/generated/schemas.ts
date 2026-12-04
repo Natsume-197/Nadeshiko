@@ -1272,6 +1272,10 @@ export const s_SearchFilters = z.object({
   languages: z
     .union([z.array(z.enum(['EN', 'ES'])), z.object({ exclude: z.array(z.enum(['en', 'es', 'EN', 'ES'])).optional() })])
     .optional(),
+  grammar: z
+    .array(z.string().min(1).max(64).regex(new RegExp('^[a-z0-9-]+$')))
+    .max(5)
+    .optional(),
 });
 
 export const s_SearchMediaFilters = z.object({

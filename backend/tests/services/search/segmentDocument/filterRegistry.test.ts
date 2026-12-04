@@ -148,10 +148,22 @@ describe('buildCommonFilters', () => {
       });
     });
   });
+
+  describe('grammar filters', () => {
+    it('emits one term clause per grammar slug so multiple points require all of them (AND)', () => {
+      expect(buildCommonFilters(base({ grammar: ['te-mo-ii', 'kara-because'] })).filter).toEqual([
+        { terms: { status: ['ACTIVE'] } },
+        { term: { grammarPoints: 'te-mo-ii' } },
+        { term: { grammarPoints: 'kara-because' } },
+      ]);
+    });
+  });
+
   it.each([
     ['empty range', { segmentLengthChars: {} }],
     ['empty media lists', { media: { include: [], exclude: [] } }],
     ['empty term lists', { contentRating: [], category: [] }],
+    ['empty grammar list', { grammar: [] }],
   ])('preserves status scoping with %s', (_label, filters) => {
     expect(buildCommonFilters(base(filters))).toEqual({ filter: [{ terms: { status: ['ACTIVE'] } }], must_not: [] });
   });

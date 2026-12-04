@@ -34,6 +34,7 @@ const REPRESENTATIVE_DOCUMENT: Required<SegmentDocumentShape> = {
   difficulty: 0,
   quality: 0,
   wordIds: [],
+  grammarPoints: [],
 };
 
 describe('elasticsearch schema parity', () => {

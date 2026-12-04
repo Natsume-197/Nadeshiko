@@ -79,6 +79,14 @@ vi.stubGlobal('useSearchRecents', () => ({
   clear: vi.fn(),
   narrow: vi.fn(),
 }));
+vi.stubGlobal('useSearchGrammarCatalog', () => ({
+  points: ref([]),
+  loaded: ref(true),
+  loading: ref(false),
+  failed: ref(false),
+  bySlug: ref(new Map()),
+  load: vi.fn(),
+}));
 vi.stubGlobal('useSignupNudge', () => ({
   nudgeAfterDownload: vi.fn(),
   nudgeAfterAnkiMenu: vi.fn(),
@@ -140,6 +148,7 @@ function render({
         },
         SearchSegmentFilterSortContent: true,
         SearchResultControls: true,
+        SearchGrammarFilterNotice: true,
         SearchHiddenResultsNotice: {
           props: ['count', 'revealed'],
           emits: ['reveal', 'restore'],

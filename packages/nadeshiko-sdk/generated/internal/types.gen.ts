@@ -606,6 +606,13 @@ export type SearchFilters = {
     languages?: Array<'EN' | 'ES'> | {
         exclude?: Array<'en' | 'es' | 'EN' | 'ES'>;
     };
+    /**
+     * Grammar point slugs to require (AND semantics — every listed point must match the segment).
+     * Slugs must belong to searchable grammar points (`search = true`); points with `search_as`
+     * resolve to their target slug. Unknown or non-searchable slugs are rejected with `400`.
+     *
+     */
+    grammar?: Array<string>;
 };
 
 /**
@@ -5653,6 +5660,14 @@ export type GetGrammarIndexResponses = {
                  * Served sentences the point's rule matches.
                  */
                 sentences: number;
+                /**
+                 * Whether the point's rule is precise enough to filter search results.
+                 */
+                search?: boolean;
+                /**
+                 * The grammar slug to pass in `filters.grammar` (this slug or its `search_as` target).
+                 */
+                searchSlug?: string;
             }>;
         }>;
     };

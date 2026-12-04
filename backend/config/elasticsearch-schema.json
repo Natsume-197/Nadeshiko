@@ -797,6 +797,9 @@
         "type": "integer",
         "index": false,
         "doc_values": true
+      },
+      "grammarPoints": {
+        "type": "keyword"
       }
     }
   }

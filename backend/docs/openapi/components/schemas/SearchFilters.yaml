@@ -97,3 +97,15 @@ properties:
             items:
               type: string
               enum: [en, es, EN, ES]
+  grammar:
+    type: array
+    description: |
+      Grammar point slugs to require (AND semantics — every listed point must match the segment).
+      Slugs must belong to searchable grammar points (`search = true`); points with `search_as`
+      resolve to their target slug. Unknown or non-searchable slugs are rejected with `400`.
+    maxItems: 5
+    items:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: "^[a-z0-9-]+$"

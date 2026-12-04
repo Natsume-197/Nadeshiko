@@ -25,7 +25,12 @@ import {
   resolveSmartSearchAccess,
 } from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
-import { clampSegmentStatus, resolveMediaFilterIds, resolvePreferredMediaIds } from './searchFilters';
+import {
+  clampSegmentStatus,
+  resolveGrammarFilterSlugs,
+  resolveMediaFilterIds,
+  resolvePreferredMediaIds,
+} from './searchFilters';
 
 /** Short-lived in-process cache of `Tier.features` (3–4 rows total) so search avoids a Postgres hit per request. */
 const TIER_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -172,7 +177,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     ...(body.filters ?? {}),
     status: Array.isArray(body.filters?.status) && body.filters.status.length > 0 ? body.filters.status : ['ACTIVE'],
   };
-  const filters = await resolveMediaFilterIds(clampSegmentStatus(rawFilters, req));
+  const filters = await resolveMediaFilterIds(await resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req)));
   // When i+N filtering is active and the reader left Sort on default Relevance, prefer complete, well-formed
   // sentences (`DIFFICULTY_ASC` puts `quality = GOOD` before fragments) so the top i+1 clips are real sentences.
   const effectiveSort =
@@ -321,7 +326,7 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
   };
   const [vocab, filters] = await Promise.all([
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
-    resolveMediaFilterIds(clampSegmentStatus(rawFilters, req)),
+    resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req)).then((resolved) => resolveMediaFilterIds(resolved)),
   ]);
 
   const cacheKey = `${user.id}:${vocab.revision}:${JSON.stringify({ q: body.query ?? null, f: filters })}`;

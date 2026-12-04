@@ -40,6 +40,7 @@ import {
   buildMediaComprehensionAgg,
   type PackedWordIdSet,
 } from './segmentDocument/comprehensionFilter';
+import { loadSegmentGrammarSpans, mergeHighlightSpans } from './segmentDocument/grammarLookup';
 import type { SlimToken } from '@app/models/Segment';
 
 export interface SegmentDocumentShape {
@@ -76,6 +77,9 @@ export interface SegmentDocumentShape {
   /** Distinct sorted JMdict word ids of the segment's countable tokens (`doc_values` only, unindexed). Absent when
    * the segment has no tokens or no countable JMdict words. See `wordAttribution.ts`. */
   wordIds?: number[];
+  /** Distinct sorted slugs of searchable grammar points matching this segment. Indexed as `keyword` so search can
+   * filter by one or more grammar points with AND semantics. */
+  grammarPoints?: string[];
 }
 
 export interface ReindexMediaItem {
@@ -400,27 +404,57 @@ export class SegmentDocument {
           });
         };
 
+        const attachGrammarHighlights = async (response: SearchResponseOutput): Promise<SearchResponseOutput> => {
+          const grammarSlugs = filters.grammar;
+          if (!grammarSlugs || grammarSlugs.length === 0 || response.segments.length === 0) return response;
+
+          const spansByPublicId = await loadSegmentGrammarSpans(
+            response.segments.map((seg) => seg.publicId),
+            grammarSlugs,
+          );
+          if (spansByPublicId.size === 0) return response;
+
+          return {
+            ...response,
+            segments: response.segments.map((seg) => {
+              const spans = spansByPublicId.get(seg.publicId);
+              if (!spans || spans.length === 0) return seg;
+              return {
+                ...seg,
+                textJa: {
+                  ...seg.textJa,
+                  highlight: mergeHighlightSpans(seg.textJa.content, seg.textJa.highlight, spans),
+                },
+              };
+            }),
+          };
+        };
+
         const plainPage = async () => {
           const [finalResponse, mediaResult] = await Promise.all([
             keysetPage(baseQuery, request.take, searchAfter),
             mediaInfo,
           ]);
-          return SegmentResponse.buildSearch(finalResponse as estypes.SearchResponse, mediaResult);
+          return attachGrammarHighlights(
+            SegmentResponse.buildSearch(finalResponse as estypes.SearchResponse, mediaResult),
+          );
         };
 
         if (varietyCursor === 'keyset') return plainPage();
 
-        return varietyPage({
-          take: request.take,
-          cursor: varietyCursor,
-          query: sharedQuery,
-          favorites: preferredMediaIds ?? new Set(),
-          sort,
-          highlightFields,
-          keysetPage: (size, after, restrict) => keysetPage(sharedQuery, size, after, restrict),
-          plainPage,
-          mediaInfo,
-        });
+        return attachGrammarHighlights(
+          await varietyPage({
+            take: request.take,
+            cursor: varietyCursor,
+            query: sharedQuery,
+            favorites: preferredMediaIds ?? new Set(),
+            sort,
+            highlightFields,
+            keysetPage: (size, after, restrict) => keysetPage(sharedQuery, size, after, restrict),
+            plainPage,
+            mediaInfo,
+          }),
+        );
       },
       () => SegmentDocument.executeSearch(request, 'safe', extraFilters, preferredMediaIds),
       {

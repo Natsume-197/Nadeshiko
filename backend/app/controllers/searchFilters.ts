@@ -1,5 +1,7 @@
 import { Media } from '@app/models';
+import { AppDataSource } from '@config/database';
 import { InvalidRequestError } from '@app/errors';
+import { resolveSearchableGrammarSlugs } from '@app/services/grammar/store';
 import type { t_MediaFilterItem, t_SearchFilters } from 'generated/models';
 import type { Request } from 'express';
 import { isSessionAdmin } from '@app/middleware/authorization';
@@ -17,6 +19,27 @@ export function clampSegmentStatus<TFilters extends t_SearchFilters>(
 ): TFilters | undefined {
   if (isSessionAdmin(req)) return filters;
   return { ...filters, status: ['ACTIVE'] } as TFilters;
+}
+
+/** Resolve grammar slugs to canonical searchable slugs (`search_as ?? slug`) and reject unknown or non-searchable
+ * slugs so an invalid grammar filter never silently widens a search. */
+export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters>(
+  filters?: TFilters,
+): Promise<TFilters | undefined> {
+  if (!filters?.grammar || filters.grammar.length === 0) return filters;
+
+  const { resolved, unknown, nonSearchable } = await resolveSearchableGrammarSlugs(AppDataSource, filters.grammar);
+  if (unknown.length > 0) {
+    throw new InvalidRequestError(`Unknown grammar point in filters.grammar: ${unknown.join(', ')}`);
+  }
+  if (nonSearchable.length > 0) {
+    throw new InvalidRequestError(`Grammar point is not searchable in filters.grammar: ${nonSearchable.join(', ')}`);
+  }
+
+  return {
+    ...filters,
+    grammar: resolved,
+  };
 }
 
 /** Resolve public ids into a copy, leaving the request body intact for callers that need the original filter. */

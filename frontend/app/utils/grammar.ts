@@ -17,6 +17,18 @@ export interface GrammarIndexPoint {
   meaning: string;
   order: number;
   sentences: number;
+  search?: boolean;
+  searchSlug?: string;
+}
+
+export interface SearchableGrammarPoint {
+  slug: string;
+  searchSlug: string;
+  name: string;
+  pattern: string;
+  meaning: string;
+  level: GrammarLevel;
+  sentences: number;
 }
 
 export interface GrammarIndex {

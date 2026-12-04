@@ -1879,6 +1879,13 @@ paths:
                               sentences:
                                 type: integer
                                 description: Served sentences the point's rule matches.
+                              search:
+                                type: boolean
+                                description: Whether the point's rule is precise enough to filter search results.
+                              searchSlug:
+                                type: string
+                                description: The grammar slug to pass in `filters.grammar` (this slug or its `search_as` target).
+                                example: te-mo-ii
         '403':
           $ref: '#/components/responses/Forbidden'
         '429':
@@ -9090,6 +9097,18 @@ components:
                       - es
                       - EN
                       - ES
+        grammar:
+          type: array
+          description: |
+            Grammar point slugs to require (AND semantics — every listed point must match the segment).
+            Slugs must belong to searchable grammar points (`search = true`); points with `search_as`
+            resolve to their target slug. Unknown or non-searchable slugs are rejected with `400`.
+          maxItems: 5
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9-]+$
     IncludeExpansion:
       type: string
       description: |

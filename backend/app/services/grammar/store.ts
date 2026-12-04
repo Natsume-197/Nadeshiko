@@ -186,6 +186,8 @@ export interface GrammarIndexPoint {
   meaning: string;
   order: number;
   sentences: number;
+  search: boolean;
+  searchSlug: string;
 }
 
 export interface GrammarIndex {
@@ -210,8 +212,10 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
     ord: number;
     text: GrammarLessonText;
     sentences: number;
+    search: boolean;
+    search_as: string | null;
   }> = await ds.query(
-    `select slug, pattern, unit, ord, text, sentences from grammar.point
+    `select slug, pattern, unit, ord, text, sentences, search, search_as from grammar.point
       where level = $1 and lesson order by unit, ord`,
     [levelNumber(level)],
   );
@@ -229,9 +233,48 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
           meaning: p.text?.meaning ?? '',
           order: p.ord,
           sentences: p.sentences,
+          search: p.search,
+          searchSlug: p.search_as ?? p.slug,
         })),
     })),
   };
+}
+
+/**
+ * Validate grammar filter slugs against `grammar.point`, resolving `search_as` aliases and deduplicating.
+ * Only points with `search = true` can filter search results; unknown or non-searchable slugs are reported
+ * separately so callers can reject them with a clear 400.
+ */
+export async function resolveSearchableGrammarSlugs(
+  ds: DataSource,
+  slugs: readonly string[],
+): Promise<{ resolved: string[]; unknown: string[]; nonSearchable: string[] }> {
+  const unique = [...new Set(slugs.map((s) => s.trim()).filter(Boolean))];
+  if (unique.length === 0) return { resolved: [], unknown: [], nonSearchable: [] };
+
+  const rows: Array<{ slug: string; search: boolean; search_as: string | null }> = await ds.query(
+    'select slug, search, search_as from grammar.point where slug = any($1)',
+    [unique],
+  );
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const resolved = new Set<string>();
+  const unknown: string[] = [];
+  const nonSearchable: string[] = [];
+
+  for (const slug of unique) {
+    const row = bySlug.get(slug);
+    if (!row) {
+      unknown.push(slug);
+      continue;
+    }
+    if (!row.search) {
+      nonSearchable.push(slug);
+      continue;
+    }
+    resolved.add(row.search_as ?? row.slug);
+  }
+
+  return { resolved: [...resolved], unknown, nonSearchable };
 }
 
 export interface GrammarLessonRow {

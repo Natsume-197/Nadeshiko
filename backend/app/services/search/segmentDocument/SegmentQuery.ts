@@ -384,6 +384,7 @@ export class SegmentQuery {
         f.media?.exclude?.map((m) => ({ mediaPublicId: m.mediaPublicId, episodes: m.episodes?.sort() })) ?? null,
       segmentLengthChars: f.segmentLengthChars ?? null,
       segmentDurationMs: f.segmentDurationMs ?? null,
+      grammar: SegmentQuery.normalizeStringArray(f.grammar),
     });
   }
 

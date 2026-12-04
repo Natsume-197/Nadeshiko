@@ -231,7 +231,39 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     randomSeed: Number.isInteger(parsedSeed) && parsedSeed >= 0 ? parsedSeed : null,
     segmentPublicId: getStringQueryValue(query.uuid),
     matchMode: readMatchMode(query.match),
+    grammar: parseGrammarParam(query.grammar),
   };
+}
+
+/** Maximum number of grammar points combined with AND semantics in one search. */
+export const MAX_GRAMMAR_FILTERS = 5;
+
+const GRAMMAR_SLUG_RE = /^[a-z0-9-]+$/;
+
+/** Parse `?grammar=slug1,slug2` (or repeated `?grammar=`) into unique valid slugs, capped at `MAX_GRAMMAR_FILTERS`. */
+export function parseGrammarParam(value: Parameters<typeof getStringQueryValue>[0]): string[] {
+  if (!value) return [];
+  const rawList = Array.isArray(value) ? value : [value];
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const entry of rawList) {
+    if (!entry) continue;
+    for (const piece of String(entry).split(',')) {
+      const slug = piece.trim().toLowerCase();
+      if (!slug || !GRAMMAR_SLUG_RE.test(slug) || seen.has(slug)) continue;
+      seen.add(slug);
+      out.push(slug);
+      if (out.length >= MAX_GRAMMAR_FILTERS) return out;
+    }
+  }
+  return out;
+}
+
+/** Serialize active grammar slugs for the URL query string, or `null` when none are selected. */
+export function serializeGrammarParam(slugs: readonly string[]): string | null {
+  const normalized = parseGrammarParam(slugs.join(','));
+  return normalized.length > 0 ? normalized.join(',') : null;
 }
 
 /** `?match=contains` finds the query inside longer words (`糊` in `血糊`); anything else is the normal word search. */

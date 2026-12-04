@@ -128,5 +128,12 @@ export function buildCommonFilters(filters: ResolvedSearchFilters<SearchFiltersO
     filter.push({ terms: { [field]: expand ? expand(values) : values } });
   }
 
+  // Grammar filters use AND semantics: selecting multiple points requires every listed point to appear in the segment.
+  if (filters.grammar && filters.grammar.length > 0) {
+    for (const slug of filters.grammar) {
+      filter.push({ term: { grammarPoints: slug } });
+    }
+  }
+
   return { filter, must_not };
 }

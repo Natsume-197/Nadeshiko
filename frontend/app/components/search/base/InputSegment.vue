@@ -1,7 +1,29 @@
 <script setup lang="ts">
 import { mdiClose, mdiMagnify, mdiTextSearch } from '@mdi/js';
-import { decodeSearchQuery, normalizeSearchQuery } from '~/utils/routes';
-import { RECENTS_LISTBOX_ID, recentOptionId } from '~/utils/searchRecents';
+import type { SearchableGrammarPoint } from '~/utils/grammar';
+import {
+  decodeSearchQuery,
+  MAX_GRAMMAR_FILTERS,
+  normalizeSearchQuery,
+  parseGrammarParam,
+  readMatchMode,
+  serializeGrammarParam,
+  splitLocalePrefix,
+} from '~/utils/routes';
+import {
+  applyExactToQuery,
+  applyExcludeToQuery,
+  buildFilterOptions,
+  detectTypedOperator,
+  extractGrammarTypedPrefix,
+  filterGrammarCatalog,
+  filterOptionId,
+  grammarOptionId,
+  SEARCH_COMMAND_LISTBOX_ID,
+  unwrapExact,
+  type SearchOperatorKind,
+} from '~/utils/searchPopover';
+import { recentOptionId } from '~/utils/searchRecents';
 
 const props = withDefaults(
   defineProps<{
@@ -23,79 +45,108 @@ const props = withDefaults(
 
 const localePath = useLocalePath();
 const router = useRouter();
+const { t } = useI18n();
 
 /** Vue Router currentRoute updates on confirmed navigation; Nuxt useRoute waits for the incoming page to
  * render, leaving the search bar on the old query while a remounted page suspends.
  */
 const route = router.currentRoute;
 const user = userStore();
+const grammarCatalog = useSearchGrammarCatalog();
 
-/**
- * The search the URL is on, from either shape the route can carry it in: the
- * `/search/:query` segment, or `?query=` on the pages that still use it.
- *
- * `decodeSearchQuery` and not a bare `decodeURIComponent`: the router hands the
- * param through raw, and a malformed escape (`%E8%AD`, `%C0%80`) throws a
- * `URIError` out of an unguarded decode -- here that would have been a throw
- * inside setup, which is a 500.
- */
 const searchInUrl = computed(() => {
   const { params, query: queryParams } = route.value;
   return params.query ? decodeSearchQuery(String(params.query)) : String(queryParams.query || '');
 });
 
-/**
- * What the box shows. Seeded from the URL and re-seeded whenever it changes, so
- * a search that is in the address bar is always the search in the search bar --
- * typed, clicked off a token, restored from history or pasted in cold. It stays
- * a ref rather than the computed itself because the reader edits it between
- * navigations.
- */
+const matchModeInUrl = computed(() => readMatchMode(route.value.query.match as string | null | undefined));
+const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar as string | string[] | null | undefined));
+const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).localizedPath.startsWith('/search'));
+
 const query = ref(searchInUrl.value);
+const matchMode = ref<'CONTAINS' | null>(matchModeInUrl.value);
+const grammarSlugs = ref<string[]>([...grammarInUrl.value]);
 
 watch(searchInUrl, (value) => {
   query.value = value;
 });
+
+watch(matchModeInUrl, (value) => {
+  matchMode.value = value;
+});
+
+watch(
+  grammarInUrl,
+  (value) => {
+    grammarSlugs.value = [...value];
+    if (value.length > 0) void grammarCatalog.load();
+  },
+  { immediate: true },
+);
 
 const forceSearchCounter = useState('force-search-counter', () => 0);
 const inputRef = ref<HTMLInputElement | null>(null);
 const searchBarRef = ref<HTMLElement | null>(null);
 
 const recents = useSearchRecents();
-const isRecentsOpen = ref(false);
-/** The highlighted row, or -1 while Enter still belongs to what the reader typed. */
-const activeIndex = ref(-1);
+const isMenuOpen = ref(false);
+const isGrammarSubmenuOpen = ref(false);
+const grammarFilterText = ref('');
+/** Active option id across filters/recents/grammar, or `null` while Enter belongs to what the reader typed. */
+const activeOptionId = ref<string | null>(null);
 
-const recentItems = computed(() => (isRecentsOpen.value ? recents.narrow(query.value) : []));
-const showRecents = computed(() => isRecentsOpen.value && recentItems.value.length > 0);
+const typedGrammar = computed(() => extractGrammarTypedPrefix(query.value));
+const typedOperator = computed(() => detectTypedOperator(query.value));
+const menuMode = computed<'main' | 'grammar'>(() =>
+  isGrammarSubmenuOpen.value || typedGrammar.value.active ? 'grammar' : 'main',
+);
 
-/**
- * Whether the reader is actually in this window.
- *
- * The field keeps DOM focus while they are in another window or tab, so `:focus`
- * cannot express "nobody is here" and the bar would sit lit on a page the reader
- * has walked away from. This says it instead, and both halves of the card read
- * from it, so the accent leaves and returns as one surface.
- *
- * Defaults to focused rather than to `document.hasFocus()` so the server and the
- * first client render agree; the real answer arrives on mount.
- */
+const effectiveGrammarFilter = computed(() =>
+  typedGrammar.value.active ? typedGrammar.value.filter : grammarFilterText.value,
+);
+
+const filterOptions = computed(() =>
+  buildFilterOptions({
+    query: query.value,
+    matchMode: matchMode.value,
+    grammarSlugs: grammarSlugs.value,
+  }),
+);
+
+const showRecentsSection = computed(() => menuMode.value === 'main' && typedOperator.value === null);
+const recentItems = computed(() => (isMenuOpen.value && showRecentsSection.value ? recents.narrow(query.value) : []));
+const filteredGrammarPoints = computed(() =>
+  menuMode.value === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, effectiveGrammarFilter.value) : [],
+);
+
+const showMenu = computed(() => isMenuOpen.value);
+const hasActiveChips = computed(() => matchMode.value === 'CONTAINS' || grammarSlugs.value.length > 0);
+const hasAnyContent = computed(() => Boolean(query.value) || hasActiveChips.value);
+
+const selectedGrammarSet = computed(() => new Set(grammarSlugs.value));
+const grammarAtLimit = computed(() => grammarSlugs.value.length >= MAX_GRAMMAR_FILTERS);
+
+/** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */
+const navigableOptionIds = computed<string[]>(() => {
+  if (!showMenu.value) return [];
+  if (menuMode.value === 'grammar') {
+    return filteredGrammarPoints.value
+      .filter((point) => {
+        const selected = selectedGrammarSet.value.has(point.searchSlug) || selectedGrammarSet.value.has(point.slug);
+        return selected || !grammarAtLimit.value;
+      })
+      .map((point) => grammarOptionId(point.slug));
+  }
+  const enabledFilters = filterOptions.value.filter((opt) => opt.enabled).map((opt) => filterOptionId(opt.kind));
+  const recentsIds = showRecentsSection.value ? recentItems.value.map((_, index) => recentOptionId(index)) : [];
+  return [...enabledFilters, ...recentsIds];
+});
+
 const isWindowFocused = ref(true);
 onMounted(() => {
   isWindowFocused.value = document.hasFocus();
 });
 
-/**
- * Set when the reader leaves the window or tab with the box focused. Coming
- * back, the browser hands that focus back to the box and fires `focus` on it
- * again, which is the browser restoring where they were, not the reader asking
- * for their history -- without this the menu sprang open on every return to the
- * tab. A menu that was already open when they left stays open regardless (see
- * `onClickOutside` below); this only stops a closed one from opening.
- *
- * Cleared a task after the window regains focus, so if focus went somewhere
- * else on the way back the flag cannot swallow a later, real focus.
- */
 let restoringWindowFocus = false;
 
 useEventListener(window, 'focus', () => {
@@ -109,46 +160,51 @@ useEventListener(window, 'blur', () => {
   restoringWindowFocus = document.activeElement === inputRef.value;
 });
 
-/**
- * The bar's half of the shared open border.
- *
- * Away, `!` is load-bearing: the input still matches `:focus`, and a plain
- * border utility loses to `border-hairline` on the same node. Here, the
- * lighter line is held for as long as the menu is standing whether or not the
- * field itself still has focus, since the two are one card. This is the 1px
- * border, not the offset focus ring.
- */
 const barAccentClass = computed(() => {
   if (!isWindowFocused.value) return '!border-hairline';
-  return showRecents.value ? '!border-open' : '';
+  return showMenu.value ? '!border-open' : '';
 });
 
-/**
- * The box is focused programmatically below, and that focus is not the reader
- * asking for their history: without this the menu would be open on arrival at
- * every page the bar renders on. Cleared on the next task as well as on use,
- * so a `focus()` on an already-focused input -- which fires no event -- cannot
- * leave it armed for the reader's next click.
- */
 let ignoreNextFocus = false;
 
-const openRecents = () => {
-  if (isRecentsOpen.value) return;
-  isRecentsOpen.value = true;
-  activeIndex.value = -1;
-  // Loaded on the first open rather than on mount: the bar renders on four
-  // pages, and a reader who never opens the menu should cost no request.
+const openMenu = () => {
+  if (isMenuOpen.value) return;
+  isMenuOpen.value = true;
+  activeOptionId.value = null;
   recents.load();
 };
 
-const closeRecents = () => {
-  isRecentsOpen.value = false;
-  activeIndex.value = -1;
+const closeMenu = () => {
+  isMenuOpen.value = false;
+  isGrammarSubmenuOpen.value = false;
+  grammarFilterText.value = '';
+  activeOptionId.value = null;
 };
 
-/** Return focus to the cleared input so the next keystroke edits it and opens recents. */
-const clearQuery = () => {
+const openGrammarSubmenu = () => {
+  isMenuOpen.value = true;
+  isGrammarSubmenuOpen.value = true;
+  grammarFilterText.value = '';
+  activeOptionId.value = null;
+  void grammarCatalog.load();
+};
+
+const exitGrammarSubmenu = () => {
+  isGrammarSubmenuOpen.value = false;
+  grammarFilterText.value = '';
+  activeOptionId.value = null;
+  if (typedGrammar.value.active) {
+    query.value = typedGrammar.value.baseQuery;
+  }
+  nextTick(() => inputRef.value?.focus());
+};
+
+const clearAll = () => {
   query.value = '';
+  matchMode.value = null;
+  grammarSlugs.value = [];
+  isGrammarSubmenuOpen.value = false;
+  grammarFilterText.value = '';
   inputRef.value?.focus();
 };
 
@@ -163,46 +219,59 @@ onMounted(() => {
   }
 });
 
-// Only a press elsewhere in the page dismisses the menu. Leaving the window does
-// not: you looked a word up in order to use it somewhere else, so the list has to
-// still be there when you come back.
-onClickOutside(searchBarRef, closeRecents);
+onClickOutside(searchBarRef, closeMenu);
+
+watch(
+  () => typedGrammar.value.active,
+  (active) => {
+    if (active) {
+      openMenu();
+      void grammarCatalog.load();
+    }
+  },
+);
+
+const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.get(slug)?.pattern ?? slug;
 
 /**
- * `scope` is only passed when a remembered search is being re-run, and it
- * replaces whatever title the current URL is filtered to -- including replacing
- * it with nothing. A recent carries its own scope, so a general 食べる clicked
- * from inside a show has to leave that show, and one recorded inside a show has
- * to go back to it from anywhere. The episode goes with it either way: it
- * narrowed a search the reader had already decided on.
+ * Navigate to the search route carrying the current box text plus active chips (`?match=contains`, `?grammar=...`).
+ * When `options.scope` is supplied (re-running a recent search), title scope, match mode, and grammar chips reset to
+ * that recent's own scope.
  */
-const navigateSearchSentence = async (options: { scope?: string | null } = {}) => {
+const navigateSearchSentence = async (
+  options: { scope?: string | null; resetChips?: boolean; queryOverride?: string } = {},
+) => {
   const { query: _query, hideLangs: _, blurLangs: __, ...restOfQuery } = route.value.query;
-  // Curly double quotes fold to the straight form before the URL is built so an
-  // exact-phrase search matches the same lines as if the reader had typed them
-  // by hand. See `normalizeSearchQuery`.
-  const term = normalizeSearchQuery(query.value?.trim());
+  const rawTerm = options.queryOverride ?? (typedGrammar.value.active ? typedGrammar.value.baseQuery : query.value);
+  const term = normalizeSearchQuery(rawTerm?.trim());
 
-  let nextQuery: typeof restOfQuery = restOfQuery;
+  let nextQuery: Record<string, unknown> = { ...restOfQuery };
   if (options.scope !== undefined) {
-    const { media: _m, mediaId: _mi, episode: _e, episodeId: _ei, ...unscoped } = restOfQuery;
+    const { media: _m, mediaId: _mi, episode: _e, episodeId: _ei, ...unscoped } = nextQuery;
     nextQuery = options.scope ? { ...unscoped, media: options.scope } : unscoped;
   } else if (props.scopeMediaId && !restOfQuery.media && !restOfQuery.mediaId) {
-    // Carry the page's own scope into the search URL, which is where the scope
-    // has to live once the destination is `/search/<word>` rather than the title
-    // page. Not applied when a recent search supplied its own (`options.scope`),
-    // and not when the URL already names a title.
-    nextQuery = { ...restOfQuery, media: props.scopeMediaId };
+    nextQuery = { ...nextQuery, media: props.scopeMediaId };
   }
 
-  const remaining = Object.keys(nextQuery).length > 0 ? nextQuery : undefined;
+  if (options.resetChips) {
+    delete nextQuery.match;
+    delete nextQuery.grammar;
+  } else {
+    if (matchMode.value === 'CONTAINS') nextQuery.match = 'contains';
+    else delete nextQuery.match;
+
+    const grammarParam = serializeGrammarParam(grammarSlugs.value);
+    if (grammarParam) nextQuery.grammar = grammarParam;
+    else delete nextQuery.grammar;
+  }
+
+  const remaining = Object.keys(nextQuery).length > 0 ? (nextQuery as typeof restOfQuery) : undefined;
 
   const target = {
     path: term ? localePath(`/search/${encodeURIComponent(term)}`) : localePath('/search'),
     query: remaining,
   };
 
-  // If already at the target URL, skip navigation and signal SearchContainer to re-fetch.
   if (router.resolve(target).fullPath === route.value.fullPath) {
     forceSearchCounter.value++;
     return;
@@ -211,35 +280,151 @@ const navigateSearchSentence = async (options: { scope?: string | null } = {}) =
   await navigateTo(target);
 };
 
-/**
- * Re-runs a remembered search: the row's text becomes the query, and the row's
- * own scope becomes the filter, rather than whichever one the page is wearing.
- */
 const runRecent = (index: number) => {
   const item = recentItems.value[index];
   if (!item) return;
 
   query.value = item.query;
-  closeRecents();
-  navigateSearchSentence({ scope: item.media?.publicId ?? null });
+  matchMode.value = null;
+  grammarSlugs.value = [];
+  closeMenu();
+  navigateSearchSentence({ scope: item.media?.publicId ?? null, resetChips: true, queryOverride: item.query });
+};
+
+const handleSelectFilter = async (kind: SearchOperatorKind) => {
+  if (kind === 'grammar') {
+    openGrammarSubmenu();
+    return;
+  }
+
+  if (kind === 'exact') {
+    const result = applyExactToQuery(query.value);
+    query.value = result.query;
+    if (result.submit) {
+      closeMenu();
+      await navigateSearchSentence();
+      return;
+    }
+    await nextTick();
+    inputRef.value?.focus();
+    inputRef.value?.setSelectionRange(result.cursor, result.cursor);
+    return;
+  }
+
+  if (kind === 'contains') {
+    const turningOn = matchMode.value !== 'CONTAINS';
+    matchMode.value = turningOn ? 'CONTAINS' : null;
+    if (turningOn) {
+      query.value = unwrapExact(query.value);
+    }
+    if (query.value.trim() || isOnSearchPage.value) {
+      closeMenu();
+      await navigateSearchSentence();
+      return;
+    }
+    closeMenu();
+    await nextTick();
+    inputRef.value?.focus();
+    return;
+  }
+
+  if (kind === 'exclude') {
+    const result = applyExcludeToQuery(query.value);
+    query.value = result.query;
+    activeOptionId.value = null;
+    await nextTick();
+    inputRef.value?.focus();
+    inputRef.value?.setSelectionRange(result.cursor, result.cursor);
+  }
+};
+
+const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
+  const slug = point.searchSlug;
+  const exists = grammarSlugs.value.includes(slug);
+  if (exists) {
+    grammarSlugs.value = grammarSlugs.value.filter((item) => item !== slug);
+  } else if (grammarSlugs.value.length < MAX_GRAMMAR_FILTERS) {
+    grammarSlugs.value = [...grammarSlugs.value, slug];
+  } else {
+    return;
+  }
+
+  if (typedGrammar.value.active) {
+    query.value = typedGrammar.value.baseQuery;
+  }
+
+  if (isOnSearchPage.value) {
+    closeMenu();
+    await navigateSearchSentence();
+    return;
+  }
+
+  isGrammarSubmenuOpen.value = false;
+  grammarFilterText.value = '';
+  activeOptionId.value = null;
+  await nextTick();
+  inputRef.value?.focus();
+};
+
+const removeContainsChip = async () => {
+  matchMode.value = null;
+  if (isOnSearchPage.value) {
+    await navigateSearchSentence();
+    return;
+  }
+  inputRef.value?.focus();
+};
+
+const removeGrammarChip = async (slug: string) => {
+  grammarSlugs.value = grammarSlugs.value.filter((item) => item !== slug);
+  if (isOnSearchPage.value) {
+    await navigateSearchSentence();
+    return;
+  }
+  inputRef.value?.focus();
+};
+
+/** Activate whichever option is currently highlighted with the keyboard. Returns true if handled. */
+const activateCurrentOption = (): boolean => {
+  const current = activeOptionId.value;
+  if (!current) return false;
+
+  if (menuMode.value === 'grammar') {
+    const point = filteredGrammarPoints.value.find((item) => grammarOptionId(item.slug) === current);
+    if (point) {
+      void toggleGrammarPoint(point);
+      return true;
+    }
+    return false;
+  }
+
+  const filter = filterOptions.value.find((opt) => opt.enabled && filterOptionId(opt.kind) === current);
+  if (filter) {
+    void handleSelectFilter(filter.kind);
+    return true;
+  }
+
+  const recentIdx = recentItems.value.findIndex((_, index) => recentOptionId(index) === current);
+  if (recentIdx >= 0) {
+    runRecent(recentIdx);
+    return true;
+  }
+
+  return false;
 };
 
 /**
- * Enter never picks a recent unless the reader arrowed onto one: no row is
- * preselected, so Enter on a typed query submits that query, and Enter on an
- * empty box still walks back to the search landing page.
+ * Enter never picks an option unless the reader arrowed onto one: nothing is preselected, so Enter on a typed query
+ * submits that query.
  */
 const submitFromInput = () => {
-  if (activeIndex.value >= 0) {
-    runRecent(activeIndex.value);
-    return;
-  }
-  closeRecents();
+  if (activateCurrentOption()) return;
+  closeMenu();
   navigateSearchSentence();
 };
 
 const submitFromSearchButton = () => {
-  closeRecents();
+  closeMenu();
   navigateSearchSentence();
 };
 
@@ -247,13 +432,13 @@ const forgetRecent = (index: number) => {
   const item = recentItems.value[index];
   if (!item) return;
 
-  activeIndex.value = -1;
+  activeOptionId.value = null;
   recents.forget(item);
 };
 
 const clearRecents = async () => {
   await recents.clear();
-  activeIndex.value = -1;
+  activeOptionId.value = null;
 };
 
 const onInputFocus = () => {
@@ -262,7 +447,7 @@ const onInputFocus = () => {
     restoringWindowFocus = false;
     return;
   }
-  openRecents();
+  openMenu();
 };
 
 const onInputKeydown = (event: KeyboardEvent) => {
@@ -270,47 +455,57 @@ const onInputKeydown = (event: KeyboardEvent) => {
   // spelling of "this went to the IME, not to you", as in `useEnterSubmit`.
   if (event.isComposing || event.keyCode === 229) return;
 
-  if (event.key === 'Escape') {
-    if (!isRecentsOpen.value) return;
+  if (event.key === 'Backspace' && !query.value && hasActiveChips.value) {
     event.preventDefault();
-    closeRecents();
+    const lastGrammar = grammarSlugs.value[grammarSlugs.value.length - 1];
+    if (lastGrammar) {
+      void removeGrammarChip(lastGrammar);
+    } else if (matchMode.value === 'CONTAINS') {
+      void removeContainsChip();
+    }
+    return;
+  }
+
+  if (event.key === 'Escape') {
+    if (!isMenuOpen.value) return;
+    event.preventDefault();
+    if (menuMode.value === 'grammar') {
+      exitGrammarSubmenu();
+      return;
+    }
+    closeMenu();
     return;
   }
 
   if (event.key === 'Tab') {
-    closeRecents();
+    closeMenu();
     return;
   }
 
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 
-  if (!isRecentsOpen.value) {
-    openRecents();
+  if (!isMenuOpen.value) {
+    openMenu();
     return;
   }
 
-  const count = recentItems.value.length;
-  if (count === 0) return;
+  const ids = navigableOptionIds.value;
+  if (ids.length === 0) return;
 
   // Otherwise the caret jumps to either end of the query being edited.
   event.preventDefault();
 
+  const currentIdx = activeOptionId.value ? ids.indexOf(activeOptionId.value) : -1;
   if (event.key === 'ArrowDown') {
-    activeIndex.value = activeIndex.value >= count - 1 ? -1 : activeIndex.value + 1;
+    activeOptionId.value = currentIdx >= ids.length - 1 ? null : (ids[currentIdx + 1] ?? null);
   } else {
-    activeIndex.value = activeIndex.value <= -1 ? count - 1 : activeIndex.value - 1;
+    activeOptionId.value = currentIdx <= -1 ? (ids[ids.length - 1] ?? null) : (ids[currentIdx - 1] ?? null);
   }
 };
 
 // Enter submits, except when it is confirming an IME conversion -- see #399.
 const enterSubmit = useEnterSubmit(submitFromInput);
 
-/**
- * One merged handler set rather than `v-on` plus a second `@keydown`, so the
- * order the two see a key in is stated here instead of falling out of the
- * template: the menu's own keys are handled first, and `useEnterSubmit` still
- * owns Enter.
- */
 const inputHandlers = {
   ...enterSubmit,
   focus: onInputFocus,
@@ -320,10 +515,19 @@ const inputHandlers = {
   },
 };
 
-// A typed key changes what the menu is showing, so a row highlighted before it
-// is no longer the row Enter would take.
 watch(query, () => {
-  activeIndex.value = -1;
+  activeOptionId.value = null;
+});
+
+watch(grammarFilterText, () => {
+  activeOptionId.value = null;
+});
+
+const inputPlaceholder = computed(() => {
+  if (grammarSlugs.value.length > 0 && !query.value) {
+    return t('searchFilters.placeholderWithGrammar');
+  }
+  return t('common.searchAnything');
 });
 
 const showBatchModal = ref(false);
@@ -340,62 +544,116 @@ const showBatchModal = ref(false);
         <label for="sentence-search-input" class="block text-sm text-gray-700 font-medium dark:text-white"><span
             class="sr-only">{{ $t('common.searchAnything') }}</span></label>
         <!--
-          The bar gives up the two corners it shares with the menu while the menu
-          is standing, and holds the lighter open border there whether or not
-          the field still has focus -- both halves are one surface, so they wear
-          one line. Morphed rather than switched: the fusing is the part that
-          reads as one card unfurling instead of two stacked ones.
+          Unified search box: active filter chips sit beside the real native `<input>` so the IME is never disturbed,
+          and the box gives up its bottom corners while the command menu unfurls beneath it.
         -->
-        <input ref="inputRef" id="sentence-search-input" data-testid="search-input" v-model="query" v-on="inputHandlers"
-          role="combobox" aria-autocomplete="list" :aria-expanded="showRecents" :aria-controls="RECENTS_LISTBOX_ID"
-          :aria-activedescendant="activeIndex >= 0 ? recentOptionId(activeIndex) : undefined" autocomplete="off"
-          @pointerdown="openRecents"
-          :class="[showRecents ? 'rounded-b-none' : '', barAccentClass]"
-          class="border py-3 h-full pl-4 pr-32 md:pr-44 block w-full rounded-lg bg-input-background border-hairline text-ink placeholder:text-ink-faint text-base outline-none transition-[border-radius,border-color] duration-200 ease-out motion-reduce:transition-none"
-          :placeholder="$t('common.searchAnything')" />
+        <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking box padding focuses the native input -->
+        <div
+          :class="[showMenu ? 'rounded-b-none' : '', barAccentClass]"
+          class="flex min-h-[50px] w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-input-background py-1.5 pl-3 pr-32 text-base text-ink transition-[border-radius,border-color] duration-200 ease-out focus-within:border-open motion-reduce:transition-none md:pr-44"
+          @click="inputRef?.focus()"
+        >
+          <span
+            v-if="matchMode === 'CONTAINS'"
+            data-testid="search-chip-contains"
+            class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-md border border-hairline bg-lift-strong py-0.5 pl-2 pr-1 text-xs font-medium text-ink"
+          >
+            <span>{{ t('searchFilters.containsChip') }}</span>
+            <button
+              type="button"
+              data-testid="search-chip-contains-remove"
+              class="inline-flex h-4 w-4 items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+              :aria-label="t('searchFilters.removeContains')"
+              @click.stop="removeContainsChip"
+            >
+              <UiBaseIcon :path="mdiClose" w="w-3" h="h-3" size="12" />
+            </button>
+          </span>
 
-        <!--
-          Origin at the top and a small upward offset, so it reads as the list
-          unfurling out of the bar rather than a card fading in beside it. The
-          top corners are round only in these two states -- detached -- and morph
-          square as it merges into the bar.
-        -->
+          <span
+            v-for="slug in grammarSlugs"
+            :key="slug"
+            data-testid="search-chip-grammar"
+            :data-slug="slug"
+            class="inline-flex max-w-[14rem] shrink-0 items-center gap-1 rounded-md border border-hairline bg-lift-strong py-0.5 pl-2 pr-1 text-xs font-medium text-ink"
+          >
+            <span class="text-ink-faint">{{ t('searchFilters.grammarChipPrefix') }}</span>
+            <span class="truncate" lang="ja">{{ grammarChipLabel(slug) }}</span>
+            <button
+              type="button"
+              data-testid="search-chip-grammar-remove"
+              class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+              :aria-label="t('searchFilters.removeGrammar', { pattern: grammarChipLabel(slug) })"
+              @click.stop="removeGrammarChip(slug)"
+            >
+              <UiBaseIcon :path="mdiClose" w="w-3" h="h-3" size="12" />
+            </button>
+          </span>
+
+          <input
+            ref="inputRef"
+            id="sentence-search-input"
+            data-testid="search-input"
+            v-model="query"
+            v-on="inputHandlers"
+            role="combobox"
+            aria-autocomplete="list"
+            :aria-expanded="showMenu"
+            :aria-controls="SEARCH_COMMAND_LISTBOX_ID"
+            :aria-activedescendant="activeOptionId ?? undefined"
+            autocomplete="off"
+            @pointerdown="openMenu"
+            class="min-w-[7rem] flex-1 border-0 bg-transparent py-1.5 pl-1 text-base text-ink placeholder:text-ink-faint outline-none focus:ring-0"
+            :placeholder="inputPlaceholder"
+          />
+        </div>
+
         <Transition
           enter-active-class="origin-top transition-[opacity,transform,border-radius] duration-200 ease-out motion-reduce:transition-none"
           enter-from-class="opacity-0 -translate-y-1.5 scale-y-[0.985] rounded-t-lg"
           leave-active-class="origin-top transition-[opacity,transform,border-radius] duration-150 ease-in motion-reduce:transition-none"
-          leave-to-class="opacity-0 -translate-y-1.5 scale-y-[0.985] rounded-t-lg">
-          <SearchRecentsMenu v-if="showRecents" :items="recentItems" :active-index="activeIndex"
-            :loading="recents.loading.value" :clearing="recents.clearing.value" :show-see-all="user.isLoggedIn"
-            :accented="isWindowFocused" @select="runRecent" @forget="forgetRecent" @clear="clearRecents"
-            @activate="activeIndex = $event" @deactivate="activeIndex = -1" />
+          leave-to-class="opacity-0 -translate-y-1.5 scale-y-[0.985] rounded-t-lg"
+        >
+          <SearchCommandMenu
+            v-if="showMenu"
+            :mode="menuMode"
+            :filter-options="filterOptions"
+            :recents="recentItems"
+            :show-recents-section="showRecentsSection"
+            :grammar-points="filteredGrammarPoints"
+            :grammar-loading="grammarCatalog.loading.value"
+            :grammar-failed="grammarCatalog.failed.value"
+            :selected-grammar-slugs="grammarSlugs"
+            :grammar-filter="effectiveGrammarFilter"
+            :grammar-typed-in-main="typedGrammar.active"
+            :active-option-id="activeOptionId"
+            :recents-loading="recents.loading.value"
+            :recents-clearing="recents.clearing.value"
+            :show-see-all="user.isLoggedIn"
+            :accented="isWindowFocused"
+            @select-filter="handleSelectFilter"
+            @select-recent="runRecent"
+            @forget-recent="forgetRecent"
+            @clear-recents="clearRecents"
+            @toggle-grammar="toggleGrammarPoint"
+            @update:grammar-filter="grammarFilterText = $event"
+            @exit-grammar="exitGrammarSubmenu"
+            @activate="activeOptionId = $event"
+            @deactivate="activeOptionId = null"
+          />
         </Transition>
-        <!--
-          The clear button and the shortcut hint share one strip, the button
-          first so it sits inboard of the hint and the two never overlap: the
-          input reserves both (`pr-12`, and `md:pr-44` where the hint is also
-          showing). The strip stays `pointer-events-none` so the hint cannot
-          swallow a click meant for the field, and only the button opts back in.
-        -->
+
         <div class="absolute inset-y-0 end-3 flex items-center gap-x-2 pointer-events-none">
           <button
-            v-if="query"
+            v-if="hasAnyContent"
             type="button"
             data-testid="search-clear"
             :aria-label="$t('common.clearSearch')"
             :title="$t('common.clearSearch')"
             class="pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
-            @click="clearQuery">
+            @click="clearAll">
             <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
           </button>
-          <!--
-            Normal search, below `md` only, where the full-size search button is
-            gone. The keyboard's Go key still submits, but it is only there while
-            the keyboard is up: a reader who pasted a query, took one off the
-            history, or simply put the keyboard away had nothing left to press.
-            Inboard of simultaneous search, so the two keep the order they have
-            above `md` and that button does not move from where it already sits.
-          -->
           <button
             type="button"
             data-testid="search-inline"
@@ -405,16 +663,6 @@ const showBatchModal = ref(false);
             @click="submitFromSearchButton">
             <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" size="20" />
           </button>
-          <!--
-            Simultaneous search, below `md` only. Its standalone button went with
-            the search button when the pair was dropped for the keyboard's Go
-            key, and it took the feature with it: Go replaces "search", but
-            nothing replaced "search several at once", so on a phone there was no
-            way in at all. It lands in this strip because the strip is already
-            here and already reserved for by the input's padding -- and outboard
-            of the clear button, so it keeps one position whether or not there is
-            a query to clear.
-          -->
           <button
             type="button"
             data-testid="search-batch-inline"
@@ -443,13 +691,6 @@ const showBatchModal = ref(false);
         </div>
 
       </div>
-      <!--
-        Gone below `md`, where two full-size buttons cost a third of the bar. The
-        input column takes the width back, and the recents menu is anchored to
-        that column (`inset-x-0` in SearchRecentsMenu), so the history runs the
-        full width of the bar without being repositioned. Neither action is lost
-        with them: the strip inside the field carries both at icon size.
-      -->
       <div class="hidden md:grid grid-cols-2 gap-2">
         <button type="button"
           data-testid="search-button"
