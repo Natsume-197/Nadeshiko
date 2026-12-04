@@ -1,5 +1,6 @@
+import type { GlossLanguage } from '~/utils/wordCard';
+
 export type TranslationLanguage = 'EN' | 'ES';
-export type GlossLanguage = Lowercase<TranslationLanguage>;
 
 const DEFAULT_TRANSLATION_LANGUAGES: readonly TranslationLanguage[] = ['EN'];
 

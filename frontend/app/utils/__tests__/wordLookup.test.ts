@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { WordRef } from '~/utils/wordLookup';
+import type { WordRef } from '~/utils/tokenEnrichment';
 
 /**
  * `wordLookup` keeps its cache in module-scoped `Map`s, so every test needs a
