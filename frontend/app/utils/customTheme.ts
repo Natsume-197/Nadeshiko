@@ -81,7 +81,7 @@ export function contrastRatio(a: string, b: string): number {
 }
 
 /** The body text colour of each base (`--ink` in tailwind.css and themePalette.js). */
-export const BASE_INK: Record<CustomThemeBase, string> = { dark: '#e8e8e8', light: '#1f1f1f' };
+export const BASE_INK: Record<CustomThemeBase, string> = { dark: '#e8e8e8', light: '#232120' };
 
 /**
  * What a reader should be told before saving: body text must read on the background (4.5:1, WCAG AA) and white

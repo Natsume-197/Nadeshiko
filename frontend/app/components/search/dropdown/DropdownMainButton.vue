@@ -57,7 +57,8 @@ const props = withDefaults(
 
 const resolvedButtonClass = computed(() => {
   if (props.dropdownButtonClass) return props.dropdownButtonClass;
-  if (props.segmentHoverBorder) return `${DEFAULT_BUTTON_CLASS} border border-transparent group-hover:border-hairline`;
+  if (props.segmentHoverBorder)
+    return `${DEFAULT_BUTTON_CLASS} nd-segment-action border border-transparent group-hover:border-hairline`;
   return props.borderless ? DEFAULT_BUTTON_CLASS : `${DEFAULT_BUTTON_CLASS} border border-hairline`;
 });
 

@@ -245,6 +245,10 @@
   .nd-fab:hover {
     background: var(--accent-hover);
   }
+  /* A light custom theme paints the buttons in its accent: keep their icons white there. */
+  :root[data-header="accent"] .nd-fab {
+    color: rgb(var(--on-accent));
+  }
 
   /* Inline loading spinner sized to sit next to button text. */
   .nd-spinner {
@@ -870,7 +874,173 @@
     box-shadow: var(--shadow-card);
   }
 
+  /* Light theme: each category tab's count wears its category's tint (`--cat-*` in themePalette.js). */
+  :root[data-theme="light"] [data-category="anime"] .nd-tab-count {
+    background: var(--cat-anime);
+    color: var(--cat-anime-ink);
+  }
+
+  :root[data-theme="light"] [data-category="liveaction"] .nd-tab-count {
+    background: var(--cat-liveaction);
+    color: var(--cat-liveaction-ink);
+  }
+
+  :root[data-theme="light"] [data-category="youtube"] .nd-tab-count {
+    background: var(--cat-youtube);
+    color: var(--cat-youtube-ink);
+  }
+
+  :root[data-theme="light"] [data-category="audiobook"] .nd-tab-count {
+    background: var(--cat-audiobook);
+    color: var(--cat-audiobook-ink);
+  }
+
+  /* Light theme: Zen Maru Gothic for the Japanese sentence and headword and the sentence
+     actions outlined. */
+  :root[data-theme="light"] .nd-sentence-ja,
+  :root[data-theme="light"] .word-entry__word {
+    font-family: "Zen Maru Gothic", system-ui, sans-serif;
+  }
+
+  :root[data-theme="light"] .nd-segment-action {
+    border-color: var(--line-strong);
+    background: var(--surface);
+    color: var(--ink-muted);
+  }
+
+  :root[data-theme="light"] .nd-segment-action:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
+  }
+
+  /* White cards on the near-white page need an edge: a hairline ring (no layout change), the same edge the
+     other cards draw with their border. Elements with a shadow of their own keep it. */
+  :root[data-theme="light"] [class~="bg-card-background"]:not([class*="shadow"]),
+  :root[data-theme="light"] [class~="dark:bg-card-background"]:not([class*="shadow"]),
+  :root[data-theme="light"] [class~="bg-surface"]:not([class*="shadow"]) {
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  /* Segmented control (sort A–Z / most sentences): a soft track with the chosen option raised on white. */
+  :root[data-theme="light"] .nd-segmented {
+    background: var(--surface-hover);
+  }
+
+  :root[data-theme="light"] .nd-segmented [aria-pressed="true"] {
+    background: var(--surface);
+    box-shadow:
+      0 0 0 1px var(--line-strong),
+      0 1px 2px rgb(40 30 25 / 0.08);
+  }
+
+  :root[data-theme="light"] .nd-cover-frame {
+    box-shadow:
+      0 1px 2px rgb(40 30 25 / 0.08),
+      0 6px 16px -8px rgb(40 30 25 / 0.22);
+  }
+
+  /* Light theme: the word card's chips mix a pastel into the ink, which washes out on a white card. They take
+     a deep tone of the same hue instead. */
+  :root[data-theme="light"] .word-entry__badge.is-common,
+  :root[data-theme="light"] .word-entry__chip--pos-verb {
+    color: #1f6b3a;
+  }
+
+  :root[data-theme="light"] .word-entry__badge.is-jlpt,
+  :root[data-theme="light"] .word-entry__chip--pos-noun,
+  :root[data-theme="light"] .word-entry__chip--field {
+    color: #1f4f86;
+  }
+
+  :root[data-theme="light"] .word-entry__chip--pos-adj {
+    color: #6e4d00;
+  }
+
+  :root[data-theme="light"] .word-entry__chip--pos-other,
+  :root[data-theme="light"] .word-entry__chip--dialect {
+    color: #6b3fa0;
+  }
+
   @media (prefers-color-scheme: light) {
+    :root[data-theme="system"] .word-entry__badge.is-common,
+    :root[data-theme="system"] .word-entry__chip--pos-verb {
+      color: #1f6b3a;
+    }
+
+    :root[data-theme="system"] .word-entry__badge.is-jlpt,
+    :root[data-theme="system"] .word-entry__chip--pos-noun,
+    :root[data-theme="system"] .word-entry__chip--field {
+      color: #1f4f86;
+    }
+
+    :root[data-theme="system"] .word-entry__chip--pos-adj {
+      color: #6e4d00;
+    }
+
+    :root[data-theme="system"] .word-entry__chip--pos-other,
+    :root[data-theme="system"] .word-entry__chip--dialect {
+      color: #6b3fa0;
+    }
+
+    :root[data-theme="system"] .nd-sentence-ja,
+    :root[data-theme="system"] .word-entry__word {
+      font-family: "Zen Maru Gothic", system-ui, sans-serif;
+    }
+
+    :root[data-theme="system"] .nd-segment-action {
+      border-color: var(--line-strong);
+      background: var(--surface);
+      color: var(--ink-muted);
+    }
+
+    :root[data-theme="system"] .nd-segment-action:hover {
+      background: var(--surface-hover);
+      color: var(--ink);
+    }
+
+    :root[data-theme="system"] [class~="bg-card-background"]:not([class*="shadow"]),
+    :root[data-theme="system"] [class~="dark:bg-card-background"]:not([class*="shadow"]),
+    :root[data-theme="system"] [class~="bg-surface"]:not([class*="shadow"]) {
+      box-shadow: 0 0 0 1px var(--line);
+    }
+
+    :root[data-theme="system"] .nd-segmented {
+      background: var(--surface-hover);
+    }
+
+    :root[data-theme="system"] .nd-segmented [aria-pressed="true"] {
+      background: var(--surface);
+      box-shadow:
+        0 0 0 1px var(--line-strong),
+        0 1px 2px rgb(40 30 25 / 0.08);
+    }
+
+    :root[data-theme="system"] .nd-cover-frame {
+      box-shadow:
+        0 1px 2px rgb(40 30 25 / 0.08),
+        0 6px 16px -8px rgb(40 30 25 / 0.22);
+    }
+
+    :root[data-theme="system"] [data-category="anime"] .nd-tab-count {
+      background: var(--cat-anime);
+      color: var(--cat-anime-ink);
+    }
+
+    :root[data-theme="system"] [data-category="liveaction"] .nd-tab-count {
+      background: var(--cat-liveaction);
+      color: var(--cat-liveaction-ink);
+    }
+
+    :root[data-theme="system"] [data-category="youtube"] .nd-tab-count {
+      background: var(--cat-youtube);
+      color: var(--cat-youtube-ink);
+    }
+
+    :root[data-theme="system"] [data-category="audiobook"] .nd-tab-count {
+      background: var(--cat-audiobook);
+      color: var(--cat-audiobook-ink);
+    }
+
     :root[data-theme="system"] .nd-site-header {
       box-shadow: 0 1px 0 var(--line);
     }

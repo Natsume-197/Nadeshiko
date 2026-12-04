@@ -79,12 +79,12 @@ export const paletteColors = {
 export function paletteVariables(mode) {
   const light = mode === 'light';
   const vars = {
-    // Pure black, not neutral-900: the faint `text-white/40` labels need the extra contrast on a light page.
-    '--c-white': light ? channels(colors.black) : channels(colors.white),
+    // A near-black ink: the faint `text-white/40` labels need the contrast on a light page.
+    '--c-white': light ? channels('#232120') : channels(colors.white),
     '--c-black': light ? channels(colors.white) : channels(colors.black),
     // A bare `border` takes Tailwind's default (gray-200): light on the dark site, but inverted it would be a near
     // black outline, so it gets its own soft grey in light.
-    '--c-border-default': light ? channels('#c9c9d0') : channels(colors.gray[200]),
+    '--c-border-default': light ? channels('#dad8d5') : channels(colors.gray[200]),
   };
   for (const family of FAMILIES) {
     STEPS.forEach((step, index) => {
@@ -106,11 +106,11 @@ export function paletteVariables(mode) {
  */
 const GREYS = ['slate', 'gray', 'zinc', 'neutral', 'stone'];
 const LIGHT_GREY_SURFACES = {
-  600: '#e4e4e7',
-  700: '#efeff1',
+  600: '#e8e7e5',
+  700: '#f3f2f1',
   800: '#ffffff',
-  900: '#fafafa',
-  950: '#f3f3f5',
+  900: '#fdfdfc',
+  950: '#f7f6f5',
 };
 
 /**
@@ -136,39 +136,57 @@ export function lightBorderRules(selector) {
 /**
  * The semantic tokens of the light theme. The dark ones are the defaults in assets/css/tailwind.css;
  * these override them. Kept here so `light` and `system` share one list.
+ *
+ * Designed for light rather than derived from dark: a near-white page with a faint warmth, soft greys and inks,
+ * and flat cards drawn by their hairline. `--cat-*` give each category its own tint.
  */
 export const lightTokens = {
   'color-scheme': 'light',
-  '--background': '#f5f5f7',
+  '--background': '#fcfcfb',
   '--surface': '#ffffff',
-  '--surface-hover': '#f0f0f3',
-  '--surface-lift': 'rgb(0 0 0 / 0.04)',
-  '--lift-strong': 'rgb(0 0 0 / 0.07)',
-  '--ink': '#1f1f1f',
-  '--line': '#e3e3e8',
-  '--line-strong': '#c9c9d0',
-  '--ink-muted': '#55555c',
-  '--ink-faint': '#71717a',
+  '--surface-hover': '#f6f5f4',
+  '--surface-lift': 'rgb(40 30 25 / 0.04)',
+  '--lift-strong': 'rgb(40 30 25 / 0.07)',
+  '--ink': '#232120',
+  '--line': '#ebeae8',
+  '--line-strong': '#dad8d5',
+  '--ink-muted': '#4d4a48',
+  '--ink-faint': '#64605d',
   '--accent': '#d63c39',
   '--accent-hover': '#b83230',
   '--accent-soft': '#b4485a',
   '--danger': '#dc2626',
   '--danger-hover': '#b91c1c',
-  '--shadow-menu': '0 12px 32px -8px rgb(0 0 0 / 0.14)',
-  '--shadow-card': '0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.04)',
-  '--header-background': 'var(--surface)',
-  '--scrollbar-thumb': '#b4b4bb',
+  '--shadow-menu': '0 12px 32px -8px rgb(40 30 25 / 0.16)',
+  // Cards are drawn by their hairline alone, one treatment everywhere; only images (covers) cast a shadow.
+  '--shadow-card': 'none',
+  '--header-background': 'var(--background)',
+  '--scrollbar-thumb': '#c4c1be',
+  '--cat-anime': '#fde2e7',
+  '--cat-anime-ink': '#9d2741',
+  '--cat-liveaction': '#dcebfb',
+  '--cat-liveaction-ink': '#1f4f86',
+  '--cat-youtube': '#dff3e6',
+  '--cat-youtube-ink': '#23633c',
+  '--cat-audiobook': '#fbefc6',
+  '--cat-audiobook-ink': '#6e4d00',
 };
 
 /**
  * Faint text (`text-white/40`) reads at ~3.6:1 on the dark page but under 3:1 on the light one, because a
- * translucent dark ink loses more against a bright background. In the light theme only, these steps get 15
- * points more opacity. Dark is untouched.
+ * translucent dark ink loses more against a bright background, and the body text (`text-white/80`) looks washed
+ * out. In the light theme only, every step gets 25 points more opacity, up to solid ink, so grey labels stay easy to
+ * read and body text reads as ink. Dark is untouched.
  */
 export function lightFaintTextRules(selector) {
   const rules = {};
-  for (let step = 15; step <= 60; step += 5) {
-    rules[`${selector} [class~="text-white/${step}"]`] = { color: `rgb(var(--c-white) / ${(step + 15) / 100})` };
+  for (let step = 15; step <= 95; step += 5) {
+    const color = `rgb(var(--c-white) / ${Math.min(step + 25, 100) / 100})`;
+    rules[`${selector} [class~="text-white/${step}"]`] = { color };
+    // `.dark` stays on <html> in every theme, so `dark:` variants apply here too. Three attribute matches outrank
+    // the variant's `.dark .dark\:text-white\/60`.
+    const variant = `[class~="dark:text-white/${step}"]`;
+    rules[`${selector} ${variant}${variant}${variant}`] = { color };
   }
   return rules;
 }
