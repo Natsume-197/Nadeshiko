@@ -21,6 +21,15 @@ const grammarPoints = ref<SearchableGrammarPoint[]>([
     level: 'N5',
     sentences: 400,
   },
+  {
+    slug: 'kara-because',
+    searchSlug: 'kara-because',
+    name: 'から',
+    pattern: 'から',
+    meaning: 'because',
+    level: 'N5',
+    sentences: 900,
+  },
 ]);
 
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
@@ -102,6 +111,12 @@ function render(items: ReturnType<typeof recent>[] = []) {
           </div>`,
         },
         SearchModalBatch: true,
+        SearchFilterChip: {
+          props: ['kind', 'label', 'removeLabel'],
+          emits: ['remove'],
+          template: `<span :data-operator="kind">{{ kind }}: {{ label }}<button data-testid="search-chip-remove"
+            :aria-label="removeLabel" @click.stop="$emit('remove')" /></span>`,
+        },
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a><slot /></a>' },
       },
@@ -116,6 +131,13 @@ const input = (w: ReturnType<typeof render>) => w.get('[data-testid="search-inpu
 /** The row a screen reader would announce as current, or null for the input. */
 const activeRow = (w: ReturnType<typeof render>) => input(w).attributes('aria-activedescendant') ?? null;
 const rowsShown = (w: ReturnType<typeof render>) => w.findAll('[data-recent]').map((n) => n.text());
+const value = (w: ReturnType<typeof render>) => (input(w).element as HTMLInputElement).value;
+/** Let the async handlers (submit, focus at end) run to the end. */
+const flush = async () => {
+  for (let i = 0; i < 4; i++) await nextTick();
+};
+const lastTarget = () =>
+  navigateTo.mock.calls.at(-1)?.[0] as { path: string; query?: Record<string, unknown> } | undefined;
 
 async function arrow(w: ReturnType<typeof render>, key: 'ArrowDown' | 'ArrowUp') {
   await input(w).trigger('keydown', { key });
@@ -158,7 +180,7 @@ describe('the box itself', () => {
     expect(wrapper.find('[data-testid="search-chip-grammar"]').exists()).toBe(false);
   });
 
-  test('renders chips from URL and Backspace on empty input removes the last chip', async () => {
+  test('renders chips from the URL; Backspace on an empty box turns the last one back into its text', async () => {
     route.params = { query: '' };
     route.query = { match: 'contains', grammar: 'te-mo-ii' };
     const wrapper = render();
@@ -168,7 +190,200 @@ describe('the box itself', () => {
 
     await input(wrapper).trigger('keydown', { key: 'Backspace' });
     expect(wrapper.find('[data-testid="search-chip-grammar"]').exists()).toBe(false);
+    expect(value(wrapper)).toBe('grammar:te-mo-ii');
     expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(true);
+
+    await input(wrapper).setValue('');
+    await input(wrapper).trigger('keydown', { key: 'Backspace' });
+    expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(false);
+    expect(value(wrapper)).toBe('contains:');
+    // Editing a chip is not a new search.
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('a chip’s × removes it and searches again', async () => {
+    route.query = { match: 'contains', grammar: 'te-mo-ii' };
+    const wrapper = render();
+
+    await wrapper.get('[data-testid="search-chip-grammar"] [data-testid="search-chip-remove"]').trigger('click');
+    await flush();
+    expect(lastTarget()?.query).toEqual({ match: 'contains' });
+
+    await wrapper.get('[data-testid="search-chip-contains"] [data-testid="search-chip-remove"]').trigger('click');
+    await flush();
+    expect(lastTarget()?.query).toBeUndefined();
+  });
+});
+
+describe('typed operators', () => {
+  beforeEach(() => {
+    route.params = { query: '' };
+  });
+
+  test('a search in the URL reads back as text plus one chip per filter', () => {
+    route.params = { query: encodeURIComponent('食べる "て いる" -車') };
+    route.query = { grammar: 'te-mo-ii' };
+    const wrapper = render();
+
+    expect(value(wrapper)).toBe('食べる');
+    expect(wrapper.get('[data-testid="search-chip-exact"]').text()).toContain('exact: て いる');
+    expect(wrapper.get('[data-testid="search-chip-exclude"]').text()).toContain('exclude: 車');
+    expect(wrapper.get('[data-testid="search-chip-grammar"]').text()).toContain('grammar: 〜てもいい');
+  });
+
+  test('every chip can be removed, and says which filter its button removes', async () => {
+    route.params = { query: encodeURIComponent('食べる -車') };
+    const wrapper = render();
+
+    const remove = wrapper.get('[data-testid="search-chip-exclude"] [data-testid="search-chip-remove"]');
+    expect(remove.attributes('aria-label')).toBe('searchFilters.removeFilter');
+    await remove.trigger('click');
+    await flush();
+
+    expect(lastTarget()?.path).toBe(`/search/${encodeURIComponent('食べる')}`);
+  });
+
+  test('a phrase typed by hand in quotes becomes its chip when searched', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('"食べる"');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(value(wrapper)).toBe('');
+    expect(wrapper.get('[data-testid="search-chip-exact"]').attributes('data-value')).toBe('食べる');
+  });
+
+  test('Backspace into a chip with spaces quotes its value back', async () => {
+    route.params = { query: encodeURIComponent('"て いる"') };
+    const wrapper = render();
+
+    await input(wrapper).trigger('keydown', { key: 'Backspace' });
+
+    expect(value(wrapper)).toBe('exact:"て いる"');
+  });
+
+  test('picking a key from the menu writes it into the box, around the word just typed', async () => {
+    route.params = { query: '食べる' };
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-filter="exact"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('exact:食べる');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('value');
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('picking grammar starts a grammar: token and lists the points', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-filter="grammar"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('grammar:');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('grammar');
+    expect(loadGrammar).toHaveBeenCalled();
+  });
+
+  test('a half-typed key narrows the keys and Tab completes it', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('gr');
+
+    expect(wrapper.findAll('[data-filter]').map((n) => n.attributes('data-filter'))).toEqual(['grammar']);
+    await input(wrapper).trigger('keydown', { key: 'Tab' });
+    await flush();
+
+    expect(value(wrapper)).toBe('grammar:');
+  });
+
+  test('Enter applies every token, wherever it sits, then searches', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('食べる grammar:te-mo-ii exclude:車');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(lastTarget()).toEqual({
+      path: `/search/${encodeURIComponent('食べる -車')}`,
+      query: { grammar: 'te-mo-ii' },
+    });
+  });
+
+  test('exact: becomes quotes and contains: the inside-words chip', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('exact:食べる');
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(lastTarget()?.path).toBe(`/search/${encodeURIComponent('"食べる"')}`);
+
+    await input(wrapper).setValue('contains:糊');
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(lastTarget()).toEqual({ path: `/search/${encodeURIComponent('糊')}`, query: { match: 'contains' } });
+  });
+
+  test('a space commits the token being typed and keeps typing after it', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('contains:糊');
+
+    await input(wrapper).trigger('keydown', { key: ' ' });
+    await flush();
+
+    expect(value(wrapper)).toBe('');
+    expect(wrapper.get('[data-testid="search-chip-contains"]').attributes('data-value')).toBe('糊');
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('a space inside a quoted exact value is just a space', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('exact:"食べ');
+
+    await input(wrapper).trigger('keydown', { key: ' ' });
+
+    expect(value(wrapper)).toBe('exact:"食べ');
+    expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(false);
+  });
+
+  test('a grammar value naming one point becomes its chip, typed with the IME’s full-width colon', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('文法：から');
+
+    await input(wrapper).trigger('keydown', { key: 'Tab' });
+    await flush();
+
+    expect(value(wrapper)).toBe('');
+    expect(wrapper.get('[data-testid="search-chip-grammar"]').attributes('data-value')).toBe('kara-because');
+  });
+
+  test('Enter on a grammar value naming several points does not search: it highlights the first to pick', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('grammar:n5');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(value(wrapper)).toBe('grammar:n5');
+    expect(activeRow(wrapper)).toBe('search-grammar-te-mo-ii');
+
+    // A second Enter picks it, and on the search page that searches.
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(lastTarget()).toEqual({ path: '/search', query: { grammar: 'te-mo-ii' } });
+  });
+
+  test('a key the IME is still composing is left alone', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('contains:糊');
+
+    await input(wrapper).trigger('keydown', { key: ' ', isComposing: true });
+
+    expect(value(wrapper)).toBe('contains:糊');
   });
 });
 
@@ -200,7 +415,10 @@ describe('opening the contextual command menu', () => {
 
     expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('grammar');
     expect(loadGrammar).toHaveBeenCalled();
-    expect(wrapper.findAll('[data-grammar]').map((n) => n.attributes('data-grammar'))).toEqual(['te-mo-ii']);
+    expect(wrapper.findAll('[data-grammar]').map((n) => n.attributes('data-grammar'))).toEqual([
+      'te-mo-ii',
+      'kara-because',
+    ]);
   });
 
   describe('coming back to the tab', () => {

@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
 import { mount } from '@vue/test-utils';
 import { describe, expect, test, vi } from 'vitest';
-import { nextTick, ref } from 'vue';
+import { ref } from 'vue';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import { buildFilterOptions } from '~/utils/searchPopover';
+import type { RecentSearch } from '~/utils/searchRecents';
 
 vi.stubGlobal('useI18n', () => ({
   t: (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key),
@@ -12,6 +13,7 @@ vi.stubGlobal('useI18n', () => ({
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 
 import SearchCommandMenu from './SearchCommandMenu.vue';
+import SearchOperatorPill from './SearchOperatorPill.vue';
 
 const point = (slug: string, overrides: Partial<SearchableGrammarPoint> = {}): SearchableGrammarPoint => ({
   slug,
@@ -26,43 +28,56 @@ const point = (slug: string, overrides: Partial<SearchableGrammarPoint> = {}): S
 
 type Props = InstanceType<typeof SearchCommandMenu>['$props'];
 
-function render(overrides: Partial<Props> = {}, attached = false) {
+function render(overrides: Partial<Props> = {}) {
   return mount(SearchCommandMenu, {
-    ...(attached ? { attachTo: document.body } : {}),
     props: {
       mode: 'main',
-      filterOptions: buildFilterOptions({ query: '食べる', matchMode: null, grammarSlugs: [] }),
+      filterOptions: buildFilterOptions({ query: '食べる', tokens: [] }),
       recents: [],
       showRecentsSection: true,
       grammarPoints: [],
       selectedGrammarSlugs: [],
-      grammarFilter: '',
       activeOptionId: null,
       ...overrides,
     } as Props,
     global: {
+      components: { SearchOperatorPill },
       stubs: { UiBaseIcon: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } },
     },
   });
 }
 
 describe('main view', () => {
-  test('lists the four filters with a preview of what each would do to the typed word', () => {
+  test('lists each filter as the key to type, in its colour, with what it does', () => {
     const wrapper = render();
 
+    const rows = wrapper.findAll('[data-testid^="search-filter-option-"]');
+    expect(rows.map((row) => row.get('[data-operator]').text())).toEqual([
+      'exact:',
+      'contains:',
+      'exclude:',
+      'grammar:',
+    ]);
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
     expect(exact.text()).toContain('searchFilters.exactTitle');
-    expect(exact.text()).toContain('searchFilters.previewAction:{"preview":"\\"食べる\\""}');
-    expect(wrapper.get('[data-testid="search-filter-option-contains"]').text()).toContain(
-      'searchFilters.containsPreview',
-    );
-    expect(wrapper.get('[data-testid="search-filter-option-exclude"]').text()).toContain('食べる -…');
+    expect(exact.text()).toContain('searchFilters.exactHint');
+    expect(exact.get('[data-operator]').attributes('style')).toContain('--op');
     expect(wrapper.get('[data-testid="search-filter-option-grammar"]').text()).toContain('searchFilters.grammarHint');
+  });
+
+  test('an applied filter is marked, and says how to undo it', () => {
+    const wrapper = render({
+      filterOptions: buildFilterOptions({ query: '', tokens: [{ kind: 'exact', value: '食べる' }] }),
+    });
+
+    const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
+    expect(exact.text()).toContain('searchFilters.activeBadge');
+    expect(exact.text()).toContain('searchFilters.exactActiveHint');
   });
 
   test('a disabled filter says why and ignores clicks', async () => {
     const wrapper = render({
-      filterOptions: buildFilterOptions({ query: '', matchMode: 'CONTAINS', grammarSlugs: [] }),
+      filterOptions: buildFilterOptions({ query: '', tokens: [{ kind: 'contains', value: '' }] }),
     });
 
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
@@ -72,7 +87,7 @@ describe('main view', () => {
       'searchFilters.excludeDisabledHint',
     );
     expect(wrapper.get('[data-testid="search-filter-option-contains"]').text()).toContain(
-      'searchFilters.containsActiveTitle',
+      'searchFilters.containsActiveHint',
     );
 
     await exact.trigger('click');
@@ -96,7 +111,7 @@ describe('main view', () => {
 
   test('the grammar row counts what is already chosen', () => {
     const wrapper = render({
-      filterOptions: buildFilterOptions({ query: '', matchMode: null, grammarSlugs: ['te-iru'] }),
+      filterOptions: buildFilterOptions({ query: '', tokens: [{ kind: 'grammar', value: 'te-iru' }] }),
       selectedGrammarSlugs: ['te-iru'],
     });
 
@@ -114,7 +129,10 @@ describe('main view', () => {
 });
 
 describe('recent searches', () => {
-  const recents = [{ query: '猫' }, { query: '犬', media: { publicId: 'm1', name: 'Show' } }];
+  const recents: RecentSearch[] = [
+    { query: '猫', searchedAt: '2026-12-04T00:00:00Z', ids: [1] },
+    { query: '犬', searchedAt: '2026-12-04T00:00:00Z', ids: [2], media: { publicId: 'm1', name: 'Show' } },
+  ];
 
   test('sit in their own list under the filters, with a title-scoped one labelled', () => {
     const wrapper = render({ recents, showSeeAll: true });
@@ -195,36 +213,14 @@ describe('grammar submenu', () => {
     expect(wrapper.emitted('activate')).toBeUndefined();
   });
 
-  test('its own filter box takes focus, reports what is typed, and Escape goes back', async () => {
-    const wrapper = render({ mode: 'grammar', grammarPoints: points }, true);
-    await nextTick();
-    await nextTick();
-    const box = wrapper.get('[data-testid="search-grammar-filter-input"]');
-
-    expect(document.activeElement).toBe(box.element);
-    await box.setValue('n4');
-    await box.trigger('keydown', { key: 'Escape' });
-    await wrapper.get('[data-testid="search-grammar-back"]').trigger('click');
-
-    expect(wrapper.emitted('update:grammarFilter')).toEqual([['n4']]);
-    expect(wrapper.emitted('exit-grammar')).toHaveLength(2);
-    wrapper.unmount();
-  });
-
-  test('Escape the IME is still holding does not leave the submenu', async () => {
+  test('is filtered by typing in the search box itself, and its back button returns to the keys', async () => {
     const wrapper = render({ mode: 'grammar', grammarPoints: points });
 
-    await wrapper
-      .get('[data-testid="search-grammar-filter-input"]')
-      .trigger('keydown', { key: 'Escape', keyCode: 229 });
+    expect(wrapper.find('input').exists()).toBe(false);
+    expect(wrapper.text()).toContain('searchFilters.grammarTypeHint');
+    await wrapper.get('[data-testid="search-grammar-back"]').trigger('click');
 
-    expect(wrapper.emitted('exit-grammar')).toBeUndefined();
-  });
-
-  test('typed in the main box as `grammar:`, it has no second filter box', () => {
-    const wrapper = render({ mode: 'grammar', grammarPoints: points, grammarTypedInMain: true });
-
-    expect(wrapper.find('[data-testid="search-grammar-filter-input"]').exists()).toBe(false);
+    expect(wrapper.emitted('exit-grammar')).toHaveLength(1);
   });
 
   test.each([
@@ -236,5 +232,25 @@ describe('grammar submenu', () => {
 
     expect(wrapper.find(`[data-testid="${testId}"]`).exists()).toBe(true);
     expect(wrapper.find('[data-testid="search-grammar-item"]').exists()).toBe(false);
+  });
+});
+
+describe('typing a value', () => {
+  test('asks for the value while the key stands alone', () => {
+    const wrapper = render({ mode: 'value', valueHint: { kind: 'exact', value: '' } });
+
+    const hint = wrapper.get('[data-testid="search-value-hint"]');
+    expect(hint.get('[data-operator]').text()).toBe('exact:');
+    expect(hint.text()).toContain('searchFilters.typeValueExact');
+    expect(wrapper.find('[data-testid^="search-filter-option-"]').exists()).toBe(false);
+  });
+
+  test('shows the chip Enter will add once there is a value', () => {
+    const wrapper = render({ mode: 'value', valueHint: { kind: 'exclude', value: '車' } });
+
+    const hint = wrapper.get('[data-testid="search-value-hint"]');
+    expect(hint.text()).toContain('searchFilters.applyHint');
+    expect(hint.get('[data-testid="search-value-preview"]').text()).toBe('exclude:車');
+    expect(hint.text()).toContain('Enter');
   });
 });

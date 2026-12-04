@@ -1,77 +1,59 @@
 import { describe, expect, it } from 'vitest';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import {
-  applyExactToQuery,
-  applyExcludeToQuery,
+  addSearchToken,
   buildFilterOptions,
+  buildSearchTerm,
   canExcludeQuery,
-  detectTypedOperator,
-  extractGrammarTypedPrefix,
+  cleanOperatorValue,
+  extractOperatorTokens,
   filterGrammarCatalog,
+  insertOperator,
   isExactWrapped,
+  operatorForName,
+  parseSearchState,
+  readTrailingOperator,
+  resolveGrammarValue,
+  suggestOperators,
   unwrapExact,
 } from './searchPopover';
 
+const point = (slug: string, overrides: Partial<SearchableGrammarPoint> = {}): SearchableGrammarPoint => ({
+  slug,
+  searchSlug: slug,
+  name: slug,
+  pattern: slug,
+  meaning: '',
+  level: 'N5',
+  sentences: 1,
+  ...overrides,
+});
+
 const SAMPLE_POINTS: SearchableGrammarPoint[] = [
-  {
-    slug: 'te-mo-ii',
-    searchSlug: 'te-mo-ii',
-    name: 'てもいい',
-    pattern: '〜てもいい',
-    meaning: 'may, it is fine to',
-    level: 'N5',
-    sentences: 420,
-  },
-  {
-    slug: 'nakereba-naranai',
-    searchSlug: 'nakereba-naranai',
+  point('te-mo-ii', { name: 'てもいい', pattern: '〜てもいい', meaning: 'may, it is fine to' }),
+  point('nakereba-naranai', {
     name: 'なければならない',
     pattern: '〜なければならない・〜なくてはいけない',
     meaning: 'must, have to',
-    level: 'N5',
-    sentences: 810,
-  },
-  {
-    slug: 'kara-because',
-    searchSlug: 'kara-because',
-    name: 'から-理由',
-    pattern: 'から',
-    meaning: 'because, since',
-    level: 'N5',
-    sentences: 1200,
-  },
-  {
-    slug: 'ba-form',
-    searchSlug: 'ba-form',
-    name: 'ば',
-    pattern: '〜ば',
-    meaning: 'if, provided that',
-    level: 'N4',
-    sentences: 500,
-  },
+  }),
+  point('kara-because', { name: 'から-理由', pattern: 'から', meaning: 'because, since' }),
+  point('ba-form', { name: 'ば', pattern: '〜ば', meaning: 'if, provided that', level: 'N4' }),
+  point('te-iru-progressive', { searchSlug: 'te-iru', name: 'ている①', pattern: '〜ている ①' }),
+  point('te-iru-state', { searchSlug: 'te-iru', name: 'ている②', pattern: '〜ている ②' }),
 ];
 
 describe('exact helpers', () => {
   it('detects straight and curly wrapped phrases', () => {
     expect(isExactWrapped('"食べる"')).toBe(true);
-    expect(isExactWrapped('\u201C食べる\u201D')).toBe(true);
+    expect(isExactWrapped('“食べる”')).toBe(true);
     expect(isExactWrapped('食べる')).toBe(false);
     expect(isExactWrapped('"食べる" "飲む"')).toBe(false);
-  });
-
-  it('inserts empty quotes with caret inside when the box is empty', () => {
-    expect(applyExactToQuery('')).toEqual({ query: '""', cursor: 1, submit: false });
-  });
-
-  it('wraps text and submits, or unwraps already-exact text and submits', () => {
-    expect(applyExactToQuery('食べる')).toEqual({ query: '"食べる"', cursor: 5, submit: true });
-    expect(applyExactToQuery('"食べる"')).toEqual({ query: '食べる', cursor: 3, submit: true });
     expect(unwrapExact('"食べる"')).toBe('食べる');
   });
 });
 
-describe('exclude helpers', () => {
-  it('requires at least one positive token and no explicit boolean operators', () => {
+describe('canExcludeQuery', () => {
+  it('requires at least one positive word and no explicit boolean operators', () => {
     expect(canExcludeQuery('')).toBe(false);
     expect(canExcludeQuery('-車')).toBe(false);
     expect(canExcludeQuery('食べる OR 飲む')).toBe(false);
@@ -80,60 +62,227 @@ describe('exclude helpers', () => {
     expect(canExcludeQuery('走る -車')).toBe(true);
   });
 
-  it('appends a negation prefix cleanly without doubling it', () => {
-    expect(applyExcludeToQuery('走る')).toEqual({ query: '走る -', cursor: 4, submit: false });
-    expect(applyExcludeToQuery('走る -')).toEqual({ query: '走る -', cursor: 4, submit: false });
+  it('does not count a typed operator token as the positive word', () => {
+    expect(canExcludeQuery('grammar:te-iru')).toBe(false);
   });
 });
 
-describe('typed operator detection', () => {
-  it('extracts grammar: prefix at start or after existing terms', () => {
-    expect(extractGrammarTypedPrefix('grammar:n5')).toEqual({ active: true, filter: 'n5', baseQuery: '' });
-    expect(extractGrammarTypedPrefix('食べる grammar:ても')).toEqual({
-      active: true,
-      filter: 'ても',
-      baseQuery: '食べる',
-    });
-    expect(extractGrammarTypedPrefix('食べる')).toEqual({ active: false, filter: '', baseQuery: '食べる' });
+describe('operator names', () => {
+  it('accepts the English key and its Spanish and Japanese aliases, any case', () => {
+    expect(operatorForName('exact')).toBe('exact');
+    expect(operatorForName('EXACTA')).toBe('exact');
+    expect(operatorForName('文法')).toBe('grammar');
+    expect(operatorForName('gramática')).toBe('grammar');
+    expect(operatorForName('https')).toBeNull();
+  });
+});
+
+describe('readTrailingOperator', () => {
+  it('reads the key:value being typed at the end of the box', () => {
+    expect(readTrailingOperator('grammar:n5')).toEqual({ kind: 'grammar', value: 'n5', before: '' });
+    expect(readTrailingOperator('食べる exclude:')).toEqual({ kind: 'exclude', value: '', before: '食べる' });
+    expect(readTrailingOperator('exact:"食べ る')).toEqual({ kind: 'exact', value: '"食べ る', before: '' });
   });
 
-  it('detects typed exact, contains, exclude, and grammar prefixes', () => {
-    expect(detectTypedOperator('"食べる')).toBe('exact');
-    expect(detectTypedOperator('*糊*')).toBe('contains');
-    expect(detectTypedOperator('走る -')).toBe('exclude');
-    expect(detectTypedOperator('grammar:')).toBe('grammar');
-    expect(detectTypedOperator('食べる')).toBeNull();
+  it('takes the full-width colon a Japanese IME types', () => {
+    expect(readTrailingOperator('文法：ても')).toEqual({ kind: 'grammar', value: 'ても', before: '' });
+  });
+
+  it('ignores words that are not one of the keys, and keys that are not at the end', () => {
+    expect(readTrailingOperator('https://example.com')).toBeNull();
+    expect(readTrailingOperator('食べる')).toBeNull();
+    expect(readTrailingOperator('exact:食べる 飲む')).toBeNull();
+  });
+});
+
+describe('suggestOperators', () => {
+  it('lists the keys a half-typed word could become', () => {
+    expect(suggestOperators('gr')).toEqual(['grammar']);
+    expect(suggestOperators('ex')).toEqual(['exact', 'exclude']);
+    expect(suggestOperators('食べる con')).toEqual(['contains']);
+    expect(suggestOperators('exc')).toEqual(['exclude']);
+    // A Spanish alias suggests the English key it stands for.
+    expect(suggestOperators('gram')).toEqual(['grammar']);
+    expect(suggestOperators('excl')).toEqual(['exclude']);
+  });
+
+  it('is null for Japanese, for an exclusion being typed and for words no key starts with', () => {
+    expect(suggestOperators('食べる')).toBeNull();
+    expect(suggestOperators('文')).toBeNull();
+    expect(suggestOperators('-ex')).toBeNull();
+    expect(suggestOperators('taberu')).toBeNull();
+    expect(suggestOperators('')).toBeNull();
+  });
+});
+
+describe('insertOperator', () => {
+  it('writes the key out in an empty box', () => {
+    expect(insertOperator('', 'grammar')).toBe('grammar:');
+    expect(insertOperator('', 'exact')).toBe('exact:');
+  });
+
+  it('completes a half-typed key', () => {
+    expect(insertOperator('gr', 'grammar')).toBe('grammar:');
+    expect(insertOperator('食べる ex', 'exclude')).toBe('食べる exclude:');
+  });
+
+  it('wraps the word just typed for exact and contains, unquoting it for contains', () => {
+    expect(insertOperator('食べる', 'exact')).toBe('exact:食べる');
+    expect(insertOperator('猫 食べる', 'exact')).toBe('猫 exact:食べる');
+    expect(insertOperator('"糊"', 'contains')).toBe('contains:糊');
+  });
+
+  it('starts a new token for exclude and grammar, and after an exclusion or a token', () => {
+    expect(insertOperator('走る', 'exclude')).toBe('走る exclude:');
+    expect(insertOperator('食べる', 'grammar')).toBe('食べる grammar:');
+    expect(insertOperator('走る -車', 'exact')).toBe('走る -車 exact:');
+    expect(insertOperator('grammar:x', 'exact')).toBe('grammar:x exact:');
+  });
+});
+
+describe('cleanOperatorValue', () => {
+  it('holds the value without quotes, and an exclusion without its minus', () => {
+    expect(cleanOperatorValue('exact', '"食べ る"')).toBe('食べ る');
+    expect(cleanOperatorValue('exclude', '--車')).toBe('車');
+    expect(cleanOperatorValue('contains', ' 糊 ')).toBe('糊');
+  });
+});
+
+describe('extractOperatorTokens', () => {
+  it('lifts every token out of the text, wherever it sits, aliases and full-width colons included', () => {
+    expect(extractOperatorTokens('grammar:te-iru 食べる 除外：車 文法:から')).toEqual({
+      plain: '食べる',
+      tokens: [
+        { kind: 'grammar', value: 'te-iru' },
+        { kind: 'exclude', value: '車' },
+        { kind: 'grammar', value: 'から' },
+      ],
+    });
+  });
+
+  it('keeps a quoted value with spaces, drops keys with no value, and leaves unknown keys alone', () => {
+    expect(extractOperatorTokens('exact:"食べ る"').tokens).toEqual([{ kind: 'exact', value: '食べ る' }]);
+    expect(extractOperatorTokens('食べる exact: grammar:')).toEqual({ plain: '食べる', tokens: [] });
+    expect(extractOperatorTokens('https://example.com').plain).toBe('https://example.com');
+  });
+});
+
+describe('parseSearchState', () => {
+  it('reads phrases, exclusions, Contains and grammar out of a URL into chips', () => {
+    expect(parseSearchState('食べる "て いる" -車', null, ['te-iru'])).toEqual({
+      plain: '食べる',
+      tokens: [
+        { kind: 'exact', value: 'て いる' },
+        { kind: 'exclude', value: '車' },
+        { kind: 'grammar', value: 'te-iru' },
+      ],
+    });
+    expect(parseSearchState('糊', 'CONTAINS', [])).toEqual({ plain: '', tokens: [{ kind: 'contains', value: '糊' }] });
+    expect(parseSearchState('“食べる”', null, []).tokens).toEqual([{ kind: 'exact', value: '食べる' }]);
+  });
+
+  it('leaves a query with explicit boolean syntax as the text it is', () => {
+    expect(parseSearchState('(食べる OR 飲む) -車', null, [])).toEqual({ plain: '(食べる OR 飲む) -車', tokens: [] });
+  });
+
+  it('does not take a minus inside a word for an exclusion', () => {
+    expect(parseSearchState('A-B', null, [])).toEqual({ plain: 'A-B', tokens: [] });
+  });
+});
+
+describe('buildSearchTerm', () => {
+  it('writes the chips back into the query the URL carries', () => {
+    expect(
+      buildSearchTerm('食べる', [
+        { kind: 'exact', value: 'て いる' },
+        { kind: 'exclude', value: '車' },
+        { kind: 'grammar', value: 'te-iru' },
+      ]),
+    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'] });
+    expect(buildSearchTerm('', [{ kind: 'contains', value: '糊' }])).toEqual({
+      term: '糊',
+      contains: true,
+      grammar: [],
+    });
+  });
+
+  it('round-trips through parseSearchState', () => {
+    const parsed = parseSearchState('食べる "て いる" -車', null, ['te-iru']);
+    expect(buildSearchTerm(parsed.plain, parsed.tokens).term).toBe('食べる "て いる" -車');
+  });
+});
+
+describe('addSearchToken', () => {
+  it('adds a chip once', () => {
+    const once = addSearchToken('', [], { kind: 'exclude', value: '車' });
+    expect(addSearchToken(once.plain, once.tokens, { kind: 'exclude', value: '車' }).tokens).toHaveLength(1);
+  });
+
+  it('keeps one Contains chip, which replaces any Exact ones', () => {
+    const tokens = [
+      { kind: 'exact' as const, value: '食べる' },
+      { kind: 'contains' as const, value: '飲' },
+    ];
+    expect(addSearchToken('x', tokens, { kind: 'contains', value: '糊' })).toEqual({
+      plain: 'x',
+      tokens: [{ kind: 'contains', value: '糊' }],
+    });
+  });
+
+  it('an Exact chip ends Contains, whose words go back to the text', () => {
+    expect(addSearchToken('x', [{ kind: 'contains', value: '糊' }], { kind: 'exact', value: '食べる' })).toEqual({
+      plain: '糊 x',
+      tokens: [{ kind: 'exact', value: '食べる' }],
+    });
   });
 });
 
 describe('buildFilterOptions', () => {
-  it('disables exclude when box is empty and disables exact while contains is active', () => {
-    const empty = buildFilterOptions({ query: '', matchMode: null, grammarSlugs: [] });
+  it('disables exclude when there is nothing to exclude from and exact while contains is applied', () => {
+    const empty = buildFilterOptions({ query: '', tokens: [] });
+    expect(empty.map((o) => o.kind)).toEqual(['exact', 'contains', 'exclude', 'grammar']);
     expect(empty.find((o) => o.kind === 'exclude')?.enabled).toBe(false);
     expect(empty.find((o) => o.kind === 'exact')?.enabled).toBe(true);
 
-    const contains = buildFilterOptions({ query: '糊', matchMode: 'CONTAINS', grammarSlugs: [] });
+    const contains = buildFilterOptions({ query: '', tokens: [{ kind: 'contains', value: '糊' }] });
     expect(contains.find((o) => o.kind === 'exact')?.enabled).toBe(false);
     expect(contains.find((o) => o.kind === 'contains')?.active).toBe(true);
+    // The Contains words are something to exclude from.
+    expect(contains.find((o) => o.kind === 'exclude')?.enabled).toBe(true);
   });
 
-  it('builds dynamic previews when text is typed', () => {
-    const options = buildFilterOptions({ query: '食べる', matchMode: null, grammarSlugs: ['te-mo-ii'] });
-    expect(options.find((o) => o.kind === 'exact')?.preview).toBe('"食べる"');
-    expect(options.find((o) => o.kind === 'contains')?.preview).toBe('食べる');
-    expect(options.find((o) => o.kind === 'exclude')?.preview).toBe('食べる -…');
-    expect(options.find((o) => o.kind === 'grammar')?.active).toBe(true);
+  it('narrows to the keys a half-typed word matches, judging exclude by the words before it', () => {
+    expect(buildFilterOptions({ query: 'ex', tokens: [] })).toEqual([
+      { kind: 'exact', enabled: true, active: false },
+      { kind: 'exclude', enabled: false, active: false },
+    ]);
+    expect(buildFilterOptions({ query: '走る ex', tokens: [] })[1]?.enabled).toBe(true);
+  });
+
+  it('marks the filters that have chips', () => {
+    const options = buildFilterOptions({
+      query: '',
+      tokens: [
+        { kind: 'exact', value: '食べる' },
+        { kind: 'exclude', value: '車' },
+        { kind: 'grammar', value: 'a' },
+      ],
+    });
+    expect(options.map((o) => o.active)).toEqual([true, false, true, true]);
+    expect(options.find((o) => o.kind === 'exclude')?.enabled).toBe(true);
+    const full = buildFilterOptions({
+      query: '',
+      tokens: ['a', 'b', 'c', 'd', 'e'].map((value) => ({ kind: 'grammar' as const, value })),
+    });
+    expect(full.find((o) => o.kind === 'grammar')?.enabled).toBe(true);
   });
 });
 
 describe('filterGrammarCatalog', () => {
   it('filters by JLPT level (n5/n4) so typing grammar:n5 narrows the menu cleanly', () => {
-    expect(filterGrammarCatalog(SAMPLE_POINTS, 'n5').map((p) => p.slug)).toEqual([
-      'te-mo-ii',
-      'nakereba-naranai',
-      'kara-because',
-    ]);
     expect(filterGrammarCatalog(SAMPLE_POINTS, 'N4').map((p) => p.slug)).toEqual(['ba-form']);
+    expect(filterGrammarCatalog(SAMPLE_POINTS, 'n5')).toHaveLength(5);
+    expect(filterGrammarCatalog(SAMPLE_POINTS, '')).toHaveLength(SAMPLE_POINTS.length);
   });
 
   it('matches Japanese pattern (ignoring 〜), romaji slug, and English meaning', () => {
@@ -141,5 +290,26 @@ describe('filterGrammarCatalog', () => {
     expect(filterGrammarCatalog(SAMPLE_POINTS, 'temoii').map((p) => p.slug)).toEqual(['te-mo-ii']);
     expect(filterGrammarCatalog(SAMPLE_POINTS, 'must').map((p) => p.slug)).toEqual(['nakereba-naranai']);
     expect(filterGrammarCatalog(SAMPLE_POINTS, 'because').map((p) => p.slug)).toEqual(['kara-because']);
+    expect(filterGrammarCatalog(SAMPLE_POINTS, 'fine').map((p) => p.slug)).toEqual(['te-mo-ii']);
+  });
+});
+
+describe('resolveGrammarValue', () => {
+  it('names a point by slug, the slug it searches as, name or pattern', () => {
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'kara-because')).toBe('kara-because');
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'te-iru')).toBe('te-iru');
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'から')).toBe('kara-because');
+    expect(resolveGrammarValue(SAMPLE_POINTS, '〜てもいい')).toBe('te-mo-ii');
+  });
+
+  it('takes a value that narrows to one point, even when two lessons share it', () => {
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'must')).toBe('nakereba-naranai');
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'ている')).toBe('te-iru');
+  });
+
+  it('is null for a value naming several points or none', () => {
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'n5')).toBeNull();
+    expect(resolveGrammarValue(SAMPLE_POINTS, 'zzz')).toBeNull();
+    expect(resolveGrammarValue(SAMPLE_POINTS, '')).toBeNull();
   });
 });

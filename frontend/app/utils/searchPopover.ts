@@ -1,19 +1,52 @@
 import type { SearchableGrammarPoint } from '~/utils/grammar';
-import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
 
 /**
- * Pure state and query helpers for the contextual search popover (`InputSegment.vue` + `SearchCommandMenu.vue`).
- * Keeps operator detection, query rewriting, grammar catalog filtering, and row availability testable without DOM.
+ * Pure state and query helpers for the search bar's typed operators (`InputSegment.vue` + `SearchCommandMenu.vue`).
+ *
+ * Every filter is a `key:value` token the reader can type, or insert from the menu and see typed out: `exact:食べる`,
+ * `contains:糊`, `exclude:車`, `grammar:te-iru`. On commit (Enter, Tab or a space) a token turns into what the search
+ * already understands -- quotes, `?match=contains`, `-word`, `?grammar=` -- so the URL and the backend never see the
+ * typed syntax. The older spellings (`"…"`, `-word`) keep working on their own.
  */
 
 export type SearchOperatorKind = 'exact' | 'contains' | 'exclude' | 'grammar';
+
+/**
+ * The typed keys, in the order the menu lists them. The menu always shows the English key; the aliases are accepted
+ * when typed, so a Spanish or Japanese reader's guess works too.
+ */
+export const SEARCH_OPERATORS: ReadonlyArray<{ kind: SearchOperatorKind; aliases: readonly string[] }> = [
+  { kind: 'exact', aliases: ['exacta', 'exacto', '完全一致'] },
+  { kind: 'contains', aliases: ['contiene', '含む'] },
+  { kind: 'exclude', aliases: ['excluir', '除外'] },
+  { kind: 'grammar', aliases: ['gramatica', 'gramática', '文法'] },
+];
+
+/** One hue per key, shared by the menu's pill and the bar's chip so the two read as the same thing. */
+export const OPERATOR_HUES: Record<SearchOperatorKind, string> = {
+  exact: '#3fa673',
+  contains: '#3e8bd6',
+  exclude: '#e5677a',
+  grammar: '#a07ae0',
+};
+
+const KIND_BY_NAME = new Map<string, SearchOperatorKind>(
+  SEARCH_OPERATORS.flatMap(({ kind, aliases }) =>
+    [kind, ...aliases].map((name) => [name.toLowerCase(), kind] as const),
+  ),
+);
+
+/** Latin names only: a partial `文` is far more likely the start of a search than of `文法:`. */
+const PARTIAL_NAMES = [...KIND_BY_NAME.entries()].filter(([name]) => /^[a-zá-ú]+$/.test(name));
+
+export function operatorForName(name: string): SearchOperatorKind | null {
+  return KIND_BY_NAME.get(name.toLowerCase()) ?? null;
+}
 
 export interface SearchFilterOption {
   kind: SearchOperatorKind;
   enabled: boolean;
   active: boolean;
-  /** Preview text shown when the reader already typed a term (e.g. `"食べる"`). */
-  preview?: string;
 }
 
 /** Explicit boolean syntax where leading-`-` hoisting is disabled by `queryNegation.ts`. */
@@ -23,7 +56,7 @@ const BOOLEAN_SYNTAX = /[()!]|\|\||&&|(?:^|\s)(?:AND|OR|NOT)(?:\s|$)/;
 export function isExactWrapped(raw: string): boolean {
   const trimmed = raw.trim();
   if (trimmed.length < 2) return false;
-  const normalized = trimmed.replace(/[\u201C\u201D]/g, '"');
+  const normalized = trimmed.replace(/[“”]/g, '"');
   if (!normalized.startsWith('"') || !normalized.endsWith('"')) return false;
   return !normalized.slice(1, -1).includes('"');
 }
@@ -44,117 +77,204 @@ export function canExcludeQuery(raw: string): boolean {
   if (!trimmed || BOOLEAN_SYNTAX.test(trimmed)) return false;
 
   const tokens = trimmed.split(/\s+/).filter(Boolean);
-  return tokens.some((token) => !token.startsWith('-'));
+  return tokens.some((token) => !token.startsWith('-') && !OPERATOR_TOKEN.test(token));
+}
+
+/** A whole `key:value` token; the colon may be the full-width `：` a Japanese IME types. */
+const OPERATOR_TOKEN = /^([^\s:："]+)[:：]("[^"]*"?|\S*)$/u;
+/** The token the caret sits at the end of. Quoted values may hold spaces (`exact:"食べ る"`). */
+const TRAILING_OPERATOR = /(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)$/u;
+
+export interface TrailingOperator {
+  kind: SearchOperatorKind;
+  /** What follows the colon, as typed. */
+  value: string;
+  /** The box's text before the token, trailing space removed. */
+  before: string;
+}
+
+/** The `key:value` token being typed at the end of the box, if its key is one of ours. */
+export function readTrailingOperator(raw: string): TrailingOperator | null {
+  const match = TRAILING_OPERATOR.exec(raw);
+  if (!match) return null;
+  const kind = operatorForName(match[2] ?? '');
+  if (!kind) return null;
+  return { kind, value: match[3] ?? '', before: raw.slice(0, match.index).trimEnd() };
 }
 
 /**
- * Apply the Exact operator to the current box text.
- * - Empty box: insert `""` with caret inside, keep focus for typing.
- * - Already exact: unwrap quotes and submit.
- * - Normal text: wrap in straight quotes and submit immediately.
+ * Operators whose key starts with the word being typed at the end of the box (`gr` → `grammar`, `ex` → `exact`,
+ * `exclude`), or null when that word is not the start of a key.
  */
-export function applyExactToQuery(raw: string): { query: string; cursor: number; submit: boolean } {
-  const trimmed = raw.trim();
-  if (!trimmed) return { query: '""', cursor: 1, submit: false };
-  if (isExactWrapped(trimmed)) {
-    const next = unwrapExact(trimmed);
-    return { query: next, cursor: next.length, submit: true };
+export function suggestOperators(raw: string): SearchOperatorKind[] | null {
+  const match = /(?:^|\s)([^\s:："-]+)$/u.exec(raw);
+  const partial = match?.[1]?.toLowerCase();
+  if (!partial) return null;
+  const kinds = new Set<SearchOperatorKind>();
+  for (const [name, kind] of PARTIAL_NAMES) {
+    if (name.startsWith(partial)) kinds.add(kind);
   }
-  const clean = trimmed.replaceAll('"', '');
-  const next = `"${clean}"`;
-  return { query: next, cursor: next.length, submit: true };
+  if (kinds.size === 0) return null;
+  return SEARCH_OPERATORS.map((op) => op.kind).filter((kind) => kinds.has(kind));
 }
 
-/** Append ` -` so the reader can immediately type the word to exclude. */
-export function applyExcludeToQuery(raw: string): { query: string; cursor: number; submit: boolean } {
-  const trimmedEnd = raw.replace(/\s+$/, '');
-  if (!trimmedEnd) return { query: '', cursor: 0, submit: false };
-  if (trimmedEnd.endsWith(' -') || trimmedEnd === '-') {
-    return { query: trimmedEnd, cursor: trimmedEnd.length, submit: false };
+const stripQuotes = (value: string): string => value.replace(/^"|"$/g, '').replaceAll('"', '');
+
+/**
+ * An applied filter, shown as a `key: value` chip in the bar. The box keeps only the free text; everything a filter
+ * means lives here, and the search query is rebuilt from both (`buildSearchTerm`) when the reader searches.
+ * A `grammar` value is a slug once it is a chip.
+ */
+export interface SearchToken {
+  kind: SearchOperatorKind;
+  value: string;
+}
+
+/** A typed value as its chip holds it: no quotes, and no leading `-` on an exclusion. */
+export function cleanOperatorValue(kind: SearchOperatorKind, value: string): string {
+  const clean = stripQuotes(value).trim();
+  return kind === 'exclude' ? clean.replace(/^-+/, '') : clean;
+}
+
+/**
+ * Lift every `key:value` token out of typed text, wherever it sits: what Enter does, so a pasted or fully typed
+ * `食べる grammar:te-iru exclude:車` works the same as one built up from the menu. Unknown `key:` words, and keys with
+ * no value yet, stay in the text.
+ */
+export function extractOperatorTokens(raw: string): { plain: string; tokens: SearchToken[] } {
+  const tokens: SearchToken[] = [];
+  const plain = raw
+    .replace(/(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)/gu, (whole, lead: string, name: string, value: string) => {
+      const kind = operatorForName(name);
+      if (!kind) return whole;
+      const clean = cleanOperatorValue(kind, value);
+      if (clean) tokens.push({ kind, value: clean });
+      return lead;
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { plain, tokens };
+}
+
+/**
+ * Read a search the URL carries back into chips: `"…"` phrases become `exact`, leading-`-` words `exclude`,
+ * `?match=contains` a `contains` chip holding the words, and `?grammar=` one chip per point. A query written with
+ * explicit boolean syntax stays text as it is, since its quotes and minuses mean something else there.
+ */
+export function parseSearchState(
+  term: string,
+  matchMode: 'CONTAINS' | null,
+  grammar: readonly string[],
+): { plain: string; tokens: SearchToken[] } {
+  const tokens: SearchToken[] = [];
+  let rest = term;
+  if (!BOOLEAN_SYNTAX.test(term)) {
+    rest = rest.replace(/(^|\s)[“"]([^"“”]+)[”"](?=\s|$)/gu, (_whole, lead: string, phrase: string) => {
+      tokens.push({ kind: 'exact', value: phrase.trim() });
+      return lead;
+    });
+    rest = rest.replace(/(^|\s)-([^\s-]\S*)/gu, (_whole, lead: string, word: string) => {
+      tokens.push({ kind: 'exclude', value: word });
+      return lead;
+    });
   }
-  const next = `${trimmedEnd} -`;
-  return { query: next, cursor: next.length, submit: false };
+  rest = rest.replace(/\s+/g, ' ').trim();
+  if (matchMode === 'CONTAINS') {
+    tokens.unshift({ kind: 'contains', value: rest });
+    rest = '';
+  }
+  tokens.push(...grammar.map((slug) => ({ kind: 'grammar' as const, value: slug })));
+  return { plain: rest, tokens };
 }
 
-export interface TypedGrammarPrefix {
-  active: boolean;
-  /** The text typed after `grammar:` (used to filter the grammar submenu). */
-  filter: string;
-  /** The rest of the query outside the `grammar:...` token, preserved when a point is picked. */
-  baseQuery: string;
+/** The search the chips and the free text stand for, as the URL carries it. */
+export function buildSearchTerm(
+  plain: string,
+  tokens: readonly SearchToken[],
+): { term: string; contains: boolean; grammar: string[] } {
+  const contains = tokens.find((token) => token.kind === 'contains');
+  const of = (kind: SearchOperatorKind) => tokens.filter((token) => token.kind === kind).map((token) => token.value);
+  const term = [
+    contains?.value,
+    plain.trim(),
+    ...of('exact').map((phrase) => `"${phrase}"`),
+    ...of('exclude').map((word) => `-${word}`),
+  ]
+    .filter(Boolean)
+    .join(' ');
+  return { term, contains: Boolean(contains), grammar: of('grammar') };
 }
 
-const GRAMMAR_PREFIX_RE = /(?:^|\s)grammar:([^\s]*)$/i;
-
-/** Detect when the reader types `grammar:` (optionally followed by a level, pattern, romaji, or meaning). */
-export function extractGrammarTypedPrefix(raw: string): TypedGrammarPrefix {
-  const match = GRAMMAR_PREFIX_RE.exec(raw);
-  if (!match) return { active: false, filter: '', baseQuery: raw };
-
-  const tokenStart = match.index;
-  const baseQuery = raw.slice(0, tokenStart).trimEnd();
-  return {
-    active: true,
-    filter: match[1] ?? '',
-    baseQuery,
-  };
+/**
+ * Add a chip the way the bar does: Exact and Contains are opposite match modes, so either one replaces the other
+ * (Contains' words go back to the text), Contains is one chip, and the rest only add what is not there yet.
+ */
+export function addSearchToken(
+  plain: string,
+  tokens: readonly SearchToken[],
+  token: SearchToken,
+): { plain: string; tokens: SearchToken[] } {
+  let nextPlain = plain;
+  let next = [...tokens];
+  if (token.kind === 'exact') {
+    const contains = next.find((item) => item.kind === 'contains');
+    if (contains) nextPlain = [contains.value, nextPlain].filter(Boolean).join(' ');
+    next = next.filter((item) => item.kind !== 'contains');
+  }
+  if (token.kind === 'contains') {
+    next = next.filter((item) => item.kind !== 'contains' && item.kind !== 'exact');
+    return { plain: nextPlain, tokens: [token, ...next] };
+  }
+  if (next.some((item) => item.kind === token.kind && item.value === token.value))
+    return { plain: nextPlain, tokens: next };
+  return { plain: nextPlain, tokens: [...next, token] };
 }
 
-export type TypedOperatorHint = 'exact' | 'contains' | 'exclude' | 'grammar' | null;
+/**
+ * What picking a key from the menu does to the box: types the key out, so the reader sees the syntax they could have
+ * typed. A half-typed key (`gr`) is completed. `exact:` and `contains:` take the word just typed as their value
+ * (`食べる` → `exact:食べる`); `exclude:` and `grammar:` start a new token after it.
+ */
+export function insertOperator(raw: string, kind: SearchOperatorKind): string {
+  let base = raw;
+  if (suggestOperators(raw)) base = raw.replace(/[^\s:："-]+$/u, '');
+  base = base.trimEnd();
 
-/** Detect an operator prefix the reader is actively typing so the popover can focus on it and hide history noise. */
-export function detectTypedOperator(raw: string): TypedOperatorHint {
-  if (extractGrammarTypedPrefix(raw).active) return 'grammar';
-  const trimmed = raw.trimStart();
-  if (!trimmed) return null;
-  if (trimmed.startsWith('"') || trimmed.startsWith('\u201C')) return 'exact';
-  if (trimmed.startsWith('*') || trimmed.startsWith('＊')) return 'contains';
-  if (/(?:^|\s)-[^\s]*$/.test(raw)) return 'exclude';
-  return null;
+  if (kind === 'exact' || kind === 'contains') {
+    const last = /(^|\s)([^\s:：]+)$/u.exec(base);
+    const word = last?.[2];
+    if (word && !word.startsWith('-') && !OPERATOR_TOKEN.test(word)) {
+      const head = base.slice(0, base.length - word.length);
+      return `${head}${kind}:${kind === 'contains' ? unwrapExact(word) : word}`;
+    }
+  }
+  return base ? `${base} ${kind}:` : `${kind}:`;
 }
 
-/** Build the 4 contextual filter rows shown in the top half of the search popover. */
-export function buildFilterOptions(context: {
-  query: string;
-  matchMode: 'CONTAINS' | null;
-  grammarSlugs: readonly string[];
-}): SearchFilterOption[] {
-  const trimmed = context.query.trim();
-  const isContains = context.matchMode === 'CONTAINS';
-  const isExact = isExactWrapped(trimmed);
-  const canExclude = canExcludeQuery(trimmed);
-  const hasGrammar = context.grammarSlugs.length > 0;
-  const grammarFull = context.grammarSlugs.length >= MAX_GRAMMAR_FILTERS;
+/** The four filter rows of the menu: all of them, or the ones whose key matches what is being typed. */
+export function buildFilterOptions(context: { query: string; tokens: readonly SearchToken[] }): SearchFilterOption[] {
+  const suggested = suggestOperators(context.query);
+  const base = suggested ? context.query.replace(/[^\s:："-]+$/u, '') : context.query;
+  const trimmed = base.trim();
+  const count = (kind: SearchOperatorKind) => context.tokens.filter((token) => token.kind === kind).length;
+  const isContains = count('contains') > 0;
+  const grammarCount = count('grammar');
+  // An exclusion needs something to exclude from: a typed word, a phrase or the Contains words.
+  const hasPositive =
+    canExcludeQuery(trimmed) ||
+    context.tokens.some((token) => (token.kind === 'exact' || token.kind === 'contains') && token.value);
 
-  const exactOption: SearchFilterOption = {
-    kind: 'exact',
-    // Exact and Contains are opposite match modes; disable Exact while Contains chip is active.
-    enabled: !isContains,
-    active: isExact,
-    ...(trimmed && !isExact ? { preview: `"${trimmed.replaceAll('"', '')}"` } : {}),
-  };
-
-  const containsOption: SearchFilterOption = {
-    kind: 'contains',
-    enabled: true,
-    active: isContains,
-    ...(trimmed && !isContains ? { preview: unwrapExact(trimmed) } : {}),
-  };
-
-  const excludeOption: SearchFilterOption = {
-    kind: 'exclude',
-    enabled: canExclude,
-    active: /(?:^|\s)-[^\s]+/.test(trimmed),
-    ...(trimmed && canExclude ? { preview: `${trimmed} -…` } : {}),
-  };
-
-  const grammarOption: SearchFilterOption = {
-    kind: 'grammar',
-    enabled: !grammarFull || hasGrammar,
-    active: hasGrammar,
-  };
-
-  return [exactOption, containsOption, excludeOption, grammarOption];
+  const options: SearchFilterOption[] = [
+    // Exact and Contains are opposite match modes; Exact waits until Contains is turned off.
+    { kind: 'exact', enabled: !isContains, active: count('exact') > 0 || isExactWrapped(trimmed) },
+    { kind: 'contains', enabled: true, active: isContains },
+    // The type-a-word-first rule is the backend's (`queryNegation.ts`); a menu that offered it anyway would hide
+    // every sentence.
+    { kind: 'exclude', enabled: hasPositive, active: count('exclude') > 0 },
+    // Always open: at the limit its list still lets the reader swap or remove a point.
+    { kind: 'grammar', enabled: true, active: grammarCount > 0 },
+  ];
+  return suggested ? options.filter((option) => suggested.includes(option.kind)) : options;
 }
 
 const stripWave = (text: string): string => text.replace(/[〜～~]/g, '');
@@ -209,6 +329,27 @@ export function filterGrammarCatalog(
   }
 
   return scored.sort((a, b) => a.rank - b.rank).map((entry) => entry.point);
+}
+
+/**
+ * The point a typed `grammar:` value names, as the slug to filter by: one whose slug, the slug it searches as, name
+ * or pattern is exactly that value, or else the only point the value narrows the catalog to. Null when it names none
+ * or several (`grammar:n5`), which the menu then lists to pick from.
+ */
+export function resolveGrammarValue(points: readonly SearchableGrammarPoint[], rawValue: string): string | null {
+  const value = stripWave(rawValue.trim()).toLowerCase();
+  if (!value) return null;
+  const exact = points.find(
+    (point) =>
+      point.slug.toLowerCase() === value ||
+      point.searchSlug.toLowerCase() === value ||
+      point.name.toLowerCase() === value ||
+      stripWave(point.pattern).toLowerCase() === value,
+  );
+  if (exact) return exact.searchSlug;
+  const narrowed = filterGrammarCatalog(points, value);
+  const slugs = new Set(narrowed.map((point) => point.searchSlug));
+  return slugs.size === 1 ? (narrowed[0]?.searchSlug ?? null) : null;
 }
 
 /** ARIA option id for filter and grammar rows so `aria-activedescendant` stays unique across sections. */

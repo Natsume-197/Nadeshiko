@@ -11,17 +11,24 @@ import {
   splitLocalePrefix,
 } from '~/utils/routes';
 import {
-  applyExactToQuery,
-  applyExcludeToQuery,
+  addSearchToken,
   buildFilterOptions,
-  detectTypedOperator,
-  extractGrammarTypedPrefix,
+  buildSearchTerm,
+  cleanOperatorValue,
+  extractOperatorTokens,
   filterGrammarCatalog,
   filterOptionId,
   grammarOptionId,
+  insertOperator,
+  isExactWrapped,
+  parseSearchState,
+  readTrailingOperator,
+  resolveGrammarValue,
   SEARCH_COMMAND_LISTBOX_ID,
+  suggestOperators,
   unwrapExact,
   type SearchOperatorKind,
+  type SearchToken,
 } from '~/utils/searchPopover';
 import { RECENTS_LISTBOX_ID, recentOptionId } from '~/utils/searchRecents';
 
@@ -73,32 +80,27 @@ const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar 
 const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).localizedPath.startsWith('/search'));
 
 /**
- * What the box shows. Seeded from the URL and re-seeded whenever it changes, so
- * a search that is in the address bar is always the search in the search bar --
- * typed, clicked off a token, restored from history or pasted in cold. It stays
- * a ref rather than the computed itself because the reader edits it between
- * navigations. The chips (`?match=contains`, `?grammar=`) follow the same rule.
+ * What the bar shows: the free text in the box, and every filter as a chip beside it (`exact: 食べる`,
+ * `grammar: 〜ている`). Seeded from the URL and re-seeded whenever the search in it changes, so a search that is in
+ * the address bar is always the search in the search bar -- typed, clicked off a token, restored from history or
+ * pasted in cold. Refs rather than the computed itself because the reader edits them between navigations.
  */
-const query = ref(searchInUrl.value);
-const matchMode = ref<'CONTAINS' | null>(matchModeInUrl.value);
-const grammarSlugs = ref<string[]>([...grammarInUrl.value]);
+const urlSearch = computed(() => parseSearchState(searchInUrl.value, matchModeInUrl.value, grammarInUrl.value));
+const query = ref(urlSearch.value.plain);
+const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
 
-watch(searchInUrl, (value) => {
-  query.value = value;
-});
-
-watch(matchModeInUrl, (value) => {
-  matchMode.value = value;
-});
-
+// Keyed on the search alone: a `?sort=` or `?media=` change must not throw away what the reader is typing.
 watch(
-  grammarInUrl,
-  (value) => {
-    grammarSlugs.value = [...value];
-    if (value.length > 0) void grammarCatalog.load();
+  () => `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}`,
+  () => {
+    query.value = urlSearch.value.plain;
+    tokens.value = urlSearch.value.tokens;
+    if (grammarInUrl.value.length > 0) void grammarCatalog.load();
   },
   { immediate: true },
 );
+
+const grammarSlugs = computed(() => tokens.value.filter((token) => token.kind === 'grammar').map((token) => token.value));
 
 const forceSearchCounter = useState('force-search-counter', () => 0);
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -106,33 +108,33 @@ const searchBarRef = ref<HTMLElement | null>(null);
 
 const recents = useSearchRecents();
 const isMenuOpen = ref(false);
-const isGrammarSubmenuOpen = ref(false);
-const grammarFilterText = ref('');
 /** Active option id across filters/recents/grammar, or `null` while Enter belongs to what the reader typed. */
 const activeOptionId = ref<string | null>(null);
 
-const typedGrammar = computed(() => extractGrammarTypedPrefix(query.value));
-const typedOperator = computed(() => detectTypedOperator(query.value));
-const menuMode = computed<'main' | 'grammar'>(() =>
-  isGrammarSubmenuOpen.value || typedGrammar.value.active ? 'grammar' : 'main',
-);
+/**
+ * The `key:value` token at the end of the box, if one of ours is being typed. The menu follows it: a `grammar:` lists
+ * the points its value narrows to, any other key says what Enter will make of it.
+ */
+const trailing = computed(() => readTrailingOperator(query.value));
+/** Keys a half-typed word could still become (`gr` → `grammar:`); the menu narrows its rows to them. */
+const suggested = computed(() => (trailing.value ? null : suggestOperators(query.value)));
+const menuMode = computed<'main' | 'value' | 'grammar'>(() => {
+  if (!trailing.value) return 'main';
+  return trailing.value.kind === 'grammar' ? 'grammar' : 'value';
+});
 
-const effectiveGrammarFilter = computed(() =>
-  typedGrammar.value.active ? typedGrammar.value.filter : grammarFilterText.value,
-);
+const valueHint = computed(() => {
+  const token = trailing.value;
+  if (!token || token.kind === 'grammar') return null;
+  return { kind: token.kind, value: cleanOperatorValue(token.kind, token.value) };
+});
 
-const filterOptions = computed(() =>
-  buildFilterOptions({
-    query: query.value,
-    matchMode: matchMode.value,
-    grammarSlugs: grammarSlugs.value,
-  }),
-);
+const filterOptions = computed(() => buildFilterOptions({ query: query.value, tokens: tokens.value }));
 
-const showRecentsSection = computed(() => menuMode.value === 'main' && typedOperator.value === null);
+const showRecentsSection = computed(() => menuMode.value === 'main' && suggested.value === null);
 const recentItems = computed(() => (isMenuOpen.value && showRecentsSection.value ? recents.narrow(query.value) : []));
 const filteredGrammarPoints = computed(() =>
-  menuMode.value === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, effectiveGrammarFilter.value) : [],
+  trailing.value?.kind === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value) : [],
 );
 
 const showMenu = computed(() => isMenuOpen.value);
@@ -142,7 +144,7 @@ const ariaControls = computed(() =>
     ? `${SEARCH_COMMAND_LISTBOX_ID} ${RECENTS_LISTBOX_ID}`
     : SEARCH_COMMAND_LISTBOX_ID,
 );
-const hasActiveChips = computed(() => matchMode.value === 'CONTAINS' || grammarSlugs.value.length > 0);
+const hasActiveChips = computed(() => tokens.value.length > 0);
 const hasAnyContent = computed(() => Boolean(query.value) || hasActiveChips.value);
 
 const selectedGrammarSet = computed(() => new Set(grammarSlugs.value));
@@ -238,36 +240,29 @@ const openMenu = () => {
 
 const closeMenu = () => {
   isMenuOpen.value = false;
-  isGrammarSubmenuOpen.value = false;
-  grammarFilterText.value = '';
   activeOptionId.value = null;
 };
 
-const openGrammarSubmenu = () => {
-  isMenuOpen.value = true;
-  isGrammarSubmenuOpen.value = true;
-  grammarFilterText.value = '';
-  activeOptionId.value = null;
-  void grammarCatalog.load();
+/** Put the caret at the end of the box and keep typing there: where a key the menu just wrote out wants its value. */
+const focusAtEnd = async () => {
+  await nextTick();
+  const input = inputRef.value;
+  if (!input) return;
+  input.focus();
+  input.setSelectionRange(input.value.length, input.value.length);
 };
 
+/** The grammar list's back button: drop the half-typed `grammar:` token and go back to the keys. */
 const exitGrammarSubmenu = () => {
-  isGrammarSubmenuOpen.value = false;
-  grammarFilterText.value = '';
+  if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
   activeOptionId.value = null;
-  if (typedGrammar.value.active) {
-    query.value = typedGrammar.value.baseQuery;
-  }
-  nextTick(() => inputRef.value?.focus());
+  void focusAtEnd();
 };
 
 /** Return focus to the cleared input so the next keystroke edits it and opens the menu. */
 const clearAll = () => {
   query.value = '';
-  matchMode.value = null;
-  grammarSlugs.value = [];
-  isGrammarSubmenuOpen.value = false;
-  grammarFilterText.value = '';
+  tokens.value = [];
   inputRef.value?.focus();
 };
 
@@ -287,17 +282,19 @@ onMounted(() => {
 // still be there when you come back.
 onClickOutside(searchBarRef, closeMenu);
 
+// A key typed (or pasted) without a click still opens the menu that explains it; `grammar:` also needs the catalog.
 watch(
-  () => typedGrammar.value.active,
-  (active) => {
-    if (active) {
-      openMenu();
-      void grammarCatalog.load();
-    }
+  () => trailing.value?.kind,
+  (kind) => {
+    if (!kind) return;
+    openMenu();
+    if (kind === 'grammar') void grammarCatalog.load();
   },
 );
 
 const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.get(slug)?.pattern ?? slug;
+const tokenLabel = (token: SearchToken): string =>
+  token.kind === 'grammar' ? grammarChipLabel(token.value) : token.value;
 
 /**
  * Navigate to the search route carrying the current box text plus active chips (`?match=contains`, `?grammar=...`).
@@ -314,11 +311,16 @@ const navigateSearchSentence = async (
   options: { scope?: string | null; resetChips?: boolean; queryOverride?: string } = {},
 ) => {
   const { query: _query, hideLangs: _, blurLangs: __, ...restOfQuery } = route.value.query;
-  const rawTerm = options.queryOverride ?? (typedGrammar.value.active ? typedGrammar.value.baseQuery : query.value);
+  const built = buildSearchTerm(options.queryOverride ?? query.value, options.resetChips ? [] : tokens.value);
   // Curly double quotes fold to the straight form before the URL is built so an
   // exact-phrase search matches the same lines as if the reader had typed them
   // by hand. See `normalizeSearchQuery`.
-  const term = normalizeSearchQuery(rawTerm?.trim());
+  const term = normalizeSearchQuery(built.term);
+  // Show what is about to be searched the way the bar reads it back from the URL: a `"…"` or `-word` typed by hand
+  // becomes its chip too, even when the URL does not change and nothing re-seeds the bar.
+  const reread = parseSearchState(term, built.contains ? 'CONTAINS' : null, built.grammar);
+  query.value = reread.plain;
+  tokens.value = reread.tokens;
 
   let nextQuery: Record<string, unknown> = { ...restOfQuery };
   if (options.scope !== undefined) {
@@ -332,17 +334,12 @@ const navigateSearchSentence = async (
     nextQuery = { ...nextQuery, media: props.scopeMediaId };
   }
 
-  if (options.resetChips) {
-    delete nextQuery.match;
-    delete nextQuery.grammar;
-  } else {
-    if (matchMode.value === 'CONTAINS') nextQuery.match = 'contains';
-    else delete nextQuery.match;
+  if (built.contains) nextQuery.match = 'contains';
+  else delete nextQuery.match;
 
-    const grammarParam = serializeGrammarParam(grammarSlugs.value);
-    if (grammarParam) nextQuery.grammar = grammarParam;
-    else delete nextQuery.grammar;
-  }
+  const grammarParam = serializeGrammarParam(built.grammar);
+  if (grammarParam) nextQuery.grammar = grammarParam;
+  else delete nextQuery.grammar;
 
   const remaining = Object.keys(nextQuery).length > 0 ? (nextQuery as typeof restOfQuery) : undefined;
 
@@ -369,103 +366,125 @@ const runRecent = (index: number) => {
   if (!item) return;
 
   query.value = item.query;
-  matchMode.value = null;
-  grammarSlugs.value = [];
+  tokens.value = [];
   closeMenu();
   navigateSearchSentence({ scope: item.media?.publicId ?? null, resetChips: true, queryOverride: item.query });
 };
 
+/** Add a chip (`addSearchToken` keeps Exact and Contains exclusive); a grammar one only below the limit. */
+const addToken = (token: SearchToken) => {
+  if (token.kind === 'grammar' && grammarSlugs.value.length >= MAX_GRAMMAR_FILTERS) return;
+  const next = addSearchToken(query.value, tokens.value, token);
+  query.value = next.plain;
+  tokens.value = next.tokens;
+};
+
+/**
+ * Turn every `key:value` typed in the box into its chip: what Enter does before it searches. False when a `grammar:`
+ * value names no single point (`grammar:n5`): that token stays text, and the menu lists what it narrows to with the
+ * first one highlighted, so a second Enter picks it.
+ */
+const applyTypedOperators = async (): Promise<boolean> => {
+  const extracted = extractOperatorTokens(query.value);
+  query.value = extracted.plain;
+  let unresolved: string | null = null;
+  for (const token of extracted.tokens) {
+    if (token.kind !== 'grammar') {
+      addToken(token);
+      continue;
+    }
+    await grammarCatalog.load();
+    const slug = resolveGrammarValue(grammarCatalog.points.value, token.value);
+    if (slug) addToken({ kind: 'grammar', value: slug });
+    else unresolved ??= token.value;
+  }
+  if (!unresolved) return true;
+
+  query.value = [query.value, `grammar:${unresolved}`].filter(Boolean).join(' ');
+  openMenu();
+  await nextTick();
+  activeOptionId.value = navigableOptionIds.value[0] ?? null;
+  return false;
+};
+
+/**
+ * Commit just the token being typed, on Tab or a space, and keep typing after it. A `grammar:` value commits only when
+ * it names one point; otherwise it stays text and the list stays open.
+ */
+const commitTrailingOperator = (): boolean => {
+  const token = trailing.value;
+  const value = token ? cleanOperatorValue(token.kind, token.value) : '';
+  if (!token || !value) return false;
+  if (token.kind === 'grammar') {
+    const slug = resolveGrammarValue(grammarCatalog.points.value, value);
+    if (!slug) return false;
+    query.value = token.before;
+    addToken({ kind: 'grammar', value: slug });
+    return true;
+  }
+  query.value = token.before;
+  addToken({ kind: token.kind, value });
+  return true;
+};
+
+/** A chip's remove button: drop it, and on the search page search again without it. */
+const removeToken = async (index: number) => {
+  tokens.value = tokens.value.filter((_, at) => at !== index);
+  if (isOnSearchPage.value) {
+    await navigateSearchSentence();
+    return;
+  }
+  inputRef.value?.focus();
+};
+
+const removeFilterLabel = (token: SearchToken): string =>
+  t('searchFilters.removeFilter', { filter: `${token.kind}: ${tokenLabel(token)}`.trim() });
+
+const submitSearch = async () => {
+  if (!(await applyTypedOperators())) return;
+  closeMenu();
+  await navigateSearchSentence();
+};
+
+/**
+ * Picking a key writes it into the box (`exact:`, or `exact:食べる` around the word just typed) rather than acting
+ * out of sight, so the reader sees the syntax they could have typed and Enter applies it. Picking an active one turns
+ * it off.
+ */
 const handleSelectFilter = async (kind: SearchOperatorKind) => {
-  if (kind === 'grammar') {
-    openGrammarSubmenu();
+  const containsAt = tokens.value.findIndex((token) => token.kind === 'contains');
+  if (kind === 'contains' && containsAt >= 0) {
+    await removeToken(containsAt);
     return;
   }
-
-  if (kind === 'exact') {
-    const result = applyExactToQuery(query.value);
-    query.value = result.query;
-    if (result.submit) {
-      closeMenu();
-      await navigateSearchSentence();
-      return;
-    }
-    await nextTick();
-    inputRef.value?.focus();
-    inputRef.value?.setSelectionRange(result.cursor, result.cursor);
+  if (kind === 'exact' && isExactWrapped(query.value)) {
+    query.value = unwrapExact(query.value);
+    await focusAtEnd();
     return;
   }
-
-  if (kind === 'contains') {
-    const turningOn = matchMode.value !== 'CONTAINS';
-    matchMode.value = turningOn ? 'CONTAINS' : null;
-    if (turningOn) {
-      query.value = unwrapExact(query.value);
-    }
-    if (query.value.trim() || isOnSearchPage.value) {
-      closeMenu();
-      await navigateSearchSentence();
-      return;
-    }
-    closeMenu();
-    await nextTick();
-    inputRef.value?.focus();
-    return;
-  }
-
-  if (kind === 'exclude') {
-    const result = applyExcludeToQuery(query.value);
-    query.value = result.query;
-    activeOptionId.value = null;
-    await nextTick();
-    inputRef.value?.focus();
-    inputRef.value?.setSelectionRange(result.cursor, result.cursor);
-  }
+  query.value = insertOperator(query.value, kind);
+  activeOptionId.value = null;
+  await focusAtEnd();
 };
 
 const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
   const slug = point.searchSlug;
-  const exists = grammarSlugs.value.includes(slug);
-  if (exists) {
-    grammarSlugs.value = grammarSlugs.value.filter((item) => item !== slug);
+  if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
+  if (grammarSlugs.value.includes(slug)) {
+    tokens.value = tokens.value.filter((token) => !(token.kind === 'grammar' && token.value === slug));
   } else if (grammarSlugs.value.length < MAX_GRAMMAR_FILTERS) {
-    grammarSlugs.value = [...grammarSlugs.value, slug];
+    addToken({ kind: 'grammar', value: slug });
   } else {
     return;
   }
 
-  if (typedGrammar.value.active) {
-    query.value = typedGrammar.value.baseQuery;
-  }
-
   if (isOnSearchPage.value) {
-    closeMenu();
-    await navigateSearchSentence();
+    await submitSearch();
     return;
   }
 
-  isGrammarSubmenuOpen.value = false;
-  grammarFilterText.value = '';
   activeOptionId.value = null;
-  await nextTick();
-  inputRef.value?.focus();
-};
-
-const removeContainsChip = async () => {
-  matchMode.value = null;
-  if (isOnSearchPage.value) {
-    await navigateSearchSentence();
-    return;
-  }
-  inputRef.value?.focus();
-};
-
-const removeGrammarChip = async (slug: string) => {
-  grammarSlugs.value = grammarSlugs.value.filter((item) => item !== slug);
-  if (isOnSearchPage.value) {
-    await navigateSearchSentence();
-    return;
-  }
-  inputRef.value?.focus();
+  await focusAtEnd();
 };
 
 /** Activate whichever option is currently highlighted with the keyboard. Returns true if handled. */
@@ -503,13 +522,11 @@ const activateCurrentOption = (): boolean => {
  */
 const submitFromInput = () => {
   if (activateCurrentOption()) return;
-  closeMenu();
-  navigateSearchSentence();
+  void submitSearch();
 };
 
 const submitFromSearchButton = () => {
-  closeMenu();
-  navigateSearchSentence();
+  void submitSearch();
 };
 
 const forgetRecent = (index: number) => {
@@ -539,30 +556,50 @@ const onInputKeydown = (event: KeyboardEvent) => {
   // spelling of "this went to the IME, not to you", as in `useEnterSubmit`.
   if (event.isComposing || event.keyCode === 229) return;
 
+  // Backspace into a chip turns it back into the text it came from, to edit rather than lose: the search it filters
+  // does not change until the reader presses Enter again.
   if (event.key === 'Backspace' && !query.value && hasActiveChips.value) {
     event.preventDefault();
-    const lastGrammar = grammarSlugs.value[grammarSlugs.value.length - 1];
-    if (lastGrammar) {
-      void removeGrammarChip(lastGrammar);
-    } else if (matchMode.value === 'CONTAINS') {
-      void removeContainsChip();
-    }
+    const last = tokens.value[tokens.value.length - 1];
+    if (!last) return;
+    tokens.value = tokens.value.slice(0, -1);
+    query.value = `${last.kind}:${/\s/.test(last.value) ? `"${last.value}"` : last.value}`;
     return;
   }
 
   if (event.key === 'Escape') {
     if (!isMenuOpen.value) return;
     event.preventDefault();
-    if (menuMode.value === 'grammar') {
-      exitGrammarSubmenu();
+    closeMenu();
+    return;
+  }
+
+  if (event.key === 'Tab') {
+    // Tab completes: a half-typed key to the first one it matches, a typed `key:value` to its chip or syntax.
+    const firstSuggested = isMenuOpen.value ? suggested.value?.[0] : undefined;
+    if (firstSuggested) {
+      event.preventDefault();
+      query.value = insertOperator(query.value, firstSuggested);
+      void focusAtEnd();
+      return;
+    }
+    if (trailing.value?.value) {
+      event.preventDefault();
+      if (commitTrailingOperator()) void focusAtEnd();
+      else activeOptionId.value = navigableOptionIds.value[0] ?? null;
       return;
     }
     closeMenu();
     return;
   }
 
-  if (event.key === 'Tab') {
-    closeMenu();
+  // A space ends a typed `key:value` the same way, except inside a quoted value still being typed (`exact:"食べ る`).
+  if (event.key === ' ' && trailing.value?.value && !/^"[^"]*$/.test(trailing.value.value)) {
+    if (commitTrailingOperator()) {
+      event.preventDefault();
+      query.value = query.value ? `${query.value} ` : '';
+      void focusAtEnd();
+    }
     return;
   }
 
@@ -611,10 +648,6 @@ watch(query, () => {
   activeOptionId.value = null;
 });
 
-watch(grammarFilterText, () => {
-  activeOptionId.value = null;
-});
-
 const inputPlaceholder = computed(() => {
   if (grammarSlugs.value.length > 0 && !query.value) {
     return t('searchFilters.placeholderWithGrammar');
@@ -645,42 +678,17 @@ const showBatchModal = ref(false);
           class="flex min-h-[50px] w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-input-background py-1.5 pl-3 pr-32 text-base text-ink transition-[border-radius,border-color] duration-200 ease-out focus-within:border-open motion-reduce:transition-none md:pr-44"
           @click="inputRef?.focus()"
         >
-          <span
-            v-if="matchMode === 'CONTAINS'"
-            data-testid="search-chip-contains"
-            class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-md border border-hairline bg-lift-strong py-0.5 pl-2 pr-1 text-xs font-medium text-ink"
-          >
-            <span>{{ t('searchFilters.containsChip') }}</span>
-            <button
-              type="button"
-              data-testid="search-chip-contains-remove"
-              class="inline-flex h-4 w-4 items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
-              :aria-label="t('searchFilters.removeContains')"
-              @click.stop="removeContainsChip"
-            >
-              <UiBaseIcon :path="mdiClose" w="w-3" h="h-3" size="12" />
-            </button>
-          </span>
-
-          <span
-            v-for="slug in grammarSlugs"
-            :key="slug"
-            data-testid="search-chip-grammar"
-            :data-slug="slug"
-            class="inline-flex max-w-[14rem] shrink-0 items-center gap-1 rounded-md border border-hairline bg-lift-strong py-0.5 pl-2 pr-1 text-xs font-medium text-ink"
-          >
-            <span class="text-ink-faint">{{ t('searchFilters.grammarChipPrefix') }}</span>
-            <span class="truncate" lang="ja">{{ grammarChipLabel(slug) }}</span>
-            <button
-              type="button"
-              data-testid="search-chip-grammar-remove"
-              class="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
-              :aria-label="t('searchFilters.removeGrammar', { pattern: grammarChipLabel(slug) })"
-              @click.stop="removeGrammarChip(slug)"
-            >
-              <UiBaseIcon :path="mdiClose" w="w-3" h="h-3" size="12" />
-            </button>
-          </span>
+          <!-- Every applied filter is one `key: value` block, its key in the colour of the menu's pill for it. -->
+          <SearchFilterChip
+            v-for="(token, index) in tokens"
+            :key="`${token.kind}\u0000${token.value}`"
+            :kind="token.kind"
+            :label="tokenLabel(token)"
+            :remove-label="removeFilterLabel(token)"
+            :data-testid="`search-chip-${token.kind}`"
+            :data-value="token.value"
+            @remove="removeToken(index)"
+          />
 
           <input
             ref="inputRef"
@@ -716,8 +724,7 @@ const showBatchModal = ref(false);
             :grammar-loading="grammarCatalog.loading.value"
             :grammar-failed="grammarCatalog.failed.value"
             :selected-grammar-slugs="grammarSlugs"
-            :grammar-filter="effectiveGrammarFilter"
-            :grammar-typed-in-main="typedGrammar.active"
+            :value-hint="valueHint"
             :active-option-id="activeOptionId"
             :recents-loading="recents.loading.value"
             :recents-clearing="recents.clearing.value"
@@ -728,7 +735,6 @@ const showBatchModal = ref(false);
             @forget-recent="forgetRecent"
             @clear-recents="clearRecents"
             @toggle-grammar="toggleGrammarPoint"
-            @update:grammar-filter="grammarFilterText = $event"
             @exit-grammar="exitGrammarSubmenu"
             @activate="activeOptionId = $event"
             @deactivate="activeOptionId = null"
