@@ -66,7 +66,12 @@ export async function importGrammar(
            level = excluded.level, unit = excluded.unit, ord = excluded.ord, pattern = excluded.pattern,
            lesson = excluded.lesson, search = excluded.search, search_as = excluded.search_as,
            examples = excluded.examples, pinned = excluded.pinned, hidden = excluded.hidden, text = excluded.text,
-           rule = excluded.rule, rule_hash = excluded.rule_hash, updated_at = now()`,
+           rule = excluded.rule, rule_hash = excluded.rule_hash, updated_at = now(),
+           picks = case
+             when grammar.point.text is distinct from excluded.text or grammar.point.pinned is distinct from excluded.pinned
+               or grammar.point.hidden is distinct from excluded.hidden
+               or grammar.point.examples is distinct from excluded.examples
+             then null else grammar.point.picks end`,
         [
           p.slug,
           levelNumber(p.level),
@@ -159,11 +164,19 @@ export async function tagGrammar(
     onPage?.(report.sentences);
   }
   await ds.query(
-    `update grammar.point p set tagged_hash = rule_hash, tagged_at = now(), sentences = c.n
+    `update grammar.point p set tagged_hash = rule_hash, tagged_at = now(), sentences = c.n, picks = null
        from unnest($1::text[], $2::int[]) as c (slug, n)
       where p.slug = c.slug`,
     [[...counts.keys()], [...counts.values()]],
   );
+  // Choose the re-tagged lessons' sentences now, so no reader waits for it.
+  const lessons: PointRow[] = await ds.query(
+    'select * from grammar.point where slug = any($1) and lesson and text is not null',
+    [report.points],
+  );
+  for (const lesson of lessons) {
+    if (lesson.text) await storedPicks(ds, { ...lesson, text: lesson.text });
+  }
   return report;
 }
 
@@ -305,22 +318,37 @@ const findsOf = (text: GrammarLessonText): string[] => [
   ...text.usage.flatMap((b) => b.examples),
 ];
 
+type PointRow = {
+  slug: string;
+  level: number;
+  unit: number;
+  ord: number;
+  pattern: string;
+  lesson: boolean;
+  search: boolean;
+  search_as: string | null;
+  examples: 'auto' | 'pinned';
+  pinned: string[];
+  hidden: string[];
+  text: GrammarLessonText | null;
+  picks: LessonPicks | null;
+};
+
+/** A lesson's chosen sentences: the stored ones, or chosen now and stored for the next reader. */
+async function storedPicks(ds: DataSource, point: PointRow & { text: GrammarLessonText }): Promise<LessonPicks> {
+  if (point.picks) return point.picks;
+  const candidates = await lessonCandidates(ds, point.slug, point.hidden, findsOf(point.text), point.pinned);
+  const picks = pickSentences(point.text, candidates, {
+    pinned: point.pinned,
+    pinnedOnly: point.examples === 'pinned',
+  });
+  await ds.query('update grammar.point set picks = $2 where slug = $1', [point.slug, JSON.stringify(picks)]);
+  return picks;
+}
+
 /** One lesson, or null when there is none by that slug. */
 export async function grammarLesson(ds: DataSource, slug: string): Promise<GrammarLessonRow | null> {
-  const [point]: Array<{
-    slug: string;
-    level: number;
-    unit: number;
-    ord: number;
-    pattern: string;
-    lesson: boolean;
-    search: boolean;
-    search_as: string | null;
-    examples: 'auto' | 'pinned';
-    pinned: string[];
-    hidden: string[];
-    text: GrammarLessonText | null;
-  }> = await ds.query('select * from grammar.point where slug = $1', [slug]);
+  const [point]: PointRow[] = await ds.query('select * from grammar.point where slug = $1', [slug]);
   if (!point?.lesson || !point.text) return null;
 
   const siblings: Array<{ slug: string; pattern: string; unit: number; ord: number }> = await ds.query(
@@ -341,7 +369,7 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
     'select sentences from grammar.point where slug = $1',
     [searchSlug],
   );
-  const candidates = await lessonCandidates(ds, slug, point.hidden, findsOf(point.text), point.pinned);
+  const picks = await storedPicks(ds, { ...point, text: point.text });
   const toSibling = (s: { slug: string; pattern: string } | undefined) =>
     s ? { slug: s.slug, pattern: s.pattern } : null;
 
@@ -362,9 +390,6 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
     previous: toSibling(siblings[at - 1]),
     next: toSibling(siblings[at + 1]),
     existing: existing.map((e) => e.slug),
-    picks: pickSentences(point.text, candidates, {
-      pinned: point.pinned,
-      pinnedOnly: point.examples === 'pinned',
-    }),
+    picks,
   };
 }
