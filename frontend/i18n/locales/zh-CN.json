@@ -1001,6 +1001,8 @@
       "selectModel": "选择笔记类型",
       "keyFieldLabel": "检索字段",
       "tagsLabel": "标签",
+      "tagsPlaceholder": "添加标签",
+      "removeTag": "移除 {tag}",
       "exportVolumeLabel": "导出音量",
       "selectKeyField": "选择用于查找笔记的字段",
       "keyFieldRequiredTitle": "尚未设置检索字段",

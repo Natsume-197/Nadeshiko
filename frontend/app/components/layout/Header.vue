@@ -144,10 +144,11 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </NuxtLink>
                 </div>
                 <div class="gap-2 flex flex-row">
-                    <div class="flex items-center">
+                    <!-- One row of same-size icon buttons, so the spacing between them is even. -->
+                    <div class="flex items-center gap-1">
                     <!-- biome-ignore lint/a11y/useAnchorContent: aria-label names the link; Biome 2.6 misses it in Vue templates -->
                     <a :href="DISCORD_INVITE_URL"
-                        class="mx-2 hidden xl:flex text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
+                        class="hidden xl:inline-flex size-9 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:bg-white/10"
                         target="_blank" aria-label="Discord">
                         <svg aria-hidden="true" class="w-5 h-5 fill-white" xmlns="http://www.w3.org/2000/svg"
                             xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -25 260 260" version="1.1">
@@ -160,7 +161,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </a>
                     <!-- biome-ignore lint/a11y/useAnchorContent: aria-label names the link; Biome 2.6 misses it in Vue templates -->
                     <a href="https://github.com/Natsume-197/Nadeshiko"
-                        class="hidden xl:flex mx-2 text-gray-600 transition-colors duration-300 dark:text-gray-300 hover:text-red-500 dark:hover:text-red-400"
+                        class="hidden xl:inline-flex size-9 items-center justify-center rounded-lg text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:bg-white/10"
                         target="_blank" aria-label="Github">
                         <svg aria-hidden="true" class="w-5 h-5 fill-white" viewBox="0 0 24 24" fill="none"
                             xmlns="http://www.w3.org/2000/svg">
@@ -169,10 +170,10 @@ watch(isAuth, () => void loadOpenPolls(true));
                             </path>
                         </svg>
                     </a>
-                    </div>
                     <ClientOnly>
                         <NotificationsNotificationBell v-if="isAuth" />
                     </ClientOnly>
+                    </div>
                     <CommonLanguageSelector />
                     <SearchDropdownContainer data-testid="profile-dropdown" dropdownId="nd-dropdown-profile"
                         dropdownContainerClass="absolute top-full right-0 z-50 min-w-60 mt-1">

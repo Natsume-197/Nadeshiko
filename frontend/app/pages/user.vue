@@ -18,6 +18,7 @@ import {
   mdiViewDashboardOutline,
 } from '@mdi/js';
 import { useDragScroll } from '~/composables/useDragScroll';
+import { VOCABULARY_HIDDEN } from '~/composables/useVocabulary';
 import { splitLocalePrefix } from '~/utils/routes';
 
 const { t } = useI18n();
@@ -39,7 +40,9 @@ const tabsAccount = computed(() => [
 ]);
 
 const tabsStudy = computed(() => [
-  { name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' },
+  ...(VOCABULARY_HIDDEN
+    ? []
+    : [{ name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' }]),
   { name: t('accountSettings.tabs.sync'), icon: mdiSync, route: '/user/sync' },
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },

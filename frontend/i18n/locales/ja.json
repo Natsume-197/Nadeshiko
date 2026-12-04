@@ -1001,6 +1001,8 @@
       "selectModel": "ノートタイプを選択",
       "keyFieldLabel": "キーフィールド",
       "tagsLabel": "タグ",
+      "tagsPlaceholder": "タグを追加",
+      "removeTag": "{tag} を削除",
       "exportVolumeLabel": "書き出し音量",
       "selectKeyField": "単語など、ノートの検索に使うフィールドを選択",
       "keyFieldRequiredTitle": "キーフィールドが未設定です",

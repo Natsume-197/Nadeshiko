@@ -1001,6 +1001,8 @@
       "selectModel": "Pilih jenis catatan",
       "keyFieldLabel": "Bidang pencarian",
       "tagsLabel": "Tag",
+      "tagsPlaceholder": "Tambah tag",
+      "removeTag": "Hapus {tag}",
       "exportVolumeLabel": "Volume ekspor",
       "selectKeyField": "Pilih bidang untuk mencari catatan",
       "keyFieldRequiredTitle": "Bidang pencarian belum dipilih",

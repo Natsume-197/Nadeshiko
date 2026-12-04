@@ -14,7 +14,13 @@ import {
   mdiSync,
   mdiTuneVariant,
 } from '@mdi/js';
-import { useVocabulary } from '~/composables/useVocabulary';
+import { useVocabulary, VOCABULARY_HIDDEN } from '~/composables/useVocabulary';
+
+definePageMeta({
+  middleware: defineNuxtRouteMiddleware(() => {
+    if (VOCABULARY_HIDDEN) return navigateTo(useLocalePath()('/user/settings'), { replace: true });
+  }),
+});
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
