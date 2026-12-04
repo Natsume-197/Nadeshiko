@@ -97,7 +97,8 @@ export interface TagReport {
 
 /**
  * Run the rules of the points whose rule changed since they were last tagged (or `slugs`, or every point with
- * `all`) over every served sentence, and replace their matches. Read in pages of 5,000 sentences.
+ * `all`) over every served sentence, and replace their matches. Read in pages of 5,000 sentences. Each match keeps
+ * its sentence's length and each point how many sentences it matched, so the site reads both without counting.
  */
 export async function tagGrammar(
   ds: DataSource,
@@ -116,10 +117,12 @@ export async function tagGrammar(
   if (todo.length === 0) return report;
 
   await ds.query('delete from grammar.segment_match where point = any($1)', [report.points]);
+  const counts = new Map(todo.map((p) => [p.slug, 0]));
   let lastId = 0;
   for (;;) {
-    const rows: Array<{ id: number; tokens: SlimToken[] }> = await ds.query(
-      `select id, tokens from "Segment" where status = 'ACTIVE' and tokens is not null and id > $1
+    const rows: Array<{ id: number; tokens: SlimToken[]; len: number }> = await ds.query(
+      `select id, tokens, least(char_length(content), 32767) as len from "Segment"
+        where status = 'ACTIVE' and tokens is not null and id > $1
         order by id limit 5000`,
       [lastId],
     );
@@ -128,22 +131,26 @@ export async function tagGrammar(
     const segment: number[] = [];
     const begin: number[] = [];
     const end: number[] = [];
+    const length: number[] = [];
     for (const row of rows) {
       for (const p of todo) {
-        for (const m of matchRule(row.tokens, p)) {
+        const matches = matchRule(row.tokens, p);
+        if (matches.length > 0) counts.set(p.slug, (counts.get(p.slug) ?? 0) + 1);
+        for (const m of matches) {
           point.push(p.slug);
           segment.push(row.id);
           begin.push(m.b);
           end.push(m.e);
+          length.push(row.len);
         }
       }
     }
     if (point.length > 0) {
       await ds.query(
-        `insert into grammar.segment_match (point, segment_id, b, e)
-         select * from unnest($1::text[], $2::int[], $3::smallint[], $4::smallint[])
+        `insert into grammar.segment_match (point, segment_id, b, e, len)
+         select * from unnest($1::text[], $2::int[], $3::smallint[], $4::smallint[], $5::smallint[])
          on conflict do nothing`,
-        [point, segment, begin, end],
+        [point, segment, begin, end, length],
       );
     }
     report.sentences += rows.length;
@@ -151,9 +158,12 @@ export async function tagGrammar(
     lastId = rows[rows.length - 1]?.id ?? lastId;
     onPage?.(report.sentences);
   }
-  await ds.query('update grammar.point set tagged_hash = rule_hash, tagged_at = now() where slug = any($1)', [
-    report.points,
-  ]);
+  await ds.query(
+    `update grammar.point p set tagged_hash = rule_hash, tagged_at = now(), sentences = c.n
+       from unnest($1::text[], $2::int[]) as c (slug, n)
+      where p.slug = c.slug`,
+    [[...counts.keys()], [...counts.values()]],
+  );
   return report;
 }
 
@@ -171,19 +181,6 @@ export interface GrammarIndex {
   units: Array<{ number: number; title: string; points: GrammarIndexPoint[] }>;
 }
 
-/** Sentences matched per point, served ones only. */
-async function sentenceCounts(ds: DataSource, slugs: string[]): Promise<Map<string, number>> {
-  if (slugs.length === 0) return new Map();
-  const rows: Array<{ point: string; n: string }> = await ds.query(
-    `select m.point, count(distinct m.segment_id) as n
-       from grammar.segment_match m join "Segment" s on s.id = m.segment_id
-      where m.point = any($1) and s.status = 'ACTIVE'
-      group by m.point`,
-    [slugs],
-  );
-  return new Map(rows.map((r) => [r.point, Number(r.n)]));
-}
-
 /** One level's lessons, by unit, with how many sentences each matches. */
 export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise<GrammarIndex> {
   const levels: Array<{ level: number; n: string }> = await ds.query(
@@ -193,15 +190,17 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
     'select number, title from grammar.unit where level = $1 order by number',
     [levelNumber(level)],
   );
-  const points: Array<{ slug: string; pattern: string; unit: number; ord: number; text: GrammarLessonText }> =
-    await ds.query(
-      `select slug, pattern, unit, ord, text from grammar.point
-        where level = $1 and lesson order by unit, ord`,
-      [levelNumber(level)],
-    );
-  const counts = await sentenceCounts(
-    ds,
-    points.map((p) => p.slug),
+  const points: Array<{
+    slug: string;
+    pattern: string;
+    unit: number;
+    ord: number;
+    text: GrammarLessonText;
+    sentences: number;
+  }> = await ds.query(
+    `select slug, pattern, unit, ord, text, sentences from grammar.point
+      where level = $1 and lesson order by unit, ord`,
+    [levelNumber(level)],
   );
   return {
     level,
@@ -216,7 +215,7 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
           pattern: p.pattern,
           meaning: p.text?.meaning ?? '',
           order: p.ord,
-          sentences: counts.get(p.slug) ?? 0,
+          sentences: p.sentences,
         })),
     })),
   };
@@ -248,11 +247,17 @@ const CANDIDATES_SQL = `
    where m.point = $1 and s.status = 'ACTIVE' and s.content_rating = 'SAFE'
      and md.category <> 'AUDIOBOOK' and not (s.public_id = any($2))`;
 
+/** How many of a point's shortest sentences a lesson reads: enough for its `find`s, cheap at any corpus size. */
+const CANDIDATE_POOL = 20_000;
+const SHORTEST = 4000;
+const PER_FIND = 60;
+
 type CandidateRow = { segment_id: number; public_id: string; media_id: number; content: string; b: number; e: number };
 
 /**
- * Candidates for a lesson: safe sentences with a scene (no audiobooks). The 4,000 shortest, plus for each `find` the
- * 60 shortest it fits, so a rare form is not lost among thousands of common ones. Pinned sentences always come.
+ * Candidates for a lesson: safe sentences with a scene (no audiobooks). From the point's shortest sentences, read in
+ * order through the length index: the 4,000 shortest, plus for each `find` the 60 shortest it fits, so a rare form is
+ * not lost among thousands of common ones. Pinned sentences always come.
  */
 async function lessonCandidates(
   ds: DataSource,
@@ -261,16 +266,20 @@ async function lessonCandidates(
   finds: string[],
   pinned: string[],
 ): Promise<Candidate[]> {
-  const batches: CandidateRow[][] = await Promise.all([
-    ds.query(`${CANDIDATES_SQL} order by length(s.content), s.id limit 4000`, [slug, hidden]),
-    ...finds.map((find) =>
-      // Postgres reads the expressions we write (classes, alternation, anchors) like JavaScript does.
-      ds.query(`${CANDIDATES_SQL} and s.content ~ $3 order by length(s.content), s.id limit 60`, [slug, hidden, find]),
-    ),
+  const [pool, pinnedRows]: CandidateRow[][] = await Promise.all([
+    ds.query(`${CANDIDATES_SQL} order by m.len, m.segment_id limit ${CANDIDATE_POOL}`, [slug, hidden]),
     pinned.length > 0
       ? ds.query(`${CANDIDATES_SQL} and s.public_id = any($3)`, [slug, hidden, pinned])
       : Promise.resolve([]),
   ]);
+  const batches: CandidateRow[][] = [
+    (pool ?? []).slice(0, SHORTEST),
+    ...finds.map((find) => {
+      const fits = new RegExp(find, 'u');
+      return (pool ?? []).filter((r) => fits.test(r.content)).slice(0, PER_FIND);
+    }),
+    pinnedRows ?? [],
+  ];
   const seen = new Set<string>();
   const out: Candidate[] = [];
   for (const r of batches.flat()) {
@@ -328,7 +337,10 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
     ? await ds.query('select slug from grammar.point where slug = any($1) and lesson', [linked])
     : [];
   const searchSlug = point.search ? point.slug : (point.search_as ?? point.slug);
-  const counts = await sentenceCounts(ds, [searchSlug]);
+  const [counted]: Array<{ sentences: number }> = await ds.query(
+    'select sentences from grammar.point where slug = $1',
+    [searchSlug],
+  );
   const candidates = await lessonCandidates(ds, slug, point.hidden, findsOf(point.text), point.pinned);
   const toSibling = (s: { slug: string; pattern: string } | undefined) =>
     s ? { slug: s.slug, pattern: s.pattern } : null;
@@ -345,7 +357,7 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
     pattern: point.pattern,
     search: point.search,
     searchSlug,
-    sentences: counts.get(searchSlug) ?? 0,
+    sentences: counted?.sentences ?? 0,
     text: point.text,
     previous: toSibling(siblings[at - 1]),
     next: toSibling(siblings[at + 1]),
