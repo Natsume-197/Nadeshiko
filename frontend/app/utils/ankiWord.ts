@@ -1,3 +1,4 @@
+import { toHiragana } from '#shared/utils/wordEntry';
 import { furiganaNotation, type EnrichedToken, type FuriganaSegment } from '~/utils/tokenEnrichment';
 import {
   type CardSense,
@@ -136,8 +137,15 @@ export interface MinedWord {
   surface: string;
   /** Which form `word` holds; reported with the export so the two buttons can be compared. */
   form: MinedForm;
-  /** Kana, plain. Empty when the headword is already kana. */
+  /**
+   * Kana, plain, as the source gave it: katakana for a dictionary reading, hiragana for the sentence's
+   * form. Empty when it spells the same as `word`. Kept for `{word-reading}` in existing notes.
+   */
   reading: string;
+  /** `reading` in hiragana; empty when `word` is already that kana in either script. */
+  readingHiragana: string;
+  /** `reading` in katakana; empty under the same rule. */
+  readingKatakana: string;
   /** `手加減[てかげん]`, Anki's own ruby notation. */
   furigana: string;
   /** Rendered senses from the selected dictionary stack, or empty when no readable definition remains. */
@@ -222,6 +230,8 @@ const EMPTY: MinedWord = {
   surface: '',
   form: 'dictionary',
   reading: '',
+  readingHiragana: '',
+  readingKatakana: '',
   furigana: '',
   definition: '',
   definitionFirst: '',
@@ -408,7 +418,25 @@ export function minedWord(
   form: MinedForm = 'dictionary',
 ): MinedWord {
   const mined = minedDictionaryWord(word, token, preference, sentenceText, picked);
-  return form === 'surface' && token?.displaySurface ? asSurface(mined, token) : mined;
+  return withKanaReadings(form === 'surface' && token?.displaySurface ? asSurface(mined, token) : mined);
+}
+
+function toKatakana(text: string): string {
+  return text.replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0x60));
+}
+
+/**
+ * Both scripts from the one reading, so a note picks its own. Compared across scripts: a kana headword
+ * (わかる, テレビ) read the same way gets no reading in either.
+ */
+function withKanaReadings(mined: MinedWord): MinedWord {
+  const hiragana = toHiragana(mined.reading);
+  const sameAsWord = hiragana === '' || hiragana === toHiragana(mined.word);
+  return {
+    ...mined,
+    readingHiragana: sameAsWord ? '' : hiragana,
+    readingKatakana: sameAsWord ? '' : toKatakana(mined.reading),
+  };
 }
 
 function minedDictionaryWord(
@@ -480,6 +508,9 @@ function minedDictionaryWord(
     // A kana headword is its own reading, and printing it in both fields is a
     // card that says the same thing twice. Same rule the tooltip applies.
     reading: reading === headword ? '' : reading,
+    // Filled from `reading` by `withKanaReadings`.
+    readingHiragana: '',
+    readingKatakana: '',
     furigana: furiganaNotation(headwordSegments(word)),
     definition: senses,
     definitionFirst: firstSenses,

@@ -791,8 +791,12 @@ watch(canEditProfile, (editable) => {
                                 </div>
                                 <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word}')"
                                   :text="$t('searchpage.main.buttons.word')" :iconPath="mdiText" />
-                                <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word-reading}')"
-                                  :text="$t('searchpage.main.buttons.wordreading')" :iconPath="mdiText" />
+                                <!-- `{word-reading}` stays valid for existing notes (dictionary
+                                     readings in katakana) but is no longer offered. -->
+                                <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word-reading-hiragana}')"
+                                  :text="$t('searchpage.main.buttons.wordreadinghiragana')" :iconPath="mdiText" />
+                                <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word-reading-katakana}')"
+                                  :text="$t('searchpage.main.buttons.wordreadingkatakana')" :iconPath="mdiText" />
                                 <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word-furigana}')"
                                   :text="$t('searchpage.main.buttons.wordfurigana')" :iconPath="mdiText" />
                                 <SearchDropdownItem @click="appendFieldPlaceholder(item.key, '{word-surface}')"
