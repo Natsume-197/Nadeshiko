@@ -85,6 +85,9 @@ const SITEMAP_STATIC_PATHS = [
   // The JLPT vocabulary lists, the first page of each level (task 57); canonical.ts allowlists `level` and `page`.
   '/vocabulary',
   ...['n4', 'n3', 'n2', 'n1'].map((level) => `/vocabulary?level=${level}`),
+  // The Learn hub and the N5 grammar index; the other grammar levels and the lessons come from the grammar source.
+  '/learn',
+  '/grammar',
 ];
 const sitemapStaticUrls = (locale: string) => [
   `/${locale}`,
@@ -94,11 +97,13 @@ const sitemapStaticUrls = (locale: string) => [
 // Share indexed locales with canonical.ts so robots rules and hreflang alternates agree.
 const INDEXED_LOCALES = APP_INDEXED_LOCALES;
 
-const sitemapSources = (locale: (typeof INDEXED_LOCALES)[number]): [string, string, string] => [
+const sitemapSources = (locale: (typeof INDEXED_LOCALES)[number]): [string, string, string, string] => [
   `/api/__sitemap__/media?locale=${locale}`,
   `/api/__sitemap__/blog?locale=${locale}`,
   // The jōyō kanji pages (task 44).
   `/api/__sitemap__/kanji?locale=${locale}`,
+  // The grammar levels with lessons, and every lesson (task 57).
+  `/api/__sitemap__/grammar?locale=${locale}`,
 ];
 
 // Derive both slash variants from the same private-path list used by route rules.

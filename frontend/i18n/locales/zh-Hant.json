@@ -1640,6 +1640,13 @@
     "vocabulary": {
       "title": "JLPT {level} 詞彙表，附真實例句",
       "description": "JLPT {level} 的全部 {count} 個詞，依動畫和日劇中的常用程度排列，每個詞都附有來自動畫、日劇、有聲書和 YouTube 的真實例句。"
+    },
+    "grammar": {
+      "title": "JLPT {level} 文法課程，附真實例句",
+      "description": "JLPT {level} 的全部 {count} 個文法點，每個都講解結構和用法，並附有來自動畫、日劇、有聲書和 YouTube 的真實例句。"
+    },
+    "grammarLesson": {
+      "title": "{pattern}：{meaning}｜JLPT {level} 文法"
     }
   },
   "statsPage": {

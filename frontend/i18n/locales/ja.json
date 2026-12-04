@@ -1640,6 +1640,13 @@
     "vocabulary": {
       "title": "JLPT {level}の語彙リスト：実際の例文つき",
       "description": "JLPT {level}の全{count}語を、アニメやドラマでよく使われる順に。どの単語もアニメ、ドラマ、オーディオブック、YouTubeの実際の例文つき。"
+    },
+    "grammar": {
+      "title": "JLPT {level}の文法レッスン：実際の例文つき",
+      "description": "JLPT {level}の文法{count}項目を、接続と使い方、アニメ、ドラマ、オーディオブック、YouTubeの実際の例文で解説。"
+    },
+    "grammarLesson": {
+      "title": "{pattern}：{meaning}｜JLPT {level}の文法"
     }
   },
   "statsPage": {
