@@ -1956,6 +1956,7 @@
         "sync": "Sincronización diaria",
         "lists": "Tus listas de AniList",
         "boosts": "Impulsa tus pedidos",
+        "grammar": "Combina puntos de gramática",
         "polls": "Encuestas de mecenas"
       },
       "descriptions": {
@@ -1966,6 +1967,7 @@
         "lists": "Limita cualquier búsqueda a una de tus listas personalizadas de AniList.",
         "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
         "alerts": "Sigue hasta 100 palabras y entérate cuando lleguen frases nuevas con ellas.",
+        "grammar": "Combina varios puntos de gramática en una búsqueda o deja uno fuera. Todos pueden probar una combinación al día.",
         "polls": "Vota en las encuestas que solo los mecenas pueden responder."
       },
       "pollExample": {

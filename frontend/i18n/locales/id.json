@@ -1956,6 +1956,7 @@
         "sync": "Sinkron harian",
         "lists": "Daftar AniList-mu",
         "boosts": "Boost permintaanmu",
+        "grammar": "Gabungkan poin tata bahasa",
         "polls": "Polling patron"
       },
       "descriptions": {
@@ -1966,6 +1967,7 @@
         "lists": "Persempit pencarian ke salah satu daftar kustom AniList-mu.",
         "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
         "alerts": "Ikuti hingga 100 kata dan dapat kabar saat kalimat baru dengannya tiba.",
+        "grammar": "Gabungkan beberapa poin tata bahasa dalam satu pencarian, atau kecualikan salah satunya. Semua orang bisa mencoba satu kombinasi per hari.",
         "polls": "Ikut memilih di polling yang hanya bisa dijawab patron."
       },
       "pollExample": {

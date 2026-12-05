@@ -1956,6 +1956,7 @@
         "sync": "Daily sync",
         "lists": "Your AniList lists",
         "boosts": "Boost your requests",
+        "grammar": "Combine grammar points",
         "polls": "Patron polls"
       },
       "descriptions": {
@@ -1966,6 +1967,7 @@
         "lists": "Narrow any search to one of your AniList custom lists.",
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
         "alerts": "Follow up to 100 words and hear when new sentences with them arrive.",
+        "grammar": "Combine several grammar points in one search, or leave one out. Everyone can try one combination a day.",
         "polls": "Vote in the polls only patrons can answer."
       },
       "pollExample": {

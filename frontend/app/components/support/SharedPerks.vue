@@ -63,6 +63,12 @@ const POLL_EXAMPLE = [
   { key: 'anki', percent: 18 },
 ] as const;
 
+/** A made-up search that combines two grammar points and leaves one out, for the grammar card. */
+const GRAMMAR_EXAMPLE = {
+  include: ['〜ながら', '〜たい'],
+  exclude: ['〜ば'],
+} as const;
+
 const watched = ref(3);
 const activeDictionary = ref(0);
 const hidePlanning = ref(true);
@@ -434,6 +440,39 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
                 <img v-for="shot in ALERT_SHOTS" :key="shot" :src="`/assets/supporters/${shot}.webp`" alt="" loading="lazy" class="aspect-video w-full rounded-md object-cover" />
               </div>
             </div>
+          </div>
+        </div>
+      </li>
+
+      <!-- Grammar combinations: several points in one search, or one left out; a full-width row like the polls -->
+      <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-grammar">
+        <div class="lg:self-center">
+          <div class="perk-head">
+            <h3 class="perk-title">{{ t('support.shared.titles.grammar') }}</h3>
+            <span class="perk-example">{{ t('support.shared.example') }}</span>
+          </div>
+          <p class="perk-desc">{{ t('support.shared.descriptions.grammar') }}</p>
+        </div>
+        <div class="perk-stage flex flex-col justify-center p-4 lg:!h-auto" aria-hidden="true">
+          <div class="perk-sub flex flex-wrap items-center gap-2 p-3">
+            <span
+              v-for="point in GRAMMAR_EXAMPLE.include"
+              :key="point"
+              lang="ja"
+              class="rounded-full bg-brand/15 px-3 py-1 text-sm font-semibold text-brand"
+              data-testid="perk-grammar-include"
+            >
+              {{ point }}
+            </span>
+            <span
+              v-for="point in GRAMMAR_EXAMPLE.exclude"
+              :key="point"
+              lang="ja"
+              class="rounded-full bg-surface-lift px-3 py-1 text-sm font-semibold text-ink-muted line-through"
+              data-testid="perk-grammar-exclude"
+            >
+              {{ point }}
+            </span>
           </div>
         </div>
       </li>
