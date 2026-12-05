@@ -8,6 +8,9 @@ import { computeDifficulty, sentenceQuality, type RankLookup } from './difficult
 import { loadDifficultyLookup } from './difficultyLookup';
 import { extractSegmentWordIds, type WordAttributionLookup } from './wordAttribution';
 import { loadWordAttributionLookup } from './wordAttributionLookup';
+import { loadSegmentGrammarMatches } from './grammarLookup';
+import { extractGrammarWordKeys } from './grammarWords';
+import type { GrammarMatch } from '@app/services/grammar/matcher';
 
 interface BulkResult {
   succeeded: number;
@@ -61,11 +64,15 @@ export class SegmentIndexer {
         return false;
       }
 
-      const [lookup, wordLookup] = await Promise.all([loadDifficultyLookup(), loadWordAttributionLookup()]);
+      const [lookup, wordLookup, grammarMap] = await Promise.all([
+        loadDifficultyLookup(),
+        loadWordAttributionLookup(),
+        loadSegmentGrammarMatches([segment.id]),
+      ]);
       await client.index({
         index: INDEX_NAME,
         id: segment.id.toString(),
-        document: SegmentIndexer.buildDocument(segment, media, lookup, wordLookup),
+        document: SegmentIndexer.buildDocument(segment, media, lookup, wordLookup, grammarMap.get(segment.id)),
       });
 
       logger.info({ segmentId: segment.id }, 'Indexed segment in ES');
@@ -88,7 +95,11 @@ export class SegmentIndexer {
     const mediaIds = [...new Set(segments.map((s) => s.mediaId))];
     const mediaList = await Media.find({ where: { id: In(mediaIds) } });
     const mediaMap = new Map(mediaList.map((m) => [m.id, m]));
-    const [lookup, wordLookup] = await Promise.all([loadDifficultyLookup(), loadWordAttributionLookup()]);
+    const [lookup, wordLookup, grammarMap] = await Promise.all([
+      loadDifficultyLookup(),
+      loadWordAttributionLookup(),
+      loadSegmentGrammarMatches(segments.map((s) => s.id)),
+    ]);
 
     const operations: object[] = [];
     const skippedErrors: BulkResult['errors'] = [];
@@ -100,7 +111,7 @@ export class SegmentIndexer {
         continue;
       }
       operations.push({ index: { _index: indexName, _id: segment.id.toString() } });
-      operations.push(SegmentIndexer.buildDocument(segment, media, lookup, wordLookup));
+      operations.push(SegmentIndexer.buildDocument(segment, media, lookup, wordLookup, grammarMap.get(segment.id)));
     }
 
     if (operations.length === 0) {
@@ -302,6 +313,7 @@ export class SegmentIndexer {
     media: Media,
     lookup: RankLookup,
     wordLookup: WordAttributionLookup,
+    grammarMatches?: GrammarMatch[],
   ): SegmentDocumentShape {
     return {
       uuid: segment.uuid,
@@ -330,6 +342,12 @@ export class SegmentIndexer {
       difficulty: computeDifficulty(segment.tokens, lookup),
       quality: sentenceQuality(segment.tokens, segment.contentJa),
       wordIds: extractSegmentWordIds(segment.tokens, wordLookup),
+      ...(grammarMatches?.length
+        ? {
+            grammarPoints: [...new Set(grammarMatches.map((match) => match.slug))].sort(),
+            grammarWordKeys: extractGrammarWordKeys(segment.tokens ?? [], grammarMatches, wordLookup),
+          }
+        : {}),
     };
   }
 }

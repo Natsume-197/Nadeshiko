@@ -190,6 +190,25 @@ describe('search filters with a large hidden-media list', () => {
 });
 
 describe('fetchSentences', () => {
+  it('tells its listener what the response said about the grammar combination it asked for', async () => {
+    const listener = vi.fn();
+    sdkMocks.search.mockResolvedValueOnce({
+      data: searchPayload('a'),
+      response: new Response(null, { headers: { 'X-Grammar-Access': 'limited-patreon' } }),
+    });
+    sdkMocks.search.mockResolvedValueOnce({ data: searchPayload('b'), response: new Response() });
+
+    const fetcher = createSearchFetcher(fakeSdk, listener);
+    await fetcher.fetchSentences(scope({ grammar: ['te-iru', 'kara-because'], grammarExclude: ['node'] }));
+    // One point is not a combination, and a response without the header says nothing about one.
+    await fetcher.fetchSentences(scope({ grammar: ['te-iru'] }));
+
+    expect(listener.mock.calls).toEqual([
+      ['limited-patreon', 'kara-because,te-iru|node'],
+      [null, null],
+    ]);
+  });
+
   it('reports the superseded request as stale and lets the newer one win', async () => {
     const slow = deferred<unknown>();
     const fast = deferred<unknown>();

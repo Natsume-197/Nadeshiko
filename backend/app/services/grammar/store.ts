@@ -180,12 +180,81 @@ export async function tagGrammar(
   return report;
 }
 
+/** The imported rules, read once a minute at most: indexing tags every batch with them, and they change only on import. */
+const RULES_TTL_MS = 60_000;
+let rulesCache: { at: number; rules: GrammarPoint[] } | null = null;
+
+async function importedRules(ds: DataSource): Promise<GrammarPoint[]> {
+  if (rulesCache && Date.now() - rulesCache.at < RULES_TTL_MS) return rulesCache.rules;
+  const rows: Array<{ slug: string; rule: GrammarPoint['patterns'] }> = await ds.query(
+    'select slug, rule from grammar.point order by slug',
+  );
+  const rules = rows.map((row) => ({ slug: row.slug, patterns: row.rule }) as GrammarPoint);
+  rulesCache = { at: Date.now(), rules };
+  return rules;
+}
+
+/** Forget the cached rules, for tests that import between taggings. */
+export function resetImportedRulesCache(): void {
+  rulesCache = null;
+}
+
+/**
+ * Tag the given sentences with every imported point, replacing what they had: what indexing does to a sentence it
+ * writes, so an upload or an edit is in the grammar filters and lessons' candidates as soon as it is searchable.
+ * Without it a new title matched nothing until someone ran `grammar:tag --all`, which by default only re-tags the
+ * points whose rule changed. A sentence that is no longer served, or has no tokens yet, is left with no matches.
+ *
+ * Point totals (`grammar.point.sentences`) are not recounted here, per batch of 100; the next `grammar:tag` does.
+ */
+export async function tagSegments(
+  ds: DataSource,
+  segments: ReadonlyArray<{ id: number; status: string; tokens?: SlimToken[] | null; contentJa: string }>,
+): Promise<number> {
+  if (segments.length === 0) return 0;
+  const rules = await importedRules(ds);
+  if (rules.length === 0) return 0;
+
+  await ds.query('delete from grammar.segment_match where segment_id = any($1)', [segments.map((s) => s.id)]);
+
+  const point: string[] = [];
+  const segment: number[] = [];
+  const begin: number[] = [];
+  const end: number[] = [];
+  const length: number[] = [];
+  for (const row of segments) {
+    if (row.status !== 'ACTIVE' || !row.tokens?.length) continue;
+    // `char_length`, as `tagGrammar` stores it: code points, not UTF-16 units.
+    const len = Math.min([...row.contentJa].length, 32767);
+    for (const rule of rules) {
+      for (const m of matchRule(row.tokens, rule)) {
+        point.push(rule.slug);
+        segment.push(row.id);
+        begin.push(m.b);
+        end.push(m.e);
+        length.push(len);
+      }
+    }
+  }
+  if (point.length > 0) {
+    await ds.query(
+      `insert into grammar.segment_match (point, segment_id, b, e, len)
+       select * from unnest($1::text[], $2::int[], $3::smallint[], $4::smallint[], $5::smallint[])
+       on conflict do nothing`,
+      [point, segment, begin, end, length],
+    );
+  }
+  return point.length;
+}
+
 export interface GrammarIndexPoint {
   slug: string;
   pattern: string;
   meaning: string;
   order: number;
   sentences: number;
+  search: boolean;
+  searchSlug: string;
 }
 
 export interface GrammarIndex {
@@ -210,8 +279,10 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
     ord: number;
     text: GrammarLessonText;
     sentences: number;
+    search: boolean;
+    search_as: string | null;
   }> = await ds.query(
-    `select slug, pattern, unit, ord, text, sentences from grammar.point
+    `select slug, pattern, unit, ord, text, sentences, search, search_as from grammar.point
       where level = $1 and lesson order by unit, ord`,
     [levelNumber(level)],
   );
@@ -229,9 +300,60 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
           meaning: p.text?.meaning ?? '',
           order: p.ord,
           sentences: p.sentences,
+          search: p.search,
+          searchSlug: searchSlugOf(p),
         })),
     })),
   };
+}
+
+/**
+ * The point whose matches stand for this one in search: itself when its rule is precise enough (`search`), else the
+ * point it searches as. `search_as` only means something on a point that does not search on its own -- 〜ている ①
+ * and ② cannot be told apart from the verb alone, so both search as their parent `te-iru`.
+ */
+export function searchSlugOf(point: { slug: string; search: boolean; search_as: string | null }): string {
+  return point.search ? point.slug : (point.search_as ?? point.slug);
+}
+
+/**
+ * Validate grammar filter slugs against `grammar.point`: a searchable point stands for itself, a point that searches
+ * as another resolves to that one (when it is searchable), and the result is deduplicated. Unknown slugs, and points
+ * that neither search nor search as a searchable point, are reported separately so callers can reject them with a 400.
+ */
+export async function resolveSearchableGrammarSlugs(
+  ds: DataSource,
+  slugs: readonly string[],
+): Promise<{ resolved: string[]; unknown: string[]; nonSearchable: string[] }> {
+  const unique = [...new Set(slugs.map((s) => s.trim()).filter(Boolean))];
+  if (unique.length === 0) return { resolved: [], unknown: [], nonSearchable: [] };
+
+  // The asked-for points and every point one of them searches as, in one read.
+  const rows: Array<{ slug: string; search: boolean; search_as: string | null }> = await ds.query(
+    `select slug, search, search_as from grammar.point
+      where slug = any($1) or slug in (select search_as from grammar.point where slug = any($1))`,
+    [unique],
+  );
+  const bySlug = new Map(rows.map((r) => [r.slug, r]));
+  const resolved = new Set<string>();
+  const unknown: string[] = [];
+  const nonSearchable: string[] = [];
+
+  for (const slug of unique) {
+    const row = bySlug.get(slug);
+    if (!row) {
+      unknown.push(slug);
+      continue;
+    }
+    const target = bySlug.get(searchSlugOf(row));
+    if (!target?.search) {
+      nonSearchable.push(slug);
+      continue;
+    }
+    resolved.add(target.slug);
+  }
+
+  return { resolved: [...resolved], unknown, nonSearchable };
 }
 
 export interface GrammarLessonRow {
@@ -364,7 +486,7 @@ export async function grammarLesson(ds: DataSource, slug: string): Promise<Gramm
   const existing: Array<{ slug: string }> = linked.length
     ? await ds.query('select slug from grammar.point where slug = any($1) and lesson', [linked])
     : [];
-  const searchSlug = point.search ? point.slug : (point.search_as ?? point.slug);
+  const searchSlug = searchSlugOf(point);
   const [counted]: Array<{ sentences: number }> = await ds.query(
     'select sentences from grammar.point where slug = $1',
     [searchSlug],

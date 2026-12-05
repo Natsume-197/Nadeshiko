@@ -46,6 +46,17 @@ describe('Shared perks', () => {
     ]);
   });
 
+  test('the grammar card shows points combined in one search and one left out', () => {
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="perk-grammar"]').text()).toContain('support.shared.titles.grammar');
+    expect(wrapper.findAll('[data-testid="perk-grammar-include"]').map((el) => el.text())).toEqual([
+      '\u301c\u306a\u304c\u3089',
+      '\u301c\u305f\u3044',
+    ]);
+    expect(wrapper.findAll('[data-testid="perk-grammar-exclude"]').map((el) => el.text())).toEqual(['\u301c\u3070']);
+  });
+
   test('the Plan to Watch switch toggles', async () => {
     const wrapper = render();
     const toggle = wrapper.get('[data-testid="perk-hide-planning"]');

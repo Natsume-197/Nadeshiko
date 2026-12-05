@@ -1,3 +1,4 @@
+import { grammarWordKey } from './grammarWords';
 import type { estypes } from '@elastic/elasticsearch';
 import type { SearchFiltersOutput } from 'generated/outputTypes';
 import type { ResolvedMediaFilterItem, ResolvedSearchFilters } from '@app/controllers/searchFilters';
@@ -126,6 +127,18 @@ export function buildCommonFilters(filters: ResolvedSearchFilters<SearchFiltersO
     if (!values || values.length === 0) continue;
 
     filter.push({ terms: { [field]: expand ? expand(values) : values } });
+  }
+
+  // Grammar filters use AND semantics: selecting multiple points requires every listed point to appear in the segment.
+  if (filters.grammar && filters.grammar.length > 0) {
+    for (const slug of filters.grammar) {
+      const word = filters.grammarWords?.[slug];
+      filter.push(word ? { term: { grammarWordKeys: grammarWordKey(slug, word) } } : { term: { grammarPoints: slug } });
+    }
+  }
+  // Ruled-out points: matching any one of them leaves the segment out.
+  if (filters.grammarExclude && filters.grammarExclude.length > 0) {
+    must_not.push({ terms: { grammarPoints: filters.grammarExclude } });
   }
 
   return { filter, must_not };

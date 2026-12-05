@@ -22,7 +22,13 @@ const INDEX = {
   level: 'N5',
   levels: [{ level: 'N5', points: 1 }],
   units: [
-    { number: 1, title: 'Unit', points: [{ slug: 'desu', pattern: 'です', meaning: 'to be', order: 1, sentences: 3 }] },
+    {
+      number: 1,
+      title: 'Unit',
+      points: [
+        { slug: 'desu', pattern: 'です', meaning: 'to be', order: 1, sentences: 3, search: true, searchSlug: 'desu' },
+      ],
+    },
   ],
 };
 

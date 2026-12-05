@@ -31,6 +31,7 @@ vi.stubGlobal('$fetch', fetchMock);
 type Handler = (event: FakeEvent) => Promise<unknown>;
 const index = (await import('./index.get')).default as unknown as Handler;
 const lesson = (await import('./[name].get')).default as unknown as Handler;
+const searchable = (await import('./searchable.get')).default as unknown as Handler;
 const event = (query: Record<string, unknown> = {}, params: Record<string, string> = {}): FakeEvent => ({
   query,
   params,
@@ -48,8 +49,8 @@ const N5 = {
       number: 1,
       title: 'Unit',
       points: [
-        { slug: 'desu', pattern: 'です' },
-        { slug: 'kara-from', pattern: 'から' },
+        { slug: 'desu', pattern: 'です', meaning: 'to be', search: true, searchSlug: 'desu', sentences: 100 },
+        { slug: 'kara-from', pattern: 'から', meaning: 'from', search: false, searchSlug: 'kara-from', sentences: 50 },
       ],
     },
   ],
@@ -121,5 +122,50 @@ describe('grammar lesson route', () => {
 
     backend(() => Promise.reject(new Error('down')));
     await expect(lesson(event({}, { name: 'です' }))).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe('searchable grammar route', () => {
+  test('returns the points a search can filter by across active levels and caches the answer a day', async () => {
+    const request = event();
+
+    const answer = (await searchable(request)) as {
+      points: Array<{ slug: string; searchSlug: string; level: string }>;
+    };
+
+    expect(answer.points).toEqual([
+      expect.objectContaining({ slug: 'desu', searchSlug: 'desu', name: 'です', level: 'N5' }),
+    ]);
+    expect(request.headers['cache-control']).toBe('public, max-age=86400');
+  });
+
+  test('keeps a lesson that cannot search on its own but searches as another point, by that point', async () => {
+    // 〜ている ① and ② are told apart only by reading; both filter by their search-only parent `te-iru`.
+    const unit = N5.units[0] as (typeof N5.units)[number];
+    fetchMock.mockImplementation(async () => ({
+      ...N5,
+      units: [
+        {
+          ...unit,
+          points: [
+            ...unit.points,
+            {
+              slug: 'te-iru-progressive',
+              pattern: '〜ている',
+              meaning: 'be doing',
+              search: false,
+              searchSlug: 'te-iru',
+            },
+          ],
+        },
+      ],
+    }));
+
+    const answer = (await searchable(event())) as { points: Array<{ slug: string; searchSlug: string }> };
+
+    expect(answer.points.map((point) => [point.slug, point.searchSlug])).toEqual([
+      ['desu', 'desu'],
+      ['te-iru-progressive', 'te-iru'],
+    ]);
   });
 });

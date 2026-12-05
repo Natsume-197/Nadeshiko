@@ -2,6 +2,8 @@ import { PgBoss, Job } from 'pg-boss';
 import { Segment } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
+import { tagSegments } from '@app/services/grammar/store';
+import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { Cache } from '@lib/cache';
 import { In } from 'typeorm';
@@ -66,6 +68,14 @@ async function handleBulkIndex(jobs: Job<EsSyncJobData>[], operation: 'CREATE' |
     }
 
     if (segments.length === 0) return;
+
+    // Tag the batch's grammar first: `bulkIndex` reads `grammarPoints` from these matches. A failure only costs this
+    // batch its grammar filters until the next `grammar:tag`, so it must not hold the sentences out of search.
+    try {
+      await tagSegments(AppDataSource, segments);
+    } catch (error) {
+      logger.warn({ err: error, segmentIds, operation }, 'Grammar tagging failed for ES batch; indexing without it');
+    }
 
     const result = await SegmentIndexer.bulkIndex(segments);
     if (result.succeeded > 0) invalidateSearchStats();

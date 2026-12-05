@@ -2034,6 +2034,15 @@ paths:
                               sentences:
                                 type: integer
                                 description: Served sentences the point's rule matches.
+                              search:
+                                type: boolean
+                                description: Whether the point's rule is precise enough to filter search
+                                  results.
+                              searchSlug:
+                                type: string
+                                description: The grammar slug to pass in `filters.grammar` (this slug or its
+                                  `search_as` target).
+                                example: te-mo-ii
         "403":
           $ref: "#/components/responses/Forbidden"
         "429":
@@ -12056,6 +12065,71 @@ components:
                       - es
                       - EN
                       - ES
+        grammar:
+          type: array
+          description: >
+            Grammar point slugs to require (AND semantics — every listed point
+            must match the segment).
+
+            Slugs must belong to searchable grammar points (`search = true`);
+            points with `search_as`
+
+            resolve to their target slug. Unknown or non-searchable slugs are
+            rejected with `400`.
+
+
+            One point is open to everyone. Combining two or more (after
+            resolving aliases), or any
+
+            `grammarExclude`, needs an active Patreon membership; a signed-in
+            account may also try one
+
+            combination a day for free. An API key without that access gets
+            `403`. The response's
+
+            `X-Grammar-Access` header says how a combination was granted
+            (`patron`, `trial`).
+          maxItems: 5
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9-]+$
+        grammarWords:
+          type: object
+          description: >
+            Optional dictionary-form word per required grammar slug (for
+            example, {"nagara":"食べる"}).
+
+            Requires that word to host an occurrence of that grammar, rather
+            than merely appear elsewhere
+
+            in the sentence. Keys must also be in `grammar`; aliases resolve
+            with their grammar point.
+
+            Omit a key to allow any word. This does not change the free-text
+            query or membership rules.
+          maxProperties: 5
+          additionalProperties:
+            type: string
+            minLength: 1
+            maxLength: 100
+        grammarExclude:
+          type: array
+          description: >
+            Grammar point slugs to rule out: a segment matching any listed point
+            is left out.
+
+            Resolved and validated like `grammar`; a point cannot be both
+            required and ruled out.
+
+            Gated like a `grammar` combination: see `grammar`.
+          maxItems: 5
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: ^[a-z0-9-]+$
     IncludeExpansion:
       type: string
       description: >

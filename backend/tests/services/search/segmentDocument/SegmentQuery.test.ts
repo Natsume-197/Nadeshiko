@@ -202,3 +202,16 @@ describe('SegmentQuery.buildSearchStatsCacheKey', () => {
     expect(legacyEnglish).toBe(englishOnly);
   });
 });
+
+it('isolates stats by grammar-word association while sharing keys for equivalent map order', () => {
+  const key = (grammarWords?: Record<string, string>) =>
+    SegmentQuery.buildSearchStatsCacheKey(
+      {
+        filters: { ...baseFilters, grammar: ['nagara', 'tai'], ...(grammarWords ? { grammarWords } : {}) },
+      },
+      'strict',
+    );
+  expect(new Set([key(), key({ nagara: '食べる' }), key({ nagara: '分かる' })]).size).toBe(3);
+  expect(key({ nagara: '食べる', tai: '歩く' })).toBe(key({ tai: '歩く', nagara: '食べる' }));
+  expect(key({ nagara: '食べる', tai: '歩く' })).not.toBe(key({ nagara: '歩く', tai: '食べる' }));
+});

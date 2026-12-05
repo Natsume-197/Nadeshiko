@@ -1,0 +1,74 @@
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { reactive, ref, type Ref } from 'vue';
+
+const states = new Map<string, Ref<unknown>>();
+vi.stubGlobal('useState', <T>(key: string, init: () => T) => {
+  if (!states.has(key)) states.set(key, ref(init()));
+  return states.get(key) as Ref<T>;
+});
+const user = reactive({ isLoggedIn: true });
+vi.stubGlobal('userStore', () => user);
+
+const { grammarComboKey, readGrammarAccessOutcome, useGrammarAccess } = await import('./useGrammarAccess');
+
+beforeEach(() => {
+  states.clear();
+  user.isLoggedIn = true;
+});
+
+describe('readGrammarAccessOutcome', () => {
+  test('reads the outcomes the backend sends and nothing else', () => {
+    expect(readGrammarAccessOutcome('trial')).toBe('trial');
+    expect(readGrammarAccessOutcome('limited-sign-in')).toBe('limited-sign-in');
+    expect(readGrammarAccessOutcome('banana')).toBeNull();
+    expect(readGrammarAccessOutcome(null)).toBeNull();
+  });
+});
+
+describe('grammarComboKey', () => {
+  test('matches the backend: same points in any order, required apart from ruled out', () => {
+    expect(grammarComboKey(['te-iru', 'kara-because'], ['node'])).toBe('kara-because,te-iru|node');
+  });
+});
+
+describe('useGrammarAccess', () => {
+  const a = grammarComboKey(['te-iru', 'kara'], []);
+  const b = grammarComboKey(['te-iru', 'node'], []);
+
+  test('offers today’s free combination to a signed-in reader it knows nothing about yet', () => {
+    expect(useGrammarAccess().gateFor(a)).toBe('trial-available');
+  });
+
+  test('locks combining for a reader who is not signed in: signing in is the way to the free try', () => {
+    user.isLoggedIn = false;
+    expect(useGrammarAccess().gateFor(a)).toBe('locked-sign-in');
+  });
+
+  test('once today’s trial went to one combination, that one stays open and any other is locked', () => {
+    useGrammarAccess().record('trial', a);
+
+    expect(useGrammarAccess().gateFor(a)).toBe('trial-available');
+    expect(useGrammarAccess().gateFor(b)).toBe('locked-patreon');
+  });
+
+  test('a limited answer means today’s trial is spent on something else', () => {
+    useGrammarAccess().record('limited-patreon', a);
+
+    expect(useGrammarAccess().gateFor(a)).toBe('locked-patreon');
+  });
+
+  test('a reader seen to be a patron is never locked', () => {
+    useGrammarAccess().record('patron', a);
+    useGrammarAccess().record(null, null);
+
+    expect(useGrammarAccess().gateFor(b)).toBeNull();
+  });
+
+  test('applies the last outcome only to the combination it was about', () => {
+    useGrammarAccess().record('limited-sign-in', a);
+
+    expect(useGrammarAccess().outcomeFor(a)).toBe('limited-sign-in');
+    expect(useGrammarAccess().outcomeFor(b)).toBeNull();
+    expect(useGrammarAccess().outcomeFor(null)).toBeNull();
+  });
+});

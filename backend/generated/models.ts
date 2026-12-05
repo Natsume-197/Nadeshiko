@@ -1100,6 +1100,9 @@ export type t_ReportTargetType = 'SEGMENT' | 'EPISODE' | 'MEDIA';
 export type t_SearchFilters = {
   category?: t_Category[];
   contentRating?: t_ContentRating[];
+  grammar?: string[];
+  grammarExclude?: string[];
+  grammarWords?: Record<string, string>;
   languages?:
     | ('EN' | 'ES')[]
     | {

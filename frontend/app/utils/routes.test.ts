@@ -12,7 +12,11 @@ import {
   queryAndHash,
   mediaBrowsePath,
   normalizeSearchQuery,
+  parseGrammarParam,
+  parseGrammarWordsParam,
+  serializeGrammarWords,
   searchScopeQuery,
+  serializeGrammarParam,
   readSearchRouteFilters,
   splitLocalePrefix,
   withLocalePrefix,
@@ -376,6 +380,10 @@ describe('readSearchRouteFilters', () => {
     randomSeed: null,
     segmentPublicId: null,
     matchMode: null,
+    grammar: [],
+    grammarExclude: [],
+    grammarWords: {},
+    length: null,
   };
 
   it.each([
@@ -407,6 +415,10 @@ describe('readSearchRouteFilters', () => {
       randomSeed: 0,
       segmentPublicId: 'segment',
       matchMode: null,
+      grammar: [],
+      grammarExclude: [],
+      grammarWords: {},
+      length: null,
     });
   });
 
@@ -444,5 +456,48 @@ describe('readSearchRouteFilters', () => {
 describe('buildKanjiPath', () => {
   it('encodes the character into the kanji page path', () => {
     expect(buildKanjiPath('食')).toBe(`/kanji/${encodeURIComponent('食')}`);
+  });
+});
+
+describe('grammar URL parameter helpers', () => {
+  it('parses comma-separated and repeated values, deduplicates, drops invalid slugs, and caps at 5', () => {
+    expect(parseGrammarParam('te-mo-ii, kara-because, TE-MO-II, bad_slug!')).toEqual(['te-mo-ii', 'kara-because']);
+    expect(parseGrammarParam(['a', 'b,c', 'd', 'e', 'f'])).toEqual(['a', 'b', 'c', 'd', 'e']);
+    expect(parseGrammarParam(undefined)).toEqual([]);
+  });
+
+  it('serializes unique slugs or returns null when empty', () => {
+    expect(serializeGrammarParam(['te-mo-ii', 'kara-because', 'te-mo-ii'])).toBe('te-mo-ii,kara-because');
+    expect(serializeGrammarParam([])).toBeNull();
+  });
+
+  it('reads ?grammarExclude= the same way, apart from ?grammar=', () => {
+    expect(readSearchRouteFilters({ grammar: 'kara-because', grammarExclude: 'te-iru,node' })).toMatchObject({
+      grammar: ['kara-because'],
+      grammarExclude: ['te-iru', 'node'],
+    });
+  });
+
+  it('reads ?len= as a sentence-length range, and drops one that does not read as a range', () => {
+    expect(readSearchRouteFilters({ len: '5-20' }).length).toEqual({ min: 5, max: 20 });
+    expect(readSearchRouteFilters({ len: '-14' }).length).toEqual({ max: 14 });
+    expect(readSearchRouteFilters({ len: 'banana' }).length).toBeNull();
+  });
+
+  it('reads ?grammar= through readSearchRouteFilters', () => {
+    expect(readSearchRouteFilters({ grammar: 'te-mo-ii,kara-because' }).grammar).toEqual(['te-mo-ii', 'kara-because']);
+  });
+});
+
+describe('optional grammar word URLs', () => {
+  it('round-trips independent words per selected point and drops orphaned values', () => {
+    const words = { nagara: '食べる', tai: '歩く' };
+    expect(parseGrammarWordsParam(serializeGrammarWords(words), ['nagara', 'tai'])).toEqual(words);
+    expect(parseGrammarWordsParam(['nagara:食べる', 'tai:歩く', 'nagara:食べる 歩く'], ['nagara'])).toEqual({
+      nagara: '食べる',
+    });
+    expect(readSearchRouteFilters({ grammar: 'nagara', grammarWord: 'nagara:分かる' }).grammarWords).toEqual({
+      nagara: '分かる',
+    });
   });
 });

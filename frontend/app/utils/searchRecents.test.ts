@@ -223,5 +223,7 @@ describe('narrowRecents', () => {
       at(`2026-08-14T10:00:${String(i).padStart(2, '0')}.000Z`, `w${i}`),
     );
     expect(narrowRecents(many, '', 8)).toHaveLength(8);
+    // The menu's own default: five rows, a glance back rather than the history.
+    expect(narrowRecents(many, '')).toHaveLength(5);
   });
 });

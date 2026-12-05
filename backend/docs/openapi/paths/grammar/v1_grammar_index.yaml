@@ -74,6 +74,13 @@ get:
                           sentences:
                             type: integer
                             description: Served sentences the point's rule matches.
+                          search:
+                            type: boolean
+                            description: Whether the point's rule is precise enough to filter search results.
+                          searchSlug:
+                            type: string
+                            description: The grammar slug to pass in `filters.grammar` (this slug or its `search_as` target).
+                            example: te-mo-ii
     "403":
       $ref: "../../components/responses/Forbidden.yaml"
     "429":
