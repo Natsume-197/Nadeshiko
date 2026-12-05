@@ -188,6 +188,8 @@ export interface SearchToken {
   value: string;
   /** A `-grammar:` chip: sentences with this point are left out. */
   negated?: boolean;
+  /** A dictionary-form word hosting this required grammar construction. */
+  word?: string;
 }
 
 const sameToken = (a: SearchToken, b: SearchToken): boolean =>
@@ -295,7 +297,15 @@ export function tokensFromValue(kind: SearchOperatorKind, value: string, negated
   return words
     .map((word) => cleanOperatorValue(kind, word))
     .filter(Boolean)
-    .map((clean) => ({ kind, value: clean, ...(negated ? { negated: true } : {}) }));
+    .map((clean) => {
+      const at = kind === 'grammar' && !negated ? clean.indexOf('@') : -1;
+      return {
+        kind,
+        value: at > 0 ? clean.slice(0, at) : clean,
+        ...(at > 0 ? { word: clean.slice(at + 1) } : {}),
+        ...(negated ? { negated: true } : {}),
+      };
+    });
 }
 
 /**
@@ -329,6 +339,7 @@ export function parseSearchState(
   grammar: readonly string[],
   grammarExclude: readonly string[] = [],
   length: LengthRange | null = null,
+  grammarWords: Readonly<Record<string, string>> = {},
 ): { plain: string; tokens: SearchToken[] } {
   const tokens: SearchToken[] = [];
   let rest = term;
@@ -347,7 +358,13 @@ export function parseSearchState(
     tokens.unshift({ kind: 'contains', value: rest });
     rest = '';
   }
-  tokens.push(...grammar.map((slug) => ({ kind: 'grammar' as const, value: slug })));
+  tokens.push(
+    ...grammar.map((slug) => ({
+      kind: 'grammar' as const,
+      value: slug,
+      ...(grammarWords[slug] ? { word: grammarWords[slug] } : {}),
+    })),
+  );
   tokens.push(...grammarExclude.map((slug) => ({ kind: 'grammar' as const, value: slug, negated: true })));
   if (length) tokens.push({ kind: 'len', value: formatLengthValue(length) });
   return { plain: rest, tokens };
@@ -355,7 +372,8 @@ export function parseSearchState(
 
 /** A chip as the text it came from (`exact:"て いる"`, `-grammar:te-iru`): what editing it puts back in the box. */
 export function tokenAsText(token: SearchToken): string {
-  const value = /\s/.test(token.value) ? `"${token.value}"` : token.value;
+  const raw = token.kind === 'grammar' && token.word ? `${token.value}@${token.word}` : token.value;
+  const value = /\s/.test(raw) ? `"${raw}"` : raw;
   return `${operatorLabel(token.kind, token.negated)}:${value}`;
 }
 
@@ -382,7 +400,14 @@ export function searchTextToState(text: string): { plain: string; tokens: Search
 export function buildSearchTerm(
   plain: string,
   tokens: readonly SearchToken[],
-): { term: string; contains: boolean; grammar: string[]; grammarExclude: string[]; length: LengthRange | null } {
+): {
+  term: string;
+  contains: boolean;
+  grammar: string[];
+  grammarExclude: string[];
+  length: LengthRange | null;
+  grammarWords: Record<string, string>;
+} {
   const contains = tokens.find((token) => token.kind === 'contains');
   const of = (kind: SearchOperatorKind, negated = false) =>
     tokens.filter((token) => token.kind === kind && Boolean(token.negated) === negated).map((token) => token.value);
@@ -400,6 +425,11 @@ export function buildSearchTerm(
     contains: Boolean(contains),
     grammar: of('grammar'),
     grammarExclude: of('grammar', true),
+    grammarWords: Object.fromEntries(
+      tokens
+        .filter((token) => token.kind === 'grammar' && !token.negated && token.word)
+        .map((token) => [token.value, token.word ?? '']),
+    ),
     length: length ? parseLengthValue(length.value) : null,
   };
 }

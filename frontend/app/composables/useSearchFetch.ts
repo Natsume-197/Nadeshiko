@@ -39,6 +39,7 @@ export type SearchScope = {
   matchMode?: 'CONTAINS' | null;
   /** Grammar point slugs required on every result (AND semantics, `?grammar=slug1,slug2`). */
   grammar?: string[];
+  grammarWords?: Record<string, string>;
   /** Grammar point slugs no result may match (`?grammarExclude=slug1,slug2`, typed as `-grammar:`). */
   grammarExclude?: string[];
   /** Sentence length in characters (`?len=5-20`, typed as `len:`). */
@@ -215,6 +216,7 @@ const buildFilters = (
 
   if (scope.grammar && scope.grammar.length > 0) {
     filters.grammar = scope.grammar;
+    if (scope.grammarWords && Object.keys(scope.grammarWords).length) filters.grammarWords = scope.grammarWords;
   }
   if (scope.grammarExclude && scope.grammarExclude.length > 0) {
     filters.grammarExclude = scope.grammarExclude;

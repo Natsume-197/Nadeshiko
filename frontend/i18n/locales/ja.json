@@ -1418,6 +1418,13 @@
     "clearError": "最近の検索を削除できませんでした。もう一度お試しください。"
   },
   "searchFilters": {
+    "grammarWordLabel": "単語を指定",
+    "grammarWordOptional": "任意",
+    "grammarWordPlaceholder": "例：食べる",
+    "grammarWordHint": "空欄ならすべての単語を対象にします。辞書形で入力すると、この単語に文法が付く例だけを検索します。",
+    "grammarWordUse": "「{word}」を使う",
+    "grammarWordInvalid": "単語を1つ、辞書形で入力してください。",
+    "grammarWordApply": "適用",
     "title": "フィルター",
     "activeBadge": "有効",
     "exactTitle": "完全一致フレーズ・表記",

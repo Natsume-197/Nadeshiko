@@ -114,6 +114,18 @@ properties:
       minLength: 1
       maxLength: 64
       pattern: "^[a-z0-9-]+$"
+  grammarWords:
+    type: object
+    description: |
+      Optional dictionary-form word per required grammar slug (for example, {"nagara":"食べる"}).
+      Requires that word to host an occurrence of that grammar, rather than merely appear elsewhere
+      in the sentence. Keys must also be in `grammar`; aliases resolve with their grammar point.
+      Omit a key to allow any word. This does not change the free-text query or membership rules.
+    maxProperties: 5
+    additionalProperties:
+      type: string
+      minLength: 1
+      maxLength: 100
   grammarExclude:
     type: array
     description: |

@@ -1418,6 +1418,13 @@
     "clearError": "Your recent searches couldn't be cleared. Please try again."
   },
   "searchFilters": {
+    "grammarWordLabel": "Apply to a word",
+    "grammarWordOptional": "Optional",
+    "grammarWordPlaceholder": "e.g. 食べる",
+    "grammarWordHint": "Leave empty for any word. Use the dictionary form to find this word with the selected grammar.",
+    "grammarWordUse": "Use {word}",
+    "grammarWordInvalid": "Enter one word in its dictionary form.",
+    "grammarWordApply": "Apply",
     "title": "Filters",
     "activeBadge": "Active",
     "exactTitle": "Exact phrase or form",

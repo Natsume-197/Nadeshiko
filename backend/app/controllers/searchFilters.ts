@@ -74,6 +74,12 @@ export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters
 ): Promise<TFilters | undefined> {
   const hasRequired = Boolean(filters?.grammar?.length);
   const hasExcluded = Boolean(filters?.grammarExclude?.length);
+  const words = Object.entries(filters?.grammarWords ?? {});
+  if (words.some(([slug, word]) => !filters?.grammar?.includes(slug) || !word.trim() || /\s/u.test(word.trim()))) {
+    throw new InvalidRequestError(
+      'Each grammarWords key must be a required grammar slug, with one dictionary-form word.',
+    );
+  }
   if (!filters || (!hasRequired && !hasExcluded)) return filters;
 
   const resolve = async (field: 'grammar' | 'grammarExclude'): Promise<string[] | undefined> => {
@@ -97,9 +103,28 @@ export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters
   }
 
   // Counted after resolving, so 〜ている ① and ② -- one point searched -- are not a combination.
+  const canonicalWords: Record<string, string> = {};
+  for (const [slug, word] of words) {
+    const { resolved } = await resolveSearchableGrammarSlugs(AppDataSource, [slug]);
+    const canonical = resolved[0];
+    if (canonical) {
+      const normalized = word.normalize('NFKC').trim();
+      if (canonicalWords[canonical] && canonicalWords[canonical] !== normalized) {
+        throw new InvalidRequestError('Conflicting words for the same grammar point.');
+      }
+      canonicalWords[canonical] = normalized;
+    }
+  }
   const gated = await gateGrammarCombination(grammar ?? [], grammarExclude ?? [], req);
   return {
     ...filters,
+    ...(words.length
+      ? {
+          grammarWords: Object.fromEntries(
+            Object.entries(canonicalWords).filter(([slug]) => gated.grammar.includes(slug)),
+          ),
+        }
+      : {}),
     ...(grammar ? { grammar: gated.grammar } : {}),
     ...(grammarExclude ? { grammarExclude: gated.grammarExclude } : {}),
   };

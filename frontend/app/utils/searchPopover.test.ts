@@ -238,12 +238,20 @@ describe('buildSearchTerm', () => {
         { kind: 'exclude', value: '車' },
         { kind: 'grammar', value: 'te-iru' },
       ]),
-    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'], grammarExclude: [], length: null });
+    ).toEqual({
+      term: '食べる "て いる" -車',
+      contains: false,
+      grammar: ['te-iru'],
+      grammarExclude: [],
+      grammarWords: {},
+      length: null,
+    });
     expect(buildSearchTerm('', [{ kind: 'contains', value: '糊' }])).toEqual({
       term: '糊',
       contains: true,
       grammar: [],
       grammarExclude: [],
+      grammarWords: {},
       length: null,
     });
   });
@@ -471,4 +479,10 @@ describe('sentence length (len:)', () => {
       tokens: [{ kind: 'len', value: '-14' }],
     });
   });
+});
+
+it('restores an optional grammar word from URLs and search history without making it a free-text query', () => {
+  const state = parseSearchState('猫', null, ['nagara'], [], null, { nagara: '食べる' });
+  expect(buildSearchTerm(state.plain, state.tokens)).toMatchObject({ term: '猫', grammarWords: { nagara: '食べる' } });
+  expect(searchTextToState(searchStateToText(state.plain, state.tokens))).toEqual(state);
 });

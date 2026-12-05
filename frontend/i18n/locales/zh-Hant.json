@@ -1418,6 +1418,13 @@
     "clearError": "無法清空最近搜尋，請重試。"
   },
   "searchFilters": {
+    "grammarWordLabel": "套用至單字",
+    "grammarWordOptional": "選填",
+    "grammarWordPlaceholder": "例如：食べる",
+    "grammarWordHint": "留空可搜尋任意單字。輸入辭書形，僅尋找該單字使用所選文法的例句。",
+    "grammarWordUse": "使用 {word}",
+    "grammarWordInvalid": "請輸入一個辭書形單字。",
+    "grammarWordApply": "套用",
     "title": "篩選",
     "activeBadge": "已啟用",
     "exactTitle": "精確片語或形態",

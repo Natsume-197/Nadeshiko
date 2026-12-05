@@ -8,7 +8,9 @@ import { computeDifficulty, sentenceQuality, type RankLookup } from './difficult
 import { loadDifficultyLookup } from './difficultyLookup';
 import { extractSegmentWordIds, type WordAttributionLookup } from './wordAttribution';
 import { loadWordAttributionLookup } from './wordAttributionLookup';
-import { loadSegmentGrammarPoints } from './grammarLookup';
+import { loadSegmentGrammarMatches } from './grammarLookup';
+import { extractGrammarWordKeys } from './grammarWords';
+import type { GrammarMatch } from '@app/services/grammar/matcher';
 
 interface BulkResult {
   succeeded: number;
@@ -65,7 +67,7 @@ export class SegmentIndexer {
       const [lookup, wordLookup, grammarMap] = await Promise.all([
         loadDifficultyLookup(),
         loadWordAttributionLookup(),
-        loadSegmentGrammarPoints([segment.id]),
+        loadSegmentGrammarMatches([segment.id]),
       ]);
       await client.index({
         index: INDEX_NAME,
@@ -96,7 +98,7 @@ export class SegmentIndexer {
     const [lookup, wordLookup, grammarMap] = await Promise.all([
       loadDifficultyLookup(),
       loadWordAttributionLookup(),
-      loadSegmentGrammarPoints(segments.map((s) => s.id)),
+      loadSegmentGrammarMatches(segments.map((s) => s.id)),
     ]);
 
     const operations: object[] = [];
@@ -311,7 +313,7 @@ export class SegmentIndexer {
     media: Media,
     lookup: RankLookup,
     wordLookup: WordAttributionLookup,
-    grammarPoints?: string[],
+    grammarMatches?: GrammarMatch[],
   ): SegmentDocumentShape {
     return {
       uuid: segment.uuid,
@@ -340,7 +342,12 @@ export class SegmentIndexer {
       difficulty: computeDifficulty(segment.tokens, lookup),
       quality: sentenceQuality(segment.tokens, segment.contentJa),
       wordIds: extractSegmentWordIds(segment.tokens, wordLookup),
-      ...(grammarPoints && grammarPoints.length > 0 ? { grammarPoints } : {}),
+      ...(grammarMatches?.length
+        ? {
+            grammarPoints: [...new Set(grammarMatches.map((match) => match.slug))].sort(),
+            grammarWordKeys: extractGrammarWordKeys(segment.tokens ?? [], grammarMatches, wordLookup),
+          }
+        : {}),
     };
   }
 }

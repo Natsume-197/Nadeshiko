@@ -619,6 +619,16 @@ export type SearchFilters = {
      */
     grammar?: Array<string>;
     /**
+     * Optional dictionary-form word per required grammar slug (for example, {"nagara":"食べる"}).
+     * Requires that word to host an occurrence of that grammar, rather than merely appear elsewhere
+     * in the sentence. Keys must also be in `grammar`; aliases resolve with their grammar point.
+     * Omit a key to allow any word. This does not change the free-text query or membership rules.
+     *
+     */
+    grammarWords?: {
+        [key: string]: string;
+    };
+    /**
      * Grammar point slugs to rule out: a segment matching any listed point is left out.
      * Resolved and validated like `grammar`; a point cannot be both required and ruled out.
      * Gated like a `grammar` combination: see `grammar`.

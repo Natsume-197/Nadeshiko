@@ -17,8 +17,9 @@ const props = withDefaults(
     excluded?: readonly string[];
     catalog: ReadonlyMap<string, SearchableGrammarPoint>;
     access?: GrammarAccessOutcome | null;
+    words?: Record<string, string>;
   }>(),
-  { excluded: () => [], access: null },
+  { excluded: () => [], access: null, words: () => ({}) },
 );
 
 const emit = defineEmits<{
@@ -68,6 +69,7 @@ const chips = computed(() => [
         {{ catalog.get(chip.slug)!.pattern }}
       </NuxtLink>
       <span v-else :class="chip.excluded ? 'line-through decoration-ink-faint' : ''">{{ chip.slug }}</span>
+      <span v-if="!chip.excluded && words[chip.slug]" lang="ja">· {{ words[chip.slug] }}</span>
       <button
         type="button"
         class="inline-flex h-4 w-4 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"

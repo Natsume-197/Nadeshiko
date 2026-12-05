@@ -13,6 +13,8 @@ import {
   mediaBrowsePath,
   normalizeSearchQuery,
   parseGrammarParam,
+  parseGrammarWordsParam,
+  serializeGrammarWords,
   searchScopeQuery,
   serializeGrammarParam,
   readSearchRouteFilters,
@@ -380,6 +382,7 @@ describe('readSearchRouteFilters', () => {
     matchMode: null,
     grammar: [],
     grammarExclude: [],
+    grammarWords: {},
     length: null,
   };
 
@@ -414,6 +417,7 @@ describe('readSearchRouteFilters', () => {
       matchMode: null,
       grammar: [],
       grammarExclude: [],
+      grammarWords: {},
       length: null,
     });
   });
@@ -482,5 +486,18 @@ describe('grammar URL parameter helpers', () => {
 
   it('reads ?grammar= through readSearchRouteFilters', () => {
     expect(readSearchRouteFilters({ grammar: 'te-mo-ii,kara-because' }).grammar).toEqual(['te-mo-ii', 'kara-because']);
+  });
+});
+
+describe('optional grammar word URLs', () => {
+  it('round-trips independent words per selected point and drops orphaned values', () => {
+    const words = { nagara: '食べる', tai: '歩く' };
+    expect(parseGrammarWordsParam(serializeGrammarWords(words), ['nagara', 'tai'])).toEqual(words);
+    expect(parseGrammarWordsParam(['nagara:食べる', 'tai:歩く', 'nagara:食べる 歩く'], ['nagara'])).toEqual({
+      nagara: '食べる',
+    });
+    expect(readSearchRouteFilters({ grammar: 'nagara', grammarWord: 'nagara:分かる' }).grammarWords).toEqual({
+      nagara: '分かる',
+    });
   });
 });

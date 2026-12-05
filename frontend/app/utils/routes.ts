@@ -234,8 +234,35 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     matchMode: readMatchMode(query.match),
     grammar: parseGrammarParam(query.grammar),
     grammarExclude: parseGrammarParam(query.grammarExclude),
+    grammarWords: parseGrammarWordsParam(query.grammarWord, parseGrammarParam(query.grammar)),
     length: parseLengthParam(query.len),
   };
+}
+
+/** Optional per-point word, carried as repeated ?grammarWord=slug:word entries. */
+export function parseGrammarWordsParam(
+  value: Parameters<typeof getStringQueryValue>[0],
+  slugs: readonly string[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of Array.isArray(value) ? value : [value]) {
+    if (!raw) continue;
+    const colon = raw.indexOf(':');
+    const slug = raw.slice(0, colon);
+    const word = raw
+      .slice(colon + 1)
+      .normalize('NFKC')
+      .trim();
+    if (colon > 0 && slugs.includes(slug) && word && word.length <= 100 && !/\s/u.test(word)) out[slug] = word;
+  }
+  return out;
+}
+
+export function serializeGrammarWords(words: Record<string, string>): string[] | null {
+  const entries = Object.entries(words)
+    .filter(([, word]) => word.trim())
+    .map(([slug, word]) => `${slug}:${word.trim()}`);
+  return entries.length ? entries : null;
 }
 
 /** Maximum number of grammar points combined with AND semantics in one search. */

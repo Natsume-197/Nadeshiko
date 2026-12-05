@@ -108,6 +108,7 @@ const uuid = ref<string | null>(null);
 const matchMode = ref<'CONTAINS' | null>(null);
 const grammar = ref<string[]>([]);
 const grammarExclude = ref<string[]>([]);
+const grammarWords = ref<Record<string, string>>({});
 /** Any grammar filter, required or ruled out: either one makes a search without a word a real search. */
 const hasGrammarFilter = computed(() => grammar.value.length > 0 || grammarExclude.value.length > 0);
 const grammarAccess = useGrammarAccess();
@@ -455,6 +456,7 @@ const applyRouteQuery = (r: RouteLocationNormalized) => {
   matchMode.value = filters.matchMode;
   grammar.value = filters.grammar;
   grammarExclude.value = filters.grammarExclude;
+  grammarWords.value = filters.grammarWords;
   lengthFilter.value = filters.length;
   if ((filters.grammar.length > 0 || filters.grammarExclude.length > 0) && import.meta.client) {
     void grammarCatalog.load();
@@ -472,7 +474,7 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: randomSeed.value,
   segmentPublicId: uuid.value,
   matchMode: matchMode.value,
-  ...(grammar.value.length > 0 ? { grammar: grammar.value } : {}),
+  ...(grammar.value.length > 0 ? { grammar: grammar.value, grammarWords: grammarWords.value } : {}),
   ...(grammarExclude.value.length > 0 ? { grammarExclude: grammarExclude.value } : {}),
   ...(lengthFilter.value ? { segmentLengthChars: lengthFilter.value } : {}),
   collectionId: props.collectionId ?? null,
@@ -650,7 +652,7 @@ const trackSearch = (response: SearchResponse) => {
   // The separator is a NUL as an escape, never as a raw byte: written literally it
   // makes this file binary to `grep -r`, `rg` and `file`, which then skip it
   // silently -- the whole component drops out of every repo-wide search.
-  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${grammar.value.join(',')}\u0000${grammarExclude.value.join(',')}\u0000${route.query.len ?? ''}\u0000${sort.value ?? ''}`;
+  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${grammar.value.join(',')}\u0000${grammarExclude.value.join(',')}\u0000${route.query.len ?? ''}\u0000${JSON.stringify(grammarWords.value)}\u0000${sort.value ?? ''}`;
   if (!import.meta.client || (!query.value && !hasBarFilter.value) || trackedKey === lastTrackedQuery.value) {
     return;
   }
@@ -699,6 +701,7 @@ const trackSearch = (response: SearchResponse) => {
     grammar.value,
     grammarExclude.value,
     lengthFilter.value,
+    grammarWords.value,
   );
   const rememberedSearch = searchStateToText(searched.plain, searched.tokens);
   if (rememberedSearch) {
@@ -1140,6 +1143,7 @@ onBeforeRouteUpdate(async (to, from) => {
     to.query.match !== from.query.match ||
     to.query.grammar !== from.query.grammar ||
     to.query.grammarExclude !== from.query.grammarExclude ||
+    JSON.stringify(to.query.grammarWord) !== JSON.stringify(from.query.grammarWord) ||
     to.query.len !== from.query.len;
 
   if (statsScopeChanged) {
@@ -1304,6 +1308,7 @@ onBeforeRouteUpdate(async (to, from) => {
                     v-if="!collectionId && !uuid && !isSingleSentenceView && hasGrammarFilter"
                     :slugs="grammar"
                     :excluded="grammarExclude"
+                    :words="grammarWords"
                     :catalog="grammarCatalog.bySlug.value"
                     :access="grammarAccessOutcome"
                     @remove="removeGrammarFilter" />

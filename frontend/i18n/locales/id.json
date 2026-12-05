@@ -1418,6 +1418,13 @@
     "clearError": "Gagal menghapus pencarian terbaru Anda. Silakan coba lagi."
   },
   "searchFilters": {
+    "grammarWordLabel": "Terapkan pada kata",
+    "grammarWordOptional": "Opsional",
+    "grammarWordPlaceholder": "Contoh: 食べる",
+    "grammarWordHint": "Kosongkan untuk kata apa pun. Gunakan bentuk kamus untuk mencari kata ini dengan tata bahasa yang dipilih.",
+    "grammarWordUse": "Gunakan {word}",
+    "grammarWordInvalid": "Masukkan satu kata dalam bentuk kamus.",
+    "grammarWordApply": "Terapkan",
     "title": "Filter",
     "activeBadge": "Aktif",
     "exactTitle": "Frasa atau bentuk persis",

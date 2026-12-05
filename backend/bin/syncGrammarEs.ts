@@ -5,13 +5,19 @@ import { client, INDEX_NAME } from '@config/elasticsearch';
 import { logger } from '@config/log';
 import { runWithDatabase } from './lib/runWithDatabase';
 
+import { Segment } from '@app/models';
+import { In } from 'typeorm';
+import { loadSegmentGrammarMatches } from '@app/services/search/segmentDocument/grammarLookup';
+import { extractGrammarWordKeys } from '@app/services/search/segmentDocument/grammarWords';
+import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
+
 const BATCH_SIZE = 1000;
 
 /**
- * Bring `grammarPoints` on the Elasticsearch documents in line with `grammar.segment_match` without a full reindex.
+ * Bring `grammarPoints` and host-bound `grammarWordKeys` on the Elasticsearch documents in line with `grammar.segment_match` without a full reindex.
  * Run it after `grammar:tag`, which only writes Postgres. Safe to re-run:
  *
- * 1. Puts the `grammarPoints` keyword mapping if it is missing.
+ * 1. Puts both keyword mappings if missing. Run this before enabling word-bound grammar filters on existing data.
  * 2. Writes every segment's current searchable points, in chunks of 1,000.
  * 3. Clears the field on documents that still carry points but no longer match any -- a rule that was tightened, or a
  *    point that stopped searching. Step 2 alone only ever adds, so without this a re-tag would leave those segments
@@ -27,6 +33,7 @@ async function main(): Promise<void> {
     index: INDEX_NAME,
     properties: {
       grammarPoints: { type: 'keyword' },
+      grammarWordKeys: { type: 'keyword' },
     },
   });
 
@@ -52,6 +59,7 @@ function bulkFailures(response: estypes.BulkResponse): number {
 }
 
 async function writeCurrentPoints(): Promise<{ updated: number; failed: number }> {
+  const lookup = await loadWordAttributionLookup();
   let lastId = 0;
   let updated = 0;
   let failed = 0;
@@ -69,10 +77,25 @@ async function writeCurrentPoints(): Promise<{ updated: number; failed: number }
     );
     if (rows.length === 0) break;
 
+    const ids = rows.map((row) => row.segment_id);
+    const [segments, matches] = await Promise.all([
+      Segment.find({ where: { id: In(ids) }, select: { id: true, tokens: true } }),
+      loadSegmentGrammarMatches(ids),
+    ]);
+    const tokenMap = new Map(segments.map((segment) => [segment.id, segment.tokens ?? []]));
     const response = await client.bulk({
       operations: rows.flatMap((row) => [
         { update: { _index: INDEX_NAME, _id: String(row.segment_id) } },
-        { doc: { grammarPoints: row.points } },
+        {
+          doc: {
+            grammarPoints: row.points,
+            grammarWordKeys: extractGrammarWordKeys(
+              tokenMap.get(row.segment_id) ?? [],
+              matches.get(row.segment_id) ?? [],
+              lookup,
+            ),
+          },
+        },
       ]),
     });
     const batchFailed = bulkFailures(response);
@@ -124,7 +147,7 @@ async function clearStalePoints(): Promise<{ cleared: number; clearFailed: numbe
       const response = await client.bulk({
         operations: stale.flatMap((id) => [
           { update: { _index: INDEX_NAME, _id: String(id) } },
-          { doc: { grammarPoints: [] } },
+          { doc: { grammarPoints: [], grammarWordKeys: [] } },
         ]),
       });
       const batchFailed = bulkFailures(response);

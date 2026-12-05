@@ -1418,6 +1418,13 @@
     "clearError": "无法清空最近搜索，请重试。"
   },
   "searchFilters": {
+    "grammarWordLabel": "应用于单词",
+    "grammarWordOptional": "可选",
+    "grammarWordPlaceholder": "例如：食べる",
+    "grammarWordHint": "留空可搜索任意单词。输入辞书形，仅查找该单词使用所选语法的例句。",
+    "grammarWordUse": "使用 {word}",
+    "grammarWordInvalid": "请输入一个辞书形单词。",
+    "grammarWordApply": "应用",
     "title": "筛选",
     "activeBadge": "已启用",
     "exactTitle": "精确短语或形态",

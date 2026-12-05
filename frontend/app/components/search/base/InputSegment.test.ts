@@ -113,6 +113,8 @@ function render(items: ReturnType<typeof recent>[] = []) {
             'showRecentsSection',
             'grammarPoints',
             'grammarNegated',
+            'grammarWordTokens',
+            'grammarWordSuggestion',
             'valueHint',
             'lengthOptions',
             'selectedLength',
@@ -124,6 +126,8 @@ function render(items: ReturnType<typeof recent>[] = []) {
             'select-filter',
             'select-recent',
             'toggle-grammar',
+            'update-grammar-word',
+            'apply-grammar',
             'exit-grammar',
             'apply-value',
             'pick-length',
@@ -148,6 +152,8 @@ function render(items: ReturnType<typeof recent>[] = []) {
                 :data-active="activeOptionId === 'search-recent-' + i"
                 @click="$emit('select-recent', i)">{{ it.query }}</li>
             </ul>
+            <button v-if="mode === 'grammar'" data-testid="stub-apply-grammar" @click="$emit('apply-grammar')">Apply</button>
+            <input v-for="g in grammarWordTokens" :key="g.value" :data-word-slug="g.value" :value="g.word ?? ''" @input="$emit('update-grammar-word',g.value,$event.target.value)" />
             <ul v-if="mode === 'grammar'" data-testid="grammar-list">
               <li v-for="g in grammarPoints" :key="g.slug" :data-grammar="g.slug"
                 :data-locked="(lockedGrammarSlugs ?? []).includes(g.searchSlug)"
@@ -449,8 +455,11 @@ describe('typed operators', () => {
     expect(value(wrapper)).toBe('grammar:n5');
     expect(activeRow(wrapper)).toBe('search-grammar-te-mo-ii');
 
-    // A second Enter picks it, and on the search page that searches.
+    // A second Enter selects it, then Apply commits the selection and optional word.
     await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(navigateTo).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
     await flush();
     expect(lastTarget()).toEqual({ path: '/search', query: { grammar: 'te-mo-ii' } });
   });
@@ -919,6 +928,8 @@ describe('combining grammar points: a patron feature, with one free try a day', 
     await wrapper.get('[data-grammar="kara-because"]').trigger('click');
     await flush();
 
+    await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
+    await flush();
     expect(lastTarget()?.query).toEqual({ grammar: 'te-mo-ii,kara-because' });
   });
 
@@ -940,5 +951,22 @@ describe('combining grammar points: a patron feature, with one free try a day', 
       'false',
       'true',
     ]);
+  });
+});
+
+test('applies and restores a word inside the grammar chip while keeping the general query separate', async () => {
+  route.params = { query: '猫' };
+  route.query = { grammar: 'te-mo-ii', grammarWord: 'te-mo-ii:食べる' };
+  const wrapper = render();
+  await flush();
+  expect(wrapper.get('[data-testid="search-chip-grammar"]').text()).toContain('食べる +');
+  await wrapper.get('[data-testid="search-chip-grammar"] [data-testid="search-chip-edit"]').trigger('click');
+  await flush();
+  await wrapper.get('[data-word-slug="te-mo-ii"]').setValue('歩く');
+  await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
+  await flush();
+  expect(lastTarget()).toEqual({
+    path: '/search/%E7%8C%AB',
+    query: { grammar: 'te-mo-ii', grammarWord: ['te-mo-ii:歩く'] },
   });
 });

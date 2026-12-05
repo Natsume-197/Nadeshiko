@@ -181,3 +181,14 @@ describe('expandContentRatingTerms', () => {
     expect(expandContentRatingTerms(['SAFE', 'MILD'])).toEqual(['SAFE', 'safe', 'MILD', 'mild']);
   });
 });
+
+it('requires the word and grammar on the same occurrence, without changing other filters', () => {
+  expect(buildCommonFilters(base({ grammar: ['nagara', 'tai'], grammarWords: { nagara: '食べる' } }))).toEqual({
+    filter: [
+      { terms: { status: ['ACTIVE'] } },
+      { term: { grammarWordKeys: 'nagara:食べる' } },
+      { term: { grammarPoints: 'tai' } },
+    ],
+    must_not: [],
+  });
+});

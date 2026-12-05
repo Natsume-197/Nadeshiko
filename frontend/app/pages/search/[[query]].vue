@@ -75,7 +75,7 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: routeFilters.value.randomSeed,
   segmentPublicId: routeFilters.value.segmentPublicId,
   matchMode: routeFilters.value.matchMode,
-  ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar } : {}),
+  ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar, grammarWords: routeFilters.value.grammarWords } : {}),
   ...(routeFilters.value.grammarExclude.length > 0 ? { grammarExclude: routeFilters.value.grammarExclude } : {}),
   ...(routeFilters.value.length ? { segmentLengthChars: routeFilters.value.length } : {}),
   collectionId: null,
@@ -123,6 +123,7 @@ const sentenceCacheKey = computed(() => {
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
     routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
+    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]
@@ -140,6 +141,7 @@ const statsCacheKey = computed(() => {
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
     routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
+    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]

@@ -1418,6 +1418,13 @@
     "clearError": "Não foi possível limpar suas buscas recentes. Tente novamente."
   },
   "searchFilters": {
+    "grammarWordLabel": "Aplicar a uma palavra",
+    "grammarWordOptional": "Opcional",
+    "grammarWordPlaceholder": "Ex.: 食べる",
+    "grammarWordHint": "Deixe vazio para qualquer palavra. Use a forma de dicionário para buscar esta palavra com a gramática selecionada.",
+    "grammarWordUse": "Usar {word}",
+    "grammarWordInvalid": "Digite uma palavra na forma de dicionário.",
+    "grammarWordApply": "Aplicar",
     "title": "Filtros",
     "activeBadge": "Ativo",
     "exactTitle": "Frase ou forma exata",

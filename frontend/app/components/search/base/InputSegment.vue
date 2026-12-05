@@ -6,6 +6,8 @@ import {
   MAX_GRAMMAR_FILTERS,
   normalizeSearchQuery,
   parseGrammarParam,
+  parseGrammarWordsParam,
+  serializeGrammarWords,
   parseLengthParam,
   readMatchMode,
   serializeGrammarParam,
@@ -94,6 +96,7 @@ const searchInUrl = computed(() => {
 
 const matchModeInUrl = computed(() => readMatchMode(route.value.query.match as string | null | undefined));
 const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar as string | string[] | null | undefined));
+const grammarWordsInUrl = computed(() => parseGrammarWordsParam(route.value.query.grammarWord as string | string[] | null | undefined, grammarInUrl.value));
 const lengthInUrl = computed(() => parseLengthParam(route.value.query.len as string | string[] | null | undefined));
 const grammarExcludeInUrl = computed(() =>
   parseGrammarParam(route.value.query.grammarExclude as string | string[] | null | undefined),
@@ -113,6 +116,7 @@ const urlSearch = computed(() =>
     grammarInUrl.value,
     grammarExcludeInUrl.value,
     lengthInUrl.value,
+    grammarWordsInUrl.value,
   ),
 );
 const query = ref(urlSearch.value.plain);
@@ -121,11 +125,11 @@ const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
 // Keyed on the search alone: a `?sort=` or `?media=` change must not throw away what the reader is typing.
 watch(
   () =>
-    `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}\u0000${grammarExcludeInUrl.value.join(',')}\u0000${route.value.query.len ?? ''}`,
+    `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}\u0000${grammarExcludeInUrl.value.join(',')}\u0000${route.value.query.len ?? ''}\u0000${JSON.stringify(grammarWordsInUrl.value)}`,
   () => {
     query.value = urlSearch.value.plain;
     tokens.value = urlSearch.value.tokens;
-    if (grammarInUrl.value.length > 0 || grammarExcludeInUrl.value.length > 0) void grammarCatalog.load();
+    if (import.meta.client && (grammarInUrl.value.length > 0 || grammarExcludeInUrl.value.length > 0)) void grammarCatalog.load();
   },
   { immediate: true },
 );
@@ -139,6 +143,14 @@ const grammarSlugs = computed(() => grammarChipSlugs(false));
 /** The list the grammar menu is picking for: ruled-out points while a `-grammar:` is typed. */
 const pickingExcluded = computed(() => Boolean(trailing.value?.kind === 'grammar' && trailing.value.negated));
 const pickedGrammarSlugs = computed(() => grammarChipSlugs(pickingExcluded.value));
+
+const editingGrammarSlug = ref<string | null>(null);
+const grammarWordTokens = computed(() => tokens.value.filter((token) => token.kind === 'grammar' && !token.negated));
+const updateGrammarWord = (slug: string, word: string) => {
+  tokens.value = tokens.value.map((token) => token.kind === 'grammar' && !token.negated && token.value === slug
+    ? { ...token, word: word.normalize('NFKC').trim() || undefined } : token);
+};
+const grammarWordSuggestion = computed(() => (trailing.value?.kind === 'grammar' ? trailing.value.before : query.value).trim());
 
 const forceSearchCounter = useState('force-search-counter', () => 0);
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -157,6 +169,7 @@ const trailing = computed(() => readTrailingOperator(query.value));
 /** Keys a half-typed word could still become (`gr` → `grammar:`); the menu narrows its rows to them. */
 const suggested = computed(() => (trailing.value ? null : suggestOperators(query.value)));
 const menuMode = computed<'main' | 'value' | 'grammar' | 'length'>(() => {
+  if (editingGrammarSlug.value) return 'grammar';
   if (!trailing.value) return 'main';
   if (trailing.value.kind === 'grammar') return 'grammar';
   return trailing.value.kind === 'len' ? 'length' : 'value';
@@ -195,7 +208,7 @@ const recentRows = computed(() =>
   }),
 );
 const filteredGrammarPoints = computed(() =>
-  trailing.value?.kind === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value) : [],
+  editingGrammarSlug.value ? grammarCatalog.points.value : trailing.value?.kind === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value) : [],
 );
 
 const showMenu = computed(() => isMenuOpen.value);
@@ -267,7 +280,7 @@ const isTokenLocked = (token: SearchToken): boolean => {
 
 /** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */
 const navigableOptionIds = computed<string[]>(() => {
-  if (!showMenu.value) return [];
+  if (!showMenu.value || editingGrammarSlug.value) return [];
   if (menuMode.value === 'grammar') {
     return filteredGrammarPoints.value
       .filter((point) => {
@@ -370,6 +383,7 @@ const focusAtEnd = async () => {
 
 /** The grammar list's back button: drop the half-typed `grammar:` token and go back to the keys. */
 const exitGrammarSubmenu = () => {
+  if (editingGrammarSlug.value) { editingGrammarSlug.value = null; void focusAtEnd(); return; }
   if (trailing.value?.kind === 'grammar' || trailing.value?.kind === 'len') query.value = trailing.value.before;
   activeOptionId.value = null;
   void focusAtEnd();
@@ -410,7 +424,7 @@ watch(
 
 const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.get(slug)?.pattern ?? slug;
 const tokenLabel = (token: SearchToken): string => {
-  if (token.kind === 'grammar') return grammarChipLabel(token.value);
+  if (token.kind === 'grammar') return token.word ? `${token.word} + ${grammarChipLabel(token.value)}` : grammarChipLabel(token.value);
   if (token.kind !== 'len') return token.value;
   // A named length reads by its name, with the range for a reader who wants the number: `Cortas (≤ 20)`.
   const preset = lengthPreset(token.value);
@@ -457,6 +471,7 @@ const navigateSearchSentence = async (
     built.grammar,
     built.grammarExclude,
     built.length,
+    built.grammarWords,
   );
   query.value = reread.plain;
   tokens.value = reread.tokens;
@@ -488,6 +503,10 @@ const navigateSearchSentence = async (
   const grammarExcludeParam = serializeGrammarParam(built.grammarExclude);
   if (grammarExcludeParam) nextQuery.grammarExclude = grammarExcludeParam;
   else delete nextQuery.grammarExclude;
+
+  const grammarWordParam = serializeGrammarWords(built.grammarWords);
+  if (grammarWordParam) nextQuery.grammarWord = grammarWordParam;
+  else delete nextQuery.grammarWord;
 
   if (built.length) nextQuery.len = formatLengthValue(built.length);
   else delete nextQuery.len;
@@ -549,7 +568,7 @@ const applyTypedOperators = async (): Promise<boolean> => {
     }
     await grammarCatalog.load();
     const slug = resolveGrammarValue(grammarCatalog.points.value, token.value);
-    if (slug) addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
+    if (slug) addToken({ kind: 'grammar', value: slug, ...(token.word ? { word: token.word } : {}), ...(token.negated ? { negated: true } : {}) });
     else unresolved ??= token.value;
   }
   // A `len:` that did not read as a length stays in the text: rather than search for it, offer the named lengths.
@@ -578,10 +597,11 @@ const commitTrailingOperator = (): boolean => {
   const value = token ? cleanOperatorValue(token.kind, token.value) : '';
   if (!token || !value) return false;
   if (token.kind === 'grammar') {
-    const slug = resolveGrammarValue(grammarCatalog.points.value, value);
+    const parsed = tokensFromValue('grammar', value, token.negated)[0];
+    const slug = resolveGrammarValue(grammarCatalog.points.value, parsed?.value ?? value);
     if (!slug) return false;
     query.value = token.before;
-    addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
+    addToken({ kind: 'grammar', value: slug, ...(parsed?.word ? { word: parsed.word } : {}), ...(token.negated ? { negated: true } : {}) });
     return true;
   }
   // `exclude:車 犬` hides both words: one chip each.
@@ -620,9 +640,17 @@ const removeToken = async (index: number) => {
  * after it, where the menu picks it up again (a `grammar:` value lists its points). The search does not change until
  * Enter.
  */
-const editToken = async (index: number) => {
+const editToken = async (index: number, openGrammarEditor = true) => {
   const token = tokens.value[index];
   if (!token) return;
+  if (openGrammarEditor && token.kind === 'grammar' && !token.negated) {
+    editingGrammarSlug.value = token.value;
+    if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
+    openMenu();
+    await grammarCatalog.load();
+    await focusAtEnd();
+    return;
+  }
   tokens.value = tokens.value.filter((_, at) => at !== index);
   query.value = [query.value.trimEnd(), tokenAsText(token)].filter(Boolean).join(' ');
   openMenu();
@@ -654,6 +682,7 @@ const submitSearch = async () => {
  * it off.
  */
 const handleSelectFilter = async (kind: SearchOperatorKind) => {
+  editingGrammarSlug.value = null;
   const containsAt = tokens.value.findIndex((token) => token.kind === 'contains');
   if (kind === 'contains' && containsAt >= 0) {
     await removeToken(containsAt);
@@ -686,13 +715,25 @@ const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
     return;
   }
 
+  if (!negated) {
+    editingGrammarSlug.value = grammarSlugs.value.includes(slug) ? slug : null;
+    openMenu();
+    activeOptionId.value = null;
+    await focusAtEnd();
+    return;
+  }
   if (isOnSearchPage.value) {
     await submitSearch();
     return;
   }
-
   activeOptionId.value = null;
   await focusAtEnd();
+};
+
+const applyGrammarSelection = async () => {
+  editingGrammarSlug.value = null;
+  if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
+  await submitSearch();
 };
 
 /** Activate whichever option is currently highlighted with the keyboard. Returns true if handled. */
@@ -774,7 +815,7 @@ const onInputKeydown = (event: KeyboardEvent) => {
   // does not change until the reader presses Enter again.
   if (event.key === 'Backspace' && !query.value && hasActiveChips.value) {
     event.preventDefault();
-    void editToken(tokens.value.length - 1);
+    void editToken(tokens.value.length - 1, false);
     return;
   }
 
@@ -932,6 +973,11 @@ const showBatchModal = ref(false);
             :grammar-loading="grammarCatalog.loading.value"
             :grammar-failed="grammarCatalog.failed.value"
             :selected-grammar-slugs="pickedGrammarSlugs"
+            :grammar-word-tokens="grammarWordTokens"
+            :editing-grammar-slug="editingGrammarSlug"
+            :grammar-word-suggestion="grammarWordSuggestion"
+            @update-grammar-word="updateGrammarWord"
+            @apply-grammar="applyGrammarSelection"
             :grammar-negated="pickingExcluded"
             :grammar-combo-gate="grammarComboGate"
             :locked-grammar-slugs="[...lockedGrammarSlugs]"

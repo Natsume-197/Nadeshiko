@@ -80,6 +80,8 @@ export interface SegmentDocumentShape {
   /** Distinct sorted slugs of searchable grammar points matching this segment. Indexed as `keyword` so search can
    * filter by one or more grammar points with AND semantics. */
   grammarPoints?: string[];
+  /** Grammar occurrence bound to its lexical host, encoded as slug:dictionary-form. */
+  grammarWordKeys?: string[];
 }
 
 export interface ReindexMediaItem {

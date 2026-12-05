@@ -380,3 +380,81 @@ describe('the lock on combining grammar points', () => {
     );
   });
 });
+
+describe('a word belonging to its grammar filter', () => {
+  test('offers a separately labelled optional word and emits edits and Apply', async () => {
+    const wrapper = render({
+      mode: 'grammar',
+      grammarPoints: [point('nagara')],
+      selectedGrammarSlugs: ['nagara'],
+      grammarWordTokens: [{ value: 'nagara' }],
+      grammarWordSuggestion: '分かる',
+    });
+    const field = wrapper.get('[data-testid="search-grammar-word"]');
+    expect(wrapper.text()).toContain('searchFilters.grammarWordOptional');
+    await field.setValue('食べる');
+    expect(wrapper.emitted('update-grammar-word')?.at(-1)).toEqual(['nagara', '食べる']);
+    await wrapper.get('[data-testid="search-grammar-use-word"]').trigger('click');
+    expect(wrapper.emitted('update-grammar-word')?.at(-1)).toEqual(['nagara', '分かる']);
+    await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
+    expect(wrapper.emitted('apply-grammar')).toHaveLength(1);
+  });
+  test('does not offer bound words for excluded points, and rejects multi-word input', () => {
+    const props = {
+      mode: 'grammar' as const,
+      grammarPoints: [point('nagara')],
+      selectedGrammarSlugs: ['nagara'],
+      grammarWordTokens: [{ value: 'nagara', word: '食べる 歩く' }],
+    };
+    expect(
+      render({ ...props, grammarNegated: true })
+        .find('[data-testid="search-grammar-word"]')
+        .exists(),
+    ).toBe(false);
+    expect(render(props).get('[data-testid="search-grammar-apply"]').attributes('disabled')).toBeDefined();
+  });
+});
+
+describe('Japanese IME in the optional grammar word', () => {
+  const grammarProps = {
+    mode: 'grammar' as const,
+    grammarPoints: [point('nagara')],
+    selectedGrammarSlugs: ['nagara'],
+    grammarWordTokens: [{ value: 'nagara' }],
+  };
+  test('commits only the converted word, not intermediate hiragana', async () => {
+    const wrapper = render(grammarProps);
+    const field = wrapper.get<HTMLInputElement>('[data-testid="search-grammar-word"]');
+    await field.trigger('compositionstart');
+    for (const kana of ['た', 'たべ', 'たべる']) {
+      field.element.value = kana;
+      await field.trigger('input', { isComposing: true });
+      expect(wrapper.emitted('update-grammar-word')).toBeUndefined();
+      expect(field.element.value).toBe(kana);
+    }
+    field.element.value = '食べる';
+    await field.trigger('compositionend');
+    expect(wrapper.emitted('update-grammar-word')).toEqual([['nagara', '食べる']]);
+    await wrapper.setProps({ grammarWordTokens: [{ value: 'nagara', word: '食べる' }] });
+    expect(field.element.value).toBe('食べる');
+  });
+  test('does not cancel Enter or Escape while choosing an IME candidate', async () => {
+    const wrapper = render(grammarProps);
+    const field = wrapper.get('[data-testid="search-grammar-word"]');
+    await field.trigger('compositionstart');
+    for (const key of ['Enter', 'Escape']) {
+      const event = new KeyboardEvent('keydown', { key, isComposing: true, cancelable: true, bubbles: true });
+      field.element.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+    }
+    expect(wrapper.emitted('apply-grammar')).toBeUndefined();
+    expect(wrapper.emitted('exit-grammar')).toBeUndefined();
+    await field.trigger('compositionend');
+    const legacy = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 229, cancelable: true, bubbles: true });
+    field.element.dispatchEvent(legacy);
+    expect(legacy.defaultPrevented).toBe(false);
+    expect(wrapper.emitted('apply-grammar')).toBeUndefined();
+    await field.trigger('keydown', { key: 'Enter' });
+    expect(wrapper.emitted('apply-grammar')).toHaveLength(1);
+  });
+});

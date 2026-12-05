@@ -8,6 +8,7 @@ import {
   mdiLockOutline,
   mdiMagnify,
 } from '@mdi/js';
+import GrammarWordInput from './GrammarWordInput.vue';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import type { GrammarComboGate } from '~/composables/useGrammarAccess';
 import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
@@ -42,10 +43,13 @@ const props = defineProps<{
     chips: Array<{ kind: SearchOperatorKind; negated: boolean; label: string }>;
   }>;
   showRecentsSection: boolean;
-  grammarPoints: SearchableGrammarPoint[];
+  grammarPoints: readonly SearchableGrammarPoint[];
   grammarLoading?: boolean;
   grammarFailed?: boolean;
   selectedGrammarSlugs: readonly string[];
+  grammarWordTokens?: readonly { value: string; word?: string }[];
+  grammarWordSuggestion?: string;
+  editingGrammarSlug?: string | null;
   /** `length` mode's rows: the reader's own typed range first when it reads as one (`custom`), then the named ones. */
   lengthOptions?: Array<{ value: string; label?: string; custom?: boolean }>;
   /** The length chip already applied, to mark its row. */
@@ -76,6 +80,8 @@ const emit = defineEmits<{
   'clear-recents': [];
   'toggle-grammar': [point: SearchableGrammarPoint];
   'exit-grammar': [];
+  'update-grammar-word': [slug: string, word: string];
+  'apply-grammar': [];
   'apply-value': [];
   'pick-length': [value: string];
   'sign-in': [];
@@ -87,6 +93,13 @@ const { t } = useI18n();
 const localePath = useLocalePath();
 
 const selectedSet = computed(() => new Set(props.selectedGrammarSlugs));
+const grammarWordInvalid = computed(() => props.grammarWordTokens?.some((token) => /\s/u.test(token.word ?? '') || (token.word?.length ?? 0) > 100) ?? false);
+const wordEditorTokens = computed(() => props.editingGrammarSlug ? props.grammarWordTokens?.filter((token) => token.value === props.editingGrammarSlug) : props.grammarWordTokens);
+const grammarWordLabel = (slug: string) => props.grammarPoints.find((point) => point.searchSlug === slug)?.pattern ?? slug;
+const grammarSuggestion = computed(() => {
+  const word = props.grammarWordSuggestion?.trim();
+  return word && word.length <= 100 && !/\s/u.test(word) && /[\u3040-\u30ff\u3400-\u9fff]/u.test(word) ? word : '';
+});
 const grammarAtLimit = computed(() => props.selectedGrammarSlugs.length >= MAX_GRAMMAR_FILTERS);
 
 const isSelectedGrammar = (point: SearchableGrammarPoint): boolean =>
@@ -157,12 +170,13 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
 
 <template>
   <!-- -mt-px hides the shared border; square top corners merge menu and bar. -->
-  <!-- biome-ignore lint/a11y/noStaticElementInteractions: keeps focus inside the search combobox -->
+  <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: child native controls own activation; this container only preserves focus and stops bubbling -->
   <div
     class="absolute inset-x-0 top-full z-40 -mt-px overflow-hidden rounded-b-lg border border-t-0 bg-input-background shadow-[0_20px_24px_-8px_rgba(0,0,0,0.6)] transition-colors duration-200 ease-out motion-reduce:transition-none"
     :class="accented ? 'border-open' : 'border-hairline'"
     data-testid="search-command-menu"
-    @mousedown.prevent
+    @click.stop
+    @mousedown="($event.target as HTMLElement).closest('input, button, a') || $event.preventDefault()"
   >
     <!-- VALUE: a key is typed, its value is being typed -->
     <div
@@ -269,7 +283,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
           <SearchOperatorPill kind="grammar" :negated="grammarNegated" />
         </button>
-        <span class="truncate text-xs text-ink-faint">
+        <span v-if="!editingGrammarSlug" class="truncate text-xs text-ink-faint">
           {{ grammarNegated ? t('searchFilters.grammarExcludeHint') : t('searchFilters.grammarTypeHint') }}
         </span>
         <span class="shrink-0 text-xs text-ink-faint">{{ selectedGrammarSlugs.length }}/{{ MAX_GRAMMAR_FILTERS }}</span>
@@ -280,7 +294,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
         today's free try on offer, or the one step that unlocks it -- instead of hiding the points.
       -->
       <div
-        v-if="grammarComboGate"
+        v-if="grammarComboGate && !editingGrammarSlug"
         class="flex items-center gap-2 border-b border-hairline bg-lift-strong px-4 py-2 text-xs text-ink-muted"
         data-testid="search-grammar-combo-gate"
         :data-gate="grammarComboGate"
@@ -311,7 +325,8 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
         </NuxtLink>
       </div>
 
-      <p v-if="grammarLoading" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-loading">
+      <div v-if="editingGrammarSlug" class="flex items-center gap-3 bg-surface-hover px-4 py-3 text-sm" data-testid="search-grammar-selected"><UiBaseIcon :path="mdiCheck" w="w-4" h="h-4" size="16" class="text-ink-muted" /><span lang="ja">{{ grammarWordLabel(editingGrammarSlug) }}</span><span class="text-xs text-ink-muted">{{ grammarPoints.find((point) => point.searchSlug === editingGrammarSlug)?.meaning }}</span></div>
+      <p v-else-if="grammarLoading" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-loading">
         {{ t('searchRecents.loading') }}
       </p>
       <p v-else-if="grammarFailed" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-error">
@@ -384,6 +399,37 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             </div>
             <p v-if="point.meaning" class="truncate text-xs text-ink-muted">{{ point.meaning }}</p>
           </div>
+        </div>
+      </div>
+      <div v-if="!grammarNegated && grammarWordTokens?.length" class="border-t border-hairline" data-testid="search-grammar-word-editor">
+        <div class="max-h-64 overflow-y-auto px-4 py-3">
+          <div v-for="token in wordEditorTokens" :key="token.value" class="mb-3 last:mb-0">
+            <label :for="`grammar-word-${token.value}`" class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-ink">
+              <span lang="ja">{{ grammarWordLabel(token.value) }}</span>
+              <span>{{ t('searchFilters.grammarWordLabel') }}</span>
+              <span class="font-normal text-ink-faint">{{ t('searchFilters.grammarWordOptional') }}</span>
+            </label>
+            <div class="flex flex-wrap items-center gap-2">
+              <GrammarWordInput :id="`grammar-word-${token.value}`" :model-value="token.word ?? ''" maxlength="100"
+                data-testid="search-grammar-word" :data-slug="token.value" :aria-describedby="`grammar-word-help-${token.value}`"
+                :aria-invalid="/\s/u.test(token.word ?? '') || undefined"
+                :placeholder="t('searchFilters.grammarWordPlaceholder')"
+                class="min-w-0 flex-1 rounded-md border border-hairline bg-control px-3 py-2 text-base text-ink focus:border-open focus:outline-none"
+                @update:model-value="emit('update-grammar-word', token.value, $event)"
+                @apply="!grammarWordInvalid && emit('apply-grammar')"
+                @exit="emit('exit-grammar')" />
+              <button v-if="grammarSuggestion" type="button" data-testid="search-grammar-use-word"
+                class="shrink-0 rounded-md border border-hairline px-2.5 py-2 text-xs text-ink-muted hover:bg-surface-hover"
+                @click="emit('update-grammar-word', token.value, grammarSuggestion)">{{ t('searchFilters.grammarWordUse', { word: grammarSuggestion }) }}</button>
+            </div>
+            <p :id="`grammar-word-help-${token.value}`" class="mt-1.5 text-xs text-ink-muted">{{ t('searchFilters.grammarWordHint') }}</p>
+          </div>
+        </div>
+        <div class="flex items-center justify-end gap-3 border-t border-hairline px-4 py-2">
+          <p v-if="grammarWordInvalid" role="alert" class="text-xs text-red-500">{{ t('searchFilters.grammarWordInvalid') }}</p>
+          <button type="button" data-testid="search-grammar-apply" :disabled="grammarWordInvalid"
+            class="rounded-md bg-button-primary-main px-4 py-2 text-xs font-medium text-white hover:bg-button-primary-hover disabled:opacity-50"
+            @click="emit('apply-grammar')">{{ t('searchFilters.grammarWordApply') }}</button>
         </div>
       </div>
     </div>

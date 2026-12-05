@@ -1102,6 +1102,7 @@ export type t_SearchFilters = {
   contentRating?: t_ContentRating[];
   grammar?: string[];
   grammarExclude?: string[];
+  grammarWords?: Record<string, string>;
   languages?:
     | ('EN' | 'ES')[]
     | {

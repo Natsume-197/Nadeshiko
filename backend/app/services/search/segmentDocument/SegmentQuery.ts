@@ -385,6 +385,7 @@ export class SegmentQuery {
       segmentDurationMs: f.segmentDurationMs ?? null,
       grammar: SegmentQuery.normalizeStringArray(f.grammar),
       grammarExclude: SegmentQuery.normalizeStringArray(f.grammarExclude),
+      grammarWords: Object.entries(f.grammarWords ?? {}).sort(([a], [b]) => a.localeCompare(b)),
     });
   }
 

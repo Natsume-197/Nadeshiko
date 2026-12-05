@@ -371,3 +371,29 @@ describe('grammar combinations', () => {
     await expect(resolveGrammarFilterSlugs(combo, req())).rejects.toThrow(/Patreon/);
   });
 });
+
+describe('optional grammar words', () => {
+  it('requires every bound word to belong to a required point', async () => {
+    await expect(
+      resolveGrammarFilterSlugs({ grammar: ['tai'], grammarWords: { nagara: '食べる' } } as t_SearchFilters, req()),
+    ).rejects.toThrow(/grammarWords/);
+    await expect(
+      resolveGrammarFilterSlugs(
+        { grammar: ['nagara'], grammarWords: { nagara: '食べる 歩く' } } as t_SearchFilters,
+        req(),
+      ),
+    ).rejects.toThrow(/dictionary-form/);
+  });
+  it('resolves a word binding with its grammar alias and does not mutate the request', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { slug: 'te-iru', search: true, search_as: null },
+      { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
+    ]);
+    const filters = { grammar: ['te-iru-state'], grammarWords: { 'te-iru-state': '食べる' } } as t_SearchFilters;
+    expect(await resolveGrammarFilterSlugs(filters, req())).toMatchObject({
+      grammar: ['te-iru'],
+      grammarWords: { 'te-iru': '食べる' },
+    });
+    expect(filters.grammarWords).toEqual({ 'te-iru-state': '食べる' });
+  });
+});

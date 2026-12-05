@@ -4,6 +4,8 @@
  * never creates a static ESM cycle with `config/schema.ts`.
  */
 
+import type { GrammarMatch } from '@app/services/grammar/matcher';
+
 export interface GrammarSpan {
   b: number;
   e: number;
@@ -165,6 +167,26 @@ export async function loadSegmentGrammarSpans(
     const list = out.get(row.public_id);
     if (list) list.push(span);
     else out.set(row.public_id, [span]);
+  }
+  return out;
+}
+
+/** Full occurrences, shared by regular indexing and the incremental grammar backfill. */
+export async function loadSegmentGrammarMatches(segmentIds: readonly number[]): Promise<Map<number, GrammarMatch[]>> {
+  const out = new Map<number, GrammarMatch[]>();
+  if (!segmentIds.length) return out;
+  const { AppDataSource } = await import('@config/database');
+  if (!AppDataSource.isInitialized) return out;
+  const rows: Array<{ segment_id: number; point: string; b: number; e: number }> = await AppDataSource.query(
+    `select m.segment_id, m.point, m.b, m.e from grammar.segment_match m
+       join grammar.point p on p.slug = m.point
+      where m.segment_id = any($1) and p.search order by m.segment_id, m.b, m.e`,
+    [[...segmentIds]],
+  );
+  for (const row of rows) {
+    const list = out.get(row.segment_id) ?? [];
+    list.push({ slug: row.point, b: Number(row.b), e: Number(row.e) });
+    out.set(row.segment_id, list);
   }
   return out;
 }
