@@ -179,15 +179,56 @@ describe('grammarIndex', () => {
         number: 1,
         title: 'Saying what something is',
         points: [
-          { slug: 'desu', pattern: 'desu', meaning: 'desu meaning', order: 1, sentences: 0 },
-          { slug: 'da', pattern: 'da', meaning: 'to be (plain)', order: 2, sentences: 0 },
+          {
+            slug: 'desu',
+            pattern: 'desu',
+            meaning: 'desu meaning',
+            order: 1,
+            sentences: 0,
+            search: true,
+            searchSlug: 'desu',
+          },
+          {
+            slug: 'da',
+            pattern: 'da',
+            meaning: 'to be (plain)',
+            order: 2,
+            sentences: 0,
+            search: true,
+            searchSlug: 'da',
+          },
         ],
       },
       {
         number: 2,
         title: 'Particles',
-        points: [{ slug: 'wa', pattern: 'wa', meaning: 'wa meaning', order: 1, sentences: 0 }],
+        points: [
+          { slug: 'wa', pattern: 'wa', meaning: 'wa meaning', order: 1, sentences: 0, search: true, searchSlug: 'wa' },
+        ],
       },
+    ]);
+  });
+
+  it('exposes search aliases and keeps non-searchable lessons in the directory', async () => {
+    await importGrammar(
+      TestDataSource,
+      [point('desu', { searchAs: 'da' }), point('da', { order: 2, search: false })],
+      UNITS,
+    );
+
+    const index = await grammarIndex(TestDataSource, 'N5');
+
+    expect(index.units[0]?.points).toEqual([
+      {
+        slug: 'desu',
+        pattern: 'desu',
+        meaning: 'desu meaning',
+        order: 1,
+        sentences: 0,
+        search: true,
+        searchSlug: 'da',
+      },
+      { slug: 'da', pattern: 'da', meaning: 'da meaning', order: 2, sentences: 0, search: false, searchSlug: 'da' },
     ]);
   });
 
