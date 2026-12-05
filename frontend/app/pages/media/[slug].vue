@@ -136,17 +136,23 @@ if (episodeNumberParam.value != null) {
   const requestedEpisode = episodeNumberParam.value;
   const mediaStats = initialStatsData.value?.media?.find((s) => s.mediaPublicId === media.value?.publicId);
   const episodeHits = mediaStats?.episodeHits;
+  const inEpisodeHits = episodeHits?.some((hit) => hit.episode === requestedEpisode) ?? false;
   const missingFromEpisodeHits =
     episodeHits !== undefined &&
     episodeHits.length > 0 &&
-    !episodeHits.some((hit) => hit.episode === requestedEpisode);
-  const outOfRange =
-    requestedEpisode < 0 ||
-    (media.value.episodeCount != null && requestedEpisode > media.value.episodeCount);
+    !inEpisodeHits;
   const sentenceResults =
     initialSentenceOutcome.value?.status === 'ok' ? initialSentenceOutcome.value.data.results : null;
+  const hasSentenceResults = sentenceResults != null && sentenceResults.length > 0;
+  // episodeCount is a count, not a max episode number (e.g. chapters 2..15 have episodeCount 14).
+  const outOfRange =
+    requestedEpisode < 0 ||
+    (!inEpisodeHits &&
+      !hasSentenceResults &&
+      media.value.episodeCount != null &&
+      requestedEpisode > media.value.episodeCount);
 
-  if (outOfRange || (missingFromEpisodeHits && sentenceResults != null && sentenceResults.length === 0)) {
+  if (outOfRange || (missingFromEpisodeHits && sentenceResults != null && !hasSentenceResults)) {
     throw createError({ statusCode: 404, statusMessage: 'Episode Not Found' });
   }
 }

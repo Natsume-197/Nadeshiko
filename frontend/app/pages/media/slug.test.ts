@@ -545,4 +545,44 @@ describe('episode validation', () => {
 
     expect(capturedErrors).toEqual([]);
   });
+
+  test('renders normally when episode number exceeds episodeCount but exists in episodeHits', async () => {
+    route.query = { episode: '15' };
+    fetchSentences.mockResolvedValue({ status: 'ok', data: { results: [], pagination: { hasMore: false } } });
+    fetchStats.mockResolvedValue({
+      status: 'ok',
+      data: {
+        media: [
+          {
+            mediaPublicId: 'm1',
+            matchCount: 4884,
+            episodeHits: [
+              { episode: 2, hitCount: 118 },
+              { episode: 15, hitCount: 25 },
+            ],
+          },
+        ],
+      },
+    });
+
+    await render(media({ episodeCount: 14 }));
+
+    expect(capturedErrors).toEqual([]);
+  });
+
+  test('renders normally when episode number exceeds episodeCount but sentence results are present', async () => {
+    route.query = { episode: '15' };
+    fetchSentences.mockResolvedValue({
+      status: 'ok',
+      data: { results: [{ segment: { publicId: 'seg-1', episode: 15 } }], pagination: { hasMore: false } },
+    });
+    fetchStats.mockResolvedValue({
+      status: 'ok',
+      data: { media: [{ mediaPublicId: 'm1', matchCount: 4884, episodeHits: [] }] },
+    });
+
+    await render(media({ episodeCount: 14 }));
+
+    expect(capturedErrors).toEqual([]);
+  });
 });
