@@ -37,3 +37,15 @@ describe('search filter chip', () => {
     expect(wrapper.emitted('remove')).toHaveLength(1);
   });
 });
+
+describe('a chip the search did not apply', () => {
+  test('shows a lock, fades, and says why', () => {
+    const wrapper = render({ kind: 'grammar', label: 'から', locked: true, lockedLabel: 'not applied' });
+
+    expect(wrapper.attributes('data-locked')).toBe('true');
+    expect(wrapper.classes()).toContain('opacity-60');
+    expect(wrapper.find('[data-testid="search-chip-lock"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="search-chip-edit"]').attributes('title')).toBe('not applied');
+    expect(wrapper.get('[data-testid="search-chip-edit"]').attributes('aria-label')).toBe('edit. not applied');
+  });
+});

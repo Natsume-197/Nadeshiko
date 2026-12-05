@@ -177,7 +177,9 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     ...(body.filters ?? {}),
     status: Array.isArray(body.filters?.status) && body.filters.status.length > 0 ? body.filters.status : ['ACTIVE'],
   };
-  const filters = await resolveMediaFilterIds(await resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req)));
+  const filters = await resolveMediaFilterIds(
+    await resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req), req),
+  );
   // When i+N filtering is active and the reader left Sort on default Relevance, prefer complete, well-formed
   // sentences (`DIFFICULTY_ASC` puts `quality = GOOD` before fragments) so the top i+1 clips are real sentences.
   const effectiveSort =
@@ -326,7 +328,9 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
   };
   const [vocab, filters] = await Promise.all([
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
-    resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req)).then((resolved) => resolveMediaFilterIds(resolved)),
+    resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req), req).then((resolved) =>
+      resolveMediaFilterIds(resolved),
+    ),
   ]);
 
   const cacheKey = `${user.id}:${vocab.revision}:${JSON.stringify({ q: body.query ?? null, f: filters })}`;

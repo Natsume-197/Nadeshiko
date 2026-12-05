@@ -3,10 +3,13 @@ import {
   mdiArrowLeft,
   mdiCheck,
   mdiClose,
+  mdiGiftOutline,
   mdiKeyboardReturn,
+  mdiLockOutline,
   mdiMagnify,
 } from '@mdi/js';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
+import type { GrammarComboGate } from '~/composables/useGrammarAccess';
 import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
 import {
   filterOptionId,
@@ -47,6 +50,13 @@ const props = defineProps<{
   lengthOptions?: Array<{ value: string; label?: string; custom?: boolean }>;
   /** The length chip already applied, to mark its row. */
   selectedLength?: string | null;
+  /**
+   * How the list treats a pick that would combine grammar points (`useGrammarAccess`): today's free combination on
+   * offer, or locked until the reader signs in or becomes a patron. Null when no pick would make a combination.
+   */
+  grammarComboGate?: GrammarComboGate | null;
+  /** Points whose pick is locked by that gate. */
+  lockedGrammarSlugs?: readonly string[];
   /** A `-grammar:` is being typed: the points picked are ruled out, and the selection shown is the ruled-out one. */
   grammarNegated?: boolean;
   /** The `key:value` being typed in `value` mode, its value as the chip will hold it. */
@@ -68,6 +78,7 @@ const emit = defineEmits<{
   'exit-grammar': [];
   'apply-value': [];
   'pick-length': [value: string];
+  'sign-in': [];
   activate: [optionId: string];
   deactivate: [];
 }>();
@@ -81,8 +92,17 @@ const grammarAtLimit = computed(() => props.selectedGrammarSlugs.length >= MAX_G
 const isSelectedGrammar = (point: SearchableGrammarPoint): boolean =>
   selectedSet.value.has(point.searchSlug) || selectedSet.value.has(point.slug);
 
+const isGrammarLocked = (point: SearchableGrammarPoint): boolean =>
+  Boolean(props.lockedGrammarSlugs?.includes(point.searchSlug));
+
 const isGrammarDisabled = (point: SearchableGrammarPoint): boolean =>
-  !isSelectedGrammar(point) && grammarAtLimit.value;
+  !isSelectedGrammar(point) && (grammarAtLimit.value || isGrammarLocked(point));
+
+const COMBO_GATE_MESSAGES: Record<GrammarComboGate, string> = {
+  'trial-available': 'searchFilters.grammarComboTrial',
+  'locked-sign-in': 'searchFilters.grammarComboLockedSignIn',
+  'locked-patreon': 'searchFilters.grammarComboLockedPatreon',
+};
 
 const FILTER_TITLES: Record<SearchOperatorKind, string> = {
   exact: 'searchFilters.exactTitle',
@@ -255,6 +275,42 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
         <span class="shrink-0 text-xs text-ink-faint">{{ selectedGrammarSlugs.length }}/{{ MAX_GRAMMAR_FILTERS }}</span>
       </div>
 
+      <!--
+        The friendly lock: combining points is for patrons, and the list says so where the reader meets it -- with
+        today's free try on offer, or the one step that unlocks it -- instead of hiding the points.
+      -->
+      <div
+        v-if="grammarComboGate"
+        class="flex items-center gap-2 border-b border-hairline bg-lift-strong px-4 py-2 text-xs text-ink-muted"
+        data-testid="search-grammar-combo-gate"
+        :data-gate="grammarComboGate"
+      >
+        <UiBaseIcon
+          :path="grammarComboGate === 'trial-available' ? mdiGiftOutline : mdiLockOutline"
+          w="w-4"
+          h="h-4"
+          size="16"
+          class="shrink-0 text-ink-faint"
+        />
+        <span class="min-w-0 flex-1">{{ t(COMBO_GATE_MESSAGES[grammarComboGate]) }}</span>
+        <button
+          v-if="grammarComboGate === 'locked-sign-in'"
+          type="button"
+          class="shrink-0 font-medium text-ink underline-offset-2 hover:underline"
+          data-testid="search-grammar-combo-sign-in"
+          @click="emit('sign-in')"
+        >
+          {{ t('searchFilters.grammarComboSignIn') }}
+        </button>
+        <NuxtLink
+          :to="localePath('/support')"
+          class="shrink-0 font-medium text-ink underline-offset-2 hover:underline"
+          data-testid="search-grammar-combo-patreon"
+        >
+          {{ t('searchFilters.grammarComboSeePatreon') }}
+        </NuxtLink>
+      </div>
+
       <p v-if="grammarLoading" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-loading">
         {{ t('searchRecents.loading') }}
       </p>
@@ -296,7 +352,17 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           @mouseenter="!isGrammarDisabled(point) && emit('activate', grammarOptionId(point.slug))"
           @mouseleave="emit('deactivate')"
         >
+          <UiBaseIcon
+            v-if="isGrammarLocked(point)"
+            :path="mdiLockOutline"
+            w="w-4"
+            h="h-4"
+            size="16"
+            class="shrink-0 text-ink-faint"
+            data-testid="search-grammar-item-lock"
+          />
           <span
+            v-else
             class="flex h-4 w-4 shrink-0 items-center justify-center rounded border"
             :class="
               isSelectedGrammar(point)

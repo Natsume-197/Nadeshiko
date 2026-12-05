@@ -1,7 +1,8 @@
 import { Media } from '@app/models';
 import { AppDataSource } from '@config/database';
-import { InvalidRequestError } from '@app/errors';
+import { AccessDeniedError, InvalidRequestError } from '@app/errors';
 import { resolveSearchableGrammarSlugs } from '@app/services/grammar/store';
+import { claimGrammarComboTrial, grammarComboKey, resolveGrammarAccess } from '@app/services/search/grammarAccess';
 import type { t_MediaFilterItem, t_SearchFilters } from 'generated/models';
 import type { Request } from 'express';
 import { isSessionAdmin } from '@app/middleware/authorization';
@@ -21,10 +22,55 @@ export function clampSegmentStatus<TFilters extends t_SearchFilters>(
   return { ...filters, status: ['ACTIVE'] } as TFilters;
 }
 
+/**
+ * What the response says about a grammar combination (`X-Grammar-Access`), so the site can mark what was and was not
+ * applied: `patron` and `trial` searched it whole; `limited-*` searched only the first required point.
+ */
+export const GRAMMAR_ACCESS_HEADER = 'X-Grammar-Access';
+export type GrammarAccessOutcome = 'patron' | 'trial' | 'limited-patreon' | 'limited-sign-in';
+
+/**
+ * Gate a resolved grammar filter: one required point is for everyone; combining two or more, or ruling any out, is
+ * for patrons, and a signed-in account gets one such combination a day free. On the site a limited combination is
+ * narrowed to its first required point, so a shared link still shows results; an API caller is refused, so a filter
+ * never silently widens. The outcome goes out as {@link GRAMMAR_ACCESS_HEADER}.
+ */
+async function gateGrammarCombination(
+  grammar: string[],
+  grammarExclude: string[],
+  req: Request,
+): Promise<{ grammar: string[]; grammarExclude: string[] }> {
+  if (grammar.length <= 1 && grammarExclude.length === 0) return { grammar, grammarExclude };
+
+  const access = await resolveGrammarAccess(req);
+  let outcome: GrammarAccessOutcome;
+  if (access.patron) outcome = 'patron';
+  else if (
+    access.userId &&
+    (await claimGrammarComboTrial(AppDataSource, access.userId, grammarComboKey(grammar, grammarExclude)))
+  ) {
+    outcome = 'trial';
+  } else outcome = access.userId ? 'limited-patreon' : 'limited-sign-in';
+
+  req.res?.setHeader(GRAMMAR_ACCESS_HEADER, outcome);
+  if (outcome === 'patron' || outcome === 'trial') return { grammar, grammarExclude };
+
+  if (!access.viaWeb) {
+    throw new AccessDeniedError(
+      access.userId
+        ? "Combining or excluding grammar points needs an active Patreon membership; today's free combination is already used."
+        : 'Combining or excluding grammar points needs an active Patreon membership.',
+    );
+  }
+  return { grammar: grammar.slice(0, 1), grammarExclude: [] };
+}
+
 /** Resolve grammar slugs to canonical searchable slugs (`search_as ?? slug`) and reject unknown or non-searchable
- * slugs so an invalid grammar filter never silently widens a search. */
+ * slugs so an invalid grammar filter never silently widens a search; then gate a combination (see
+ * {@link gateGrammarCombination}). */
 export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters>(
-  filters?: TFilters,
+  filters: TFilters | undefined,
+  req: Request,
 ): Promise<TFilters | undefined> {
   const hasRequired = Boolean(filters?.grammar?.length);
   const hasExcluded = Boolean(filters?.grammarExclude?.length);
@@ -50,10 +96,12 @@ export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters
     throw new InvalidRequestError(`Grammar point is both required and excluded: ${both.join(', ')}`);
   }
 
+  // Counted after resolving, so 〜ている ① and ② -- one point searched -- are not a combination.
+  const gated = await gateGrammarCombination(grammar ?? [], grammarExclude ?? [], req);
   return {
     ...filters,
-    ...(grammar ? { grammar } : {}),
-    ...(grammarExclude ? { grammarExclude } : {}),
+    ...(grammar ? { grammar: gated.grammar } : {}),
+    ...(grammarExclude ? { grammarExclude: gated.grammarExclude } : {}),
   };
 }
 

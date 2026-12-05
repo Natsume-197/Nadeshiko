@@ -1461,7 +1461,16 @@
     "lenUpTo": "{n}文字まで",
     "lenBetween": "{min}〜{max}文字",
     "lenAtLeast": "{n}文字以上",
-    "lenExactly": "ちょうど{n}文字"
+    "lenExactly": "ちょうど{n}文字",
+    "grammarComboTrial": "文法の組み合わせはパトロン向けです。今日は1回無料で試せます。",
+    "grammarComboLockedSignIn": "文法の組み合わせ・除外はパトロン向けです。ログインすると1日1回無料で試せます。",
+    "grammarComboLockedPatreon": "今日の無料の組み合わせは使用済みです。Patreon なら無制限に組み合わせられます。",
+    "grammarComboSignIn": "ログイン",
+    "grammarComboSeePatreon": "Patreon を見る",
+    "grammarChipLocked": "未適用：文法の組み合わせはパトロン向けです",
+    "noticeTrial": "今日の無料の組み合わせを使っています。",
+    "noticeLimitedPatreon": "最初の文法だけが適用されました：今日の無料の組み合わせは使用済みです。",
+    "noticeLimitedSignIn": "最初の文法だけが適用されました：ログインすると1日1回無料で試せます。"
   },
   "reports": {
     "modalTitle": "問題を報告する",

@@ -611,11 +611,17 @@ export type SearchFilters = {
      * Slugs must belong to searchable grammar points (`search = true`); points with `search_as`
      * resolve to their target slug. Unknown or non-searchable slugs are rejected with `400`.
      *
+     * One point is open to everyone. Combining two or more (after resolving aliases), or any
+     * `grammarExclude`, needs an active Patreon membership; a signed-in account may also try one
+     * combination a day for free. An API key without that access gets `403`. The response's
+     * `X-Grammar-Access` header says how a combination was granted (`patron`, `trial`).
+     *
      */
     grammar?: Array<string>;
     /**
      * Grammar point slugs to rule out: a segment matching any listed point is left out.
      * Resolved and validated like `grammar`; a point cannot be both required and ruled out.
+     * Gated like a `grammar` combination: see `grammar`.
      *
      */
     grammarExclude?: Array<string>;

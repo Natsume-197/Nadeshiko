@@ -42,6 +42,7 @@ import {
 } from '~/utils/searchPopover';
 import { RECENTS_LISTBOX_ID, recentOptionId } from '~/utils/searchRecents';
 import type { SearchFilterSource } from '~/composables/useSearchFilterUsage';
+import { grammarComboKey, type GrammarComboGate } from '~/composables/useGrammarAccess';
 
 const props = withDefaults(
   defineProps<{
@@ -71,6 +72,8 @@ const { t } = useI18n();
 const route = router.currentRoute;
 const user = userStore();
 const grammarCatalog = useSearchGrammarCatalog();
+const grammarAccess = useGrammarAccess();
+const { openLoginModal } = useLoginModal();
 const filterUsage = useSearchFilterUsage();
 /** Keys picked from the menu's rows or tried from the syntax guide since the last search; any other key was typed. */
 const pickedSources = new Map<string, SearchFilterSource>();
@@ -208,6 +211,60 @@ const hasAnyContent = computed(() => Boolean(query.value) || hasActiveChips.valu
 const selectedGrammarSet = computed(() => new Set(pickedGrammarSlugs.value));
 const grammarAtLimit = computed(() => pickedGrammarSlugs.value.length >= MAX_GRAMMAR_FILTERS);
 
+/**
+ * Combining grammar points, or ruling one out, is for patrons, with one free combination a day (`useGrammarAccess`).
+ * The combination a pick would make: the required points with it added, or -- picking points to rule out -- the
+ * ruled-out ones with it. Null when the pick keeps the search to a single required point, which anyone may search.
+ */
+const comboWith = (slug: string): string | null => {
+  const required = grammarChipSlugs(false);
+  const excluded = grammarChipSlugs(true);
+  if (pickingExcluded.value) return grammarComboKey(required, [...new Set([...excluded, slug])]);
+  const next = [...new Set([...required, slug])];
+  return next.length > 1 || excluded.length > 0 ? grammarComboKey(next, excluded) : null;
+};
+
+/** The points the list shows locked: picking one would make a combination this reader may not search. */
+const lockedGrammarSlugs = computed(() => {
+  if (menuMode.value !== 'grammar') return new Set<string>();
+  const locked = filteredGrammarPoints.value
+    .filter((point) => !selectedGrammarSet.value.has(point.searchSlug))
+    .filter((point) => {
+      const combo = comboWith(point.searchSlug);
+      return combo !== null && (grammarAccess.gateFor(combo)?.startsWith('locked') ?? false);
+    })
+    .map((point) => point.searchSlug);
+  return new Set(locked);
+});
+
+/** The banner over the grammar list: why some points are locked, or that today's free combination is on offer. */
+const grammarComboGate = computed<GrammarComboGate | null>(() => {
+  if (menuMode.value !== 'grammar') return null;
+  const combos = filteredGrammarPoints.value
+    .filter((point) => !selectedGrammarSet.value.has(point.searchSlug))
+    .map((point) => comboWith(point.searchSlug))
+    .filter((combo): combo is string => combo !== null);
+  const gates = combos.map((combo) => grammarAccess.gateFor(combo));
+  return gates.find((gate) => gate?.startsWith('locked')) ?? gates.find((gate) => gate !== null) ?? null;
+});
+
+/**
+ * Chips the last search did not apply: a limited combination is searched with its first required point only, so the
+ * rest of the grammar chips are marked locked rather than left looking active.
+ */
+const urlGrammarCombo = computed(() =>
+  grammarInUrl.value.length > 1 || grammarExcludeInUrl.value.length > 0
+    ? grammarComboKey(grammarInUrl.value, grammarExcludeInUrl.value)
+    : null,
+);
+const grammarLimited = computed(
+  () => grammarAccess.outcomeFor(urlGrammarCombo.value)?.startsWith('limited') ?? false,
+);
+const isTokenLocked = (token: SearchToken): boolean => {
+  if (!grammarLimited.value || token.kind !== 'grammar') return false;
+  return Boolean(token.negated) || token.value !== grammarInUrl.value[0];
+};
+
 /** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */
 const navigableOptionIds = computed<string[]>(() => {
   if (!showMenu.value) return [];
@@ -215,7 +272,7 @@ const navigableOptionIds = computed<string[]>(() => {
     return filteredGrammarPoints.value
       .filter((point) => {
         const selected = selectedGrammarSet.value.has(point.searchSlug) || selectedGrammarSet.value.has(point.slug);
-        return selected || !grammarAtLimit.value;
+        return selected || (!grammarAtLimit.value && !lockedGrammarSlugs.value.has(point.searchSlug));
       })
       .map((point) => grammarOptionId(point.slug));
   }
@@ -615,6 +672,8 @@ const handleSelectFilter = async (kind: SearchOperatorKind) => {
 
 const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
   const slug = point.searchSlug;
+  // A locked point is shown, not picked: its banner says how to unlock it.
+  if (lockedGrammarSlugs.value.has(slug)) return;
   const negated = pickingExcluded.value;
   if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
   if (grammarChipSlugs(negated).includes(slug)) {
@@ -829,6 +888,8 @@ const showBatchModal = ref(false);
             :label="tokenLabel(token)"
             :remove-label="removeFilterLabel(token)"
             :edit-label="editFilterLabel(token)"
+            :locked="isTokenLocked(token)"
+            :locked-label="t('searchFilters.grammarChipLocked')"
             :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
             :data-value="token.value"
             @remove="removeToken(index)"
@@ -872,6 +933,9 @@ const showBatchModal = ref(false);
             :grammar-failed="grammarCatalog.failed.value"
             :selected-grammar-slugs="pickedGrammarSlugs"
             :grammar-negated="pickingExcluded"
+            :grammar-combo-gate="grammarComboGate"
+            :locked-grammar-slugs="[...lockedGrammarSlugs]"
+            @sign-in="openLoginModal('grammar_combo')"
             :value-hint="valueHint"
             :length-options="lengthOptions"
             :selected-length="selectedLength"

@@ -1461,7 +1461,16 @@
     "lenUpTo": "hingga {n} karakter",
     "lenBetween": "{min} sampai {max} karakter",
     "lenAtLeast": "{n} karakter atau lebih",
-    "lenExactly": "tepat {n} karakter"
+    "lenExactly": "tepat {n} karakter",
+    "grammarComboTrial": "Menggabungkan poin adalah fitur patron. Hari ini kamu punya satu kombinasi gratis.",
+    "grammarComboLockedSignIn": "Menggabungkan atau mengecualikan poin adalah fitur patron. Masuk untuk mencoba satu kombinasi gratis per hari.",
+    "grammarComboLockedPatreon": "Kombinasi gratis hari ini sudah dipakai. Gabungkan tanpa batas dengan Patreon.",
+    "grammarComboSignIn": "Masuk",
+    "grammarComboSeePatreon": "Lihat Patreon",
+    "grammarChipLocked": "Tidak diterapkan: menggabungkan poin tata bahasa adalah fitur patron",
+    "noticeTrial": "Kamu sedang memakai kombinasi gratis hari ini.",
+    "noticeLimitedPatreon": "Hanya poin pertama yang diterapkan: kombinasi gratis hari ini sudah dipakai.",
+    "noticeLimitedSignIn": "Hanya poin pertama yang diterapkan: masuk untuk mencoba satu kombinasi gratis per hari."
   },
   "reports": {
     "modalTitle": "Laporkan masalah",

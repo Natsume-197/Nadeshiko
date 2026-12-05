@@ -83,6 +83,7 @@ vi.stubGlobal('useSearchRecents', () => ({
 }));
 const consumeFilterUsage = vi.fn(() => ({}));
 vi.stubGlobal('useSearchFilterUsage', () => ({ record: vi.fn(), consume: consumeFilterUsage }));
+vi.stubGlobal('useGrammarAccess', () => ({ outcomeFor: () => null, record: vi.fn(), gateFor: () => null }));
 vi.stubGlobal('useSearchGrammarCatalog', () => ({
   points: ref([]),
   loaded: ref(true),

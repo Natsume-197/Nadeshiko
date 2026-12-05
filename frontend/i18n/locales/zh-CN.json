@@ -1461,7 +1461,16 @@
     "lenUpTo": "最多 {n} 个字符",
     "lenBetween": "{min} 到 {max} 个字符",
     "lenAtLeast": "{n} 个字符或以上",
-    "lenExactly": "正好 {n} 个字符"
+    "lenExactly": "正好 {n} 个字符",
+    "grammarComboTrial": "组合语法点是赞助者功能。你今天有一次免费组合。",
+    "grammarComboLockedSignIn": "组合或排除语法点是赞助者功能。登录即可每天免费试用一次组合。",
+    "grammarComboLockedPatreon": "你已用完今天的免费组合。通过 Patreon 无限制组合。",
+    "grammarComboSignIn": "登录",
+    "grammarComboSeePatreon": "查看 Patreon",
+    "grammarChipLocked": "未应用：组合语法点是赞助者功能",
+    "noticeTrial": "你正在使用今天的免费组合。",
+    "noticeLimitedPatreon": "只应用了第一个语法点：你已用完今天的免费组合。",
+    "noticeLimitedSignIn": "只应用了第一个语法点：登录即可每天免费试用一次组合。"
   },
   "reports": {
     "modalTitle": "反馈内容问题",

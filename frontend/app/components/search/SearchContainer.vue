@@ -13,6 +13,7 @@ import { buildHiddenBreakdown, countHiddenResults, type HiddenBreakdownRow } fro
 import { decodeSearchQuery, readSearchRouteFilters, serializeGrammarParam, splitLocalePrefix } from '~/utils/routes';
 import { isWordQuery } from '#shared/utils/wordEntry';
 import { parseSearchState, searchStateToText } from '~/utils/searchPopover';
+import { grammarComboKey } from '~/composables/useGrammarAccess';
 import { episodeLabelKey } from '~/utils/media';
 import { EPISODE_HITS_LOADING, type FetchOutcome, type SearchScope } from '~/composables/useSearchFetch';
 import { useTrackerSync } from '~/composables/useTrackerSync';
@@ -109,6 +110,15 @@ const grammar = ref<string[]>([]);
 const grammarExclude = ref<string[]>([]);
 /** Any grammar filter, required or ruled out: either one makes a search without a word a real search. */
 const hasGrammarFilter = computed(() => grammar.value.length > 0 || grammarExclude.value.length > 0);
+const grammarAccess = useGrammarAccess();
+/** What the backend said about the combination in the URL: today's free try, or searched with its first point only. */
+const grammarAccessOutcome = computed(() =>
+  grammarAccess.outcomeFor(
+    grammar.value.length > 1 || grammarExclude.value.length > 0
+      ? grammarComboKey(grammar.value, grammarExclude.value)
+      : null,
+  ),
+);
 const lengthFilter = ref<{ min?: number; max?: number } | null>(null);
 /** A filter from the bar that makes a search without a word a real search: grammar, or a sentence length. */
 const hasBarFilter = computed(() => hasGrammarFilter.value || lengthFilter.value !== null);
@@ -1295,6 +1305,7 @@ onBeforeRouteUpdate(async (to, from) => {
                     :slugs="grammar"
                     :excluded="grammarExclude"
                     :catalog="grammarCatalog.bySlug.value"
+                    :access="grammarAccessOutcome"
                     @remove="removeGrammarFilter" />
                 <SearchTrackerSpoilerPrompt
                     v-if="!trackerPromptDismissed && !media && trackerSearchFilters.watchingPromptTitles.length > 0"

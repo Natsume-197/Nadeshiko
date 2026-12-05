@@ -1,0 +1,107 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Request } from 'express';
+import { ApiKeyKind, AuthType, User } from '@app/models';
+import { UserRoleType } from '@app/models/User';
+import { claimGrammarComboTrial, grammarComboKey, resolveGrammarAccess } from '@app/services/search/grammarAccess';
+import { setupTestSuite, TestDataSource } from '../../helpers/setup';
+import { seedCoreFixtures, type CoreFixtures } from '../../fixtures/core';
+
+const { optionalSessionUserId, canUseCustomTheme } = vi.hoisted(() => ({
+  optionalSessionUserId: vi.fn(),
+  canUseCustomTheme: vi.fn(),
+}));
+vi.mock('@app/middleware/authentication', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/middleware/authentication')>()),
+  resolveOptionalSessionUserId: optionalSessionUserId,
+}));
+vi.mock('@app/services/themes/customTheme', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/themes/customTheme')>()),
+  canUseCustomTheme,
+}));
+
+setupTestSuite();
+
+beforeEach(() => {
+  optionalSessionUserId.mockReset();
+  canUseCustomTheme.mockReset();
+});
+
+let core: CoreFixtures;
+beforeAll(async () => {
+  core = await seedCoreFixtures();
+});
+
+const serviceKeyRequest = (cookie?: string) =>
+  ({
+    auth: { type: AuthType.API_KEY, apiKey: { kind: ApiKeyKind.SERVICE, permissions: [] } },
+    // The SERVICE key's owner: never the reader.
+    user: { id: 999_999, role: UserRoleType.ADMIN },
+    headers: cookie ? { cookie } : {},
+  }) as unknown as Request;
+
+describe('resolveGrammarAccess', () => {
+  it('behind the site’s SERVICE key with no session is an anonymous reader, not the key’s owner', async () => {
+    optionalSessionUserId.mockResolvedValue(null);
+
+    expect(await resolveGrammarAccess(serviceKeyRequest())).toEqual({ patron: false, userId: null, viaWeb: true });
+  });
+
+  it('behind the SERVICE key with a session is that reader, patron or not', async () => {
+    optionalSessionUserId.mockResolvedValue(core.users.regular.id);
+    canUseCustomTheme.mockResolvedValue(true);
+
+    expect(await resolveGrammarAccess(serviceKeyRequest('session=x'))).toEqual({
+      patron: true,
+      userId: core.users.regular.id,
+      viaWeb: true,
+    });
+    expect(canUseCustomTheme).toHaveBeenCalledWith(expect.objectContaining({ id: core.users.regular.id }));
+  });
+
+  it('a browser session is the site; a reader’s own API key is not', async () => {
+    canUseCustomTheme.mockResolvedValue(false);
+    const user = { id: core.users.regular.id, role: UserRoleType.USER } as User;
+
+    expect(await resolveGrammarAccess({ auth: { type: AuthType.SESSION }, user } as unknown as Request)).toEqual({
+      patron: false,
+      userId: user.id,
+      viaWeb: true,
+    });
+    expect(
+      await resolveGrammarAccess({
+        auth: { type: AuthType.API_KEY, apiKey: { kind: ApiKeyKind.USER, permissions: [] } },
+        user,
+      } as unknown as Request),
+    ).toEqual({ patron: false, userId: user.id, viaWeb: false });
+  });
+});
+
+describe('grammarComboKey', () => {
+  it('is the same for the same points in any order, and tells required from ruled out', () => {
+    expect(grammarComboKey(['b', 'a'], [])).toBe(grammarComboKey(['a', 'b'], []));
+    expect(grammarComboKey(['a'], ['b'])).not.toBe(grammarComboKey(['a', 'b'], []));
+  });
+});
+
+describe('claimGrammarComboTrial', () => {
+  const day = new Date('2026-12-05T10:00:00Z');
+
+  it('grants the first combination of the day, keeps granting it, and refuses another the same day', async () => {
+    const userId = core.users.regular.id;
+
+    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day)).toBe(true);
+    // The same search again -- its stats, its next page, a reload -- still works.
+    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day)).toBe(true);
+    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,c|', day)).toBe(false);
+  });
+
+  it('starts again the next UTC day, and is per reader', async () => {
+    const { regular, kevin: other } = core.users;
+    await claimGrammarComboTrial(TestDataSource, regular.id, 'a,b|', day);
+
+    expect(await claimGrammarComboTrial(TestDataSource, regular.id, 'a,c|', new Date('2026-12-06T00:00:01Z'))).toBe(
+      true,
+    );
+    expect(await claimGrammarComboTrial(TestDataSource, other.id, 'a,c|', day)).toBe(true);
+  });
+});

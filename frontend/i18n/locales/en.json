@@ -1461,7 +1461,16 @@
     "lenUpTo": "up to {n} characters",
     "lenBetween": "{min} to {max} characters",
     "lenAtLeast": "{n} characters or more",
-    "lenExactly": "exactly {n} characters"
+    "lenExactly": "exactly {n} characters",
+    "grammarComboTrial": "Combining points is for patrons. You have one free combination today.",
+    "grammarComboLockedSignIn": "Combining or excluding points is for patrons. Sign in to try one free combination a day.",
+    "grammarComboLockedPatreon": "You've used today's free combination. Combine without limits with Patreon.",
+    "grammarComboSignIn": "Sign in",
+    "grammarComboSeePatreon": "See Patreon",
+    "grammarChipLocked": "Not applied: combining grammar points is for patrons",
+    "noticeTrial": "You're using today's free combination.",
+    "noticeLimitedPatreon": "Only the first point was applied: you've used today's free combination.",
+    "noticeLimitedSignIn": "Only the first point was applied: sign in to try one free combination a day."
   },
   "reports": {
     "modalTitle": "Report an issue",

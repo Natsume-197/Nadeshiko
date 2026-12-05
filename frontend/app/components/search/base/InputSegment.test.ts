@@ -57,7 +57,13 @@ vi.stubGlobal('useEventListener', useEventListener);
 vi.stubGlobal('onClickOutside', vi.fn());
 vi.stubGlobal('useDebounceFn', (fn: unknown) => fn);
 vi.stubGlobal('navigateSearchSentence', vi.fn());
-vi.stubGlobal('userStore', () => ({ isLoggedIn: true, preferences: {} }));
+const user = reactive({ isLoggedIn: true, preferences: {} });
+vi.stubGlobal('userStore', () => user);
+const openLoginModal = vi.fn();
+vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
+import { useGrammarAccess } from '~/composables/useGrammarAccess';
+// The real one, over the stubbed `useState` and `userStore`: what it was told decides what the list locks.
+vi.stubGlobal('useGrammarAccess', useGrammarAccess);
 vi.stubGlobal('useSearchRecents', () => ({
   recents: ref([]),
   loading: ref(false),
@@ -110,11 +116,22 @@ function render(items: ReturnType<typeof recent>[] = []) {
             'valueHint',
             'lengthOptions',
             'selectedLength',
+            'grammarComboGate',
+            'lockedGrammarSlugs',
             'activeOptionId',
           ],
-          emits: ['select-filter', 'select-recent', 'toggle-grammar', 'exit-grammar', 'apply-value', 'pick-length'],
+          emits: [
+            'select-filter',
+            'select-recent',
+            'toggle-grammar',
+            'exit-grammar',
+            'apply-value',
+            'pick-length',
+            'sign-in',
+          ],
           template: `<div data-testid="command-menu" :data-mode="mode" :data-active-id="activeOptionId ?? ''"
-            :data-negated="grammarNegated">
+            :data-negated="grammarNegated" :data-gate="grammarComboGate ?? ''">
+            <button data-testid="stub-sign-in" @click="$emit('sign-in')" />
             <button v-if="valueHint" data-testid="stub-apply" @click="$emit('apply-value')" />
             <ul v-if="mode === 'length'" data-testid="length-list">
               <li v-for="o in lengthOptions" :key="o.value" :data-length="o.value" :data-custom="o.custom"
@@ -133,15 +150,16 @@ function render(items: ReturnType<typeof recent>[] = []) {
             </ul>
             <ul v-if="mode === 'grammar'" data-testid="grammar-list">
               <li v-for="g in grammarPoints" :key="g.slug" :data-grammar="g.slug"
+                :data-locked="(lockedGrammarSlugs ?? []).includes(g.searchSlug)"
                 @click="$emit('toggle-grammar', g)">{{ g.pattern }}</li>
             </ul>
           </div>`,
         },
         SearchModalBatch: true,
         SearchFilterChip: {
-          props: ['kind', 'negated', 'label', 'removeLabel', 'editLabel'],
+          props: ['kind', 'negated', 'label', 'removeLabel', 'editLabel', 'locked', 'lockedLabel'],
           emits: ['remove', 'edit'],
-          template: `<span :data-operator="kind"><button data-testid="search-chip-edit" :aria-label="editLabel"
+          template: `<span :data-operator="kind" :data-locked="locked"><button data-testid="search-chip-edit" :aria-label="editLabel"
             @click.stop="$emit('edit')">{{ negated ? '-' : '' }}{{ kind }}: {{ label }}</button><button data-testid="search-chip-remove"
             :aria-label="removeLabel" @click.stop="$emit('remove')" /></span>`,
         },
@@ -174,6 +192,7 @@ async function arrow(w: ReturnType<typeof render>, key: 'ArrowDown' | 'ArrowUp')
 beforeEach(() => {
   vi.clearAllMocks();
   states.clear();
+  user.isLoggedIn = true;
   route.path = '/search/word';
   route.params = { query: 'word' };
   route.query = {};
@@ -851,5 +870,75 @@ describe('picking a length by name', () => {
     await input(wrapper).trigger('keydown', { key: 'Enter' });
     await flush();
     expect(lastTarget()).toEqual({ path: '/search', query: { len: '-10' } });
+  });
+});
+
+describe('combining grammar points: a patron feature, with one free try a day', () => {
+  const inGrammarList = async (w: ReturnType<typeof render>) => {
+    await input(w).trigger('focus');
+    await input(w).setValue('grammar:');
+    await flush();
+  };
+
+  beforeEach(() => {
+    route.params = { query: '' };
+    route.query = { grammar: 'te-mo-ii' };
+  });
+
+  test('one point is open to anyone, signed in or not', async () => {
+    user.isLoggedIn = false;
+    route.query = {};
+    const wrapper = render();
+    await inGrammarList(wrapper);
+
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('');
+    expect(wrapper.get('[data-grammar="te-mo-ii"]').attributes('data-locked')).toBe('false');
+  });
+
+  test('a second point is locked for a reader who is not signed in, and the lock offers sign-in', async () => {
+    user.isLoggedIn = false;
+    const wrapper = render();
+    await inGrammarList(wrapper);
+
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('locked-sign-in');
+    expect(wrapper.get('[data-grammar="kara-because"]').attributes('data-locked')).toBe('true');
+
+    await wrapper.get('[data-grammar="kara-because"]').trigger('click');
+    await flush();
+    expect(wrapper.findAll('[data-testid="search-chip-grammar"]')).toHaveLength(1);
+
+    await wrapper.get('[data-testid="stub-sign-in"]').trigger('click');
+    expect(openLoginModal).toHaveBeenCalledWith('grammar_combo');
+  });
+
+  test('a signed-in reader is offered today\u2019s free combination, and it searches whole', async () => {
+    const wrapper = render();
+    await inGrammarList(wrapper);
+
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('trial-available');
+    await wrapper.get('[data-grammar="kara-because"]').trigger('click');
+    await flush();
+
+    expect(lastTarget()?.query).toEqual({ grammar: 'te-mo-ii,kara-because' });
+  });
+
+  test('once today\u2019s try went to another combination, a new one is locked', async () => {
+    useGrammarAccess().record('trial', 'node,te-mo-ii|');
+    const wrapper = render();
+    await inGrammarList(wrapper);
+
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('locked-patreon');
+    expect(wrapper.get('[data-grammar="kara-because"]').attributes('data-locked')).toBe('true');
+  });
+
+  test('the chips the last search did not apply show locked', () => {
+    route.query = { grammar: 'te-mo-ii,kara-because' };
+    useGrammarAccess().record('limited-patreon', 'kara-because,te-mo-ii|');
+    const wrapper = render();
+
+    expect(wrapper.findAll('[data-testid="search-chip-grammar"]').map((c) => c.attributes('data-locked'))).toEqual([
+      'false',
+      'true',
+    ]);
   });
 });

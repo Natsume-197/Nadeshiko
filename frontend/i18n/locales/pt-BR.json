@@ -1461,7 +1461,16 @@
     "lenUpTo": "até {n} caracteres",
     "lenBetween": "{min} a {max} caracteres",
     "lenAtLeast": "{n} caracteres ou mais",
-    "lenExactly": "exatamente {n} caracteres"
+    "lenExactly": "exatamente {n} caracteres",
+    "grammarComboTrial": "Combinar pontos é para patronos. Você tem uma combinação grátis hoje.",
+    "grammarComboLockedSignIn": "Combinar ou excluir pontos é para patronos. Entre para testar uma combinação grátis por dia.",
+    "grammarComboLockedPatreon": "Você já usou a combinação grátis de hoje. Combine sem limites com o Patreon.",
+    "grammarComboSignIn": "Entrar",
+    "grammarComboSeePatreon": "Ver Patreon",
+    "grammarChipLocked": "Não aplicado: combinar pontos de gramática é para patronos",
+    "noticeTrial": "Você está usando a combinação grátis de hoje.",
+    "noticeLimitedPatreon": "Só o primeiro ponto foi aplicado: você já usou a combinação grátis de hoje.",
+    "noticeLimitedSignIn": "Só o primeiro ponto foi aplicado: entre para testar uma combinação grátis por dia."
   },
   "reports": {
     "modalTitle": "Relatar um problema",

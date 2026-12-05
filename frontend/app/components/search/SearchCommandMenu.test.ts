@@ -333,3 +333,50 @@ describe('length submenu', () => {
     expect(wrapper.emitted('exit-grammar')).toHaveLength(1);
   });
 });
+
+describe('the lock on combining grammar points', () => {
+  const points = [point('te-iru'), point('kara'), point('node')];
+
+  test('offers today’s free combination without locking anything', () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points, grammarComboGate: 'trial-available' });
+
+    const gate = wrapper.get('[data-testid="search-grammar-combo-gate"]');
+    expect(gate.text()).toContain('searchFilters.grammarComboTrial');
+    expect(gate.find('[data-testid="search-grammar-combo-sign-in"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="search-grammar-combo-patreon"]').attributes('href')).toBe('/support');
+    expect(wrapper.find('[data-testid="search-grammar-item-lock"]').exists()).toBe(false);
+  });
+
+  test('shows locked points with a lock, refuses their pick, and offers sign-in when that unlocks the try', async () => {
+    const wrapper = render({
+      mode: 'grammar',
+      grammarPoints: points,
+      selectedGrammarSlugs: ['te-iru'],
+      grammarComboGate: 'locked-sign-in',
+      lockedGrammarSlugs: ['kara', 'node'],
+    });
+
+    const rows = wrapper.findAll('[data-testid="search-grammar-item"]');
+    expect(rows.map((row) => row.attributes('aria-disabled'))).toEqual([undefined, 'true', 'true']);
+    expect(rows.map((row) => row.find('[data-testid="search-grammar-item-lock"]').exists())).toEqual([
+      false,
+      true,
+      true,
+    ]);
+    await rows[1]?.trigger('click');
+    await rows[0]?.trigger('click');
+    // The chosen point can still be taken off; a locked one cannot be picked.
+    expect(wrapper.emitted('toggle-grammar')).toEqual([[points[0]]]);
+
+    await wrapper.get('[data-testid="search-grammar-combo-sign-in"]').trigger('click');
+    expect(wrapper.emitted('sign-in')).toHaveLength(1);
+  });
+
+  test('says when today’s free combination is spent', () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points, grammarComboGate: 'locked-patreon' });
+
+    expect(wrapper.get('[data-testid="search-grammar-combo-gate"]').text()).toContain(
+      'searchFilters.grammarComboLockedPatreon',
+    );
+  });
+});

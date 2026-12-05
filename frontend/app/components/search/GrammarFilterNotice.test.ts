@@ -9,6 +9,8 @@ vi.stubGlobal('useI18n', () => ({
   locale: ref('en'),
 }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+const openLoginModal = vi.fn();
+vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
 
 import GrammarFilterNotice from './GrammarFilterNotice.vue';
 
@@ -70,5 +72,35 @@ describe('ruled-out points', () => {
 
     await chip.get('button').trigger('click');
     expect(wrapper.emitted('remove')).toEqual([['te-iru', true]]);
+  });
+});
+
+describe('what the search did with a combination', () => {
+  const mountWith = (access: string | null) =>
+    mount(GrammarFilterNotice, {
+      props: { slugs: ['te-iru', 'kara'], catalog: new Map(), access: access as never },
+      global: { stubs: { UiBaseIcon: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
+    });
+
+  test('says nothing for a patron', () => {
+    expect(mountWith('patron').find('[data-testid="grammar-filter-notice-access"]').exists()).toBe(false);
+  });
+
+  test('says when today’s free combination is in use', () => {
+    expect(mountWith('trial').get('[data-testid="grammar-filter-notice-access"]').text()).toContain(
+      'searchFilters.noticeTrial',
+    );
+  });
+
+  test('says only the first point was applied, with the step that unlocks the rest', async () => {
+    const signedOut = mountWith('limited-sign-in').get('[data-testid="grammar-filter-notice-access"]');
+    expect(signedOut.text()).toContain('searchFilters.noticeLimitedSignIn');
+    await signedOut.get('button').trigger('click');
+    expect(openLoginModal).toHaveBeenCalledWith('grammar_combo');
+
+    const spent = mountWith('limited-patreon').get('[data-testid="grammar-filter-notice-access"]');
+    expect(spent.text()).toContain('searchFilters.noticeLimitedPatreon');
+    expect(spent.find('button').exists()).toBe(false);
+    expect(spent.get('a').attributes('href')).toBe('/support');
   });
 });

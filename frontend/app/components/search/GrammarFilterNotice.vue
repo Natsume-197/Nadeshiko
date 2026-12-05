@@ -1,19 +1,24 @@
 <script setup lang="ts">
 import { mdiBookOpenVariantOutline, mdiClose } from '@mdi/js';
 import { buildGrammarPath, type SearchableGrammarPoint } from '~/utils/grammar';
+import type { GrammarAccessOutcome } from '~/composables/useGrammarAccess';
 
 /**
  * Compact strip above search results when grammar filters are active (`?grammar=`, `?grammarExclude=`): links each
  * point straight to its lesson page and lets the reader drop one without reopening the search bar. A ruled-out point
  * is struck through and marked `−`, so the two read differently at a glance.
+ *
+ * `access`: what the backend said about this combination. Today's free try says so; a limited one -- searched with
+ * its first point only -- says why, with the one step that unlocks it.
  */
 const props = withDefaults(
   defineProps<{
     slugs: readonly string[];
     excluded?: readonly string[];
     catalog: ReadonlyMap<string, SearchableGrammarPoint>;
+    access?: GrammarAccessOutcome | null;
   }>(),
-  { excluded: () => [] },
+  { excluded: () => [], access: null },
 );
 
 const emit = defineEmits<{
@@ -22,6 +27,13 @@ const emit = defineEmits<{
 
 const { t } = useI18n();
 const localePath = useLocalePath();
+const { openLoginModal } = useLoginModal();
+
+const ACCESS_MESSAGES: Partial<Record<GrammarAccessOutcome, string>> = {
+  trial: 'searchFilters.noticeTrial',
+  'limited-patreon': 'searchFilters.noticeLimitedPatreon',
+  'limited-sign-in': 'searchFilters.noticeLimitedSignIn',
+};
 
 const chips = computed(() => [
   ...props.slugs.map((slug) => ({ slug, excluded: false })),
@@ -65,5 +77,24 @@ const chips = computed(() => [
         <UiBaseIcon :path="mdiClose" w="w-3" h="h-3" size="12" />
       </button>
     </span>
+    <p
+      v-if="access && ACCESS_MESSAGES[access]"
+      class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted"
+      data-testid="grammar-filter-notice-access"
+      :data-access="access"
+    >
+      <span>{{ t(ACCESS_MESSAGES[access] ?? '') }}</span>
+      <button
+        v-if="access === 'limited-sign-in'"
+        type="button"
+        class="font-medium text-ink underline-offset-2 hover:underline"
+        @click="openLoginModal('grammar_combo')"
+      >
+        {{ t('searchFilters.grammarComboSignIn') }}
+      </button>
+      <NuxtLink :to="localePath('/support')" class="font-medium text-ink underline-offset-2 hover:underline">
+        {{ t('searchFilters.grammarComboSeePatreon') }}
+      </NuxtLink>
+    </p>
   </div>
 </template>

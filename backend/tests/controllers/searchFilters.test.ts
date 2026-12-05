@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { Media } from '@app/models';
 import { AppDataSource } from '@config/database';
 import {
@@ -7,6 +7,7 @@ import {
   resolvePreferredMediaIds,
 } from '@app/controllers/searchFilters';
 import { s_SearchFilters } from 'generated/schemas';
+import type { Request } from 'express';
 import type { t_SearchFilters } from 'generated/models';
 
 type MediaInfoMap = Awaited<ReturnType<typeof Media.getMediaInfoMap>>;
@@ -17,6 +18,23 @@ function mockMediaInfoMap(entries: Array<[number, { publicId: string; anilist?: 
   );
   vi.spyOn(Media, 'getMediaInfoMap').mockResolvedValue({ results } as unknown as MediaInfoMap);
 }
+
+const { grammarAccess, claimTrial } = vi.hoisted(() => ({ grammarAccess: vi.fn(), claimTrial: vi.fn() }));
+vi.mock('@app/services/search/grammarAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/search/grammarAccess')>()),
+  resolveGrammarAccess: grammarAccess,
+  claimGrammarComboTrial: claimTrial,
+}));
+
+const setHeader = vi.fn();
+/** A request from the site; who it is comes from `grammarAccess`. */
+const req = () => ({ res: { setHeader } }) as unknown as Request;
+
+beforeEach(() => {
+  grammarAccess.mockResolvedValue({ patron: true, userId: 1, viaWeb: true });
+  claimTrial.mockResolvedValue(false);
+  setHeader.mockClear();
+});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -184,8 +202,8 @@ describe('resolveGrammarFilterSlugs', () => {
   it('passes through when grammar is omitted or empty without querying Postgres', async () => {
     const query = vi.spyOn(AppDataSource, 'query');
     const filters = { status: ['ACTIVE'] } as t_SearchFilters;
-    expect(await resolveGrammarFilterSlugs(filters)).toBe(filters);
-    expect(await resolveGrammarFilterSlugs({ status: ['ACTIVE'], grammar: [] } as t_SearchFilters)).toEqual({
+    expect(await resolveGrammarFilterSlugs(filters, req())).toBe(filters);
+    expect(await resolveGrammarFilterSlugs({ status: ['ACTIVE'], grammar: [] } as t_SearchFilters, req())).toEqual({
       status: ['ACTIVE'],
       grammar: [],
     });
@@ -201,9 +219,12 @@ describe('resolveGrammarFilterSlugs', () => {
       { slug: 'kara-because', search: true, search_as: null },
     ]);
 
-    const resolved = await resolveGrammarFilterSlugs({
-      grammar: ['te-iru-progressive', 'te-iru-state', 'kara-because'],
-    } as t_SearchFilters);
+    const resolved = await resolveGrammarFilterSlugs(
+      {
+        grammar: ['te-iru-progressive', 'te-iru-state', 'kara-because'],
+      } as t_SearchFilters,
+      req(),
+    );
 
     expect(resolved?.grammar).toEqual(['te-iru', 'kara-because']);
   });
@@ -214,7 +235,7 @@ describe('resolveGrammarFilterSlugs', () => {
       { slug: 'other', search: true, search_as: null },
     ]);
 
-    expect((await resolveGrammarFilterSlugs({ grammar: ['te-mo-ii'] } as t_SearchFilters))?.grammar).toEqual([
+    expect((await resolveGrammarFilterSlugs({ grammar: ['te-mo-ii'] } as t_SearchFilters, req()))?.grammar).toEqual([
       'te-mo-ii',
     ]);
   });
@@ -225,15 +246,15 @@ describe('resolveGrammarFilterSlugs', () => {
       { slug: 'alias-pt', search: false, search_as: 'unsearchable-pt' },
     ]);
 
-    await expect(resolveGrammarFilterSlugs({ grammar: ['does-not-exist'] } as t_SearchFilters)).rejects.toThrow(
+    await expect(resolveGrammarFilterSlugs({ grammar: ['does-not-exist'] } as t_SearchFilters, req())).rejects.toThrow(
       /Unknown grammar point/,
     );
 
-    await expect(resolveGrammarFilterSlugs({ grammar: ['unsearchable-pt'] } as t_SearchFilters)).rejects.toThrow(
+    await expect(resolveGrammarFilterSlugs({ grammar: ['unsearchable-pt'] } as t_SearchFilters, req())).rejects.toThrow(
       /not searchable/,
     );
 
-    await expect(resolveGrammarFilterSlugs({ grammar: ['alias-pt'] } as t_SearchFilters)).rejects.toThrow(
+    await expect(resolveGrammarFilterSlugs({ grammar: ['alias-pt'] } as t_SearchFilters, req())).rejects.toThrow(
       /not searchable/,
     );
   });
@@ -244,7 +265,7 @@ describe('resolveGrammarFilterSlugs', () => {
       { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
     ]);
 
-    const resolved = await resolveGrammarFilterSlugs({ grammarExclude: ['te-iru-state'] } as t_SearchFilters);
+    const resolved = await resolveGrammarFilterSlugs({ grammarExclude: ['te-iru-state'] } as t_SearchFilters, req());
 
     expect(resolved?.grammarExclude).toEqual(['te-iru']);
     expect(resolved?.grammar).toBeUndefined();
@@ -257,14 +278,14 @@ describe('resolveGrammarFilterSlugs', () => {
     ]);
 
     await expect(
-      resolveGrammarFilterSlugs({ grammar: ['te-iru'], grammarExclude: ['te-iru-state'] } as t_SearchFilters),
+      resolveGrammarFilterSlugs({ grammar: ['te-iru'], grammarExclude: ['te-iru-state'] } as t_SearchFilters, req()),
     ).rejects.toThrow(/both required and excluded: te-iru/);
   });
 
   it('names the field an unknown ruled-out point came in', async () => {
     vi.spyOn(AppDataSource, 'query').mockResolvedValue([]);
 
-    await expect(resolveGrammarFilterSlugs({ grammarExclude: ['nope'] } as t_SearchFilters)).rejects.toThrow(
+    await expect(resolveGrammarFilterSlugs({ grammarExclude: ['nope'] } as t_SearchFilters, req())).rejects.toThrow(
       /filters\.grammarExclude: nope/,
     );
   });
@@ -273,5 +294,80 @@ describe('resolveGrammarFilterSlugs', () => {
     expect(s_SearchFilters.safeParse({ grammar: ['te-mo-ii', 'kara-because'] }).success).toBe(true);
     expect(s_SearchFilters.safeParse({ grammar: ['a', 'b', 'c', 'd', 'e', 'f'] }).success).toBe(false);
     expect(s_SearchFilters.safeParse({ grammar: ['Bad_Slug!'] }).success).toBe(false);
+  });
+});
+
+describe('grammar combinations', () => {
+  const POINTS = [
+    { slug: 'te-iru', search: true, search_as: null },
+    { slug: 'te-iru-state', search: false, search_as: 'te-iru' },
+    { slug: 'kara-because', search: true, search_as: null },
+    { slug: 'node', search: true, search_as: null },
+  ];
+  const combo = { grammar: ['te-iru', 'kara-because'], grammarExclude: ['node'] } as t_SearchFilters;
+
+  beforeEach(() => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue(POINTS);
+  });
+
+  it('lets anyone search one point, without asking who they are', async () => {
+    const resolved = await resolveGrammarFilterSlugs({ grammar: ['te-iru'] } as t_SearchFilters, req());
+
+    expect(resolved?.grammar).toEqual(['te-iru']);
+    expect(grammarAccess).not.toHaveBeenCalled();
+    expect(setHeader).not.toHaveBeenCalled();
+  });
+
+  it('counts after resolving: two lessons that search as one point are not a combination', async () => {
+    const resolved = await resolveGrammarFilterSlugs({ grammar: ['te-iru', 'te-iru-state'] } as t_SearchFilters, req());
+
+    expect(resolved?.grammar).toEqual(['te-iru']);
+    expect(grammarAccess).not.toHaveBeenCalled();
+  });
+
+  it('gives a patron the whole combination', async () => {
+    const resolved = await resolveGrammarFilterSlugs(combo, req());
+
+    expect(resolved).toMatchObject({ grammar: ['te-iru', 'kara-because'], grammarExclude: ['node'] });
+    expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'patron');
+    expect(claimTrial).not.toHaveBeenCalled();
+  });
+
+  it('gives a signed-in reader their free combination of the day', async () => {
+    grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: true });
+    claimTrial.mockResolvedValue(true);
+
+    const resolved = await resolveGrammarFilterSlugs(combo, req());
+
+    expect(resolved).toMatchObject({ grammar: ['te-iru', 'kara-because'], grammarExclude: ['node'] });
+    expect(claimTrial).toHaveBeenCalledWith(expect.anything(), 7, 'kara-because,te-iru|node');
+    expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'trial');
+  });
+
+  it('narrows a limited combination on the site to its first point, and says why', async () => {
+    grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: true });
+
+    expect(await resolveGrammarFilterSlugs(combo, req())).toMatchObject({ grammar: ['te-iru'], grammarExclude: [] });
+    expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'limited-patreon');
+
+    grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
+    await resolveGrammarFilterSlugs(combo, req());
+    expect(setHeader).toHaveBeenLastCalledWith('X-Grammar-Access', 'limited-sign-in');
+    // No account, no trial to spend.
+    expect(claimTrial).toHaveBeenCalledTimes(1);
+  });
+
+  it('narrows a ruled-out point alone to no grammar filter at all', async () => {
+    grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
+
+    const resolved = await resolveGrammarFilterSlugs({ grammarExclude: ['node'] } as t_SearchFilters, req());
+
+    expect(resolved?.grammarExclude).toEqual([]);
+  });
+
+  it('refuses a limited combination from an API key rather than widen its search', async () => {
+    grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: false });
+
+    await expect(resolveGrammarFilterSlugs(combo, req())).rejects.toThrow(/Patreon/);
   });
 });
