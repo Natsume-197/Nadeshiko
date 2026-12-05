@@ -2,9 +2,7 @@
 import {
   mdiArrowLeft,
   mdiCheck,
-  mdiChevronDown,
   mdiClose,
-  mdiHelpCircleOutline,
   mdiKeyboardReturn,
   mdiMagnify,
 } from '@mdi/js';
@@ -13,6 +11,8 @@ import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
 import {
   filterOptionId,
   grammarOptionId,
+  lengthOptionId,
+  parseLengthValue,
   OPERATOR_HUES,
   operatorLabel,
   SEARCH_COMMAND_LISTBOX_ID,
@@ -30,7 +30,7 @@ import { RECENTS_LISTBOX_ID, recentOptionId, type RecentSearch } from '~/utils/s
  *   `MAX_GRAMMAR_FILTERS` of (AND).
  */
 const props = defineProps<{
-  mode: 'main' | 'value' | 'grammar';
+  mode: 'main' | 'value' | 'grammar' | 'length';
   filterOptions: SearchFilterOption[];
   recents: RecentSearch[];
   /** Each recent's words and filters, read from its stored text (`searchTextToState`), in the same order. */
@@ -43,10 +43,14 @@ const props = defineProps<{
   grammarLoading?: boolean;
   grammarFailed?: boolean;
   selectedGrammarSlugs: readonly string[];
+  /** `length` mode's rows: the reader's own typed range first when it reads as one (`custom`), then the named ones. */
+  lengthOptions?: Array<{ value: string; label?: string; custom?: boolean }>;
+  /** The length chip already applied, to mark its row. */
+  selectedLength?: string | null;
   /** A `-grammar:` is being typed: the points picked are ruled out, and the selection shown is the ruled-out one. */
   grammarNegated?: boolean;
   /** The `key:value` being typed in `value` mode, its value as the chip will hold it. */
-  valueHint?: { kind: Exclude<SearchOperatorKind, 'grammar'>; value: string } | null;
+  valueHint?: { kind: Exclude<SearchOperatorKind, 'grammar' | 'len'>; value: string } | null;
   /** Active option id across whichever section is visible, or `null` when Enter belongs to typed input. */
   activeOptionId: string | null;
   recentsLoading?: boolean;
@@ -62,8 +66,8 @@ const emit = defineEmits<{
   'clear-recents': [];
   'toggle-grammar': [point: SearchableGrammarPoint];
   'exit-grammar': [];
-  'insert-example': [text: string];
   'apply-value': [];
+  'pick-length': [value: string];
   activate: [optionId: string];
   deactivate: [];
 }>();
@@ -85,6 +89,7 @@ const FILTER_TITLES: Record<SearchOperatorKind, string> = {
   contains: 'searchFilters.containsTitle',
   exclude: 'searchFilters.excludeTitle',
   grammar: 'searchFilters.grammarTitle',
+  len: 'searchFilters.lenTitle',
 };
 
 function filterSubtitle(option: SearchFilterOption): string {
@@ -95,7 +100,9 @@ function filterSubtitle(option: SearchFilterOption): string {
     case 'contains':
       return option.active ? t('searchFilters.containsActiveHint') : t('searchFilters.containsHint');
     case 'exclude':
-      return option.enabled ? t('searchFilters.excludeHint') : t('searchFilters.excludeDisabledHint');
+      return t('searchFilters.excludeHint');
+    case 'len':
+      return t('searchFilters.lenHint');
     case 'grammar':
       if (props.selectedGrammarSlugs.length > 0) {
         return t('searchFilters.grammarSelectedCount', {
@@ -107,18 +114,21 @@ function filterSubtitle(option: SearchFilterOption): string {
   }
 }
 
-/** One example per key, written out so the guide shows the syntax and a click tries it. */
-const SYNTAX_EXAMPLES = [
-  { text: 'exact:食べる', description: 'searchFilters.exampleExact' },
-  { text: 'contains:糊', description: 'searchFilters.exampleContains' },
-  { text: 'exclude:車', description: 'searchFilters.exampleExclude' },
-  { text: 'grammar:n5', description: 'searchFilters.exampleGrammar' },
-  { text: '-grammar:から', description: 'searchFilters.exampleNotGrammar' },
-] as const;
+/** A length in words: "up to 20 characters", "21 to 40 characters". */
+function describeLength(value: string): string {
+  const range = parseLengthValue(value);
+  if (!range) return value;
+  if (range.min !== undefined && range.max !== undefined) {
+    return range.min === range.max
+      ? t('searchFilters.lenExactly', { n: range.min })
+      : t('searchFilters.lenBetween', { min: range.min, max: range.max });
+  }
+  return range.max !== undefined
+    ? t('searchFilters.lenUpTo', { n: range.max })
+    : t('searchFilters.lenAtLeast', { n: range.min });
+}
 
-const showSyntax = ref(false);
-
-const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
+const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, string> = {
   exact: 'searchFilters.typeValueExact',
   contains: 'searchFilters.typeValueContains',
   exclude: 'searchFilters.typeValueExclude',
@@ -172,6 +182,58 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
           {{ t('searchFilters.applyHint') }}
         </span>
       </button>
+    </div>
+
+    <!-- LENGTH: `len:` is typed; lengths to pick by name, so nobody needs to know `<15` -->
+    <div v-else-if="mode === 'length'" data-testid="search-length-submenu">
+      <div class="flex items-center justify-between gap-2 border-b border-hairline px-3 py-2">
+        <button
+          type="button"
+          data-testid="search-length-back"
+          class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+          :aria-label="t('searchFilters.grammarBack')"
+          @click="emit('exit-grammar')"
+        >
+          <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
+          <SearchOperatorPill kind="len" />
+        </button>
+        <span class="truncate text-xs text-ink-faint">{{ t('searchFilters.lenTypeHint') }}</span>
+      </div>
+      <div
+        :id="SEARCH_COMMAND_LISTBOX_ID"
+        role="listbox"
+        :aria-label="t('searchFilters.lenTitle')"
+        class="py-1"
+      >
+        <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
+        <div
+          v-for="option in lengthOptions ?? []"
+          :id="lengthOptionId(option.value)"
+          :key="option.value"
+          role="option"
+          :aria-selected="selectedLength === option.value"
+          data-testid="search-length-item"
+          :data-value="option.value"
+          class="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm text-ink transition-colors"
+          :class="activeOptionId === lengthOptionId(option.value) ? 'bg-surface-hover' : ''"
+          @click="emit('pick-length', option.value)"
+          @mouseenter="emit('activate', lengthOptionId(option.value))"
+          @mouseleave="emit('deactivate')"
+        >
+          <span class="w-24 shrink-0 font-medium">
+            {{ option.custom ? t('searchFilters.lenCustom') : t(option.label ?? '') }}
+          </span>
+          <span class="min-w-0 truncate text-xs text-ink-muted">{{ describeLength(option.value) }}</span>
+          <UiBaseIcon
+            v-if="selectedLength === option.value"
+            :path="mdiCheck"
+            w="w-4"
+            h="h-4"
+            size="16"
+            class="ml-auto shrink-0 text-ink-muted"
+          />
+        </div>
+      </div>
     </div>
 
     <!-- GRAMMAR: `grammar:` is typed, its value narrows the points -->
@@ -388,45 +450,6 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar'>, string> = {
         <p v-if="recentsLoading" class="px-4 pb-2 text-xs text-ink-faint">
           {{ t('searchRecents.loading') }}
         </p>
-      </div>
-
-      <!-- Syntax guide: every key with an example to try, and the keys that build and edit chips. -->
-      <div class="border-t border-hairline">
-        <button
-          type="button"
-          data-testid="search-syntax-toggle"
-          class="flex w-full items-center gap-2 px-4 py-2 text-xs text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
-          :aria-expanded="showSyntax"
-          aria-controls="search-syntax-guide"
-          @click="showSyntax = !showSyntax"
-        >
-          <UiBaseIcon :path="mdiHelpCircleOutline" w="w-4" h="h-4" size="16" class="shrink-0" />
-          <span>{{ t('searchFilters.syntaxToggle') }}</span>
-          <UiBaseIcon
-            :path="mdiChevronDown"
-            w="w-4"
-            h="h-4"
-            size="16"
-            class="ml-auto shrink-0 transition-transform motion-reduce:transition-none"
-            :class="showSyntax ? 'rotate-180' : ''"
-          />
-        </button>
-        <div v-if="showSyntax" id="search-syntax-guide" data-testid="search-syntax-guide" class="px-4 pb-3">
-          <ul class="space-y-1">
-            <li v-for="example in SYNTAX_EXAMPLES" :key="example.text">
-              <button
-                type="button"
-                data-testid="search-syntax-example"
-                class="flex w-full items-center gap-3 rounded-md px-2 py-1 text-left text-sm transition-colors hover:bg-surface-hover"
-                @click="emit('insert-example', example.text)"
-              >
-                <code class="shrink-0 font-mono text-xs text-ink" lang="ja">{{ example.text }}</code>
-                <span class="truncate text-xs text-ink-muted">{{ t(example.description) }}</span>
-              </button>
-            </li>
-          </ul>
-          <p class="mt-2 px-2 text-[11px] leading-4 text-ink-faint">{{ t('searchFilters.syntaxKeys') }}</p>
-        </div>
       </div>
     </div>
   </div>

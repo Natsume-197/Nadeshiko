@@ -28,8 +28,8 @@ export type RecentSearch = {
 /** How many entries the device list keeps. */
 export const RECENTS_LIMIT = 50;
 
-/** How many rows the menu under the bar shows at once. */
-export const RECENTS_MENU_SIZE = 8;
+/** How many rows the menu under the bar shows at once: a glance back, not the history (that is `/user/activity`). */
+export const RECENTS_MENU_SIZE = 5;
 
 /**
  * Fetch more raw activity rows than the deduplicated limit because repeated searches otherwise consume the

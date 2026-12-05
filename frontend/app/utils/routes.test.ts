@@ -380,6 +380,7 @@ describe('readSearchRouteFilters', () => {
     matchMode: null,
     grammar: [],
     grammarExclude: [],
+    length: null,
   };
 
   it.each([
@@ -413,6 +414,7 @@ describe('readSearchRouteFilters', () => {
       matchMode: null,
       grammar: [],
       grammarExclude: [],
+      length: null,
     });
   });
 
@@ -470,6 +472,12 @@ describe('grammar URL parameter helpers', () => {
       grammar: ['kara-because'],
       grammarExclude: ['te-iru', 'node'],
     });
+  });
+
+  it('reads ?len= as a sentence-length range, and drops one that does not read as a range', () => {
+    expect(readSearchRouteFilters({ len: '5-20' }).length).toEqual({ min: 5, max: 20 });
+    expect(readSearchRouteFilters({ len: '-14' }).length).toEqual({ max: 14 });
+    expect(readSearchRouteFilters({ len: 'banana' }).length).toBeNull();
   });
 
   it('reads ?grammar= through readSearchRouteFilters', () => {

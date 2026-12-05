@@ -6,6 +6,7 @@ import {
   MAX_GRAMMAR_FILTERS,
   normalizeSearchQuery,
   parseGrammarParam,
+  parseLengthParam,
   readMatchMode,
   serializeGrammarParam,
   splitLocalePrefix,
@@ -19,12 +20,17 @@ import {
   filterGrammarCatalog,
   filterOptionId,
   grammarOptionId,
+  formatLengthValue,
   insertOperator,
+  LENGTH_PRESETS,
+  lengthLabel,
+  lengthOptionId,
+  lengthPreset,
   operatorLabel,
-  parseOperatorName,
   isExactWrapped,
   parseSearchState,
   readTrailingOperator,
+  tokensFromValue,
   searchTextToState,
   tokenAsText,
   resolveGrammarValue,
@@ -85,6 +91,7 @@ const searchInUrl = computed(() => {
 
 const matchModeInUrl = computed(() => readMatchMode(route.value.query.match as string | null | undefined));
 const grammarInUrl = computed(() => parseGrammarParam(route.value.query.grammar as string | string[] | null | undefined));
+const lengthInUrl = computed(() => parseLengthParam(route.value.query.len as string | string[] | null | undefined));
 const grammarExcludeInUrl = computed(() =>
   parseGrammarParam(route.value.query.grammarExclude as string | string[] | null | undefined),
 );
@@ -97,7 +104,13 @@ const isOnSearchPage = computed(() => splitLocalePrefix(route.value.path).locali
  * pasted in cold. Refs rather than the computed itself because the reader edits them between navigations.
  */
 const urlSearch = computed(() =>
-  parseSearchState(searchInUrl.value, matchModeInUrl.value, grammarInUrl.value, grammarExcludeInUrl.value),
+  parseSearchState(
+    searchInUrl.value,
+    matchModeInUrl.value,
+    grammarInUrl.value,
+    grammarExcludeInUrl.value,
+    lengthInUrl.value,
+  ),
 );
 const query = ref(urlSearch.value.plain);
 const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
@@ -105,7 +118,7 @@ const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
 // Keyed on the search alone: a `?sort=` or `?media=` change must not throw away what the reader is typing.
 watch(
   () =>
-    `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}\u0000${grammarExcludeInUrl.value.join(',')}`,
+    `${searchInUrl.value}\u0000${matchModeInUrl.value ?? ''}\u0000${grammarInUrl.value.join(',')}\u0000${grammarExcludeInUrl.value.join(',')}\u0000${route.value.query.len ?? ''}`,
   () => {
     query.value = urlSearch.value.plain;
     tokens.value = urlSearch.value.tokens;
@@ -140,14 +153,27 @@ const activeOptionId = ref<string | null>(null);
 const trailing = computed(() => readTrailingOperator(query.value));
 /** Keys a half-typed word could still become (`gr` → `grammar:`); the menu narrows its rows to them. */
 const suggested = computed(() => (trailing.value ? null : suggestOperators(query.value)));
-const menuMode = computed<'main' | 'value' | 'grammar'>(() => {
+const menuMode = computed<'main' | 'value' | 'grammar' | 'length'>(() => {
   if (!trailing.value) return 'main';
-  return trailing.value.kind === 'grammar' ? 'grammar' : 'value';
+  if (trailing.value.kind === 'grammar') return 'grammar';
+  return trailing.value.kind === 'len' ? 'length' : 'value';
 });
+
+/**
+ * The lengths `len:` offers: the reader's own typed range first when it reads as one and is not a named length, then
+ * the named ones -- picked like a grammar point, so nobody needs to know what `<15` means.
+ */
+const lengthOptions = computed(() => {
+  const token = trailing.value;
+  const typed = token?.kind === 'len' ? cleanOperatorValue('len', token.value) : '';
+  const presets = LENGTH_PRESETS.map((preset) => ({ value: preset.value, label: preset.label }));
+  return typed && !lengthPreset(typed) ? [{ value: typed, custom: true }, ...presets] : presets;
+});
+const selectedLength = computed(() => tokens.value.find((token) => token.kind === 'len')?.value ?? null);
 
 const valueHint = computed(() => {
   const token = trailing.value;
-  if (!token || token.kind === 'grammar') return null;
+  if (!token || token.kind === 'grammar' || token.kind === 'len') return null;
   return { kind: token.kind, value: cleanOperatorValue(token.kind, token.value) };
 });
 
@@ -193,6 +219,7 @@ const navigableOptionIds = computed<string[]>(() => {
       })
       .map((point) => grammarOptionId(point.slug));
   }
+  if (menuMode.value === 'length') return lengthOptions.value.map((option) => lengthOptionId(option.value));
   const enabledFilters = filterOptions.value.filter((opt) => opt.enabled).map((opt) => filterOptionId(opt.kind));
   const recentsIds = showRecentsSection.value ? recentItems.value.map((_, index) => recentOptionId(index)) : [];
   return [...enabledFilters, ...recentsIds];
@@ -286,7 +313,7 @@ const focusAtEnd = async () => {
 
 /** The grammar list's back button: drop the half-typed `grammar:` token and go back to the keys. */
 const exitGrammarSubmenu = () => {
-  if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
+  if (trailing.value?.kind === 'grammar' || trailing.value?.kind === 'len') query.value = trailing.value.before;
   activeOptionId.value = null;
   void focusAtEnd();
 };
@@ -325,8 +352,25 @@ watch(
 );
 
 const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.get(slug)?.pattern ?? slug;
-const tokenLabel = (token: SearchToken): string =>
-  token.kind === 'grammar' ? grammarChipLabel(token.value) : token.value;
+const tokenLabel = (token: SearchToken): string => {
+  if (token.kind === 'grammar') return grammarChipLabel(token.value);
+  if (token.kind !== 'len') return token.value;
+  // A named length reads by its name, with the range for a reader who wants the number: `Cortas (≤ 20)`.
+  const preset = lengthPreset(token.value);
+  return preset ? `${t(preset.label)} (${lengthLabel(token.value)})` : lengthLabel(token.value);
+};
+
+/** Picking a length from the list: its chip replaces the typed `len:`, and on the search page the search runs. */
+const pickLength = async (value: string) => {
+  if (trailing.value?.kind === 'len') query.value = trailing.value.before;
+  addToken({ kind: 'len', value });
+  if (isOnSearchPage.value) {
+    await submitSearch();
+    return;
+  }
+  activeOptionId.value = null;
+  await focusAtEnd();
+};
 
 /**
  * Navigate to the search route carrying the current box text plus active chips (`?match=contains`, `?grammar=...`).
@@ -350,7 +394,13 @@ const navigateSearchSentence = async (
   const term = normalizeSearchQuery(built.term);
   // Show what is about to be searched the way the bar reads it back from the URL: a `"…"` or `-word` typed by hand
   // becomes its chip too, even when the URL does not change and nothing re-seeds the bar.
-  const reread = parseSearchState(term, built.contains ? 'CONTAINS' : null, built.grammar, built.grammarExclude);
+  const reread = parseSearchState(
+    term,
+    built.contains ? 'CONTAINS' : null,
+    built.grammar,
+    built.grammarExclude,
+    built.length,
+  );
   query.value = reread.plain;
   tokens.value = reread.tokens;
   const keys = [...new Set(reread.tokens.map((token) => operatorLabel(token.kind, token.negated)))];
@@ -381,6 +431,9 @@ const navigateSearchSentence = async (
   const grammarExcludeParam = serializeGrammarParam(built.grammarExclude);
   if (grammarExcludeParam) nextQuery.grammarExclude = grammarExcludeParam;
   else delete nextQuery.grammarExclude;
+
+  if (built.length) nextQuery.len = formatLengthValue(built.length);
+  else delete nextQuery.len;
 
   const remaining = Object.keys(nextQuery).length > 0 ? (nextQuery as typeof restOfQuery) : undefined;
 
@@ -442,6 +495,13 @@ const applyTypedOperators = async (): Promise<boolean> => {
     if (slug) addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
     else unresolved ??= token.value;
   }
+  // A `len:` that did not read as a length stays in the text: rather than search for it, offer the named lengths.
+  if (!unresolved && readTrailingOperator(query.value)?.kind === 'len') {
+    openMenu();
+    await nextTick();
+    activeOptionId.value = navigableOptionIds.value[0] ?? null;
+    return false;
+  }
   if (!unresolved) return true;
 
   query.value = [query.value, `grammar:${unresolved}`].filter(Boolean).join(' ');
@@ -452,7 +512,8 @@ const applyTypedOperators = async (): Promise<boolean> => {
 };
 
 /**
- * Commit just the token being typed, on Tab or a space, and keep typing after it. A `grammar:` value commits only when
+ * Commit just the key being typed, on Tab or a tap on its preview, and keep typing after it. Not on a space: a phrase's
+ * value holds spaces (`exact:食べて いる`, `exclude:車 犬`). A `grammar:` value commits only when
  * it names one point; otherwise it stays text and the list stays open.
  */
 const commitTrailingOperator = (): boolean => {
@@ -466,14 +527,15 @@ const commitTrailingOperator = (): boolean => {
     addToken({ kind: 'grammar', value: slug, ...(token.negated ? { negated: true } : {}) });
     return true;
   }
+  // `exclude:車 犬` hides both words: one chip each.
   query.value = token.before;
-  addToken({ kind: token.kind, value });
+  for (const made of tokensFromValue(token.kind, token.value)) addToken(made);
   return true;
 };
 
 /** A chip's remove button: drop it, and on the search page search again without it. */
 /**
- * What a screen reader hears when the chips change: they are added by Enter, a space or a click, removed by a button
+ * What a screen reader hears when the chips change: they are added by Enter, Tab or a click, removed by a button
  * that then disappears, and edited back into text -- none of which moves focus to say so itself. Cleared first so the
  * same message twice in a row is still announced.
  */
@@ -517,15 +579,6 @@ const chipName = (token: SearchToken): string =>
 
 const removeFilterLabel = (token: SearchToken): string => t('searchFilters.removeFilter', { filter: chipName(token) });
 const editFilterLabel = (token: SearchToken): string => t('searchFilters.editFilter', { filter: chipName(token) });
-
-/** The syntax guide's examples: written into the box to try, where the menu picks them up like typed text. */
-const insertExample = async (example: string) => {
-  query.value = [query.value.trimEnd(), example].filter(Boolean).join(' ');
-  const parsed = parseOperatorName(example.split(':')[0] ?? '');
-  if (parsed) pickedSources.set(operatorLabel(parsed.kind, parsed.negated), 'example');
-  activeOptionId.value = null;
-  await focusAtEnd();
-};
 
 /** Tapping the chip-to-be in the menu: what Tab does, for a phone that has none. */
 const applyTypedValue = async () => {
@@ -595,6 +648,12 @@ const activateCurrentOption = (): boolean => {
       return true;
     }
     return false;
+  }
+
+  if (menuMode.value === 'length') {
+    const option = lengthOptions.value.find((item) => lengthOptionId(item.value) === current);
+    if (option) void pickLength(option.value);
+    return Boolean(option);
   }
 
   const filter = filterOptions.value.find((opt) => opt.enabled && filterOptionId(opt.kind) === current);
@@ -686,16 +745,6 @@ const onInputKeydown = (event: KeyboardEvent) => {
     return;
   }
 
-  // A space ends a typed `key:value` the same way, except inside a quoted value still being typed (`exact:"食べ る`).
-  if (event.key === ' ' && trailing.value?.value && !/^"[^"]*$/.test(trailing.value.value)) {
-    if (commitTrailingOperator()) {
-      event.preventDefault();
-      query.value = query.value ? `${query.value} ` : '';
-      void focusAtEnd();
-    }
-    return;
-  }
-
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 
   if (!isMenuOpen.value) {
@@ -741,29 +790,11 @@ watch(query, () => {
   activeOptionId.value = null;
 });
 
-/**
- * Keys an empty bar suggests in its placeholder, one at a time, so the syntax is seen before anyone opens the menu.
- * Index 0 on the server and the first client render, so the two agree; it moves on only while the bar is empty and
- * not being typed in, and holds still for a reader who asked for less motion.
- */
-const PLACEHOLDER_EXAMPLES = ['grammar:n5', 'exact:食べる', '-grammar:から', 'contains:糊', 'exclude:車'] as const;
-const exampleIndex = ref(0);
-let exampleTimer: ReturnType<typeof setInterval> | undefined;
-onMounted(() => {
-  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
-  exampleTimer = setInterval(() => {
-    const idle = !query.value && tokens.value.length === 0 && document.activeElement !== inputRef.value;
-    if (idle) exampleIndex.value = (exampleIndex.value + 1) % PLACEHOLDER_EXAMPLES.length;
-  }, 4000);
-});
-onBeforeUnmount(() => clearInterval(exampleTimer));
-
 const inputPlaceholder = computed(() => {
   if (grammarSlugs.value.length > 0 && !query.value) {
     return t('searchFilters.placeholderWithGrammar');
   }
-  if (tokens.value.length > 0) return t('common.searchAnything');
-  return t('searchFilters.placeholderTry', { example: PLACEHOLDER_EXAMPLES[exampleIndex.value] });
+  return t('common.searchAnything');
 });
 
 const showBatchModal = ref(false);
@@ -842,6 +873,9 @@ const showBatchModal = ref(false);
             :selected-grammar-slugs="pickedGrammarSlugs"
             :grammar-negated="pickingExcluded"
             :value-hint="valueHint"
+            :length-options="lengthOptions"
+            :selected-length="selectedLength"
+            @pick-length="pickLength"
             :active-option-id="activeOptionId"
             :recents-loading="recents.loading.value"
             :recents-clearing="recents.clearing.value"
@@ -853,7 +887,6 @@ const showBatchModal = ref(false);
             @clear-recents="clearRecents"
             @toggle-grammar="toggleGrammarPoint"
             @exit-grammar="exitGrammarSubmenu"
-            @insert-example="insertExample"
             @apply-value="applyTypedValue"
             @activate="activeOptionId = $event"
             @deactivate="activeOptionId = null"

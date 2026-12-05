@@ -1,3 +1,4 @@
+import { type LengthRange, parseLengthValue } from '~/utils/searchPopover';
 import { SUPPORTED_LOCALES } from '~/utils/i18n';
 
 // Derive prefixes from `SUPPORTED_LOCALES` so adding a locale updates every route parser.
@@ -233,6 +234,7 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     matchMode: readMatchMode(query.match),
     grammar: parseGrammarParam(query.grammar),
     grammarExclude: parseGrammarParam(query.grammarExclude),
+    length: parseLengthParam(query.len),
   };
 }
 
@@ -259,6 +261,15 @@ export function parseGrammarParam(value: Parameters<typeof getStringQueryValue>[
     }
   }
   return out;
+}
+
+/**
+ * `?len=5-20` (also `5-`, `-14`): the sentence-length range a search is narrowed to, typed in the bar as `len:`.
+ * Null when absent or unreadable, so a hand-edited URL widens back to every length rather than failing.
+ */
+export function parseLengthParam(value: Parameters<typeof getStringQueryValue>[0]): LengthRange | null {
+  const raw = getStringQueryValue(value);
+  return raw ? parseLengthValue(raw) : null;
 }
 
 /** Serialize active grammar slugs for the URL query string, or `null` when none are selected. */

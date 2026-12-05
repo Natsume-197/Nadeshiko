@@ -108,13 +108,18 @@ function render(items: ReturnType<typeof recent>[] = []) {
             'grammarPoints',
             'grammarNegated',
             'valueHint',
+            'lengthOptions',
+            'selectedLength',
             'activeOptionId',
           ],
-          emits: ['select-filter', 'select-recent', 'toggle-grammar', 'exit-grammar', 'insert-example', 'apply-value'],
+          emits: ['select-filter', 'select-recent', 'toggle-grammar', 'exit-grammar', 'apply-value', 'pick-length'],
           template: `<div data-testid="command-menu" :data-mode="mode" :data-active-id="activeOptionId ?? ''"
             :data-negated="grammarNegated">
-            <button data-testid="stub-example" @click="$emit('insert-example', '-grammar:から')" />
             <button v-if="valueHint" data-testid="stub-apply" @click="$emit('apply-value')" />
+            <ul v-if="mode === 'length'" data-testid="length-list">
+              <li v-for="o in lengthOptions" :key="o.value" :data-length="o.value" :data-custom="o.custom"
+                @click="$emit('pick-length', o.value)">{{ o.value }}</li>
+            </ul>
             <output data-testid="stub-recent-rows">{{ JSON.stringify(recentRows ?? []) }}</output>
             <ul data-testid="filters">
               <li v-for="f in filterOptions" :key="f.kind" :data-filter="f.kind" :data-enabled="f.enabled"
@@ -350,16 +355,46 @@ describe('typed operators', () => {
     expect(lastTarget()).toEqual({ path: `/search/${encodeURIComponent('糊')}`, query: { match: 'contains' } });
   });
 
-  test('a space commits the token being typed and keeps typing after it', async () => {
+  test('Tab commits the key being typed and keeps typing after it', async () => {
     const wrapper = render();
     await input(wrapper).setValue('contains:糊');
 
-    await input(wrapper).trigger('keydown', { key: ' ' });
+    await input(wrapper).trigger('keydown', { key: 'Tab' });
     await flush();
 
     expect(value(wrapper)).toBe('');
     expect(wrapper.get('[data-testid="search-chip-contains"]').attributes('data-value')).toBe('糊');
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('a space is part of a phrase: two words make one exact chip, and each excluded word its own', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('exact:食べて いる');
+    await input(wrapper).trigger('keydown', { key: ' ' });
+    expect(value(wrapper)).toBe('exact:食べて いる');
+
+    await input(wrapper).trigger('keydown', { key: 'Tab' });
+    await flush();
+    expect(wrapper.get('[data-testid="search-chip-exact"]').attributes('data-value')).toBe('食べて いる');
+
+    await input(wrapper).setValue('exclude:車 犬');
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(wrapper.findAll('[data-testid="search-chip-exclude"]').map((c) => c.attributes('data-value'))).toEqual([
+      '車',
+      '犬',
+    ]);
+    expect(lastTarget()?.path).toBe(`/search/${encodeURIComponent('"食べて いる" -車 -犬')}`);
+  });
+
+  test('exclude works with no word at all: every sentence except those', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('exclude:車');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(lastTarget()?.path).toBe(`/search/${encodeURIComponent('-車')}`);
   });
 
   test('a space inside a quoted exact value is just a space', async () => {
@@ -516,6 +551,8 @@ describe('keyboard navigation across filters and recents', () => {
     await arrow(wrapper, 'ArrowDown');
     expect(activeRow(wrapper)).toBe('search-filter-grammar');
     await arrow(wrapper, 'ArrowDown');
+    expect(activeRow(wrapper)).toBe('search-filter-len');
+    await arrow(wrapper, 'ArrowDown');
     expect(activeRow(wrapper)).toBe('search-recent-0');
     await arrow(wrapper, 'ArrowDown');
     expect(activeRow(wrapper)).toBeNull();
@@ -618,7 +655,7 @@ describe('telling a screen reader', () => {
     expect(wrapper.get('[data-testid="search-chip-announcement"]').attributes('aria-live')).toBe('polite');
 
     await input(wrapper).setValue('contains:糊');
-    await input(wrapper).trigger('keydown', { key: ' ' });
+    await input(wrapper).trigger('keydown', { key: 'Tab' });
     await flush();
     expect(announced(wrapper)).toBe('searchFilters.announceAdded');
 
@@ -685,21 +722,10 @@ describe('on a phone', () => {
   });
 });
 
-describe('learning the syntax', () => {
-  test('the syntax guide’s examples are written into the box to try', async () => {
-    route.params = { query: '食べる' };
-    const wrapper = render();
-    await input(wrapper).trigger('focus');
-
-    await wrapper.get('[data-testid="stub-example"]').trigger('click');
-    await flush();
-
-    expect(value(wrapper)).toBe('食べる -grammar:から');
-  });
-
-  test('an empty bar suggests a key in its placeholder', () => {
+describe('the placeholder', () => {
+  test('is the plain one on an empty bar', () => {
     route.params = { query: '' };
-    expect(input(render()).attributes('placeholder')).toBe('searchFilters.placeholderTry');
+    expect(input(render()).attributes('placeholder')).toBe('common.searchAnything');
   });
 });
 
@@ -728,5 +754,102 @@ describe('reporting how filters were made', () => {
     await flush();
 
     expect(reported()).toBeNull();
+  });
+});
+
+describe('sentence length', () => {
+  beforeEach(() => {
+    route.params = { query: '' };
+  });
+
+  test('len: becomes a chip read as a range and searches with ?len=', async () => {
+    route.params = { query: '食べる' };
+    const wrapper = render();
+    await input(wrapper).setValue('食べる len:<15');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(lastTarget()).toEqual({ path: `/search/${encodeURIComponent('食べる')}`, query: { len: '-14' } });
+    expect(wrapper.get('[data-testid="search-chip-len"]').text()).toContain('len: ≤ 14');
+  });
+
+  test('a length in the URL reads back as its chip', () => {
+    route.query = { len: '5-20' };
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="search-chip-len"]').text()).toContain('len: 5–20');
+  });
+
+  test('a length that does not read as one stays text for the reader to fix', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('len:abc');
+
+    await input(wrapper).trigger('keydown', { key: ' ' });
+
+    expect(value(wrapper)).toBe('len:abc');
+    expect(wrapper.find('[data-testid="search-chip-len"]').exists()).toBe(false);
+  });
+});
+
+describe('picking a length by name', () => {
+  beforeEach(() => {
+    route.params = { query: '' };
+  });
+
+  const lengths = (w: ReturnType<typeof render>) =>
+    w.findAll('[data-length]').map((n) => [n.attributes('data-length'), n.attributes('data-custom') ?? null]);
+
+  test('choosing len from the menu offers the named lengths', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+
+    await wrapper.get('[data-filter="len"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('len:');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('length');
+    expect(lengths(wrapper)).toEqual([
+      ['-10', null],
+      ['-20', null],
+      ['21-40', null],
+      ['41-', null],
+    ]);
+  });
+
+  test('picking one adds its chip by name and searches with it', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('len:');
+
+    await wrapper.get('[data-length="-20"]').trigger('click');
+    await flush();
+
+    expect(lastTarget()).toEqual({ path: '/search', query: { len: '-20' } });
+    expect(wrapper.get('[data-testid="search-chip-len"]').text()).toContain('searchFilters.lenShort (≤ 20)');
+  });
+
+  test('a range typed by hand is offered first, to use as it is', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('len:<15');
+
+    expect(lengths(wrapper)[0]).toEqual(['-14', 'true']);
+  });
+
+  test('Enter on a length that does not read as one does not search: it highlights the first name', async () => {
+    const wrapper = render();
+    await input(wrapper).trigger('focus');
+    await input(wrapper).setValue('len:abc');
+
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(activeRow(wrapper)).toBe('search-len--10');
+    // A second Enter picks it.
+    await input(wrapper).trigger('keydown', { key: 'Enter' });
+    await flush();
+    expect(lastTarget()).toEqual({ path: '/search', query: { len: '-10' } });
   });
 });

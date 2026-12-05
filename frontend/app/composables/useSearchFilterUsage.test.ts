@@ -15,13 +15,12 @@ describe('useSearchFilterUsage', () => {
   test('hands the bar’s usage to the next search once, split by where each key came from', () => {
     useSearchFilterUsage().record({
       keys: ['exact', 'grammar', '-grammar'],
-      sources: { exact: 'menu', grammar: 'typed', '-grammar': 'example' },
+      sources: { exact: 'menu', grammar: 'typed', '-grammar': 'menu' },
     });
 
     expect(useSearchFilterUsage().consume()).toEqual({
       filter_keys: ['exact', 'grammar', '-grammar'],
-      filter_keys_menu: ['exact'],
-      filter_keys_example: ['-grammar'],
+      filter_keys_menu: ['exact', '-grammar'],
       filter_keys_typed: ['grammar'],
     });
     expect(useSearchFilterUsage().consume()).toEqual({});

@@ -57,6 +57,7 @@ describe('main view', () => {
       'contains:',
       'exclude:',
       'grammar:',
+      'len:',
     ]);
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
     expect(exact.text()).toContain('searchFilters.exactTitle');
@@ -83,9 +84,8 @@ describe('main view', () => {
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
     expect(exact.attributes('aria-disabled')).toBe('true');
     expect(exact.text()).toContain('searchFilters.exactDisabledWithContains');
-    expect(wrapper.get('[data-testid="search-filter-option-exclude"]').text()).toContain(
-      'searchFilters.excludeDisabledHint',
-    );
+    // Exclude is never off: with no word it reads as "every sentence except these".
+    expect(wrapper.get('[data-testid="search-filter-option-exclude"]').attributes('aria-disabled')).toBeUndefined();
     expect(wrapper.get('[data-testid="search-filter-option-contains"]').text()).toContain(
       'searchFilters.containsActiveHint',
     );
@@ -265,29 +265,6 @@ describe('on a phone', () => {
   });
 });
 
-describe('the syntax guide', () => {
-  test('opens from the foot of the menu and writes an example into the box', async () => {
-    const wrapper = render();
-    const toggle = wrapper.get('[data-testid="search-syntax-toggle"]');
-    expect(toggle.attributes('aria-expanded')).toBe('false');
-    expect(wrapper.find('[data-testid="search-syntax-guide"]').exists()).toBe(false);
-
-    await toggle.trigger('click');
-    const examples = wrapper.findAll('[data-testid="search-syntax-example"]');
-    expect(examples.map((example) => example.get('code').text())).toEqual([
-      'exact:食べる',
-      'contains:糊',
-      'exclude:車',
-      'grammar:n5',
-      '-grammar:から',
-    ]);
-    expect(wrapper.text()).toContain('searchFilters.syntaxKeys');
-
-    await examples[4]?.trigger('click');
-    expect(wrapper.emitted('insert-example')).toEqual([['-grammar:から']]);
-  });
-});
-
 describe('recent rows', () => {
   test('show their filters as chips beside their words', () => {
     const wrapper = render({
@@ -318,5 +295,41 @@ describe('ruling grammar out', () => {
 
     expect(wrapper.get('[data-testid="search-grammar-back"] [data-operator]').text()).toBe('-grammar:');
     expect(wrapper.text()).toContain('searchFilters.grammarExcludeHint');
+  });
+});
+
+describe('length submenu', () => {
+  const options = [
+    { value: '-14', custom: true },
+    { value: '-10', label: 'searchFilters.lenVeryShort' },
+    { value: '21-40', label: 'searchFilters.lenMedium' },
+    { value: '41-', label: 'searchFilters.lenLong' },
+  ];
+
+  test('lists the lengths by name, each with its range in words, and marks the applied one', () => {
+    const wrapper = render({ mode: 'length', lengthOptions: options, selectedLength: '21-40' });
+
+    const rows = wrapper.findAll('[data-testid="search-length-item"]');
+    expect(rows.map((row) => row.findAll('span').map((span) => span.text()))).toEqual([
+      ['searchFilters.lenCustom', 'searchFilters.lenUpTo:{"n":14}'],
+      ['searchFilters.lenVeryShort', 'searchFilters.lenUpTo:{"n":10}'],
+      ['searchFilters.lenMedium', 'searchFilters.lenBetween:{"min":21,"max":40}'],
+      ['searchFilters.lenLong', 'searchFilters.lenAtLeast:{"n":41}'],
+    ]);
+    expect(rows.map((row) => row.attributes('aria-selected'))).toEqual(['false', 'false', 'true', 'false']);
+    expect(wrapper.text()).toContain('searchFilters.lenTypeHint');
+  });
+
+  test('picking a row, pointing at it and going back report to the box', async () => {
+    const wrapper = render({ mode: 'length', lengthOptions: options });
+    const row = wrapper.findAll('[data-testid="search-length-item"]')[2];
+
+    await row?.trigger('mouseenter');
+    await row?.trigger('click');
+    await wrapper.get('[data-testid="search-length-back"]').trigger('click');
+
+    expect(wrapper.emitted('activate')).toEqual([['search-len-21-40']]);
+    expect(wrapper.emitted('pick-length')).toEqual([['21-40']]);
+    expect(wrapper.emitted('exit-grammar')).toHaveLength(1);
   });
 });

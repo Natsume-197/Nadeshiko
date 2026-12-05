@@ -40,6 +40,8 @@ export type SearchScope = {
   grammar?: string[];
   /** Grammar point slugs no result may match (`?grammarExclude=slug1,slug2`, typed as `-grammar:`). */
   grammarExclude?: string[];
+  /** Sentence length in characters (`?len=5-20`, typed as `len:`). */
+  segmentLengthChars?: { min?: number; max?: number };
   /** Category tab slug as it appears in the URL (`all`, `anime`, `liveaction`, `youtube`). */
   category: string;
   mediaPublicId: string | null;
@@ -215,6 +217,9 @@ const buildFilters = (
   }
   if (scope.grammarExclude && scope.grammarExclude.length > 0) {
     filters.grammarExclude = scope.grammarExclude;
+  }
+  if (scope.segmentLengthChars) {
+    filters.segmentLengthChars = scope.segmentLengthChars;
   }
 
   return filters;

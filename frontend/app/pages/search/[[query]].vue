@@ -77,6 +77,7 @@ const searchScope = computed<SearchScope>(() => ({
   matchMode: routeFilters.value.matchMode,
   ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar } : {}),
   ...(routeFilters.value.grammarExclude.length > 0 ? { grammarExclude: routeFilters.value.grammarExclude } : {}),
+  ...(routeFilters.value.length ? { segmentLengthChars: routeFilters.value.length } : {}),
   collectionId: null,
   contentRating: contentRating.value,
   languages: includedLanguages.value,
@@ -122,6 +123,7 @@ const sentenceCacheKey = computed(() => {
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
     routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
+    routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]
     .filter(Boolean)
@@ -138,6 +140,7 @@ const statsCacheKey = computed(() => {
     routeFilters.value.matchMode,
     routeFilters.value.grammar.join(','),
     routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
+    routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]
     .filter(Boolean)

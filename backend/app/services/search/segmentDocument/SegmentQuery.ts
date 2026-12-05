@@ -105,12 +105,11 @@ export class SegmentQuery {
         });
       }
 
-      must.push(
-        SegmentQuery.withLengthScoring(
-          SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages),
-          hasLengthConstraints,
-        ),
-      );
+      // Nothing left but exclusions: every sentence, minus those (see `splitNegatedTerms`).
+      const matched = positive
+        ? SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages)
+        : { match_all: {} };
+      must.push(SegmentQuery.withLengthScoring(matched, hasLengthConstraints));
     }
 
     return { must, isMatchAll, hasQuery };

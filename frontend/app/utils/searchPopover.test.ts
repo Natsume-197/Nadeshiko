@@ -4,13 +4,15 @@ import {
   addSearchToken,
   buildFilterOptions,
   buildSearchTerm,
-  canExcludeQuery,
   cleanOperatorValue,
   extractOperatorTokens,
   filterGrammarCatalog,
+  formatLengthValue,
   insertOperator,
   isExactWrapped,
+  lengthLabel,
   operatorForName,
+  parseLengthValue,
   parseOperatorName,
   parseSearchState,
   readTrailingOperator,
@@ -19,6 +21,7 @@ import {
   tokenAsText,
   resolveGrammarValue,
   suggestOperators,
+  tokensFromValue,
   unwrapExact,
 } from './searchPopover';
 
@@ -56,21 +59,6 @@ describe('exact helpers', () => {
   });
 });
 
-describe('canExcludeQuery', () => {
-  it('requires at least one positive word and no explicit boolean operators', () => {
-    expect(canExcludeQuery('')).toBe(false);
-    expect(canExcludeQuery('-車')).toBe(false);
-    expect(canExcludeQuery('食べる OR 飲む')).toBe(false);
-    expect(canExcludeQuery('(食べる)')).toBe(false);
-    expect(canExcludeQuery('走る')).toBe(true);
-    expect(canExcludeQuery('走る -車')).toBe(true);
-  });
-
-  it('does not count a typed operator token as the positive word', () => {
-    expect(canExcludeQuery('grammar:te-iru')).toBe(false);
-  });
-});
-
 describe('operator names', () => {
   it('accepts the English key and its Spanish and Japanese aliases, any case', () => {
     expect(operatorForName('exact')).toBe('exact');
@@ -102,10 +90,23 @@ describe('readTrailingOperator', () => {
     expect(readTrailingOperator('文法：ても')).toEqual({ kind: 'grammar', negated: false, value: 'ても', before: '' });
   });
 
-  it('ignores words that are not one of the keys, and keys that are not at the end', () => {
+  it('ignores words that are not one of the keys, and a word key the reader has moved past', () => {
     expect(readTrailingOperator('https://example.com')).toBeNull();
     expect(readTrailingOperator('食べる')).toBeNull();
-    expect(readTrailingOperator('exact:食べる 飲む')).toBeNull();
+    expect(readTrailingOperator('grammar:te-iru 食べる')).toBeNull();
+    expect(readTrailingOperator('grammar:te-iru ')).toBeNull();
+  });
+
+  it("reads a phrase key's value to the end of the box, spaces included", () => {
+    expect(readTrailingOperator('猫 exact:食べて いる')).toEqual({
+      kind: 'exact',
+      negated: false,
+      value: '食べて いる',
+      before: '猫',
+    });
+    expect(readTrailingOperator('exclude:車 犬')?.value).toBe('車 犬');
+    // A closed quote, then a space: the phrase is finished.
+    expect(readTrailingOperator('exact:"食べ る" ')).toBeNull();
   });
 });
 
@@ -140,16 +141,15 @@ describe('insertOperator', () => {
     expect(insertOperator('食べる ex', 'exclude')).toBe('食べる exclude:');
   });
 
-  it('wraps the word just typed for exact and contains, unquoting it for contains', () => {
+  it('takes everything typed as the value of exact and contains, phrase and all, unquoting it for contains', () => {
     expect(insertOperator('食べる', 'exact')).toBe('exact:食べる');
-    expect(insertOperator('猫 食べる', 'exact')).toBe('猫 exact:食べる');
+    expect(insertOperator('食べて いる', 'exact')).toBe('exact:食べて いる');
     expect(insertOperator('"糊"', 'contains')).toBe('contains:糊');
   });
 
-  it('starts a new token for exclude and grammar, and after an exclusion or a token', () => {
+  it('starts a new key for exclude and grammar, and after another key', () => {
     expect(insertOperator('走る', 'exclude')).toBe('走る exclude:');
     expect(insertOperator('食べる', 'grammar')).toBe('食べる grammar:');
-    expect(insertOperator('走る -車', 'exact')).toBe('走る -車 exact:');
     expect(insertOperator('grammar:x', 'exact')).toBe('grammar:x exact:');
   });
 });
@@ -172,6 +172,32 @@ describe('extractOperatorTokens', () => {
         { kind: 'grammar', value: 'から' },
       ],
     });
+  });
+
+  it("reads a phrase key's value up to the next key: a phrase stays one chip, each excluded word is its own", () => {
+    expect(extractOperatorTokens('exact:食べて いる grammar:te-iru')).toEqual({
+      plain: '',
+      tokens: [
+        { kind: 'exact', value: '食べて いる' },
+        { kind: 'grammar', value: 'te-iru' },
+      ],
+    });
+    expect(extractOperatorTokens('走る exclude:車 犬').tokens).toEqual([
+      { kind: 'exclude', value: '車' },
+      { kind: 'exclude', value: '犬' },
+    ]);
+    expect(extractOperatorTokens('exclude:"黒い 犬"').tokens).toEqual([{ kind: 'exclude', value: '黒い 犬' }]);
+    // A word key takes one word; what follows is free text.
+    expect(extractOperatorTokens('grammar:te-iru 食べる').plain).toBe('食べる');
+  });
+
+  it('makes one chip per excluded word, and none from an empty value', () => {
+    expect(tokensFromValue('exclude', ' 車  犬 ')).toEqual([
+      { kind: 'exclude', value: '車' },
+      { kind: 'exclude', value: '犬' },
+    ]);
+    expect(tokensFromValue('exact', '食べて いる')).toEqual([{ kind: 'exact', value: '食べて いる' }]);
+    expect(tokensFromValue('contains', '  ')).toEqual([]);
   });
 
   it('keeps a quoted value with spaces, drops keys with no value, and leaves unknown keys alone', () => {
@@ -212,12 +238,13 @@ describe('buildSearchTerm', () => {
         { kind: 'exclude', value: '車' },
         { kind: 'grammar', value: 'te-iru' },
       ]),
-    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'], grammarExclude: [] });
+    ).toEqual({ term: '食べる "て いる" -車', contains: false, grammar: ['te-iru'], grammarExclude: [], length: null });
     expect(buildSearchTerm('', [{ kind: 'contains', value: '糊' }])).toEqual({
       term: '糊',
       contains: true,
       grammar: [],
       grammarExclude: [],
+      length: null,
     });
   });
 
@@ -253,25 +280,23 @@ describe('addSearchToken', () => {
 });
 
 describe('buildFilterOptions', () => {
-  it('disables exclude when there is nothing to exclude from and exact while contains is applied', () => {
+  it('always offers exclude, and disables exact while contains is applied', () => {
     const empty = buildFilterOptions({ query: '', tokens: [] });
-    expect(empty.map((o) => o.kind)).toEqual(['exact', 'contains', 'exclude', 'grammar']);
-    expect(empty.find((o) => o.kind === 'exclude')?.enabled).toBe(false);
+    expect(empty.map((o) => o.kind)).toEqual(['exact', 'contains', 'exclude', 'grammar', 'len']);
+    // With nothing typed it reads as "every sentence except these".
+    expect(empty.find((o) => o.kind === 'exclude')?.enabled).toBe(true);
     expect(empty.find((o) => o.kind === 'exact')?.enabled).toBe(true);
 
     const contains = buildFilterOptions({ query: '', tokens: [{ kind: 'contains', value: '糊' }] });
     expect(contains.find((o) => o.kind === 'exact')?.enabled).toBe(false);
     expect(contains.find((o) => o.kind === 'contains')?.active).toBe(true);
-    // The Contains words are something to exclude from.
-    expect(contains.find((o) => o.kind === 'exclude')?.enabled).toBe(true);
   });
 
-  it('narrows to the keys a half-typed word matches, judging exclude by the words before it', () => {
+  it('narrows to the keys a half-typed word matches', () => {
     expect(buildFilterOptions({ query: 'ex', tokens: [] })).toEqual([
       { kind: 'exact', enabled: true, active: false },
-      { kind: 'exclude', enabled: false, active: false },
+      { kind: 'exclude', enabled: true, active: false },
     ]);
-    expect(buildFilterOptions({ query: '走る ex', tokens: [] })[1]?.enabled).toBe(true);
   });
 
   it('marks the filters that have chips', () => {
@@ -283,7 +308,7 @@ describe('buildFilterOptions', () => {
         { kind: 'grammar', value: 'a' },
       ],
     });
-    expect(options.map((o) => o.active)).toEqual([true, false, true, true]);
+    expect(options.map((o) => o.active)).toEqual([true, false, true, true, false]);
     expect(options.find((o) => o.kind === 'exclude')?.enabled).toBe(true);
     const full = buildFilterOptions({
       query: '',
@@ -390,6 +415,60 @@ describe('a search as the bar types it', () => {
         { kind: 'exact', value: '飲む' },
         { kind: 'exclude', value: '車' },
       ],
+    });
+  });
+});
+
+describe('sentence length (len:)', () => {
+  it.each([
+    ['<15', { max: 14 }],
+    ['<=15', { max: 15 }],
+    ['>5', { min: 6 }],
+    ['>=5', { min: 5 }],
+    ['5-20', { min: 5, max: 20 }],
+    ['5-', { min: 5 }],
+    ['-20', { max: 20 }],
+    ['10', { min: 10, max: 10 }],
+    ['＜１５', { max: 14 }],
+    ['5〜20', { min: 5, max: 20 }],
+    ['0-20', { max: 20 }],
+  ])('reads %s', (typed, range) => {
+    expect(parseLengthValue(typed)).toEqual(range);
+  });
+
+  it.each([['20-5'], ['<1'], ['<0'], ['abc'], [''], ['5-20-30'], ['1000'], ['0']])('rejects %s', (typed) => {
+    expect(parseLengthValue(typed)).toBeNull();
+  });
+
+  it('holds a range as min-max and reads it back for the chip', () => {
+    expect(formatLengthValue({ min: 5, max: 20 })).toBe('5-20');
+    expect(formatLengthValue({ max: 14 })).toBe('-14');
+    expect(lengthLabel('5-20')).toBe('5–20');
+    expect(lengthLabel('-14')).toBe('≤ 14');
+    expect(lengthLabel('6-')).toBe('≥ 6');
+    expect(lengthLabel('10-10')).toBe('10');
+  });
+
+  it('is a key with aliases, and an unreadable value stays text instead of vanishing', () => {
+    expect(operatorForName('largo')).toBe('len');
+    expect(operatorForName('長さ')).toBe('len');
+    expect(extractOperatorTokens('食べる len:<15')).toEqual({
+      plain: '食べる',
+      tokens: [{ kind: 'len', value: '-14' }],
+    });
+    expect(extractOperatorTokens('食べる len:banana')).toEqual({ plain: '食べる len:banana', tokens: [] });
+  });
+
+  it('reads back from the URL, writes out for it, and keeps one length chip', () => {
+    const state = parseSearchState('食べる', null, [], [], { min: 5, max: 20 });
+    expect(state.tokens).toEqual([{ kind: 'len', value: '5-20' }]);
+    expect(buildSearchTerm(state.plain, state.tokens)).toMatchObject({ term: '食べる', length: { min: 5, max: 20 } });
+    expect(addSearchToken('', state.tokens, { kind: 'len', value: '-14' }).tokens).toEqual([
+      { kind: 'len', value: '-14' },
+    ]);
+    expect(searchTextToState(searchStateToText('猫', [{ kind: 'len', value: '-14' }]))).toEqual({
+      plain: '猫',
+      tokens: [{ kind: 'len', value: '-14' }],
     });
   });
 });

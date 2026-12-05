@@ -4,12 +4,12 @@ import type { SearchableGrammarPoint } from '~/utils/grammar';
  * Pure state and query helpers for the search bar's typed operators (`InputSegment.vue` + `SearchCommandMenu.vue`).
  *
  * Every filter is a `key:value` token the reader can type, or insert from the menu and see typed out: `exact:食べる`,
- * `contains:糊`, `exclude:車`, `grammar:te-iru`. On commit (Enter, Tab or a space) a token turns into what the search
+ * `contains:糊`, `exclude:車`, `grammar:te-iru`, `len:<15`. On commit (Enter, Tab or a space) a token turns into what the search
  * already understands -- quotes, `?match=contains`, `-word`, `?grammar=` -- so the URL and the backend never see the
  * typed syntax. The older spellings (`"…"`, `-word`) keep working on their own.
  */
 
-export type SearchOperatorKind = 'exact' | 'contains' | 'exclude' | 'grammar';
+export type SearchOperatorKind = 'exact' | 'contains' | 'exclude' | 'grammar' | 'len';
 
 /**
  * The typed keys, in the order the menu lists them. The menu always shows the English key; the aliases are accepted
@@ -20,6 +20,7 @@ export const SEARCH_OPERATORS: ReadonlyArray<{ kind: SearchOperatorKind; aliases
   { kind: 'contains', aliases: ['contiene', '含む'] },
   { kind: 'exclude', aliases: ['excluir', '除外'] },
   { kind: 'grammar', aliases: ['gramatica', 'gramática', '文法'] },
+  { kind: 'len', aliases: ['length', 'largo', 'longitud', '長さ', '文字数'] },
 ];
 
 /** One hue per key, shared by the menu's pill and the bar's chip so the two read as the same thing. */
@@ -28,6 +29,7 @@ export const OPERATOR_HUES: Record<SearchOperatorKind, string> = {
   contains: '#3e8bd6',
   exclude: '#e5677a',
   grammar: '#a07ae0',
+  len: '#d99a2b',
 };
 
 const KIND_BY_NAME = new Map<string, SearchOperatorKind>(
@@ -83,22 +85,58 @@ export function unwrapExact(raw: string): string {
   return trimmed.slice(1, -1);
 }
 
-/**
- * Whether appending `-term` will actually exclude terms in the backend. Matches `queryNegation.ts`: requires at
- * least one positive token and no explicit boolean operators (`AND`/`OR`/`NOT`/parentheses).
- */
-export function canExcludeQuery(raw: string): boolean {
-  const trimmed = raw.trim();
-  if (!trimmed || BOOLEAN_SYNTAX.test(trimmed)) return false;
+/** Where a key starts: at the start of the box or after a space, a name, then a colon (or the IME's full-width `：`). */
+const KEY_START = /(^|\s)([^\s:："]+)[:：]/gu;
 
-  const tokens = trimmed.split(/\s+/).filter(Boolean);
-  return tokens.some((token) => !token.startsWith('-') && !OPERATOR_TOKEN.test(token));
+/**
+ * Keys whose value is a phrase, which may hold spaces: everything typed after the key, up to the next key or the end
+ * of the box, is the value (`exact:食べて いる`, `exclude:車 犬`). A grammar point or a length is one word.
+ */
+const PHRASE_KINDS: ReadonlySet<SearchOperatorKind> = new Set(['exact', 'contains', 'exclude']);
+
+interface OperatorSegment {
+  kind: SearchOperatorKind;
+  negated: boolean;
+  /** The value as typed, quotes included. */
+  value: string;
+  /** Where the key's word starts in the box, and where its value ends. */
+  start: number;
+  end: number;
 }
 
-/** A whole `key:value` token; the colon may be the full-width `：` a Japanese IME types. */
-const OPERATOR_TOKEN = /^([^\s:："]+)[:：]("[^"]*"?|\S*)$/u;
-/** The token the caret sits at the end of. Quoted values may hold spaces (`exact:"食べ る"`). */
-const TRAILING_OPERATOR = /(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)$/u;
+/**
+ * The keys in a box and the value each one holds, in order. A phrase key's value runs to the next key (or a closing
+ * quote, or the end); a word key's value is the word after its colon. Anything else is the box's free text.
+ */
+function readOperatorSegments(raw: string): OperatorSegment[] {
+  const starts: Array<{ kind: SearchOperatorKind; negated: boolean; start: number; valueStart: number }> = [];
+  for (const match of raw.matchAll(KEY_START)) {
+    const parsed = parseOperatorName(match[2] ?? '');
+    if (!parsed) continue;
+    const start = (match.index ?? 0) + (match[1]?.length ?? 0);
+    starts.push({ ...parsed, start, valueStart: (match.index ?? 0) + match[0].length });
+  }
+  return starts.map((key, i) => {
+    const limit = starts[i + 1]?.start ?? raw.length;
+    const rest = raw.slice(key.valueStart, limit);
+    let length: number;
+    if (rest.startsWith('"')) {
+      const close = rest.indexOf('"', 1);
+      length = close === -1 ? rest.length : close + 1;
+    } else if (PHRASE_KINDS.has(key.kind)) {
+      length = rest.trimEnd().length;
+    } else {
+      length = /^\S*/u.exec(rest)?.[0].length ?? 0;
+    }
+    return {
+      kind: key.kind,
+      negated: key.negated,
+      value: rest.slice(0, length),
+      start: key.start,
+      end: key.valueStart + length,
+    };
+  });
+}
 
 export interface TrailingOperator {
   kind: SearchOperatorKind;
@@ -106,17 +144,20 @@ export interface TrailingOperator {
   negated: boolean;
   /** What follows the colon, as typed. */
   value: string;
-  /** The box's text before the token, trailing space removed. */
+  /** The box's text before the key, trailing space removed. */
   before: string;
 }
 
-/** The `key:value` token being typed at the end of the box, if its key is one of ours. */
+/**
+ * The key whose value is being typed at the end of the box, if one of ours is: the last key, when nothing but its own
+ * value follows it. A phrase key's value runs to the end, spaces included, so `exact:食べて い` is still being typed.
+ */
 export function readTrailingOperator(raw: string): TrailingOperator | null {
-  const match = TRAILING_OPERATOR.exec(raw);
-  if (!match) return null;
-  const parsed = parseOperatorName(match[2] ?? '');
-  if (!parsed) return null;
-  return { ...parsed, value: match[3] ?? '', before: raw.slice(0, match.index).trimEnd() };
+  const last = readOperatorSegments(raw).at(-1);
+  if (!last || raw.slice(last.end).trim() !== '' || (!PHRASE_KINDS.has(last.kind) && /\s$/.test(raw))) return null;
+  // A closed quoted value followed by a space is finished: the reader has moved on to free text.
+  if (/^"[^"]*"$/.test(last.value) && /\s$/.test(raw)) return null;
+  return { kind: last.kind, negated: last.negated, value: last.value, before: raw.slice(0, last.start).trimEnd() };
 }
 
 /**
@@ -155,27 +196,126 @@ const sameToken = (a: SearchToken, b: SearchToken): boolean =>
 /** A typed value as its chip holds it: no quotes, and no leading `-` on an exclusion. */
 export function cleanOperatorValue(kind: SearchOperatorKind, value: string): string {
   const clean = stripQuotes(value).trim();
+  if (kind === 'len') {
+    const range = parseLengthValue(clean);
+    return range ? formatLengthValue(range) : '';
+  }
   return kind === 'exclude' ? clean.replace(/^-+/, '') : clean;
 }
 
+/** A sentence-length range in characters, as `filters.segmentLengthChars` takes it. Either end may be open. */
+export interface LengthRange {
+  min?: number;
+  max?: number;
+}
+
+/** No sentence is this long; a bigger bound is a typo, not a filter. */
+const MAX_LENGTH = 999;
+
+/** Each way a length can be typed, and the range it means; null for one that cannot hold a sentence. */
+const LENGTH_FORMS: ReadonlyArray<[RegExp, (a: number, b: number) => LengthRange | null]> = [
+  [/^<=(\d+)$/, (a) => ({ max: a })],
+  [/^<(\d+)$/, (a) => (a > 1 ? { max: a - 1 } : null)],
+  [/^>=(\d+)$/, (a) => ({ min: a })],
+  [/^>(\d+)$/, (a) => ({ min: a + 1 })],
+  [/^(\d+)-(\d+)$/, (a, b) => (a <= b ? { min: a, max: b } : null)],
+  [/^(\d+)-$/, (a) => ({ min: a })],
+  [/^-(\d+)$/, (a) => ({ max: a })],
+  [/^(\d+)$/, (a) => ({ min: a, max: a })],
+];
+
 /**
- * Lift every `key:value` token out of typed text, wherever it sits: what Enter does, so a pasted or fully typed
- * `食べる grammar:te-iru exclude:車` works the same as one built up from the menu. Unknown `key:` words, and keys with
- * no value yet, stay in the text.
+ * Read a typed length: `<15` and `<=15` (at most 14 / 15), `>5` and `>=5` (at least 6 / 5), `5-20`, `5-`, `-20`,
+ * or a bare `10` (exactly ten). The full-width forms an IME types (`＜１５`, `5〜20`) read the same. Null for anything
+ * else, or a range that cannot hold a sentence (`<1`, `20-5`).
+ */
+export function parseLengthValue(raw: string): LengthRange | null {
+  const value = raw
+    .trim()
+    .replace(/[０-９]/g, (digit) => String.fromCharCode(digit.charCodeAt(0) - 0xfee0))
+    .replace(/＜/g, '<')
+    .replace(/＞/g, '>')
+    .replace(/＝/g, '=')
+    .replace(/[〜～~–—－]/g, '-')
+    .replace(/\s+/g, '');
+  let range: LengthRange | null = null;
+  for (const [pattern, read] of LENGTH_FORMS) {
+    const match = pattern.exec(value);
+    if (match) {
+      range = read(Number(match[1]), Number(match[2]));
+      break;
+    }
+  }
+  if (!range) return null;
+  if ((range.max !== undefined && (range.max < 1 || range.max > MAX_LENGTH)) || (range.min ?? 0) > MAX_LENGTH) {
+    return null;
+  }
+  if (range.min === 0) delete range.min;
+  return range.min === undefined && range.max === undefined ? null : range;
+}
+
+/**
+ * The lengths a reader picks from, by name, when `len:` is chosen: nobody should need to know `<15` to ask for short
+ * sentences. Character counts of Japanese lines: ten is a short exchange, forty a full sentence with a clause or two.
+ */
+export const LENGTH_PRESETS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: '-10', label: 'searchFilters.lenVeryShort' },
+  { value: '-20', label: 'searchFilters.lenShort' },
+  { value: '21-40', label: 'searchFilters.lenMedium' },
+  { value: '41-', label: 'searchFilters.lenLong' },
+];
+
+/** The preset a stored length is, if it is one. */
+export const lengthPreset = (value: string) => LENGTH_PRESETS.find((preset) => preset.value === value) ?? null;
+
+/** ARIA option id for a length row. */
+export const lengthOptionId = (value: string) => `search-len-${value}`;
+
+/** A range as a chip and the URL hold it: `5-20`, `5-`, `-14`. */
+export function formatLengthValue(range: LengthRange): string {
+  return `${range.min ?? ''}-${range.max ?? ''}`;
+}
+
+/** A range as a reader reads it: `≤ 14`, `≥ 6`, `5–20`, `10`. */
+export function lengthLabel(value: string): string {
+  const range = parseLengthValue(value);
+  if (!range) return value;
+  if (range.min !== undefined && range.max !== undefined) {
+    return range.min === range.max ? String(range.min) : `${range.min}–${range.max}`;
+  }
+  return range.max !== undefined ? `≤ ${range.max}` : `≥ ${range.min}`;
+}
+
+/**
+ * The chips a key's typed value makes: none for an empty or unreadable one, one per word for `exclude:` (`車 犬` hides
+ * both; a quoted `"黒い 犬"` stays one phrase), one for anything else.
+ */
+export function tokensFromValue(kind: SearchOperatorKind, value: string, negated = false): SearchToken[] {
+  const words = kind === 'exclude' && !/^"[^"]*"$/.test(value.trim()) ? value.trim().split(/\s+/) : [value];
+  return words
+    .map((word) => cleanOperatorValue(kind, word))
+    .filter(Boolean)
+    .map((clean) => ({ kind, value: clean, ...(negated ? { negated: true } : {}) }));
+}
+
+/**
+ * Lift every `key:value` out of typed text, wherever it sits: what Enter does, so a pasted or fully typed
+ * `食べる grammar:te-iru exclude:車` works the same as one built up from the menu. Unknown `key:` words stay in the
+ * text; so does a key with no value yet, or a length that does not read as one, for the bar to offer what fits.
  */
 export function extractOperatorTokens(raw: string): { plain: string; tokens: SearchToken[] } {
   const tokens: SearchToken[] = [];
-  const plain = raw
-    .replace(/(^|\s)([^\s:："]+)[:：]("[^"]*"?|\S*)/gu, (whole, lead: string, name: string, value: string) => {
-      const parsed = parseOperatorName(name);
-      if (!parsed) return whole;
-      const clean = cleanOperatorValue(parsed.kind, value);
-      if (clean) tokens.push({ kind: parsed.kind, value: clean, ...(parsed.negated ? { negated: true } : {}) });
-      return lead;
-    })
-    .replace(/\s+/g, ' ')
-    .trim();
-  return { plain, tokens };
+  const kept: string[] = [];
+  let at = 0;
+  for (const segment of readOperatorSegments(raw)) {
+    kept.push(raw.slice(at, segment.start));
+    const made = tokensFromValue(segment.kind, segment.value, segment.negated);
+    if (made.length > 0) tokens.push(...made);
+    else if (segment.kind === 'len') kept.push(raw.slice(segment.start, segment.end));
+    at = segment.end;
+  }
+  kept.push(raw.slice(at));
+  return { plain: kept.join(' ').replace(/\s+/g, ' ').trim(), tokens };
 }
 
 /**
@@ -188,6 +328,7 @@ export function parseSearchState(
   matchMode: 'CONTAINS' | null,
   grammar: readonly string[],
   grammarExclude: readonly string[] = [],
+  length: LengthRange | null = null,
 ): { plain: string; tokens: SearchToken[] } {
   const tokens: SearchToken[] = [];
   let rest = term;
@@ -208,6 +349,7 @@ export function parseSearchState(
   }
   tokens.push(...grammar.map((slug) => ({ kind: 'grammar' as const, value: slug })));
   tokens.push(...grammarExclude.map((slug) => ({ kind: 'grammar' as const, value: slug, negated: true })));
+  if (length) tokens.push({ kind: 'len', value: formatLengthValue(length) });
   return { plain: rest, tokens };
 }
 
@@ -240,7 +382,7 @@ export function searchTextToState(text: string): { plain: string; tokens: Search
 export function buildSearchTerm(
   plain: string,
   tokens: readonly SearchToken[],
-): { term: string; contains: boolean; grammar: string[]; grammarExclude: string[] } {
+): { term: string; contains: boolean; grammar: string[]; grammarExclude: string[]; length: LengthRange | null } {
   const contains = tokens.find((token) => token.kind === 'contains');
   const of = (kind: SearchOperatorKind, negated = false) =>
     tokens.filter((token) => token.kind === kind && Boolean(token.negated) === negated).map((token) => token.value);
@@ -252,7 +394,14 @@ export function buildSearchTerm(
   ]
     .filter(Boolean)
     .join(' ');
-  return { term, contains: Boolean(contains), grammar: of('grammar'), grammarExclude: of('grammar', true) };
+  const length = tokens.find((token) => token.kind === 'len');
+  return {
+    term,
+    contains: Boolean(contains),
+    grammar: of('grammar'),
+    grammarExclude: of('grammar', true),
+    length: length ? parseLengthValue(length.value) : null,
+  };
 }
 
 /**
@@ -270,6 +419,9 @@ export function addSearchToken(
     const contains = next.find((item) => item.kind === 'contains');
     if (contains) nextPlain = [contains.value, nextPlain].filter(Boolean).join(' ');
     next = next.filter((item) => item.kind !== 'contains');
+  }
+  if (token.kind === 'len') {
+    return { plain: nextPlain, tokens: [...next.filter((item) => item.kind !== 'len'), token] };
   }
   if (token.kind === 'contains') {
     next = next.filter((item) => item.kind !== 'contains' && item.kind !== 'exact');
@@ -296,13 +448,10 @@ export function insertOperator(raw: string, kind: SearchOperatorKind): string {
   if (suggestOperators(raw)) base = raw.replace(/[^\s:："-]+$/u, '');
   base = base.trimEnd();
 
-  if (kind === 'exact' || kind === 'contains') {
-    const last = /(^|\s)([^\s:：]+)$/u.exec(base);
-    const word = last?.[2];
-    if (word && !word.startsWith('-') && !OPERATOR_TOKEN.test(word)) {
-      const head = base.slice(0, base.length - word.length);
-      return `${head}${kind}:${kind === 'contains' ? unwrapExact(word) : word}`;
-    }
+  // Exact and Contains take what is typed as their value -- the whole phrase, spaces and all -- while the box holds
+  // no key yet; otherwise, like the rest, they start a new key after it.
+  if ((kind === 'exact' || kind === 'contains') && base && readOperatorSegments(base).length === 0) {
+    return `${kind}:${kind === 'contains' ? unwrapExact(base) : base}`;
   }
   return base ? `${base} ${kind}:` : `${kind}:`;
 }
@@ -315,20 +464,16 @@ export function buildFilterOptions(context: { query: string; tokens: readonly Se
   const count = (kind: SearchOperatorKind) => context.tokens.filter((token) => token.kind === kind).length;
   const isContains = count('contains') > 0;
   const grammarCount = count('grammar');
-  // An exclusion needs something to exclude from: a typed word, a phrase or the Contains words.
-  const hasPositive =
-    canExcludeQuery(trimmed) ||
-    context.tokens.some((token) => (token.kind === 'exact' || token.kind === 'contains') && token.value);
 
   const options: SearchFilterOption[] = [
     // Exact and Contains are opposite match modes; Exact waits until Contains is turned off.
     { kind: 'exact', enabled: !isContains, active: count('exact') > 0 || isExactWrapped(trimmed) },
     { kind: 'contains', enabled: true, active: isContains },
-    // The type-a-word-first rule is the backend's (`queryNegation.ts`); a menu that offered it anyway would hide
-    // every sentence.
-    { kind: 'exclude', enabled: hasPositive, active: count('exclude') > 0 },
+    // Always offered: with no word to search, it reads as "every sentence except these".
+    { kind: 'exclude', enabled: true, active: count('exclude') > 0 },
     // Always open: at the limit its list still lets the reader swap or remove a point.
     { kind: 'grammar', enabled: true, active: grammarCount > 0 },
+    { kind: 'len', enabled: true, active: count('len') > 0 },
   ];
   return suggested ? options.filter((option) => suggested.includes(option.kind)) : options;
 }

@@ -65,12 +65,11 @@ describe('splitNegatedTerms', () => {
     });
   });
 
-  // Purely negative queries return nothing today; turning them into
-  // "everything except X" is a product decision, not part of this fix.
-  it('leaves a query that is only exclusions untouched', () => {
-    expect(splitNegatedTerms('-ズレて', false)).toEqual({
-      positive: '-ズレて',
-      negatives: [],
+  // A query of only exclusions is "every sentence except these": the search bar's `exclude:` works on its own.
+  it('splits a query that is only exclusions into no positive part and its exclusions', () => {
+    expect(splitNegatedTerms('-ズレて -ズレた', false)).toEqual({
+      positive: '',
+      negatives: ['ズレて', 'ズレた'],
     });
   });
 });

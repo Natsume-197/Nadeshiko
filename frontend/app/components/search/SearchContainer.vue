@@ -109,6 +109,9 @@ const grammar = ref<string[]>([]);
 const grammarExclude = ref<string[]>([]);
 /** Any grammar filter, required or ruled out: either one makes a search without a word a real search. */
 const hasGrammarFilter = computed(() => grammar.value.length > 0 || grammarExclude.value.length > 0);
+const lengthFilter = ref<{ min?: number; max?: number } | null>(null);
+/** A filter from the bar that makes a search without a word a real search: grammar, or a sentence length. */
+const hasBarFilter = computed(() => hasGrammarFilter.value || lengthFilter.value !== null);
 const episode = ref<number | null>(null);
 
 const categoryApiMapping = CATEGORY_API_MAPPING;
@@ -122,13 +125,13 @@ const canWatchEmptySearch = computed(
     !media.value &&
     !props.collectionId &&
     !selectedApiCategory.value &&
-    !hasGrammarFilter.value &&
+    !hasBarFilter.value &&
     isWordQuery(query.value),
 );
 // A title is a refinement of a word search, not its replacement. Keep an
 // explicit way back to the unscoped word results while a `?media=` filter is
 // present; a title browse without a word still has just the title tab.
-const hasSearchQuery = computed(() => Boolean(query.value) || hasGrammarFilter.value);
+const hasSearchQuery = computed(() => Boolean(query.value) || hasBarFilter.value);
 const showHiddenMediaOverride = ref(false);
 
 const isViewingHiddenMedia = computed(
@@ -391,7 +394,7 @@ const isSingleSegmentView = computed(() => {
   return (
     searchData.value?.results?.length === 1 &&
     !query.value &&
-    !hasGrammarFilter.value &&
+    !hasBarFilter.value &&
     !media.value &&
     !props.collectionId
   );
@@ -442,6 +445,7 @@ const applyRouteQuery = (r: RouteLocationNormalized) => {
   matchMode.value = filters.matchMode;
   grammar.value = filters.grammar;
   grammarExclude.value = filters.grammarExclude;
+  lengthFilter.value = filters.length;
   if ((filters.grammar.length > 0 || filters.grammarExclude.length > 0) && import.meta.client) {
     void grammarCatalog.load();
   }
@@ -460,6 +464,7 @@ const searchScope = computed<SearchScope>(() => ({
   matchMode: matchMode.value,
   ...(grammar.value.length > 0 ? { grammar: grammar.value } : {}),
   ...(grammarExclude.value.length > 0 ? { grammarExclude: grammarExclude.value } : {}),
+  ...(lengthFilter.value ? { segmentLengthChars: lengthFilter.value } : {}),
   collectionId: props.collectionId ?? null,
   contentRating: contentRating.value,
   languages: includedLanguages.value,
@@ -635,8 +640,8 @@ const trackSearch = (response: SearchResponse) => {
   // The separator is a NUL as an escape, never as a raw byte: written literally it
   // makes this file binary to `grep -r`, `rg` and `file`, which then skip it
   // silently -- the whole component drops out of every repo-wide search.
-  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${grammar.value.join(',')}\u0000${grammarExclude.value.join(',')}\u0000${sort.value ?? ''}`;
-  if (!import.meta.client || (!query.value && !hasGrammarFilter.value) || trackedKey === lastTrackedQuery.value) {
+  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${grammar.value.join(',')}\u0000${grammarExclude.value.join(',')}\u0000${route.query.len ?? ''}\u0000${sort.value ?? ''}`;
+  if (!import.meta.client || (!query.value && !hasBarFilter.value) || trackedKey === lastTrackedQuery.value) {
     return;
   }
   lastTrackedQuery.value = trackedKey;
@@ -678,7 +683,13 @@ const trackSearch = (response: SearchResponse) => {
   // arriving is the one event they share.
   // The whole search, chips included, as the bar would type it: running it again from the history brings the chips
   // back, and a grammar-only search -- no word at all -- is remembered too.
-  const searched = parseSearchState(query.value, matchMode.value, grammar.value, grammarExclude.value);
+  const searched = parseSearchState(
+    query.value,
+    matchMode.value,
+    grammar.value,
+    grammarExclude.value,
+    lengthFilter.value,
+  );
   const rememberedSearch = searchStateToText(searched.plain, searched.tokens);
   if (rememberedSearch) {
     searchRecents.remember(
@@ -1118,7 +1129,8 @@ onBeforeRouteUpdate(async (to, from) => {
     to.query.category !== from.query.category ||
     to.query.match !== from.query.match ||
     to.query.grammar !== from.query.grammar ||
-    to.query.grammarExclude !== from.query.grammarExclude;
+    to.query.grammarExclude !== from.query.grammarExclude ||
+    to.query.len !== from.query.len;
 
   if (statsScopeChanged) {
     loadStats();
