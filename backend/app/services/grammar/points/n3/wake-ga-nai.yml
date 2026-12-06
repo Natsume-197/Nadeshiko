@@ -1,0 +1,27 @@
+slug: wake-ga-nai
+level: N3
+unit: 2
+order: 6
+pattern: 〜わけがない・〜わけない
+meaning: there is no way, impossible
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - わけがない
+      - わけない
+      - わけがありません
+      pt: exp
+  - seq:
+    - d:
+      - わけ
+      - 訳
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い

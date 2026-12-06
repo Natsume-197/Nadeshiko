@@ -1,0 +1,17 @@
+slug: ni-kakatte-iru
+level: N1
+unit: 4
+order: 17
+pattern: 〜にかかっている
+meaning: depend on, hinge on
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かかる
+      - 掛かる
+      - 懸かる
+      label: progressive

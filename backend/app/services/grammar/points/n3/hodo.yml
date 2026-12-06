@@ -1,0 +1,16 @@
+slug: hodo
+level: N3
+unit: 6
+order: 1
+pattern: 〜ほど
+meaning: to the extent that, about, the more
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ほど
+      - 程
+      pt:
+      - prt
+      - noun

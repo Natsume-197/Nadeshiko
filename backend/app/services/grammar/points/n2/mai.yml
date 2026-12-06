@@ -1,0 +1,14 @@
+slug: mai
+level: N2
+unit: 1
+order: 10
+pattern: 〜まい
+meaning: will not, probably not (negative volitional)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative volitional (〜まい)
+  - seq:
+    - d: まい
+      pt: aux

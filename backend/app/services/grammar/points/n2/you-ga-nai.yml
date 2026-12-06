@@ -1,0 +1,24 @@
+slug: you-ga-nai
+level: N2
+unit: 1
+order: 6
+pattern: 〜ようがない・〜ようもない
+meaning: there is no way to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - d:
+      - よう
+      - 様
+    - s:
+      - が
+      - も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い

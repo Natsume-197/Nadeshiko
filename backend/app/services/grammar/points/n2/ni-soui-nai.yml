@@ -1,0 +1,16 @@
+slug: ni-soui-nai
+level: N2
+unit: 5
+order: 14
+pattern: 〜に相違ない
+meaning: without a doubt, certainly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - d: 相違
+    - lemma:
+      - ない
+      - 無い

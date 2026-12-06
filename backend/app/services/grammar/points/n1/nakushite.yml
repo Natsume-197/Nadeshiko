@@ -1,0 +1,13 @@
+slug: nakushite
+level: N1
+unit: 1
+order: 14
+pattern: 〜なくして・〜なくしては
+meaning: without, if not for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: なく
+    - s: して
+      lemma: する

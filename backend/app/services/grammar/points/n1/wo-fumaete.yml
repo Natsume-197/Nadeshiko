@@ -1,0 +1,15 @@
+slug: wo-fumaete
+level: N1
+unit: 4
+order: 3
+pattern: 〜を踏まえて
+meaning: based on, taking into account
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - ふまえる
+      - 踏まえる

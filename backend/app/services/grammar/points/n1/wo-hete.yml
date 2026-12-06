@@ -1,0 +1,16 @@
+slug: wo-hete
+level: N1
+unit: 2
+order: 9
+pattern: 〜を経て
+meaning: through, via, after passing through
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - へる
+      - 経る
+      label: te-form

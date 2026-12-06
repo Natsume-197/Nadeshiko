@@ -1,0 +1,31 @@
+slug: beki-de-wa-nai
+level: N3
+unit: 3
+order: 2
+pattern: 〜べきではない
+meaning: should not, ought not to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - べき
+      - べし
+      - すべき
+    - d:
+      - ではない
+      - じゃない
+      - でない
+  - seq:
+    - d:
+      - べき
+      - べし
+      - すべき
+    - s:
+      - で
+      - じゃ
+    - s: は
+      optional: true
+    - lemma:
+      - ない
+      - 無い

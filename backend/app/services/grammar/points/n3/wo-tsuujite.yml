@@ -1,0 +1,18 @@
+slug: wo-tsuujite
+level: N3
+unit: 5
+order: 13
+pattern: 〜を通じて・〜を通して
+meaning: through, via, throughout
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - 通じる
+      - 通す
+      - つうじる
+      - とおす
+      label: te-form

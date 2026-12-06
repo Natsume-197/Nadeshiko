@@ -1,0 +1,27 @@
+slug: sou-da-looks
+level: N4
+unit: 4
+order: 1
+pattern: 〜そうだ (looks like)
+meaning: looks like, seems about to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: looks like (〜そう)
+  - seq:
+    - pt:
+      - verb
+      - adj
+    - s:
+      - そう
+      - そうだ
+      - そうです
+      - そうな
+      - そうに
+      - そうだった
+      - そうじゃない
+      pt:
+      - aux
+      - noun
+      - exp

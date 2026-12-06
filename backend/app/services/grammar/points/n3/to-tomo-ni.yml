@@ -1,0 +1,20 @@
+slug: to-tomo-ni
+level: N3
+unit: 5
+order: 11
+pattern: 〜と共に
+meaning: together with, along with, at the same time
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - とともに
+      - と共に
+      pt: exp
+  - seq:
+    - s: と
+      pt: prt
+    - d:
+      - 共に
+      - ともに

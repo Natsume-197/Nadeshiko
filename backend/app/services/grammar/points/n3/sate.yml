@@ -1,0 +1,14 @@
+slug: sate
+level: N3
+unit: 6
+order: 17
+pattern: さて
+meaning: well, now then
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: さて
+      pt:
+      - conj
+      - intj

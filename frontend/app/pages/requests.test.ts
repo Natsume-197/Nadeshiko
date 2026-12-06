@@ -134,7 +134,7 @@ describe('/requests', () => {
     expect(boostBtn.attributes('disabled')).toBeUndefined();
     await boostBtn.trigger('click');
     expect(wrapper.find('[data-testid="requests-boost-unlock-modal"]').exists()).toBe(true);
-    expect(wrapper.get('[data-testid="requests-boost-unlock-cta"]').attributes('href')).toBe('/en/supporters#support');
+    expect(wrapper.get('[data-testid="requests-boost-unlock-cta"]').attributes('href')).toBe('/en/supporters');
 
     await wrapper.get(`[data-testid="request-vote-${frieren.id}"]`).trigger('click');
     expect(openLoginModal).toHaveBeenCalledWith('content_request');

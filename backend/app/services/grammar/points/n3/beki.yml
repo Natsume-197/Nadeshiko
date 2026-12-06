@@ -1,0 +1,17 @@
+slug: beki
+level: N3
+unit: 3
+order: 1
+pattern: 〜べき・〜すべき
+meaning: should, ought to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - べき
+      - べし
+      - すべき
+      pt:
+      - aux
+      - exp

@@ -1,0 +1,18 @@
+slug: to-iedomo
+level: N1
+unit: 1
+order: 2
+pattern: 〜といえども
+meaning: even though, even if (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - といえども
+      - と言えども
+  - seq:
+    - s: と
+      pt: prt
+    - s: いえ
+    - s: ども

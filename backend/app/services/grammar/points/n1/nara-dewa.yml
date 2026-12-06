@@ -1,0 +1,14 @@
+slug: nara-dewa
+level: N1
+unit: 3
+order: 13
+pattern: 〜ならでは
+meaning: unique to, only possible with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ならでは
+  - seq:
+    - s: なら
+    - d: では

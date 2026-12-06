@@ -1,0 +1,23 @@
+slug: te-morau
+level: N4
+unit: 1
+order: 16
+pattern: 〜てもらう
+meaning: have someone do, receive a favor
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: having someone do (〜てもらう)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - もらう
+      - 貰う
+      pt: verb

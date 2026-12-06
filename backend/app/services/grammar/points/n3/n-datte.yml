@@ -1,0 +1,20 @@
+slug: n-datte
+level: N3
+unit: 6
+order: 13
+pattern: 〜んだって
+meaning: I heard that, they say that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: んだって
+  - seq:
+    - s:
+      - んだ
+      - なんだ
+    - s: って
+      pt: prt
+  - seq:
+    - s: ん
+    - d: だって

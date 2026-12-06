@@ -1,0 +1,16 @@
+slug: to-mieru
+level: N4
+unit: 4
+order: 11
+pattern: 〜と見える
+meaning: it seems that, apparently
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - lemma:
+      - みえる
+      - 見える
+      pt: verb

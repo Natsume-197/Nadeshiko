@@ -62,7 +62,7 @@ export function shouldDiversify(
   filters: ResolvedFilters,
   hasQuery: boolean,
 ): boolean {
-  if (!hasQuery) return false;
+  if (!hasQuery && !(filters.grammar && filters.grammar.length > 0)) return false;
   const mode = request.sort?.mode?.toLowerCase();
   if (mode && mode !== 'relevance') return false;
   const include = filters.media?.include;

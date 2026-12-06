@@ -1,0 +1,21 @@
+slug: bakari-de-naku
+level: N3
+unit: 4
+order: 13
+pattern: 〜ばかりでなく
+meaning: not only ... but also
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ばかり
+    - s: で
+      pt:
+      - prt
+      - aux
+    - s: は
+      optional: true
+    - s:
+      - なく
+      - ない
+      - なくて

@@ -1,10 +1,10 @@
-import type { GetGrammarIndex, GetGrammarLesson } from 'generated/routes/search';
+import type { GetGrammarIndex, GetGrammarLesson, GetGrammarSearchable } from 'generated/routes/search';
 import { In } from 'typeorm';
 import { AppDataSource } from '@config/database';
 import { AccessDeniedError, NotFoundError } from '@app/errors';
 import { Media } from '@app/models/Media';
 import { Segment } from '@app/models/Segment';
-import { grammarIndex, grammarLesson } from '@app/services/grammar/store';
+import { grammarIndex, grammarLesson, searchableGrammarPoints } from '@app/services/grammar/store';
 import type { Picked } from '@app/services/grammar/pickSentences';
 import { isInternalProxyRequest } from '@lib/internalProxy';
 import { toMediaDTO } from './mappers/mediaMapper';
@@ -17,6 +17,12 @@ const SERVER_ONLY = 'This route is only callable by the Nadeshiko frontend serve
 export const getGrammarIndex: GetGrammarIndex = async ({ query }, respond, req) => {
   if (!isInternalProxyRequest(req)) throw new AccessDeniedError(SERVER_ONLY);
   return respond.with200().body(await grammarIndex(AppDataSource, query.level ?? 'N5'));
+};
+
+/** Every searchable grammar point across N5–N1 and Non-JLPT, including search-only points without lesson pages. */
+export const getGrammarSearchable: GetGrammarSearchable = async (_params, respond, req) => {
+  if (!isInternalProxyRequest(req)) throw new AccessDeniedError(SERVER_ONLY);
+  return respond.with200().body({ points: await searchableGrammarPoints(AppDataSource) });
 };
 
 /** One grammar lesson with the sentences it shows (task 57). The sentences go out in the same shape as a sentence

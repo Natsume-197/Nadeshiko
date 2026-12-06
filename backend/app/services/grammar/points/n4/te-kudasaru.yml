@@ -1,0 +1,14 @@
+slug: te-kudasaru
+level: N4
+unit: 1
+order: 19
+pattern: 〜てくださる
+meaning: kindly do for me (honorific)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: done for me, honorific (〜てくださる)
+      pt:
+      - verb
+      - noun

@@ -1,0 +1,17 @@
+slug: kara-koso
+level: N3
+unit: 2
+order: 8
+pattern: 〜からこそ
+meaning: precisely because
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: だからこそ
+      pt: exp
+  - seq:
+    - s: から
+      pt: prt
+    - s: こそ
+      pt: prt

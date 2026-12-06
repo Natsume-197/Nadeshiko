@@ -1,0 +1,23 @@
+slug: hazu-da
+level: N4
+unit: 4
+order: 8
+pattern: 〜はずだ
+meaning: should be, expected to be, bound to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - はず
+      - 筈
+    - d:
+      - だ
+      - です
+      - ない
+      pt:
+      - aux
+      - adj
+      optional: true
+    notAfter:
+      s: が

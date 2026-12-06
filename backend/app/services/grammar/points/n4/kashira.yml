@@ -1,0 +1,12 @@
+slug: kashira
+level: N4
+unit: 7
+order: 2
+pattern: 〜かしら
+meaning: I wonder (soft/feminine)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: かしら
+      pt: prt

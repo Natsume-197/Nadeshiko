@@ -1,0 +1,17 @@
+slug: no-kiwami
+level: N1
+unit: 3
+order: 2
+pattern: 〜の極み・〜の至り
+meaning: height of, utmost, extreme
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: の
+      pt: prt
+    - d:
+      - 極み
+      - 至り
+      - きわみ
+      - いたり

@@ -1,0 +1,21 @@
+slug: ta-mono-da
+level: N3
+unit: 1
+order: 12
+pattern: 〜たものだ
+meaning: used to (nostalgic past)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d:
+      - もの
+      - もん
+    - d:
+      - だ
+      - です
+      pt: aux

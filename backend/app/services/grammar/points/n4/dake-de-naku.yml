@@ -1,0 +1,32 @@
+slug: dake-de-naku
+level: N4
+unit: 6
+order: 10
+pattern: 〜だけでなく
+meaning: not only ... but also
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: だけ
+      pt: prt
+    - s:
+      - で
+      - じゃ
+      pt:
+      - prt
+      - aux
+    - s:
+      - なく
+      - ない
+      - なくて
+      - はなく
+      - はない
+  - seq:
+    - s: だけ
+      pt: prt
+    - d:
+      - ではない
+      - じゃない
+      - ではなく
+      - じゃなく

@@ -1,0 +1,11 @@
+slug: ge-appearance
+level: N2
+unit: 5
+order: 22
+pattern: 〜げ
+meaning: seeming, looking as if (feeling/state)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: appearance (〜げ)

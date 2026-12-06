@@ -1,0 +1,16 @@
+slug: ni-kagirazu
+level: N2
+unit: 4
+order: 9
+pattern: 〜に限らず
+meaning: not only, not limited to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かぎる
+      - 限る
+      label: negative (〜ず)

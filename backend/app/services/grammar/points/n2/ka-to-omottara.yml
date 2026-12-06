@@ -1,0 +1,29 @@
+slug: ka-to-omottara
+level: N2
+unit: 2
+order: 12
+pattern: 〜かと思ったら・〜かと思うと
+meaning: just when I thought, no sooner than
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: か
+      pt: prt
+    - s: と
+      pt: prt
+    - lemma:
+      - おもう
+      - 思う
+      label: conditional (〜たら)
+  - seq:
+    - s: か
+      pt: prt
+    - s: と
+      pt: prt
+    - s: 思う
+      lemma:
+      - おもう
+      - 思う
+    - s: と
+      pt: prt

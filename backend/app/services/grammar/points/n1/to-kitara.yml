@@ -1,0 +1,16 @@
+slug: to-kitara
+level: N1
+unit: 5
+order: 8
+pattern: 〜ときたら
+meaning: when it comes to (exasperation)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - lemma:
+      - くる
+      - 来る
+      label: conditional (〜たら)

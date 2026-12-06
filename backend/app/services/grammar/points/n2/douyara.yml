@@ -1,0 +1,16 @@
+slug: douyara
+level: N2
+unit: 5
+order: 3
+pattern: どうやら
+meaning: apparently, it seems like
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: どうやら
+  - seq:
+    - s: どう
+      pt: adv
+    - s: やら
+      pt: prt

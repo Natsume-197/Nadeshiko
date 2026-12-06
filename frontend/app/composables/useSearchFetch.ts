@@ -1,3 +1,4 @@
+import { grammarComboKey, readGrammarAccessOutcome, type GrammarAccessOutcome } from './useGrammarAccess';
 import {
   getCollectionStats,
   getMedia,
@@ -36,6 +37,13 @@ export type SearchScope = {
   query: string;
   /** `CONTAINS` (`?match=contains`) matches the query inside longer words; unset is the normal word search. */
   matchMode?: 'CONTAINS' | null;
+  /** Grammar point slugs required on every result (AND semantics, `?grammar=slug1,slug2`). */
+  grammar?: string[];
+  grammarWords?: Record<string, string>;
+  /** Grammar point slugs no result may match (`?grammarExclude=slug1,slug2`, typed as `-grammar:`). */
+  grammarExclude?: string[];
+  /** Sentence length in characters (`?len=5-20`, typed as `len:`). */
+  segmentLengthChars?: { min?: number; max?: number };
   /** Category tab slug as it appears in the URL (`all`, `anime`, `liveaction`, `youtube`). */
   category: string;
   mediaPublicId: string | null;
@@ -206,6 +214,17 @@ const buildFilters = (
     filters.languages = scope.languages;
   }
 
+  if (scope.grammar && scope.grammar.length > 0) {
+    filters.grammar = scope.grammar;
+    if (scope.grammarWords && Object.keys(scope.grammarWords).length) filters.grammarWords = scope.grammarWords;
+  }
+  if (scope.grammarExclude && scope.grammarExclude.length > 0) {
+    filters.grammarExclude = scope.grammarExclude;
+  }
+  if (scope.segmentLengthChars) {
+    filters.segmentLengthChars = scope.segmentLengthChars;
+  }
+
   return filters;
 };
 
@@ -330,8 +349,24 @@ const failedResponseOutcome = (
  * page's SSR priming and the client-side container, each guarded by its own
  * sequencer so a route change can cancel the request it replaces.
  */
-export function createSearchFetcher(sdk: NadeshikoClient) {
+/**
+ * Told what a search's response said about its grammar combination (`X-Grammar-Access`), with the combination it asked
+ * for, or null for none. See `useGrammarAccess`.
+ */
+export type GrammarAccessListener = (outcome: GrammarAccessOutcome | null, combo: string | null) => void;
+
+export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: GrammarAccessListener) {
   const sentenceRequests = createRequestSequencer();
+
+  /** Pass on what the response said about the grammar combination the scope asked for. */
+  const reportGrammarAccess = (scope: SearchScope, response: Response | undefined) => {
+    if (!onGrammarAccess) return;
+    const combination = (scope.grammar?.length ?? 0) > 1 || (scope.grammarExclude?.length ?? 0) > 0;
+    onGrammarAccess(
+      readGrammarAccessOutcome(response?.headers.get('X-Grammar-Access')),
+      combination ? grammarComboKey(scope.grammar ?? [], scope.grammarExclude ?? []) : null,
+    );
+  };
   const statsRequests = createRequestSequencer();
 
   const requestOptions = (generation: RequestGeneration) =>
@@ -461,6 +496,7 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
             const fallback = await search({ ...requestOptions(generation), body: searchBody });
             if (stale()) return { status: 'stale' };
             if (!fallback.data) return failedResponseOutcome('corpus', 'sentences', fallback.response);
+            reportGrammarAccess(scope, fallback.response);
             return { status: 'ok', data: resolveSearchResponse(fallback.data) };
           }
           throw err;
@@ -475,6 +511,7 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
       if (!result.data) {
         return failedResponseOutcome('corpus', 'sentences', result.response);
       }
+      reportGrammarAccess(scope, result.response);
       return { status: 'ok', data: resolveSearchResponse(result.data) };
     } catch {
       // A superseded request rejects because we aborted it, which is not a failure.
@@ -555,5 +592,5 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
 export type SearchFetcher = ReturnType<typeof createSearchFetcher>;
 
 export function useSearchFetch(): SearchFetcher {
-  return createSearchFetcher(useNadeshikoSdk());
+  return createSearchFetcher(useNadeshikoSdk(), useGrammarAccess().record);
 }

@@ -1,0 +1,24 @@
+slug: ni-mo-kakawarazu
+level: N2
+unit: 3
+order: 2
+pattern: 〜にもかかわらず
+meaning: despite, in spite of, regardless of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - にもかかわらず
+      - にも関わらず
+      - にも拘らず
+  - seq:
+    - s: に
+      pt: prt
+    - s: も
+      pt: prt
+    - lemma:
+      - かかわる
+      - 関わる
+      - 拘る
+      label: negative (〜ず)

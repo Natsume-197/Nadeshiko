@@ -1,0 +1,17 @@
+slug: koto-da-shi
+level: N1
+unit: 5
+order: 11
+pattern: 〜ことだし
+meaning: since, because (giving a reason)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s: だ
+      pt: aux
+    - s: し
+      pt: prt

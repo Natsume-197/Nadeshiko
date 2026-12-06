@@ -1,0 +1,12 @@
+slug: tara-saigo
+level: N1
+unit: 1
+order: 10
+pattern: 〜たら最後
+meaning: once it happens, it is all over
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: conditional (〜たら)
+    - d: 最後

@@ -1,0 +1,16 @@
+slug: ba-hodo
+level: N3
+unit: 6
+order: 2
+pattern: 〜ば〜ほど
+meaning: the more ... the more ...
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: provisional (〜ば)
+    - gap: 4
+    - d:
+      - ほど
+      - 程
+      pt: prt

@@ -1,0 +1,19 @@
+slug: mattaku-nai
+level: N3
+unit: 4
+order: 18
+pattern: 全く〜ない
+meaning: not at all, completely not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 全く
+      - まったく
+    - gap: 5
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い

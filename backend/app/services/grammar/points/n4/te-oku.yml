@@ -1,0 +1,23 @@
+slug: te-oku
+level: N4
+unit: 1
+order: 9
+pattern: 〜ておく・〜とく
+meaning: do in advance, leave as is
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: preparatory (〜おく)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - おく
+      - 置く
+      pt: verb

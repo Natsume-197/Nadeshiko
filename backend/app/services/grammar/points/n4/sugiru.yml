@@ -1,0 +1,21 @@
+slug: sugiru
+level: N4
+unit: 2
+order: 1
+pattern: 〜すぎる
+meaning: too much, excessively
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: excessive (〜過ぎる)
+  - seq:
+    - pt:
+      - verb
+      - adj
+    - lemma:
+      - すぎる
+      - 過ぎる
+      pt:
+      - verb
+      - suf

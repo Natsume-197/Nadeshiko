@@ -1,0 +1,24 @@
+slug: kamoshirenai
+level: N4
+unit: 4
+order: 7
+pattern: 〜かもしれない・〜かも
+meaning: might, maybe, perhaps
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - かもしれない
+      - かもしれません
+      - かも知れない
+      - かも
+      pt:
+      - exp
+      - prt
+  - seq:
+    - s: かも
+    - lemma:
+      - しれる
+      - 知れる
+      label: negative

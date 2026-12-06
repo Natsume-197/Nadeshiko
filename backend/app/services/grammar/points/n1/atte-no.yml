@@ -1,0 +1,14 @@
+slug: atte-no
+level: N1
+unit: 4
+order: 16
+pattern: 〜あっての
+meaning: only possible because of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - lemma: ある
+      label: te-form
+    - s: の
+      pt: prt

@@ -1,0 +1,20 @@
+slug: to-iwarete-iru
+level: N4
+unit: 4
+order: 17
+pattern: 〜と言われている
+meaning: it is said that, be known as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      labelSeq:
+      - progressive
+      - passive

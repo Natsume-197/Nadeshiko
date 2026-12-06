@@ -1,0 +1,13 @@
+slug: kesshite-nai
+level: N3
+unit: 4
+order: 15
+pattern: 決して〜ない
+meaning: never, by no means
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 決して
+      - けっして

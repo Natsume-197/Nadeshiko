@@ -1,0 +1,26 @@
+slug: mono-no
+level: N2
+unit: 3
+order: 1
+pattern: 〜ものの
+meaning: although, even though, but
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ものの
+      pt:
+      - prt
+      - conj
+      - exp
+  - seq:
+    - s: もの
+      pt: noun
+    - s: の
+      pt: prt
+    before:
+      anyOf:
+      - label: past
+      - d: そう言った
+    notAfter:
+      pt: noun

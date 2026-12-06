@@ -1,0 +1,36 @@
+slug: au-mutual
+level: N3
+unit: 6
+order: 8
+pattern: 〜合う
+meaning: do to each other, mutually
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - あう
+      - 合う
+      pt: verb
+  - seq:
+    - sRe: .+合[わいうえおっ](?!わせ)
+      pt: verb
+      not:
+        lemma:
+        - 合う
+        - 会う
+        - 間に合う
+        - 似合う
+        - 付き合う
+        - 出会う
+        - 見合う
+        - 都合
+        - 試合
+        - 場合
+        - 乗り合わせる
+        - 居合わせる
+        - 持ち合わせる

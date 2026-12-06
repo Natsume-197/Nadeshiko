@@ -1,0 +1,24 @@
+slug: you-da
+level: N4
+unit: 4
+order: 3
+pattern: 〜ようだ・〜ように
+meaning: it seems that, like, as if
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - よう
+      - ようだ
+      - ようです
+      - ように
+      - ような
+      pt:
+      - noun
+      - aux
+      - exp
+    notAfter:
+      lemma:
+      - なる
+      - する

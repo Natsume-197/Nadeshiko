@@ -1,0 +1,19 @@
+slug: kara-shite
+level: N2
+unit: 4
+order: 17
+pattern: 〜からして
+meaning: even (starting from), judging from
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - からして
+      - であるからして
+      pt: exp
+  - seq:
+    - s: から
+      pt: prt
+    - s: して
+      lemma: する

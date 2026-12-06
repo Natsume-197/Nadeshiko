@@ -1,0 +1,25 @@
+slug: betsu-ni-nai
+level: N3
+unit: 4
+order: 17
+pattern: 別に〜ない
+meaning: not really, not particularly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 別に
+      pt:
+      - exp
+      - adv
+    - gap: 5
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い
+      - d:
+        - ではない
+        - じゃない
+        - わけじゃない
+        - わけではない

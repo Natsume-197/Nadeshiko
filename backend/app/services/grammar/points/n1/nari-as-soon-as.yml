@@ -1,0 +1,12 @@
+slug: nari-as-soon-as
+level: N1
+unit: 2
+order: 1
+pattern: 〜なり
+meaning: as soon as, just as, or
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: なり
+      pt: prt

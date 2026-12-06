@@ -1,0 +1,34 @@
+slug: to-mo-naru-to
+level: N1
+unit: 1
+order: 11
+pattern: 〜ともなると・〜にもなると
+meaning: when it comes to, once one reaches
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - に
+      pt: prt
+    - s: も
+      pt: prt
+    - lemma:
+      - なる
+      - 成る
+      label:
+      - provisional (〜ば)
+      - conditional (〜たら)
+  - seq:
+    - s:
+      - と
+      - に
+      pt: prt
+    - s: も
+      pt: prt
+    - lemma:
+      - なる
+      - 成る
+    - s: と
+      pt: prt

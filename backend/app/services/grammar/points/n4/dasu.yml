@@ -1,0 +1,42 @@
+slug: dasu
+level: N4
+unit: 2
+order: 8
+pattern: 〜だす
+meaning: suddenly start doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt: verb
+    - lemma:
+      - だす
+      - 出す
+      pt: verb
+  - seq:
+    - sRe: 出[さしすせそ]
+      pt: verb
+      not:
+        lemma:
+        - だす
+        - 出す
+        - 思い出す
+        - 見つけ出す
+        - 取り出す
+        - 持ち出す
+        - 引き出す
+        - 探し出す
+        - 逃げ出す
+        - 飛び出す
+        - 走り出す
+        - 歩き出す
+        - 抜け出す
+        - 追い出す
+        - 呼び出す
+        - 差し出す
+        - 踏み出す
+        - 繰り出す
+        - 送り出す
+        - 売り出す
+        - 切り出す

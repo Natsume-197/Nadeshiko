@@ -1,0 +1,15 @@
+slug: datte
+level: N3
+unit: 6
+order: 12
+pattern: だって
+meaning: because, but, even, they say
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: だって
+      pt:
+      - exp
+      - conj
+      - prt

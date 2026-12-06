@@ -1,0 +1,11 @@
+slug: douse
+level: N2
+unit: 5
+order: 1
+pattern: どうせ
+meaning: anyway, in any case, after all
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: どうせ

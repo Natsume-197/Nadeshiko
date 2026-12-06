@@ -1,3 +1,4 @@
+import { type LengthRange, parseLengthValue } from '~/utils/searchPopover';
 import { SUPPORTED_LOCALES } from '~/utils/i18n';
 
 // Derive prefixes from `SUPPORTED_LOCALES` so adding a locale updates every route parser.
@@ -231,7 +232,77 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     randomSeed: Number.isInteger(parsedSeed) && parsedSeed >= 0 ? parsedSeed : null,
     segmentPublicId: getStringQueryValue(query.uuid),
     matchMode: readMatchMode(query.match),
+    grammar: parseGrammarParam(query.grammar),
+    grammarExclude: parseGrammarParam(query.grammarExclude),
+    grammarWords: parseGrammarWordsParam(query.grammarWord, parseGrammarParam(query.grammar)),
+    length: parseLengthParam(query.len),
   };
+}
+
+/** Optional per-point word, carried as repeated ?grammarWord=slug:word entries. */
+export function parseGrammarWordsParam(
+  value: Parameters<typeof getStringQueryValue>[0],
+  slugs: readonly string[],
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of Array.isArray(value) ? value : [value]) {
+    if (!raw) continue;
+    const colon = raw.indexOf(':');
+    const slug = raw.slice(0, colon);
+    const word = raw
+      .slice(colon + 1)
+      .normalize('NFKC')
+      .trim();
+    if (colon > 0 && slugs.includes(slug) && word && word.length <= 100 && !/\s/u.test(word)) out[slug] = word;
+  }
+  return out;
+}
+
+export function serializeGrammarWords(words: Record<string, string>): string[] | null {
+  const entries = Object.entries(words)
+    .filter(([, word]) => word.trim())
+    .map(([slug, word]) => `${slug}:${word.trim()}`);
+  return entries.length ? entries : null;
+}
+
+/** Maximum number of grammar points combined with AND semantics in one search. */
+export const MAX_GRAMMAR_FILTERS = 5;
+
+const GRAMMAR_SLUG_RE = /^[a-z0-9-]+$/;
+
+/** Parse `?grammar=slug1,slug2` (or repeated `?grammar=`) into unique valid slugs, capped at `MAX_GRAMMAR_FILTERS`. */
+export function parseGrammarParam(value: Parameters<typeof getStringQueryValue>[0]): string[] {
+  if (!value) return [];
+  const rawList = Array.isArray(value) ? value : [value];
+  const seen = new Set<string>();
+  const out: string[] = [];
+
+  for (const entry of rawList) {
+    if (!entry) continue;
+    for (const piece of String(entry).split(',')) {
+      const slug = piece.trim().toLowerCase();
+      if (!slug || !GRAMMAR_SLUG_RE.test(slug) || seen.has(slug)) continue;
+      seen.add(slug);
+      out.push(slug);
+      if (out.length >= MAX_GRAMMAR_FILTERS) return out;
+    }
+  }
+  return out;
+}
+
+/**
+ * `?len=5-20` (also `5-`, `-14`): the sentence-length range a search is narrowed to, typed in the bar as `len:`.
+ * Null when absent or unreadable, so a hand-edited URL widens back to every length rather than failing.
+ */
+export function parseLengthParam(value: Parameters<typeof getStringQueryValue>[0]): LengthRange | null {
+  const raw = getStringQueryValue(value);
+  return raw ? parseLengthValue(raw) : null;
+}
+
+/** Serialize active grammar slugs for the URL query string, or `null` when none are selected. */
+export function serializeGrammarParam(slugs: readonly string[]): string | null {
+  const normalized = parseGrammarParam(slugs.join(','));
+  return normalized.length > 0 ? normalized.join(',') : null;
 }
 
 /** `?match=contains` finds the query inside longer words (`糊` in `血糊`); anything else is the normal word search. */

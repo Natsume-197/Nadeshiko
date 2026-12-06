@@ -148,10 +148,28 @@ describe('buildCommonFilters', () => {
       });
     });
   });
+
+  describe('grammar filters', () => {
+    it('emits one term clause per grammar slug so multiple points require all of them (AND)', () => {
+      expect(buildCommonFilters(base({ grammar: ['te-mo-ii', 'kara-because'] })).filter).toEqual([
+        { terms: { status: ['ACTIVE'] } },
+        { term: { grammarPoints: 'te-mo-ii' } },
+        { term: { grammarPoints: 'kara-because' } },
+      ]);
+    });
+
+    it('leaves out a segment matching any ruled-out point', () => {
+      expect(buildCommonFilters(base({ grammarExclude: ['node', 'kara-because'] })).must_not).toEqual([
+        { terms: { grammarPoints: ['node', 'kara-because'] } },
+      ]);
+    });
+  });
+
   it.each([
     ['empty range', { segmentLengthChars: {} }],
     ['empty media lists', { media: { include: [], exclude: [] } }],
     ['empty term lists', { contentRating: [], category: [] }],
+    ['empty grammar list', { grammar: [] }],
   ])('preserves status scoping with %s', (_label, filters) => {
     expect(buildCommonFilters(base(filters))).toEqual({ filter: [{ terms: { status: ['ACTIVE'] } }], must_not: [] });
   });
@@ -161,5 +179,16 @@ describe('expandContentRatingTerms', () => {
   it('emits each rating in both cases, deduplicated', () => {
     expect(expandContentRatingTerms(['SAFE', 'safe'])).toEqual(['SAFE', 'safe']);
     expect(expandContentRatingTerms(['SAFE', 'MILD'])).toEqual(['SAFE', 'safe', 'MILD', 'mild']);
+  });
+});
+
+it('requires the word and grammar on the same occurrence, without changing other filters', () => {
+  expect(buildCommonFilters(base({ grammar: ['nagara', 'tai'], grammarWords: { nagara: '食べる' } }))).toEqual({
+    filter: [
+      { terms: { status: ['ACTIVE'] } },
+      { term: { grammarWordKeys: 'nagara:食べる' } },
+      { term: { grammarPoints: 'tai' } },
+    ],
+    must_not: [],
   });
 });

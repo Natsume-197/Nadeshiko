@@ -1,0 +1,25 @@
+slug: nakereba-ikenai
+level: N4
+unit: 3
+order: 6
+pattern: 〜なければいけない・〜なきゃ
+meaning: must, have to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - provisional (〜ば)
+      - negative
+    - lemma:
+      - いける
+      - いけない
+      - だめ
+      - ダメ
+  - seq:
+    - label: conditional contraction (〜ゃ)
+      sRe: なきゃ|なくちゃ
+  - seq:
+    - s:
+      - なきゃ
+      - なくちゃ

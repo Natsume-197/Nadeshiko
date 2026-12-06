@@ -1,0 +1,14 @@
+slug: tsuzuku-kiri
+level: N3
+unit: 1
+order: 14
+pattern: 〜きり・〜っきり
+meaning: only, since (and nothing after)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - きり
+      - っきり
+      pt: prt

@@ -1,0 +1,19 @@
+slug: made-ni
+level: N4
+unit: 6
+order: 1
+pattern: 〜までに
+meaning: by (a deadline), before
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: まで
+      pt: prt
+    - s: に
+      pt: prt
+  - seq:
+    - d: までに
+      pt:
+      - prt
+      - exp

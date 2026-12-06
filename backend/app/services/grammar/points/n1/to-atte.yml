@@ -1,0 +1,14 @@
+slug: to-atte
+level: N1
+unit: 1
+order: 9
+pattern: 〜とあって
+meaning: since, because (special circumstance)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - lemma: ある
+      label: te-form

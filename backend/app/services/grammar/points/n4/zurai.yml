@@ -1,0 +1,29 @@
+slug: zurai
+level: N4
+unit: 2
+order: 4
+pattern: 〜づらい
+meaning: hard to, painful or awkward to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - d:
+      - づらい
+      - 辛い
+      pt:
+      - suf
+      - adj
+  - seq:
+    - sRe: .+(づらい|づらく|づらかっ)
+      pt:
+      - verb
+      - adj
+      not:
+        lemma:
+        - つらい
+        - 辛い

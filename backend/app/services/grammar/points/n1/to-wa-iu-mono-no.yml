@@ -1,0 +1,16 @@
+slug: to-wa-iu-mono-no
+level: N1
+unit: 5
+order: 17
+pattern: 〜とは言うものの
+meaning: although I say that, be that as it may
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: とは
+      pt: exp
+    - lemma:
+      - いう
+      - 言う
+    - d: ものの

@@ -1,0 +1,24 @@
+slug: teki
+level: N3
+unit: 6
+order: 7
+pattern: 〜的 (てき)
+meaning: -like, -al, -ical (adjective suffix)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: 的
+      pt: suf
+  - seq:
+    - sRe: .{2,}的$
+      pt:
+      - adj
+      - noun
+      not:
+        lemma:
+        - 目的
+        - 標的
+        - 的確
+        - 的中
+        - 劇的

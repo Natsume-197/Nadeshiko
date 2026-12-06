@@ -1,0 +1,23 @@
+slug: mono-da
+level: N3
+unit: 3
+order: 16
+pattern: 〜ものだ
+meaning: is supposed to, that is how it is
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt:
+      - verb
+      - adj
+      - noun
+      not:
+        label: past
+    - d:
+      - もの
+      - もん
+    - d:
+      - だ
+      - です
+      pt: aux

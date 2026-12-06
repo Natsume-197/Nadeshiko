@@ -1,0 +1,25 @@
+slug: sai-ni
+level: N3
+unit: 1
+order: 11
+pattern: 〜際に
+meaning: when, on the occasion of (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 際
+      - さい
+    - s:
+      - に
+      - は
+      - には
+      pt:
+      - prt
+      - exp
+    before:
+      anyOf:
+      - pt: verb
+      - s: の
+        pt: prt

@@ -171,3 +171,31 @@ describe('SegmentQuery.buildTermQuery (batch word search)', () => {
     );
   });
 });
+
+describe('a query of only exclusions', () => {
+  it('matches every sentence, minus the excluded ones, when a length bound is set', () => {
+    const must = mustFor({ search: '-血糊' }, { segmentLengthChars: { max: 20 } } as never);
+
+    expect(must).toHaveLength(2);
+    expect(Object.keys(must[0] as object)).toEqual(['bool']);
+    expect(JSON.stringify(must[0])).toContain('must_not');
+    expect(JSON.stringify(must[0])).toContain('血糊');
+    expect(must[1]).toEqual({ match_all: {} });
+  });
+
+  it('keeps the length preference when no bound is set', () => {
+    const must = mustFor({ search: '-血糊 -糊' });
+
+    expect(must).toHaveLength(2);
+    expect(JSON.stringify(must[0])).toContain('血糊');
+    expect(JSON.stringify(must[0])).toContain('"糊"');
+    expect(must[1]).toEqual({
+      function_score: {
+        query: { match_all: {} },
+        functions: LENGTH_GAUSS,
+        score_mode: 'sum',
+        boost_mode: 'multiply',
+      },
+    });
+  });
+});

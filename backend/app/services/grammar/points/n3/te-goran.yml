@@ -1,0 +1,15 @@
+slug: te-goran
+level: N3
+unit: 6
+order: 9
+pattern: 〜てごらん
+meaning: try doing (gentle, to younger/familiar)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - d:
+      - ごらん
+      - ご覧
+      - 御覧

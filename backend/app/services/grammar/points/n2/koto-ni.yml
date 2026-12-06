@@ -1,0 +1,21 @@
+slug: koto-ni
+level: N2
+unit: 5
+order: 21
+pattern: 〜ことに
+meaning: to my (surprise/joy/regret)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: adj
+      not:
+        lemma:
+        - 大変
+        - ない
+        - 無い
+    - d:
+      - こと
+      - 事
+    - s: に
+      pt: prt

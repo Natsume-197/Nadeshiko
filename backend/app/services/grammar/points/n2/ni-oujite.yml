@@ -1,0 +1,16 @@
+slug: ni-oujite
+level: N2
+unit: 4
+order: 4
+pattern: 〜に応じて
+meaning: depending on, in response to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - おうじる
+      - 応じる
+      - 応ずる

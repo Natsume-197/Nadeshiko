@@ -1,0 +1,28 @@
+slug: to-ieru
+level: N3
+unit: 3
+order: 14
+pattern: 〜と言える
+meaning: it can be said that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - d:
+      - 言える
+      - いえる
+      pt: verb
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      label: potential
+      sRe: 言え|いえ

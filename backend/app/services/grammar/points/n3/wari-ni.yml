@@ -1,0 +1,19 @@
+slug: wari-ni
+level: N3
+unit: 4
+order: 4
+pattern: 〜割に
+meaning: considering, relatively, unexpectedly for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 割
+      - わり
+    - s:
+      - に
+      - には
+      pt:
+      - prt
+      - exp

@@ -1,0 +1,21 @@
+slug: nakute
+level: N4
+unit: 1
+order: 22
+pattern: 〜なくて
+meaning: not doing and, because not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - te-form
+      - negative
+      pt:
+      - verb
+      - noun
+      - adj
+    notAfter:
+      s:
+      - も
+      - は

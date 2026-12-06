@@ -59,8 +59,9 @@ describe('shouldDiversify', () => {
     }
   });
 
-  it('does nothing without a word or inside a single title', () => {
+  it('does nothing without a word or inside a single title, unless a grammar filter is active', () => {
     expect(shouldDiversify({}, NO_FILTERS, false)).toBe(false);
+    expect(shouldDiversify({}, { grammar: ['te-mo-ii'] } as never, false)).toBe(true);
     expect(shouldDiversify({}, { media: { include: [{ mediaPublicId: 'x' }] } } as never, true)).toBe(false);
     expect(
       shouldDiversify({}, { media: { include: [{ mediaPublicId: 'x' }, { mediaPublicId: 'y' }] } } as never, true),

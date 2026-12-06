@@ -1,0 +1,35 @@
+slug: temo
+level: N4
+unit: 3
+order: 4
+pattern: 〜ても・〜でも
+meaning: even if, even though
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s: も
+      pt: prt
+    notAfter:
+      lemma:
+      - いい
+      - 良い
+      - よい
+      - かまう
+      - 構う
+  - seq:
+    - d:
+      - でも
+      - であっても
+      - としても
+      - にしても
+      pt:
+      - exp
+      - prt
+      - conj
+    before:
+      pt:
+      - noun
+      - adj
+      - verb

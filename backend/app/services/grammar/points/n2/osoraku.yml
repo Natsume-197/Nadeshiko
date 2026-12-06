@@ -1,0 +1,13 @@
+slug: osoraku
+level: N2
+unit: 5
+order: 8
+pattern: おそらく
+meaning: probably, perhaps, likely
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - おそらく
+      - 恐らく

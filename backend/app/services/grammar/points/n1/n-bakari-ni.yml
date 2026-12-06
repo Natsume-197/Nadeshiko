@@ -1,0 +1,24 @@
+slug: n-bakari-ni
+level: N1
+unit: 3
+order: 6
+pattern: 〜んばかりに
+meaning: as if about to, on the verge of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ん)
+    - d: ばかりに
+      pt: exp
+  - seq:
+    - s: ん
+    - d: ばかり
+    - s:
+      - に
+      - の
+      - だ
+      pt:
+      - prt
+      - aux
+      optional: true

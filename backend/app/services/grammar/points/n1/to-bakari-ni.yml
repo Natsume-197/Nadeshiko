@@ -1,0 +1,20 @@
+slug: to-bakari-ni
+level: N1
+unit: 3
+order: 7
+pattern: 〜とばかりに
+meaning: as if to say
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - d: ばかりに
+      pt: exp
+  - seq:
+    - s: と
+      pt: prt
+    - d: ばかり
+    - s: に
+      pt: prt

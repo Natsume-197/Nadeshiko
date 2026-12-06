@@ -1,0 +1,22 @@
+slug: nara
+level: N4
+unit: 3
+order: 3
+pattern: 〜なら
+meaning: if it is the case that, as for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: なら
+      d: だ
+      pt: aux
+  - seq:
+    - d:
+      - なら
+      - ならば
+      pt:
+      - aux
+      - prt
+      - exp
+      - conj

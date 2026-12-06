@@ -14,6 +14,9 @@ vi.mock('@app/services/search/segmentDocument/SegmentIndexer', () => ({
   },
 }));
 
+const tagSegments = vi.fn();
+vi.mock('@app/services/grammar/store', () => ({ tagSegments: (...a: unknown[]) => tagSegments(...a) }));
+
 const segmentFind = vi.fn();
 vi.mock('@app/models', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app/models')>();
@@ -100,6 +103,40 @@ describe.each([
   ['create', ES_SYNC_CREATE_QUEUE],
   ['update', ES_SYNC_UPDATE_QUEUE],
 ])('the %s worker', (_name, queue) => {
+  it('tags the batch’s grammar before indexing it, so the document carries its grammar points', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    const segments = found([1, 2]);
+    segmentFind.mockResolvedValue(segments);
+    const order: string[] = [];
+    tagSegments.mockImplementation(async () => order.push('tag'));
+    bulkIndex.mockImplementation(async () => {
+      order.push('index');
+      return { succeeded: 2, failed: 0, errors: [] };
+    });
+
+    await run(queue, [1, 2]);
+
+    expect(tagSegments).toHaveBeenCalledWith(expect.anything(), segments);
+    expect(order).toEqual(['tag', 'index']);
+  });
+
+  it('still indexes the batch when grammar tagging fails', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    segmentFind.mockResolvedValue(found([1]));
+    tagSegments.mockRejectedValue(new Error('grammar down'));
+    bulkIndex.mockResolvedValue({ succeeded: 1, failed: 0, errors: [] });
+
+    await run(queue, [1]);
+
+    expect(bulkIndex).toHaveBeenCalled();
+    expect(logWarn).toHaveBeenCalledWith(
+      expect.objectContaining({ segmentIds: [1] }),
+      expect.stringMatching(/Grammar/),
+    );
+  });
+
   it('indexes the segments the batch named', async () => {
     const { boss, run } = fakeBoss();
     await registerEsSyncWorkers(boss);

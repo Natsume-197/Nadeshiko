@@ -1,0 +1,41 @@
+slug: sou-da-hearsay
+level: N4
+unit: 4
+order: 2
+pattern: 〜そうだ (hearsay)
+meaning: I heard that, they say that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt:
+      - verb
+      - adj
+      not:
+        label:
+        - te-form
+        - continuative
+    - s:
+      - そうだ
+      - そうです
+      - そうだよ
+      - そうですね
+      pt:
+      - aux
+      - exp
+  - seq:
+    - pt:
+      - verb
+      - adj
+      not:
+        label:
+        - te-form
+        - continuative
+    - s: そう
+      pt:
+      - aux
+      - noun
+    - d:
+      - だ
+      - です
+      pt: aux

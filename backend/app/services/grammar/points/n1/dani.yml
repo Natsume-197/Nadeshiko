@@ -1,0 +1,12 @@
+slug: dani
+level: N1
+unit: 1
+order: 19
+pattern: 〜だに
+meaning: even just (thinking/imagining)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: だに
+      pt: prt

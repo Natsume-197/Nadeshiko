@@ -1,0 +1,19 @@
+slug: yagaru
+level: NON_JLPT
+unit: 1
+order: 4
+pattern: 〜やがる
+meaning: have the nerve to, rough contemptuous verb ending
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: やがる
+      pt:
+      - aux
+      - verb
+  - seq:
+    - lemma: やがる
+  - seq:
+    - sRe: やが[らりるれろっ]
+      pt: verb

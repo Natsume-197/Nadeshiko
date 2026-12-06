@@ -1,0 +1,19 @@
+slug: no-moto-de
+level: N2
+unit: 4
+order: 14
+pattern: 〜の下で・〜の下に
+meaning: under, under the influence/guidance of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: の
+      pt: prt
+    - d:
+      - 下
+      - もと
+    - s:
+      - で
+      - に
+      pt: prt

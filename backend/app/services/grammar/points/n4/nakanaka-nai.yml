@@ -1,0 +1,19 @@
+slug: nakanaka-nai
+level: N4
+unit: 6
+order: 13
+pattern: なかなか〜ない
+meaning: not easily, hardly, taking a long time
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - なかなか
+      - 中々
+    - gap: 5
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い

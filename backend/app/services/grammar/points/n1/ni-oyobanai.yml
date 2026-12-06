@@ -1,0 +1,17 @@
+slug: ni-oyobanai
+level: N1
+unit: 1
+order: 17
+pattern: 〜には及ばない
+meaning: no need to, no match for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - には
+      - に
+    - lemma:
+      - およぶ
+      - 及ぶ
+      label: negative

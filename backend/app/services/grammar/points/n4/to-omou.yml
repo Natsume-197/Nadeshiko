@@ -1,0 +1,20 @@
+slug: to-omou
+level: N4
+unit: 4
+order: 14
+pattern: 〜と思う
+meaning: think that, believe that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - おもう
+      - 思う
+      pt: verb
+    notBefore:
+      label: volitional

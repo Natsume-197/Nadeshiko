@@ -1,0 +1,24 @@
+slug: yori-hoka-nai
+level: N2
+unit: 1
+order: 11
+pattern: 〜よりほかない・〜ほかない
+meaning: have no choice but, no other way than
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: より
+      pt: prt
+      optional: true
+    - d:
+      - ほか
+      - 他
+    - s:
+      - は
+      - に
+      pt: prt
+      optional: true
+    - lemma:
+      - ない
+      - 無い

@@ -1,0 +1,16 @@
+slug: passive
+level: N4
+unit: 1
+order: 2
+pattern: 〜れる・〜られる (passive)
+meaning: passive voice, be done to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: passive
+      pt:
+      - verb
+      - noun
+      not:
+        label: causative

@@ -1,0 +1,11 @@
+slug: wo-kawakiri-ni
+level: N1
+unit: 2
+order: 7
+pattern: 〜を皮切りに
+meaning: starting with, beginning with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 皮切り

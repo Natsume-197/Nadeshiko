@@ -1,0 +1,27 @@
+slug: to-ittemo
+level: N3
+unit: 4
+order: 5
+pattern: 〜と言っても
+meaning: although one says, even though
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - といっても
+      - と言っても
+      pt: exp
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      label: te-form
+      not:
+        label: passive
+    - s: も
+      pt: prt

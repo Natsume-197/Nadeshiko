@@ -1,0 +1,16 @@
+slug: ni-kimatte-iru
+level: N3
+unit: 3
+order: 4
+pattern: 〜に決まっている
+meaning: surely, bound to be, obviously
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - きまる
+      - 決まる
+      label: progressive

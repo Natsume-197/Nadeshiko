@@ -1,0 +1,24 @@
+slug: tara
+level: N4
+unit: 3
+order: 1
+pattern: 〜たら
+meaning: if, when, once
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: conditional (〜たら)
+    notAfter:
+      s:
+      - どう
+      - いい
+      - 良い
+      - よい
+  - seq:
+    - d:
+      - だったら
+      - でしたら
+      pt:
+      - exp
+      - aux

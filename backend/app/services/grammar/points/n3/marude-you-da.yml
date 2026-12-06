@@ -1,0 +1,13 @@
+slug: marude-you-da
+level: N3
+unit: 6
+order: 20
+pattern: まるで〜ようだ
+meaning: just like, entirely as if
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - まるで
+      - 丸で

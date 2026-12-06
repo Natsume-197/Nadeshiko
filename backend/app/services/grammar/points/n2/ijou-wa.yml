@@ -1,0 +1,15 @@
+slug: ijou-wa
+level: N2
+unit: 3
+order: 6
+pattern: 〜以上は・〜以上
+meaning: now that, since, as long as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+    - d: 以上
+    - s: は
+      pt: prt
+      optional: true

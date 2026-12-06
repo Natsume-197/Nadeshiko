@@ -1,0 +1,16 @@
+slug: tsuide-ni
+level: N3
+unit: 1
+order: 10
+pattern: 〜ついでに
+meaning: while you are at it, on the way
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ついで
+      - 序で
+    - s: に
+      pt: prt
+      optional: true

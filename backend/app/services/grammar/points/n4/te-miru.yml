@@ -1,0 +1,21 @@
+slug: te-miru
+level: N4
+unit: 1
+order: 10
+pattern: 〜てみる
+meaning: try doing, see how it goes
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: attempt (〜てみる)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma: みる
+      pt: verb

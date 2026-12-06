@@ -1,0 +1,17 @@
+slug: tatoe-temo
+level: N3
+unit: 4
+order: 6
+pattern: たとえ〜ても
+meaning: even if, supposing that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - たとえ
+      - 例え
+      - 仮令
+    - gap: 6
+    - s: も
+      pt: prt

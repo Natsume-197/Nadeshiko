@@ -1,0 +1,21 @@
+slug: kara-ni-wa
+level: N2
+unit: 3
+order: 5
+pattern: 〜からには
+meaning: now that, since, as long as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: から
+      pt: prt
+    - d: には
+      pt: exp
+  - seq:
+    - s: から
+      pt: prt
+    - s: に
+      pt: prt
+    - s: は
+      pt: prt

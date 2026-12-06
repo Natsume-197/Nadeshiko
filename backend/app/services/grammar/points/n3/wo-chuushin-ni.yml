@@ -1,0 +1,15 @@
+slug: wo-chuushin-ni
+level: N3
+unit: 5
+order: 16
+pattern: 〜を中心に
+meaning: centered on, focused around, mainly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d: 中心
+    - s: に
+      pt: prt

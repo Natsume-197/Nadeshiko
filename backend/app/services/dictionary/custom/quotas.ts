@@ -10,10 +10,10 @@ import { canUseCustomTheme } from '@app/services/themes/customTheme';
  * request body cap).
  */
 
-export const FREE_MAX_DICTIONARIES = 3;
+export const FREE_MAX_DICTIONARIES = 5;
 export const FREE_MAX_ZIP_BYTES = 60 * 1024 * 1024;
 
-export const PATRON_MAX_DICTIONARIES = 10;
+export const PATRON_MAX_DICTIONARIES = 15;
 export const PATRON_MAX_ZIP_BYTES = 95 * 1024 * 1024;
 
 /** What an account's dictionaries may take once indexed. The zip says little: 52 MB of PixivLight index to 376 MB.

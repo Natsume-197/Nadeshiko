@@ -1,0 +1,14 @@
+slug: gyaku-ni
+level: N2
+unit: 3
+order: 14
+pattern: 逆に
+meaning: on the contrary, conversely
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 逆に
+      pt:
+      - exp
+      - adv

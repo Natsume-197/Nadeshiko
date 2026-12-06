@@ -1,0 +1,12 @@
+slug: wa-emphasis
+level: NON_JLPT
+unit: 1
+order: 3
+pattern: 〜わ
+meaning: soft emphasis or exclamation (sentence-ending)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: わ
+      pt: prt

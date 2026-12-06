@@ -1,0 +1,17 @@
+slug: ni-kakawarazu
+level: N2
+unit: 3
+order: 3
+pattern: 〜にかかわらず
+meaning: regardless of, whether or not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かかわる
+      - 関わる
+      - 拘る
+      label: negative (〜ず)

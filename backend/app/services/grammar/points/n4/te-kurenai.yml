@@ -1,0 +1,15 @@
+slug: te-kurenai
+level: N4
+unit: 7
+order: 8
+pattern: 〜てくれない・〜てもらえない
+meaning: won't you?, could you?
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label:
+      - done for me (〜てくれる)
+      - having someone do (〜てもらう)
+      anyOf:
+      - label: negative

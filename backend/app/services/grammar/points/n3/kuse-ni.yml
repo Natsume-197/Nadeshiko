@@ -1,0 +1,23 @@
+slug: kuse-ni
+level: N3
+unit: 2
+order: 14
+pattern: 〜くせに
+meaning: even though, despite (critical)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - くせに
+      - 癖に
+      pt:
+      - exp
+      - conj
+      - prt
+  - seq:
+    - d:
+      - くせ
+      - 癖
+    - s: に
+      pt: prt

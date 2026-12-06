@@ -1,0 +1,21 @@
+slug: baai-wa
+level: N4
+unit: 3
+order: 12
+pattern: 〜場合は
+meaning: in the case of, in the event that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 場合
+      - ばあい
+    - s:
+      - は
+      - に
+      - には
+      pt:
+      - prt
+      - exp
+      optional: true

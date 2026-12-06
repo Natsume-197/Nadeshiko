@@ -1,0 +1,25 @@
+slug: koto-ni-naru
+level: N4
+unit: 5
+order: 4
+pattern: 〜ことになる
+meaning: it has been decided that, turn out that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ことになる
+      - ことになります
+      - ことになった
+      pt: exp
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s: に
+      pt: prt
+    - lemma:
+      - なる
+      - 成る
+      pt: verb

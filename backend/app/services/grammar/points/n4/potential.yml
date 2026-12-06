@@ -1,0 +1,16 @@
+slug: potential
+level: N4
+unit: 1
+order: 1
+pattern: 〜れる・〜られる (potential)
+meaning: can, be able to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: potential
+      pt:
+      - verb
+      - noun
+      not:
+        label: causative

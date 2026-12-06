@@ -1,0 +1,28 @@
+slug: to-iu-koto-da
+level: N3
+unit: 6
+order: 23
+pattern: 〜ということだ
+meaning: it means that, I heard that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ということ
+      - ってこと
+    - d:
+      - だ
+      - です
+      pt: aux
+  - seq:
+    - d:
+      - という
+      - っていう
+    - d:
+      - こと
+      - 事
+    - d:
+      - だ
+      - です
+      pt: aux

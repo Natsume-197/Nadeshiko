@@ -1,0 +1,18 @@
+slug: to-iu
+level: N4
+unit: 5
+order: 7
+pattern: 〜という・〜っていう
+meaning: called, named, that says
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - という
+      - っていう
+      - と言う
+      - というのは
+      - っていうの
+      - ってのは
+      pt: exp

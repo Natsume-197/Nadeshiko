@@ -1,0 +1,17 @@
+slug: n-ga-tame-ni
+level: N1
+unit: 5
+order: 18
+pattern: 〜んがために
+meaning: in order to, for the purpose of (literary)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: ん
+    - s: が
+      pt: prt
+    - d:
+      - ため
+      - 為
+      - ために

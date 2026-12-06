@@ -1,0 +1,11 @@
+slug: wo-yogi-naku-sareru
+level: N1
+unit: 4
+order: 18
+pattern: 〜を余儀なくされる
+meaning: be forced to, have no choice but
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 余儀なく

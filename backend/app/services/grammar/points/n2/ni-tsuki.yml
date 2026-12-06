@@ -1,0 +1,14 @@
+slug: ni-tsuki
+level: N2
+unit: 4
+order: 12
+pattern: 〜につき
+meaning: due to, per, each (formal notice)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - s: つき
+      lemma: つく

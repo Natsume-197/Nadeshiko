@@ -31,6 +31,7 @@ vi.stubGlobal('$fetch', fetchMock);
 type Handler = (event: FakeEvent) => Promise<unknown>;
 const index = (await import('./index.get')).default as unknown as Handler;
 const lesson = (await import('./[name].get')).default as unknown as Handler;
+const searchable = (await import('./searchable.get')).default as unknown as Handler;
 const event = (query: Record<string, unknown> = {}, params: Record<string, string> = {}): FakeEvent => ({
   query,
   params,
@@ -48,16 +49,27 @@ const N5 = {
       number: 1,
       title: 'Unit',
       points: [
-        { slug: 'desu', pattern: 'です' },
-        { slug: 'kara-from', pattern: 'から' },
+        { slug: 'desu', pattern: 'です', meaning: 'to be', search: true, searchSlug: 'desu', sentences: 100 },
+        { slug: 'kara-from', pattern: 'から', meaning: 'from', search: false, searchSlug: 'kara-from', sentences: 50 },
       ],
     },
   ],
 };
 
-/** The backend: level indexes at /v1/grammar, lessons at /v1/grammar/<slug>. */
+const SEARCHABLE = {
+  points: [
+    { slug: 'desu', searchSlug: 'desu', pattern: 'です', meaning: 'to be', level: 'N5', sentences: 100 },
+    { slug: 'zo', searchSlug: 'zo', pattern: '〜ぞ', meaning: 'strong emphasis', level: 'NON_JLPT', sentences: 42 },
+  ],
+};
+
+/** The backend: level indexes at /v1/grammar, searchable list at /v1/grammar/searchable, lessons at /v1/grammar/<slug>. */
 const backend = (lessonAnswer: () => unknown = () => ({ slug: 'desu', previous: null, next: null, text: {} })) =>
-  fetchMock.mockImplementation(async (url: string) => (url === 'http://backend/v1/grammar' ? N5 : lessonAnswer()));
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url === 'http://backend/v1/grammar') return N5;
+    if (url === 'http://backend/v1/grammar/searchable') return SEARCHABLE;
+    return lessonAnswer();
+  });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -121,5 +133,44 @@ describe('grammar lesson route', () => {
 
     backend(() => Promise.reject(new Error('down')));
     await expect(lesson(event({}, { name: 'です' }))).rejects.toMatchObject({ statusCode: 503 });
+  });
+});
+
+describe('searchable grammar route', () => {
+  test('returns the points a search can filter by across active levels (including NON_JLPT) and caches the answer a day', async () => {
+    const request = event();
+
+    const answer = (await searchable(request)) as {
+      points: Array<{ slug: string; searchSlug: string; level: string }>;
+    };
+
+    expect(answer.points).toEqual([
+      expect.objectContaining({ slug: 'desu', searchSlug: 'desu', name: 'です', level: 'N5' }),
+      expect.objectContaining({ slug: 'zo', searchSlug: 'zo', name: 'ぞ', level: 'NON_JLPT' }),
+    ]);
+    expect(request.headers['cache-control']).toBe('public, max-age=86400');
+  });
+
+  test('keeps a lesson that cannot search on its own but searches as another point, by that point', async () => {
+    fetchMock.mockImplementation(async () => ({
+      points: [
+        { slug: 'desu', searchSlug: 'desu', pattern: 'です', meaning: 'to be', level: 'N5', sentences: 100 },
+        {
+          slug: 'te-iru-progressive',
+          searchSlug: 'te-iru',
+          pattern: '〜ている',
+          meaning: 'be doing',
+          level: 'N5',
+          sentences: 500,
+        },
+      ],
+    }));
+
+    const answer = (await searchable(event())) as { points: Array<{ slug: string; searchSlug: string }> };
+
+    expect(answer.points.map((point) => [point.slug, point.searchSlug])).toEqual([
+      ['desu', 'desu'],
+      ['te-iru-progressive', 'te-iru'],
+    ]);
   });
 });

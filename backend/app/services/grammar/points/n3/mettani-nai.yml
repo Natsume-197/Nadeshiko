@@ -1,0 +1,21 @@
+slug: mettani-nai
+level: N3
+unit: 4
+order: 16
+pattern: めったに〜ない
+meaning: rarely, seldom
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - めったに
+      - 滅多に
+  - seq:
+    - d:
+      - めった
+      - 滅多
+    - s: に
+      pt:
+      - prt
+      - aux

@@ -1,0 +1,20 @@
+slug: you-to-suru
+level: N3
+unit: 3
+order: 12
+pattern: 〜ようとする
+meaning: try to, be about to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: volitional
+    - d: とする
+      pt: exp
+  - seq:
+    - label: volitional
+    - s: と
+      pt: prt
+    - lemma: する
+      not:
+        label: negative

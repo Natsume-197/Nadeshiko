@@ -1,0 +1,11 @@
+slug: semete
+level: N2
+unit: 5
+order: 2
+pattern: せめて
+meaning: at least
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: せめて

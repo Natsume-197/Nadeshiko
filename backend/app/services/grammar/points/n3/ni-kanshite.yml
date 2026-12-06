@@ -1,0 +1,18 @@
+slug: ni-kanshite
+level: N3
+unit: 5
+order: 6
+pattern: 〜に関して・〜に関する
+meaning: regarding, concerning, related to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - に関して
+      - に関する
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - lemma: 関する

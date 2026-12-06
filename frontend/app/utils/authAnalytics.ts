@@ -20,6 +20,8 @@ export const AUTH_GATES = [
   'content_request',
   'word_alert',
   'poll_vote',
+  // The search bar's lock on combining grammar points: signing in unlocks one free combination a day.
+  'grammar_combo',
 ] as const;
 
 export type AuthGate = (typeof AUTH_GATES)[number];

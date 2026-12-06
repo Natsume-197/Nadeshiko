@@ -1,0 +1,13 @@
+slug: mushiro
+level: N3
+unit: 6
+order: 15
+pattern: むしろ
+meaning: rather, instead
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - むしろ
+      - 寧ろ

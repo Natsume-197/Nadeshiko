@@ -1,0 +1,14 @@
+slug: mono-wo
+level: N1
+unit: 1
+order: 4
+pattern: 〜ものを
+meaning: although, if only (regret)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ものを
+      pt:
+      - prt
+      - conj

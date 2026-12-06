@@ -1,0 +1,20 @@
+slug: katawara
+level: N1
+unit: 2
+order: 6
+pattern: 〜かたわら
+meaning: while also doing, alongside
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - かたわら
+      - 傍ら
+    before:
+      anyOf:
+      - pt: verb
+      - s: の
+        pt: prt
+    notAfter:
+      s: の

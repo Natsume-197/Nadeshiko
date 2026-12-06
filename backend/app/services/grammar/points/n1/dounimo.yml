@@ -1,0 +1,11 @@
+slug: dounimo
+level: N1
+unit: 5
+order: 15
+pattern: どうにも〜ない
+meaning: cannot possibly, nothing one can do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: どうにも

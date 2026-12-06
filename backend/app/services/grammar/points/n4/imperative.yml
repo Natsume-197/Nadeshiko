@@ -1,0 +1,14 @@
+slug: imperative
+level: N4
+unit: 1
+order: 6
+pattern: 命令形 (imperative)
+meaning: do! (plain command)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: imperative
+      pt:
+      - verb
+      - noun

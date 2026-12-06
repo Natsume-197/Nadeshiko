@@ -1,0 +1,12 @@
+slug: de-aru
+level: N3
+unit: 6
+order: 11
+pattern: 〜である
+meaning: formal/literary copula (is, be)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: である
+      pt: exp

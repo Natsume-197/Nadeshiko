@@ -1,0 +1,31 @@
+slug: nikui
+level: N4
+unit: 2
+order: 3
+pattern: 〜にくい
+meaning: hard to, difficult to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - d:
+      - にくい
+      - 難い
+      pt:
+      - suf
+      - adj
+  - seq:
+    - sRe: .+(にくい|にくく|にくかっ)
+      pt:
+      - verb
+      - adj
+      not:
+        lemma:
+        - にくい
+        - 憎い
+        - みにくい
+        - 醜い

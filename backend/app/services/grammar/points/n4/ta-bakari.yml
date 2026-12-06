@@ -1,0 +1,16 @@
+slug: ta-bakari
+level: N4
+unit: 5
+order: 11
+pattern: 〜たばかり
+meaning: just did, recently finished
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: past
+      pt: verb
+    - d:
+      - ばかり
+      - ばっかり
+      - ばっか

@@ -1,0 +1,11 @@
+slug: hanmen
+level: N2
+unit: 3
+order: 12
+pattern: 〜反面
+meaning: on the other hand, while
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 反面
