@@ -152,7 +152,7 @@ function render(items: ReturnType<typeof recent>[] = []) {
                 :data-active="activeOptionId === 'search-recent-' + i"
                 @click="$emit('select-recent', i)">{{ it.query }}</li>
             </ul>
-            <button v-if="mode === 'grammar'" data-testid="stub-apply-grammar" @click="$emit('apply-grammar')">Apply</button>
+            <button v-if="mode === 'grammar'" data-testid="search-grammar-apply" @click="$emit('apply-grammar')">Apply</button>
             <input v-for="g in grammarWordTokens" :key="g.value" :data-word-slug="g.value" :value="g.word ?? ''" @input="$emit('update-grammar-word',g.value,$event.target.value)" />
             <ul v-if="mode === 'grammar'" data-testid="grammar-list">
               <li v-for="g in grammarPoints" :key="g.slug" :data-grammar="g.slug"
@@ -244,7 +244,7 @@ describe('the box itself', () => {
 
     await input(wrapper).trigger('keydown', { key: 'Backspace' });
     expect(wrapper.find('[data-testid="search-chip-grammar"]').exists()).toBe(false);
-    expect(value(wrapper)).toBe('grammar:te-mo-ii');
+    expect(value(wrapper)).toBe('grammar:てもいい');
     expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(true);
 
     await input(wrapper).setValue('');
@@ -459,7 +459,7 @@ describe('typed operators', () => {
     await input(wrapper).trigger('keydown', { key: 'Enter' });
     await flush();
     expect(navigateTo).not.toHaveBeenCalled();
-    await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
+    await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
     await flush();
     expect(lastTarget()).toEqual({ path: '/search', query: { grammar: 'te-mo-ii' } });
   });
@@ -928,13 +928,13 @@ describe('combining grammar points: a patron feature, with one free try a day', 
     await wrapper.get('[data-grammar="kara-because"]').trigger('click');
     await flush();
 
-    await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
+    await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
     await flush();
     expect(lastTarget()?.query).toEqual({ grammar: 'te-mo-ii,kara-because' });
   });
 
-  test('once today\u2019s try went to another combination, a new one is locked', async () => {
-    useGrammarAccess().record('trial', 'node,te-mo-ii|');
+  test('once today\u2019s free allowance is spent, a new combination is locked', async () => {
+    useGrammarAccess().record('limited-patreon', 'node,te-mo-ii|');
     const wrapper = render();
     await inGrammarList(wrapper);
 
@@ -963,7 +963,7 @@ test('applies and restores a word inside the grammar chip while keeping the gene
   await wrapper.get('[data-testid="search-chip-grammar"] [data-testid="search-chip-edit"]').trigger('click');
   await flush();
   await wrapper.get('[data-word-slug="te-mo-ii"]').setValue('歩く');
-  await wrapper.get('[data-testid="stub-apply-grammar"]').trigger('click');
+  await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
   await flush();
   expect(lastTarget()).toEqual({
     path: '/search/%E7%8C%AB',

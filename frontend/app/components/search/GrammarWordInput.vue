@@ -11,7 +11,7 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Enter') {
     event.preventDefault();
     emit('apply');
-  } else if (event.key === 'Escape') {
+  } else if (event.key === 'Escape' || (event.key === 'Backspace' && !word.value)) {
     event.preventDefault();
     event.stopPropagation();
     emit('exit');

@@ -42,7 +42,7 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
     <button
       type="button"
       data-testid="search-chip-edit"
-      class="inline-flex min-w-0 items-center gap-1 rounded-l-md py-0.5 pl-2 pr-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--op)]"
+      class="inline-flex min-w-0 touch-manipulation select-none items-center gap-1 rounded-l-md py-1 pl-2 pr-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--op)] sm:py-0.5"
       :aria-label="props.locked && props.lockedLabel ? `${props.editLabel}. ${props.lockedLabel}` : props.editLabel"
       :title="props.locked && props.lockedLabel ? props.lockedLabel : props.editLabel"
       @click.stop="emit('edit')"
@@ -71,12 +71,12 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
     <button
       type="button"
       data-testid="search-chip-remove"
-      class="mr-1 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+      class="mr-0.5 inline-flex h-7 w-7 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink active:bg-surface-hover sm:mr-1 sm:h-5 sm:w-5"
       :aria-label="props.removeLabel"
       :title="props.removeLabel"
       @click.stop="emit('remove')"
     >
-      <UiBaseIcon :path="mdiClose" w="w-3.5" h="h-3.5" size="14" />
+      <UiBaseIcon :path="mdiClose" w="w-4 h-4 sm:w-3.5 sm:h-3.5" h="h-4 sm:h-3.5" size="14" />
     </button>
   </span>
 </template>

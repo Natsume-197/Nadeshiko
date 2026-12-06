@@ -833,7 +833,7 @@ function isTouchDevice(): boolean {
                 <button type="button" class="nd-btn" @click="unlockBoostTarget = null">{{ t('common.cancel') }}</button>
                 <NuxtLink
                   data-testid="requests-boost-unlock-cta"
-                  :to="`${localePath('/supporters')}#support`"
+                  :to="localePath('/supporters')"
                   class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 text-sm font-semibold text-neutral-950 transition hover:bg-amber-400"
                   @click="unlockBoostTarget = null"
                 >
@@ -1388,7 +1388,7 @@ function isTouchDevice(): boolean {
             </span>
             <div class="ms-auto flex items-center gap-2">
               <NuxtLink
-                :to="`${localePath('/supporters')}#support`"
+                :to="localePath('/supporters')"
                 class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
               >
                 <UiBaseIcon :path="mdiPatreon" w="w-3.5" h="h-3.5" size="13" class="text-[#FF424D]" />

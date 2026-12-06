@@ -40,10 +40,12 @@ export function grammarComboKey(grammar: readonly string[], grammarExclude: read
   return `${[...grammar].sort().join(',')}|${[...grammarExclude].sort().join(',')}`;
 }
 
+/** Free distinct grammar combinations a signed-in account gets per UTC day. */
+export const DAILY_FREE_GRAMMAR_COMBOS = 5;
+
 /**
- * Spend (or reuse) today's free combination: true when `comboKey` is the one today's trial is on -- just claimed, or
- * claimed earlier today -- and false when today's trial went to another combination. One statement, so two
- * concurrent first searches cannot both claim a different combination.
+ * Spend (or reuse) one of today's free combinations: true when `comboKey` was already claimed today or fits within
+ * `DAILY_FREE_GRAMMAR_COMBOS`, and false once today's allowance is spent on other combinations.
  */
 export async function claimGrammarComboTrial(
   ds: DataSource,
@@ -51,12 +53,21 @@ export async function claimGrammarComboTrial(
   comboKey: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const rows: Array<{ combo_key: string }> = await ds.query(
-    `INSERT INTO "GrammarComboTrial" (user_id, usage_date, combo_key)
-     VALUES ($1, $2::date, $3)
-     ON CONFLICT (user_id, usage_date) DO UPDATE SET combo_key = "GrammarComboTrial".combo_key
-     RETURNING combo_key`,
-    [userId, now.toISOString().slice(0, 10), comboKey],
+  const rows: Array<{ granted: boolean }> = await ds.query(
+    `WITH existing AS (
+       SELECT 1 FROM "GrammarComboTrial"
+       WHERE user_id = $1 AND usage_date = $2::date AND combo_key = $3
+     ),
+     inserted AS (
+       INSERT INTO "GrammarComboTrial" (user_id, usage_date, combo_key)
+       SELECT $1, $2::date, $3
+       WHERE NOT EXISTS (SELECT 1 FROM existing)
+         AND (SELECT COUNT(*) FROM "GrammarComboTrial" WHERE user_id = $1 AND usage_date = $2::date) < $4
+       ON CONFLICT (user_id, usage_date, combo_key) DO NOTHING
+       RETURNING 1
+     )
+     SELECT EXISTS (SELECT 1 FROM existing) OR EXISTS (SELECT 1 FROM inserted) AS granted`,
+    [userId, now.toISOString().slice(0, 10), comboKey, DAILY_FREE_GRAMMAR_COMBOS],
   );
-  return rows[0]?.combo_key === comboKey;
+  return Boolean(rows[0]?.granted);
 }

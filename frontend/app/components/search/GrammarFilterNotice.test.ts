@@ -32,46 +32,11 @@ function render(slugs: string[], catalog = new Map<string, SearchableGrammarPoin
 }
 
 describe('grammar filter notice', () => {
-  test('is absent without grammar filters', () => {
+  test('is absent without an access notice', () => {
     expect(render([]).find('[data-testid="grammar-filter-notice"]').exists()).toBe(false);
-  });
-
-  test('links a known point to its lesson, and shows an unknown one by its slug', () => {
-    const wrapper = render(['te-iru', 'mystery'], new Map([['te-iru', teIru]]));
-
-    const chips = wrapper.findAll('[data-testid="grammar-filter-notice-chip"]');
-    expect(chips).toHaveLength(2);
-    expect(chips[0]?.get('a').text()).toBe('〜ている');
-    expect(chips[0]?.get('a').attributes('href')).toContain('/grammar/');
-    expect(chips[1]?.find('a').exists()).toBe(false);
-    expect(chips[1]?.text()).toContain('mystery');
-  });
-
-  test('removing a chip names the slug it removes', async () => {
-    const wrapper = render(['te-iru'], new Map([['te-iru', teIru]]));
-
-    const remove = wrapper.get('button');
-    expect(remove.attributes('aria-label')).toBe('searchFilters.removeGrammar:{"pattern":"〜ている"}');
-    await remove.trigger('click');
-
-    expect(wrapper.emitted('remove')).toEqual([['te-iru', false]]);
-  });
-});
-
-describe('ruled-out points', () => {
-  test('are listed after the required ones, struck, and removed as ruled out', async () => {
-    const wrapper = mount(GrammarFilterNotice, {
-      props: { slugs: [], excluded: ['te-iru'], catalog: new Map([['te-iru', teIru]]) },
-      global: { stubs: { UiBaseIcon: true, NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' } } },
-    });
-
-    const chip = wrapper.get('[data-testid="grammar-filter-notice-chip"]');
-    expect(chip.attributes('data-excluded')).toBe('true');
-    expect(chip.get('a').classes()).toContain('line-through');
-    expect(chip.text()).toContain('searchFilters.excludedGrammar');
-
-    await chip.get('button').trigger('click');
-    expect(wrapper.emitted('remove')).toEqual([['te-iru', true]]);
+    expect(render(['te-iru'], new Map([['te-iru', teIru]])).find('[data-testid="grammar-filter-notice"]').exists()).toBe(
+      false,
+    );
   });
 });
 

@@ -173,7 +173,8 @@
       "sentenceCount": "Frases",
       "episodeCount": "Episodios",
       "mediaCount": "Títulos"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "Gramática y verbos"
   },
   "batchSearch": {
     "title": "Búsqueda de varias palabras",
@@ -1469,15 +1470,17 @@
     "lenBetween": "{min} a {max} caracteres",
     "lenAtLeast": "{n} caracteres o más",
     "lenExactly": "exactamente {n} caracteres",
-    "grammarComboTrial": "Combinar puntos es para mecenas. Hoy tienes una combinación gratis.",
-    "grammarComboLockedSignIn": "Combinar o excluir puntos es para mecenas. Inicia sesión para probar una combinación gratis al día.",
-    "grammarComboLockedPatreon": "Ya usaste tu combinación gratis de hoy. Combina sin límites con Patreon.",
+    "grammarComboTrial": "Tienes 5 combinaciones de gramática gratis al día: prueba combinar o excluir puntos.",
+    "grammarComboLockedSignIn": "Inicia sesión para tener 5 combinaciones gratis al día, o desbloquea combinaciones ilimitadas en Patreon.",
+    "grammarComboLockedPatreon": "Ya usaste tus 5 combinaciones gratis de hoy. Desbloquea combinaciones ilimitadas en Patreon.",
     "grammarComboSignIn": "Iniciar sesión",
     "grammarComboSeePatreon": "Ver Patreon",
     "grammarChipLocked": "No aplicado: combinar puntos de gramática es para mecenas",
-    "noticeTrial": "Estás usando tu combinación gratis de hoy.",
-    "noticeLimitedPatreon": "Solo se aplicó el primer punto: ya usaste tu combinación gratis de hoy.",
-    "noticeLimitedSignIn": "Solo se aplicó el primer punto: inicia sesión para probar una combinación gratis al día."
+    "noticeTrial": "Estás usando una de tus 5 combinaciones gratis de hoy.",
+    "noticeLimitedPatreon": "Solo se aplicó el primer punto: ya usaste tus 5 combinaciones gratis de hoy.",
+    "noticeLimitedSignIn": "Solo se aplicó el primer punto: inicia sesión para tener 5 combinaciones gratis al día.",
+    "grammarModeInclude": "Incluir",
+    "grammarModeExclude": "Excluir"
   },
   "reports": {
     "modalTitle": "Informar de un problema",
@@ -1974,7 +1977,7 @@
         "lists": "Limita cualquier búsqueda a una de tus listas personalizadas de AniList.",
         "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
         "alerts": "Sigue hasta 100 palabras y entérate cuando lleguen frases nuevas con ellas.",
-        "grammar": "Combina varios puntos de gramática en una búsqueda o deja uno fuera. Todos pueden probar una combinación al día.",
+        "grammar": "Encuentra diálogos reales donde coinciden varios puntos de gramática, o excluye formas que ya dominas. Todos tienen 5 combinaciones gratis al día.",
         "polls": "Vota en las encuestas que solo los mecenas pueden responder."
       },
       "pollExample": {
@@ -1991,7 +1994,10 @@
       "api": "Solicitudes a la API al mes",
       "boosts": "Boosts de pedidos al mes",
       "wordAlerts": "Alertas de palabras activas",
-      "allPaidTiers": "todos los niveles de pago"
+      "allPaidTiers": "todos los niveles de pago",
+      "unlimited": "Ilimitadas",
+      "grammarCombos": "Combinaciones de gramática",
+      "grammarCombosFree": "5 / día"
     },
     "faq": {
       "headline": "Preguntas {accent}",

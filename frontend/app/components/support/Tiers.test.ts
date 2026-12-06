@@ -120,9 +120,10 @@ describe('Support section', () => {
     expect(cells('boosts')).toEqual(['—', ...SUPPORT_TIERS.map((tier) => String(tier.requestBoostsPerMonth))]);
 
     for (const [key, free, patron] of [
-      ['dictionaries', '3', '10'],
+      ['grammarCombos', 'support.limits.grammarCombosFree', 'support.limits.unlimited'],
+      ['dictionaries', '5', '15'],
       ['openRequests', '5', '15'],
-      ['wordAlerts', '20', '100'],
+      ['wordAlerts', '20', 'support.limits.unlimited'],
     ] as const) {
       const tds = wrapper.get(`[data-testid="support-limits-${key}"]`).findAll('td');
       expect(tds).toHaveLength(2);

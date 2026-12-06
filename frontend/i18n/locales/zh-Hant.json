@@ -173,7 +173,8 @@
       "sentenceCount": "例句",
       "episodeCount": "集數",
       "mediaCount": "作品"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "文法與動詞"
   },
   "batchSearch": {
     "title": "批次搜尋",
@@ -1477,7 +1478,9 @@
     "grammarChipLocked": "未套用：組合文法點是贊助者功能",
     "noticeTrial": "你正在使用今天的免費組合。",
     "noticeLimitedPatreon": "只套用了第一個文法點：你已用完今天的免費組合。",
-    "noticeLimitedSignIn": "只套用了第一個文法點：登入即可每天免費試用一次組合。"
+    "noticeLimitedSignIn": "只套用了第一個文法點：登入即可每天免費試用一次組合。",
+    "grammarModeInclude": "包含",
+    "grammarModeExclude": "排除"
   },
   "reports": {
     "modalTitle": "回饋內容問題",
@@ -1991,7 +1994,10 @@
       "api": "每月 API 請求",
       "boosts": "每月請求助推",
       "wordAlerts": "進行中的單字提醒",
-      "allPaidTiers": "所有付費方案"
+      "allPaidTiers": "所有付費方案",
+      "unlimited": "無限制",
+      "grammarCombos": "文法組合搜尋",
+      "grammarCombosFree": "5次 / 天"
     },
     "faq": {
       "headline": "常見{accent}",

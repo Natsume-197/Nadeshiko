@@ -795,7 +795,7 @@ onBeforeUnmount(stopPolling);
 
     <p v-if="data && !data.quota.isPatron" class="mt-2 px-1 text-xs text-ink-muted">
       {{ t('accountSettings.dictionaries.patronUpsell') }}
-      <NuxtLink :to="`${localePath('/supporters')}#support`" class="text-brand hover:underline">
+      <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline">
         {{ t('accountSettings.account.customTheme.seeSupport') }}
       </NuxtLink>
     </p>

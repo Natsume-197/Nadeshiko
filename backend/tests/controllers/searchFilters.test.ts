@@ -357,12 +357,16 @@ describe('grammar combinations', () => {
     expect(claimTrial).toHaveBeenCalledTimes(1);
   });
 
-  it('narrows a ruled-out point alone to no grammar filter at all', async () => {
+  it('allows a single ruled-out point alone without gating, and narrows multiple excluded points to the first', async () => {
     grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
 
-    const resolved = await resolveGrammarFilterSlugs({ grammarExclude: ['node'] } as t_SearchFilters, req());
+    const single = await resolveGrammarFilterSlugs({ grammarExclude: ['node'] } as t_SearchFilters, req());
+    expect(single?.grammarExclude).toEqual(['node']);
+    expect(grammarAccess).not.toHaveBeenCalled();
 
-    expect(resolved?.grammarExclude).toEqual([]);
+    const multiple = await resolveGrammarFilterSlugs({ grammarExclude: ['node', 'te-iru'] } as t_SearchFilters, req());
+    expect(multiple?.grammarExclude).toEqual(['node']);
+    expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'limited-sign-in');
   });
 
   it('refuses a limited combination from an API key rather than widen its search', async () => {

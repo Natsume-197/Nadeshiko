@@ -173,7 +173,8 @@
       "sentenceCount": "Sentences",
       "episodeCount": "Episodes",
       "mediaCount": "Titles"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "Grammar & verbs"
   },
   "batchSearch": {
     "title": "Simultaneous Search",
@@ -1469,15 +1470,17 @@
     "lenBetween": "{min} to {max} characters",
     "lenAtLeast": "{n} characters or more",
     "lenExactly": "exactly {n} characters",
-    "grammarComboTrial": "Combining points is for patrons. You have one free combination today.",
-    "grammarComboLockedSignIn": "Combining or excluding points is for patrons. Sign in to try one free combination a day.",
-    "grammarComboLockedPatreon": "You've used today's free combination. Combine without limits with Patreon.",
+    "grammarComboTrial": "5 free grammar combos a day — try combining or excluding points.",
+    "grammarComboLockedSignIn": "Sign in for 5 free grammar combos a day, or unlock unlimited combos on Patreon.",
+    "grammarComboLockedPatreon": "You’ve used today’s 5 free combos. Unlock unlimited grammar combinations on Patreon.",
     "grammarComboSignIn": "Sign in",
-    "grammarComboSeePatreon": "See Patreon",
+    "grammarComboSeePatreon": "Unlock on Patreon",
     "grammarChipLocked": "Not applied: combining grammar points is for patrons",
-    "noticeTrial": "You're using today's free combination.",
-    "noticeLimitedPatreon": "Only the first point was applied: you've used today's free combination.",
-    "noticeLimitedSignIn": "Only the first point was applied: sign in to try one free combination a day."
+    "noticeTrial": "Using one of today’s 5 free grammar combinations.",
+    "noticeLimitedPatreon": "Only the first point was applied: you’ve used today’s 5 free combinations.",
+    "noticeLimitedSignIn": "Only the first point was applied: sign in for 5 free combinations a day.",
+    "grammarModeInclude": "Include",
+    "grammarModeExclude": "Exclude"
   },
   "reports": {
     "modalTitle": "Report an issue",
@@ -1974,7 +1977,7 @@
         "lists": "Narrow any search to one of your AniList custom lists.",
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
         "alerts": "Follow up to 100 words and hear when new sentences with them arrive.",
-        "grammar": "Combine several grammar points in one search, or leave one out. Everyone can try one combination a day.",
+        "grammar": "Find real dialogue where multiple grammar patterns meet, or exclude forms you already know. Everyone gets 5 free combos a day.",
         "polls": "Vote in the polls only patrons can answer."
       },
       "pollExample": {
@@ -1991,7 +1994,10 @@
       "api": "API requests a month",
       "boosts": "Request boosts a month",
       "wordAlerts": "Active word alerts",
-      "allPaidTiers": "all paid tiers"
+      "allPaidTiers": "all paid tiers",
+      "unlimited": "Unlimited",
+      "grammarCombos": "Grammar combinations",
+      "grammarCombosFree": "5 / day"
     },
     "faq": {
       "headline": "Common {accent}",

@@ -40,7 +40,7 @@ async function gateGrammarCombination(
   grammarExclude: string[],
   req: Request,
 ): Promise<{ grammar: string[]; grammarExclude: string[] }> {
-  if (grammar.length <= 1 && grammarExclude.length === 0) return { grammar, grammarExclude };
+  if (grammar.length + grammarExclude.length <= 1) return { grammar, grammarExclude };
 
   const access = await resolveGrammarAccess(req);
   let outcome: GrammarAccessOutcome;
@@ -58,11 +58,13 @@ async function gateGrammarCombination(
   if (!access.viaWeb) {
     throw new AccessDeniedError(
       access.userId
-        ? "Combining or excluding grammar points needs an active Patreon membership; today's free combination is already used."
-        : 'Combining or excluding grammar points needs an active Patreon membership.',
+        ? "Combining grammar points needs an active Patreon membership; today's free combination is already used."
+        : 'Combining grammar points needs an active Patreon membership.',
     );
   }
-  return { grammar: grammar.slice(0, 1), grammarExclude: [] };
+  return grammar.length > 0
+    ? { grammar: grammar.slice(0, 1), grammarExclude: [] }
+    : { grammar: [], grammarExclude: grammarExclude.slice(0, 1) };
 }
 
 /** Resolve grammar slugs to canonical searchable slugs (`search_as ?? slug`) and reject unknown or non-searchable

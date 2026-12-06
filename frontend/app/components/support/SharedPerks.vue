@@ -5,6 +5,7 @@ import {
   mdiBookOpenPageVariantOutline,
   mdiEyeOffOutline,
   mdiLock,
+  mdiMagnify,
   mdiRocketLaunch,
   mdiSync,
   mdiThumbUp,
@@ -63,11 +64,166 @@ const POLL_EXAMPLE = [
   { key: 'anki', percent: 18 },
 ] as const;
 
-/** A made-up search that combines two grammar points and leaves one out, for the grammar card. */
-const GRAMMAR_EXAMPLE = {
-  include: ['〜ながら', '〜たい'],
-  exclude: ['〜ば'],
-} as const;
+/** Three concrete grammar-search scenarios visitors can switch between on /support. */
+const GRAMMAR_SCENARIOS = [
+  {
+    id: 'combo',
+    tab: '〜ながら + 〜たい',
+    chips: [
+      { kind: 'include' as const, label: '〜ながら' },
+      { kind: 'include' as const, label: '〜たい' },
+    ],
+    hits: '86',
+    rows: [
+      {
+        id: 'bocchi',
+        media: 'BOCCHI THE ROCK!',
+        gloss: '“I want to keep singing while playing guitar.”',
+        parts: [
+          { text: 'ギターを弾き', tone: 'plain' },
+          { text: 'ながら', tone: 'grammar' },
+          { text: '、ずっと歌い', tone: 'plain' },
+          { text: 'たい', tone: 'grammar' },
+        ],
+      },
+      {
+        id: 'suzume',
+        media: 'Suzume',
+        gloss: '“I want to eat something while walking.”',
+        parts: [
+          { text: '歩き', tone: 'plain' },
+          { text: 'ながら', tone: 'grammar' },
+          { text: '、何か食べ', tone: 'plain' },
+          { text: 'たい', tone: 'grammar' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'verb',
+    tab: '食べる + 〜ている',
+    chips: [
+      { kind: 'include' as const, label: '食べる + 〜ている' },
+    ],
+    hits: '34',
+    rows: [
+      {
+        id: 'hinamatsuri',
+        media: 'HINAMATSURI',
+        gloss: '“She’s eating lunch right now.”',
+        parts: [
+          { text: '今、お昼ごはんを', tone: 'plain' },
+          { text: '食べている', tone: 'verb' },
+        ],
+      },
+      {
+        id: 'bocchi',
+        media: 'BOCCHI THE ROCK!',
+        gloss: '“Everyone was already eating.”',
+        parts: [
+          { text: 'みんなもう', tone: 'plain' },
+          { text: '食べていた', tone: 'verb' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'exclude',
+    tab: '〜から  − 〜です',
+    chips: [
+      { kind: 'include' as const, label: '〜から' },
+      { kind: 'exclude' as const, label: '〜です' },
+    ],
+    hits: '412',
+    rows: [
+      {
+        id: 'suzume',
+        media: 'Suzume',
+        gloss: '“Because it’s dangerous, wait here.” (casual only)',
+        parts: [
+          { text: '危ない', tone: 'plain' },
+          { text: 'から', tone: 'grammar' },
+          { text: '、ここで待ってて', tone: 'plain' },
+        ],
+      },
+      {
+        id: 'hinamatsuri',
+        media: 'HINAMATSURI',
+        gloss: '“Because I’m hungry, let’s go.” (no polite 〜です)',
+        parts: [
+          { text: 'お腹すいた', tone: 'plain' },
+          { text: 'から', tone: 'grammar' },
+          { text: '、行こう', tone: 'plain' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'temiru-tai',
+    tab: '〜てみる + 〜たい',
+    chips: [
+      { kind: 'include' as const, label: '〜てみる' },
+      { kind: 'include' as const, label: '〜たい' },
+    ],
+    hits: '128',
+    rows: [
+      {
+        id: 'bocchi',
+        media: 'BOCCHI THE ROCK!',
+        gloss: '“I want to try playing live at least once.”',
+        parts: [
+          { text: '一度だけでも弾い', tone: 'plain' },
+          { text: 'てみ', tone: 'grammar' },
+          { text: 'たい', tone: 'grammar' },
+        ],
+      },
+      {
+        id: 'suzume',
+        media: 'Suzume',
+        gloss: '“I want to try going there myself.”',
+        parts: [
+          { text: '自分で行っ', tone: 'plain' },
+          { text: 'てみ', tone: 'grammar' },
+          { text: 'たい', tone: 'grammar' },
+          { text: 'んだ', tone: 'plain' },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'noni-ta',
+    tab: '〜のに + 〜た',
+    chips: [
+      { kind: 'include' as const, label: '〜のに' },
+      { kind: 'include' as const, label: '〜た' },
+    ],
+    hits: '204',
+    rows: [
+      {
+        id: 'hinamatsuri',
+        media: 'HINAMATSURI',
+        gloss: '“Even though I promised, I forgot.”',
+        parts: [
+          { text: '約束し', tone: 'plain' },
+          { text: 'た', tone: 'grammar' },
+          { text: 'のに', tone: 'grammar' },
+          { text: '、忘れちゃった', tone: 'plain' },
+        ],
+      },
+      {
+        id: 'bocchi',
+        media: 'BOCCHI THE ROCK!',
+        gloss: '“Even though I practiced so much, I messed up.”',
+        parts: [
+          { text: 'あんなに練習し', tone: 'plain' },
+          { text: 'た', tone: 'grammar' },
+          { text: 'のに', tone: 'grammar' },
+          { text: '、失敗した', tone: 'plain' },
+        ],
+      },
+    ],
+  },
+] as const;
 
 const watched = ref(3);
 const activeDictionary = ref(0);
@@ -77,6 +233,7 @@ const activeList = ref(0);
 const boosted = ref<string | null>(null);
 const following = ref(true);
 const alertShown = ref(true);
+const activeGrammarScenario = ref(0);
 
 /** Which demos the reader has taken over; a demo they touched stops playing by itself. */
 const touched = reactive({
@@ -86,6 +243,7 @@ const touched = reactive({
   lists: false,
   boosts: false,
   alerts: false,
+  grammar: false,
 });
 
 function pickEpisode(n: number) {
@@ -112,6 +270,10 @@ function toggleFollow() {
   touched.alerts = true;
   following.value = !following.value;
   alertShown.value = following.value;
+}
+function pickGrammarScenario(i: number) {
+  touched.grammar = true;
+  activeGrammarScenario.value = i;
 }
 
 /** Highest score first, as /requests ranks them. */
@@ -149,6 +311,11 @@ onMounted(() => {
   autoplay(() => {
     if (!touched.alerts) alertShown.value = !alertShown.value;
   }, 2900);
+  autoplay(() => {
+    if (!touched.grammar) {
+      activeGrammarScenario.value = (activeGrammarScenario.value + 1) % GRAMMAR_SCENARIOS.length;
+    }
+  }, 3200);
 });
 onBeforeUnmount(() => {
   for (const timer of timers) clearInterval(timer);
@@ -167,6 +334,99 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
     </i18n-t>
 
     <ul class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <!-- Grammar combinations: 3 interactive scenarios (combine, bind verb, exclude) with glossed sentences -->
+      <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-grammar">
+        <div class="lg:self-center">
+          <div class="perk-head">
+            <h3 class="perk-title">{{ t('support.shared.titles.grammar') }}</h3>
+            <span class="perk-example">{{ t('support.shared.example') }}</span>
+          </div>
+          <p class="perk-desc">{{ t('support.shared.descriptions.grammar') }}</p>
+        </div>
+        <div class="perk-stage flex flex-col justify-center gap-2.5 p-4 lg:!h-auto">
+          <!-- Scenario switcher tabs -->
+          <div class="flex flex-wrap gap-1.5">
+            <button
+              v-for="(scenario, i) in GRAMMAR_SCENARIOS"
+              :key="scenario.id"
+              type="button"
+              lang="ja"
+              class="touch-manipulation select-none rounded-full px-3 py-1 text-xs font-semibold transition-colors"
+              :class="i === activeGrammarScenario ? 'bg-brand-solid text-on-accent' : 'bg-surface-lift text-ink-muted hover:text-ink'"
+              :aria-pressed="i === activeGrammarScenario"
+              data-testid="perk-grammar-scenario"
+              @click="pickGrammarScenario(i)"
+            >
+              {{ scenario.tab }}
+            </button>
+          </div>
+
+          <!-- Mini search bar for the active scenario -->
+          <div class="perk-sub flex flex-wrap items-center gap-1.5 px-2.5 py-2">
+            <UiBaseIcon :path="mdiMagnify" :size="15" class="shrink-0 text-ink-faint" />
+            <span
+              v-for="chip in GRAMMAR_SCENARIOS[activeGrammarScenario]?.chips ?? []"
+              :key="chip.label"
+              class="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium text-ink"
+              :class="chip.kind === 'exclude' ? 'bg-[#e5677a]/15' : 'bg-[#a07ae0]/15'"
+            >
+              <span
+                class="font-semibold"
+                :class="chip.kind === 'exclude' ? 'text-[#ec8a99]' : 'text-[#b99ae8]'"
+              >
+                {{ chip.kind === 'exclude' ? '-grammar:' : 'grammar:' }}
+              </span>
+              <span
+                lang="ja"
+                :class="chip.kind === 'exclude' ? 'line-through' : ''"
+                :data-testid="chip.kind === 'exclude' ? 'perk-grammar-exclude' : 'perk-grammar-include'"
+              >{{ chip.label }}</span>
+            </span>
+            <span
+              :key="activeGrammarScenario"
+              class="perk-swap ms-auto shrink-0 rounded-full bg-surface-lift px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-ink-muted"
+            >
+              {{ GRAMMAR_SCENARIOS[activeGrammarScenario]?.hits }}
+            </span>
+          </div>
+
+          <!-- Matching anime sentences with gloss -->
+          <div :key="activeGrammarScenario" class="perk-swap flex flex-col gap-2" aria-hidden="true">
+            <div
+              v-for="row in GRAMMAR_SCENARIOS[activeGrammarScenario]?.rows ?? []"
+              :key="row.id"
+              class="perk-sub flex items-center gap-3 p-2"
+            >
+              <img
+                :src="`/assets/supporters/row-${row.id}.webp`"
+                alt=""
+                width="240"
+                height="135"
+                loading="lazy"
+                class="h-12 w-[5.2rem] shrink-0 rounded-lg object-cover"
+              />
+              <div class="min-w-0 flex-1">
+                <p lang="ja" class="truncate text-sm font-medium text-ink">
+                  <span
+                    v-for="(part, idx) in row.parts"
+                    :key="idx"
+                    :class="
+                      part.tone === 'grammar'
+                        ? 'rounded bg-[#a07ae0]/20 px-0.5 font-semibold text-[#c5a9f0]'
+                        : part.tone === 'verb'
+                          ? 'rounded bg-brand/20 px-0.5 font-semibold text-brand'
+                          : ''
+                    "
+                  >{{ part.text }}</span>
+                </p>
+                <p class="truncate text-xs text-ink-muted">{{ row.gloss }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+
       <!-- No spoilers: real frames, blurred past the last watched episode -->
       <li class="perk-card md:col-span-2" data-reveal style="--reveal-step: 0">
         <div class="perk-head">
@@ -208,6 +468,7 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
           <span class="absolute left-5 top-5 rounded-full bg-[#000]/55 px-2.5 py-1 text-[11px] font-semibold text-[#fff]">{{ SHOW }}</span>
         </div>
       </li>
+
 
       <!-- Your dictionaries: one word card, read from each dictionary in turn -->
       <li class="perk-card" data-reveal style="--reveal-step: 1">
@@ -252,6 +513,47 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
         </div>
       </li>
 
+
+      <!-- Word alerts: follow a word and hear when new sentences with it arrive -->
+      <li class="perk-card" data-reveal style="--reveal-step: 1">
+        <div class="perk-head">
+          <h3 class="perk-title">{{ t('notifications.alerts.title') }}</h3>
+          <span class="perk-example">{{ t('support.shared.example') }}</span>
+        </div>
+        <p class="perk-desc">{{ t('support.shared.descriptions.alerts') }}</p>
+        <div class="perk-stage flex flex-col justify-center gap-3 p-4">
+          <div class="perk-sub flex items-center gap-2 p-3">
+            <span lang="ja" class="text-2xl font-bold text-ink">{{ ALERT_WORD }}</span>
+            <span lang="ja" class="text-sm text-ink-muted">あう</span>
+            <button
+              type="button"
+              class="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+              :class="following ? 'bg-brand-solid text-on-accent' : 'bg-surface-lift text-ink-muted hover:text-ink'"
+              :aria-pressed="following"
+              data-testid="perk-follow"
+              @click="toggleFollow"
+            >
+              <UiBaseIcon :path="following ? mdiBellRing : mdiBellOutline" :size="14" />
+              {{ following ? t('notifications.watch.following') : t('notifications.watch.follow') }}
+            </button>
+          </div>
+          <div class="h-[7.5rem]" aria-hidden="true">
+            <div v-if="following && alertShown" class="perk-sub perk-swap p-3" data-testid="perk-alert">
+              <p class="flex items-center gap-2 text-sm font-semibold text-ink">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
+                  <UiBaseIcon :path="mdiBellRing" :size="13" />
+                </span>
+                {{ t('notifications.kinds.wordDigest', { count: ALERT_SHOTS.length, word: ALERT_WORD }) }}
+              </p>
+              <div class="mt-2.5 grid grid-cols-3 gap-1.5">
+                <img v-for="shot in ALERT_SHOTS" :key="shot" :src="`/assets/supporters/${shot}.webp`" alt="" loading="lazy" class="aspect-video w-full rounded-md object-cover" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+
       <!-- Hide Plan to Watch: the planned title folds away -->
       <li class="perk-card" data-reveal style="--reveal-step: 0">
         <div class="perk-head">
@@ -291,6 +593,7 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
         </div>
       </li>
 
+
       <!-- Daily sync: your list moves Nadeshiko's progress along -->
       <li class="perk-card" data-reveal style="--reveal-step: 1">
         <div class="perk-head">
@@ -329,6 +632,43 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
           </div>
         </div>
       </li>
+
+
+      <!-- Request boosts: one boost is worth five votes and moves a title up the ranking -->
+      <li class="perk-card md:col-span-2" data-reveal style="--reveal-step: 0">
+        <div class="perk-head">
+          <h3 class="perk-title">{{ t('support.shared.titles.boosts') }}</h3>
+          <span class="perk-example">{{ t('support.shared.example') }}</span>
+        </div>
+        <p class="perk-desc">{{ t('support.shared.descriptions.boosts') }}</p>
+        <div class="perk-stage p-3">
+          <TransitionGroup tag="ol" name="perk-rank" class="relative flex flex-col gap-1.5">
+            <li v-for="(request, i) in ranked" :key="request.id" class="perk-sub flex items-center gap-3 p-1.5 pe-2" :data-testid="`perk-request-${request.id}`">
+              <span class="w-7 shrink-0 text-center text-sm font-bold tabular-nums" :class="i === 0 ? 'text-brand' : 'text-ink-muted'">#{{ i + 1 }}</span>
+              <img :src="`/assets/supporters/cover-${request.id}.webp`" alt="" width="120" height="169" loading="lazy" class="h-10 w-7 shrink-0 rounded-md object-cover" />
+              <p class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{{ request.title }}</p>
+              <span class="relative flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-ink">
+                <UiBaseIcon :path="mdiThumbUp" :size="14" class="text-ink-faint" />
+                <span :key="request.score" class="perk-swap" data-testid="perk-request-score">{{ request.score }}</span>
+                <span v-if="boosted === request.id" class="perk-plus absolute -top-3 right-0 text-xs font-bold text-brand">+{{ BOOST_VOTES }}</span>
+              </span>
+              <button
+                type="button"
+                class="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
+                :class="boosted === request.id ? 'bg-brand-solid text-on-accent' : 'bg-surface-lift text-ink-muted hover:text-ink'"
+                :aria-pressed="boosted === request.id"
+                :aria-label="t('requests.boost.action')"
+                data-testid="perk-boost"
+                @click="toggleBoost(request.id)"
+              >
+                <UiBaseIcon :path="mdiRocketLaunch" :size="13" />
+                <span class="hidden sm:inline">{{ boosted === request.id ? t('requests.boost.boosted') : t('requests.boost.action') }}</span>
+              </button>
+            </li>
+          </TransitionGroup>
+        </div>
+      </li>
+
 
       <!-- Your AniList lists: each list filters the results below it -->
       <li class="perk-card" data-reveal style="--reveal-step: 2">
@@ -370,112 +710,6 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
         </div>
       </li>
 
-      <!-- Request boosts: one boost is worth five votes and moves a title up the ranking -->
-      <li class="perk-card md:col-span-2" data-reveal style="--reveal-step: 0">
-        <div class="perk-head">
-          <h3 class="perk-title">{{ t('support.shared.titles.boosts') }}</h3>
-          <span class="perk-example">{{ t('support.shared.example') }}</span>
-        </div>
-        <p class="perk-desc">{{ t('support.shared.descriptions.boosts') }}</p>
-        <div class="perk-stage p-3">
-          <TransitionGroup tag="ol" name="perk-rank" class="relative flex flex-col gap-1.5">
-            <li v-for="(request, i) in ranked" :key="request.id" class="perk-sub flex items-center gap-3 p-1.5 pe-2" :data-testid="`perk-request-${request.id}`">
-              <span class="w-7 shrink-0 text-center text-sm font-bold tabular-nums" :class="i === 0 ? 'text-brand' : 'text-ink-muted'">#{{ i + 1 }}</span>
-              <img :src="`/assets/supporters/cover-${request.id}.webp`" alt="" width="120" height="169" loading="lazy" class="h-10 w-7 shrink-0 rounded-md object-cover" />
-              <p class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{{ request.title }}</p>
-              <span class="relative flex shrink-0 items-center gap-1 text-sm font-semibold tabular-nums text-ink">
-                <UiBaseIcon :path="mdiThumbUp" :size="14" class="text-ink-faint" />
-                <span :key="request.score" class="perk-swap" data-testid="perk-request-score">{{ request.score }}</span>
-                <span v-if="boosted === request.id" class="perk-plus absolute -top-3 right-0 text-xs font-bold text-brand">+{{ BOOST_VOTES }}</span>
-              </span>
-              <button
-                type="button"
-                class="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-                :class="boosted === request.id ? 'bg-brand-solid text-on-accent' : 'bg-surface-lift text-ink-muted hover:text-ink'"
-                :aria-pressed="boosted === request.id"
-                :aria-label="t('requests.boost.action')"
-                data-testid="perk-boost"
-                @click="toggleBoost(request.id)"
-              >
-                <UiBaseIcon :path="mdiRocketLaunch" :size="13" />
-                <span class="hidden sm:inline">{{ boosted === request.id ? t('requests.boost.boosted') : t('requests.boost.action') }}</span>
-              </button>
-            </li>
-          </TransitionGroup>
-        </div>
-      </li>
-
-      <!-- Word alerts: follow a word and hear when new sentences with it arrive -->
-      <li class="perk-card" data-reveal style="--reveal-step: 1">
-        <div class="perk-head">
-          <h3 class="perk-title">{{ t('notifications.alerts.title') }}</h3>
-          <span class="perk-example">{{ t('support.shared.example') }}</span>
-        </div>
-        <p class="perk-desc">{{ t('support.shared.descriptions.alerts') }}</p>
-        <div class="perk-stage flex flex-col justify-center gap-3 p-4">
-          <div class="perk-sub flex items-center gap-2 p-3">
-            <span lang="ja" class="text-2xl font-bold text-ink">{{ ALERT_WORD }}</span>
-            <span lang="ja" class="text-sm text-ink-muted">あう</span>
-            <button
-              type="button"
-              class="ms-auto flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
-              :class="following ? 'bg-brand-solid text-on-accent' : 'bg-surface-lift text-ink-muted hover:text-ink'"
-              :aria-pressed="following"
-              data-testid="perk-follow"
-              @click="toggleFollow"
-            >
-              <UiBaseIcon :path="following ? mdiBellRing : mdiBellOutline" :size="14" />
-              {{ following ? t('notifications.watch.following') : t('notifications.watch.follow') }}
-            </button>
-          </div>
-          <div class="h-[7.5rem]" aria-hidden="true">
-            <div v-if="following && alertShown" class="perk-sub perk-swap p-3" data-testid="perk-alert">
-              <p class="flex items-center gap-2 text-sm font-semibold text-ink">
-                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/15 text-brand">
-                  <UiBaseIcon :path="mdiBellRing" :size="13" />
-                </span>
-                {{ t('notifications.kinds.wordDigest', { count: ALERT_SHOTS.length, word: ALERT_WORD }) }}
-              </p>
-              <div class="mt-2.5 grid grid-cols-3 gap-1.5">
-                <img v-for="shot in ALERT_SHOTS" :key="shot" :src="`/assets/supporters/${shot}.webp`" alt="" loading="lazy" class="aspect-video w-full rounded-md object-cover" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </li>
-
-      <!-- Grammar combinations: several points in one search, or one left out; a full-width row like the polls -->
-      <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-grammar">
-        <div class="lg:self-center">
-          <div class="perk-head">
-            <h3 class="perk-title">{{ t('support.shared.titles.grammar') }}</h3>
-            <span class="perk-example">{{ t('support.shared.example') }}</span>
-          </div>
-          <p class="perk-desc">{{ t('support.shared.descriptions.grammar') }}</p>
-        </div>
-        <div class="perk-stage flex flex-col justify-center p-4 lg:!h-auto" aria-hidden="true">
-          <div class="perk-sub flex flex-wrap items-center gap-2 p-3">
-            <span
-              v-for="point in GRAMMAR_EXAMPLE.include"
-              :key="point"
-              lang="ja"
-              class="rounded-full bg-brand/15 px-3 py-1 text-sm font-semibold text-brand"
-              data-testid="perk-grammar-include"
-            >
-              {{ point }}
-            </span>
-            <span
-              v-for="point in GRAMMAR_EXAMPLE.exclude"
-              :key="point"
-              lang="ja"
-              class="rounded-full bg-surface-lift px-3 py-1 text-sm font-semibold text-ink-muted line-through"
-              data-testid="perk-grammar-exclude"
-            >
-              {{ point }}
-            </span>
-          </div>
-        </div>
-      </li>
 
       <!-- Patron polls (task 60): a full-width last row, the text beside its example on large screens -->
       <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-polls">

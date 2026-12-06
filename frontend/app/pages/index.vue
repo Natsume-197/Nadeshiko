@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { mdiSync, mdiDownload, mdiHistory, mdiCardMultiple, mdiRefresh } from '@mdi/js';
+import { mdiCardMultiple, mdiDownload, mdiHistory, mdiRefresh, mdiSync } from '@mdi/js';
 import { DISCORD_BOT_INSTALL_URL, PATREON_URL } from '#shared/utils/socialLinks';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { mediaBrowsePath } from '~/utils/routes';
+import { OPERATOR_HUES } from '~/utils/searchPopover';
 
 const { t, locale } = useI18n();
 const { url: siteUrl } = useSiteConfig();
@@ -108,30 +109,95 @@ function reportBotInstallClick(): void {
                                                 >{{ $t('home.sentenceMiningLabel') }}</a>
                                             </template>
                                         </i18n-t>
-                                        <ul class="list-disc ml-8 py-4 text-sm font-normal">
-                                            <li class="mb-4">
-                                                {{ $t('home.nadeDbDescriptionJpSearch') }}:
-                                                <NuxtLink lang="ja" class="underline underline-offset-4 text-brand hover:text-brand-hover transition-colors"
-                                                    :to="localePath('/search/彼女')">彼女</NuxtLink>
+                                        <ul class="ml-8 list-disc space-y-3 py-4 text-sm font-normal text-ink">
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionJpSearch') }}:</span>
+                                                    <NuxtLink
+                                                        lang="ja"
+                                                        class="inline-flex touch-manipulation items-center rounded-md bg-lift-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+                                                        :to="localePath('/search/彼女')"
+                                                    >彼女</NuxtLink>
+                                                </div>
                                             </li>
-                                            <li class="mb-4">
-                                                {{ $t('home.nadeDbDescriptionOtherSearch') }}:
-                                                <template v-for="(example, index) in otherLanguageExamples" :key="example.query"
-                                                    ><NuxtLink class="underline underline-offset-4 text-brand hover:text-brand-hover transition-colors"
-                                                        :to="localePath(`/search/${example.query}`)">{{ example.label }}</NuxtLink
-                                                    ><span v-if="index < otherLanguageExamples.length - 1">, </span></template
-                                                >
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionOtherSearch') }}:</span>
+                                                    <NuxtLink
+                                                        v-for="example in otherLanguageExamples"
+                                                        :key="example.query"
+                                                        class="inline-flex touch-manipulation items-center rounded-md bg-lift-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
+                                                        :to="localePath(`/search/${example.query}`)"
+                                                    >{{ example.label }}</NuxtLink>
+                                                </div>
                                             </li>
-                                            <li class="mb-4">
-                                                {{ $t('home.nadeDbDescriptionExclusiveSearch') }}:
-                                                <NuxtLink lang="ja" class="underline underline-offset-4 text-brand hover:text-brand-hover transition-colors"
-                                                    :to="localePath(`/search/${encodeURIComponent('卒業 -みんな')}`)">卒業 -みんな</NuxtLink>
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionGrammarSearch') }}:</span>
+                                                    <NuxtLink
+                                                        :to="{ path: localePath('/search'), query: { grammar: 'te-iru', grammarWord: 'te-iru:食べる' } }"
+                                                        class="inline-flex touch-manipulation items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+                                                        :style="{ '--op': OPERATOR_HUES.grammar }"
+                                                    >
+                                                        <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
+                                                        <span class="text-ink" lang="ja">食べる + 〜ている</span>
+                                                    </NuxtLink>
+                                                </div>
                                             </li>
-                                            <li class="">
-                                                {{ $t('home.nadeDbDescriptionExactSearch') }}:
-                                                <NuxtLink :to='localePath(`/search/${encodeURIComponent(`"食べられない"`)}`)'
-                                                    lang="ja" class="underline underline-offset-4 text-brand hover:text-brand-hover transition-colors">"食べられない"
-                                                </NuxtLink>
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('support.shared.titles.grammar') }}:</span>
+                                                    <NuxtLink
+                                                        :to="{ path: localePath('/search'), query: { grammar: 'nagara,tai' } }"
+                                                        class="group inline-flex touch-manipulation flex-wrap items-center gap-1.5"
+                                                    >
+                                                        <span
+                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+                                                            :style="{ '--op': OPERATOR_HUES.grammar }"
+                                                        >
+                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
+                                                            <span class="text-ink" lang="ja">〜ながら</span>
+                                                        </span>
+                                                        <span
+                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+                                                            :style="{ '--op': OPERATOR_HUES.grammar }"
+                                                        >
+                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
+                                                            <span class="text-ink" lang="ja">〜たい</span>
+                                                        </span>
+                                                    </NuxtLink>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionExclusiveSearch') }}:</span>
+                                                    <NuxtLink
+                                                        :to="localePath(`/search/${encodeURIComponent('卒業 -みんな')}`)"
+                                                        class="group inline-flex touch-manipulation items-center gap-1.5"
+                                                    >
+                                                        <span class="text-xs font-medium text-ink" lang="ja">卒業</span>
+                                                        <span
+                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+                                                            :style="{ '--op': OPERATOR_HUES.exclude }"
+                                                        >
+                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">exclude:</span>
+                                                            <span class="text-ink" lang="ja">みんな</span>
+                                                        </span>
+                                                    </NuxtLink>
+                                                </div>
+                                            </li>
+                                            <li>
+                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionExactSearch') }}:</span>
+                                                    <NuxtLink
+                                                        :to='localePath(`/search/${encodeURIComponent(`"食べられない"`)}`)'
+                                                        class="inline-flex touch-manipulation items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+                                                        :style="{ '--op': OPERATOR_HUES.exact }"
+                                                    >
+                                                        <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">exact:</span>
+                                                        <span class="text-ink" lang="ja">食べられない</span>
+                                                    </NuxtLink>
+                                                </div>
                                             </li>
                                         </ul>
                                     </div>

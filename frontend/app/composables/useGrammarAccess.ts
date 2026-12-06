@@ -17,12 +17,15 @@ export type GrammarComboGate = 'trial-available' | 'locked-sign-in' | 'locked-pa
 export const grammarComboKey = (grammar: readonly string[], grammarExclude: readonly string[]): string =>
   `${[...grammar].sort().join(',')}|${[...grammarExclude].sort().join(',')}`;
 
+/** Free distinct grammar combinations a signed-in account gets per UTC day (mirrors backend `DAILY_FREE_GRAMMAR_COMBOS`). */
+export const DAILY_FREE_GRAMMAR_COMBOS = 5;
+
 /**
- * Combining grammar points, or ruling one out, is for patrons, with one free combination a day for a signed-in
+ * Combining grammar points is for patrons, with five free distinct combinations a day for a signed-in
  * account. The backend decides; this keeps what it has said so the bar can mark it before the reader searches:
  * - the last search's outcome, for its chips and the notice above the results;
- * - for this session, whether the reader has been seen to be a patron, and which combination (if any) today's trial
- *   went to, so a different one is shown locked rather than searched and narrowed.
+ * - for this session, whether the reader has been seen to be a patron, and which combinations today's free
+ *   allowance went to, so another one is shown locked once all five are spent.
  * Nothing here grants anything: an unknown reader is shown the trial as available, and the backend has the last word.
  */
 export function useGrammarAccess() {
@@ -31,8 +34,11 @@ export function useGrammarAccess() {
   /** What the last outcome was about, so a later search with another combination is not judged by it. */
   const outcomeCombo = useState<string | null>('grammar-access-combo', () => null);
   const seenPatron = useState<boolean>('grammar-access-patron', () => false);
-  /** Today's trial: the UTC day and the combination it went to, or `*` once it is known to be spent elsewhere. */
-  const trial = useState<{ day: string; combo: string } | null>('grammar-access-trial', () => null);
+  /** Today's trial: the UTC day, the distinct combinations claimed so far, and whether the backend already said spent. */
+  const trial = useState<{ day: string; combos: string[]; exhausted: boolean } | null>(
+    'grammar-access-trial',
+    () => null,
+  );
 
   const today = () => new Date().toISOString().slice(0, 10);
 
@@ -41,16 +47,26 @@ export function useGrammarAccess() {
     outcome.value = next;
     outcomeCombo.value = next ? combo : null;
     if (next === 'patron') seenPatron.value = true;
-    if (next === 'trial' && combo) trial.value = { day: today(), combo };
-    if (next === 'limited-patreon' && trial.value?.day !== today()) trial.value = { day: today(), combo: '*' };
+    if (next === 'trial' && combo) {
+      const day = today();
+      const prev = trial.value?.day === day ? trial.value : { day, combos: [], exhausted: false };
+      const combos = prev.combos.includes(combo) ? prev.combos : [...prev.combos, combo];
+      trial.value = { day, combos, exhausted: prev.exhausted };
+    }
+    if (next === 'limited-patreon') {
+      const day = today();
+      const prev = trial.value?.day === day ? trial.value : { day, combos: [], exhausted: false };
+      trial.value = { day, combos: prev.combos, exhausted: true };
+    }
   }
 
   /** How the grammar list should treat picking a point that makes `combo` a combination. */
   function gateFor(combo: string): GrammarComboGate | null {
-    if (seenPatron.value) return null;
+    if (seenPatron.value || user.isAdmin) return null;
     if (!user.isLoggedIn) return 'locked-sign-in';
-    const spent = trial.value?.day === today() ? trial.value.combo : null;
-    if (spent && spent !== combo) return 'locked-patreon';
+    const current = trial.value?.day === today() ? trial.value : null;
+    if (current?.combos.includes(combo)) return 'trial-available';
+    if (current?.exhausted || (current?.combos.length ?? 0) >= DAILY_FREE_GRAMMAR_COMBOS) return 'locked-patreon';
     return 'trial-available';
   }
 

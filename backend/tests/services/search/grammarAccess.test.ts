@@ -86,22 +86,26 @@ describe('grammarComboKey', () => {
 describe('claimGrammarComboTrial', () => {
   const day = new Date('2026-12-05T10:00:00Z');
 
-  it('grants the first combination of the day, keeps granting it, and refuses another the same day', async () => {
+  it('grants up to five distinct combinations a day, keeps granting them, and refuses a sixth the same day', async () => {
     const userId = core.users.regular.id;
 
+    for (const key of ['a,b|', 'a,c|', 'a,d|', 'a,e|', 'a,f|']) {
+      expect(await claimGrammarComboTrial(TestDataSource, userId, key, day)).toBe(true);
+    }
+    // Re-running an already-claimed combo (paging, stats, reload) still works.
     expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day)).toBe(true);
-    // The same search again -- its stats, its next page, a reload -- still works.
-    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day)).toBe(true);
-    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,c|', day)).toBe(false);
+    expect(await claimGrammarComboTrial(TestDataSource, userId, 'a,g|', day)).toBe(false);
   });
 
   it('starts again the next UTC day, and is per reader', async () => {
     const { regular, kevin: other } = core.users;
-    await claimGrammarComboTrial(TestDataSource, regular.id, 'a,b|', day);
+    for (const key of ['a,b|', 'a,c|', 'a,d|', 'a,e|', 'a,f|']) {
+      await claimGrammarComboTrial(TestDataSource, regular.id, key, day);
+    }
 
-    expect(await claimGrammarComboTrial(TestDataSource, regular.id, 'a,c|', new Date('2026-12-06T00:00:01Z'))).toBe(
+    expect(await claimGrammarComboTrial(TestDataSource, regular.id, 'a,g|', new Date('2026-12-06T00:00:01Z'))).toBe(
       true,
     );
-    expect(await claimGrammarComboTrial(TestDataSource, other.id, 'a,c|', day)).toBe(true);
+    expect(await claimGrammarComboTrial(TestDataSource, other.id, 'a,g|', day)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiClose, mdiMagnify, mdiTextSearch } from '@mdi/js';
+import GrammarWordInput from '~/components/search/GrammarWordInput.vue';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import {
   decodeSearchQuery,
@@ -28,6 +29,7 @@ import {
   lengthLabel,
   lengthOptionId,
   lengthPreset,
+  OPERATOR_HUES,
   operatorLabel,
   isExactWrapped,
   parseSearchState,
@@ -145,6 +147,7 @@ const pickingExcluded = computed(() => Boolean(trailing.value?.kind === 'grammar
 const pickedGrammarSlugs = computed(() => grammarChipSlugs(pickingExcluded.value));
 
 const editingGrammarSlug = ref<string | null>(null);
+const typingGrammarWord = ref(false);
 const grammarWordTokens = computed(() => tokens.value.filter((token) => token.kind === 'grammar' && !token.negated));
 const updateGrammarWord = (slug: string, word: string) => {
   tokens.value = tokens.value.map((token) => token.kind === 'grammar' && !token.negated && token.value === slug
@@ -207,11 +210,40 @@ const recentRows = computed(() =>
     };
   }),
 );
+// Load the grammar catalog in the background when any visible recent search has a grammar chip,
+// so recent rows display Japanese patterns (`〜てはいけない`) instead of raw slugs (`te-wa-ikenai`).
+watch(
+  recentRows,
+  (rows) => {
+    if (rows.some((row) => row.chips.some((chip) => chip.kind === 'grammar'))) {
+      void grammarCatalog.load();
+    }
+  },
+  { immediate: true },
+);
 const filteredGrammarPoints = computed(() =>
-  editingGrammarSlug.value ? grammarCatalog.points.value : trailing.value?.kind === 'grammar' ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value) : [],
+  editingGrammarSlug.value
+    ? grammarCatalog.points.value
+    : trailing.value?.kind === 'grammar'
+      ? filterGrammarCatalog(grammarCatalog.points.value, trailing.value.value)
+      : [],
 );
 
 const showMenu = computed(() => isMenuOpen.value);
+const focusGrammarWordPill = () => {
+  void nextTick(() => {
+    searchBarRef.value?.querySelector<HTMLInputElement>('[data-testid="search-grammar-word"]')?.focus();
+  });
+};
+const startTypingGrammarWord = () => {
+  typingGrammarWord.value = true;
+  focusGrammarWordPill();
+};
+const stopEditingGrammar = () => {
+  editingGrammarSlug.value = null;
+  typingGrammarWord.value = false;
+  inputRef.value?.focus();
+};
 /** The filter (or grammar) list, and the recents' own list while it is showing: the rows Arrow keys move through. */
 const ariaControls = computed(() =>
   showRecentsSection.value && recentItems.value.length > 0
@@ -232,9 +264,9 @@ const grammarAtLimit = computed(() => pickedGrammarSlugs.value.length >= MAX_GRA
 const comboWith = (slug: string): string | null => {
   const required = grammarChipSlugs(false);
   const excluded = grammarChipSlugs(true);
-  if (pickingExcluded.value) return grammarComboKey(required, [...new Set([...excluded, slug])]);
-  const next = [...new Set([...required, slug])];
-  return next.length > 1 || excluded.length > 0 ? grammarComboKey(next, excluded) : null;
+  const nextRequired = pickingExcluded.value ? required : [...new Set([...required, slug])];
+  const nextExcluded = pickingExcluded.value ? [...new Set([...excluded, slug])] : excluded;
+  return nextRequired.length + nextExcluded.length > 1 ? grammarComboKey(nextRequired, nextExcluded) : null;
 };
 
 /** The points the list shows locked: picking one would make a combination this reader may not search. */
@@ -275,7 +307,8 @@ const grammarLimited = computed(
 );
 const isTokenLocked = (token: SearchToken): boolean => {
   if (!grammarLimited.value || token.kind !== 'grammar') return false;
-  return Boolean(token.negated) || token.value !== grammarInUrl.value[0];
+  if (grammarInUrl.value.length > 0) return Boolean(token.negated) || token.value !== grammarInUrl.value[0];
+  return !token.negated || token.value !== grammarExcludeInUrl.value[0];
 };
 
 /** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */
@@ -369,6 +402,8 @@ const openMenu = () => {
 
 const closeMenu = () => {
   isMenuOpen.value = false;
+  editingGrammarSlug.value = null;
+  typingGrammarWord.value = false;
   activeOptionId.value = null;
 };
 
@@ -383,7 +418,16 @@ const focusAtEnd = async () => {
 
 /** The grammar list's back button: drop the half-typed `grammar:` token and go back to the keys. */
 const exitGrammarSubmenu = () => {
-  if (editingGrammarSlug.value) { editingGrammarSlug.value = null; void focusAtEnd(); return; }
+  if (typingGrammarWord.value) {
+    typingGrammarWord.value = false;
+    void focusAtEnd();
+    return;
+  }
+  if (editingGrammarSlug.value) {
+    editingGrammarSlug.value = null;
+    void focusAtEnd();
+    return;
+  }
   if (trailing.value?.kind === 'grammar' || trailing.value?.kind === 'len') query.value = trailing.value.before;
   activeOptionId.value = null;
   void focusAtEnd();
@@ -645,14 +689,23 @@ const editToken = async (index: number, openGrammarEditor = true) => {
   if (!token) return;
   if (openGrammarEditor && token.kind === 'grammar' && !token.negated) {
     editingGrammarSlug.value = token.value;
+    typingGrammarWord.value = Boolean(token.word);
     if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
     openMenu();
     await grammarCatalog.load();
-    await focusAtEnd();
+    if (typingGrammarWord.value) {
+      focusGrammarWordPill();
+    } else {
+      await focusAtEnd();
+    }
     return;
   }
   tokens.value = tokens.value.filter((_, at) => at !== index);
-  query.value = [query.value.trimEnd(), tokenAsText(token)].filter(Boolean).join(' ');
+  const editableToken =
+    token.kind === 'grammar'
+      ? { ...token, value: grammarCatalog.bySlug.value.get(token.value)?.name ?? token.value }
+      : token;
+  query.value = [query.value.trimEnd(), tokenAsText(editableToken)].filter(Boolean).join(' ');
   openMenu();
   announce(t('searchFilters.announceEditing', { filter: chipName(token) }));
   await focusAtEnd();
@@ -717,6 +770,7 @@ const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
 
   if (!negated) {
     editingGrammarSlug.value = grammarSlugs.value.includes(slug) ? slug : null;
+    typingGrammarWord.value = false;
     openMenu();
     activeOptionId.value = null;
     await focusAtEnd();
@@ -732,8 +786,19 @@ const toggleGrammarPoint = async (point: SearchableGrammarPoint) => {
 
 const applyGrammarSelection = async () => {
   editingGrammarSlug.value = null;
+  typingGrammarWord.value = false;
   if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
   await submitSearch();
+};
+
+const toggleGrammarNegated = async () => {
+  const current = trailing.value;
+  if (current?.kind !== 'grammar') return;
+  const nextKey = current.negated ? 'grammar:' : '-grammar:';
+  const before = current.before ? `${current.before} ` : '';
+  query.value = `${before}${nextKey}${current.value}`;
+  activeOptionId.value = null;
+  await focusAtEnd();
 };
 
 /** Activate whichever option is currently highlighted with the keyboard. Returns true if handled. */
@@ -921,21 +986,72 @@ const showBatchModal = ref(false);
           @click="inputRef?.focus()"
         >
           <!-- Every applied filter is one `key: value` block, its key in the colour of the menu's pill for it. -->
-          <SearchFilterChip
+          <template
             v-for="(token, index) in tokens"
             :key="`${token.negated ? '-' : ''}${token.kind}\u0000${token.value}`"
-            :kind="token.kind"
-            :negated="token.negated"
-            :label="tokenLabel(token)"
-            :remove-label="removeFilterLabel(token)"
-            :edit-label="editFilterLabel(token)"
-            :locked="isTokenLocked(token)"
-            :locked-label="t('searchFilters.grammarChipLocked')"
-            :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
-            :data-value="token.value"
-            @remove="removeToken(index)"
-            @edit="editToken(index)"
-          />
+          >
+            <!-- Discord-style inline edit: the grammar chip itself expands to accept the optional word, zero duplication. -->
+            <span
+              v-if="typingGrammarWord && editingGrammarSlug === token.value && token.kind === 'grammar' && !token.negated"
+              data-testid="grammar-word-inline-pill"
+              class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-md bg-lift-strong py-0.5 pl-2 pr-1 text-sm leading-6 ring-1 ring-[color-mix(in_srgb,var(--op)_55%,transparent)]"
+              :style="{ '--op': OPERATOR_HUES.grammar }"
+              @click.stop
+            >
+              <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">grammar:</span>
+              <span class="shrink-0 text-ink" lang="ja">{{ tokenLabel({ ...token, word: undefined }) }}</span>
+              <span class="shrink-0 text-ink-faint">+</span>
+              <span class="relative inline-grid items-center">
+                <span
+                  aria-hidden="true"
+                  class="invisible col-start-1 row-start-1 whitespace-pre px-0.5 text-base sm:text-sm"
+                  lang="ja"
+                >{{ token.word || t('searchFilters.grammarWordPlaceholder') }}</span>
+                <GrammarWordInput
+                  :id="`grammar-word-${token.value}`"
+                  :model-value="token.word ?? ''"
+                  size="1"
+                  maxlength="100"
+                  enterkeyhint="search"
+                  autocapitalize="none"
+                  autocorrect="off"
+                  data-testid="search-grammar-word"
+                  :data-slug="token.value"
+                  :data-word-slug="token.value"
+                  :aria-label="`${t('searchFilters.grammarWordLabel')} (${t('searchFilters.grammarWordOptional')})`"
+                  :aria-invalid="/\s/u.test(token.word ?? '') || undefined"
+                  :placeholder="t('searchFilters.grammarWordPlaceholder')"
+                  class="col-start-1 row-start-1 w-full min-w-[1ch] [field-sizing:content] bg-transparent px-0.5 text-base text-ink placeholder:text-ink-muted/65 focus:outline-none sm:text-sm"
+                  @update:model-value="updateGrammarWord(token.value, $event)"
+                  @apply="!/\s/u.test(token.word ?? '') && applyGrammarSelection()"
+                  @exit="stopEditingGrammar"
+                />
+              </span>
+              <button
+                type="button"
+                data-testid="grammar-word-pill-clear"
+                class="inline-flex h-5 w-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+                :aria-label="t('searchFilters.grammarBack')"
+                @click="updateGrammarWord(token.value, ''); typingGrammarWord = false; focusAtEnd()"
+              >
+                <UiBaseIcon :path="mdiClose" w="w-3.5" h="h-3.5" size="14" />
+              </button>
+            </span>
+            <SearchFilterChip
+              v-else
+              :kind="token.kind"
+              :negated="token.negated"
+              :label="tokenLabel(token)"
+              :remove-label="removeFilterLabel(token)"
+              :edit-label="editFilterLabel(token)"
+              :locked="isTokenLocked(token)"
+              :locked-label="t('searchFilters.grammarChipLocked')"
+              :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
+              :data-value="token.value"
+              @remove="removeToken(index)"
+              @edit="editToken(index)"
+            />
+          </template>
 
           <input
             ref="inputRef"
@@ -949,7 +1065,7 @@ const showBatchModal = ref(false);
             :aria-controls="ariaControls"
             :aria-activedescendant="activeOptionId ?? undefined"
             autocomplete="off"
-            @pointerdown="openMenu"
+            @pointerdown="editingGrammarSlug = null; typingGrammarWord = false; openMenu()"
             class="min-w-[7rem] flex-1 border-0 bg-transparent py-1.5 pl-1 text-base text-ink placeholder:text-ink-faint outline-none focus:ring-0"
             :placeholder="inputPlaceholder"
           />
@@ -975,10 +1091,13 @@ const showBatchModal = ref(false);
             :selected-grammar-slugs="pickedGrammarSlugs"
             :grammar-word-tokens="grammarWordTokens"
             :editing-grammar-slug="editingGrammarSlug"
+            :typing-grammar-word="typingGrammarWord"
             :grammar-word-suggestion="grammarWordSuggestion"
+            @start-grammar-word="startTypingGrammarWord"
             @update-grammar-word="updateGrammarWord"
             @apply-grammar="applyGrammarSelection"
             :grammar-negated="pickingExcluded"
+            @toggle-grammar-negated="toggleGrammarNegated"
             :grammar-combo-gate="grammarComboGate"
             :locked-grammar-slugs="[...lockedGrammarSlugs]"
             @sign-in="openLoginModal('grammar_combo')"

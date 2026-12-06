@@ -173,7 +173,8 @@
       "sentenceCount": "例文数",
       "episodeCount": "エピソード数",
       "mediaCount": "作品数"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "文法と動詞"
   },
   "batchSearch": {
     "title": "まとめて検索",
@@ -1477,7 +1478,9 @@
     "grammarChipLocked": "未適用：文法の組み合わせはパトロン向けです",
     "noticeTrial": "今日の無料の組み合わせを使っています。",
     "noticeLimitedPatreon": "最初の文法だけが適用されました：今日の無料の組み合わせは使用済みです。",
-    "noticeLimitedSignIn": "最初の文法だけが適用されました：ログインすると1日1回無料で試せます。"
+    "noticeLimitedSignIn": "最初の文法だけが適用されました：ログインすると1日1回無料で試せます。",
+    "grammarModeInclude": "含む",
+    "grammarModeExclude": "除外"
   },
   "reports": {
     "modalTitle": "問題を報告する",
@@ -1991,7 +1994,10 @@
       "api": "月間 API リクエスト",
       "boosts": "月間リクエストブースト",
       "wordAlerts": "有効な単語アラート",
-      "allPaidTiers": "全有料プラン共通"
+      "allPaidTiers": "全有料プラン共通",
+      "unlimited": "無制限",
+      "grammarCombos": "文法の組み合わせ検索",
+      "grammarCombosFree": "5回 / 日"
     },
     "faq": {
       "headline": "よくある{accent}",

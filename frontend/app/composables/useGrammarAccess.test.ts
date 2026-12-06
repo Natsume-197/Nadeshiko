@@ -44,11 +44,20 @@ describe('useGrammarAccess', () => {
     expect(useGrammarAccess().gateFor(a)).toBe('locked-sign-in');
   });
 
-  test('once today’s trial went to one combination, that one stays open and any other is locked', () => {
-    useGrammarAccess().record('trial', a);
+  test('once today’s five free combinations are spent, those stay open and a sixth is locked', () => {
+    const access = useGrammarAccess();
+    for (const combo of [
+      a,
+      grammarComboKey(['te-iru', 'nagara'], []),
+      grammarComboKey(['te-iru', 'tai'], []),
+      grammarComboKey(['te-iru', 'ba'], []),
+      grammarComboKey(['te-iru', 'noni'], []),
+    ]) {
+      access.record('trial', combo);
+    }
 
-    expect(useGrammarAccess().gateFor(a)).toBe('trial-available');
-    expect(useGrammarAccess().gateFor(b)).toBe('locked-patreon');
+    expect(access.gateFor(a)).toBe('trial-available');
+    expect(access.gateFor(b)).toBe('locked-patreon');
   });
 
   test('a limited answer means today’s trial is spent on something else', () => {

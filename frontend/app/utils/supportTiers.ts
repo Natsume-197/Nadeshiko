@@ -32,9 +32,10 @@ export interface SupportTier {
  * here together.
  */
 export const PATRON_LIMITS = {
-  customDictionaries: { free: 3, patron: 10 },
+  customDictionaries: { free: 5, patron: 15 },
   openRequests: { free: 5, patron: 15 },
-  wordAlerts: { free: 20, patron: 100 },
+  /** `null` means unlimited for patrons. */
+  wordAlerts: { free: 20, patron: null as number | null },
 } as const;
 
 /** The limit every account has without a membership; the backend `free` tier. */

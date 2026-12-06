@@ -173,7 +173,8 @@
       "sentenceCount": "例句",
       "episodeCount": "集数",
       "mediaCount": "作品"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "语法与动词"
   },
   "batchSearch": {
     "title": "批量搜索",
@@ -1477,7 +1478,9 @@
     "grammarChipLocked": "未应用：组合语法点是赞助者功能",
     "noticeTrial": "你正在使用今天的免费组合。",
     "noticeLimitedPatreon": "只应用了第一个语法点：你已用完今天的免费组合。",
-    "noticeLimitedSignIn": "只应用了第一个语法点：登录即可每天免费试用一次组合。"
+    "noticeLimitedSignIn": "只应用了第一个语法点：登录即可每天免费试用一次组合。",
+    "grammarModeInclude": "包含",
+    "grammarModeExclude": "排除"
   },
   "reports": {
     "modalTitle": "反馈内容问题",
@@ -1991,7 +1994,10 @@
       "api": "每月 API 请求",
       "boosts": "每月请求助推",
       "wordAlerts": "进行中的单词提醒",
-      "allPaidTiers": "所有付费方案"
+      "allPaidTiers": "所有付费方案",
+      "unlimited": "无限制",
+      "grammarCombos": "语法组合搜索",
+      "grammarCombosFree": "5次 / 天"
     },
     "faq": {
       "headline": "常见{accent}",

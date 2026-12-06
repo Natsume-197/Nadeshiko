@@ -173,7 +173,8 @@
       "sentenceCount": "Frases",
       "episodeCount": "Episódios",
       "mediaCount": "Títulos"
-    }
+    },
+    "nadeDbDescriptionGrammarSearch": "Gramática e verbos"
   },
   "batchSearch": {
     "title": "Busca de várias palavras",
@@ -1477,7 +1478,9 @@
     "grammarChipLocked": "Não aplicado: combinar pontos de gramática é para patronos",
     "noticeTrial": "Você está usando a combinação grátis de hoje.",
     "noticeLimitedPatreon": "Só o primeiro ponto foi aplicado: você já usou a combinação grátis de hoje.",
-    "noticeLimitedSignIn": "Só o primeiro ponto foi aplicado: entre para testar uma combinação grátis por dia."
+    "noticeLimitedSignIn": "Só o primeiro ponto foi aplicado: entre para testar uma combinação grátis por dia.",
+    "grammarModeInclude": "Incluir",
+    "grammarModeExclude": "Excluir"
   },
   "reports": {
     "modalTitle": "Relatar um problema",
@@ -1991,7 +1994,10 @@
       "api": "Solicitações à API por mês",
       "boosts": "Boosts de pedidos por mês",
       "wordAlerts": "Alertas de palavras ativos",
-      "allPaidTiers": "todos os planos pagos"
+      "allPaidTiers": "todos os planos pagos",
+      "unlimited": "Ilimitado",
+      "grammarCombos": "Combinações de gramática",
+      "grammarCombosFree": "5 / dia"
     },
     "faq": {
       "headline": "Perguntas {accent}",

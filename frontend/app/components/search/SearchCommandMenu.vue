@@ -8,7 +8,7 @@ import {
   mdiLockOutline,
   mdiMagnify,
 } from '@mdi/js';
-import GrammarWordInput from './GrammarWordInput.vue';
+import { ref, watch } from 'vue';
 import type { SearchableGrammarPoint } from '~/utils/grammar';
 import type { GrammarComboGate } from '~/composables/useGrammarAccess';
 import { MAX_GRAMMAR_FILTERS } from '~/utils/routes';
@@ -50,6 +50,8 @@ const props = defineProps<{
   grammarWordTokens?: readonly { value: string; word?: string }[];
   grammarWordSuggestion?: string;
   editingGrammarSlug?: string | null;
+  /** Whether the user is currently typing the optional `word:` inline pill in the search bar. */
+  typingGrammarWord?: boolean;
   /** `length` mode's rows: the reader's own typed range first when it reads as one (`custom`), then the named ones. */
   lengthOptions?: Array<{ value: string; label?: string; custom?: boolean }>;
   /** The length chip already applied, to mark its row. */
@@ -79,7 +81,9 @@ const emit = defineEmits<{
   'forget-recent': [index: number];
   'clear-recents': [];
   'toggle-grammar': [point: SearchableGrammarPoint];
+  'toggle-grammar-negated': [];
   'exit-grammar': [];
+  'start-grammar-word': [];
   'update-grammar-word': [slug: string, word: string];
   'apply-grammar': [];
   'apply-value': [];
@@ -93,6 +97,32 @@ const { t } = useI18n();
 const localePath = useLocalePath();
 
 const selectedSet = computed(() => new Set(props.selectedGrammarSlugs));
+const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
+const selectedGrammarLevel = ref<string | null>(null);
+const availableGrammarLevels = computed(() => {
+  const present = new Set(props.grammarPoints.map((point) => point.level.toUpperCase()));
+  return JLPT_LEVELS.filter((level) => present.has(level));
+});
+const visibleGrammarPoints = computed(() =>
+  selectedGrammarLevel.value
+    ? props.grammarPoints.filter((point) => point.level.toUpperCase() === selectedGrammarLevel.value)
+    : props.grammarPoints,
+);
+watch(
+  () => [props.mode, props.grammarPoints] as const,
+  ([mode]) => {
+    if (mode !== 'grammar') {
+      selectedGrammarLevel.value = null;
+      return;
+    }
+    if (
+      selectedGrammarLevel.value &&
+      !props.grammarPoints.some((point) => point.level.toUpperCase() === selectedGrammarLevel.value)
+    ) {
+      selectedGrammarLevel.value = null;
+    }
+  },
+);
 const grammarWordInvalid = computed(() => props.grammarWordTokens?.some((token) => /\s/u.test(token.word ?? '') || (token.word?.length ?? 0) > 100) ?? false);
 const wordEditorTokens = computed(() => props.editingGrammarSlug ? props.grammarWordTokens?.filter((token) => token.value === props.editingGrammarSlug) : props.grammarWordTokens);
 const grammarWordLabel = (slug: string) => props.grammarPoints.find((point) => point.searchSlug === slug)?.pattern ?? slug;
@@ -172,7 +202,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
   <!-- -mt-px hides the shared border; square top corners merge menu and bar. -->
   <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: child native controls own activation; this container only preserves focus and stops bubbling -->
   <div
-    class="absolute inset-x-0 top-full z-40 -mt-px overflow-hidden rounded-b-lg border border-t-0 bg-input-background shadow-[0_20px_24px_-8px_rgba(0,0,0,0.6)] transition-colors duration-200 ease-out motion-reduce:transition-none"
+    class="absolute inset-x-0 top-full z-40 -mt-px max-h-[min(65dvh,32rem)] overflow-y-auto overscroll-contain rounded-b-lg border border-t-0 bg-input-background shadow-[0_20px_24px_-8px_rgba(0,0,0,0.6)] transition-colors duration-200 ease-out motion-reduce:transition-none"
     :class="accented ? 'border-open' : 'border-hairline'"
     data-testid="search-command-menu"
     @click.stop
@@ -237,7 +267,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
         :id="SEARCH_COMMAND_LISTBOX_ID"
         role="listbox"
         :aria-label="t('searchFilters.lenTitle')"
-        class="py-1"
+        class="py-1.5"
       >
         <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
         <div
@@ -248,7 +278,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           :aria-selected="selectedLength === option.value"
           data-testid="search-length-item"
           :data-value="option.value"
-          class="flex cursor-pointer items-center gap-3 px-4 py-2 text-sm text-ink transition-colors"
+          class="mx-2 flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm text-ink transition-colors"
           :class="activeOptionId === lengthOptionId(option.value) ? 'bg-surface-hover' : ''"
           @click="emit('pick-length', option.value)"
           @mouseenter="emit('activate', lengthOptionId(option.value))"
@@ -272,21 +302,60 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
 
     <!-- GRAMMAR: `grammar:` is typed, its value narrows the points -->
     <div v-else-if="mode === 'grammar'" data-testid="search-grammar-submenu">
-      <div class="flex items-center justify-between gap-2 border-b border-hairline px-3 py-2">
-        <button
-          type="button"
-          data-testid="search-grammar-back"
-          class="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
-          :aria-label="t('searchFilters.grammarBack')"
-          @click="emit('exit-grammar')"
-        >
-          <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
-          <SearchOperatorPill kind="grammar" :negated="grammarNegated" />
-        </button>
-        <span v-if="!editingGrammarSlug" class="truncate text-xs text-ink-faint">
-          {{ grammarNegated ? t('searchFilters.grammarExcludeHint') : t('searchFilters.grammarTypeHint') }}
-        </span>
-        <span class="shrink-0 text-xs text-ink-faint">{{ selectedGrammarSlugs.length }}/{{ MAX_GRAMMAR_FILTERS }}</span>
+      <div
+        v-if="!editingGrammarSlug"
+        class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-3 py-2"
+      >
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="search-grammar-back"
+            class="inline-flex shrink-0 touch-manipulation items-center gap-1.5 rounded-md px-1.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+            :aria-label="t('searchFilters.grammarBack')"
+            @click="emit('exit-grammar')"
+          >
+            <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
+            <SearchOperatorPill kind="grammar" :negated="grammarNegated" />
+          </button>
+          <div
+            class="inline-flex rounded-md border border-hairline bg-control p-0.5 text-[11px] font-medium"
+            role="group"
+            :aria-label="t('searchFilters.grammarTitle')"
+          >
+            <button
+              type="button"
+              data-testid="search-grammar-mode-include"
+              :aria-pressed="!grammarNegated"
+              class="touch-manipulation select-none rounded px-2 py-0.5 transition-colors"
+              :class="!grammarNegated ? 'bg-surface-hover text-ink' : 'text-ink-muted hover:text-ink'"
+              @click="grammarNegated && emit('toggle-grammar-negated')"
+            >
+              {{ t('searchFilters.grammarModeInclude') }}
+            </button>
+            <button
+              type="button"
+              data-testid="search-grammar-mode-exclude"
+              :aria-pressed="Boolean(grammarNegated)"
+              class="touch-manipulation select-none rounded px-2 py-0.5 transition-colors"
+              :class="
+                grammarNegated
+                  ? 'bg-[color-mix(in_srgb,#e5677a_18%,var(--surface-hover))] text-[color-mix(in_srgb,#e5677a_75%,var(--ink))]'
+                  : 'text-ink-muted hover:text-ink'
+              "
+              @click="!grammarNegated && emit('toggle-grammar-negated')"
+            >
+              {{ t('searchFilters.grammarModeExclude') }}
+            </button>
+          </div>
+        </div>
+        <div class="flex shrink-0 items-center gap-3">
+          <span class="hidden truncate text-xs text-ink-muted md:inline">
+            {{ grammarNegated ? t('searchFilters.grammarExcludeHint') : t('searchFilters.grammarTypeHint') }}
+          </span>
+          <span class="rounded bg-lift-strong px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
+            {{ selectedGrammarSlugs.length }}/{{ MAX_GRAMMAR_FILTERS }}
+          </span>
+        </div>
       </div>
 
       <!--
@@ -295,7 +364,12 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
       -->
       <div
         v-if="grammarComboGate && !editingGrammarSlug"
-        class="flex items-center gap-2 border-b border-hairline bg-lift-strong px-4 py-2 text-xs text-ink-muted"
+        class="flex flex-wrap items-center gap-2 border-b border-hairline px-4 py-2.5 text-xs"
+        :class="
+          grammarComboGate === 'trial-available'
+            ? 'bg-[color-mix(in_srgb,var(--accent)_8%,var(--lift-strong))] text-ink'
+            : 'bg-lift-strong text-ink-muted'
+        "
         data-testid="search-grammar-combo-gate"
         :data-gate="grammarComboGate"
       >
@@ -304,145 +378,260 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           w="w-4"
           h="h-4"
           size="16"
-          class="shrink-0 text-ink-faint"
+          class="shrink-0"
+          :class="grammarComboGate === 'trial-available' ? 'text-accent' : 'text-ink-muted'"
         />
         <span class="min-w-0 flex-1">{{ t(COMBO_GATE_MESSAGES[grammarComboGate]) }}</span>
-        <button
-          v-if="grammarComboGate === 'locked-sign-in'"
-          type="button"
-          class="shrink-0 font-medium text-ink underline-offset-2 hover:underline"
-          data-testid="search-grammar-combo-sign-in"
-          @click="emit('sign-in')"
-        >
-          {{ t('searchFilters.grammarComboSignIn') }}
-        </button>
-        <NuxtLink
-          :to="localePath('/support')"
-          class="shrink-0 font-medium text-ink underline-offset-2 hover:underline"
-          data-testid="search-grammar-combo-patreon"
-        >
-          {{ t('searchFilters.grammarComboSeePatreon') }}
-        </NuxtLink>
+        <div class="flex shrink-0 items-center gap-2">
+          <button
+            v-if="grammarComboGate === 'locked-sign-in'"
+            type="button"
+            class="touch-manipulation select-none rounded-full bg-button-accent-main px-2.5 py-1 text-[11px] font-semibold text-on-accent transition-colors hover:bg-button-accent-hover"
+            data-testid="search-grammar-combo-sign-in"
+            @click="emit('sign-in')"
+          >
+            {{ t('searchFilters.grammarComboSignIn') }}
+          </button>
+          <NuxtLink
+            :to="localePath('/support')"
+            class="touch-manipulation select-none rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors"
+            :class="
+              grammarComboGate === 'locked-patreon'
+                ? 'bg-button-accent-main text-on-accent hover:bg-button-accent-hover'
+                : 'border border-hairline bg-control text-ink hover:bg-surface-hover'
+            "
+            data-testid="search-grammar-combo-patreon"
+          >
+            {{ t('searchFilters.grammarComboSeePatreon') }}
+          </NuxtLink>
+        </div>
       </div>
 
-      <div v-if="editingGrammarSlug" class="flex items-center gap-3 bg-surface-hover px-4 py-3 text-sm" data-testid="search-grammar-selected"><UiBaseIcon :path="mdiCheck" w="w-4" h="h-4" size="16" class="text-ink-muted" /><span lang="ja">{{ grammarWordLabel(editingGrammarSlug) }}</span><span class="text-xs text-ink-muted">{{ grammarPoints.find((point) => point.searchSlug === editingGrammarSlug)?.meaning }}</span></div>
-      <p v-else-if="grammarLoading" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-loading">
-        {{ t('searchRecents.loading') }}
-      </p>
-      <p v-else-if="grammarFailed" class="px-4 py-3 text-xs text-ink-faint" data-testid="search-grammar-error">
-        {{ t('searchFilters.grammarUnavailable') }}
-      </p>
-      <p
-        v-else-if="grammarPoints.length === 0"
-        class="px-4 py-3 text-xs text-ink-faint"
-        data-testid="search-grammar-empty"
-      >
-        {{ t('searchFilters.grammarNoMatches') }}
-      </p>
-      <div
-        v-else
-        :id="SEARCH_COMMAND_LISTBOX_ID"
-        role="listbox"
-        :aria-label="t('searchFilters.grammarTitle')"
-        class="max-h-72 overflow-y-auto py-1"
-      >
-        <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
+      <template v-if="!editingGrammarSlug">
         <div
-          v-for="point in grammarPoints"
-          :id="grammarOptionId(point.slug)"
-          :key="point.slug"
-          role="option"
-          :aria-selected="isSelectedGrammar(point)"
-          :aria-disabled="isGrammarDisabled(point) || undefined"
-          data-testid="search-grammar-item"
-          :data-slug="point.searchSlug"
-          class="flex items-center gap-3 px-4 py-2 text-sm transition-colors"
-          :class="[
-            isGrammarDisabled(point) ? 'cursor-not-allowed opacity-45' : 'cursor-pointer',
-            activeOptionId === grammarOptionId(point.slug) && !isGrammarDisabled(point)
-              ? 'bg-surface-hover text-ink'
-              : 'text-ink',
-          ]"
-          @click="!isGrammarDisabled(point) && emit('toggle-grammar', point)"
-          @mouseenter="!isGrammarDisabled(point) && emit('activate', grammarOptionId(point.slug))"
-          @mouseleave="emit('deactivate')"
+          v-if="!grammarLoading && !grammarFailed && availableGrammarLevels.length > 1"
+          class="flex items-center gap-1 overflow-x-auto border-b border-hairline px-3 py-1.5"
+          data-testid="search-grammar-level-filter"
+          role="group"
+          :aria-label="t('searchFilters.grammarTitle')"
         >
-          <UiBaseIcon
-            v-if="isGrammarLocked(point)"
-            :path="mdiLockOutline"
-            w="w-4"
-            h="h-4"
-            size="16"
-            class="shrink-0 text-ink-faint"
-            data-testid="search-grammar-item-lock"
-          />
-          <span
-            v-else
-            class="flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+          <button
+            type="button"
+            data-testid="search-grammar-level-all"
+            :aria-pressed="selectedGrammarLevel === null"
+            class="shrink-0 touch-manipulation select-none rounded-md px-2 py-0.5 text-[11px] font-semibold transition-colors"
             :class="
-              isSelectedGrammar(point)
-                ? 'border-accent bg-accent text-white'
-                : 'border-hairline bg-transparent text-transparent'
+              selectedGrammarLevel === null
+                ? 'bg-surface-hover text-ink'
+                : 'text-ink-muted hover:bg-surface-hover/60 hover:text-ink'
             "
-            aria-hidden="true"
+            @click="selectedGrammarLevel = null"
           >
-            <UiBaseIcon :path="mdiCheck" w="w-3" h="h-3" size="12" />
+            {{ t('common.all') }}
+          </button>
+          <button
+            v-for="level in availableGrammarLevels"
+            :key="level"
+            type="button"
+            :data-testid="`search-grammar-level-${level.toLowerCase()}`"
+            :data-level="level.toLowerCase()"
+            :aria-pressed="selectedGrammarLevel === level"
+            class="nd-level shrink-0 touch-manipulation select-none rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide transition-colors"
+            :class="
+              selectedGrammarLevel === level
+                ? 'bg-[color-mix(in_srgb,var(--level)_20%,transparent)] text-[color-mix(in_srgb,var(--level)_80%,var(--ink))] ring-1 ring-[color-mix(in_srgb,var(--level)_40%,transparent)]'
+                : 'text-ink-muted hover:bg-surface-hover/60 hover:text-ink'
+            "
+            @click="selectedGrammarLevel = selectedGrammarLevel === level ? null : level"
+          >
+            {{ level }}
+          </button>
+        </div>
+
+        <p v-if="grammarLoading" class="px-4 py-3 text-xs text-ink-muted" data-testid="search-grammar-loading">
+          {{ t('searchRecents.loading') }}
+        </p>
+        <p v-else-if="grammarFailed" class="px-4 py-3 text-xs text-ink-muted" data-testid="search-grammar-error">
+          {{ t('searchFilters.grammarUnavailable') }}
+        </p>
+        <p
+          v-else-if="visibleGrammarPoints.length === 0"
+          class="px-4 py-3 text-xs text-ink-muted"
+          data-testid="search-grammar-empty"
+        >
+          {{ t('searchFilters.grammarNoMatches') }}
+        </p>
+        <div
+          v-else
+          :id="SEARCH_COMMAND_LISTBOX_ID"
+          role="listbox"
+          :aria-label="t('searchFilters.grammarTitle')"
+          class="max-h-[45dvh] overflow-y-auto overscroll-contain py-1.5 sm:max-h-72"
+        >
+          <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
+          <div
+            v-for="point in visibleGrammarPoints"
+            :id="grammarOptionId(point.slug)"
+            :key="point.slug"
+            role="option"
+            :aria-selected="isSelectedGrammar(point)"
+            :aria-disabled="isGrammarDisabled(point) || undefined"
+            data-testid="search-grammar-item"
+            :data-slug="point.searchSlug"
+            class="mx-2 flex items-center gap-3 rounded-md px-2 py-2 text-sm transition-colors"
+            :class="[
+              isGrammarDisabled(point) ? 'cursor-not-allowed opacity-45' : 'cursor-pointer',
+              activeOptionId === grammarOptionId(point.slug) && !isGrammarDisabled(point)
+                ? 'bg-surface-hover text-ink'
+                : 'text-ink',
+            ]"
+            @click="!isGrammarDisabled(point) && emit('toggle-grammar', point)"
+            @mouseenter="!isGrammarDisabled(point) && emit('activate', grammarOptionId(point.slug))"
+            @mouseleave="emit('deactivate')"
+          >
+            <UiBaseIcon
+              v-if="isGrammarLocked(point)"
+              :path="mdiLockOutline"
+              w="w-4"
+              h="h-4"
+              size="16"
+              class="shrink-0 text-ink-faint"
+              data-testid="search-grammar-item-lock"
+            />
+            <span
+              v-else
+              class="flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+              :class="
+                isSelectedGrammar(point)
+                  ? 'border-accent bg-accent text-white'
+                  : 'border-hairline bg-transparent text-transparent'
+              "
+              aria-hidden="true"
+            >
+              <UiBaseIcon :path="mdiCheck" w="w-3" h="h-3" size="12" />
+            </span>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <span class="truncate font-medium text-ink" lang="ja">{{ point.pattern }}</span>
+                <span
+                  class="shrink-0 rounded border border-hairline bg-lift-strong px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted"
+                >
+                  {{ point.level }}
+                </span>
+              </div>
+              <p v-if="point.meaning" class="truncate text-xs text-ink-muted">{{ point.meaning }}</p>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <div
+        v-if="!grammarNegated && editingGrammarSlug"
+        data-testid="search-grammar-word-editor"
+      >
+        <!-- Discord-style optional parameter list (no second form; typing happens inline in the bar's `word:` pill). -->
+        <div class="px-4 pb-1 pt-2.5">
+          <span class="text-xs font-medium text-ink-muted">
+            {{ t('searchFilters.grammarWordOptional') }}
           </span>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-2">
-              <span class="truncate font-medium text-ink" lang="ja">{{ point.pattern }}</span>
-              <span
-                class="shrink-0 rounded border border-hairline bg-lift-strong px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted"
-              >
-                {{ point.level }}
-              </span>
-            </div>
-            <p v-if="point.meaning" class="truncate text-xs text-ink-muted">{{ point.meaning }}</p>
-          </div>
         </div>
-      </div>
-      <div v-if="!grammarNegated && grammarWordTokens?.length" class="border-t border-hairline" data-testid="search-grammar-word-editor">
-        <div class="max-h-64 overflow-y-auto px-4 py-3">
-          <div v-for="token in wordEditorTokens" :key="token.value" class="mb-3 last:mb-0">
-            <label :for="`grammar-word-${token.value}`" class="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-medium text-ink">
-              <span lang="ja">{{ grammarWordLabel(token.value) }}</span>
-              <span>{{ t('searchFilters.grammarWordLabel') }}</span>
-              <span class="font-normal text-ink-faint">{{ t('searchFilters.grammarWordOptional') }}</span>
-            </label>
-            <div class="flex flex-wrap items-center gap-2">
-              <GrammarWordInput :id="`grammar-word-${token.value}`" :model-value="token.word ?? ''" maxlength="100"
-                data-testid="search-grammar-word" :data-slug="token.value" :aria-describedby="`grammar-word-help-${token.value}`"
-                :aria-invalid="/\s/u.test(token.word ?? '') || undefined"
-                :placeholder="t('searchFilters.grammarWordPlaceholder')"
-                class="min-w-0 flex-1 rounded-md border border-hairline bg-control px-3 py-2 text-base text-ink focus:border-open focus:outline-none"
-                @update:model-value="emit('update-grammar-word', token.value, $event)"
-                @apply="!grammarWordInvalid && emit('apply-grammar')"
-                @exit="emit('exit-grammar')" />
-              <button v-if="grammarSuggestion" type="button" data-testid="search-grammar-use-word"
-                class="shrink-0 rounded-md border border-hairline px-2.5 py-2 text-xs text-ink-muted hover:bg-surface-hover"
-                @click="emit('update-grammar-word', token.value, grammarSuggestion)">{{ t('searchFilters.grammarWordUse', { word: grammarSuggestion }) }}</button>
-            </div>
-            <p :id="`grammar-word-help-${token.value}`" class="mt-1.5 text-xs text-ink-muted">{{ t('searchFilters.grammarWordHint') }}</p>
+
+        <div class="pb-2">
+          <button
+            v-if="!typingGrammarWord"
+            type="button"
+            data-testid="search-grammar-word-option"
+            class="mx-2 flex w-[calc(100%-1rem)] touch-manipulation items-baseline gap-2.5 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
+            @click="emit('start-grammar-word')"
+          >
+            <span class="shrink-0 font-mono text-xs font-semibold text-ink">word</span>
+            <span class="min-w-0 truncate text-xs text-ink-muted">
+              {{ t('searchFilters.grammarWordLabel') }} · {{ t('searchFilters.grammarWordPlaceholder') }}
+            </span>
+            <span
+              v-if="wordEditorTokens?.[0]?.word"
+              class="ml-auto shrink-0 rounded bg-lift-strong px-1.5 py-0.5 text-xs text-ink"
+              lang="ja"
+            >
+              {{ wordEditorTokens[0].word }}
+            </span>
+          </button>
+
+          <div
+            v-else
+            class="mx-2 flex items-baseline gap-2.5 rounded-md bg-surface-hover/60 px-2 py-2 text-sm"
+            data-testid="search-grammar-word-active"
+          >
+            <span class="shrink-0 font-mono text-xs font-semibold text-ink">word</span>
+            <p v-if="grammarWordInvalid" role="alert" class="min-w-0 text-xs text-red-400">
+              {{ t('searchFilters.grammarWordInvalid') }}
+            </p>
+            <span v-else class="min-w-0 truncate text-xs text-ink-muted">
+              {{ t('searchFilters.grammarWordHint') }}
+            </span>
           </div>
+
+          <button
+            v-if="grammarSuggestion && wordEditorTokens?.[0]?.word !== grammarSuggestion"
+            type="button"
+            data-testid="search-grammar-use-word"
+            class="mx-2 mt-0.5 flex w-[calc(100%-1rem)] touch-manipulation items-baseline gap-2.5 rounded-md px-2 py-2 text-left text-sm transition-colors hover:bg-surface-hover active:bg-surface-hover"
+            @click="emit('update-grammar-word', editingGrammarSlug, grammarSuggestion); emit('start-grammar-word')"
+          >
+            <span class="shrink-0 font-medium text-ink" lang="ja">{{ grammarSuggestion }}</span>
+            <span class="min-w-0 truncate text-xs text-ink-muted">
+              {{ t('searchFilters.grammarWordUse', { word: grammarSuggestion }) }}
+            </span>
+          </button>
         </div>
-        <div class="flex items-center justify-end gap-3 border-t border-hairline px-4 py-2">
-          <p v-if="grammarWordInvalid" role="alert" class="text-xs text-red-500">{{ t('searchFilters.grammarWordInvalid') }}</p>
-          <button type="button" data-testid="search-grammar-apply" :disabled="grammarWordInvalid"
-            class="rounded-md bg-button-primary-main px-4 py-2 text-xs font-medium text-white hover:bg-button-primary-hover disabled:opacity-50"
-            @click="emit('apply-grammar')">{{ t('searchFilters.grammarWordApply') }}</button>
+
+        <!-- Discord-style bottom summary strip with back, pattern, and primary Apply action -->
+        <div
+          class="flex items-center justify-between gap-3 border-t border-hairline px-3 py-2"
+          data-testid="search-grammar-selected"
+        >
+          <div class="flex min-w-0 items-center gap-2 text-xs text-ink-muted">
+            <button
+              type="button"
+              data-testid="search-grammar-back"
+              class="inline-flex h-7 w-7 shrink-0 touch-manipulation items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+              :aria-label="t('searchFilters.grammarBack')"
+              @click="emit('exit-grammar')"
+            >
+              <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
+            </button>
+            <SearchOperatorPill kind="grammar" :negated="grammarNegated" class="hidden shrink-0 sm:inline-flex" />
+            <span class="shrink-0 text-sm font-semibold text-ink" lang="ja">{{ grammarWordLabel(editingGrammarSlug) }}</span>
+            <span
+              v-if="grammarPoints.find((point) => point.searchSlug === editingGrammarSlug)?.meaning"
+              class="truncate"
+            >
+              {{ grammarPoints.find((point) => point.searchSlug === editingGrammarSlug)?.meaning }}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="search-grammar-apply"
+            :disabled="grammarWordInvalid"
+            class="inline-flex min-h-[36px] shrink-0 touch-manipulation select-none items-center gap-1.5 rounded-md bg-button-accent-main px-3.5 py-1.5 text-xs font-semibold text-on-accent transition-[transform,colors] duration-100 hover:bg-button-accent-hover active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 sm:min-h-0"
+            @click="emit('apply-grammar')"
+          >
+            {{ t('searchFilters.grammarWordApply') }}
+            <UiBaseIcon :path="mdiKeyboardReturn" w="w-3.5" h="h-3.5" size="14" class="hidden opacity-85 sm:inline" />
+          </button>
         </div>
       </div>
     </div>
 
     <!-- MAIN: the keys, then history -->
     <div v-else>
-      <div class="px-4 pb-1 pt-2.5">
-        <span class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+      <div class="px-4 pb-1 pt-3">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
           {{ t('searchFilters.title') }}
         </span>
       </div>
 
-      <div :id="SEARCH_COMMAND_LISTBOX_ID" role="listbox" :aria-label="t('searchFilters.title')" class="pb-1.5">
+      <div :id="SEARCH_COMMAND_LISTBOX_ID" role="listbox" :aria-label="t('searchFilters.title')" class="pb-2">
         <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
         <div
           v-for="option in filterOptions"
@@ -452,7 +641,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           :aria-selected="activeOptionId === filterOptionId(option.kind)"
           :aria-disabled="!option.enabled || undefined"
           :data-testid="`search-filter-option-${option.kind}`"
-          class="flex items-center gap-3 px-4 py-1.5 text-sm transition-colors"
+          class="mx-2 flex touch-manipulation items-center gap-3 rounded-md px-2 py-2.5 text-sm transition-colors sm:py-2"
           :class="[
             option.enabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-45',
             activeOptionId === filterOptionId(option.kind) && option.enabled ? 'bg-surface-hover' : '',
@@ -461,9 +650,13 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           @mouseenter="option.enabled && emit('activate', filterOptionId(option.kind))"
           @mouseleave="emit('deactivate')"
         >
-          <SearchOperatorPill :kind="option.kind" class="shrink-0" />
-          <span class="shrink-0 font-medium text-ink">{{ t(FILTER_TITLES[option.kind]) }}</span>
-          <span class="min-w-0 truncate text-xs text-ink-muted">{{ filterSubtitle(option) }}</span>
+          <span class="flex w-[4.75rem] shrink-0 items-center sm:w-[5.25rem]">
+            <SearchOperatorPill :kind="option.kind" />
+          </span>
+          <div class="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-baseline sm:gap-2.5">
+            <span class="shrink-0 font-medium text-ink">{{ t(FILTER_TITLES[option.kind]) }}</span>
+            <span class="min-w-0 truncate text-xs text-ink-muted">{{ filterSubtitle(option) }}</span>
+          </div>
           <span
             v-if="option.active"
             class="ml-auto shrink-0 rounded-full bg-lift-strong px-2 py-0.5 text-[11px] font-medium text-ink-muted"
@@ -479,22 +672,22 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
         class="border-t border-hairline"
         data-testid="search-recents"
       >
-        <div class="flex items-center justify-between gap-3 px-4 py-2">
-          <span class="text-xs font-medium uppercase tracking-wide text-ink-faint">
+        <div class="flex items-center justify-between gap-3 px-4 pb-1 pt-3">
+          <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
             {{ t('searchRecents.title') }}
           </span>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-3.5">
             <NuxtLink
               v-if="showSeeAll"
               :to="localePath('/user/activity')"
-              class="text-xs text-ink-muted hover:text-ink hover:underline"
+              class="text-xs text-ink-muted transition-colors hover:text-ink hover:underline"
             >
               {{ t('searchRecents.seeAll') }}
             </NuxtLink>
             <button
               type="button"
               data-testid="search-recents-clear"
-              class="text-xs text-ink-muted hover:text-ink hover:underline disabled:opacity-50"
+              class="text-xs text-ink-muted transition-colors hover:text-ink hover:underline disabled:opacity-50"
               :disabled="recentsClearing"
               @click="emit('clear-recents')"
             >
@@ -503,7 +696,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           </div>
         </div>
 
-        <div :id="RECENTS_LISTBOX_ID" role="listbox" :aria-label="t('searchRecents.title')">
+        <div :id="RECENTS_LISTBOX_ID" role="listbox" :aria-label="t('searchRecents.title')" class="pb-2">
           <!-- biome-ignore lint/a11y/useFocusableInteractive lint/a11y/useKeyWithClickEvents: option driven by aria-activedescendant -->
           <div
             v-for="(item, index) in recents"
@@ -512,15 +705,15 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             role="option"
             :aria-selected="activeOptionId === recentOptionId(index)"
             data-testid="search-recents-item"
-            class="group flex cursor-pointer items-center gap-3 px-4 py-2 text-sm"
+            class="group mx-2 flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-2 text-sm transition-colors"
             :class="activeOptionId === recentOptionId(index) ? 'bg-surface-hover text-ink' : 'text-ink-muted'"
             @click="emit('select-recent', index)"
             @mouseenter="emit('activate', recentOptionId(index))"
             @mouseleave="emit('deactivate')"
           >
-            <UiBaseIcon :path="mdiMagnify" w="w-4" h="h-4" size="16" class="shrink-0 text-ink-faint" />
+            <UiBaseIcon :path="mdiMagnify" w="w-4" h="h-4" size="16" class="shrink-0 text-ink-muted/70" />
             <span class="flex min-w-0 items-center gap-1.5 overflow-hidden">
-              <span v-if="recentRows?.[index]?.plain ?? item.query" class="truncate">
+              <span v-if="recentRows?.[index]?.plain ?? item.query" class="truncate text-ink">
                 {{ recentRows?.[index]?.plain ?? item.query }}
               </span>
               <!-- The filters it ran with, as the chips they come back as. -->
@@ -528,10 +721,10 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
                 v-for="(chip, chipIndex) in recentRows?.[index]?.chips ?? []"
                 :key="chipIndex"
                 data-testid="search-recents-chip"
-                class="inline-flex max-w-[10rem] shrink-0 items-center gap-1 rounded bg-lift-strong px-1.5 text-xs leading-5"
+                class="inline-flex max-w-[16rem] shrink-0 items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs leading-5"
                 :style="{ '--op': OPERATOR_HUES[chip.negated ? 'exclude' : chip.kind] }"
               >
-                <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">
+                <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">
                   {{ operatorLabel(chip.kind, chip.negated) }}:
                 </span>
                 <span class="truncate text-ink" :class="chip.negated ? 'line-through' : ''" lang="ja">
@@ -549,7 +742,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             <button
               type="button"
               data-testid="search-recents-forget"
-              class="ml-auto flex-shrink-0 rounded p-1 text-ink-faint opacity-0 transition-opacity hover:text-ink focus:opacity-100 group-hover:opacity-100"
+              class="ml-auto flex-shrink-0 touch-manipulation rounded p-2 text-ink-muted opacity-70 transition-opacity hover:text-ink focus:opacity-100 sm:p-1 sm:opacity-0 sm:group-hover:opacity-100"
               :aria-label="t('searchRecents.forget', { query: item.query })"
               :title="t('searchRecents.forget', { query: item.query })"
               @click.stop="emit('forget-recent', index)"
@@ -559,7 +752,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
           </div>
         </div>
 
-        <p v-if="recentsLoading" class="px-4 pb-2 text-xs text-ink-faint">
+        <p v-if="recentsLoading" class="px-4 pb-2 text-xs text-ink-muted">
           {{ t('searchRecents.loading') }}
         </p>
       </div>

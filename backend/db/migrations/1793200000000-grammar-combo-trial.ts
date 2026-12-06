@@ -17,7 +17,7 @@ export class GrammarComboTrial1793200000000 implements MigrationInterface {
         "usage_date" date NOT NULL,
         "combo_key" text NOT NULL,
         "created_at" timestamptz NOT NULL DEFAULT now(),
-        PRIMARY KEY ("user_id", "usage_date"),
+        PRIMARY KEY ("user_id", "usage_date", "combo_key"),
         CONSTRAINT "FK_grammar_combo_trial_user" FOREIGN KEY ("user_id") REFERENCES "User"("id") ON DELETE CASCADE
       )
     `);
