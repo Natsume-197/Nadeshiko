@@ -210,13 +210,11 @@
     "videoCount": "{count} vídeos",
     "chapters": "capítulos",
     "chapterCount": "{count} capítulos",
-    "sentenceCountLabel": "Frases:",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "Vocabulario",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -244,7 +242,38 @@
     "requestCta": "Pedir un título",
     "sortByCoverage": "Mi cobertura",
     "coverageHookTitle": "Mira cuánto entiendes de cada obra: importa Anki, Jiten o elige tu nivel.",
-    "coverageHookCta": "Configurar vocabulario"
+    "coverageHookCta": "Configurar vocabulario",
+    "stats": {
+      "sentences": "Frases",
+      "uniqueWords": "Palabras únicas",
+      "charsUnit": "car.",
+      "difficulty": "Dificultad",
+      "i1Sentences": "1 palabra nueva",
+      "characterCount": "Caracteres",
+      "wordCount": "Palabras",
+      "avgSentence": "Frase media",
+      "i0Sentences": "100% conocidas",
+      "openSentences": "Explorar frases",
+      "viewMore": "Leer más",
+      "viewLess": "Leer menos",
+      "i0Tooltip": "Frases donde ya conoces todas las palabras (i+0)",
+      "i1Tooltip": "Frases con solo 1 palabra desconocida — ideales para minar (i+1)",
+      "vocabularyCoverage": "Cobertura de vocabulario",
+      "allWords": "Todas las palabras",
+      "sentenceBreakdown": "Desglose de frases",
+      "synopsis": "Sinopsis",
+      "coverageTooltip": "Porcentaje de palabras de esta obra que ya conoces.",
+      "breakdownTooltip": "Distribución de frases según cuántas palabras nuevas tienen (0, 1 o 2+).",
+      "i2Sentences": "2 palabras nuevas",
+      "i2Tooltip": "Frases con 2 palabras desconocidas (i+2)"
+    },
+    "difficulty": {
+      "beginner": "Principiante",
+      "easy": "Fácil",
+      "intermediate": "Intermedio",
+      "hard": "Difícil",
+      "expert": "Experto"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Búsqueda exacta",
@@ -329,7 +358,8 @@
     "confirmNo": "Cancelar",
     "deleting": "Eliminando…",
     "deleteSuccess": "Título eliminado",
-    "deleteError": "No se pudo eliminar el título"
+    "deleteError": "No se pudo eliminar el título",
+    "description": "Sinopsis"
   },
   "modalSegmentEdit": {
     "title": "Editar frase",
@@ -2904,7 +2934,6 @@
     "off": "Off",
     "modeExact": "Exactamente {n} desconocidas",
     "modeAtMost": "Hasta {n} desconocidas",
-    "quotaLeft": "{remaining}/{limit} gratis hoy",
     "knownSummary": "{count} conocidas",
     "badgeZero": "Ya conoces todas las palabras de esta frase. No se cuentan nombres, partículas ni auxiliares.",
     "badgeUnknown": "{count} palabra(s) nueva(s) en esta frase ({words}). No se cuentan nombres, partículas ni auxiliares.",

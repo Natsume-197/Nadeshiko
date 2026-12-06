@@ -62,7 +62,13 @@ export const toMediaBaseDTO = (media: Media): t_Media => ({
   segmentCount: media.segmentCount,
   // Read the denormalized episode count maintained by the trigger, not an unloaded relation length.
   episodeCount: media.episodeCount,
+  characterCount: media.characterCount ?? null,
+  wordCount: media.wordCount ?? null,
+  uniqueWordCount: media.uniqueWordCount ?? null,
+  avgSentenceLength: media.avgSentenceLength ?? null,
+  avgDifficulty: media.avgDifficulty ?? null,
   studio: media.studio ?? null,
+  description: media.description ?? null,
   seasonName: media.seasonName as t_Media['seasonName'],
   seasonYear: media.seasonYear,
   // Use the record’s modification time for sitemap `lastmod`, never airing dates or a build timestamp.

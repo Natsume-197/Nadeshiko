@@ -326,11 +326,20 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
 interface MediaCompEntry {
   mediaPublicId: string;
   knownWordPct: number;
+  uniqueWordPct: number;
   knownSentencePct: number;
   i1SentencePct: number;
+  i2SentencePct: number;
   i0Count: number;
   i1Count: number;
+  i2Count: number;
   totalRated: number;
+  wordCount: number;
+  uniqueWordCount: number;
+  uniqueKnownCount: number;
+  characterCount: number;
+  avgSentenceLength: number;
+  avgDifficulty: number | null;
 }
 
 /** Per-user, per-title comprehension LRU cache (invalidated automatically when `vocabularyRevision` bumps). */
@@ -418,11 +427,20 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
       for (const [mid, pid] of idToPublic.entries()) {
         const stats = slot.value.get(mid) ?? {
           knownWordPct: 0,
+          uniqueWordPct: 0,
           knownSentencePct: 0,
           i1SentencePct: 0,
+          i2SentencePct: 0,
           i0Count: 0,
           i1Count: 0,
+          i2Count: 0,
           totalRated: 0,
+          wordCount: 0,
+          uniqueWordCount: 0,
+          uniqueKnownCount: 0,
+          characterCount: 0,
+          avgSentenceLength: 0,
+          avgDifficulty: null,
         };
         const entry: MediaCompEntry = { mediaPublicId: pid, ...stats };
         result[pid] = entry;

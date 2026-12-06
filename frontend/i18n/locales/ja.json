@@ -210,13 +210,11 @@
     "videoCount": "{count}本",
     "chapters": "章",
     "chapterCount": "{count}章",
-    "sentenceCountLabel": "例文数：",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "語彙",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -244,7 +242,38 @@
     "requestCta": "作品をリクエスト",
     "sortByCoverage": "理解度順",
     "coverageHookTitle": "各作品の理解度を表示できます。Anki・Jitenのインポートまたはレベル設定をしましょう。",
-    "coverageHookCta": "語彙を設定"
+    "coverageHookCta": "語彙を設定",
+    "stats": {
+      "sentences": "文数",
+      "uniqueWords": "ユニーク語数",
+      "charsUnit": "文字",
+      "difficulty": "難易度",
+      "i1Sentences": "未知語1つ",
+      "characterCount": "文字数",
+      "wordCount": "単語数",
+      "avgSentence": "平均文長",
+      "i0Sentences": "すべて既知",
+      "openSentences": "例文を見る",
+      "viewMore": "もっと読む",
+      "viewLess": "閉じる",
+      "i0Tooltip": "すべての単語を知っている文 (i+0)",
+      "i1Tooltip": "知らない単語が1つだけの文 — マイニングに最適 (i+1)",
+      "vocabularyCoverage": "語彙カバー率",
+      "allWords": "すべての単語",
+      "sentenceBreakdown": "文の内訳",
+      "synopsis": "あらすじ",
+      "coverageTooltip": "この作品に含まれる既知の単語の割合です。",
+      "breakdownTooltip": "未知語の数（0語・1語・2語以上）ごとの文の割合です。",
+      "i2Sentences": "未知語2つ",
+      "i2Tooltip": "知らない単語が2つの文 (i+2)"
+    },
+    "difficulty": {
+      "beginner": "初級",
+      "easy": "やさしい",
+      "intermediate": "中級",
+      "hard": "難しい",
+      "expert": "上級"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "完全一致検索",
@@ -329,7 +358,8 @@
     "confirmNo": "キャンセル",
     "deleting": "削除中...",
     "deleteSuccess": "作品を削除しました",
-    "deleteError": "作品の削除に失敗しました"
+    "deleteError": "作品の削除に失敗しました",
+    "description": "あらすじ"
   },
   "modalSegmentEdit": {
     "title": "例文の編集",
@@ -2904,7 +2934,6 @@
     "off": "Off",
     "modeExact": "Exactly {n} unknown",
     "modeAtMost": "Up to {n} unknown",
-    "quotaLeft": "{remaining}/{limit} free today",
     "knownSummary": "{count} known",
     "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
     "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",

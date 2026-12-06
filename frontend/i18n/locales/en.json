@@ -210,13 +210,11 @@
     "videoCount": "{count} Videos",
     "chapters": "Chapters",
     "chapterCount": "{count} Chapters",
-    "sentenceCountLabel": "Sentence Count:",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "Vocabulary",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -244,7 +242,38 @@
     "requestCta": "Request a title",
     "sortByCoverage": "My coverage",
     "coverageHookTitle": "See how much of each title you understand — import Anki, Jiten, or pick your level.",
-    "coverageHookCta": "Set up vocabulary"
+    "coverageHookCta": "Set up vocabulary",
+    "stats": {
+      "sentences": "Sentences",
+      "uniqueWords": "Unique words",
+      "charsUnit": "chars",
+      "difficulty": "Difficulty",
+      "i1Sentences": "1 new word",
+      "characterCount": "Characters",
+      "wordCount": "Words",
+      "avgSentence": "Avg. sentence",
+      "i0Sentences": "Fully known",
+      "openSentences": "Explore sentences",
+      "viewMore": "Read more",
+      "viewLess": "Read less",
+      "i0Tooltip": "Sentences where you already know every word (i+0)",
+      "i1Tooltip": "Sentences with only 1 unknown word — ideal for mining (i+1)",
+      "vocabularyCoverage": "Vocabulary coverage",
+      "allWords": "All words",
+      "sentenceBreakdown": "Sentence breakdown",
+      "synopsis": "Synopsis",
+      "coverageTooltip": "Share of words in this title that are in your known vocabulary.",
+      "breakdownTooltip": "Breakdown of sentences by how many unknown words they contain (0, 1, or 2+).",
+      "i2Sentences": "2 new words",
+      "i2Tooltip": "Sentences with 2 unknown words (i+2)"
+    },
+    "difficulty": {
+      "beginner": "Beginner",
+      "easy": "Easy",
+      "intermediate": "Intermediate",
+      "hard": "Hard",
+      "expert": "Expert"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Exact match",
@@ -329,7 +358,8 @@
     "confirmNo": "No",
     "deleting": "Deleting...",
     "deleteSuccess": "Media deleted successfully",
-    "deleteError": "Failed to delete media"
+    "deleteError": "Failed to delete media",
+    "description": "Synopsis"
   },
   "modalSegmentEdit": {
     "title": "Edit sentence",
@@ -2904,7 +2934,6 @@
     "off": "Off",
     "modeExact": "Exactly {n} unknown",
     "modeAtMost": "Up to {n} unknown",
-    "quotaLeft": "{remaining}/{limit} free today",
     "knownSummary": "{count} known",
     "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
     "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",

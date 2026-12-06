@@ -29,6 +29,7 @@ const form = reactive({
   category: 'ANIME' as Category,
   genres: '',
   studio: '',
+  description: '',
   startDate: '',
   endDate: '',
   seasonName: '',
@@ -65,6 +66,7 @@ watch(
     form.category = m.category || 'ANIME';
     form.genres = (m.genres || []).join(', ');
     form.studio = m.studio || '';
+    form.description = m.description || '';
     form.startDate = m.startDate || '';
     form.endDate = m.endDate || '';
     form.seasonName = m.seasonName || '';
@@ -103,6 +105,7 @@ const submitEdit = async () => {
         .map((g) => g.trim())
         .filter(Boolean),
       studio: form.studio,
+      description: form.description.trim() || null,
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
       seasonName: form.seasonName as MediaUpdateRequest['seasonName'],
@@ -136,6 +139,7 @@ const submitEdit = async () => {
         .map((g) => g.trim())
         .filter(Boolean),
       studio: form.studio,
+      description: form.description.trim() || null,
       startDate: form.startDate,
       endDate: form.endDate || null,
       seasonName: form.seasonName,
@@ -279,6 +283,16 @@ const submitDelete = async () => {
             v-model="form.studio"
             type="text"
             class="nd-input"
+          />
+        </div>
+
+        <div>
+          <label :for="`${fieldId}-description`" class="block text-sm font-medium text-gray-300 mb-1">{{ t('modalMediaEdit.description') }}</label>
+          <textarea
+            :id="`${fieldId}-description`"
+            v-model="form.description"
+            rows="3"
+            class="nd-input py-2"
           />
         </div>
 

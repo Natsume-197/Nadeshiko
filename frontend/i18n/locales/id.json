@@ -210,13 +210,11 @@
     "videoCount": "{count} video",
     "chapters": "Bab",
     "chapterCount": "{count} bab",
-    "sentenceCountLabel": "Jumlah kalimat:",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "Kosakata",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -244,7 +242,38 @@
     "requestCta": "Minta judul",
     "sortByCoverage": "Cakupan saya",
     "coverageHookTitle": "Lihat seberapa banyak tiap judul yang kamu pahami — impor Anki, Jiten, atau pilih levelmu.",
-    "coverageHookCta": "Atur kosakata"
+    "coverageHookCta": "Atur kosakata",
+    "stats": {
+      "sentences": "Kalimat",
+      "uniqueWords": "Kata unik",
+      "charsUnit": "kar.",
+      "difficulty": "Kesulitan",
+      "i1Sentences": "1 kata baru",
+      "characterCount": "Karakter",
+      "wordCount": "Kata",
+      "avgSentence": "Rata-rata kalimat",
+      "i0Sentences": "Sepenuhnya dipahami",
+      "openSentences": "Jelajahi kalimat",
+      "viewMore": "Baca selengkapnya",
+      "viewLess": "Lebih sedikit",
+      "i0Tooltip": "Kalimat yang semua katanya sudah kamu ketahui (i+0)",
+      "i1Tooltip": "Kalimat dengan hanya 1 kata baru — cocok untuk mining (i+1)",
+      "vocabularyCoverage": "Cakupan kosakata",
+      "allWords": "Semua kata",
+      "sentenceBreakdown": "Rincian kalimat",
+      "synopsis": "Sinopsis",
+      "coverageTooltip": "Persentase kata dalam judul ini yang sudah kamu ketahui.",
+      "breakdownTooltip": "Rincian kalimat berdasarkan jumlah kata baru (0, 1, atau 2+).",
+      "i2Sentences": "2 kata baru",
+      "i2Tooltip": "Kalimat dengan 2 kata baru (i+2)"
+    },
+    "difficulty": {
+      "beginner": "Pemula",
+      "easy": "Mudah",
+      "intermediate": "Menengah",
+      "hard": "Sulit",
+      "expert": "Ahli"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Kecocokan persis",
@@ -329,7 +358,8 @@
     "confirmNo": "Tidak",
     "deleting": "Menghapus…",
     "deleteSuccess": "Judul berhasil dihapus",
-    "deleteError": "Gagal menghapus judul"
+    "deleteError": "Gagal menghapus judul",
+    "description": "Sinopsis"
   },
   "modalSegmentEdit": {
     "title": "Edit kalimat",
@@ -2904,7 +2934,6 @@
     "off": "Off",
     "modeExact": "Exactly {n} unknown",
     "modeAtMost": "Up to {n} unknown",
-    "quotaLeft": "{remaining}/{limit} free today",
     "knownSummary": "{count} known",
     "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
     "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",

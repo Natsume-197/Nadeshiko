@@ -65,15 +65,26 @@ export interface UnmatchedItem {
 
 export interface MediaComprehensionStats {
   mediaPublicId: string;
-  /** Percentage (0..100) of unique countable words in this title that the reader knows. */
+  /** Percentage (0..100, 1 decimal) of countable word occurrences in this title that the reader knows. */
   knownWordPct: number;
+  /** Percentage (0..100, 1 decimal) of distinct countable words in this title that the reader knows. */
+  uniqueWordPct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+0 (100% known). */
   knownSentencePct: number;
   /** Percentage (0..100) of rated sentences in this title that are i+1. */
   i1SentencePct: number;
+  /** Percentage (0..100) of rated sentences in this title that are i+2. */
+  i2SentencePct?: number;
   i0Count: number;
   i1Count: number;
+  i2Count?: number;
   totalRated: number;
+  wordCount?: number;
+  uniqueWordCount?: number;
+  uniqueKnownCount?: number;
+  characterCount?: number;
+  avgSentenceLength?: number;
+  avgDifficulty?: number | null;
 }
 
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {

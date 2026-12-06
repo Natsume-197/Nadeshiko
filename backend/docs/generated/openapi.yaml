@@ -9590,11 +9590,41 @@ components:
           description: Total number of episodes available
           minimum: 0
           example: 25
+        characterCount:
+          type: integer
+          nullable: true
+          description: Total Japanese character count across active segments
+          example: 122713
+        wordCount:
+          type: integer
+          nullable: true
+          description: Total countable word occurrences across active segments
+          example: 28291
+        uniqueWordCount:
+          type: integer
+          nullable: true
+          description: Distinct countable words across active segments
+          example: 6259
+        avgSentenceLength:
+          type: number
+          nullable: true
+          description: Average Japanese character length per active segment
+          example: 16.3
+        avgDifficulty:
+          type: integer
+          nullable: true
+          description: Average estimated difficulty score across active segments
+          example: 1850
         studio:
           type: string
           nullable: true
           description: Animation studio that produced the media
           example: J.C.STAFF
+        description:
+          type: string
+          nullable: true
+          description: Short synopsis or description of the media
+          example: A slice-of-life comedy following the daily adventures of a five-year-old girl.
         seasonName:
           type: string
           description: Airing season label for the media
@@ -11084,6 +11114,10 @@ components:
           nullable: true
           description: Animation studio that produced the media. Pass `null` to explicitly mark as unknown.
           example: J.C.STAFF
+        description:
+          type: string
+          nullable: true
+          description: Short synopsis or description of the media. Pass `null` to clear.
         seasonName:
           type: string
           enum:
@@ -11353,6 +11387,10 @@ components:
           nullable: true
           description: Animation studio that produced the media. Pass `null` to clear back to unknown.
           example: J.C.STAFF
+        description:
+          type: string
+          nullable: true
+          description: Short synopsis or description of the media. Pass `null` to clear.
         seasonName:
           type: string
           enum:

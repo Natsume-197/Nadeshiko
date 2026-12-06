@@ -177,7 +177,23 @@ describe('smartSearchController', () => {
         new Map([
           [
             50,
-            { knownWordPct: 85, knownSentencePct: 70, i1SentencePct: 20, i0Count: 70, i1Count: 20, totalRated: 100 },
+            {
+              knownWordPct: 85,
+              uniqueWordPct: 62.5,
+              knownSentencePct: 70,
+              i1SentencePct: 20,
+              i2SentencePct: 5,
+              i0Count: 70,
+              i1Count: 20,
+              i2Count: 5,
+              totalRated: 100,
+              wordCount: 400,
+              uniqueWordCount: 160,
+              uniqueKnownCount: 100,
+              characterCount: 1500,
+              avgSentenceLength: 15,
+              avgDifficulty: 1800,
+            },
           ],
         ]),
       );

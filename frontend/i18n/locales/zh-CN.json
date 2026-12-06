@@ -210,13 +210,11 @@
     "videoCount": "{count} 个视频",
     "chapters": "章节",
     "chapterCount": "{count} 章",
-    "sentenceCountLabel": "例句数量：",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "词汇",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -244,7 +242,38 @@
     "requestCta": "请求作品",
     "sortByCoverage": "按覆盖率排序",
     "coverageHookTitle": "查看每部作品的词汇覆盖率——导入 Anki、Jiten 或选择你的水平。",
-    "coverageHookCta": "设置词汇表"
+    "coverageHookCta": "设置词汇表",
+    "stats": {
+      "sentences": "句子数",
+      "uniqueWords": "不重复词数",
+      "charsUnit": "字",
+      "difficulty": "难度",
+      "i1Sentences": "仅1个生词",
+      "characterCount": "字数",
+      "wordCount": "词数",
+      "avgSentence": "平均句长",
+      "i0Sentences": "全部已知",
+      "openSentences": "浏览例句",
+      "viewMore": "阅读更多",
+      "viewLess": "收起",
+      "i0Tooltip": "所有词汇都已认识的句子 (i+0)",
+      "i1Tooltip": "只有1个生词的句子——最适合挖句学习 (i+1)",
+      "vocabularyCoverage": "词汇覆盖率",
+      "allWords": "所有词",
+      "sentenceBreakdown": "句子分布",
+      "synopsis": "简介",
+      "coverageTooltip": "此作品中你已掌握词汇的比例。",
+      "breakdownTooltip": "按生词数量（0个、1个或2个以上）统计的句子比例。",
+      "i2Sentences": "2个生词",
+      "i2Tooltip": "包含2个生词的句子 (i+2)"
+    },
+    "difficulty": {
+      "beginner": "入门",
+      "easy": "简单",
+      "intermediate": "中等",
+      "hard": "困难",
+      "expert": "高阶"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "精确匹配",
@@ -329,7 +358,8 @@
     "confirmNo": "取消",
     "deleting": "删除中…",
     "deleteSuccess": "作品已删除",
-    "deleteError": "无法删除作品"
+    "deleteError": "无法删除作品",
+    "description": "简介"
   },
   "modalSegmentEdit": {
     "title": "编辑例句",
@@ -2904,7 +2934,6 @@
     "off": "Off",
     "modeExact": "Exactly {n} unknown",
     "modeAtMost": "Up to {n} unknown",
-    "quotaLeft": "{remaining}/{limit} free today",
     "knownSummary": "{count} known",
     "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
     "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",

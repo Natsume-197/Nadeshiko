@@ -76,6 +76,10 @@ properties:
     nullable: true
     description: Animation studio that produced the media. Pass `null` to explicitly mark as unknown.
     example: J.C.STAFF
+  description:
+    type: string
+    nullable: true
+    description: Short synopsis or description of the media. Pass `null` to clear.
   seasonName:
     type: string
     enum: [WINTER, SPRING, SUMMER, FALL, NONE]

@@ -3,11 +3,16 @@ import {
   mdiGrid,
   mdiFormatListBulletedSquare,
   mdiArrowRight,
+  mdiArrowTopRight,
+  mdiChevronDown,
+  mdiChevronUp,
+  mdiInformationOutline,
   mdiPencilOutline,
   mdiEyeOff,
   mdiPlus,
   mdiBookCheckOutline,
   mdiSortDescending,
+  mdiOpenInNew,
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
@@ -91,7 +96,7 @@ const secondaryMediaNames = (mediaInfo: Media) => {
 const allowedFilterTypes = new Set<string>(['ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']);
 const pageSize = 28;
 
-const normalizeView = (value: unknown) => (value === 'list' ? 'list' : 'grid');
+const normalizeView = (value: unknown) => (value === 'grid' ? 'grid' : 'list');
 const normalizeQuery = (value: unknown) => (typeof value === 'string' ? value : '');
 const normalizeCategory = (value: unknown): Category | '' => {
   const category = typeof value === 'string' ? value : '';
@@ -157,6 +162,21 @@ const media = ref<Media[]>([]);
 const { hasMore, loadingMore, loadMore: fetchNextPage, seed: seedPagination } = useCursorPagination();
 
 const {
+  overview: vocabOverview,
+  loading: vocabLoading,
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+  mediaComprehension,
+  paywallPrompt,
+  loadOverview: loadVocabOverview,
+  loadMediaComprehension,
+  setComprehensionFilter,
+} = useVocabulary();
+
+const requestFetch =
+  typeof useRequestFetch === 'function' ? useRequestFetch() : typeof $fetch === 'function' ? $fetch : null;
+
+const {
   data: initialResponse,
   pending,
   error,
@@ -170,10 +190,44 @@ const {
       category: filterCategory.value || undefined,
       cursor: pageCursor.value,
     });
+    const list = raw?.media ?? [];
+
+    // Fetch personal comprehension during SSR as well so logged-in readers get 0 ms first paint with zero layout shift.
+    let ssrOverview: typeof vocabOverview.value = null;
+    let ssrMediaComp: Record<string, (typeof mediaComprehension.value)[string]> | null = null;
+    if (requestFetch && user.isLoggedIn && list.length > 0) {
+      try {
+        const ov = vocabOverview.value ?? (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary'));
+        if (ov) {
+          ssrOverview = ov;
+          const hasProf =
+            ov.enabled &&
+            (ov.counts.known > 0 ||
+              ov.counts.learning > 0 ||
+              ov.counts.ignored > 0 ||
+              ov.frequencyBootstrapRank !== null);
+          if (hasProf) {
+            const compRes = await requestFetch<{ media: Record<string, (typeof mediaComprehension.value)[string]> }>(
+              '/v1/search/comprehension/media',
+              {
+                method: 'POST',
+                body: { mediaPublicIds: list.map((m) => m.publicId) },
+              },
+            );
+            ssrMediaComp = compRes?.media ?? null;
+          }
+        }
+      } catch {
+        // Non-blocking: client mount will retry if needed.
+      }
+    }
+
     return {
-      media: raw?.media ?? [],
+      media: list,
       hasMore: raw?.pagination?.hasMore ?? false,
       cursor: raw?.pagination?.cursor ?? null,
+      ssrOverview,
+      ssrMediaComp,
     };
   },
   {
@@ -184,6 +238,8 @@ const {
       media: [] as Media[],
       hasMore: false,
       cursor: null as string | null,
+      ssrOverview: null as typeof vocabOverview.value,
+      ssrMediaComp: null as Record<string, (typeof mediaComprehension.value)[string]> | null,
     }),
   },
 );
@@ -191,6 +247,15 @@ const {
 const syncFromResponse = () => {
   media.value = initialResponse.value?.media ?? [];
   seedPagination(initialResponse.value);
+  if (initialResponse.value?.ssrOverview) {
+    vocabOverview.value = initialResponse.value.ssrOverview;
+  }
+  if (initialResponse.value?.ssrMediaComp) {
+    mediaComprehension.value = {
+      ...mediaComprehension.value,
+      ...initialResponse.value.ssrMediaComp,
+    };
+  }
 };
 
 syncFromResponse();
@@ -209,14 +274,66 @@ watch(initialResponse, () => {
 
 const showHidden = ref(false);
 const sortByCoverage = ref(false);
+const expandedDescriptions = ref<Record<string, boolean>>({});
 
-const {
-  isEnabled: vocabEnabled,
-  hasProfile: vocabHasProfile,
-  mediaComprehension,
-  loadOverview: loadVocabOverview,
-  loadMediaComprehension,
-} = useVocabulary();
+function toggleDescription(publicId: string) {
+  expandedDescriptions.value = {
+    ...expandedDescriptions.value,
+    [publicId]: !expandedDescriptions.value[publicId],
+  };
+}
+
+function isMediaStatsLoading(publicId: string): boolean {
+  if (!user.isLoggedIn) return false;
+  if (mediaComprehension.value[publicId]) return false;
+  return vocabLoading.value || (vocabEnabled.value && vocabHasProfile.value);
+}
+
+function categoryLabel(category: string | undefined): string {
+  switch (category) {
+    case 'ANIME':
+      return t('searchContainer.categoryAnime');
+    case 'JDRAMA':
+      return t('searchContainer.categoryLiveaction');
+    case 'YOUTUBE':
+      return t('searchContainer.categoryYoutube');
+    case 'AUDIOBOOK':
+      return t('searchContainer.categoryAudiobook');
+    default:
+      return t('searchContainer.categoryAnime');
+  }
+}
+
+function mediaReleaseLabel(mediaInfo: Media): string | null {
+  if (mediaInfo.seasonYear) return String(mediaInfo.seasonYear);
+  if (mediaInfo.startDate) return mediaInfo.startDate.slice(0, 4);
+  return null;
+}
+
+function difficultyTier(avgDifficulty: number | null | undefined): { key: string; colorClass: string } | null {
+  if (avgDifficulty === null || avgDifficulty === undefined) return null;
+  if (avgDifficulty < 1400) return { key: 'beginner', colorClass: 'text-emerald-400' };
+  if (avgDifficulty < 1850) return { key: 'easy', colorClass: 'text-teal-400' };
+  if (avgDifficulty < 2300) return { key: 'intermediate', colorClass: 'text-amber-400' };
+  if (avgDifficulty < 2750) return { key: 'hard', colorClass: 'text-orange-400' };
+  return { key: 'expert', colorClass: 'text-rose-400' };
+}
+
+async function openMediaComprehension(mediaInfo: Media, targetLevel: 0 | 1 | 2) {
+  trackMediaSelected(mediaInfo, `list-i${targetLevel}`);
+  if (vocabOverview.value?.access.unlimited) {
+    paywallPrompt.value = null;
+    setComprehensionFilter(targetLevel, 'exact');
+  } else {
+    usePostHog()?.capture('smart_search_upgrade_clicked', { level: targetLevel, source: `media-list-i${targetLevel}` });
+    paywallPrompt.value = { reason: 'upgrade', level: targetLevel };
+  }
+  await router.push(localePath(mediaBrowsePath(mediaInfo)));
+}
+
+function remainingSentencePct(comp: { knownSentencePct: number; i1SentencePct: number; i2SentencePct?: number }): number {
+  return Math.max(0, 100 - comp.knownSentencePct - comp.i1SentencePct - (comp.i2SentencePct ?? 0));
+}
 
 const filteredMedia = computed(() => {
   let list = media.value;
@@ -356,7 +473,7 @@ watch(
 </script>
 
 <template>
-  <div class="nd-page min-h-screen px-4 md:px-0 pb-6">
+  <div class="nd-page-narrow min-h-screen px-4 md:px-0 pb-6">
       <div class="inline-flex justify-between items-center w-full mb-3">
         <h1 class="text-[2.5rem] font-extrabold dark:text-white pl-4 leading-tight relative before:content-[''] before:absolute before:left-0 before:top-1 before:bottom-1 before:w-1 before:bg-button-accent-main before:rounded-sm">
           {{ $t('animeList.fullListTitle') }}
@@ -486,7 +603,7 @@ watch(
       <div
         v-else-if="currentView === 'grid'"
         data-testid="media-grid"
-        class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-3 md:gap-4 lg:gap-5 xl:gap-6"
+        class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-4 lg:gap-5"
       >
         <div v-if="loading && filteredMedia.length === 0" v-for="i in pageSize" :key="i" class="flex flex-col items-center animate-pulse">
           <div class="relative w-full overflow-hidden rounded-lg bg-[rgb(var(--c-white)_/_0.06)] aspect-[2/3]"></div>
@@ -584,148 +701,428 @@ watch(
           data-testid="media-list-item"
           class="w-full relative mb-4"
         >
-          <div
-            class="relative flex flex-col z-20 items-center sm:items-stretch sm:flex-row rounded-lg bg-card-background transition-all border border-hairline"
+          <article
+            class="rounded-2xl border border-white/[0.08] bg-card-background p-4 sm:p-5 flex flex-col gap-3.5 transition-colors hover:border-white/15"
           >
-            <div class="absolute inset-0">
-              <img
-                :src="mediaInfo.bannerUrl"
-                :alt="`Banner image for ${mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa || 'media'}`"
-                loading="lazy"
-                class="object-cover w-full h-full rounded-lg"
-              />
-              <div
-                class="absolute inset-0 bg-card-background opacity-95 rounded-lg"
-              ></div>
-            </div>
-            <div class="relative flex-none w-[16em] h-[21em] overflow-hidden rounded-lg">
-              <MediaCover
-                :media="mediaInfo"
-                :alt="`Cover image for ${mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa || 'media'}`"
-              />
-            </div>
+            <!-- Top row: Left (poster + title + stacked stats) | Right (Vocabulary coverage + Sentence breakdown) -->
+            <div class="flex flex-col lg:flex-row gap-5 lg:gap-6">
+              <!-- Left / Center block -->
+              <div class="flex-1 min-w-0 flex flex-col sm:flex-row gap-4 sm:gap-5">
+                <NuxtLink
+                  :to="localePath(mediaBrowsePath(mediaInfo))"
+                  class="relative block w-28 sm:w-32 aspect-[2/3] shrink-0 self-start overflow-hidden rounded-lg bg-[rgb(var(--c-white)_/_0.05)] ring-1 ring-white/10"
+                  @click="trackMediaSelected(mediaInfo, 'list')"
+                >
+                  <MediaCover
+                    :media="mediaInfo"
+                    :alt="`Cover image for ${mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa || 'media'}`"
+                  />
+                </NuxtLink>
 
-            <div class="relative flex-auto p-6 z-10 flex flex-col sm:self-stretch">
-              <div class="flex flex-wrap">
-                <h1 lang="ja" class="flex-auto text-xl font-semibold dark:text-gray-50">
-                  {{ mediaName(mediaInfo) }}
-                </h1>
-                <div
-                  class="text-lg font-semibold bg-graypalid px-3 rounded-lg dark:bg-graypalid dark:border-sgray2 text-white"
-                >
-                  {{ $t('searchContainer.categoryAnime') }}
-                </div>
-                <div
-                  lang="ja"
-                  class="flex-none w-full mt-2 text-sm font-medium text-gray-500 dark:text-gray-300"
-                >
-                  {{ secondaryMediaNames(mediaInfo) }}
+                <div class="flex-1 min-w-0 flex flex-col">
+                  <div>
+                    <!-- Eyebrow metadata: Live Action · 2023 · Movie -->
+                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink/75 tabular-nums">
+                      <span class="font-medium text-ink/90">{{ categoryLabel(mediaInfo.category) }}</span>
+                      <template v-if="mediaReleaseLabel(mediaInfo)">
+                        <span class="text-ink/40">·</span>
+                        <span>{{ mediaReleaseLabel(mediaInfo) }}</span>
+                      </template>
+                      <span class="text-ink/40">·</span>
+                      <span><MediaCountLabel :media="mediaInfo" /></span>
+                      <template v-if="difficultyTier(mediaInfo.avgDifficulty ?? mediaComprehension[mediaInfo.publicId]?.avgDifficulty)">
+                        <span class="text-ink/40">·</span>
+                        <span
+                          :title="t('mediaBrowse.stats.difficulty')"
+                          class="font-semibold"
+                          :class="difficultyTier(mediaInfo.avgDifficulty ?? mediaComprehension[mediaInfo.publicId]?.avgDifficulty)!.colorClass"
+                        >
+                          {{ t(`mediaBrowse.difficulty.${difficultyTier(mediaInfo.avgDifficulty ?? mediaComprehension[mediaInfo.publicId]?.avgDifficulty)!.key}`) }}
+                        </span>
+                      </template>
+                    </div>
+
+                    <!-- Title -->
+                    <NuxtLink
+                      :to="localePath(mediaBrowsePath(mediaInfo))"
+                      class="mt-1 block text-lg sm:text-xl font-bold tracking-tight text-ink hover:text-brand transition-colors leading-tight"
+                      @click="trackMediaSelected(mediaInfo, 'list')"
+                    >
+                      <span lang="ja" data-testid="media-card-title">{{ mediaName(mediaInfo) }}</span>
+                    </NuxtLink>
+
+                    <!-- Secondary names & Studio -->
+                    <p
+                      v-if="secondaryMediaNames(mediaInfo) || mediaInfo.studio"
+                      lang="ja"
+                      class="mt-1 text-xs text-ink/75 truncate"
+                    >
+                      <span>{{ secondaryMediaNames(mediaInfo) }}</span>
+                      <template v-if="secondaryMediaNames(mediaInfo) && mediaInfo.studio">
+                        <span class="text-ink/40"> · </span>
+                      </template>
+                      <span v-if="mediaInfo.studio" class="font-medium text-ink/70">{{ mediaInfo.studio }}</span>
+                    </p>
+                  </div>
+
+                  <!-- 2-row stacked stats grid -->
+                  <div class="mt-3 border-t border-white/[0.07] pt-3 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 tabular-nums">
+                    <div class="flex flex-col">
+                      <span class="text-base font-bold text-ink leading-tight">
+                        {{ formatNumber(mediaInfo.segmentCount) }}
+                      </span>
+                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.sentences') }}</span>
+                    </div>
+
+                    <div class="flex flex-col">
+                      <span
+                        v-if="mediaInfo.wordCount ?? mediaComprehension[mediaInfo.publicId]?.wordCount"
+                        class="text-base font-bold text-ink leading-tight"
+                      >
+                        {{ formatNumber((mediaInfo.wordCount ?? mediaComprehension[mediaInfo.publicId]?.wordCount)!) }}
+                      </span>
+                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
+                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.wordCount') }}</span>
+                    </div>
+
+                    <div class="flex flex-col">
+                      <span
+                        v-if="mediaInfo.uniqueWordCount ?? mediaComprehension[mediaInfo.publicId]?.uniqueWordCount"
+                        class="text-base font-bold text-ink leading-tight"
+                      >
+                        {{ formatNumber((mediaInfo.uniqueWordCount ?? mediaComprehension[mediaInfo.publicId]?.uniqueWordCount)!) }}
+                      </span>
+                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
+                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
+                    </div>
+
+                    <div class="flex flex-col">
+                      <span
+                        v-if="mediaInfo.characterCount ?? mediaComprehension[mediaInfo.publicId]?.characterCount"
+                        class="text-base font-bold text-ink leading-tight"
+                      >
+                        {{ formatNumber((mediaInfo.characterCount ?? mediaComprehension[mediaInfo.publicId]?.characterCount)!) }}
+                      </span>
+                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
+                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.characterCount') }}</span>
+                    </div>
+
+                    <div class="flex flex-col">
+                      <span
+                        v-if="mediaInfo.avgSentenceLength ?? mediaComprehension[mediaInfo.publicId]?.avgSentenceLength"
+                        class="text-base font-bold text-ink leading-tight"
+                      >
+                        {{ mediaInfo.avgSentenceLength ?? mediaComprehension[mediaInfo.publicId]?.avgSentenceLength }}
+                        {{ t('mediaBrowse.stats.charsUnit') }}
+                      </span>
+                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
+                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.avgSentence') }}</span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
+              <!-- Right column: Vocabulary coverage + Sentence breakdown -->
               <div
-                class="mt-2 py-2 flex items-center text-sm text-gray-800 gap-x-1.5 after:flex-[1_1_0%] after:border-t after:border-gray-200 after:ms-0 dark:text-white dark:after:border-white/20"
-              ></div>
-
-              <div class="grid grid-cols-1 gap-1">
-                <p
-                  class="text-sm font-semibold text-gray-500 dark:text-gray-300"
-                >
-                  {{ $t('animeList.sentenceCountLabel') }} {{ mediaInfo.segmentCount }}
-                </p>
-                <p
-                  class="text-sm font-semibold text-gray-500 dark:text-gray-300"
-                >
-                  <MediaCountLabel :media="mediaInfo" label-first />
-                </p>
-                <p
-                  v-if="mediaComprehension[mediaInfo.publicId]?.totalRated"
-                  class="text-sm font-medium text-ink-muted tabular-nums"
-                >
-                  <span
-                    :class="mediaComprehension[mediaInfo.publicId]!.knownWordPct >= 80 ? 'text-emerald-400' : 'text-ink'"
-                  >
-                    {{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%
-                    {{ $t('vocabulary.counts.known').toLowerCase() }}
-                  </span>
-                  <template v-if="mediaComprehension[mediaInfo.publicId]!.i1Count > 0">
-                    <span> · </span>
-                    <span class="text-sky-400">
-                      {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }} i+1
+                v-if="mediaComprehension[mediaInfo.publicId]?.totalRated || isMediaStatsLoading(mediaInfo.publicId)"
+                class="lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.07] pt-3.5 lg:pt-0 lg:pl-6 flex flex-col justify-between gap-3.5 tabular-nums"
+              >
+                <!-- Vocabulary coverage -->
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.vocabularyCoverage') }}</span>
+                    <span :title="t('mediaBrowse.stats.coverageTooltip')" class="text-ink/50 hover:text-ink/80 cursor-help">
+                      <UiBaseIcon :path="mdiInformationOutline" w="w-3.5" h="h-3.5" size="14" />
                     </span>
+                  </div>
+
+                  <template v-if="mediaComprehension[mediaInfo.publicId]?.totalRated">
+                    <div class="flex flex-col gap-1">
+                      <div class="flex items-baseline justify-between text-xs">
+                        <span class="text-ink/80">{{ t('mediaBrowse.stats.allWords') }}</span>
+                        <span class="font-bold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%</span>
+                      </div>
+                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.10]">
+                        <div
+                          class="h-full rounded-full bg-rose-400/90 transition-all"
+                          :style="{ width: `${Math.min(100, mediaComprehension[mediaInfo.publicId]!.knownWordPct)}%` }"
+                        />
+                      </div>
+                    </div>
+
+                    <div
+                      v-if="mediaComprehension[mediaInfo.publicId]!.uniqueWordPct !== undefined"
+                      class="flex flex-col gap-1"
+                    >
+                      <div class="flex items-baseline justify-between text-xs">
+                        <span class="text-ink/80">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
+                        <span class="font-bold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.uniqueWordPct }}%</span>
+                      </div>
+                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.10]">
+                        <div
+                          class="h-full rounded-full bg-rose-400/90 transition-all"
+                          :style="{ width: `${Math.min(100, mediaComprehension[mediaInfo.publicId]!.uniqueWordPct!)}%` }"
+                        />
+                      </div>
+                    </div>
                   </template>
-                </p>
-              </div>
+                  <template v-else>
+                    <div class="h-5 w-full rounded bg-white/10 animate-pulse" />
+                    <div class="h-5 w-full rounded bg-white/10 animate-pulse" />
+                  </template>
+                </div>
 
-              <div class="mt-auto pt-3 flex justify-end items-center flex-wrap gap-3">
-                <div class="flex">
-                  <button type="button"
-                    v-if="user.isAdmin"
-                    class="py-3.5 mr-3 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm dark:hover:bg-white/10 text-gray-900 rounded-lg dark:border-amber-400/70 dark:text-amber-400"
-                    @click.stop="openEditModal(mediaInfo)"
-                  >
-                    <UiBaseIcon :path="mdiPencilOutline" w="w-5" h="h-5" size="20" />
-                    <div>{{ $t('modalMediaEdit.editButton') }}</div>
-                  </button>
+                <!-- Sentence breakdown -->
+                <div class="flex flex-col gap-2">
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.sentenceBreakdown') }}</span>
+                    <span :title="t('mediaBrowse.stats.breakdownTooltip')" class="text-ink/50 hover:text-ink/80 cursor-help">
+                      <UiBaseIcon :path="mdiInformationOutline" w="w-3.5" h="h-3.5" size="14" />
+                    </span>
+                  </div>
 
-                  <a
-                    v-if="mediaInfo.externalIds?.anilist"
-                    :href="anilistAnimeUrl(mediaInfo.externalIds.anilist)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="py-3.5 mr-3 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm dark:hover:bg-white/10 text-gray-900 rounded-lg focus:border-input-focus-ring dark:border-white dark:placeholder-gray-400 dark:text-white"
-                  >
-                    <div>{{ $t('animeList.anilistButton') }}</div>
-                  </a>
+                  <template v-if="mediaComprehension[mediaInfo.publicId]?.totalRated">
+                    <!-- 4-segment stacked bar (emerald i+0 | sky i+1 | amber i+2 | neutral 3+) -->
+                    <div class="flex h-6 w-full gap-1 overflow-hidden rounded-md text-[11px] font-bold">
+                      <div
+                        v-if="mediaComprehension[mediaInfo.publicId]!.knownSentencePct > 0"
+                        class="flex items-center justify-center bg-emerald-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.knownSentencePct}%` }"
+                      >
+                        <span v-if="mediaComprehension[mediaInfo.publicId]!.knownSentencePct >= 10">
+                          {{ mediaComprehension[mediaInfo.publicId]!.knownSentencePct }}%
+                        </span>
+                      </div>
+                      <div
+                        v-if="mediaComprehension[mediaInfo.publicId]!.i1SentencePct > 0"
+                        class="flex items-center justify-center bg-sky-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.i1SentencePct}%` }"
+                      >
+                        <span v-if="mediaComprehension[mediaInfo.publicId]!.i1SentencePct >= 10">
+                          {{ mediaComprehension[mediaInfo.publicId]!.i1SentencePct }}%
+                        </span>
+                      </div>
+                      <div
+                        v-if="(mediaComprehension[mediaInfo.publicId]!.i2SentencePct ?? 0) > 0"
+                        class="flex items-center justify-center bg-amber-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.i2SentencePct!}%` }"
+                      >
+                        <span v-if="mediaComprehension[mediaInfo.publicId]!.i2SentencePct! >= 10">
+                          {{ mediaComprehension[mediaInfo.publicId]!.i2SentencePct }}%
+                        </span>
+                      </div>
+                      <div
+                        v-if="remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) > 0"
+                        class="flex items-center justify-center bg-white/[0.10] text-ink/85 transition-all first:rounded-l-md last:rounded-r-md"
+                        :style="{ width: `${remainingSentencePct(mediaComprehension[mediaInfo.publicId]!)}%` }"
+                      >
+                        <span v-if="remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) >= 12">
+                          {{ remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) }}%
+                        </span>
+                      </div>
+                    </div>
 
-                  <a
-                    v-if="mediaInfo.externalIds?.tmdb"
-                    :href="tmdbUrl(mediaInfo.externalIds.tmdb, mediaInfo.airingFormat)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="py-3.5 mr-3 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm dark:hover:bg-white/10 text-gray-900 rounded-lg focus:border-input-focus-ring dark:border-white dark:placeholder-gray-400 dark:text-white"
-                  >
-                    <div>{{ $t('animeList.tmdbButton') }}</div>
-                  </a>
+                    <!-- Clickable breakdown legend rows -->
+                    <div class="flex flex-col gap-1 text-xs">
+                      <button
+                        type="button"
+                        :title="t('mediaBrowse.stats.i0Tooltip')"
+                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        @click="openMediaComprehension(mediaInfo, 0)"
+                      >
+                        <span class="inline-flex items-center gap-2 text-ink/80">
+                          <span class="size-2 rounded-full bg-emerald-400" />
+                          <span>{{ t('mediaBrowse.stats.i0Sentences') }}</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 font-bold text-emerald-400 hover:underline">
+                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i0Count) }}</span>
+                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        </span>
+                      </button>
 
-                  <a
-                    v-if="mediaInfo.externalIds?.imdb"
-                    :href="imdbTitleUrl(mediaInfo.externalIds.imdb)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="py-3.5 mr-3 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm dark:hover:bg-white/10 text-gray-900 rounded-lg focus:border-input-focus-ring dark:border-white dark:placeholder-gray-400 dark:text-white"
-                  >
-                    <div>{{ $t('animeList.imdbButton') }}</div>
-                  </a>
+                      <button
+                        type="button"
+                        data-testid="media-list-i1-cta"
+                        :title="t('mediaBrowse.stats.i1Tooltip')"
+                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        @click="openMediaComprehension(mediaInfo, 1)"
+                      >
+                        <span class="inline-flex items-center gap-2 text-ink/80">
+                          <span class="size-2 rounded-full bg-sky-400" />
+                          <span>{{ t('mediaBrowse.stats.i1Sentences') }}</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 font-bold text-sky-400 hover:underline">
+                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }}</span>
+                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        </span>
+                      </button>
 
-                  <a
-                    v-if="mediaInfo.externalIds?.youtube"
-                    :href="youtubeChannelUrl(mediaInfo.externalIds.youtube)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="py-3.5 mr-3 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm dark:hover:bg-white/10 text-gray-900 rounded-lg focus:border-input-focus-ring dark:border-white dark:placeholder-gray-400 dark:text-white"
-                  >
-                    <div>{{ $t('animeList.youtubeButton') }}</div>
-                  </a>
-
-                  <NuxtLink
-                    :to="localePath(mediaBrowsePath(mediaInfo))"
-                    class="py-3.5 duration-300 px-4 h-12 inline-flex justify-center items-center gap-2 border font-medium shadow-sm align-middle transition-all text-sm hover:bg-brand/10 text-brand border-brand/70 rounded-lg focus:border-input-focus-ring dark:placeholder-gray-400"
-                    @click="trackMediaSelected(mediaInfo, 'list')"
-                  >
-                    <div>{{ $t('animeList.vocabularyButton') }}</div>
-                    <UiBaseIcon
-                      :path="mdiArrowRight"
-                      w="w-5 md:w-5"
-                      h="h-5 md:h-5"
-                      size="20"
-                      class=""
-                    />
-                  </NuxtLink>
+                      <button
+                        v-if="mediaComprehension[mediaInfo.publicId]!.i2Count !== undefined"
+                        type="button"
+                        data-testid="media-list-i2-cta"
+                        :title="t('mediaBrowse.stats.i2Tooltip')"
+                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        @click="openMediaComprehension(mediaInfo, 2)"
+                      >
+                        <span class="inline-flex items-center gap-2 text-ink/80">
+                          <span class="size-2 rounded-full bg-amber-400" />
+                          <span>{{ t('mediaBrowse.stats.i2Sentences') }}</span>
+                        </span>
+                        <span class="inline-flex items-center gap-1 font-bold text-amber-400 hover:underline">
+                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i2Count!) }}</span>
+                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        </span>
+                      </button>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div class="h-6 w-full rounded-md bg-white/10 animate-pulse" />
+                    <div class="h-3.5 w-full rounded bg-white/10 animate-pulse" />
+                    <div class="h-3.5 w-full rounded bg-white/10 animate-pulse" />
+                  </template>
                 </div>
               </div>
             </div>
-          </div>
+
+            <!-- Middle section: Synopsis + Genres -->
+            <div
+              v-if="mediaInfo.description || (mediaInfo.genres && mediaInfo.genres.length > 0)"
+              class="border-t border-white/[0.07] pt-3 flex flex-col gap-2"
+            >
+              <template v-if="mediaInfo.description">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.synopsis') }}</span>
+                  <button
+                    v-if="mediaInfo.description.length > 160"
+                    type="button"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-ink/75 hover:text-ink transition-colors"
+                    @click.stop="toggleDescription(mediaInfo.publicId)"
+                  >
+                    <span>{{ expandedDescriptions[mediaInfo.publicId] ? t('mediaBrowse.stats.viewLess') : t('mediaBrowse.stats.viewMore') }}</span>
+                    <UiBaseIcon
+                      :path="expandedDescriptions[mediaInfo.publicId] ? mdiChevronUp : mdiChevronDown"
+                      w="w-3.5"
+                      h="h-3.5"
+                      size="14"
+                    />
+                  </button>
+                </div>
+                <p
+                  class="text-xs sm:text-[13px] text-ink/80 leading-relaxed"
+                  :class="expandedDescriptions[mediaInfo.publicId] ? 'whitespace-pre-line' : 'line-clamp-2'"
+                >
+                  {{ mediaInfo.description }}
+                </p>
+              </template>
+
+              <div v-if="mediaInfo.genres && mediaInfo.genres.length > 0" class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span
+                  v-for="genre in mediaInfo.genres.slice(0, 6)"
+                  :key="genre"
+                  class="rounded-md border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-ink/80"
+                >
+                  {{ genre }}
+                </span>
+                <span
+                  v-if="mediaInfo.genres.length > 6"
+                  class="rounded-md border border-white/15 px-2 py-0.5 text-[11px] text-ink/60"
+                >
+                  +{{ mediaInfo.genres.length - 6 }}
+                </span>
+              </div>
+            </div>
+
+            <!-- Footer: Quiet external links + Edit on left | Single primary CTA on right -->
+            <div class="border-t border-white/[0.07] pt-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-ink/75">
+                <a
+                  v-if="mediaInfo.externalIds?.anilist"
+                  :href="anilistAnimeUrl(mediaInfo.externalIds.anilist)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.anilistButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <a
+                  v-if="mediaInfo.externalIds?.mal"
+                  :href="malAnimeUrl(mediaInfo.externalIds.mal)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.malButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <a
+                  v-if="mediaInfo.externalIds?.tmdb"
+                  :href="tmdbUrl(mediaInfo.externalIds.tmdb, mediaInfo.airingFormat)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.tmdbButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <a
+                  v-if="mediaInfo.externalIds?.imdb"
+                  :href="imdbTitleUrl(mediaInfo.externalIds.imdb)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.imdbButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <a
+                  v-if="mediaInfo.externalIds?.youtube"
+                  :href="youtubeChannelUrl(mediaInfo.externalIds.youtube)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.youtubeButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <a
+                  v-if="mediaInfo.externalIds?.asin"
+                  :href="audibleUrl(mediaInfo.externalIds.asin)"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 hover:text-ink transition-colors"
+                >
+                  <span>{{ $t('animeList.audibleButton') }}</span>
+                  <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="13" />
+                </a>
+
+                <button
+                  v-if="user.isAdmin"
+                  type="button"
+                  class="inline-flex items-center gap-1 text-ink-muted hover:text-amber-300 transition-colors"
+                  @click.stop="openEditModal(mediaInfo)"
+                >
+                  <UiBaseIcon :path="mdiPencilOutline" w="w-3.5" h="h-3.5" size="13" />
+                  <span>{{ $t('modalMediaEdit.editButton') }}</span>
+                </button>
+              </div>
+
+              <NuxtLink
+                :to="localePath(mediaBrowsePath(mediaInfo))"
+                class="nd-btn-accent inline-flex h-9 items-center gap-2 px-4 text-xs sm:text-sm font-semibold"
+                @click="trackMediaSelected(mediaInfo, 'list')"
+              >
+                <span>{{ t('mediaBrowse.stats.openSentences') }}</span>
+                <UiBaseIcon :path="mdiArrowRight" w="w-4" h="h-4" size="16" />
+              </NuxtLink>
+            </div>
+          </article>
         </div>
       </div>
 

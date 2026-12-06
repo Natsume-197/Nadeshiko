@@ -324,6 +324,13 @@ watch(
                 </div>
               </dl>
 
+              <p
+                v-if="media.description"
+                class="mt-2 max-w-3xl text-xs sm:text-sm leading-relaxed text-ink-muted line-clamp-3"
+              >
+                {{ media.description }}
+              </p>
+
               <!-- Genres and catalog links share a row rather than taking one
                    each. Two lists still, because they are two lists. -->
               <div

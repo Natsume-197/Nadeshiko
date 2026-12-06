@@ -120,24 +120,24 @@ afterEach(() => {
 });
 
 describe('reading the page’s state out of the URL', () => {
-  test('defaults to the grid', async () => {
-    const wrapper = await render();
-
-    expect(wrapper.find('[data-testid="media-grid"]').exists()).toBe(true);
-  });
-
-  test('`?view=list` switches to the list', async () => {
-    route.query = { view: 'list' };
+  test('defaults to the list', async () => {
     const wrapper = await render();
 
     expect(wrapper.findAll('[data-testid="media-list-item"]').length).toBeGreaterThan(0);
   });
 
-  test('a view it does not recognise falls back to the grid', async () => {
-    route.query = { view: 'nonsense' };
+  test('`?view=grid` switches to the grid', async () => {
+    route.query = { view: 'grid' };
     const wrapper = await render();
 
     expect(wrapper.find('[data-testid="media-grid"]').exists()).toBe(true);
+  });
+
+  test('a view it does not recognise falls back to the list', async () => {
+    route.query = { view: 'nonsense' };
+    const wrapper = await render();
+
+    expect(wrapper.findAll('[data-testid="media-list-item"]').length).toBeGreaterThan(0);
   });
 
   test('a search term in the URL is put back in the box', async () => {

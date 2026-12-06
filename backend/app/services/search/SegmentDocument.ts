@@ -195,8 +195,8 @@ export class SegmentDocument {
   }
 
   /**
-   * Single-pass per-title comprehension stats (`% known words`, `% i+0`, `% i+1`, `i0Count`, `i1Count`, `totalRated`)
-   * for a batch of media IDs.
+   * Single-pass per-title comprehension & volume stats (`% known words`, `% unique known`, `% i+0`, `% i+1`,
+   * `wordCount`, `uniqueWordCount`, `characterCount`, `avgSentenceLength`, `avgDifficulty`) for a batch of media IDs.
    */
   static async mediaComprehensionStats(
     mediaIds: readonly number[],
@@ -209,11 +209,20 @@ export class SegmentDocument {
       number,
       {
         knownWordPct: number;
+        uniqueWordPct: number;
         knownSentencePct: number;
         i1SentencePct: number;
+        i2SentencePct: number;
         i0Count: number;
         i1Count: number;
+        i2Count: number;
         totalRated: number;
+        wordCount: number;
+        uniqueWordCount: number;
+        uniqueKnownCount: number;
+        characterCount: number;
+        avgSentenceLength: number;
+        avgDifficulty: number | null;
       }
     >
   > {
@@ -221,11 +230,20 @@ export class SegmentDocument {
       number,
       {
         knownWordPct: number;
+        uniqueWordPct: number;
         knownSentencePct: number;
         i1SentencePct: number;
+        i2SentencePct: number;
         i0Count: number;
         i1Count: number;
+        i2Count: number;
         totalRated: number;
+        wordCount: number;
+        uniqueWordCount: number;
+        uniqueKnownCount: number;
+        characterCount: number;
+        avgSentenceLength: number;
+        avgDifficulty: number | null;
       }
     >();
     if (mediaIds.length === 0) return out;
@@ -245,14 +263,31 @@ export class SegmentDocument {
           terms: { field: 'mediaId', size: mediaIds.length },
           aggs: {
             stats: buildMediaComprehensionAgg(knownIds, ignoredIds, packedKnown, packedIgnored),
+            char_sum: { sum: { field: 'characterCount' } },
+            char_avg: { avg: { field: 'characterCount' } },
+            diff_avg: { avg: { field: 'difficulty' } },
           },
         },
       },
     });
 
     const buckets = ((
-      res.aggregations?.by_media as { buckets?: Array<{ key: number | string; stats?: { value?: number[] } }> }
-    )?.buckets ?? []) as Array<{ key: number | string; stats?: { value?: number[] } }>;
+      res.aggregations?.by_media as {
+        buckets?: Array<{
+          key: number | string;
+          stats?: { value?: number[] };
+          char_sum?: { value?: number | null };
+          char_avg?: { value?: number | null };
+          diff_avg?: { value?: number | null };
+        }>;
+      }
+    )?.buckets ?? []) as Array<{
+      key: number | string;
+      stats?: { value?: number[] };
+      char_sum?: { value?: number | null };
+      char_avg?: { value?: number | null };
+      diff_avg?: { value?: number | null };
+    }>;
 
     for (const b of buckets) {
       const mid = Number(b.key);
@@ -263,13 +298,28 @@ export class SegmentDocument {
       const totalRated = Number(v[2] ?? 0);
       const knownWords = Number(v[3] ?? 0);
       const totalWords = Number(v[4] ?? 0);
+      const i2Count = Number(v[5] ?? 0);
+      const uniqueKnownCount = Number(v[6] ?? 0);
+      const uniqueWordCount = Number(v[7] ?? 0);
+      const charSum = Number(b.char_sum?.value ?? 0);
+      const charAvg = Number(b.char_avg?.value ?? 0);
+      const diffAvg = typeof b.diff_avg?.value === 'number' ? Math.round(b.diff_avg.value) : null;
       out.set(mid, {
-        knownWordPct: totalWords > 0 ? Math.round((knownWords / totalWords) * 100) : 0,
+        knownWordPct: totalWords > 0 ? Math.round((knownWords / totalWords) * 1000) / 10 : 0,
+        uniqueWordPct: uniqueWordCount > 0 ? Math.round((uniqueKnownCount / uniqueWordCount) * 1000) / 10 : 0,
         knownSentencePct: totalRated > 0 ? Math.round((i0Count / totalRated) * 100) : 0,
         i1SentencePct: totalRated > 0 ? Math.round((i1Count / totalRated) * 100) : 0,
+        i2SentencePct: totalRated > 0 ? Math.round((i2Count / totalRated) * 100) : 0,
         i0Count,
         i1Count,
+        i2Count,
         totalRated,
+        wordCount: totalWords,
+        uniqueWordCount,
+        uniqueKnownCount,
+        characterCount: Math.round(charSum),
+        avgSentenceLength: Math.round(charAvg * 10) / 10,
+        avgDifficulty: diffAvg,
       });
     }
     return out;
