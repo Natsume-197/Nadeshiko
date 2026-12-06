@@ -2869,19 +2869,34 @@
       "excludeNew": "Exclude new (unreviewed) cards",
       "excludeSuspended": "Exclude suspended",
       "redetect": "Refresh",
-      "noCardsFound": "No cards matched that deck / note type. Try selecting another deck or leaving Note type on 'Any'."
+      "noCardsFound": "No cards matched that deck / note type. Try selecting another deck or leaving Note type on 'Any'.",
+      "setupTitle": "How to connect Anki",
+      "step1": "Open Anki on this computer with the AnkiConnect add-on (code 2055492159).",
+      "step2": "In Anki, go to Tools → Add-ons → AnkiConnect → Config and add this origin to webCorsOriginList:",
+      "step3": "Restart Anki, then click Refresh above.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "syncedJustNow": "Synced just now",
+      "syncedMinutesAgo": "Synced {n}m ago",
+      "syncedHoursAgo": "Synced {n}h ago",
+      "syncedDaysAgo": "Synced {n}d ago"
     },
     "options": {
       "back": "Back to My vocabulary",
-      "frequencyTitle": "Frequency & Quick level"
+      "frequencyTitle": "Frequency & Quick level",
+      "backToImport": "All import methods"
     },
     "recommendedSets": {
       "button": "Activate in 1 click",
-      "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner."
+      "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner.",
+      "title": "Recommended starter sets",
+      "desc": "Enable Common Expressions, JLPT N5, and Katakana Loanwords in one click for cleaner i+1 results."
     },
     "wordSearch": {
       "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
-      "button": "Check"
+      "button": "Check",
+      "label": "Quick lookup & mark",
+      "noResults": "No dictionary entries found for that query."
     },
     "counts": {
       "known": "Known",
@@ -2891,14 +2906,20 @@
     "bootstrap": {
       "topN": "Top {n} words",
       "off": "Off",
-      "apply": "Save"
+      "apply": "Save",
+      "customRange": "Custom frequency range"
     },
     "wordSets": {
       "title": "Word Sets",
       "off": "Off",
       "viewWords": "View words",
       "hideWords": "Hide words",
-      "loadMore": "Load more ({shown} / {total})"
+      "loadMore": "Load more ({shown} / {total})",
+      "groups": {
+        "jlpt": "JLPT Levels",
+        "frequency": "Frequency Baselines",
+        "categories": "Categories & Extras"
+      }
     },
     "imports": {
       "readOnly": "Read-only · stays in your browser",
@@ -2907,21 +2928,96 @@
       "readingField": "Reading field (optional)",
       "matureDays": "Known interval (days)",
       "syncAnki": "Import from Anki",
-      "jitenDesc": "Upload your Jiten JSON export (/api/user/vocabulary/export). Word IDs match 1:1.",
-      "uploadJiten": "Upload Jiten JSON"
+      "jitenDesc": "Upload a Jiten JSON export (/api/user/vocabulary/export) or a Nadeshiko JSON backup. Word IDs match 1:1.",
+      "uploadJiten": "Upload Jiten JSON",
+      "textDesc": "Paste Japanese words (one per line) or upload an Anki .txt, TSV, or CSV export. First column is matched as the word.",
+      "loadFile": "Upload file",
+      "textPlaceholder": "食べる\n卒業\n図書館",
+      "importAs": "Mark as:",
+      "replacePreviousText": "Replace previous text import",
+      "importTextButton": "Import list"
     },
     "review": {
       "title": "To review",
       "empty": "Nothing to review — all your imported cards matched cleanly.",
-      "notAWord": "Not a word"
+      "notAWord": "Not a word",
+      "desc": "Some imported cards were ambiguous or not found in JMdict. Pick the right entry or dismiss non-words.",
+      "openQueue": "Review",
+      "reasons": {
+        "ambiguous": "Ambiguous",
+        "not_in_dict": "Not in dictionary",
+        "sentence": "Sentence",
+        "non_word": "Non-word",
+        "empty": "Empty"
+      }
     },
     "reset": {
       "title": "Reset vocabulary",
-      "button": "Delete all"
+      "button": "Delete all",
+      "dangerZone": "Danger zone",
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
-    "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
+    "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "openMediaCoverage": "Media coverage",
+    "trialDaysLeft": "Trial · {n}d left",
+    "emptyHint": "Import from Anki, pick a starting level, or enable Word Sets to unlock per-title coverage on /media and i+N badges on every scene.",
+    "tabs": {
+      "ariaLabel": "Vocabulary sections",
+      "import": "Import",
+      "wordSets": "Word Sets",
+      "myWords": "My words",
+      "export": "Export & Reset"
+    },
+    "sources": {
+      "activeLabel": "Sources:",
+      "text": "Text list",
+      "export": "Anki exports",
+      "frequency": "Frequency",
+      "manual": "Manual"
+    },
+    "tiles": {
+      "recommended": "Recommended",
+      "configure": "Open",
+      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
+      "jitenTitle": "Jiten / Backup JSON",
+      "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
+      "textTitle": "Text / Anki .txt / CSV",
+      "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV)."
+    },
+    "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
+    "browse": {
+      "title": "Your vocabulary",
+      "allSources": "All sources",
+      "empty": "No words in this state yet."
+    },
+    "export": {
+      "sectionTitle": "Export & Backup",
+      "filterLabel": "Words to include",
+      "filterDesc": "Choose all tracked words or export a single state.",
+      "all": "All",
+      "jsonTitle": "Complete JSON backup",
+      "jsonDesc": "JMdict word IDs and states. Can be re-imported into Nadeshiko anytime.",
+      "downloadJson": "Download JSON",
+      "txtTitle": "Plain text word list (.txt)",
+      "txtDesc": "One Japanese headword per line, ordered by frequency.",
+      "downloadTxt": "Download .txt"
+    },
+    "onboarding": {
+      "subtitle": "Tell Nadeshiko which Japanese words you already know so we can show your comprehension on every anime and filter real scenes to your level.",
+      "benefitCoverage": "% coverage on /media",
+      "benefitBadges": "i+N badges on clips",
+      "benefitSearch": "i+1 Smart Search",
+      "ankiTitle": "I use Anki",
+      "ankiDesc": "Read your local decks via AnkiConnect in 30 seconds. Read-only — never edits or touches your cards.",
+      "connectAnki": "Connect Anki",
+      "quickTitle": "Start in 1 click without Anki",
+      "quickDesc": "Pick your approximate Japanese level. You can refine it anytime with Anki, Word Sets, or manual marks.",
+      "otherTitle": "Already track words elsewhere?",
+      "otherDesc": "Import a Jiten JSON export, a plain text / Anki .txt list, or pick curated Word Sets."
+    }
   },
   "vocabularyList": {
     "title": "詞彙",

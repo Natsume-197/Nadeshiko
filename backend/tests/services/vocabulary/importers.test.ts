@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { StoredWord } from '@app/services/dictionary/identify';
 import { buildWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
-import { cleanAnkiFieldValue, matchAnkiItems, parseJitenExportJson } from '@app/services/vocabulary/importers';
+import {
+  cleanAnkiFieldValue,
+  matchAnkiItems,
+  parseJitenExportJson,
+  parseTextVocabularyLines,
+} from '@app/services/vocabulary/importers';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 
 function makeWord(id: number, kanji: string, kana: string, pos: string[], perMillion = 100): StoredWord {
@@ -115,5 +120,23 @@ describe('vocabulary importers', () => {
       [9, 'not_in_dict'],
     ]);
     expect(res.skipped).toBe(2); // grammar-note + new-unseen
+  });
+
+  it('parses plain text, TSV, CSV, and Anki .txt exports into matchable items', () => {
+    const raw = [
+      '#separator:tab',
+      '#html:true',
+      '食べる\tたべる\tto eat',
+      '"卒業",そつぎょう,graduation',
+      '図書館',
+      '',
+    ].join('\n');
+
+    const items = parseTextVocabularyLines(raw, 'known');
+    expect(items).toEqual([
+      { noteId: 3, rawWord: '食べる', rawReading: 'たべる', intervalDays: 30, reps: 1, suspended: false },
+      { noteId: 4, rawWord: '卒業', rawReading: 'そつぎょう', intervalDays: 30, reps: 1, suspended: false },
+      { noteId: 5, rawWord: '図書館', rawReading: undefined, intervalDays: 30, reps: 1, suspended: false },
+    ]);
   });
 });

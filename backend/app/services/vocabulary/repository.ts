@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
-import { mergeVocabularyProfile } from './merge';
+import { mergeVocabularyProfile, resolveEffectiveVocabulary } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
 import type {
@@ -229,4 +229,75 @@ export async function replaceSourceVocabulary(
     [userId, source, wordIds, states, observedAt],
   );
   return recomputeUserVocabulary(dataSource, userId);
+}
+
+/**
+ * Loads the full effective vocabulary map (`wordId -> { state, source, observedAtMs, wordSetSlug }`)
+ * for `/user/vocabulary` browsing and export.
+ */
+export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId: number) {
+  const [wordSetsMap, userRows, markRows, sourceRows, subRows] = await Promise.all([
+    loadWordSetsMap(dataSource),
+    dataSource.query(`SELECT frequency_bootstrap_rank FROM "User" WHERE id = $1`, [userId]) as Promise<
+      Array<{ frequency_bootstrap_rank: number | null }>
+    >,
+    dataSource.query(
+      `SELECT word_id, state, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_ms
+         FROM "UserVocabularyMark" WHERE user_id = $1`,
+      [userId],
+    ) as Promise<Array<{ word_id: number; state: VocabStateCode; updated_ms: string }>>,
+    dataSource.query(`SELECT source, word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1`, [
+      userId,
+    ]) as Promise<
+      Array<{
+        source: PackedSourceEntries['source'];
+        word_ids: number[];
+        states: VocabStateCode[];
+        observed_at: string[];
+      }>
+    >,
+    dataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
+      Array<{ set_id: number; state: WordSetStateCode }>
+    >,
+  ]);
+
+  let bootstrapWordIds: number[] = [];
+  const rank = userRows[0]?.frequency_bootstrap_rank;
+  if (rank && rank > 0) {
+    const bootRows: Array<{ word_id: number }> = await dataSource.query(
+      `SELECT f.word_id
+         FROM dict.frequency f
+         JOIN dict.word w ON w.id = f.word_id
+        WHERE w.source = 'jmdict' AND w.active = true AND f.rank <= $1`,
+      [rank],
+    );
+    bootstrapWordIds = bootRows.map((r) => r.word_id);
+  }
+
+  const marks: ManualMarkEntry[] = markRows.map((r) => ({
+    wordId: r.word_id,
+    state: r.state,
+    updatedAtMs: Math.round(Number(r.updated_ms)),
+  }));
+
+  const sources: PackedSourceEntries[] = sourceRows.map((r) => ({
+    source: r.source,
+    wordIds: r.word_ids ?? [],
+    states: r.states ?? [],
+    observedAt: (r.observed_at ?? []).map((v) => Number(v)),
+  }));
+
+  const wordSets: SubscribedWordSetInput[] = [];
+  for (const sub of subRows) {
+    const ws = wordSetsMap.get(sub.set_id);
+    if (!ws) continue;
+    wordSets.push({
+      setId: ws.id,
+      slug: ws.slug,
+      state: sub.state,
+      wordIds: ws.wordIds,
+    });
+  }
+
+  return resolveEffectiveVocabulary({ marks, sources, wordSets, bootstrapWordIds });
 }

@@ -304,3 +304,41 @@ export function matchAnkiItems(
     skipped,
   };
 }
+
+const KANA_ONLY = /^[\u3040-\u30ffー・\s]+$/;
+
+/**
+ * Parses a plain-text, CSV, TSV, or Anki `.txt` export into `AnkiNoteItem[]` so it can flow through
+ * the same JMdict matcher. Skips Anki `#` header lines and blank lines.
+ */
+export function parseTextVocabularyLines(
+  text: string,
+  targetState: 'known' | 'learning' | 'ignored' = 'known',
+): AnkiNoteItem[] {
+  const lines = text.split(/\r?\n/);
+  const items: AnkiNoteItem[] = [];
+  const intervalDays = targetState === 'learning' ? 1 : 30;
+
+  for (let i = 0; i < lines.length && items.length < MAX_IMPORT_WORDS; i++) {
+    const line = lines[i]!.trim();
+    if (!line || line.startsWith('#')) continue;
+
+    const cols = line.includes('\t') ? line.split('\t') : line.includes(',') ? line.split(',') : [line];
+    const stripQuotes = (s: string) => s.trim().replace(/^"(.*)"$/, '$1').trim();
+    const rawWord = stripQuotes(cols[0] ?? '');
+    if (!rawWord) continue;
+
+    const col1 = cols[1] ? stripQuotes(cols[1]) : '';
+    const rawReading = col1 && KANA_ONLY.test(col1) ? col1 : undefined;
+
+    items.push({
+      noteId: i + 1,
+      rawWord,
+      rawReading,
+      intervalDays,
+      reps: 1,
+      suspended: false,
+    });
+  }
+  return items;
+}

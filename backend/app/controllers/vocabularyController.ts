@@ -11,6 +11,7 @@ import {
 } from '@app/services/vocabulary/quota';
 import {
   getCachedUserVocabulary,
+  loadUserEffectiveVocabulary,
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
@@ -18,7 +19,12 @@ import {
   setWordSetSubscription,
 } from '@app/services/vocabulary/repository';
 import { ensureInitialWordSets, INITIAL_WORD_SET_SEEDS, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
-import { matchAnkiItems, parseJitenExportJson, type AnkiNoteItem } from '@app/services/vocabulary/importers';
+import {
+  matchAnkiItems,
+  parseJitenExportJson,
+  parseTextVocabularyLines,
+  type AnkiNoteItem,
+} from '@app/services/vocabulary/importers';
 import {
   NAME_TO_VOCAB_STATE,
   VOCAB_STATE,
@@ -470,16 +476,69 @@ export async function listUnmatchedItems(req: Request, res: Response): Promise<v
   const offset = Math.max(0, Number(req.query.offset ?? 0));
   const reason = typeof req.query.reason === 'string' ? req.query.reason : null;
 
-  const rows = await AppDataSource.query(
+  const rows: Array<{
+    id: number;
+    source: string;
+    noteId: number | null;
+    raw: string;
+    reason: string;
+    candidates: number[] | null;
+    createdAt: string;
+  }> = await AppDataSource.query(
     `SELECT id, source, note_id AS "noteId", raw, reason, candidates, created_at AS "createdAt"
        FROM "UserVocabularyUnmatched"
       WHERE user_id = $1 AND ($2::text IS NULL OR reason = $2)
-      ORDER BY id ASC
+      ORDER BY CASE WHEN reason = 'ambiguous' THEN 0 ELSE 1 END, id ASC
       LIMIT $3 OFFSET $4`,
     [userId, reason, limit, offset],
   );
 
-  res.json({ items: rows });
+  const allCandidateIds = [...new Set(rows.flatMap((r) => r.candidates ?? []))];
+  const candidateMap = new Map<
+    number,
+    { wordId: number; headword: string; reading: string | null; gloss: string; rank: number | null }
+  >();
+
+  if (allCandidateIds.length > 0) {
+    const details: Array<{
+      word_id: number;
+      headword: string | null;
+      reading: string | null;
+      gloss: string | null;
+      rank: number | null;
+    }> = await AppDataSource.query(
+      `SELECT w.id AS word_id,
+              COALESCE(
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
+              ) AS headword,
+              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
+              (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
+              fr.rank
+         FROM dict.word w
+         LEFT JOIN dict.frequency fr ON fr.word_id = w.id
+        WHERE w.id = ANY($1::int[])`,
+      [allCandidateIds],
+    );
+    for (const d of details) {
+      candidateMap.set(d.word_id, {
+        wordId: d.word_id,
+        headword: d.headword ?? '',
+        reading: d.reading ?? null,
+        gloss: d.gloss ?? '',
+        rank: d.rank ?? null,
+      });
+    }
+  }
+
+  res.json({
+    items: rows.map((r) => ({
+      ...r,
+      candidateDetails: (r.candidates ?? [])
+        .map((id) => candidateMap.get(id))
+        .filter((d): d is NonNullable<typeof d> => Boolean(d)),
+    })),
+  });
 }
 
 export async function upsertVocabularyAlias(req: Request, res: Response): Promise<void> {
@@ -597,4 +656,211 @@ export async function activateSmartSearchTrial(req: Request, res: Response): Pro
 
   invalidateUserCache(userId);
   res.json({ trialActive: true, trialEndsAt: endsAt.toISOString() });
+}
+
+export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const stateParam = typeof req.query.state === 'string' ? req.query.state : 'known';
+  const sourceParam = typeof req.query.source === 'string' && req.query.source !== 'all' ? req.query.source : null;
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 40)));
+  const offset = Math.max(0, Number(req.query.offset ?? 0));
+
+  const targetStateCode =
+    stateParam === 'all' ? null : NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? VOCAB_STATE.KNOWN;
+
+  const effective = await loadUserEffectiveVocabulary(AppDataSource, userId);
+  const matchingIds: number[] = [];
+  for (const [wordId, entry] of effective.entries()) {
+    if (entry.state === VOCAB_STATE.UNKNOWN) continue;
+    if (targetStateCode !== null && entry.state !== targetStateCode) continue;
+    if (sourceParam && entry.source !== sourceParam) continue;
+    matchingIds.push(wordId);
+  }
+
+  if (matchingIds.length === 0) {
+    res.json({ total: 0, words: [] });
+    return;
+  }
+
+  const rows: Array<{
+    word_id: number;
+    headword: string | null;
+    reading: string | null;
+    gloss: string | null;
+    rank: number | null;
+    jlpt: number | null;
+  }> = await AppDataSource.query(
+    `SELECT w.id AS word_id,
+            COALESCE(
+              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
+              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
+            ) AS headword,
+            (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
+            (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
+            fr.rank,
+            j.level AS jlpt
+       FROM dict.word w
+       LEFT JOIN dict.frequency fr ON fr.word_id = w.id
+       LEFT JOIN dict.jlpt j ON j.word_id = w.id
+      WHERE w.id = ANY($1::int[])
+      ORDER BY fr.rank ASC NULLS LAST, w.id ASC
+      LIMIT $2 OFFSET $3`,
+    [matchingIds, limit, offset],
+  );
+
+  res.json({
+    total: matchingIds.length,
+    words: rows.map((r) => {
+      const entry = effective.get(r.word_id);
+      return {
+        wordId: r.word_id,
+        headword: r.headword ?? '',
+        reading: r.reading ?? null,
+        gloss: r.gloss ?? '',
+        rank: r.rank ?? null,
+        jlpt: r.jlpt ? `N${r.jlpt}` : null,
+        state: entry ? VOCAB_STATE_TO_NAME[entry.state] : 'unknown',
+        source: entry?.source ?? 'manual',
+      };
+    }),
+  });
+}
+
+export async function exportUserVocabulary(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const format = req.query.format === 'txt' ? 'txt' : 'json';
+  const stateParam = typeof req.query.state === 'string' ? req.query.state : 'all';
+  const targetStateCode =
+    stateParam === 'all' ? null : NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? null;
+
+  const effective = await loadUserEffectiveVocabulary(AppDataSource, userId);
+  const selected: Array<{ wordId: number; state: VocabStateName; source: string }> = [];
+  for (const [wordId, entry] of effective.entries()) {
+    if (entry.state === VOCAB_STATE.UNKNOWN) continue;
+    if (targetStateCode !== null && entry.state !== targetStateCode) continue;
+    selected.push({
+      wordId,
+      state: VOCAB_STATE_TO_NAME[entry.state],
+      source: entry.source,
+    });
+  }
+  selected.sort((a, b) => a.wordId - b.wordId);
+
+  if (format === 'json') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="nadeshiko-vocabulary-${stateParam}.json"`);
+    res.json({
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      words: selected.map((w) => ({
+        wordId: w.wordId,
+        state: w.state,
+        source: w.source,
+      })),
+    });
+    return;
+  }
+
+  const wordIds = selected.map((s) => s.wordId);
+  let lines: string[] = [];
+  if (wordIds.length > 0) {
+    const rows: Array<{ headword: string | null }> = await AppDataSource.query(
+      `SELECT COALESCE(
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
+              ) AS headword
+         FROM dict.word w
+         LEFT JOIN dict.frequency fr ON fr.word_id = w.id
+        WHERE w.id = ANY($1::int[])
+        ORDER BY fr.rank ASC NULLS LAST, w.id ASC`,
+      [wordIds],
+    );
+    lines = rows.map((r) => r.headword ?? '').filter(Boolean);
+  }
+
+  res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+  res.setHeader('Content-Disposition', `attachment; filename="nadeshiko-vocabulary-${stateParam}.txt"`);
+  res.send(lines.join('\n'));
+}
+
+export async function importTextVocabulary(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const text = typeof req.body?.text === 'string' ? req.body.text : '';
+  if (!text.trim()) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'text is required.' });
+    return;
+  }
+
+  const rawState = req.body?.state;
+  const targetState: 'known' | 'learning' | 'ignored' =
+    rawState === 'learning' || rawState === 'ignored' ? rawState : 'known';
+  const replace = req.body?.replace === true;
+
+  const items = parseTextVocabularyLines(text, targetState);
+  if (items.length === 0) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'No words found in text.' });
+    return;
+  }
+
+  const [lookup, aliasRows] = await Promise.all([
+    loadWordAttributionLookup(),
+    AppDataSource.query(`SELECT raw, word_id FROM "UserVocabularyAlias" WHERE user_id = $1`, [userId]) as Promise<
+      Array<{ raw: string; word_id: number | null }>
+    >,
+  ]);
+  const aliases = new Map<string, number | null>(aliasRows.map((r) => [r.raw, r.word_id]));
+
+  const result = matchAnkiItems(items, lookup, aliases, {
+    matureIntervalDays: targetState === 'learning' ? 21 : 1,
+    includeSuspended: false,
+  });
+
+  const targetCode = NAME_TO_VOCAB_STATE[targetState];
+  const finalMap = new Map<number, { state: (typeof result.matched)[number]['state']; observedAt: number }>();
+
+  if (!replace) {
+    const existingRows: Array<{ word_ids: number[]; states: number[]; observed_at: string[] }> =
+      await AppDataSource.query(
+        `SELECT word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'text'`,
+        [userId],
+      );
+    const existing = existingRows[0];
+    if (existing?.word_ids?.length) {
+      for (let i = 0; i < existing.word_ids.length; i++) {
+        finalMap.set(existing.word_ids[i]!, {
+          state: existing.states[i] as (typeof result.matched)[number]['state'],
+          observedAt: Number(existing.observed_at[i] ?? 0),
+        });
+      }
+    }
+  }
+
+  for (const m of result.matched) {
+    finalMap.set(m.wordId, { state: targetCode, observedAt: m.observedAtMs });
+  }
+
+  const sorted = [...finalMap.entries()].sort((a, b) => a[0] - b[0]);
+  const merged = await replaceSourceVocabulary(
+    AppDataSource,
+    userId,
+    'text',
+    sorted.map(([id]) => id),
+    sorted.map(([, v]) => v.state),
+    sorted.map(([, v]) => v.observedAt),
+  );
+
+  res.json({
+    source: 'text',
+    matched: result.matched.length,
+    ambiguous: result.ambiguous.length,
+    unmatched: result.unmatched.length,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
 }

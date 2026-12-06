@@ -53,6 +53,14 @@ export interface WordSetItem {
   subscriptionState: 'known' | 'ignored' | null;
 }
 
+export interface UnmatchedCandidateDetail {
+  wordId: number;
+  headword: string;
+  reading: string | null;
+  gloss: string;
+  rank: number | null;
+}
+
 export interface UnmatchedItem {
   id: number;
   source: string;
@@ -60,6 +68,7 @@ export interface UnmatchedItem {
   raw: string;
   reason: string;
   candidates: number[] | null;
+  candidateDetails?: UnmatchedCandidateDetail[];
   createdAt: string;
 }
 
@@ -281,6 +290,35 @@ export function useVocabulary() {
       return res;
     } catch (error) {
       handleApiError('vocabulary.importJiten', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importTextList(params: {
+    text: string;
+    state: 'known' | 'learning' | 'ignored';
+    replace?: boolean;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/text',
+        {
+          method: 'POST',
+          body: params,
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'text',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importText', error);
       return null;
     } finally {
       working.value = false;
@@ -604,6 +642,7 @@ export function useVocabulary() {
     markWord,
     subscribeWordSet,
     importJitenFile,
+    importTextList,
     importFromAnkiConnect,
     saveAlias,
     activateTrial,

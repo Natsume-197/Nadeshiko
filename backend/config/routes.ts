@@ -179,11 +179,14 @@ import {
 } from '@app/controllers/userDictionaryController';
 import {
   activateSmartSearchTrial,
+  exportUserVocabulary,
   getVocabularyOverview,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
+  importTextVocabulary,
   listUnmatchedItems,
+  listUserVocabularyWords,
   listWordSets,
   resetUserVocabulary,
   searchUserVocabulary,
@@ -726,6 +729,27 @@ router.delete(
   setRouteTemplate('/v1/user/vocabulary'),
   requireSessionAuth,
   resetUserVocabulary,
+);
+router.get(
+  '/v1/user/vocabulary/words',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/words'),
+  requireSessionAuth,
+  listUserVocabularyWords,
+);
+router.get(
+  '/v1/user/vocabulary/export',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/export'),
+  requireSessionAuth,
+  exportUserVocabulary,
+);
+router.post(
+  '/v1/user/vocabulary/import/text',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/text'),
+  requireSessionAuth,
+  importTextVocabulary,
 );
 router.post(
   '/v1/user/vocabulary/trial',
