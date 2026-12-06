@@ -10,22 +10,31 @@ import {
   resolveSmartSearchAccess,
 } from '@app/services/vocabulary/quota';
 import {
+  deleteSourceVocabulary,
   getCachedUserVocabulary,
+  loadUserDetailedVocabulary,
   loadUserEffectiveVocabulary,
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
   setManualMark,
+  setManualMarksBulk,
   setWordSetSubscription,
 } from '@app/services/vocabulary/repository';
 import { ensureInitialWordSets, INITIAL_WORD_SET_SEEDS, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
 import {
+  buildWaniKaniImportItems,
+  mapJpdbCardState,
   matchAnkiItems,
   parseJitenExportJson,
+  parseJpdbReviewsJson,
   parseTextVocabularyLines,
   type AnkiNoteItem,
+  type WaniKaniAssignmentInput,
+  type WaniKaniSubjectInput,
 } from '@app/services/vocabulary/importers';
 import {
+  ANKI_LEECH_MIN_LAPSES,
   NAME_TO_VOCAB_STATE,
   VOCAB_STATE,
   VOCAB_STATE_TO_NAME,
@@ -80,10 +89,11 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
         }>
       >,
       AppDataSource.query(
-        `SELECT source, array_length(word_ids, 1) AS count, updated_at
+        `SELECT source, array_length(word_ids, 1) AS count, updated_at,
+                (SELECT count(*)::int FROM unnest(lapses) AS l WHERE l >= $2) AS leech_count
            FROM "UserVocabularySource" WHERE user_id = $1`,
-        [userId],
-      ) as Promise<Array<{ source: string; count: number | null; updated_at: Date }>>,
+        [userId, ANKI_LEECH_MIN_LAPSES],
+      ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
       AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
         userId,
       ]) as Promise<Array<{ count: number }>>,
@@ -122,6 +132,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
       known: v?.known_count ?? 0,
       learning: v?.learning_count ?? 0,
       ignored: v?.ignored_count ?? 0,
+      leeches: sourceRows.reduce((sum, s) => sum + (s.leech_count ?? 0), 0),
       manualMarks: markCountRows[0]?.count ?? 0,
       activeWordSets: subRows.length,
     },
@@ -189,6 +200,35 @@ export async function upsertManualMark(req: Request, res: Response): Promise<voi
   });
 }
 
+export async function bulkUpsertManualMarks(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const rawIds = Array.isArray(req.body?.wordIds) ? req.body.wordIds : [];
+  const wordIds = rawIds.map(Number).filter((id: number) => Number.isInteger(id) && id > 0);
+  if (wordIds.length === 0 || wordIds.length > 500) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'wordIds must be a non-empty array (max 500).' });
+    return;
+  }
+
+  const stateName = req.body?.state as VocabStateName | null | undefined;
+  const stateCode = stateName === null || stateName === undefined ? null : NAME_TO_VOCAB_STATE[stateName];
+  if (stateName !== null && stateName !== undefined && !stateCode) {
+    res
+      .status(400)
+      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, unknown, ignored, or null.' });
+    return;
+  }
+
+  const merged = await setManualMarksBulk(AppDataSource, userId, wordIds, stateCode ?? null);
+  res.json({
+    updated: wordIds.length,
+    state: stateName ?? null,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
+}
+
 export async function listWordSets(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
@@ -227,10 +267,15 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
     return;
   }
 
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 40)));
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25)));
   const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const qParam = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const escapedQ = qParam ? `%${qParam.replace(/[\\%_]/g, '\\$&')}%` : null;
 
-  const setsMap = await loadWordSetsMap(AppDataSource);
+  const [setsMap, effective] = await Promise.all([
+    loadWordSetsMap(AppDataSource),
+    loadUserEffectiveVocabulary(AppDataSource, userId),
+  ]);
   const ws = setsMap.get(setId);
   if (!ws) {
     res.status(404).json({ code: 'NOT_FOUND', detail: 'Word set not found.' });
@@ -244,36 +289,55 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
     gloss: string | null;
     rank: number | null;
     jlpt: number | null;
+    total_count: number;
   }> = await AppDataSource.query(
-    `SELECT w.id AS word_id,
-            COALESCE(
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-            ) AS headword,
-            (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
-            (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
-            fr.rank,
-            j.level AS jlpt
-       FROM dict.word w
-       LEFT JOIN dict.frequency fr ON fr.word_id = w.id
-       LEFT JOIN dict.jlpt j ON j.word_id = w.id
-      WHERE w.id = ANY($1::int[])
-      ORDER BY fr.rank ASC NULLS LAST, w.id ASC
+    `WITH resolved AS (
+       SELECT w.id AS word_id,
+              COALESCE(
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
+              ) AS headword,
+              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
+              (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
+              fr.rank,
+              j.level AS jlpt
+         FROM dict.word w
+         LEFT JOIN dict.frequency fr ON fr.word_id = w.id
+         LEFT JOIN dict.jlpt j ON j.word_id = w.id
+        WHERE w.id = ANY($1::int[])
+     ),
+     filtered AS (
+       SELECT *
+         FROM resolved
+        WHERE ($4::text IS NULL
+               OR headword ILIKE $4 ESCAPE '\\'
+               OR COALESCE(reading, '') ILIKE $4 ESCAPE '\\'
+               OR COALESCE(gloss, '') ILIKE $4 ESCAPE '\\')
+     )
+     SELECT *, COUNT(*) OVER()::int AS total_count
+       FROM filtered
+      ORDER BY rank ASC NULLS LAST, word_id ASC
       LIMIT $2 OFFSET $3`,
-    [ws.wordIds, limit, offset],
+    [ws.wordIds, limit, offset, escapedQ],
   );
+
+  const total = rows[0]?.total_count ?? 0;
 
   res.json({
     setId: ws.id,
-    total: ws.wordCount,
-    words: rows.map((r) => ({
-      wordId: r.word_id,
-      headword: r.headword ?? '',
-      reading: r.reading ?? null,
-      gloss: r.gloss ?? '',
-      rank: r.rank ?? null,
-      jlpt: r.jlpt ? `N${r.jlpt}` : null,
-    })),
+    total,
+    words: rows.map((r) => {
+      const entry = effective.get(r.word_id);
+      return {
+        wordId: r.word_id,
+        headword: r.headword ?? '',
+        reading: r.reading ?? null,
+        gloss: r.gloss ?? '',
+        rank: r.rank ?? null,
+        jlpt: r.jlpt ? `N${r.jlpt}` : null,
+        state: entry ? VOCAB_STATE_TO_NAME[entry.state] : 'unknown',
+      };
+    }),
   });
 }
 
@@ -429,33 +493,44 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
   let finalWordIds = result.matched.map((m) => m.wordId);
   let finalStates = result.matched.map((m) => m.state);
   let finalObserved = result.matched.map((m) => m.observedAtMs);
+  let finalLapses = result.matched.map((m) => m.lapses ?? 0);
 
   if (!replace) {
-    const existingRows: Array<{ word_ids: number[]; states: number[]; observed_at: string[] }> =
+    const existingRows: Array<{ word_ids: number[]; states: number[]; observed_at: string[]; lapses?: number[] }> =
       await AppDataSource.query(
-        `SELECT word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'anki'`,
+        `SELECT word_ids, states, observed_at, lapses FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'anki'`,
         [userId],
       );
     const existing = existingRows[0];
     if (existing?.word_ids?.length) {
-      const mergedMap = new Map<number, { state: (typeof finalStates)[number]; observedAt: number }>();
+      const mergedMap = new Map<number, { state: (typeof finalStates)[number]; observedAt: number; lapses: number }>();
       for (let i = 0; i < existing.word_ids.length; i++) {
         mergedMap.set(existing.word_ids[i]!, {
           state: existing.states[i] as (typeof finalStates)[number],
           observedAt: Number(existing.observed_at[i] ?? 0),
+          lapses: Number(existing.lapses?.[i] ?? 0),
         });
       }
       for (const m of result.matched) {
-        mergedMap.set(m.wordId, { state: m.state, observedAt: m.observedAtMs });
+        mergedMap.set(m.wordId, { state: m.state, observedAt: m.observedAtMs, lapses: m.lapses ?? 0 });
       }
       const sorted = [...mergedMap.entries()].sort((a, b) => a[0] - b[0]);
       finalWordIds = sorted.map(([id]) => id);
       finalStates = sorted.map(([, v]) => v.state);
       finalObserved = sorted.map(([, v]) => v.observedAt);
+      finalLapses = sorted.map(([, v]) => v.lapses);
     }
   }
 
-  const merged = await replaceSourceVocabulary(AppDataSource, userId, 'anki', finalWordIds, finalStates, finalObserved);
+  const merged = await replaceSourceVocabulary(
+    AppDataSource,
+    userId,
+    'anki',
+    finalWordIds,
+    finalStates,
+    finalObserved,
+    finalLapses,
+  );
 
   res.json({
     source: 'anki',
@@ -662,20 +737,34 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const stateParam = typeof req.query.state === 'string' ? req.query.state : 'known';
+  const stateParam = typeof req.query.state === 'string' ? req.query.state : 'all';
   const sourceParam = typeof req.query.source === 'string' && req.query.source !== 'all' ? req.query.source : null;
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 40)));
+  const qParam = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const sortParam = typeof req.query.sort === 'string' ? req.query.sort : 'default';
+  const dirParam = req.query.dir === 'desc' ? 'DESC' : 'ASC';
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25)));
   const offset = Math.max(0, Number(req.query.offset ?? 0));
 
+  const leechesOnly = stateParam === 'leeches';
   const targetStateCode =
-    stateParam === 'all' ? null : NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? VOCAB_STATE.KNOWN;
+    stateParam === 'all' || leechesOnly
+      ? null
+      : (NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? VOCAB_STATE.KNOWN);
 
-  const effective = await loadUserEffectiveVocabulary(AppDataSource, userId);
+  const detailed = await loadUserDetailedVocabulary(AppDataSource, userId);
   const matchingIds: number[] = [];
-  for (const [wordId, entry] of effective.entries()) {
+  for (const [wordId, entry] of detailed.entries()) {
     if (entry.state === VOCAB_STATE.UNKNOWN) continue;
+    if (leechesOnly && entry.lapses < ANKI_LEECH_MIN_LAPSES) continue;
     if (targetStateCode !== null && entry.state !== targetStateCode) continue;
-    if (sourceParam && entry.source !== sourceParam) continue;
+    if (sourceParam) {
+      if (sourceParam.startsWith('word_set:')) {
+        const slug = sourceParam.slice('word_set:'.length);
+        if (!entry.contributors.some((c) => c.source === 'word_set' && c.wordSetSlug === slug)) continue;
+      } else if (!entry.contributors.some((c) => c.source === sourceParam)) {
+        continue;
+      }
+    }
     matchingIds.push(wordId);
   }
 
@@ -684,6 +773,21 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
     return;
   }
 
+  if (leechesOnly && sortParam === 'default') {
+    matchingIds.sort((a, b) => (detailed.get(b)?.lapses ?? 0) - (detailed.get(a)?.lapses ?? 0) || a - b);
+  }
+
+  const orderByClause =
+    sortParam === 'word'
+      ? `headword ${dirParam} NULLS LAST, word_id ASC`
+      : sortParam === 'meaning'
+        ? `LOWER(COALESCE(gloss, '')) ${dirParam}, word_id ASC`
+        : leechesOnly
+          ? `array_position($1::int[], word_id) ASC`
+          : `rank ASC NULLS LAST, word_id ASC`;
+
+  const escapedQ = qParam ? `%${qParam.replace(/[\\%_]/g, '\\$&')}%` : null;
+
   const rows: Array<{
     word_id: number;
     headword: string | null;
@@ -691,29 +795,44 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
     gloss: string | null;
     rank: number | null;
     jlpt: number | null;
+    total_count: number;
   }> = await AppDataSource.query(
-    `SELECT w.id AS word_id,
-            COALESCE(
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-            ) AS headword,
-            (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
-            (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
-            fr.rank,
-            j.level AS jlpt
-       FROM dict.word w
-       LEFT JOIN dict.frequency fr ON fr.word_id = w.id
-       LEFT JOIN dict.jlpt j ON j.word_id = w.id
-      WHERE w.id = ANY($1::int[])
-      ORDER BY fr.rank ASC NULLS LAST, w.id ASC
+    `WITH resolved AS (
+       SELECT w.id AS word_id,
+              COALESCE(
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
+                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
+              ) AS headword,
+              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
+              (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
+              fr.rank,
+              j.level AS jlpt
+         FROM dict.word w
+         LEFT JOIN dict.frequency fr ON fr.word_id = w.id
+         LEFT JOIN dict.jlpt j ON j.word_id = w.id
+        WHERE w.id = ANY($1::int[])
+     ),
+     filtered AS (
+       SELECT *
+         FROM resolved
+        WHERE ($4::text IS NULL
+               OR headword ILIKE $4 ESCAPE '\\'
+               OR COALESCE(reading, '') ILIKE $4 ESCAPE '\\'
+               OR COALESCE(gloss, '') ILIKE $4 ESCAPE '\\')
+     )
+     SELECT *, COUNT(*) OVER()::int AS total_count
+       FROM filtered
+      ORDER BY ${orderByClause}
       LIMIT $2 OFFSET $3`,
-    [matchingIds, limit, offset],
+    [matchingIds, limit, offset, escapedQ],
   );
 
+  const total = rows[0]?.total_count ?? 0;
+
   res.json({
-    total: matchingIds.length,
+    total,
     words: rows.map((r) => {
-      const entry = effective.get(r.word_id);
+      const entry = detailed.get(r.word_id);
       return {
         wordId: r.word_id,
         headword: r.headword ?? '',
@@ -722,7 +841,10 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
         rank: r.rank ?? null,
         jlpt: r.jlpt ? `N${r.jlpt}` : null,
         state: entry ? VOCAB_STATE_TO_NAME[entry.state] : 'unknown',
+        lapses: entry?.lapses ?? 0,
         source: entry?.source ?? 'manual',
+        sourceLabel: entry?.wordSetName ?? null,
+        sources: entry?.contributors ?? [],
       };
     }),
   });
@@ -734,8 +856,7 @@ export async function exportUserVocabulary(req: Request, res: Response): Promise
 
   const format = req.query.format === 'txt' ? 'txt' : 'json';
   const stateParam = typeof req.query.state === 'string' ? req.query.state : 'all';
-  const targetStateCode =
-    stateParam === 'all' ? null : NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? null;
+  const targetStateCode = stateParam === 'all' ? null : (NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? null);
 
   const effective = await loadUserEffectiveVocabulary(AppDataSource, userId);
   const selected: Array<{ wordId: number; state: VocabStateName; source: string }> = [];
@@ -863,4 +984,332 @@ export async function importTextVocabulary(req: Request, res: Response): Promise
     revision: merged.revision,
     counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
   });
+}
+
+async function fetchJpdbItemsFromApi(apiKey: string): Promise<AnkiNoteItem[]> {
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+  };
+
+  const jpdbPost = async <T>(path: string, body: Record<string, unknown>): Promise<T> => {
+    const resp = await fetch(`https://jpdb.io/api/v1/${path}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (resp.status === 401 || resp.status === 403) {
+      throw Object.assign(new Error('Invalid JPDB API key.'), { statusCode: 400 });
+    }
+    if (!resp.ok) {
+      throw Object.assign(new Error(`JPDB API error (${resp.status}).`), { statusCode: 502 });
+    }
+    return (await resp.json()) as T;
+  };
+
+  const decksRes = await jpdbPost<{ decks?: Array<[number]> }>('list-user-decks', { fields: ['id'] });
+  const deckIds: Array<number | string> = [
+    'blacklist',
+    'never-forget',
+    ...(decksRes.decks ?? []).map((d) => d[0]).filter((id) => Number.isInteger(id)),
+  ];
+
+  const pairKeys = new Set<string>();
+  const pairs: Array<[number, number]> = [];
+
+  for (const id of deckIds) {
+    try {
+      const vocabRes = await jpdbPost<{ vocabulary?: Array<[number, number]> }>('deck/list-vocabulary', { id });
+      for (const pair of vocabRes.vocabulary ?? []) {
+        if (!Array.isArray(pair) || pair.length < 2) continue;
+        const key = `${pair[0]}:${pair[1]}`;
+        if (pairKeys.has(key)) continue;
+        pairKeys.add(key);
+        pairs.push([pair[0], pair[1]]);
+      }
+    } catch (err) {
+      // Built-in special decks may return 404 on empty accounts; rethrow auth errors.
+      if ((err as { statusCode?: number }).statusCode === 400) throw err;
+    }
+  }
+
+  if (pairs.length === 0) return [];
+
+  const items: AnkiNoteItem[] = [];
+  const BATCH = 500;
+  for (let i = 0; i < pairs.length; i += BATCH) {
+    const slice = pairs.slice(i, i + BATCH);
+    const lookupRes = await jpdbPost<{ vocabulary_info?: Array<[string, string, unknown]> }>('lookup-vocabulary', {
+      list: slice,
+      fields: ['spelling', 'reading', 'card_state'],
+    });
+    const infos = lookupRes.vocabulary_info ?? [];
+    for (let j = 0; j < infos.length; j++) {
+      const row = infos[j];
+      const pair = slice[j];
+      if (!row || !pair) continue;
+      const [spelling, reading, cardState] = row;
+      const mapped = mapJpdbCardState(cardState);
+      if (!mapped || typeof spelling !== 'string' || !spelling.trim()) continue;
+      items.push({
+        noteId: pair[0],
+        rawWord: spelling.trim(),
+        rawReading: typeof reading === 'string' && reading.trim() ? reading.trim() : undefined,
+        intervalDays: mapped === VOCAB_STATE.KNOWN ? 30 : 1,
+        reps: 1,
+        explicitState: mapped,
+        observedAtMs: Date.now(),
+      });
+    }
+  }
+
+  return items;
+}
+
+export async function importJpdbVocabulary(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
+  const reviewsJson = req.body?.reviewsJson;
+
+  if (!apiKey && !reviewsJson) {
+    res
+      .status(400)
+      .json({ code: 'INVALID_REQUEST', detail: 'Provide either a JPDB API key or a reviews.json export.' });
+    return;
+  }
+
+  let items: AnkiNoteItem[] = [];
+  if (reviewsJson) {
+    items = parseJpdbReviewsJson(reviewsJson);
+  }
+  if (apiKey) {
+    try {
+      const apiItems = await fetchJpdbItemsFromApi(apiKey);
+      // Merge API items with reviews.json (API card_state is authoritative for current status).
+      if (items.length === 0) {
+        items = apiItems;
+      } else {
+        const byWord = new Map<string, AnkiNoteItem>();
+        for (const it of items) byWord.set(`${it.rawWord}|${it.rawReading ?? ''}`, it);
+        for (const it of apiItems) byWord.set(`${it.rawWord}|${it.rawReading ?? ''}`, it);
+        items = [...byWord.values()];
+      }
+    } catch (error) {
+      const status = (error as { statusCode?: number }).statusCode ?? 502;
+      const detail = error instanceof Error ? error.message : 'Failed to fetch vocabulary from JPDB.';
+      res.status(status).json({ code: status === 400 ? 'INVALID_REQUEST' : 'UPSTREAM_ERROR', detail });
+      return;
+    }
+  }
+
+  if (items.length === 0) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'No studied vocabulary cards found in JPDB payload.' });
+    return;
+  }
+
+  const [lookup, aliasRows] = await Promise.all([
+    loadWordAttributionLookup(),
+    AppDataSource.query(`SELECT raw, word_id FROM "UserVocabularyAlias" WHERE user_id = $1`, [userId]) as Promise<
+      Array<{ raw: string; word_id: number | null }>
+    >,
+  ]);
+  const aliases = new Map<string, number | null>(aliasRows.map((r) => [r.raw, r.word_id]));
+  const result = matchAnkiItems(items, lookup, aliases, { matureIntervalDays: 21, includeSuspended: false });
+
+  const merged = await replaceSourceVocabulary(
+    AppDataSource,
+    userId,
+    'jpdb',
+    result.matched.map((m) => m.wordId),
+    result.matched.map((m) => m.state),
+    result.matched.map((m) => m.observedAtMs),
+  );
+
+  res.json({
+    source: 'jpdb',
+    matched: result.matched.length,
+    ambiguous: result.ambiguous.length,
+    unmatched: result.unmatched.length,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
+}
+
+export async function importWaniKaniVocabulary(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const apiKey = typeof req.body?.apiKey === 'string' ? req.body.apiKey.trim() : '';
+  if (!apiKey) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'WaniKani API token is required.' });
+    return;
+  }
+
+  const rawMinStage = Number(req.body?.minKnownStage ?? 5);
+  const minKnownStage = Number.isInteger(rawMinStage) && rawMinStage >= 1 && rawMinStage <= 9 ? rawMinStage : 5;
+  const includeLearning = req.body?.includeLearning !== false;
+
+  const wkHeaders = {
+    Authorization: `Bearer ${apiKey}`,
+    'Wanikani-Revision': '20170710',
+  };
+
+  const wkGet = async <T>(url: string): Promise<T> => {
+    const resp = await fetch(url, { headers: wkHeaders, signal: AbortSignal.timeout(20_000) });
+    if (resp.status === 401 || resp.status === 403) {
+      throw Object.assign(new Error('Invalid WaniKani API token.'), { statusCode: 400 });
+    }
+    if (!resp.ok) {
+      throw Object.assign(new Error(`WaniKani API error (${resp.status}).`), { statusCode: 502 });
+    }
+    return (await resp.json()) as T;
+  };
+
+  const assignments: WaniKaniAssignmentInput[] = [];
+  const subjects = new Map<number, WaniKaniSubjectInput>();
+
+  try {
+    type WkAssignmentsPage = {
+      pages?: { next_url?: string | null };
+      data?: Array<{
+        data?: { subject_id?: number; srs_stage?: number; passed_at?: string | null; started_at?: string | null };
+        data_updated_at?: string;
+      }>;
+    };
+    let nextUrl: string | null =
+      'https://api.wanikani.com/v2/assignments?subject_types=vocabulary,kana_vocabulary&started=true';
+    let pageGuard = 0;
+    while (nextUrl && pageGuard < 30) {
+      pageGuard++;
+      const page: WkAssignmentsPage = await wkGet<WkAssignmentsPage>(nextUrl);
+
+      for (const row of page.data ?? []) {
+        const d = row.data;
+        if (!d?.subject_id || !d.srs_stage || d.srs_stage < 1) continue;
+        const tsRaw = d.passed_at ?? row.data_updated_at ?? d.started_at;
+        const parsedTs = tsRaw ? Date.parse(tsRaw) : Date.now();
+        assignments.push({
+          subjectId: d.subject_id,
+          srsStage: d.srs_stage,
+          observedAtMs: Number.isFinite(parsedTs) ? parsedTs : Date.now(),
+        });
+      }
+      nextUrl = page.pages?.next_url ?? null;
+    }
+
+    const uniqueSubjectIds = [...new Set(assignments.map((a) => a.subjectId))];
+    const BATCH = 500;
+    for (let i = 0; i < uniqueSubjectIds.length; i += BATCH) {
+      const slice = uniqueSubjectIds.slice(i, i + BATCH);
+      const subjRes = await wkGet<{
+        data?: Array<{
+          id?: number;
+          data?: { characters?: string; readings?: Array<{ reading?: string; primary?: boolean }> };
+        }>;
+      }>(`https://api.wanikani.com/v2/subjects?ids=${slice.join(',')}`);
+
+      for (const row of subjRes.data ?? []) {
+        if (!row.id || !row.data?.characters) continue;
+        const primaryReading = row.data.readings?.find((r) => r.primary)?.reading ?? row.data.readings?.[0]?.reading;
+        subjects.set(row.id, {
+          id: row.id,
+          characters: row.data.characters,
+          reading: primaryReading,
+        });
+      }
+    }
+  } catch (error) {
+    const status = (error as { statusCode?: number }).statusCode ?? 502;
+    const detail = error instanceof Error ? error.message : 'Failed to fetch vocabulary from WaniKani.';
+    res.status(status).json({ code: status === 400 ? 'INVALID_REQUEST' : 'UPSTREAM_ERROR', detail });
+    return;
+  }
+
+  const items = buildWaniKaniImportItems(assignments, subjects, { minKnownStage, includeLearning });
+  if (items.length === 0) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'No started WaniKani vocabulary items found.' });
+    return;
+  }
+
+  const [lookup, aliasRows] = await Promise.all([
+    loadWordAttributionLookup(),
+    AppDataSource.query(`SELECT raw, word_id FROM "UserVocabularyAlias" WHERE user_id = $1`, [userId]) as Promise<
+      Array<{ raw: string; word_id: number | null }>
+    >,
+  ]);
+  const aliases = new Map<string, number | null>(aliasRows.map((r) => [r.raw, r.word_id]));
+  const result = matchAnkiItems(items, lookup, aliases, { matureIntervalDays: 21, includeSuspended: false });
+
+  const merged = await replaceSourceVocabulary(
+    AppDataSource,
+    userId,
+    'wanikani',
+    result.matched.map((m) => m.wordId),
+    result.matched.map((m) => m.state),
+    result.matched.map((m) => m.observedAtMs),
+  );
+
+  res.json({
+    source: 'wanikani',
+    matched: result.matched.length,
+    ambiguous: result.ambiguous.length,
+    unmatched: result.unmatched.length,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
+}
+
+const DELETABLE_SOURCES = new Set(['anki', 'jpdb', 'wanikani', 'jiten', 'text', 'export', 'frequency', 'manual']);
+
+export async function deleteVocabularySource(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const source = typeof req.params.source === 'string' ? req.params.source : '';
+  if (!DELETABLE_SOURCES.has(source)) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid vocabulary source.' });
+    return;
+  }
+
+  const merged = await deleteSourceVocabulary(
+    AppDataSource,
+    userId,
+    source as 'anki' | 'jpdb' | 'wanikani' | 'jiten' | 'text' | 'export' | 'frequency' | 'manual',
+  );
+  res.json({
+    source,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
+}
+
+export async function dismissNonWordUnmatched(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const rows: Array<{ raw: string }> = await AppDataSource.query(
+    `SELECT DISTINCT raw FROM "UserVocabularyUnmatched"
+      WHERE user_id = $1 AND reason IN ('non_word', 'sentence', 'empty')`,
+    [userId],
+  );
+
+  if (rows.length > 0) {
+    const raws = rows.map((r) => r.raw);
+    await AppDataSource.query(
+      `INSERT INTO "UserVocabularyAlias" (user_id, raw, word_id, updated_at)
+       SELECT $1, r, NULL, now() FROM unnest($2::text[]) AS r
+       ON CONFLICT (user_id, raw) DO UPDATE SET word_id = NULL, updated_at = now()`,
+      [userId, raws],
+    );
+    await AppDataSource.query(
+      `DELETE FROM "UserVocabularyUnmatched"
+        WHERE user_id = $1 AND reason IN ('non_word', 'sentence', 'empty')`,
+      [userId],
+    );
+  }
+
+  res.json({ dismissed: rows.length });
 }

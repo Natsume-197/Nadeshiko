@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { explainWordState, mergeVocabularyProfile, resolveEffectiveVocabulary } from '@app/services/vocabulary/merge';
+import {
+  explainWordState,
+  mergeVocabularyProfile,
+  resolveEffectiveVocabulary,
+  resolveEffectiveVocabularyDetailed,
+} from '@app/services/vocabulary/merge';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 
 describe('vocabulary merge rule', () => {
@@ -129,5 +134,40 @@ describe('vocabulary merge rule', () => {
 
     expect(withSet.knownIds).toEqual([1, 2, 3, 4]);
     expect(withoutSet.knownIds).toEqual([1, 2]);
+  });
+
+  it('collects all contributing sources with the winning source first', () => {
+    const detailed = resolveEffectiveVocabularyDetailed({
+      marks: [{ wordId: 100, state: VOCAB_STATE.KNOWN, updatedAtMs: 1000 }],
+      sources: [
+        {
+          source: 'anki',
+          wordIds: [100, 200],
+          states: [VOCAB_STATE.LEARNING, VOCAB_STATE.KNOWN],
+          observedAt: [500, 500],
+          lapses: [6, 1],
+        },
+      ],
+      wordSets: [
+        { setId: 1, slug: 'jlpt-n5', name: 'JLPT N5', state: VOCAB_STATE.KNOWN, wordIds: [100, 200] },
+        { setId: 2, slug: 'expressions', name: 'Expressions', state: VOCAB_STATE.KNOWN, wordIds: [100] },
+      ],
+      bootstrapWordIds: [100],
+    });
+
+    const w100 = detailed.get(100);
+    expect(w100?.source).toBe('manual');
+    expect(w100?.lapses).toBe(6);
+    expect(w100?.contributors.map((c) => c.label ?? c.source)).toEqual([
+      'manual',
+      'anki',
+      'JLPT N5',
+      'Expressions',
+      'frequency',
+    ]);
+
+    const w200 = detailed.get(200);
+    expect(w200?.source).toBe('anki');
+    expect(w200?.contributors.map((c) => c.label ?? c.source)).toEqual(['anki', 'JLPT N5']);
   });
 });

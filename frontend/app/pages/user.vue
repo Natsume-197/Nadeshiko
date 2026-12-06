@@ -84,6 +84,7 @@ const activeTabRoute = computed(() => {
 });
 
 const activeTab = computed(() => allTabs.value.find((tab) => tab.route === activeTabRoute.value) ?? null);
+const hideParentHeader = computed(() => activeTabRoute.value === '/user/vocabulary');
 
 definePageMeta({
   robots: false,
@@ -215,7 +216,7 @@ watch(activeTabRoute, scrollActiveTabIntoView);
       </div>
 
       <div class="flex-1 min-w-0 md:ps-8 lg:ps-10 pt-1 md:pt-5 pb-20">
-        <header v-if="activeTab" class="mb-6">
+        <header v-if="activeTab && !hideParentHeader" class="mb-6">
           <h1 class="text-2xl font-semibold tracking-tight text-ink">
             {{ activeTab.name }}
           </h1>

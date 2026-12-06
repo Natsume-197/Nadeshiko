@@ -36,12 +36,16 @@ export type VocabSourceName =
 
 export type WordSetStateCode = typeof VOCAB_STATE.KNOWN | typeof VOCAB_STATE.IGNORED;
 
+export const ANKI_LEECH_MIN_LAPSES = 4;
+
 export interface PackedSourceEntries {
   source: Exclude<VocabSourceName, 'manual' | 'word_set' | 'frequency'>;
   wordIds: readonly number[];
   states: readonly VocabStateCode[];
   /** Unix epoch milliseconds per word (0 when unknown). */
   observedAt: readonly number[];
+  /** Optional per-word Anki lapse counts (0 when unknown). */
+  lapses?: readonly number[];
 }
 
 export interface ManualMarkEntry {
@@ -53,8 +57,16 @@ export interface ManualMarkEntry {
 export interface SubscribedWordSetInput {
   setId: number;
   slug: string;
+  name?: string;
   state: WordSetStateCode;
   wordIds: readonly number[];
+}
+
+export interface WordSourceContributor {
+  source: VocabSourceName;
+  state: VocabStateName;
+  label?: string;
+  wordSetSlug?: string;
 }
 
 export interface MergedVocabularyProfile {

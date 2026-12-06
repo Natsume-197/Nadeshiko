@@ -29,6 +29,7 @@ export interface ParsedImportEntry {
   wordId: number;
   state: VocabStateCode;
   observedAtMs: number;
+  lapses?: number;
 }
 
 const STATE_PRIORITY: Readonly<Record<VocabStateCode, number>> = {
@@ -151,7 +152,13 @@ export interface AnkiNoteItem {
   intervalDays: number;
   /** Number of reviews (> 0 means studied even if interval is 0). */
   reps: number;
+  /** Number of lapses (times forgotten in Anki) for leech tracking. */
+  lapses?: number;
   suspended?: boolean;
+  /** Optional explicit state override (used by JPDB, WaniKani, etc.) bypassing intervalDays calculation. */
+  explicitState?: VocabStateCode;
+  /** Optional observation timestamp (epoch ms) for this item. */
+  observedAtMs?: number;
 }
 
 export type UnmatchedReason = 'empty' | 'non_word' | 'sentence' | 'not_in_dict';
@@ -183,12 +190,18 @@ export function matchAnkiItems(
       skipped++;
       continue;
     }
-    if (item.reps <= 0 && item.intervalDays <= 0) {
+    if (!item.explicitState && item.reps <= 0 && item.intervalDays <= 0) {
       skipped++;
       continue;
     }
 
-    const state: VocabStateCode = item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING;
+    const state: VocabStateCode =
+      item.explicitState ?? (item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING);
+    const itemObservedAt = item.observedAtMs && item.observedAtMs > 0 ? item.observedAtMs : nowMs;
+    const itemLapses =
+      typeof item.lapses === 'number' && Number.isFinite(item.lapses) && item.lapses > 0
+        ? Math.min(32_767, Math.round(item.lapses))
+        : 0;
 
     // 1. Reader's explicit alias rule always wins before automatic matching
     if (aliases.has(item.rawWord)) {
@@ -198,8 +211,16 @@ export function matchAnkiItems(
         continue;
       }
       const prev = matchedMap.get(aliasWordId);
+      const nextLapses = Math.max(prev?.lapses ?? 0, itemLapses);
       if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
-        matchedMap.set(aliasWordId, { wordId: aliasWordId, state, observedAtMs: nowMs });
+        matchedMap.set(aliasWordId, {
+          wordId: aliasWordId,
+          state,
+          observedAtMs: itemObservedAt,
+          ...(nextLapses > 0 ? { lapses: nextLapses } : {}),
+        });
+      } else if (nextLapses > (prev.lapses ?? 0)) {
+        prev.lapses = nextLapses;
       }
       continue;
     }
@@ -292,8 +313,16 @@ export function matchAnkiItems(
     }
 
     const prev = matchedMap.get(best.id);
+    const nextLapses = Math.max(prev?.lapses ?? 0, itemLapses);
     if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
-      matchedMap.set(best.id, { wordId: best.id, state, observedAtMs: nowMs });
+      matchedMap.set(best.id, {
+        wordId: best.id,
+        state,
+        observedAtMs: itemObservedAt,
+        ...(nextLapses > 0 ? { lapses: nextLapses } : {}),
+      });
+    } else if (nextLapses > (prev.lapses ?? 0)) {
+      prev.lapses = nextLapses;
     }
   }
 
@@ -324,7 +353,11 @@ export function parseTextVocabularyLines(
     if (!line || line.startsWith('#')) continue;
 
     const cols = line.includes('\t') ? line.split('\t') : line.includes(',') ? line.split(',') : [line];
-    const stripQuotes = (s: string) => s.trim().replace(/^"(.*)"$/, '$1').trim();
+    const stripQuotes = (s: string) =>
+      s
+        .trim()
+        .replace(/^"(.*)"$/, '$1')
+        .trim();
     const rawWord = stripQuotes(cols[0] ?? '');
     if (!rawWord) continue;
 
@@ -340,5 +373,135 @@ export function parseTextVocabularyLines(
       suspended: false,
     });
   }
+  return items;
+}
+
+const JPDB_PASS_GRADES = new Set(['okay', 'easy', 'pass', 'hard', 'known']);
+
+/**
+ * Maps a JPDB `card_state` (string or string[]) from `/api/v1/lookup-vocabulary` to our `VocabStateCode`.
+ */
+export function mapJpdbCardState(raw: unknown): VocabStateCode | null {
+  const states = Array.isArray(raw)
+    ? raw.filter((s): s is string => typeof s === 'string').map((s) => s.toLowerCase())
+    : typeof raw === 'string'
+      ? [raw.toLowerCase()]
+      : [];
+  if (states.length === 0) return null;
+  if (states.includes('blacklisted')) return VOCAB_STATE.IGNORED;
+  if (states.includes('known') || states.includes('never-forget')) return VOCAB_STATE.KNOWN;
+  if (
+    states.includes('learning') ||
+    states.includes('failed') ||
+    states.includes('due') ||
+    states.includes('overdue')
+  ) {
+    return VOCAB_STATE.LEARNING;
+  }
+  return null;
+}
+
+interface JpdbReviewCard {
+  vid?: number;
+  spelling?: string;
+  reading?: string;
+  reviews?: Array<{ timestamp?: number; grade?: string }>;
+}
+
+/**
+ * Parses JPDB's exported `reviews.json` (`cards_vocabulary_jp_en` / `cards_vocabulary_en_jp`)
+ * into `AnkiNoteItem[]` with `explicitState` and `observedAtMs`.
+ */
+export function parseJpdbReviewsJson(payload: unknown, nowMs: number = Date.now()): AnkiNoteItem[] {
+  if (!payload || typeof payload !== 'object') return [];
+  const obj = payload as Record<string, unknown>;
+  const rawCards: JpdbReviewCard[] = [];
+  if (Array.isArray(obj.cards_vocabulary_jp_en)) rawCards.push(...(obj.cards_vocabulary_jp_en as JpdbReviewCard[]));
+  if (Array.isArray(obj.cards_vocabulary_en_jp)) rawCards.push(...(obj.cards_vocabulary_en_jp as JpdbReviewCard[]));
+
+  const items: AnkiNoteItem[] = [];
+  for (let i = 0; i < rawCards.length && items.length < MAX_IMPORT_WORDS; i++) {
+    const card = rawCards[i];
+    if (!card || typeof card.spelling !== 'string' || !card.spelling.trim()) continue;
+    const reviews = Array.isArray(card.reviews) ? card.reviews : [];
+    if (reviews.length === 0) continue;
+
+    let passCount = 0;
+    let firstTs = Number.POSITIVE_INFINITY;
+    let lastTs = 0;
+    let lastGrade = '';
+    for (const r of reviews) {
+      const ts = typeof r?.timestamp === 'number' && Number.isFinite(r.timestamp) ? r.timestamp : 0;
+      const grade = typeof r?.grade === 'string' ? r.grade.toLowerCase() : '';
+      if (JPDB_PASS_GRADES.has(grade)) passCount++;
+      if (ts > 0 && ts < firstTs) firstTs = ts;
+      if (ts >= lastTs) {
+        lastTs = ts;
+        lastGrade = grade;
+      }
+    }
+
+    const spanDays = Number.isFinite(firstTs) && lastTs > firstTs ? (lastTs - firstTs) / 86_400 : 0;
+    const lastPassed = JPDB_PASS_GRADES.has(lastGrade);
+    const isKnown = lastPassed && (passCount >= 2 || spanDays >= 7 || lastGrade === 'easy' || lastGrade === 'known');
+    const observedAtMs = lastTs > 0 ? (lastTs > 1e12 ? lastTs : lastTs * 1000) : nowMs;
+
+    items.push({
+      noteId: typeof card.vid === 'number' && card.vid > 0 ? card.vid : i + 1,
+      rawWord: card.spelling.trim(),
+      rawReading: typeof card.reading === 'string' && card.reading.trim() ? card.reading.trim() : undefined,
+      intervalDays: isKnown ? 30 : 1,
+      reps: reviews.length,
+      explicitState: isKnown ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING,
+      observedAtMs,
+    });
+  }
+  return items;
+}
+
+export interface WaniKaniAssignmentInput {
+  subjectId: number;
+  srsStage: number;
+  observedAtMs: number;
+}
+
+export interface WaniKaniSubjectInput {
+  id: number;
+  characters: string;
+  reading?: string;
+}
+
+/**
+ * Maps WaniKani v2 assignments + subjects into `AnkiNoteItem[]` for our JMdict matcher.
+ * Default: `srs_stage >= 5` (Guru I+) -> `known`, `1..4` (Apprentice) -> `learning`.
+ */
+export function buildWaniKaniImportItems(
+  assignments: readonly WaniKaniAssignmentInput[],
+  subjects: ReadonlyMap<number, WaniKaniSubjectInput>,
+  options: { minKnownStage?: number; includeLearning?: boolean } = {},
+): AnkiNoteItem[] {
+  const minKnownStage = options.minKnownStage ?? 5;
+  const includeLearning = options.includeLearning ?? true;
+  const items: AnkiNoteItem[] = [];
+
+  for (const a of assignments) {
+    if (items.length >= MAX_IMPORT_WORDS) break;
+    if (a.srsStage <= 0) continue;
+    const isKnown = a.srsStage >= minKnownStage;
+    if (!isKnown && !includeLearning) continue;
+    const subj = subjects.get(a.subjectId);
+    if (!subj || !subj.characters.trim()) continue;
+
+    items.push({
+      noteId: subj.id,
+      rawWord: subj.characters.trim(),
+      rawReading: subj.reading?.trim() || undefined,
+      intervalDays: isKnown ? 30 : 1,
+      reps: a.srsStage,
+      explicitState: isKnown ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING,
+      observedAtMs: a.observedAtMs,
+    });
+  }
+
   return items;
 }

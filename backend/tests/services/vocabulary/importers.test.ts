@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { StoredWord } from '@app/services/dictionary/identify';
 import { buildWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
 import {
+  buildWaniKaniImportItems,
   cleanAnkiFieldValue,
+  mapJpdbCardState,
   matchAnkiItems,
   parseJitenExportJson,
+  parseJpdbReviewsJson,
   parseTextVocabularyLines,
 } from '@app/services/vocabulary/importers';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
@@ -138,5 +141,98 @@ describe('vocabulary importers', () => {
       { noteId: 4, rawWord: '卒業', rawReading: 'そつぎょう', intervalDays: 30, reps: 1, suspended: false },
       { noteId: 5, rawWord: '図書館', rawReading: undefined, intervalDays: 30, reps: 1, suspended: false },
     ]);
+  });
+
+  it('maps JPDB card states and parses reviews.json', () => {
+    expect(mapJpdbCardState(['known'])).toBe(VOCAB_STATE.KNOWN);
+    expect(mapJpdbCardState(['never-forget'])).toBe(VOCAB_STATE.KNOWN);
+    expect(mapJpdbCardState(['blacklisted'])).toBe(VOCAB_STATE.IGNORED);
+    expect(mapJpdbCardState(['learning'])).toBe(VOCAB_STATE.LEARNING);
+    expect(mapJpdbCardState(['new'])).toBeNull();
+
+    const parsed = parseJpdbReviewsJson({
+      cards_vocabulary_jp_en: [
+        {
+          vid: 10,
+          spelling: '食べる',
+          reading: 'たべる',
+          reviews: [
+            { timestamp: 1_700_000_000, grade: 'okay' },
+            { timestamp: 1_701_000_000, grade: 'okay' },
+          ],
+        },
+        {
+          vid: 11,
+          spelling: '図書館',
+          reading: 'としょかん',
+          reviews: [{ timestamp: 1_701_000_000, grade: 'nothing' }],
+        },
+        {
+          vid: 12,
+          spelling: '卒業',
+          reading: 'そつぎょう',
+          reviews: [],
+        },
+      ],
+    });
+
+    expect(parsed).toEqual([
+      {
+        noteId: 10,
+        rawWord: '食べる',
+        rawReading: 'たべる',
+        intervalDays: 30,
+        reps: 2,
+        explicitState: VOCAB_STATE.KNOWN,
+        observedAtMs: 1_701_000_000_000,
+      },
+      {
+        noteId: 11,
+        rawWord: '図書館',
+        rawReading: 'としょかん',
+        intervalDays: 1,
+        reps: 1,
+        explicitState: VOCAB_STATE.LEARNING,
+        observedAtMs: 1_701_000_000_000,
+      },
+    ]);
+  });
+
+  it('maps WaniKani assignments + subjects respecting minKnownStage and includeLearning', () => {
+    const subjects = new Map([
+      [1, { id: 1, characters: '食べる', reading: 'たべる' }],
+      [2, { id: 2, characters: '図書館', reading: 'としょかん' }],
+      [3, { id: 3, characters: '卒業', reading: 'そつぎょう' }],
+    ]);
+    const assignments = [
+      { subjectId: 1, srsStage: 6, observedAtMs: 1000 },
+      { subjectId: 2, srsStage: 3, observedAtMs: 2000 },
+      { subjectId: 3, srsStage: 0, observedAtMs: 3000 },
+    ];
+
+    expect(buildWaniKaniImportItems(assignments, subjects, { minKnownStage: 5, includeLearning: true })).toEqual([
+      {
+        noteId: 1,
+        rawWord: '食べる',
+        rawReading: 'たべる',
+        intervalDays: 30,
+        reps: 6,
+        explicitState: VOCAB_STATE.KNOWN,
+        observedAtMs: 1000,
+      },
+      {
+        noteId: 2,
+        rawWord: '図書館',
+        rawReading: 'としょかん',
+        intervalDays: 1,
+        reps: 3,
+        explicitState: VOCAB_STATE.LEARNING,
+        observedAtMs: 2000,
+      },
+    ]);
+
+    expect(buildWaniKaniImportItems(assignments, subjects, { minKnownStage: 5, includeLearning: false })).toHaveLength(
+      1,
+    );
   });
 });

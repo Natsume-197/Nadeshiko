@@ -2833,7 +2833,6 @@
   },
   "vocabulary": {
     "startTrial": "Start 7-day free trial",
-    "openSearch": "Try in search",
     "presets": {
       "title": "Roughly how much Japanese do you know?",
       "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
@@ -2859,7 +2858,6 @@
       "connected": "Anki connected",
       "offline": "Anki not open",
       "checking": "Checking Anki…",
-      "offlineTip": "Open Anki with AnkiConnect installed on this computer, then click Detect again.",
       "pickDeck": "Deck",
       "allDecks": "All decks",
       "pickModel": "Note type",
@@ -2882,9 +2880,7 @@
       "syncedDaysAgo": "Synced {n}d ago"
     },
     "options": {
-      "back": "Back to My vocabulary",
-      "frequencyTitle": "Frequency & Quick level",
-      "backToImport": "All import methods"
+      "frequencyTitle": "Frequency & Quick level"
     },
     "recommendedSets": {
       "button": "Activate in 1 click",
@@ -2895,7 +2891,6 @@
     "wordSearch": {
       "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
       "button": "Check",
-      "label": "Quick lookup & mark",
       "noResults": "No dictionary entries found for that query."
     },
     "counts": {
@@ -2913,13 +2908,16 @@
       "title": "Word Sets",
       "off": "Off",
       "viewWords": "View words",
-      "hideWords": "Hide words",
-      "loadMore": "Load more ({shown} / {total})",
       "groups": {
         "jlpt": "JLPT Levels",
         "frequency": "Frequency Baselines",
         "categories": "Categories & Extras"
-      }
+      },
+      "all": "All",
+      "colSet": "Word Set",
+      "colCategory": "Category",
+      "colWords": "Words",
+      "colStatus": "Status"
     },
     "imports": {
       "readOnly": "Read-only · stays in your browser",
@@ -2935,21 +2933,38 @@
       "textPlaceholder": "食べる\n卒業\n図書館",
       "importAs": "Mark as:",
       "replacePreviousText": "Replace previous text import",
-      "importTextButton": "Import list"
+      "importTextButton": "Import list",
+      "jpdbDesc": "Paste your JPDB API key (from JPDB Settings) and/or upload your reviews.json export.",
+      "jpdbApiKeyLabel": "JPDB API key (optional if uploading reviews.json)",
+      "jpdbApiKeyPlaceholder": "Paste your JPDB API key…",
+      "jpdbReviewsLabel": "Or upload reviews.json (optional if using API key)",
+      "jpdbUploadReviews": "Choose reviews.json file",
+      "importJpdbButton": "Import from JPDB",
+      "wanikaniDesc": "Paste a read-only Personal Access Token from WaniKani Settings → API Tokens.",
+      "wanikaniTokenLabel": "WaniKani API v2 token",
+      "wanikaniTokenPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      "wanikaniMinStage": "Minimum SRS stage for Known",
+      "wkStageGuru": "Guru I+ (stage 5)",
+      "wkStageMaster": "Master+ (stage 7)",
+      "wkStageEnlightened": "Enlightened+ (stage 8)",
+      "wkStageBurned": "Burned only (stage 9)",
+      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "importWaniKaniButton": "Import from WaniKani",
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
     },
     "review": {
       "title": "To review",
-      "empty": "Nothing to review — all your imported cards matched cleanly.",
       "notAWord": "Not a word",
       "desc": "Some imported cards were ambiguous or not found in JMdict. Pick the right entry or dismiss non-words.",
-      "openQueue": "Review",
       "reasons": {
         "ambiguous": "Ambiguous",
         "not_in_dict": "Not in dictionary",
         "sentence": "Sentence",
         "non_word": "Non-word",
         "empty": "Empty"
-      }
+      },
+      "dismissNonWords": "Dismiss non-words",
+      "dismissedSummary": "Dismissed {n} non-word entries."
     },
     "reset": {
       "title": "Reset vocabulary",
@@ -2960,18 +2975,14 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
-    "openMediaCoverage": "Media coverage",
     "trialDaysLeft": "Trial · {n}d left",
-    "emptyHint": "Import from Anki, pick a starting level, or enable Word Sets to unlock per-title coverage on /media and i+N badges on every scene.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
-      "import": "Import",
       "wordSets": "Word Sets",
-      "myWords": "My words",
-      "export": "Export & Reset"
+      "myWords": "My Words",
+      "sources": "Sources"
     },
     "sources": {
-      "activeLabel": "Sources:",
       "text": "Text list",
       "export": "Anki exports",
       "frequency": "Frequency",
@@ -2985,16 +2996,16 @@
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
-      "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV)."
+      "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
+      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
     "browse": {
-      "title": "Your vocabulary",
       "allSources": "All sources",
       "empty": "No words in this state yet."
     },
     "export": {
-      "sectionTitle": "Export & Backup",
       "filterLabel": "Words to include",
       "filterDesc": "Choose all tracked words or export a single state.",
       "all": "All",
@@ -3017,7 +3028,64 @@
       "quickDesc": "Pick your approximate Japanese level. You can refine it anytime with Anki, Word Sets, or manual marks.",
       "otherTitle": "Already track words elsewhere?",
       "otherDesc": "Import a Jiten JSON export, a plain text / Anki .txt list, or pick curated Word Sets."
-    }
+    },
+    "header": {
+      "export": "Export",
+      "addWords": "Add words"
+    },
+    "wordsTable": {
+      "allWords": "All words",
+      "needsReview": "Needs review",
+      "searchPlaceholder": "Search word, reading or meaning",
+      "sortDefault": "Default order",
+      "sortWordAsc": "Word (A → Z)",
+      "sortWordDesc": "Word (Z → A)",
+      "sortMeaningAsc": "Meaning (A → Z)",
+      "sortMeaningDesc": "Meaning (Z → A)",
+      "colWord": "Word",
+      "colMeaning": "Meaning",
+      "colState": "State",
+      "colSource": "Source",
+      "selectedCount": "{n} selected",
+      "markAs": "Mark as",
+      "clearOverride": "Reset override",
+      "clearSelection": "Cancel",
+      "sourcesTooltipTitle": "Sources for this word",
+      "activeRule": "Active",
+      "emptySearch": "No words match this filter.",
+      "leeches": "Leeches",
+      "lapsesCount": "{n} lapses"
+    },
+    "addModal": {
+      "title": "Add words",
+      "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
+      "lookupTab": "Lookup word",
+      "importTab": "Import batch"
+    },
+    "exportModal": {
+      "title": "Export vocabulary"
+    },
+    "overview": {
+      "nexusHint": "Manual marks always take precedence, followed by your most recent import, Word Sets, and frequency baseline."
+    },
+    "sourcesTable": {
+      "colSource": "Source",
+      "colStatus": "Status",
+      "colWords": "Words",
+      "statusActive": "Active",
+      "statusInactive": "Not set",
+      "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
+      "manualDesc": "Words you marked directly in search or My Words.",
+      "activeSetsCount": "{n} active",
+      "manage": "Manage",
+      "viewWords": "View",
+      "clearSource": "Clear source",
+      "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
+      "clearedSummary": "Cleared {source}.",
+      "syncNow": "Sync"
+    },
+    "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
+    "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
   },
   "vocabularyList": {
     "title": "詞彙",

@@ -10,6 +10,8 @@ import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
 import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
 import {
   activateSmartSearchTrial,
+  bulkUpsertManualMarks,
+  deleteVocabularySource,
   getVocabularyOverview,
   getWordSetWords,
   importAnkiChunk,
@@ -144,9 +146,14 @@ describe('vocabularyController', () => {
     const wsMap = new Map([[1, ws]]);
     vi.spyOn(wordSetsSvc, 'loadWordSetsMap').mockResolvedValue(wsMap);
     vi.spyOn(wordSetsSvc, 'ensureInitialWordSets').mockResolvedValue(undefined);
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(
+      new Map([[10, { state: 1, source: 'manual', observedAtMs: 1000, priority: 1 }]]),
+    );
     vi.spyOn(AppDataSource, 'query')
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
-      .mockResolvedValueOnce([{ word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 120, jlpt: 5 }]);
+      .mockResolvedValueOnce([
+        { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 120, jlpt: 5, total_count: 1 },
+      ]);
 
     const listRes = makeRes();
     await listWordSets(makeReq(), listRes.res);
@@ -159,6 +166,7 @@ describe('vocabularyController', () => {
     const wordsRes = makeRes();
     await getWordSetWords(makeReq({ params: { setId: '1' }, query: { limit: '10', offset: '0' } }), wordsRes.res);
     expect(wordsRes.state.statusCode).toBe(200);
+    expect((wordsRes.state.body as { words: Array<{ state: string }> }).words[0]?.state).toBe('known');
 
     const badSub = makeRes();
     await updateWordSetSubscription(makeReq({ params: { setId: '1' }, body: { state: 'bad' } }), badSub.res);
@@ -168,6 +176,26 @@ describe('vocabularyController', () => {
     const okSub = makeRes();
     await updateWordSetSubscription(makeReq({ params: { setId: '1' }, body: { state: 'known' } }), okSub.res);
     expect(okSub.state.statusCode).toBe(200);
+  });
+
+  it('handles bulk manual marks and individual source clearing', async () => {
+    const badBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [], state: 'known' } }), badBulk.res);
+    expect(badBulk.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'setManualMarksBulk').mockResolvedValueOnce(mergedStub);
+    const okBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [10, 20], state: 'known' } }), okBulk.res);
+    expect(okBulk.state.statusCode).toBe(200);
+
+    const badSrc = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'unknown_src' } }), badSrc.res);
+    expect(badSrc.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'deleteSourceVocabulary').mockResolvedValueOnce(mergedStub);
+    const okSrc = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'jpdb' } }), okSrc.res);
+    expect(okSrc.state.statusCode).toBe(200);
   });
 
   it('handles Jiten import, Anki chunk validation, unmatched list, aliases, reset, search, and trial', async () => {

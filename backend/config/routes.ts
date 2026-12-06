@@ -179,12 +179,17 @@ import {
 } from '@app/controllers/userDictionaryController';
 import {
   activateSmartSearchTrial,
+  bulkUpsertManualMarks,
+  deleteVocabularySource,
+  dismissNonWordUnmatched,
   exportUserVocabulary,
   getVocabularyOverview,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
+  importJpdbVocabulary,
   importTextVocabulary,
+  importWaniKaniVocabulary,
   listUnmatchedItems,
   listUserVocabularyWords,
   listWordSets,
@@ -668,6 +673,13 @@ router.patch(
   updateFrequencyBootstrap,
 );
 router.put(
+  '/v1/user/vocabulary/marks/bulk',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/marks/bulk'),
+  requireSessionAuth,
+  bulkUpsertManualMarks,
+);
+router.put(
   '/v1/user/vocabulary/marks/:wordId',
   noCache,
   setRouteTemplate('/v1/user/vocabulary/marks/:wordId'),
@@ -717,6 +729,20 @@ router.get(
   listUnmatchedItems,
 );
 router.post(
+  '/v1/user/vocabulary/unmatched/dismiss-non-words',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/unmatched/dismiss-non-words'),
+  requireSessionAuth,
+  dismissNonWordUnmatched,
+);
+router.delete(
+  '/v1/user/vocabulary/sources/:source',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/sources/:source'),
+  requireSessionAuth,
+  deleteVocabularySource,
+);
+router.post(
   '/v1/user/vocabulary/aliases',
   noCache,
   setRouteTemplate('/v1/user/vocabulary/aliases'),
@@ -750,6 +776,20 @@ router.post(
   setRouteTemplate('/v1/user/vocabulary/import/text'),
   requireSessionAuth,
   importTextVocabulary,
+);
+router.post(
+  '/v1/user/vocabulary/import/jpdb',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/jpdb'),
+  requireSessionAuth,
+  importJpdbVocabulary,
+);
+router.post(
+  '/v1/user/vocabulary/import/wanikani',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/wanikani'),
+  requireSessionAuth,
+  importWaniKaniVocabulary,
 );
 router.post(
   '/v1/user/vocabulary/trial',

@@ -14,6 +14,7 @@ export interface VocabularyOverview {
     known: number;
     learning: number;
     ignored: number;
+    leeches?: number;
     manualMarks: number;
     activeWordSets: number;
   };
@@ -222,6 +223,29 @@ export function useVocabulary() {
     }
   }
 
+  async function markWordsBulk(
+    wordIds: readonly number[],
+    state: VocabStateName | null,
+    where = 'vocabulary-bulk',
+  ): Promise<boolean> {
+    if (wordIds.length === 0) return false;
+    const nextOverrides = { ...sessionOverrides.value };
+    for (const id of wordIds) nextOverrides[id] = state;
+    sessionOverrides.value = nextOverrides;
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/marks/bulk', { method: 'PUT', body: { wordIds: [...wordIds], state } });
+      captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where, count: wordIds.length });
+      await loadOverview(true);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.markWordsBulk', error);
+      return false;
+    } finally {
+      working.value = false;
+    }
+  }
+
   const countsCache = useState<Record<string, { 0: number; 1: number; 2: number; 3: number }>>(
     'vocabulary-class-counts-cache',
     () => ({}),
@@ -325,6 +349,70 @@ export function useVocabulary() {
     }
   }
 
+  async function importJpdb(params: {
+    apiKey?: string;
+    reviewsFile?: File | null;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      let reviewsJson: unknown;
+      if (params.reviewsFile) {
+        reviewsJson = JSON.parse(await params.reviewsFile.text());
+      }
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/jpdb',
+        {
+          method: 'POST',
+          body: {
+            ...(params.apiKey?.trim() ? { apiKey: params.apiKey.trim() } : {}),
+            ...(reviewsJson !== undefined ? { reviewsJson } : {}),
+          },
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'jpdb',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importJpdb', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importWaniKani(params: {
+    apiKey: string;
+    minKnownStage: number;
+    includeLearning: boolean;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/wanikani',
+        {
+          method: 'POST',
+          body: params,
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'wanikani',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importWaniKani', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
   async function importFromAnkiConnect(params: {
     serverAddress: string;
     decksQuery: string;
@@ -363,7 +451,15 @@ export function useVocabulary() {
 
       const noteById = new Map<
         number,
-        { noteId: number; rawWord: string; rawReading?: string; intervalDays: number; reps: number; suspended: boolean }
+        {
+          noteId: number;
+          rawWord: string;
+          rawReading?: string;
+          intervalDays: number;
+          reps: number;
+          lapses: number;
+          suspended: boolean;
+        }
       >();
 
       const FALLBACK_WORD_FIELDS = [
@@ -416,6 +512,7 @@ export function useVocabulary() {
             note: number;
             interval: number;
             reps: number;
+            lapses?: number;
             queue: number;
             fields: Record<string, { value: string }>;
           }>
@@ -427,10 +524,21 @@ export function useVocabulary() {
           const prev = noteById.get(c.note);
           const intervalDays = Math.max(0, c.interval ?? 0);
           const reps = Math.max(0, c.reps ?? 0);
+          const lapses = Math.max(0, c.lapses ?? 0);
           const suspended = c.queue === -1;
 
           if (!prev || intervalDays > prev.intervalDays) {
-            noteById.set(c.note, { noteId: c.note, rawWord, rawReading, intervalDays, reps, suspended });
+            noteById.set(c.note, {
+              noteId: c.note,
+              rawWord,
+              rawReading,
+              intervalDays,
+              reps,
+              lapses: Math.max(prev?.lapses ?? 0, lapses),
+              suspended,
+            });
+          } else if (lapses > prev.lapses) {
+            prev.lapses = lapses;
           }
         }
         if (!silent) {
@@ -579,6 +687,38 @@ export function useVocabulary() {
     }
   }
 
+  async function dismissNonWordUnmatched(): Promise<number> {
+    working.value = true;
+    try {
+      const res = await $fetch<{ dismissed: number }>('/v1/user/vocabulary/unmatched/dismiss-non-words', {
+        method: 'POST',
+      });
+      await Promise.all([loadUnmatched(), loadOverview(true)]);
+      return res.dismissed;
+    } catch (error) {
+      handleApiError('vocabulary.dismissNonWords', error);
+      return 0;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function clearSource(
+    source: 'anki' | 'jpdb' | 'wanikani' | 'jiten' | 'text' | 'export' | 'frequency' | 'manual',
+  ): Promise<boolean> {
+    working.value = true;
+    try {
+      await $fetch(`/v1/user/vocabulary/sources/${source}`, { method: 'DELETE' });
+      await Promise.all([loadOverview(true), loadUnmatched()]);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.clearSource', error);
+      return false;
+    } finally {
+      working.value = false;
+    }
+  }
+
   async function activateTrial(): Promise<boolean> {
     working.value = true;
     try {
@@ -640,11 +780,16 @@ export function useVocabulary() {
     loadMediaComprehension,
     setBootstrapRank,
     markWord,
+    markWordsBulk,
     subscribeWordSet,
     importJitenFile,
     importTextList,
+    importJpdb,
+    importWaniKani,
     importFromAnkiConnect,
     saveAlias,
+    dismissNonWordUnmatched,
+    clearSource,
     activateTrial,
     resetAll,
     setComprehensionFilter,

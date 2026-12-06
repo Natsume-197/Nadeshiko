@@ -105,7 +105,7 @@ const submitEdit = async () => {
         .map((g) => g.trim())
         .filter(Boolean),
       studio: form.studio,
-      description: form.description.trim() || null,
+      description: form.description.trim() || undefined,
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
       seasonName: form.seasonName as MediaUpdateRequest['seasonName'],

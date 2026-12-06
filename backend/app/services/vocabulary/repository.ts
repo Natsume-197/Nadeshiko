@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
-import { mergeVocabularyProfile, resolveEffectiveVocabulary } from './merge';
+import { mergeVocabularyProfile, resolveEffectiveVocabulary, resolveEffectiveVocabularyDetailed } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
 import type {
@@ -180,6 +180,32 @@ export async function setManualMark(
   return recomputeUserVocabulary(dataSource, userId);
 }
 
+export async function setManualMarksBulk(
+  dataSource: DataSource,
+  userId: number,
+  wordIds: readonly number[],
+  state: VocabStateCode | null,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  const uniqueIds = [...new Set(wordIds)];
+  if (uniqueIds.length === 0) {
+    return recomputeUserVocabulary(dataSource, userId);
+  }
+  if (state === null) {
+    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1 AND word_id = ANY($2::int[])`, [
+      userId,
+      uniqueIds,
+    ]);
+  } else {
+    await dataSource.query(
+      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
+       SELECT $1, id, $3, now() FROM unnest($2::int[]) AS id
+       ON CONFLICT (user_id, word_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+      [userId, uniqueIds, state],
+    );
+  }
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
 export async function setWordSetSubscription(
   dataSource: DataSource,
   userId: number,
@@ -216,26 +242,43 @@ export async function replaceSourceVocabulary(
   wordIds: readonly number[],
   states: readonly VocabStateCode[],
   observedAt: readonly number[],
+  lapses: readonly number[] = [],
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   await dataSource.query(
-    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, revision, updated_at)
-     VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], 1, now())
+    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, lapses, revision, updated_at)
+     VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], $6::smallint[], 1, now())
      ON CONFLICT (user_id, source) DO UPDATE SET
        word_ids = EXCLUDED.word_ids,
        states = EXCLUDED.states,
        observed_at = EXCLUDED.observed_at,
+       lapses = EXCLUDED.lapses,
        revision = "UserVocabularySource".revision + 1,
        updated_at = now()`,
-    [userId, source, wordIds, states, observedAt],
+    [userId, source, wordIds, states, observedAt, lapses],
   );
   return recomputeUserVocabulary(dataSource, userId);
 }
 
-/**
- * Loads the full effective vocabulary map (`wordId -> { state, source, observedAtMs, wordSetSlug }`)
- * for `/user/vocabulary` browsing and export.
- */
-export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId: number) {
+export async function deleteSourceVocabulary(
+  dataSource: DataSource,
+  userId: number,
+  source: PackedSourceEntries['source'] | 'frequency' | 'manual',
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  if (source === 'frequency') {
+    await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = NULL WHERE id = $1`, [userId]);
+  } else if (source === 'manual') {
+    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1`, [userId]);
+  } else {
+    await dataSource.query(`DELETE FROM "UserVocabularySource" WHERE user_id = $1 AND source = $2`, [userId, source]);
+    if (source === 'anki') {
+      await dataSource.query(`DELETE FROM "AnkiSyncConfig" WHERE user_id = $1`, [userId]);
+      await dataSource.query(`DELETE FROM "UserVocabularyUnmatched" WHERE user_id = $1 AND source = 'anki'`, [userId]);
+    }
+  }
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
+async function loadUserMergeInput(dataSource: DataSource, userId: number) {
   const [wordSetsMap, userRows, markRows, sourceRows, subRows] = await Promise.all([
     loadWordSetsMap(dataSource),
     dataSource.query(`SELECT frequency_bootstrap_rank FROM "User" WHERE id = $1`, [userId]) as Promise<
@@ -246,14 +289,16 @@ export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId
          FROM "UserVocabularyMark" WHERE user_id = $1`,
       [userId],
     ) as Promise<Array<{ word_id: number; state: VocabStateCode; updated_ms: string }>>,
-    dataSource.query(`SELECT source, word_ids, states, observed_at FROM "UserVocabularySource" WHERE user_id = $1`, [
-      userId,
-    ]) as Promise<
+    dataSource.query(
+      `SELECT source, word_ids, states, observed_at, lapses FROM "UserVocabularySource" WHERE user_id = $1`,
+      [userId],
+    ) as Promise<
       Array<{
         source: PackedSourceEntries['source'];
         word_ids: number[];
         states: VocabStateCode[];
         observed_at: string[];
+        lapses?: number[];
       }>
     >,
     dataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
@@ -285,6 +330,7 @@ export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId
     wordIds: r.word_ids ?? [],
     states: r.states ?? [],
     observedAt: (r.observed_at ?? []).map((v) => Number(v)),
+    lapses: r.lapses ?? [],
   }));
 
   const wordSets: SubscribedWordSetInput[] = [];
@@ -294,10 +340,29 @@ export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId
     wordSets.push({
       setId: ws.id,
       slug: ws.slug,
+      name: ws.name,
       state: sub.state,
       wordIds: ws.wordIds,
     });
   }
 
-  return resolveEffectiveVocabulary({ marks, sources, wordSets, bootstrapWordIds });
+  return { marks, sources, wordSets, bootstrapWordIds };
+}
+
+/**
+ * Loads the full effective vocabulary map (`wordId -> { state, source, observedAtMs, wordSetSlug }`)
+ * for `/user/vocabulary` export.
+ */
+export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId: number) {
+  const input = await loadUserMergeInput(dataSource, userId);
+  return resolveEffectiveVocabulary(input);
+}
+
+/**
+ * Loads the detailed effective vocabulary map with all contributing sources per word
+ * for `/user/vocabulary` browsing.
+ */
+export async function loadUserDetailedVocabulary(dataSource: DataSource, userId: number) {
+  const input = await loadUserMergeInput(dataSource, userId);
+  return resolveEffectiveVocabularyDetailed(input);
 }
