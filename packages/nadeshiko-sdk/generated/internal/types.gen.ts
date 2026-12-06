@@ -5635,7 +5635,7 @@ export type GetGrammarIndexData = {
     body?: never;
     path?: never;
     query?: {
-        level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
     };
     url: '/v1/grammar';
 };
@@ -5662,12 +5662,12 @@ export type GetGrammarIndexResponses = {
      * OK
      */
     200: {
-        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
         /**
          * Levels that have lessons, N5 first.
          */
         levels: Array<{
-            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
             points: number;
         }>;
         units: Array<{
@@ -5696,6 +5696,51 @@ export type GetGrammarIndexResponses = {
 };
 
 export type GetGrammarIndexResponse = GetGrammarIndexResponses[keyof GetGrammarIndexResponses];
+
+export type GetGrammarSearchableData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/grammar/searchable';
+};
+
+export type GetGrammarSearchableErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetGrammarSearchableError = GetGrammarSearchableErrors[keyof GetGrammarSearchableErrors];
+
+export type GetGrammarSearchableResponses = {
+    /**
+     * OK
+     */
+    200: {
+        points: Array<{
+            slug: string;
+            searchSlug: string;
+            pattern: string;
+            meaning: string;
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
+            /**
+             * Served sentences the point's rule matches.
+             */
+            sentences: number;
+        }>;
+    };
+};
+
+export type GetGrammarSearchableResponse = GetGrammarSearchableResponses[keyof GetGrammarSearchableResponses];
 
 export type GetGrammarLessonData = {
     body?: never;
@@ -5733,7 +5778,7 @@ export type GetGrammarLessonResponses = {
      */
     200: {
         slug: string;
-        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
         unit: {
             number: number;
             title: string;

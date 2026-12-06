@@ -989,6 +989,7 @@ const showBatchModal = ref(false);
             :key="`${token.negated ? '-' : ''}${token.kind}\u0000${token.value}`"
           >
             <!-- Discord-style inline edit: the grammar chip itself expands to accept the optional word, zero duplication. -->
+            <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: inner input owns focus; wrapper only stops click bubbling to the search bar -->
             <span
               v-if="typingGrammarWord && editingGrammarSlug === token.value && token.kind === 'grammar' && !token.negated"
               data-testid="grammar-word-inline-pill"

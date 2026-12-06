@@ -33,6 +33,7 @@ const point = (slug: string, overrides: Partial<GrammarPoint> = {}): GrammarPoin
   unit: 1,
   order: 1,
   pattern: slug,
+  meaning: `${slug} meaning`,
   lesson: true,
   search: true,
   examples: 'auto',

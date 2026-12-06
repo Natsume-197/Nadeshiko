@@ -34,9 +34,11 @@ function render(slugs: string[], catalog = new Map<string, SearchableGrammarPoin
 describe('grammar filter notice', () => {
   test('is absent without an access notice', () => {
     expect(render([]).find('[data-testid="grammar-filter-notice"]').exists()).toBe(false);
-    expect(render(['te-iru'], new Map([['te-iru', teIru]])).find('[data-testid="grammar-filter-notice"]').exists()).toBe(
-      false,
-    );
+    expect(
+      render(['te-iru'], new Map([['te-iru', teIru]]))
+        .find('[data-testid="grammar-filter-notice"]')
+        .exists(),
+    ).toBe(false);
   });
 });
 

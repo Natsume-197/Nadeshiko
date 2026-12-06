@@ -319,6 +319,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             <UiBaseIcon :path="mdiArrowLeft" w="w-4" h="h-4" size="16" />
             <SearchOperatorPill kind="grammar" :negated="grammarNegated" />
           </button>
+          <!-- biome-ignore lint/a11y/useSemanticElements: inline toggle pill group without fieldset layout quirks -->
           <div
             class="inline-flex rounded-md border border-hairline bg-control p-0.5 text-[11px] font-medium"
             role="group"
@@ -410,6 +411,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
       </div>
 
       <template v-if="!editingGrammarSlug">
+        <!-- biome-ignore lint/a11y/useSemanticElements: horizontal scrolling pill bar without fieldset layout quirks -->
         <div
           v-if="!grammarLoading && !grammarFailed && availableGrammarLevels.length > 1"
           class="flex items-center gap-1 overflow-x-auto border-b border-hairline px-3 py-1.5"
