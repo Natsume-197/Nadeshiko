@@ -952,6 +952,14 @@ describe('combining grammar points: a patron feature, with one free try a day', 
       'true',
     ]);
   });
+
+  test('a single grammar chip also shows locked when the backend limited it', () => {
+    route.query = { grammar: 'te-mo-ii', grammarWord: 'te-mo-ii:食べる' };
+    useGrammarAccess().record('limited-sign-in', 'te-mo-ii|');
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="search-chip-grammar"]').attributes('data-locked')).toBe('true');
+  });
 });
 
 test('applies and restores a word inside the grammar chip while keeping the general query separate', async () => {

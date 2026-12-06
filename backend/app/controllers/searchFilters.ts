@@ -2,7 +2,12 @@ import { Media } from '@app/models';
 import { AppDataSource } from '@config/database';
 import { AccessDeniedError, InvalidRequestError } from '@app/errors';
 import { resolveSearchableGrammarSlugs } from '@app/services/grammar/store';
-import { claimGrammarComboTrial, grammarComboKey, resolveGrammarAccess } from '@app/services/search/grammarAccess';
+import {
+  claimGrammarComboTrial,
+  grammarComboKey,
+  isPublicGrammarDemo,
+  resolveGrammarAccess,
+} from '@app/services/search/grammarAccess';
 import type { t_MediaFilterItem, t_SearchFilters } from 'generated/models';
 import type { Request } from 'express';
 import { isSessionAdmin } from '@app/middleware/authorization';
@@ -24,23 +29,26 @@ export function clampSegmentStatus<TFilters extends t_SearchFilters>(
 
 /**
  * What the response says about a grammar combination (`X-Grammar-Access`), so the site can mark what was and was not
- * applied: `patron` and `trial` searched it whole; `limited-*` searched only the first required point.
+ * applied: `patron` and `trial` searched it whole; `limited-*` dropped the grammar filter.
  */
 export const GRAMMAR_ACCESS_HEADER = 'X-Grammar-Access';
 export type GrammarAccessOutcome = 'patron' | 'trial' | 'limited-patreon' | 'limited-sign-in';
 
 /**
  * Gate a resolved grammar filter: grammar search (one point, multiple points, or exclusions) is for patrons, and
- * a signed-in account gets five distinct grammar searches a day for free. On the site a limited search drops the
- * grammar filter so a shared link still shows results; an API caller is refused, so a filter never silently widens.
- * The outcome goes out as {@link GRAMMAR_ACCESS_HEADER}.
+ * a signed-in account gets five distinct grammar searches a day for free. Public home-page demo queries bypass the
+ * gate so landing-page examples return real filtered results without signing in or spending a trial. On the site a
+ * limited search drops the grammar filter so a shared link still shows results; an API caller is refused, so a filter
+ * never silently widens. The outcome goes out as {@link GRAMMAR_ACCESS_HEADER}.
  */
 async function gateGrammarCombination(
   grammar: string[],
   grammarExclude: string[],
+  grammarWords: Readonly<Record<string, string>>,
   req: Request,
 ): Promise<{ grammar: string[]; grammarExclude: string[] }> {
   if (grammar.length + grammarExclude.length === 0) return { grammar, grammarExclude };
+  if (isPublicGrammarDemo(grammar, grammarExclude, grammarWords)) return { grammar, grammarExclude };
 
   const access = await resolveGrammarAccess(req);
   let outcome: GrammarAccessOutcome;
@@ -115,7 +123,7 @@ export async function resolveGrammarFilterSlugs<TFilters extends t_SearchFilters
       canonicalWords[canonical] = normalized;
     }
   }
-  const gated = await gateGrammarCombination(grammar ?? [], grammarExclude ?? [], req);
+  const gated = await gateGrammarCombination(grammar ?? [], grammarExclude ?? [], canonicalWords, req);
   return {
     ...filters,
     ...(words.length
