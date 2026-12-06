@@ -3,8 +3,6 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ref } from 'vue';
 
 const handleApiError = vi.fn();
-// These tests cover the feature itself, not its temporary hiding.
-vi.mock('~/utils/vocabularyVisibility', () => ({ VOCABULARY_HIDDEN: false }));
 vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handleApiError(...a) }));
 
 const isLoggedIn = ref(true);

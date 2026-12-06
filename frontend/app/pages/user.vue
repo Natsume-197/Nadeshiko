@@ -18,7 +18,7 @@ import {
   mdiViewDashboardOutline,
 } from '@mdi/js';
 import { useDragScroll } from '~/composables/useDragScroll';
-import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
+import { useVocabulary } from '~/composables/useVocabulary';
 import { splitLocalePrefix } from '~/utils/routes';
 
 const { t } = useI18n();
@@ -26,6 +26,11 @@ const localePath = useLocalePath();
 const route = useRoute();
 
 const store = userStore();
+const { isEnabled: vocabEnabled, loadOverview: loadVocabOverview } = useVocabulary();
+
+onMounted(() => {
+  if (store.isLoggedIn) void loadVocabOverview();
+});
 
 const tabsPreferences = computed(() => [
   { name: t('accountSettings.tabs.general'), icon: mdiCogOutline, route: '/user/settings' },
@@ -40,9 +45,9 @@ const tabsAccount = computed(() => [
 ]);
 
 const tabsStudy = computed(() => [
-  ...(VOCABULARY_HIDDEN
-    ? []
-    : [{ name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' }]),
+  ...(vocabEnabled.value
+    ? [{ name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' }]
+    : []),
   { name: t('accountSettings.tabs.sync'), icon: mdiSync, route: '/user/sync' },
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },

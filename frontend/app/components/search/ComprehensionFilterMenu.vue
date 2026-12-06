@@ -32,9 +32,8 @@ onMounted(() => {
 
 const LEVELS: readonly ComprehensionLevel[] = [0, 1, 2, 3];
 
-function isLocked(lvl: ComprehensionLevel): boolean {
-  if (overview.value?.access.unlimited) return false;
-  return lvl >= 2;
+function isLocked(_lvl: ComprehensionLevel): boolean {
+  return !overview.value?.access.unlimited;
 }
 
 function selectLevel(lvl: ComprehensionLevel | null) {
@@ -135,9 +134,6 @@ function toggleMode() {
         <button type="button" class="hover:text-ink underline" @click="toggleMode()">
           {{ mode === 'exact' ? t('comprehensionFilter.modeExact', { n: level }) : t('comprehensionFilter.modeAtMost', { n: level }) }}
         </button>
-        <span v-if="!overview.access.unlimited" class="tabular-nums">
-          {{ t('comprehensionFilter.quotaLeft', { remaining: overview.quota.remaining, limit: overview.quota.limit }) }}
-        </span>
       </div>
 
       <!-- Inline Paywall & 7-day Trial Prompt -->

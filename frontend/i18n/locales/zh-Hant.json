@@ -241,7 +241,10 @@
     "empty": "找不到任何作品。",
     "emptySearch": "沒有與「{query}」相符的作品。",
     "requestHint": "缺少你想找的動畫、日劇、有聲書或 YouTube 頻道？到請求頁面提出吧。",
-    "requestCta": "請求作品"
+    "requestCta": "請求作品",
+    "sortByCoverage": "按覆蓋率排序",
+    "coverageHookTitle": "查看每部作品的詞彙覆蓋率——匯入 Anki、Jiten 或選擇你的程度。",
+    "coverageHookCta": "設定詞彙表"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "精確符合",
@@ -2910,7 +2913,7 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
+      "upgradeTitle": "解鎖 i+0 至 i+3 篩選",
       "quotaTitle": "Daily free limit reached",
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",

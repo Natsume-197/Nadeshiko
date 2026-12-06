@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { mdiGrid, mdiFormatListBulletedSquare, mdiArrowRight, mdiPencilOutline, mdiEyeOff, mdiPlus } from '@mdi/js';
+import {
+  mdiGrid,
+  mdiFormatListBulletedSquare,
+  mdiArrowRight,
+  mdiPencilOutline,
+  mdiEyeOff,
+  mdiPlus,
+  mdiBookCheckOutline,
+  mdiSortDescending,
+} from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
 import { userStore } from '@/stores/auth';
@@ -199,18 +208,43 @@ watch(initialResponse, () => {
 });
 
 const showHidden = ref(false);
+const sortByCoverage = ref(false);
+
+const {
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+  mediaComprehension,
+  loadOverview: loadVocabOverview,
+  loadMediaComprehension,
+} = useVocabulary();
 
 const filteredMedia = computed(() => {
-  if (showHidden.value) return media.value;
+  let list = media.value;
 
-  const hidden = new Set(hiddenMediaIds.value);
-  // An explicitly requested category overrides category hiding, as on search.
-  const dropsCategories = hasHiddenCategories.value && !filterCategory.value;
-  if (hidden.size === 0 && !dropsCategories) return media.value;
+  if (!showHidden.value) {
+    const hidden = new Set(hiddenMediaIds.value);
+    // An explicitly requested category overrides category hiding, as on search.
+    const dropsCategories = hasHiddenCategories.value && !filterCategory.value;
+    if (hidden.size > 0 || dropsCategories) {
+      list = list.filter(
+        (m) => !hidden.has(m.publicId) && !(dropsCategories && m.category && isCategoryHidden(m.category)),
+      );
+    }
+  }
 
-  return media.value.filter(
-    (m) => !hidden.has(m.publicId) && !(dropsCategories && m.category && isCategoryHidden(m.category)),
-  );
+  if (sortByCoverage.value && vocabEnabled.value && vocabHasProfile.value) {
+    const comp = mediaComprehension.value;
+    return [...list].sort((a, b) => {
+      const sa = comp[a.publicId];
+      const sb = comp[b.publicId];
+      const pctA = sa && sa.totalRated > 0 ? sa.knownWordPct : -1;
+      const pctB = sb && sb.totalRated > 0 ? sb.knownWordPct : -1;
+      if (pctB !== pctA) return pctB - pctA;
+      return (sb?.i1Count ?? 0) - (sa?.i1Count ?? 0);
+    });
+  }
+
+  return list;
 });
 
 const hasHiddenMedia = computed(() => hiddenMediaIds.value.length > 0);
@@ -304,14 +338,6 @@ watch([searchQuery, filterCategory], () => {
   scrollToTop();
 });
 
-const {
-  isEnabled: vocabEnabled,
-  hasProfile: vocabHasProfile,
-  mediaComprehension,
-  loadOverview: loadVocabOverview,
-  loadMediaComprehension,
-} = useVocabulary();
-
 onMounted(async () => {
   await loadVocabOverview();
   if (vocabEnabled.value && vocabHasProfile.value && filteredMedia.value.length > 0) {
@@ -388,6 +414,22 @@ watch(
             </SearchDropdownContent>
           </template>
         </SearchDropdownContainer>
+        <button
+          v-if="vocabEnabled && vocabHasProfile"
+          type="button"
+          data-testid="media-sort-coverage-button"
+          class="ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors"
+          :class="
+            sortByCoverage
+              ? 'border-brand/70 bg-brand/10 text-brand'
+              : 'border-hairline bg-button-primary-main text-ink-muted hover:bg-button-primary-hover hover:text-ink'
+          "
+          :aria-pressed="sortByCoverage"
+          @click="sortByCoverage = !sortByCoverage"
+        >
+          <UiBaseIcon :path="mdiSortDescending" w="w-4" h="h-4" size="16" />
+          <span>{{ t('mediaBrowse.sortByCoverage') }}</span>
+        </button>
         <div class="ml-auto gap-2 flex">
           <UiButtonPrimaryAction data-testid="grid-view-button" @click="setGridView">
             <UiBaseIcon :path="mdiGrid" />
@@ -396,6 +438,22 @@ watch(
             <UiBaseIcon :path="mdiFormatListBulletedSquare" />
           </UiButtonPrimaryAction>
         </div>
+      </div>
+      <div
+        v-if="vocabEnabled && !vocabHasProfile"
+        data-testid="media-coverage-hook"
+        class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-button-primary-main px-4 py-3 text-sm"
+      >
+        <div class="flex items-center gap-2.5 text-ink">
+          <UiBaseIcon :path="mdiBookCheckOutline" w="w-4" h="h-4" size="18" class="shrink-0 text-ink-muted" />
+          <span>{{ t('mediaBrowse.coverageHookTitle') }}</span>
+        </div>
+        <NuxtLink
+          :to="localePath('/user/vocabulary')"
+          class="nd-btn-accent inline-flex h-8 shrink-0 items-center px-3 text-xs font-semibold"
+        >
+          {{ t('mediaBrowse.coverageHookCta') }}
+        </NuxtLink>
       </div>
       <div v-if="error && media.length === 0 && !loading" class="py-12 text-center text-sm" data-testid="media-load-error">
         <p class="text-red-400">{{ t('mediaBrowse.loadError') }}</p>

@@ -241,7 +241,10 @@
     "empty": "作品が見つかりませんでした。",
     "emptySearch": "「{query}」に一致する作品はありません。",
     "requestHint": "お探しのアニメ・ドラマ・オーディオブック・YouTubeチャンネルがない場合は、リクエストから依頼できます。",
-    "requestCta": "作品をリクエスト"
+    "requestCta": "作品をリクエスト",
+    "sortByCoverage": "理解度順",
+    "coverageHookTitle": "各作品の理解度を表示できます。Anki・Jitenのインポートまたはレベル設定をしましょう。",
+    "coverageHookCta": "語彙を設定"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "完全一致検索",
@@ -2910,7 +2913,7 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
+      "upgradeTitle": "i+0〜i+3フィルターを解除",
       "quotaTitle": "Daily free limit reached",
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",

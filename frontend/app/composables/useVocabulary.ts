@@ -1,7 +1,6 @@
 import { computed } from 'vue';
 import { userStore } from '~/stores/auth';
 import { handleApiError } from '~/utils/apiError';
-import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -32,6 +31,7 @@ export interface VocabularyOverview {
   unmatchedByReason: Record<string, number>;
   access: {
     unlimited: boolean;
+    betaOpen?: boolean;
     trialActive: boolean;
     trialAvailable: boolean;
     trialEndsAt: string | null;
@@ -111,7 +111,7 @@ export function useVocabulary() {
     () => null,
   );
 
-  const isEnabled = computed(() => Boolean(!VOCABULARY_HIDDEN && user.isLoggedIn && overview.value?.enabled));
+  const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
   const hasProfile = computed(() =>
     Boolean(
       overview.value &&
@@ -127,7 +127,7 @@ export function useVocabulary() {
   const mediaComprehensionRev = useState<number>('vocab-media-comprehension-rev', () => -1);
 
   async function loadOverview(force = false): Promise<VocabularyOverview | null> {
-    if (VOCABULARY_HIDDEN || !user.isLoggedIn) {
+    if (!user.isLoggedIn) {
       overview.value = null;
       level.value = null;
       return null;

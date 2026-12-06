@@ -17,13 +17,7 @@ import {
 } from '@app/services/search/segmentDocument/wordAttribution';
 import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
-import {
-  buildSmartSearchHash,
-  checkSmartSearchQuota,
-  consumeSmartSearchQuota,
-  isComprehensionLevelAllowed,
-  resolveSmartSearchAccess,
-} from '@app/services/vocabulary/quota';
+import { isComprehensionLevelAllowed, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import { clampSegmentStatus, resolveMediaFilterIds, resolvePreferredMediaIds } from './searchFilters';
 
@@ -133,8 +127,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   ]);
 
   const access = resolveSmartSearchAccess(user, tierFeatures);
-  let quotaInfo: Awaited<ReturnType<typeof consumeSmartSearchQuota>> | null = null;
-  let pendingSearchHash: string | null = null;
 
   if (hasFilter && level !== undefined) {
     if (!isComprehensionLevelAllowed(access, level)) {
@@ -144,27 +136,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
         access,
       });
       return;
-    }
-
-    if (!access.unlimited) {
-      pendingSearchHash = buildSmartSearchHash({
-        userId: user.id,
-        query: String(body.query?.search ?? ''),
-        level,
-        mode,
-        filtersKey: JSON.stringify(body.filters ?? {}),
-        vocabularyRevision: vocab.revision,
-      });
-      quotaInfo = await checkSmartSearchQuota(AppDataSource, user.id, pendingSearchHash);
-      if (!quotaInfo.allowed) {
-        res.status(429).json({
-          code: 'SMART_SEARCH_QUOTA_EXCEEDED',
-          detail: 'Daily free limit reached. Continue with regular search or unlock unlimited with Seed.',
-          quota: quotaInfo,
-          access,
-        });
-        return;
-      }
     }
   }
 
@@ -231,12 +202,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     searchResults = await SegmentDocument.search({ ...body, filters }, 'strict', preferredMediaIds);
   }
 
-  // Only consume a free quota unit when the search actually ran unfiltered-free and returned >= 1 result.
-  // Busy fallbacks, errors, and empty results never count against the reader's daily quota.
-  if (pendingSearchHash && !smartSearchBusy && searchResults.segments.length > 0) {
-    quotaInfo = await consumeSmartSearchQuota(AppDataSource, user.id, pendingSearchHash);
-  }
-
   const dto = toSearchResponseDTO(searchResults, body.include);
   const pageTokens: AttributableToken[] = [];
   for (const seg of dto.segments as Array<{
@@ -291,7 +256,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
       revision: vocab.revision,
       knownCount: vocab.knownIds.length,
       access,
-      ...(quotaInfo ? { quota: quotaInfo } : {}),
     },
   };
 

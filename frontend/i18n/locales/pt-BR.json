@@ -241,7 +241,10 @@
     "empty": "Nenhum título encontrado.",
     "emptySearch": "Nenhum título corresponde a \"{query}\".",
     "requestHint": "Falta algum anime, dorama, audiolivro ou canal do YouTube? Peça na página de pedidos.",
-    "requestCta": "Pedir um título"
+    "requestCta": "Pedir um título",
+    "sortByCoverage": "Minha cobertura",
+    "coverageHookTitle": "Veja quanto você entende de cada obra — importe do Anki, Jiten ou escolha seu nível.",
+    "coverageHookCta": "Configurar vocabulário"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Busca exata",
@@ -2910,7 +2913,7 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
+      "upgradeTitle": "Desbloqueie o filtro i+0 a i+3",
       "quotaTitle": "Daily free limit reached",
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",

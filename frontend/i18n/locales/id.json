@@ -241,7 +241,10 @@
     "empty": "Tidak ada judul yang ditemukan.",
     "emptySearch": "Tidak ada judul yang cocok dengan \"{query}\".",
     "requestHint": "Tidak menemukan anime, drama, buku audio, atau kanal YouTube? Minta di halaman permintaan.",
-    "requestCta": "Minta judul"
+    "requestCta": "Minta judul",
+    "sortByCoverage": "Cakupan saya",
+    "coverageHookTitle": "Lihat seberapa banyak tiap judul yang kamu pahami — impor Anki, Jiten, atau pilih levelmu.",
+    "coverageHookCta": "Atur kosakata"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Kecocokan persis",
@@ -2910,7 +2913,7 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
+      "upgradeTitle": "Buka filter i+0 hingga i+3",
       "quotaTitle": "Daily free limit reached",
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
       "unlockSeed": "Unlock with Seed",

@@ -15,13 +15,6 @@ import {
   mdiTuneVariant,
 } from '@mdi/js';
 import { useVocabulary } from '~/composables/useVocabulary';
-import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
-
-definePageMeta({
-  middleware: defineNuxtRouteMiddleware(() => {
-    if (VOCABULARY_HIDDEN) return navigateTo(useLocalePath()('/user/settings'), { replace: true });
-  }),
-});
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -273,6 +266,10 @@ function openPanel(panel: Exclude<OptionPanel, null>) {
 
 onMounted(async () => {
   const data = await loadOverview(true);
+  if (!data?.enabled) {
+    await navigateTo(localePath('/user/settings'), { replace: true });
+    return;
+  }
   await Promise.all([loadWordSets(), loadUnmatched()]);
   if (data) {
     bootstrapSlider.value = data.frequencyBootstrapRank ?? 0;

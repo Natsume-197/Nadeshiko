@@ -165,13 +165,25 @@ const catalogLinks = computed(() => {
 const detailsId = `media-header-details-${useId()}`;
 
 const {
+  overview: vocabOverview,
   isEnabled: vocabEnabled,
   hasProfile: vocabHasProfile,
   mediaComprehension,
+  paywallPrompt,
   loadOverview: loadVocabOverview,
   loadMediaComprehension,
   setComprehensionFilter,
 } = useVocabulary();
+
+function onClickI1Filter() {
+  if (!vocabOverview.value?.access.unlimited) {
+    usePostHog()?.capture('smart_search_upgrade_clicked', { level: 1, source: 'media-header' });
+    paywallPrompt.value = { reason: 'upgrade', level: 1 };
+    return;
+  }
+  paywallPrompt.value = null;
+  setComprehensionFilter(1, 'exact');
+}
 
 const comprehensionStats = computed(() => {
   const s = mediaComprehension.value[props.media.publicId];
@@ -274,7 +286,7 @@ watch(
               <button
                 type="button"
                 class="font-medium text-sky-400 hover:underline tabular-nums"
-                @click.stop="setComprehensionFilter(1, 'exact')"
+                @click.stop="onClickI1Filter()"
               >
                 {{ formatNumber(comprehensionStats.i1Count) }} i+1
               </button>

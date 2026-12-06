@@ -5,7 +5,6 @@ import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import * as comprehensionFilter from '@app/services/search/segmentDocument/comprehensionFilter';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
-import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as searchFilters from '@app/controllers/searchFilters';
 import * as searchMapper from '@app/controllers/mappers/searchMapper';
 import {
@@ -72,30 +71,46 @@ describe('smartSearchController', () => {
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
     vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
 
-    // Free user requesting i+2 gets 403 upgrade required
-    const upgrade = makeRes();
-    await searchWithComprehension(makeReq({ body: { comprehension: { level: 2 } } }), upgrade.res);
-    expect(upgrade.state.statusCode).toBe(403);
+    // Free user requesting any i+N filter gets 403 upgrade required (7-day trial or Seed)
+    const upgradeI1 = makeRes();
+    await searchWithComprehension(makeReq({ body: { comprehension: { level: 1 } } }), upgradeI1.res);
+    expect(upgradeI1.state.statusCode).toBe(403);
 
-    // Free user requesting i+1 succeeds, consumes quota, and caches response
-    vi.spyOn(quotaSvc, 'checkSmartSearchQuota').mockResolvedValue({
-      allowed: true,
-      alreadyCounted: false,
-      used: 0,
-      remaining: 10,
-      limit: 10,
-      resetAtUtc: '2026-12-02T00:00:00Z',
-    });
-    vi.spyOn(quotaSvc, 'consumeSmartSearchQuota').mockResolvedValue({
-      allowed: true,
-      alreadyCounted: false,
-      used: 1,
-      remaining: 9,
-      limit: 10,
-      resetAtUtc: '2026-12-02T00:00:00Z',
-    });
+    const upgradeI2 = makeRes();
+    await searchWithComprehension(makeReq({ body: { comprehension: { level: 2 } } }), upgradeI2.res);
+    expect(upgradeI2.state.statusCode).toBe(403);
+
+    // Free user running regular search (no comprehension filter) gets 200 with badges
     vi.spyOn(searchFilters, 'resolveMediaFilterIds').mockResolvedValue({});
     vi.spyOn(searchFilters, 'resolvePreferredMediaIds').mockResolvedValue(new Set());
+    vi.spyOn(SegmentDocument, 'search').mockResolvedValueOnce({
+      segments: [{ id: 1 }],
+      total: 1,
+    } as never);
+    vi.spyOn(searchMapper, 'toSearchResponseDTO').mockReturnValueOnce({
+      segments: [{ publicId: 's1', textJa: { content: '猫', tokens: [] } }],
+      media: {},
+      pagination: { total: 1, estimatedTotalHits: 1, hasMore: false },
+    } as never);
+
+    const regularFree = makeRes();
+    await searchWithComprehension(makeReq({ body: { query: { search: '猫' } } }), regularFree.res);
+    expect(regularFree.state.statusCode).toBe(200);
+
+    // Trial / Seed user requesting i+1 succeeds and caches response
+    const futureTrial = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const trialUserReq = (body: Record<string, unknown>) =>
+      makeReq({
+        user: {
+          id: 9,
+          tierId: 'tier-free',
+          role: 'USER',
+          vocabularyRevision: 1,
+          smartSearchTrialEndsAt: futureTrial,
+        } as unknown as Request['user'],
+        body,
+      });
+
     vi.spyOn(SegmentDocument, 'searchWithFilters').mockResolvedValueOnce({
       segments: [{ id: 1 }],
       total: 1,
@@ -108,7 +123,7 @@ describe('smartSearchController', () => {
 
     const ok = makeRes();
     await searchWithComprehension(
-      makeReq({ body: { query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } } }),
+      trialUserReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
       ok.res,
     );
     expect(ok.state.statusCode).toBe(200);
@@ -116,7 +131,7 @@ describe('smartSearchController', () => {
     // Second identical call hits in-memory response cache
     const cached = makeRes();
     await searchWithComprehension(
-      makeReq({ body: { query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } } }),
+      trialUserReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
       cached.res,
     );
     expect(cached.state.statusCode).toBe(200);

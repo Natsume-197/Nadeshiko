@@ -6,8 +6,14 @@ export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
 export const SMART_SEARCH_FEATURE = 'smart-search';
 export const TRIAL_DURATION_DAYS = 7;
 
+/** When `SMART_SEARCH_BETA_OPEN=true`, all logged-in readers can use i+0..i+3 freely during the open Beta. */
+export function isSmartSearchBetaOpen(): boolean {
+  return process.env.SMART_SEARCH_BETA_OPEN === 'true';
+}
+
 export interface SmartSearchAccess {
   unlimited: boolean;
+  betaOpen: boolean;
   trialActive: boolean;
   trialAvailable: boolean;
   trialEndsAt: string | null;
@@ -17,25 +23,29 @@ export function resolveSmartSearchAccess(
   user: { role?: string; smartSearchTrialEndsAt?: Date | null },
   tierFeatures: readonly string[] | null | undefined,
   now: Date = new Date(),
+  betaOpen: boolean = isSmartSearchBetaOpen(),
 ): SmartSearchAccess {
   const hasTierFeature = Boolean(tierFeatures?.includes(SMART_SEARCH_FEATURE));
   const isAdmin = user.role === 'ADMIN';
   const trialEndsAt = user.smartSearchTrialEndsAt ?? null;
   const trialActive = trialEndsAt !== null && trialEndsAt.getTime() > now.getTime();
-  const trialAvailable = trialEndsAt === null && !hasTierFeature && !isAdmin;
+  const trialAvailable = trialEndsAt === null && !hasTierFeature && !isAdmin && !betaOpen;
 
   return {
-    unlimited: hasTierFeature || isAdmin || trialActive,
+    unlimited: hasTierFeature || isAdmin || trialActive || betaOpen,
+    betaOpen,
     trialActive,
     trialAvailable,
     trialEndsAt: trialEndsAt ? trialEndsAt.toISOString() : null,
   };
 }
 
-/** Free accounts get i+0 and i+1 (sharing the 10/day quota); i+2 and i+3 require Seed or an active trial. */
-export function isComprehensionLevelAllowed(access: SmartSearchAccess, level: ComprehensionLevel): boolean {
-  if (access.unlimited) return true;
-  return level === 0 || level === 1;
+/**
+ * The i+0..i+3 search filter requires Seed membership, an active 7-day trial, admin, or `SMART_SEARCH_BETA_OPEN=true`.
+ * Profile, imports, per-title word coverage, and i+N badges on regular searches stay free for all logged-in readers.
+ */
+export function isComprehensionLevelAllowed(access: SmartSearchAccess, _level: ComprehensionLevel): boolean {
+  return access.unlimited;
 }
 
 /** Deterministic idempotency key for a Smart Search query so paging, reloads and retries never double-count. */
