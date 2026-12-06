@@ -1440,6 +1440,8 @@
     "grammarHint": "Filtrar por padrões JLPT (ex.: 〜てもいい, 〜なければならない)",
     "grammarSelectedCount": "{count} de {max} selecionados",
     "grammarNoMatches": "Nenhum ponto de gramática encontrado",
+    "grammarLevelAll": "Todos",
+    "grammarLevelNonJlpt": "Não JLPT",
     "grammarUnavailable": "A lista de gramática está indisponível no momento",
     "removeGrammar": "Remover filtro de gramática {pattern}",
     "activeGrammarPrefix": "Gramática:",
@@ -1996,7 +1998,7 @@
       "wordAlerts": "Alertas de palavras ativos",
       "allPaidTiers": "todos os planos pagos",
       "unlimited": "Ilimitado",
-      "grammarCombos": "Combinações de gramática",
+      "grammarCombos": "Busca por gramática",
       "grammarCombosFree": "5 / dia"
     },
     "faq": {

@@ -1440,6 +1440,8 @@
     "grammarHint": "Filter berdasarkan pola JLPT (mis. 〜てもいい, 〜なければならない)",
     "grammarSelectedCount": "{count} dari {max} dipilih",
     "grammarNoMatches": "Tidak ada poin tata bahasa yang cocok",
+    "grammarLevelAll": "Semua",
+    "grammarLevelNonJlpt": "Non-JLPT",
     "grammarUnavailable": "Daftar tata bahasa sedang tidak tersedia",
     "removeGrammar": "Hapus filter tata bahasa {pattern}",
     "activeGrammarPrefix": "Tata bahasa:",
@@ -1996,7 +1998,7 @@
       "wordAlerts": "Peringatan kata aktif",
       "allPaidTiers": "semua tier berbayar",
       "unlimited": "Tak terbatas",
-      "grammarCombos": "Kombinasi tata bahasa",
+      "grammarCombos": "Pencarian tata bahasa",
       "grammarCombosFree": "5 / hari"
     },
     "faq": {

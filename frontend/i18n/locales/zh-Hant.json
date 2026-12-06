@@ -1440,6 +1440,8 @@
     "grammarHint": "依 JLPT 文法篩選（例如 〜てもいい、〜なければならない）",
     "grammarSelectedCount": "已選 {count}/{max}",
     "grammarNoMatches": "沒有符合的文法點",
+    "grammarLevelAll": "全部",
+    "grammarLevelNonJlpt": "非JLPT",
     "grammarUnavailable": "文法清單暫時無法使用",
     "removeGrammar": "移除文法篩選 {pattern}",
     "activeGrammarPrefix": "文法：",
@@ -1996,7 +1998,7 @@
       "wordAlerts": "進行中的單字提醒",
       "allPaidTiers": "所有付費方案",
       "unlimited": "無限制",
-      "grammarCombos": "文法組合搜尋",
+      "grammarCombos": "文法搜尋",
       "grammarCombosFree": "5次 / 天"
     },
     "faq": {

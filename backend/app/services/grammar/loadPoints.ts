@@ -12,7 +12,7 @@ import type { GrammarRule, Pattern } from './matcher';
  * choice for a point whose rule is not precise enough (`examples: pinned`).
  */
 
-export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
 
 /** One piece of a structure formula: plain text, the joint of the grammar (`link`) or the point itself (`core`). */
 export interface FormPart {
@@ -59,6 +59,8 @@ export interface GrammarPoint extends GrammarRule {
   /** Position inside the unit, from 1. */
   order: number;
   pattern: string;
+  /** Short English gloss: `text.meaning` on lessons, or a top-level `meaning` on search-only points. */
+  meaning: string;
   /** False for a point that only exists as a search filter (te-iru: every 〜ている, the parent of ① and ②). */
   lesson: boolean;
   /** False when the rule is not precise enough to filter search by (〜ている ①, ~90 % in the pilot). */
@@ -84,7 +86,7 @@ export interface GrammarUnit {
 
 export const GRAMMAR_DATA_DIR = join(import.meta.dirname, 'points');
 
-const LEVELS = new Set<GrammarLevel>(['N5', 'N4', 'N3', 'N2', 'N1']);
+const LEVELS = new Set<GrammarLevel>(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']);
 
 const fail = (where: string, what: string): never => {
   throw new Error(`${where}: ${what}`);
@@ -202,12 +204,14 @@ export function parseGrammarPoint(source: string, file: string): GrammarPoint {
   if (!pinned.every(isString) || !hidden.every(isString)) fail(where, 'pinned and hidden are segment public ids');
   if (examples === 'pinned' && lesson && pinned.length === 0) fail(where, 'examples: pinned needs pinned sentences');
   const text = lesson ? parseText(raw, where) : null;
+  const meaning = text ? text.meaning : isString(raw.meaning) ? raw.meaning : '';
   return {
     slug: raw.slug as string,
     level,
     unit: raw.unit as number,
     order: raw.order as number,
     pattern: raw.pattern as string,
+    meaning,
     patterns: patterns as Pattern[],
     lesson,
     search,
@@ -236,13 +240,13 @@ function yamlFiles(dir: string): string[] {
 }
 
 const isUnitsFile = (path: string) => path.endsWith('_units.yml');
-const levelOrder = (level: string) => 5 - Number(level.slice(1));
+const levelOrder = (level: string) => (level === 'NON_JLPT' ? 5 : 5 - Number(level.slice(1)));
 
 /** Every level's units, from its `_units.yml` (`- { number: 1, title: … }`). */
 export function loadGrammarUnits(dir = GRAMMAR_DATA_DIR): GrammarUnit[] {
   const units: GrammarUnit[] = [];
   for (const file of yamlFiles(dir).filter(isUnitsFile)) {
-    const level = relative(dir, file).split(/[\\/]/)[0]?.toUpperCase() as GrammarLevel;
+    const level = relative(dir, file).split(/[\\/]/)[0]?.toUpperCase().replace(/-/g, '_') as GrammarLevel;
     if (!LEVELS.has(level)) fail(file, 'units file outside a level folder');
     const raw = parse(readFileSync(file, 'utf8')) as Array<{ number?: unknown; title?: unknown }>;
     if (!Array.isArray(raw)) fail(file, 'expected a list of units');

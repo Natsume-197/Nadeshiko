@@ -1440,6 +1440,8 @@
     "grammarHint": "JLPT文法パターンで絞り込み（例: 〜てもいい、〜なければならない）",
     "grammarSelectedCount": "{count}/{max} 件選択中",
     "grammarNoMatches": "一致する文法項目がありません",
+    "grammarLevelAll": "すべて",
+    "grammarLevelNonJlpt": "JLPT外",
     "grammarUnavailable": "文法リストを現在読み込めません",
     "removeGrammar": "文法フィルター「{pattern}」を解除",
     "activeGrammarPrefix": "文法:",
@@ -1996,7 +1998,7 @@
       "wordAlerts": "有効な単語アラート",
       "allPaidTiers": "全有料プラン共通",
       "unlimited": "無制限",
-      "grammarCombos": "文法の組み合わせ検索",
+      "grammarCombos": "文法検索",
       "grammarCombosFree": "5回 / 日"
     },
     "faq": {

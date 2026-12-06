@@ -8,6 +8,7 @@ export { GRAMMAR_LEVEL_PARAM, grammarName } from '#shared/utils/grammarName';
  */
 
 export type GrammarLevel = 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+export type SearchableGrammarLevel = GrammarLevel | 'NON_JLPT';
 
 export interface GrammarIndexPoint {
   slug: string;
@@ -27,7 +28,7 @@ export interface SearchableGrammarPoint {
   name: string;
   pattern: string;
   meaning: string;
-  level: GrammarLevel;
+  level: SearchableGrammarLevel;
   sentences: number;
 }
 

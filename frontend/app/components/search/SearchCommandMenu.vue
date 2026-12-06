@@ -97,12 +97,14 @@ const { t } = useI18n();
 const localePath = useLocalePath();
 
 const selectedSet = computed(() => new Set(props.selectedGrammarSlugs));
-const JLPT_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
+const GRAMMAR_FILTER_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT'] as const;
 const selectedGrammarLevel = ref<string | null>(null);
 const availableGrammarLevels = computed(() => {
   const present = new Set(props.grammarPoints.map((point) => point.level.toUpperCase()));
-  return JLPT_LEVELS.filter((level) => present.has(level));
+  return GRAMMAR_FILTER_LEVELS.filter((level) => present.has(level));
 });
+const formatGrammarLevel = (level: string): string =>
+  level.toUpperCase() === 'NON_JLPT' ? t('searchFilters.grammarLevelNonJlpt') : level;
 const visibleGrammarPoints = computed(() =>
   selectedGrammarLevel.value
     ? props.grammarPoints.filter((point) => point.level.toUpperCase() === selectedGrammarLevel.value)
@@ -427,7 +429,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             "
             @click="selectedGrammarLevel = null"
           >
-            {{ t('common.all') }}
+            {{ t('searchFilters.grammarLevelAll') }}
           </button>
           <button
             v-for="level in availableGrammarLevels"
@@ -444,7 +446,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             "
             @click="selectedGrammarLevel = selectedGrammarLevel === level ? null : level"
           >
-            {{ level }}
+            {{ formatGrammarLevel(level) }}
           </button>
         </div>
 
@@ -516,7 +518,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
                 <span
                   class="shrink-0 rounded border border-hairline bg-lift-strong px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-muted"
                 >
-                  {{ point.level }}
+                  {{ formatGrammarLevel(point.level) }}
                 </span>
               </div>
               <p v-if="point.meaning" class="truncate text-xs text-ink-muted">{{ point.meaning }}</p>

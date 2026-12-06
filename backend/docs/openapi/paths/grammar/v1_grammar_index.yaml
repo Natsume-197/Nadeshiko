@@ -18,7 +18,7 @@ get:
       in: query
       schema:
         type: string
-        enum: [N5, N4, N3, N2, N1]
+        enum: [N5, N4, N3, N2, N1, NON_JLPT]
         default: N5
   responses:
     "200":
@@ -31,7 +31,7 @@ get:
             properties:
               level:
                 type: string
-                enum: [N5, N4, N3, N2, N1]
+                enum: [N5, N4, N3, N2, N1, NON_JLPT]
               levels:
                 type: array
                 description: Levels that have lessons, N5 first.
@@ -41,7 +41,7 @@ get:
                   properties:
                     level:
                       type: string
-                      enum: [N5, N4, N3, N2, N1]
+                      enum: [N5, N4, N3, N2, N1, NON_JLPT]
                     points:
                       type: integer
               units:

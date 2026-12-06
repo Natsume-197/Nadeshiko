@@ -9,6 +9,8 @@ import { buildInternalBackendHeaders, internalBackendUrl } from '~~/server/utils
 
 export const GRAMMAR_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'] as const;
 export type GrammarLevel = (typeof GRAMMAR_LEVELS)[number];
+export const SEARCHABLE_GRAMMAR_LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT'] as const;
+export type SearchableGrammarLevel = (typeof SEARCHABLE_GRAMMAR_LEVELS)[number];
 
 export interface BackendGrammarIndexPoint {
   slug: string;
@@ -38,8 +40,19 @@ export interface SearchableGrammarPoint {
   name: string;
   pattern: string;
   meaning: string;
-  level: GrammarLevel;
+  level: SearchableGrammarLevel;
   sentences: number;
+}
+
+interface BackendSearchableGrammarResponse {
+  points: Array<{
+    slug: string;
+    searchSlug: string;
+    pattern: string;
+    meaning: string;
+    level: SearchableGrammarLevel;
+    sentences: number;
+  }>;
 }
 
 export function fetchBackendGrammarIndex(level: GrammarLevel): Promise<BackendGrammarIndex> {
@@ -87,29 +100,27 @@ export async function fetchGrammarDirectory(): Promise<GrammarDirectoryEntry[]> 
 }
 
 /**
- * Every grammar lesson a search can be filtered by, across all active JLPT levels, for the search bar filter popover:
- * the ones that search on their own, and the ones that search as another point (〜ている ① and ② both filter by
- * `te-iru`, which is search-only and has no lesson to list).
+ * Every grammar point a search can be filtered by, across N5–N1 and Non-JLPT, for the search bar filter popover:
+ * full lessons that search on their own or via `search_as`, plus search-only points without lesson pages.
  */
 export async function fetchSearchableGrammarPoints(): Promise<SearchableGrammarPoint[]> {
-  const levels = await fetchAllLevelIndexes();
-  return levels.flatMap(({ level, index }) =>
-    index.units.flatMap((unit) =>
-      unit.points
-        .filter(
-          (point) => point.search !== false || (point.searchSlug !== undefined && point.searchSlug !== point.slug),
-        )
-        .map((point) => ({
-          slug: point.slug,
-          searchSlug: point.searchSlug ?? point.slug,
-          name: grammarName(point.slug, point.pattern),
-          pattern: point.pattern,
-          meaning: point.meaning ?? '',
-          level,
-          sentences: point.sentences ?? 0,
-        })),
-    ),
+  const config = useRuntimeConfig();
+  const response = await $fetch<BackendSearchableGrammarResponse>(
+    internalBackendUrl(config, '/v1/grammar/searchable'),
+    {
+      headers: buildInternalBackendHeaders(config),
+      timeout: 5000,
+    },
   );
+  return (response?.points ?? []).map((point) => ({
+    slug: point.slug,
+    searchSlug: point.searchSlug,
+    name: grammarName(point.slug, point.pattern),
+    pattern: point.pattern,
+    meaning: point.meaning ?? '',
+    level: point.level,
+    sentences: point.sentences ?? 0,
+  }));
 }
 
 export const grammarDirectory = defineCachedFunction(fetchGrammarDirectory, {

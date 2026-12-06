@@ -266,7 +266,7 @@ const comboWith = (slug: string): string | null => {
   const excluded = grammarChipSlugs(true);
   const nextRequired = pickingExcluded.value ? required : [...new Set([...required, slug])];
   const nextExcluded = pickingExcluded.value ? [...new Set([...excluded, slug])] : excluded;
-  return nextRequired.length + nextExcluded.length > 1 ? grammarComboKey(nextRequired, nextExcluded) : null;
+  return nextRequired.length + nextExcluded.length > 0 ? grammarComboKey(nextRequired, nextExcluded) : null;
 };
 
 /** The points the list shows locked: picking one would make a combination this reader may not search. */
@@ -306,9 +306,7 @@ const grammarLimited = computed(
   () => grammarAccess.outcomeFor(urlGrammarCombo.value)?.startsWith('limited') ?? false,
 );
 const isTokenLocked = (token: SearchToken): boolean => {
-  if (!grammarLimited.value || token.kind !== 'grammar') return false;
-  if (grammarInUrl.value.length > 0) return Boolean(token.negated) || token.value !== grammarInUrl.value[0];
-  return !token.negated || token.value !== grammarExcludeInUrl.value[0];
+  return grammarLimited.value && token.kind === 'grammar';
 };
 
 /** Flat ordered list of navigable option IDs for ArrowUp / ArrowDown in the current popover view. */

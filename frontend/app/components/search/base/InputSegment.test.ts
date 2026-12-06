@@ -894,14 +894,14 @@ describe('combining grammar points: a patron feature, with one free try a day', 
     route.query = { grammar: 'te-mo-ii' };
   });
 
-  test('one point is open to anyone, signed in or not', async () => {
+  test('grammar search prompts signed-out readers to sign in for their 5 free daily searches', async () => {
     user.isLoggedIn = false;
     route.query = {};
     const wrapper = render();
     await inGrammarList(wrapper);
 
-    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('');
-    expect(wrapper.get('[data-grammar="te-mo-ii"]').attributes('data-locked')).toBe('false');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-gate')).toBe('locked-sign-in');
+    expect(wrapper.get('[data-grammar="te-mo-ii"]').attributes('data-locked')).toBe('true');
   });
 
   test('a second point is locked for a reader who is not signed in, and the lock offers sign-in', async () => {
@@ -948,7 +948,7 @@ describe('combining grammar points: a patron feature, with one free try a day', 
     const wrapper = render();
 
     expect(wrapper.findAll('[data-testid="search-chip-grammar"]').map((c) => c.attributes('data-locked'))).toEqual([
-      'false',
+      'true',
       'true',
     ]);
   });

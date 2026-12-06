@@ -1440,6 +1440,8 @@
     "grammarHint": "Filter by JLPT grammar patterns (e.g. 〜てもいい, 〜なければならない)",
     "grammarSelectedCount": "{count} of {max} selected",
     "grammarNoMatches": "No matching grammar points",
+    "grammarLevelAll": "All",
+    "grammarLevelNonJlpt": "Non-JLPT",
     "grammarUnavailable": "Grammar list is temporarily unavailable",
     "removeGrammar": "Remove grammar filter {pattern}",
     "activeGrammarPrefix": "Grammar:",
@@ -1470,15 +1472,15 @@
     "lenBetween": "{min} to {max} characters",
     "lenAtLeast": "{n} characters or more",
     "lenExactly": "exactly {n} characters",
-    "grammarComboTrial": "5 free grammar combos a day — try combining or excluding points.",
-    "grammarComboLockedSignIn": "Sign in for 5 free grammar combos a day, or unlock unlimited combos on Patreon.",
-    "grammarComboLockedPatreon": "You’ve used today’s 5 free combos. Unlock unlimited grammar combinations on Patreon.",
+    "grammarComboTrial": "5 free grammar searches a day — unlimited with Patreon.",
+    "grammarComboLockedSignIn": "Sign in for 5 free grammar searches a day, or unlock unlimited on Patreon.",
+    "grammarComboLockedPatreon": "You’ve used today’s 5 free grammar searches. Unlock unlimited on Patreon.",
     "grammarComboSignIn": "Sign in",
     "grammarComboSeePatreon": "Unlock on Patreon",
-    "grammarChipLocked": "Not applied: combining grammar points is for patrons",
-    "noticeTrial": "Using one of today’s 5 free grammar combinations.",
-    "noticeLimitedPatreon": "Only the first point was applied: you’ve used today’s 5 free combinations.",
-    "noticeLimitedSignIn": "Only the first point was applied: sign in for 5 free combinations a day.",
+    "grammarChipLocked": "Not applied: grammar search requires signing in (5/day free) or Patreon",
+    "noticeTrial": "Using one of today’s 5 free grammar searches.",
+    "noticeLimitedPatreon": "Grammar filter not applied: you’ve used today’s 5 free grammar searches.",
+    "noticeLimitedSignIn": "Grammar filter not applied: sign in for 5 free grammar searches a day.",
     "grammarModeInclude": "Include",
     "grammarModeExclude": "Exclude"
   },
@@ -1966,7 +1968,7 @@
         "sync": "Daily sync",
         "lists": "Your AniList lists",
         "boosts": "Boost your requests",
-        "grammar": "Combine grammar points",
+        "grammar": "Unlimited grammar search",
         "polls": "Patron polls"
       },
       "descriptions": {
@@ -1977,7 +1979,7 @@
         "lists": "Narrow any search to one of your AniList custom lists.",
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
         "alerts": "Follow up to 100 words and hear when new sentences with them arrive.",
-        "grammar": "Find real dialogue where multiple grammar patterns meet, or exclude forms you already know. Everyone gets 5 free combos a day.",
+        "grammar": "Search real dialogue by JLPT grammar, bind specific verbs, combine multiple patterns, or exclude forms you already know.",
         "polls": "Vote in the polls only patrons can answer."
       },
       "pollExample": {
@@ -1996,7 +1998,7 @@
       "wordAlerts": "Active word alerts",
       "allPaidTiers": "all paid tiers",
       "unlimited": "Unlimited",
-      "grammarCombos": "Grammar combinations",
+      "grammarCombos": "Grammar search",
       "grammarCombosFree": "5 / day"
     },
     "faq": {

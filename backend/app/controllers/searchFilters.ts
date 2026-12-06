@@ -30,17 +30,17 @@ export const GRAMMAR_ACCESS_HEADER = 'X-Grammar-Access';
 export type GrammarAccessOutcome = 'patron' | 'trial' | 'limited-patreon' | 'limited-sign-in';
 
 /**
- * Gate a resolved grammar filter: one required point is for everyone; combining two or more, or ruling any out, is
- * for patrons, and a signed-in account gets one such combination a day free. On the site a limited combination is
- * narrowed to its first required point, so a shared link still shows results; an API caller is refused, so a filter
- * never silently widens. The outcome goes out as {@link GRAMMAR_ACCESS_HEADER}.
+ * Gate a resolved grammar filter: grammar search (one point, multiple points, or exclusions) is for patrons, and
+ * a signed-in account gets five distinct grammar searches a day for free. On the site a limited search drops the
+ * grammar filter so a shared link still shows results; an API caller is refused, so a filter never silently widens.
+ * The outcome goes out as {@link GRAMMAR_ACCESS_HEADER}.
  */
 async function gateGrammarCombination(
   grammar: string[],
   grammarExclude: string[],
   req: Request,
 ): Promise<{ grammar: string[]; grammarExclude: string[] }> {
-  if (grammar.length + grammarExclude.length <= 1) return { grammar, grammarExclude };
+  if (grammar.length + grammarExclude.length === 0) return { grammar, grammarExclude };
 
   const access = await resolveGrammarAccess(req);
   let outcome: GrammarAccessOutcome;
@@ -58,13 +58,11 @@ async function gateGrammarCombination(
   if (!access.viaWeb) {
     throw new AccessDeniedError(
       access.userId
-        ? "Combining grammar points needs an active Patreon membership; today's free combination is already used."
-        : 'Combining grammar points needs an active Patreon membership.',
+        ? "Grammar search needs an active Patreon membership; today's 5 free searches are already used."
+        : 'Grammar search needs an active Patreon membership.',
     );
   }
-  return grammar.length > 0
-    ? { grammar: grammar.slice(0, 1), grammarExclude: [] }
-    : { grammar: [], grammarExclude: grammarExclude.slice(0, 1) };
+  return { grammar: [], grammarExclude: [] };
 }
 
 /** Resolve grammar slugs to canonical searchable slugs (`search_as ?? slug`) and reject unknown or non-searchable

@@ -10,8 +10,8 @@ import { type Candidate, type LessonPicks, pickSentences } from './pickSentences
  * the two reads the site makes (the index of a level, one lesson).
  */
 
-const levelNumber = (level: GrammarLevel) => Number(level.slice(1));
-const levelName = (n: number) => `N${n}` as GrammarLevel;
+const levelNumber = (level: GrammarLevel) => (level === 'NON_JLPT' ? 0 : Number(level.slice(1)));
+const levelName = (n: number): GrammarLevel => (n === 0 ? 'NON_JLPT' : (`N${n}` as GrammarLevel));
 
 /** A rule's identity: re-tag a point only when this changes. */
 export const ruleHash = (point: GrammarPoint): string =>
@@ -59,14 +59,15 @@ export async function importGrammar(
     for (const p of points) {
       await tx.query(
         `insert into grammar.point
-           (slug, level, unit, ord, pattern, lesson, search, search_as, examples, pinned, hidden, text, rule, rule_hash,
-            updated_at)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, now())
+           (slug, level, unit, ord, pattern, meaning, lesson, search, search_as, examples, pinned, hidden, text, rule,
+            rule_hash, updated_at)
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, now())
          on conflict (slug) do update set
            level = excluded.level, unit = excluded.unit, ord = excluded.ord, pattern = excluded.pattern,
-           lesson = excluded.lesson, search = excluded.search, search_as = excluded.search_as,
-           examples = excluded.examples, pinned = excluded.pinned, hidden = excluded.hidden, text = excluded.text,
-           rule = excluded.rule, rule_hash = excluded.rule_hash, updated_at = now(),
+           meaning = excluded.meaning, lesson = excluded.lesson, search = excluded.search,
+           search_as = excluded.search_as, examples = excluded.examples, pinned = excluded.pinned,
+           hidden = excluded.hidden, text = excluded.text, rule = excluded.rule, rule_hash = excluded.rule_hash,
+           updated_at = now(),
            picks = case
              when grammar.point.text is distinct from excluded.text or grammar.point.pinned is distinct from excluded.pinned
                or grammar.point.hidden is distinct from excluded.hidden
@@ -78,6 +79,7 @@ export async function importGrammar(
           p.unit,
           p.order,
           p.pattern,
+          p.meaning,
           p.lesson,
           p.search,
           p.searchAs ?? null,
@@ -305,6 +307,60 @@ export async function grammarIndex(ds: DataSource, level: GrammarLevel): Promise
         })),
     })),
   };
+}
+
+export interface GrammarSearchablePoint {
+  slug: string;
+  searchSlug: string;
+  pattern: string;
+  meaning: string;
+  level: GrammarLevel;
+  sentences: number;
+}
+
+/**
+ * Every grammar point a search can be filtered by across all levels (N5–N1 and Non-JLPT):
+ * - Lesson points that search on their own or via a searchable `search_as` target (preserving 〜ている ① / ②).
+ * - Search-only points (`lesson = false`, `search = true`) that are not merely a hidden `search_as` parent of lessons
+ *   (so `te-iru` is not duplicated alongside 〜ている ① / ②, while N4–N1 and Non-JLPT search-only points appear).
+ */
+export async function searchableGrammarPoints(ds: DataSource): Promise<GrammarSearchablePoint[]> {
+  const rows: Array<{
+    slug: string;
+    search_slug: string;
+    pattern: string;
+    meaning: string;
+    level: number;
+    sentences: number;
+  }> = await ds.query(`
+    select
+      p.slug,
+      case when p.search then p.slug else coalesce(p.search_as, p.slug) end as search_slug,
+      p.pattern,
+      case when p.meaning <> '' then p.meaning else coalesce(p.text->>'meaning', '') end as meaning,
+      p.level,
+      coalesce(target.sentences, p.sentences) as sentences
+    from grammar.point p
+    left join grammar.point target on target.slug = p.search_as
+    where
+      (p.lesson and (p.search or (p.search_as is not null and target.search)))
+      or (
+        not p.lesson
+        and p.search
+        and not exists (
+          select 1 from grammar.point child where child.search_as = p.slug and child.lesson
+        )
+      )
+    order by p.level desc, p.unit asc, p.ord asc
+  `);
+  return rows.map((row) => ({
+    slug: row.slug,
+    searchSlug: row.search_slug,
+    pattern: row.pattern,
+    meaning: row.meaning,
+    level: levelName(row.level),
+    sentences: Number(row.sentences ?? 0),
+  }));
 }
 
 /**

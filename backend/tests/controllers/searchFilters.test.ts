@@ -310,19 +310,22 @@ describe('grammar combinations', () => {
     vi.spyOn(AppDataSource, 'query').mockResolvedValue(POINTS);
   });
 
-  it('lets anyone search one point, without asking who they are', async () => {
+  it('gates even a single grammar point, granting patrons unlimited access', async () => {
     const resolved = await resolveGrammarFilterSlugs({ grammar: ['te-iru'] } as t_SearchFilters, req());
 
     expect(resolved?.grammar).toEqual(['te-iru']);
-    expect(grammarAccess).not.toHaveBeenCalled();
-    expect(setHeader).not.toHaveBeenCalled();
+    expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'patron');
+    expect(claimTrial).not.toHaveBeenCalled();
   });
 
-  it('counts after resolving: two lessons that search as one point are not a combination', async () => {
+  it('deduplicates aliases before building the trial key', async () => {
+    grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: true });
+    claimTrial.mockResolvedValue(true);
+
     const resolved = await resolveGrammarFilterSlugs({ grammar: ['te-iru', 'te-iru-state'] } as t_SearchFilters, req());
 
     expect(resolved?.grammar).toEqual(['te-iru']);
-    expect(grammarAccess).not.toHaveBeenCalled();
+    expect(claimTrial).toHaveBeenCalledWith(expect.anything(), 7, 'te-iru|');
   });
 
   it('gives a patron the whole combination', async () => {
@@ -333,7 +336,7 @@ describe('grammar combinations', () => {
     expect(claimTrial).not.toHaveBeenCalled();
   });
 
-  it('gives a signed-in reader their free combination of the day', async () => {
+  it('gives a signed-in reader their free grammar searches of the day', async () => {
     grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: true });
     claimTrial.mockResolvedValue(true);
 
@@ -344,10 +347,10 @@ describe('grammar combinations', () => {
     expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'trial');
   });
 
-  it('narrows a limited combination on the site to its first point, and says why', async () => {
+  it('drops the grammar filter on the site when limited, and says why', async () => {
     grammarAccess.mockResolvedValue({ patron: false, userId: 7, viaWeb: true });
 
-    expect(await resolveGrammarFilterSlugs(combo, req())).toMatchObject({ grammar: ['te-iru'], grammarExclude: [] });
+    expect(await resolveGrammarFilterSlugs(combo, req())).toMatchObject({ grammar: [], grammarExclude: [] });
     expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'limited-patreon');
 
     grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
@@ -357,15 +360,11 @@ describe('grammar combinations', () => {
     expect(claimTrial).toHaveBeenCalledTimes(1);
   });
 
-  it('allows a single ruled-out point alone without gating, and narrows multiple excluded points to the first', async () => {
+  it('drops excluded grammar points too when limited on the site', async () => {
     grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
 
     const single = await resolveGrammarFilterSlugs({ grammarExclude: ['node'] } as t_SearchFilters, req());
-    expect(single?.grammarExclude).toEqual(['node']);
-    expect(grammarAccess).not.toHaveBeenCalled();
-
-    const multiple = await resolveGrammarFilterSlugs({ grammarExclude: ['node', 'te-iru'] } as t_SearchFilters, req());
-    expect(multiple?.grammarExclude).toEqual(['node']);
+    expect(single?.grammarExclude).toEqual([]);
     expect(setHeader).toHaveBeenCalledWith('X-Grammar-Access', 'limited-sign-in');
   });
 

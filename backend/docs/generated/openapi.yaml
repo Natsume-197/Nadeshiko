@@ -1801,6 +1801,7 @@ paths:
               - N3
               - N2
               - N1
+              - NON_JLPT
             default: N5
       responses:
         '200':
@@ -1822,6 +1823,7 @@ paths:
                       - N3
                       - N2
                       - N1
+                      - NON_JLPT
                   levels:
                     type: array
                     description: Levels that have lessons, N5 first.
@@ -1839,6 +1841,7 @@ paths:
                             - N3
                             - N2
                             - N1
+                            - NON_JLPT
                         points:
                           type: integer
                   units:
@@ -1886,6 +1889,71 @@ paths:
                                 type: string
                                 description: The grammar slug to pass in `filters.grammar` (this slug or its `search_as` target).
                                 example: te-mo-ii
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /v1/grammar/searchable:
+    get:
+      tags:
+        - Search
+      x-internal: true
+      x-server-only: true
+      operationId: getGrammarSearchable
+      summary: All searchable grammar points across JLPT and Non-JLPT levels, for our own server only
+      description: |
+        Returns every grammar point available as a search filter across N5–N1 and
+        Non-JLPT, including search-only points that do not yet have full lesson pages.
+        Called by the frontend server, which caches it for the search bar popover.
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - points
+                properties:
+                  points:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - slug
+                        - searchSlug
+                        - pattern
+                        - meaning
+                        - level
+                        - sentences
+                      properties:
+                        slug:
+                          type: string
+                          example: te-mo-ii
+                        searchSlug:
+                          type: string
+                          example: te-mo-ii
+                        pattern:
+                          type: string
+                          example: 〜てもいい
+                        meaning:
+                          type: string
+                          example: may, it is fine to
+                        level:
+                          type: string
+                          enum:
+                            - N5
+                            - N4
+                            - N3
+                            - N2
+                            - N1
+                            - NON_JLPT
+                        sentences:
+                          type: integer
+                          description: Served sentences the point's rule matches.
         '403':
           $ref: '#/components/responses/Forbidden'
         '429':
@@ -1950,6 +2018,7 @@ paths:
                       - N3
                       - N2
                       - N1
+                      - NON_JLPT
                   unit:
                     type: object
                     required:

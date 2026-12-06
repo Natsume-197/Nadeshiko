@@ -1923,7 +1923,7 @@ export type t_GetEpisodeParamSchema = {
 };
 
 export type t_GetGrammarIndexQuerySchema = {
-  level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
 };
 
 export type t_GetGrammarLessonParamSchema = {

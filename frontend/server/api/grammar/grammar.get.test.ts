@@ -56,9 +56,20 @@ const N5 = {
   ],
 };
 
-/** The backend: level indexes at /v1/grammar, lessons at /v1/grammar/<slug>. */
+const SEARCHABLE = {
+  points: [
+    { slug: 'desu', searchSlug: 'desu', pattern: 'です', meaning: 'to be', level: 'N5', sentences: 100 },
+    { slug: 'zo', searchSlug: 'zo', pattern: '〜ぞ', meaning: 'strong emphasis', level: 'NON_JLPT', sentences: 42 },
+  ],
+};
+
+/** The backend: level indexes at /v1/grammar, searchable list at /v1/grammar/searchable, lessons at /v1/grammar/<slug>. */
 const backend = (lessonAnswer: () => unknown = () => ({ slug: 'desu', previous: null, next: null, text: {} })) =>
-  fetchMock.mockImplementation(async (url: string) => (url === 'http://backend/v1/grammar' ? N5 : lessonAnswer()));
+  fetchMock.mockImplementation(async (url: string) => {
+    if (url === 'http://backend/v1/grammar') return N5;
+    if (url === 'http://backend/v1/grammar/searchable') return SEARCHABLE;
+    return lessonAnswer();
+  });
 
 beforeEach(() => {
   fetchMock.mockReset();
@@ -126,7 +137,7 @@ describe('grammar lesson route', () => {
 });
 
 describe('searchable grammar route', () => {
-  test('returns the points a search can filter by across active levels and caches the answer a day', async () => {
+  test('returns the points a search can filter by across active levels (including NON_JLPT) and caches the answer a day', async () => {
     const request = event();
 
     const answer = (await searchable(request)) as {
@@ -135,28 +146,22 @@ describe('searchable grammar route', () => {
 
     expect(answer.points).toEqual([
       expect.objectContaining({ slug: 'desu', searchSlug: 'desu', name: 'です', level: 'N5' }),
+      expect.objectContaining({ slug: 'zo', searchSlug: 'zo', name: 'ぞ', level: 'NON_JLPT' }),
     ]);
     expect(request.headers['cache-control']).toBe('public, max-age=86400');
   });
 
   test('keeps a lesson that cannot search on its own but searches as another point, by that point', async () => {
-    // 〜ている ① and ② are told apart only by reading; both filter by their search-only parent `te-iru`.
-    const unit = N5.units[0] as (typeof N5.units)[number];
     fetchMock.mockImplementation(async () => ({
-      ...N5,
-      units: [
+      points: [
+        { slug: 'desu', searchSlug: 'desu', pattern: 'です', meaning: 'to be', level: 'N5', sentences: 100 },
         {
-          ...unit,
-          points: [
-            ...unit.points,
-            {
-              slug: 'te-iru-progressive',
-              pattern: '〜ている',
-              meaning: 'be doing',
-              search: false,
-              searchSlug: 'te-iru',
-            },
-          ],
+          slug: 'te-iru-progressive',
+          searchSlug: 'te-iru',
+          pattern: '〜ている',
+          meaning: 'be doing',
+          level: 'N5',
+          sentences: 500,
         },
       ],
     }));

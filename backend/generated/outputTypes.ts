@@ -402,7 +402,7 @@ export const getDictionaryVocabularyQuerySchema = z.object({
 export type GetDictionaryVocabularyQueryOutput = z.output<typeof getDictionaryVocabularyQuerySchema>;
 
 export const getGrammarIndexQuerySchema = z.object({
-    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional().default('N5'),
+    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']).optional().default('N5'),
   });
 export type GetGrammarIndexQueryOutput = z.output<typeof getGrammarIndexQuerySchema>;
 
