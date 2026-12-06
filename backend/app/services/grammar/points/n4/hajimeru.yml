@@ -1,0 +1,23 @@
+slug: hajimeru
+level: N4
+unit: 2
+order: 5
+pattern: 〜はじめる
+meaning: begin to, start doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt: verb
+    - lemma:
+      - はじめる
+      - 始める
+      pt: verb
+  - seq:
+    - sRe: 始め|はじめ
+      pt: verb
+      not:
+        lemma:
+        - はじめる
+        - 始める

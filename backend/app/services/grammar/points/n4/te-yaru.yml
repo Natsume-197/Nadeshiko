@@ -1,0 +1,14 @@
+slug: te-yaru
+level: N4
+unit: 1
+order: 17
+pattern: 〜てやる
+meaning: do for someone (casual/rough)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: doing for someone, plain (〜てやる)
+      pt:
+      - verb
+      - noun

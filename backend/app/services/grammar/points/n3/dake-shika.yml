@@ -1,0 +1,14 @@
+slug: dake-shika
+level: N3
+unit: 4
+order: 14
+pattern: 〜だけしか
+meaning: only, nothing but (emphatic)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: だけ
+      pt: prt
+    - s: しか
+      pt: prt

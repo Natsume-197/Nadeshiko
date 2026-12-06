@@ -1,0 +1,17 @@
+slug: ni-taru
+level: N1
+unit: 5
+order: 1
+pattern: 〜に足る・〜に足りない
+meaning: worthy of / not worthy of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - たる
+      - 足る
+      - たりる
+      - 足りる

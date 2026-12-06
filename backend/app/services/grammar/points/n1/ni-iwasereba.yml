@@ -1,0 +1,27 @@
+slug: ni-iwasereba
+level: N1
+unit: 5
+order: 9
+pattern: 〜に言わせれば
+meaning: if you ask ..., in ... opinion
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      labelSeq:
+      - provisional (〜ば)
+      - causative
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      labelSeq:
+      - conditional (〜たら)
+      - causative

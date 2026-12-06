@@ -1,0 +1,15 @@
+slug: akumade-mo
+level: N1
+unit: 3
+order: 15
+pattern: あくまでも
+meaning: to the very end, strictly, stubbornly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - あくまで
+      - 飽くまで
+      - あくまでも
+      - 飽くまでも

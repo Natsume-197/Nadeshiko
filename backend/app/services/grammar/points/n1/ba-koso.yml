@@ -1,0 +1,13 @@
+slug: ba-koso
+level: N1
+unit: 3
+order: 14
+pattern: 〜ばこそ
+meaning: precisely because, only because
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: provisional (〜ば)
+    - s: こそ
+      pt: prt

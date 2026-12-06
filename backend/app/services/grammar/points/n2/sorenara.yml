@@ -1,0 +1,19 @@
+slug: sorenara
+level: N2
+unit: 3
+order: 16
+pattern: それなら
+meaning: if so, in that case
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - それなら
+      - それならば
+  - seq:
+    - s: それ
+      pt: pron
+    - s: なら
+      d: だ
+      pt: aux

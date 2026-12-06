@@ -1,0 +1,16 @@
+slug: wo-nozoi-te
+level: N2
+unit: 4
+order: 6
+pattern: 〜を除いて
+meaning: except for, with the exception of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - のぞく
+      - 除く
+      label: te-form

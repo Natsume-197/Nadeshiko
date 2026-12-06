@@ -1,0 +1,17 @@
+slug: goto-ni
+level: N4
+unit: 6
+order: 15
+pattern: 〜ごとに
+meaning: every, each, at intervals of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ごと
+      - 毎
+    - s: に
+      pt: prt
+  - seq:
+    - d: ごとに

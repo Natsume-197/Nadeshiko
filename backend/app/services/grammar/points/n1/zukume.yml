@@ -1,0 +1,13 @@
+slug: zukume
+level: N1
+unit: 3
+order: 19
+pattern: 〜ずくめ
+meaning: entirely, nothing but, all in
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ずくめ
+      - 尽くめ

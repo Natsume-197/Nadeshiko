@@ -1,0 +1,12 @@
+slug: nou
+level: NON_JLPT
+unit: 1
+order: 13
+pattern: 〜のう
+meaning: right?, old-fashioned or dialectal particle
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: のう
+      pt: prt

@@ -1,0 +1,19 @@
+slug: ni-totte
+level: N3
+unit: 5
+order: 2
+pattern: 〜にとって
+meaning: for, to, from the standpoint of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: にとって
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - s:
+      - とって
+      - とっては
+      - とっても

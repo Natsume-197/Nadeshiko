@@ -1,0 +1,28 @@
+slug: koto-ga-dekiru
+level: N4
+unit: 5
+order: 1
+pattern: 〜ことができる
+meaning: can, be able to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ことができる
+      - ことが出来る
+      - ことができます
+      pt: exp
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - できる
+      - 出来る
+      pt: verb

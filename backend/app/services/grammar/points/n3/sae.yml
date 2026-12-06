@@ -1,0 +1,16 @@
+slug: sae
+level: N3
+unit: 4
+order: 9
+pattern: 〜さえ・〜でさえ
+meaning: even
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - さえ
+      - でさえ
+      pt:
+      - prt
+      - exp

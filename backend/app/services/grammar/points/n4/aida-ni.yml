@@ -1,0 +1,19 @@
+slug: aida-ni
+level: N4
+unit: 6
+order: 3
+pattern: 〜間に
+meaning: while, during the time that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 間
+      - あいだ
+    - s:
+      - に
+      - には
+      pt:
+      - prt
+      - exp

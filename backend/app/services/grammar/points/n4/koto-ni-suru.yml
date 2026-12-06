@@ -1,0 +1,23 @@
+slug: koto-ni-suru
+level: N4
+unit: 5
+order: 5
+pattern: 〜ことにする
+meaning: decide to do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ことにする
+      - ことにします
+      - ことにした
+      pt: exp
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s: に
+      pt: prt
+    - lemma: する
+      pt: verb

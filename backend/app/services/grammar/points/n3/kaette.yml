@@ -1,0 +1,14 @@
+slug: kaette
+level: N3
+unit: 6
+order: 16
+pattern: かえって
+meaning: on the contrary, all the more
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - かえって
+      - 却って
+      - 返って

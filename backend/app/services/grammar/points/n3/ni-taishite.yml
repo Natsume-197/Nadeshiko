@@ -1,0 +1,18 @@
+slug: ni-taishite
+level: N3
+unit: 5
+order: 3
+pattern: 〜に対して
+meaning: toward, against, in contrast to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - に対して
+      - に対する
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - lemma: 対する

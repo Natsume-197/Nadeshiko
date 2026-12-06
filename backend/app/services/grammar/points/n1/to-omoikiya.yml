@@ -1,0 +1,19 @@
+slug: to-omoikiya
+level: N1
+unit: 5
+order: 3
+pattern: 〜と思いきや
+meaning: just when I thought ... contrary to expectation
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - と思いきや
+      - 思いきや
+  - seq:
+    - s: と
+      pt: prt
+    - s: 思い
+    - s: き
+    - s: や

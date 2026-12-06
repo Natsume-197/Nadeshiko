@@ -1,0 +1,21 @@
+slug: ja-aru-maishi
+level: N1
+unit: 1
+order: 6
+pattern: 〜じゃあるまいし
+meaning: it is not as if, you are not ... so
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - じゃ
+      - では
+    - lemma: ある
+    - s: まい
+    - s: し
+      pt: prt
+  - seq:
+    - d:
+      - じゃあるまいし
+      - ではあるまいし

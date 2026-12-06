@@ -1,0 +1,12 @@
+slug: sura
+level: N1
+unit: 1
+order: 18
+pattern: 〜すら
+meaning: even (formal/emphatic)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: すら
+      pt: prt

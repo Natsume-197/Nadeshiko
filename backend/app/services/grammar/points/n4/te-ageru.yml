@@ -1,0 +1,23 @@
+slug: te-ageru
+level: N4
+unit: 1
+order: 14
+pattern: 〜てあげる
+meaning: do something for someone
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: doing for someone (〜てあげる)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - あげる
+      - 上げる
+      pt: verb

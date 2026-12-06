@@ -1,0 +1,16 @@
+slug: ni-kagitte
+level: N2
+unit: 4
+order: 8
+pattern: 〜に限って
+meaning: only when, of all things/people
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かぎる
+      - 限る
+      label: te-form

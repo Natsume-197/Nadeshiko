@@ -1,0 +1,26 @@
+slug: you-ni-naru
+level: N4
+unit: 5
+order: 2
+pattern: 〜ようになる
+meaning: come to be, reach the point where
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ようになる
+      - ようになります
+      - ようになった
+      pt: exp
+  - seq:
+    - d:
+      - よう
+      - ように
+    - s: に
+      pt: prt
+      optional: true
+    - lemma:
+      - なる
+      - 成る
+      pt: verb

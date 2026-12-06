@@ -1,0 +1,17 @@
+slug: wa-mochiron
+level: N3
+unit: 5
+order: 17
+pattern: 〜はもちろん
+meaning: not to mention, of course, not only
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - は
+      - も
+      pt: prt
+    - d:
+      - もちろん
+      - 勿論

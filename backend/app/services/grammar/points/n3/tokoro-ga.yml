@@ -1,0 +1,25 @@
+slug: tokoro-ga
+level: N3
+unit: 4
+order: 20
+pattern: ところが
+meaning: however, even so, unexpectedly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ところが
+      pt:
+      - conj
+      - exp
+  - seq:
+    - s: ところ
+      pt: noun
+    - s: が
+      pt: prt
+    notBefore:
+      pt:
+      - verb
+      - adj
+      - noun
+      - prt

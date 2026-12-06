@@ -1,0 +1,34 @@
+slug: to-ittemo-ii
+level: N4
+unit: 7
+order: 9
+pattern: 〜と言ってもいい
+meaning: you could say, it may be said
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      label: te-form
+      not:
+        label: passive
+    - s: も
+      pt: prt
+    - lemma:
+      - いい
+      - 良い
+      - よい
+  - seq:
+    - d:
+      - といっても
+      - と言っても
+    - lemma:
+      - いい
+      - 良い
+      - よい

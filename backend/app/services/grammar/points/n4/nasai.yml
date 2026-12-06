@@ -1,0 +1,15 @@
+slug: nasai
+level: N4
+unit: 1
+order: 7
+pattern: 〜なさい
+meaning: do (firm polite command)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: polite imperative
+      pt:
+      - verb
+      - noun
+      sRe: なさい

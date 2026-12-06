@@ -1,0 +1,26 @@
+slug: ni-ki-ga-tsuku
+level: N4
+unit: 4
+order: 13
+pattern: 〜に気がつく
+meaning: notice, realize
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - d:
+      - 気がつく
+      - 気が付く
+      - 気づく
+      - 気付く
+  - seq:
+    - s: に
+      pt: prt
+    - d: 気
+    - s: が
+      pt: prt
+    - lemma:
+      - つく
+      - 付く

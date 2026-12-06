@@ -1,0 +1,14 @@
+slug: zutsu
+level: N3
+unit: 6
+order: 6
+pattern: 〜ずつ
+meaning: each, apiece, little by little
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ずつ
+      pt:
+      - prt
+      - suf

@@ -1,0 +1,12 @@
+slug: kai
+level: N4
+unit: 7
+order: 3
+pattern: 〜かい
+meaning: question marker (casual/gentle)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: かい
+      pt: prt

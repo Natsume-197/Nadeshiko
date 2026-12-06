@@ -1,0 +1,12 @@
+slug: nite
+level: N2
+unit: 5
+order: 17
+pattern: 〜にて
+meaning: at, in, by means of (formal で)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: にて
+      pt: prt

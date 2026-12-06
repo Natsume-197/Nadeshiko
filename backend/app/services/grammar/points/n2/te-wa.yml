@@ -1,0 +1,33 @@
+slug: te-wa
+level: N2
+unit: 3
+order: 10
+pattern: 〜ては
+meaning: if, whenever (often negative consequence)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+      not:
+        anyOf:
+        - label: negative
+        - lemma:
+          - 関する
+          - 対する
+          - ついて
+    - s: は
+      pt: prt
+    notAfter:
+      lemma:
+      - いけない
+      - ならない
+      - だめ
+      - ダメ
+      - いる
+      - ある
+      - いない
+      - ない

@@ -1,0 +1,13 @@
+slug: itasu
+level: N4
+unit: 7
+order: 18
+pattern: いたす・いたします
+meaning: do (humble)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - lemma:
+      - いたす
+      - 致す

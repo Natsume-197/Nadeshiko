@@ -1,0 +1,18 @@
+slug: nuku
+level: N2
+unit: 5
+order: 11
+pattern: 〜抜く
+meaning: do thoroughly, see through to the end
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - ぬく
+      - 抜く
+      pt: verb

@@ -1,0 +1,19 @@
+slug: tokoro-datta
+level: N3
+unit: 1
+order: 13
+pattern: 〜ところだった
+meaning: almost did, nearly happened
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ところ
+      - 所
+    - d:
+      - だった
+      - でした
+      pt:
+      - exp
+      - aux

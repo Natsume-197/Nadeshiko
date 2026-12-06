@@ -1,0 +1,20 @@
+slug: tokoro-de
+level: N3
+unit: 4
+order: 21
+pattern: ところで
+meaning: by the way, incidentally
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ところで
+      pt:
+      - conj
+      - exp
+    notBefore:
+      pt:
+      - verb
+      - adj
+      - noun
+      - prt

@@ -1,0 +1,11 @@
+slug: gatera
+level: N1
+unit: 2
+order: 5
+pattern: 〜がてら
+meaning: while doing, on the occasion of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: がてら

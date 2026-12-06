@@ -1,0 +1,16 @@
+slug: nao
+level: N2
+unit: 5
+order: 18
+pattern: なお
+meaning: still, furthermore, note that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - なお
+      - 尚
+      pt:
+      - adv
+      - conj

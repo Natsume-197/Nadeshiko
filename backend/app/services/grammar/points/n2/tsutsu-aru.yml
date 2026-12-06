@@ -1,0 +1,13 @@
+slug: tsutsu-aru
+level: N2
+unit: 2
+order: 2
+pattern: 〜つつある
+meaning: be in the process of, gradually becoming
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: つつ
+      pt: prt
+    - lemma: ある

@@ -1,0 +1,14 @@
+slug: nasaru
+level: N4
+unit: 7
+order: 16
+pattern: なさる
+meaning: do (honorific)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - lemma:
+      - なさる
+      - 為さる
+      sRe: ^なさ[らりるれろっ]|^為さ

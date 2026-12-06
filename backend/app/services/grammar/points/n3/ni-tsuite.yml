@@ -1,0 +1,22 @@
+slug: ni-tsuite
+level: N3
+unit: 5
+order: 1
+pattern: 〜について
+meaning: about, concerning, regarding
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - について
+      - につきまして
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - s:
+      - ついて
+      - ついては
+      - ついても
+      lemma: つく

@@ -1,0 +1,14 @@
+slug: toka
+level: N4
+unit: 6
+order: 8
+pattern: 〜とか
+meaning: things like, such as, or something
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: とか
+      pt:
+      - prt
+      - exp

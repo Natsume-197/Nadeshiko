@@ -1,0 +1,26 @@
+slug: you-na-ki-ga-suru
+level: N3
+unit: 3
+order: 6
+pattern: 〜ような気がする
+meaning: have a feeling that, feels like
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ような気がする
+      pt: exp
+  - seq:
+    - d:
+      - ような
+      - よう
+    - d: 気がする
+      pt: exp
+  - seq:
+    - d:
+      - ような
+      - よう
+    - d: 気
+    - s: が
+      pt: prt
+    - lemma: する

@@ -1,0 +1,16 @@
+slug: nai-uchi-ni
+level: N3
+unit: 1
+order: 2
+pattern: 〜ないうちに
+meaning: before something happens, while still not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative
+    - d:
+      - うち
+      - 内
+    - s: に
+      pt: prt

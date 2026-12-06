@@ -1,0 +1,13 @@
+slug: bekarazu
+level: N1
+unit: 3
+order: 10
+pattern: 〜べからず
+meaning: must not, do not (prohibition)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - べからず
+      - べからざる

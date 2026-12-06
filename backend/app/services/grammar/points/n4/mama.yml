@@ -1,0 +1,15 @@
+slug: mama
+level: N4
+unit: 5
+order: 15
+pattern: 〜まま
+meaning: as it is, without changing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - まま
+      - このまま
+      - そのまま
+      - あのまま

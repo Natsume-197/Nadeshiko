@@ -1,0 +1,23 @@
+slug: to-wa
+level: N1
+unit: 5
+order: 13
+pattern: 〜とは (surprise)
+meaning: to think that ...! (surprise/shock)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: とは
+      pt: exp
+    before:
+      pt:
+      - verb
+      - adj
+      - aux
+    notAfter:
+      lemma:
+      - いう
+      - 言う
+      - かぎる
+      - 限る

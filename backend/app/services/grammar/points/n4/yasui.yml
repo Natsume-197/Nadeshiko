@@ -1,0 +1,30 @@
+slug: yasui
+level: N4
+unit: 2
+order: 2
+pattern: 〜やすい
+meaning: easy to, likely to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - d:
+      - やすい
+      - 易い
+      pt:
+      - suf
+      - adj
+  - seq:
+    - sRe: .+(やすい|やすく|やすかっ)
+      pt:
+      - verb
+      - adj
+      not:
+        lemma:
+        - やすい
+        - 安い
+        - たやすい

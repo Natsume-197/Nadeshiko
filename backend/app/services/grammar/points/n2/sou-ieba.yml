@@ -1,0 +1,19 @@
+slug: sou-ieba
+level: N2
+unit: 5
+order: 19
+pattern: そういえば
+meaning: come to think of it, speaking of which
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - そういえば
+      - そう言えば
+  - seq:
+    - s: そう
+    - lemma:
+      - いう
+      - 言う
+      label: provisional (〜ば)

@@ -1,0 +1,16 @@
+slug: ue-wa
+level: N2
+unit: 3
+order: 7
+pattern: 〜上は
+meaning: now that, since (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+    - d:
+      - 上
+      - うえ
+    - s: は
+      pt: prt

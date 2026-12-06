@@ -1,0 +1,27 @@
+slug: ni-mo-hodo-ga-aru
+level: N1
+unit: 3
+order: 3
+pattern: 〜にもほどがある
+meaning: there is a limit to, way too much
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - s: も
+      pt: prt
+    - d: ほどがある
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - s: も
+      pt: prt
+    - d:
+      - ほど
+      - 程
+    - s: が
+      pt: prt
+    - lemma: ある

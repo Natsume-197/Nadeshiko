@@ -1,0 +1,20 @@
+slug: ka-ina-ka
+level: N1
+unit: 5
+order: 4
+pattern: 〜か否か
+meaning: whether or not (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: か否か
+      pt: exp
+  - seq:
+    - s: か
+      pt: prt
+    - d:
+      - 否
+      - いな
+    - s: か
+      pt: prt

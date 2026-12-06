@@ -1,0 +1,21 @@
+slug: okage-de
+level: N3
+unit: 2
+order: 2
+pattern: 〜おかげで
+meaning: thanks to, because of (positive)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - おかげ
+      - お陰
+    - s:
+      - で
+      - だ
+      - さま
+      pt:
+      - prt
+      - aux
+      optional: true

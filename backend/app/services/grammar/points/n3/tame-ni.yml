@@ -1,0 +1,24 @@
+slug: tame-ni
+level: N3
+unit: 2
+order: 1
+pattern: 〜ために
+meaning: in order to, for the sake of, because of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ために
+      pt: exp
+  - seq:
+    - d:
+      - ため
+      - 為
+    - s:
+      - に
+      - の
+      - だ
+      pt:
+      - prt
+      - aux
+      optional: true

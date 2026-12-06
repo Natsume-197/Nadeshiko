@@ -1,0 +1,16 @@
+slug: yousuruni
+level: N2
+unit: 5
+order: 6
+pattern: 要するに
+meaning: in short, to sum up
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 要するに
+      - ようするに
+      pt:
+      - exp
+      - adv

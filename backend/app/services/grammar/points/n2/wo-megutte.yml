@@ -1,0 +1,20 @@
+slug: wo-megutte
+level: N2
+unit: 4
+order: 7
+pattern: 〜をめぐって
+meaning: concerning, over (a dispute/topic)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - めぐる
+      - 巡る
+      anyOf:
+      - label: te-form
+      - s:
+        - 巡る
+        - めぐる

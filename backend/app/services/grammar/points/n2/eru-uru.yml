@@ -1,0 +1,30 @@
+slug: eru-uru
+level: N2
+unit: 1
+order: 1
+pattern: 〜得る (える・うる)
+meaning: can, be possible to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - える
+      - 得る
+      - うる
+      not:
+        label: negative
+  - seq:
+    - sRe: .+得[るれ]
+      pt: verb
+      not:
+        lemma:
+        - 得る
+        - 納得
+        - 習得
+        - 取得
+        - 獲得

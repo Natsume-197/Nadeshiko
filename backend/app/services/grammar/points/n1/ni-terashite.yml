@@ -1,0 +1,18 @@
+slug: ni-terashite
+level: N1
+unit: 4
+order: 5
+pattern: 〜に照らして
+meaning: in light of, compared against
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - てらす
+      - 照らす
+      label:
+      - te-form
+      - provisional (〜ば)

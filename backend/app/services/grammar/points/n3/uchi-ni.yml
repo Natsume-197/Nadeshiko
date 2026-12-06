@@ -1,0 +1,31 @@
+slug: uchi-ni
+level: N3
+unit: 1
+order: 1
+pattern: 〜うちに
+meaning: while, before (a state changes)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - うち
+      - 内
+    - s: に
+      pt: prt
+    before:
+      anyOf:
+      - pt:
+        - verb
+        - adj
+      - s: の
+        pt: prt
+  - seq:
+    - d: うちに
+    before:
+      anyOf:
+      - pt:
+        - verb
+        - adj
+      - s: の
+        pt: prt

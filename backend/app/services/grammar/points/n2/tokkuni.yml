@@ -1,0 +1,11 @@
+slug: tokkuni
+level: N2
+unit: 2
+order: 13
+pattern: とっくに
+meaning: already, long ago
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: とっくに

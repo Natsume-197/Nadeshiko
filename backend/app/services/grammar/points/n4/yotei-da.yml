@@ -1,0 +1,24 @@
+slug: yotei-da
+level: N4
+unit: 5
+order: 10
+pattern: 〜予定だ
+meaning: plan to, be scheduled to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 予定
+    - d:
+      - だ
+      - です
+      - だった
+      - でした
+      pt:
+      - aux
+      - exp
+    before:
+      anyOf:
+      - pt: verb
+      - s: の
+        pt: prt

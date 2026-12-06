@@ -1,0 +1,20 @@
+slug: made-mo-nai
+level: N1
+unit: 1
+order: 12
+pattern: 〜までもない
+meaning: there is no need to, needless to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: までもない
+      pt: exp
+  - seq:
+    - s: まで
+      pt: prt
+    - s: も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い

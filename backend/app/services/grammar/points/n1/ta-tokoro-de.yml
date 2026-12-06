@@ -1,0 +1,25 @@
+slug: ta-tokoro-de
+level: N1
+unit: 1
+order: 3
+pattern: 〜たところで
+meaning: even if (it will not help)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d: ところで
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d:
+      - ところ
+      - 所
+    - s: で
+      pt: prt

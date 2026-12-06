@@ -1,0 +1,21 @@
+slug: shika-nai
+level: N4
+unit: 6
+order: 9
+pattern: 〜しかない・〜しか〜ない
+meaning: only, nothing but, have no choice but
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: しかない
+      pt: exp
+  - seq:
+    - s: しか
+      pt: prt
+    - gap: 4
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い

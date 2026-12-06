@@ -1,0 +1,16 @@
+slug: wo-kaerimizu
+level: N1
+unit: 4
+order: 8
+pattern: 〜を顧みず
+meaning: without regard for, ignoring
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - かえりみる
+      - 顧みる
+      label: negative (〜ず)

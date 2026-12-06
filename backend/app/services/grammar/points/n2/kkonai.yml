@@ -1,0 +1,11 @@
+slug: kkonai
+level: N2
+unit: 1
+order: 7
+pattern: 〜っこない
+meaning: there is no chance of, no way
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: っこな[いくかっ]

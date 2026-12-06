@@ -1,0 +1,17 @@
+slug: moshikashitara
+level: N3
+unit: 3
+order: 5
+pattern: もしかしたら・もしかして
+meaning: perhaps, maybe, by any chance
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - もしかしたら
+      - もしかして
+      - もしかすると
+      pt:
+      - exp
+      - adv

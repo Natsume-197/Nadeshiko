@@ -1,0 +1,23 @@
+slug: te-itadaku
+level: N4
+unit: 1
+order: 18
+pattern: 〜ていただく
+meaning: humbly have someone do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: having someone do, humble (〜ていただく)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - いただく
+      - 頂く
+      pt: verb

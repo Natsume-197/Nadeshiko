@@ -1,0 +1,23 @@
+slug: causative-passive
+level: N4
+unit: 1
+order: 4
+pattern: 〜させられる・〜される
+meaning: be made to, be forced to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - potential / passive
+      - causative
+      pt:
+      - verb
+      - noun
+  - seq:
+    - labelSeq:
+      - passive
+      - causative
+      pt:
+      - verb
+      - noun

@@ -1,0 +1,26 @@
+slug: ni-yotte
+level: N3
+unit: 5
+order: 4
+pattern: 〜によって・〜による
+meaning: by means of, due to, depending on
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - によって
+      - による
+      - により
+      pt: exp
+    notAfter:
+      s: と
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - よる
+      - 因る
+      - 依る
+    notAfter:
+      s: と

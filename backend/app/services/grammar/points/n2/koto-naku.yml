@@ -1,0 +1,17 @@
+slug: koto-naku
+level: N2
+unit: 3
+order: 17
+pattern: 〜ことなく
+meaning: without doing (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s: なく
+      lemma:
+      - ない
+      - 無い

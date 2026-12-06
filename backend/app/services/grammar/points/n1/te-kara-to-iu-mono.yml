@@ -1,0 +1,15 @@
+slug: te-kara-to-iu-mono
+level: N1
+unit: 2
+order: 10
+pattern: 〜てからというもの
+meaning: ever since
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s: から
+      pt: prt
+    - d: という
+    - d: もの

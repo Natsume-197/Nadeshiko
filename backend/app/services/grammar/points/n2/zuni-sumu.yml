@@ -1,0 +1,17 @@
+slug: zuni-sumu
+level: N2
+unit: 1
+order: 12
+pattern: 〜ずに済む
+meaning: get by without doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ず)
+    - s: に
+      pt: prt
+      optional: true
+    - lemma:
+      - すむ
+      - 済む

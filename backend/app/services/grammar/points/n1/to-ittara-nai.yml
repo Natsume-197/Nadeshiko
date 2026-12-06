@@ -1,0 +1,17 @@
+slug: to-ittara-nai
+level: N1
+unit: 3
+order: 5
+pattern: 〜といったらない・〜ったらない
+meaning: beyond words, extremely
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - っ
+    - s: いったら
+    - lemma:
+      - ない
+      - 無い

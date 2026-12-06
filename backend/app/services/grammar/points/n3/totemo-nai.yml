@@ -1,0 +1,17 @@
+slug: totemo-nai
+level: N3
+unit: 4
+order: 19
+pattern: とても〜ない
+meaning: cannot possibly, not at all
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: とても
+    - gap: 5
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い

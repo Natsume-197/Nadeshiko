@@ -1,0 +1,35 @@
+slug: koto-ga-aru-sometimes
+level: N3
+unit: 3
+order: 10
+pattern: 〜ことがある (sometimes)
+meaning: sometimes, there are times when
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+      not:
+        label:
+        - past
+        - desiderative
+        - te-form
+        - continuative
+    - d: ことがある
+      pt: exp
+  - seq:
+    - pt: verb
+      not:
+        label:
+        - past
+        - desiderative
+        - te-form
+        - continuative
+    - d:
+      - こと
+      - 事
+    - s:
+      - が
+      - も
+      pt: prt
+    - lemma: ある

@@ -1,0 +1,14 @@
+slug: ageku
+level: N2
+unit: 2
+order: 5
+pattern: 〜あげく
+meaning: in the end, after all that (negative)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - あげく
+      - 挙げ句
+      - 挙句

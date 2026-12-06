@@ -1,0 +1,14 @@
+slug: zuni
+level: N3
+unit: 4
+order: 11
+pattern: 〜ずに・〜ず
+meaning: without doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ず)
+  - seq:
+    - d: ず
+      pt: aux

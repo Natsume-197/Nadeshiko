@@ -1,0 +1,13 @@
+slug: mamire
+level: N1
+unit: 3
+order: 18
+pattern: 〜まみれ
+meaning: covered in, smeared with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - まみれ
+      - 塗れ

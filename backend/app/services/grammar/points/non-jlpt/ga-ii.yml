@@ -1,0 +1,21 @@
+slug: ga-ii
+level: NON_JLPT
+unit: 1
+order: 5
+pattern: 〜がいい
+meaning: you should, go ahead and (assertive/literary)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+      not:
+        label:
+        - past
+        - te-form
+    - s: が
+      pt: prt
+    - lemma:
+      - いい
+      - 良い
+      - よい

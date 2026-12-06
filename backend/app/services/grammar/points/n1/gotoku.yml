@@ -1,0 +1,17 @@
+slug: gotoku
+level: N1
+unit: 3
+order: 8
+pattern: 〜如く・〜如き・〜如し
+meaning: like, as if, similar to (literary)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 如し
+      - ごとし
+      - 如く
+      - ごとく
+      - 如き
+      - ごとき

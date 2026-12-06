@@ -1,0 +1,11 @@
+slug: ichiou
+level: N2
+unit: 5
+order: 5
+pattern: 一応
+meaning: just in case, more or less, tentatively
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 一応

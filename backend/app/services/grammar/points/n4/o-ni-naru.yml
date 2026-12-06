@@ -1,0 +1,20 @@
+slug: o-ni-naru
+level: N4
+unit: 7
+order: 19
+pattern: お〜になる
+meaning: honorific verb form
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - お
+      - ご
+    - label: continuative
+      pt: verb
+    - s: に
+      pt: prt
+    - lemma:
+      - なる
+      - 成る

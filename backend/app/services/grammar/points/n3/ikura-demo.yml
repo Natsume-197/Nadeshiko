@@ -1,0 +1,19 @@
+slug: ikura-demo
+level: N3
+unit: 4
+order: 7
+pattern: いくら〜ても・どんなに〜ても
+meaning: no matter how much
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - いくら
+      - 幾ら
+      - どんなに
+    - gap: 6
+    - anyOf:
+      - s: も
+        pt: prt
+      - d: でも

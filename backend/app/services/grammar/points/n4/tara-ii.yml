@@ -1,0 +1,17 @@
+slug: tara-ii
+level: N4
+unit: 3
+order: 10
+pattern: 〜たらいい・〜ばいい
+meaning: should, it would be good if
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label:
+      - conditional (〜たら)
+      - provisional (〜ば)
+    - lemma:
+      - いい
+      - 良い
+      - よい

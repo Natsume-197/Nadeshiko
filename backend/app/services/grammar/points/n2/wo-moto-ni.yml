@@ -1,0 +1,18 @@
+slug: wo-moto-ni
+level: N2
+unit: 4
+order: 5
+pattern: 〜をもとに
+meaning: based on, on the basis of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d:
+      - もと
+      - 元
+      - 基
+    - s: に
+      pt: prt

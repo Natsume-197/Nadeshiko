@@ -1,0 +1,15 @@
+slug: te-iru-tokoro-da
+level: N4
+unit: 5
+order: 13
+pattern: 〜ているところだ
+meaning: in the middle of doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: progressive
+      pt: verb
+    - d:
+      - ところ
+      - 所

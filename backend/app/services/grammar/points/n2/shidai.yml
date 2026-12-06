@@ -1,0 +1,15 @@
+slug: shidai
+level: N2
+unit: 2
+order: 3
+pattern: 〜次第・〜次第だ
+meaning: as soon as, depending on
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 次第
+      - しだい
+    notAfter:
+      s: に

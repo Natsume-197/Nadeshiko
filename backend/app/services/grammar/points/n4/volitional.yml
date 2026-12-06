@@ -1,0 +1,16 @@
+slug: volitional
+level: N4
+unit: 1
+order: 5
+pattern: 〜よう・〜おう
+meaning: let's, I will (casual volitional)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: volitional
+      pt:
+      - verb
+      - noun
+      not:
+        label: polite

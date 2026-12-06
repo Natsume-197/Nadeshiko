@@ -1,0 +1,30 @@
+slug: ba
+level: N4
+unit: 3
+order: 2
+pattern: 〜ば
+meaning: if, provided that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: provisional (〜ば)
+    notAfter:
+      s:
+      - いい
+      - 良い
+      - よい
+      - よかった
+      - 良かった
+      - ならない
+      - いけない
+      - だめ
+      - ダメ
+  - seq:
+    - label: conditional contraction (〜ゃ)
+    notAfter:
+      s:
+      - いけない
+      - ならない
+      - だめ
+      - ダメ

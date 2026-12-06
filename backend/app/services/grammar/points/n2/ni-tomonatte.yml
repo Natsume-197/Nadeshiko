@@ -1,0 +1,15 @@
+slug: ni-tomonatte
+level: N2
+unit: 4
+order: 3
+pattern: 〜に伴って・〜に伴い
+meaning: along with, as, accompanying
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - ともなう
+      - 伴う

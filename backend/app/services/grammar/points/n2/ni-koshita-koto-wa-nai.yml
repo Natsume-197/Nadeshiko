@@ -1,0 +1,20 @@
+slug: ni-koshita-koto-wa-nai
+level: N2
+unit: 1
+order: 13
+pattern: 〜に越したことはない
+meaning: nothing better than, best to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - こす
+      - 越す
+      label: past
+    - d:
+      - ことは
+      - ことはない
+      - こと

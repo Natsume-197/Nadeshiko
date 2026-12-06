@@ -1,0 +1,20 @@
+slug: osore-ga-aru
+level: N2
+unit: 1
+order: 14
+pattern: 〜恐れがある
+meaning: there is a risk/danger that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 恐れ
+      - おそれ
+      - 虞
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma: ある

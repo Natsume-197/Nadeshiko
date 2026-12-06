@@ -1,0 +1,20 @@
+slug: naide
+level: N4
+unit: 1
+order: 21
+pattern: 〜ないで
+meaning: without doing, instead of doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ないで)
+      pt:
+      - verb
+      - noun
+    notAfter:
+      lemma:
+      - くださる
+      - 下さる
+      - ほしい
+      - 欲しい

@@ -1,0 +1,14 @@
+slug: tteba
+level: NON_JLPT
+unit: 1
+order: 7
+pattern: 〜ってば
+meaning: I told you!, come on!
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ってば
+      - ったら
+      pt: prt

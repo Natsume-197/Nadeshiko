@@ -1,0 +1,13 @@
+slug: tamae
+level: N2
+unit: 5
+order: 15
+pattern: 〜たまえ
+meaning: do! (formal/archaic command)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - たまえ
+      - 給え

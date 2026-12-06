@@ -1,0 +1,15 @@
+slug: wa-oroka
+level: N1
+unit: 1
+order: 15
+pattern: 〜はおろか
+meaning: let alone, not to mention
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: は
+      pt: prt
+    - d:
+      - おろか
+      - 愚か

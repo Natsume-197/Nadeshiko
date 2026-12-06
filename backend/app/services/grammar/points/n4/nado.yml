@@ -1,0 +1,15 @@
+slug: nado
+level: N4
+unit: 6
+order: 7
+pattern: 〜など・〜なんか
+meaning: such as, things like, etc.
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - など
+      - なんか
+      - なんて
+      pt: prt

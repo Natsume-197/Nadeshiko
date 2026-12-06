@@ -1,0 +1,14 @@
+slug: ni-atte
+level: N1
+unit: 4
+order: 12
+pattern: 〜にあって
+meaning: in (a special situation/time)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma: ある
+      label: te-form

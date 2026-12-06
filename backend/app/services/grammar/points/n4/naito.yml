@@ -1,0 +1,29 @@
+slug: naito
+level: N4
+unit: 3
+order: 7
+pattern: 〜ないと
+meaning: must, if not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative
+      sRe: ない$
+    - s: と
+      pt: prt
+    notAfter:
+      lemma:
+      - 思う
+      - おもう
+      - 言う
+      - いう
+      - 聞く
+      - きく
+      - 知る
+      - しる
+      - わかる
+      - 分かる
+  - seq:
+    - d: でないと
+      pt: exp

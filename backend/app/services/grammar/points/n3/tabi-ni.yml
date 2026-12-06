@@ -1,0 +1,17 @@
+slug: tabi-ni
+level: N3
+unit: 1
+order: 15
+pattern: 〜たびに
+meaning: every time, whenever
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - たび
+      - 度
+    - s: に
+      pt: prt
+  - seq:
+    - d: たびに

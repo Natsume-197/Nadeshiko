@@ -1,0 +1,20 @@
+slug: tara-dou
+level: N4
+unit: 3
+order: 9
+pattern: 〜たらどう
+meaning: why not, how about doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: conditional (〜たら)
+    - s: どう
+    notAfter:
+      lemma:
+      - する
+      - なる
+      - 思う
+      - おもう
+      - すむ
+      - 感じる

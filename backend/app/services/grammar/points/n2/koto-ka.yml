@@ -1,0 +1,19 @@
+slug: koto-ka
+level: N2
+unit: 5
+order: 20
+pattern: 〜ことか
+meaning: how ...!, what ...! (exclamation)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s: か
+      pt: prt
+    before:
+      pt:
+      - verb
+      - adj

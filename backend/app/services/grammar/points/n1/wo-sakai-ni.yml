@@ -1,0 +1,15 @@
+slug: wo-sakai-ni
+level: N1
+unit: 2
+order: 8
+pattern: 〜を境に
+meaning: since (a turning point), as a boundary
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d: 境
+    - s: に
+      pt: prt

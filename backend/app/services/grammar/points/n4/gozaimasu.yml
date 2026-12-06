@@ -1,0 +1,18 @@
+slug: gozaimasu
+level: N4
+unit: 7
+order: 17
+pattern: ございます・でございます
+meaning: be, exist (humble/very polite)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - lemma:
+      - ござる
+      - ございます
+      - でございます
+  - seq:
+    - d:
+      - ございます
+      - でございます

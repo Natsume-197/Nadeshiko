@@ -1,0 +1,21 @@
+slug: o-kudasai
+level: N4
+unit: 7
+order: 20
+pattern: お〜ください
+meaning: please do (honorific)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - お
+      - ご
+    - pt:
+      - verb
+      - noun
+    - lemma:
+      - くださる
+      - 下さる
+      - ください
+      - 下さい

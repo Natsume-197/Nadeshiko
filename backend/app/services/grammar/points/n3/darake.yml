@@ -1,0 +1,11 @@
+slug: darake
+level: N3
+unit: 6
+order: 5
+pattern: 〜だらけ
+meaning: covered in, full of (usually undesirable)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: だらけ

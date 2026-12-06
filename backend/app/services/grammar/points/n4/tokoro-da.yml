@@ -1,0 +1,29 @@
+slug: tokoro-da
+level: N4
+unit: 5
+order: 14
+pattern: 〜ところだ
+meaning: about to do, on the verge of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+      not:
+        label:
+        - past
+        - progressive
+        - te-form
+        - negative
+        - potential
+    - s: ところ
+    - d:
+      - だ
+      - です
+      - だった
+      - でした
+      - だが
+      - だけど
+      pt:
+      - aux
+      - exp

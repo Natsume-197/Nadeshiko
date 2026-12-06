@@ -1,0 +1,17 @@
+slug: gurai-nara
+level: N1
+unit: 5
+order: 14
+pattern: 〜ぐらいなら・〜くらいなら
+meaning: would rather ... than ...
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - くらい
+      - ぐらい
+      pt: prt
+    - s: なら
+      d: だ
+      pt: aux

@@ -1,0 +1,18 @@
+slug: ba-yokatta
+level: N4
+unit: 3
+order: 8
+pattern: 〜ばよかった
+meaning: should have, wish I had
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label:
+      - provisional (〜ば)
+      - conditional (〜たら)
+    - s:
+      - よかった
+      - 良かった
+      - よかったです
+      - 良かったです

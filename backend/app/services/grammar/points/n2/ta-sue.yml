@@ -1,0 +1,17 @@
+slug: ta-sue
+level: N2
+unit: 2
+order: 6
+pattern: 〜た末・〜の末
+meaning: after, at the end of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - anyOf:
+      - label: past
+      - s: の
+        pt: prt
+    - d:
+      - 末
+      - すえ

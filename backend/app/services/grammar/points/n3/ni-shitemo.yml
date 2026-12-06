@@ -1,0 +1,14 @@
+slug: ni-shitemo
+level: N3
+unit: 4
+order: 2
+pattern: 〜にしても・〜としても
+meaning: even if, even assuming
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - にしても
+      - としても
+      pt: exp
