@@ -304,11 +304,11 @@ const isForbidden = (response: Response | undefined): boolean => response?.statu
 const isTransportFailure = (response: Response | undefined): boolean => response === undefined || response.status === 0;
 
 /**
- * Treat only Cloudflare 520–526 failures as edge outages. Other 5xx responses may be
+ * Treat Cloudflare edge/tunnel failures (520–526, 530) as edge outages. Other 5xx responses may be
  * application faults and must remain actionable.
  */
 const isCloudflareEdgeFailure = (response: Response | undefined): boolean =>
-  response !== undefined && response.status >= 520 && response.status <= 526;
+  response !== undefined && ((response.status >= 520 && response.status <= 526) || response.status === 530);
 
 /**
  * Normalize a failed request once, before either the client UI or SSR stores it.
@@ -337,9 +337,11 @@ const failedResponseOutcome = (
     return outcome;
   }
 
+  const contentType = response?.headers.get('content-type');
   reportError(`search:${kind}-fetch-failed`, new Error(`search ${kind} request failed`), {
     'search.scope': scope,
     'http.status_code': String(response?.status ?? 0),
+    ...(contentType ? { 'http.content_type': contentType } : {}),
   });
   return outcome;
 };

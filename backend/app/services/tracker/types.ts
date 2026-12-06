@@ -4,6 +4,8 @@ import type { WatchStatus } from '@app/models/UserMediaProgress';
 export interface TrackerListEntry {
   externalSource: TrackerProviderType;
   externalId: string;
+  /** Cross-provider counterparts returned by the tracker API (e.g. AniList's `idMal`), used for catalog matching. */
+  alternateIds?: Array<{ source: TrackerProviderType; externalId: string }>;
   title: string;
   status: WatchStatus;
   progress: number;

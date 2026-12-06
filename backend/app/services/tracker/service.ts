@@ -288,9 +288,58 @@ async function resolveExternalMediaMap(
   return map;
 }
 
+/**
+ * Resolve `Media.id` for synced entries using both the primary provider id and any cross-provider counterparts
+ * returned by the tracker API (e.g. AniList's `idMal`), so titles only tagged under the other provider still match.
+ */
+async function resolveEntriesMediaMap(
+  provider: TrackerProviderType,
+  entries: TrackerListEntry[],
+): Promise<Map<string, number>> {
+  const primaryMap = await resolveExternalMediaMap(
+    provider,
+    entries.map((entry) => entry.externalId),
+  );
+
+  // Group alternate ids by source only for entries that did not already match on the primary id.
+  const altBySource = new Map<TrackerProviderType, Set<string>>();
+  for (const entry of entries) {
+    if (primaryMap.has(entry.externalId) || !entry.alternateIds?.length) continue;
+    for (const alt of entry.alternateIds) {
+      let set = altBySource.get(alt.source);
+      if (!set) {
+        set = new Set<string>();
+        altBySource.set(alt.source, set);
+      }
+      set.add(alt.externalId);
+    }
+  }
+
+  if (altBySource.size === 0) return primaryMap;
+
+  const altMaps = new Map<TrackerProviderType, Map<string, number>>();
+  await Promise.all(
+    Array.from(altBySource.entries()).map(async ([source, ids]) => {
+      altMaps.set(source, await resolveExternalMediaMap(source, [...ids]));
+    }),
+  );
+
+  for (const entry of entries) {
+    if (primaryMap.has(entry.externalId) || !entry.alternateIds?.length) continue;
+    for (const alt of entry.alternateIds) {
+      const matched = altMaps.get(alt.source)?.get(alt.externalId);
+      if (matched !== undefined) {
+        primaryMap.set(entry.externalId, matched);
+        break;
+      }
+    }
+  }
+
+  return primaryMap;
+}
+
 async function persistSyncedEntries(connection: TrackerConnection, entries: TrackerListEntry[]): Promise<void> {
-  const externalIds = entries.map((entry) => entry.externalId);
-  const mediaByExternalId = await resolveExternalMediaMap(connection.provider, externalIds);
+  const mediaByExternalId = await resolveEntriesMediaMap(connection.provider, entries);
 
   await TrackerConnection.getRepository().manager.transaction(async (manager) => {
     await manager.delete(UserMediaProgress, { userId: connection.userId });
@@ -502,7 +551,7 @@ export async function getTrackerState(user: Pick<User, 'id' | 'role'>): Promise<
 
   const allCustomLists = new Set<string>();
   const matchedEntries: TrackerProgressEntryDTO[] = [];
-  const unmatchedRows: UserMediaProgress[] = [];
+  const rawUnmatchedRows: UserMediaProgress[] = [];
 
   for (const row of rows) {
     byStatus[row.status] += 1;
@@ -519,7 +568,51 @@ export async function getTrackerState(user: Pick<User, 'id' | 'role'>): Promise<
         customLists: canUsePatronPerks ? (row.customLists ?? []) : [],
       });
     } else {
-      unmatchedRows.push(row);
+      rawUnmatchedRows.push(row);
+    }
+  }
+
+  // Re-check previously unmatched rows against the live catalog so titles added since the last sync no longer appear
+  // in `missingAnime` (where clicking Request would 400).
+  const unmatchedRows: UserMediaProgress[] = [];
+  if (rawUnmatchedRows.length > 0) {
+    const enumValues = Object.values(ExternalSourceType) as string[];
+    const liveMatches = enumValues.includes(connection.provider)
+      ? await MediaExternalId.find({
+          where: {
+            source: connection.provider as unknown as ExternalSourceType,
+            externalId: In(rawUnmatchedRows.map((row) => row.externalId)),
+          },
+          relations: { media: true },
+        })
+      : [];
+    const liveMediaByExternalId = new Map(
+      liveMatches.filter((m) => Boolean(m.media?.publicId)).map((m) => [m.externalId, m.media!]),
+    );
+
+    const backfillUpdates: Array<{ id: number; mediaId: number }> = [];
+    for (const row of rawUnmatchedRows) {
+      const liveMedia = liveMediaByExternalId.get(row.externalId);
+      if (liveMedia?.publicId) {
+        matchedEntries.push({
+          mediaPublicId: liveMedia.publicId,
+          title: liveMedia.nameRomaji || liveMedia.nameEn || row.title,
+          status: row.status,
+          progress: row.progress,
+          customLists: canUsePatronPerks ? (row.customLists ?? []) : [],
+        });
+        backfillUpdates.push({ id: row.id, mediaId: liveMedia.id });
+      } else {
+        unmatchedRows.push(row);
+      }
+    }
+
+    if (backfillUpdates.length > 0) {
+      await Promise.all(
+        backfillUpdates.map(({ id, mediaId }) => UserMediaProgress.update({ id }, { mediaId })),
+      ).catch((err) => {
+        logger.warn({ err, userId: user.id }, 'Failed to backfill live tracker media matches');
+      });
     }
   }
 

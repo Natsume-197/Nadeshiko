@@ -188,9 +188,9 @@ export const removeSegmentFromCollection: RemoveSegmentFromCollection = async ({
     },
   });
 
-  await CollectionSegment.deleteOrFail({
-    where: { collectionId: collection.id, segmentId: segment.id },
-  });
+  // Deleting an already-absent membership is a no-op so retries (DELETE is idempotent in the SDK) and
+  // stale tabs converge cleanly instead of trapping the reader on a ghost card.
+  await CollectionSegment.delete({ collectionId: collection.id, segmentId: segment.id });
 
   return respond.with204();
 };

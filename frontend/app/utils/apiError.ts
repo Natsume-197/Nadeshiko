@@ -59,6 +59,23 @@ export function apiErrorStatus(err: unknown): number | undefined {
 }
 
 /**
+ * Read a human-readable error `detail` from either an ofetch `FetchError` (`data.detail` / `response._data.detail`)
+ * or a `NadeshikoError` (`detail`). Returns `undefined` when none is present.
+ */
+export function apiErrorDetail(err: unknown): string | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const candidate = err as {
+    detail?: unknown;
+    data?: { detail?: unknown };
+    response?: { _data?: { detail?: unknown } };
+  };
+  for (const val of [candidate.detail, candidate.data?.detail, candidate.response?._data?.detail]) {
+    if (typeof val === 'string' && val.trim().length > 0) return val.trim();
+  }
+  return undefined;
+}
+
+/**
  * Treat 400/404 as missing only when the URL id is the entire input: malformed ids fail validation before
  * lookup. Do not use this rule for calls with request bodies.
  */

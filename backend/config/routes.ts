@@ -198,6 +198,7 @@ import {
   searchWithComprehension,
 } from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
+import { enforceSessionAdmin } from '@app/middleware/routePolicies';
 import {
   boostContentRequest,
   createContentRequest,
@@ -220,7 +221,13 @@ import {
   updateAdminPoll,
   votePoll,
 } from '@app/controllers/pollController';
-import { getStatsOverview, getCoveredWords, triggerCoveredWordsUpdate } from '@app/controllers/statsController';
+import {
+  getStatsOverview,
+  getCoveredWords,
+  triggerCoveredWordsUpdate,
+  startCoveredWordsUpdate,
+  getCoveredWordsUpdateStatus,
+} from '@app/controllers/statsController';
 import { createRouter as createSearchRouter } from 'generated/routes/search';
 import { createRouter as createMediaRouter } from 'generated/routes/media';
 import { createRouter as createCollectionsRouter } from 'generated/routes/collections';
@@ -758,6 +765,24 @@ router.post(
   requireSessionAuth,
   searchInFlightLimit,
   getMediaComprehension,
+);
+
+// Async coverage scan endpoints (admin-only) so full 100k-word rescans never hit reverse-proxy 504 timeouts.
+router.post(
+  '/v1/stats/covered-words/update/start',
+  noCache,
+  setRouteTemplate('/v1/stats/covered-words/update/start'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  startCoveredWordsUpdate,
+);
+router.get(
+  '/v1/stats/covered-words/update/status',
+  noCache,
+  setRouteTemplate('/v1/stats/covered-words/update/status'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  getCoveredWordsUpdateStatus,
 );
 
 export function mountRoutes(app: Application): Application {

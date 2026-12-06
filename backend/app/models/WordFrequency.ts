@@ -6,12 +6,19 @@ import { logger } from '@config/log';
 
 const STATS_CACHE = createCacheNamespace('stats');
 const COVERAGE_BATCH_SIZE = 200;
+const COVERAGE_CONCURRENCY = 4;
 
-interface CoverageUpdateResult {
+export interface CoverageUpdateResult {
   wordsChecked: number;
   newlyCovered: number;
   totalCovered: number;
   percentage: number;
+}
+
+export interface CoverageUpdateProgress {
+  processed: number;
+  total: number;
+  newlyCovered: number;
 }
 
 @Entity('WordFrequency')
@@ -33,9 +40,14 @@ export class WordFrequency extends BaseEntity {
   @Column({ name: 'match_count', type: 'int', default: 0 })
   matchCount!: number;
 
-  static async updateCoverage(options?: { maxRank?: number; onlyUncovered?: boolean }): Promise<CoverageUpdateResult> {
+  static async updateCoverage(options?: {
+    maxRank?: number;
+    onlyUncovered?: boolean;
+    onProgress?: (progress: CoverageUpdateProgress) => void;
+  }): Promise<CoverageUpdateResult> {
     const maxRank = options?.maxRank ?? 100000;
     const onlyUncovered = options?.onlyUncovered ?? false;
+    const onProgress = options?.onProgress;
 
     const condition = onlyUncovered ? 'rank <= $1 AND match_count = 0' : 'rank <= $1';
     const rows: { rank: number; word: string; matchCount: number }[] = await WordFrequency.query(
@@ -48,16 +60,32 @@ export class WordFrequency extends BaseEntity {
     }
 
     logger.info({ count: rows.length, maxRank, onlyUncovered }, 'Starting word coverage update');
+    onProgress?.({ processed: 0, total: rows.length, newlyCovered: 0 });
 
-    let newlyCovered = 0;
+    const batches: { rank: number; word: string; matchCount: number }[][] = [];
     for (let i = 0; i < rows.length; i += COVERAGE_BATCH_SIZE) {
-      const batch = rows.slice(i, i + COVERAGE_BATCH_SIZE);
-      try {
-        newlyCovered += await WordFrequency.syncCoverageBatch(batch);
-      } catch (err) {
-        logger.error({ err }, 'Word coverage batch failed');
-      }
+      batches.push(rows.slice(i, i + COVERAGE_BATCH_SIZE));
     }
+
+    let nextBatch = 0;
+    let processed = 0;
+    let newlyCovered = 0;
+
+    const runWorker = async () => {
+      while (nextBatch < batches.length) {
+        const batch = batches[nextBatch++];
+        try {
+          newlyCovered += await WordFrequency.syncCoverageBatch(batch);
+        } catch (err) {
+          logger.error({ err }, 'Word coverage batch failed');
+        }
+        processed += batch.length;
+        onProgress?.({ processed, total: rows.length, newlyCovered });
+      }
+    };
+
+    const workers = Array.from({ length: Math.min(COVERAGE_CONCURRENCY, batches.length) }, () => runWorker());
+    await Promise.all(workers);
 
     const [countRow] = await WordFrequency.query(
       `SELECT COUNT(*) FILTER (WHERE match_count > 0)::int AS covered, COUNT(*)::int AS total
