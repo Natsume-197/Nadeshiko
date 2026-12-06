@@ -40,6 +40,38 @@ export function grammarComboKey(grammar: readonly string[], grammarExclude: read
   return `${[...grammar].sort().join(',')}|${[...grammarExclude].sort().join(',')}`;
 }
 
+/**
+ * Public home-page demo grammar filters that stay searchable without signing in or spending today's trial,
+ * so visitors clicking the examples on the landing page see real filtered results.
+ */
+const PUBLIC_GRAMMAR_DEMOS: ReadonlyArray<{
+  grammar: readonly string[];
+  grammarWords: Readonly<Record<string, string>>;
+}> = [
+  { grammar: ['te-iru'], grammarWords: { 'te-iru': '食べる' } },
+  { grammar: ['nagara', 'tai'], grammarWords: {} },
+];
+
+export function isPublicGrammarDemo(
+  grammar: readonly string[],
+  grammarExclude: readonly string[],
+  grammarWords: Readonly<Record<string, string>> = {},
+): boolean {
+  if (grammarExclude.length > 0) return false;
+  const sorted = [...grammar].sort();
+  const wordEntries = Object.entries(grammarWords).sort(([a], [b]) => a.localeCompare(b));
+  return PUBLIC_GRAMMAR_DEMOS.some((demo) => {
+    if (demo.grammar.length !== sorted.length || !demo.grammar.every((slug, i) => slug === sorted[i])) {
+      return false;
+    }
+    const demoWords = Object.entries(demo.grammarWords).sort(([a], [b]) => a.localeCompare(b));
+    return (
+      demoWords.length === wordEntries.length &&
+      demoWords.every(([k, v], i) => wordEntries[i]?.[0] === k && wordEntries[i]?.[1] === v)
+    );
+  });
+}
+
 /** Free distinct grammar combinations a signed-in account gets per UTC day. */
 export const DAILY_FREE_GRAMMAR_COMBOS = 5;
 

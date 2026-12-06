@@ -373,6 +373,50 @@ describe('grammar combinations', () => {
 
     await expect(resolveGrammarFilterSlugs(combo, req())).rejects.toThrow(/Patreon/);
   });
+
+  it('allows the public home-page grammar demos without signing in or spending a trial', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      ...POINTS,
+      { slug: 'nagara', search: true, search_as: null },
+      { slug: 'tai', search: true, search_as: null },
+    ]);
+    grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
+
+    const teIruDemo = await resolveGrammarFilterSlugs(
+      { grammar: ['te-iru'], grammarWords: { 'te-iru': '食べる' } } as t_SearchFilters,
+      req(),
+    );
+    expect(teIruDemo).toMatchObject({ grammar: ['te-iru'], grammarWords: { 'te-iru': '食べる' } });
+
+    const comboDemo = await resolveGrammarFilterSlugs({ grammar: ['tai', 'nagara'] } as t_SearchFilters, req());
+    expect(comboDemo).toMatchObject({ grammar: ['tai', 'nagara'] });
+
+    expect(setHeader).not.toHaveBeenCalled();
+    expect(claimTrial).not.toHaveBeenCalled();
+  });
+
+  it('still gates variations of the home-page demos when signed out', async () => {
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      ...POINTS,
+      { slug: 'nagara', search: true, search_as: null },
+      { slug: 'tai', search: true, search_as: null },
+    ]);
+    grammarAccess.mockResolvedValue({ patron: false, userId: null, viaWeb: true });
+
+    const differentWord = await resolveGrammarFilterSlugs(
+      { grammar: ['te-iru'], grammarWords: { 'te-iru': '飲む' } } as t_SearchFilters,
+      req(),
+    );
+    expect(differentWord).toMatchObject({ grammar: [], grammarWords: {} });
+    expect(setHeader).toHaveBeenLastCalledWith('X-Grammar-Access', 'limited-sign-in');
+
+    const withExclude = await resolveGrammarFilterSlugs(
+      { grammar: ['nagara', 'tai'], grammarExclude: ['node'] } as t_SearchFilters,
+      req(),
+    );
+    expect(withExclude).toMatchObject({ grammar: [], grammarExclude: [] });
+    expect(setHeader).toHaveBeenLastCalledWith('X-Grammar-Access', 'limited-sign-in');
+  });
 });
 
 describe('optional grammar words', () => {

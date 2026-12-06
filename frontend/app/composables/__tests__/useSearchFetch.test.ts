@@ -190,21 +190,30 @@ describe('search filters with a large hidden-media list', () => {
 });
 
 describe('fetchSentences', () => {
-  it('tells its listener what the response said about the grammar combination it asked for', async () => {
+  it('tells its listener what the response said about the grammar filter it asked for', async () => {
     const listener = vi.fn();
     sdkMocks.search.mockResolvedValueOnce({
       data: searchPayload('a'),
       response: new Response(null, { headers: { 'X-Grammar-Access': 'limited-patreon' } }),
     });
-    sdkMocks.search.mockResolvedValueOnce({ data: searchPayload('b'), response: new Response() });
+    sdkMocks.search.mockResolvedValueOnce({
+      data: searchPayload('b'),
+      response: new Response(null, { headers: { 'X-Grammar-Access': 'limited-sign-in' } }),
+    });
+    sdkMocks.search.mockResolvedValueOnce({ data: searchPayload('c'), response: new Response() });
+    sdkMocks.search.mockResolvedValueOnce({ data: searchPayload('d'), response: new Response() });
 
     const fetcher = createSearchFetcher(fakeSdk, listener);
     await fetcher.fetchSentences(scope({ grammar: ['te-iru', 'kara-because'], grammarExclude: ['node'] }));
-    // One point is not a combination, and a response without the header says nothing about one.
     await fetcher.fetchSentences(scope({ grammar: ['te-iru'] }));
+    // A public home-page demo returns no X-Grammar-Access header, clearing any prior limited outcome.
+    await fetcher.fetchSentences(scope({ grammar: ['te-iru'], grammarWords: { 'te-iru': '食べる' } }));
+    await fetcher.fetchSentences(scope({ query: '彼女' }));
 
     expect(listener.mock.calls).toEqual([
       ['limited-patreon', 'kara-because,te-iru|node'],
+      ['limited-sign-in', 'te-iru|'],
+      [null, 'te-iru|'],
       [null, null],
     ]);
   });

@@ -9,7 +9,9 @@ vi.stubGlobal('useState', <T>(key: string, init: () => T) => {
 const user = reactive({ isLoggedIn: true });
 vi.stubGlobal('userStore', () => user);
 
-const { grammarComboKey, readGrammarAccessOutcome, useGrammarAccess } = await import('./useGrammarAccess');
+const { activeGrammarComboKey, grammarComboKey, readGrammarAccessOutcome, useGrammarAccess } = await import(
+  './useGrammarAccess'
+);
 
 beforeEach(() => {
   states.clear();
@@ -28,6 +30,16 @@ describe('readGrammarAccessOutcome', () => {
 describe('grammarComboKey', () => {
   test('matches the backend: same points in any order, required apart from ruled out', () => {
     expect(grammarComboKey(['te-iru', 'kara-because'], ['node'])).toBe('kara-because,te-iru|node');
+  });
+});
+
+describe('activeGrammarComboKey', () => {
+  test('returns a key for any required or excluded grammar point and null when empty', () => {
+    expect(activeGrammarComboKey([], [])).toBeNull();
+    expect(activeGrammarComboKey(undefined, undefined)).toBeNull();
+    expect(activeGrammarComboKey(['te-iru'], [])).toBe('te-iru|');
+    expect(activeGrammarComboKey([], ['node'])).toBe('|node');
+    expect(activeGrammarComboKey(['tai', 'nagara'], [])).toBe('nagara,tai|');
   });
 });
 

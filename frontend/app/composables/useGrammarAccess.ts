@@ -1,7 +1,7 @@
 /**
- * What the backend said about the last search's grammar combination (`X-Grammar-Access`): `patron` and `trial` searched
- * it whole; `limited-patreon` (today's free combination already used) and `limited-sign-in` (no account) searched only
- * its first required point. Absent when the search asked for one point or none.
+ * What the backend said about the last search's grammar filter (`X-Grammar-Access`): `patron` and `trial` searched
+ * it whole; `limited-patreon` (today's free searches already used) and `limited-sign-in` (no account) dropped the
+ * grammar filter. Absent when no grammar filter was requested or when a public home-page demo was searched.
  */
 export type GrammarAccessOutcome = 'patron' | 'trial' | 'limited-patreon' | 'limited-sign-in';
 
@@ -10,21 +10,30 @@ const OUTCOMES: readonly GrammarAccessOutcome[] = ['patron', 'trial', 'limited-p
 export const readGrammarAccessOutcome = (value: string | null | undefined): GrammarAccessOutcome | null =>
   OUTCOMES.find((outcome) => outcome === value) ?? null;
 
-/** How the grammar list treats a pick that would make a combination, before anything is searched. */
+/** How the grammar list treats a pick that would require grammar access, before anything is searched. */
 export type GrammarComboGate = 'trial-available' | 'locked-sign-in' | 'locked-patreon';
 
-/** A combination's identity, as the backend keys today's trial: the same points in any order. */
+/** A grammar filter's identity, as the backend keys today's trial: the same points in any order. */
 export const grammarComboKey = (grammar: readonly string[], grammarExclude: readonly string[]): string =>
   `${[...grammar].sort().join(',')}|${[...grammarExclude].sort().join(',')}`;
 
-/** Free distinct grammar combinations a signed-in account gets per UTC day (mirrors backend `DAILY_FREE_GRAMMAR_COMBOS`). */
+/** Key for a search's grammar filter when any point is required or excluded, or null when no grammar filter is set. */
+export const activeGrammarComboKey = (
+  grammar: readonly string[] | undefined,
+  grammarExclude: readonly string[] | undefined,
+): string | null =>
+  (grammar?.length ?? 0) > 0 || (grammarExclude?.length ?? 0) > 0
+    ? grammarComboKey(grammar ?? [], grammarExclude ?? [])
+    : null;
+
+/** Free distinct grammar searches a signed-in account gets per UTC day (mirrors backend `DAILY_FREE_GRAMMAR_COMBOS`). */
 export const DAILY_FREE_GRAMMAR_COMBOS = 5;
 
 /**
- * Combining grammar points is for patrons, with five free distinct combinations a day for a signed-in
+ * Grammar search is for patrons, with five free distinct grammar searches a day for a signed-in
  * account. The backend decides; this keeps what it has said so the bar can mark it before the reader searches:
  * - the last search's outcome, for its chips and the notice above the results;
- * - for this session, whether the reader has been seen to be a patron, and which combinations today's free
+ * - for this session, whether the reader has been seen to be a patron, and which filters today's free
  *   allowance went to, so another one is shown locked once all five are spent.
  * Nothing here grants anything: an unknown reader is shown the trial as available, and the backend has the last word.
  */

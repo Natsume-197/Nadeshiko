@@ -1,4 +1,4 @@
-import { grammarComboKey, readGrammarAccessOutcome, type GrammarAccessOutcome } from './useGrammarAccess';
+import { activeGrammarComboKey, readGrammarAccessOutcome, type GrammarAccessOutcome } from './useGrammarAccess';
 import {
   getCollectionStats,
   getMedia,
@@ -358,13 +358,12 @@ export type GrammarAccessListener = (outcome: GrammarAccessOutcome | null, combo
 export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: GrammarAccessListener) {
   const sentenceRequests = createRequestSequencer();
 
-  /** Pass on what the response said about the grammar combination the scope asked for. */
+  /** Pass on what the response said about the grammar filter the scope asked for. */
   const reportGrammarAccess = (scope: SearchScope, response: Response | undefined) => {
     if (!onGrammarAccess) return;
-    const combination = (scope.grammar?.length ?? 0) > 1 || (scope.grammarExclude?.length ?? 0) > 0;
     onGrammarAccess(
       readGrammarAccessOutcome(response?.headers.get('X-Grammar-Access')),
-      combination ? grammarComboKey(scope.grammar ?? [], scope.grammarExclude ?? []) : null,
+      activeGrammarComboKey(scope.grammar, scope.grammarExclude),
     );
   };
   const statsRequests = createRequestSequencer();
