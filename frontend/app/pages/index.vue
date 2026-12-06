@@ -142,11 +142,7 @@ function reportBotInstallClick(): void {
                                                         <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
                                                         <span class="text-ink" lang="ja">食べる + 〜ている</span>
                                                     </NuxtLink>
-                                                </div>
-                                            </li>
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('support.shared.titles.grammar') }}:</span>
+                                                    <span class="text-ink-faint" aria-hidden="true">·</span>
                                                     <NuxtLink
                                                         :to="{ path: localePath('/search'), query: { grammar: 'nagara,tai' } }"
                                                         class="group inline-flex touch-manipulation flex-wrap items-center gap-1.5"
