@@ -20,7 +20,6 @@ import { FREE_MAX_DICTIONARIES } from '@app/services/dictionary/custom/quotas';
 import { artifactSqlitePath, closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { IMPORTER_VERSION } from '@app/services/dictionary/custom/yomitanImport';
 import type { DictionaryCandidate } from '@app/services/dictionary/identify';
-import { config } from '@config/config';
 import { request } from '../../helpers/http';
 import { setupTestSuite, signInAs } from '../../helpers/setup';
 import { seedCoreFixtures, type CoreFixtures } from '../../fixtures/core';
@@ -39,22 +38,15 @@ const dictDir = await vi.hoisted(async () => {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nadeshiko-user-dicts-'));
 });
 
-// The feature is off by default; these tests need it on, with files in a temporary directory. A mutable copy, so one
-// test can switch it off again.
 vi.mock('@config/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@config/config')>();
   return {
     ...actual,
-    config: { ...actual.config, USER_DICTIONARIES_ENABLED: true, USER_DICTIONARIES_DIR: dictDir },
+    config: { ...actual.config, USER_DICTIONARIES_DIR: dictDir },
   };
 });
 
 setupTestSuite();
-
-/** The mocked config is a plain object; its type is still the frozen one. */
-function setEnabled(on: boolean) {
-  (config as { USER_DICTIONARIES_ENABLED: boolean }).USER_DICTIONARIES_ENABLED = on;
-}
 
 let fixtures: CoreFixtures;
 const app = buildApplication({
@@ -150,7 +142,6 @@ beforeAll(async () => {
 beforeEach(() => {
   // The database is reset between tests and ids come back; a cached stack from the last test must not answer.
   invalidateUserDictionaryStack();
-  setEnabled(true);
   signInAs(app, fixtures.users.regular);
 });
 
@@ -179,13 +170,6 @@ describe('the upload endpoint', () => {
     signInAs(app, fixtures.users.kevin);
     const other = await request(app).get('/v1/user/dictionaries');
     expect(other.body.dictionaries).toHaveLength(0);
-  });
-
-  it('answers 404 everywhere while the feature is off', async () => {
-    setEnabled(false);
-
-    expect((await upload(monolingualZip())).status).toBe(404);
-    expect((await request(app).get('/v1/user/dictionaries')).status).toBe(404);
   });
 
   it('refuses anything but a raw zip body', async () => {

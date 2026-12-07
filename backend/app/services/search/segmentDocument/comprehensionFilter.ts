@@ -411,11 +411,6 @@ export function buildMediaComprehensionAgg(
   };
 }
 
-/** Kill switch: defaults to disabled until `SMART_SEARCH_ENABLED=true` is set in env. */
-export function isSmartSearchEnabled(): boolean {
-  return process.env.SMART_SEARCH_ENABLED === 'true';
-}
-
 /**
  * Concurrency ceiling protecting regular search on the shared CX33 server.
  * When all slots are busy beyond `waitMs`, returns `{ busy: true }` so the caller degrades gracefully

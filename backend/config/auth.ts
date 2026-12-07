@@ -395,7 +395,6 @@ export function buildAuthOptions(dependencies: BuildAuthOptionsDependencies = {}
         // The cascade drops the account's custom dictionary links, not the files; delete the ones nobody else uses
         // (task 48). Fire-and-forget: the nightly maintenance job retries whatever this misses.
         afterDelete: async () => {
-          if (!config.USER_DICTIONARIES_ENABLED) return;
           void gcOrphanArtifacts().catch((error) =>
             logger.warn({ err: error }, 'Could not delete custom dictionaries after an account deletion'),
           );

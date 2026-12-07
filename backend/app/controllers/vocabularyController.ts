@@ -4,7 +4,6 @@ import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
-import { isSmartSearchEnabled } from '@app/services/search/segmentDocument/comprehensionFilter';
 import {
   FREE_DAILY_SMART_SEARCH_LIMIT,
   grantSmartSearchTrial,
@@ -110,7 +109,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const used = quotaRows[0]?.count ?? 0;
 
   res.json({
-    enabled: isSmartSearchEnabled(),
+    enabled: true,
     revision: u?.vocabulary_revision ?? 0,
     frequencyBootstrapRank: u?.frequency_bootstrap_rank ?? null,
     counts: {

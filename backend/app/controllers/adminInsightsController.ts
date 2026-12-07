@@ -2,7 +2,6 @@ import { In } from 'typeorm';
 import type { GetAdminApiUsage, GetAdminDictionaries, ListAdminAuditLog } from 'generated/routes/admin';
 import type { t_AdminApiUsageRow, t_AdminAuditEntry, t_AdminDictionariesOverview } from 'generated/models';
 import { AccountQuotaUsage, User } from '@app/models';
-import { config } from '@config/config';
 import { resolveEffectiveQuota } from '@app/services/quota/effectiveQuota';
 
 const db = () => User.getRepository().manager;
@@ -186,7 +185,7 @@ export const getAdminDictionaries: GetAdminDictionaries = async (_params, respon
   ]);
 
   const body: t_AdminDictionariesOverview = {
-    enabled: Boolean(config.USER_DICTIONARIES_ENABLED),
+    enabled: true,
     artifacts: {
       ready: Number(summary?.ready ?? 0),
       processing: Number(summary?.processing ?? 0),

@@ -1,11 +1,12 @@
 import pino from 'pino';
 import { trace, context } from '@opentelemetry/api';
 import { REDACT_PATHS } from '@brigadasos/nadeshiko-shared/logRedaction';
+import { env } from '~~/config/env';
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
 
 const baseOptions: pino.LoggerOptions = {
-  level: process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
+  level: env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
   timestamp: pino.stdTimeFunctions.isoTime,
   mixin() {
     const span = trace.getSpan(context.active());
