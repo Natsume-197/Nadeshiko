@@ -128,7 +128,7 @@ export class SegmentQuery {
     excludeLanguages?: readonly SearchLanguage[],
   ): estypes.QueryDslQueryContainer {
     return SegmentQuery.searchesInsideWords(term, matchMode)
-      ? SegmentQuery.buildContains(term)
+      ? SegmentQuery.buildContains(term, parserMode)
       : SegmentQuery.buildMultiLanguage(term, matchMode === 'EXACT', parserMode, excludeLanguages);
   }
 
@@ -246,25 +246,73 @@ export class SegmentQuery {
   }
 
   /**
-   * Words that contain each space-separated term anywhere (`糊` finds the single Sudachi token `血糊`). A `wildcard`
-   * query is not analyzed, so the term gets the NFKC normalization the index analyzer applies. `*` at either end of a
-   * term is how readers already spell "contains" (`*憬*`), so it is dropped; any other `*`, `?` or `\` is escaped and
-   * so taken literally. Japanese surface field only: translations are word-based.
+   * Each space-separated term matches if it sits inside one Japanese word (`糊` finds the Sudachi token `血糊`) or
+   * as a Japanese phrase across words (`行っていた`, which is not one indexed term, so a wildcard alone returns
+   * nothing). A `wildcard` query is not analyzed, so the term gets the NFKC normalization the index analyzer applies.
+   * `*` at either end of a term is how readers already spell "contains" (`*憬*`), so it is dropped; any other `*`,
+   * `?` or `\` is escaped and so taken literally. The phrase side is the Japanese half of an exact search
+   * (`textJa` / baseform / normalized, and kana when the term is hiragana). Translations are not searched.
    */
-  static buildContains(query: string): estypes.QueryDslQueryContainer {
+  static buildContains(query: string, parserMode: QueryParserMode = 'strict'): estypes.QueryDslQueryContainer {
     const terms = query
       .normalize('NFKC')
       .split(/\s+/)
       .map((term) => term.replaceAll('"', '').replace(/^\*+|\*+$/g, ''))
       .filter(Boolean);
 
-    const clauses: estypes.QueryDslQueryContainer[] = terms.map((term) => ({
-      wildcard: { textJa: { value: `*${term.replace(/[\\*?]/g, '\\$&')}*` } },
-    }));
+    const clauses = terms.map((term) => SegmentQuery.containsTerm(term, parserMode));
 
-    if (clauses.length === 0) return { match_none: {} };
-    if (clauses.length === 1) return clauses[0];
+    const [only, ...rest] = clauses;
+    if (!only) return { match_none: {} };
+    if (rest.length === 0) return only;
     return { bool: { must: clauses } };
+  }
+
+  /** Wildcard inside one token, or the same Japanese phrase an exact search would use. */
+  private static containsTerm(term: string, parserMode: QueryParserMode): estypes.QueryDslQueryContainer {
+    return {
+      bool: {
+        should: [
+          { wildcard: { textJa: { value: `*${term.replace(/[\\*?]/g, '\\$&')}*` } } },
+          SegmentQuery.japaneseSurfacePhrase(term, parserMode),
+        ],
+        minimum_should_match: 1,
+      },
+    };
+  }
+
+  /** Quoted Japanese surface query: what exact mode matches on `textJa`, without the translation fields. */
+  private static japaneseSurfacePhrase(term: string, parserMode: QueryParserMode): estypes.QueryDslQueryContainer {
+    const boosts = SegmentQuery.getScriptBoosts(SegmentQuery.detectInputScript(term));
+    const quoted = `"${term}"`;
+    const surface = SegmentQuery.buildStringQuery({
+      query: quoted,
+      parserMode,
+      analyzeWildcard: true,
+      fields: [
+        `textJa^${boosts.japanese}`,
+        `textJa.baseform^${boosts.japaneseBaseform}`,
+        `textJa.normalized^${boosts.japaneseNormalized}`,
+      ],
+      quoteAnalyzer: 'ja_surface_search_analyzer',
+      defaultOperator: 'AND',
+    });
+    if (boosts.japaneseKana <= 0) return surface;
+    return {
+      dis_max: {
+        queries: [
+          surface,
+          SegmentQuery.buildStringQuery({
+            query: quoted,
+            parserMode,
+            fields: [`textJa.kana^${boosts.japaneseKana}`],
+            analyzer: 'ja_kana_search_analyzer',
+            defaultOperator: 'AND',
+          }),
+        ],
+        tie_breaker: 0.1,
+      },
+    };
   }
 
   static buildMultiLanguage(

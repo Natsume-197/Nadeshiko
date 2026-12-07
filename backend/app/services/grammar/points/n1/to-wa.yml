@@ -5,6 +5,9 @@ order: 13
 pattern: 〜とは (surprise)
 meaning: to think that ...! (surprise/shock)
 lesson: false
+notes: >
+  Surprise とは after a predicate (合格したとは). Quotative とは before a thinking or saying verb
+  stays out, including 思える (とは思えない) which the parser does not lemmatize as 思う.
 rule:
   patterns:
   - seq:
@@ -16,29 +19,33 @@ rule:
       - pt: noun
         kind: inflected
     notAfter:
-      lemma:
-      - いう
-      - 言う
-      - おもう
-      - 思う
-      - はなす
-      - 話す
-      - かく
-      - 書く
-      - きく
-      - 聞く
-      - よむ
-      - 読む
-      - こたえる
-      - 答える
-      - つぶやく
-      - 呟く
-      - さけぶ
-      - 叫ぶ
-      - ちがう
-      - 違う
-      - かぎる
-      - 限る
+      anyOf:
+      - lemma:
+        - いう
+        - 言う
+        - おもう
+        - 思う
+        - はなす
+        - 話す
+        - かく
+        - 書く
+        - きく
+        - 聞く
+        - よむ
+        - 読む
+        - こたえる
+        - 答える
+        - つぶやく
+        - 呟く
+        - さけぶ
+        - 叫ぶ
+        - ちがう
+        - 違う
+        - かぎる
+        - 限る
+        - 思える
+        - おもえる
+      - sRe: "^(思え|思い|思わ|思っ)"
   - seq:
     - s: と
       pt: prt
@@ -50,26 +57,30 @@ rule:
       - pt: noun
         kind: inflected
     notAfter:
-      lemma:
-      - いう
-      - 言う
-      - おもう
-      - 思う
-      - はなす
-      - 話す
-      - かく
-      - 書く
-      - きく
-      - 聞く
-      - よむ
-      - 読む
-      - こたえる
-      - 答える
-      - つぶやく
-      - 呟く
-      - さけぶ
-      - 叫ぶ
-      - ちがう
-      - 違う
-      - かぎる
-      - 限る
+      anyOf:
+      - lemma:
+        - いう
+        - 言う
+        - おもう
+        - 思う
+        - はなす
+        - 話す
+        - かく
+        - 書く
+        - きく
+        - 聞く
+        - よむ
+        - 読む
+        - こたえる
+        - 答える
+        - つぶやく
+        - 呟く
+        - さけぶ
+        - 叫ぶ
+        - ちがう
+        - 違う
+        - かぎる
+        - 限る
+        - 思える
+        - おもえる
+      - sRe: "^(思え|思い|思わ|思っ)"

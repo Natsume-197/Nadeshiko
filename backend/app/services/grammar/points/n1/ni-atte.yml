@@ -6,9 +6,22 @@ pattern: 〜にあって
 meaning: in (a special situation/time)
 lesson: false
 notes: >
-  Restricted to にあって + も/は (with lemma ある, never 会う/遭う) to exclude literal 頭にあって / 返り討ちにあって.
+  Situational にあって: 〜の中にあって, 状況にあって, 危機にあっても. Literal location
+  (近くにあっては, 空中にあっては, 頭にあって) and encounter あう (事故にあって, 返り討ちにあって)
+  stay out. あう that the parser lemmatizes as ある is kept out by requiring a situation noun
+  or も/は that is not hanging off a place word.
 rule:
   patterns:
+  - seq:
+    - sRe: "(中|内|際|状況|環境|時代|苦境|危機|関係|立場|社会|国内|世界|監視下|最中)$"
+      pt:
+      - noun
+      - adj
+    - s: に
+      pt: prt
+    - s: あって
+      lemma: ある
+      label: te-form
   - seq:
     - s: に
       pt: prt
@@ -19,8 +32,12 @@ rule:
       - も
       - は
       pt: prt
+    notBefore:
+      sRe: "(近く|遠く|空中|上|横|隣|前|後ろ|奥|外|階|家|部屋|場所|あたり|そば|側|ほう|方|下|中|そこ|ここ|あそこ|どこ|そっち|こっち|あっち|そちら|こちら|あちら)$"
   - seq:
     - s:
       - にあっても
       - にあっては
       pt: exp
+    notBefore:
+      sRe: "(近く|遠く|空中|上|横|隣|前|後ろ|奥|外|階|家|部屋|場所|あたり|そば|側|ほう|方|下|そこ|ここ|あそこ|どこ|そっち|こっち|あっち|そちら|こちら|あちら)$"

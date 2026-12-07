@@ -7,7 +7,8 @@ meaning: it seems that, like, as if
 lesson: false
 notes: >
   Appearance and simile 〜ようだ / 〜ような / 〜ようです, plus の + ように ("like ...").
-  Excludes verb + ように (purpose/manner/request, e.g. 避けるように, するようにって).
+  Verb + ように is purpose or manner (避けるように, するように) and stays out, except the
+  appearance verbs ように見える / 思える / 聞こえる / 感じる, which are this point.
 rule:
   patterns:
   - seq:
@@ -52,3 +53,23 @@ rule:
       lemma:
       - なる
       - する
+  - seq:
+    - d: ように
+      pt:
+      - noun
+      - aux
+      - exp
+    - lemma:
+      - 見える
+      - みえる
+      - 思える
+      - おもえる
+      - 聞こえる
+      - きこえる
+      - 感じる
+      - かんじる
+  - seq:
+    - sRe: "ように(見える|見えた|見えます|思える|思えた|聞こえる|聞こえた|感じる|感じた|感じます)$"
+      pt:
+      - verb
+      - exp

@@ -280,6 +280,115 @@ describe('audit precision & recall regressions', () => {
         niAtte,
       ),
     ).toHaveLength(1);
+    expect(
+      matchRule(
+        toks(
+          ['マフィア', 'マフィア', 'noun'],
+          ['の', 'の', 'prt'],
+          ['中', '中', 'noun'],
+          ['に', 'に', 'prt'],
+          ['あって', 'ある', 'verb', 'inflected', ['te-form']],
+        ),
+        niAtte,
+      ),
+    ).toHaveLength(1);
+    expect(
+      matchRule(toks(['近く', '近く', 'noun'], ['にあっては', 'にあっては', 'exp', 'expression']), niAtte),
+    ).toHaveLength(0);
+    expect(
+      matchRule(toks(['空中', '空中', 'noun'], ['にあっては', 'にあっては', 'exp', 'expression']), niAtte),
+    ).toHaveLength(0);
+    expect(
+      matchRule(
+        toks(
+          ['遠く', '遠く', 'noun'],
+          ['に', 'に', 'prt'],
+          ['あって', 'ある', 'verb', 'inflected', ['te-form']],
+          ['も', 'も', 'prt'],
+        ),
+        niAtte,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('keeps ように見える and still excludes purpose ように', () => {
+    const youDa = point('you-da');
+    expect(
+      matchRule(toks(['泣く', '泣く', 'verb'], ['ように', 'ように', 'aux'], ['見える', '見える', 'verb']), youDa),
+    ).toHaveLength(1);
+    expect(matchRule(toks(['ように見える', 'ように見える', 'exp', 'expression']), youDa)).toHaveLength(1);
+    expect(matchRule(toks(['避ける', '避ける', 'verb'], ['ように', 'ように', 'aux']), youDa)).toHaveLength(0);
+    expect(
+      matchRule(toks(['合格する', '合格する', 'verb'], ['ように', 'ように', 'aux'], ['なる', 'なる', 'verb']), youDa),
+    ).toHaveLength(0);
+  });
+
+  it('takes noun + として and rejects concessive としても and ぼっとして', () => {
+    const toShite = point('to-shite');
+    expect(matchRule(toks(['学生', '学生', 'noun'], ['として', 'として', 'exp', 'expression']), toShite)).toHaveLength(
+      1,
+    );
+    expect(
+      matchRule(toks(['進学校', '進学校', 'noun'], ['としても', 'としても', 'exp', 'expression']), toShite),
+    ).toHaveLength(1);
+    expect(
+      matchRule(
+        toks(['辿り着けた', '辿り着く', 'verb', 'inflected', ['past']], ['としても', 'としても', 'exp', 'expression']),
+        toShite,
+      ),
+    ).toHaveLength(0);
+    expect(
+      matchRule(
+        toks(['そう', 'そう', 'adv'], ['だ', 'だ', 'aux'], ['としても', 'としても', 'exp', 'expression']),
+        toShite,
+      ),
+    ).toHaveLength(0);
+    expect(matchRule(toks(['ぼっ', 'ぼっ', 'adv'], ['として', 'として', 'exp', 'expression']), toShite)).toHaveLength(
+      0,
+    );
+  });
+
+  it('rejects どうか、どうか (please) while keeping 〜かどうか', () => {
+    const kaDouKa = point('ka-dou-ka');
+    expect(
+      matchRule(
+        toks(['でたらめ', 'でたらめ', 'noun'], ['か', 'か', 'prt'], ['どう', 'どう'], ['か', 'か', 'prt']),
+        kaDouKa,
+      ),
+    ).toHaveLength(1);
+    expect(
+      matchRule(
+        toks(['どう', 'どう'], ['か', 'か', 'prt'], ['、', '、', '', 'symbol'], ['どう', 'どう'], ['か', 'か', 'prt']),
+        kaDouKa,
+      ),
+    ).toHaveLength(0);
+    expect(
+      matchRule(toks(['どうか', 'どうか', 'adv'], ['、', '、', '', 'symbol'], ['どうか', 'どうか', 'adv']), kaDouKa),
+    ).toHaveLength(0);
+  });
+
+  it('does not treat causative させて (parser lemma さする) as potential', () => {
+    const potential = point('potential');
+    expect(matchRule(toks(['書ける', '書く', 'verb', 'inflected', ['potential']]), potential)).toHaveLength(1);
+    expect(
+      matchRule(toks(['させて', 'さする', 'verb', 'word', ['te-form', 'potential'], 'さする']), potential),
+    ).toHaveLength(0);
+    expect(
+      matchRule(toks(['させている', 'さする', 'verb', 'inflected', ['progressive', 'potential'], 'さする']), potential),
+    ).toHaveLength(0);
+    expect(
+      matchRule(
+        toks([
+          'させてもらう',
+          'さする',
+          'verb',
+          'inflected',
+          ['having someone do (〜てもらう)', 'potential'],
+          'さする',
+        ]),
+        potential,
+      ),
+    ).toHaveLength(0);
   });
 
   it('rescues merged expressions (osore-ga-aru, nari-ni, kke, wo-towazu, aimatte, dano)', () => {

@@ -125,7 +125,7 @@ function continueRegularSearch() {
           {{ t('comprehensionFilter.paywall.body') }}
         </p>
         <div class="flex flex-col gap-1.5 pt-1">
-          <NuxtLink :to="localePath('/support')" class="nd-btn-accent w-full justify-center">
+          <NuxtLink :to="localePath('/supporters')" class="nd-btn-accent w-full justify-center">
             {{ t('comprehensionFilter.paywall.unlockSeed') }}
           </NuxtLink>
           <button
