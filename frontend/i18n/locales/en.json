@@ -1092,7 +1092,7 @@
       "description": "Upload Yomitan (.zip) dictionaries synced to your account.",
       "quotaUsed": "{used} / {max} dictionaries",
       "maxZipSize": "Up to {maxMb} MB per .zip",
-      "patronUpsell": "Patrons can upload up to 10 dictionaries (95 MB each).",
+      "patronUpsell": "Patrons can upload up to {max} dictionaries ({zipMb} MB each).",
       "dropPrompt": "Click to choose a Yomitan .zip or drop it here",
       "uploading": "Uploading… {progress}%",
       "supportedFormats": "Supports Yomitan v3 term, frequency, pitch accent and kanji dictionaries (without images).",
@@ -1970,12 +1970,12 @@
       },
       "descriptions": {
         "spoilers": "Scenes from episodes you haven't watched stay hidden, following your anime list.",
-        "dictionaries": "Upload up to 10 Yomitan dictionaries and use them on every device and in Anki.",
+        "dictionaries": "Upload up to {max} Yomitan dictionaries and use them on every device and in Anki.",
         "planning": "Titles you only plan to watch stay out of your search results.",
         "sync": "Your AniList or MyAnimeList progress reaches Nadeshiko every day.",
         "lists": "Narrow any search to one of your AniList custom lists.",
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
-        "alerts": "Follow up to 100 words and hear when new sentences with them arrive.",
+        "alerts": "Follow up to {max} words and hear when new sentences with them arrive.",
         "grammar": "Search real dialogue by JLPT grammar, bind specific verbs, combine multiple patterns, or exclude forms you already know.",
         "polls": "Vote in the polls only patrons can answer."
       },
@@ -2171,8 +2171,8 @@
     "how": {
       "title": "How requests work",
       "vote": "Anyone with an account can request titles and vote. Each vote counts once, and asking for a title that is already requested adds your vote to it.",
-      "boost": "Patrons get boosts every month: 3 for Seed, 5 for Flower and 10 for Nadeshiko. A boost counts as five votes.",
-      "limits": "You can have 10 open requests at a time (30 for patrons) and file up to 5 a day.",
+      "boost": "Patrons get boosts every month: {seed} for Seed, {flower} for Flower and {nadeshiko} for Nadeshiko. A boost counts as {weight} votes.",
+      "limits": "You can have {free} open requests at a time ({patron} for patrons) and file up to {daily} a day.",
       "news": "We email you when a title you voted for is being worked on and when it is released. You can turn this off in your settings."
     },
     "admin": {

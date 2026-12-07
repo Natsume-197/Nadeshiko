@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CUSTOM_DICTIONARY_LIMITS, zipMegabytes } from '@brigadasos/nadeshiko-shared/accountLimits';
 import { dictionaryImportError } from '~/utils/dictionaryImportError';
 import {
   mdiArrowDown,
@@ -261,7 +262,7 @@ function uploadZipFile(file: File) {
     uploadError.value = t('accountSettings.dictionaries.invalidZipType');
     return;
   }
-  const maxBytes = data.value?.quota.maxZipBytes ?? 60 * 1024 * 1024;
+  const maxBytes = data.value?.quota.maxZipBytes ?? CUSTOM_DICTIONARY_LIMITS.free.zipBytes;
   if (file.size > maxBytes) {
     uploadError.value = t('accountSettings.dictionaries.fileTooLarge', {
       maxMb: Math.round(maxBytes / (1024 * 1024)),
@@ -794,7 +795,12 @@ onBeforeUnmount(stopPolling);
     </p>
 
     <p v-if="data && !data.quota.isPatron" class="mt-2 px-1 text-xs text-ink-muted">
-      {{ t('accountSettings.dictionaries.patronUpsell') }}
+      {{
+        t('accountSettings.dictionaries.patronUpsell', {
+          max: CUSTOM_DICTIONARY_LIMITS.patron.dictionaries,
+          zipMb: zipMegabytes(CUSTOM_DICTIONARY_LIMITS.patron.zipBytes),
+        })
+      }}
       <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline">
         {{ t('accountSettings.account.customTheme.seeSupport') }}
       </NuxtLink>

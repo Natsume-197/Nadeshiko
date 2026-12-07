@@ -67,8 +67,8 @@ const UPLOAD_CONTENT_TYPES = new Set(['application/zip', 'application/x-zip-comp
 
 /**
  * Streams a raw Yomitan `.zip` upload directly to disk while computing its SHA-256 hash and enforcing the account's
- * tier byte limit (60 MB Free / 95 MB Patron & Admin). Mounted outside `express.json()` so 95 MB uploads never buffer
- * in V8 heap memory.
+ * tier byte limit (`CUSTOM_DICTIONARY_LIMITS`). Mounted outside `express.json()` so a patron-sized upload never
+ * buffers in V8 heap memory.
  */
 export const uploadUserDictionary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   let tmpPath: string | null = null;

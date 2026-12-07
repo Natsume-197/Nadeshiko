@@ -1092,7 +1092,7 @@
       "description": "Unggah kamus Yomitan (.zip) yang tersinkron dengan akun Anda.",
       "quotaUsed": "{used} / {max} kamus",
       "maxZipSize": "Maksimal {maxMb} MB per .zip",
-      "patronUpsell": "Pendukung Patreon dapat mengunggah hingga 10 kamus (95 MB masing-masing).",
+      "patronUpsell": "Pendukung Patreon dapat mengunggah hingga {max} kamus ({zipMb} MB masing-masing).",
       "dropPrompt": "Klik untuk memilih .zip Yomitan atau seret ke sini",
       "uploading": "Mengunggah… {progress}%",
       "supportedFormats": "Mendukung kamus Yomitan v3 untuk definisi, frekuensi, pitch accent, dan kanji (tanpa gambar).",
@@ -1970,12 +1970,12 @@
       },
       "descriptions": {
         "spoilers": "Adegan dari episode yang belum kamu tonton tetap tersembunyi, sesuai daftar animemu.",
-        "dictionaries": "Unggah hingga 10 kamus Yomitan dan pakai di semua perangkat dan di Anki.",
+        "dictionaries": "Unggah hingga {max} kamus Yomitan dan pakai di semua perangkat dan di Anki.",
         "planning": "Judul yang baru rencana ditonton tidak muncul di hasil pencarianmu.",
         "sync": "Progres AniList atau MyAnimeList-mu masuk ke Nadeshiko setiap hari.",
         "lists": "Persempit pencarian ke salah satu daftar kustom AniList-mu.",
         "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
-        "alerts": "Ikuti hingga 100 kata dan dapat kabar saat kalimat baru dengannya tiba.",
+        "alerts": "Ikuti hingga {max} kata dan dapat kabar saat kalimat baru dengannya tiba.",
         "grammar": "Gabungkan beberapa poin tata bahasa dalam satu pencarian, atau kecualikan salah satunya. Semua orang bisa mencoba satu kombinasi per hari.",
         "polls": "Ikut memilih di polling yang hanya bisa dijawab patron."
       },
@@ -2171,8 +2171,8 @@
     "how": {
       "title": "Cara kerja permintaan",
       "vote": "Siapa pun yang punya akun bisa meminta judul dan memilih. Setiap suara dihitung sekali, dan meminta judul yang sudah diminta menambahkan suaramu ke permintaan itu.",
-      "boost": "Patron mendapat boost setiap bulan: 3 untuk Seed, 5 untuk Flower, dan 10 untuk Nadeshiko. Satu boost bernilai lima suara.",
-      "limits": "Kamu bisa punya 10 permintaan terbuka sekaligus (30 untuk patron) dan mengirim hingga 5 per hari.",
+      "boost": "Patron mendapat boost setiap bulan: {seed} untuk Seed, {flower} untuk Flower, dan {nadeshiko} untuk Nadeshiko. Satu boost bernilai {weight} suara.",
+      "limits": "Kamu bisa punya {free} permintaan terbuka sekaligus ({patron} untuk patron) dan mengirim hingga {daily} per hari.",
       "news": "Kami mengirim email saat judul yang kamu pilih mulai dikerjakan dan saat dirilis. Kamu bisa mematikannya di pengaturan."
     },
     "admin": {
