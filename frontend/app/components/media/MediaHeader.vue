@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronDown } from '@mdi/js';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary } from '~/composables/useVocabulary';
 
 /** Reuse one heading/poster across disclosure states. Collapse details without v-if so they remain in the page
@@ -165,13 +166,25 @@ const catalogLinks = computed(() => {
 const detailsId = `media-header-details-${useId()}`;
 
 const {
+  overview: vocabOverview,
   isEnabled: vocabEnabled,
   hasProfile: vocabHasProfile,
   mediaComprehension,
+  paywallPrompt,
   loadOverview: loadVocabOverview,
   loadMediaComprehension,
   setComprehensionFilter,
 } = useVocabulary();
+
+function onClickI1Filter() {
+  if (!isSmartSearchFilterAllowed(vocabOverview.value?.access, 1)) {
+    usePostHog()?.capture('smart_search_upgrade_clicked', { level: 1, source: 'media-header' });
+    paywallPrompt.value = { reason: 'upgrade', level: 1 };
+    return;
+  }
+  paywallPrompt.value = null;
+  setComprehensionFilter(1, 'exact');
+}
 
 const comprehensionStats = computed(() => {
   const s = mediaComprehension.value[props.media.publicId];
@@ -274,7 +287,7 @@ watch(
               <button
                 type="button"
                 class="font-medium text-sky-400 hover:underline tabular-nums"
-                @click.stop="setComprehensionFilter(1, 'exact')"
+                @click.stop="onClickI1Filter()"
               >
                 {{ formatNumber(comprehensionStats.i1Count) }} i+1
               </button>
@@ -311,6 +324,13 @@ watch(
                   <dd>{{ fact.value }}</dd>
                 </div>
               </dl>
+
+              <p
+                v-if="media.description"
+                class="mt-2 max-w-3xl text-xs sm:text-sm leading-relaxed text-ink-muted line-clamp-3"
+              >
+                {{ media.description }}
+              </p>
 
               <!-- Genres and catalog links share a row rather than taking one
                    each. Two lists still, because they are two lists. -->

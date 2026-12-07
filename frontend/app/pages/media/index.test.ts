@@ -12,7 +12,10 @@ const hiddenCategoryNames = ref<string[]>([]);
 const push = vi.fn();
 const listMedia = vi.fn();
 
-vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
+vi.stubGlobal('useI18n', () => ({
+  t: (k: string, params?: Record<string, unknown>) => (params ? `${k}:${Object.values(params).join(',')}` : k),
+  locale: ref('en'),
+}));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useRouter', () => ({ push }));
@@ -120,24 +123,24 @@ afterEach(() => {
 });
 
 describe('reading the page’s state out of the URL', () => {
-  test('defaults to the grid', async () => {
-    const wrapper = await render();
-
-    expect(wrapper.find('[data-testid="media-grid"]').exists()).toBe(true);
-  });
-
-  test('`?view=list` switches to the list', async () => {
-    route.query = { view: 'list' };
+  test('defaults to the list', async () => {
     const wrapper = await render();
 
     expect(wrapper.findAll('[data-testid="media-list-item"]').length).toBeGreaterThan(0);
   });
 
-  test('a view it does not recognise falls back to the grid', async () => {
-    route.query = { view: 'nonsense' };
+  test('`?view=grid` switches to the grid', async () => {
+    route.query = { view: 'grid' };
     const wrapper = await render();
 
     expect(wrapper.find('[data-testid="media-grid"]').exists()).toBe(true);
+  });
+
+  test('a view it does not recognise falls back to the list', async () => {
+    route.query = { view: 'nonsense' };
+    const wrapper = await render();
+
+    expect(wrapper.findAll('[data-testid="media-list-item"]').length).toBeGreaterThan(0);
   });
 
   test('a search term in the URL is put back in the box', async () => {
@@ -227,5 +230,45 @@ describe('paging', () => {
     const next = wrapper.findAll('a').find((a) => a.attributes('data-to')?.includes('CUR'));
     expect(next?.attributes('data-to')).toContain('ANIME');
     expect(next?.attributes('data-to')).toContain('bo');
+  });
+});
+
+describe('sentence breakdown card details', () => {
+  test('shows rated denominator, every bucket percentage, and the 3+ new words legend row', async () => {
+    const { useVocabulary } = await import('~/composables/useVocabulary');
+    const { mediaComprehension } = useVocabulary();
+    mediaComprehension.value = {
+      a: {
+        mediaPublicId: 'a',
+        knownWordPct: 15.6,
+        uniqueWordPct: 19.2,
+        knownSentencePct: 2,
+        i1SentencePct: 13,
+        i2SentencePct: 16,
+        i0Count: 129,
+        i1Count: 717,
+        i2Count: 873,
+        totalRated: 5530,
+      },
+    };
+
+    try {
+      const wrapper = await render([title('a', { segmentCount: 5848 })]);
+
+      expect(wrapper.get('[data-testid="media-list-rated-total"]').text()).toContain('5530');
+      expect(wrapper.get('[data-testid="media-list-i0-cta"]').text()).toContain('129');
+      expect(wrapper.get('[data-testid="media-list-i0-cta"]').text()).toContain('2%');
+      expect(wrapper.get('[data-testid="media-list-i1-cta"]').text()).toContain('717');
+      expect(wrapper.get('[data-testid="media-list-i1-cta"]').text()).toContain('13%');
+      expect(wrapper.get('[data-testid="media-list-i2-cta"]').text()).toContain('873');
+      expect(wrapper.get('[data-testid="media-list-i2-cta"]').text()).toContain('16%');
+
+      const i3Plus = wrapper.get('[data-testid="media-list-i3plus-row"]');
+      expect(i3Plus.element.tagName).toBe('DIV');
+      expect(i3Plus.text()).toContain('3811');
+      expect(i3Plus.text()).toContain('69%');
+    } finally {
+      mediaComprehension.value = {};
+    }
   });
 });

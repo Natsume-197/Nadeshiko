@@ -37,6 +37,7 @@ export function toMediaCreateAttributes(body: MediaCreateRequestOutput): DeepPar
     hashSalt: body.hashSalt,
     storageBasePath: body.storageBasePath,
     studio: body.studio,
+    description: body.description,
     seasonName: body.seasonName,
     seasonYear: body.seasonYear,
     externalIds: toMediaExternalIdAttributes(body.externalIds),
@@ -59,6 +60,7 @@ export function toMediaUpdatePatch(body: MediaUpdateRequestOutput): Partial<Medi
     hashSalt: body.hashSalt,
     storageBasePath: body.storageBasePath,
     studio: body.studio,
+    description: body.description,
     seasonName: body.seasonName,
     seasonYear: body.seasonYear,
   };

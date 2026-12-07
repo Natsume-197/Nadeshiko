@@ -301,10 +301,14 @@ export function buildComprehensionCountsAgg(
 
 /**
  * Single-pass `scripted_metric` sub-aggregation for per-title comprehension stats.
- * Accumulates `[i0Count, i1Count, totalRated, knownWordOccurrences, totalWordOccurrences]` per media bucket
- * using the same O(1) packed bitset lookup.
+ * Accumulates `[i0Count, i1Count, totalRated, knownWordOccurrences, totalWordOccurrences, i2Count, uniqueKnownWords, uniqueTotalWords]`
+ * per media bucket using the same O(1) packed bitset lookup.
  */
-const MEDIA_COMP_INIT_SCRIPT = `state.acc = new long[] {0L, 0L, 0L, 0L, 0L};`;
+const MEDIA_COMP_INIT_SCRIPT = `
+  state.acc = new long[] {0L, 0L, 0L, 0L, 0L, 0L};
+  state.uniqTotal = new HashSet();
+  state.uniqKnown = new HashSet();
+`;
 
 const MEDIA_COMP_MAP_SCRIPT = `
   int len = doc['wordIds'].size();
@@ -360,26 +364,45 @@ const MEDIA_COMP_MAP_SCRIPT = `
         else hi = mid - 1;
       }
     }
-    if (found) knownHits++;
-    else unknown++;
+    if (found) {
+      knownHits++;
+      state.uniqKnown.add(id);
+    } else {
+      unknown++;
+    }
+    state.uniqTotal.add(id);
   }
   if (rated == 0) return;
   long[] a = state.acc;
   if (unknown == 0) a[0] += 1L;
   else if (unknown == 1) a[1] += 1L;
+  else if (unknown == 2) a[5] += 1L;
   a[2] += 1L;
   a[3] += (long) knownHits;
   a[4] += (long) rated;
 `;
 
-const MEDIA_COMP_COMBINE_SCRIPT = `return state.acc;`;
+const MEDIA_COMP_COMBINE_SCRIPT = `
+  Map m = new HashMap();
+  m.put('acc', state.acc);
+  m.put('ut', new ArrayList(state.uniqTotal));
+  m.put('uk', new ArrayList(state.uniqKnown));
+  return m;
+`;
 
 const MEDIA_COMP_REDUCE_SCRIPT = `
-  long[] total = new long[] {0L, 0L, 0L, 0L, 0L};
+  long[] total = new long[] {0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L};
+  Set ut = new HashSet();
+  Set uk = new HashSet();
   for (s in states) {
     if (s == null) continue;
-    for (int i = 0; i < 5; i++) total[i] += ((Number) s[i]).longValue();
+    def a = s.get('acc');
+    for (int i = 0; i < 6; i++) total[i] += ((Number) a[i]).longValue();
+    ut.addAll(s.get('ut'));
+    uk.addAll(s.get('uk'));
   }
+  total[6] = (long) uk.size();
+  total[7] = (long) ut.size();
   return total;
 `;
 

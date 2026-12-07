@@ -466,7 +466,6 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
           const resolved = resolveSearchResponse(compRes);
           if (scope.comprehension && import.meta.client) {
             const latencyMs = Math.round(performance.now() - t0);
-            const quotaLeft = compRes?.smartSearch?.quota?.remaining ?? null;
             if (resolved.results.length === 0) {
               usePostHog()?.capture('smart_search_no_results', {
                 level: scope.comprehension.level,
@@ -478,7 +477,6 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
                 mode: scope.comprehension.mode,
                 results: resolved.results.length,
                 latency_ms: latencyMs,
-                quota_left: quotaLeft,
               });
             }
           }
@@ -492,8 +490,8 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
                 level: scope.comprehension?.level,
                 status,
               });
-              useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>('smart-search-paywall').value = {
-                reason: status === 429 ? 'quota' : 'upgrade',
+              useState<{ reason: 'upgrade'; level?: number } | null>('smart-search-paywall').value = {
+                reason: 'upgrade',
                 level: scope.comprehension?.level,
               };
             }

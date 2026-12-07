@@ -873,9 +873,13 @@ export type t_IncludeExpansion = 'media';
 export type t_Media = {
   airingFormat: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL' | 'YOUTUBE' | 'AUDIOBOOK';
   airingStatus: 'FINISHED' | 'RELEASING' | 'NOT_YET_RELEASED' | 'CANCELLED';
+  avgDifficulty?: number | null;
+  avgSentenceLength?: number | null;
   bannerUrl: string;
   category: t_Category;
+  characterCount?: number | null;
   coverUrl: string;
+  description?: string | null;
   endDate: string | null;
   episodeCount: number;
   externalIds: t_ExternalId;
@@ -890,7 +894,9 @@ export type t_Media = {
   slug: string;
   startDate: string;
   studio: string | null;
+  uniqueWordCount?: number | null;
   updatedAt?: string | null;
+  wordCount?: number | null;
 };
 
 export type t_MediaAutocompleteResponse = {
@@ -901,6 +907,7 @@ export type t_MediaCreateRequest = {
   airingFormat: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL' | 'YOUTUBE' | 'AUDIOBOOK';
   airingStatus: 'FINISHED' | 'RELEASING' | 'NOT_YET_RELEASED' | 'CANCELLED';
   category: t_Category;
+  description?: string | null;
   endDate?: string;
   externalIds?: t_ExternalId;
   genres: string[];
@@ -960,6 +967,7 @@ export type t_MediaUpdateRequest = {
   airingFormat?: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL' | 'YOUTUBE' | 'AUDIOBOOK';
   airingStatus?: 'FINISHED' | 'RELEASING' | 'NOT_YET_RELEASED' | 'CANCELLED';
   category?: t_Category;
+  description?: string | null;
   endDate?: string | null;
   externalIds?: t_ExternalId;
   genres?: string[];

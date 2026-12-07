@@ -42,6 +42,14 @@ export interface PackedSourceEntries {
   states: readonly VocabStateCode[];
   /** Unix epoch milliseconds per word (0 when unknown). */
   observedAt: readonly number[];
+  /** Optional per-word Anki lapse counts (0 when unknown). */
+  lapses?: readonly number[];
+  /** Optional per-word Anki `leech` tag flag (true when tagged `leech` in Anki). */
+  isLeech?: readonly boolean[];
+  /** Optional per-word total Anki card count across the note's cards. */
+  cardCount?: readonly number[];
+  /** Optional per-word suspended Anki card count (`queue === -1`). */
+  suspendedCount?: readonly number[];
 }
 
 export interface ManualMarkEntry {
@@ -53,8 +61,16 @@ export interface ManualMarkEntry {
 export interface SubscribedWordSetInput {
   setId: number;
   slug: string;
+  name?: string;
   state: WordSetStateCode;
   wordIds: readonly number[];
+}
+
+export interface WordSourceContributor {
+  source: VocabSourceName;
+  state: VocabStateName;
+  label?: string;
+  wordSetSlug?: string;
 }
 
 export interface MergedVocabularyProfile {

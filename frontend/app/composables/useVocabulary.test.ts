@@ -3,8 +3,6 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ref } from 'vue';
 
 const handleApiError = vi.fn();
-// These tests cover the feature itself, not its temporary hiding.
-vi.mock('~/utils/vocabularyVisibility', () => ({ VOCABULARY_HIDDEN: false }));
 vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handleApiError(...a) }));
 
 const isLoggedIn = ref(true);
@@ -41,8 +39,7 @@ function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOv
     sources: [],
     ankiConfig: null,
     unmatchedByReason: {},
-    access: { unlimited: false, trialActive: false, trialAvailable: true, trialEndsAt: null },
-    quota: { used: 0, remaining: 10, limit: 10, resetAtUtc: '2026-12-02T00:00:00Z' },
+    access: { unlimited: false },
     ...overrides,
   };
 }
@@ -123,7 +120,7 @@ describe('useVocabulary', () => {
     expect(handleApiError).toHaveBeenCalledTimes(3);
   });
 
-  test('supports bootstrap, word marks, word set subscriptions, Jiten import, alias, trial, reset, and filter state', async () => {
+  test('supports bootstrap, word marks, word set subscriptions, Jiten import, alias, reset, and filter state', async () => {
     const vocab = useVocabulary();
     const ov = makeOverview();
     fetchMock.mockResolvedValue(ov);
@@ -160,10 +157,6 @@ describe('useVocabulary', () => {
       method: 'POST',
       body: { raw: 'ねこ', wordId: 1001 },
     });
-
-    // activateTrial
-    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov);
-    expect(await vocab.activateTrial()).toBe(true);
 
     // setComprehensionFilter
     vocab.setComprehensionFilter(1, 'at_most');
@@ -223,7 +216,8 @@ describe('useVocabulary', () => {
     const globalFetch = vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
       const req = JSON.parse(init?.body ?? '{}') as { action: string };
       if (req.action === 'version') return { ok: true, json: async () => ({ result: 6, error: null }) };
-      if (req.action === 'findCards') return { ok: true, json: async () => ({ result: [1001, 1002], error: null }) };
+      if (req.action === 'findCards')
+        return { ok: true, json: async () => ({ result: [1001, 1003, 1002], error: null }) };
       if (req.action === 'cardsInfo') {
         return {
           ok: true,
@@ -234,7 +228,17 @@ describe('useVocabulary', () => {
                 note: 101,
                 interval: 30,
                 reps: 5,
+                lapses: 6,
                 queue: 2,
+                fields: { Expression: { value: '猫' }, Reading: { value: 'ねこ' } },
+              },
+              {
+                cardId: 1003,
+                note: 101,
+                interval: 10,
+                reps: 2,
+                lapses: 1,
+                queue: -1,
                 fields: { Expression: { value: '猫' }, Reading: { value: 'ねこ' } },
               },
               {
@@ -245,6 +249,18 @@ describe('useVocabulary', () => {
                 queue: 1,
                 fields: { Expression: { value: '犬' }, Reading: { value: 'いぬ' } },
               },
+            ],
+            error: null,
+          }),
+        };
+      }
+      if (req.action === 'notesInfo') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: [
+              { noteId: 101, tags: ['leech', 'mining'] },
+              { noteId: 102, tags: [] },
             ],
             error: null,
           }),
@@ -267,5 +283,76 @@ describe('useVocabulary', () => {
       matureIntervalDays: 21,
     });
     expect(res).toEqual({ matched: 2, ambiguous: 0, unmatched: 0 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              noteId: 101,
+              isLeech: true,
+              cardCount: 2,
+              suspendedCount: 1,
+              suspended: false,
+            }),
+          ]),
+        }),
+      }),
+    );
+  });
+
+  test('supports text, JPDB, WaniKani imports, bulk marks, dismissing non-words, and clearing a source', async () => {
+    const vocab = useVocabulary();
+    const ov = makeOverview();
+
+    // importTextList (ok + error)
+    fetchMock.mockResolvedValueOnce({ matched: 4, ambiguous: 1, unmatched: 0 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importTextList({ text: '猫\n犬', state: 'known' })).toEqual({
+      matched: 4,
+      ambiguous: 1,
+      unmatched: 0,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importTextList({ text: '猫', state: 'known' })).toBeNull();
+
+    // importJpdb with reviewsFile (ok + error)
+    const reviewsFile = { text: async () => JSON.stringify({ cards: [] }) } as unknown as File;
+    fetchMock.mockResolvedValueOnce({ matched: 10, ambiguous: 0, unmatched: 2 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importJpdb({ apiKey: ' k ', reviewsFile })).toEqual({
+      matched: 10,
+      ambiguous: 0,
+      unmatched: 2,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importJpdb({ apiKey: 'k' })).toBeNull();
+
+    // importWaniKani (ok + error)
+    fetchMock.mockResolvedValueOnce({ matched: 20, ambiguous: 0, unmatched: 1 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importWaniKani({ apiKey: 'wk', minKnownStage: 5, includeLearning: true })).toEqual({
+      matched: 20,
+      ambiguous: 0,
+      unmatched: 1,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importWaniKani({ apiKey: 'wk', minKnownStage: 5, includeLearning: false })).toBeNull();
+
+    // markWordsBulk (ok + error)
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov);
+    await vocab.markWordsBulk([10, 11], 'known');
+    expect(vocab.sessionOverrides.value[10]).toBe('known');
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    await vocab.markWordsBulk([12], 'ignored');
+
+    // dismissNonWordUnmatched (ok + error)
+    fetchMock.mockResolvedValueOnce({ dismissed: 3 }).mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce(ov);
+    expect(await vocab.dismissNonWordUnmatched()).toBe(3);
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.dismissNonWordUnmatched()).toBe(0);
+
+    // clearSource (ok + error)
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov).mockResolvedValueOnce({ items: [] });
+    expect(await vocab.clearSource('jpdb')).toBe(true);
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.clearSource('jpdb')).toBe(false);
   });
 });
