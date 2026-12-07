@@ -129,6 +129,7 @@ function render(items: ReturnType<typeof recent>[] = []) {
             'update-grammar-word',
             'apply-grammar',
             'exit-grammar',
+            'clear-grammar',
             'apply-value',
             'pick-length',
             'sign-in',
@@ -153,6 +154,7 @@ function render(items: ReturnType<typeof recent>[] = []) {
                 @click="$emit('select-recent', i)">{{ it.query }}</li>
             </ul>
             <button v-if="mode === 'grammar'" data-testid="search-grammar-apply" @click="$emit('apply-grammar')">Apply</button>
+            <button v-if="mode === 'grammar'" data-testid="stub-clear-grammar" @click="$emit('clear-grammar')" />
             <input v-for="g in grammarWordTokens" :key="g.value" :data-word-slug="g.value" :value="g.word ?? ''" @input="$emit('update-grammar-word',g.value,$event.target.value)" />
             <ul v-if="mode === 'grammar'" data-testid="grammar-list">
               <li v-for="g in grammarPoints" :key="g.slug" :data-grammar="g.slug"
@@ -328,6 +330,18 @@ describe('typed operators', () => {
     expect(value(wrapper)).toBe('exact:食べる');
     expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).toBe('value');
     expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('the active include polarity drops the grammar token', async () => {
+    const wrapper = render();
+    await input(wrapper).setValue('食べる grammar:te-mo-ii');
+    await flush();
+
+    await wrapper.get('[data-testid="stub-clear-grammar"]').trigger('click');
+    await flush();
+
+    expect(value(wrapper)).toBe('食べる');
+    expect(wrapper.get('[data-testid="command-menu"]').attributes('data-mode')).not.toBe('grammar');
   });
 
   test('picking grammar starts a grammar: token and lists the points', async () => {

@@ -82,6 +82,8 @@ const emit = defineEmits<{
   'clear-recents': [];
   'toggle-grammar': [point: SearchableGrammarPoint];
   'toggle-grammar-negated': [];
+  /** The polarity button that is already on: drop the points picked in that polarity. */
+  'clear-grammar': [];
   'exit-grammar': [];
   'start-grammar-word': [];
   'update-grammar-word': [slug: string, word: string];
@@ -143,11 +145,35 @@ const isGrammarLocked = (point: SearchableGrammarPoint): boolean =>
 const isGrammarDisabled = (point: SearchableGrammarPoint): boolean =>
   !isSelectedGrammar(point) && (grammarAtLimit.value || isGrammarLocked(point));
 
+/** Which locked row is showing why it cannot be picked. The banner scrolls away on a phone. */
+const explainedLockSlug = ref<string | null>(null);
+
+const onGrammarMode = (wantNegated: boolean) => {
+  if (Boolean(props.grammarNegated) === wantNegated) {
+    if (props.selectedGrammarSlugs.length > 0) emit('clear-grammar');
+    else emit('exit-grammar');
+    return;
+  }
+  emit('toggle-grammar-negated');
+};
+
+const onGrammarRow = (point: SearchableGrammarPoint) => {
+  if (isGrammarLocked(point)) {
+    explainedLockSlug.value = explainedLockSlug.value === point.slug ? null : point.slug;
+    return;
+  }
+  if (isGrammarDisabled(point)) return;
+  emit('toggle-grammar', point);
+};
+
 const COMBO_GATE_MESSAGES: Record<GrammarComboGate, string> = {
   'trial-available': 'searchFilters.grammarComboTrial',
   'locked-sign-in': 'searchFilters.grammarComboLockedSignIn',
   'locked-patreon': 'searchFilters.grammarComboLockedPatreon',
 };
+
+const lockReason = (): string =>
+  t(props.grammarComboGate ? COMBO_GATE_MESSAGES[props.grammarComboGate] : 'searchFilters.grammarChipLocked');
 
 const FILTER_TITLES: Record<SearchOperatorKind, string> = {
   exact: 'searchFilters.exactTitle',
@@ -331,7 +357,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
               :aria-pressed="!grammarNegated"
               class="touch-manipulation select-none rounded px-2 py-0.5 transition-colors"
               :class="!grammarNegated ? 'bg-surface-hover text-ink' : 'text-ink-muted hover:text-ink'"
-              @click="grammarNegated && emit('toggle-grammar-negated')"
+              @click="onGrammarMode(false)"
             >
               {{ t('searchFilters.grammarModeInclude') }}
             </button>
@@ -345,14 +371,14 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
                   ? 'bg-[color-mix(in_srgb,#e5677a_18%,var(--surface-hover))] text-[color-mix(in_srgb,#e5677a_75%,var(--ink))]'
                   : 'text-ink-muted hover:text-ink'
               "
-              @click="!grammarNegated && emit('toggle-grammar-negated')"
+              @click="onGrammarMode(true)"
             >
               {{ t('searchFilters.grammarModeExclude') }}
             </button>
           </div>
         </div>
         <div class="flex shrink-0 items-center gap-3">
-          <span class="hidden truncate text-xs text-ink-muted md:inline">
+          <span data-testid="search-grammar-mode-hint" class="max-w-full truncate text-xs text-ink-muted sm:max-w-xs">
             {{ grammarNegated ? t('searchFilters.grammarExcludeHint') : t('searchFilters.grammarTypeHint') }}
           </span>
           <span class="rounded bg-lift-strong px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-ink-muted">
@@ -489,7 +515,8 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
                 ? 'bg-surface-hover text-ink'
                 : 'text-ink',
             ]"
-            @click="!isGrammarDisabled(point) && emit('toggle-grammar', point)"
+            :title="isGrammarLocked(point) ? lockReason() : undefined"
+            @click="onGrammarRow(point)"
             @mouseenter="!isGrammarDisabled(point) && emit('activate', grammarOptionId(point.slug))"
             @mouseleave="emit('deactivate')"
           >
@@ -524,6 +551,13 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
                 </span>
               </div>
               <p v-if="point.meaning" class="truncate text-xs text-ink-muted">{{ point.meaning }}</p>
+              <p
+                v-if="explainedLockSlug === point.slug"
+                class="mt-1 whitespace-normal text-xs text-ink-muted"
+                data-testid="search-grammar-lock-reason"
+              >
+                {{ lockReason() }}
+              </p>
             </div>
           </div>
         </div>
