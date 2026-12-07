@@ -108,6 +108,38 @@ describe('normalizeAniListCollection', () => {
     ]);
   });
 
+  it('attaches valid idMal values as alternate MAL ids for cross-provider catalog matching', () => {
+    const entries = normalizeAniListCollection({
+      data: {
+        MediaListCollection: {
+          lists: [
+            {
+              name: 'Watching',
+              isCustomList: false,
+              entries: [
+                {
+                  status: 'CURRENT',
+                  progress: 3,
+                  media: { id: 154587, idMal: 52991, title: { romaji: 'Sousou no Frieren' } },
+                },
+                {
+                  status: 'PLANNING',
+                  progress: 0,
+                  media: { id: 999999, idMal: null, title: { romaji: 'No MAL Id' } },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+
+    expect(entries.find((e) => e.externalId === '154587')?.alternateIds).toEqual([
+      { source: TrackerProviderType.MAL, externalId: '52991' },
+    ]);
+    expect(entries.find((e) => e.externalId === '999999')?.alternateIds).toBeUndefined();
+  });
+
   it('builds canonical AniList anime URLs', () => {
     expect(anilistProvider.externalUrl('154587')).toBe('https://anilist.co/anime/154587');
   });

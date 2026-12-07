@@ -35,6 +35,7 @@ interface AniListRawEntry {
   progress?: number | null;
   media?: {
     id?: number | null;
+    idMal?: number | null;
     title?: {
       english?: string | null;
       romaji?: string | null;
@@ -85,6 +86,11 @@ export function normalizeAniListCollection(response: AniListMediaListCollectionR
       if (!mappedStatus) continue;
 
       const externalId = String(mediaId);
+      const idMal = raw.media?.idMal;
+      const alternateIds =
+        typeof idMal === 'number' && Number.isInteger(idMal) && idMal > 0
+          ? [{ source: TrackerProviderType.MAL, externalId: String(idMal) }]
+          : undefined;
       const progress =
         typeof raw.progress === 'number' && Number.isFinite(raw.progress) && raw.progress > 0
           ? Math.floor(raw.progress)
@@ -103,6 +109,7 @@ export function normalizeAniListCollection(response: AniListMediaListCollectionR
           entry: {
             externalSource: TrackerProviderType.ANILIST,
             externalId,
+            ...(alternateIds ? { alternateIds } : {}),
             title: title.slice(0, 255),
             status: mappedStatus,
             progress,
@@ -239,6 +246,7 @@ export const anilistProvider: TrackerProvider = {
                 progress
                 media {
                   id
+                  idMal
                   title { romaji english native }
                 }
               }

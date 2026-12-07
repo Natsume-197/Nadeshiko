@@ -401,6 +401,10 @@ describe('DELETE /v1/collections/:id/segments/:segmentPublicId', () => {
         expect(res.status).toBe(204);
       },
     );
+
+    // Repeating the DELETE on an already-removed membership is idempotent (204), matching SDK retry semantics.
+    const retry = await request(app).delete(`/v1/collections/${collection.publicId}/segments/${segment.publicId}`);
+    expect(retry.status).toBe(204);
   });
 
   it('returns 404 for non-existent segment in collection', async () => {

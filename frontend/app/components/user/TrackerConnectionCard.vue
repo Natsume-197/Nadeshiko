@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiCheck, mdiLockOutline, mdiRefresh, mdiShieldLockOutline, mdiThumbUpOutline } from '@mdi/js';
 import { useTrackerSync } from '~/composables/useTrackerSync';
-import { apiErrorStatus, handleApiError } from '~/utils/apiError';
+import { apiErrorDetail, apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { useToastError } from '~/utils/toast';
 import { missingAnimeAction, type TrackerMissingAnime, type TrackerSettings } from '~/utils/trackerFilter';
 import {
@@ -94,6 +94,11 @@ const PATRON_SETTINGS: ReadonlyArray<{ key: keyof TrackerSettings; label: string
  * the ones from before (`item.request`). */
 const requested = ref<Record<string, 'busy' | 'done'>>({});
 
+/** Per-row 400 rejection messages (e.g. title already on Nadeshiko via cross-provider ID), keyed by external id. */
+const requestErrors = ref<Record<string, string>>({});
+
+const MAX_REQUEST_TITLE_LENGTH = 180;
+
 const missingRows = computed(() =>
   (state.value?.missingAnime ?? []).map((item) => ({
     item,
@@ -106,17 +111,26 @@ const missingRows = computed(() =>
  * fills the title in. When the title is already requested, the same call adds the reader's vote instead.
  */
 async function requestMissing(item: TrackerMissingAnime) {
-  if (requested.value[item.externalId]) return;
+  if (requested.value[item.externalId] || requestErrors.value[item.externalId]) return;
   requested.value = { ...requested.value, [item.externalId]: 'busy' };
+  const title = item.title.trim().slice(0, MAX_REQUEST_TITLE_LENGTH);
   try {
-    await $fetch('/v1/requests', { method: 'POST', body: { sourceUrl: item.sourceUrl, title: item.title } });
+    await $fetch('/v1/requests', {
+      method: 'POST',
+      body: { sourceUrl: item.sourceUrl, ...(title ? { title } : {}) },
+    });
     requested.value = { ...requested.value, [item.externalId]: 'done' };
   } catch (caught) {
     const { [item.externalId]: _dropped, ...rest } = requested.value;
     requested.value = rest;
-    if (apiErrorStatus(caught) === 403) {
+    const status = apiErrorStatus(caught);
+    if (status === 403) {
       const allowance = await $fetch<{ openLimit: number }>('/v1/requests/me').catch(() => null);
       useToastError(t('requests.form.limit', { limit: allowance?.openLimit ?? 10 }));
+    } else if (status === 400) {
+      const detail = apiErrorDetail(caught) ?? t('requests.form.unsupported');
+      requestErrors.value = { ...requestErrors.value, [item.externalId]: detail };
+      useToastError(detail);
     } else {
       handleApiError('trackerConnection.request', caught);
     }
@@ -308,42 +322,59 @@ async function toggleSetting(key: keyof TrackerSettings) {
               <div
                 v-for="{ item, action } in missingRows"
                 :key="`${item.externalSource}-${item.externalId}`"
-                class="flex items-center justify-between gap-3 rounded-lg bg-white/5 px-3 py-1.5 text-xs"
+                class="rounded-lg bg-white/5 px-3 py-1.5 text-xs"
               >
-                <span class="truncate text-white/85">{{ item.title }}</span>
-                <span
-                  v-if="action.kind === 'declined'"
-                  class="shrink-0 font-medium text-ink-faint"
-                  data-testid="tracker-request-declined"
+                <div class="flex items-center justify-between gap-3">
+                  <span class="truncate text-white/85">{{ item.title }}</span>
+                  <NuxtLink
+                    v-if="requestErrors[item.externalId]"
+                    :to="localePath('/requests')"
+                    class="shrink-0 font-medium text-brand hover:text-brand-hover underline underline-offset-2"
+                    data-testid="tracker-request-open-requests"
+                  >
+                    {{ t('requests.title') }}
+                  </NuxtLink>
+                  <span
+                    v-else-if="action.kind === 'declined'"
+                    class="shrink-0 font-medium text-ink-faint"
+                    data-testid="tracker-request-declined"
+                  >
+                    {{ t('requests.status.DECLINED') }}
+                  </span>
+                  <span
+                    v-else-if="action.kind === 'requested'"
+                    class="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-300"
+                    data-testid="tracker-request-done"
+                  >
+                    <UiBaseIcon :path="mdiCheck" size="14" />
+                    {{
+                      action.status === 'OPEN'
+                        ? t('connections.tracker.requested')
+                        : t(`requests.status.${action.status}`)
+                    }}
+                  </span>
+                  <button
+                    v-else
+                    type="button"
+                    class="inline-flex shrink-0 items-center gap-1 font-medium text-brand hover:text-brand-hover disabled:opacity-50"
+                    :disabled="requested[item.externalId] === 'busy'"
+                    :data-testid="action.kind === 'vote' ? 'tracker-vote-missing' : 'tracker-request-missing'"
+                    @click="requestMissing(item)"
+                  >
+                    <template v-if="action.kind === 'vote'">
+                      <UiBaseIcon :path="mdiThumbUpOutline" size="14" />
+                      {{ action.voteCount }}
+                    </template>
+                    <template v-else>{{ t('connections.tracker.requestTitle') }}</template>
+                  </button>
+                </div>
+                <p
+                  v-if="requestErrors[item.externalId]"
+                  class="mt-1 text-[11px] text-amber-300/90"
+                  data-testid="tracker-request-error"
                 >
-                  {{ t('requests.status.DECLINED') }}
-                </span>
-                <span
-                  v-else-if="action.kind === 'requested'"
-                  class="inline-flex shrink-0 items-center gap-1 font-medium text-emerald-300"
-                  data-testid="tracker-request-done"
-                >
-                  <UiBaseIcon :path="mdiCheck" size="14" />
-                  {{
-                    action.status === 'OPEN'
-                      ? t('connections.tracker.requested')
-                      : t(`requests.status.${action.status}`)
-                  }}
-                </span>
-                <button
-                  v-else
-                  type="button"
-                  class="inline-flex shrink-0 items-center gap-1 font-medium text-brand hover:text-brand-hover disabled:opacity-50"
-                  :disabled="requested[item.externalId] === 'busy'"
-                  :data-testid="action.kind === 'vote' ? 'tracker-vote-missing' : 'tracker-request-missing'"
-                  @click="requestMissing(item)"
-                >
-                  <template v-if="action.kind === 'vote'">
-                    <UiBaseIcon :path="mdiThumbUpOutline" size="14" />
-                    {{ action.voteCount }}
-                  </template>
-                  <template v-else>{{ t('connections.tracker.requestTitle') }}</template>
-                </button>
+                  {{ requestErrors[item.externalId] }}
+                </p>
               </div>
             </div>
           </div>

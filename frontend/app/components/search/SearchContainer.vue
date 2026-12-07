@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { handleApiError } from '~/utils/apiError';
+import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { trackSearchActivity } from '~/utils/searchActivity';
 import { mdiRefresh } from '@mdi/js';
 import type { RouteLocationNormalized } from 'vue-router';
@@ -951,26 +951,41 @@ const clearMediaFilter = () => {
   setQuery({ media: null, episode: null, category: categoryParam });
 };
 
+const removingFromCollection = new Set<string>();
+
+const dropSegmentFromView = (segmentPublicId: string) => {
+  if (sentenceData.value?.results) {
+    sentenceData.value = {
+      ...sentenceData.value,
+      results: sentenceData.value.results.filter((r) => r.segment.publicId !== segmentPublicId),
+    };
+  }
+  loadStats();
+};
+
 const handleRemoveFromCollection = async (segmentPublicId: string) => {
-  if (!props.collectionId) return;
+  if (!props.collectionId || removingFromCollection.has(segmentPublicId)) return;
+  removingFromCollection.add(segmentPublicId);
   try {
     await sdk.removeSegmentFromCollection({
       collectionPublicId: props.collectionId,
       segmentPublicId,
     });
-    if (sentenceData.value?.results) {
-      sentenceData.value = {
-        ...sentenceData.value,
-        results: sentenceData.value.results.filter((r) => r.segment.publicId !== segmentPublicId),
-      };
-    }
-    loadStats();
+    dropSegmentFromView(segmentPublicId);
   } catch (error) {
+    // If the segment or link is already gone (stale tab, deleted segment), drop the ghost row
+    // instead of trapping the reader on a card that fails with 404 on every click.
+    if (apiErrorStatus(error) === 404) {
+      dropSegmentFromView(segmentPublicId);
+      return;
+    }
     // The row stays on screen, which reads exactly like a no-op click.
     handleApiError('collections:remove-segment-failed', error, {
       toastKey: 'searchpage.main.labels.collectionRemoveFailed',
       context: { 'segment.publicId': segmentPublicId },
     });
+  } finally {
+    removingFromCollection.delete(segmentPublicId);
   }
 };
 

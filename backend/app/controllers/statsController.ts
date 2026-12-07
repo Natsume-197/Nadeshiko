@@ -1,5 +1,9 @@
+import type { Request, Response } from 'express';
 import { WordFrequency } from '@app/models';
+import type { CoverageUpdateResult } from '@app/models/WordFrequency';
+import { notify } from '@app/services/notifications/notify';
 import { AppDataSource } from '@config/database';
+import { logger } from '@config/log';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { decodeKeysetCursor, encodeKeysetCursor } from '@lib/cursor';
 import type { GetStatsOverview, GetCoveredWords, TriggerCoveredWordsUpdate } from 'generated/routes/stats';
@@ -153,3 +157,106 @@ export const triggerCoveredWordsUpdate: TriggerCoveredWordsUpdate = async ({ bod
 
   return respond.with200().body(result);
 };
+
+interface CoverageJobState {
+  running: boolean;
+  onlyUncovered: boolean;
+  processed: number;
+  total: number;
+  newlyCovered: number;
+  result: CoverageUpdateResult | null;
+  error: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+}
+
+const coverageJob: CoverageJobState = {
+  running: false,
+  onlyUncovered: false,
+  processed: 0,
+  total: 0,
+  newlyCovered: 0,
+  result: null,
+  error: null,
+  startedAt: null,
+  finishedAt: null,
+};
+
+/**
+ * Starts a full/incremental word coverage scan in the background and returns `202` immediately so the admin UI never
+ * hits reverse-proxy / Cloudflare 504 timeouts. A second click while running returns the active job state instead of
+ * spawning a duplicate scan.
+ */
+export function startCoveredWordsUpdate(req: Request, res: Response): void {
+  if (coverageJob.running) {
+    res.status(202).json(coverageJob);
+    return;
+  }
+
+  const body = (req.body ?? {}) as { maxRank?: unknown; onlyUncovered?: unknown };
+  const maxRank =
+    typeof body.maxRank === 'number' && Number.isFinite(body.maxRank) && body.maxRank > 0
+      ? Math.floor(body.maxRank)
+      : 999999;
+  const onlyUncovered = body.onlyUncovered === true;
+
+  coverageJob.running = true;
+  coverageJob.onlyUncovered = onlyUncovered;
+  coverageJob.processed = 0;
+  coverageJob.total = 0;
+  coverageJob.newlyCovered = 0;
+  coverageJob.result = null;
+  coverageJob.error = null;
+  coverageJob.startedAt = new Date().toISOString();
+  coverageJob.finishedAt = null;
+
+  const adminUser = req.user;
+
+  void WordFrequency.updateCoverage({
+    maxRank,
+    onlyUncovered,
+    onProgress: ({ processed, total, newlyCovered }) => {
+      coverageJob.processed = processed;
+      coverageJob.total = total;
+      coverageJob.newlyCovered = newlyCovered;
+    },
+  })
+    .then(async (result) => {
+      Cache.invalidate(CACHE);
+      coverageJob.result = result;
+      coverageJob.processed = result.wordsChecked;
+      coverageJob.total = result.wordsChecked;
+      coverageJob.newlyCovered = result.newlyCovered;
+      if (adminUser) {
+        await notify(adminUser, 'admin-message', {
+          title: 'Word coverage update complete',
+          message: `Checked ${result.wordsChecked.toLocaleString()} words (+${result.newlyCovered.toLocaleString()} newly covered). Total coverage: ${result.totalCovered.toLocaleString()} (${result.percentage}%).`,
+          linkUrl: '/stats',
+          linkLabel: 'View stats',
+        });
+      }
+    })
+    .catch(async (err) => {
+      logger.error({ err }, 'Background word coverage update failed');
+      const message = err instanceof Error ? err.message : 'Word coverage update failed';
+      coverageJob.error = message;
+      if (adminUser) {
+        await notify(adminUser, 'admin-message', {
+          title: 'Word coverage update failed',
+          message,
+          linkUrl: '/stats',
+          linkLabel: 'View stats',
+        });
+      }
+    })
+    .finally(() => {
+      coverageJob.running = false;
+      coverageJob.finishedAt = new Date().toISOString();
+    });
+
+  res.status(202).json(coverageJob);
+}
+
+export function getCoveredWordsUpdateStatus(_req: Request, res: Response): void {
+  res.status(200).json(coverageJob);
+}

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import type { ClipWindow, SearchResult } from '~/types/search';
 import { trackPlayActivity } from '~/utils/playActivity';
-import { reportError } from '~/utils/reportError';
+import { reportError, reportEvent } from '~/utils/reportError';
 import { firstNonBlank } from '~/utils/strings';
 
 function isYoutube(result: SearchResult | null): boolean {
@@ -628,7 +628,14 @@ export const usePlayerStore = defineStore('player', {
           ...describePlaybackFailure(audio, typeof navigator === 'undefined' ? undefined : navigator),
         };
         void probeAudioSource(audio.src).then((status) => {
-          reportError('player:audio-play-failed', error, { ...attributes, 'audio.probe_status': status });
+          const payload = { ...attributes, 'audio.probe_status': status };
+          // When the browser cannot even reach the CDN (network drop / timeout), record a metric event
+          // rather than an application exception; keep `reportError` for HTTP errors and 200 (corrupt/unplayable media).
+          if (status === 'network-error' || status === 'timeout') {
+            reportEvent('player_audio_network_failed', payload);
+            return;
+          }
+          reportError('player:audio-play-failed', error, payload);
         });
       };
 
