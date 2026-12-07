@@ -33,12 +33,6 @@ export interface VocabularyOverview {
   access: {
     unlimited: boolean;
   };
-  quota: {
-    used: number;
-    remaining: number;
-    limit: number;
-    resetAtUtc: string;
-  };
 }
 
 export interface WordSetItem {
@@ -123,7 +117,7 @@ export function useVocabulary() {
   /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
   const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
   /** Paywall shown when a reader without Seed clicks an i+N filter. */
-  const paywallPrompt = useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>(
+  const paywallPrompt = useState<{ reason: 'upgrade'; level?: number } | null>(
     'smart-search-paywall',
     () => null,
   );

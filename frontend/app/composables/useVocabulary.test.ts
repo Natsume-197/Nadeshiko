@@ -40,7 +40,6 @@ function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOv
     ankiConfig: null,
     unmatchedByReason: {},
     access: { unlimited: false },
-    quota: { used: 0, remaining: 10, limit: 10, resetAtUtc: '2026-12-02T00:00:00Z' },
     ...overrides,
   };
 }

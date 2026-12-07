@@ -7,7 +7,8 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n && npm run lint:smart-search-access",
+    "lint": "npm run lint:i18n && npm run lint:smart-search-access && npm run lint:smart-search-quota",
+    "lint:smart-search-quota": "node ../scripts/check-smart-search-quota.mjs",
     "lint:smart-search-access": "node ../scripts/check-smart-search-access.mjs",
     "typecheck": "vue-tsc --noEmit",
     "verify:sri": "node scripts/verify-sri.mjs",

@@ -119,11 +119,7 @@ function continueRegularSearch() {
         class="mt-1 rounded-lg border border-hairline bg-background p-3 text-xs flex flex-col gap-2"
       >
         <p class="font-semibold text-ink">
-          {{
-            paywallPrompt.reason === 'quota'
-              ? t('comprehensionFilter.paywall.quotaTitle')
-              : t('comprehensionFilter.paywall.upgradeTitle')
-          }}
+          {{ t('comprehensionFilter.paywall.upgradeTitle') }}
         </p>
         <p class="text-ink-muted leading-relaxed">
           {{ t('comprehensionFilter.paywall.body') }}
