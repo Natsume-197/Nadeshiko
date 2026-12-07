@@ -4,7 +4,6 @@ import { Media, Tier } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
   buildComprehensionFilterClause,
-  isSmartSearchEnabled,
   smartSearchSemaphore,
   type ComprehensionLevel,
   type ComprehensionMode,
@@ -108,11 +107,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   const body = req.body ?? {};
   const compReq = body.comprehension as { level?: number; mode?: ComprehensionMode } | undefined;
   const hasFilter = compReq !== undefined && compReq.level !== undefined;
-
-  if (hasFilter && !isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
 
   const level = hasFilter ? (Number(compReq.level) as ComprehensionLevel) : undefined;
   const mode: ComprehensionMode = compReq?.mode === 'at_most' ? 'at_most' : 'exact';
@@ -273,11 +267,6 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
     res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
     return;
   }
-  if (!isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
-
   const body = req.body ?? {};
   const rawFilters = {
     ...(body.filters ?? {}),
@@ -378,11 +367,6 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
     res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
     return;
   }
-  if (!isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
-
   const rawIds = Array.isArray(req.body?.mediaPublicIds) ? (req.body.mediaPublicIds as unknown[]) : [];
   const publicIds = [...new Set(rawIds.filter((x): x is string => typeof x === 'string' && x.length > 0))].slice(0, 60);
   if (publicIds.length === 0) {

@@ -6,14 +6,8 @@ export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
 export const SMART_SEARCH_FEATURE = 'smart-search';
 export const TRIAL_DURATION_DAYS = 7;
 
-/** When `SMART_SEARCH_BETA_OPEN=true`, all logged-in readers can use i+0..i+3 freely during the open Beta. */
-export function isSmartSearchBetaOpen(): boolean {
-  return process.env.SMART_SEARCH_BETA_OPEN === 'true';
-}
-
 export interface SmartSearchAccess {
   unlimited: boolean;
-  betaOpen: boolean;
   trialActive: boolean;
   trialAvailable: boolean;
   trialEndsAt: string | null;
@@ -23,17 +17,15 @@ export function resolveSmartSearchAccess(
   user: { role?: string; smartSearchTrialEndsAt?: Date | null },
   tierFeatures: readonly string[] | null | undefined,
   now: Date = new Date(),
-  betaOpen: boolean = isSmartSearchBetaOpen(),
 ): SmartSearchAccess {
   const hasTierFeature = Boolean(tierFeatures?.includes(SMART_SEARCH_FEATURE));
   const isAdmin = user.role === 'ADMIN';
   const trialEndsAt = user.smartSearchTrialEndsAt ?? null;
   const trialActive = trialEndsAt !== null && trialEndsAt.getTime() > now.getTime();
-  const trialAvailable = trialEndsAt === null && !hasTierFeature && !isAdmin && !betaOpen;
+  const trialAvailable = trialEndsAt === null && !hasTierFeature && !isAdmin;
 
   return {
-    unlimited: hasTierFeature || isAdmin || trialActive || betaOpen,
-    betaOpen,
+    unlimited: hasTierFeature || isAdmin || trialActive,
     trialActive,
     trialAvailable,
     trialEndsAt: trialEndsAt ? trialEndsAt.toISOString() : null,
@@ -41,7 +33,7 @@ export function resolveSmartSearchAccess(
 }
 
 /**
- * The i+0..i+3 search filter requires Seed membership, an active 7-day trial, admin, or `SMART_SEARCH_BETA_OPEN=true`.
+ * The i+0..i+3 search filter requires Seed membership, an active 7-day trial, or admin.
  * Profile, imports, per-title word coverage, and i+N badges on regular searches stay free for all logged-in readers.
  */
 export function isComprehensionLevelAllowed(access: SmartSearchAccess, _level: ComprehensionLevel): boolean {

@@ -15,10 +15,9 @@ describe('smart search quota & gating', () => {
     const future = new Date('2026-12-08T00:00:00Z');
     const past = new Date('2026-11-20T00:00:00Z');
 
-    const free = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: null }, [], now, false);
+    const free = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: null }, [], now);
     expect(free).toEqual({
       unlimited: false,
-      betaOpen: false,
       trialActive: false,
       trialAvailable: true,
       trialEndsAt: null,
@@ -28,35 +27,18 @@ describe('smart search quota & gating', () => {
     expect(isComprehensionLevelAllowed(free, 2)).toBe(false);
     expect(isComprehensionLevelAllowed(free, 3)).toBe(false);
 
-    const beta = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: null }, [], now, true);
-    expect(beta).toEqual({
-      unlimited: true,
-      betaOpen: true,
-      trialActive: false,
-      trialAvailable: false,
-      trialEndsAt: null,
-    });
-    expect(isComprehensionLevelAllowed(beta, 0)).toBe(true);
-    expect(isComprehensionLevelAllowed(beta, 1)).toBe(true);
-    expect(isComprehensionLevelAllowed(beta, 3)).toBe(true);
-
-    const seed = resolveSmartSearchAccess(
-      { role: 'PATREON', smartSearchTrialEndsAt: null },
-      ['smart-search'],
-      now,
-      false,
-    );
+    const seed = resolveSmartSearchAccess({ role: 'PATREON', smartSearchTrialEndsAt: null }, ['smart-search'], now);
     expect(seed.unlimited).toBe(true);
     expect(seed.trialAvailable).toBe(false);
     expect(isComprehensionLevelAllowed(seed, 3)).toBe(true);
 
-    const trial = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: future }, [], now, false);
+    const trial = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: future }, [], now);
     expect(trial.unlimited).toBe(true);
     expect(trial.trialActive).toBe(true);
     expect(trial.trialAvailable).toBe(false);
     expect(isComprehensionLevelAllowed(trial, 1)).toBe(true);
 
-    const expired = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: past }, [], now, false);
+    const expired = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: past }, [], now);
     expect(expired.unlimited).toBe(false);
     expect(expired.trialActive).toBe(false);
     expect(expired.trialAvailable).toBe(false);
