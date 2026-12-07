@@ -1,6 +1,20 @@
 // Keep the shared import path stable while re-exporting common rules and adding frontend H3 helpers.
+// Named re-exports deliberately omit `isBot` (unused in frontend) so it does not collide with `#robots/server`.
 // This stays client-safe because the SSR SDK factory is bundled on both sides.
-export * from '@brigadasos/nadeshiko-shared/traffic';
+export {
+  BOT_FAMILIES,
+  BOT_FAMILY_ATTRIBUTE,
+  BOT_FAMILY_HEADER,
+  GENERIC_BOT,
+  MONITORS,
+  TRAFFIC_ATTRIBUTE,
+  TRAFFIC_HEADER,
+  botFamily,
+  classifyTraffic,
+  parseTrafficHeader,
+  trafficAttributes,
+  type TrafficKind,
+} from '@brigadasos/nadeshiko-shared/traffic';
 
 import {
   botFamily,

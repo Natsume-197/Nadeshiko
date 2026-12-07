@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
-import { trackSearchActivity } from '~/utils/searchActivity';
+import { trackActivity } from '~/utils/userActivity';
 import { mdiRefresh } from '@mdi/js';
 import type { RouteLocationNormalized } from 'vue-router';
 
@@ -724,7 +724,7 @@ const trackSearch = (response: SearchResponse) => {
   if (userStore().isLoggedIn && rememberedSearch) {
     // Fire-and-forget history: never let it interrupt or warn about a search that
     // already rendered its results.
-    void trackSearchActivity(sdk, {
+    void trackActivity(sdk, {
       activityType: 'SEARCH',
       searchQuery: rememberedSearch,
       // The scope, so the account's copy of a search knows what the device's

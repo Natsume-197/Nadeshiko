@@ -11,8 +11,11 @@ const sdk = {
   listCollections: vi.fn().mockResolvedValue({ collections: [] }),
   createCollection: vi.fn().mockResolvedValue({ publicId: 'col-1' }),
   addSegmentToCollection: vi.fn().mockResolvedValue({}),
-  trackUserActivity: vi.fn().mockResolvedValue({}),
 };
+const trackActivity = vi.fn().mockResolvedValue(undefined);
+vi.mock('~/utils/userActivity', () => ({
+  trackActivity: (...a: unknown[]) => trackActivity(...a),
+}));
 const posthog = { capture: vi.fn() };
 const toasts = { error: vi.fn(), info: vi.fn(), success: vi.fn() };
 
@@ -1242,7 +1245,7 @@ describe('addResultToAnki: choosing what to write to', () => {
 
     await store.addResultToAnki(asResult(sentence), { noteId: 77 });
 
-    expect(sdk.trackUserActivity).toHaveBeenCalledWith(expect.objectContaining({ activityType: 'ANKI_EXPORT' }));
+    expect(trackActivity).toHaveBeenCalledWith(sdk, expect.objectContaining({ activityType: 'ANKI_EXPORT' }));
   });
 
   test('does not record activity for a signed-out reader', async () => {
@@ -1254,11 +1257,11 @@ describe('addResultToAnki: choosing what to write to', () => {
 
     await store.addResultToAnki(asResult(sentence), { noteId: 77 });
 
-    expect(sdk.trackUserActivity).not.toHaveBeenCalled();
+    expect(trackActivity).not.toHaveBeenCalled();
   });
 
-  test('an export that already succeeded is never undone by failed telemetry', async () => {
-    sdk.trackUserActivity.mockRejectedValue(new Error('network'));
+  test('an export that already succeeded is never undone by pending telemetry', async () => {
+    trackActivity.mockReturnValueOnce(new Promise(() => {}));
     queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk(null));
     const store = withProfile(
       makeProfile({ fields: [{ key: 'S', value: '{sentence-jp}' }], openBrowserOnExport: false } as never),

@@ -6,9 +6,6 @@
  *   node --env-file-if-exists=.env --import tsx scripts/backfill-mal-ids.ts --write    # insert rows
  */
 
-// Load dotenv/boot before config so local values fill the schema while the remote wrapper overrides only Postgres
-// settings.
-import '@config/boot';
 import { Pool } from 'pg';
 import { config } from '@config/config';
 import { logger } from '@config/log';

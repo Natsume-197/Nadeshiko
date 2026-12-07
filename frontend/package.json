@@ -7,10 +7,11 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n",
+    "lint": "npm run lint:i18n && npm run lint:auto-imports",
     "typecheck": "vue-tsc --noEmit",
     "verify:sri": "node scripts/verify-sri.mjs",
     "lint:i18n": "node --import tsx scripts/checkLocales.ts",
+    "lint:auto-imports": "node --import tsx scripts/checkAutoImports.ts",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
     "test": "vitest run",

@@ -12,9 +12,6 @@ vi.mock('~~/server/utils/kanjiBriefs', () => ({
     words.some((word) => word.includes('食')) ? { 食: { reading: 'ショク', meaning: 'eat' } } : {},
 }));
 vi.mock('~~/server/utils/dictionary/nadeshiko', () => ({ nadeshikoDictionary: { identify } }));
-vi.mock('~~/server/utils/dictionary', async () => ({
-  DictionaryError: (await import('~~/server/utils/dictionary/types')).DictionaryError,
-}));
 
 type FakeEvent = { params: Record<string, string>; query: Record<string, unknown>; headers: Record<string, string> };
 
