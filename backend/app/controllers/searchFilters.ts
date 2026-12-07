@@ -29,10 +29,16 @@ export function clampSegmentStatus<TFilters extends t_SearchFilters>(
 
 /**
  * What the response says about a grammar combination (`X-Grammar-Access`), so the site can mark what was and was not
- * applied: `patron` and `trial` searched it whole; `limited-*` dropped the grammar filter.
+ * applied: `patron` and `trial` searched it whole; `limited-*` gated the grammar filter.
  */
 export const GRAMMAR_ACCESS_HEADER = 'X-Grammar-Access';
 export type GrammarAccessOutcome = 'patron' | 'trial' | 'limited-patreon' | 'limited-sign-in';
+
+/** True when {@link resolveGrammarFilterSlugs} gated the request on the site rather than applying the grammar filter. */
+export function isGrammarAccessLimited(req: Request): boolean {
+  const header = req.res?.getHeader(GRAMMAR_ACCESS_HEADER);
+  return header === 'limited-patreon' || header === 'limited-sign-in';
+}
 
 /**
  * Gate a resolved grammar filter: grammar search (one point, multiple points, or exclusions) is for patrons, and

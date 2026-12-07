@@ -165,7 +165,7 @@ function toggleMode() {
           >
             {{ t('vocabulary.startTrial') }}
           </button>
-          <NuxtLink :to="localePath('/support')" class="nd-btn w-full justify-center">
+          <NuxtLink :to="localePath('/supporters')" class="nd-btn w-full justify-center">
             {{ t('comprehensionFilter.paywall.unlockSeed') }}
           </NuxtLink>
           <button

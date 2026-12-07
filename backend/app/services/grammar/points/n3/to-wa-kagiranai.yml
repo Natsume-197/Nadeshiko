@@ -8,6 +8,12 @@ lesson: false
 rule:
   patterns:
   - seq:
+    - s:
+      - とは限らない
+      - とはかぎらない
+      - とは限りません
+      - とはかぎりません
+  - seq:
     - d: とは
       pt: exp
     - lemma:

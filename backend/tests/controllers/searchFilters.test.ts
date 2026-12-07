@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { Media } from '@app/models';
 import { AppDataSource } from '@config/database';
 import {
+  isGrammarAccessLimited,
   resolveGrammarFilterSlugs,
   resolveMediaFilterIds,
   resolvePreferredMediaIds,
@@ -416,6 +417,15 @@ describe('grammar combinations', () => {
     );
     expect(withExclude).toMatchObject({ grammar: [], grammarExclude: [] });
     expect(setHeader).toHaveBeenLastCalledWith('X-Grammar-Access', 'limited-sign-in');
+  });
+
+  it('detects limited grammar access header via isGrammarAccessLimited', () => {
+    const withHeader = (val: string | undefined) => ({ res: { getHeader: () => val } }) as unknown as Request;
+    expect(isGrammarAccessLimited(withHeader('limited-sign-in'))).toBe(true);
+    expect(isGrammarAccessLimited(withHeader('limited-patreon'))).toBe(true);
+    expect(isGrammarAccessLimited(withHeader('trial'))).toBe(false);
+    expect(isGrammarAccessLimited(withHeader('patron'))).toBe(false);
+    expect(isGrammarAccessLimited(withHeader(undefined))).toBe(false);
   });
 });
 

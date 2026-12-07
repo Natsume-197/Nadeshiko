@@ -9,5 +9,8 @@ rule:
   patterns:
   - seq:
     - label: nominalization (〜さ)
+      pt: adj
       not:
-        s: マジさ
+        anyOf:
+        - s: [マジさ, からさ, 大丈夫さ]
+        - sRe: "ないさ$"

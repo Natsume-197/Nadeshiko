@@ -12,10 +12,16 @@ rule:
       pt:
       - verb
       - noun
-    - lemma:
-      - かねる
-      - 兼ねる
-      label: negative
+    - anyOf:
+      - lemma:
+        - かねる
+        - 兼ねる
+        label: negative
+      - d:
+        - かねない
+        - かねません
+        - 兼ねない
+        - 兼ねません
   - seq:
     - sRe: .+かね(な[いくかっ]|ません)
       pt:

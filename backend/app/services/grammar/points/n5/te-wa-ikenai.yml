@@ -88,6 +88,19 @@ rule:
         - anyOf:
             - { d: [いける, なる], label: negative }
             - { s: [だめ, ダメ, 駄目] }
+    # 食べ ては いけない / 飲ん では ならない (parser merges ては / では into a single prt/exp token)
+    - seq:
+        - { pt: [verb, adj, noun], not: { anyOf: [{ label: negative }, { sRe: "なく$" }] } }
+        - { s: [ては, では], pt: [prt, exp] }
+        - anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }
+    # 食べては いけない (verb + ては fused into one token)
+    - seq:
+        - { sRe: ".(ては|では)$", not: { anyOf: [{ label: negative }, { sRe: "なくては$" }] } }
+        - anyOf:
+            - { d: [いける, なる], label: negative }
+            - { s: [だめ, ダメ, 駄目] }
     # 行っちゃ いけない / 飲んじゃ だめ
     - seq:
         - { label: contracted, not: { anyOf: [{ label: negative }, { sRe: "なくちゃ$" }] } }

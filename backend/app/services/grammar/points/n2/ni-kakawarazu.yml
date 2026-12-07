@@ -8,10 +8,22 @@ lesson: false
 rule:
   patterns:
   - seq:
+    - s:
+      - にかかわらず
+      - に関わらず
+      - に拘らず
+      - に拘わらず
+  - seq:
     - s: に
       pt: prt
-    - lemma:
-      - かかわる
-      - 関わる
-      - 拘る
-      label: negative (〜ず)
+    - anyOf:
+      - lemma:
+        - かかわる
+        - 関わる
+        - 拘る
+        label: negative (〜ず)
+      - s:
+        - かかわらず
+        - 関わらず
+        - 拘らず
+        - 拘わらず

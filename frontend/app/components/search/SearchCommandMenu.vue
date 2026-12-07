@@ -396,7 +396,7 @@ const VALUE_PROMPTS: Record<Exclude<SearchOperatorKind, 'grammar' | 'len'>, stri
             {{ t('searchFilters.grammarComboSignIn') }}
           </button>
           <NuxtLink
-            :to="localePath('/support')"
+            :to="localePath('/supporters')"
             class="touch-manipulation select-none rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors"
             :class="
               grammarComboGate === 'locked-patreon'

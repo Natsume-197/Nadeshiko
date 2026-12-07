@@ -11,13 +11,65 @@ rule:
     - d: とは
       pt: exp
     before:
-      pt:
-      - verb
-      - adj
-      - aux
+      anyOf:
+      - pt: [verb, adj, aux]
+      - pt: noun
+        kind: inflected
     notAfter:
       lemma:
       - いう
       - 言う
+      - おもう
+      - 思う
+      - はなす
+      - 話す
+      - かく
+      - 書く
+      - きく
+      - 聞く
+      - よむ
+      - 読む
+      - こたえる
+      - 答える
+      - つぶやく
+      - 呟く
+      - さけぶ
+      - 叫ぶ
+      - ちがう
+      - 違う
+      - かぎる
+      - 限る
+  - seq:
+    - s: と
+      pt: prt
+    - s: は
+      pt: prt
+    before:
+      anyOf:
+      - pt: [verb, adj, aux]
+      - pt: noun
+        kind: inflected
+    notAfter:
+      lemma:
+      - いう
+      - 言う
+      - おもう
+      - 思う
+      - はなす
+      - 話す
+      - かく
+      - 書く
+      - きく
+      - 聞く
+      - よむ
+      - 読む
+      - こたえる
+      - 答える
+      - つぶやく
+      - 呟く
+      - さけぶ
+      - 叫ぶ
+      - ちがう
+      - 違う
       - かぎる
       - 限る

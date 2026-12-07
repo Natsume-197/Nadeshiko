@@ -17,7 +17,6 @@ rule:
       pt: prt
     - s:
       - よる
-      - よれば
       - よります
       lemma:
       - よる
@@ -25,7 +24,14 @@ rule:
       - 依る
     - s: と
       pt: prt
-      optional: true
+  - seq:
+    - s: に
+      pt: prt
+    - s: よれば
+      lemma:
+      - よる
+      - 因る
+      - 依る
   - seq:
     - d:
       - によると

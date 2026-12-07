@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import type { SlimToken } from '@app/models/Segment';
 import type { GrammarLessonText, GrammarLevel, GrammarPoint, GrammarUnit } from './loadPoints';
-import { matchRule } from './matcher';
+import { MATCHER_VERSION, matchRule } from './matcher';
 import { type Candidate, type LessonPicks, pickSentences } from './pickSentences';
 
 /*
@@ -15,7 +15,7 @@ const levelName = (n: number): GrammarLevel => (n === 0 ? 'NON_JLPT' : (`N${n}` 
 
 /** A rule's identity: re-tag a point only when this changes. */
 export const ruleHash = (point: GrammarPoint): string =>
-  createHash('sha256').update(JSON.stringify(point.patterns)).digest('hex').slice(0, 16);
+  createHash('sha256').update(`v${MATCHER_VERSION}:${JSON.stringify(point.patterns)}`).digest('hex').slice(0, 16);
 
 export interface ImportReport {
   points: number;

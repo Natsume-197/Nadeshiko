@@ -11,13 +11,25 @@ rule:
     - label: te-form
     - s: も
       pt: prt
-    - lemma:
-      - かまう
-      - 構う
-      label: negative
+    - anyOf:
+      - lemma:
+        - かまう
+        - 構う
+        label: negative
+      - s:
+        - かまわない
+        - 構わない
+        - かまいません
+        - 構いません
   - seq:
     - d: でも
-    - lemma:
-      - かまう
-      - 構う
-      label: negative
+    - anyOf:
+      - lemma:
+        - かまう
+        - 構う
+        label: negative
+      - s:
+        - かまわない
+        - 構わない
+        - かまいません
+        - 構いません

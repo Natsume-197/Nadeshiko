@@ -27,6 +27,7 @@ import {
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import {
   clampSegmentStatus,
+  isGrammarAccessLimited,
   resolveGrammarFilterSlugs,
   resolveMediaFilterIds,
   resolvePreferredMediaIds,
@@ -180,6 +181,19 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   const filters = await resolveMediaFilterIds(
     await resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req), req),
   );
+  if (isGrammarAccessLimited(req)) {
+    res.json(
+      toSearchResponseDTO(
+        {
+          segments: [],
+          includes: { media: {} },
+          pagination: { hasMore: false, estimatedTotalHits: 0, estimatedTotalHitsRelation: 'EXACT', cursor: null },
+        },
+        body.include,
+      ),
+    );
+    return;
+  }
   // When i+N filtering is active and the reader left Sort on default Relevance, prefer complete, well-formed
   // sentences (`DIFFICULTY_ASC` puts `quality = GOOD` before fragments) so the top i+1 clips are real sentences.
   const effectiveSort =

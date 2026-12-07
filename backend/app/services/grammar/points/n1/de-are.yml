@@ -14,5 +14,11 @@ rule:
       - prt
     - s: あれ
       lemma: ある
+    notAfter:
+      s: ば
+      pt: prt
   - seq:
     - d: であれ
+    notAfter:
+      s: ば
+      pt: prt

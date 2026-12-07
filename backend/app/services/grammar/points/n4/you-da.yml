@@ -5,15 +5,45 @@ order: 3
 pattern: 〜ようだ・〜ように
 meaning: it seems that, like, as if
 lesson: false
+notes: >
+  Appearance and simile 〜ようだ / 〜ような / 〜ようです, plus の + ように ("like ...").
+  Excludes verb + ように (purpose/manner/request, e.g. 避けるように, するようにって).
 rule:
   patterns:
   - seq:
-    - d:
-      - よう
+    - s:
       - ようだ
       - ようです
-      - ように
+      - ようだった
+      - ようでした
+      - ようで
       - ような
+      - ようじゃない
+      - ようではない
+      pt:
+      - noun
+      - aux
+      - exp
+  - seq:
+    - d: よう
+      pt:
+      - noun
+      - aux
+      - exp
+    - s:
+      - だ
+      - です
+      - だった
+      - でした
+      - で
+      - な
+      pt:
+      - aux
+      - prt
+  - seq:
+    - s: の
+      pt: prt
+    - d: ように
       pt:
       - noun
       - aux
