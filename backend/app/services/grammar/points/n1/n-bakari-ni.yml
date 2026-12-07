@@ -22,3 +22,9 @@ rule:
       - prt
       - aux
       optional: true
+  - seq:
+    - sRe: "[んン]ばかり$"
+    - s: に
+      pt: prt
+  - seq:
+    - sRe: "[んン]ばかりに$"

@@ -5,6 +5,9 @@ order: 7
 pattern: 〜上は
 meaning: now that, since (formal)
 lesson: false
+notes: >
+  Verb + 上は, and the fused set phrase かくなる上は (reading ウエ). Bare 上は is location
+  (上は危険, 机の上は) and 父上は / 理論上は (ジョウ) are not this point.
 rule:
   patterns:
   - seq:
@@ -14,3 +17,8 @@ rule:
       - うえ
     - s: は
       pt: prt
+  - seq:
+    - s: かくなる上は
+  - seq:
+    - sRe: ".+上は$"
+      rRe: "ウエハ$"
