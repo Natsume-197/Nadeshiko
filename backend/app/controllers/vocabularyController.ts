@@ -3,7 +3,7 @@ import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
-import { FREE_DAILY_SMART_SEARCH_LIMIT, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
+import { resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import {
   deleteSourceVocabulary,
   getCachedUserVocabulary,
@@ -49,13 +49,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const todayUtc = new Date().toISOString().slice(0, 10);
-  const nextMidnight = new Date(
-    Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1, 0, 0, 0, 0),
-  ).toISOString();
-
-  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, quotaRows, tier] =
-    await Promise.all([
+  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, tier] = await Promise.all([
       AppDataSource.query(
         `SELECT vocabulary_revision, frequency_bootstrap_rank, role, tier_id
            FROM "User" WHERE id = $1`,
@@ -102,20 +96,12 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
         [userId],
       ),
-      AppDataSource.query(`SELECT count FROM "SmartSearchQuotaUsage" WHERE user_id = $1 AND usage_date = $2::date`, [
-        userId,
-        todayUtc,
-      ]) as Promise<Array<{ count: number }>>,
       req.user?.tierId ? Tier.findOne({ where: { id: req.user.tierId } }) : Promise.resolve(null),
     ]);
 
   const u = userRows[0];
   const v = vocabRows[0];
-  const access = resolveSmartSearchAccess(
-    { role: u?.role },
-    tier?.features,
-  );
-  const used = quotaRows[0]?.count ?? 0;
+  const access = resolveSmartSearchAccess({ role: u?.role }, tier?.features);
 
   res.json({
     enabled: true,
@@ -137,12 +123,6 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     ankiConfig: ankiRows[0] ?? null,
     unmatchedByReason: Object.fromEntries(unmatchedRows.map((r) => [r.reason, r.count])),
     access,
-    quota: {
-      used,
-      remaining: Math.max(0, FREE_DAILY_SMART_SEARCH_LIMIT - used),
-      limit: FREE_DAILY_SMART_SEARCH_LIMIT,
-      resetAtUtc: nextMidnight,
-    },
   });
 }
 

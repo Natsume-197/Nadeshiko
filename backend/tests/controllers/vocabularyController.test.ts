@@ -101,8 +101,7 @@ describe('vocabularyController', () => {
       .mockResolvedValueOnce([{ count: 4 }])
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
       .mockResolvedValueOnce([{ reason: 'no_match', count: 3 }])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ count: 2 }]);
+      .mockResolvedValueOnce([]);
 
     const { state, res } = makeRes();
     await getVocabularyOverview(makeReq(), res);

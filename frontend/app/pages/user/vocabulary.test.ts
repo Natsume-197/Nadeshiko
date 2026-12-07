@@ -89,7 +89,6 @@ function makeOverview(over: Record<string, unknown> = {}) {
     },
     unmatchedByReason: { no_match: 2 },
     access: { unlimited: true },
-    quota: { used: 0, remaining: 10, limit: 10, resetAtUtc: '2026-12-07T00:00:00Z' },
     ...over,
   };
 }

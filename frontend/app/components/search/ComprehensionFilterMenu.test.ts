@@ -10,7 +10,7 @@ const overview = ref<any>(null);
 const isEnabled = ref(true);
 const level = ref<0 | 1 | 2 | 3 | null>(null);
 const classCounts = ref<{ 0: number; 1: number; 2: number; 3: number } | null>(null);
-const paywallPrompt = ref<{ reason: 'upgrade' | 'quota'; level?: number } | null>(null);
+const paywallPrompt = ref<{ reason: 'upgrade'; level?: number } | null>(null);
 
 vi.mock('~/composables/useVocabulary', () => ({
   useVocabulary: () => ({
@@ -95,7 +95,7 @@ describe('ComprehensionFilterMenu', () => {
 
   test('clears filter when continuing regular search from paywall', async () => {
     overview.value.access.unlimited = false;
-    paywallPrompt.value = { reason: 'quota', level: 2 };
+    paywallPrompt.value = { reason: 'upgrade', level: 2 };
 
     const wrapper = mountMenu();
     await flushPromises();
