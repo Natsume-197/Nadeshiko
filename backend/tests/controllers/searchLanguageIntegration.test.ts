@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import request from 'supertest';
+import request from '../helpers/http';
 import { In, Like } from 'typeorm';
 import * as schemas from 'generated/schemas';
 import { CategoryType, Media, Segment } from '@app/models';

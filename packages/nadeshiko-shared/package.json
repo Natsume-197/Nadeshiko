@@ -13,7 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs"
+    "test": "vitest run && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs && node --test ../../scripts/check-pooled-supertest.test.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
