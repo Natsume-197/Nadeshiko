@@ -5,14 +5,22 @@ order: 6
 pattern: 〜かどうか
 meaning: whether or not
 lesson: false
+notes: >
+  〜かどうか ("whether or not"), including when the parser splits it into か + どう + か.
+  どうか、どうか ("please, please") splits the same way across the comma, so the split
+  pattern rejects a か that is itself the end of どうか.
 rule:
   patterns:
   - seq:
     - d: かどうか
       pt: exp
+    notBefore:
+      s: どう
   - seq:
     - s: か
       pt: prt
     - s: どう
     - s: か
       pt: prt
+    notBefore:
+      s: どう
