@@ -74,6 +74,7 @@ export class WordFrequency extends BaseEntity {
     const runWorker = async () => {
       while (nextBatch < batches.length) {
         const batch = batches[nextBatch++];
+        if (!batch) continue;
         try {
           newlyCovered += await WordFrequency.syncCoverageBatch(batch);
         } catch (err) {

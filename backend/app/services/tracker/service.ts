@@ -608,11 +608,11 @@ export async function getTrackerState(user: Pick<User, 'id' | 'role'>): Promise<
     }
 
     if (backfillUpdates.length > 0) {
-      await Promise.all(
-        backfillUpdates.map(({ id, mediaId }) => UserMediaProgress.update({ id }, { mediaId })),
-      ).catch((err) => {
-        logger.warn({ err, userId: user.id }, 'Failed to backfill live tracker media matches');
-      });
+      await Promise.all(backfillUpdates.map(({ id, mediaId }) => UserMediaProgress.update({ id }, { mediaId }))).catch(
+        (err) => {
+          logger.warn({ err, userId: user.id }, 'Failed to backfill live tracker media matches');
+        },
+      );
     }
   }
 
