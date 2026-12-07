@@ -1,10 +1,12 @@
+import { WORD_ALERT_LIMITS } from '@brigadasos/nadeshiko-shared/accountLimits';
+
 /**
- * The rules of word alerts (task 52), decided 2026-11-23. Kept here so the API, the sweeps and the tests read the same
- * numbers.
+ * The rules of word alerts (task 52), decided 2026-11-23. The caps live in `@brigadasos/nadeshiko-shared/accountLimits`
+ * so the support page states the same numbers the API enforces.
  */
 
 /** Active alerts one account may have; patrons get more. Fulfilled and paused alerts do not count. */
-export const WORD_WATCH_LIMIT = { free: 20, patron: 100 } as const;
+export const WORD_WATCH_LIMIT = WORD_ALERT_LIMITS;
 
 /** New sentences (in the reader's own search) since the last notice before a word goes into the weekly digest. */
 export const NEW_SENTENCES_THRESHOLD = 3;

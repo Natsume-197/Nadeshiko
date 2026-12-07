@@ -9,13 +9,14 @@ import {
   patreonQuotaTier,
 } from '@app/models';
 import type { User } from '@app/models';
+import { OPEN_REQUEST_LIMITS } from '@brigadasos/nadeshiko-shared/accountLimits';
 import { isCurrentPatron } from '@app/services/themes/customTheme';
 
 /** Open requests one account may have waiting at once. */
-export const OPEN_REQUEST_LIMIT = { free: 5, patron: 15 } as const;
+export const OPEN_REQUEST_LIMIT = { free: OPEN_REQUEST_LIMITS.free, patron: OPEN_REQUEST_LIMITS.patron } as const;
 
 /** Requests one account may file in a rolling day, whatever its open count: a brake on pasting a list in one go. */
-export const DAILY_REQUEST_LIMIT = 5;
+export const DAILY_REQUEST_LIMIT = OPEN_REQUEST_LIMITS.perDay;
 
 export interface RequestAllowance {
   isPatron: boolean;

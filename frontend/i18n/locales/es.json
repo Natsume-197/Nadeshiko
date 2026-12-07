@@ -1092,7 +1092,7 @@
       "description": "Sube diccionarios Yomitan (.zip) sincronizados con tu cuenta.",
       "quotaUsed": "{used} / {max} diccionarios",
       "maxZipSize": "Hasta {maxMb} MB por .zip",
-      "patronUpsell": "Los mecenas pueden subir hasta 10 diccionarios (95 MB cada uno).",
+      "patronUpsell": "Los mecenas pueden subir hasta {max} diccionarios ({zipMb} MB cada uno).",
       "dropPrompt": "Haz clic para elegir un .zip de Yomitan o arrástralo aquí",
       "uploading": "Subiendo… {progress}%",
       "supportedFormats": "Compatible con diccionarios Yomitan v3 de definiciones, frecuencia, pitch accent y kanji (sin imágenes).",
@@ -1970,12 +1970,12 @@
       },
       "descriptions": {
         "spoilers": "Las escenas de episodios que no has visto quedan ocultas, según tu lista de anime.",
-        "dictionaries": "Sube hasta 10 diccionarios de Yomitan y úsalos en todos tus dispositivos y en Anki.",
+        "dictionaries": "Sube hasta {max} diccionarios de Yomitan y úsalos en todos tus dispositivos y en Anki.",
         "planning": "Los títulos que solo planeas ver no aparecen en tus búsquedas.",
         "sync": "Tu progreso de AniList o MyAnimeList llega a Nadeshiko cada día.",
         "lists": "Limita cualquier búsqueda a una de tus listas personalizadas de AniList.",
         "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
-        "alerts": "Sigue hasta 100 palabras y entérate cuando lleguen frases nuevas con ellas.",
+        "alerts": "Sigue hasta {max} palabras y entérate cuando lleguen frases nuevas con ellas.",
         "grammar": "Busca diálogos reales por gramática JLPT, combínala con verbos específicos, mezcla varios puntos o excluye formas que ya dominas.",
         "polls": "Vota en las encuestas que solo los mecenas pueden responder."
       },
@@ -2171,8 +2171,8 @@
     "how": {
       "title": "Cómo funcionan los pedidos",
       "vote": "Cualquiera con cuenta puede pedir títulos y votar. Cada voto cuenta una vez, y pedir un título que ya está pedido suma tu voto a ese pedido.",
-      "boost": "Los mecenas reciben boosts cada mes: 3 en Seed, 5 en Flower y 10 en Nadeshiko. Un boost cuenta como cinco votos.",
-      "limits": "Puedes tener 10 pedidos abiertos a la vez (30 si eres mecenas) y enviar hasta 5 al día.",
+      "boost": "Los mecenas reciben boosts cada mes: {seed} en Seed, {flower} en Flower y {nadeshiko} en Nadeshiko. Un boost cuenta como {weight} votos.",
+      "limits": "Puedes tener {free} pedidos abiertos a la vez ({patron} si eres mecenas) y enviar hasta {daily} al día.",
       "news": "Te avisamos por email cuando empezamos con un título que votaste y cuando se publica. Puedes desactivarlo en tus ajustes."
     },
     "admin": {

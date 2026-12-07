@@ -16,6 +16,7 @@ import {
   invalidateUserDictionaryStack,
   loadActiveUserDictionaryStack,
 } from '@app/services/dictionary/custom/service';
+import { FREE_MAX_DICTIONARIES } from '@app/services/dictionary/custom/quotas';
 import { artifactSqlitePath, closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { IMPORTER_VERSION } from '@app/services/dictionary/custom/yomitanImport';
 import type { DictionaryCandidate } from '@app/services/dictionary/identify';
@@ -212,22 +213,24 @@ describe('the upload endpoint', () => {
     expect(again.status).toBe(409);
   });
 
-  it("enforces a free account's limit of five", async () => {
-    for (const title of ['一', '二', '三', '四', '五']) {
-      expect((await upload(monolingualZip(title))).status).toBe(201);
+  it("enforces a free account's dictionary limit", async () => {
+    for (let i = 0; i < FREE_MAX_DICTIONARIES; i++) {
+      expect((await upload(monolingualZip(`辞書${i}`))).status).toBe(201);
     }
-    const sixth = await upload(monolingualZip('六'));
-    expect(sixth.status).toBe(400);
-    expect(sixth.body.detail).toContain('limit of 5');
+    const over = await upload(monolingualZip('超過'));
+    expect(over.status).toBe(400);
+    expect(over.body.detail).toContain(`limit of ${FREE_MAX_DICTIONARIES}`);
   });
 
   it('enforces the limit when two uploads race past the first check', async () => {
-    for (const title of ['一', '二', '三', '四']) {
-      expect((await upload(monolingualZip(title))).status).toBe(201);
+    for (let i = 0; i < FREE_MAX_DICTIONARIES - 1; i++) {
+      expect((await upload(monolingualZip(`競合${i}`))).status).toBe(201);
     }
-    const [a, b] = await Promise.all([upload(monolingualZip('五')), upload(monolingualZip('六'))]);
+    const [a, b] = await Promise.all([upload(monolingualZip('甲')), upload(monolingualZip('乙'))]);
     expect([a.status, b.status].filter((status) => status === 201).length).toBeLessThanOrEqual(1);
-    expect(await UserDictionary.countBy({ userId: fixtures.users.regular.id })).toBeLessThanOrEqual(5);
+    expect(await UserDictionary.countBy({ userId: fixtures.users.regular.id })).toBeLessThanOrEqual(
+      FREE_MAX_DICTIONARIES,
+    );
   });
 
   it('shares one indexed file between accounts that upload the same zip', async () => {

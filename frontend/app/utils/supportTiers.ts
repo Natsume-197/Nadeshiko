@@ -1,11 +1,18 @@
+import {
+  CUSTOM_DICTIONARY_LIMITS,
+  OPEN_REQUEST_LIMITS,
+  REQUEST_BOOSTS_PER_MONTH,
+  WORD_ALERT_LIMITS,
+} from '@brigadasos/nadeshiko-shared/accountLimits';
 import { PATREON_URL } from '#shared/utils/socialLinks';
 
 /**
  * The Patreon tiers as the site describes them: the Support page, and the hint on Developer settings.
  *
- * The one place the frontend keeps these numbers. The API limits are enforced from the backend `Tier` table (seeded
- * by the 1790800000000 migration, which matches each one to its Patreon tier id), and no public endpoint returns that
- * table, so a change to a tier's limit is made there and here together. The price is shown only; nothing matches on it.
+ * Monthly API quotas are enforced from the backend `Tier` table (seeded by the 1790800000000 migration, which
+ * matches each one to its Patreon tier id), and no public endpoint returns that table, so a change to a tier's API
+ * limit is made there and here together. Dictionary, request, word-alert, and boost counts come from
+ * `@brigadasos/nadeshiko-shared/accountLimits`. The price is shown only; nothing matches on it.
  */
 export interface SupportTier {
   /** Matches the backend `Tier.id` the Patreon tier earns. */
@@ -26,16 +33,16 @@ export interface SupportTier {
 }
 
 /**
- * What every paid tier adds on top of a free account, beyond the per-tier numbers above. Mirrors of backend limits:
- * custom dictionaries (`services/dictionary/custom/quotas.ts`), open content requests
- * (`services/requests/allowance.ts`) and active word alerts (`services/wordWatches/rules.ts`). Change them there and
- * here together.
+ * What every paid tier adds on top of a free account, beyond the per-tier numbers above. The same
+ * `@brigadasos/nadeshiko-shared/accountLimits` values the API enforces.
  */
 export const PATRON_LIMITS = {
-  customDictionaries: { free: 5, patron: 15 },
-  openRequests: { free: 5, patron: 15 },
-  /** `null` means unlimited for patrons. */
-  wordAlerts: { free: 20, patron: null as number | null },
+  customDictionaries: {
+    free: CUSTOM_DICTIONARY_LIMITS.free.dictionaries,
+    patron: CUSTOM_DICTIONARY_LIMITS.patron.dictionaries,
+  },
+  openRequests: { free: OPEN_REQUEST_LIMITS.free, patron: OPEN_REQUEST_LIMITS.patron },
+  wordAlerts: { free: WORD_ALERT_LIMITS.free, patron: WORD_ALERT_LIMITS.patron },
 } as const;
 
 /** The limit every account has without a membership; the backend `free` tier. */
@@ -49,7 +56,7 @@ export const SUPPORT_TIERS: readonly SupportTier[] = [
     kanji: '種',
     priceUsd: 5,
     monthlyApiRequests: 15_000,
-    requestBoostsPerMonth: 3,
+    requestBoostsPerMonth: REQUEST_BOOSTS_PER_MONTH.seed,
     prioritySupport: false,
     priorityRequests: false,
     customThemes: true,
@@ -61,7 +68,7 @@ export const SUPPORT_TIERS: readonly SupportTier[] = [
     kanji: '花',
     priceUsd: 10,
     monthlyApiRequests: 30_000,
-    requestBoostsPerMonth: 5,
+    requestBoostsPerMonth: REQUEST_BOOSTS_PER_MONTH.flower,
     prioritySupport: true,
     priorityRequests: false,
     customThemes: true,
@@ -73,7 +80,7 @@ export const SUPPORT_TIERS: readonly SupportTier[] = [
     kanji: '撫子',
     priceUsd: 20,
     monthlyApiRequests: 60_000,
-    requestBoostsPerMonth: 10,
+    requestBoostsPerMonth: REQUEST_BOOSTS_PER_MONTH.nadeshiko,
     prioritySupport: true,
     priorityRequests: true,
     customThemes: true,

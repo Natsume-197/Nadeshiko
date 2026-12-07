@@ -1092,7 +1092,7 @@
       "description": "Envie dicionários Yomitan (.zip) sincronizados com sua conta.",
       "quotaUsed": "{used} / {max} dicionários",
       "maxZipSize": "Até {maxMb} MB por .zip",
-      "patronUpsell": "Apoiadores podem enviar até 10 dicionários (95 MB cada).",
+      "patronUpsell": "Apoiadores podem enviar até {max} dicionários ({zipMb} MB cada).",
       "dropPrompt": "Clique para escolher um .zip do Yomitan ou solte aqui",
       "uploading": "Enviando… {progress}%",
       "supportedFormats": "Compatível com dicionários Yomitan v3 de definições, frequência, pitch accent e kanji (sem imagens).",
@@ -1970,12 +1970,12 @@
       },
       "descriptions": {
         "spoilers": "Cenas de episódios que você não viu ficam ocultas, conforme sua lista de anime.",
-        "dictionaries": "Envie até 10 dicionários do Yomitan e use em todos os dispositivos e no Anki.",
+        "dictionaries": "Envie até {max} dicionários do Yomitan e use em todos os dispositivos e no Anki.",
         "planning": "Títulos que você só planeja assistir ficam fora das suas buscas.",
         "sync": "Seu progresso do AniList ou MyAnimeList chega ao Nadeshiko todo dia.",
         "lists": "Limite qualquer busca a uma das suas listas personalizadas do AniList.",
         "boosts": "Cada boost vale 5 votos, então os títulos que você quer chegam antes.",
-        "alerts": "Siga até 100 palavras e saiba quando chegarem frases novas com elas.",
+        "alerts": "Siga até {max} palavras e saiba quando chegarem frases novas com elas.",
         "grammar": "Combine vários pontos de gramática em uma busca ou deixe um de fora. Todos podem testar uma combinação por dia.",
         "polls": "Vote nas enquetes que só apoiadores podem responder."
       },
@@ -2171,8 +2171,8 @@
     "how": {
       "title": "Como os pedidos funcionam",
       "vote": "Qualquer pessoa com conta pode pedir títulos e votar. Cada voto conta uma vez, e pedir um título já pedido soma seu voto a ele.",
-      "boost": "Patrons ganham boosts todo mês: 3 no Seed, 5 no Flower e 10 no Nadeshiko. Um boost vale cinco votos.",
-      "limits": "Você pode ter 10 pedidos abertos ao mesmo tempo (30 para patrons) e enviar até 5 por dia.",
+      "boost": "Patrons ganham boosts todo mês: {seed} no Seed, {flower} no Flower e {nadeshiko} no Nadeshiko. Um boost vale {weight} votos.",
+      "limits": "Você pode ter {free} pedidos abertos ao mesmo tempo ({patron} para patrons) e enviar até {daily} por dia.",
       "news": "Avisamos por email quando um título em que você votou começa a ser preparado e quando é publicado. Você pode desativar isso nas configurações."
     },
     "admin": {

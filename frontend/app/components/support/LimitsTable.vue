@@ -73,10 +73,7 @@ const rows = computed(() => [
     label: t('support.limits.wordAlerts'),
     free: formatNumber(PATRON_LIMITS.wordAlerts.free),
     tiers: null as string[] | null,
-    shared:
-      PATRON_LIMITS.wordAlerts.patron === null
-        ? t('support.limits.unlimited')
-        : formatNumber(PATRON_LIMITS.wordAlerts.patron),
+    shared: formatNumber(PATRON_LIMITS.wordAlerts.patron),
   },
 ]);
 
