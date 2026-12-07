@@ -14,3 +14,7 @@ rule:
       - かぎる
       - 限る
       label: negative (〜ず)
+  - seq:
+    - s:
+      - に限らず
+      - にかぎらず

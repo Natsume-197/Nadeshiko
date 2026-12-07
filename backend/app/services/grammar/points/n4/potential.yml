@@ -7,7 +7,8 @@ meaning: can, be able to
 lesson: false
 notes: >
   Pure potential forms (godan 〜える etc.), plus ichidan `potential / passive` only when non-past and not preceded by
-  agent particle に (which goes to passive).
+  agent particle に (which goes to passive). The parser lemmatizes causative させて / させている / させてもらう
+  as さする with label `potential` and no `causative`; that lemma is not a potential.
 rule:
   patterns:
   - seq:
@@ -16,22 +17,35 @@ rule:
       - verb
       - noun
       not:
-        label:
-        - causative
-        - imperative
-        - provisional
-        - potential / passive
+        anyOf:
+        - label:
+          - causative
+          - imperative
+          - provisional
+          - potential / passive
+        - lemma:
+          - さする
+          - させる
   - seq:
     - label: potential / passive
       pt:
       - verb
       - noun
       not:
-        label:
-        - causative
-        - imperative
-        - continuative
-        - past
+        anyOf:
+        - label:
+          - causative
+          - imperative
+          - continuative
+          - past
+        # Same godan-passive reading as the passive point. 来られる and おられる stay potential.
+        - rRe: "(?:[ワカガサタナマバ]レ|[^イキシチニヒミリギジヂビピェエケセテネヘメレゲゼデベペ]ラレ)(?:マセン|マシタ|マス|ナカッ|ナイ|ナク|レバ|テル|テ|タ|ズ|ル)$"
+          not:
+            anyOf:
+            - rRe: "(?:^|テ)コラレ"
+            - lemma:
+              - おる
+              - 居る
     notBefore:
       s: に
       pt: prt
