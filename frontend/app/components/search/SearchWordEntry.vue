@@ -40,8 +40,17 @@ const props = withDefaults(
     entryMatched?: string | null;
     /** The search when it is a conjugated form of the entry (食べた for 食べる); null otherwise. */
     inflectedFrom?: string | null;
-    /** Each kanji's first reading and meaning, by character (商: ショウ, "make a deal"). */
-    kanjiInfo?: Record<string, { reading: string | null; meaning: string | null }>;
+    /** Each kanji's readings, meanings and JLPT level, by character (商: ショウ, "make a deal"). */
+    kanjiInfo?: Record<
+      string,
+      {
+        reading: string | null;
+        meaning: string | null;
+        readings?: string[];
+        meanings?: string[];
+        jlpt?: number | null;
+      }
+    >;
     /** The search, when the reader can follow its new sentences from here (task 52); null hides the button. */
     watchQuery?: string | null;
   }>(),
@@ -70,9 +79,9 @@ watch(
   () => {
     selected.value = 0;
     allChips.value = false;
-    allSenses.value = false;
+    collapsedDicts.value = {};
+    expandedSenses.value = {};
     frequencyOpen.value = false;
-    pickedSource.value = '';
   },
 );
 
@@ -139,7 +148,8 @@ function choose(index: number) {
     });
   }
   selected.value = index;
-  allSenses.value = false;
+  collapsedDicts.value = {};
+  expandedSenses.value = {};
   frequencyOpen.value = false;
   // On a phone the chips are one sliding row: keep the chosen one in view.
   // Only the row scrolls, never the page.
@@ -153,40 +163,55 @@ function choose(index: number) {
   });
 }
 
-const allSenses = ref(false);
 const everySense = computed(() => cardSenses(shown.value, preference.value, ALL_SENSES));
 
 /**
- * The dictionaries that answer, in the reader's stack order. With the reader's own dictionaries (task 48) there can
- * be several, and stacking them would make the entry as tall as all of them together: each gets a tab and one shows
- * at a time, so the entry is as tall as one dictionary however many the reader has.
+ * Yomitan-style dictionary groups: each dictionary gets its own collapsible header (name + language badge)
+ * and its own expand/clamp toggle for long entries, in the reader's dictionary stack order.
  */
-const sources = computed(() => [...new Set(everySense.value.map((sense) => sense.dictionary))]);
-const pickedSource = ref('');
-const activeSource = computed(() =>
-  sources.value.includes(pickedSource.value) ? pickedSource.value : (sources.value[0] ?? ''),
-);
-function pickSource(source: string) {
-  if (source !== activeSource.value) {
-    posthog.capture('word_entry_interacted', {
-      action: 'dictionary_tab_selected',
-      is_custom: source.startsWith('custom:'),
-    });
+const collapsedDicts = ref<Record<string, boolean>>({});
+const expandedSenses = ref<Record<string, boolean>>({});
+
+const dictionaryGroups = computed(() => {
+  const byName = new Map<string, typeof everySense.value>();
+  for (const sense of everySense.value) {
+    const key = sense.dictionary || 'JMdict';
+    const list = byName.get(key);
+    if (list) list.push(sense);
+    else byName.set(key, [sense]);
   }
-  pickedSource.value = source;
-  allSenses.value = false;
+  return [...byName.entries()].map(([name, groupSenses]) => {
+    const hasLongContent = groupSenses.some((sense) => sense.glosses.some((row) => row.structuredContent !== undefined));
+    const canExpand = groupSenses.length > SENSES_SHOWN || hasLongContent;
+    return {
+      name,
+      allSenses: groupSenses,
+      total: groupSenses.length,
+      hasLongContent,
+      canExpand,
+    };
+  });
+});
+
+function isDictCollapsed(name: string): boolean {
+  return Boolean(collapsedDicts.value[name]);
 }
 
-const sourceSenses = computed(() =>
-  sources.value.length > 1 ? everySense.value.filter((sense) => sense.dictionary === activeSource.value) : everySense.value,
-);
-const senses = computed(() => (allSenses.value ? sourceSenses.value : sourceSenses.value.slice(0, SENSES_SHOWN)));
-const sensesTotal = computed(() => sourceSenses.value.length);
-/** A monolingual dictionary's entry is often one long block: it is cut to a few lines until the reader opens it. */
-const hasLongContent = computed(() =>
-  sourceSenses.value.some((sense) => sense.glosses.some((row) => row.structuredContent !== undefined)),
-);
-const canExpand = computed(() => sensesTotal.value > SENSES_SHOWN || hasLongContent.value);
+function toggleDict(name: string) {
+  const next = !collapsedDicts.value[name];
+  collapsedDicts.value = { ...collapsedDicts.value, [name]: next };
+  posthog.capture('word_entry_interacted', {
+    action: next ? 'dictionary_collapsed' : 'dictionary_expanded',
+  });
+}
+
+function visibleSensesFor(group: (typeof dictionaryGroups.value)[number]) {
+  return expandedSenses.value[group.name] ? group.allSenses : group.allSenses.slice(0, SENSES_SHOWN);
+}
+
+function toggleGroupSenses(name: string) {
+  expandedSenses.value = { ...expandedSenses.value, [name]: !expandedSenses.value[name] };
+}
 
 const furigana = computed(() => headwordFurigana(shown.value));
 const reading = computed(() => {
@@ -270,19 +295,15 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onDocumentKeydown);
 });
 
-/** The reading in kana is already the headword's furigana: as a spelling it only repeats it (食べる: たべる). Kept
- * when the forms carry how often each is written, since then it says something. */
-const otherForms = computed(() => {
-  const kana = shown.value.reading ? toHiragana(shown.value.reading) : '';
-  const repeatsReading = (form: string) => !hasFormShares.value && kana !== '' && toHiragana(form) === kana;
-  return cardForms(shown.value).filter((form) => form !== shown.value.headword && !repeatsReading(form));
-});
+/** Other written forms for the word (including kana readings), so "Also written" stays visible even without shares. */
+const otherForms = computed(() =>
+  cardForms(shown.value).filter((form) => form !== shown.value.headword),
+);
 const hasFormShares = computed(() => (shown.value.forms ?? []).some((f) => typeof f.share === 'number' && f.share > 0));
 const formItems = computed(() => {
+  if (otherForms.value.length === 0) return [];
   const byText = new Map((shown.value.forms ?? []).map((f) => [f.text, f]));
-  const texts = hasFormShares.value
-    ? [shown.value.headword, ...otherForms.value]
-    : otherForms.value;
+  const texts = hasFormShares.value ? [shown.value.headword, ...otherForms.value] : otherForms.value;
   return texts.map((text) => {
     const meta = byText.get(text);
     return {
@@ -300,16 +321,17 @@ const formatFormShare = (share?: number): string => {
 };
 const parts = computed(() => (shown.value.parts ?? []).filter((part) => part.lemma));
 const kanji = computed(() => kanjiIn(shown.value.headword));
-const hasSide = computed(() => otherForms.value.length > 0 || parts.value.length > 0 || kanji.value.length > 0);
-const firstGlossPreview = computed(() => sourceSenses.value[0]?.glosses[0]?.text ?? '');
-const hasHeaderMeta = computed(
-  () =>
-    pitch.value.length > 0 ||
-    Boolean(shown.value.common) ||
-    Boolean(shown.value.jlpt) ||
-    typeof shown.value.frequency === 'number' ||
-    (isCollapsed.value && Boolean(firstGlossPreview.value)),
-);
+const kanjiReadingText = (character: string): string => {
+  const info = props.kanjiInfo[character];
+  if (info?.readings && info.readings.length > 0) return info.readings.slice(0, 2).join(' · ');
+  return info?.reading ?? '';
+};
+const kanjiMeaningText = (character: string): string => {
+  const info = props.kanjiInfo[character];
+  if (info?.meanings && info.meanings.length > 0) return info.meanings.slice(0, 2).join(', ');
+  return info?.meaning ?? '';
+};
+const firstGlossPreview = computed(() => everySense.value[0]?.glosses[0]?.text ?? '');
 
 const wordPath = (word: string) => localePath(buildWordSearchPath(word));
 const kanjiPath = (character: string) => localePath(buildKanjiPath(character));
@@ -381,29 +403,33 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
           <span v-if="reading && furigana.length === 0" class="word-entry__reading" lang="ja">{{ reading }}</span>
         </div>
 
-        <div v-if="hasHeaderMeta" class="word-entry__meta">
-          <!-- How the word is said, on the word's line: the card's graph, smaller. -->
-          <span
-            v-if="pitch.length > 0"
-            class="word-entry__pitch-line"
-            :title="$t('tokenTooltip.pitchAccent')"
-            data-testid="word-entry-pitch"
-          >
-            <PitchPattern
-              v-for="(pattern, index) in pitch"
-              :key="index"
-              class="word-entry__pitch-pattern"
-              :pattern="pattern"
-              :playing="playingUrl === pattern.audioUrl"
-              :scale="0.8"
-              @play="playHeadword"
-            />
-          </span>
+        <!-- How the word is said: row 2 on mobile so actions stay top-right; beside the headword on >= 640px. -->
+        <span
+          v-if="pitch.length > 0"
+          class="word-entry__pitch-line"
+          :title="$t('tokenTooltip.pitchAccent')"
+          data-testid="word-entry-pitch"
+        >
+          <PitchPattern
+            v-for="(pattern, index) in pitch"
+            :key="index"
+            class="word-entry__pitch-pattern"
+            :pattern="pattern"
+            :playing="playingUrl === pattern.audioUrl"
+            :scale="0.8"
+            @play="playHeadword"
+          />
+        </span>
 
-          <div
-            v-if="shown.common || shown.jlpt || typeof shown.frequency === 'number'"
-            class="word-entry__badges"
-          >
+        <span v-if="isCollapsed && firstGlossPreview" class="word-entry__collapsed-gloss">
+          {{ firstGlossPreview }}
+        </span>
+
+        <div
+          v-if="shown.common || shown.jlpt || typeof shown.frequency === 'number'"
+          class="word-entry__meta"
+        >
+          <div class="word-entry__badges">
             <span v-if="shown.common" class="word-entry__badge is-common">{{ $t('wordEntry.common') }}</span>
             <span v-if="shown.jlpt" class="word-entry__badge is-jlpt">{{ shown.jlpt }}</span>
             <button
@@ -419,10 +445,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               #{{ formatNumber(shown.frequency) }}
             </span>
           </div>
-
-          <span v-if="isCollapsed && firstGlossPreview" class="word-entry__collapsed-gloss">
-            {{ firstGlossPreview }}
-          </span>
         </div>
 
         <div class="word-entry__header-actions">
@@ -535,107 +557,116 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
       </div>
 
       <div v-if="!isCollapsed" class="word-entry__body">
+        <div
+          class="word-entry__content"
+          :class="{ 'has-kanji': kanji.length > 0, 'has-many-kanji': kanji.length >= 4 }"
+        >
         <div class="word-entry__main">
-          <div v-if="sources.length > 1" class="word-entry__meaning-head">
-          <span class="word-entry__label">{{ $t('wordEntry.meaning') }}</span>
-          <!-- The reader's own dictionaries (task 48): one tab each, one dictionary on show at a time. -->
           <div
-            class="word-entry__sources"
-            role="tablist"
-            :aria-label="$t('wordEntry.dictionaries')"
-            data-testid="word-entry-sources"
+            v-for="group in dictionaryGroups"
+            :key="group.name"
+            class="word-entry__dict-group"
+            :class="{ 'is-collapsed': isDictCollapsed(group.name) }"
+            data-testid="word-entry-dict-group"
           >
             <button
-              v-for="source in sources"
-              :key="source"
               type="button"
-              role="tab"
-              class="word-entry__source-tab"
-              :class="{ 'is-active': source === activeSource }"
-              :aria-selected="source === activeSource"
+              class="word-entry__dict-header"
+              :aria-expanded="!isDictCollapsed(group.name)"
               data-testid="word-entry-source"
-              @click="pickSource(source)"
+              @click="toggleDict(group.name)"
             >
-              {{ source }}
+              <svg
+                class="word-entry__dict-chevron"
+                :class="{ 'is-collapsed': isDictCollapsed(group.name) }"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path :d="mdiChevronDown" />
+              </svg>
+              <span class="word-entry__dict-name">{{ group.name }}</span>
+              <span v-if="isDictCollapsed(group.name)" class="word-entry__dict-count">({{ group.total }})</span>
             </button>
-          </div>
-          </div>
 
-          <ol
-            class="word-entry__senses"
-            :class="{ 'is-clamped': hasLongContent && !allSenses }"
-            data-testid="word-entry-senses"
-          >
-            <li
-              v-for="(sense, index) in senses"
-              :key="index"
-              class="word-entry__sense"
-              :class="[`is-indent-${sense.indent}`, { 'is-single': sensesTotal === 1 }]"
-            >
-              <!-- A dictionary that gives one entry numbers its own senses inside it (❶❷): ours would be a second number. -->
-              <span v-if="sensesTotal > 1" class="word-entry__sense-number">{{ sense.number }}</span>
-              <div class="word-entry__sense-body">
-                <div class="word-entry__sense-inline">
-                  <span v-for="row in sense.glosses" :key="row.lang" class="word-entry__gloss-row">
-                    <YomitanContent v-if="row.structuredContent !== undefined" :content="row.structuredContent" />
-                    <span v-else class="word-entry__gloss">{{ row.text }}</span>
-                  </span>
-                  <span v-if="sense.partsOfSpeech.length > 0 || sense.tags.length > 0" class="word-entry__chips">
-                    <span
-                      v-for="chip in sense.partsOfSpeech"
-                      :key="`p-${chip.label}`"
-                      class="word-entry__chip"
-                      :class="`word-entry__chip--pos-${posChipTone(chip.code)}`"
-                      :title="chip.title"
-                    >{{ chip.label }}</span>
-                    <span
-                      v-for="chip in sense.tags"
-                      :key="`t-${chip.label}`"
-                      class="word-entry__chip"
-                      :class="`word-entry__chip--${chip.category}`"
-                      :title="chip.title"
-                    >{{ chip.label }}</span>
-                  </span>
-                </div>
-                <span v-for="note in sense.notes" :key="note" class="word-entry__note">{{ note }}</span>
-                <span v-if="sense.seeAlso?.length" class="word-entry__xrefs" data-testid="word-entry-see-also">
-                  <span class="word-entry__xref-label">{{ $t('wordEntry.seeAlso') }}</span>
-                  <template v-for="(refItem, rIdx) in sense.seeAlso" :key="refItem.text">
-                    <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
-                    <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
-                      {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
-                    </NuxtLink>
-                  </template>
-                </span>
-                <span v-if="sense.antonyms?.length" class="word-entry__xrefs" data-testid="word-entry-antonyms">
-                  <span class="word-entry__xref-label">{{ $t('wordEntry.antonym') }}</span>
-                  <template v-for="(refItem, rIdx) in sense.antonyms" :key="refItem.text">
-                    <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
-                    <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
-                      {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
-                    </NuxtLink>
-                  </template>
-                </span>
-              </div>
-            </li>
-          </ol>
-          <button
-            v-if="canExpand"
-            type="button"
-            class="word-entry__more"
-            :aria-expanded="allSenses"
-            data-testid="word-entry-more"
-            @click="allSenses = !allSenses"
-          >
-            {{
-              allSenses
-                ? $t('wordEntry.fewerSenses')
-                : sensesTotal > SENSES_SHOWN
-                  ? $t('wordEntry.allSenses', { count: sensesTotal })
-                  : $t('wordEntry.showMore')
-            }}
-            <span aria-hidden="true">{{ allSenses ? '▴' : '▾' }}</span>
-          </button>
+            <div v-if="!isDictCollapsed(group.name)" class="word-entry__dict-body">
+              <ol
+                class="word-entry__senses"
+                :class="{ 'is-clamped': group.hasLongContent && !expandedSenses[group.name] }"
+                data-testid="word-entry-senses"
+              >
+                <li
+                  v-for="(sense, index) in visibleSensesFor(group)"
+                  :key="index"
+                  class="word-entry__sense"
+                  :class="[`is-indent-${sense.indent}`, { 'is-single': group.total === 1 }]"
+                >
+                  <!-- A dictionary that gives one entry numbers its own senses inside it (❶❷): ours would be a second number. -->
+                  <span v-if="group.total > 1" class="word-entry__sense-number">{{ sense.number }}</span>
+                  <div class="word-entry__sense-body">
+                    <div v-if="sense.partsOfSpeech.length > 0 || sense.tags.length > 0" class="word-entry__chips">
+                      <span
+                        v-for="chip in sense.partsOfSpeech"
+                        :key="`p-${chip.label}`"
+                        class="word-entry__chip"
+                        :class="`word-entry__chip--pos-${posChipTone(chip.code)}`"
+                        :title="chip.title"
+                      >{{ chip.label }}</span>
+                      <span
+                        v-for="chip in sense.tags"
+                        :key="`t-${chip.label}`"
+                        class="word-entry__chip"
+                        :class="`word-entry__chip--${chip.category}`"
+                        :title="chip.title"
+                      >{{ chip.label }}</span>
+                    </div>
+                    <div class="word-entry__sense-inline">
+                      <span v-for="row in sense.glosses" :key="row.lang" class="word-entry__gloss-row">
+                        <YomitanContent v-if="row.structuredContent !== undefined" :content="row.structuredContent" />
+                        <span v-else class="word-entry__gloss">{{ row.text }}</span>
+                      </span>
+                    </div>
+                    <span v-for="note in sense.notes" :key="note" class="word-entry__note">{{ note }}</span>
+                    <span v-if="sense.seeAlso?.length" class="word-entry__xrefs" data-testid="word-entry-see-also">
+                      <span class="word-entry__xref-label">{{ $t('wordEntry.seeAlso') }}</span>
+                      <template v-for="(refItem, rIdx) in sense.seeAlso" :key="refItem.text">
+                        <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
+                        <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
+                          {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
+                        </NuxtLink>
+                      </template>
+                    </span>
+                    <span v-if="sense.antonyms?.length" class="word-entry__xrefs" data-testid="word-entry-antonyms">
+                      <span class="word-entry__xref-label">{{ $t('wordEntry.antonym') }}</span>
+                      <template v-for="(refItem, rIdx) in sense.antonyms" :key="refItem.text">
+                        <span v-if="rIdx > 0" class="word-entry__xref-sep">, </span>
+                        <NuxtLink :to="wordPath(refItem.text)" class="word-entry__xref-link" lang="ja">
+                          {{ refItem.text }}<span v-if="refItem.reading" class="word-entry__xref-reading"> ({{ refItem.reading }})</span>
+                        </NuxtLink>
+                      </template>
+                    </span>
+                  </div>
+                </li>
+              </ol>
+              <button
+                v-if="group.canExpand"
+                type="button"
+                class="word-entry__more"
+                :aria-expanded="Boolean(expandedSenses[group.name])"
+                data-testid="word-entry-more"
+                @click="toggleGroupSenses(group.name)"
+              >
+                {{
+                  expandedSenses[group.name]
+                    ? $t('wordEntry.fewerSenses')
+                    : group.total > SENSES_SHOWN
+                      ? $t('wordEntry.allSenses', { count: group.total })
+                      : $t('wordEntry.showMore')
+                }}
+                <span aria-hidden="true">{{ expandedSenses[group.name] ? '▴' : '▾' }}</span>
+              </button>
+            </div>
+          </div>
 
           <!-- Another word than the one searched is on show: its own sentences are one click away. -->
           <NuxtLink v-if="!isPrimary" :to="wordPath(shown.headword)" class="word-entry__search" data-testid="word-entry-search">
@@ -643,33 +674,45 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
           </NuxtLink>
         </div>
 
-        <aside v-if="hasSide" class="word-entry__side">
-          <!-- The kanji first, each with its reading and meaning, as a dictionary page lists them. -->
-          <div v-if="kanji.length > 0" class="word-entry__section word-entry__kanji">
+        <aside v-if="kanji.length > 0" class="word-entry__kanji-aside">
+          <div class="word-entry__section word-entry__kanji">
             <span class="word-entry__label">{{ $t('kanjiIndex.title') }}</span>
-            <ul class="word-entry__kanji-list">
-              <li v-for="character in kanji" :key="character" class="word-entry__kanji-row">
+            <ul
+              class="word-entry__kanji-list"
+              :class="{ 'is-compact': kanji.length >= 4 }"
+            >
+              <li
+                v-for="character in kanji"
+                :key="character"
+                class="word-entry__kanji-row"
+              >
                 <NuxtLink
                   :to="kanjiPath(character)"
                   class="word-entry__kanji-link"
                   lang="ja"
                   data-testid="word-entry-kanji"
                 >{{ character }}</NuxtLink>
-                <div v-if="kanjiInfo[character]?.reading || kanjiInfo[character]?.meaning" class="word-entry__kanji-meta">
-                  <span v-if="kanjiInfo[character]?.reading" class="word-entry__kanji-reading" lang="ja">{{
-                    kanjiInfo[character]?.reading
+                <div
+                  v-if="kanjiReadingText(character) || kanjiMeaningText(character)"
+                  class="word-entry__kanji-meta"
+                >
+                  <span v-if="kanjiReadingText(character)" class="word-entry__kanji-reading" lang="ja">{{
+                    kanjiReadingText(character)
                   }}</span>
-                  <span v-if="kanjiInfo[character]?.meaning" class="word-entry__kanji-meaning">{{
-                    kanjiInfo[character]?.meaning
+                  <span v-if="kanjiMeaningText(character)" class="word-entry__kanji-meaning">{{
+                    kanjiMeaningText(character)
                   }}</span>
                 </div>
               </li>
             </ul>
           </div>
+        </aside>
+        </div>
 
-          <div v-if="formItems.length > 0" class="word-entry__section word-entry__forms">
+        <footer v-if="formItems.length > 0 || parts.length > 0" class="word-entry__footer">
+          <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
             <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
-            <div class="word-entry__row">
+            <div class="word-entry__row word-entry__forms-list" :class="{ 'has-shares': hasFormShares }">
               <template v-for="item in formItems" :key="item.text">
                 <span
                   v-if="item.isCurrent"
@@ -678,10 +721,18 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
                   lang="ja"
                   data-testid="word-entry-form"
                 >
-                  <span>{{ item.text }}</span>
-                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                    formatFormShare(item.share)
-                  }}</span>
+                  <span class="word-entry__form-head">
+                    <span>{{ item.text }}</span>
+                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                      formatFormShare(item.share)
+                    }}</span>
+                  </span>
+                  <span v-if="hasFormShares" class="word-entry__form-bar" aria-hidden="true">
+                    <span
+                      class="word-entry__form-bar-fill"
+                      :style="{ width: `${Math.max(2, Math.round((item.share ?? 0) * 100))}%` }"
+                    />
+                  </span>
                 </span>
                 <NuxtLink
                   v-else
@@ -691,16 +742,24 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
                   lang="ja"
                   data-testid="word-entry-form"
                 >
-                  <span>{{ item.text }}</span>
-                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                    formatFormShare(item.share)
-                  }}</span>
+                  <span class="word-entry__form-head">
+                    <span>{{ item.text }}</span>
+                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                      formatFormShare(item.share)
+                    }}</span>
+                  </span>
+                  <span v-if="hasFormShares" class="word-entry__form-bar" aria-hidden="true">
+                    <span
+                      class="word-entry__form-bar-fill"
+                      :style="{ width: `${Math.max(2, Math.round((item.share ?? 0) * 100))}%` }"
+                    />
+                  </span>
                 </NuxtLink>
               </template>
             </div>
           </div>
 
-          <div v-if="parts.length > 0" class="word-entry__section word-entry__parts">
+          <div v-if="parts.length > 0" class="word-entry__footer-group word-entry__parts">
             <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
             <div class="word-entry__row">
               <NuxtLink
@@ -713,7 +772,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               >{{ part.text }}</NuxtLink>
             </div>
           </div>
-        </aside>
+        </footer>
       </div>
 
       <ModalConjugations
@@ -747,8 +806,9 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   color: var(--ink);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.16), inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 /* Homograph chips: an integrated top bar inside the card; only the chosen one has colour. */
@@ -847,13 +907,13 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   font-size: 12px;
 }
 
-/* Header bar: word + actions on row 1 and meta full-width below on small screens; single compact row on >= 640px */
+/* Header bar: word + pitch on the left, badges + actions anchored to the top-right on >= 640px */
 .word-entry__header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
-  padding: 10px 14px;
+  padding: 11px 14px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 
@@ -870,16 +930,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   min-width: 0;
 }
 
-.word-entry__meta {
-  order: 3;
-  flex: 1 0 100%;
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
 .word-entry__header-actions {
   order: 2;
   margin-left: auto;
@@ -889,24 +939,75 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   flex-shrink: 0;
 }
 
+.word-entry__pitch-line {
+  order: 3;
+  flex: 1 0 100%;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.word-entry__meta {
+  order: 4;
+  flex: 1 0 100%;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.word-entry__collapsed-gloss {
+  order: 5;
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
 @media (min-width: 640px) {
-  .word-entry__header {
-    gap: 6px 12px;
+  .word-entry__pitch-line {
+    order: 2;
+    flex: 0 1 auto;
   }
 
-  .word-entry__meta {
-    order: 2;
+  .word-entry__collapsed-gloss {
+    order: 3;
     flex: 1 1 0%;
   }
 
+  .word-entry__meta {
+    order: 4;
+    flex: 0 0 auto;
+    margin-left: auto;
+    justify-content: flex-end;
+  }
+
+  .word-entry__collapsed-gloss + .word-entry__meta {
+    margin-left: 0;
+  }
+
   .word-entry__header-actions {
-    order: 3;
+    order: 5;
+  }
+
+  .word-entry__meta + .word-entry__header-actions {
+    margin-left: 0;
+    padding-left: 10px;
+    border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   }
 }
 
 @media (min-width: 768px) {
   .word-entry__header {
-    padding: 11px 18px;
+    padding: 12px 20px;
   }
 }
 
@@ -1039,43 +1140,76 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   background: color-mix(in srgb, var(--accent-soft) 12%, transparent);
 }
 
-/* Body: full-width meanings, then a compact horizontal footer strip for Kanji / Forms / Parts */
+/* Body: definitions left + Kanji right, then a sleek horizontal footer bar for Also written & Parts */
 .word-entry__body {
   display: flex;
   flex-direction: column;
 }
 
+.word-entry__content {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .word-entry__content.has-kanji {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 264px;
+    align-items: stretch;
+  }
+
+  .word-entry__content.has-many-kanji {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 45%);
+  }
+}
+
 .word-entry__main {
   min-width: 0;
-  padding: 12px 14px;
+  padding: 16px 16px 18px;
 }
 
 @media (min-width: 768px) {
   .word-entry__main {
-    padding: 12px 18px;
+    padding: 16px 22px 18px;
   }
 }
 
-.word-entry__side {
+.word-entry__kanji-aside {
+  padding: 14px 16px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: color-mix(in srgb, var(--background) 24%, transparent);
+}
+
+@media (min-width: 768px) {
+  .word-entry__kanji-aside {
+    padding: 16px 20px;
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  }
+}
+
+.word-entry__footer {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 8px 22px;
-  padding: 10px 14px 12px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  gap: 10px;
+  padding: 11px 16px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  border-radius: 0 0 13px 13px;
+  background: color-mix(in srgb, var(--background) 34%, transparent);
 }
 
 @media (min-width: 640px) {
-  .word-entry__side {
+  .word-entry__footer {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: center;
+    gap: 10px 24px;
   }
 }
 
 @media (min-width: 768px) {
-  .word-entry__side {
-    padding: 9px 18px;
+  .word-entry__footer {
+    padding: 10px 22px;
   }
 }
 
@@ -1105,19 +1239,8 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   gap: 5px;
 }
 
-.word-entry__collapsed-gloss {
-  flex: 1 1 160px;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--ink-muted);
-}
-
 .word-entry__inflection {
-  order: 4;
+  order: 6;
   flex: 1 0 100%;
   margin: 0;
   font-size: 12px;
@@ -1127,12 +1250,13 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 .word-entry__badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 8px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: 6px;
   font-size: 11px;
   font-weight: 600;
-  line-height: 1.5;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -1169,7 +1293,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__freq-split {
-  order: 5;
+  order: 7;
   flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
@@ -1197,47 +1321,76 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   list-style: none;
 }
 
-.word-entry__meaning-head + .word-entry__senses {
-  margin-top: 8px;
+/* Yomitan-style collapsible dictionary groups */
+.word-entry__dict-group + .word-entry__dict-group {
+  margin-top: 16px;
 }
 
-/* "Meaning", and beside it one tab per dictionary when the reader's own dictionaries answer beside JMdict. */
-.word-entry__meaning-head {
-  display: flex;
-  flex-wrap: wrap;
+.word-entry__dict-header {
+  display: inline-flex;
   align-items: center;
-  gap: 6px 10px;
+  gap: 5px;
+  padding: 2px 6px 2px 2px;
+  margin-left: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.12s ease, background-color 0.12s ease;
 }
 
-.word-entry__sources {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+.word-entry__dict-header:hover,
+.word-entry__dict-header:focus-visible {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+.word-entry__dict-chevron {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--ink-faint);
+  transition: transform 0.15s ease, color 0.12s ease;
+}
+
+.word-entry__dict-header:hover .word-entry__dict-chevron {
+  color: var(--ink-muted);
+}
+
+.word-entry__dict-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.word-entry__dict-name {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  transition: color 0.12s ease;
+}
+
+.word-entry__dict-header:hover .word-entry__dict-name {
+  color: var(--ink);
+}
+
+.word-entry__dict-count {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.word-entry__dict-body {
+  margin-top: 8px;
 }
 
 /* A dictionary's own long entry reads as body text, a step below JMdict's short glosses. */
 .word-entry__gloss-row .yomitan-content {
   font-size: 14px;
   line-height: 1.65;
-}
-
-.word-entry__source-tab {
-  padding: 2px 9px;
-  border-radius: 999px;
-  border: 1px solid rgb(var(--c-white) / 0.14);
-  font-size: 11px;
-  color: var(--ink-faint);
-  cursor: pointer;
-}
-
-.word-entry__source-tab:hover {
-  color: rgb(var(--c-white) / 0.85);
-}
-
-.word-entry__source-tab.is-active {
-  color: rgb(var(--c-white));
-  border-color: rgb(var(--c-brand) / 0.7);
-  background: rgb(var(--c-brand) / 0.15);
 }
 
 /* A long entry from a monolingual dictionary shows its start and fades, until "Show more". */
@@ -1282,14 +1435,16 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__sense-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0;
 }
 
 .word-entry__sense-inline {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -1299,7 +1454,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__chips {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px;
@@ -1308,43 +1463,51 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 .word-entry__chip {
   display: inline-flex;
   align-items: center;
+  height: 21px;
   padding: 0 7px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
   font-size: 11px;
-  font-weight: 500;
-  line-height: 17px;
+  font-weight: 600;
+  line-height: 1;
   white-space: nowrap;
   color: var(--ink-muted);
 }
 
 .word-entry__chip--pos-verb {
-  background: color-mix(in srgb, rgb(134 239 172) 11%, var(--surface));
-  color: color-mix(in srgb, rgb(134 239 172) 48%, var(--ink));
+  background: color-mix(in srgb, rgb(134 239 172) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(134 239 172) 22%, transparent);
+  color: color-mix(in srgb, rgb(134 239 172) 45%, var(--ink));
 }
 
 .word-entry__chip--pos-noun {
-  background: color-mix(in srgb, rgb(147 197 253) 11%, var(--surface));
-  color: color-mix(in srgb, rgb(147 197 253) 48%, var(--ink));
+  background: color-mix(in srgb, rgb(147 197 253) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(147 197 253) 22%, transparent);
+  color: color-mix(in srgb, rgb(147 197 253) 45%, var(--ink));
 }
 
 .word-entry__chip--pos-adj {
-  background: color-mix(in srgb, rgb(253 224 140) 11%, var(--surface));
-  color: color-mix(in srgb, rgb(253 224 140) 48%, var(--ink));
+  background: color-mix(in srgb, rgb(253 224 140) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(253 224 140) 22%, transparent);
+  color: color-mix(in srgb, rgb(253 224 140) 45%, var(--ink));
 }
 
 .word-entry__chip--pos-other {
-  background: color-mix(in srgb, rgb(216 180 254) 11%, var(--surface));
-  color: color-mix(in srgb, rgb(216 180 254) 48%, var(--ink));
+  background: color-mix(in srgb, rgb(216 180 254) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(216 180 254) 22%, transparent);
+  color: color-mix(in srgb, rgb(216 180 254) 45%, var(--ink));
 }
 
 .word-entry__chip--field {
   background: color-mix(in srgb, rgb(147 197 253) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(147 197 253) 22%, transparent);
   color: color-mix(in srgb, rgb(147 197 253) 42%, var(--ink));
 }
 
 .word-entry__chip--dialect {
   background: color-mix(in srgb, rgb(216 180 254) 10%, var(--surface));
+  border-color: color-mix(in srgb, rgb(216 180 254) 22%, transparent);
   color: color-mix(in srgb, rgb(216 180 254) 42%, var(--ink));
 }
 
@@ -1395,19 +1558,20 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  margin: 10px 0 0 27px;
-  padding: 3px 10px;
-  border: 1px solid color-mix(in srgb, var(--accent-soft) 40%, transparent);
-  border-radius: 999px;
+  margin: 12px 0 0 27px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--accent-soft);
-  transition: background-color 0.12s ease;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.12s ease;
 }
 
 .word-entry__more:hover,
 .word-entry__more:focus-visible {
-  background: color-mix(in srgb, var(--accent-soft) 14%, transparent);
+  color: var(--ink);
 }
 
 .word-entry__search {
@@ -1423,14 +1587,30 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   text-decoration: underline;
 }
 
-/* Footer strip: reference matter in a single horizontal band */
+/* Kanji aside section */
 .word-entry__section {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  min-width: 0;
+}
+
+/* Footer bar groups (Also written | Parts): inline label + chips on one sleek row */
+.word-entry__footer-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
+  gap: 6px 10px;
+  min-width: 0;
 }
 
+@media (min-width: 640px) {
+  .word-entry__footer-group + .word-entry__footer-group {
+    padding-left: 20px;
+    border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+}
 
 .word-entry__label {
   font-size: 12px;
@@ -1442,16 +1622,59 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 6px 10px;
+}
+
+.word-entry__forms-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.word-entry__forms-list.has-shares {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
 }
 
 .word-entry__form {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-size: 14px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
   color: var(--ink-muted);
-  transition: color 0.12s ease;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.word-entry__form:hover {
+  color: var(--accent-soft);
+}
+
+.word-entry__forms-list:not(.has-shares) .word-entry__form {
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.word-entry__forms-list:not(.has-shares) .word-entry__form:hover {
+  border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
+}
+
+.word-entry__forms-list.has-shares .word-entry__form {
+  display: flex;
+  min-width: 110px;
+  font-size: 13px;
+}
+
+.word-entry__form-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .word-entry__form.is-current {
@@ -1466,100 +1689,132 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   color: var(--ink-faint);
 }
 
-.word-entry__form:hover {
-  color: var(--accent-soft);
+.word-entry__form-bar {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  overflow: hidden;
+}
+
+.word-entry__form-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, rgb(var(--c-brand)) 72%, transparent);
 }
 
 .word-entry__part {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
   color: var(--ink-muted);
-  font-size: 14px;
-  transition: color 0.12s ease;
+  font-size: 13px;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
 
 .word-entry__part:hover {
   color: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
 }
 
-/* The kanji in a row: 武 warrior ブ   勇 courage ユウ */
+/* Kanji breakdown in right column: clean vertical rows for 1-3 kanji; 2x2 grid for 4+ kanji */
 .word-entry__kanji-list {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 14px;
+  flex-direction: column;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .word-entry__kanji-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   min-width: 0;
+}
+
+.word-entry__kanji-list.is-compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px 20px;
+}
+
+@media (min-width: 640px) {
+  .word-entry__kanji-list.is-compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.word-entry__kanji-list.is-compact .word-entry__kanji-row {
+  display: flex;
+  max-width: none;
 }
 
 .word-entry__kanji-link {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 36px;
+  height: 36px;
   flex-shrink: 0;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--background) 60%, transparent);
-  font-size: 15px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, var(--background));
+  font-size: 18px;
   font-weight: 600;
   line-height: 1;
   color: rgb(var(--c-white));
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.word-entry__kanji-list.is-compact .word-entry__kanji-link {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  font-size: 16px;
 }
 
 .word-entry__kanji-link:hover {
-  background: color-mix(in srgb, var(--accent-soft) 18%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 14%, var(--background));
+  border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
   color: var(--accent-soft);
 }
 
 .word-entry__kanji-meta {
-  display: inline-flex;
-  flex-direction: row-reverse;
-  align-items: baseline;
-  gap: 5px;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .word-entry__kanji-meaning {
-  max-width: 11em;
+  max-width: 100%;
   overflow: hidden;
   font-size: 13px;
-  font-weight: 400;
-  line-height: 1.2;
-  color: var(--ink-muted);
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--ink);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .word-entry__kanji-reading {
-  font-size: 11px;
-  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 11.5px;
+  line-height: 1.3;
   color: var(--ink-faint);
   white-space: nowrap;
-}
-
-/* The pitch beside the word, cleanly separated without a heavy pill frame. */
-.word-entry__pitch-line {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  max-width: 100%;
-  overflow-x: auto;
-}
-
-@media (min-width: 640px) {
-  .word-entry__pitch-line {
-    padding-left: 12px;
-    border-left: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  }
 }
 
 .word-entry__pitch-pattern {

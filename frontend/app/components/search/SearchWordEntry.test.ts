@@ -245,8 +245,7 @@ describe('the word entry above a word search', () => {
       .map((link) => link.props('to'));
 
     expect(links).toContain(`/search/${encodeURIComponent('喰べる')}`);
-    // The reading in kana is already the headword's furigana: not repeated as a spelling.
-    expect(links).not.toContain(`/search/${encodeURIComponent('たべる')}`);
+    expect(links).toContain(`/search/${encodeURIComponent('たべる')}`);
     expect(links).toContain(`/kanji/${encodeURIComponent('食')}`);
     expect(links).not.toContain('/sources');
   });
@@ -326,21 +325,28 @@ describe("the word entry with a reader's own dictionaries", () => {
 
   test('names each dictionary and renders structured content instead of its plain text', () => {
     const wrapper = render(YABAI);
-    expect(wrapper.findAll('[data-testid="word-entry-source"]').map((label) => label.text())).toEqual([
+    expect(wrapper.findAll('.word-entry__dict-name').map((label) => label.text())).toEqual([
       '実用日本語表現辞典',
       'JMdict',
     ]);
     expect(wrapper.find('.yomitan-content span').text()).toBe('危険');
   });
 
-  test('shows one dictionary at a time, switched by its tab, so more dictionaries do not make the entry taller', async () => {
+  test('stacks dictionaries and lets each one collapse and expand like Yomitan', async () => {
     const wrapper = render(YABAI);
-    expect(wrapper.find('[data-testid="word-entry-senses"]').text()).toContain('危険');
-    expect(wrapper.find('[data-testid="word-entry-senses"]').text()).not.toContain('dangerous');
+    const groups = () => wrapper.findAll('[data-testid="word-entry-dict-group"]');
+    expect(groups()).toHaveLength(2);
+    expect(groups()[0]?.text()).toContain('危険');
+    expect(groups()[1]?.text()).toContain('dangerous');
 
-    await wrapper.findAll('[data-testid="word-entry-source"]')[1]?.trigger('click');
-    expect(wrapper.find('[data-testid="word-entry-senses"]').text()).toContain('dangerous');
-    expect(wrapper.find('.yomitan-content').exists()).toBe(false);
+    // Collapsing the first dictionary hides its senses while keeping the second open.
+    await groups()[0]?.get('[data-testid="word-entry-source"]').trigger('click');
+    expect(groups()[0]?.find('[data-testid="word-entry-senses"]').exists()).toBe(false);
+    expect(groups()[1]?.find('[data-testid="word-entry-senses"]').text()).toContain('dangerous');
+
+    // Clicking again re-expands it.
+    await groups()[0]?.get('[data-testid="word-entry-source"]').trigger('click');
+    expect(groups()[0]?.find('[data-testid="word-entry-senses"]').text()).toContain('危険');
   });
 
   test('cuts a long structured entry until "Show more", and opens it in place', async () => {
@@ -354,8 +360,9 @@ describe("the word entry with a reader's own dictionaries", () => {
     expect(wrapper.find('[data-testid="word-entry-more"]').text()).toContain('wordEntry.fewerSenses');
   });
 
-  test('names no dictionary when JMdict answers alone', () => {
-    expect(render().find('[data-testid="word-entry-source"]').exists()).toBe(false);
+  test('shows the dictionary header even when JMdict answers alone', () => {
+    const wrapper = render();
+    expect(wrapper.find('.word-entry__dict-name').text()).toBe('JMdict');
   });
 
   test("keeps JMdict's English meaning in a homograph chip", () => {

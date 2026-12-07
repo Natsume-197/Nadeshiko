@@ -1247,11 +1247,9 @@
   "wordEntry": {
     "label": "Verbete do dicionário",
     "common": "Comum",
-    "meaning": "Significado",
     "allSenses": "Ver os {count} significados",
     "fewerSenses": "Ver menos",
     "showMore": "Mostrar mais",
-    "dictionaries": "Dicionários",
     "others": "Também pode ser",
     "forms": "Também se escreve",
     "seeAlso": "Veja também:",

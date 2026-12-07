@@ -103,12 +103,13 @@ const label = computed(() => {
       class="word-watch-chip"
       :class="{ 'is-on': isOn }"
       :aria-pressed="isOn"
+      :aria-label="label"
+      :title="label"
       :disabled="busy"
       data-testid="word-watch-button"
       @click="toggle"
     >
-      <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" :size="13" w="w-[13px]" h="h-[13px]" aria-hidden="true" />
-      {{ label }}
+      <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" :size="16" w="w-[16px]" h="h-[16px]" aria-hidden="true" />
     </button>
     <span v-if="commonCount" class="word-watch-common" role="status">
       {{ $t('notifications.watch.commonWarning', { word: query, count: formatNumber(commonCount) }) }}
@@ -118,32 +119,36 @@ const label = computed(() => {
 
 <style scoped>
 .word-watch-chip-wrap {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
 }
 
-/* Same shape as the word entry's badges (SearchWordEntry.vue), which are scoped there. */
+/* Matches SearchWordEntry's 28x28 header icon buttons (8px radius, hairline border). */
 .word-watch-chip {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 2px 8px;
-  border: 0;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
   cursor: pointer;
-  background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+  background: color-mix(in srgb, var(--background) 45%, transparent);
   color: var(--ink-muted);
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.word-watch-chip:hover {
+.word-watch-chip:hover,
+.word-watch-chip:focus-visible {
+  background: var(--surface-lift);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   color: var(--ink);
 }
 
 .word-watch-chip.is-on {
-  background: color-mix(in srgb, var(--accent-soft) 18%, var(--surface));
+  background: color-mix(in srgb, var(--accent-soft) 14%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
   color: var(--accent-soft);
 }
 
