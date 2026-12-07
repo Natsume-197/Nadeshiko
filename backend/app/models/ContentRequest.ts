@@ -2,8 +2,11 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typ
 import { BaseEntity } from './base.entity';
 import { CategoryType } from './Media';
 import { ExternalSourceType } from './MediaExternalId';
+import { REQUEST_BOOST_WEIGHT } from '@brigadasos/nadeshiko-shared/accountLimits';
 import type { Media } from './Media';
 import type { User } from './User';
+
+export { REQUEST_BOOST_WEIGHT };
 
 /** NEW asks for a title that is not on Nadeshiko; UPDATE asks for more of one that is (episodes, a season, videos). */
 export enum ContentRequestKind {
@@ -25,9 +28,6 @@ export const ACTIVE_REQUEST_STATUSES: readonly ContentRequestStatus[] = [
   ContentRequestStatus.PLANNED,
   ContentRequestStatus.IN_PROGRESS,
 ];
-
-/** Votes one boost counts for in a request's score. */
-export const REQUEST_BOOST_WEIGHT = 5;
 
 /**
  * A reader's request for content, shared by everyone who wants the same title: a second request for a title that is

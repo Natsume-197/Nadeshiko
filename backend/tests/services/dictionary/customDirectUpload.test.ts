@@ -9,6 +9,7 @@ import { UserDictionaryUpload } from '@app/models';
 import { ApiKeyKind, ApiPermission, AuthType } from '@app/models/ApiPermission';
 import { sweepExpiredUploads } from '@app/services/dictionary/custom/directUpload';
 import { invalidateUserDictionaryStack } from '@app/services/dictionary/custom/service';
+import { FREE_MAX_DICTIONARIES, FREE_MAX_ZIP_BYTES } from '@app/services/dictionary/custom/quotas';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import * as r2 from '@app/services/dictionary/custom/r2Storage';
 import { request } from '../../helpers/http';
@@ -156,17 +157,17 @@ describe('direct uploads', () => {
   it('refuses to reserve a file over the account limit, or past the dictionary count', async () => {
     const tooBig = await request(app)
       .post('/v1/user/dictionaries/uploads')
-      .send({ sizeBytes: 61 * 1024 * 1024 });
+      .send({ sizeBytes: FREE_MAX_ZIP_BYTES + 1 });
     expect(tooBig.status).toBe(400);
-    expect(tooBig.body.detail).toContain('60 MB limit');
+    expect(tooBig.body.detail).toContain(`${FREE_MAX_ZIP_BYTES / (1024 * 1024)} MB limit`);
 
-    for (const title of ['一つ目', '二つ目', '三つ目', '四つ目', '五つ目']) {
-      const { uploadId } = await reserveAndPut(dictionaryZip(title));
+    for (let i = 0; i < FREE_MAX_DICTIONARIES; i++) {
+      const { uploadId } = await reserveAndPut(dictionaryZip(`直接${i}`));
       expect((await request(app).post(`/v1/user/dictionaries/uploads/${uploadId}/complete`).send()).status).toBe(201);
     }
-    const sixth = await request(app).post('/v1/user/dictionaries/uploads').send({ sizeBytes: 1000 });
-    expect(sixth.status).toBe(400);
-    expect(sixth.body.detail).toContain('limit of 5');
+    const over = await request(app).post('/v1/user/dictionaries/uploads').send({ sizeBytes: 1000 });
+    expect(over.status).toBe(400);
+    expect(over.body.detail).toContain(`limit of ${FREE_MAX_DICTIONARIES}`);
   });
 
   it('keeps at most three uploads in progress per account', async () => {

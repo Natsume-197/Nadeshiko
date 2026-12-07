@@ -10,6 +10,7 @@ import {
   mdiSync,
   mdiThumbUp,
 } from '@mdi/js';
+import { CUSTOM_DICTIONARY_LIMITS, WORD_ALERT_LIMITS } from '@brigadasos/nadeshiko-shared/accountLimits';
 import { ANILIST_ICON_PATH, MYANIMELIST_ICON_PATH } from '~/utils/trackerIcons';
 
 /**
@@ -476,7 +477,9 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
           <h3 class="perk-title">{{ t('support.shared.titles.dictionaries') }}</h3>
           <span class="perk-example">{{ t('support.shared.example') }}</span>
         </div>
-        <p class="perk-desc">{{ t('support.shared.descriptions.dictionaries') }}</p>
+        <p class="perk-desc">
+          {{ t('support.shared.descriptions.dictionaries', { max: CUSTOM_DICTIONARY_LIMITS.patron.dictionaries }) }}
+        </p>
         <div class="perk-stage flex flex-col justify-center gap-6 p-4">
           <div class="flex gap-1.5">
             <button
@@ -520,7 +523,9 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
           <h3 class="perk-title">{{ t('notifications.alerts.title') }}</h3>
           <span class="perk-example">{{ t('support.shared.example') }}</span>
         </div>
-        <p class="perk-desc">{{ t('support.shared.descriptions.alerts') }}</p>
+        <p class="perk-desc">
+          {{ t('support.shared.descriptions.alerts', { max: WORD_ALERT_LIMITS.patron }) }}
+        </p>
         <div class="perk-stage flex flex-col justify-center gap-3 p-4">
           <div class="perk-sub flex items-center gap-2 p-3">
             <span lang="ja" class="text-2xl font-bold text-ink">{{ ALERT_WORD }}</span>

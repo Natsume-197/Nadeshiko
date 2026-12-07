@@ -24,8 +24,8 @@ export function categoryPlaceholderTone(category: RequestCategory): string {
   return 'from-red-500/15 to-red-500/[0.03] text-red-300/60';
 }
 
-/** Each boost adds this many points to a request's score; mirrors the backend's `REQUEST_BOOST_WEIGHT`. */
-export const REQUEST_BOOST_WEIGHT = 5;
+/** Each boost adds this many points to a request's score. The backend score column uses the same constant. */
+export { REQUEST_BOOST_WEIGHT } from '@brigadasos/nadeshiko-shared/accountLimits';
 
 /** Statuses a request is still being worked toward (the backend's `ACTIVE_REQUEST_STATUSES`). */
 export const ACTIVE_REQUEST_STATUSES: readonly RequestStatus[] = ['OPEN', 'PLANNED', 'IN_PROGRESS'];
