@@ -3,11 +3,7 @@ import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
-import {
-  FREE_DAILY_SMART_SEARCH_LIMIT,
-  grantSmartSearchTrial,
-  resolveSmartSearchAccess,
-} from '@app/services/vocabulary/quota';
+import { FREE_DAILY_SMART_SEARCH_LIMIT, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import {
   deleteSourceVocabulary,
   getCachedUserVocabulary,
@@ -61,14 +57,13 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, quotaRows, tier] =
     await Promise.all([
       AppDataSource.query(
-        `SELECT vocabulary_revision, frequency_bootstrap_rank, smart_search_trial_ends_at, role, tier_id
+        `SELECT vocabulary_revision, frequency_bootstrap_rank, role, tier_id
            FROM "User" WHERE id = $1`,
         [userId],
       ) as Promise<
         Array<{
           vocabulary_revision: number;
           frequency_bootstrap_rank: number | null;
-          smart_search_trial_ends_at: Date | null;
           role: string;
           tier_id: string | null;
         }>
@@ -117,7 +112,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const u = userRows[0];
   const v = vocabRows[0];
   const access = resolveSmartSearchAccess(
-    { role: u?.role, smartSearchTrialEndsAt: u?.smart_search_trial_ends_at ?? null },
+    { role: u?.role },
     tier?.features,
   );
   const used = quotaRows[0]?.count ?? 0;
@@ -751,20 +746,6 @@ export async function searchUserVocabulary(req: Request, res: Response): Promise
       state: vocab.knownSet.has(r.word_id) ? 'known' : vocab.ignoredSet.has(r.word_id) ? 'ignored' : 'unknown',
     })),
   });
-}
-
-export async function activateSmartSearchTrial(req: Request, res: Response): Promise<void> {
-  const userId = requireUserId(req, res);
-  if (!userId) return;
-
-  const endsAt = await grantSmartSearchTrial(AppDataSource, userId);
-  if (!endsAt) {
-    res.status(409).json({ code: 'TRIAL_ALREADY_USED', detail: 'Your account has already used its 7-day trial.' });
-    return;
-  }
-
-  invalidateUserCache(userId);
-  res.json({ trialActive: true, trialEndsAt: endsAt.toISOString() });
 }
 
 export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {

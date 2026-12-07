@@ -178,7 +178,6 @@ import {
   USER_DICTIONARY_UPLOAD_PATH,
 } from '@app/controllers/userDictionaryController';
 import {
-  activateSmartSearchTrial,
   bulkUpsertManualMarks,
   deleteVocabularySource,
   dismissNonWordUnmatched,
@@ -790,13 +789,6 @@ router.post(
   setRouteTemplate('/v1/user/vocabulary/import/wanikani'),
   requireSessionAuth,
   importWaniKaniVocabulary,
-);
-router.post(
-  '/v1/user/vocabulary/trial',
-  noCache,
-  setRouteTemplate('/v1/user/vocabulary/trial'),
-  requireSessionAuth,
-  activateSmartSearchTrial,
 );
 router.post(
   '/v1/search/comprehension',

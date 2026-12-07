@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronDown } from '@mdi/js';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary } from '~/composables/useVocabulary';
 
 /** Reuse one heading/poster across disclosure states. Collapse details without v-if so they remain in the page
@@ -176,7 +177,7 @@ const {
 } = useVocabulary();
 
 function onClickI1Filter() {
-  if (!vocabOverview.value?.access.unlimited) {
+  if (!isSmartSearchFilterAllowed(vocabOverview.value?.access, 1)) {
     usePostHog()?.capture('smart_search_upgrade_clicked', { level: 1, source: 'media-header' });
     paywallPrompt.value = { reason: 'upgrade', level: 1 };
     return;

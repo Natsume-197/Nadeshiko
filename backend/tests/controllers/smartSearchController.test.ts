@@ -29,7 +29,7 @@ function makeRes() {
 
 function makeReq(overrides: Partial<Request> = {}): Request {
   return {
-    user: { id: 9, tierId: 'tier-free', role: 'USER', vocabularyRevision: 1, smartSearchTrialEndsAt: null },
+    user: { id: 9, tierId: 'tier-free', role: 'USER', vocabularyRevision: 1 },
     body: {},
     ...overrides,
   } as unknown as Request;
@@ -64,7 +64,7 @@ describe('smartSearchController', () => {
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
     vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
 
-    // Free user requesting any i+N filter gets 403 upgrade required (7-day trial or Seed)
+    // Free user requesting any i+N filter gets 403; Seed is required.
     const upgradeI1 = makeRes();
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 1 } } }), upgradeI1.res);
     expect(upgradeI1.state.statusCode).toBe(403);
@@ -90,16 +90,15 @@ describe('smartSearchController', () => {
     await searchWithComprehension(makeReq({ body: { query: { search: '猫' } } }), regularFree.res);
     expect(regularFree.state.statusCode).toBe(200);
 
-    // Trial / Seed user requesting i+1 succeeds and caches response
-    const futureTrial = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-    const trialUserReq = (body: Record<string, unknown>) =>
+    // Seed reader requesting i+1 succeeds and caches the response.
+    vi.spyOn(Tier, 'findOne').mockResolvedValue({ id: 'tier-seed', features: ['smart-search'] } as unknown as Tier);
+    const seedReq = (body: Record<string, unknown>) =>
       makeReq({
         user: {
           id: 9,
-          tierId: 'tier-free',
-          role: 'USER',
+          tierId: 'tier-seed',
+          role: 'PATREON',
           vocabularyRevision: 1,
-          smartSearchTrialEndsAt: futureTrial,
         } as unknown as Request['user'],
         body,
       });
@@ -116,7 +115,7 @@ describe('smartSearchController', () => {
 
     const ok = makeRes();
     await searchWithComprehension(
-      trialUserReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
+      seedReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
       ok.res,
     );
     expect(ok.state.statusCode).toBe(200);
@@ -124,7 +123,7 @@ describe('smartSearchController', () => {
     // Second identical call hits in-memory response cache
     const cached = makeRes();
     await searchWithComprehension(
-      trialUserReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
+      seedReq({ query: { search: '猫' }, comprehension: { level: 1, mode: 'exact' } }),
       cached.res,
     );
     expect(cached.state.statusCode).toBe(200);

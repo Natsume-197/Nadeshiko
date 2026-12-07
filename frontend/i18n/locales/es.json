@@ -2834,7 +2834,6 @@
     }
   },
   "vocabulary": {
-    "startTrial": "Activar prueba gratis de 7 días",
     "presets": {
       "title": "¿Cuánto japonés sabes aproximadamente?",
       "desc": "Elige un nivel de partida en un clic; luego puedes afinarlo con Word Sets, Anki o marcas manuales.",
@@ -2977,7 +2976,6 @@
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
     "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar.",
-    "trialDaysLeft": "Prueba · {n}d restantes",
     "tabs": {
       "ariaLabel": "Secciones de vocabulario",
       "wordSets": "Word Sets",

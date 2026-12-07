@@ -5,7 +5,6 @@ import { ref } from 'vue';
 
 const loadOverview = vi.fn();
 const setComprehensionFilter = vi.fn();
-const activateTrial = vi.fn();
 
 const overview = ref<any>(null);
 const isEnabled = ref(true);
@@ -21,7 +20,6 @@ vi.mock('~/composables/useVocabulary', () => ({
     classCounts,
     paywallPrompt,
     setComprehensionFilter,
-    activateTrial,
     loadOverview,
   }),
 }));
@@ -53,7 +51,7 @@ beforeEach(() => {
   overview.value = {
     enabled: true,
     counts: { known: 500, learning: 10, ignored: 0 },
-    access: { unlimited: true, trialActive: false, trialAvailable: true, trialEndsAt: null },
+    access: { unlimited: true },
   };
 });
 
@@ -76,9 +74,8 @@ describe('ComprehensionFilterMenu', () => {
     expect(setComprehensionFilter).toHaveBeenCalledWith(null, 'exact');
   });
 
-  test('shows paywall prompt when locked and activates 7-day trial on click', async () => {
+  test('shows the Seed paywall when a level is locked', async () => {
     overview.value.access.unlimited = false;
-    activateTrial.mockResolvedValueOnce(true);
 
     const wrapper = mountMenu();
     await flushPromises();
@@ -91,13 +88,9 @@ describe('ComprehensionFilterMenu', () => {
     await flushPromises();
 
     const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
-    const trialBtn = paywall.findAll('button')[0]!;
-    await trialBtn.trigger('click');
-    await flushPromises();
-
-    expect(activateTrial).toHaveBeenCalledTimes(1);
-    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
-    expect(paywallPrompt.value).toBeNull();
+    expect(paywall.text()).toContain('comprehensionFilter.paywall.unlockSeed');
+    expect(paywall.text()).not.toContain('vocabulary.startTrial');
+    expect(paywall.get('a').attributes('href')).toBe('/support');
   });
 
   test('clears filter when continuing regular search from paywall', async () => {

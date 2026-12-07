@@ -2834,7 +2834,6 @@
     }
   },
   "vocabulary": {
-    "startTrial": "Start 7-day free trial",
     "presets": {
       "title": "Roughly how much Japanese do you know?",
       "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
@@ -2977,7 +2976,6 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
-    "trialDaysLeft": "Trial · {n}d left",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",

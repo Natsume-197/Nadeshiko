@@ -35,7 +35,6 @@ const importFromAnkiConnect = vi.fn();
 const saveAlias = vi.fn();
 const dismissNonWordUnmatched = vi.fn();
 const clearSource = vi.fn();
-const activateTrial = vi.fn();
 const resetAll = vi.fn();
 
 vi.mock('~/composables/useVocabulary', () => ({
@@ -62,7 +61,6 @@ vi.mock('~/composables/useVocabulary', () => ({
     saveAlias,
     dismissNonWordUnmatched,
     clearSource,
-    activateTrial,
     resetAll,
   }),
 }));
@@ -90,7 +88,7 @@ function makeOverview(over: Record<string, unknown> = {}) {
       last_full_read_at: new Date().toISOString(),
     },
     unmatchedByReason: { no_match: 2 },
-    access: { unlimited: true, trialActive: true, trialAvailable: false, trialEndsAt: '2026-12-12T00:00:00Z' },
+    access: { unlimited: true },
     quota: { used: 0, remaining: 10, limit: 10, resetAtUtc: '2026-12-07T00:00:00Z' },
     ...over,
   };
