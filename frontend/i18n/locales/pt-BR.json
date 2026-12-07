@@ -3095,19 +3095,19 @@
     "pages": "Páginas"
   },
   "comprehensionFilter": {
-    "title": "Sentences at your level",
-    "manage": "Manage vocabulary",
-    "off": "Off",
-    "knownSummary": "{count} known",
-    "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "tryNext": "Try i+{n}",
-    "clearFilter": "Show all",
+    "title": "Frases no seu nível",
+    "manage": "Gerenciar vocabulário",
+    "off": "Desligado",
+    "knownSummary": "{count} conhecidas",
+    "bannerExact": "Mostrando frases com exatamente {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
+    "bannerAtMost": "Mostrando frases com até {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
+    "tryNext": "Tentar i+{n}",
+    "clearFilter": "Mostrar todas",
     "paywall": {
-      "upgradeTitle": "Desbloqueie o filtro i+0 a i+3",
-      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
-      "unlockSeed": "Unlock with Seed",
-      "continueRegular": "Continue with regular search"
+      "upgradeTitle": "Desbloquear o filtro i+0 a i+3",
+      "body": "Ouça a palavra que você está aprendendo em cenas reais em que ela é a única que você não sabe. i+0 a i+3 ilimitado com Seed no Patreon, a partir de US$ 5 por mês.",
+      "unlockSeed": "Desbloquear com Seed",
+      "continueRegular": "Continuar com a busca normal"
     }
   },
   "polls": {

@@ -7,7 +7,8 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n && npm run lint:smart-search-access && npm run lint:smart-search-quota",
+    "lint": "npm run lint:i18n && npm run lint:smart-search-access && npm run lint:smart-search-quota && npm run lint:smart-search-locales",
+    "lint:smart-search-locales": "node ../scripts/check-smart-search-locales.mjs",
     "lint:smart-search-quota": "node ../scripts/check-smart-search-quota.mjs",
     "lint:smart-search-access": "node ../scripts/check-smart-search-access.mjs",
     "typecheck": "vue-tsc --noEmit",
@@ -15,7 +16,7 @@
     "lint:i18n": "node --import tsx scripts/checkLocales.ts",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "test": "vitest run",
+    "test": "vitest run && node --test ../scripts/check-smart-search-locales.test.mjs",
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest watch",
     "test:e2e": "playwright test --config=e2e/playwright.config.ts",

@@ -3095,19 +3095,19 @@
     "pages": "ページ"
   },
   "comprehensionFilter": {
-    "title": "Sentences at your level",
-    "manage": "Manage vocabulary",
-    "off": "Off",
-    "knownSummary": "{count} known",
-    "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "tryNext": "Try i+{n}",
-    "clearFilter": "Show all",
+    "title": "自分のレベルに合った文",
+    "manage": "語彙を管理",
+    "off": "オフ",
+    "knownSummary": "既知 {count}",
+    "bannerExact": "未知の単語がちょうど {n} 個の文を表示しています。ほかの未知語は青で強調されます。名前・助詞・助動詞は数えません。",
+    "bannerAtMost": "未知の単語が {n} 個までの文を表示しています。ほかの未知語は青で強調されます。名前・助詞・助動詞は数えません。",
+    "tryNext": "i+{n} を試す",
+    "clearFilter": "すべて表示",
     "paywall": {
-      "upgradeTitle": "i+0〜i+3フィルターを解除",
-      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
-      "unlockSeed": "Unlock with Seed",
-      "continueRegular": "Continue with regular search"
+      "upgradeTitle": "i+0〜i+3のフィルターを解除",
+      "body": "覚えたい単語が、それだけ知らない本物の場面で聞けます。Patreon の Seed なら i+0 から i+3 まで使い放題、月額 $5 から。",
+      "unlockSeed": "Seed で解除",
+      "continueRegular": "通常の検索を続ける"
     }
   },
   "polls": {
