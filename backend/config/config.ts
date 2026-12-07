@@ -1,4 +1,4 @@
-import '@config/boot';
+import './boot';
 import { z } from 'zod/v4';
 
 const optionalString = z
