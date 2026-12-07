@@ -2,6 +2,7 @@
 // run dev` dies with a raw ZodError.
 import '@config/boot';
 import http, { type Server } from 'node:http';
+import { SERVER_HEADERS_TIMEOUT_MS, SERVER_KEEP_ALIVE_TIMEOUT_MS } from '@brigadasos/nadeshiko-shared/serverKeepAlive';
 import { buildApplication } from '@config/application';
 import { config } from '@config/config';
 import { getAppEnvironment } from '@config/environment';
@@ -9,11 +10,6 @@ import { runInitializers, runShutdownInitializers } from '@config/initializers';
 import type { RuntimeContext } from '@config/initializers/types';
 import { logger } from '@config/log';
 import { shutdownTelemetry } from '@config/telemetry';
-
-// Match kamal-proxy's upstream idle pool (Go http.Transport default 90s) to prevent half-open connections.
-// 120s gives enough buffer while preventing connection accumulation; Node requires headersTimeout > keepAliveTimeout.
-const SERVER_KEEP_ALIVE_TIMEOUT_MS = 120000;
-const SERVER_HEADERS_TIMEOUT_MS = SERVER_KEEP_ALIVE_TIMEOUT_MS + 5000;
 
 async function closeServer(server: Server): Promise<void> {
   await new Promise<void>((resolve, reject) => {
