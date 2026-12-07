@@ -1,0 +1,14 @@
+slug: n-slang
+level: NON_JLPT
+unit: 1
+order: 9
+pattern: 〜ん (casual negative)
+meaning: colloquial negative (contraction of ない)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ん)
+      pt: verb
+      not:
+        sRe: "るん$"

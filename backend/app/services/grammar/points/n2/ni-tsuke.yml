@@ -1,0 +1,15 @@
+slug: ni-tsuke
+level: N2
+unit: 4
+order: 13
+pattern: 〜につけ
+meaning: whenever, every time
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - s: つけ
+  - seq:
+    - d: につけ

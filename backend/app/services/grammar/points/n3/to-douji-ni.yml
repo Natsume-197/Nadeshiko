@@ -1,0 +1,15 @@
+slug: to-douji-ni
+level: N3
+unit: 1
+order: 7
+pattern: 〜と同時に
+meaning: at the same time as, as soon as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - d: 同時
+    - s: に
+      pt: prt

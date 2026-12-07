@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   ipRateLimit,
   perWorkerMax,
+  perWorkerShare,
   rateLimitSubject,
   _ipRateLimitBucketCountForTests,
   _resetIpRateLimitForTests,
@@ -157,14 +158,8 @@ describe('perWorkerMax', () => {
     // to match -- so every limit enforced a third of its documented value.
     // Trusting the variable is what made that possible; `cluster.isWorker` is
     // not something a stale env var can fake.
-    const previous = process.env.NITRO_CLUSTER_WORKERS;
-    process.env.NITRO_CLUSTER_WORKERS = '3';
-    try {
-      expect(perWorkerMax(60)).toBe(60);
-    } finally {
-      if (previous === undefined) delete process.env.NITRO_CLUSTER_WORKERS;
-      else process.env.NITRO_CLUSTER_WORKERS = previous;
-    }
+    expect(perWorkerShare(60, false, 3)).toBe(60);
+    expect(perWorkerShare(60, true, 3)).toBe(20);
   });
 
   it('never rounds a limit down to nothing', () => {

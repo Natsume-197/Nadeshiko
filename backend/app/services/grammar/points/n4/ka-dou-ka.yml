@@ -1,0 +1,18 @@
+slug: ka-dou-ka
+level: N4
+unit: 7
+order: 6
+pattern: 〜かどうか
+meaning: whether or not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: かどうか
+      pt: exp
+  - seq:
+    - s: か
+      pt: prt
+    - s: どう
+    - s: か
+      pt: prt

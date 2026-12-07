@@ -1,0 +1,20 @@
+slug: yue-ni
+level: N1
+unit: 4
+order: 13
+pattern: 〜ゆえに
+meaning: because of, due to, therefore (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ゆえ
+      - 故
+    - s: に
+      pt: prt
+      optional: true
+  - seq:
+    - d:
+      - ゆえに
+      - 故に

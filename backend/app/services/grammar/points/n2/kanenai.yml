@@ -1,0 +1,29 @@
+slug: kanenai
+level: N2
+unit: 1
+order: 5
+pattern: 〜かねない
+meaning: might, could easily (negative outcome)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - anyOf:
+      - lemma:
+        - かねる
+        - 兼ねる
+        label: negative
+      - d:
+        - かねない
+        - かねません
+        - 兼ねない
+        - 兼ねません
+  - seq:
+    - sRe: .+かね(な[いくかっ]|ません)
+      pt:
+      - verb
+      - exp

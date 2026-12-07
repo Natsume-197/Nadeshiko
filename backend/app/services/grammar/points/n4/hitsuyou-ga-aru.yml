@@ -1,0 +1,20 @@
+slug: hitsuyou-ga-aru
+level: N4
+unit: 5
+order: 9
+pattern: 〜必要がある
+meaning: it is necessary to, need to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 必要
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ある
+      - ない
+      - 無い

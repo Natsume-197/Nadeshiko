@@ -14,7 +14,6 @@ const {
   canUseCustomTheme,
   loadActiveUserDictionaryStack,
   resolveArtifactsWithin,
-  assertCustomDictionariesEnabled,
   listUserDictionariesService,
   updateUserDictionaryStack,
   deleteUserDictionaryService,
@@ -26,7 +25,6 @@ const {
   canUseCustomTheme: vi.fn(),
   loadActiveUserDictionaryStack: vi.fn(),
   resolveArtifactsWithin: vi.fn(),
-  assertCustomDictionariesEnabled: vi.fn(),
   listUserDictionariesService: vi.fn(),
   updateUserDictionaryStack: vi.fn(),
   deleteUserDictionaryService: vi.fn(),
@@ -57,7 +55,6 @@ vi.mock('@app/services/themes/customTheme', () => ({
 
 vi.mock('@app/services/dictionary/custom/service', () => ({
   loadActiveUserDictionaryStack: (...args: unknown[]) => loadActiveUserDictionaryStack(...args),
-  assertCustomDictionariesEnabled: (...args: unknown[]) => assertCustomDictionariesEnabled(...args),
   listUserDictionaries: (...args: unknown[]) => listUserDictionariesService(...args),
   updateUserDictionaryStack: (...args: unknown[]) => updateUserDictionaryStack(...args),
   deleteUserDictionary: (...args: unknown[]) => deleteUserDictionaryService(...args),
@@ -66,6 +63,14 @@ vi.mock('@app/services/dictionary/custom/service', () => ({
   runUserDictionaryMaintenance: (...args: unknown[]) => runUserDictionaryMaintenance(...args),
   failInterruptedImports: (...args: unknown[]) => failInterruptedImports(...args),
 }));
+
+vi.mock('@app/services/dictionary/custom/directUpload', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app/services/dictionary/custom/directUpload')>();
+  return {
+    ...actual,
+    sweepExpiredUploads: vi.fn().mockResolvedValue(0),
+  };
+});
 
 vi.mock('@app/services/dictionary/custom/r2Storage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app/services/dictionary/custom/r2Storage')>();
@@ -91,6 +96,7 @@ import {
   updateUserDictionaries,
   uploadUserDictionary,
 } from '@app/controllers/userDictionaryController';
+import { sweepExpiredUploads } from '@app/services/dictionary/custom/directUpload';
 import { registerUserDictionaryImportWorker } from '@app/workers/userDictionaryImportWorker';
 import { InvalidRequestError } from '@app/errors';
 
@@ -517,7 +523,6 @@ describe('userDictionaryController', () => {
 
     listUserDictionariesService.mockResolvedValue({ dictionaries: [] });
     await listUserDictionaries({} as never, respond, req, {} as never, vi.fn());
-    expect(assertCustomDictionariesEnabled).toHaveBeenCalled();
     expect(listUserDictionariesService).toHaveBeenCalledWith(req.user);
 
     updateUserDictionaryStack.mockResolvedValue({ dictionaries: [] });
@@ -604,5 +609,6 @@ describe('registerUserDictionaryImportWorker', () => {
     expect(maintHandler).toBeDefined();
     await maintHandler?.([{ id: 'j2', data: {} }]);
     expect(runUserDictionaryMaintenance).toHaveBeenCalledTimes(1);
+    expect(sweepExpiredUploads).toHaveBeenCalledTimes(1);
   });
 });

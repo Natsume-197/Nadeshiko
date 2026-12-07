@@ -1,0 +1,19 @@
+slug: ni-shite-wa
+level: N3
+unit: 4
+order: 3
+pattern: 〜にしては
+meaning: for (someone/something), considering
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: にしては
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - s: して
+      lemma: する
+    - s: は
+      pt: prt

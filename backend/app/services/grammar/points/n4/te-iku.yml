@@ -1,0 +1,28 @@
+slug: te-iku
+level: N4
+unit: 1
+order: 12
+pattern: 〜ていく
+meaning: go on doing, keep becoming, do and go
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: progression away (〜ていく)
+      pt:
+      - verb
+      - noun
+      not:
+        anyOf:
+        - lemma: [くる, 来る]
+        - label: progression toward
+        - sRe: "[てで](き|くる|こ|来)"
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - いく
+      - 行く
+      pt: verb

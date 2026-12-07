@@ -1,0 +1,20 @@
+slug: ni-kagiru
+level: N2
+unit: 4
+order: 10
+pattern: 〜に限る
+meaning: nothing beats, is the best
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かぎる
+      - 限る
+      not:
+        label:
+        - te-form
+        - negative
+        - negative (〜ず)

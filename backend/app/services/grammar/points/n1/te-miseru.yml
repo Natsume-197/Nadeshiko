@@ -1,0 +1,14 @@
+slug: te-miseru
+level: N1
+unit: 5
+order: 7
+pattern: 〜てみせる
+meaning: I will definitely do, show you I can
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - lemma:
+      - みせる
+      - 見せる

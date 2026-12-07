@@ -2,6 +2,7 @@ import cluster from 'node:cluster';
 import { isIPv4, isIPv6 } from 'node:net';
 import type { H3Event } from 'h3';
 import { createError, setResponseHeader } from 'h3';
+import { env } from '~~/config/env';
 import { getClientIp } from './clientIp';
 
 type Bucket = { count: number; windowStart: number; windowMs: number };
@@ -13,17 +14,21 @@ export interface IpRateLimitOptions {
   route?: string; // disambiguates multiple limiters sharing the same IP key
 }
 
-// Only divide inside an actual cluster worker. Nitro presets are baked at build time, so configured worker counts
-// can be inert in a node-server build.
-function workerCount(): number {
-  if (!cluster.isWorker) return 1;
-  const configured = Number(process.env.NITRO_CLUSTER_WORKERS);
-  return Number.isFinite(configured) && configured >= 1 ? Math.floor(configured) : 1;
+/**
+ * Share of a service-wide limit this process enforces.
+ *
+ * Production carried `NITRO_CLUSTER_WORKERS=3` for months against one process, and the limits had been
+ * pre-divided by three to match, so every limit enforced a third of its documented value. The count only
+ * applies when this process is actually a cluster worker.
+ */
+export function perWorkerShare(max: number, isWorker: boolean, configured: number | undefined): number {
+  const workers = isWorker && configured !== undefined && configured >= 1 ? Math.floor(configured) : 1;
+  return Math.max(1, Math.ceil(max / workers));
 }
 
 // Round up to avoid making the requested limit stricter. Process-local buckets approximate, not enforce, a global total.
 export function perWorkerMax(max: number): number {
-  return Math.max(1, Math.ceil(max / workerCount()));
+  return perWorkerShare(max, cluster.isWorker, env.NITRO_CLUSTER_WORKERS);
 }
 
 const buckets = new Map<string, Bucket>();

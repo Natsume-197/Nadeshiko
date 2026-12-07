@@ -1,0 +1,11 @@
+slug: kansai-ntoite
+level: NON_JLPT
+unit: 2
+order: 7
+pattern: 〜んといて (Kansai)
+meaning: don't (Kansai equivalent of ないで)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: んといて

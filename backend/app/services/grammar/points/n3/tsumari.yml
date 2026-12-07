@@ -1,0 +1,13 @@
+slug: tsumari
+level: N3
+unit: 6
+order: 14
+pattern: つまり
+meaning: in other words, in short, that is to say
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - つまり
+      - 詰まり

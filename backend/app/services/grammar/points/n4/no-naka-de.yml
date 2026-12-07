@@ -1,0 +1,17 @@
+slug: no-naka-de
+level: N4
+unit: 6
+order: 14
+pattern: 〜の中で
+meaning: among, within, inside
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: の
+      pt: prt
+    - d:
+      - 中
+      - なか
+    - s: で
+      pt: prt

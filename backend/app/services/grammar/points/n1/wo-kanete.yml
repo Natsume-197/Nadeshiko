@@ -1,0 +1,16 @@
+slug: wo-kanete
+level: N1
+unit: 4
+order: 11
+pattern: 〜を兼ねて
+meaning: doubling as, also for the purpose of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - かねる
+      - 兼ねる
+      label: te-form

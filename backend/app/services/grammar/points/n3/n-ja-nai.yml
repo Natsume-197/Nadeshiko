@@ -1,0 +1,15 @@
+slug: n-ja-nai
+level: N3
+unit: 6
+order: 21
+pattern: 〜んじゃない
+meaning: don't (reprimand), isn't it?
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: ん
+      pt: prt
+    - d:
+      - じゃない
+      - じゃないか

@@ -1,0 +1,18 @@
+slug: goro
+level: N4
+unit: 6
+order: 4
+pattern: 〜ごろ・〜ころ
+meaning: around, about (a time)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ごろ
+      - ころ
+      - 頃
+      pt:
+      - noun
+      - prt
+      - suf

@@ -5,7 +5,7 @@ import { useTimeoutFn } from '@vueuse/core';
 import type { ApiKeyListItem, ApiKeyScope } from '@/stores/api';
 import { normalizeApiKey, API_KEY_SCOPES, READ_ONLY_API_KEY_SCOPES, FULL_ACCOUNT_API_KEY_SCOPES } from '@/stores/api';
 import { handleApiError } from '~/utils/apiError';
-import { HIGHEST_MONTHLY_API_REQUESTS } from '~/utils/supportTiers';
+import { FREE_MONTHLY_API_REQUESTS, HIGHEST_MONTHLY_API_REQUESTS } from '~/utils/supportTiers';
 
 const { t } = useI18n();
 const fieldId = useId();
@@ -93,7 +93,7 @@ const { data: apiData, refresh: refreshApiKeys } = await useAsyncData('developer
     keys,
     quota: {
       quotaUsed: meRes?.quota?.used ?? 0,
-      quotaLimit: meRes?.quota?.limit ?? 10000,
+      quotaLimit: meRes?.quota?.limit ?? FREE_MONTHLY_API_REQUESTS,
       quotaRemaining: meRes?.quota?.remaining ?? 0,
       periodEnd: meRes?.quota?.periodEnd ?? null,
       tier: meRes?.quota?.tier ?? null,
@@ -108,8 +108,8 @@ const fieldOptions = computed(
       keys: [] as ApiKeyListItem[],
       quota: {
         quotaUsed: 0,
-        quotaLimit: 10000,
-        quotaRemaining: 10000,
+        quotaLimit: FREE_MONTHLY_API_REQUESTS,
+        quotaRemaining: FREE_MONTHLY_API_REQUESTS,
         periodEnd: null,
         tier: null,
         burst: null,
@@ -280,7 +280,7 @@ const deactivateApiKey = async (item: ApiKeyListItem) => {
                      when /me fails has no tier at all. -->
                 <p v-if="fieldOptions.quota?.tier?.id === 'free'" data-testid="quota-patreon-hint">
                     {{ $t('accountSettings.developer.patreonHint', { max: formatNumber(HIGHEST_MONTHLY_API_REQUESTS) }) }}
-                    <NuxtLink :to="`${localePath('/supporters')}#support`" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintSupport') }}</NuxtLink>
+                    <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintSupport') }}</NuxtLink>
                     &middot;
                     <NuxtLink :to="localePath('/user/connections')" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintLink') }}</NuxtLink>
                 </p>

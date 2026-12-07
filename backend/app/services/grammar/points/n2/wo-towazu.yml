@@ -1,0 +1,26 @@
+slug: wo-towazu
+level: N2
+unit: 3
+order: 4
+pattern: 〜を問わず
+meaning: regardless of, irrespective of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - を問わず
+      - をとわず
+      - を問わずに
+  - seq:
+    - s: を
+      pt: prt
+    - anyOf:
+      - lemma:
+        - とう
+        - 問う
+        label: negative (〜ず)
+      - s:
+        - 問わず
+        - とわず
+        - 問わずに

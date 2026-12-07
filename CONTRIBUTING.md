@@ -78,43 +78,55 @@ npm run test          # Backend, frontend, discord and SDK suites
 npm run test:coverage # The same suites under coverage, gated (see below)
 ```
 
+### Before you push
+
+`npm install` installs a [lefthook](https://lefthook.dev) pre-push hook. On `git push` it runs, in parallel, the checks that fail CI most often, and only for packages included in the push:
+
+- `biome check` on the pushed files (`biome check .` when `biome.jsonc` itself changes)
+- `npm run typecheck` for each touched workspace, the same commands as [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
+- `npm run lint` in the frontend when the push includes the frontend, packages, or the root manifests (`lint:i18n` and `lint:auto-imports`, the same script CI runs)
+- the codegen drift check when the push includes the backend, the SDK, or the root manifests: regenerate, then fail if the generated trees differ from the commit
+
+A push that only touches the frontend does not typecheck the backend or regenerate the SDK. Codegen runs `generate:auth-spec`, which needs the local Postgres from `npm run setup`.
+
+`git push --no-verify` skips the hook. `./scripts/pre-push` runs the same checks against the whole tree.
+
 ### Coverage
 
 CI runs the backend, frontend and discord suites under `--coverage` and fails
-when a workspace drops below the thresholds in its `vitest.config.ts`.
+when a workspace drops below the thresholds in its `vitest.config.ts`. Each
+config sets an explicit `include`, so a file no test imports counts as
+uncovered instead of disappearing from the denominator. The SDK is not covered:
+it is generated client code.
 
-| Workspace | Lines | Gate | Room before it fails |
-| --- | --- | --- | --- |
-| backend | 81.8% | 80% | ~128 lines |
-| discord | 42.5% | 39% | ~95 lines |
-| frontend (everything) | 17.7% | 16% | ~1100 lines |
-| frontend (`**/*.ts` only) | 38.1% | 36% | ~130 lines |
+Backend and frontend thresholds are one point under the integer of the coverage
+measured on `main` (`floor(measured) - 1`). Discord thresholds were not changed.
 
-**Every one of these counts all source, not just the files a test imports.**
-That distinction is the difference between a real number and a flattering one.
-Left to itself vitest reports only modules some test already loaded, so a file
-nobody tests is not 0% covered -- it is absent from the denominator entirely,
-and the percentage silently means "of the code we touch". Each config therefore
-sets an explicit `include`. It is worth knowing how much that moved things:
-backend barely budged, 83.3% -> 81.8%, because its tests genuinely reach almost
-everything. Discord went 58% -> 42%. The frontend went 74% -> 38%.
+| Gate | Lines | Functions | Branches | Statements |
+| --- | --- | --- | --- | --- |
+| Backend measured | 90.05% | 89.24% | 80.16% | 88.06% |
+| Backend threshold | 89 | 88 | 79 | 87 |
+| Frontend measured | 76.33% | 68.5% | 67.19% | 74.92% |
+| Frontend threshold | 75 | 67 | 66 | 73 |
+| Frontend `{app,server,shared}/**/*.ts` measured | 84.82% | 83.36% | 78.09% | 83.95% |
+| Frontend `{app,server,shared}/**/*.ts` threshold | 83 | 82 | 77 | 82 |
 
-The frontend has two gates because one number cannot say both things. The global
-figure includes `.vue` and is low because the component layer is barely tested
-(0.4%); it is the honest headline and the one that should climb. The group gate
-on `**/*.ts` holds the line on the layer that is actually tested, which would
-otherwise be swamped -- 10k untested component lines drown any movement in the
-TypeScript beneath them.
+The frontend has two gates. Vue files are about 71% covered by line, and the
+TypeScript glob is about 85%. The TypeScript gate stands on its own so a drop
+in that layer is not hidden by the component volume. The gate is the workspace
+total for that group, not per file.
 
-Thresholds are a **ratchet, not a target**: each sits a point or two under what
-the suite measures, enough to absorb a change's worth of new code without
-tripping, and no more. The gate is on the workspace total, not per file: adding
-one untested file does not fail CI by itself, adding more untested code than the
-margin does. Raising a number is a deliberate edit, and worth doing whenever you
-push a workspace clear of its line.
-
-The SDK is deliberately not covered -- it is generated client code, so the
-figure would measure the generator rather than anything a person wrote.
+`coverage.thresholds.autoUpdate` is `ratchetCoverageThreshold` from
+`scripts/coverageThresholds.mjs`, unless `CI` is set, in which case it is
+`false`. Vitest calls the function only when a full local run measures above
+the committed threshold. The function returns
+`max(previous, floor(measured) - 1)`, so the number moves up to one point under
+the new measurement and never moves down. When that raises a number, Vitest
+rewrites the workspace `vitest.config.ts`. Commit that file in the same pull
+request. The person who improved the coverage does this locally, before pushing,
+by running `npm run test:coverage --workspace backend` or `--workspace frontend`.
+CI sets `CI`, so a pull request run does not rewrite the config. If coverage
+falls below the threshold, the run fails and the committed number stays put.
 
 `npm run test:coverage --workspace <name>` writes an HTML report to
 `<workspace>/coverage/index.html`, which is how you find the uncovered lines.
@@ -296,6 +308,8 @@ If you see a bug and want to provide a fix for it, you are free to just open a p
 
 1. Fork the repository and create a branch from `main`.
 2. Make your changes and make sure `npm run lint`, `npm run typecheck` and
-   `npm run test` pass from the repository root. `./scripts/pre-push` runs the
-   same set minus the suites that need Postgres and Elasticsearch.
+   `npm run test` pass from the repository root. The pre-push hook runs Biome,
+   typecheck, the frontend lint script, and the codegen drift check for the
+   packages in the push. `git push --no-verify` skips it. `./scripts/pre-push`
+   runs those checks on demand.
 3. Open a pull request against `main` with a clear description of what you changed and why.

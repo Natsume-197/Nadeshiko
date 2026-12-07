@@ -1,0 +1,29 @@
+slug: nari-as-soon-as
+level: N1
+unit: 2
+order: 1
+pattern: 〜なり
+meaning: as soon as, just as
+lesson: false
+notes: >
+  Dictionary-form verb + なり with no second なり in the same clause (which belongs to nari-or, 〜なり〜なり).
+rule:
+  patterns:
+  - seq:
+    - s: なり
+      pt: prt
+    before:
+      pt: verb
+      sRe: "[うくすつぬぶむぐる]$"
+      not:
+        label:
+        - te-form
+        - past
+        - negative
+        - polite
+        - volitional
+        - imperative
+        - conditional
+        - continuative
+    notInClause:
+      sRe: "なり$"

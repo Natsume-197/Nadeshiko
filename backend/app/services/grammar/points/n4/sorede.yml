@@ -1,0 +1,30 @@
+slug: sorede
+level: N4
+unit: 7
+order: 12
+pattern: それで
+meaning: and so, because of that, then
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: それで
+      pt:
+      - conj
+      - exp
+  - seq:
+    - s: それ
+      pt: pron
+    - s: で
+      pt: prt
+    notBefore:
+      pt:
+      - noun
+      - prt
+      - verb
+      - adj
+    notAfter:
+      lemma:
+      - いい
+      - 良い
+      - よい

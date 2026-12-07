@@ -1,0 +1,19 @@
+slug: ya-ina-ya
+level: N1
+unit: 2
+order: 2
+pattern: 〜や否や
+meaning: as soon as, no sooner than
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: や
+      pt: prt
+    - d:
+      - 否や
+      - いなや
+  - seq:
+    - d:
+      - や否や
+      - やいなや

@@ -1,0 +1,19 @@
+slug: you-to-omou
+level: N4
+unit: 4
+order: 15
+pattern: 〜ようと思う
+meaning: think of doing, intend to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: volitional
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - おもう
+      - 思う
+      pt: verb

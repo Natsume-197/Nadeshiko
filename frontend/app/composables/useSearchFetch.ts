@@ -1,3 +1,4 @@
+import { activeGrammarComboKey, readGrammarAccessOutcome, type GrammarAccessOutcome } from './useGrammarAccess';
 import {
   getCollectionStats,
   getMedia,
@@ -13,10 +14,11 @@ import {
 } from '@brigadasos/nadeshiko-sdk';
 
 import { ALL_CATEGORIES, CATEGORY_API_MAPPING } from '../utils/categories';
+import { apiErrorStatus } from '../utils/apiError';
 import { reportError, reportEvent } from '../utils/reportError';
 import { classifySearchFailure, type SearchFailure, type SearchFetchScope } from '../utils/searchFailure';
 import { resolveSearchResponse, resolveStatsResponse } from '../utils/resolvers';
-import type { MediaFilterItem, SearchResponse, SearchStatsResponse } from '~/types/search';
+import type { MediaFilterItem, SdkSearchResponse, SearchResponse, SearchStatsResponse } from '~/types/search';
 import type { InjectionKey, Ref } from 'vue';
 
 /** The request's `query`, carrying the match mode only when the reader picked one. */
@@ -36,6 +38,13 @@ export type SearchScope = {
   query: string;
   /** `CONTAINS` (`?match=contains`) matches the query inside longer words; unset is the normal word search. */
   matchMode?: 'CONTAINS' | null;
+  /** Grammar point slugs required on every result (AND semantics, `?grammar=slug1,slug2`). */
+  grammar?: string[];
+  grammarWords?: Record<string, string>;
+  /** Grammar point slugs no result may match (`?grammarExclude=slug1,slug2`, typed as `-grammar:`). */
+  grammarExclude?: string[];
+  /** Sentence length in characters (`?len=5-20`, typed as `len:`). */
+  segmentLengthChars?: { min?: number; max?: number };
   /** Category tab slug as it appears in the URL (`all`, `anime`, `liveaction`, `youtube`). */
   category: string;
   mediaPublicId: string | null;
@@ -206,6 +215,17 @@ const buildFilters = (
     filters.languages = scope.languages;
   }
 
+  if (scope.grammar && scope.grammar.length > 0) {
+    filters.grammar = scope.grammar;
+    if (scope.grammarWords && Object.keys(scope.grammarWords).length) filters.grammarWords = scope.grammarWords;
+  }
+  if (scope.grammarExclude && scope.grammarExclude.length > 0) {
+    filters.grammarExclude = scope.grammarExclude;
+  }
+  if (scope.segmentLengthChars) {
+    filters.segmentLengthChars = scope.segmentLengthChars;
+  }
+
   return filters;
 };
 
@@ -285,11 +305,11 @@ const isForbidden = (response: Response | undefined): boolean => response?.statu
 const isTransportFailure = (response: Response | undefined): boolean => response === undefined || response.status === 0;
 
 /**
- * Treat only Cloudflare 520–526 failures as edge outages. Other 5xx responses may be
+ * Treat Cloudflare edge/tunnel failures (520–526, 530) as edge outages. Other 5xx responses may be
  * application faults and must remain actionable.
  */
 const isCloudflareEdgeFailure = (response: Response | undefined): boolean =>
-  response !== undefined && response.status >= 520 && response.status <= 526;
+  response !== undefined && ((response.status >= 520 && response.status <= 526) || response.status === 530);
 
 /**
  * Normalize a failed request once, before either the client UI or SSR stores it.
@@ -318,9 +338,11 @@ const failedResponseOutcome = (
     return outcome;
   }
 
+  const contentType = response?.headers.get('content-type');
   reportError(`search:${kind}-fetch-failed`, new Error(`search ${kind} request failed`), {
     'search.scope': scope,
     'http.status_code': String(response?.status ?? 0),
+    ...(contentType ? { 'http.content_type': contentType } : {}),
   });
   return outcome;
 };
@@ -330,8 +352,23 @@ const failedResponseOutcome = (
  * page's SSR priming and the client-side container, each guarded by its own
  * sequencer so a route change can cancel the request it replaces.
  */
-export function createSearchFetcher(sdk: NadeshikoClient) {
+/**
+ * Told what a search's response said about its grammar combination (`X-Grammar-Access`), with the combination it asked
+ * for, or null for none. See `useGrammarAccess`.
+ */
+export type GrammarAccessListener = (outcome: GrammarAccessOutcome | null, combo: string | null) => void;
+
+export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: GrammarAccessListener) {
   const sentenceRequests = createRequestSequencer();
+
+  /** Pass on what the response said about the grammar filter the scope asked for. */
+  const reportGrammarAccess = (scope: SearchScope, response: Response | undefined) => {
+    if (!onGrammarAccess) return;
+    onGrammarAccess(
+      readGrammarAccessOutcome(response?.headers.get('X-Grammar-Access')),
+      activeGrammarComboKey(scope.grammar, scope.grammarExclude),
+    );
+  };
   const statsRequests = createRequestSequencer();
 
   const requestOptions = (generation: RequestGeneration) =>
@@ -414,14 +451,17 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
       if (scope.comprehension || scope.annotateComprehension) {
         const t0 = performance.now();
         try {
-          const compRes = await $fetch<any>('/v1/search/comprehension', {
-            method: 'POST',
-            signal: generation.signal,
-            body: {
-              ...searchBody,
-              ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
+          const compRes = await $fetch<SdkSearchResponse & { smartSearch?: { quota?: { remaining?: number | null } } }>(
+            '/v1/search/comprehension',
+            {
+              method: 'POST',
+              signal: generation.signal,
+              body: {
+                ...searchBody,
+                ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
+              },
             },
-          });
+          );
           if (stale()) return { status: 'stale' };
           const resolved = resolveSearchResponse(compRes);
           if (scope.comprehension && import.meta.client) {
@@ -441,10 +481,10 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
             }
           }
           return { status: 'ok', data: resolved };
-        } catch (err: any) {
+        } catch (err: unknown) {
           if (stale()) return { status: 'stale' };
-          const status = err?.statusCode ?? err?.response?.status;
-          if (status === 403) {
+          const status = apiErrorStatus(err);
+          if (status === 429 || status === 403) {
             if (import.meta.client) {
               usePostHog()?.capture('smart_search_limit_reached', {
                 level: scope.comprehension?.level,
@@ -459,6 +499,7 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
             const fallback = await search({ ...requestOptions(generation), body: searchBody });
             if (stale()) return { status: 'stale' };
             if (!fallback.data) return failedResponseOutcome('corpus', 'sentences', fallback.response);
+            reportGrammarAccess(scope, fallback.response);
             return { status: 'ok', data: resolveSearchResponse(fallback.data) };
           }
           throw err;
@@ -473,6 +514,7 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
       if (!result.data) {
         return failedResponseOutcome('corpus', 'sentences', result.response);
       }
+      reportGrammarAccess(scope, result.response);
       return { status: 'ok', data: resolveSearchResponse(result.data) };
     } catch {
       // A superseded request rejects because we aborted it, which is not a failure.
@@ -553,5 +595,5 @@ export function createSearchFetcher(sdk: NadeshikoClient) {
 export type SearchFetcher = ReturnType<typeof createSearchFetcher>;
 
 export function useSearchFetch(): SearchFetcher {
-  return createSearchFetcher(useNadeshikoSdk());
+  return createSearchFetcher(useNadeshikoSdk(), useGrammarAccess().record);
 }

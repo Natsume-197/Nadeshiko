@@ -1,0 +1,14 @@
+slug: beku
+level: N1
+unit: 3
+order: 9
+pattern: 〜べく・〜べくして
+meaning: in order to, as was meant to be
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: べく
+      d:
+      - べし
+      - べく

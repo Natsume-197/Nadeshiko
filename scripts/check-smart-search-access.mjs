@@ -51,7 +51,9 @@ export function unlimitedReads(source) {
   const hits = [];
   for (const raw of source.split('\n')) {
     const line = raw.replace(/\/\/.*$/, '');
-    if (/\.unlimited\b/.test(line)) hits.push(raw.trim());
+    // An i18n key such as t('support.limits.unlimited') is copy, not a read of access.unlimited.
+    const code = line.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`(?:\\.|[^`\\])*`/g, '""');
+    if (/\.unlimited\b/.test(code)) hits.push(raw.trim());
   }
   return hits;
 }

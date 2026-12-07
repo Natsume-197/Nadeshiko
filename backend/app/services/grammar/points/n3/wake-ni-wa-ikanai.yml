@@ -1,0 +1,24 @@
+slug: wake-ni-wa-ikanai
+level: N3
+unit: 2
+order: 7
+pattern: 〜わけにはいかない
+meaning: cannot afford to, must not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - わけにはいかない
+      - わけにはいきません
+      pt: exp
+  - seq:
+    - d:
+      - わけ
+      - 訳
+    - d: には
+      pt: exp
+    - lemma:
+      - いく
+      - 行く
+      label: negative

@@ -49,6 +49,7 @@ export const INTENTIONALLY_PUBLIC_OPERATIONS = new Set<string>([
   'getDictionaryKanjiCustom',
   // Grammar lessons (task 57): public pages, server-only routes like the kanji ones.
   'getGrammarIndex',
+  'getGrammarSearchable',
   'getGrammarLesson',
 ]);
 

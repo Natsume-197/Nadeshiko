@@ -1,0 +1,24 @@
+slug: zaru-wo-enai
+level: N2
+unit: 1
+order: 3
+pattern: 〜ざるを得ない
+meaning: cannot help doing, have no choice but
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative (〜ざる)
+    - s: を
+      pt: prt
+    - lemma:
+      - える
+      - 得る
+      label: negative
+  - seq:
+    - s: ざる
+    - s: を
+      pt: prt
+    - lemma:
+      - える
+      - 得る

@@ -1,0 +1,31 @@
+slug: ni-mo-mashite
+level: N1
+unit: 3
+order: 4
+pattern: 〜にもまして
+meaning: even more than
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - にもまして
+      - にも増して
+  - seq:
+    - s: にも
+    - s:
+      - まして
+      - 増して
+  - seq:
+    - s: に
+      pt: prt
+    - s: も
+      pt: prt
+    - anyOf:
+      - lemma:
+        - ます
+        - 増す
+        label: te-form
+      - s:
+        - まして
+        - 増して

@@ -1,0 +1,57 @@
+slug: sou-da-looks
+level: N4
+unit: 4
+order: 1
+pattern: 〜そうだ (looks like)
+meaning: looks like, seems about to
+lesson: false
+notes: >
+  Appearance 〜そう: attaches to verb stem (continuative), い-adj stem, or な-adj, never to plain past/negative/dictionary
+  forms (those belong to sou-da-hearsay).
+rule:
+  patterns:
+  - seq:
+    - label: looks like (〜そう)
+      not:
+        anyOf:
+        - sRe: "(た|だ|ない)そう$"
+        - s: [あらそう, かわいそう, 可哀想, 可哀相]
+  - seq:
+    - pt: verb
+      label: continuative
+    - s:
+      - そう
+      - そうだ
+      - そうです
+      - そうな
+      - そうに
+      - そうだった
+      - そうじゃない
+      pt:
+      - aux
+      - noun
+      - exp
+  - seq:
+    - pt: adj
+      not:
+        anyOf:
+        - label: [past, negative, te-form]
+        - sRe: "い$"
+    - s:
+      - そう
+      - そうだ
+      - そうです
+      - そうな
+      - そうに
+      - そうだった
+      - そうじゃない
+      pt:
+      - aux
+      - noun
+      - exp
+  - seq:
+    - pt: [verb, adj]
+      not:
+        label: [past, negative]
+    - s: [そうな, そうに, そうじゃない]
+      pt: [aux, noun, exp]

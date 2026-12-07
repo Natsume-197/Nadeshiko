@@ -1,0 +1,15 @@
+slug: to-shite
+level: N3
+unit: 5
+order: 8
+pattern: 〜として
+meaning: as, in the capacity of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - として
+      - としては
+      - としても
+      pt: exp

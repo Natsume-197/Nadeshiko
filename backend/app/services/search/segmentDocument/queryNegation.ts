@@ -59,10 +59,8 @@ export function splitNegatedTerms(query: string, exactMatch: boolean): SplitQuer
 
   if (negatives.length === 0) return unchanged;
 
-  // Keep all-negative queries unchanged: hoisting would change “matches nothing” into “everything except X,” which is a
-  // product change.
-  const positive = positives.join(' ');
-  if (!positive) return unchanged;
-
-  return { positive, negatives };
+  // An all-negative query means "every sentence except these": the search bar's `exclude:` works on its own, or with
+  // only a grammar point or a length, instead of being refused until a word is typed. `positive` is then empty and the
+  // caller matches everything before excluding.
+  return { positive: positives.join(' '), negatives };
 }

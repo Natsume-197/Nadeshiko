@@ -1,0 +1,14 @@
+slug: to-areba
+level: N1
+unit: 1
+order: 8
+pattern: 〜とあれば
+meaning: if it is the case that, if it is for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: と
+      pt: prt
+    - lemma: ある
+      label: provisional (〜ば)

@@ -1108,6 +1108,9 @@ export type t_ReportTargetType = 'SEGMENT' | 'EPISODE' | 'MEDIA';
 export type t_SearchFilters = {
   category?: t_Category[];
   contentRating?: t_ContentRating[];
+  grammar?: string[];
+  grammarExclude?: string[];
+  grammarWords?: Record<string, string>;
   languages?:
     | ('EN' | 'ES')[]
     | {
@@ -1928,7 +1931,7 @@ export type t_GetEpisodeParamSchema = {
 };
 
 export type t_GetGrammarIndexQuerySchema = {
-  level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+  level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
 };
 
 export type t_GetGrammarLessonParamSchema = {

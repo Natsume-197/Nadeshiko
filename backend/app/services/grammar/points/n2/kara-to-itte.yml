@@ -1,0 +1,33 @@
+slug: kara-to-itte
+level: N2
+unit: 3
+order: 8
+pattern: 〜からといって
+meaning: just because ... does not mean
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - からといって
+      - だからといって
+      - からと言って
+      - だからと言って
+      pt:
+      - exp
+      - conj
+  - seq:
+    - s: から
+      pt: prt
+    - d:
+      - といって
+      - と言って
+  - seq:
+    - s: から
+      pt: prt
+    - s: と
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      label: te-form

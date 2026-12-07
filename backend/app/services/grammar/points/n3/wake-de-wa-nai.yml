@@ -1,0 +1,24 @@
+slug: wake-de-wa-nai
+level: N3
+unit: 2
+order: 5
+pattern: 〜わけではない・〜わけじゃない
+meaning: it does not mean that, not necessarily
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - わけではない
+      - わけじゃない
+      - わけではありません
+      - わけじゃないです
+      pt: exp
+  - seq:
+    - d:
+      - わけ
+      - 訳
+    - d:
+      - ではない
+      - じゃない
+      - じゃありません

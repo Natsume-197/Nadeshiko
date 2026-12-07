@@ -1,0 +1,31 @@
+slug: kaneru
+level: N2
+unit: 1
+order: 4
+pattern: 〜かねる
+meaning: cannot, be unable to, hesitate to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - かねる
+      - 兼ねる
+      not:
+        label: negative
+    notAfter:
+      anyOf:
+      - label: negative
+      - s:
+        - ない
+        - ません
+        - ぬ
+  - seq:
+    - sRe: .+かね(る|ます|て|た)$
+      pt:
+      - verb
+      - exp

@@ -1,0 +1,13 @@
+slug: hatashite
+level: N2
+unit: 5
+order: 7
+pattern: 果たして
+meaning: as expected, really (in questions)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 果たして
+      - はたして

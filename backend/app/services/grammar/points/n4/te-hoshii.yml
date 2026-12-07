@@ -1,0 +1,27 @@
+slug: te-hoshii
+level: N4
+unit: 1
+order: 20
+pattern: 〜てほしい
+meaning: want someone to do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - ほしい
+      - 欲しい
+      pt: adj
+  - seq:
+    - label: negative (〜ないで)
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - ほしい
+      - 欲しい
+      pt: adj

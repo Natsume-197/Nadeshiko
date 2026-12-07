@@ -1,0 +1,29 @@
+slug: te-kara-de-naito
+level: N3
+unit: 1
+order: 9
+pattern: 〜てからでないと
+meaning: not unless, not until
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s: から
+      pt: prt
+    - d:
+      - でないと
+      - じゃなきゃ
+      - じゃないと
+  - seq:
+    - label: te-form
+    - s: から
+      pt: prt
+    - s:
+      - で
+      - じゃ
+    - s:
+      - ない
+      - なく
+    - s: と
+      pt: prt

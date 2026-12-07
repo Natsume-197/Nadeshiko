@@ -1,0 +1,18 @@
+slug: ue-ni
+level: N2
+unit: 4
+order: 18
+pattern: 〜上に
+meaning: in addition to, moreover, on top of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt:
+      - verb
+      - adj
+    - d:
+      - 上
+      - うえ
+    - s: に
+      pt: prt

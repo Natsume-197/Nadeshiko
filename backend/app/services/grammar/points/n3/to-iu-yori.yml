@@ -1,0 +1,19 @@
+slug: to-iu-yori
+level: N3
+unit: 5
+order: 10
+pattern: 〜というより
+meaning: rather than, more ... than ...
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - という
+      - っていう
+    - s: より
+      pt: prt
+  - seq:
+    - d:
+      - というより
+      - っていうより

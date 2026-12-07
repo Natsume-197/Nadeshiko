@@ -1,0 +1,18 @@
+slug: kansai-yan
+level: NON_JLPT
+unit: 2
+order: 1
+pattern: 〜やん・〜やんか (Kansai)
+meaning: right?, isn't it? (Kansai dialect)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - やん
+      - やんか
+      - やんけ
+      pt:
+      - prt
+      - aux
+      - exp

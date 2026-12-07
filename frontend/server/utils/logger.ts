@@ -1,11 +1,12 @@
 import pino from 'pino';
 import { trace, context } from '@opentelemetry/api';
 import { REDACT_PATHS } from '@brigadasos/nadeshiko-shared/logRedaction';
+import { env } from '~~/config/env';
 
 const isDevelopment = process.env.NODE_ENV !== 'production';
 
 const baseOptions: pino.LoggerOptions = {
-  level: process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
+  level: env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info'),
   timestamp: pino.stdTimeFunctions.isoTime,
   mixin() {
     const span = trace.getSpan(context.active());
@@ -22,11 +23,11 @@ const baseOptions: pino.LoggerOptions = {
   serializers: {
     err: pino.stdSerializers.err,
     error: pino.stdSerializers.err,
-    req: (req: any) => {
+    req: (req: Parameters<typeof pino.stdSerializers.req>[0] & { requestId?: string }) => {
       const serialized = pino.stdSerializers.req(req);
       // Include requestId if available
-      if ((req as any).requestId) {
-        (serialized as any).requestId = (req as any).requestId;
+      if (req.requestId) {
+        return { ...serialized, requestId: req.requestId };
       }
       return serialized;
     },

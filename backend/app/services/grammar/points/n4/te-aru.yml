@@ -1,0 +1,21 @@
+slug: te-aru
+level: N4
+unit: 1
+order: 11
+pattern: 〜てある
+meaning: has been done, resultant state
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: resultant state (〜てある)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma: ある
+      pt: verb

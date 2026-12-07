@@ -1,0 +1,28 @@
+slug: meku
+level: N1
+unit: 3
+order: 20
+pattern: 〜めく・〜めいた
+meaning: seem like, show signs of, have an air of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: .+めい[たて]|.+めく$
+      pt: verb
+      not:
+        lemma:
+        - はためく
+        - 煌めく
+        - きらめく
+        - うごめく
+        - ざわめく
+        - ときめく
+        - よろめく
+        - わめく
+        - ひしめく
+        - うめく
+        - おめく
+        - なまめく
+        - どよめく
+        - ひらめく

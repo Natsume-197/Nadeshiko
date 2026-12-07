@@ -33,7 +33,7 @@ import {
   identifyDictionaryWord,
   reverseDictionaryLookup,
 } from '@app/controllers/dictionaryController';
-import { getGrammarIndex, getGrammarLesson } from '@app/controllers/grammarController';
+import { getGrammarIndex, getGrammarLesson, getGrammarSearchable } from '@app/controllers/grammarController';
 import { getAdminOverview } from '@app/controllers/adminDashboardController';
 import { listAdminFeedback, updateAdminFeedback } from '@app/controllers/adminFeedbackController';
 import { getAdminApiUsage, getAdminDictionaries, listAdminAuditLog } from '@app/controllers/adminInsightsController';
@@ -205,6 +205,7 @@ import {
   searchWithComprehension,
 } from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
+import { enforceSessionAdmin } from '@app/middleware/routePolicies';
 import {
   boostContentRequest,
   createContentRequest,
@@ -227,7 +228,13 @@ import {
   updateAdminPoll,
   votePoll,
 } from '@app/controllers/pollController';
-import { getStatsOverview, getCoveredWords, triggerCoveredWordsUpdate } from '@app/controllers/statsController';
+import {
+  getStatsOverview,
+  getCoveredWords,
+  triggerCoveredWordsUpdate,
+  startCoveredWordsUpdate,
+  getCoveredWordsUpdateStatus,
+} from '@app/controllers/statsController';
 import { createRouter as createSearchRouter } from 'generated/routes/search';
 import { createRouter as createMediaRouter } from 'generated/routes/media';
 import { createRouter as createCollectionsRouter } from 'generated/routes/collections';
@@ -320,8 +327,9 @@ const healthCheck: RequestHandler = async (_req, res) => {
 
 const magicLinkBanRedirect: RequestHandler = (req, res, next) => {
   const originalEnd = res.end.bind(res);
-  (res.end as any) = (chunk?: any, encoding?: any, callback?: any) => {
-    if (res.statusCode === 403 && chunk) {
+  res.end = ((...args: Parameters<typeof res.end>) => {
+    const [chunk] = args;
+    if (res.statusCode === 403 && chunk && typeof chunk !== 'function') {
       try {
         const str = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
         const body = JSON.parse(str);
@@ -338,8 +346,8 @@ const magicLinkBanRedirect: RequestHandler = (req, res, next) => {
         // Non-JSON/ordinary successful auth responses are not the banned-user shape; leave them unchanged.
       }
     }
-    return originalEnd.call(res, chunk, encoding, callback);
-  };
+    return originalEnd(...args);
+  }) as typeof res.end;
   next();
 };
 
@@ -355,6 +363,7 @@ const SearchRoutes = createSearchRouter({
   getDictionaryKanjiCustom,
   getDictionaryVocabulary,
   getGrammarIndex,
+  getGrammarSearchable,
   getGrammarLesson,
 });
 
@@ -813,6 +822,24 @@ router.post(
   requireSessionAuth,
   searchInFlightLimit,
   getMediaComprehension,
+);
+
+// Async coverage scan endpoints (admin-only) so full 100k-word rescans never hit reverse-proxy 504 timeouts.
+router.post(
+  '/v1/stats/covered-words/update/start',
+  noCache,
+  setRouteTemplate('/v1/stats/covered-words/update/start'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  startCoveredWordsUpdate,
+);
+router.get(
+  '/v1/stats/covered-words/update/status',
+  noCache,
+  setRouteTemplate('/v1/stats/covered-words/update/status'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  getCoveredWordsUpdateStatus,
 );
 
 export function mountRoutes(app: Application): Application {

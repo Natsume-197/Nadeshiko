@@ -16,10 +16,10 @@ import {
   invalidateUserDictionaryStack,
   loadActiveUserDictionaryStack,
 } from '@app/services/dictionary/custom/service';
+import { FREE_MAX_DICTIONARIES } from '@app/services/dictionary/custom/quotas';
 import { artifactSqlitePath, closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { IMPORTER_VERSION } from '@app/services/dictionary/custom/yomitanImport';
 import type { DictionaryCandidate } from '@app/services/dictionary/identify';
-import { config } from '@config/config';
 import { request } from '../../helpers/http';
 import { setupTestSuite, signInAs } from '../../helpers/setup';
 import { seedCoreFixtures, type CoreFixtures } from '../../fixtures/core';
@@ -38,22 +38,15 @@ const dictDir = await vi.hoisted(async () => {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'nadeshiko-user-dicts-'));
 });
 
-// The feature is off by default; these tests need it on, with files in a temporary directory. A mutable copy, so one
-// test can switch it off again.
 vi.mock('@config/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@config/config')>();
   return {
     ...actual,
-    config: { ...actual.config, USER_DICTIONARIES_ENABLED: true, USER_DICTIONARIES_DIR: dictDir },
+    config: { ...actual.config, USER_DICTIONARIES_DIR: dictDir },
   };
 });
 
 setupTestSuite();
-
-/** The mocked config is a plain object; its type is still the frozen one. */
-function setEnabled(on: boolean) {
-  (config as { USER_DICTIONARIES_ENABLED: boolean }).USER_DICTIONARIES_ENABLED = on;
-}
 
 let fixtures: CoreFixtures;
 const app = buildApplication({
@@ -149,7 +142,6 @@ beforeAll(async () => {
 beforeEach(() => {
   // The database is reset between tests and ids come back; a cached stack from the last test must not answer.
   invalidateUserDictionaryStack();
-  setEnabled(true);
   signInAs(app, fixtures.users.regular);
 });
 
@@ -173,18 +165,11 @@ describe('the upload endpoint', () => {
     const list = await request(app).get('/v1/user/dictionaries');
     expect(list.status).toBe(200);
     expect(list.body.dictionaries).toHaveLength(1);
-    expect(list.body.quota).toMatchObject({ used: 1, max: 3, isPatron: false });
+    expect(list.body.quota).toMatchObject({ used: 1, max: 5, isPatron: false });
 
     signInAs(app, fixtures.users.kevin);
     const other = await request(app).get('/v1/user/dictionaries');
     expect(other.body.dictionaries).toHaveLength(0);
-  });
-
-  it('answers 404 everywhere while the feature is off', async () => {
-    setEnabled(false);
-
-    expect((await upload(monolingualZip())).status).toBe(404);
-    expect((await request(app).get('/v1/user/dictionaries')).status).toBe(404);
   });
 
   it('refuses anything but a raw zip body', async () => {
@@ -212,21 +197,24 @@ describe('the upload endpoint', () => {
     expect(again.status).toBe(409);
   });
 
-  it("enforces a free account's limit of three", async () => {
-    expect((await upload(monolingualZip('一'))).status).toBe(201);
-    expect((await upload(monolingualZip('二'))).status).toBe(201);
-    expect((await upload(monolingualZip('三'))).status).toBe(201);
-    const fourth = await upload(monolingualZip('四'));
-    expect(fourth.status).toBe(400);
-    expect(fourth.body.detail).toContain('limit of 3');
+  it("enforces a free account's dictionary limit", async () => {
+    for (let i = 0; i < FREE_MAX_DICTIONARIES; i++) {
+      expect((await upload(monolingualZip(`辞書${i}`))).status).toBe(201);
+    }
+    const over = await upload(monolingualZip('超過'));
+    expect(over.status).toBe(400);
+    expect(over.body.detail).toContain(`limit of ${FREE_MAX_DICTIONARIES}`);
   });
 
   it('enforces the limit when two uploads race past the first check', async () => {
-    expect((await upload(monolingualZip('一'))).status).toBe(201);
-    expect((await upload(monolingualZip('二'))).status).toBe(201);
-    const [a, b] = await Promise.all([upload(monolingualZip('三')), upload(monolingualZip('四'))]);
+    for (let i = 0; i < FREE_MAX_DICTIONARIES - 1; i++) {
+      expect((await upload(monolingualZip(`競合${i}`))).status).toBe(201);
+    }
+    const [a, b] = await Promise.all([upload(monolingualZip('甲')), upload(monolingualZip('乙'))]);
     expect([a.status, b.status].filter((status) => status === 201).length).toBeLessThanOrEqual(1);
-    expect(await UserDictionary.countBy({ userId: fixtures.users.regular.id })).toBeLessThanOrEqual(3);
+    expect(await UserDictionary.countBy({ userId: fixtures.users.regular.id })).toBeLessThanOrEqual(
+      FREE_MAX_DICTIONARIES,
+    );
   });
 
   it('shares one indexed file between accounts that upload the same zip', async () => {

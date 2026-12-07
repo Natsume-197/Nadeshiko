@@ -1,0 +1,14 @@
+slug: majiki
+level: N1
+unit: 3
+order: 11
+pattern: 〜まじき
+meaning: unbecoming of, unworthy of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: まじき
+  - seq:
+    - d: まじ
+      pt: aux

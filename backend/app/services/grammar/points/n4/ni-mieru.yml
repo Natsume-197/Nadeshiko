@@ -1,0 +1,16 @@
+slug: ni-mieru
+level: N4
+unit: 4
+order: 10
+pattern: 〜に見える
+meaning: look like, appear to be
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - みえる
+      - 見える
+      pt: verb

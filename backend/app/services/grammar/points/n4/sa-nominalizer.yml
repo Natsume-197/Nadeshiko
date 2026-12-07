@@ -1,0 +1,16 @@
+slug: sa-nominalizer
+level: N4
+unit: 6
+order: 5
+pattern: 〜さ
+meaning: -ness (adjective to noun)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: nominalization (〜さ)
+      pt: adj
+      not:
+        anyOf:
+        - s: [マジさ, からさ, 大丈夫さ]
+        - sRe: "ないさ$"

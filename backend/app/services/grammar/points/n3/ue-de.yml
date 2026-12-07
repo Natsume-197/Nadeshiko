@@ -1,0 +1,19 @@
+slug: ue-de
+level: N3
+unit: 1
+order: 5
+pattern: 〜上で
+meaning: after doing, upon, in terms of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt:
+      - verb
+      - noun
+      label: past
+    - d:
+      - 上
+      - うえ
+    - s: で
+      pt: prt

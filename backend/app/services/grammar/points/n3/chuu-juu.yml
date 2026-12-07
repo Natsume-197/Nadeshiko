@@ -1,0 +1,12 @@
+slug: chuu-juu
+level: N3
+unit: 1
+order: 3
+pattern: 〜中 (ちゅう・じゅう)
+meaning: during, in the middle of, throughout
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: 中
+      pt: suf

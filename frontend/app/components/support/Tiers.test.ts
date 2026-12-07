@@ -25,7 +25,7 @@ vi.stubGlobal('useFormat', () => ({
 }));
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
 
-import { SUPPORT_TIERS, tierCheckoutUrl } from '~/utils/supportTiers';
+import { PATRON_LIMITS, SUPPORT_TIERS, tierCheckoutUrl } from '~/utils/supportTiers';
 import SupportLimitsTable from './LimitsTable.vue';
 import SupportSharedPerks from './SharedPerks.vue';
 import SupportTiers from './Tiers.vue';
@@ -120,10 +120,11 @@ describe('Support section', () => {
     expect(cells('boosts')).toEqual(['—', ...SUPPORT_TIERS.map((tier) => String(tier.requestBoostsPerMonth))]);
 
     for (const [key, free, patron] of [
-      ['dictionaries', '3', '10'],
-      ['openRequests', '5', '15'],
-      ['wordAlerts', '20', '100'],
-    ] as const) {
+      ['grammarCombos', 'support.limits.grammarCombosFree', 'support.limits.unlimited'],
+      ['dictionaries', String(PATRON_LIMITS.customDictionaries.free), String(PATRON_LIMITS.customDictionaries.patron)],
+      ['openRequests', String(PATRON_LIMITS.openRequests.free), String(PATRON_LIMITS.openRequests.patron)],
+      ['wordAlerts', String(PATRON_LIMITS.wordAlerts.free), String(PATRON_LIMITS.wordAlerts.patron)],
+    ]) {
       const tds = wrapper.get(`[data-testid="support-limits-${key}"]`).findAll('td');
       expect(tds).toHaveLength(2);
       expect(tds[0]?.text()).toBe(free);

@@ -1,0 +1,52 @@
+slug: kata
+level: N4
+unit: 2
+order: 10
+pattern: 〜かた
+meaning: way of doing, how to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt: verb
+    - s:
+      - 方
+      - かた
+      pt: noun
+  - seq:
+    - sRe: .+方$
+      pt: noun
+      d:
+      - やり方
+      - 使い方
+      - 食べ方
+      - 読み方
+      - 書き方
+      - 見方
+      - 考え方
+      - 生き方
+      - 話し方
+      - 作り方
+      - 歩き方
+      - 戦い方
+      - 遊び方
+      - 選び方
+      - 伝え方
+      - 進め方
+      - 動き方
+      - 笑い方
+      - 泣き方
+      - 呼び方
+      - 聞き方
+      - 知り方
+      - 買い方
+      - 守り方
+      - 育て方
+      - 扱い方
+      - 教え方
+      - 学び方
+      - 楽しみ方
+      - 過ごし方
+      - 見分け方
+      - 付き合い方

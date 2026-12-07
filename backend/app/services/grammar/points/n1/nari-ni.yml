@@ -1,0 +1,33 @@
+slug: nari-ni
+level: N1
+unit: 5
+order: 12
+pattern: 〜なりに
+meaning: in one's own way, as best one can
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: なり
+    - s:
+      - に
+      - の
+      pt: prt
+  - seq:
+    - sRe: ".なり(に|の)$"
+      not:
+        s:
+        - となりに
+        - となりの
+        - いきなり
+  - seq:
+    - sRe: ".なり$"
+      not:
+        s:
+        - となり
+        - いきなり
+        - かなり
+    - s:
+      - に
+      - の
+      pt: prt

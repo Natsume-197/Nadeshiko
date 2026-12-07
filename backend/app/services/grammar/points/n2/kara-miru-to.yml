@@ -1,0 +1,33 @@
+slug: kara-miru-to
+level: N2
+unit: 4
+order: 16
+pattern: 〜から見ると・〜からすれば
+meaning: judging from, from the perspective of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: から
+      pt: prt
+    - lemma:
+      - みる
+      - 見る
+      label:
+      - provisional (〜ば)
+      - conditional (〜たら)
+      - te-form
+  - seq:
+    - s: から
+      pt: prt
+    - s: 見る
+      lemma:
+      - みる
+      - 見る
+    - s: と
+      pt: prt
+  - seq:
+    - s: から
+      pt: prt
+    - lemma: する
+      label: provisional (〜ば)

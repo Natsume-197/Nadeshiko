@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { handleApiError } from '~/utils/apiError';
-import { trackSearchActivity } from '~/utils/searchActivity';
+import { apiErrorStatus, handleApiError } from '~/utils/apiError';
+import { trackActivity } from '~/utils/userActivity';
 import { mdiRefresh } from '@mdi/js';
 import type { RouteLocationNormalized } from 'vue-router';
 
@@ -10,8 +10,10 @@ import { usePlayerBarHeight } from '~/composables/usePlayerAnchor';
 import { userStore } from '~/stores/auth';
 import { CATEGORY_API_MAPPING, CATEGORY_LABEL_KEYS, CATEGORY_SLUGS, discountHiddenMedia } from '~/utils/categories';
 import { buildHiddenBreakdown, countHiddenResults, type HiddenBreakdownRow } from '~/utils/hiddenResults';
-import { decodeSearchQuery, readSearchRouteFilters, splitLocalePrefix } from '~/utils/routes';
+import { decodeSearchQuery, readSearchRouteFilters, serializeGrammarParam, splitLocalePrefix } from '~/utils/routes';
 import { isWordQuery } from '#shared/utils/wordEntry';
+import { parseSearchState, searchStateToText } from '~/utils/searchPopover';
+import { activeGrammarComboKey } from '~/composables/useGrammarAccess';
 import { episodeLabelKey } from '~/utils/media';
 import { EPISODE_HITS_LOADING, type FetchOutcome, type SearchScope } from '~/composables/useSearchFetch';
 import { useTrackerSync } from '~/composables/useTrackerSync';
@@ -25,6 +27,7 @@ const { hiddenMediaIds, hiddenMediaExcludeFilter, isMediaHidden } = useHiddenMed
 const { hiddenCategories, isCategoryHidden } = useHiddenCategories();
 const { defaultCategorySlug } = useDefaultSearchCategory();
 const searchRecents = useSearchRecents();
+const grammarCatalog = useSearchGrammarCatalog();
 const {
   searchFilters: trackerSearchFilters,
   filterMode: trackerFilterMode,
@@ -64,6 +67,7 @@ const localePath = useLocalePath();
 const sdk = useNadeshikoSdk();
 const { fetchSentences, fetchStats, cancelSentences } = useSearchFetch();
 const posthog = usePostHog();
+const searchFilterUsage = useSearchFilterUsage();
 const signupNudge = useSignupNudge();
 const { contentRating } = useContentRating();
 const { includedLanguages } = useTranslationVisibility();
@@ -102,6 +106,22 @@ const sort = ref<string | null>(null);
 const randomSeed = ref<number | null>(null);
 const uuid = ref<string | null>(null);
 const matchMode = ref<'CONTAINS' | null>(null);
+const grammar = ref<string[]>([]);
+const grammarExclude = ref<string[]>([]);
+const grammarWords = ref<Record<string, string>>({});
+/** Any grammar filter, required or ruled out: either one makes a search without a word a real search. */
+const hasGrammarFilter = computed(() => grammar.value.length > 0 || grammarExclude.value.length > 0);
+const grammarAccess = useGrammarAccess();
+/** What the backend said about the grammar filter in the URL: today's free search, or dropped because limited. */
+const grammarAccessOutcome = computed(() =>
+  grammarAccess.outcomeFor(activeGrammarComboKey(grammar.value, grammarExclude.value)),
+);
+const isGrammarAccessLimited = computed(
+  () => grammarAccessOutcome.value === 'limited-sign-in' || grammarAccessOutcome.value === 'limited-patreon',
+);
+const lengthFilter = ref<{ min?: number; max?: number } | null>(null);
+/** A filter from the bar that makes a search without a word a real search: grammar, or a sentence length. */
+const hasBarFilter = computed(() => hasGrammarFilter.value || lengthFilter.value !== null);
 const episode = ref<number | null>(null);
 
 const categoryApiMapping = CATEGORY_API_MAPPING;
@@ -115,12 +135,13 @@ const canWatchEmptySearch = computed(
     !media.value &&
     !props.collectionId &&
     !selectedApiCategory.value &&
+    !hasBarFilter.value &&
     isWordQuery(query.value),
 );
 // A title is a refinement of a word search, not its replacement. Keep an
 // explicit way back to the unscoped word results while a `?media=` filter is
 // present; a title browse without a word still has just the title tab.
-const hasSearchQuery = computed(() => Boolean(query.value));
+const hasSearchQuery = computed(() => Boolean(query.value) || hasBarFilter.value);
 const showHiddenMediaOverride = ref(false);
 
 const isViewingHiddenMedia = computed(
@@ -380,7 +401,13 @@ const animeTabName = computed(() => {
 });
 
 const isSingleSegmentView = computed(() => {
-  return searchData.value?.results?.length === 1 && !query.value && !media.value && !props.collectionId;
+  return (
+    searchData.value?.results?.length === 1 &&
+    !query.value &&
+    !hasBarFilter.value &&
+    !media.value &&
+    !props.collectionId
+  );
 });
 
 const getSearchQuery = (r: RouteLocationNormalized): string => {
@@ -426,6 +453,13 @@ const applyRouteQuery = (r: RouteLocationNormalized) => {
   randomSeed.value = filters.randomSeed;
   episode.value = filters.episode;
   matchMode.value = filters.matchMode;
+  grammar.value = filters.grammar;
+  grammarExclude.value = filters.grammarExclude;
+  grammarWords.value = filters.grammarWords;
+  lengthFilter.value = filters.length;
+  if ((filters.grammar.length > 0 || filters.grammarExclude.length > 0) && import.meta.client) {
+    void grammarCatalog.load();
+  }
 };
 
 applyRouteQuery(route);
@@ -439,6 +473,9 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: randomSeed.value,
   segmentPublicId: uuid.value,
   matchMode: matchMode.value,
+  ...(grammar.value.length > 0 ? { grammar: grammar.value, grammarWords: grammarWords.value } : {}),
+  ...(grammarExclude.value.length > 0 ? { grammarExclude: grammarExclude.value } : {}),
+  ...(lengthFilter.value ? { segmentLengthChars: lengthFilter.value } : {}),
   collectionId: props.collectionId ?? null,
   contentRating: contentRating.value,
   languages: includedLanguages.value,
@@ -614,8 +651,8 @@ const trackSearch = (response: SearchResponse) => {
   // The separator is a NUL as an escape, never as a raw byte: written literally it
   // makes this file binary to `grep -r`, `rg` and `file`, which then skip it
   // silently -- the whole component drops out of every repo-wide search.
-  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${sort.value ?? ''}`;
-  if (!import.meta.client || !query.value || trackedKey === lastTrackedQuery.value) {
+  const trackedKey = `${query.value}\u0000${media.value ?? ''}\u0000${matchMode.value ?? ''}\u0000${grammar.value.join(',')}\u0000${grammarExclude.value.join(',')}\u0000${route.query.len ?? ''}\u0000${JSON.stringify(grammarWords.value)}\u0000${sort.value ?? ''}`;
+  if (!import.meta.client || (!query.value && !hasBarFilter.value) || trackedKey === lastTrackedQuery.value) {
     return;
   }
   lastTrackedQuery.value = trackedKey;
@@ -643,6 +680,8 @@ const trackSearch = (response: SearchResponse) => {
     episode_number: episode.value,
     results_count: resultsCount,
     match_mode: matchMode.value === 'CONTAINS' ? 'contains' : 'word',
+    ...(grammar.value.length > 0 ? { grammar_points: grammar.value } : {}),
+    ...(grammarExclude.value.length > 0 ? { grammar_points_excluded: grammarExclude.value } : {}),
     sort: sort.value ?? 'default',
     // Properties, not events: how much the anime tracker shapes searches costs nothing extra in PostHog.
     tracker_filter: trackerFilterMode.value.startsWith('custom:') ? 'custom-list' : trackerFilterMode.value,
@@ -653,11 +692,26 @@ const trackSearch = (response: SearchResponse) => {
   // searches are never typed into the bar -- a clicked token, a media tab, a
   // link from a dictionary extension and a pasted URL all end up here, and
   // arriving is the one event they share.
-  searchRecents.remember(
+  // The whole search, chips included, as the bar would type it: running it again from the history brings the chips
+  // back, and a grammar-only search -- no word at all -- is remembered too.
+  const searched = parseSearchState(
     query.value,
-    mediaId ? { publicId: mediaId, ...(mediaNameValue ? { name: mediaNameValue } : {}) } : undefined,
+    matchMode.value,
+    grammar.value,
+    grammarExclude.value,
+    lengthFilter.value,
+    grammarWords.value,
   );
+  const rememberedSearch = searchStateToText(searched.plain, searched.tokens);
+  if (rememberedSearch) {
+    searchRecents.remember(
+      rememberedSearch,
+      mediaId ? { publicId: mediaId, ...(mediaNameValue ? { name: mediaNameValue } : {}) } : undefined,
+    );
+  }
 
+  // How the bar's filters were made, when this search came from the bar: see `useSearchFilterUsage`.
+  Object.assign(searchEventProps, searchFilterUsage.consume());
   posthog?.capture('sentence_searched', searchEventProps);
   if (resultsCount === 0) {
     posthog?.capture('search_results_empty', searchEventProps);
@@ -667,12 +721,12 @@ const trackSearch = (response: SearchResponse) => {
   // search that was clicked, pasted or linked into is still a search, and
   // arriving is the one moment they all share.
   signupNudge.recordSearch();
-  if (userStore().isLoggedIn) {
+  if (userStore().isLoggedIn && rememberedSearch) {
     // Fire-and-forget history: never let it interrupt or warn about a search that
     // already rendered its results.
-    void trackSearchActivity(sdk, {
+    void trackActivity(sdk, {
       activityType: 'SEARCH',
-      searchQuery: query.value,
+      searchQuery: rememberedSearch,
       // The scope, so the account's copy of a search knows what the device's
       // copy knows. `UserActivity` has carried both columns all along -- a
       // SEARCH row simply never sent them, which is why the history could not
@@ -885,6 +939,11 @@ const toggleContainsMatch = () => {
   setQuery({ match: enabled ? 'contains' : null }, { scroll: true });
 };
 
+const removeGrammarFilter = (slug: string, excluded = false) => {
+  const next = (excluded ? grammarExclude : grammar).value.filter((item) => item !== slug);
+  setQuery({ [excluded ? 'grammarExclude' : 'grammar']: serializeGrammarParam(next) }, { scroll: true });
+};
+
 /** Remove the title refinement without discarding the word in the route. */
 const clearMediaFilter = () => {
   // With a non-All default, merely removing `?media=` would make the absent
@@ -895,26 +954,41 @@ const clearMediaFilter = () => {
   setQuery({ media: null, episode: null, category: categoryParam });
 };
 
+const removingFromCollection = new Set<string>();
+
+const dropSegmentFromView = (segmentPublicId: string) => {
+  if (sentenceData.value?.results) {
+    sentenceData.value = {
+      ...sentenceData.value,
+      results: sentenceData.value.results.filter((r) => r.segment.publicId !== segmentPublicId),
+    };
+  }
+  loadStats();
+};
+
 const handleRemoveFromCollection = async (segmentPublicId: string) => {
-  if (!props.collectionId) return;
+  if (!props.collectionId || removingFromCollection.has(segmentPublicId)) return;
+  removingFromCollection.add(segmentPublicId);
   try {
     await sdk.removeSegmentFromCollection({
       collectionPublicId: props.collectionId,
       segmentPublicId,
     });
-    if (sentenceData.value?.results) {
-      sentenceData.value = {
-        ...sentenceData.value,
-        results: sentenceData.value.results.filter((r) => r.segment.publicId !== segmentPublicId),
-      };
-    }
-    loadStats();
+    dropSegmentFromView(segmentPublicId);
   } catch (error) {
+    // If the segment or link is already gone (stale tab, deleted segment), drop the ghost row
+    // instead of trapping the reader on a card that fails with 404 on every click.
+    if (apiErrorStatus(error) === 404) {
+      dropSegmentFromView(segmentPublicId);
+      return;
+    }
     // The row stays on screen, which reads exactly like a no-op click.
     handleApiError('collections:remove-segment-failed', error, {
       toastKey: 'searchpage.main.labels.collectionRemoveFailed',
       context: { 'segment.publicId': segmentPublicId },
     });
+  } finally {
+    removingFromCollection.delete(segmentPublicId);
   }
 };
 
@@ -1078,7 +1152,13 @@ onBeforeRouteUpdate(async (to, from) => {
   }
 
   const statsScopeChanged =
-    searchQueryChanged || to.query.category !== from.query.category || to.query.match !== from.query.match;
+    searchQueryChanged ||
+    to.query.category !== from.query.category ||
+    to.query.match !== from.query.match ||
+    to.query.grammar !== from.query.grammar ||
+    to.query.grammarExclude !== from.query.grammarExclude ||
+    JSON.stringify(to.query.grammarWord) !== JSON.stringify(from.query.grammarWord) ||
+    to.query.len !== from.query.len;
 
   if (statsScopeChanged) {
     loadStats();
@@ -1238,6 +1318,14 @@ onBeforeRouteUpdate(async (to, from) => {
                     :query="query"
                     :active="containsNotice === 'active'"
                     @toggle="toggleContainsMatch()" />
+                <SearchGrammarFilterNotice
+                    v-if="!collectionId && !uuid && !isSingleSentenceView && hasGrammarFilter"
+                    :slugs="grammar"
+                    :excluded="grammarExclude"
+                    :words="grammarWords"
+                    :catalog="grammarCatalog.bySlug.value"
+                    :access="grammarAccessOutcome"
+                    @remove="removeGrammarFilter" />
                 <SearchTrackerSpoilerPrompt
                     v-if="!trackerPromptDismissed && !media && trackerSearchFilters.watchingPromptTitles.length > 0"
                     :watching-titles="trackerSearchFilters.watchingPromptTitles"
@@ -1273,7 +1361,7 @@ onBeforeRouteUpdate(async (to, from) => {
                         </button>
                     </div>
                 </div>
-                <SearchSegmentContainer :searchData="searchData" :isLoading="isLoading" :collectionId="collectionId"
+                <SearchSegmentContainer v-if="!isGrammarAccessLimited || isLoading" :searchData="searchData" :isLoading="isLoading" :collectionId="collectionId"
                     :failure="sentenceFailure" @remove-from-collection="handleRemoveFromCollection">
                     <template #empty-actions>
                         <UiButtonPrimaryAction v-if="sentenceFailure && canRetrySearchFailure(sentenceFailure)" :disabled="isLoading" class="my-4" @click="loadSentences({ append: false })">

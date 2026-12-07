@@ -1,0 +1,28 @@
+slug: passive
+level: N4
+unit: 1
+order: 2
+pattern: 〜れる・〜られる (passive)
+meaning: passive voice, be done to
+lesson: false
+notes: >
+  Pure passive forms (godan 〜あれる etc.), plus ichidan `potential / passive` when preceded by agent particle に.
+rule:
+  patterns:
+  - seq:
+    - label: passive
+      pt:
+      - verb
+      - noun
+      not:
+        label: causative
+  - seq:
+    - label: potential / passive
+      pt:
+      - verb
+      - noun
+      not:
+        label: causative
+    before:
+      s: に
+      pt: prt

@@ -1,0 +1,78 @@
+slug: sou-da-hearsay
+level: N4
+unit: 4
+order: 2
+pattern: 〜そうだ (hearsay)
+meaning: I heard that, they say that
+lesson: false
+notes: >
+  Plain-form verb/adj (past, negative, or dictionary form) or noun + だ followed by そうだ/そうです/そうだった.
+  Excludes stem + そう (looks like, sou-da-looks).
+rule:
+  patterns:
+  - seq:
+    - pt: [verb, adj]
+      sRe: ".(た|だ|ない)そう$"
+    - d: [だ, です]
+      pt: aux
+  - seq:
+    - pt: [verb, adj]
+      sRe: ".([うくすつぬぶむぐるい])そう$"
+      not:
+        anyOf:
+        - label: looks like
+        - s: [かわいそう, 可哀想, 可哀相, あらそう]
+        - lemma: [かわいそう, 可哀想, 可哀相]
+    - d: [だ, です]
+      pt: aux
+  - seq:
+    - anyOf:
+      - pt: [verb, adj]
+        label: [past, negative]
+      - pt: verb
+        sRe: "[うくすつぬぶむぐる]$"
+        not:
+          label: [te-form, continuative, imperative, volitional, conditional, looks like]
+      - pt: adj
+        sRe: "い$"
+        not:
+          label: [te-form, continuative, looks like]
+    - s:
+      - そうだ
+      - そうです
+      - そうだよ
+      - そうですね
+      - そうだった
+      - そうでした
+      - そうだって
+      pt: [aux, exp, noun]
+  - seq:
+    - anyOf:
+      - pt: [verb, adj]
+        label: [past, negative]
+      - pt: verb
+        sRe: "[うくすつぬぶむぐる]$"
+        not:
+          label: [te-form, continuative, imperative, volitional, conditional, looks like]
+      - pt: adj
+        sRe: "い$"
+        not:
+          label: [te-form, continuative, looks like]
+    - s: そう
+      pt: [aux, noun, exp]
+    - d: [だ, です]
+      pt: aux
+  - seq:
+    - pt: noun
+    - s: だ
+      pt: aux
+    - s: [そうだ, そうです, そうだよ, そうですね, そうだった, そうでした]
+      pt: [aux, exp, noun]
+  - seq:
+    - pt: noun
+    - s: だ
+      pt: aux
+    - s: そう
+      pt: [aux, noun, exp]
+    - d: [だ, です]
+      pt: aux

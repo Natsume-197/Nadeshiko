@@ -1,0 +1,24 @@
+slug: makuru
+level: N1
+unit: 3
+order: 17
+pattern: 〜まくる
+meaning: do like crazy, do relentlessly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - まくる
+      - 捲る
+  - seq:
+    - sRe: .+まく[らりるれろっ]
+      pt: verb
+      not:
+        lemma:
+        - まくる
+        - 捲る

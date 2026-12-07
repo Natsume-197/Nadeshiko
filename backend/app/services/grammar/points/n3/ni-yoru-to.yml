@@ -1,0 +1,38 @@
+slug: ni-yoru-to
+level: N3
+unit: 5
+order: 5
+pattern: 〜によると・〜によれば
+meaning: according to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: による
+      pt: exp
+    - s: と
+      pt: prt
+  - seq:
+    - s: に
+      pt: prt
+    - s:
+      - よる
+      - よります
+      lemma:
+      - よる
+      - 因る
+      - 依る
+    - s: と
+      pt: prt
+  - seq:
+    - s: に
+      pt: prt
+    - s: よれば
+      lemma:
+      - よる
+      - 因る
+      - 依る
+  - seq:
+    - d:
+      - によると
+      - によれば

@@ -78,7 +78,9 @@ export function copiedSmartSearchCopy(flat) {
         continue;
       }
       if (
-        /Hear the word you're learning|Unlock with Seed|Sentences at your level|Continue with regular search/.test(value)
+        /Hear the word you're learning|Unlock with Seed|Sentences at your level|Continue with regular search/.test(
+          value,
+        )
       ) {
         errors.push(`${locale}.json ${key} still contains an English filter sentence.`);
         continue;

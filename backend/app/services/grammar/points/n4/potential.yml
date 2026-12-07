@@ -1,0 +1,37 @@
+slug: potential
+level: N4
+unit: 1
+order: 1
+pattern: 〜れる・〜られる (potential)
+meaning: can, be able to
+lesson: false
+notes: >
+  Pure potential forms (godan 〜える etc.), plus ichidan `potential / passive` only when non-past and not preceded by
+  agent particle に (which goes to passive).
+rule:
+  patterns:
+  - seq:
+    - label: potential
+      pt:
+      - verb
+      - noun
+      not:
+        label:
+        - causative
+        - imperative
+        - provisional
+        - potential / passive
+  - seq:
+    - label: potential / passive
+      pt:
+      - verb
+      - noun
+      not:
+        label:
+        - causative
+        - imperative
+        - continuative
+        - past
+    notBefore:
+      s: に
+      pt: prt

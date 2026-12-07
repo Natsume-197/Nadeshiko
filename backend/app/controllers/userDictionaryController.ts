@@ -16,7 +16,6 @@ import { config } from '@config/config';
 import { resolveCustomDictionaryQuota } from '@app/services/dictionary/custom/quotas';
 import { completeDictionaryUpload, reserveDictionaryUpload } from '@app/services/dictionary/custom/directUpload';
 import {
-  assertCustomDictionariesEnabled,
   attachOrQueueUploadedDictionary,
   deleteUserDictionary as deleteUserDictionaryService,
   listUserDictionaries as listUserDictionariesService,
@@ -26,21 +25,18 @@ import {
 export const USER_DICTIONARY_UPLOAD_PATH = '/v1/user/dictionaries';
 
 export const listUserDictionaries: ListUserDictionaries = async (_params, respond, req) => {
-  assertCustomDictionariesEnabled();
   const user = assertUser(req);
   const data = await listUserDictionariesService(user);
   return respond.with200().body(data);
 };
 
 export const updateUserDictionaries: UpdateUserDictionaries = async ({ body }, respond, req) => {
-  assertCustomDictionariesEnabled();
   const user = assertUser(req);
   const data = await updateUserDictionaryStack(user, body.items);
   return respond.with200().body(data);
 };
 
 export const deleteUserDictionary: DeleteUserDictionary = async ({ params }, respond, req) => {
-  assertCustomDictionariesEnabled();
   const user = assertUser(req);
   const data = await deleteUserDictionaryService(user, params.id);
   return respond.with200().body(data);
@@ -48,14 +44,12 @@ export const deleteUserDictionary: DeleteUserDictionary = async ({ params }, res
 
 /** Reserves a direct upload to R2: the browser PUTs the file to the returned URL. */
 export const reserveUserDictionaryUpload: ReserveUserDictionaryUpload = async ({ body }, respond, req) => {
-  assertCustomDictionariesEnabled();
   const user = assertUser(req);
   return respond.with201().body(await reserveDictionaryUpload(user, body.sizeBytes));
 };
 
 /** Indexes a direct upload once it is in R2: 201 when an identical file was already indexed, 202 while it indexes. */
 export const completeUserDictionaryUpload: CompleteUserDictionaryUpload = async ({ params }, respond, req) => {
-  assertCustomDictionariesEnabled();
   const user = assertUser(req);
   const result = await completeDictionaryUpload(user, params.id);
   // `deduplicated` stays server-side, as on the classic upload.
@@ -67,13 +61,12 @@ const UPLOAD_CONTENT_TYPES = new Set(['application/zip', 'application/x-zip-comp
 
 /**
  * Streams a raw Yomitan `.zip` upload directly to disk while computing its SHA-256 hash and enforcing the account's
- * tier byte limit (60 MB Free / 95 MB Patron & Admin). Mounted outside `express.json()` so 95 MB uploads never buffer
- * in V8 heap memory.
+ * tier byte limit (`CUSTOM_DICTIONARY_LIMITS`). Mounted outside `express.json()` so a patron-sized upload never
+ * buffers in V8 heap memory.
  */
 export const uploadUserDictionary = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
   let tmpPath: string | null = null;
   try {
-    assertCustomDictionariesEnabled();
     const user = assertUser(req);
 
     // A raw `.zip` body only. Also keeps an HTML form on another site (which can only send form or text bodies) from

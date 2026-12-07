@@ -1,0 +1,24 @@
+slug: de-are
+level: N1
+unit: 1
+order: 7
+pattern: 〜であれ
+meaning: even if, no matter who/what
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: で
+      pt:
+      - aux
+      - prt
+    - s: あれ
+      lemma: ある
+    notAfter:
+      s: ば
+      pt: prt
+  - seq:
+    - d: であれ
+    notAfter:
+      s: ば
+      pt: prt

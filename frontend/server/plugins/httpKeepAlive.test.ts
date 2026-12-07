@@ -5,6 +5,7 @@ vi.stubGlobal('defineNitroPlugin', (fn: unknown) => fn);
 const {
   default: keepAlivePlugin,
   configureServerKeepAlive,
+  KAMAL_PROXY_IDLE_MS,
   SERVER_KEEP_ALIVE_TIMEOUT_MS,
   SERVER_HEADERS_TIMEOUT_MS,
 } = await import('./00-http-keepalive');
@@ -16,7 +17,7 @@ describe('00-http-keepalive Nitro plugin', () => {
     expect(configureServerKeepAlive(server)).toBe(true);
     expect(server.keepAliveTimeout).toBe(SERVER_KEEP_ALIVE_TIMEOUT_MS);
     expect(server.headersTimeout).toBe(SERVER_HEADERS_TIMEOUT_MS);
-    expect(server.keepAliveTimeout).toBeGreaterThan(90_000);
+    expect(server.keepAliveTimeout).toBeGreaterThan(KAMAL_PROXY_IDLE_MS);
     expect(server.headersTimeout).toBeGreaterThan(server.keepAliveTimeout);
   });
 

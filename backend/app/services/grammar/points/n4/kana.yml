@@ -1,0 +1,15 @@
+slug: kana
+level: N4
+unit: 7
+order: 1
+pattern: 〜かな
+meaning: I wonder, maybe
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - かな
+      - かなぁ
+      - かなあ
+      pt: prt

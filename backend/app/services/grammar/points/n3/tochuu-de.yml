@@ -1,0 +1,15 @@
+slug: tochuu-de
+level: N3
+unit: 1
+order: 6
+pattern: 〜途中で・〜途中に
+meaning: on the way, halfway through
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: 途中
+    - s:
+      - で
+      - に
+      pt: prt

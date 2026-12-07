@@ -1,0 +1,17 @@
+slug: nari-or
+level: N1
+unit: 2
+order: 12
+pattern: 〜なり〜なり
+meaning: either ... or ..., or something like
+lesson: false
+notes: >
+  Paired なり...なり listing alternatives ("either A or B"), split out from nari-as-soon-as.
+rule:
+  patterns:
+  - seq:
+    - s: なり
+      pt: prt
+    - gap: 5
+    - s: なり
+      pt: prt

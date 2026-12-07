@@ -1,0 +1,21 @@
+slug: you-to-shinai
+level: N3
+unit: 3
+order: 13
+pattern: 〜ようとしない
+meaning: refuse to, make no effort to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: volitional
+    - s: と
+      pt: prt
+    - lemma: する
+      label: negative
+  - seq:
+    - label: volitional
+    - s: とも
+      pt: prt
+    - lemma: する
+      label: negative

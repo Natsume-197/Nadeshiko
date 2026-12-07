@@ -1,0 +1,15 @@
+slug: to-shitara
+level: N3
+unit: 4
+order: 1
+pattern: 〜としたら・〜とすれば
+meaning: if we suppose, assuming that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - としたら
+      - とすれば
+      - とすると
+      pt: exp

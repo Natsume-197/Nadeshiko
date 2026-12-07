@@ -1,0 +1,14 @@
+slug: kurai-gurai
+level: N3
+unit: 6
+order: 3
+pattern: 〜くらい・〜ぐらい
+meaning: about, to the extent that, at least
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - くらい
+      - ぐらい
+      pt: prt

@@ -1,0 +1,15 @@
+slug: ta-tokoro-da
+level: N4
+unit: 5
+order: 12
+pattern: 〜たところだ
+meaning: just finished doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: past
+      pt: verb
+    - d:
+      - ところ
+      - 所

@@ -1,0 +1,21 @@
+slug: kansai-chau
+level: NON_JLPT
+unit: 2
+order: 4
+pattern: 〜ちゃう (Kansai)
+meaning: is not, wrong (Kansai equivalent of じゃない)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - ちゃうねん
+      - ちゃうか
+      - ちゃうで
+      - ちゃうやろ
+      - ちゃうわ
+  - seq:
+    - s: ちゃう
+      d:
+      - 違う
+      - ちがう

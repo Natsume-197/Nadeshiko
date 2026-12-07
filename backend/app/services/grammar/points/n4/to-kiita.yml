@@ -1,0 +1,18 @@
+slug: to-kiita
+level: N4
+unit: 4
+order: 16
+pattern: 〜と聞いた
+meaning: heard that, was told that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - きく
+      - 聞く
+      label: past

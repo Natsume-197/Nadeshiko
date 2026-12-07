@@ -3,6 +3,7 @@ import { userStore } from '~/stores/auth';
 import type { TriggerCoveredWordsUpdateResponse } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
+import { useToastSuccess } from '~/utils/toast';
 
 const { t } = useI18n();
 const { formatNumber, formatPercent, formatDate } = useFormat();
@@ -29,25 +30,109 @@ const {
   return await sdk.getStatsOverview();
 });
 
+interface CoverageJobStatus {
+  running: boolean;
+  onlyUncovered: boolean;
+  processed: number;
+  total: number;
+  newlyCovered: number;
+  result: TriggerCoveredWordsUpdateResponse | null;
+  error: string | null;
+}
+
 const updating = ref(false);
+const updateProgress = ref<{ processed: number; total: number; newlyCovered: number } | null>(null);
 const updateResult = ref<TriggerCoveredWordsUpdateResponse | null>(null);
 
+let pollTimer: ReturnType<typeof setTimeout> | null = null;
+
+function stopPolling() {
+  if (pollTimer !== null) {
+    clearTimeout(pollTimer);
+    pollTimer = null;
+  }
+}
+
+async function applyJobStatus(status: CoverageJobStatus) {
+  if (status.running) {
+    updating.value = true;
+    updateProgress.value =
+      status.total > 0
+        ? { processed: status.processed, total: status.total, newlyCovered: status.newlyCovered }
+        : null;
+    stopPolling();
+    pollTimer = setTimeout(() => {
+      void pollJobStatus();
+    }, 2000);
+    return;
+  }
+
+  stopPolling();
+  updating.value = false;
+  updateProgress.value = null;
+  if (status.error) {
+    handleApiError('stats:coverage-update-failed', new Error(status.error), {
+      toastKey: 'statsPage.coverage.updateError',
+      context: { 'stats.onlyUncovered': String(status.onlyUncovered) },
+    });
+    return;
+  }
+  if (status.result) {
+    updateResult.value = status.result;
+    useToastSuccess(
+      `${t('statsPage.admin.totalCovered')}: ${formatNumber(status.result.totalCovered)} (${formatNumber(status.result.percentage)}%) · +${formatNumber(status.result.newlyCovered)}`,
+    );
+    await refreshStats();
+  }
+}
+
+async function pollJobStatus() {
+  try {
+    const status = await $fetch<CoverageJobStatus>('/v1/stats/covered-words/update/status');
+    await applyJobStatus(status);
+  } catch (error) {
+    stopPolling();
+    updating.value = false;
+    updateProgress.value = null;
+    handleApiError('stats:coverage-update-failed', error, {
+      toastKey: 'statsPage.coverage.updateError',
+    });
+  }
+}
+
 async function triggerUpdate(onlyUncovered: boolean) {
+  if (updating.value) return;
   updating.value = true;
   updateResult.value = null;
+  updateProgress.value = null;
   try {
-    updateResult.value = await sdk.triggerCoveredWordsUpdate({ onlyUncovered });
-    await refreshStats();
+    const status = await $fetch<CoverageJobStatus>('/v1/stats/covered-words/update/start', {
+      method: 'POST',
+      body: { onlyUncovered },
+    });
+    await applyJobStatus(status);
   } catch (error) {
     // A null result otherwise looks like an update that has not been started.
+    updating.value = false;
     handleApiError('stats:coverage-update-failed', error, {
       toastKey: 'statsPage.coverage.updateError',
       context: { 'stats.onlyUncovered': String(onlyUncovered) },
     });
-  } finally {
-    updating.value = false;
   }
 }
+
+onMounted(() => {
+  if (!userStore().isAdmin) return;
+  $fetch<CoverageJobStatus>('/v1/stats/covered-words/update/status')
+    .then((status) => {
+      if (status.running) return applyJobStatus(status);
+    })
+    .catch(() => {});
+});
+
+onBeforeUnmount(() => {
+  stopPolling();
+});
 
 function tierLabel(tier: number): string {
   if (stats.value && tier >= stats.value.totalFrequencyWords)
@@ -246,6 +331,13 @@ const translationLanguages = computed(() => {
             >
               {{ updating ? $t('statsPage.admin.updating') : $t('statsPage.admin.missingOnly') }}
             </button>
+          </div>
+
+          <div v-if="updating && updateProgress" class="mt-4 text-xs text-white/60 tabular-nums">
+            {{ formatNumber(updateProgress.processed) }} / {{ formatNumber(updateProgress.total) }}
+            <span v-if="updateProgress.newlyCovered > 0" class="text-button-accent-main ml-1">
+              (+{{ formatNumber(updateProgress.newlyCovered) }})
+            </span>
           </div>
 
           <div v-if="updateResult" class="mt-4 text-sm space-y-1">

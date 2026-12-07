@@ -1,0 +1,12 @@
+slug: koso
+level: N3
+unit: 6
+order: 4
+pattern: 〜こそ
+meaning: for sure, precisely, emphatic marker
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: こそ
+      pt: prt

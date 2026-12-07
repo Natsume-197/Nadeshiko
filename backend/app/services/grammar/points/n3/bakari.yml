@@ -1,0 +1,17 @@
+slug: bakari
+level: N3
+unit: 4
+order: 12
+pattern: 〜ばかり
+meaning: only, nothing but, just
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ばかり
+      - ばっかり
+      - ばっか
+      pt: prt
+    notBefore:
+      label: past

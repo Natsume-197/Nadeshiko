@@ -1,0 +1,20 @@
+slug: aimatte
+level: N1
+unit: 4
+order: 19
+pattern: 〜相まって
+meaning: combined with, coupled with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - 相まって
+      - あいまって
+      - 相俟って
+  - seq:
+    - lemma:
+      - あいまつ
+      - 相待つ
+      - 相俟つ
+      label: te-form

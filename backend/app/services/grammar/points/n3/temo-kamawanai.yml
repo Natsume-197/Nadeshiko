@@ -1,0 +1,35 @@
+slug: temo-kamawanai
+level: N3
+unit: 4
+order: 8
+pattern: 〜てもかまわない
+meaning: it does not matter if, I do not mind
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s: も
+      pt: prt
+    - anyOf:
+      - lemma:
+        - かまう
+        - 構う
+        label: negative
+      - s:
+        - かまわない
+        - 構わない
+        - かまいません
+        - 構いません
+  - seq:
+    - d: でも
+    - anyOf:
+      - lemma:
+        - かまう
+        - 構う
+        label: negative
+      - s:
+        - かまわない
+        - 構わない
+        - かまいません
+        - 構いません

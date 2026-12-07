@@ -19,11 +19,9 @@ async function assertRoomForOneMore(user: Reader): Promise<void> {
     wordWatchLimit(user),
     WordWatch.countBy({ userId: user.id, status: WordWatchStatus.ACTIVE }),
   ]);
-  if (active < limit) return;
+  if (isPatron || active < limit) return;
   throw new AccessDeniedError(
-    isPatron
-      ? `You have ${limit} active word alerts, the most you can have at once. Remove one first.`
-      : `You have ${limit} active word alerts, the most you can have at once. Patrons can have ${WORD_WATCH_LIMIT.patron}.`,
+    `You have ${limit} active word alerts, the most you can have at once. Patrons get unlimited word alerts.`,
   );
 }
 

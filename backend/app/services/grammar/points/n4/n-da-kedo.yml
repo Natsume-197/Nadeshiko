@@ -1,0 +1,27 @@
+slug: n-da-kedo
+level: N4
+unit: 7
+order: 14
+pattern: 〜んだけど・〜んですが
+meaning: but, and so (softening/context)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - んだけど
+      - んですが
+      - んですけど
+      - んだが
+      pt: exp
+  - seq:
+    - d:
+      - んだ
+      - んです
+    - d:
+      - けど
+      - けれど
+      - が
+      pt:
+      - prt
+      - conj

@@ -158,6 +158,8 @@ paths:
     $ref: "./paths/search/v1_dictionary_vocabulary.yaml"
   "/v1/grammar":
     $ref: "./paths/grammar/v1_grammar_index.yaml"
+  "/v1/grammar/searchable":
+    $ref: "./paths/grammar/v1_grammar_searchable.yaml"
   "/v1/grammar/{slug}":
     $ref: "./paths/grammar/v1_grammar_lesson.yaml"
   # Stats endpoints

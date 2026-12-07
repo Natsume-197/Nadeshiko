@@ -1,0 +1,16 @@
+slug: tashika-ni
+level: N2
+unit: 5
+order: 4
+pattern: 確かに
+meaning: certainly, surely, indeed
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 確かに
+      - たしかに
+      pt:
+      - exp
+      - adv

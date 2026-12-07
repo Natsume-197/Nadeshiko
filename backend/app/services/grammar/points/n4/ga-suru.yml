@@ -1,0 +1,36 @@
+slug: ga-suru
+level: N4
+unit: 4
+order: 12
+pattern: 〜がする
+meaning: sense, smell, sound, have a feeling
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 気がする
+      - 音がする
+      - 味がする
+      - 匂いがする
+      - においがする
+      - 感じがする
+      - 声がする
+      - 予感がする
+      pt: exp
+  - seq:
+    - d:
+      - 気
+      - 音
+      - 味
+      - 匂い
+      - におい
+      - 感じ
+      - 声
+      - 予感
+      - 寒気
+      - 吐き気
+    - s: が
+      pt: prt
+    - lemma: する
+      pt: verb

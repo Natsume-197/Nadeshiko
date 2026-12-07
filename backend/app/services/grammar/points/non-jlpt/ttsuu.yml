@@ -1,0 +1,16 @@
+slug: ttsuu
+level: NON_JLPT
+unit: 1
+order: 11
+pattern: 〜っつう・〜ってか
+meaning: called, I mean (slang contraction of という)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - っつう
+      - っつー
+      - ていうか
+      - っていうか
+      - ってか

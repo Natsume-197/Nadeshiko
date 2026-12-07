@@ -1,0 +1,14 @@
+slug: sore-ni-shitemo
+level: N2
+unit: 3
+order: 15
+pattern: それにしても
+meaning: even so, nevertheless, still
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: それにしても
+      pt:
+      - exp
+      - conj

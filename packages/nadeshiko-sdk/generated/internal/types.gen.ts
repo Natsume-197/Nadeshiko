@@ -606,6 +606,35 @@ export type SearchFilters = {
     languages?: Array<'EN' | 'ES'> | {
         exclude?: Array<'en' | 'es' | 'EN' | 'ES'>;
     };
+    /**
+     * Grammar point slugs to require (AND semantics — every listed point must match the segment).
+     * Slugs must belong to searchable grammar points (`search = true`); points with `search_as`
+     * resolve to their target slug. Unknown or non-searchable slugs are rejected with `400`.
+     *
+     * One point is open to everyone. Combining two or more (after resolving aliases), or any
+     * `grammarExclude`, needs an active Patreon membership; a signed-in account may also try one
+     * combination a day for free. An API key without that access gets `403`. The response's
+     * `X-Grammar-Access` header says how a combination was granted (`patron`, `trial`).
+     *
+     */
+    grammar?: Array<string>;
+    /**
+     * Optional dictionary-form word per required grammar slug (for example, {"nagara":"食べる"}).
+     * Requires that word to host an occurrence of that grammar, rather than merely appear elsewhere
+     * in the sentence. Keys must also be in `grammar`; aliases resolve with their grammar point.
+     * Omit a key to allow any word. This does not change the free-text query or membership rules.
+     *
+     */
+    grammarWords?: {
+        [key: string]: string;
+    };
+    /**
+     * Grammar point slugs to rule out: a segment matching any listed point is left out.
+     * Resolved and validated like `grammar`; a point cannot be both required and ruled out.
+     * Gated like a `grammar` combination: see `grammar`.
+     *
+     */
+    grammarExclude?: Array<string>;
 };
 
 /**
@@ -5638,7 +5667,7 @@ export type GetGrammarIndexData = {
     body?: never;
     path?: never;
     query?: {
-        level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
     };
     url: '/v1/grammar';
 };
@@ -5665,12 +5694,12 @@ export type GetGrammarIndexResponses = {
      * OK
      */
     200: {
-        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
         /**
          * Levels that have lessons, N5 first.
          */
         levels: Array<{
-            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
             points: number;
         }>;
         units: Array<{
@@ -5685,12 +5714,65 @@ export type GetGrammarIndexResponses = {
                  * Served sentences the point's rule matches.
                  */
                 sentences: number;
+                /**
+                 * Whether the point's rule is precise enough to filter search results.
+                 */
+                search?: boolean;
+                /**
+                 * The grammar slug to pass in `filters.grammar` (this slug or its `search_as` target).
+                 */
+                searchSlug?: string;
             }>;
         }>;
     };
 };
 
 export type GetGrammarIndexResponse = GetGrammarIndexResponses[keyof GetGrammarIndexResponses];
+
+export type GetGrammarSearchableData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/grammar/searchable';
+};
+
+export type GetGrammarSearchableErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type GetGrammarSearchableError = GetGrammarSearchableErrors[keyof GetGrammarSearchableErrors];
+
+export type GetGrammarSearchableResponses = {
+    /**
+     * OK
+     */
+    200: {
+        points: Array<{
+            slug: string;
+            searchSlug: string;
+            pattern: string;
+            meaning: string;
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
+            /**
+             * Served sentences the point's rule matches.
+             */
+            sentences: number;
+        }>;
+    };
+};
+
+export type GetGrammarSearchableResponse = GetGrammarSearchableResponses[keyof GetGrammarSearchableResponses];
 
 export type GetGrammarLessonData = {
     body?: never;
@@ -5728,7 +5810,7 @@ export type GetGrammarLessonResponses = {
      */
     200: {
         slug: string;
-        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+        level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
         unit: {
             number: number;
             title: string;

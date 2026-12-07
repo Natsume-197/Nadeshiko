@@ -8,11 +8,12 @@ import {
   setHeader,
   setResponseStatus,
 } from 'h3';
+import { env } from '~~/config/env';
 import { publishedSitemap, sitemapSnapshotFile } from '../utils/sitemapSnapshot';
 
 export default defineEventHandler(async (event) => {
   const dir = String(useRuntimeConfig(event).sitemapSnapshotDir || '');
-  if (!dir || process.env.NADESHIKO_SITEMAP_GENERATOR === '1') return;
+  if (!dir || env.NADESHIKO_SITEMAP_GENERATOR) return;
   const path = getRequestURL(event).pathname;
   if (path.startsWith('/api/__sitemap__/'))
     throw createError({ statusCode: 404, statusMessage: 'Sitemap source unavailable' });

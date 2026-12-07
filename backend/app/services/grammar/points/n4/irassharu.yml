@@ -1,0 +1,15 @@
+slug: irassharu
+level: N4
+unit: 7
+order: 15
+pattern: いらっしゃる
+meaning: be, go, come (honorific)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - lemma:
+      - いらっしゃる
+      - 居らっしゃる
+      not:
+        sRe: ^いらっしゃい(ませ)?[ー〜]*$

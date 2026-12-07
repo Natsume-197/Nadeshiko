@@ -1,0 +1,14 @@
+slug: rashii
+level: N4
+unit: 4
+order: 5
+pattern: 〜らしい
+meaning: seems like, apparently, typical of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: らしい
+      pt:
+      - aux
+      - adj

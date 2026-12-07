@@ -1,25 +1,24 @@
+import { CUSTOM_DICTIONARY_LIMITS } from '@brigadasos/nadeshiko-shared/accountLimits';
 import { InvalidRequestError } from '@app/errors';
 import type { User } from '@app/models/User';
 import { canUseCustomTheme } from '@app/services/themes/customTheme';
 
 /**
- * Per-account custom dictionary quotas (task 48).
- *
- * Free accounts get enough room to try a monolingual, a grammar and a frequency dictionary (3 dicts, 60 MB each);
- * active patrons (any paid Patreon tier) and admins get 10 dictionaries up to 95 MB each (safely under Cloudflare Free's 100 MB HTTP
- * request body cap).
+ * Per-account custom dictionary quotas (task 48). The numbers live in `@brigadasos/nadeshiko-shared/accountLimits`
+ * so the support page and the translations cannot keep a second copy. Patrons and admins share the patron quota.
+ * The patron zip cap stays under Cloudflare Free's 100 MB HTTP request body cap.
  */
 
-export const FREE_MAX_DICTIONARIES = 3;
-export const FREE_MAX_ZIP_BYTES = 60 * 1024 * 1024;
+export const FREE_MAX_DICTIONARIES = CUSTOM_DICTIONARY_LIMITS.free.dictionaries;
+export const FREE_MAX_ZIP_BYTES = CUSTOM_DICTIONARY_LIMITS.free.zipBytes;
 
-export const PATRON_MAX_DICTIONARIES = 10;
-export const PATRON_MAX_ZIP_BYTES = 95 * 1024 * 1024;
+export const PATRON_MAX_DICTIONARIES = CUSTOM_DICTIONARY_LIMITS.patron.dictionaries;
+export const PATRON_MAX_ZIP_BYTES = CUSTOM_DICTIONARY_LIMITS.patron.zipBytes;
 
-/** What an account's dictionaries may take once indexed. The zip says little: 52 MB of PixivLight index to 376 MB.
- * This is what fills the local cache, so it is what protects the disk. */
-export const FREE_MAX_INDEXED_BYTES = 512 * 1024 * 1024;
-export const PATRON_MAX_INDEXED_BYTES = 2 * 1024 * 1024 * 1024;
+/** What an account's dictionaries may take once indexed. The zip says little: a PixivLight index grows several
+ * times past its zip. This is what fills the local cache, so it is what protects the disk. */
+export const FREE_MAX_INDEXED_BYTES = CUSTOM_DICTIONARY_LIMITS.free.indexedBytes;
+export const PATRON_MAX_INDEXED_BYTES = CUSTOM_DICTIONARY_LIMITS.patron.indexedBytes;
 
 export interface CustomDictionaryQuota {
   maxDictionaries: number;

@@ -1,0 +1,25 @@
+slug: soreni
+level: N4
+unit: 7
+order: 11
+pattern: それに
+meaning: besides, moreover, in addition
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: それに
+      pt:
+      - conj
+      - exp
+  - seq:
+    - s: それ
+      pt: pron
+    - s: に
+      pt: prt
+    notBefore:
+      pt:
+      - noun
+      - prt
+      - verb
+      - adj

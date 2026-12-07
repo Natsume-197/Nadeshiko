@@ -1,0 +1,17 @@
+slug: ni-todomarazu
+level: N1
+unit: 4
+order: 15
+pattern: 〜にとどまらず
+meaning: not limited to, not stopping at
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - とどまる
+      - 留まる
+      - 止まる
+      label: negative (〜ず)

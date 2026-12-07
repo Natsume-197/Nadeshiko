@@ -1,0 +1,14 @@
+slug: soredemo
+level: N4
+unit: 7
+order: 10
+pattern: それでも
+meaning: even so, nevertheless, still
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: それでも
+      pt:
+      - conj
+      - exp

@@ -1,0 +1,27 @@
+slug: nai-koto-wa-nai
+level: N3
+unit: 3
+order: 9
+pattern: 〜ないことはない
+meaning: it is not impossible, not that it is not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative
+    - d:
+      - ことはない
+      - こともない
+      pt: exp
+  - seq:
+    - label: negative
+    - d:
+      - こと
+      - 事
+    - s:
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い

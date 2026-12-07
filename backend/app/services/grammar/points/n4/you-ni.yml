@@ -1,0 +1,26 @@
+slug: you-ni
+level: N4
+unit: 5
+order: 6
+pattern: 〜ように
+meaning: so that, in order to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt: verb
+    - d: ように
+      pt: exp
+    notAfter:
+      lemma:
+      - なる
+      - する
+  - seq:
+    - pt: verb
+    - d: よう
+    - s: に
+      pt: prt
+    notAfter:
+      lemma:
+      - なる
+      - する

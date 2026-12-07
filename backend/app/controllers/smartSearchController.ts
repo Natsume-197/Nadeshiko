@@ -18,7 +18,13 @@ import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wo
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 import { isComprehensionLevelAllowed, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
-import { clampSegmentStatus, resolveMediaFilterIds, resolvePreferredMediaIds } from './searchFilters';
+import {
+  clampSegmentStatus,
+  isGrammarAccessLimited,
+  resolveGrammarFilterSlugs,
+  resolveMediaFilterIds,
+  resolvePreferredMediaIds,
+} from './searchFilters';
 
 /** Short-lived in-process cache of `Tier.features` (3–4 rows total) so search avoids a Postgres hit per request. */
 const TIER_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -137,7 +143,22 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     ...(body.filters ?? {}),
     status: Array.isArray(body.filters?.status) && body.filters.status.length > 0 ? body.filters.status : ['ACTIVE'],
   };
-  const filters = await resolveMediaFilterIds(clampSegmentStatus(rawFilters, req));
+  const filters = await resolveMediaFilterIds(
+    await resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req), req),
+  );
+  if (isGrammarAccessLimited(req)) {
+    res.json(
+      toSearchResponseDTO(
+        {
+          segments: [],
+          includes: { media: {} },
+          pagination: { hasMore: false, estimatedTotalHits: 0, estimatedTotalHitsRelation: 'EXACT', cursor: null },
+        },
+        body.include,
+      ),
+    );
+    return;
+  }
   // When i+N filtering is active and the reader left Sort on default Relevance, prefer complete, well-formed
   // sentences (`DIFFICULTY_ASC` puts `quality = GOOD` before fragments) so the top i+1 clips are real sentences.
   const effectiveSort =
@@ -197,11 +218,13 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   }
 
   const dto = toSearchResponseDTO(searchResults, body.include);
-  const pageTokens: AttributableToken[] = [];
-  for (const seg of dto.segments as Array<{
+  type TokenizedSegment = (typeof dto.segments)[number] & {
     textJa?: { tokens?: AttributableToken[] };
     tokens?: AttributableToken[];
-  }>) {
+  };
+  const dtoSegments = dto.segments as TokenizedSegment[];
+  const pageTokens: AttributableToken[] = [];
+  for (const seg of dtoSegments) {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
     if (Array.isArray(tokens)) {
       for (const token of tokens) {
@@ -211,7 +234,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   }
   const attributedTokens = await attributeTokensOnDemand(pageTokens);
 
-  const annotatedSegments = dto.segments.map((seg: any) => {
+  const annotatedSegments = dtoSegments.map((seg) => {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
     const wordIdSet = new Set<number>();
     const unknownTokenIndices: number[] = [];
@@ -221,6 +244,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     if (Array.isArray(tokens)) {
       for (let i = 0; i < tokens.length; i++) {
         const tok = tokens[i];
+        if (!tok) continue;
         const wid = isCountableToken(tok) ? (attributedTokens.get(tokenAttributionCacheKey(tok)) ?? null) : null;
         if (wid !== null) {
           wordIdSet.add(wid);
@@ -274,7 +298,9 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
   };
   const [vocab, filters] = await Promise.all([
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
-    resolveMediaFilterIds(clampSegmentStatus(rawFilters, req)),
+    resolveGrammarFilterSlugs(clampSegmentStatus(rawFilters, req), req).then((resolved) =>
+      resolveMediaFilterIds(resolved),
+    ),
   ]);
 
   const cacheKey = `${user.id}:${vocab.revision}:${JSON.stringify({ q: body.query ?? null, f: filters })}`;

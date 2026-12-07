@@ -1,0 +1,17 @@
+slug: noni
+level: N4
+unit: 3
+order: 11
+pattern: 〜のに
+meaning: although, even though, despite
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - のに
+      - なのに
+      pt:
+      - prt
+      - conj
+      - exp

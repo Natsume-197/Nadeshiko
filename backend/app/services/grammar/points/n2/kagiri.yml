@@ -1,0 +1,13 @@
+slug: kagiri
+level: N2
+unit: 4
+order: 11
+pattern: 〜限り
+meaning: as long as, to the extent that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 限り
+      - かぎり

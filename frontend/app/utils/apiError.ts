@@ -1,4 +1,4 @@
-import { NadeshikoError, type NadeshikoErrorCode } from '@brigadasos/nadeshiko-sdk';
+import type { NadeshikoErrorCode } from '@brigadasos/nadeshiko-sdk';
 import { reportError } from '~/utils/reportError';
 import { useToastError } from '~/utils/toast';
 
@@ -22,7 +22,8 @@ export interface HandleApiErrorOptions {
  * still branch on `code` for inline UI states.
  */
 export function handleApiError(source: string, err: unknown, options: HandleApiErrorOptions = {}) {
-  const known = err instanceof NadeshikoError ? err : null;
+  // Class identity does not survive the SSR boundary or a second copy of the SDK (8f9636c2).
+  const known = apiErrorFields(err);
   if (known && options.rethrow?.includes(known.code)) {
     throw err;
   }
@@ -45,9 +46,43 @@ export function handleApiError(source: string, err: unknown, options: HandleApiE
   return known;
 }
 
+export interface ApiErrorFields {
+  code: NadeshikoErrorCode;
+  status: number;
+  traceId?: string;
+}
+
+/**
+ * Read the problem-details fields off the object itself.
+ *
+ * A class check is a different function in each bundle, so an error that crossed SSR — sentence permalinks
+ * rendered 500 for a missing id (8f9636c2) — or that was thrown by another copy of the SDK fails
+ * `instanceof` while `status` and `code` are still on the object. Both fields are required: matching on
+ * `code` alone also matched better-auth's `{ code, message }` bodies, which then reported as
+ * `API error undefined`.
+ */
+export function apiErrorFields(err: unknown): ApiErrorFields | null {
+  if (typeof err !== 'object' || err === null) return null;
+  const candidate = err as { status?: unknown; code?: unknown; traceId?: unknown; instance?: unknown };
+  if (typeof candidate.status !== 'number' || typeof candidate.code !== 'string' || candidate.code.length === 0) {
+    return null;
+  }
+  const traceId =
+    typeof candidate.traceId === 'string' && candidate.traceId.length > 0
+      ? candidate.traceId
+      : typeof candidate.instance === 'string' && candidate.instance.length > 0
+        ? candidate.instance
+        : undefined;
+  return {
+    code: candidate.code as NadeshikoErrorCode,
+    status: candidate.status,
+    ...(traceId ? { traceId } : {}),
+  };
+}
+
 /**
  * Read status structurally: symlinked SDK source can produce separate client/server class identities, making
- * `instanceof` unreliable during SSR. Undefined means no status is available.
+ * a class check unreliable during SSR. Undefined means no status is available.
  */
 export function apiErrorStatus(err: unknown): number | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
@@ -55,6 +90,23 @@ export function apiErrorStatus(err: unknown): number | undefined {
   if (typeof candidate.status === 'number') return candidate.status;
   if (typeof candidate.statusCode === 'number') return candidate.statusCode;
   if (typeof candidate.response?.status === 'number') return candidate.response.status;
+  return undefined;
+}
+
+/**
+ * Read a human-readable error `detail` from either an ofetch `FetchError` (`data.detail` / `response._data.detail`)
+ * or a `NadeshikoError` (`detail`). Returns `undefined` when none is present.
+ */
+export function apiErrorDetail(err: unknown): string | undefined {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const candidate = err as {
+    detail?: unknown;
+    data?: { detail?: unknown };
+    response?: { _data?: { detail?: unknown } };
+  };
+  for (const val of [candidate.detail, candidate.data?.detail, candidate.response?._data?.detail]) {
+    if (typeof val === 'string' && val.trim().length > 0) return val.trim();
+  }
   return undefined;
 }
 

@@ -1,0 +1,16 @@
+slug: ni-sotte
+level: N2
+unit: 4
+order: 2
+pattern: 〜に沿って
+meaning: along, in accordance with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - 沿う
+      - 添う
+      pt: verb

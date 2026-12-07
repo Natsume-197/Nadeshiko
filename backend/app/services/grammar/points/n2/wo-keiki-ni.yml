@@ -1,0 +1,17 @@
+slug: wo-keiki-ni
+level: N2
+unit: 2
+order: 10
+pattern: 〜を契機に・〜をきっかけに
+meaning: triggered by, taking as an opportunity
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d:
+      - 契機
+      - きっかけ
+    - s: に
+      pt: prt

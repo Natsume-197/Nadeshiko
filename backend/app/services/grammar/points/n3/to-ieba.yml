@@ -1,0 +1,23 @@
+slug: to-ieba
+level: N3
+unit: 5
+order: 9
+pattern: 〜と言えば
+meaning: speaking of, if you mention
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - といえば
+      - と言えば
+      - って言えば
+  - seq:
+    - s:
+      - と
+      - って
+      pt: prt
+    - lemma:
+      - いう
+      - 言う
+      label: provisional (〜ば)

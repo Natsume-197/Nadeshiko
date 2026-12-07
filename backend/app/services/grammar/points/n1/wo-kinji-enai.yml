@@ -1,0 +1,23 @@
+slug: wo-kinji-enai
+level: N1
+unit: 5
+order: 6
+pattern: 〜を禁じ得ない
+meaning: cannot help feeling
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 禁じ得ない
+      - きんじえない
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - 禁じる
+      - 禁ずる
+    - lemma:
+      - える
+      - 得る
+      label: negative

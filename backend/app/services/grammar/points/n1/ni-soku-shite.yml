@@ -1,0 +1,16 @@
+slug: ni-soku-shite
+level: N1
+unit: 4
+order: 4
+pattern: 〜に即して・〜に則って
+meaning: in line with, in accordance with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - 即する
+      - 則る
+      - のっとる

@@ -1,0 +1,23 @@
+slug: dano
+level: N1
+unit: 5
+order: 10
+pattern: 〜だの
+meaning: things like, and whatnot
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: だの
+      not:
+        pt: noun
+  - seq:
+    - s: だ
+      pt: aux
+    - s: の
+      pt: prt
+    - gap: 5
+    - s: だ
+      pt: aux
+    - s: の
+      pt: prt

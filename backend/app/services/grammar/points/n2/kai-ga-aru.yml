@@ -1,0 +1,23 @@
+slug: kai-ga-aru
+level: N2
+unit: 5
+order: 10
+pattern: 〜甲斐がある
+meaning: worth doing, pays off
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 甲斐
+      - がい
+      - かい
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ある
+      - ない
+      - 無い

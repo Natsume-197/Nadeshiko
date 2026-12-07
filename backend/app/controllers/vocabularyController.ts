@@ -1,7 +1,7 @@
 import type { Request, Response } from 'express';
+import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
-import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import {
@@ -50,54 +50,54 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   if (!userId) return;
 
   const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, tier] = await Promise.all([
-      AppDataSource.query(
-        `SELECT vocabulary_revision, frequency_bootstrap_rank, role, tier_id
+    AppDataSource.query(
+      `SELECT vocabulary_revision, frequency_bootstrap_rank, role, tier_id
            FROM "User" WHERE id = $1`,
-        [userId],
-      ) as Promise<
-        Array<{
-          vocabulary_revision: number;
-          frequency_bootstrap_rank: number | null;
-          role: string;
-          tier_id: string | null;
-        }>
-      >,
-      AppDataSource.query(
-        `SELECT known_count, learning_count, ignored_count, revision, updated_at
+      [userId],
+    ) as Promise<
+      Array<{
+        vocabulary_revision: number;
+        frequency_bootstrap_rank: number | null;
+        role: string;
+        tier_id: string | null;
+      }>
+    >,
+    AppDataSource.query(
+      `SELECT known_count, learning_count, ignored_count, revision, updated_at
            FROM "UserVocabulary" WHERE user_id = $1`,
-        [userId],
-      ) as Promise<
-        Array<{
-          known_count: number;
-          learning_count: number;
-          ignored_count: number;
-          revision: number;
-          updated_at: Date;
-        }>
-      >,
-      AppDataSource.query(
-        `SELECT source, array_length(word_ids, 1) AS count, updated_at,
+      [userId],
+    ) as Promise<
+      Array<{
+        known_count: number;
+        learning_count: number;
+        ignored_count: number;
+        revision: number;
+        updated_at: Date;
+      }>
+    >,
+    AppDataSource.query(
+      `SELECT source, array_length(word_ids, 1) AS count, updated_at,
                 (SELECT count(*)::int FROM unnest(is_leech) AS l WHERE l = true) AS leech_count
            FROM "UserVocabularySource" WHERE user_id = $1`,
-        [userId],
-      ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
-      AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
-        userId,
-      ]) as Promise<Array<{ count: number }>>,
-      AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
-        Array<{ set_id: number; state: WordSetStateCode }>
-      >,
-      AppDataSource.query(
-        `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
-        [userId],
-      ) as Promise<Array<{ reason: string; count: number }>>,
-      AppDataSource.query(
-        `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
+      [userId],
+    ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
+    AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
+      userId,
+    ]) as Promise<Array<{ count: number }>>,
+    AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
+      Array<{ set_id: number; state: WordSetStateCode }>
+    >,
+    AppDataSource.query(
+      `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
+      [userId],
+    ) as Promise<Array<{ reason: string; count: number }>>,
+    AppDataSource.query(
+      `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
-        [userId],
-      ),
-      req.user?.tierId ? Tier.findOne({ where: { id: req.user.tierId } }) : Promise.resolve(null),
-    ]);
+      [userId],
+    ),
+    req.user?.tierId ? Tier.findOne({ where: { id: req.user.tierId } }) : Promise.resolve(null),
+  ]);
 
   const u = userRows[0];
   const v = vocabRows[0];
@@ -149,8 +149,8 @@ export async function upsertManualMark(req: Request, res: Response): Promise<voi
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const wordId = Number(req.params.wordId);
-  if (!Number.isInteger(wordId) || wordId <= 0) {
+  const wordId = readPositiveInt(req.params.wordId);
+  if (wordId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid wordId.' });
     return;
   }
@@ -234,14 +234,18 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const setId = Number(req.params.setId);
-  if (!Number.isInteger(setId) || setId <= 0) {
+  const setId = readPositiveInt(req.params.setId);
+  if (setId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid setId.' });
     return;
   }
 
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25)));
-  const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const limit = readBoundedInt(req.query.limit, { min: 1, max: 100, fallback: 25 });
+  const offset = readBoundedInt(req.query.offset, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+  if (limit === null || offset === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'limit and offset must be integers.' });
+    return;
+  }
   const qParam = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const escapedQ = qParam ? `%${qParam.replace(/[\\%_]/g, '\\$&')}%` : null;
 
@@ -318,8 +322,8 @@ export async function updateWordSetSubscription(req: Request, res: Response): Pr
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const setId = Number(req.params.setId);
-  if (!Number.isInteger(setId) || setId <= 0) {
+  const setId = readPositiveInt(req.params.setId);
+  if (setId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid setId.' });
     return;
   }
@@ -556,8 +560,12 @@ export async function listUnmatchedItems(req: Request, res: Response): Promise<v
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
-  const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const limit = readBoundedInt(req.query.limit, { min: 1, max: 200, fallback: 50 });
+  const offset = readBoundedInt(req.query.offset, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+  if (limit === null || offset === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'limit and offset must be integers.' });
+    return;
+  }
   const reason = typeof req.query.reason === 'string' ? req.query.reason : null;
 
   const rows: Array<{
@@ -635,8 +643,9 @@ export async function upsertVocabularyAlias(req: Request, res: Response): Promis
     return;
   }
 
-  const wordId = req.body?.wordId === null || req.body?.wordId === undefined ? null : Number(req.body.wordId);
-  if (wordId !== null && (!Number.isInteger(wordId) || wordId <= 0)) {
+  const rawWordId = req.body?.wordId;
+  const wordId = rawWordId === null || rawWordId === undefined ? null : readPositiveInt(rawWordId);
+  if (rawWordId !== null && rawWordId !== undefined && wordId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'wordId must be a positive integer or null.' });
     return;
   }
@@ -737,8 +746,12 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   const qParam = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const sortParam = typeof req.query.sort === 'string' ? req.query.sort : 'default';
   const dirParam = req.query.dir === 'desc' ? 'DESC' : 'ASC';
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 25)));
-  const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const limit = readBoundedInt(req.query.limit, { min: 1, max: 100, fallback: 25 });
+  const offset = readBoundedInt(req.query.offset, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+  if (limit === null || offset === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'limit and offset must be integers.' });
+    return;
+  }
 
   const leechesOnly = stateParam === 'leeches';
   const targetStateCode =
@@ -1146,8 +1159,11 @@ export async function importWaniKaniVocabulary(req: Request, res: Response): Pro
     return;
   }
 
-  const rawMinStage = Number(req.body?.minKnownStage ?? 5);
-  const minKnownStage = Number.isInteger(rawMinStage) && rawMinStage >= 1 && rawMinStage <= 9 ? rawMinStage : 5;
+  const minKnownStage = readBoundedInt(req.body?.minKnownStage, { min: 1, max: 9, fallback: 5 });
+  if (minKnownStage === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'minKnownStage must be an integer.' });
+    return;
+  }
   const includeLearning = req.body?.includeLearning !== false;
 
   const wkHeaders = {

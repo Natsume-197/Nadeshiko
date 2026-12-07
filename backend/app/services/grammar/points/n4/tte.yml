@@ -1,0 +1,12 @@
+slug: tte
+level: N4
+unit: 7
+order: 13
+pattern: 〜って
+meaning: quoting, speaking of, they say
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: って
+      pt: prt

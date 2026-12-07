@@ -1,0 +1,23 @@
+slug: te-kureru
+level: N4
+unit: 1
+order: 15
+pattern: 〜てくれる
+meaning: do something for me/us
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: done for me (〜てくれる)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - くれる
+      - 呉れる
+      pt: verb

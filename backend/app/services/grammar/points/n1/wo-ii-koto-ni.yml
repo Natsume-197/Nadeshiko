@@ -1,0 +1,23 @@
+slug: wo-ii-koto-ni
+level: N1
+unit: 4
+order: 9
+pattern: 〜をいいことに
+meaning: taking advantage of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: をいいことに
+      pt: exp
+  - seq:
+    - s: を
+      pt: prt
+    - lemma:
+      - いい
+      - 良い
+    - d:
+      - こと
+      - 事
+    - s: に
+      pt: prt

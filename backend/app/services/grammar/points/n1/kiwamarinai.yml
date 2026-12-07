@@ -1,0 +1,15 @@
+slug: kiwamarinai
+level: N1
+unit: 3
+order: 1
+pattern: 〜極まりない・〜極まる
+meaning: extremely, utterly
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 極まりない
+      - きわまりない
+      - 極まる
+      - きわまる

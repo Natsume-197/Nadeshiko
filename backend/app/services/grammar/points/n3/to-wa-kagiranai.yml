@@ -1,0 +1,31 @@
+slug: to-wa-kagiranai
+level: N3
+unit: 3
+order: 11
+pattern: 〜とは限らない
+meaning: not necessarily, not always true
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - とは限らない
+      - とはかぎらない
+      - とは限りません
+      - とはかぎりません
+  - seq:
+    - d: とは
+      pt: exp
+    - lemma:
+      - かぎる
+      - 限る
+      label: negative
+  - seq:
+    - s: と
+      pt: prt
+    - s: は
+      pt: prt
+    - lemma:
+      - かぎる
+      - 限る
+      label: negative

@@ -1,0 +1,21 @@
+slug: mitai-da
+level: N4
+unit: 4
+order: 4
+pattern: 〜みたいだ
+meaning: looks like, seems like
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - みたい
+      - みたいだ
+      - みたいです
+      - みたいに
+      - みたいな
+      pt:
+      - adj
+      - aux
+      - noun
+      - exp

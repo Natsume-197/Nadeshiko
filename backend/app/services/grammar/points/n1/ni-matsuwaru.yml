@@ -1,0 +1,15 @@
+slug: ni-matsuwaru
+level: N1
+unit: 4
+order: 10
+pattern: 〜にまつわる
+meaning: associated with, surrounding
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - まつわる
+      - 纏わる

@@ -1,0 +1,14 @@
+slug: wa-sateoki
+level: N1
+unit: 1
+order: 16
+pattern: 〜はさておき
+meaning: putting aside, apart from
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - さておき
+      - さておいて
+      - 扨置き

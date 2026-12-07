@@ -30,6 +30,10 @@ import { ZipFormatError, ZipLimitError } from './zipReader';
 export const BUILTIN_JMDICT_ID = 'jmdict';
 export const CUSTOM_DICT_PREFIX = 'custom:';
 
+function isPgUniqueViolation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === '23505';
+}
+
 export interface UserDictionaryDto {
   id: number;
   stackId: string;
@@ -301,17 +305,9 @@ async function readActiveUserDictionaryStack(userId: number): Promise<ActiveUser
   };
 }
 
-/** Throws a 404 while USER_DICTIONARIES_ENABLED is off, so the endpoints look absent rather than broken. */
-export function assertCustomDictionariesEnabled(): void {
-  if (!config.USER_DICTIONARIES_ENABLED) {
-    throw new NotFoundError('Custom dictionaries are not available');
-  }
-}
-
-/** `null` means the feature is off, and the frontend hides the settings tab on it. A read failure while it is on still
- * returns an object, with no stack, so a transient database error does not hide the tab. */
+/** `null` is an anonymous or invalid id. A read failure still returns an object, with no stack, so a transient
+ * database error does not hide the settings tab. */
 export async function getSessionCustomDictionaries(userId: number): Promise<SessionCustomDictionaries | null> {
-  if (!config.USER_DICTIONARIES_ENABLED) return null;
   if (!Number.isInteger(userId) || userId <= 0) return null;
   try {
     const stack = await loadActiveUserDictionaryStack(userId);
@@ -633,9 +629,9 @@ export async function attachOrQueueUploadedDictionary(
       try {
         await artifact.save();
         needsImport = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Concurrent upload race on unique sha256: reload the winning artifact.
-        if (err?.code === '23505') {
+        if (isPgUniqueViolation(err)) {
           artifact = await UserDictionaryArtifact.findOneByOrFail({ sha256 });
           deduplicated = artifact.status === 'ready' && (await artifactExistsInStorage(artifact.storageKey));
         } else {
@@ -655,9 +651,9 @@ export async function attachOrQueueUploadedDictionary(
       });
       try {
         await userDict.save();
-      } catch (err: any) {
+      } catch (err: unknown) {
         // The same file uploaded twice at once by this account: the other request linked it first.
-        if (err?.code === '23505') {
+        if (isPgUniqueViolation(err)) {
           await dropUnlinkedArtifact(needsImport ? artifact : null);
           throw new DuplicateKeyError(`"${index.title}" is already in your dictionary list`);
         }
@@ -869,9 +865,8 @@ function deletedRowCount(result: unknown): number {
   return Array.isArray(result) && typeof result[1] === 'number' ? result[1] : 0;
 }
 
-/** Nightly upkeep while the feature is on: interrupted imports, orphaned artifacts, the local cache's size. */
+/** Nightly upkeep: interrupted imports, orphaned artifacts, the local cache's size. */
 export async function runUserDictionaryMaintenance(): Promise<void> {
-  if (!config.USER_DICTIONARIES_ENABLED) return;
   await failInterruptedImports();
   await gcOrphanArtifacts();
   await pruneLocalDictionaryCache();

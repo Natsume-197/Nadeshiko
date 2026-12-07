@@ -8,6 +8,19 @@ const optionalString = z
     return trimmed ? trimmed : undefined;
   });
 
+/** Scripts opt in with the string "1". Anything else, including unset, stays off. */
+const oneFlag = z
+  .string()
+  .optional()
+  .transform((value) => value === '1');
+
+/** A worker count that is missing or not a positive integer is "not configured", not a boot failure. */
+const workerCount = z.preprocess((value) => {
+  if (value === undefined || value === '') return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : undefined;
+}, z.number().int().positive().optional());
+
 const envSchema = z.object({
   NUXT_RELEASE_SHA: z.string().trim().default('unknown'),
   NUXT_PUBLIC_ENVIRONMENT: z.preprocess(
@@ -39,6 +52,16 @@ const envSchema = z.object({
   // Per-process SSR admission cap: excess gets 503. Workers cannot share event-loop
   // capacity; see server/middleware/99-ssr-admission.ts for default sizing.
   NUXT_SSR_MAX_INFLIGHT: z.coerce.number().int().positive().default(8),
+  LOG_LEVEL: optionalString,
+  // Set by the process supervisor when Nitro actually forked. Reading it ad hoc, and trusting it when no worker
+  // was forked, divided every limit by 3 in production. `perWorkerShare` still ignores it unless `cluster.isWorker`.
+  NITRO_CLUSTER_WORKERS: workerCount,
+  // Operational HTTP caching. Off unless the edge is known to preserve ETags. Not a product feature.
+  NUXT_HTML_CONDITIONAL_GET: oneFlag,
+  // Operational process role: the sitemap publisher runs Nitro in production mode and must not serve readers.
+  NADESHIKO_SITEMAP_GENERATOR: oneFlag,
+  // Operational telemetry for that same process. It must not report fixture errors to PostHog.
+  NADESHIKO_POSTHOG_DISABLED: oneFlag,
 });
 
 export const env: Readonly<z.infer<typeof envSchema>> = Object.freeze(envSchema.parse(process.env));

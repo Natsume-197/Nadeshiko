@@ -1,0 +1,46 @@
+slug: you-ni-suru
+level: N4
+unit: 5
+order: 3
+pattern: 〜ようにする
+meaning: try to, make sure to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ようにする
+      - ようにします
+      - ようにしている
+      pt: exp
+      not:
+        sRe: して$|しながら$
+  - seq:
+    - d:
+      - よう
+      - ように
+    - s: に
+      pt: prt
+      optional: true
+    - lemma: する
+      pt: verb
+      not:
+        label:
+        - te-form
+        - simultaneous
+  - seq:
+    - d:
+      - よう
+      - ように
+    - s: に
+      pt: prt
+      optional: true
+    - lemma: する
+      pt: verb
+      label: te-form
+    after:
+      lemma:
+      - ください
+      - 下さい
+      - いる
+      - おる

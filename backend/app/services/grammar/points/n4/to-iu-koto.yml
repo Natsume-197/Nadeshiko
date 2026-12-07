@@ -1,0 +1,23 @@
+slug: to-iu-koto
+level: N4
+unit: 5
+order: 8
+pattern: 〜ということ
+meaning: the fact that, meaning that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ということ
+      - ということは
+      - ってことは
+      - ってこと
+      pt: exp
+  - seq:
+    - d:
+      - という
+      - っていう
+    - d:
+      - こと
+      - 事

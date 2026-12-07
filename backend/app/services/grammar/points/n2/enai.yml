@@ -1,0 +1,23 @@
+slug: enai
+level: N2
+unit: 1
+order: 2
+pattern: 〜得ない (えない)
+meaning: cannot possibly, impossible to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - える
+      - 得る
+      label: negative
+  - seq:
+    - d:
+      - あり得ない
+      - ありえない
+      - 有り得ない

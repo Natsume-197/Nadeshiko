@@ -1,0 +1,13 @@
+slug: omake-ni
+level: N2
+unit: 4
+order: 20
+pattern: おまけに
+meaning: on top of that, what is more
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - おまけに
+      - おまけ

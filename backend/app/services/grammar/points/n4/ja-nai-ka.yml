@@ -1,0 +1,24 @@
+slug: ja-nai-ka
+level: N4
+unit: 7
+order: 4
+pattern: 〜じゃないか・〜ではないか
+meaning: isn't it?, right?, let's
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - じゃないか
+      - ではないか
+      - じゃないですか
+      - じゃん
+      pt:
+      - exp
+      - prt
+  - seq:
+    - d:
+      - じゃない
+      - ではない
+    - s: か
+      pt: prt

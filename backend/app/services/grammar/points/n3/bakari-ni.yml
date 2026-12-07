@@ -1,0 +1,27 @@
+slug: bakari-ni
+level: N3
+unit: 2
+order: 10
+pattern: 〜ばかりに
+meaning: simply because, just because (regrettable)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: ばかりに
+      pt: exp
+    notBefore:
+      anyOf:
+      - s: と
+        pt: prt
+      - label: negative (〜ん)
+  - seq:
+    - d: ばかり
+      pt: prt
+    - s: に
+      pt: prt
+    notBefore:
+      anyOf:
+      - s: と
+        pt: prt
+      - label: negative (〜ん)

@@ -1,0 +1,34 @@
+slug: te-kuru
+level: N4
+unit: 1
+order: 13
+pattern: 〜てくる
+meaning: come to be, have been doing, do and come back
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: progression toward (〜てくる)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - くる
+      - 来る
+      pt: verb
+  - seq:
+    - sRe: ".(ってくる|ってきた|ってきます|ってこない|てくる|てきた|てきます|てこない|んでくる|んできた|んできます|んでこない)$"
+      pt:
+      - verb
+      - exp
+      not:
+        lemma:
+        - くる
+        - 来る
+        - できる
+        - 出来る

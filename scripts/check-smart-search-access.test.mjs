@@ -11,6 +11,7 @@ test('flags the copied unlimited reads from 96a57536', () => {
     'return !overview.value?.access.unlimited;',
   ]);
   assert.deepEqual(unlimitedReads('  return isSmartSearchFilterAllowed(access, level);'), []);
+  assert.deepEqual(unlimitedReads("  shared: t('support.limits.unlimited'),"), []);
 });
 
 test('the working tree shares the Seed-or-admin rule and has no in-app trial', () => {

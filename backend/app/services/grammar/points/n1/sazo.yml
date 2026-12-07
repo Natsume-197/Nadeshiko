@@ -1,0 +1,13 @@
+slug: sazo
+level: N1
+unit: 3
+order: 16
+pattern: さぞ
+meaning: surely, must be very
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - さぞ
+      - さぞかし

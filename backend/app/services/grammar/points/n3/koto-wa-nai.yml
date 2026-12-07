@@ -1,0 +1,31 @@
+slug: koto-wa-nai
+level: N3
+unit: 3
+order: 8
+pattern: 〜ことはない
+meaning: there is no need to, never happens
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ことはない
+      - ことはありません
+      pt: exp
+    notBefore:
+      label: past
+  - seq:
+    - d:
+      - こと
+      - 事
+    - s:
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い
+    before:
+      pt: verb
+      not:
+        label: past

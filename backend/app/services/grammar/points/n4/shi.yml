@@ -1,0 +1,12 @@
+slug: shi
+level: N4
+unit: 7
+order: 5
+pattern: 〜し
+meaning: and besides, listing reasons
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: し
+      pt: prt

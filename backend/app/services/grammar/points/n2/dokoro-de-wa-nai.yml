@@ -1,0 +1,20 @@
+slug: dokoro-de-wa-nai
+level: N2
+unit: 3
+order: 11
+pattern: 〜どころではない・〜どころか
+meaning: far from, out of the question, no time for
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - どころ
+      - 所
+      pt: prt
+    - anyOf:
+      - d:
+        - ではない
+        - じゃない
+      - s: か
+        pt: prt

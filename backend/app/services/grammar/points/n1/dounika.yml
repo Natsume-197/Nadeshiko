@@ -1,0 +1,11 @@
+slug: dounika
+level: N1
+unit: 5
+order: 16
+pattern: どうにか
+meaning: somehow or other, manage to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: どうにか

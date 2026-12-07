@@ -1,0 +1,13 @@
+slug: te-koso
+level: N2
+unit: 5
+order: 12
+pattern: 〜てこそ
+meaning: only when, only by doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s: こそ
+      pt: prt

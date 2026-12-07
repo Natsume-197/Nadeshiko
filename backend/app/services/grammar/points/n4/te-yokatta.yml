@@ -1,0 +1,16 @@
+slug: te-yokatta
+level: N4
+unit: 7
+order: 7
+pattern: 〜てよかった
+meaning: I'm glad that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - s:
+      - よかった
+      - 良かった
+      - よかったです
+      - 良かったです

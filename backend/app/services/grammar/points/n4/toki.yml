@@ -1,0 +1,27 @@
+slug: toki
+level: N4
+unit: 6
+order: 2
+pattern: 〜とき・〜時
+meaning: when, at the time of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - pt:
+      - verb
+      - adj
+    - d:
+      - とき
+      - 時
+      - ときどき
+      s:
+      - とき
+      - 時
+  - seq:
+    - s: の
+      pt: prt
+    - s:
+      - とき
+      - 時
+      pt: noun

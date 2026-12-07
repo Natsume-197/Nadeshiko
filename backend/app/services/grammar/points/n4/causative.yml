@@ -1,0 +1,23 @@
+slug: causative
+level: N4
+unit: 1
+order: 3
+pattern: 〜せる・〜させる
+meaning: make or let someone do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: causative
+      pt:
+      - verb
+      - noun
+      not:
+        anyOf:
+        - label: passive
+        - label: potential / passive
+  - seq:
+    - label: short causative
+      pt:
+      - verb
+      - noun

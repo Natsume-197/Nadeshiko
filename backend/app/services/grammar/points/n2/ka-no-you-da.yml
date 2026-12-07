@@ -1,0 +1,19 @@
+slug: ka-no-you-da
+level: N2
+unit: 5
+order: 13
+pattern: 〜かのようだ
+meaning: as if, just like
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: か
+      pt: prt
+    - s: の
+      pt: prt
+    - d:
+      - よう
+      - ようだ
+      - ように
+      - ような

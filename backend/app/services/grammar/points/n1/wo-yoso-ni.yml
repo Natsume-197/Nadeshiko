@@ -1,0 +1,17 @@
+slug: wo-yoso-ni
+level: N1
+unit: 4
+order: 6
+pattern: 〜をよそに
+meaning: ignoring, disregarding, despite
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d:
+      - よそ
+      - 余所
+    - s: に
+      pt: prt

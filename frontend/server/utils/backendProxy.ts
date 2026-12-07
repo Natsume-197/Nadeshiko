@@ -29,7 +29,7 @@ function getTargetUrl(event: H3Event): string {
 // Share the public-route matcher with SSR so neither path uses the service key for private data.
 export const shouldInjectApiKey = createPublicRouteMatcher(publicApiRoutes);
 
-export function proxyToBackend(event: H3Event): Promise<any> {
+export function proxyToBackend(event: H3Event): ReturnType<typeof proxyRequest> {
   const config = useRuntimeConfig();
   const headers = buildInternalBackendHeaders(config, getProxyRequestHeaders(event, { host: false }), event);
   const requestUrl = getRequestURL(event);

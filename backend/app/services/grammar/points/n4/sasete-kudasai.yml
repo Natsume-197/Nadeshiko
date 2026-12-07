@@ -1,0 +1,26 @@
+slug: sasete-kudasai
+level: N4
+unit: 7
+order: 21
+pattern: 〜させてください
+meaning: please let me do
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - polite request (〜てください)
+      - causative
+  - seq:
+    - labelSeq:
+      - te-form
+      - causative
+    - lemma:
+      - くださる
+      - 下さる
+      - ください
+      - 下さい
+      - いただく
+      - 頂く
+      - もらう
+      - 貰う

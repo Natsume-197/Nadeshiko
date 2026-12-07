@@ -12,7 +12,10 @@ vi.mock('@lib/internalProxy', async (importOriginal) => ({
 }));
 
 const { identifyWord } = vi.hoisted(() => ({ identifyWord: vi.fn() }));
-vi.mock('@app/services/dictionary/identify', () => ({ identifyWord }));
+vi.mock('@app/services/dictionary/identify', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/dictionary/identify')>()),
+  identifyWord,
+}));
 
 setupTestSuite();
 useRawQueriesAgainstTestDb();

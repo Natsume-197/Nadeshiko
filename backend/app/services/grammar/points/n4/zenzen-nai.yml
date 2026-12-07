@@ -1,0 +1,19 @@
+slug: zenzen-nai
+level: N4
+unit: 6
+order: 12
+pattern: 全然〜ない
+meaning: not at all
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 全然
+      - ぜんぜん
+    - gap: 5
+    - anyOf:
+      - label: negative
+      - lemma:
+        - ない
+        - 無い

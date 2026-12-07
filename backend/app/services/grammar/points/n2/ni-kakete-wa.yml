@@ -1,0 +1,21 @@
+slug: ni-kakete-wa
+level: N2
+unit: 4
+order: 15
+pattern: 〜にかけては
+meaning: when it comes to, unmatched in
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: にかけては
+      pt: exp
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - かける
+      - 掛ける
+      label: te-form
+    - s: は
+      pt: prt

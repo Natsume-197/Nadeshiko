@@ -1,0 +1,18 @@
+slug: zujimai
+level: N1
+unit: 2
+order: 11
+pattern: 〜ずじまい
+meaning: ended up not doing, never got to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - ずじまい
+      - ず仕舞い
+  - seq:
+    - label: negative (〜ず)
+    - d:
+      - じまい
+      - 仕舞い

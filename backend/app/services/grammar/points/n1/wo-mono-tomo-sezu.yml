@@ -1,0 +1,34 @@
+slug: wo-mono-tomo-sezu
+level: N1
+unit: 4
+order: 7
+pattern: 〜をものともせず
+meaning: defying, undaunted by
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - をものともせず
+      - をものともせずに
+      - を物ともせず
+      - を物ともせずに
+  - seq:
+    - s: を
+      pt: prt
+    - s:
+      - ものともせず
+      - ものともせずに
+      - 物ともせず
+      - 物ともせずに
+  - seq:
+    - s: を
+      pt: prt
+    - d:
+      - もの
+      - 物
+    - s: とも
+      pt: prt
+    - s:
+      - せず
+      - せずに

@@ -1,0 +1,16 @@
+slug: sae-ba
+level: N3
+unit: 4
+order: 10
+pattern: 〜さえ〜ば
+meaning: if only, as long as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: さえ
+      pt: prt
+    - gap: 4
+    - label:
+      - provisional (〜ば)
+      - conditional (〜たら)

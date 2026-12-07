@@ -1,0 +1,14 @@
+slug: ikan
+level: N1
+unit: 4
+order: 14
+pattern: 〜如何・〜いかなる
+meaning: depending on, whatever kind of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - いかなる
+      - 如何なる
+      - 如何

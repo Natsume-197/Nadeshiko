@@ -1,0 +1,28 @@
+slug: hazu-ga-nai
+level: N4
+unit: 4
+order: 9
+pattern: 〜はずがない
+meaning: cannot possibly be, no way
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - はずがない
+      - はずがありません
+      - 筈がない
+      pt: exp
+  - seq:
+    - d:
+      - はず
+      - 筈
+    - s:
+      - が
+      - は
+      - も
+      pt: prt
+    - lemma:
+      - ない
+      - 無い
+      - ある

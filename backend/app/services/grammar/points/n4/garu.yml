@@ -1,0 +1,14 @@
+slug: garu
+level: N4
+unit: 4
+order: 6
+pattern: 〜がる・〜たがる
+meaning: show signs of feeling or wanting
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: showing signs (〜がる)
+  - seq:
+    - sRe: たが[らりるれろっ]
+      pt: verb

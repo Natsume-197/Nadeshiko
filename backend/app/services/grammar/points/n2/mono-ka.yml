@@ -1,0 +1,20 @@
+slug: mono-ka
+level: N2
+unit: 1
+order: 15
+pattern: 〜ものか・〜もんか
+meaning: as if!, definitely not!
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - もの
+      - もん
+    - s: か
+      pt: prt
+    before:
+      pt:
+      - verb
+      - adj
+      - aux

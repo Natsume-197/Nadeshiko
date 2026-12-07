@@ -1,0 +1,18 @@
+slug: ni-kurabete
+level: N3
+unit: 5
+order: 7
+pattern: 〜に比べて
+meaning: compared to, in comparison with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - くらべる
+      - 比べる
+      label:
+      - te-form
+      - provisional (〜ば)

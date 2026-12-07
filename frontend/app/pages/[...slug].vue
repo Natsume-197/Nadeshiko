@@ -68,8 +68,7 @@ const title = computed(() => data.value?.title || undefined);
 const description = computed(() => data.value?.description || '');
 const canonicalUrl = computed(() => new URL(route.path || '/', siteUrl).toString());
 const contentDate = computed(() => {
-  const d = data.value as Record<string, any> | null;
-  const raw = d?.date ?? d?.meta?.date;
+  const raw = data.value?.date ?? data.value?.meta?.date;
   if (!raw) return null;
   if (typeof raw === 'string') return raw;
   if (raw instanceof Date) return raw.toISOString();
@@ -80,13 +79,17 @@ const isEnglishFallback = computed(() => data.value?.isFallback === true);
 const contentLang = computed(() => (isEnglishFallback.value ? 'en' : locale.value));
 
 const contentAuthor = computed(() => {
-  const d = data.value as Record<string, any> | null;
-  const raw = d?.author ?? d?.meta?.author;
+  const raw = data.value?.author ?? data.value?.meta?.author;
   return typeof raw === 'string' && raw ? raw : null;
 });
 
+type SchemaOrgNode =
+  | ReturnType<typeof defineWebPage>
+  | ReturnType<typeof defineBreadcrumb>
+  | ReturnType<typeof defineArticle>;
+
 const schemaOrgDefs = computed(() => {
-  const defs: any[] = [
+  const defs: SchemaOrgNode[] = [
     defineWebPage({
       name: title.value,
       description: description.value || undefined,
@@ -159,7 +162,7 @@ useHead(() => ({
               </svg>
               {{ d(new Date(contentDate), 'dateUtc') }}
             </time>
-            <img v-if="(data as any).image" :src="(data as any).image" :alt="title" class="blog-cover" loading="eager" />
+            <img v-if="data.image" :src="data.image" :alt="title" class="blog-cover" loading="eager" />
           </template>
           <p v-if="isEnglishFallback" class="translation-notice">
             {{ t('common.translationUnavailable') }}

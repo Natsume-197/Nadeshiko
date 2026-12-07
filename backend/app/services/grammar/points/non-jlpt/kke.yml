@@ -1,0 +1,17 @@
+slug: kke
+level: NON_JLPT
+unit: 1
+order: 6
+pattern: 〜っけ
+meaning: was it...?, trying to recall
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: っけ
+      not:
+        pt: noun
+  - seq:
+    - sRe: ".(たっけ|だっけ|るっけ|いっけ|すっけ|ますっけ|ですっけ|でしたっけ|だったっけ)$"
+      not:
+        pt: noun

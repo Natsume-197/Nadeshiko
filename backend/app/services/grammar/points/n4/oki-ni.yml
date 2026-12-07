@@ -1,0 +1,15 @@
+slug: oki-ni
+level: N4
+unit: 6
+order: 16
+pattern: 〜おきに
+meaning: every other, at intervals of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: おき
+    - s: に
+      pt: prt
+  - seq:
+    - d: おきに

@@ -1,0 +1,22 @@
+slug: amari-ni
+level: N3
+unit: 6
+order: 19
+pattern: あまりに・あまりにも
+meaning: too much, excessively, so ... that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - あまりに
+      - あまりにも
+      - 余りに
+      - 余りにも
+  - seq:
+    - d:
+      - あまり
+      - 余り
+    - s:
+      - に
+      - にも

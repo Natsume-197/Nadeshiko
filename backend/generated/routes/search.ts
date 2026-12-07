@@ -278,9 +278,9 @@ export type GetDictionaryVocabulary = (
 
 export type GetGrammarIndexResponder = {
   with200(): ExpressRuntimeResponse<{
-    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
     levels: {
-      level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+      level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
       points: number;
     }[];
     units: {
@@ -289,6 +289,8 @@ export type GetGrammarIndexResponder = {
         meaning: string;
         order: number;
         pattern: string;
+        search?: boolean;
+        searchSlug?: string;
         sentences: number;
         slug: string;
       }[];
@@ -308,11 +310,35 @@ export type GetGrammarIndex = (
   next: NextFunction,
 ) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
 
+export type GetGrammarSearchableResponder = {
+  with200(): ExpressRuntimeResponse<{
+    points: {
+      level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
+      meaning: string;
+      pattern: string;
+      searchSlug: string;
+      sentences: number;
+      slug: string;
+    }[];
+  }>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type GetGrammarSearchable = (
+  params: Params<void, void, void, void>,
+  respond: GetGrammarSearchableResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
 export type GetGrammarLessonResponder = {
   with200(): ExpressRuntimeResponse<{
     examples: t_GrammarExample[];
     existing: string[];
-    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+    level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
     media: Record<string, t_Media>;
     next: {
       pattern: string;
@@ -362,6 +388,7 @@ export type SearchImplementation = {
   getDictionaryKanjiCustom: GetDictionaryKanjiCustom;
   getDictionaryVocabulary: GetDictionaryVocabulary;
   getGrammarIndex: GetGrammarIndex;
+  getGrammarSearchable: GetGrammarSearchable;
   getGrammarLesson: GetGrammarLesson;
 };
 
@@ -1014,7 +1041,7 @@ export function createSearchRouter(
   });
 
   const getGrammarIndexQuerySchema = z.object({
-    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']).optional().default('N5'),
+    level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']).optional().default('N5'),
   });
 
   const getGrammarIndexResponseBodyValidator = responseValidationFactory(
@@ -1022,8 +1049,10 @@ export function createSearchRouter(
       [
         '200',
         z.object({
-          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']),
-          levels: z.array(z.object({ level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']), points: z.coerce.number() })),
+          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']),
+          levels: z.array(
+            z.object({ level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']), points: z.coerce.number() }),
+          ),
           units: z.array(
             z.object({
               number: z.coerce.number(),
@@ -1035,6 +1064,8 @@ export function createSearchRouter(
                   meaning: z.string(),
                   order: z.coerce.number(),
                   sentences: z.coerce.number(),
+                  search: PermissiveBoolean.optional(),
+                  searchSlug: z.string().optional(),
                 }),
               ),
             }),
@@ -1061,9 +1092,9 @@ export function createSearchRouter(
       const responder = {
         with200() {
           return new ExpressRuntimeResponse<{
-            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
             levels: {
-              level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+              level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
               points: number;
             }[];
             units: {
@@ -1072,6 +1103,8 @@ export function createSearchRouter(
                 meaning: string;
                 order: number;
                 pattern: string;
+                search?: boolean;
+                searchSlug?: string;
                 sentences: number;
                 slug: string;
               }[];
@@ -1102,6 +1135,76 @@ export function createSearchRouter(
     }
   });
 
+  const getGrammarSearchableResponseBodyValidator = responseValidationFactory(
+    [
+      [
+        '200',
+        z.object({
+          points: z.array(
+            z.object({
+              slug: z.string(),
+              searchSlug: z.string(),
+              pattern: z.string(),
+              meaning: z.string(),
+              level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']),
+              sentences: z.coerce.number(),
+            }),
+          ),
+        }),
+      ],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // getGrammarSearchable
+  router.get(`/v1/grammar/searchable`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: undefined,
+        body: undefined,
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            points: {
+              level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
+              meaning: string;
+              pattern: string;
+              searchSlug: string;
+              sentences: number;
+              slug: string;
+            }[];
+          }>(200);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .getGrammarSearchable(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, getGrammarSearchableResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
   const getGrammarLessonParamSchema = z.object({ slug: z.string().max(64).regex(new RegExp('^[a-z0-9-]+$')) });
 
   const getGrammarLessonResponseBodyValidator = responseValidationFactory(
@@ -1110,7 +1213,7 @@ export function createSearchRouter(
         '200',
         z.object({
           slug: z.string(),
-          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1']),
+          level: z.enum(['N5', 'N4', 'N3', 'N2', 'N1', 'NON_JLPT']),
           unit: z.object({ number: z.coerce.number(), title: z.string(), size: z.coerce.number() }),
           order: z.coerce.number(),
           pattern: z.string(),
@@ -1149,7 +1252,7 @@ export function createSearchRouter(
           return new ExpressRuntimeResponse<{
             examples: t_GrammarExample[];
             existing: string[];
-            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1';
+            level: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
             media: Record<string, t_Media>;
             next: {
               pattern: string;

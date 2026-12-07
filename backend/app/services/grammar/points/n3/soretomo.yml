@@ -1,0 +1,14 @@
+slug: soretomo
+level: N3
+unit: 6
+order: 18
+pattern: それとも
+meaning: or, or else
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: それとも
+      pt:
+      - conj
+      - exp

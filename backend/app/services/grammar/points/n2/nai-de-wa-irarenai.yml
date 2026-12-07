@@ -1,0 +1,23 @@
+slug: nai-de-wa-irarenai
+level: N2
+unit: 1
+order: 8
+pattern: 〜ないではいられない・〜ずにはいられない
+meaning: cannot help doing, cannot resist
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label:
+      - negative (〜ないで)
+      - negative (〜ず)
+    - s:
+      - は
+      - には
+      pt:
+      - prt
+      - exp
+    - lemma:
+      - いる
+      - 居る
+      label: negative

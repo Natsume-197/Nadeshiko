@@ -1,0 +1,19 @@
+slug: wo-motte
+level: N1
+unit: 4
+order: 1
+pattern: 〜をもって・〜を以て
+meaning: by means of, with, as of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: を
+      pt: prt
+    - d:
+      - もって
+      - 以て
+      - 持って
+      s:
+      - もって
+      - 以て

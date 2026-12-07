@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { mdiApi, mdiBellOutline, mdiBookOpenPageVariantOutline, mdiChartBar, mdiRocketLaunchOutline, mdiThumbUpOutline } from '@mdi/js';
+import {
+  mdiApi,
+  mdiBellOutline,
+  mdiBookOpenPageVariantOutline,
+  mdiBookOpenVariantOutline,
+  mdiChartBar,
+  mdiRocketLaunchOutline,
+  mdiThumbUpOutline,
+} from '@mdi/js';
 import { FREE_MONTHLY_API_REQUESTS, PATRON_LIMITS, SUPPORT_TIERS, type SupportTier } from '~/utils/supportTiers';
 
 /**
@@ -34,6 +42,14 @@ const rows = computed(() => [
     free: '—',
     tiers: SUPPORT_TIERS.map((tier) => formatNumber(tier.requestBoostsPerMonth)),
     shared: null as string | null,
+  },
+  {
+    key: 'grammarCombos',
+    icon: mdiBookOpenVariantOutline,
+    label: t('support.limits.grammarCombos'),
+    free: t('support.limits.grammarCombosFree'),
+    tiers: null as string[] | null,
+    shared: t('support.limits.unlimited'),
   },
   {
     key: 'dictionaries',

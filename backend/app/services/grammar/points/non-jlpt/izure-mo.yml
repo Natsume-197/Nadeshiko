@@ -1,0 +1,19 @@
+slug: izure-mo
+level: NON_JLPT
+unit: 1
+order: 15
+pattern: いずれも
+meaning: any, all, both, either (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - いずれも
+      - 何れも
+  - seq:
+    - s:
+      - いずれ
+      - 何れ
+    - s: も
+      pt: prt

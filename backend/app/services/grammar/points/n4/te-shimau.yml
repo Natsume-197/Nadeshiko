@@ -1,0 +1,26 @@
+slug: te-shimau
+level: N4
+unit: 1
+order: 8
+pattern: 〜てしまう・〜ちゃう
+meaning: end up doing, finish completely, unfortunately
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label:
+      - completive (〜しまう)
+      - completive (〜ちゃう)
+      - completive (〜ちまう)
+      pt:
+      - verb
+      - noun
+  - seq:
+    - label: te-form
+      pt:
+      - verb
+      - noun
+    - lemma:
+      - しまう
+      - 仕舞う
+      pt: verb

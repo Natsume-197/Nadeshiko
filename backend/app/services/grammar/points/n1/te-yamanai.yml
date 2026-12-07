@@ -1,0 +1,15 @@
+slug: te-yamanai
+level: N1
+unit: 5
+order: 5
+pattern: 〜てやまない
+meaning: never cease to, sincerely
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - lemma:
+      - やむ
+      - 止む
+      label: negative

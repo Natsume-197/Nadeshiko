@@ -1,0 +1,27 @@
+slug: ni-itaru-made
+level: N1
+unit: 4
+order: 2
+pattern: 〜に至るまで・〜に至っては
+meaning: all the way to, even when it comes to
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - anyOf:
+      - lemma:
+        - いたる
+        - 至る
+      - s:
+        - 至るまで
+        - いたるまで
+        - 至っては
+        - いたっては
+  - seq:
+    - s:
+      - に至るまで
+      - にいたるまで
+      - に至っては
+      - にいたっては

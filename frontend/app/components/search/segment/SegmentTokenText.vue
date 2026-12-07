@@ -75,10 +75,10 @@ const enrichedTokens = computed<EnrichedToken[]>(() => {
 
 const { isEnabled: vocabEnabled, markWord, sessionOverrides, level: comprehensionLevel } = useVocabulary();
 const unknownTokenSet = computed<Set<number>>(() => {
-  const comp = (props.result?.segment as any)?.comprehension;
+  const comp = props.result?.segment.comprehension;
   if (Array.isArray(comp?.unknownTokens)) {
     const out = new Set<number>();
-    for (const tok of comp.unknownTokens as Array<{ idx: number; wordId: number }>) {
+    for (const tok of comp.unknownTokens) {
       const ov = sessionOverrides.value[tok.wordId];
       if (ov === 'known' || ov === 'ignored') continue;
       out.add(tok.idx);

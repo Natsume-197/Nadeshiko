@@ -42,18 +42,16 @@ export async function registerUserDictionaryImportWorker(boss: PgBoss): Promise<
     { batchSize: 1 },
     instrumentedHandler(USER_DICTIONARY_MAINTENANCE_QUEUE, async () => {
       await runUserDictionaryMaintenance();
-      if (config.USER_DICTIONARIES_ENABLED) await sweepExpiredUploads();
+      await sweepExpiredUploads();
     }),
   );
 
   // At boot, imports a previous container was running went away with its disk: report them now rather than at the
   // nightly run. Only those past the queue's expiry, so a rolling deploy's still-running import is left alone.
-  if (config.USER_DICTIONARIES_ENABLED) {
-    await failInterruptedImports().catch((error) =>
-      logger.warn({ err: error }, 'Could not mark interrupted custom dictionary imports at boot'),
-    );
-    await sweepStaleTempFiles().catch((error) =>
-      logger.warn({ err: error }, 'Could not sweep custom dictionary temp files at boot'),
-    );
-  }
+  await failInterruptedImports().catch((error) =>
+    logger.warn({ err: error }, 'Could not mark interrupted custom dictionary imports at boot'),
+  );
+  await sweepStaleTempFiles().catch((error) =>
+    logger.warn({ err: error }, 'Could not sweep custom dictionary temp files at boot'),
+  );
 }

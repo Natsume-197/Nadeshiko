@@ -1,11 +1,12 @@
-// Match kamal-proxy's upstream idle connection pool (Go http.Transport default 90s) so Node does not
-// close keep-alive sockets after its 5s default while kamal-proxy is about to reuse them, which
-// causes intermittent 502 Bad Gateway ("connection reset by peer") on non-idempotent POST requests
-// such as /v1/search and /v1/search/stats (#657). Matches backend/main.ts.
+// Timeouts shared with the API. Both have to sit above kamal-proxy's 90s idle pool or the proxy
+// reuses a socket Node already closed (#657, #666). The numbers live in serverKeepAlive.ts.
+import {
+  KAMAL_PROXY_IDLE_MS,
+  SERVER_HEADERS_TIMEOUT_MS,
+  SERVER_KEEP_ALIVE_TIMEOUT_MS,
+} from '@brigadasos/nadeshiko-shared/serverKeepAlive';
 
-export const SERVER_KEEP_ALIVE_TIMEOUT_MS = 120_000;
-// Node.js requires headersTimeout > keepAliveTimeout to avoid premature header timeouts on reused sockets.
-export const SERVER_HEADERS_TIMEOUT_MS = SERVER_KEEP_ALIVE_TIMEOUT_MS + 5_000;
+export { KAMAL_PROXY_IDLE_MS, SERVER_HEADERS_TIMEOUT_MS, SERVER_KEEP_ALIVE_TIMEOUT_MS };
 
 interface KeepAliveServer {
   keepAliveTimeout: number;

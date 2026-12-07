@@ -1,0 +1,27 @@
+slug: sou-mo-nai
+level: N3
+unit: 3
+order: 7
+pattern: 〜そうもない・〜そうにない
+meaning: very unlikely to, no sign of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: looks like (〜そう)
+    - s:
+      - も
+      - に
+      pt: prt
+    - lemma:
+      - ない
+      - 無い
+  - seq:
+    - s: そう
+    - s:
+      - も
+      - に
+      pt: prt
+    - lemma:
+      - ない
+      - 無い

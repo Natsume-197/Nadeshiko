@@ -1,0 +1,14 @@
+slug: te-hajimete
+level: N3
+unit: 1
+order: 8
+pattern: 〜て初めて
+meaning: not until, only after, for the first time
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - d:
+      - 初めて
+      - はじめて

@@ -46,6 +46,27 @@ describe('Shared perks', () => {
     ]);
   });
 
+  test('the grammar card lets the reader switch between combining, verb-binding, and excluding grammar', async () => {
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="perk-grammar"]').text()).toContain('support.shared.titles.grammar');
+    expect(wrapper.findAll('[data-testid="perk-grammar-include"]').map((el) => el.text())).toEqual([
+      '\u301c\u306a\u304c\u3089',
+      '\u301c\u305f\u3044',
+    ]);
+
+    const tabs = wrapper.findAll('[data-testid="perk-grammar-scenario"]');
+    expect(tabs).toHaveLength(5);
+
+    await tabs[1]?.trigger('click');
+    expect(wrapper.findAll('[data-testid="perk-grammar-include"]').map((el) => el.text())).toEqual([
+      '食べる + 〜ている',
+    ]);
+
+    await tabs[2]?.trigger('click');
+    expect(wrapper.findAll('[data-testid="perk-grammar-exclude"]').map((el) => el.text())).toEqual(['〜です']);
+  });
+
   test('the Plan to Watch switch toggles', async () => {
     const wrapper = render();
     const toggle = wrapper.get('[data-testid="perk-hide-planning"]');

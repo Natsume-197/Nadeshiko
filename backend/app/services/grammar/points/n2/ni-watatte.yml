@@ -1,0 +1,36 @@
+slug: ni-watatte
+level: N2
+unit: 4
+order: 1
+pattern: 〜にわたって
+meaning: spanning, throughout, over a range
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - にわたって
+      - に渡って
+      - に亘って
+      - にわたる
+      - に渡る
+      - に亘る
+      - にわたった
+      - に渡った
+      - にわたり
+      - に渡り
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - わたる
+      - 渡る
+      - 亘る
+      anyOf:
+      - label:
+        - te-form
+        - continuative
+      - s:
+        - 渡る
+        - わたる
+        - 亘る

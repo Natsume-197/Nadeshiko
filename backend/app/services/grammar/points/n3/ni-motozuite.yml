@@ -1,0 +1,15 @@
+slug: ni-motozuite
+level: N3
+unit: 5
+order: 14
+pattern: 〜に基づいて
+meaning: based on, in accordance with
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
+      - 基づく
+      - もとづく

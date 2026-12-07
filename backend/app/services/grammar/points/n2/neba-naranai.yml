@@ -1,0 +1,11 @@
+slug: neba-naranai
+level: N2
+unit: 1
+order: 9
+pattern: 〜ねばならない
+meaning: must, have to (formal/literary)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: negative conditional (〜ねば)

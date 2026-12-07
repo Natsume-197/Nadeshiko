@@ -1,0 +1,16 @@
+slug: mono-nara
+level: N2
+unit: 3
+order: 9
+pattern: 〜ものなら
+meaning: if one could, if it ever happens
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - もの
+      - もん
+    - s: なら
+      d: だ
+      pt: aux

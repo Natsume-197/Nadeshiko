@@ -1,0 +1,21 @@
+slug: nakutemo-ii
+level: N4
+unit: 3
+order: 5
+pattern: 〜なくてもいい
+meaning: do not have to, need not
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - te-form
+      - negative
+    - s: も
+      pt: prt
+    - lemma:
+      - いい
+      - 良い
+      - よい
+      - かまう
+      - 構う

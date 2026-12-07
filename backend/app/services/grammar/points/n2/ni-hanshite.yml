@@ -1,0 +1,13 @@
+slug: ni-hanshite
+level: N2
+unit: 3
+order: 13
+pattern: 〜に反して
+meaning: contrary to, against
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: に
+      pt: prt
+    - lemma: 反する

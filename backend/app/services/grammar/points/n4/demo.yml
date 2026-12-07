@@ -1,0 +1,18 @@
+slug: demo
+level: N4
+unit: 6
+order: 6
+pattern: 〜でも
+meaning: or something, even, any (with question words)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d: でも
+      pt:
+      - prt
+      - exp
+    before:
+      pt:
+      - noun
+      - prt

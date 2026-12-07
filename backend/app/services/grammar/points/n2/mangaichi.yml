@@ -1,0 +1,14 @@
+slug: mangaichi
+level: N2
+unit: 5
+order: 9
+pattern: 万が一
+meaning: just in case, if by any chance
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 万が一
+      - 万一
+      - まんがいち

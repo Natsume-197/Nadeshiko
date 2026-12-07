@@ -35,6 +35,7 @@ import {
   type RequestCategory as Category,
   type RequestStatus as Status,
 } from '~/utils/contentRequests';
+import { OPEN_REQUEST_LIMITS, REQUEST_BOOSTS_PER_MONTH } from '@brigadasos/nadeshiko-shared/accountLimits';
 import { httpUrl } from '~/utils/strings';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 
@@ -66,6 +67,23 @@ const HOW_ITEMS = [
   { key: 'limits', icon: mdiLayersOutline, tone: 'bg-sky-400/15 text-sky-300' },
   { key: 'news', icon: mdiEmailOutline, tone: 'bg-emerald-400/15 text-emerald-300' },
 ] as const;
+
+/** Numbers interpolated into the how-it-works copy, so the sentences cannot keep their own copy of the limits. */
+const HOW_PARAMS: Record<(typeof HOW_ITEMS)[number]['key'], Record<string, number>> = {
+  vote: {},
+  news: {},
+  limits: {
+    free: OPEN_REQUEST_LIMITS.free,
+    patron: OPEN_REQUEST_LIMITS.patron,
+    daily: OPEN_REQUEST_LIMITS.perDay,
+  },
+  boost: {
+    seed: REQUEST_BOOSTS_PER_MONTH.seed,
+    flower: REQUEST_BOOSTS_PER_MONTH.flower,
+    nadeshiko: REQUEST_BOOSTS_PER_MONTH.nadeshiko,
+    weight: REQUEST_BOOST_WEIGHT,
+  },
+};
 const SORT_OPTIONS = [
   { value: 'TOP', icon: mdiFire },
   { value: 'RECENT', icon: mdiClockOutline },
@@ -730,7 +748,7 @@ function isTouchDevice(): boolean {
             <span class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg" :class="item.tone" aria-hidden="true">
               <UiBaseIcon :path="item.icon" w="w-4" h="h-4" size="17" />
             </span>
-            <p class="text-sm leading-relaxed text-ink-muted">{{ t(`requests.how.${item.key}`) }}</p>
+            <p class="text-sm leading-relaxed text-ink-muted">{{ t(`requests.how.${item.key}`, HOW_PARAMS[item.key]) }}</p>
           </li>
         </ul>
       </template>
@@ -833,7 +851,7 @@ function isTouchDevice(): boolean {
                 <button type="button" class="nd-btn" @click="unlockBoostTarget = null">{{ t('common.cancel') }}</button>
                 <NuxtLink
                   data-testid="requests-boost-unlock-cta"
-                  :to="`${localePath('/supporters')}#support`"
+                  :to="localePath('/supporters')"
                   class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 text-sm font-semibold text-neutral-950 transition hover:bg-amber-400"
                   @click="unlockBoostTarget = null"
                 >
@@ -1388,7 +1406,7 @@ function isTouchDevice(): boolean {
             </span>
             <div class="ms-auto flex items-center gap-2">
               <NuxtLink
-                :to="`${localePath('/supporters')}#support`"
+                :to="localePath('/supporters')"
                 class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
               >
                 <UiBaseIcon :path="mdiPatreon" w="w-3.5" h="h-3.5" size="13" class="text-[#FF424D]" />

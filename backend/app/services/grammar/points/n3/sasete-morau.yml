@@ -1,0 +1,23 @@
+slug: sasete-morau
+level: N3
+unit: 6
+order: 10
+pattern: 〜させてもらう・〜させていただく
+meaning: be allowed to do, humbly take the liberty of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - labelSeq:
+      - having someone do (〜てもらう)
+      - causative
+      pt:
+      - verb
+      - noun
+  - seq:
+    - labelSeq:
+      - having someone do, humble (〜ていただく)
+      - causative
+      pt:
+      - verb
+      - noun

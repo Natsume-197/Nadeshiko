@@ -1,0 +1,21 @@
+slug: saichuu-ni
+level: N3
+unit: 1
+order: 4
+pattern: 〜最中に
+meaning: right in the middle of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - 最中
+      - さいちゅう
+    - s:
+      - に
+      - だ
+      - で
+      pt:
+      - prt
+      - aux
+      optional: true

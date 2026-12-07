@@ -1,6 +1,7 @@
 import type { Media } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
 import { buildSentencePath } from '~/utils/routes';
+import { trackActivity } from '~/utils/userActivity';
 
 type AiringFormat = Media['airingFormat'];
 
@@ -606,15 +607,13 @@ export async function getSharingURL(params: {
     const user = userStore();
     if (user.isLoggedIn) {
       const sdk = useNadeshikoSdk();
-      sdk
-        .trackUserActivity({
-          activityType: 'SHARE',
-          segmentPublicId: params.segmentPublicId,
-          mediaPublicId: params.mediaPublicId,
-          mediaName: params.mediaName,
-          japaneseText: params.japaneseText,
-        })
-        .catch(() => {});
+      void trackActivity(sdk, {
+        activityType: 'SHARE',
+        segmentPublicId: params.segmentPublicId,
+        mediaPublicId: params.mediaPublicId,
+        mediaName: params.mediaName,
+        japaneseText: params.japaneseText,
+      });
     }
   } catch (error) {
     // Report clipboard rejection as well as the toast; sharing analytics fire only after a successful copy.

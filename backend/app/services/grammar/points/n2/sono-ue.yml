@@ -1,0 +1,14 @@
+slug: sono-ue
+level: N2
+unit: 4
+order: 19
+pattern: その上
+meaning: furthermore, in addition, on top of that
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: その
+    - d:
+      - 上
+      - うえ

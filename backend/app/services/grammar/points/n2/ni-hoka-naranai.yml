@@ -1,0 +1,33 @@
+slug: ni-hoka-naranai
+level: N2
+unit: 4
+order: 21
+pattern: 〜にほかならない
+meaning: is nothing other than, simply
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - d:
+      - にほかならない
+      - に他ならない
+      - にほかなりません
+      - に他なりません
+  - seq:
+    - s: に
+      pt: prt
+    - d:
+      - ほかならない
+      - 他ならない
+      - ほかなりません
+      - 他なりません
+  - seq:
+    - s: に
+      pt: prt
+    - d:
+      - ほか
+      - 他
+    - lemma:
+      - なる
+      - 成る
+      label: negative

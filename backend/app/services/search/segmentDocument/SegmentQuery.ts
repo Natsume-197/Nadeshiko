@@ -105,12 +105,11 @@ export class SegmentQuery {
         });
       }
 
-      must.push(
-        SegmentQuery.withLengthScoring(
-          SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages),
-          hasLengthConstraints,
-        ),
-      );
+      // Nothing left but exclusions: every sentence, minus those (see `splitNegatedTerms`).
+      const matched = positive
+        ? SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages)
+        : { match_all: {} };
+      must.push(SegmentQuery.withLengthScoring(matched, hasLengthConstraints));
     }
 
     return { must, isMatchAll, hasQuery };
@@ -384,6 +383,9 @@ export class SegmentQuery {
         f.media?.exclude?.map((m) => ({ mediaPublicId: m.mediaPublicId, episodes: m.episodes?.sort() })) ?? null,
       segmentLengthChars: f.segmentLengthChars ?? null,
       segmentDurationMs: f.segmentDurationMs ?? null,
+      grammar: SegmentQuery.normalizeStringArray(f.grammar),
+      grammarExclude: SegmentQuery.normalizeStringArray(f.grammarExclude),
+      grammarWords: Object.entries(f.grammarWords ?? {}).sort(([a], [b]) => a.localeCompare(b)),
     });
   }
 
@@ -433,12 +435,12 @@ export class SegmentQuery {
   }
 
   private static withStableSortTieBreakers(sort: estypes.Sort): estypes.Sort {
-    const sortArray = (Array.isArray(sort) ? [...sort] : [sort]) as Record<string, any>[];
+    const sortArray: estypes.SortCombinations[] = Array.isArray(sort) ? [...sort] : [sort];
     const existingSortFields = new Set(
       sortArray.flatMap((item) => (item && typeof item === 'object' ? Object.keys(item) : [])),
     );
 
-    const appendIfMissing = (field: string, spec: Record<string, unknown>) => {
+    const appendIfMissing = (field: string, spec: estypes.FieldSort) => {
       if (!existingSortFields.has(field)) {
         sortArray.push({ [field]: spec });
         existingSortFields.add(field);

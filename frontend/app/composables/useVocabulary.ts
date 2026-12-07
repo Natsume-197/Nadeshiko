@@ -117,10 +117,7 @@ export function useVocabulary() {
   /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
   const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
   /** Paywall shown when a reader without Seed clicks an i+N filter. */
-  const paywallPrompt = useState<{ reason: 'upgrade'; level?: number } | null>(
-    'smart-search-paywall',
-    () => null,
-  );
+  const paywallPrompt = useState<{ reason: 'upgrade'; level?: number } | null>('smart-search-paywall', () => null);
 
   const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
   const hasProfile = computed(() =>

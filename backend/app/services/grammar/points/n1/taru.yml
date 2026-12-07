@@ -1,0 +1,16 @@
+slug: taru
+level: N1
+unit: 3
+order: 12
+pattern: 〜たる
+meaning: being in the position of, as a (formal)
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s: たる
+      pt:
+      - aux
+      - prt
+    before:
+      pt: noun
