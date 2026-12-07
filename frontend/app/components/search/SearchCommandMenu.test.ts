@@ -289,6 +289,44 @@ describe('recent rows', () => {
   });
 });
 
+describe('the include and exclude polarity', () => {
+  const points = [point('te-iru'), point('kara')];
+
+  test('tapping the active include button clears the points already picked', async () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points, selectedGrammarSlugs: ['kara'] });
+
+    await wrapper.get('[data-testid="search-grammar-mode-include"]').trigger('click');
+
+    expect(wrapper.emitted('clear-grammar')).toHaveLength(1);
+    expect(wrapper.emitted('toggle-grammar-negated')).toBeUndefined();
+  });
+
+  test('tapping include with nothing picked leaves the list', async () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points });
+
+    await wrapper.get('[data-testid="search-grammar-mode-include"]').trigger('click');
+
+    expect(wrapper.emitted('exit-grammar')).toHaveLength(1);
+    expect(wrapper.emitted('clear-grammar')).toBeUndefined();
+  });
+
+  test('tapping include while excluding switches polarity', async () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points, grammarNegated: true });
+
+    await wrapper.get('[data-testid="search-grammar-mode-include"]').trigger('click');
+
+    expect(wrapper.emitted('toggle-grammar-negated')).toHaveLength(1);
+  });
+
+  test('the polarity hint is on the page at every width', () => {
+    const wrapper = render({ mode: 'grammar', grammarPoints: points });
+    const hint = wrapper.get('[data-testid="search-grammar-mode-hint"]');
+
+    expect(hint.text()).toContain('searchFilters.grammarTypeHint');
+    expect(hint.classes()).not.toContain('hidden');
+  });
+});
+
 describe('ruling grammar out', () => {
   test('the grammar list says it is picking points to rule out', () => {
     const wrapper = render({ mode: 'grammar', grammarPoints: [point('kara')], grammarNegated: true });
@@ -364,6 +402,10 @@ describe('the lock on combining grammar points', () => {
       true,
     ]);
     await rows[1]?.trigger('click');
+    expect(wrapper.get('[data-testid="search-grammar-lock-reason"]').text()).toContain(
+      'searchFilters.grammarComboLockedSignIn',
+    );
+    expect(rows[1]?.attributes('title')).toContain('searchFilters.grammarComboLockedSignIn');
     await rows[0]?.trigger('click');
     // The chosen point can still be taken off; a locked one cannot be picked.
     expect(wrapper.emitted('toggle-grammar')).toEqual([[points[0]]]);

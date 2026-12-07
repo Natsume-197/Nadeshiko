@@ -410,6 +410,19 @@ const focusAtEnd = async () => {
   input.setSelectionRange(input.value.length, input.value.length);
 };
 
+/** The polarity button that is already on: drop the points picked in that polarity and leave the list. */
+const clearCurrentGrammar = async () => {
+  const negated = pickingExcluded.value;
+  tokens.value = tokens.value.filter(
+    (token) => !(token.kind === 'grammar' && Boolean(token.negated) === negated),
+  );
+  editingGrammarSlug.value = null;
+  typingGrammarWord.value = false;
+  if (trailing.value?.kind === 'grammar') query.value = trailing.value.before;
+  activeOptionId.value = null;
+  await focusAtEnd();
+};
+
 /** The grammar list's back button: drop the half-typed `grammar:` token and go back to the keys. */
 const exitGrammarSubmenu = () => {
   if (typingGrammarWord.value) {
@@ -1111,6 +1124,7 @@ const showBatchModal = ref(false);
             @clear-recents="clearRecents"
             @toggle-grammar="toggleGrammarPoint"
             @exit-grammar="exitGrammarSubmenu"
+            @clear-grammar="clearCurrentGrammar"
             @apply-value="applyTypedValue"
             @activate="activeOptionId = $event"
             @deactivate="activeOptionId = null"
