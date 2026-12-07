@@ -6,6 +6,7 @@ import { tokenPos } from '@app/services/parser/pos';
 import { deconjugate } from '@app/services/parser/deconjugator';
 import { inflectionLabels } from '@app/services/parser/labels';
 import { hasKanji, lookupKeys, toHiragana, toKatakana } from './import/entries';
+import { NAME_TYPES, POS_FAMILIES, posFamily, RARE, SEARCH_ONLY } from './jmdictTags';
 
 /**
  * Nadeshiko's own answer to "which word is this token?" (task 40): ranked candidates from `dict.*`, in the same
@@ -78,57 +79,6 @@ export interface DictionaryCandidate {
 const MAX_CANDIDATES = 8;
 /** Words fetched per lookup before ranking; names (JMnedict) come last and are capped by this too. */
 const MAX_FETCHED = 60;
-
-/** JMnedict's name types. A JMdict entry whose every sense is tagged with one of these is a name too: ~7,300
- * entries live in both dictionaries under the same ent_seq. */
-const NAME_TYPES = new Set([
-  'char',
-  'company',
-  'creat',
-  'dei',
-  'doc',
-  'ev',
-  'fem',
-  'fict',
-  'given',
-  'group',
-  'leg',
-  'masc',
-  'myth',
-  'obj',
-  'organization',
-  'oth',
-  'person',
-  'place',
-  'product',
-  'relig',
-  'serv',
-  'ship',
-  'station',
-  'surname',
-  'unclass',
-  'work',
-]);
-
-const SEARCH_ONLY = new Set(['sK', 'sk']);
-const RARE = new Set(['rK', 'rk', 'oK', 'ok', 'iK', 'ik', 'io', 'ateji', 'gikun']);
-
-/** JMdict part-of-speech codes each short tag stands for. */
-const POS_FAMILIES: Record<string, (code: string) => boolean> = {
-  verb: (c) => (/^v/.test(c) && c !== 'vt' && c !== 'vi') || c === 'aux-v',
-  noun: (c) => /^n($|-)/.test(c) || c === 'num' || c === 'ctr',
-  adj: (c) => /^adj-/.test(c) && c !== 'adj-pn',
-  adv: (c) => /^adv/.test(c) || c === 'n-adv',
-  prt: (c) => c === 'prt',
-  aux: (c) => /^aux/.test(c) || c === 'cop',
-  pron: (c) => c === 'pn',
-  det: (c) => c === 'adj-pn',
-  conj: (c) => c === 'conj',
-  intj: (c) => c === 'int',
-  pref: (c) => c === 'pref' || c === 'n-pref',
-  suf: (c) => c === 'suf' || c === 'n-suf' || c === 'ctr',
-  exp: (c) => c === 'exp',
-};
 
 export interface StoredForm {
   idx: number;
@@ -227,7 +177,7 @@ export function scoreWord(word: StoredWord, query: IdentifyQuery): number {
     score += fits ? 50 : -40;
   }
 
-  const family = query.pos ? POS_FAMILIES[query.pos] : undefined;
+  const family = query.pos ? posFamily(query.pos) : undefined;
   if (family) {
     const codes = word.senses.flatMap((sense) => sense.pos);
     score += codes.some(family) ? 30 : -30;
@@ -509,7 +459,7 @@ const SURFACE_POS_OTHERWISE = (code: string) =>
 export function surfaceWord(words: StoredWord[], query: IdentifyQuery): StoredWord | undefined {
   const surface = query.surface;
   if (!surface || surface === query.lemma) return undefined;
-  const family = query.pos ? POS_FAMILIES[query.pos] : undefined;
+  const family = query.pos ? posFamily(query.pos) : undefined;
   const reading = query.reading ? toHiragana(query.reading) : undefined;
   const fits = (word: StoredWord) => {
     if (word.source !== 'jmdict' || !word.active || isName(word)) return false;
