@@ -3,7 +3,7 @@
 # the root package.json and package-lock.json.
 #
 #   docker build -f discord/Dockerfile .
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS manifests
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS manifests
 WORKDIR /build
 # better-sqlite3 runs node-gyp from its install script. The toolchain is confined
 # to the build stages; the release image copies only the assembled /app.
@@ -81,7 +81,7 @@ RUN set -eux; \
   node -e "require.resolve('better-sqlite3',{paths:['/app']})"; \
   test -f /app/node_modules/better-sqlite3/build/Release/better_sqlite3.node
 
-FROM node:26.13.1-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS release
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS release
 WORKDIR /app
 COPY --from=build /app /app
 
