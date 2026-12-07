@@ -1,8 +1,10 @@
-import { NadeshikoError } from '@brigadasos/nadeshiko-sdk';
+import { apiErrorStatus } from '~/utils/apiError';
 import { stableCacheKey } from '~~/server/utils/cacheKey';
 import { resolveMediaSlug, resolveStaleMediaSlug } from '~~/server/utils/mediaSlugIndex';
 
-const isNotFound = (error: unknown) => error instanceof NadeshikoError && error.status === 404;
+// Status, not the class: a 404 that crossed a bundle boundary is a plain object and used to skip the
+// re-upload lookup, the same miss as sentence permalinks (8f9636c2).
+const isNotFound = (error: unknown) => apiErrorStatus(error) === 404;
 
 // The hour-long index stores only slug-to-ID mappings; media details are fetched here so banners/counts come from
 // the API rather than from the index.
