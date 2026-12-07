@@ -1212,11 +1212,9 @@
   "wordEntry": {
     "label": "Entrada del diccionario",
     "common": "Frecuente",
-    "meaning": "Significado",
     "allSenses": "Ver los {count} significados",
     "fewerSenses": "Ver menos",
     "showMore": "Mostrar más",
-    "dictionaries": "Diccionarios",
     "others": "También puede ser",
     "forms": "También se escribe",
     "seeAlso": "Ver también:",

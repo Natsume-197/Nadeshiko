@@ -27,12 +27,36 @@ describe('kanji briefs for the word entry', () => {
   it('gives each kanji of the words its reading and meaning, from one load of the list', async () => {
     fetchMock.mockResolvedValue(LIST);
 
-    expect(await kanjiBriefs(['商売', '商売人'])).toEqual({
-      商: { reading: 'ショウ', meaning: 'make a deal' },
-      売: { reading: 'バイ', meaning: 'sell' },
+    expect(await kanjiBriefs(['商売', '売商'])).toEqual({
+      商: { reading: 'ショウ', meaning: 'make a deal', readings: ['ショウ'], meanings: ['make a deal'], jlpt: 3 },
+      売: { reading: 'バイ', meaning: 'sell', readings: ['バイ'], meanings: ['sell'], jlpt: 4 },
     });
     await kanjiBriefs(['売る']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the kanji card for non-joyo kanji missing from the index list', async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url.endsWith('/v1/dictionary/kanji')) return Promise.resolve(LIST);
+      return Promise.resolve({
+        readings: [
+          { kind: 'on', reading: 'チ' },
+          { kind: 'kun', reading: 'すだま' },
+        ],
+        meanings: ['mountain spirits'],
+        jlpt: null,
+      });
+    });
+
+    expect(await kanjiBriefs(['魑'])).toEqual({
+      魑: {
+        reading: 'チ',
+        meaning: 'mountain spirits',
+        readings: ['チ', 'すだま'],
+        meanings: ['mountain spirits'],
+        jlpt: null,
+      },
+    });
   });
 
   it('asks nothing for a word without kanji, and gives up quietly when the list cannot load', async () => {
