@@ -5,10 +5,22 @@ order: 12
 pattern: 〜にあって
 meaning: in (a special situation/time)
 lesson: false
+notes: >
+  Restricted to にあって + も/は (with lemma ある, never 会う/遭う) to exclude literal 頭にあって / 返り討ちにあって.
 rule:
   patterns:
   - seq:
     - s: に
       pt: prt
-    - lemma: ある
+    - s: あって
+      lemma: ある
       label: te-form
+    - s:
+      - も
+      - は
+      pt: prt
+  - seq:
+    - s:
+      - にあっても
+      - にあっては
+      pt: exp

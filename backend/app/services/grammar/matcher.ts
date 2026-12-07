@@ -46,6 +46,8 @@ export interface Pattern {
   notBefore?: TokenTest;
   after?: TokenTest;
   notAfter?: TokenTest;
+  /** No other token in the same clause (bounded by sentence ends) outside the match may pass. */
+  notInClause?: TokenTest;
 }
 
 export interface GrammarRule {
@@ -60,12 +62,27 @@ export interface GrammarMatch {
   e: number;
 }
 
+/** Bump whenever matcher semantics change so `grammar:tag` re-tags points whose YAML did not change. */
+export const MATCHER_VERSION = 2;
+
 const SENTENCE_END = /^[。．！？!?]+$/;
 
 const asList = (value: OneOrMany): string[] => (Array.isArray(value) ? value : [value]);
 const oneOf = (value: string | undefined, wanted: OneOrMany | undefined): boolean =>
   wanted === undefined || (value !== undefined && asList(wanted).includes(value));
 const startsWithOneOf = (value: string, wanted: OneOrMany): boolean => asList(wanted).some((w) => value.startsWith(w));
+
+function matchesPt(token: SlimToken, wanted: OneOrMany | undefined): boolean {
+  if (wanted === undefined) return true;
+  const list = asList(wanted);
+  if (token.pt && list.includes(token.pt)) return true;
+  // Multi-word expressions from the parser frequently arrive with empty/missing `pt` (even as `kind: 'word'`)
+  // or `pt: 'noun'` while rules ask for `pt: 'exp'`. Allow `kind: 'expression'` or missing `pt` to satisfy `pt: 'exp'`.
+  if (list.includes('exp') && (token.kind === 'expression' || !token.pt)) {
+    return true;
+  }
+  return false;
+}
 
 const regexCache = new Map<string, RegExp>();
 function regex(source: string): RegExp {
@@ -86,7 +103,7 @@ export function testToken(token: SlimToken, test: TokenTest): boolean {
   if (test.sRe !== undefined && !regex(test.sRe).test(token.s)) return false;
   if (!oneOf(token.d, test.d)) return false;
   if (!oneOf(lemmaOf(token), test.lemma)) return false;
-  if (!oneOf(token.pt, test.pt)) return false;
+  if (!matchesPt(token, test.pt)) return false;
   if (!oneOf(token.kind, test.kind)) return false;
   if (!oneOf(token.r, test.r)) return false;
   const labels = token.inflection?.labels ?? [];
@@ -113,6 +130,98 @@ export function ruleTokens(tokens: readonly SlimToken[]): SlimToken[] {
 
 const isGap = (step: Step): step is { gap: number } => 'gap' in step;
 
+/** Maximum concatenated literal strings derived from a slice of steps when matching a parser-merged token. */
+const MAX_MERGED_LITERALS = 64;
+
+/**
+ * Literal surface/dictionary/lemma candidates for a step that can participate in a parser-merged token.
+ * Returns `null` if the step has morphological or negative constraints that string concatenation cannot preserve.
+ */
+function mergeableLiterals(step: Step): string[] | null {
+  if (isGap(step)) return null;
+  if (
+    step.sRe !== undefined ||
+    step.r !== undefined ||
+    step.label !== undefined ||
+    step.outer !== undefined ||
+    step.labelSeq !== undefined ||
+    step.anyOf !== undefined ||
+    step.not !== undefined
+  ) {
+    return null;
+  }
+  const out = new Set<string>();
+  // Respect the most specific literal constraint: when a step constrains surface `s` (e.g. `s: あれ, lemma: ある`),
+  // never widen it with dictionary/lemma forms like `ある`.
+  if (step.s !== undefined) {
+    for (const v of asList(step.s)) if (v) out.add(v);
+  } else if (step.d !== undefined) {
+    for (const v of asList(step.d)) if (v) out.add(v);
+  } else if (step.lemma !== undefined) {
+    for (const v of asList(step.lemma)) if (v) out.add(v);
+  }
+  return out.size > 0 ? [...out] : null;
+}
+
+/**
+ * Check whether a single parser-merged token (`恐れがある`, `だけでなく`, `おかげで`, `ては`, …) matches
+ * `k >= 2` consecutive literal steps starting at `seq[0]`, returning all step counts `k` that matched.
+ */
+function mergedStepCounts(token: SlimToken, seq: readonly Step[]): number[] {
+  if (seq.length < 2) return [];
+  const lemma = lemmaOf(token);
+  const candidates = [token.s, token.d, lemma].filter((v): v is string => Boolean(v && v.length >= 2));
+  if (candidates.length === 0) return [];
+
+  const firstLits = mergeableLiterals(seq[0]!);
+  if (!firstLits) return [];
+  // Fast exit: at least one candidate form of the token must begin with one of step 0's literals.
+  let prefixes = firstLits.filter((lit) => candidates.some((c) => c.startsWith(lit)));
+  if (prefixes.length === 0) return [];
+
+  const matchedCounts: number[] = [];
+  for (let k = 1; k < seq.length; k++) {
+    const step = seq[k]!;
+    const stepLits = mergeableLiterals(step);
+    if (!stepLits) break;
+    const isOptional = !isGap(step) && Boolean(step.optional);
+    const nextPrefixes: string[] = isOptional ? [...prefixes] : [];
+    let matchedHere = false;
+    for (const prefix of prefixes) {
+      for (const lit of stepLits) {
+        const joined = prefix + lit;
+        if (candidates.includes(joined)) {
+          // Guard against short 2-char ordinary nouns (e.g. かな) matching two merged particles.
+          if (token.kind !== 'word' || joined.length >= 3) {
+            matchedHere = true;
+          }
+        }
+        if (nextPrefixes.length < MAX_MERGED_LITERALS && candidates.some((c) => c.length > joined.length && c.startsWith(joined))) {
+          nextPrefixes.push(joined);
+        }
+      }
+    }
+    if (matchedHere) matchedCounts.push(k + 1);
+    if (nextPrefixes.length === 0) break;
+    prefixes = nextPrefixes;
+  }
+  return matchedCounts;
+}
+
+function hasOtherInClause(tokens: readonly SlimToken[], matchStart: number, matchEnd: number, test: TokenTest): boolean {
+  for (let j = matchStart - 1; j >= 0; j--) {
+    const tok = tokens[j]!;
+    if (tok.kind === 'symbol' && SENTENCE_END.test(tok.s)) break;
+    if (tok.kind !== 'symbol' && testToken(tok, test)) return true;
+  }
+  for (let j = matchEnd; j < tokens.length; j++) {
+    const tok = tokens[j]!;
+    if (tok.kind === 'symbol' && SENTENCE_END.test(tok.s)) break;
+    if (tok.kind !== 'symbol' && testToken(tok, test)) return true;
+  }
+  return false;
+}
+
 /** End index (exclusive) of every way `seq` matches starting at `start`. */
 function matchSeq(tokens: readonly SlimToken[], seq: readonly Step[], start: number): number[] {
   const [step, ...rest] = seq;
@@ -129,8 +238,15 @@ function matchSeq(tokens: readonly SlimToken[], seq: readonly Step[], start: num
   }
   const skipped = step.optional ? matchSeq(tokens, rest, start) : [];
   const token = tokens[start];
-  if (!token || token.kind === 'symbol' || !testToken(token, step)) return skipped;
-  return [...matchSeq(tokens, rest, start + 1), ...skipped];
+  if (!token || token.kind === 'symbol') return skipped;
+  const ends: number[] = [];
+  if (testToken(token, step)) {
+    ends.push(...matchSeq(tokens, rest, start + 1));
+  }
+  for (const consumed of mergedStepCounts(token, seq)) {
+    ends.push(...matchSeq(tokens, seq.slice(consumed), start + 1));
+  }
+  return ends.length > 0 ? [...ends, ...skipped] : skipped;
 }
 
 export function matchRule(allTokens: readonly SlimToken[], rule: GrammarRule): GrammarMatch[] {
@@ -152,6 +268,7 @@ export function matchRule(allTokens: readonly SlimToken[], rule: GrammarRule): G
       if (pattern.notBefore && prev && testToken(prev, pattern.notBefore)) continue;
       if (pattern.after && !(next && testToken(next, pattern.after))) continue;
       if (pattern.notAfter && next && testToken(next, pattern.notAfter)) continue;
+      if (pattern.notInClause && hasOtherInClause(tokens, i, end, pattern.notInClause)) continue;
       const match = { slug: rule.slug, b: first.b, e: last.e };
       matches.push(match);
       coveredUntil = match.e;

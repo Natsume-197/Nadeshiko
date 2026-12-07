@@ -8,6 +8,18 @@ lesson: false
 rule:
   patterns:
   - seq:
+    - s:
+      - にわたって
+      - に渡って
+      - に亘って
+      - にわたる
+      - に渡る
+      - に亘る
+      - にわたった
+      - に渡った
+      - にわたり
+      - に渡り
+  - seq:
     - s: に
       pt: prt
     - lemma:

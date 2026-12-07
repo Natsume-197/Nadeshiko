@@ -8,5 +8,16 @@ lesson: false
 rule:
   patterns:
   - seq:
-    - d: だの
+    - s: だの
+      not:
+        pt: noun
+  - seq:
+    - s: だ
+      pt: aux
+    - s: の
+      pt: prt
+    - gap: 5
+    - s: だ
+      pt: aux
+    - s: の
       pt: prt

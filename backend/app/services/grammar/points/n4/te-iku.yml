@@ -12,6 +12,11 @@ rule:
       pt:
       - verb
       - noun
+      not:
+        anyOf:
+        - lemma: [くる, 来る]
+        - label: progression toward
+        - sRe: "[てで](き|くる|こ|来)"
   - seq:
     - label: te-form
       pt:

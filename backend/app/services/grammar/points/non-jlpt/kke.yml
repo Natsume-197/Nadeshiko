@@ -9,4 +9,9 @@ rule:
   patterns:
   - seq:
     - d: っけ
-      pt: prt
+      not:
+        pt: noun
+  - seq:
+    - sRe: ".(たっけ|だっけ|るっけ|いっけ|すっけ|ますっけ|ですっけ|でしたっけ|だったっけ)$"
+      not:
+        pt: noun

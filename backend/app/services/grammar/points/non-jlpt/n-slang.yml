@@ -9,8 +9,6 @@ rule:
   patterns:
   - seq:
     - label: negative (〜ん)
-      pt:
-      - verb
-      - noun
+      pt: verb
       not:
-        s: さん
+        sRe: "るん$"

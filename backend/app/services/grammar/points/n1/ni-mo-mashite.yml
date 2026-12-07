@@ -8,11 +8,24 @@ lesson: false
 rule:
   patterns:
   - seq:
+    - s:
+      - にもまして
+      - にも増して
+  - seq:
+    - s: にも
+    - s:
+      - まして
+      - 増して
+  - seq:
     - s: に
       pt: prt
     - s: も
       pt: prt
-    - lemma:
-      - ます
-      - 増す
-      label: te-form
+    - anyOf:
+      - lemma:
+        - ます
+        - 増す
+        label: te-form
+      - s:
+        - まして
+        - 増して

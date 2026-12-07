@@ -5,15 +5,19 @@ order: 16
 pattern: 〜ものだ
 meaning: is supposed to, that is how it is
 lesson: false
+notes: >
+  Non-past verb or adjective + もの/もん + だ/です. Excludes noun + もんだ (literal noun, e.g. レアもんだ)
+  and ものなら (conditional, whose なら has dictionary form だ).
 rule:
   patterns:
   - seq:
     - pt:
       - verb
       - adj
-      - noun
       not:
-        label: past
+        label:
+        - past
+        - te-form
     - d:
       - もの
       - もん
@@ -21,3 +25,28 @@ rule:
       - だ
       - です
       pt: aux
+      not:
+        s:
+        - なら
+        - ならば
+  - seq:
+    - pt:
+      - verb
+      - adj
+      not:
+        label:
+        - past
+        - te-form
+    - s:
+      - ものだ
+      - もんだ
+      - ものです
+      - もんです
+      - ものだよ
+      - もんだよ
+      - ものだね
+      - もんだね
+      pt:
+      - exp
+      - aux
+      - noun

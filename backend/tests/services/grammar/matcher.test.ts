@@ -86,6 +86,150 @@ describe('matchRule', () => {
     );
     expect(matchRule(tokens, tai)).toHaveLength(2);
   });
+
+  it('matches pt: exp against expression tokens with empty or non-exp pt', () => {
+    const koto = rule([{ seq: [{ d: 'ことができる', pt: 'exp' }] }]);
+    expect(matchRule(toks(['ことができる', 'ことができる', '', 'expression']), koto)).toHaveLength(1);
+    expect(matchRule(toks(['ことができる', 'ことができる', 'noun', 'expression']), koto)).toHaveLength(1);
+    expect(matchRule(toks(['ことができる', 'ことができる', 'verb', 'word']), koto)).toHaveLength(0);
+  });
+
+  it('matches parser-merged tokens against multi-token literal patterns', () => {
+    const osore = rule([
+      { seq: [{ d: ['恐れ', 'おそれ'] }, { s: ['が', 'は'], pt: 'prt' }, { lemma: 'ある' }] },
+    ]);
+    expect(matchRule(toks(['恐れがある', '恐れがある', '', 'expression']), osore)).toHaveLength(1);
+    expect(
+      matchRule(toks(['恐れがあった', '恐れがある', '', 'inflected', ['past'], '恐れがある']), osore),
+    ).toHaveLength(1);
+
+    const bakari = rule([
+      { seq: [{ d: 'ばかり' }, { s: 'で', pt: 'prt' }, { s: 'は', optional: true }, { s: ['なく', 'ない'] }] },
+    ]);
+    expect(matchRule(toks(['ばかりでなく', 'ばかりでなく', '', 'expression']), bakari)).toHaveLength(1);
+    expect(matchRule(toks(['ばかりではなく', 'ばかりではなく', '', 'expression']), bakari)).toHaveLength(1);
+
+    // Guard: a short 2-char plain noun word must not match two merged particles.
+    const kana = rule([{ seq: [{ s: 'か', pt: 'prt' }, { s: 'な', pt: 'prt' }] }]);
+    expect(matchRule(toks(['かな', 'かな', 'noun', 'word']), kana)).toHaveLength(0);
+    expect(matchRule(toks(['かな', 'かな', 'prt', 'function']), kana)).toHaveLength(1);
+  });
+
+  it('respects notInClause within a clause but resets across sentence boundaries', () => {
+    const singleNari = rule([{ seq: [{ s: 'なり', pt: 'prt' }], notInClause: { s: 'なり', pt: 'prt' } }]);
+    expect(matchRule(toks(['帰る', '帰る', 'verb'], ['なり', 'なり', 'prt'], ['寝た', '寝る', 'verb']), singleNari)).toHaveLength(1);
+    expect(
+      matchRule(toks(['殴る', '殴る', 'verb'], ['なり', 'なり', 'prt'], ['蹴る', '蹴る', 'verb'], ['なり', 'なり', 'prt']), singleNari),
+    ).toHaveLength(0);
+    expect(
+      matchRule(
+        toks(['帰る', '帰る', 'verb'], ['なり', 'なり', 'prt'], ['。', '。', '', 'symbol'], ['見る', '見る', 'verb'], ['なり', 'なり', 'prt']),
+        singleNari,
+      ),
+    ).toHaveLength(2);
+  });
+});
+
+describe('audit precision & recall regressions', () => {
+  const bySlug = new Map(loadGrammarPoints().map((p) => [p.slug, p]));
+  const point = (slug: string) => {
+    const p = bySlug.get(slug);
+    if (!p) throw new Error(`missing grammar point ${slug}`);
+    return p;
+  };
+
+  it('matches te-wa-ikenai when ては arrives as one prt token and excludes なくてはいけない', () => {
+    const rule = point('te-wa-ikenai');
+    expect(
+      matchRule(toks(['食べ', '食べる', 'verb'], ['ては', 'ては', 'prt', 'function'], ['いけない', 'いける', 'verb', 'inflected', ['negative']]), rule),
+    ).toHaveLength(1);
+    expect(
+      matchRule(
+        toks(['行かなくて', '行く', 'verb', 'inflected', ['te-form', 'negative']], ['は', 'は', 'prt'], ['いけない', 'いける', 'verb', 'inflected', ['negative']]),
+        rule,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it('separates nari-as-soon-as from nari-or and excludes noun/verb なり', () => {
+    const asSoonAs = point('nari-as-soon-as');
+    const orRule = point('nari-or');
+
+    const kaeruNari = toks(['帰る', '帰る', 'verb'], ['なり', 'なり', 'prt', 'function'], ['寝た', '寝る', 'verb', 'inflected', ['past']]);
+    expect(matchRule(kaeruNari, asSoonAs)).toHaveLength(1);
+    expect(matchRule(kaeruNari, orRule)).toHaveLength(0);
+
+    const naguruKereru = toks(
+      ['殴る', '殴る', 'verb'],
+      ['なり', 'なり', 'prt', 'function'],
+      ['蹴る', '蹴る', 'verb'],
+      ['なり', 'なり', 'prt', 'function'],
+    );
+    expect(matchRule(naguruKereru, asSoonAs)).toHaveLength(0);
+    expect(matchRule(naguruKereru, orRule)).toHaveLength(1);
+
+    const ayashiiNari = toks(['怪しい', '怪しい', 'adj'], ['なり', 'なり', 'noun']);
+    expect(matchRule(ayashiiNari, asSoonAs)).toHaveLength(0);
+    expect(matchRule(ayashiiNari, orRule)).toHaveLength(0);
+  });
+
+  it('separates sou-da-hearsay from sou-da-looks', () => {
+    const hearsay = point('sou-da-hearsay');
+    const looks = point('sou-da-looks');
+
+    const futtaSouda = toks(['降った', '降る', 'verb', 'inflected', ['past']], ['そうだ', 'そうだ', '', 'expression']);
+    expect(matchRule(futtaSouda, hearsay)).toHaveLength(1);
+    expect(matchRule(futtaSouda, looks)).toHaveLength(0);
+
+    const furiSouda = toks(['降り', '降る', 'verb', 'inflected', ['continuative']], ['そうだ', 'そうだ', 'aux']);
+    expect(matchRule(furiSouda, looks)).toHaveLength(1);
+    expect(matchRule(furiSouda, hearsay)).toHaveLength(0);
+
+    const kawaisou = toks(['かわいそう', 'かわいそう', 'adj'], ['だ', 'だ', 'aux']);
+    expect(matchRule(kawaisou, hearsay)).toHaveLength(0);
+    expect(matchRule(kawaisou, looks)).toHaveLength(0);
+  });
+
+  it('separates potential from passive for ichidan potential / passive labels', () => {
+    const potential = point('potential');
+    const passive = point('passive');
+
+    const miraretaByHim = toks(['彼', '彼', 'noun'], ['に', 'に', 'prt'], ['見られた', '見る', 'verb', 'inflected', ['past', 'potential / passive']]);
+    expect(matchRule(miraretaByHim, passive)).toHaveLength(1);
+    expect(matchRule(miraretaByHim, potential)).toHaveLength(0);
+
+    const taberareru = toks(['これ', 'これ', 'pron'], ['食べられる', '食べる', 'verb', 'inflected', ['potential / passive']]);
+    expect(matchRule(taberareru, potential)).toHaveLength(1);
+    expect(matchRule(taberareru, passive)).toHaveLength(0);
+  });
+
+  it('excludes purpose ように from you-da, noun/なら from mono-da, and literal にあって from ni-atte', () => {
+    const youDa = point('you-da');
+    expect(matchRule(toks(['避ける', '避ける', 'verb'], ['ように', 'ように', 'aux']), youDa)).toHaveLength(0);
+    expect(matchRule(toks(['夢', '夢', 'noun'], ['の', 'の', 'prt'], ['ように', 'ように', 'aux']), youDa)).toHaveLength(1);
+    expect(matchRule(toks(['雨', '雨', 'noun'], ['の', 'の', 'prt'], ['ようだ', 'ようだ', 'aux']), youDa)).toHaveLength(1);
+
+    const monoDa = point('mono-da');
+    expect(matchRule(toks(['レア', 'レア', 'noun'], ['もん', 'もん', 'noun'], ['だ', 'だ', 'aux']), monoDa)).toHaveLength(0);
+    expect(matchRule(toks(['できる', 'できる', 'verb'], ['もの', 'もの', 'noun'], ['なら', 'だ', 'aux']), monoDa)).toHaveLength(0);
+    expect(matchRule(toks(['変わる', '変わる', 'verb'], ['もの', 'もの', 'noun'], ['だ', 'だ', 'aux']), monoDa)).toHaveLength(1);
+
+    const niAtte = point('ni-atte');
+    expect(matchRule(toks(['頭', '頭', 'noun'], ['に', 'に', 'prt'], ['あって', 'ある', 'verb', 'inflected', ['te-form']]), niAtte)).toHaveLength(0);
+    expect(
+      matchRule(toks(['危機', '危機', 'noun'], ['に', 'に', 'prt'], ['あって', 'ある', 'verb', 'inflected', ['te-form']], ['も', 'も', 'prt']), niAtte),
+    ).toHaveLength(1);
+  });
+
+  it('rescues merged expressions (osore-ga-aru, nari-ni, kke, wo-towazu, aimatte, dano)', () => {
+    expect(matchRule(toks(['恐れがある', '恐れがある', '', 'expression']), point('osore-ga-aru'))).toHaveLength(1);
+    expect(matchRule(toks(['それなりに', 'それなりに', 'adv']), point('nari-ni'))).toHaveLength(1);
+    expect(matchRule(toks(['となりに', 'となりに', 'noun']), point('nari-ni'))).toHaveLength(0);
+    expect(matchRule(toks(['だったっけ', 'だったっけ', 'aux']), point('kke'))).toHaveLength(1);
+    expect(matchRule(toks(['を問わず', 'を問わず', '', 'expression']), point('wo-towazu'))).toHaveLength(1);
+    expect(matchRule(toks(['相まって', '相まって', '', 'expression']), point('aimatte'))).toHaveLength(1);
+    expect(matchRule(toks(['だの', 'だの', 'conj']), point('dano'))).toHaveLength(1);
+  });
 });
 
 describe('grammar points', () => {

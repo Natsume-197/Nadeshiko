@@ -116,6 +116,9 @@ const grammarAccess = useGrammarAccess();
 const grammarAccessOutcome = computed(() =>
   grammarAccess.outcomeFor(activeGrammarComboKey(grammar.value, grammarExclude.value)),
 );
+const isGrammarAccessLimited = computed(
+  () => grammarAccessOutcome.value === 'limited-sign-in' || grammarAccessOutcome.value === 'limited-patreon',
+);
 const lengthFilter = ref<{ min?: number; max?: number } | null>(null);
 /** A filter from the bar that makes a search without a word a real search: grammar, or a sentence length. */
 const hasBarFilter = computed(() => hasGrammarFilter.value || lengthFilter.value !== null);
@@ -1358,7 +1361,7 @@ onBeforeRouteUpdate(async (to, from) => {
                         </button>
                     </div>
                 </div>
-                <SearchSegmentContainer :searchData="searchData" :isLoading="isLoading" :collectionId="collectionId"
+                <SearchSegmentContainer v-if="!isGrammarAccessLimited || isLoading" :searchData="searchData" :isLoading="isLoading" :collectionId="collectionId"
                     :failure="sentenceFailure" @remove-from-collection="handleRemoveFromCollection">
                     <template #empty-actions>
                         <UiButtonPrimaryAction v-if="sentenceFailure && canRetrySearchFailure(sentenceFailure)" :disabled="isLoading" class="my-4" @click="loadSentences({ append: false })">
