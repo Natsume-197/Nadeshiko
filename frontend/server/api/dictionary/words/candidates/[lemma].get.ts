@@ -1,12 +1,8 @@
 import { createError, getQuery, getRouterParam, type H3Event, setResponseHeader } from 'h3';
 import { stableCacheKey } from '~~/server/utils/cacheKey';
 import { logger } from '~~/server/utils/logger';
-import {
-  type DictionaryAnswer,
-  DictionaryError,
-  nadeshikoDictionary,
-  type WordQuery,
-} from '~~/server/utils/dictionary';
+import { nadeshikoDictionary } from '~~/server/utils/dictionary/nadeshiko';
+import { type DictionaryAnswer, DictionaryError, type WordQuery } from '~~/server/utils/dictionary/types';
 import { customDictionaryStack, readerCookie } from '~~/server/utils/dictionaryReader';
 import { distinctNameAnswers, withoutNameEntries } from '~~/server/utils/dictionaryNames';
 import { DICTIONARY_CACHE_SECONDS, dictionaryLocale, dictionaryUnavailable } from '~~/server/utils/dictionaryRoute';

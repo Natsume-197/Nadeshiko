@@ -1,7 +1,7 @@
 import { createError, getQuery, getRouterParam, type H3Event, setResponseHeader } from 'h3';
 import { brief, isWordQuery, pickEntries } from '#shared/utils/wordEntry';
 import { stableCacheKey } from '~~/server/utils/cacheKey';
-import { DictionaryError } from '~~/server/utils/dictionary';
+import { DictionaryError } from '~~/server/utils/dictionary/types';
 import { nadeshikoDictionary } from '~~/server/utils/dictionary/nadeshiko';
 import { kanjiBriefs } from '~~/server/utils/kanjiBriefs';
 import { logger } from '~~/server/utils/logger';
