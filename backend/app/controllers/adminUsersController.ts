@@ -7,7 +7,6 @@ import type {
 } from 'generated/routes/admin';
 import type { t_AdminUserDetail, t_AdminUserWithProviders } from 'generated/models';
 import { User, UserRoleType } from '@app/models';
-import { config } from '@config/config';
 import { logger } from '@config/log';
 import { Cache } from '@lib/cache';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
@@ -310,11 +309,9 @@ export const deleteAdminUser: DeleteAdminUser = async ({ params }, respond, req)
   invalidateApiKeyCacheForUser(params.userId);
   Cache.invalidate(ADMIN_OVERVIEW_CACHE);
 
-  if (config.USER_DICTIONARIES_ENABLED) {
-    void gcOrphanArtifacts().catch((error) =>
-      logger.warn({ err: error }, 'Could not delete custom dictionaries after an admin account deletion'),
-    );
-  }
+  void gcOrphanArtifacts().catch((error) =>
+    logger.warn({ err: error }, 'Could not delete custom dictionaries after an admin account deletion'),
+  );
 
   logger.info(
     { event: 'admin.user.deleted', 'actor.id': actor.id, 'target.id': params.userId, 'target.role': target.role },

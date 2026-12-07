@@ -47,14 +47,8 @@ const envSchema = z.object({
   EMAIL_API_NADEDB: requiredString,
   API_KEY_MASTER: requiredString,
   // Weekly refresh of our own dictionary (`dict` schema, ~1.9 GB with names) from jmdict-simplified and
-  // JmdictFurigana. Off until the operator decides the server has the disk for it.
+  // JmdictFurigana. Operational: off until the host has the disk. Not a reader-facing feature.
   DICTIONARY_REFRESH_ENABLED: booleanString,
-  // Comprehension search ("sentences at your level"). Off until the operator sets it: a typo used to leave the
-  // feature silently off because the flag was read with process.env outside this schema (9007da37).
-  SMART_SEARCH_ENABLED: booleanString,
-  // Custom Yomitan dictionaries per account (task 48). Off: the endpoints answer 404, lookups and sessions ignore
-  // uploaded dictionaries, and no import worker runs, so a deploy needs no R2 secrets until the operator turns it on.
-  USER_DICTIONARIES_ENABLED: booleanString,
   // Local cache directory for indexed user dictionary SQLite files (task 48). In deployed environments R2 is the
   // durable source of truth and this directory is a bounded LRU cache; in local dev with R2 unset it is the store.
   USER_DICTIONARIES_DIR: z.string().trim().min(1).default('./data/user-dictionaries'),
@@ -66,8 +60,7 @@ const envSchema = z.object({
   // Most dictionary imports one container runs at once. Each one past the first also needs memory room
   // (`importAdmission.ts`), so this is a ceiling, not a promise.
   USER_DICTIONARY_IMPORT_CONCURRENCY: z.coerce.number().int().min(1).max(4).default(1),
-  // Cloudflare R2 (S3 API) storage for user dictionary `.sqlite` artifacts. Required outside `ENVIRONMENT=local` when
-  // USER_DICTIONARIES_ENABLED is on.
+  // Cloudflare R2 (S3 API) storage for user dictionary `.sqlite` artifacts. Required outside `ENVIRONMENT=local`.
   USER_DICT_R2_ENDPOINT: optionalString,
   USER_DICT_R2_BUCKET: optionalString,
   USER_DICT_R2_ACCESS_KEY_ID: optionalString,
@@ -151,8 +144,8 @@ const envSchema = z.object({
   LIFECYCLE_FROM_EMAIL: z.string().default('hello@nadeshiko.co'),
   LIFECYCLE_FROM_NAME: z.string().default('Nadeshiko'),
 
-  // The lifecycle switch defaults off and dry-runs selection without enqueueing or claiming rows, so enabling later
-  // does not find every account already marked sent.
+  // Operational mail safety, not a product gate: off dry-runs the sweep without enqueueing or claiming rows.
+  // Staging stays off so a deploy cannot email readers. Enabling later does not find every account already marked sent.
   LIFECYCLE_EMAILS_ENABLED: booleanString,
 
   // A staging recipient list permits real inbox/link checks while all other candidates remain dry-run; unset means
@@ -205,9 +198,8 @@ export const config: Readonly<z.infer<typeof envSchema>> = Object.freeze(envSche
 if (config.ENVIRONMENT !== 'local' && !config.SUDACHI_URL) {
   throw new Error('SUDACHI_URL (the Sudachi sidecar) must be configured outside ENVIRONMENT=local');
 }
-// Once custom dictionaries are on, require R2 outside local dev so containers stay stateless across deploys.
+// Custom dictionaries are always on, so R2 is required outside local dev and containers stay stateless across deploys.
 if (
-  config.USER_DICTIONARIES_ENABLED &&
   config.ENVIRONMENT !== 'local' &&
   (!config.USER_DICT_R2_ENDPOINT ||
     !config.USER_DICT_R2_BUCKET ||
@@ -216,7 +208,7 @@ if (
 ) {
   throw new Error(
     'USER_DICT_R2_ENDPOINT, USER_DICT_R2_BUCKET, USER_DICT_R2_ACCESS_KEY_ID, and USER_DICT_R2_SECRET_ACCESS_KEY ' +
-      'must be configured outside ENVIRONMENT=local when USER_DICTIONARIES_ENABLED=true',
+      'must be configured outside ENVIRONMENT=local',
   );
 }
 export type AppConfig = z.infer<typeof envSchema>;

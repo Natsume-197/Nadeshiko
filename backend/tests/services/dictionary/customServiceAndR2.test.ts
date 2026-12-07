@@ -29,7 +29,6 @@ const {
   mockArtifactExistsBy,
 } = vi.hoisted(() => ({
   mockConfig: {
-    USER_DICTIONARIES_ENABLED: true,
     USER_DICTIONARIES_DIR: '',
     USER_DICTIONARIES_CACHE_MAX_BYTES: 2 * 1024 * 1024 * 1024,
     USER_DICT_R2_ENDPOINT: undefined as string | undefined,
@@ -118,7 +117,6 @@ import {
   uploadArtifactToR2,
 } from '@app/services/dictionary/custom/r2Storage';
 import {
-  assertCustomDictionariesEnabled,
   attachOrQueueUploadedDictionary,
   deleteUserDictionary,
   failInterruptedImports,
@@ -211,7 +209,6 @@ beforeEach(() => {
   // The per-reader stack cache would carry one test's mocked stack into the next.
   invalidateUserDictionaryStack();
   tempDir = mkdtempSync(join(tmpdir(), 'nadeshiko-svc-r2-'));
-  mockConfig.USER_DICTIONARIES_ENABLED = true;
   mockConfig.USER_DICTIONARIES_DIR = tempDir;
   mockConfig.USER_DICTIONARIES_CACHE_MAX_BYTES = 2 * 1024 * 1024 * 1024;
   mockConfig.USER_DICT_R2_ENDPOINT = undefined;
@@ -389,13 +386,7 @@ describe('custom dictionary service', () => {
     ...overrides,
   });
 
-  it('guards feature flag and computes session state safely', async () => {
-    mockConfig.USER_DICTIONARIES_ENABLED = false;
-    expect(() => assertCustomDictionariesEnabled()).toThrow(NotFoundError);
-    expect(await getSessionCustomDictionaries(10)).toBeNull();
-
-    mockConfig.USER_DICTIONARIES_ENABLED = true;
-    expect(() => assertCustomDictionariesEnabled()).not.toThrow();
+  it('computes session state safely', async () => {
     expect(await getSessionCustomDictionaries(0)).toBeNull();
 
     mockUserFindOne.mockResolvedValue({
@@ -709,8 +700,6 @@ describe('custom dictionary service', () => {
     expect(existsSync(join(tempDir, `${orphanKey}.sqlite`))).toBe(false);
 
     mockArtifactQuery.mockResolvedValueOnce([]);
-    await runUserDictionaryMaintenance();
-    mockConfig.USER_DICTIONARIES_ENABLED = false;
     await runUserDictionaryMaintenance();
   });
 

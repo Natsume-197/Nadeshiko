@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { disallowedEnvReads, findEnvBypass } from './check-env-access.mjs';
+import {
+  disallowedEnvReads,
+  disallowedFeatureToggles,
+  findEnvBypass,
+  findFeatureToggles,
+  OPERATIONAL_TOGGLES,
+} from './check-env-access.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const none = new Set();
@@ -25,6 +31,26 @@ test('allows the test runner in the letter opener and nothing else', () => {
   assert.equal(disallowedEnvReads('  return process.env.SMART_SEARCH_ENABLED === "true";', allowed).length, 1);
 });
 
-test('the working tree reads config from the schema', () => {
+test('flags the smart-search schema key from d2daa875', () => {
+  const hits = disallowedFeatureToggles('  SMART_SEARCH_ENABLED: booleanString,', { keys: true });
+  assert.deepEqual(hits, ['SMART_SEARCH_ENABLED']);
+  assert.deepEqual(disallowedFeatureToggles('  return config.USER_DICTIONARIES_ENABLED;'), [
+    'USER_DICTIONARIES_ENABLED',
+  ]);
+  assert.deepEqual(disallowedFeatureToggles('  KEY_DISABLED: () => new AuthCredentialsExpiredError(),'), []);
+});
+
+test('operational toggles stay, and each one has a reason', () => {
+  const source = `
+    DICTIONARY_REFRESH_ENABLED: booleanString,
+    LIFECYCLE_EMAILS_ENABLED: booleanString,
+    NADESHIKO_POSTHOG_DISABLED: oneFlag,
+  `;
+  assert.deepEqual(disallowedFeatureToggles(source, { keys: true }), []);
+  for (const reason of OPERATIONAL_TOGGLES.values()) assert.ok(reason.length > 20);
+});
+
+test('the working tree reads config from the schema and has no product feature toggles', () => {
   assert.deepEqual(findEnvBypass(repoRoot), []);
+  assert.deepEqual(findFeatureToggles(repoRoot), []);
 });

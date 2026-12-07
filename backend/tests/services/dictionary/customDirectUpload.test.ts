@@ -33,7 +33,7 @@ vi.mock('@config/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@config/config')>();
   return {
     ...actual,
-    config: { ...actual.config, USER_DICTIONARIES_ENABLED: true, USER_DICTIONARIES_DIR: dictDir },
+    config: { ...actual.config, USER_DICTIONARIES_DIR: dictDir },
   };
 });
 

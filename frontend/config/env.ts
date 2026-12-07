@@ -56,11 +56,11 @@ const envSchema = z.object({
   // Set by the process supervisor when Nitro actually forked. Reading it ad hoc, and trusting it when no worker
   // was forked, divided every limit by 3 in production. `perWorkerShare` still ignores it unless `cluster.isWorker`.
   NITRO_CLUSTER_WORKERS: workerCount,
-  // Opt-in HTML conditional GET. Off unless the edge is known to preserve ETags.
+  // Operational HTTP caching. Off unless the edge is known to preserve ETags. Not a product feature.
   NUXT_HTML_CONDITIONAL_GET: oneFlag,
-  // The sitemap publisher runs Nitro in production mode. These flags keep that process from serving readers
-  // or reporting fixture errors to PostHog (d5a6a15b added the PostHog one beside the handler instead of here).
+  // Operational process role: the sitemap publisher runs Nitro in production mode and must not serve readers.
   NADESHIKO_SITEMAP_GENERATOR: oneFlag,
+  // Operational telemetry for that same process. It must not report fixture errors to PostHog.
   NADESHIKO_POSTHOG_DISABLED: oneFlag,
 });
 

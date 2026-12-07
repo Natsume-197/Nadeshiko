@@ -3,7 +3,6 @@ import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
-import * as comprehensionFilter from '@app/services/search/segmentDocument/comprehensionFilter';
 import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
@@ -71,7 +70,6 @@ describe('vocabularyController', () => {
 
   it('returns vocabulary overview', async () => {
     vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
-    vi.spyOn(comprehensionFilter, 'isSmartSearchEnabled').mockReturnValue(true);
     vi.spyOn(Tier, 'findOne').mockResolvedValue(null);
     vi.spyOn(AppDataSource, 'query')
       .mockResolvedValueOnce([

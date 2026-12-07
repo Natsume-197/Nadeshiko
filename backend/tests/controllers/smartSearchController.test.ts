@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { Media, Tier } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
-import * as comprehensionFilter from '@app/services/search/segmentDocument/comprehensionFilter';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as quotaSvc from '@app/services/vocabulary/quota';
@@ -58,12 +57,6 @@ describe('smartSearchController', () => {
     await searchWithComprehension(makeReq({ user: undefined }), unauth.res);
     expect(unauth.state.statusCode).toBe(401);
 
-    vi.spyOn(comprehensionFilter, 'isSmartSearchEnabled').mockReturnValueOnce(false);
-    const disabled = makeRes();
-    await searchWithComprehension(makeReq({ body: { comprehension: { level: 1 } } }), disabled.res);
-    expect(disabled.state.statusCode).toBe(503);
-
-    vi.spyOn(comprehensionFilter, 'isSmartSearchEnabled').mockReturnValue(true);
     const badLevel = makeRes();
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 9 } } }), badLevel.res);
     expect(badLevel.state.statusCode).toBe(400);
@@ -127,7 +120,6 @@ describe('smartSearchController', () => {
     await getComprehensionCounts(makeReq({ user: undefined }), unauth.res);
     expect(unauth.state.statusCode).toBe(401);
 
-    vi.spyOn(comprehensionFilter, 'isSmartSearchEnabled').mockReturnValue(true);
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
     vi.spyOn(searchFilters, 'resolveMediaFilterIds').mockResolvedValue({});
     const countsSpy = vi

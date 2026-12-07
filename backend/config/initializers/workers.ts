@@ -304,8 +304,7 @@ export const workersInitializer: RuntimeInitializer = {
     await boss.schedule(PATREON_MEMBERSHIP_REFRESH_QUEUE, '15 2 * * *', {});
     // Automatic anime tracker sync for patrons (task 54): runs right after Patreon memberships are refreshed.
     await boss.schedule(TRACKER_SYNC_QUEUE, '30 2 * * *', {});
-    // Custom dictionaries (task 48): interrupted imports, orphaned artifacts, local cache size. A no-op while
-    // USER_DICTIONARIES_ENABLED is off.
+    // Custom dictionaries (task 48): interrupted imports, orphaned artifacts, local cache size.
     await boss.schedule(USER_DICTIONARY_MAINTENANCE_QUEUE, '45 2 * * *', {});
     // Word alerts (task 52): after the lifecycle sweep, out of search's busy hours. The digest goes out on Mondays,
     // after the daily sweep has run.

@@ -79,8 +79,7 @@ function defaultAuthState() {
     /** Fingerprint and active count for the reader's own uploaded Yomitan dictionaries (task 48). */
     customDictionariesFingerprint: null as string | null,
     customDictionariesCount: 0,
-    /** Whether the backend offers custom dictionaries at all (`USER_DICTIONARIES_ENABLED`): it sends
-     *  `customDictionaries: null` in the session while the feature is off. */
+    /** True when the session includes a custom-dictionary summary. Anonymous sessions omit it. */
     customDictionariesAvailable: false,
     activeSessions: [] as UserSession[],
     preferences: {} as UserPreferences,
