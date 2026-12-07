@@ -25,7 +25,7 @@ Closes #
 <!-- Describe the tests you ran and how to reproduce them -->
 - [ ] I have tested these changes locally
 - [ ] I ran `npm run lint`, `npm run typecheck` and `npm run test` (or documented why not)
-<!-- The pre-push hook runs Biome, typecheck, locale parity, and the codegen drift check. `git push --no-verify` skips it. `./scripts/pre-push` runs those checks on demand. -->
+<!-- The pre-push hook runs Biome, typecheck, the frontend lint script, and the codegen drift check. `git push --no-verify` skips it. `./scripts/pre-push` runs those checks on demand. -->
 <!-- Paste output snippets for lint/typecheck/build below -->
 ```text
 <paste check output>

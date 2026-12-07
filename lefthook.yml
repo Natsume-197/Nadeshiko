@@ -1,13 +1,15 @@
 # yaml-language-server: $schema=https://lefthook.dev/schema.json
 #
 # Pre-push gate for the checks that have been failing CI: Biome, workspace
-# typecheck, frontend locale parity, and generated-code drift.
+# typecheck, frontend lint (locales and auto-imports), and generated-code drift.
 #
 # `**` has to match files directly inside a package directory (`backend/package.json`),
 # which the default gobwas matcher does not. Globs are the push, not the whole
 # repo: a frontend-only push does not typecheck the backend or regenerate the SDK.
 # Biome does not read the generated trees, so it overlaps codegen. Typecheck and
-# the locale check run after codegen, because they read those trees.
+# the frontend lint script run after codegen, because they read those trees.
+# Frontend lint runs `nuxi prepare`, so the frontend typecheck follows it
+# instead of overlapping that write.
 glob_matcher: doublestar
 
 pre-push:
@@ -32,17 +34,23 @@ pre-push:
       group:
         parallel: true
         jobs:
-          - name: frontend-i18n
-            glob:
-              - frontend/**
-            run: scripts/hook-tool-path.sh npm run lint:i18n --workspace frontend
-          - name: frontend-typecheck
-            glob:
-              - frontend/**
-              - packages/**
-              - package.json
-              - package-lock.json
-            run: scripts/hook-tool-path.sh scripts/pre-push-frontend-typecheck.sh
+          - name: frontend
+            group:
+              jobs:
+                - name: frontend-lint
+                  glob:
+                    - frontend/**
+                    - packages/**
+                    - package.json
+                    - package-lock.json
+                  run: scripts/hook-tool-path.sh npm run lint --workspace frontend
+                - name: frontend-typecheck
+                  glob:
+                    - frontend/**
+                    - packages/**
+                    - package.json
+                    - package-lock.json
+                  run: scripts/hook-tool-path.sh scripts/pre-push-frontend-typecheck.sh
           - name: backend-typecheck
             glob:
               - backend/**

@@ -84,7 +84,7 @@ npm run test:coverage # The same suites under coverage, gated (see below)
 
 - `biome check` on the pushed files (`biome check .` when `biome.jsonc` itself changes)
 - `npm run typecheck` for each touched workspace, the same commands as [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
-- `npm run lint:i18n` when the push includes the frontend
+- `npm run lint` in the frontend when the push includes the frontend, packages, or the root manifests (`lint:i18n` and `lint:auto-imports`, the same script CI runs)
 - the codegen drift check when the push includes the backend, the SDK, or the root manifests: regenerate, then fail if the generated trees differ from the commit
 
 A push that only touches the frontend does not typecheck the backend or regenerate the SDK. Codegen runs `generate:auth-spec`, which needs the local Postgres from `npm run setup`.
@@ -310,7 +310,7 @@ If you see a bug and want to provide a fix for it, you are free to just open a p
 1. Fork the repository and create a branch from `main`.
 2. Make your changes and make sure `npm run lint`, `npm run typecheck` and
    `npm run test` pass from the repository root. The pre-push hook runs Biome,
-   typecheck, locale parity, and the codegen drift check for the packages in
-   the push. `git push --no-verify` skips it. `./scripts/pre-push` runs those
-   checks on demand.
+   typecheck, the frontend lint script, and the codegen drift check for the
+   packages in the push. `git push --no-verify` skips it. `./scripts/pre-push`
+   runs those checks on demand.
 3. Open a pull request against `main` with a clear description of what you changed and why.
