@@ -16,6 +16,7 @@ import {
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { userStore } from '@/stores/auth';
 import { useVocabulary } from '~/composables/useVocabulary';
 import { handleApiError } from '~/utils/apiError';
@@ -321,7 +322,7 @@ function difficultyTier(avgDifficulty: number | null | undefined): { key: string
 
 async function openMediaComprehension(mediaInfo: Media, targetLevel: 0 | 1 | 2) {
   trackMediaSelected(mediaInfo, `list-i${targetLevel}`);
-  if (vocabOverview.value?.access.unlimited) {
+  if (isSmartSearchFilterAllowed(vocabOverview.value?.access, targetLevel)) {
     paywallPrompt.value = null;
     setComprehensionFilter(targetLevel, 'exact');
   } else {

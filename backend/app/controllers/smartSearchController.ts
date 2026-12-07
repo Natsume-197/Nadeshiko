@@ -126,7 +126,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     if (!isComprehensionLevelAllowed(access, level)) {
       res.status(403).json({
         code: 'SMART_SEARCH_UPGRADE_REQUIRED',
-        detail: `i+${level} requires Seed membership or an active 7-day trial.`,
+        detail: `i+${level} requires Seed on Patreon.`,
         access,
       });
       return;

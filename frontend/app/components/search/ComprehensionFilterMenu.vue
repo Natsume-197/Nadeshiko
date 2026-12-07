@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiBookCheckOutline, mdiCogOutline, mdiLockOutline } from '@mdi/js';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
 
 const { t } = useI18n();
@@ -12,7 +13,6 @@ const {
   classCounts,
   paywallPrompt,
   setComprehensionFilter,
-  activateTrial,
   loadOverview,
 } = useVocabulary();
 
@@ -31,8 +31,8 @@ onMounted(() => {
 
 const LEVELS: readonly ComprehensionLevel[] = [0, 1, 2, 3];
 
-function isLocked(_lvl: ComprehensionLevel): boolean {
-  return !overview.value?.access.unlimited;
+function isLocked(lvl: ComprehensionLevel): boolean {
+  return !isSmartSearchFilterAllowed(overview.value?.access, lvl);
 }
 
 function selectLevel(lvl: ComprehensionLevel | null) {
@@ -44,18 +44,6 @@ function selectLevel(lvl: ComprehensionLevel | null) {
   paywallPrompt.value = null;
   setComprehensionFilter(lvl, 'exact');
   emit('selected');
-}
-
-async function onStartTrialFromPaywall() {
-  const ok = await activateTrial();
-  if (ok && paywallPrompt.value?.level !== undefined) {
-    const target = paywallPrompt.value.level as ComprehensionLevel;
-    paywallPrompt.value = null;
-    setComprehensionFilter(target, 'exact');
-    emit('selected');
-  } else {
-    paywallPrompt.value = null;
-  }
 }
 
 function continueRegularSearch() {
@@ -124,7 +112,7 @@ function continueRegularSearch() {
         </button>
       </div>
 
-      <!-- Inline Paywall & 7-day Trial Prompt -->
+      <!-- Paywall: Seed on Patreon -->
       <div
         v-if="paywallPrompt"
         data-testid="smart-search-paywall"
@@ -141,15 +129,7 @@ function continueRegularSearch() {
           {{ t('comprehensionFilter.paywall.body') }}
         </p>
         <div class="flex flex-col gap-1.5 pt-1">
-          <button
-            v-if="overview.access.trialAvailable"
-            type="button"
-            class="nd-btn-accent w-full"
-            @click="onStartTrialFromPaywall()"
-          >
-            {{ t('vocabulary.startTrial') }}
-          </button>
-          <NuxtLink :to="localePath('/support')" class="nd-btn w-full justify-center">
+          <NuxtLink :to="localePath('/support')" class="nd-btn-accent w-full justify-center">
             {{ t('comprehensionFilter.paywall.unlockSeed') }}
           </NuxtLink>
           <button

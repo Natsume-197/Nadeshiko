@@ -7,11 +7,12 @@
   "exports": {
     "./traffic": "./src/traffic.ts",
     "./logRedaction": "./src/logRedaction.ts",
-    "./wordQuery": "./src/wordQuery.ts"
+    "./wordQuery": "./src/wordQuery.ts",
+    "./smartSearchAccess": "./src/smartSearchAccess.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run"
+    "test": "vitest run && node --test ../../scripts/check-smart-search-access.test.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",

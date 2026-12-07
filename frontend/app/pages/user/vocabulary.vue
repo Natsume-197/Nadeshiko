@@ -56,7 +56,6 @@ const {
   saveAlias,
   dismissNonWordUnmatched,
   clearSource,
-  activateTrial,
   resetAll,
 } = useVocabulary();
 
@@ -92,14 +91,6 @@ const totalWordsCount = computed(() => {
 const totalUnmatched = computed(() =>
   Object.values(overview.value?.unmatchedByReason ?? {}).reduce((sum, n) => sum + n, 0),
 );
-
-// Trial days remaining helper
-const trialDaysLeft = computed(() => {
-  const endsAt = overview.value?.access.trialEndsAt;
-  if (!overview.value?.access.trialActive || !endsAt) return null;
-  const diffMs = Date.parse(endsAt) - Date.now();
-  return Math.max(1, Math.ceil(diffMs / (24 * 60 * 60 * 1000)));
-});
 
 function formatSourceLabel(source: string, label?: string | null): string {
   if (label) return label;
@@ -1039,18 +1030,6 @@ onMounted(async () => {
       </h1>
 
       <div v-if="hasProfile || skippedOnboarding" class="flex flex-wrap items-center gap-2 shrink-0">
-        <AdminUiBadge v-if="trialDaysLeft !== null" tone="success" dot>
-          {{ t('vocabulary.trialDaysLeft', { n: trialDaysLeft }) }}
-        </AdminUiBadge>
-        <button
-          v-else-if="overview?.access.trialAvailable"
-          type="button"
-          :disabled="working"
-          class="nd-btn"
-          @click="activateTrial()"
-        >
-          {{ t('vocabulary.startTrial') }}
-        </button>
         <button
           type="button"
           :disabled="!hasProfile"

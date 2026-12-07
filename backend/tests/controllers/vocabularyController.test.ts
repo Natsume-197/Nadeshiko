@@ -3,12 +3,10 @@ import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
-import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
 import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
 import {
-  activateSmartSearchTrial,
   bulkUpsertManualMarks,
   deleteVocabularySource,
   dismissNonWordUnmatched,
@@ -92,7 +90,6 @@ describe('vocabularyController', () => {
         {
           vocabulary_revision: 2,
           frequency_bootstrap_rank: 1500,
-          smart_search_trial_ends_at: null,
           role: 'USER',
           tier_id: null,
         },
@@ -210,7 +207,7 @@ describe('vocabularyController', () => {
     expect(okSrc.state.statusCode).toBe(200);
   });
 
-  it('handles Jiten import, Anki chunk validation, unmatched list, aliases, reset, search, and trial', async () => {
+  it('handles Jiten import, Anki chunk validation, unmatched list, aliases, reset, and search', async () => {
     const badJiten = makeRes();
     await importJitenVocabulary(makeReq({ body: {} }), badJiten.res);
     expect(badJiten.state.statusCode).toBe(400);
@@ -264,17 +261,6 @@ describe('vocabularyController', () => {
     const searchRes = makeRes();
     await searchUserVocabulary(makeReq({ query: { q: '猫' } }), searchRes.res);
     expect(searchRes.state.statusCode).toBe(200);
-
-    vi.spyOn(quotaSvc, 'grantSmartSearchTrial')
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(new Date('2026-12-08T00:00:00Z'));
-    const conflictTrial = makeRes();
-    await activateSmartSearchTrial(makeReq(), conflictTrial.res);
-    expect(conflictTrial.state.statusCode).toBe(409);
-
-    const okTrial = makeRes();
-    await activateSmartSearchTrial(makeReq(), okTrial.res);
-    expect(okTrial.state.statusCode).toBe(200);
   });
 
   it('lists and exports user vocabulary words with state, leech, source, and format filters', async () => {

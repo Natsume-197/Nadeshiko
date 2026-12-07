@@ -1,43 +1,31 @@
 import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import type { ComprehensionLevel } from '@app/services/search/segmentDocument/comprehensionFilter';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 
 export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
 export const SMART_SEARCH_FEATURE = 'smart-search';
-export const TRIAL_DURATION_DAYS = 7;
 
 export interface SmartSearchAccess {
   unlimited: boolean;
-  trialActive: boolean;
-  trialAvailable: boolean;
-  trialEndsAt: string | null;
 }
 
+/** Seed (tier feature `smart-search`, including a Patreon trial that grants Seed) or an admin. */
 export function resolveSmartSearchAccess(
-  user: { role?: string; smartSearchTrialEndsAt?: Date | null },
+  user: { role?: string },
   tierFeatures: readonly string[] | null | undefined,
-  now: Date = new Date(),
 ): SmartSearchAccess {
   const hasTierFeature = Boolean(tierFeatures?.includes(SMART_SEARCH_FEATURE));
   const isAdmin = user.role === 'ADMIN';
-  const trialEndsAt = user.smartSearchTrialEndsAt ?? null;
-  const trialActive = trialEndsAt !== null && trialEndsAt.getTime() > now.getTime();
-  const trialAvailable = trialEndsAt === null && !hasTierFeature && !isAdmin;
-
-  return {
-    unlimited: hasTierFeature || isAdmin || trialActive,
-    trialActive,
-    trialAvailable,
-    trialEndsAt: trialEndsAt ? trialEndsAt.toISOString() : null,
-  };
+  return { unlimited: hasTierFeature || isAdmin };
 }
 
 /**
- * The i+0..i+3 search filter requires Seed membership, an active 7-day trial, or admin.
- * Profile, imports, per-title word coverage, and i+N badges on regular searches stay free for all logged-in readers.
+ * The i+0..i+3 search filter requires Seed or admin.
+ * Profile, imports, and per-title word coverage stay free for all logged-in readers.
  */
-export function isComprehensionLevelAllowed(access: SmartSearchAccess, _level: ComprehensionLevel): boolean {
-  return access.unlimited;
+export function isComprehensionLevelAllowed(access: SmartSearchAccess, level: ComprehensionLevel): boolean {
+  return isSmartSearchFilterAllowed(access, level);
 }
 
 /** Deterministic idempotency key for a Smart Search query so paging, reloads and retries never double-count. */
@@ -146,21 +134,4 @@ export async function consumeSmartSearchQuota(
     limit,
     resetAtUtc,
   };
-}
-
-/** Grants a one-time 7-day Smart Search trial on the account; returns the trial end date or `null` if already used. */
-export async function grantSmartSearchTrial(
-  dataSource: DataSource,
-  userId: number,
-  now: Date = new Date(),
-): Promise<Date | null> {
-  const endsAt = new Date(now.getTime() + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000);
-  const rows: Array<{ smart_search_trial_ends_at: Date }> = await dataSource.query(
-    `UPDATE "User"
-        SET smart_search_trial_ends_at = $2
-      WHERE id = $1 AND smart_search_trial_ends_at IS NULL
-    RETURNING smart_search_trial_ends_at`,
-    [userId, endsAt],
-  );
-  return rows[0]?.smart_search_trial_ends_at ?? null;
 }

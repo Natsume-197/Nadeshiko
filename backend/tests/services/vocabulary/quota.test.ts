@@ -4,45 +4,28 @@ import {
   buildSmartSearchHash,
   checkSmartSearchQuota,
   consumeSmartSearchQuota,
-  grantSmartSearchTrial,
   isComprehensionLevelAllowed,
   resolveSmartSearchAccess,
 } from '@app/services/vocabulary/quota';
 
 describe('smart search quota & gating', () => {
-  it('grants unlimited access to tiers with smart-search feature, admins, or active trial', () => {
-    const now = new Date('2026-12-01T00:00:00Z');
-    const future = new Date('2026-12-08T00:00:00Z');
-    const past = new Date('2026-11-20T00:00:00Z');
-
-    const free = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: null }, [], now);
-    expect(free).toEqual({
-      unlimited: false,
-      trialActive: false,
-      trialAvailable: true,
-      trialEndsAt: null,
-    });
+  it('allows the i+N filter for Seed and admin, and denies a free reader', () => {
+    const free = resolveSmartSearchAccess({ role: 'USER' }, []);
+    expect(free).toEqual({ unlimited: false });
     expect(isComprehensionLevelAllowed(free, 0)).toBe(false);
     expect(isComprehensionLevelAllowed(free, 1)).toBe(false);
     expect(isComprehensionLevelAllowed(free, 2)).toBe(false);
     expect(isComprehensionLevelAllowed(free, 3)).toBe(false);
 
-    const seed = resolveSmartSearchAccess({ role: 'PATREON', smartSearchTrialEndsAt: null }, ['smart-search'], now);
-    expect(seed.unlimited).toBe(true);
-    expect(seed.trialAvailable).toBe(false);
+    const seed = resolveSmartSearchAccess({ role: 'PATREON' }, ['smart-search']);
+    expect(seed).toEqual({ unlimited: true });
+    expect(isComprehensionLevelAllowed(seed, 0)).toBe(true);
     expect(isComprehensionLevelAllowed(seed, 3)).toBe(true);
 
-    const trial = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: future }, [], now);
-    expect(trial.unlimited).toBe(true);
-    expect(trial.trialActive).toBe(true);
-    expect(trial.trialAvailable).toBe(false);
-    expect(isComprehensionLevelAllowed(trial, 1)).toBe(true);
-
-    const expired = resolveSmartSearchAccess({ role: 'USER', smartSearchTrialEndsAt: past }, [], now);
-    expect(expired.unlimited).toBe(false);
-    expect(expired.trialActive).toBe(false);
-    expect(expired.trialAvailable).toBe(false);
-    expect(isComprehensionLevelAllowed(expired, 1)).toBe(false);
+    const admin = resolveSmartSearchAccess({ role: 'ADMIN' }, []);
+    expect(admin).toEqual({ unlimited: true });
+    expect(isComprehensionLevelAllowed(admin, 0)).toBe(true);
+    expect(isComprehensionLevelAllowed(admin, 3)).toBe(true);
   });
 
   it('produces deterministic search hashes that change when query, level, mode or revision changes', () => {
@@ -64,16 +47,13 @@ describe('smart search quota & gating', () => {
     expect(h1).not.toBe(hMode);
   });
 
-  it('checks, consumes daily quota, and grants one-time 7-day trial', async () => {
+  it('checks and consumes the daily quota', async () => {
     const now = new Date('2026-12-01T12:00:00Z');
-    const trialEnd = new Date('2026-12-08T12:00:00Z');
     const query = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ count: 10, has_hash: false }])
-      .mockResolvedValueOnce([{ count: 1, has_hash: true }])
-      .mockResolvedValueOnce([{ smart_search_trial_ends_at: trialEnd }])
-      .mockResolvedValueOnce([]);
+      .mockResolvedValueOnce([{ count: 1, has_hash: true }]);
     const ds = { query } as unknown as DataSource;
 
     const fresh = await checkSmartSearchQuota(ds, 7, 'h1', 10, now);
@@ -89,8 +69,5 @@ describe('smart search quota & gating', () => {
     expect(consumed.allowed).toBe(true);
     expect(consumed.used).toBe(1);
     expect(consumed.remaining).toBe(9);
-
-    expect(await grantSmartSearchTrial(ds, 7, now)).toEqual(trialEnd);
-    expect(await grantSmartSearchTrial(ds, 7, now)).toBeNull();
   });
 });

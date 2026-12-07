@@ -32,9 +32,6 @@ export interface VocabularyOverview {
   unmatchedByReason: Record<string, number>;
   access: {
     unlimited: boolean;
-    trialActive: boolean;
-    trialAvailable: boolean;
-    trialEndsAt: string | null;
   };
   quota: {
     used: number;
@@ -125,7 +122,7 @@ export function useVocabulary() {
   const classCountsLoading = useState<boolean>('smart-search-counts-loading', () => false);
   /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
   const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
-  /** Paywall / 7-day trial prompt triggered when a free user clicks i+2/i+3 or hits the 10/day quota. */
+  /** Paywall shown when a reader without Seed clicks an i+N filter. */
   const paywallPrompt = useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>(
     'smart-search-paywall',
     () => null,
@@ -759,20 +756,6 @@ export function useVocabulary() {
     }
   }
 
-  async function activateTrial(): Promise<boolean> {
-    working.value = true;
-    try {
-      await $fetch('/v1/user/vocabulary/trial', { method: 'POST' });
-      await loadOverview(true);
-      return true;
-    } catch (error) {
-      handleApiError('vocabulary.activateTrial', error);
-      return false;
-    } finally {
-      working.value = false;
-    }
-  }
-
   async function resetAll(): Promise<void> {
     working.value = true;
     try {
@@ -830,7 +813,6 @@ export function useVocabulary() {
     saveAlias,
     dismissNonWordUnmatched,
     clearSource,
-    activateTrial,
     resetAll,
     setComprehensionFilter,
   };

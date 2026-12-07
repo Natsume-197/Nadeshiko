@@ -39,7 +39,7 @@ function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOv
     sources: [],
     ankiConfig: null,
     unmatchedByReason: {},
-    access: { unlimited: false, trialActive: false, trialAvailable: true, trialEndsAt: null },
+    access: { unlimited: false },
     quota: { used: 0, remaining: 10, limit: 10, resetAtUtc: '2026-12-02T00:00:00Z' },
     ...overrides,
   };
@@ -121,7 +121,7 @@ describe('useVocabulary', () => {
     expect(handleApiError).toHaveBeenCalledTimes(3);
   });
 
-  test('supports bootstrap, word marks, word set subscriptions, Jiten import, alias, trial, reset, and filter state', async () => {
+  test('supports bootstrap, word marks, word set subscriptions, Jiten import, alias, reset, and filter state', async () => {
     const vocab = useVocabulary();
     const ov = makeOverview();
     fetchMock.mockResolvedValue(ov);
@@ -158,10 +158,6 @@ describe('useVocabulary', () => {
       method: 'POST',
       body: { raw: 'ねこ', wordId: 1001 },
     });
-
-    // activateTrial
-    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov);
-    expect(await vocab.activateTrial()).toBe(true);
 
     // setComprehensionFilter
     vocab.setComprehensionFilter(1, 'at_most');
