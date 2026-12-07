@@ -169,7 +169,7 @@ export class User extends BaseEntity {
   @Column({ name: 'frequency_bootstrap_rank', type: 'int', nullable: true })
   frequencyBootstrapRank?: number | null;
 
-  /** Time-limited 7-day Smart Search trial grant managed by Nadeshiko (works regardless of payment provider). */
+  /** Column from migration 1792600000000, which is already on main. Patreon owns the trial now; the app does not read this. */
   @Column({ name: 'smart_search_trial_ends_at', type: 'timestamptz', nullable: true })
   smartSearchTrialEndsAt?: Date | null;
 

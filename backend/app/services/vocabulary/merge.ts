@@ -20,7 +20,17 @@ import {
   type SubscribedWordSetInput,
   type VocabSourceName,
   type VocabStateCode,
+  type WordSourceContributor,
 } from './types';
+
+export interface DetailedEffectiveEntry extends EffectiveEntry {
+  wordSetName?: string;
+  lapses: number;
+  isLeech: boolean;
+  cardCount: number;
+  suspendedCount: number;
+  contributors: WordSourceContributor[];
+}
 
 export interface MergeVocabularyInput {
   marks: readonly ManualMarkEntry[];
@@ -103,6 +113,99 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
   }
 
   return effective;
+}
+
+/**
+ * Computes the effective per-word map WITH all contributing sources (winning source first).
+ * Used by `/v1/user/vocabulary/words` so the UI can show e.g. `Manual +3`, `Anki +1`, `JLPT N5 +1`.
+ */
+export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput): Map<number, DetailedEffectiveEntry> {
+  const base = resolveEffectiveVocabulary(input);
+  const detailed = new Map<number, DetailedEffectiveEntry>();
+  const wordSetNameBySlug = new Map<string, string>();
+  for (const ws of input.wordSets) {
+    if (ws.name) wordSetNameBySlug.set(ws.slug, ws.name);
+  }
+
+  for (const [wordId, entry] of base) {
+    const wordSetName = entry.wordSetSlug ? wordSetNameBySlug.get(entry.wordSetSlug) : undefined;
+    const primary: WordSourceContributor = {
+      source: entry.source,
+      state: VOCAB_STATE_TO_NAME[entry.state],
+      ...(wordSetName ? { label: wordSetName } : {}),
+      ...(entry.wordSetSlug ? { wordSetSlug: entry.wordSetSlug } : {}),
+    };
+    detailed.set(wordId, {
+      ...entry,
+      ...(wordSetName ? { wordSetName } : {}),
+      lapses: 0,
+      isLeech: false,
+      cardCount: 0,
+      suspendedCount: 0,
+      contributors: [primary],
+    });
+  }
+
+  const pushContributor = (wordId: number, item: WordSourceContributor) => {
+    const entry = detailed.get(wordId);
+    if (!entry) return;
+    const exists = entry.contributors.some(
+      (c) => c.source === item.source && (c.wordSetSlug ?? null) === (item.wordSetSlug ?? null),
+    );
+    if (!exists) entry.contributors.push(item);
+  };
+
+  // Add remaining contributors in priority order (Manual -> Imported Sources -> Word Sets -> Frequency)
+  for (const mark of input.marks) {
+    pushContributor(mark.wordId, {
+      source: 'manual',
+      state: VOCAB_STATE_TO_NAME[mark.state],
+    });
+  }
+
+  for (const src of input.sources) {
+    const len = Math.min(src.wordIds.length, src.states.length);
+    for (let i = 0; i < len; i++) {
+      const wordId = src.wordIds[i]!;
+      pushContributor(wordId, {
+        source: src.source,
+        state: VOCAB_STATE_TO_NAME[src.states[i]!],
+      });
+      const lapseVal = src.lapses?.[i] ?? 0;
+      const leechVal = Boolean(src.isLeech?.[i]);
+      const cardCountVal = src.cardCount?.[i] ?? 0;
+      const suspendedCountVal = src.suspendedCount?.[i] ?? 0;
+      if (lapseVal > 0 || leechVal || cardCountVal > 0 || suspendedCountVal > 0) {
+        const entry = detailed.get(wordId);
+        if (entry) {
+          if (lapseVal > entry.lapses) entry.lapses = lapseVal;
+          if (leechVal) entry.isLeech = true;
+          if (cardCountVal > 0) entry.cardCount += cardCountVal;
+          if (suspendedCountVal > 0) entry.suspendedCount += suspendedCountVal;
+        }
+      }
+    }
+  }
+
+  for (const ws of input.wordSets) {
+    for (const wordId of ws.wordIds) {
+      pushContributor(wordId, {
+        source: 'word_set',
+        state: VOCAB_STATE_TO_NAME[ws.state],
+        ...(ws.name ? { label: ws.name } : {}),
+        wordSetSlug: ws.slug,
+      });
+    }
+  }
+
+  for (const wordId of input.bootstrapWordIds) {
+    pushContributor(wordId, {
+      source: 'frequency',
+      state: 'known',
+    });
+  }
+
+  return detailed;
 }
 
 /** Merges all sources into the sorted packed arrays stored in `UserVocabulary`. */

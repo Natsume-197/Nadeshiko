@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiBookCheckOutline, mdiCogOutline, mdiLockOutline } from '@mdi/js';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
 
 const { t } = useI18n();
@@ -9,11 +10,9 @@ const {
   overview,
   isEnabled,
   level,
-  mode,
   classCounts,
   paywallPrompt,
   setComprehensionFilter,
-  activateTrial,
   loadOverview,
 } = useVocabulary();
 
@@ -33,8 +32,7 @@ onMounted(() => {
 const LEVELS: readonly ComprehensionLevel[] = [0, 1, 2, 3];
 
 function isLocked(lvl: ComprehensionLevel): boolean {
-  if (overview.value?.access.unlimited) return false;
-  return lvl >= 2;
+  return !isSmartSearchFilterAllowed(overview.value?.access, lvl);
 }
 
 function selectLevel(lvl: ComprehensionLevel | null) {
@@ -44,30 +42,13 @@ function selectLevel(lvl: ComprehensionLevel | null) {
     return;
   }
   paywallPrompt.value = null;
-  setComprehensionFilter(lvl, mode.value);
+  setComprehensionFilter(lvl, 'exact');
   emit('selected');
-}
-
-async function onStartTrialFromPaywall() {
-  const ok = await activateTrial();
-  if (ok && paywallPrompt.value?.level !== undefined) {
-    const target = paywallPrompt.value.level as ComprehensionLevel;
-    paywallPrompt.value = null;
-    setComprehensionFilter(target, mode.value);
-    emit('selected');
-  } else {
-    paywallPrompt.value = null;
-  }
 }
 
 function continueRegularSearch() {
   paywallPrompt.value = null;
   setComprehensionFilter(null);
-  emit('selected');
-}
-
-function toggleMode() {
-  setComprehensionFilter(level.value, mode.value === 'exact' ? 'at_most' : 'exact');
   emit('selected');
 }
 </script>
@@ -131,41 +112,20 @@ function toggleMode() {
         </button>
       </div>
 
-      <div v-if="level !== null" class="flex items-center justify-between px-0.5 text-xs text-ink-muted">
-        <button type="button" class="hover:text-ink underline" @click="toggleMode()">
-          {{ mode === 'exact' ? t('comprehensionFilter.modeExact', { n: level }) : t('comprehensionFilter.modeAtMost', { n: level }) }}
-        </button>
-        <span v-if="!overview.access.unlimited" class="tabular-nums">
-          {{ t('comprehensionFilter.quotaLeft', { remaining: overview.quota.remaining, limit: overview.quota.limit }) }}
-        </span>
-      </div>
-
-      <!-- Inline Paywall & 7-day Trial Prompt -->
+      <!-- Paywall: Seed on Patreon -->
       <div
         v-if="paywallPrompt"
         data-testid="smart-search-paywall"
         class="mt-1 rounded-lg border border-hairline bg-background p-3 text-xs flex flex-col gap-2"
       >
         <p class="font-semibold text-ink">
-          {{
-            paywallPrompt.reason === 'quota'
-              ? t('comprehensionFilter.paywall.quotaTitle')
-              : t('comprehensionFilter.paywall.upgradeTitle')
-          }}
+          {{ t('comprehensionFilter.paywall.upgradeTitle') }}
         </p>
         <p class="text-ink-muted leading-relaxed">
           {{ t('comprehensionFilter.paywall.body') }}
         </p>
         <div class="flex flex-col gap-1.5 pt-1">
-          <button
-            v-if="overview.access.trialAvailable"
-            type="button"
-            class="nd-btn-accent w-full"
-            @click="onStartTrialFromPaywall()"
-          >
-            {{ t('vocabulary.startTrial') }}
-          </button>
-          <NuxtLink :to="localePath('/supporters')" class="nd-btn w-full justify-center">
+          <NuxtLink :to="localePath('/support')" class="nd-btn-accent w-full justify-center">
             {{ t('comprehensionFilter.paywall.unlockSeed') }}
           </NuxtLink>
           <button

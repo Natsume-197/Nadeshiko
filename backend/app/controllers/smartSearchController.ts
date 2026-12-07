@@ -4,7 +4,6 @@ import { Media, Tier } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
   buildComprehensionFilterClause,
-  isSmartSearchEnabled,
   smartSearchSemaphore,
   type ComprehensionLevel,
   type ComprehensionMode,
@@ -17,13 +16,7 @@ import {
 } from '@app/services/search/segmentDocument/wordAttribution';
 import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
-import {
-  buildSmartSearchHash,
-  checkSmartSearchQuota,
-  consumeSmartSearchQuota,
-  isComprehensionLevelAllowed,
-  resolveSmartSearchAccess,
-} from '@app/services/vocabulary/quota';
+import { isComprehensionLevelAllowed, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import {
   clampSegmentStatus,
@@ -121,11 +114,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   const compReq = body.comprehension as { level?: number; mode?: ComprehensionMode } | undefined;
   const hasFilter = compReq !== undefined && compReq.level !== undefined;
 
-  if (hasFilter && !isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
-
   const level = hasFilter ? (Number(compReq.level) as ComprehensionLevel) : undefined;
   const mode: ComprehensionMode = compReq?.mode === 'at_most' ? 'at_most' : 'exact';
   if (hasFilter && level !== 0 && level !== 1 && level !== 2 && level !== 3) {
@@ -139,38 +127,15 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   ]);
 
   const access = resolveSmartSearchAccess(user, tierFeatures);
-  let quotaInfo: Awaited<ReturnType<typeof consumeSmartSearchQuota>> | null = null;
-  let pendingSearchHash: string | null = null;
 
   if (hasFilter && level !== undefined) {
     if (!isComprehensionLevelAllowed(access, level)) {
       res.status(403).json({
         code: 'SMART_SEARCH_UPGRADE_REQUIRED',
-        detail: `i+${level} requires Seed membership or an active 7-day trial.`,
+        detail: `i+${level} requires Seed on Patreon.`,
         access,
       });
       return;
-    }
-
-    if (!access.unlimited) {
-      pendingSearchHash = buildSmartSearchHash({
-        userId: user.id,
-        query: String(body.query?.search ?? ''),
-        level,
-        mode,
-        filtersKey: JSON.stringify(body.filters ?? {}),
-        vocabularyRevision: vocab.revision,
-      });
-      quotaInfo = await checkSmartSearchQuota(AppDataSource, user.id, pendingSearchHash);
-      if (!quotaInfo.allowed) {
-        res.status(429).json({
-          code: 'SMART_SEARCH_QUOTA_EXCEEDED',
-          detail: 'Daily free limit reached. Continue with regular search or unlock unlimited with Seed.',
-          quota: quotaInfo,
-          access,
-        });
-        return;
-      }
     }
   }
 
@@ -252,12 +217,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     searchResults = await SegmentDocument.search({ ...body, filters }, 'strict', preferredMediaIds);
   }
 
-  // Only consume a free quota unit when the search actually ran unfiltered-free and returned >= 1 result.
-  // Busy fallbacks, errors, and empty results never count against the reader's daily quota.
-  if (pendingSearchHash && !smartSearchBusy && searchResults.segments.length > 0) {
-    quotaInfo = await consumeSmartSearchQuota(AppDataSource, user.id, pendingSearchHash);
-  }
-
   const dto = toSearchResponseDTO(searchResults, body.include);
   type TokenizedSegment = (typeof dto.segments)[number] & {
     textJa?: { tokens?: AttributableToken[] };
@@ -315,7 +274,6 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
       revision: vocab.revision,
       knownCount: vocab.knownIds.length,
       access,
-      ...(quotaInfo ? { quota: quotaInfo } : {}),
     },
   };
 
@@ -333,11 +291,6 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
     res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
     return;
   }
-  if (!isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
-
   const body = req.body ?? {};
   const rawFilters = {
     ...(body.filters ?? {}),
@@ -388,11 +341,20 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
 interface MediaCompEntry {
   mediaPublicId: string;
   knownWordPct: number;
+  uniqueWordPct: number;
   knownSentencePct: number;
   i1SentencePct: number;
+  i2SentencePct: number;
   i0Count: number;
   i1Count: number;
+  i2Count: number;
   totalRated: number;
+  wordCount: number;
+  uniqueWordCount: number;
+  uniqueKnownCount: number;
+  characterCount: number;
+  avgSentenceLength: number;
+  avgDifficulty: number | null;
 }
 
 /** Per-user, per-title comprehension LRU cache (invalidated automatically when `vocabularyRevision` bumps). */
@@ -431,11 +393,6 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
     res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
     return;
   }
-  if (!isSmartSearchEnabled()) {
-    res.status(503).json({ code: 'SMART_SEARCH_DISABLED', detail: 'Smart Search is currently disabled.' });
-    return;
-  }
-
   const rawIds = Array.isArray(req.body?.mediaPublicIds) ? (req.body.mediaPublicIds as unknown[]) : [];
   const publicIds = [...new Set(rawIds.filter((x): x is string => typeof x === 'string' && x.length > 0))].slice(0, 60);
   if (publicIds.length === 0) {
@@ -480,11 +437,20 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
       for (const [mid, pid] of idToPublic.entries()) {
         const stats = slot.value.get(mid) ?? {
           knownWordPct: 0,
+          uniqueWordPct: 0,
           knownSentencePct: 0,
           i1SentencePct: 0,
+          i2SentencePct: 0,
           i0Count: 0,
           i1Count: 0,
+          i2Count: 0,
           totalRated: 0,
+          wordCount: 0,
+          uniqueWordCount: 0,
+          uniqueKnownCount: 0,
+          characterCount: 0,
+          avgSentenceLength: 0,
+          avgDifficulty: null,
         };
         const entry: MediaCompEntry = { mediaPublicId: pid, ...stats };
         result[pid] = entry;

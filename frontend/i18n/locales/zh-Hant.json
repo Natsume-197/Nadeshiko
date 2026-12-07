@@ -211,13 +211,11 @@
     "videoCount": "{count} 個影片",
     "chapters": "章節",
     "chapterCount": "{count} 章",
-    "sentenceCountLabel": "例句數量：",
     "anilistButton": "AniList",
     "tmdbButton": "TMDB",
     "imdbButton": "IMDb",
     "youtubeButton": "YouTube",
     "audibleButton": "Audible",
-    "vocabularyButton": "詞彙",
     "malButton": "MyAnimeList"
   },
   "hiddenCategories": {
@@ -242,7 +240,43 @@
     "empty": "找不到任何作品。",
     "emptySearch": "沒有與「{query}」相符的作品。",
     "requestHint": "缺少你想找的動畫、日劇、有聲書或 YouTube 頻道？到請求頁面提出吧。",
-    "requestCta": "請求作品"
+    "requestCta": "請求作品",
+    "sortByCoverage": "按覆蓋率排序",
+    "coverageHookTitle": "查看每部作品的詞彙覆蓋率——匯入 Anki、Jiten 或選擇你的程度。",
+    "coverageHookCta": "設定詞彙表",
+    "stats": {
+      "sentences": "句子數",
+      "uniqueWords": "不重複詞數",
+      "charsUnit": "字",
+      "difficulty": "難度",
+      "i1Sentences": "僅1個生詞",
+      "characterCount": "字數",
+      "wordCount": "詞數",
+      "avgSentence": "平均句長",
+      "i0Sentences": "全部已知",
+      "openSentences": "瀏覽例句",
+      "viewMore": "閱讀更多",
+      "viewLess": "收起",
+      "i0Tooltip": "所有詞彙都已認識的句子 (i+0)",
+      "i1Tooltip": "只有1個生詞的句子——最適合挖句學習 (i+1)",
+      "vocabularyCoverage": "詞彙覆蓋率",
+      "allWords": "所有詞",
+      "sentenceBreakdown": "句子分佈",
+      "synopsis": "簡介",
+      "coverageTooltip": "此作品中你已掌握詞彙的比例。",
+      "breakdownTooltip": "按生詞數量（0個、1個、2個或3個以上）統計的參與評估句子比例（僅計入含可統計詞典詞的句子）。",
+      "i2Sentences": "2個生詞",
+      "i2Tooltip": "包含2個生詞的句子 (i+2)",
+      "i3PlusSentences": "3個以上生詞",
+      "ratedSentences": "{count} 句參與統計"
+    },
+    "difficulty": {
+      "beginner": "入門",
+      "easy": "簡單",
+      "intermediate": "中等",
+      "hard": "困難",
+      "expert": "高階"
+    }
   },
   "searchSettingsModal": {
     "exactMatchTitle": "精確符合",
@@ -327,7 +361,8 @@
     "confirmNo": "取消",
     "deleting": "刪除中…",
     "deleteSuccess": "作品已刪除",
-    "deleteError": "無法刪除作品"
+    "deleteError": "無法刪除作品",
+    "description": "簡介"
   },
   "modalSegmentEdit": {
     "title": "編輯例句",
@@ -2606,7 +2641,7 @@
     "backToSettings": "返回連結設定"
   },
   "trackerFilter": {
-    "onlySeen": "只看我看過的動畫",
+    "onlySeen": "只看我看過的內容",
     "settings": "動畫追蹤設定",
     "clear": "清除篩選",
     "customListsHeading": "自訂清單",
@@ -2866,8 +2901,6 @@
     }
   },
   "vocabulary": {
-    "startTrial": "Start 7-day free trial",
-    "openSearch": "Try in search",
     "presets": {
       "title": "Roughly how much Japanese do you know?",
       "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
@@ -2893,7 +2926,6 @@
       "connected": "Anki connected",
       "offline": "Anki not open",
       "checking": "Checking Anki…",
-      "offlineTip": "Open Anki with AnkiConnect installed on this computer, then click Detect again.",
       "pickDeck": "Deck",
       "allDecks": "All decks",
       "pickModel": "Note type",
@@ -2903,19 +2935,31 @@
       "excludeNew": "Exclude new (unreviewed) cards",
       "excludeSuspended": "Exclude suspended",
       "redetect": "Refresh",
-      "noCardsFound": "No cards matched that deck / note type. Try selecting another deck or leaving Note type on 'Any'."
+      "noCardsFound": "No cards matched that deck / note type. Try selecting another deck or leaving Note type on 'Any'.",
+      "setupTitle": "How to connect Anki",
+      "step1": "Open Anki on this computer with the AnkiConnect add-on (code 2055492159).",
+      "step2": "In Anki, go to Tools → Add-ons → AnkiConnect → Config and add this origin to webCorsOriginList:",
+      "step3": "Restart Anki, then click Refresh above.",
+      "copy": "Copy",
+      "copied": "Copied",
+      "syncedJustNow": "Synced just now",
+      "syncedMinutesAgo": "Synced {n}m ago",
+      "syncedHoursAgo": "Synced {n}h ago",
+      "syncedDaysAgo": "Synced {n}d ago"
     },
     "options": {
-      "back": "Back to My vocabulary",
       "frequencyTitle": "Frequency & Quick level"
     },
     "recommendedSets": {
       "button": "Activate in 1 click",
-      "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner."
+      "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner.",
+      "title": "Recommended starter sets",
+      "desc": "Enable Common Expressions, JLPT N5, and Katakana Loanwords in one click for cleaner i+1 results."
     },
     "wordSearch": {
       "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
-      "button": "Check"
+      "button": "Check",
+      "noResults": "No dictionary entries found for that query."
     },
     "counts": {
       "known": "Known",
@@ -2925,14 +2969,23 @@
     "bootstrap": {
       "topN": "Top {n} words",
       "off": "Off",
-      "apply": "Save"
+      "apply": "Save",
+      "customRange": "Custom frequency range"
     },
     "wordSets": {
       "title": "Word Sets",
       "off": "Off",
       "viewWords": "View words",
-      "hideWords": "Hide words",
-      "loadMore": "Load more ({shown} / {total})"
+      "groups": {
+        "jlpt": "JLPT Levels",
+        "frequency": "Frequency Baselines",
+        "categories": "Categories & Extras"
+      },
+      "all": "All",
+      "colSet": "Word Set",
+      "colCategory": "Category",
+      "colWords": "Words",
+      "colStatus": "Status"
     },
     "imports": {
       "readOnly": "Read-only · stays in your browser",
@@ -2941,21 +2994,167 @@
       "readingField": "Reading field (optional)",
       "matureDays": "Known interval (days)",
       "syncAnki": "Import from Anki",
-      "jitenDesc": "Upload your Jiten JSON export (/api/user/vocabulary/export). Word IDs match 1:1.",
-      "uploadJiten": "Upload Jiten JSON"
+      "jitenDesc": "Upload a Jiten JSON export (/api/user/vocabulary/export) or a Nadeshiko JSON backup. Word IDs match 1:1.",
+      "uploadJiten": "Upload Jiten JSON",
+      "textDesc": "Paste Japanese words (one per line) or upload an Anki .txt, TSV, or CSV export. First column is matched as the word.",
+      "loadFile": "Upload file",
+      "textPlaceholder": "食べる\n卒業\n図書館",
+      "importAs": "Mark as:",
+      "replacePreviousText": "Replace previous text import",
+      "importTextButton": "Import list",
+      "jpdbDesc": "Paste your JPDB API key (from JPDB Settings) and/or upload your reviews.json export.",
+      "jpdbApiKeyLabel": "JPDB API key (optional if uploading reviews.json)",
+      "jpdbApiKeyPlaceholder": "Paste your JPDB API key…",
+      "jpdbReviewsLabel": "Or upload reviews.json (optional if using API key)",
+      "jpdbUploadReviews": "Choose reviews.json file",
+      "importJpdbButton": "Import from JPDB",
+      "wanikaniDesc": "Paste a read-only Personal Access Token from WaniKani Settings → API Tokens.",
+      "wanikaniTokenLabel": "WaniKani API v2 token",
+      "wanikaniTokenPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+      "wanikaniMinStage": "Minimum SRS stage for Known",
+      "wkStageGuru": "Guru I+ (stage 5)",
+      "wkStageMaster": "Master+ (stage 7)",
+      "wkStageEnlightened": "Enlightened+ (stage 8)",
+      "wkStageBurned": "Burned only (stage 9)",
+      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "importWaniKaniButton": "Import from WaniKani",
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
     },
     "review": {
       "title": "To review",
-      "empty": "Nothing to review — all your imported cards matched cleanly.",
-      "notAWord": "Not a word"
+      "notAWord": "Not a word",
+      "desc": "Some imported cards were ambiguous or not found in JMdict. Pick the right entry or dismiss non-words.",
+      "reasons": {
+        "ambiguous": "Ambiguous",
+        "not_in_dict": "Not in dictionary",
+        "sentence": "Sentence",
+        "non_word": "Non-word",
+        "empty": "Empty"
+      },
+      "dismissNonWords": "Dismiss non-words",
+      "dismissedSummary": "Dismissed {n} non-word entries."
     },
     "reset": {
       "title": "Reset vocabulary",
-      "button": "Delete all"
+      "button": "Delete all",
+      "dangerZone": "Danger zone",
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
-    "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched."
+    "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "tabs": {
+      "ariaLabel": "Vocabulary sections",
+      "wordSets": "Word Sets",
+      "myWords": "My Words",
+      "sources": "Sources"
+    },
+    "sources": {
+      "text": "Text list",
+      "export": "Anki exports",
+      "frequency": "Frequency",
+      "manual": "Manual"
+    },
+    "tiles": {
+      "recommended": "Recommended",
+      "configure": "Open",
+      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
+      "jitenTitle": "Jiten / Backup JSON",
+      "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
+      "textTitle": "Text / Anki .txt / CSV",
+      "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
+      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
+    },
+    "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
+    "browse": {
+      "allSources": "All sources",
+      "empty": "No words in this state yet."
+    },
+    "export": {
+      "filterLabel": "Words to include",
+      "filterDesc": "Choose all tracked words or export a single state.",
+      "all": "All",
+      "jsonTitle": "Complete JSON backup",
+      "jsonDesc": "JMdict word IDs and states. Can be re-imported into Nadeshiko anytime.",
+      "downloadJson": "Download JSON",
+      "txtTitle": "Plain text word list (.txt)",
+      "txtDesc": "One Japanese headword per line, ordered by frequency.",
+      "downloadTxt": "Download .txt"
+    },
+    "onboarding": {
+      "subtitle": "Tell Nadeshiko which Japanese words you already know so we can show your comprehension on every anime and filter real scenes to your level.",
+      "benefitCoverage": "% coverage on /media",
+      "benefitBadges": "i+N badges on clips",
+      "benefitSearch": "i+1 Smart Search",
+      "ankiTitle": "I use Anki",
+      "ankiDesc": "Read your local decks via AnkiConnect in 30 seconds. Read-only — never edits or touches your cards.",
+      "connectAnki": "Connect Anki",
+      "quickTitle": "Start in 1 click without Anki",
+      "quickDesc": "Pick your approximate Japanese level. You can refine it anytime with Anki, Word Sets, or manual marks.",
+      "otherTitle": "Already track words elsewhere?",
+      "otherDesc": "Import a Jiten JSON export, a plain text / Anki .txt list, or pick curated Word Sets."
+    },
+    "header": {
+      "export": "Export",
+      "addWords": "Add words"
+    },
+    "wordsTable": {
+      "allWords": "All words",
+      "needsReview": "Needs review",
+      "searchPlaceholder": "Search word, reading or meaning",
+      "sortDefault": "Default order",
+      "sortWordAsc": "Word (A → Z)",
+      "sortWordDesc": "Word (Z → A)",
+      "sortMeaningAsc": "Meaning (A → Z)",
+      "sortMeaningDesc": "Meaning (Z → A)",
+      "colWord": "Word",
+      "colMeaning": "Meaning",
+      "colState": "State",
+      "colSource": "Source",
+      "selectedCount": "{n} selected",
+      "markAs": "Mark as",
+      "clearOverride": "Reset override",
+      "clearSelection": "Cancel",
+      "sourcesTooltipTitle": "Sources for this word",
+      "activeRule": "Active",
+      "emptySearch": "No words match this filter.",
+      "leeches": "Leeches",
+      "lapsesCount": "{n} lapses",
+      "leechBadge": "難點詞",
+      "partialSuspended": "{total} 張卡片中有 {suspended} 張已暫停"
+    },
+    "addModal": {
+      "title": "Add words",
+      "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
+      "lookupTab": "Lookup word",
+      "importTab": "Import batch"
+    },
+    "exportModal": {
+      "title": "Export vocabulary"
+    },
+    "overview": {
+      "nexusHint": "Manual marks always take precedence, followed by your most recent import, Word Sets, and frequency baseline."
+    },
+    "sourcesTable": {
+      "colSource": "Source",
+      "colStatus": "Status",
+      "colWords": "Words",
+      "statusActive": "Active",
+      "statusInactive": "Not set",
+      "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
+      "manualDesc": "Words you marked directly in search or My Words.",
+      "activeSetsCount": "{n} active",
+      "manage": "Manage",
+      "viewWords": "View",
+      "clearSource": "Clear source",
+      "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
+      "clearedSummary": "Cleared {source}.",
+      "syncNow": "Sync"
+    },
+    "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
+    "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
   },
   "vocabularyList": {
     "title": "詞彙",
@@ -2963,25 +3162,19 @@
     "pages": "頁碼"
   },
   "comprehensionFilter": {
-    "title": "Sentences at your level",
-    "manage": "Manage vocabulary",
-    "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
-    "quotaLeft": "{remaining}/{limit} free today",
-    "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
-    "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "tryNext": "Try i+{n}",
-    "clearFilter": "Show all",
+    "title": "適合你程度的句子",
+    "manage": "管理詞彙",
+    "off": "關閉",
+    "knownSummary": "已知 {count}",
+    "bannerExact": "正在顯示恰好有 {n} 個未知詞的句子。其他未知詞以藍色標出；名字、助詞和助動詞不計入。",
+    "bannerAtMost": "正在顯示最多有 {n} 個未知詞的句子。其他未知詞以藍色標出；名字、助詞和助動詞不計入。",
+    "tryNext": "試試 i+{n}",
+    "clearFilter": "顯示全部",
     "paywall": {
-      "upgradeTitle": "Unlock i+2, i+3 & unlimited",
-      "quotaTitle": "Daily free limit reached",
-      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
-      "unlockSeed": "Unlock with Seed",
-      "continueRegular": "Continue with regular search"
+      "upgradeTitle": "解鎖 i+0 到 i+3 篩選",
+      "body": "在真實場景裡聽你正在學的詞，而它是你唯一不認識的詞。Patreon 上的 Seed 可無限使用 i+0 到 i+3，每月 $5 起。",
+      "unlockSeed": "用 Seed 解鎖",
+      "continueRegular": "繼續使用一般搜尋"
     }
   },
   "polls": {

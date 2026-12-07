@@ -64,7 +64,6 @@ export function resetDictionaryCaches(): void {
 /** Resolve the authenticated user ID when Nitro forwards a reader session cookie for custom dictionaries.
  *  Fails closed to `null` (anonymous JMdict-only answer) so an expired session never breaks word cards. */
 async function resolveOptionalSessionUserId(req: Parameters<IdentifyDictionaryWord>[2]): Promise<number | null> {
-  if (!config.USER_DICTIONARIES_ENABLED) return null;
   return resolveSessionUserId(req);
 }
 

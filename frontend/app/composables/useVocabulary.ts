@@ -1,7 +1,6 @@
 import { computed } from 'vue';
 import { userStore } from '~/stores/auth';
 import { handleApiError } from '~/utils/apiError';
-import { VOCABULARY_HIDDEN } from '~/utils/vocabularyVisibility';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -15,6 +14,7 @@ export interface VocabularyOverview {
     known: number;
     learning: number;
     ignored: number;
+    leeches?: number;
     manualMarks: number;
     activeWordSets: number;
   };
@@ -32,15 +32,6 @@ export interface VocabularyOverview {
   unmatchedByReason: Record<string, number>;
   access: {
     unlimited: boolean;
-    trialActive: boolean;
-    trialAvailable: boolean;
-    trialEndsAt: string | null;
-  };
-  quota: {
-    used: number;
-    remaining: number;
-    limit: number;
-    resetAtUtc: string;
   };
 }
 
@@ -53,6 +44,14 @@ export interface WordSetItem {
   subscriptionState: 'known' | 'ignored' | null;
 }
 
+export interface UnmatchedCandidateDetail {
+  wordId: number;
+  headword: string;
+  reading: string | null;
+  gloss: string;
+  rank: number | null;
+}
+
 export interface UnmatchedItem {
   id: number;
   source: string;
@@ -60,20 +59,32 @@ export interface UnmatchedItem {
   raw: string;
   reason: string;
   candidates: number[] | null;
+  candidateDetails?: UnmatchedCandidateDetail[];
   createdAt: string;
 }
 
 export interface MediaComprehensionStats {
   mediaPublicId: string;
-  /** Percentage (0..100) of unique countable words in this title that the reader knows. */
+  /** Percentage (0..100, 1 decimal) of countable word occurrences in this title that the reader knows. */
   knownWordPct: number;
+  /** Percentage (0..100, 1 decimal) of distinct countable words in this title that the reader knows. */
+  uniqueWordPct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+0 (100% known). */
   knownSentencePct: number;
   /** Percentage (0..100) of rated sentences in this title that are i+1. */
   i1SentencePct: number;
+  /** Percentage (0..100) of rated sentences in this title that are i+2. */
+  i2SentencePct?: number;
   i0Count: number;
   i1Count: number;
+  i2Count?: number;
   totalRated: number;
+  wordCount?: number;
+  uniqueWordCount?: number;
+  uniqueKnownCount?: number;
+  characterCount?: number;
+  avgSentenceLength?: number;
+  avgDifficulty?: number | null;
 }
 
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
@@ -105,13 +116,10 @@ export function useVocabulary() {
   const classCountsLoading = useState<boolean>('smart-search-counts-loading', () => false);
   /** Optimistic in-session word state overrides so marking Known/Ignored updates cards & badges instantly. */
   const sessionOverrides = useState<Record<number, VocabStateName | null>>('vocab-session-overrides', () => ({}));
-  /** Paywall / 7-day trial prompt triggered when a free user clicks i+2/i+3 or hits the 10/day quota. */
-  const paywallPrompt = useState<{ reason: 'upgrade' | 'quota'; level?: number } | null>(
-    'smart-search-paywall',
-    () => null,
-  );
+  /** Paywall shown when a reader without Seed clicks an i+N filter. */
+  const paywallPrompt = useState<{ reason: 'upgrade'; level?: number } | null>('smart-search-paywall', () => null);
 
-  const isEnabled = computed(() => Boolean(!VOCABULARY_HIDDEN && user.isLoggedIn && overview.value?.enabled));
+  const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
   const hasProfile = computed(() =>
     Boolean(
       overview.value &&
@@ -127,7 +135,7 @@ export function useVocabulary() {
   const mediaComprehensionRev = useState<number>('vocab-media-comprehension-rev', () => -1);
 
   async function loadOverview(force = false): Promise<VocabularyOverview | null> {
-    if (VOCABULARY_HIDDEN || !user.isLoggedIn) {
+    if (!user.isLoggedIn) {
       overview.value = null;
       level.value = null;
       return null;
@@ -197,6 +205,29 @@ export function useVocabulary() {
       await loadOverview(true);
     } catch (error) {
       handleApiError('vocabulary.markWord', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function markWordsBulk(
+    wordIds: readonly number[],
+    state: VocabStateName | null,
+    where = 'vocabulary-bulk',
+  ): Promise<boolean> {
+    if (wordIds.length === 0) return false;
+    const nextOverrides = { ...sessionOverrides.value };
+    for (const id of wordIds) nextOverrides[id] = state;
+    sessionOverrides.value = nextOverrides;
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/marks/bulk', { method: 'PUT', body: { wordIds: [...wordIds], state } });
+      captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where, count: wordIds.length });
+      await loadOverview(true);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.markWordsBulk', error);
+      return false;
     } finally {
       working.value = false;
     }
@@ -276,6 +307,99 @@ export function useVocabulary() {
     }
   }
 
+  async function importTextList(params: {
+    text: string;
+    state: 'known' | 'learning' | 'ignored';
+    replace?: boolean;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/text',
+        {
+          method: 'POST',
+          body: params,
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'text',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importText', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importJpdb(params: {
+    apiKey?: string;
+    reviewsFile?: File | null;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      let reviewsJson: unknown;
+      if (params.reviewsFile) {
+        reviewsJson = JSON.parse(await params.reviewsFile.text());
+      }
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/jpdb',
+        {
+          method: 'POST',
+          body: {
+            ...(params.apiKey?.trim() ? { apiKey: params.apiKey.trim() } : {}),
+            ...(reviewsJson !== undefined ? { reviewsJson } : {}),
+          },
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'jpdb',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importJpdb', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function importWaniKani(params: {
+    apiKey: string;
+    minKnownStage: number;
+    includeLearning: boolean;
+  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    working.value = true;
+    try {
+      const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+        '/v1/user/vocabulary/import/wanikani',
+        {
+          method: 'POST',
+          body: params,
+        },
+      );
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'wanikani',
+        matched: res.matched,
+        unmatched: res.unmatched + res.ambiguous,
+      });
+      await loadOverview(true);
+      return res;
+    } catch (error) {
+      handleApiError('vocabulary.importWaniKani', error);
+      return null;
+    } finally {
+      working.value = false;
+    }
+  }
+
   async function importFromAnkiConnect(params: {
     serverAddress: string;
     decksQuery: string;
@@ -314,7 +438,18 @@ export function useVocabulary() {
 
       const noteById = new Map<
         number,
-        { noteId: number; rawWord: string; rawReading?: string; intervalDays: number; reps: number; suspended: boolean }
+        {
+          noteId: number;
+          rawWord: string;
+          rawReading?: string;
+          intervalDays: number;
+          reps: number;
+          lapses: number;
+          isLeech: boolean;
+          cardCount: number;
+          suspendedCount: number;
+          suspended: boolean;
+        }
       >();
 
       const FALLBACK_WORD_FIELDS = [
@@ -367,6 +502,7 @@ export function useVocabulary() {
             note: number;
             interval: number;
             reps: number;
+            lapses?: number;
             queue: number;
             fields: Record<string, { value: string }>;
           }>
@@ -378,14 +514,63 @@ export function useVocabulary() {
           const prev = noteById.get(c.note);
           const intervalDays = Math.max(0, c.interval ?? 0);
           const reps = Math.max(0, c.reps ?? 0);
-          const suspended = c.queue === -1;
+          const lapses = Math.max(0, c.lapses ?? 0);
+          const cardSuspended = c.queue === -1;
 
-          if (!prev || intervalDays > prev.intervalDays) {
-            noteById.set(c.note, { noteId: c.note, rawWord, rawReading, intervalDays, reps, suspended });
+          if (!prev) {
+            noteById.set(c.note, {
+              noteId: c.note,
+              rawWord,
+              rawReading,
+              intervalDays,
+              reps,
+              lapses,
+              isLeech: false,
+              cardCount: 1,
+              suspendedCount: cardSuspended ? 1 : 0,
+              suspended: cardSuspended,
+            });
+          } else {
+            prev.cardCount += 1;
+            if (cardSuspended) prev.suspendedCount += 1;
+            const prevAllSuspended = prev.suspended;
+            const nextAllSuspended = prev.suspendedCount === prev.cardCount;
+            prev.suspended = nextAllSuspended;
+            if (lapses > prev.lapses) prev.lapses = lapses;
+
+            // Prefer an active card's interval/reps over a suspended card; otherwise keep the highest interval.
+            const takeMetrics =
+              (prevAllSuspended && !cardSuspended) ||
+              ((!cardSuspended || nextAllSuspended) && intervalDays > prev.intervalDays);
+            if (takeMetrics) {
+              prev.rawWord = rawWord || prev.rawWord;
+              prev.rawReading = rawReading ?? prev.rawReading;
+              prev.intervalDays = intervalDays;
+              prev.reps = reps;
+            }
           }
         }
         if (!silent) {
           ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
+        }
+      }
+
+      // Fetch Anki note tags so "Leeches" matches Anki's own `leech` tag rather than a hardcoded lapse threshold.
+      const noteIds = [...noteById.keys()];
+      for (let i = 0; i < noteIds.length; i += BATCH) {
+        try {
+          const notes = await invoke<Array<{ noteId: number; tags?: string[] }>>('notesInfo', {
+            notes: noteIds.slice(i, i + BATCH),
+          });
+          for (const n of notes ?? []) {
+            const entry = noteById.get(n.noteId);
+            if (entry && Array.isArray(n.tags) && n.tags.some((tag) => tag.toLowerCase() === 'leech')) {
+              entry.isLeech = true;
+            }
+          }
+        } catch {
+          // Non-fatal: continue without note tags if AnkiConnect rejects notesInfo.
+          break;
         }
       }
 
@@ -530,14 +715,32 @@ export function useVocabulary() {
     }
   }
 
-  async function activateTrial(): Promise<boolean> {
+  async function dismissNonWordUnmatched(): Promise<number> {
     working.value = true;
     try {
-      await $fetch('/v1/user/vocabulary/trial', { method: 'POST' });
-      await loadOverview(true);
+      const res = await $fetch<{ dismissed: number }>('/v1/user/vocabulary/unmatched/dismiss-non-words', {
+        method: 'POST',
+      });
+      await Promise.all([loadUnmatched(), loadOverview(true)]);
+      return res.dismissed;
+    } catch (error) {
+      handleApiError('vocabulary.dismissNonWords', error);
+      return 0;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function clearSource(
+    source: 'anki' | 'jpdb' | 'wanikani' | 'jiten' | 'text' | 'export' | 'frequency' | 'manual',
+  ): Promise<boolean> {
+    working.value = true;
+    try {
+      await $fetch(`/v1/user/vocabulary/sources/${source}`, { method: 'DELETE' });
+      await Promise.all([loadOverview(true), loadUnmatched()]);
       return true;
     } catch (error) {
-      handleApiError('vocabulary.activateTrial', error);
+      handleApiError('vocabulary.clearSource', error);
       return false;
     } finally {
       working.value = false;
@@ -591,11 +794,16 @@ export function useVocabulary() {
     loadMediaComprehension,
     setBootstrapRank,
     markWord,
+    markWordsBulk,
     subscribeWordSet,
     importJitenFile,
+    importTextList,
+    importJpdb,
+    importWaniKani,
     importFromAnkiConnect,
     saveAlias,
-    activateTrial,
+    dismissNonWordUnmatched,
+    clearSource,
     resetAll,
     setComprehensionFilter,
   };

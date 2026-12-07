@@ -3,18 +3,23 @@ import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
-import * as comprehensionFilter from '@app/services/search/segmentDocument/comprehensionFilter';
-import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
 import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
 import {
-  activateSmartSearchTrial,
+  bulkUpsertManualMarks,
+  deleteVocabularySource,
+  dismissNonWordUnmatched,
+  exportUserVocabulary,
   getVocabularyOverview,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
+  importJpdbVocabulary,
+  importTextVocabulary,
+  importWaniKaniVocabulary,
   listUnmatchedItems,
+  listUserVocabularyWords,
   listWordSets,
   resetUserVocabulary,
   searchUserVocabulary,
@@ -25,13 +30,21 @@ import {
 } from '@app/controllers/vocabularyController';
 
 function makeRes() {
-  const state = { statusCode: 200, body: undefined as unknown };
+  const state = { statusCode: 200, body: undefined as unknown, headers: {} as Record<string, string> };
   const res = {
     status: vi.fn().mockImplementation((code: number) => {
       state.statusCode = code;
       return res;
     }),
+    setHeader: vi.fn().mockImplementation((k: string, v: string) => {
+      state.headers[k] = v;
+      return res;
+    }),
     json: vi.fn().mockImplementation((body: unknown) => {
+      state.body = body;
+      return res;
+    }),
+    send: vi.fn().mockImplementation((body: unknown) => {
       state.body = body;
       return res;
     }),
@@ -71,14 +84,12 @@ describe('vocabularyController', () => {
 
   it('returns vocabulary overview', async () => {
     vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
-    vi.spyOn(comprehensionFilter, 'isSmartSearchEnabled').mockReturnValue(true);
     vi.spyOn(Tier, 'findOne').mockResolvedValue(null);
     vi.spyOn(AppDataSource, 'query')
       .mockResolvedValueOnce([
         {
           vocabulary_revision: 2,
           frequency_bootstrap_rank: 1500,
-          smart_search_trial_ends_at: null,
           role: 'USER',
           tier_id: null,
         },
@@ -90,8 +101,7 @@ describe('vocabularyController', () => {
       .mockResolvedValueOnce([{ count: 4 }])
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
       .mockResolvedValueOnce([{ reason: 'no_match', count: 3 }])
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([{ count: 2 }]);
+      .mockResolvedValueOnce([]);
 
     const { state, res } = makeRes();
     await getVocabularyOverview(makeReq(), res);
@@ -144,9 +154,14 @@ describe('vocabularyController', () => {
     const wsMap = new Map([[1, ws]]);
     vi.spyOn(wordSetsSvc, 'loadWordSetsMap').mockResolvedValue(wsMap);
     vi.spyOn(wordSetsSvc, 'ensureInitialWordSets').mockResolvedValue(undefined);
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(
+      new Map([[10, { state: 1, source: 'manual', observedAtMs: 1000, priority: 1 }]]),
+    );
     vi.spyOn(AppDataSource, 'query')
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
-      .mockResolvedValueOnce([{ word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 120, jlpt: 5 }]);
+      .mockResolvedValueOnce([
+        { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 120, jlpt: 5, total_count: 1 },
+      ]);
 
     const listRes = makeRes();
     await listWordSets(makeReq(), listRes.res);
@@ -159,6 +174,7 @@ describe('vocabularyController', () => {
     const wordsRes = makeRes();
     await getWordSetWords(makeReq({ params: { setId: '1' }, query: { limit: '10', offset: '0' } }), wordsRes.res);
     expect(wordsRes.state.statusCode).toBe(200);
+    expect((wordsRes.state.body as { words: Array<{ state: string }> }).words[0]?.state).toBe('known');
 
     const badSub = makeRes();
     await updateWordSetSubscription(makeReq({ params: { setId: '1' }, body: { state: 'bad' } }), badSub.res);
@@ -170,7 +186,27 @@ describe('vocabularyController', () => {
     expect(okSub.state.statusCode).toBe(200);
   });
 
-  it('handles Jiten import, Anki chunk validation, unmatched list, aliases, reset, search, and trial', async () => {
+  it('handles bulk manual marks and individual source clearing', async () => {
+    const badBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [], state: 'known' } }), badBulk.res);
+    expect(badBulk.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'setManualMarksBulk').mockResolvedValueOnce(mergedStub);
+    const okBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [10, 20], state: 'known' } }), okBulk.res);
+    expect(okBulk.state.statusCode).toBe(200);
+
+    const badSrc = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'unknown_src' } }), badSrc.res);
+    expect(badSrc.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'deleteSourceVocabulary').mockResolvedValueOnce(mergedStub);
+    const okSrc = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'jpdb' } }), okSrc.res);
+    expect(okSrc.state.statusCode).toBe(200);
+  });
+
+  it('handles Jiten import, Anki chunk validation, unmatched list, aliases, reset, and search', async () => {
     const badJiten = makeRes();
     await importJitenVocabulary(makeReq({ body: {} }), badJiten.res);
     expect(badJiten.state.statusCode).toBe(400);
@@ -224,16 +260,205 @@ describe('vocabularyController', () => {
     const searchRes = makeRes();
     await searchUserVocabulary(makeReq({ query: { q: '猫' } }), searchRes.res);
     expect(searchRes.state.statusCode).toBe(200);
+  });
 
-    vi.spyOn(quotaSvc, 'grantSmartSearchTrial')
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(new Date('2026-12-08T00:00:00Z'));
-    const conflictTrial = makeRes();
-    await activateSmartSearchTrial(makeReq(), conflictTrial.res);
-    expect(conflictTrial.state.statusCode).toBe(409);
+  it('lists and exports user vocabulary words with state, leech, source, and format filters', async () => {
+    const detailedMap = new Map([
+      [
+        10,
+        {
+          state: 1 as const,
+          source: 'anki',
+          observedAtMs: 1000,
+          priority: 1,
+          lapses: 6,
+          isLeech: true,
+          cardCount: 2,
+          suspendedCount: 1,
+          wordSetName: null,
+          contributors: [
+            { source: 'anki', state: 'known' as const },
+            { source: 'word_set', state: 'known' as const, wordSetSlug: 'jlpt-n5' },
+          ],
+        },
+      ],
+      [
+        11,
+        {
+          state: 2 as const,
+          source: 'manual',
+          observedAtMs: 2000,
+          priority: 1,
+          lapses: 0,
+          wordSetName: null,
+          contributors: [{ source: 'manual', state: 'learning' as const }],
+        },
+      ],
+    ]);
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(detailedMap as never);
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 100, jlpt: 5, total_count: 1 },
+    ]);
 
-    const okTrial = makeRes();
-    await activateSmartSearchTrial(makeReq(), okTrial.res);
-    expect(okTrial.state.statusCode).toBe(200);
+    const leechesRes = makeRes();
+    await listUserVocabularyWords(
+      makeReq({ query: { state: 'leeches', source: 'word_set:jlpt-n5', q: '猫', sort: 'default' } }),
+      leechesRes.res,
+    );
+    expect(leechesRes.state.statusCode).toBe(200);
+    expect((leechesRes.state.body as { total: number }).total).toBe(1);
+
+    const emptyRes = makeRes();
+    await listUserVocabularyWords(makeReq({ query: { state: 'ignored', source: 'jpdb' } }), emptyRes.res);
+    expect(emptyRes.state.body).toEqual({ total: 0, words: [] });
+
+    const effectiveMap = new Map([
+      [10, { state: 1 as const, source: 'anki', observedAtMs: 1000, priority: 1 }],
+      [11, { state: 2 as const, source: 'manual', observedAtMs: 2000, priority: 1 }],
+    ]);
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(effectiveMap as never);
+
+    const jsonExport = makeRes();
+    await exportUserVocabulary(makeReq({ query: { format: 'json', state: 'known' } }), jsonExport.res);
+    expect(jsonExport.state.statusCode).toBe(200);
+    expect((jsonExport.state.body as { words: unknown[] }).words).toHaveLength(1);
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([{ headword: '猫' }, { headword: '犬' }]);
+    const txtExport = makeRes();
+    await exportUserVocabulary(makeReq({ query: { format: 'txt', state: 'all' } }), txtExport.res);
+    expect(txtExport.state.body).toBe('猫\n犬');
+  });
+
+  it('imports text, JPDB, and WaniKani vocabulary and dismisses non-word unmatched items', async () => {
+    const lookup = {
+      ...EMPTY_WORD_ATTRIBUTION_LOOKUP,
+      bySurface: new Map([
+        ['猫', [10]],
+        ['犬', [11]],
+      ]),
+    };
+    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(lookup);
+    vi.spyOn(repoSvc, 'replaceSourceVocabulary').mockResolvedValue(mergedStub);
+
+    // importTextVocabulary validation + merge with existing
+    const badText = makeRes();
+    await importTextVocabulary(makeReq({ body: { text: '   ' } }), badText.res);
+    expect(badText.state.statusCode).toBe(400);
+
+    vi.spyOn(AppDataSource, 'query')
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ word_ids: [11], states: [1], observed_at: ['1000'] }]);
+    const okText = makeRes();
+    await importTextVocabulary(makeReq({ body: { text: '猫\n', state: 'known', replace: false } }), okText.res);
+    expect(okText.state.statusCode).toBe(200);
+
+    // importJpdbVocabulary validation + API + reviewsJson merge
+    const badJpdb = makeRes();
+    await importJpdbVocabulary(makeReq({ body: {} }), badJpdb.res);
+    expect(badJpdb.state.statusCode).toBe(400);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('list-user-decks')) {
+        return { ok: true, status: 200, json: async () => ({ decks: [[1]] }) } as unknown as globalThis.Response;
+      }
+      if (url.includes('deck/list-vocabulary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ vocabulary: [[100, 1]] }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('lookup-vocabulary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ vocabulary_info: [['猫', 'ねこ', ['known']]] }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('wanikani.com/v2/assignments')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            pages: { next_url: null },
+            data: [{ data: { subject_id: 50, srs_stage: 6, passed_at: '2026-01-01T00:00:00Z' } }],
+          }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('wanikani.com/v2/subjects')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: 50, data: { characters: '犬', readings: [{ reading: 'いぬ', primary: true }] } }],
+          }),
+        } as unknown as globalThis.Response;
+      }
+      return { ok: false, status: 500, json: async () => ({}) } as unknown as globalThis.Response;
+    });
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([]);
+    const okJpdb = makeRes();
+    await importJpdbVocabulary(
+      makeReq({ body: { apiKey: 'jpdb-key', reviewsJson: { cards_vocabulary_jp_en: [] } } }),
+      okJpdb.res,
+    );
+    expect(okJpdb.state.statusCode).toBe(200);
+
+    // importWaniKaniVocabulary validation + success
+    const badWk = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: '' } }), badWk.res);
+    expect(badWk.state.statusCode).toBe(400);
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([]);
+    const okWk = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: 'wk-key', minKnownStage: 5 } }), okWk.res);
+    expect(okWk.state.statusCode).toBe(200);
+    fetchSpy.mockRestore();
+
+    // dismissNonWordUnmatched
+    vi.spyOn(AppDataSource, 'query')
+      .mockResolvedValueOnce([{ raw: '123' }, { raw: '???' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const dismissRes = makeRes();
+    await dismissNonWordUnmatched(makeReq(), dismissRes.res);
+    expect(dismissRes.state.body).toEqual({ dismissed: 2 });
+
+    // bulkUpsertManualMarks (validation + success)
+    const badBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [], state: 'known' } }), badBulk.res);
+    expect(badBulk.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'setManualMarksBulk').mockResolvedValueOnce(mergedStub);
+    const okBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [10, 11], state: 'known' } }), okBulk.res);
+    expect(okBulk.state.statusCode).toBe(200);
+
+    // deleteVocabularySource (validation + success)
+    const badDel = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'invalid' } }), badDel.res);
+    expect(badDel.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'deleteSourceVocabulary').mockResolvedValueOnce(mergedStub);
+    const okDel = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'jpdb' } }), okDel.res);
+    expect(okDel.state.statusCode).toBe(200);
+
+    // JPDB & WaniKani upstream 401/500 error branches
+    const errFetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) } as unknown as globalThis.Response)
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as unknown as globalThis.Response);
+
+    const jpdbErr = makeRes();
+    await importJpdbVocabulary(makeReq({ body: { apiKey: 'bad-key' } }), jpdbErr.res);
+    expect(jpdbErr.state.statusCode).toBe(400);
+
+    const wkErr = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: 'bad-key' } }), wkErr.res);
+    expect(wkErr.state.statusCode).toBe(502);
+    errFetch.mockRestore();
   });
 });

@@ -305,17 +305,9 @@ async function readActiveUserDictionaryStack(userId: number): Promise<ActiveUser
   };
 }
 
-/** Throws a 404 while USER_DICTIONARIES_ENABLED is off, so the endpoints look absent rather than broken. */
-export function assertCustomDictionariesEnabled(): void {
-  if (!config.USER_DICTIONARIES_ENABLED) {
-    throw new NotFoundError('Custom dictionaries are not available');
-  }
-}
-
-/** `null` means the feature is off, and the frontend hides the settings tab on it. A read failure while it is on still
- * returns an object, with no stack, so a transient database error does not hide the tab. */
+/** `null` is an anonymous or invalid id. A read failure still returns an object, with no stack, so a transient
+ * database error does not hide the settings tab. */
 export async function getSessionCustomDictionaries(userId: number): Promise<SessionCustomDictionaries | null> {
-  if (!config.USER_DICTIONARIES_ENABLED) return null;
   if (!Number.isInteger(userId) || userId <= 0) return null;
   try {
     const stack = await loadActiveUserDictionaryStack(userId);
@@ -873,9 +865,8 @@ function deletedRowCount(result: unknown): number {
   return Array.isArray(result) && typeof result[1] === 'number' ? result[1] : 0;
 }
 
-/** Nightly upkeep while the feature is on: interrupted imports, orphaned artifacts, the local cache's size. */
+/** Nightly upkeep: interrupted imports, orphaned artifacts, the local cache's size. */
 export async function runUserDictionaryMaintenance(): Promise<void> {
-  if (!config.USER_DICTIONARIES_ENABLED) return;
   await failInterruptedImports();
   await gcOrphanArtifacts();
   await pruneLocalDictionaryCache();

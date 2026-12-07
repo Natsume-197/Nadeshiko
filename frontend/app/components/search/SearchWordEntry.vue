@@ -349,46 +349,46 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 
 <template>
   <div class="word-entry-wrap">
-    <!-- Homographs: the search can be several words (はし: 端, 橋, 箸). Each opens in the entry below, in place. -->
-    <fieldset v-if="choices.length > 1" ref="choicesEl" class="word-entry__choices" data-testid="word-entry-others">
-      <legend class="sr-only">{{ $t('wordEntry.others') }}</legend>
-      <template v-for="{ choice, index } in shownChoices" :key="choice.headword">
-        <button
-          v-if="choice.word"
-          type="button"
-          class="word-entry__choice"
-          :class="{ 'is-active': index === selected }"
-          :aria-pressed="index === selected"
-          data-testid="word-entry-other"
-          @click="choose(index)"
-        >
-          <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
-            choice.headword
-          }}<rt>{{ choice.reading }}</rt></ruby>
-          <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
-          <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
-        </button>
-        <NuxtLink v-else :to="wordPath(choice.headword)" class="word-entry__choice" data-testid="word-entry-other">
-          <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
-            choice.headword
-          }}<rt>{{ choice.reading }}</rt></ruby>
-          <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
-          <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
-        </NuxtLink>
-      </template>
-      <button
-        v-if="hiddenChips > 0"
-        type="button"
-        class="word-entry__choice word-entry__choice--more"
-        :aria-expanded="false"
-        data-testid="word-entry-more-chips"
-        @click="allChips = true"
-      >
-        +{{ hiddenChips }}
-      </button>
-    </fieldset>
-
     <section class="word-entry" :aria-label="$t('wordEntry.label')" data-testid="word-entry">
+      <!-- Homographs: the search can be several words (はし: 端, 橋, 箸). Each opens in the entry below, in place. -->
+      <fieldset v-if="choices.length > 1" ref="choicesEl" class="word-entry__choices" data-testid="word-entry-others">
+        <legend class="sr-only">{{ $t('wordEntry.others') }}</legend>
+        <template v-for="{ choice, index } in shownChoices" :key="choice.headword">
+          <button
+            v-if="choice.word"
+            type="button"
+            class="word-entry__choice"
+            :class="{ 'is-active': index === selected }"
+            :aria-pressed="index === selected"
+            data-testid="word-entry-other"
+            @click="choose(index)"
+          >
+            <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
+              choice.headword
+            }}<rt>{{ choice.reading }}</rt></ruby>
+            <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
+            <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
+          </button>
+          <NuxtLink v-else :to="wordPath(choice.headword)" class="word-entry__choice" data-testid="word-entry-other">
+            <ruby v-if="choice.reading && hasKanji(choice.headword)" class="word-entry__choice-word" lang="ja">{{
+              choice.headword
+            }}<rt>{{ choice.reading }}</rt></ruby>
+            <span v-else class="word-entry__choice-word" lang="ja">{{ choice.headword }}</span>
+            <span v-if="choice.gloss" class="word-entry__choice-gloss">{{ choice.gloss }}</span>
+          </NuxtLink>
+        </template>
+        <button
+          v-if="hiddenChips > 0"
+          type="button"
+          class="word-entry__choice word-entry__choice--more"
+          :aria-expanded="false"
+          data-testid="word-entry-more-chips"
+          @click="allChips = true"
+        >
+          +{{ hiddenChips }}
+        </button>
+      </fieldset>
+
       <div class="word-entry__header" :class="{ 'is-collapsed': isCollapsed }">
         <div class="word-entry__title">
           <span class="word-entry__word" lang="ja">
@@ -811,15 +811,16 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   box-shadow: 0 2px 12px rgb(0 0 0 / 0.16), inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
-/* Homograph chips: a quiet row above the card; only the chosen one has colour. */
+/* Homograph chips: an integrated top bar inside the card; only the chosen one has colour. */
 .word-entry__choices {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
   margin: 0;
-  padding: 0 0 10px;
+  padding: 8px 14px;
   border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
 }
 
 /* The word's last line, its kanji under any furigana, sits on one baseline at the chip's foot: 食べる with its
@@ -832,7 +833,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   padding: 4px 12px;
   border: 1px solid transparent;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  background: transparent;
   color: var(--ink-faint);
   font-family: inherit;
   cursor: pointer;
@@ -850,14 +851,14 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 
 .word-entry__choice:hover,
 .word-entry__choice:focus-visible {
-  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
   color: var(--ink-muted);
 }
 
 .word-entry__choice.is-active {
-  border-color: color-mix(in srgb, rgb(var(--c-brand)) 70%, transparent);
-  background: color-mix(in srgb, rgb(var(--c-brand)) 20%, transparent);
-  color: var(--ink-muted);
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--ink) 11%, transparent);
+  color: var(--ink);
 }
 
 /* On a phone the chips are one row that slides sideways, so the entry and the first sentences stay on the first

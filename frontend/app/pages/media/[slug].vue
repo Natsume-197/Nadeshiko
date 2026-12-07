@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Media } from '@brigadasos/nadeshiko-sdk';
 import { stripEpisodeHits, stripUnreadTokenFields, type SearchScope } from '~/composables/useSearchFetch';
+import { useVocabulary } from '~/composables/useVocabulary';
 import { buildDefaultMetaTags, buildMediaMetaTags } from '~/utils/metaTags';
 import { apiErrorStatus, isMissing } from '~/utils/apiError';
 import { reportError } from '~/utils/reportError';
@@ -21,6 +22,12 @@ const { includedLanguages } = useTranslationVisibility();
 const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
 const { searchFilters: trackerSearchFilters } = useTrackerSync();
+const {
+  level: comprehensionLevel,
+  mode: comprehensionMode,
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+} = useVocabulary();
 const { fetchSentences, fetchStats } = useSearchFetch();
 
 // Ignore a cleared slug while leaving this route; refetching it would 404 the outgoing Suspense page.
@@ -91,6 +98,10 @@ const searchScope = computed<SearchScope>(() => ({
   hiddenCategories: hiddenCategories.value,
   ...(trackerSearchFilters.value.include.length > 0 ? { trackerMediaInclude: trackerSearchFilters.value.include } : {}),
   ...(trackerSearchFilters.value.exclude.length > 0 ? { trackerMediaExclude: trackerSearchFilters.value.exclude } : {}),
+  ...(comprehensionLevel.value !== null
+    ? { comprehension: { level: comprehensionLevel.value, mode: comprehensionMode.value } }
+    : {}),
+  ...(vocabEnabled.value && vocabHasProfile.value ? { annotateComprehension: true } : {}),
 }));
 
 const trackerCacheSuffix = computed(() => {
@@ -99,12 +110,21 @@ const trackerCacheSuffix = computed(() => {
   return `-tracker-${f.include.length}-${f.exclude.length}`;
 });
 
+const comprehensionCacheSuffix = computed(() =>
+  comprehensionLevel.value !== null
+    ? `-comp-${comprehensionLevel.value}-${comprehensionMode.value}`
+    : vocabEnabled.value && vocabHasProfile.value
+      ? '-comp-annotated'
+      : '',
+);
+
 const [
   { data: initialSentenceOutcome, refresh: refreshSentences },
   { data: initialStatsOutcome, refresh: refreshStats },
 ] = await Promise.all([
   useAsyncData(
-    () => `media-sentence-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}`,
+    () =>
+      `media-sentence-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}${comprehensionCacheSuffix.value}`,
     async () => {
       const outcome = await fetchSentences(searchScope.value);
       // Strip unread fields before serializing the hydration payload.

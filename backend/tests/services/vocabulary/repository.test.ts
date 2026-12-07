@@ -3,11 +3,15 @@ import type { DataSource } from 'typeorm';
 import { vocabularyProfileCache } from '@app/services/vocabulary/profileCache';
 import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
 import {
+  deleteSourceVocabulary,
   getCachedUserVocabulary,
+  loadUserDetailedVocabulary,
+  loadUserEffectiveVocabulary,
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
   setManualMark,
+  setManualMarksBulk,
   setWordSetSubscription,
 } from '@app/services/vocabulary/repository';
 
@@ -90,11 +94,24 @@ describe('vocabulary/repository', () => {
     // Mutation helpers
     await setManualMark(ds, 7, 200, 1);
     await setManualMark(ds, 7, 200, null);
+    await setManualMarksBulk(ds, 7, [], 1);
+    await setManualMarksBulk(ds, 7, [200, 201], 1);
+    await setManualMarksBulk(ds, 7, [200, 201], null);
     await setWordSetSubscription(ds, 7, 1, 1);
     await setWordSetSubscription(ds, 7, 1, null);
     await setFrequencyBootstrap(ds, 7, 1500);
     await setFrequencyBootstrap(ds, 7, null);
-    await replaceSourceVocabulary(ds, 7, 'anki', [300], [1], [1700000000000]);
+    await replaceSourceVocabulary(ds, 7, 'anki', [300], [1], [1700000000000], [4]);
+    await deleteSourceVocabulary(ds, 7, 'frequency');
+    await deleteSourceVocabulary(ds, 7, 'manual');
+    await deleteSourceVocabulary(ds, 7, 'anki');
+    await deleteSourceVocabulary(ds, 7, 'jpdb');
+
+    // Read helpers (effective + detailed)
+    const effective = await loadUserEffectiveVocabulary(ds, 7);
+    expect(effective.get(200)?.source).toBe('manual');
+    const detailed = await loadUserDetailedVocabulary(ds, 7);
+    expect(detailed.get(300)?.contributors.some((c) => c.source === 'anki')).toBe(true);
   });
 
   it('throws when user is missing or CAS retries are exhausted', async () => {

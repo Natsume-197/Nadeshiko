@@ -72,6 +72,9 @@ export class Media extends BaseEntity {
   @Column({ type: 'varchar', nullable: true })
   studio?: string | null;
 
+  @Column({ type: 'text', nullable: true })
+  description?: string | null;
+
   @Column({ name: 'season_name', type: 'varchar' })
   seasonName!: string;
 
@@ -91,6 +94,21 @@ export class Media extends BaseEntity {
 
   @Column({ name: 'episode_count', type: 'int', default: 0 })
   episodeCount!: number;
+
+  @Column({ name: 'character_count', type: 'int', nullable: true })
+  characterCount?: number | null;
+
+  @Column({ name: 'word_count', type: 'int', nullable: true })
+  wordCount?: number | null;
+
+  @Column({ name: 'unique_word_count', type: 'int', nullable: true })
+  uniqueWordCount?: number | null;
+
+  @Column({ name: 'avg_sentence_length', type: 'real', nullable: true })
+  avgSentenceLength?: number | null;
+
+  @Column({ name: 'avg_difficulty', type: 'int', nullable: true })
+  avgDifficulty?: number | null;
 
   @Column({ name: 'dialogue_duration_ms', type: 'bigint', default: 0 })
   dialogueDurationMs!: number;

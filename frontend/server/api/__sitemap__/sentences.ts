@@ -1,4 +1,5 @@
 import type { SitemapUrlInput } from '#sitemap/types';
+import { env } from '~~/config/env';
 import { buildSentencePath } from '~/utils/routes';
 import { getSitemapLocale, localizeSitemapPath } from './utils';
 
@@ -45,7 +46,7 @@ export default defineSitemapEventHandler(async (event) => {
           }
           return paths;
         } catch (error) {
-          if (process.env.NADESHIKO_SITEMAP_GENERATOR === '1') throw error;
+          if (env.NADESHIKO_SITEMAP_GENERATOR) throw error;
           // In reader-serving workers, one unreachable title must not empty the whole sitemap.
           return [];
         }

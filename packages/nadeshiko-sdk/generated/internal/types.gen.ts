@@ -962,9 +962,33 @@ export type Media = {
      */
     episodeCount: number;
     /**
+     * Total Japanese character count across active segments
+     */
+    characterCount?: number;
+    /**
+     * Total countable word occurrences across active segments
+     */
+    wordCount?: number;
+    /**
+     * Distinct countable words across active segments
+     */
+    uniqueWordCount?: number;
+    /**
+     * Average Japanese character length per active segment
+     */
+    avgSentenceLength?: number;
+    /**
+     * Average estimated difficulty score across active segments
+     */
+    avgDifficulty?: number;
+    /**
      * Animation studio that produced the media
      */
     studio: string;
+    /**
+     * Short synopsis or description of the media
+     */
+    description?: string;
     /**
      * Airing season label for the media
      */
@@ -1843,6 +1867,10 @@ export type MediaCreateRequest = {
      */
     studio?: string;
     /**
+     * Short synopsis or description of the media. Pass `null` to clear.
+     */
+    description?: string;
+    /**
      * Airing season label for the media
      */
     seasonName: 'WINTER' | 'SPRING' | 'SUMMER' | 'FALL' | 'NONE';
@@ -2057,6 +2085,10 @@ export type MediaUpdateRequest = {
      * Animation studio that produced the media. Pass `null` to clear back to unknown.
      */
     studio?: string;
+    /**
+     * Short synopsis or description of the media. Pass `null` to clear.
+     */
+    description?: string;
     /**
      * Airing season label for the media
      */
