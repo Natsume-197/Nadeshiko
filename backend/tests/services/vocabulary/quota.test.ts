@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { DataSource } from 'typeorm';
 import {
   buildSmartSearchHash,
+  checkSmartSearchQuota,
+  consumeSmartSearchQuota,
+  grantSmartSearchTrial,
   isComprehensionLevelAllowed,
   resolveSmartSearchAccess,
 } from '@app/services/vocabulary/quota';
@@ -76,5 +80,35 @@ describe('smart search quota & gating', () => {
     expect(h1).toBe(h2);
     expect(h1).not.toBe(hRev);
     expect(h1).not.toBe(hMode);
+  });
+
+  it('checks, consumes daily quota, and grants one-time 7-day trial', async () => {
+    const now = new Date('2026-12-01T12:00:00Z');
+    const trialEnd = new Date('2026-12-08T12:00:00Z');
+    const query = vi
+      .fn()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ count: 10, has_hash: false }])
+      .mockResolvedValueOnce([{ count: 1, has_hash: true }])
+      .mockResolvedValueOnce([{ smart_search_trial_ends_at: trialEnd }])
+      .mockResolvedValueOnce([]);
+    const ds = { query } as unknown as DataSource;
+
+    const fresh = await checkSmartSearchQuota(ds, 7, 'h1', 10, now);
+    expect(fresh.allowed).toBe(true);
+    expect(fresh.remaining).toBe(10);
+    expect(fresh.resetAtUtc).toBe('2026-12-02T00:00:00.000Z');
+
+    const exhausted = await checkSmartSearchQuota(ds, 7, 'h2', 10, now);
+    expect(exhausted.allowed).toBe(false);
+    expect(exhausted.remaining).toBe(0);
+
+    const consumed = await consumeSmartSearchQuota(ds, 7, 'h1', 10, now);
+    expect(consumed.allowed).toBe(true);
+    expect(consumed.used).toBe(1);
+    expect(consumed.remaining).toBe(9);
+
+    expect(await grantSmartSearchTrial(ds, 7, now)).toEqual(trialEnd);
+    expect(await grantSmartSearchTrial(ds, 7, now)).toBeNull();
   });
 });
