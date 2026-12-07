@@ -90,7 +90,7 @@ describe('ComprehensionFilterMenu', () => {
     const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
     expect(paywall.text()).toContain('comprehensionFilter.paywall.unlockSeed');
     expect(paywall.text()).not.toContain('vocabulary.startTrial');
-    expect(paywall.get('a').attributes('href')).toBe('/support');
+    expect(paywall.get('a').attributes('href')).toBe('/supporters');
   });
 
   test('clears filter when continuing regular search from paywall', async () => {
