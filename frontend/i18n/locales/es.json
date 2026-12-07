@@ -3097,7 +3097,7 @@
   "comprehensionFilter": {
     "title": "Frases a tu nivel",
     "manage": "Gestionar vocabulario",
-    "off": "Off",
+    "off": "Desactivado",
     "knownSummary": "{count} conocidas",
     "bannerExact": "Mostrando frases con exactamente {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
     "bannerAtMost": "Mostrando frases con hasta {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
@@ -3105,7 +3105,7 @@
     "clearFilter": "Ver todas",
     "paywall": {
       "upgradeTitle": "Desbloquea el filtro i+0 a i+3",
-      "body": "Escucha la palabra que estás aprendiendo en escenas reales donde es lo único que no conoces. i+0 a i+3 ilimitado con Seed, desde $5 al mes.",
+      "body": "Escucha la palabra que estás aprendiendo en escenas reales donde es lo único que no conoces. i+0 a i+3 ilimitado con Seed en Patreon, desde $5 al mes.",
       "unlockSeed": "Desbloquear con Seed",
       "continueRegular": "Continuar con búsqueda normal"
     }

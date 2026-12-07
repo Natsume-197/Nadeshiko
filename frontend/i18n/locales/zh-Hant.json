@@ -3095,19 +3095,19 @@
     "pages": "頁碼"
   },
   "comprehensionFilter": {
-    "title": "Sentences at your level",
-    "manage": "Manage vocabulary",
-    "off": "Off",
-    "knownSummary": "{count} known",
-    "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
-    "tryNext": "Try i+{n}",
-    "clearFilter": "Show all",
+    "title": "適合你程度的句子",
+    "manage": "管理詞彙",
+    "off": "關閉",
+    "knownSummary": "已知 {count}",
+    "bannerExact": "正在顯示恰好有 {n} 個未知詞的句子。其他未知詞以藍色標出；名字、助詞和助動詞不計入。",
+    "bannerAtMost": "正在顯示最多有 {n} 個未知詞的句子。其他未知詞以藍色標出；名字、助詞和助動詞不計入。",
+    "tryNext": "試試 i+{n}",
+    "clearFilter": "顯示全部",
     "paywall": {
-      "upgradeTitle": "解鎖 i+0 至 i+3 篩選",
-      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed, from $5 a month.",
-      "unlockSeed": "Unlock with Seed",
-      "continueRegular": "Continue with regular search"
+      "upgradeTitle": "解鎖 i+0 到 i+3 篩選",
+      "body": "在真實場景裡聽你正在學的詞，而它是你唯一不認識的詞。Patreon 上的 Seed 可無限使用 i+0 到 i+3，每月 $5 起。",
+      "unlockSeed": "用 Seed 解鎖",
+      "continueRegular": "繼續使用一般搜尋"
     }
   },
   "polls": {
