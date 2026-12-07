@@ -3,6 +3,7 @@ import { metrics } from '@opentelemetry/api';
 import { getCookie, type H3Event } from 'h3';
 import { PostHog } from 'posthog-node';
 import { resolveEventTraffic, trafficAttributes } from '#shared/utils/traffic';
+import { env } from '~~/config/env';
 import { normalizeRoute } from '~~/route-normalization.mjs';
 import { createLogger } from '../utils/logger';
 import { isOptionalFailure } from '../utils/dictionaryRoute';
@@ -100,7 +101,7 @@ export default defineNitroPlugin((nitroApp) => {
 
   // Disable external reporting for production-mode fixtures, while preserving real logs and metrics.
   const posthog =
-    posthogPublicKey && process.env.NADESHIKO_POSTHOG_DISABLED !== '1'
+    posthogPublicKey && !env.NADESHIKO_POSTHOG_DISABLED
       ? new PostHog(posthogPublicKey, {
           host: posthogHost,
           // Flush small batches promptly so pre-shutdown deploy errors reach PostHog.

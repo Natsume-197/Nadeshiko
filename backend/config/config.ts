@@ -49,6 +49,9 @@ const envSchema = z.object({
   // Weekly refresh of our own dictionary (`dict` schema, ~1.9 GB with names) from jmdict-simplified and
   // JmdictFurigana. Off until the operator decides the server has the disk for it.
   DICTIONARY_REFRESH_ENABLED: booleanString,
+  // Comprehension search ("sentences at your level"). Off until the operator sets it: a typo used to leave the
+  // feature silently off because the flag was read with process.env outside this schema (9007da37).
+  SMART_SEARCH_ENABLED: booleanString,
   // Custom Yomitan dictionaries per account (task 48). Off: the endpoints answer 404, lookups and sessions ignore
   // uploaded dictionaries, and no import worker runs, so a deploy needs no R2 secrets until the operator turns it on.
   USER_DICTIONARIES_ENABLED: booleanString,

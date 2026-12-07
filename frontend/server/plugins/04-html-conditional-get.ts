@@ -1,11 +1,12 @@
 import { getRequestHeader, getResponseStatus, removeResponseHeader, setResponseHeader, setResponseStatus } from 'h3';
+import { env } from '~~/config/env';
 import { htmlEtag, ifNoneMatchSatisfied } from '~~/server/utils/htmlEtag';
 
 // Run at beforeResponse, after CSP/security hooks finish. On 304, remove CSP headers: caches update stored
 // headers from the 304, and a new nonce would block scripts in the old stored body. Every 200 keeps its fresh CSP.
 // Opt in only after checking the edge preserves HTML ETags. Cloudflare rewriting can strip them, making
 // canonicalization a wasted full-document copy. Enable with NUXT_HTML_CONDITIONAL_GET=1.
-const ENABLED = process.env.NUXT_HTML_CONDITIONAL_GET === '1';
+const ENABLED = env.NUXT_HTML_CONDITIONAL_GET;
 
 export default defineNitroPlugin((nitroApp) => {
   if (!ENABLED) return;

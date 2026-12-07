@@ -9,6 +9,7 @@
  */
 
 import type { estypes } from '@elastic/elasticsearch';
+import { config } from '@config/config';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -411,9 +412,9 @@ export function buildMediaComprehensionAgg(
   };
 }
 
-/** Kill switch: defaults to disabled until `SMART_SEARCH_ENABLED=true` is set in env. */
+/** Kill switch: defaults to disabled until `SMART_SEARCH_ENABLED=true` is set. Validated in `@config/config`. */
 export function isSmartSearchEnabled(): boolean {
-  return process.env.SMART_SEARCH_ENABLED === 'true';
+  return config.SMART_SEARCH_ENABLED;
 }
 
 /**
