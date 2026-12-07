@@ -794,61 +794,137 @@ function isContent(m: Morpheme): boolean {
  */
 const PARTS_CONCURRENCY = 4;
 
+/** Fallback compound split when Sudachi is not configured or treats a 4+ char compound (like 魑魅魍魎) as one unit. */
+async function fallbackCompoundParts(
+  dataSource: DataSource,
+  headword: string,
+): Promise<DictionaryCandidate['parts'] | null> {
+  const chars = [...headword];
+  if (chars.length < 4 || chars.length > 8 || !hasKanji(headword)) return null;
+
+  // Prefer balanced splits first (2+2 for 4-char idioms like 魑魅 + 魍魎, 3+3 for 6-char).
+  const mid = Math.floor(chars.length / 2);
+  const cutPoints: number[] = [];
+  for (let delta = 0; delta <= chars.length; delta++) {
+    for (const cut of delta === 0 ? [mid] : [mid - delta, mid + delta]) {
+      if (cut >= 2 && chars.length - cut >= 2 && !cutPoints.includes(cut)) cutPoints.push(cut);
+    }
+  }
+
+  const pieces = new Set<string>();
+  for (const cut of cutPoints) {
+    pieces.add(chars.slice(0, cut).join(''));
+    pieces.add(chars.slice(cut).join(''));
+  }
+
+  const pieceList = [...pieces];
+  const resolved = new Map<string, { id: string; reading: string } | null>();
+  const resolvePiece = async (piece: string) => {
+    const words = (await loadWords(dataSource, lookupKeys(piece))).filter(
+      (word) =>
+        word.source === 'jmdict' &&
+        word.active &&
+        word.forms.some((f) => f.text === piece && !f.tags.some((t) => SEARCH_ONLY.has(t))),
+    );
+    const query: IdentifyQuery = { lemma: piece, surface: piece, locale: 'en' };
+    const best = words
+      .map((word) => ({ word, score: scoreWord(word, query) }))
+      .sort((a, b) => b.score - a.score || a.word.id - b.word.id)[0]?.word;
+    if (!best) return [piece, null] as const;
+    const kanaForm = best.forms.find((f) => f.kana);
+    return [piece, { id: `${best.source}:${best.id}`, reading: kanaForm ? toKatakana(kanaForm.text) : '' }] as const;
+  };
+
+  for (let i = 0; i < pieceList.length; i += PARTS_CONCURRENCY) {
+    for (const [piece, info] of await Promise.all(pieceList.slice(i, i + PARTS_CONCURRENCY).map(resolvePiece))) {
+      resolved.set(piece, info);
+    }
+  }
+
+  for (const cut of cutPoints) {
+    const left = chars.slice(0, cut).join('');
+    const right = chars.slice(cut).join('');
+    const leftInfo = resolved.get(left);
+    const rightInfo = resolved.get(right);
+    if (leftInfo && rightInfo) {
+      return [
+        { text: left, lemma: left, reading: leftInfo.reading, id: leftInfo.id },
+        { text: right, lemma: right, reading: rightInfo.reading, id: rightInfo.id },
+      ];
+    }
+  }
+  return null;
+}
+
 export async function partsOf(
   dataSource: DataSource,
   headwords: string[],
   split?: (texts: string[]) => Promise<Morpheme[][]>,
 ): Promise<Array<DictionaryCandidate['parts'] | null>> {
   const splitter = split ?? (config.SUDACHI_URL ? (texts: string[]) => analyse(texts, 'A') : undefined);
-  if (!splitter) return headwords.map(() => null);
   const wanted = headwords.map((headword) => headword.length > 1);
   if (!wanted.some(Boolean)) return headwords.map(() => null);
 
-  let analysed: Morpheme[][];
-  try {
-    analysed = await splitter(headwords.map((headword, index) => (wanted[index] ? headword : '')));
-  } catch (error) {
-    logger.warn({ err: error }, 'Could not split headwords into parts; the card goes without them');
-    return headwords.map(() => null);
-  }
+  let results: Array<DictionaryCandidate['parts'] | null> = headwords.map(() => null);
 
-  const keyOf = (m: Morpheme) => `${m.d}\u0000${m.s}\u0000${m.r}`;
-  const splits = Array.from(analysed, (morphemes, index) =>
-    wanted[index] && morphemes && morphemes.length >= 2 ? morphemes.filter(isContent) : null,
-  );
+  if (splitter) {
+    let analysed: Morpheme[][] | null = null;
+    try {
+      analysed = await splitter(headwords.map((headword, index) => (wanted[index] ? headword : '')));
+    } catch (error) {
+      logger.warn({ err: error }, 'Could not split headwords into parts; falling back to JMdict compound lookup');
+    }
 
-  // Each distinct content morpheme gets its own lookup (one shared lookup would hit the MAX_FETCHED cap and change
-  // what each finds), PARTS_CONCURRENCY at a time so one word card cannot crowd the connection pool.
-  const unique = new Map<string, Morpheme>();
-  for (const m of splits.flatMap((content) => content ?? [])) if (!unique.has(keyOf(m))) unique.set(keyOf(m), m);
-  const resolveOne = async ([key, m]: [string, Morpheme]) => {
-    const words = (await loadWords(dataSource, lookupKeys(m.d))).filter(
-      (word) => word.source === 'jmdict' && word.active,
-    );
-    const pos = tokenPos(m.pos, 'word', m.d).pt;
-    const query: IdentifyQuery = { lemma: m.d, surface: m.s, reading: m.r, pos, locale: 'en' };
-    const best = words
-      .map((word) => ({ word, score: scoreWord(word, query) }))
-      .sort((a, b) => b.score - a.score || a.word.id - b.word.id)[0]?.word;
-    return [key, best ? `${best.source}:${best.id}` : null] as const;
-  };
-  const entries = [...unique];
-  const resolved = new Map<string, string | null>();
-  for (let i = 0; i < entries.length; i += PARTS_CONCURRENCY) {
-    for (const [key, id] of await Promise.all(entries.slice(i, i + PARTS_CONCURRENCY).map(resolveOne))) {
-      resolved.set(key, id);
+    if (analysed) {
+      const keyOf = (m: Morpheme) => `${m.d}\u0000${m.s}\u0000${m.r}`;
+      const splits = Array.from(analysed, (morphemes, index) =>
+        wanted[index] && morphemes && morphemes.length >= 2 ? morphemes.filter(isContent) : null,
+      );
+
+      // Each distinct content morpheme gets its own lookup (one shared lookup would hit the MAX_FETCHED cap and change
+      // what each finds), PARTS_CONCURRENCY at a time so one word card cannot crowd the connection pool.
+      const unique = new Map<string, Morpheme>();
+      for (const m of splits.flatMap((content) => content ?? [])) if (!unique.has(keyOf(m))) unique.set(keyOf(m), m);
+      const resolveOne = async ([key, m]: [string, Morpheme]) => {
+        const words = (await loadWords(dataSource, lookupKeys(m.d))).filter(
+          (word) => word.source === 'jmdict' && word.active,
+        );
+        const pos = tokenPos(m.pos, 'word', m.d).pt;
+        const query: IdentifyQuery = { lemma: m.d, surface: m.s, reading: m.r, pos, locale: 'en' };
+        const best = words
+          .map((word) => ({ word, score: scoreWord(word, query) }))
+          .sort((a, b) => b.score - a.score || a.word.id - b.word.id)[0]?.word;
+        return [key, best ? `${best.source}:${best.id}` : null] as const;
+      };
+      const entries = [...unique];
+      const resolved = new Map<string, string | null>();
+      for (let i = 0; i < entries.length; i += PARTS_CONCURRENCY) {
+        for (const [key, id] of await Promise.all(entries.slice(i, i + PARTS_CONCURRENCY).map(resolveOne))) {
+          resolved.set(key, id);
+        }
+      }
+
+      results = splits.map((content) => {
+        if (!content) return null;
+        const parts: NonNullable<DictionaryCandidate['parts']> = [];
+        for (const m of content) {
+          const id = resolved.get(keyOf(m));
+          if (id) parts.push({ text: m.s, lemma: m.d, reading: m.r, id });
+        }
+        return parts.length >= 2 ? parts : null;
+      });
     }
   }
 
-  return splits.map((content) => {
-    if (!content) return null;
-    const parts: NonNullable<DictionaryCandidate['parts']> = [];
-    for (const m of content) {
-      const id = resolved.get(keyOf(m));
-      if (id) parts.push({ text: m.s, lemma: m.d, reading: m.r, id });
+  // Fallback for compounds when Sudachi is not configured or did not split a 4+ char compound.
+  for (let i = 0; i < headwords.length; i++) {
+    if (!results[i] && wanted[i]) {
+      const headword = headwords[i];
+      if (headword) results[i] = await fallbackCompoundParts(dataSource, headword);
     }
-    return parts.length >= 2 ? parts : null;
-  });
+  }
+
+  return results;
 }
 
 export const __testing = { POS_FAMILIES, NAME_TYPES, resetTagCache: () => (tagCache = null) };
