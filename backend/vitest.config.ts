@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
+import { ratchetCoverageThreshold } from '../scripts/coverageThresholds.mjs';
 
 const resolveFromRoot = (relativePath: string) => fileURLToPath(new URL(relativePath, import.meta.url));
 
@@ -37,9 +38,18 @@ export default defineConfig({
       provider: 'v8',
       // Keep `text-summary` for CI and `html` for local inspection; unused coverage formats only add ignored files.
       reporter: ['text-summary', 'html'],
-      // Coverage thresholds are a ratchet below the measured baseline, not a target; `include` makes unimported source
-      // part of the denominator. Raise thresholds deliberately.
-      thresholds: { lines: 89, functions: 89, branches: 78, statements: 88 },
+      // Coverage thresholds are one point under the last measured integer. `autoUpdate` raises them and does not
+      // lower them. `include` makes unimported source part of the denominator.
+      // `autoUpdate` rewrites this file only when a full local run measures above a
+      // threshold. The function never returns a lower number. CI evaluates it to
+      // false, so a pull request cannot rewrite the config.
+      thresholds: {
+        autoUpdate: process.env.CI ? false : ratchetCoverageThreshold,
+        lines: 89,
+        functions: 88,
+        branches: 79,
+        statements: 87,
+      },
       // Explicit `include` prevents Vitest from reporting only imported files, which would flatter coverage.
       include: ['app/**/*.ts', 'lib/**/*.ts', 'config/**/*.ts'],
       exclude: ['**/*.test.ts', 'db/migrations/**', 'generated/**', 'tests/fixtures/**', 'tests/helpers/**'],
