@@ -1,4 +1,5 @@
 import { firstNonBlank } from '~/utils/strings';
+import { trackActivity } from '~/utils/userActivity';
 
 interface AnkiNote {
   cards: number[];
@@ -1036,17 +1037,15 @@ export const ankiStore = defineStore('anki', {
 
         if (user.isLoggedIn) {
           const sdk = useNadeshikoSdk();
-          sdk
-            .trackUserActivity({
-              activityType: 'ANKI_EXPORT',
-              segmentPublicId: sentence.segment.publicId,
-              mediaPublicId: sentence.media.publicId,
-              mediaName: mediaName(sentence.media),
-              japaneseText: sentence.segment.textJa.content,
-            })
-            // Activity tracking is fire-and-forget telemetry: never let it interrupt
-            // or warn about an export that already succeeded.
-            .catch((error: unknown) => reportError('anki:track-export-activity-failed', error));
+          // Activity tracking is fire-and-forget telemetry: never let it interrupt
+          // or warn about an export that already succeeded.
+          void trackActivity(sdk, {
+            activityType: 'ANKI_EXPORT',
+            segmentPublicId: sentence.segment.publicId,
+            mediaPublicId: sentence.media.publicId,
+            mediaName: mediaName(sentence.media),
+            japaneseText: sentence.segment.textJa.content,
+          });
         }
 
         posthog?.capture('anki_export_completed', {
