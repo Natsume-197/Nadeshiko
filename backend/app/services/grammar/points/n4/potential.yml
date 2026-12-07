@@ -32,11 +32,20 @@ rule:
       - verb
       - noun
       not:
-        label:
-        - causative
-        - imperative
-        - continuative
-        - past
+        anyOf:
+        - label:
+          - causative
+          - imperative
+          - continuative
+          - past
+        # Same godan-passive reading as the passive point. 来られる and おられる stay potential.
+        - rRe: "(?:[ワカガサタナマバ]レ|[^イキシチニヒミリギジヂビピェエケセテネヘメレゲゼデベペ]ラレ)(?:マセン|マシタ|マス|ナカッ|ナイ|ナク|レバ|テル|テ|タ|ズ|ル)$"
+          not:
+            anyOf:
+            - rRe: "(?:^|テ)コラレ"
+            - lemma:
+              - おる
+              - 居る
     notBefore:
       s: に
       pt: prt

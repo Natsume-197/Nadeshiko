@@ -14,3 +14,5 @@ rule:
       - くる
       - 来る
       label: conditional (〜たら)
+  - seq:
+    - s: ときたら

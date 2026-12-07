@@ -5,15 +5,16 @@ order: 1
 pattern: 〜をもって・〜を以て
 meaning: by means of, with, as of
 lesson: false
+notes: >
+  をもって / を以て ("by means of", "as of a date"). The parser lemmatizes もって as もつ (te-form)
+  and 以て as imperative 以つ, and also fuses をもって / を以て / 身をもって into one token.
 rule:
   patterns:
   - seq:
     - s: を
       pt: prt
-    - d:
+    - s:
       - もって
       - 以て
-      - 持って
-      s:
-      - もって
-      - 以て
+  - seq:
+    - sRe: "(をもって|を以て|身をもって)$"

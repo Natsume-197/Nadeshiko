@@ -7,6 +7,9 @@ meaning: passive voice, be done to
 lesson: false
 notes: >
   Pure passive forms (godan 〜あれる etc.), plus ichidan `potential / passive` when preceded by agent particle に.
+  Godan passives the parser labels `potential / passive` with no に (怒られる, やられる, 言われる) are told apart
+  from ichidan られる by the katakana reading: an a-row mora before れる, or ラれる after anything but an i/e-row
+  mora. 来られる (コラレル) stays with potential. 食べられる / 見られる do not match this reading.
 rule:
   patterns:
   - seq:
@@ -26,3 +29,21 @@ rule:
     before:
       s: に
       pt: prt
+  # Godan passive the parser labeled potential/passive and did not put に in front of
+  # (怒られる, 作られた, 言われる). The reading has to end at the passive suffix so バレンタイン
+  # and dictionary れる verbs (バレた, 離れる) stay out. 来られる and honorific おられる stay with potential.
+  - seq:
+    - label: potential / passive
+      pt:
+      - verb
+      - noun
+      rRe: "(?:[ワカガサタナマバ]レ|[^イキシチニヒミリギジヂビピェエケセテネヘメレゲゼデベペ]ラレ)(?:マセン|マシタ|マス|ナカッ|ナイ|ナク|レバ|テル|テ|タ|ズ|ル)$"
+      not:
+        anyOf:
+        - rRe: "(?:^|テ)コラレ"
+        - lemma:
+          - おる
+          - 居る
+  - seq:
+    - sRe: "^やられ"
+      rRe: "^ヤラレ"

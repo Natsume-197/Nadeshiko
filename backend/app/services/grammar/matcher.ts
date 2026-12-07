@@ -24,6 +24,8 @@ export interface TokenTest {
   kind?: OneOrMany;
   /** Reading (`r`, katakana) equals one of. */
   r?: OneOrMany;
+  /** Reading matches this regular expression. */
+  rRe?: string;
   /** Some inflection label starts with one of these (`desiderative` matches `desiderative (〜たい)`). */
   label?: OneOrMany;
   /** The outermost inflection label starts with one of these. */
@@ -106,6 +108,7 @@ export function testToken(token: SlimToken, test: TokenTest): boolean {
   if (!matchesPt(token, test.pt)) return false;
   if (!oneOf(token.kind, test.kind)) return false;
   if (!oneOf(token.r, test.r)) return false;
+  if (test.rRe !== undefined && !regex(test.rRe).test(token.r ?? '')) return false;
   const labels = token.inflection?.labels ?? [];
   if (test.label !== undefined && !labels.some((l) => startsWithOneOf(l, test.label as OneOrMany))) return false;
   if (test.outer !== undefined && !(labels[0] !== undefined && startsWithOneOf(labels[0], test.outer))) return false;
@@ -142,6 +145,7 @@ function mergeableLiterals(step: Step): string[] | null {
   if (
     step.sRe !== undefined ||
     step.r !== undefined ||
+    step.rRe !== undefined ||
     step.label !== undefined ||
     step.outer !== undefined ||
     step.labelSeq !== undefined ||
