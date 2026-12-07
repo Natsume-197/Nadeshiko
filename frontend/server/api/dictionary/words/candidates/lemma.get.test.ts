@@ -10,8 +10,7 @@ const { logger, identify, customDictionaryStack, readerCookie } = vi.hoisted(() 
 }));
 
 vi.mock('~~/server/utils/logger', () => ({ logger }));
-vi.mock('~~/server/utils/dictionary', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('~~/server/utils/dictionary')>()),
+vi.mock('~~/server/utils/dictionary/nadeshiko', () => ({
   nadeshikoDictionary: { name: 'nadeshiko', identify: (...a: unknown[]) => identify(...a) },
 }));
 vi.mock('~~/server/utils/dictionaryReader', () => ({
