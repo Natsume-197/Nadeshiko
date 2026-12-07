@@ -14,7 +14,7 @@ case "$environment" in
     bypass_parameter_name=""
     bypass_variable=""
     ;;
-  staging|dev)
+  staging)
     base_url="https://stg.nadeshiko.co"
     parameter_name="/nadeshiko/staging/E2E_USER_PASSWORD"
     bypass_parameter_name="/nadeshiko/staging/RATE_LIMIT_BYPASS_SECRET"

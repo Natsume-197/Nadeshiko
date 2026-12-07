@@ -7,7 +7,8 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive",
+    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive && npm run lint:e2e-alias",
+    "lint:e2e-alias": "node ../scripts/check-e2e-dev-alias.mjs",
     "lint:account-limits": "node ../scripts/check-account-limits.mjs",
     "lint:keep-alive": "node ../scripts/check-server-keepalive.mjs",
     "typecheck": "vue-tsc --noEmit",
@@ -21,7 +22,6 @@
     "test:watch": "vitest watch",
     "test:e2e": "playwright test --config=e2e/playwright.config.ts",
     "test:e2e:staging": "bash scripts/run-e2e.sh staging",
-    "test:e2e:dev": "bash scripts/run-e2e.sh staging",
     "test:e2e:prod": "bash scripts/run-e2e.sh prod",
     "test:e2e:local": "bash scripts/run-e2e.sh local",
     "setup": "node --import tsx bin/setup.ts"

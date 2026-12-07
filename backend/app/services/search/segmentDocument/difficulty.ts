@@ -1,7 +1,8 @@
 /** Estimated sentence difficulty for the `DIFFICULTY_ASC` / `DIFFICULTY_DESC` sorts (#542), from how rare a sentence's
  * words are on the anime frequency list in `WordFrequency` and how advanced its conjugations are. Pure: the indexer
- * loads the rank lookup once and passes it in. It does not measure speech speed or what a given reader knows. The rule
- * and the numbers behind it are in `docs/search-difficulty.md`. */
+ * loads the rank lookup once and passes it in. It does not measure speech speed or what a given reader knows.
+ * `difficulty.test.ts` locks the numbers. `docs/search-difficulty.md` says why the caps look like this and why a
+ * reindex has to follow a change. */
 
 import type { SlimToken } from '@app/models/Segment';
 

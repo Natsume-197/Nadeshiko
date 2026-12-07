@@ -73,26 +73,14 @@ metadata on, any of them could post `{metadata: {keyType: "service"}}` and mint 
 key that skips the quota and rate limiter. Keep it disabled. Details in the
 header of `bin/createServiceKey.ts`.
 
-## Staging status — verified 2026-08-07
+## Cutover
 
-Deployed manually (CI's deploy step could not SSH; the host was offline in the
-tailnet at the time).
+The 2026-08-07 staging checklist is not a current production sign-off.
 
-| Check | Result |
-|---|---|
-| `GET /up` | 200 |
-| Migrations | Both executed 02:07:40, confirmed in logs |
-| New routes | All three return 401 — registered, auth enforced |
-| Removed audit routes | 404 |
-| Errors since deploy | None. The 32 errors at 01:59 were a Postgres restart *before* the 02:07 deploy |
-| Boots since | 3 clean (02:13, 03:20, 03:24) |
-| Frontend | 200 |
-
-The brief window where report endpoints can 500 during a deploy — old container
-still serving with `Report.audit_run_id` mapped while the new one migrates — did
-not produce a single error on staging. Staging traffic is too low to hit it.
-Prod has more traffic, so expect a handful of failed report submissions during
-the cutover. Report endpoints only; search and media are untouched.
+Report endpoints can 500 for a moment during a deploy: the old container still
+serves `Report.audit_run_id` while the new one migrates. Search and media are
+not on that path. Prod traffic is enough that a handful of failed report
+submissions in that window is expected.
 
 ## Remaining verification
 

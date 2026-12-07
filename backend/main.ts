@@ -6,6 +6,7 @@ import { SERVER_HEADERS_TIMEOUT_MS, SERVER_KEEP_ALIVE_TIMEOUT_MS } from '@brigad
 import { buildApplication } from '@config/application';
 import { config } from '@config/config';
 import { getAppEnvironment } from '@config/environment';
+import { listenHost } from '@config/listenHost';
 import { runInitializers, runShutdownInitializers } from '@config/initializers';
 import type { RuntimeContext } from '@config/initializers/types';
 import { logger } from '@config/log';
@@ -23,12 +24,15 @@ async function closeServer(server: Server): Promise<void> {
   });
 }
 
-async function startServer(context: RuntimeContext, port: number): Promise<Server> {
+async function startServer(context: RuntimeContext, port: number, host: string | undefined): Promise<Server> {
   return await new Promise<Server>((resolve, reject) => {
     const server = http.createServer(context.app);
     server.keepAliveTimeout = SERVER_KEEP_ALIVE_TIMEOUT_MS;
     server.headersTimeout = SERVER_HEADERS_TIMEOUT_MS;
-    server.listen(port, () => resolve(server));
+    const onListening = () => resolve(server);
+    // No host (development, production) keeps Node's wildcard bind. Local passes 127.0.0.1.
+    if (host) server.listen(port, host, onListening);
+    else server.listen(port, onListening);
     server.on('error', reject);
   });
 }
@@ -85,7 +89,7 @@ async function startRuntime(): Promise<void> {
       );
     }
 
-    context.server = await startServer(context, config.PORT);
+    context.server = await startServer(context, config.PORT, listenHost(environment));
     logger.info(`API listening on port ${config.PORT}`);
 
     process.on('SIGTERM', () => {

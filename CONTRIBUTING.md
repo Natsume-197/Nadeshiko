@@ -97,36 +97,17 @@ CI runs the backend, frontend and discord suites under `--coverage` and fails
 when a workspace drops below the thresholds in its `vitest.config.ts`. Each
 config sets an explicit `include`, so a file no test imports counts as
 uncovered instead of disappearing from the denominator. The SDK is not covered:
-it is generated client code.
+it is generated client code. The frontend config has a second gate on
+`{app,server,shared}/**/*.ts` so a drop in that layer is not hidden by Vue
+files. Read the numbers from the config.
 
-Backend and frontend thresholds are one point under the integer of the coverage
-measured on `main` (`floor(measured) - 1`). Discord thresholds were not changed.
-
-| Gate | Lines | Functions | Branches | Statements |
-| --- | --- | --- | --- | --- |
-| Backend measured | 90.05% | 89.24% | 80.16% | 88.06% |
-| Backend threshold | 89 | 88 | 79 | 87 |
-| Frontend measured | 76.33% | 68.5% | 67.19% | 74.92% |
-| Frontend threshold | 75 | 67 | 66 | 73 |
-| Frontend `{app,server,shared}/**/*.ts` measured | 84.82% | 83.36% | 78.09% | 83.95% |
-| Frontend `{app,server,shared}/**/*.ts` threshold | 83 | 82 | 77 | 82 |
-
-The frontend has two gates. Vue files are about 71% covered by line, and the
-TypeScript glob is about 85%. The TypeScript gate stands on its own so a drop
-in that layer is not hidden by the component volume. The gate is the workspace
-total for that group, not per file.
-
-`coverage.thresholds.autoUpdate` is `ratchetCoverageThreshold` from
-`scripts/coverageThresholds.mjs`, unless `CI` is set, in which case it is
-`false`. Vitest calls the function only when a full local run measures above
-the committed threshold. The function returns
-`max(previous, floor(measured) - 1)`, so the number moves up to one point under
-the new measurement and never moves down. When that raises a number, Vitest
-rewrites the workspace `vitest.config.ts`. Commit that file in the same pull
-request. The person who improved the coverage does this locally, before pushing,
-by running `npm run test:coverage --workspace backend` or `--workspace frontend`.
-CI sets `CI`, so a pull request run does not rewrite the config. If coverage
-falls below the threshold, the run fails and the committed number stays put.
+`scripts/coverageThresholds.mjs` is the ratchet (`ratchetCoverageThreshold`).
+Vitest calls it on a full local run that measures above the committed
+threshold and rewrites `vitest.config.ts`. Commit that file in the same pull
+request, from `npm run test:coverage --workspace backend` or `--workspace
+frontend`, before pushing. CI sets `CI`, and the config then turns the ratchet
+off, so a pull request run does not rewrite the numbers. A run under the
+threshold fails and the committed number stays put.
 
 `npm run test:coverage --workspace <name>` writes an HTML report to
 `<workspace>/coverage/index.html`, which is how you find the uncovered lines.
