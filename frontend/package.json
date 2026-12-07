@@ -7,10 +7,11 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive && npm run lint:fake-timers",
+    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive && npm run lint:fake-timers && npm run lint:api-errors",
     "lint:account-limits": "node ../scripts/check-account-limits.mjs",
     "lint:keep-alive": "node ../scripts/check-server-keepalive.mjs",
     "lint:fake-timers": "node ../scripts/check-fake-timers.mjs",
+    "lint:api-errors": "node ../scripts/check-api-error-class.mjs",
     "typecheck": "vue-tsc --noEmit",
     "verify:sri": "node scripts/verify-sri.mjs",
     "lint:i18n": "node --import tsx scripts/checkLocales.ts",
