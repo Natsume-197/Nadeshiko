@@ -8,11 +8,12 @@
     "./traffic": "./src/traffic.ts",
     "./logRedaction": "./src/logRedaction.ts",
     "./wordQuery": "./src/wordQuery.ts",
-    "./accountLimits": "./src/accountLimits.ts"
+    "./accountLimits": "./src/accountLimits.ts",
+    "./serverKeepAlive": "./src/serverKeepAlive.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run && node --test ../../scripts/check-account-limits.test.mjs"
+    "test": "vitest run && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
