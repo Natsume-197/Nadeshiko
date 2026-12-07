@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://lefthook.dev/schema.json
+#
+# Pre-push gate for the checks that have been failing CI: Biome, workspace
+# typecheck, frontend locale parity, and generated-code drift.
+#
+# `**` has to match files directly inside a package directory (`backend/package.json`),
+# which the default gobwas matcher does not. Globs are the push, not the whole
+# repo: a frontend-only push does not typecheck the backend or regenerate the SDK.
+# Biome does not read the generated trees, so it overlaps codegen. Typecheck and
+# the locale check run after codegen, because they read those trees.
+glob_matcher: doublestar
+
+pre-push:
+  jobs:
+    - name: alongside-codegen
+      group:
+        parallel: true
+        jobs:
+          - name: biome
+            glob:
+              - "**/*.{js,jsx,mjs,cjs,ts,tsx,vue,json,jsonc,css}"
+              - biome.jsonc
+            run: scripts/hook-tool-path.sh scripts/pre-push-biome.sh {push_files}
+          - name: codegen
+            glob:
+              - backend/**
+              - packages/nadeshiko-sdk/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh scripts/check-codegen-drift.sh
+    - name: typechecks
+      group:
+        parallel: true
+        jobs:
+          - name: frontend-i18n
+            glob:
+              - frontend/**
+            run: scripts/hook-tool-path.sh npm run lint:i18n --workspace frontend
+          - name: frontend-typecheck
+            glob:
+              - frontend/**
+              - packages/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh scripts/pre-push-frontend-typecheck.sh
+          - name: backend-typecheck
+            glob:
+              - backend/**
+              - packages/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh npm run typecheck --workspace backend
+          - name: discord-typecheck
+            glob:
+              - discord/**
+              - packages/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh npm run typecheck --workspace discord
+          - name: sdk-typecheck
+            glob:
+              - packages/nadeshiko-sdk/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh npm run typecheck --workspace @brigadasos/nadeshiko-sdk
+          - name: shared-typecheck
+            glob:
+              - packages/nadeshiko-shared/**
+              - package.json
+              - package-lock.json
+            run: scripts/hook-tool-path.sh npm run typecheck --workspace @brigadasos/nadeshiko-shared
