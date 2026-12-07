@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import type { ClipWindow, SearchResult } from '~/types/search';
-import { trackPlayActivity } from '~/utils/playActivity';
+import { trackActivity } from '~/utils/userActivity';
 import { reportError, reportEvent } from '~/utils/reportError';
 import { firstNonBlank } from '~/utils/strings';
 
@@ -569,7 +569,7 @@ export const usePlayerStore = defineStore('player', {
         const sdk = useNadeshikoSdk();
         // Fire-and-forget telemetry: never let it interrupt or warn about audio
         // that is already playing.
-        void trackPlayActivity(sdk, {
+        void trackActivity(sdk, {
           activityType: 'SEGMENT_PLAY',
           segmentPublicId: this.currentResult?.segment.publicId,
           mediaPublicId: this.currentResult?.media.publicId,
