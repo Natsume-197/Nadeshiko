@@ -263,9 +263,11 @@
       "sentenceBreakdown": "文の内訳",
       "synopsis": "あらすじ",
       "coverageTooltip": "この作品に含まれる既知の単語の割合です。",
-      "breakdownTooltip": "未知語の数（0語・1語・2語以上）ごとの文の割合です。",
+      "breakdownTooltip": "対象となる文（集計対象の語を含む文）における未知語の数（0・1・2・3つ以上）の割合です。",
       "i2Sentences": "未知語2つ",
-      "i2Tooltip": "知らない単語が2つの文 (i+2)"
+      "i2Tooltip": "知らない単語が2つの文 (i+2)",
+      "i3PlusSentences": "未知語3つ以上",
+      "ratedSentences": "{count}文対象"
     },
     "difficulty": {
       "beginner": "初級",
@@ -2572,7 +2574,7 @@
     "backToSettings": "連携設定へ戻る"
   },
   "trackerFilter": {
-    "onlySeen": "見たアニメだけ",
+    "onlySeen": "見た作品だけ",
     "settings": "アニメトラッカーの設定",
     "clear": "フィルターを解除",
     "customListsHeading": "カスタムリスト",
@@ -3096,11 +3098,7 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
     "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",

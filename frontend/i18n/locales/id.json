@@ -263,9 +263,11 @@
       "sentenceBreakdown": "Rincian kalimat",
       "synopsis": "Sinopsis",
       "coverageTooltip": "Persentase kata dalam judul ini yang sudah kamu ketahui.",
-      "breakdownTooltip": "Rincian kalimat berdasarkan jumlah kata baru (0, 1, atau 2+).",
+      "breakdownTooltip": "Rincian kalimat yang dinilai (yang memiliki kata kamus terhitung) berdasarkan jumlah kata baru (0, 1, 2, atau 3+).",
       "i2Sentences": "2 kata baru",
-      "i2Tooltip": "Kalimat dengan 2 kata baru (i+2)"
+      "i2Tooltip": "Kalimat dengan 2 kata baru (i+2)",
+      "i3PlusSentences": "3+ kata baru",
+      "ratedSentences": "{count} dinilai"
     },
     "difficulty": {
       "beginner": "Pemula",
@@ -2572,7 +2574,7 @@
     "backToSettings": "Kembali ke koneksi"
   },
   "trackerFilter": {
-    "onlySeen": "Hanya anime yang sudah kutonton",
+    "onlySeen": "Hanya konten yang sudah kutonton",
     "settings": "Pengaturan pelacak anime",
     "clear": "Hapus filter",
     "customListsHeading": "Daftar kustom",
@@ -3096,11 +3098,7 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
     "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",

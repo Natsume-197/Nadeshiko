@@ -9,7 +9,6 @@ const {
   overview,
   isEnabled,
   level,
-  mode,
   classCounts,
   paywallPrompt,
   setComprehensionFilter,
@@ -43,7 +42,7 @@ function selectLevel(lvl: ComprehensionLevel | null) {
     return;
   }
   paywallPrompt.value = null;
-  setComprehensionFilter(lvl, mode.value);
+  setComprehensionFilter(lvl, 'exact');
   emit('selected');
 }
 
@@ -52,7 +51,7 @@ async function onStartTrialFromPaywall() {
   if (ok && paywallPrompt.value?.level !== undefined) {
     const target = paywallPrompt.value.level as ComprehensionLevel;
     paywallPrompt.value = null;
-    setComprehensionFilter(target, mode.value);
+    setComprehensionFilter(target, 'exact');
     emit('selected');
   } else {
     paywallPrompt.value = null;
@@ -62,11 +61,6 @@ async function onStartTrialFromPaywall() {
 function continueRegularSearch() {
   paywallPrompt.value = null;
   setComprehensionFilter(null);
-  emit('selected');
-}
-
-function toggleMode() {
-  setComprehensionFilter(level.value, mode.value === 'exact' ? 'at_most' : 'exact');
   emit('selected');
 }
 </script>
@@ -127,12 +121,6 @@ function toggleMode() {
           <span v-if="classCounts" class="text-[10px] font-normal text-ink-faint tabular-nums leading-tight">
             {{ formatCount(classCounts[lvl]) }}
           </span>
-        </button>
-      </div>
-
-      <div v-if="level !== null" class="flex items-center justify-between px-0.5 text-xs text-ink-muted">
-        <button type="button" class="hover:text-ink underline" @click="toggleMode()">
-          {{ mode === 'exact' ? t('comprehensionFilter.modeExact', { n: level }) : t('comprehensionFilter.modeAtMost', { n: level }) }}
         </button>
       </div>
 

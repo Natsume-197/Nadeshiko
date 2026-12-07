@@ -3,7 +3,7 @@ import {
   mdiGrid,
   mdiFormatListBulletedSquare,
   mdiArrowRight,
-  mdiArrowTopRight,
+  mdiChevronRight,
   mdiChevronDown,
   mdiChevronUp,
   mdiInformationOutline,
@@ -331,8 +331,25 @@ async function openMediaComprehension(mediaInfo: Media, targetLevel: 0 | 1 | 2) 
   await router.push(localePath(mediaBrowsePath(mediaInfo)));
 }
 
+function remainingSentenceCount(comp: { totalRated: number; i0Count: number; i1Count: number; i2Count?: number }): number {
+  return Math.max(0, comp.totalRated - comp.i0Count - comp.i1Count - (comp.i2Count ?? 0));
+}
+
 function remainingSentencePct(comp: { knownSentencePct: number; i1SentencePct: number; i2SentencePct?: number }): number {
   return Math.max(0, 100 - comp.knownSentencePct - comp.i1SentencePct - (comp.i2SentencePct ?? 0));
+}
+
+function hasFooterLinks(mediaInfo: Media): boolean {
+  const ext = mediaInfo.externalIds;
+  return Boolean(
+    user.isAdmin ||
+      ext?.anilist ||
+      ext?.mal ||
+      ext?.tmdb ||
+      ext?.imdb ||
+      ext?.youtube ||
+      ext?.asin,
+  );
 }
 
 const filteredMedia = computed(() => {
@@ -702,7 +719,7 @@ watch(
           class="w-full relative mb-4"
         >
           <article
-            class="rounded-2xl border border-white/[0.08] bg-card-background p-4 sm:p-5 flex flex-col gap-3.5 transition-colors hover:border-white/15"
+            class="rounded-2xl border border-hairline bg-card-background p-4 sm:p-5 flex flex-col gap-3.5"
           >
             <!-- Top row: Left (poster + title + stacked stats) | Right (Vocabulary coverage + Sentence breakdown) -->
             <div class="flex flex-col lg:flex-row gap-5 lg:gap-6">
@@ -710,7 +727,7 @@ watch(
               <div class="flex-1 min-w-0 flex flex-col sm:flex-row gap-4 sm:gap-5">
                 <NuxtLink
                   :to="localePath(mediaBrowsePath(mediaInfo))"
-                  class="relative block w-28 sm:w-32 aspect-[2/3] shrink-0 self-start overflow-hidden rounded-lg bg-[rgb(var(--c-white)_/_0.05)] ring-1 ring-white/10"
+                  class="relative block w-28 sm:w-32 aspect-[2/3] shrink-0 self-start overflow-hidden rounded-lg bg-surface-lift ring-1 ring-white/10"
                   @click="trackMediaSelected(mediaInfo, 'list')"
                 >
                   <MediaCover
@@ -722,16 +739,16 @@ watch(
                 <div class="flex-1 min-w-0 flex flex-col">
                   <div>
                     <!-- Eyebrow metadata: Live Action · 2023 · Movie -->
-                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink/75 tabular-nums">
-                      <span class="font-medium text-ink/90">{{ categoryLabel(mediaInfo.category) }}</span>
+                    <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted tabular-nums">
+                      <span class="font-medium">{{ categoryLabel(mediaInfo.category) }}</span>
                       <template v-if="mediaReleaseLabel(mediaInfo)">
-                        <span class="text-ink/40">·</span>
+                        <span class="text-ink-faint">·</span>
                         <span>{{ mediaReleaseLabel(mediaInfo) }}</span>
                       </template>
-                      <span class="text-ink/40">·</span>
+                      <span class="text-ink-faint">·</span>
                       <span><MediaCountLabel :media="mediaInfo" /></span>
                       <template v-if="difficultyTier(mediaInfo.avgDifficulty ?? mediaComprehension[mediaInfo.publicId]?.avgDifficulty)">
-                        <span class="text-ink/40">·</span>
+                        <span class="text-ink-faint">·</span>
                         <span
                           :title="t('mediaBrowse.stats.difficulty')"
                           class="font-semibold"
@@ -755,68 +772,68 @@ watch(
                     <p
                       v-if="secondaryMediaNames(mediaInfo) || mediaInfo.studio"
                       lang="ja"
-                      class="mt-1 text-xs text-ink/75 truncate"
+                      class="mt-1 text-xs text-ink-muted truncate"
                     >
                       <span>{{ secondaryMediaNames(mediaInfo) }}</span>
                       <template v-if="secondaryMediaNames(mediaInfo) && mediaInfo.studio">
-                        <span class="text-ink/40"> · </span>
+                        <span class="text-ink-faint"> · </span>
                       </template>
-                      <span v-if="mediaInfo.studio" class="font-medium text-ink/70">{{ mediaInfo.studio }}</span>
+                      <span v-if="mediaInfo.studio" class="font-medium text-ink-muted">{{ mediaInfo.studio }}</span>
                     </p>
                   </div>
 
                   <!-- 2-row stacked stats grid -->
-                  <div class="mt-3 border-t border-white/[0.07] pt-3 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 tabular-nums">
+                  <div class="mt-3 border-t border-hairline pt-3 grid grid-cols-2 sm:grid-cols-3 gap-x-5 gap-y-2.5 tabular-nums">
                     <div class="flex flex-col">
-                      <span class="text-base font-bold text-ink leading-tight">
+                      <span class="text-[15px] font-semibold text-ink leading-tight">
                         {{ formatNumber(mediaInfo.segmentCount) }}
                       </span>
-                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.sentences') }}</span>
+                      <span class="mt-0.5 text-[11px] text-ink-muted">{{ t('mediaBrowse.stats.sentences') }}</span>
                     </div>
 
                     <div class="flex flex-col">
                       <span
                         v-if="mediaInfo.wordCount ?? mediaComprehension[mediaInfo.publicId]?.wordCount"
-                        class="text-base font-bold text-ink leading-tight"
+                        class="text-[15px] font-semibold text-ink leading-tight"
                       >
                         {{ formatNumber((mediaInfo.wordCount ?? mediaComprehension[mediaInfo.publicId]?.wordCount)!) }}
                       </span>
-                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
-                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.wordCount') }}</span>
+                      <span v-else class="text-[15px] font-semibold text-ink-faint leading-tight">—</span>
+                      <span class="mt-0.5 text-[11px] text-ink-muted">{{ t('mediaBrowse.stats.wordCount') }}</span>
                     </div>
 
                     <div class="flex flex-col">
                       <span
                         v-if="mediaInfo.uniqueWordCount ?? mediaComprehension[mediaInfo.publicId]?.uniqueWordCount"
-                        class="text-base font-bold text-ink leading-tight"
+                        class="text-[15px] font-semibold text-ink leading-tight"
                       >
                         {{ formatNumber((mediaInfo.uniqueWordCount ?? mediaComprehension[mediaInfo.publicId]?.uniqueWordCount)!) }}
                       </span>
-                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
-                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
+                      <span v-else class="text-[15px] font-semibold text-ink-faint leading-tight">—</span>
+                      <span class="mt-0.5 text-[11px] text-ink-muted">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
                     </div>
 
                     <div class="flex flex-col">
                       <span
                         v-if="mediaInfo.characterCount ?? mediaComprehension[mediaInfo.publicId]?.characterCount"
-                        class="text-base font-bold text-ink leading-tight"
+                        class="text-[15px] font-semibold text-ink leading-tight"
                       >
                         {{ formatNumber((mediaInfo.characterCount ?? mediaComprehension[mediaInfo.publicId]?.characterCount)!) }}
                       </span>
-                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
-                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.characterCount') }}</span>
+                      <span v-else class="text-[15px] font-semibold text-ink-faint leading-tight">—</span>
+                      <span class="mt-0.5 text-[11px] text-ink-muted">{{ t('mediaBrowse.stats.characterCount') }}</span>
                     </div>
 
                     <div class="flex flex-col">
                       <span
                         v-if="mediaInfo.avgSentenceLength ?? mediaComprehension[mediaInfo.publicId]?.avgSentenceLength"
-                        class="text-base font-bold text-ink leading-tight"
+                        class="text-[15px] font-semibold text-ink leading-tight"
                       >
                         {{ mediaInfo.avgSentenceLength ?? mediaComprehension[mediaInfo.publicId]?.avgSentenceLength }}
                         {{ t('mediaBrowse.stats.charsUnit') }}
                       </span>
-                      <span v-else class="text-base font-bold text-ink/40 leading-tight">—</span>
-                      <span class="text-[11px] text-ink/65">{{ t('mediaBrowse.stats.avgSentence') }}</span>
+                      <span v-else class="text-[15px] font-semibold text-ink-faint leading-tight">—</span>
+                      <span class="mt-0.5 text-[11px] text-ink-muted">{{ t('mediaBrowse.stats.avgSentence') }}</span>
                     </div>
                   </div>
                 </div>
@@ -825,13 +842,13 @@ watch(
               <!-- Right column: Vocabulary coverage + Sentence breakdown -->
               <div
                 v-if="mediaComprehension[mediaInfo.publicId]?.totalRated || isMediaStatsLoading(mediaInfo.publicId)"
-                class="lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-white/[0.07] pt-3.5 lg:pt-0 lg:pl-6 flex flex-col justify-between gap-3.5 tabular-nums"
+                class="lg:w-72 shrink-0 border-t lg:border-t-0 lg:border-l border-hairline pt-3.5 lg:pt-0 lg:pl-6 flex flex-col justify-between gap-4 tabular-nums"
               >
                 <!-- Vocabulary coverage -->
                 <div class="flex flex-col gap-2">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.vocabularyCoverage') }}</span>
-                    <span :title="t('mediaBrowse.stats.coverageTooltip')" class="text-ink/50 hover:text-ink/80 cursor-help">
+                    <span class="text-xs font-semibold text-ink">{{ t('mediaBrowse.stats.vocabularyCoverage') }}</span>
+                    <span :title="t('mediaBrowse.stats.coverageTooltip')" class="text-ink-faint hover:text-ink-muted cursor-help transition-colors">
                       <UiBaseIcon :path="mdiInformationOutline" w="w-3.5" h="h-3.5" size="14" />
                     </span>
                   </div>
@@ -839,12 +856,12 @@ watch(
                   <template v-if="mediaComprehension[mediaInfo.publicId]?.totalRated">
                     <div class="flex flex-col gap-1">
                       <div class="flex items-baseline justify-between text-xs">
-                        <span class="text-ink/80">{{ t('mediaBrowse.stats.allWords') }}</span>
-                        <span class="font-bold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%</span>
+                        <span class="text-ink-muted">{{ t('mediaBrowse.stats.allWords') }}</span>
+                        <span class="font-semibold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.knownWordPct }}%</span>
                       </div>
-                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.10]">
+                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-lift">
                         <div
-                          class="h-full rounded-full bg-rose-400/90 transition-all"
+                          class="h-full rounded-full bg-emerald-400/70 transition-all"
                           :style="{ width: `${Math.min(100, mediaComprehension[mediaInfo.publicId]!.knownWordPct)}%` }"
                         />
                       </div>
@@ -855,38 +872,48 @@ watch(
                       class="flex flex-col gap-1"
                     >
                       <div class="flex items-baseline justify-between text-xs">
-                        <span class="text-ink/80">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
-                        <span class="font-bold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.uniqueWordPct }}%</span>
+                        <span class="text-ink-muted">{{ t('mediaBrowse.stats.uniqueWords') }}</span>
+                        <span class="font-semibold text-ink">{{ mediaComprehension[mediaInfo.publicId]!.uniqueWordPct }}%</span>
                       </div>
-                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.10]">
+                      <div class="h-1.5 w-full overflow-hidden rounded-full bg-surface-lift">
                         <div
-                          class="h-full rounded-full bg-rose-400/90 transition-all"
+                          class="h-full rounded-full bg-emerald-400/70 transition-all"
                           :style="{ width: `${Math.min(100, mediaComprehension[mediaInfo.publicId]!.uniqueWordPct!)}%` }"
                         />
                       </div>
                     </div>
                   </template>
                   <template v-else>
-                    <div class="h-5 w-full rounded bg-white/10 animate-pulse" />
-                    <div class="h-5 w-full rounded bg-white/10 animate-pulse" />
+                    <div class="h-5 w-full rounded bg-surface-lift animate-pulse" />
+                    <div class="h-5 w-full rounded bg-surface-lift animate-pulse" />
                   </template>
                 </div>
 
                 <!-- Sentence breakdown -->
                 <div class="flex flex-col gap-2">
-                  <div class="flex items-center gap-1.5">
-                    <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.sentenceBreakdown') }}</span>
-                    <span :title="t('mediaBrowse.stats.breakdownTooltip')" class="text-ink/50 hover:text-ink/80 cursor-help">
-                      <UiBaseIcon :path="mdiInformationOutline" w="w-3.5" h="h-3.5" size="14" />
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5">
+                      <span class="text-xs font-semibold text-ink">{{ t('mediaBrowse.stats.sentenceBreakdown') }}</span>
+                      <span :title="t('mediaBrowse.stats.breakdownTooltip')" class="text-ink-faint hover:text-ink-muted cursor-help transition-colors">
+                        <UiBaseIcon :path="mdiInformationOutline" w="w-3.5" h="h-3.5" size="14" />
+                      </span>
+                    </div>
+                    <span
+                      v-if="mediaComprehension[mediaInfo.publicId]?.totalRated"
+                      data-testid="media-list-rated-total"
+                      class="text-[11px] text-ink-muted"
+                    >
+                      {{ t('mediaBrowse.stats.ratedSentences', { count: formatNumber(mediaComprehension[mediaInfo.publicId]!.totalRated) }) }}
                     </span>
                   </div>
 
                   <template v-if="mediaComprehension[mediaInfo.publicId]?.totalRated">
                     <!-- 4-segment stacked bar (emerald i+0 | sky i+1 | amber i+2 | neutral 3+) -->
-                    <div class="flex h-6 w-full gap-1 overflow-hidden rounded-md text-[11px] font-bold">
+                    <div class="flex h-5 w-full gap-0.5 overflow-hidden rounded-md text-[11px] font-semibold">
                       <div
                         v-if="mediaComprehension[mediaInfo.publicId]!.knownSentencePct > 0"
-                        class="flex items-center justify-center bg-emerald-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :title="`${t('mediaBrowse.stats.i0Sentences')}: ${formatNumber(mediaComprehension[mediaInfo.publicId]!.i0Count)} (${mediaComprehension[mediaInfo.publicId]!.knownSentencePct}%)`"
+                        class="flex min-w-[3px] items-center justify-center bg-emerald-500/65 text-white transition-all first:rounded-l-md last:rounded-r-md"
                         :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.knownSentencePct}%` }"
                       >
                         <span v-if="mediaComprehension[mediaInfo.publicId]!.knownSentencePct >= 10">
@@ -895,7 +922,8 @@ watch(
                       </div>
                       <div
                         v-if="mediaComprehension[mediaInfo.publicId]!.i1SentencePct > 0"
-                        class="flex items-center justify-center bg-sky-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :title="`${t('mediaBrowse.stats.i1Sentences')}: ${formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count)} (${mediaComprehension[mediaInfo.publicId]!.i1SentencePct}%)`"
+                        class="flex min-w-[3px] items-center justify-center bg-sky-500/65 text-white transition-all first:rounded-l-md last:rounded-r-md"
                         :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.i1SentencePct}%` }"
                       >
                         <span v-if="mediaComprehension[mediaInfo.publicId]!.i1SentencePct >= 10">
@@ -904,7 +932,8 @@ watch(
                       </div>
                       <div
                         v-if="(mediaComprehension[mediaInfo.publicId]!.i2SentencePct ?? 0) > 0"
-                        class="flex items-center justify-center bg-amber-500/85 text-white transition-all first:rounded-l-md last:rounded-r-md"
+                        :title="`${t('mediaBrowse.stats.i2Sentences')}: ${formatNumber(mediaComprehension[mediaInfo.publicId]!.i2Count ?? 0)} (${mediaComprehension[mediaInfo.publicId]!.i2SentencePct}%)`"
+                        class="flex min-w-[3px] items-center justify-center bg-amber-500/65 text-white transition-all first:rounded-l-md last:rounded-r-md"
                         :style="{ width: `${mediaComprehension[mediaInfo.publicId]!.i2SentencePct!}%` }"
                       >
                         <span v-if="mediaComprehension[mediaInfo.publicId]!.i2SentencePct! >= 10">
@@ -913,7 +942,8 @@ watch(
                       </div>
                       <div
                         v-if="remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) > 0"
-                        class="flex items-center justify-center bg-white/[0.10] text-ink/85 transition-all first:rounded-l-md last:rounded-r-md"
+                        :title="`${t('mediaBrowse.stats.i3PlusSentences')}: ${formatNumber(remainingSentenceCount(mediaComprehension[mediaInfo.publicId]!))} (${remainingSentencePct(mediaComprehension[mediaInfo.publicId]!)}%)`"
+                        class="flex min-w-[3px] items-center justify-center bg-neutral-500/35 text-ink transition-all first:rounded-l-md last:rounded-r-md"
                         :style="{ width: `${remainingSentencePct(mediaComprehension[mediaInfo.publicId]!)}%` }"
                       >
                         <span v-if="remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) >= 12">
@@ -922,21 +952,33 @@ watch(
                       </div>
                     </div>
 
-                    <!-- Clickable breakdown legend rows -->
-                    <div class="flex flex-col gap-1 text-xs">
+                    <!-- Breakdown legend rows (clickable i+0..i+2 + static 3+) -->
+                    <div class="flex flex-col gap-0.5 text-xs">
                       <button
                         type="button"
+                        data-testid="media-list-i0-cta"
                         :title="t('mediaBrowse.stats.i0Tooltip')"
-                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        class="group -mx-1.5 flex items-center justify-between rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-hover"
                         @click="openMediaComprehension(mediaInfo, 0)"
                       >
-                        <span class="inline-flex items-center gap-2 text-ink/80">
-                          <span class="size-2 rounded-full bg-emerald-400" />
+                        <span class="inline-flex items-center gap-2 text-ink-muted group-hover:text-ink transition-colors">
+                          <span class="size-2 rounded-full bg-emerald-300/85" />
                           <span>{{ t('mediaBrowse.stats.i0Sentences') }}</span>
                         </span>
-                        <span class="inline-flex items-center gap-1 font-bold text-emerald-400 hover:underline">
-                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i0Count) }}</span>
-                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        <span class="inline-flex items-center gap-2">
+                          <span class="font-semibold text-emerald-300">
+                            {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i0Count) }}
+                          </span>
+                          <span class="w-8 text-right text-[11px] text-ink-muted">
+                            {{ mediaComprehension[mediaInfo.publicId]!.knownSentencePct }}%
+                          </span>
+                          <UiBaseIcon
+                            :path="mdiChevronRight"
+                            w="w-3.5"
+                            h="h-3.5"
+                            size="14"
+                            class="text-ink-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all"
+                          />
                         </span>
                       </button>
 
@@ -944,16 +986,27 @@ watch(
                         type="button"
                         data-testid="media-list-i1-cta"
                         :title="t('mediaBrowse.stats.i1Tooltip')"
-                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        class="group -mx-1.5 flex items-center justify-between rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-hover"
                         @click="openMediaComprehension(mediaInfo, 1)"
                       >
-                        <span class="inline-flex items-center gap-2 text-ink/80">
-                          <span class="size-2 rounded-full bg-sky-400" />
+                        <span class="inline-flex items-center gap-2 text-ink-muted group-hover:text-ink transition-colors">
+                          <span class="size-2 rounded-full bg-sky-300/85" />
                           <span>{{ t('mediaBrowse.stats.i1Sentences') }}</span>
                         </span>
-                        <span class="inline-flex items-center gap-1 font-bold text-sky-400 hover:underline">
-                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }}</span>
-                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        <span class="inline-flex items-center gap-2">
+                          <span class="font-semibold text-sky-300">
+                            {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i1Count) }}
+                          </span>
+                          <span class="w-8 text-right text-[11px] text-ink-muted">
+                            {{ mediaComprehension[mediaInfo.publicId]!.i1SentencePct }}%
+                          </span>
+                          <UiBaseIcon
+                            :path="mdiChevronRight"
+                            w="w-3.5"
+                            h="h-3.5"
+                            size="14"
+                            class="text-ink-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all"
+                          />
                         </span>
                       </button>
 
@@ -962,24 +1015,54 @@ watch(
                         type="button"
                         data-testid="media-list-i2-cta"
                         :title="t('mediaBrowse.stats.i2Tooltip')"
-                        class="flex items-center justify-between text-left transition-colors hover:text-ink"
+                        class="group -mx-1.5 flex items-center justify-between rounded-md px-1.5 py-1 text-left transition-colors hover:bg-surface-hover"
                         @click="openMediaComprehension(mediaInfo, 2)"
                       >
-                        <span class="inline-flex items-center gap-2 text-ink/80">
-                          <span class="size-2 rounded-full bg-amber-400" />
+                        <span class="inline-flex items-center gap-2 text-ink-muted group-hover:text-ink transition-colors">
+                          <span class="size-2 rounded-full bg-amber-300/85" />
                           <span>{{ t('mediaBrowse.stats.i2Sentences') }}</span>
                         </span>
-                        <span class="inline-flex items-center gap-1 font-bold text-amber-400 hover:underline">
-                          <span>{{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i2Count!) }}</span>
-                          <UiBaseIcon :path="mdiArrowTopRight" w="w-3.5" h="h-3.5" size="13" />
+                        <span class="inline-flex items-center gap-2">
+                          <span class="font-semibold text-amber-300">
+                            {{ formatNumber(mediaComprehension[mediaInfo.publicId]!.i2Count!) }}
+                          </span>
+                          <span class="w-8 text-right text-[11px] text-ink-muted">
+                            {{ mediaComprehension[mediaInfo.publicId]!.i2SentencePct ?? 0 }}%
+                          </span>
+                          <UiBaseIcon
+                            :path="mdiChevronRight"
+                            w="w-3.5"
+                            h="h-3.5"
+                            size="14"
+                            class="text-ink-faint group-hover:text-ink group-hover:translate-x-0.5 transition-all"
+                          />
                         </span>
                       </button>
+
+                      <div
+                        data-testid="media-list-i3plus-row"
+                        class="-mx-1.5 flex items-center justify-between px-1.5 py-1"
+                      >
+                        <span class="inline-flex items-center gap-2 text-ink-muted">
+                          <span class="size-2 rounded-full bg-neutral-400/70" />
+                          <span>{{ t('mediaBrowse.stats.i3PlusSentences') }}</span>
+                        </span>
+                        <span class="inline-flex items-center gap-2">
+                          <span class="font-medium text-ink">
+                            {{ formatNumber(remainingSentenceCount(mediaComprehension[mediaInfo.publicId]!)) }}
+                          </span>
+                          <span class="w-8 text-right text-[11px] text-ink-muted">
+                            {{ remainingSentencePct(mediaComprehension[mediaInfo.publicId]!) }}%
+                          </span>
+                          <span class="w-3.5" aria-hidden="true" />
+                        </span>
+                      </div>
                     </div>
                   </template>
                   <template v-else>
-                    <div class="h-6 w-full rounded-md bg-white/10 animate-pulse" />
-                    <div class="h-3.5 w-full rounded bg-white/10 animate-pulse" />
-                    <div class="h-3.5 w-full rounded bg-white/10 animate-pulse" />
+                    <div class="h-5 w-full rounded-md bg-surface-lift animate-pulse" />
+                    <div class="h-3.5 w-full rounded bg-surface-lift animate-pulse" />
+                    <div class="h-3.5 w-full rounded bg-surface-lift animate-pulse" />
                   </template>
                 </div>
               </div>
@@ -988,15 +1071,15 @@ watch(
             <!-- Middle section: Synopsis + Genres -->
             <div
               v-if="mediaInfo.description || (mediaInfo.genres && mediaInfo.genres.length > 0)"
-              class="border-t border-white/[0.07] pt-3 flex flex-col gap-2"
+              class="border-t border-hairline pt-3 flex flex-col gap-2"
             >
               <template v-if="mediaInfo.description">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-ink">{{ t('mediaBrowse.stats.synopsis') }}</span>
+                  <span class="text-xs font-semibold text-ink">{{ t('mediaBrowse.stats.synopsis') }}</span>
                   <button
                     v-if="mediaInfo.description.length > 160"
                     type="button"
-                    class="inline-flex items-center gap-1 text-xs font-medium text-ink/75 hover:text-ink transition-colors"
+                    class="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink transition-colors"
                     @click.stop="toggleDescription(mediaInfo.publicId)"
                   >
                     <span>{{ expandedDescriptions[mediaInfo.publicId] ? t('mediaBrowse.stats.viewLess') : t('mediaBrowse.stats.viewMore') }}</span>
@@ -1009,7 +1092,7 @@ watch(
                   </button>
                 </div>
                 <p
-                  class="text-xs sm:text-[13px] text-ink/80 leading-relaxed"
+                  class="text-xs sm:text-[13px] text-ink leading-relaxed"
                   :class="expandedDescriptions[mediaInfo.publicId] ? 'whitespace-pre-line' : 'line-clamp-2'"
                 >
                   {{ mediaInfo.description }}
@@ -1020,22 +1103,25 @@ watch(
                 <span
                   v-for="genre in mediaInfo.genres.slice(0, 6)"
                   :key="genre"
-                  class="rounded-md border border-white/15 px-2.5 py-0.5 text-[11px] font-medium text-ink/80"
+                  class="rounded-md border border-hairline px-2.5 py-0.5 text-[11px] font-medium text-ink-muted"
                 >
                   {{ genre }}
                 </span>
                 <span
                   v-if="mediaInfo.genres.length > 6"
-                  class="rounded-md border border-white/15 px-2 py-0.5 text-[11px] text-ink/60"
+                  class="rounded-md border border-hairline px-2 py-0.5 text-[11px] text-ink-muted"
                 >
                   +{{ mediaInfo.genres.length - 6 }}
                 </span>
               </div>
             </div>
 
-            <!-- Footer: Quiet external links + Edit on left | Single primary CTA on right -->
-            <div class="border-t border-white/[0.07] pt-3 flex flex-wrap items-center justify-between gap-3">
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs font-medium text-ink/75">
+            <!-- Footer: Secondary links & Edit grouped beside the primary CTA -->
+            <div class="border-t border-hairline pt-3 flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+              <div
+                v-if="hasFooterLinks(mediaInfo)"
+                class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 text-xs font-medium text-ink-muted"
+              >
                 <a
                   v-if="mediaInfo.externalIds?.anilist"
                   :href="anilistAnimeUrl(mediaInfo.externalIds.anilist)"
@@ -1112,6 +1198,8 @@ watch(
                   <span>{{ $t('modalMediaEdit.editButton') }}</span>
                 </button>
               </div>
+
+              <span v-if="hasFooterLinks(mediaInfo)" class="hidden sm:block h-4 w-px bg-hairline" aria-hidden="true" />
 
               <NuxtLink
                 :to="localePath(mediaBrowsePath(mediaInfo))"

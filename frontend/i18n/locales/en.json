@@ -263,9 +263,11 @@
       "sentenceBreakdown": "Sentence breakdown",
       "synopsis": "Synopsis",
       "coverageTooltip": "Share of words in this title that are in your known vocabulary.",
-      "breakdownTooltip": "Breakdown of sentences by how many unknown words they contain (0, 1, or 2+).",
+      "breakdownTooltip": "Breakdown of rated sentences (those with countable dictionary words) by unknown words (0, 1, 2, or 3+).",
       "i2Sentences": "2 new words",
-      "i2Tooltip": "Sentences with 2 unknown words (i+2)"
+      "i2Tooltip": "Sentences with 2 unknown words (i+2)",
+      "i3PlusSentences": "3+ new words",
+      "ratedSentences": "{count} rated"
     },
     "difficulty": {
       "beginner": "Beginner",
@@ -2572,7 +2574,7 @@
     "backToSettings": "Back to connections"
   },
   "trackerFilter": {
-    "onlySeen": "Only anime I've watched",
+    "onlySeen": "Only content I've watched",
     "settings": "Anime tracker settings",
     "clear": "Clear filter",
     "customListsHeading": "Custom lists",
@@ -3096,11 +3098,7 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
     "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",

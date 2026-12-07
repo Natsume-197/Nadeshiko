@@ -263,9 +263,11 @@
       "sentenceBreakdown": "句子分布",
       "synopsis": "简介",
       "coverageTooltip": "此作品中你已掌握词汇的比例。",
-      "breakdownTooltip": "按生词数量（0个、1个或2个以上）统计的句子比例。",
+      "breakdownTooltip": "按生词数量（0个、1个、2个或3个以上）统计的参与评估句子比例（仅计入含可统计词典词的句子）。",
       "i2Sentences": "2个生词",
-      "i2Tooltip": "包含2个生词的句子 (i+2)"
+      "i2Tooltip": "包含2个生词的句子 (i+2)",
+      "i3PlusSentences": "3个以上生词",
+      "ratedSentences": "{count} 句参与统计"
     },
     "difficulty": {
       "beginner": "入门",
@@ -2572,7 +2574,7 @@
     "backToSettings": "返回连接设置"
   },
   "trackerFilter": {
-    "onlySeen": "只看我看过的动画",
+    "onlySeen": "只看我看过的内容",
     "settings": "动画追踪设置",
     "clear": "清除筛选",
     "customListsHeading": "自定义列表",
@@ -3096,11 +3098,7 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
     "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",

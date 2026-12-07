@@ -263,9 +263,11 @@
       "sentenceBreakdown": "Divisão de frases",
       "synopsis": "Sinopse",
       "coverageTooltip": "Porcentagem de palavras desta obra que você já conhece.",
-      "breakdownTooltip": "Distribuição das frases por quantidade de palavras novas (0, 1 ou 2+).",
+      "breakdownTooltip": "Distribuição das frases avaliadas (com palavras contáveis de dicionário) por quantidade de palavras novas (0, 1, 2 ou 3+).",
       "i2Sentences": "2 palavras novas",
-      "i2Tooltip": "Frases com 2 palavras desconhecidas (i+2)"
+      "i2Tooltip": "Frases com 2 palavras desconhecidas (i+2)",
+      "i3PlusSentences": "3+ palavras novas",
+      "ratedSentences": "{count} avaliadas"
     },
     "difficulty": {
       "beginner": "Iniciante",
@@ -2572,7 +2574,7 @@
     "backToSettings": "Voltar para conexões"
   },
   "trackerFilter": {
-    "onlySeen": "Só animes que já assisti",
+    "onlySeen": "Só conteúdos que já assisti",
     "settings": "Configurações do tracker de anime",
     "clear": "Remover filtro",
     "customListsHeading": "Listas personalizadas",
@@ -3096,11 +3098,7 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
-    "modeExact": "Exactly {n} unknown",
-    "modeAtMost": "Up to {n} unknown",
     "knownSummary": "{count} known",
-    "badgeZero": "You already know every word in this sentence. Names, particles & auxiliaries are not counted.",
-    "badgeUnknown": "{count} new word(s) in this sentence ({words}). Names, particles & auxiliaries are not counted.",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",

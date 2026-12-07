@@ -1562,7 +1562,6 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
 
 .token--compound {
   color: var(--accent-soft);
-  opacity: 0.7;
   text-decoration: underline;
   text-decoration-style: dotted;
   text-underline-offset: 3px;
@@ -1571,9 +1570,38 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
 /* Keep the open word marked after the pointer moves away. Match .token:hover specificity so source order
  * preserves the accent.
  */
-.token.token--unknown:not(.token--match) {
-  color: #38bdf8;
-  border-bottom: 1.5px dotted rgba(56, 189, 248, 0.7);
+.token.token--unknown:not(.token--match):not(.token--compound) {
+  color: #5eead4;
+  background-color: rgba(94, 234, 212, 0.11);
+  border-radius: 3px;
+}
+
+.token.token--unknown:not(.token--match):not(.token--compound) + .token.token--unknown:not(.token--match):not(.token--compound) {
+  box-shadow: inset 2px 0 0 var(--card-background);
+}
+
+.token.token--unknown:not(.token--match):not(.token--compound):hover {
+  background-color: rgba(94, 234, 212, 0.2);
+}
+
+:global(:root[data-theme='light']) .token.token--unknown:not(.token--match):not(.token--compound) {
+  color: #0f766e;
+  background-color: rgba(15, 118, 110, 0.1);
+}
+
+:global(:root[data-theme='light']) .token.token--unknown:not(.token--match):not(.token--compound):hover {
+  background-color: rgba(15, 118, 110, 0.18);
+}
+
+@media (prefers-color-scheme: light) {
+  :global(:root[data-theme='system']) .token.token--unknown:not(.token--match):not(.token--compound) {
+    color: #0f766e;
+    background-color: rgba(15, 118, 110, 0.1);
+  }
+
+  :global(:root[data-theme='system']) .token.token--unknown:not(.token--match):not(.token--compound):hover {
+    background-color: rgba(15, 118, 110, 0.18);
+  }
 }
 
 .token.token--open {

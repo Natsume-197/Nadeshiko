@@ -15,7 +15,6 @@ import {
 } from '~/utils/routes';
 import { escapeCorpusText, segmentTextHtml } from '~/utils/safeHighlight';
 import { episodeLabel } from '~/utils/media';
-import { useVocabulary } from '~/composables/useVocabulary';
 
 type Props = {
   searchData: SearchResponse | null;
@@ -28,26 +27,6 @@ type Props = {
 };
 
 const { scrollBehavior } = useMotionPreference();
-const { sessionOverrides } = useVocabulary();
-
-function liveComprehension(segment: any): { unknownCount: number; unknownWords: string[] } | null {
-  const comp = segment?.comprehension;
-  if (!comp) return null;
-  if (!Array.isArray(comp.unknownTokens)) {
-    return { unknownCount: comp.unknownCount, unknownWords: comp.unknownWords ?? [] };
-  }
-  const seen = new Set<number>();
-  const words: string[] = [];
-  for (const tok of comp.unknownTokens as Array<{ wordId: number; word: string }>) {
-    const ov = sessionOverrides.value[tok.wordId];
-    if (ov === 'known' || ov === 'ignored') continue;
-    if (!seen.has(tok.wordId)) {
-      seen.add(tok.wordId);
-      words.push(tok.word);
-    }
-  }
-  return { unknownCount: seen.size, unknownWords: words };
-}
 
 const props = defineProps<Props>();
 const emit = defineEmits<{
@@ -522,30 +501,6 @@ watch(playingVideoId, (id) => {
                 <span v-else class="leading-snug" v-html="segmentTextHtml(result.segment.textJa)"></span>
                 <CommonYomitanStop />
               </h3>
-              <span
-                v-if="liveComprehension(result.segment)"
-                data-testid="segment-comprehension-badge"
-                :title="
-                  liveComprehension(result.segment)!.unknownCount === 0
-                    ? $t('comprehensionFilter.badgeZero')
-                    : $t('comprehensionFilter.badgeUnknown', {
-                        count: liveComprehension(result.segment)!.unknownCount,
-                        words: liveComprehension(result.segment)!.unknownWords.join(', '),
-                      })
-                "
-                class="inline-flex items-center justify-center rounded-md border px-2 py-1 leading-none whitespace-nowrap shrink-0 self-center cursor-help yomitan-ignore"
-                :class="
-                  liveComprehension(result.segment)!.unknownCount <= 1
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                    : liveComprehension(result.segment)!.unknownCount === 2
-                      ? 'border-sky-500/40 bg-sky-500/15 text-sky-300'
-                      : 'border-hairline bg-white/5 text-ink-muted'
-                "
-              >
-                <span class="text-[11px] font-semibold leading-none tabular-nums">
-                  i+{{ liveComprehension(result.segment)!.unknownCount }}
-                </span>
-              </span>
               <span v-if="result.segment.contentRating?.toUpperCase() === 'QUESTIONABLE'"
                 class="relative inline-flex group/nsfw items-center justify-center rounded-lg border border-orange-700/50 bg-orange-100 px-2.5 py-1.5 font-semibold leading-none text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 whitespace-nowrap shrink-0 self-center yomitan-ignore">
                 <span class="text-[11px]">{{ $t('segment.nsfwTag') }}</span>

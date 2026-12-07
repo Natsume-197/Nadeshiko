@@ -263,9 +263,11 @@
       "sentenceBreakdown": "Desglose de frases",
       "synopsis": "Sinopsis",
       "coverageTooltip": "Porcentaje de palabras de esta obra que ya conoces.",
-      "breakdownTooltip": "Distribución de frases según cuántas palabras nuevas tienen (0, 1 o 2+).",
+      "breakdownTooltip": "Distribución de frases evaluadas (con palabras contables de diccionario) según cuántas palabras nuevas tienen (0, 1, 2 o 3+).",
       "i2Sentences": "2 palabras nuevas",
-      "i2Tooltip": "Frases con 2 palabras desconocidas (i+2)"
+      "i2Tooltip": "Frases con 2 palabras desconocidas (i+2)",
+      "i3PlusSentences": "3+ palabras nuevas",
+      "ratedSentences": "{count} evaluadas"
     },
     "difficulty": {
       "beginner": "Principiante",
@@ -2572,7 +2574,7 @@
     "backToSettings": "Volver a conexiones"
   },
   "trackerFilter": {
-    "onlySeen": "Solo anime que he visto",
+    "onlySeen": "Solo contenido que he visto",
     "settings": "Ajustes del tracker de anime",
     "clear": "Quitar filtro",
     "customListsHeading": "Listas personalizadas",
@@ -3096,11 +3098,7 @@
     "title": "Frases a tu nivel",
     "manage": "Gestionar vocabulario",
     "off": "Off",
-    "modeExact": "Exactamente {n} desconocidas",
-    "modeAtMost": "Hasta {n} desconocidas",
     "knownSummary": "{count} conocidas",
-    "badgeZero": "Ya conoces todas las palabras de esta frase. No se cuentan nombres, partículas ni auxiliares.",
-    "badgeUnknown": "{count} palabra(s) nueva(s) en esta frase ({words}). No se cuentan nombres, partículas ni auxiliares.",
     "bannerExact": "Mostrando frases con exactamente {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
     "bannerAtMost": "Mostrando frases con hasta {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
     "tryNext": "Probar i+{n}",

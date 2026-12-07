@@ -585,4 +585,22 @@ describe('episode validation', () => {
 
     expect(capturedErrors).toEqual([]);
   });
+
+  test('forwards an active comprehension filter to the initial sentence fetch', async () => {
+    const { useVocabulary } = await import('~/composables/useVocabulary');
+    const vocab = useVocabulary();
+    vocab.setComprehensionFilter(1, 'exact');
+
+    try {
+      await render(media());
+      expect(fetchSentences).toHaveBeenCalledWith(
+        expect.objectContaining({
+          mediaPublicId: 'm1',
+          comprehension: { level: 1, mode: 'exact' },
+        }),
+      );
+    } finally {
+      vocab.setComprehensionFilter(null);
+    }
+  });
 });
