@@ -439,5 +439,40 @@ describe('vocabularyController', () => {
     const dismissRes = makeRes();
     await dismissNonWordUnmatched(makeReq(), dismissRes.res);
     expect(dismissRes.state.body).toEqual({ dismissed: 2 });
+
+    // bulkUpsertManualMarks (validation + success)
+    const badBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [], state: 'known' } }), badBulk.res);
+    expect(badBulk.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'setManualMarksBulk').mockResolvedValueOnce(mergedStub);
+    const okBulk = makeRes();
+    await bulkUpsertManualMarks(makeReq({ body: { wordIds: [10, 11], state: 'known' } }), okBulk.res);
+    expect(okBulk.state.statusCode).toBe(200);
+
+    // deleteVocabularySource (validation + success)
+    const badDel = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'invalid' } }), badDel.res);
+    expect(badDel.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'deleteSourceVocabulary').mockResolvedValueOnce(mergedStub);
+    const okDel = makeRes();
+    await deleteVocabularySource(makeReq({ params: { source: 'jpdb' } }), okDel.res);
+    expect(okDel.state.statusCode).toBe(200);
+
+    // JPDB & WaniKani upstream 401/500 error branches
+    const errFetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce({ ok: false, status: 401, json: async () => ({}) } as unknown as globalThis.Response)
+      .mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({}) } as unknown as globalThis.Response);
+
+    const jpdbErr = makeRes();
+    await importJpdbVocabulary(makeReq({ body: { apiKey: 'bad-key' } }), jpdbErr.res);
+    expect(jpdbErr.state.statusCode).toBe(400);
+
+    const wkErr = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: 'bad-key' } }), wkErr.res);
+    expect(wkErr.state.statusCode).toBe(502);
+    errFetch.mockRestore();
   });
 });
