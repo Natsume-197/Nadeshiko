@@ -1,9 +1,9 @@
 import {
-  NadeshikoError,
   trackUserActivity as sdkTrackUserActivity,
   type NadeshikoClient,
   type TrackUserActivityData,
 } from '@brigadasos/nadeshiko-sdk';
+import { apiErrorStatus } from './apiError';
 import { reportError, reportEvent } from './reportError';
 
 export type UserActivityBody = NonNullable<TrackUserActivityData['body']>;
@@ -35,7 +35,8 @@ export async function trackActivity(sdk: NadeshikoClient, body: UserActivityBody
     await sdkTrackUserActivity({ client: sdk.client, body, keepalive: true, throwOnError: true });
   } catch (error: unknown) {
     // Status 0 means no response arrived; it does not establish that navigation cancelled the request.
-    if (error instanceof NadeshikoError && error.status === 0) {
+    // Read it off the object: the class check misses the same error once it has crossed a bundle boundary.
+    if (apiErrorStatus(error) === 0) {
       reportEvent(transportEvent, { reason: 'transport' });
       return;
     }

@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { apiErrorStatus, isMissing } from './apiError';
+import { describe, expect, it, vi } from 'vitest';
+
+const reportError = vi.hoisted(() => vi.fn());
+vi.mock('~/utils/reportError', () => ({ reportError }));
+vi.mock('~/utils/toast', () => ({ useToastError: vi.fn() }));
+
+import { apiErrorFields, apiErrorStatus, handleApiError, isMissing } from './apiError';
 
 /**
  * The case that matters is the last one. `apiErrorStatus` exists because
@@ -38,6 +43,46 @@ describe('apiErrorStatus', () => {
     // shared prototype.
     const acrossBundles = JSON.parse(JSON.stringify({ status: 404, code: 'NOT_FOUND' }));
     expect(apiErrorStatus(acrossBundles)).toBe(404);
+  });
+});
+
+describe('apiErrorFields', () => {
+  it('reads a plain object that is not a NadeshikoError instance', () => {
+    // The sentence page at 8f9636c2^ did `error instanceof NadeshikoError` and rendered 500: the
+    // object that crossed SSR had the fields and a different prototype.
+    const acrossBundles = JSON.parse(
+      JSON.stringify({ status: 404, code: 'NOT_FOUND', traceId: 'trace-1', detail: 'gone' }),
+    );
+    expect(acrossBundles).not.toBeInstanceOf(Error);
+    expect(apiErrorFields(acrossBundles)).toEqual({ status: 404, code: 'NOT_FOUND', traceId: 'trace-1' });
+  });
+
+  it('accepts the problem-details instance field as the trace id', () => {
+    expect(apiErrorFields({ status: 500, code: 'INTERNAL', instance: 'trace-2' })).toEqual({
+      status: 500,
+      code: 'INTERNAL',
+      traceId: 'trace-2',
+    });
+  });
+
+  it('ignores a code with no status, which is how better-auth errors look', () => {
+    expect(apiErrorFields({ code: 'USER_ALREADY_EXISTS', message: 'taken' })).toBeNull();
+    expect(apiErrorFields(new Error('fetch failed'))).toBeNull();
+    expect(apiErrorFields(null)).toBeNull();
+  });
+
+  it('forwards code and status into the report even when the prototype is not the SDK class', () => {
+    reportError.mockClear();
+    const acrossBundles = { status: 404, code: 'NOT_FOUND', traceId: 'trace-9' };
+
+    const known = handleApiError('sentence:load-failed', acrossBundles, { toastKey: false });
+
+    expect(known).toEqual({ status: 404, code: 'NOT_FOUND', traceId: 'trace-9' });
+    expect(reportError).toHaveBeenCalledWith('sentence:load-failed', acrossBundles, {
+      code: 'NOT_FOUND',
+      status: '404',
+      traceId: 'trace-9',
+    });
   });
 });
 

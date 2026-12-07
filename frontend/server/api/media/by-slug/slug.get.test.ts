@@ -55,6 +55,20 @@ describe('the media-by-slug handler', () => {
     expect(resolveStaleMediaSlug).not.toHaveBeenCalled();
   });
 
+  it('follows a re-upload when the 404 is a plain object, not a NadeshikoError', async () => {
+    // 4e847477 checked `instanceof NadeshikoError`. That is false once the error has crossed a bundle
+    // boundary, so a deleted-then-reuploaded slug skipped the replacement lookup and 500'd.
+    vi.mocked(resolveMediaSlug).mockResolvedValue('oldoldoldold');
+    vi.mocked(resolveStaleMediaSlug).mockResolvedValue('newnewnewnew');
+    getMedia.mockImplementation(async (id: string) => {
+      if (id === 'oldoldoldold') throw JSON.parse(JSON.stringify({ status: 404, code: 'NOT_FOUND' }));
+      return { publicId: id };
+    });
+
+    await expect(handler(eventFor('oregairu-1'))).resolves.toEqual({ publicId: 'newnewnewnew' });
+    expect(resolveStaleMediaSlug).toHaveBeenCalledWith('oregairu-1', 'oldoldoldold', expect.anything());
+  });
+
   it('follows the slug to its new title when the indexed one was deleted and uploaded again', async () => {
     vi.mocked(resolveMediaSlug).mockResolvedValue('oldoldoldold');
     vi.mocked(resolveStaleMediaSlug).mockResolvedValue('newnewnewnew');
