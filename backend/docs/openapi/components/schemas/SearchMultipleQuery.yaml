@@ -23,6 +23,6 @@ properties:
       How each word is matched, as in the main search's `matchMode`. When omitted, `exactMatch` decides between `WORD` and `EXACT`.
       - `WORD` (default): whole words, in surface, dictionary and normalized form, plus EN/ES translations
       - `EXACT`: the exact phrase, surface form only
-      - `CONTAINS`: Japanese words that contain the text anywhere, so `憬` counts sentences with `憧憬`. A word written with a leading `*` (`*憬*`) is counted this way in `WORD` mode too
+      - `CONTAINS`: Japanese text that contains the term inside one word (`憬` counts `憧憬`) or as a phrase across words (`行っていた`). A word written with a leading `*` (`*憬*`) is counted this way in `WORD` mode too. Translations are not counted
     enum: [WORD, EXACT, CONTAINS]
     example: CONTAINS

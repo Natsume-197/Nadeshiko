@@ -6,6 +6,58 @@ const filters = { status: ['ACTIVE'], category: ['ANIME'] } as unknown as Search
 
 const LENGTH_GAUSS = [{ gauss: { characterCount: { origin: 27, offset: 10, scale: 15, decay: 0.5 } } }];
 
+/** The DSL `buildContains` should emit for one term: wildcard, or the Japanese exact phrase. */
+function containsClause(term: string) {
+  const kanji = /[\u4e00-\u9faf]/.test(term);
+  const hiragana = /[\u3040-\u309f]/.test(term);
+  const katakana = /[\u30a0-\u30ff]/.test(term);
+  const boosts =
+    kanji || katakana
+      ? { j: 10, b: 5, n: 4, k: 0 }
+      : hiragana
+        ? { j: 10, b: 5, n: 4, k: 3 }
+        : { j: 2, b: 1, n: 2, k: 3 };
+  const queryString = (
+    fields: string[],
+    analyzer: string | undefined,
+    quoteAnalyzer: string | undefined,
+    analyzeWildcard: boolean,
+  ) => ({
+    query_string: {
+      query: `"${term}"`,
+      analyze_wildcard: analyzeWildcard,
+      allow_leading_wildcard: false,
+      fuzzy_transpositions: false,
+      fields,
+      analyzer,
+      default_operator: 'AND' as const,
+      quote_analyzer: quoteAnalyzer,
+      quote_field_suffix: undefined,
+    },
+  });
+  const surface = queryString(
+    [`textJa^${boosts.j}`, `textJa.baseform^${boosts.b}`, `textJa.normalized^${boosts.n}`],
+    undefined,
+    'ja_surface_search_analyzer',
+    true,
+  );
+  const phrase =
+    boosts.k > 0
+      ? {
+          dis_max: {
+            queries: [surface, queryString([`textJa.kana^${boosts.k}`], 'ja_kana_search_analyzer', undefined, false)],
+            tie_breaker: 0.1,
+          },
+        }
+      : surface;
+  return {
+    bool: {
+      should: [{ wildcard: { textJa: { value: `*${term.replace(/[\\*?]/g, '\\$&')}*` } } }, phrase],
+      minimum_should_match: 1,
+    },
+  };
+}
+
 function mustFor(query: Record<string, unknown>, extraFilters: Partial<SearchFiltersOutput> = {}) {
   return SegmentQuery.buildSearchMust({ query, filters: { ...filters, ...extraFilters } } as never, 'strict').must;
 }
@@ -28,11 +80,11 @@ describe('resolveMatchMode', () => {
 });
 
 describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
-  it('wraps a single wildcard on the Japanese surface field in the length scoring', () => {
+  it('wraps a wildcard or the Japanese phrase in the length scoring', () => {
     expect(mustFor({ search: '糊', matchMode: 'CONTAINS' })).toEqual([
       {
         function_score: {
-          query: { wildcard: { textJa: { value: '*糊*' } } },
+          query: containsClause('糊'),
           functions: LENGTH_GAUSS,
           score_mode: 'sum',
           boost_mode: 'multiply',
@@ -43,7 +95,7 @@ describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
 
   it('skips the length scoring when the reader set a length range', () => {
     expect(mustFor({ search: '糊', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 5 } } as never)).toEqual([
-      { wildcard: { textJa: { value: '*糊*' } } },
+      containsClause('糊'),
     ]);
   });
 
@@ -53,7 +105,7 @@ describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
     ).toEqual([
       {
         bool: {
-          must: [{ wildcard: { textJa: { value: '*糊*' } } }, { wildcard: { textJa: { value: '*血*' } } }],
+          must: [containsClause('糊'), containsClause('血')],
         },
       },
     ]);
@@ -61,13 +113,13 @@ describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
 
   it('escapes the reader wildcard characters and backslash', () => {
     expect(mustFor({ search: 'a*b?c\\d', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never)).toEqual(
-      [{ wildcard: { textJa: { value: '*a\\*b\\?c\\\\d*' } } }],
+      [containsClause('a*b?c\\d')],
     );
   });
 
   it('applies NFKC like the index analyzer (half-width katakana, full-width digits)', () => {
     expect(mustFor({ search: 'ﾉﾘ１', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never)).toEqual([
-      { wildcard: { textJa: { value: '*ノリ1*' } } },
+      containsClause('ノリ1'),
     ]);
   });
 
@@ -76,7 +128,7 @@ describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
     expect(must).toHaveLength(2);
     expect(JSON.stringify(must[0])).toContain('must_not');
     expect(JSON.stringify(must[0])).toContain('血糊');
-    expect(must[1]).toEqual({ wildcard: { textJa: { value: '*糊*' } } });
+    expect(must[1]).toEqual(containsClause('糊'));
   });
 
   it('matches nothing when only quotes are left', () => {
@@ -96,25 +148,23 @@ describe('a leading-wildcard Japanese query (`*憬*`)', () => {
   const ranged = { segmentLengthChars: { min: 1 } } as never;
 
   it.each([
-    ['*憬*', ['*憬*']],
-    ['*憬', ['*憬*']],
-    ['**憬**', ['*憬*']],
-    ['＊憬＊', ['*憬*']],
-    ['*憬* *血*', ['*憬*', '*血*']],
-  ])('reads %s in word search as contains', (search, values) => {
-    const wildcards = values.map((value) => ({ wildcard: { textJa: { value } } }));
-    expect(mustFor({ search }, ranged)).toEqual([
-      wildcards.length === 1 ? wildcards[0] : { bool: { must: wildcards } },
+    ['*憬*', '憬'],
+    ['*憬', '憬'],
+    ['**憬**', '憬'],
+    ['＊憬＊', '憬'],
+  ])('reads %s in word search as contains', (search, term) => {
+    expect(mustFor({ search }, ranged)).toEqual([containsClause(term)]);
+  });
+
+  it('requires every leading-wildcard term', () => {
+    expect(mustFor({ search: '*憬* *血*' }, ranged)).toEqual([
+      { bool: { must: [containsClause('憬'), containsClause('血')] } },
     ]);
   });
 
   it('drops the end stars in contains mode too, but keeps inner ones literal', () => {
-    expect(mustFor({ search: '*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([
-      { wildcard: { textJa: { value: '*憬*' } } },
-    ]);
-    expect(mustFor({ search: '*憧*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([
-      { wildcard: { textJa: { value: '*憧\\*憬*' } } },
-    ]);
+    expect(mustFor({ search: '*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([containsClause('憬')]);
+    expect(mustFor({ search: '*憧*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([containsClause('憧*憬')]);
   });
 
   it.each([
@@ -134,7 +184,7 @@ describe('a leading-wildcard Japanese query (`*憬*`)', () => {
     const must = mustFor({ search: '*憬* -憧憬' }, ranged);
     expect(must).toHaveLength(2);
     expect(JSON.stringify(must[0])).toContain('must_not');
-    expect(must[1]).toEqual({ wildcard: { textJa: { value: '*憬*' } } });
+    expect(must[1]).toEqual(containsClause('憬'));
   });
 });
 
@@ -156,10 +206,16 @@ describe('SegmentQuery.buildSearchStatsCacheKey match mode', () => {
 
 describe('SegmentQuery.buildTermQuery (batch word search)', () => {
   it('counts inside words in contains mode and for a leading-wildcard word', () => {
-    expect(SegmentQuery.buildTermQuery('憬', 'CONTAINS', 'strict')).toEqual({
-      wildcard: { textJa: { value: '*憬*' } },
-    });
-    expect(SegmentQuery.buildTermQuery('*憬*', 'WORD', 'strict')).toEqual({ wildcard: { textJa: { value: '*憬*' } } });
+    expect(SegmentQuery.buildTermQuery('憬', 'CONTAINS', 'strict')).toEqual(containsClause('憬'));
+    expect(SegmentQuery.buildTermQuery('*憬*', 'WORD', 'strict')).toEqual(containsClause('憬'));
+  });
+
+  it('also matches a multi-morpheme Japanese phrase, and not translations', () => {
+    const clause = SegmentQuery.buildTermQuery('行っていた', 'CONTAINS', 'strict');
+    expect(clause).toEqual(containsClause('行っていた'));
+    expect(JSON.stringify(clause)).not.toContain('textEn');
+    expect(JSON.stringify(clause)).toContain('行っていた');
+    expect(JSON.stringify(clause)).toContain('ja_surface_search_analyzer');
   });
 
   it('keeps the multi-language word and exact queries otherwise', () => {
