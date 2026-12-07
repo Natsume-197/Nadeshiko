@@ -22,11 +22,11 @@ const baseOptions: pino.LoggerOptions = {
   serializers: {
     err: pino.stdSerializers.err,
     error: pino.stdSerializers.err,
-    req: (req: any) => {
+    req: (req: Parameters<typeof pino.stdSerializers.req>[0] & { requestId?: string }) => {
       const serialized = pino.stdSerializers.req(req);
       // Include requestId if available
-      if ((req as any).requestId) {
-        (serialized as any).requestId = (req as any).requestId;
+      if (req.requestId) {
+        return { ...serialized, requestId: req.requestId };
       }
       return serialized;
     },

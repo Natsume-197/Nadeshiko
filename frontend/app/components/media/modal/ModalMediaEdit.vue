@@ -123,13 +123,13 @@ const submitEdit = async () => {
       ...body,
     });
 
-    const updatedMedia = {
+    const updatedMedia: Media = {
       ...props.media,
       nameJa: form.nameJa,
       nameRomaji: form.nameRomaji,
       nameEn: form.nameEn,
-      airingFormat: form.airingFormat,
-      airingStatus: form.airingStatus,
+      airingFormat: form.airingFormat as Media['airingFormat'],
+      airingStatus: form.airingStatus as Media['airingStatus'],
       category: form.category,
       genres: form.genres
         .split(',')
@@ -137,20 +137,20 @@ const submitEdit = async () => {
         .filter(Boolean),
       studio: form.studio,
       startDate: form.startDate,
-      endDate: form.endDate || null,
-      seasonName: form.seasonName,
+      endDate: form.endDate || '',
+      seasonName: form.seasonName as Media['seasonName'],
       seasonYear: form.seasonYear,
       externalIds: {
-        anilist: form.anilistId || undefined,
-        imdb: form.imdbId || undefined,
-        tvdb: form.tvdbId || undefined,
-        tmdb: form.tmdbId || undefined,
-        youtube: form.youtubeId || undefined,
-        asin: form.asinId || undefined,
+        anilist: form.anilistId || '',
+        imdb: form.imdbId || '',
+        tvdb: form.tvdbId || '',
+        tmdb: form.tmdbId || '',
+        youtube: form.youtubeId || '',
+        asin: form.asinId || '',
       },
     };
 
-    emit('update:success', updatedMedia as any);
+    emit('update:success', updatedMedia);
     useToastSuccess(t('modalMediaEdit.saveSuccess'));
     closeModal();
   } catch {

@@ -465,10 +465,10 @@ export const userStore = defineStore('user', {
             return {} as UserPreferences;
           });
         if (loaded) this.syncThemePreference();
-      } catch (error: any) {
+      } catch (error: unknown) {
         // Only a 401 means the session is really gone. Backend 5xx, a network
         // blip or a rate limit must not silently log out a valid session.
-        const status = error?.status ?? error?.statusCode ?? error?.response?.status;
+        const status = apiErrorStatus(error);
         if (status === 401) {
           this.resetAuthState();
         }

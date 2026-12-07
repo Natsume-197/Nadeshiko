@@ -1,6 +1,6 @@
 import { sanitizeRequestUrl } from '@brigadasos/nadeshiko-shared/logRedaction';
 import { metrics } from '@opentelemetry/api';
-import { getCookie } from 'h3';
+import { getCookie, type H3Event } from 'h3';
 import { PostHog } from 'posthog-node';
 import { resolveEventTraffic, trafficAttributes } from '#shared/utils/traffic';
 import { normalizeRoute } from '~~/route-normalization.mjs';
@@ -63,19 +63,19 @@ function redactHeaders(headers: Record<string, unknown>): Record<string, unknown
 }
 
 // The pino req serializer preserves only headers; redact proxy/API secrets beyond pino's cookie/authorization rules.
-function getRedactedRequestPayload(event: any) {
+function getRedactedRequestPayload(event: H3Event) {
   return {
     headers: redactHeaders(event.node.req.headers ?? {}),
   };
 }
 
-function trafficFields(event: any): Record<string, string> {
+function trafficFields(event: H3Event): Record<string, string> {
   const { traffic, family } = resolveEventTraffic(event);
   return trafficAttributes(traffic, family);
 }
 
 // Treat the client-controlled PostHog JSON cookie as hostile. Malformed identity loses attribution, not the report.
-function readPostHogIdentity(event: any, token: string): { distinctId?: string; sessionId?: string } {
+function readPostHogIdentity(event: H3Event, token: string): { distinctId?: string; sessionId?: string } {
   try {
     const raw = getCookie(event, `ph_${token}_posthog`);
     if (!raw) return {};
@@ -110,7 +110,7 @@ export default defineNitroPlugin((nitroApp) => {
       : null;
 
   // Capture reader 5xx failures, not crawler/4xx noise. Event-less process faults always matter.
-  const shouldCapture = (error: Error, event: any, statusCode: number): boolean => {
+  const shouldCapture = (error: Error, event: H3Event | undefined, statusCode: number): boolean => {
     if (!event) return true;
     if (statusCode < 500) return false;
     // Optional enrichment the page recovers from (e.g. `dictionaryUnavailable`): keep logs/metrics but avoid
@@ -121,7 +121,7 @@ export default defineNitroPlugin((nitroApp) => {
 
   const captureException = (
     error: Error,
-    event: any,
+    event: H3Event | undefined,
     details: { fingerprint: string; statusCode: number; method: string; url: string; tags: string[] },
   ): void => {
     if (!posthog || !posthogPublicKey) return;

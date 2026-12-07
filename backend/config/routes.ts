@@ -320,8 +320,9 @@ const healthCheck: RequestHandler = async (_req, res) => {
 
 const magicLinkBanRedirect: RequestHandler = (req, res, next) => {
   const originalEnd = res.end.bind(res);
-  (res.end as any) = (chunk?: any, encoding?: any, callback?: any) => {
-    if (res.statusCode === 403 && chunk) {
+  res.end = ((...args: Parameters<typeof res.end>) => {
+    const [chunk] = args;
+    if (res.statusCode === 403 && chunk && typeof chunk !== 'function') {
       try {
         const str = Buffer.isBuffer(chunk) ? chunk.toString('utf8') : String(chunk);
         const body = JSON.parse(str);
@@ -338,8 +339,8 @@ const magicLinkBanRedirect: RequestHandler = (req, res, next) => {
         // Non-JSON/ordinary successful auth responses are not the banned-user shape; leave them unchanged.
       }
     }
-    return originalEnd.call(res, chunk, encoding, callback);
-  };
+    return originalEnd(...args);
+  }) as typeof res.end;
   next();
 };
 

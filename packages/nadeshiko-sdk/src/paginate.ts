@@ -18,12 +18,17 @@ export interface PaginationMeta {
  * }
  * ```
  */
-export async function* paginate<TData, TItem>(
-  fn: (options: any) => Promise<{ data: TData } | { error: unknown }>,
-  options: Record<string, any>,
+export type PaginateOptions = Record<string, unknown> & {
+  body?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+};
+
+export async function* paginate<TData, TItem, TOptions extends PaginateOptions = PaginateOptions>(
+  fn: (options: TOptions) => Promise<{ data: TData } | { error: unknown }>,
+  options: TOptions,
   extract: (data: TData) => { items: TItem[]; pagination: PaginationMeta },
 ): AsyncGenerator<TItem, void, unknown> {
-  let callOptions = options;
+  let callOptions: TOptions = options;
 
   while (true) {
     const result = await fn(callOptions);
@@ -39,11 +44,11 @@ export async function* paginate<TData, TItem>(
     }
 
     if (!pagination.hasMore || pagination.cursor === null) break;
-    callOptions = patchCursor(options, pagination.cursor);
+    callOptions = patchCursor(options, pagination.cursor) as TOptions;
   }
 }
 
-function patchCursor(options: Record<string, any>, cursor: string): Record<string, any> {
+function patchCursor(options: PaginateOptions, cursor: string): PaginateOptions {
   if (options.body !== undefined) {
     return { ...options, body: { ...options.body, cursor } };
   }
@@ -60,12 +65,12 @@ function patchCursor(options: Record<string, any>, cursor: string): Record<strin
  *
  * Used by the `client.search.paginate()` built-in pagination.
  */
-export async function* flatPaginate<TData, TItem>(
-  params: Record<string, any>,
-  fn: (flatParams: Record<string, any>) => Promise<{ data: TData } | { error: unknown }>,
+export async function* flatPaginate<TData, TItem, TParams extends Record<string, unknown> = Record<string, unknown>>(
+  params: TParams,
+  fn: (flatParams: TParams & { cursor?: string }) => Promise<{ data: TData } | { error: unknown }>,
   extract: (data: TData) => { items: TItem[]; pagination: PaginationMeta },
 ): AsyncGenerator<TItem, void, unknown> {
-  let flat = params;
+  let flat: TParams & { cursor?: string } = params;
 
   while (true) {
     const result = await fn(flat);

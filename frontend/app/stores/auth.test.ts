@@ -35,9 +35,9 @@ const toasts = { error: vi.fn(), success: vi.fn() };
 const router = { currentRoute: { value: { path: '/en/search' } }, push: vi.fn() };
 
 const handleApiError = vi.fn();
-vi.mock('~/utils/apiError', () => ({
+vi.mock('~/utils/apiError', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('~/utils/apiError')>()),
   handleApiError: (...a: unknown[]) => handleApiError(...a),
-  apiErrorStatus: (error: { status?: number }) => error.status,
 }));
 
 const setReaderStack = vi.fn();

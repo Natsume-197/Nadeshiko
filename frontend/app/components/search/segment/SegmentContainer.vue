@@ -3,7 +3,7 @@ import { mdiVolumeHigh, mdiTranslate, mdiEyeOff, mdiEye, mdiClose, mdiThumbUpOut
 
 import { SEARCH_FAILURE_MESSAGES, type SearchFailure } from '~/utils/searchFailure';
 import { usePlayerStore } from '~/stores/player';
-import type { SearchResult, SearchResponse } from '~/types/search';
+import type { AnnotatedSegment, SearchResult, SearchResponse } from '~/types/search';
 import type { UserReportTarget } from '@brigadasos/nadeshiko-sdk';
 import {
   buildMediaSearchPath,
@@ -30,15 +30,15 @@ type Props = {
 const { scrollBehavior } = useMotionPreference();
 const { sessionOverrides } = useVocabulary();
 
-function liveComprehension(segment: any): { unknownCount: number; unknownWords: string[] } | null {
-  const comp = segment?.comprehension;
+function liveComprehension(segment: AnnotatedSegment): { unknownCount: number; unknownWords: string[] } | null {
+  const comp = segment.comprehension;
   if (!comp) return null;
   if (!Array.isArray(comp.unknownTokens)) {
     return { unknownCount: comp.unknownCount, unknownWords: comp.unknownWords ?? [] };
   }
   const seen = new Set<number>();
   const words: string[] = [];
-  for (const tok of comp.unknownTokens as Array<{ wordId: number; word: string }>) {
+  for (const tok of comp.unknownTokens) {
     const ov = sessionOverrides.value[tok.wordId];
     if (ov === 'known' || ov === 'ignored') continue;
     if (!seen.has(tok.wordId)) {
@@ -512,8 +512,8 @@ watch(playingVideoId, (id) => {
             <div class="flex flex-1 relative items-start justify-start my-auto gap-2">
               <h3 lang="ja" data-testid="segment-japanese-text" class="nd-sentence-ja ml-2 text-xl xxl:text-lg leading-snug">
                 <SearchSegmentTokenText
-                  v-if="(result.segment.textJa as any).tokens"
-                  :tokens="(result.segment.textJa as any).tokens"
+                  v-if="result.segment.textJa.tokens"
+                  :tokens="result.segment.textJa.tokens"
                   :highlight="result.segment.textJa.highlight"
                   :result="result"
                   class="leading-snug"

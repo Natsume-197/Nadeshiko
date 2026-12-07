@@ -48,7 +48,7 @@ const { data: initialData } = await useAsyncData(
     // fourth request here re-fetched what hydration had just delivered. An
     // absent value reads as enabled, which is the same default the failed fetch
     // used to produce.
-    const prefs = user.preferences as Record<string, any> | undefined;
+    const prefs = user.preferences;
 
     return {
       // Whether the server pass came back with answers, not merely whether it
@@ -118,11 +118,10 @@ watch(initialData, (data) => {
 });
 
 const fetchTrackingState = async () => {
-  const data = await sdk.getUserPreferences().catch((err) => {
+  const prefs = await sdk.getUserPreferences().catch((err) => {
     handleApiError('activity.fetchTrackingState', err, { toastKey: false });
     return null;
   });
-  const prefs = data as Record<string, any> | null;
   trackingEnabled.value = prefs?.searchHistory?.enabled !== false;
   familiarEnabled.value = prefs?.familiarMedia?.enabled !== false;
 };
@@ -137,10 +136,13 @@ const fetchStats = async () => {
 };
 
 const fetchActivityPage = async (cursor: string | null) => {
-  const query: Record<string, any> = { take: ACTIVITY_PAGE_SIZE };
+  type ListActivityParams = NonNullable<Parameters<typeof sdk.listUserActivity>[0]>;
+  const query: ListActivityParams = { take: ACTIVITY_PAGE_SIZE };
   if (cursor) query.cursor = cursor;
   if (selectedDay.value) query.date = selectedDay.value;
-  if (activityTypeFilter.value) query.activityType = activityTypeFilter.value;
+  if (activityTypeFilter.value) {
+    query.activityType = activityTypeFilter.value as ListActivityParams['activityType'];
+  }
 
   const data = await sdk.listUserActivity(query).catch((err) => {
     handleApiError('activity.fetchActivity', err, { toastKey: false });
