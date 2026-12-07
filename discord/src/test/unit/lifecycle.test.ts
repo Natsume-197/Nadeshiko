@@ -1,4 +1,4 @@
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { afterEach, describe, test, expect, beforeEach, vi } from 'vitest';
 
 /**
  * Process and gateway lifecycle.
@@ -254,6 +254,12 @@ describe('shutdown', () => {
 describe('the fatal handler', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    // ef6ca1fe turned the clock fake for this block and never put it back, so the
+    // next file in the same worker inherited a frozen clock.
+    vi.useRealTimers();
   });
 
   test('reports the cause before exiting', async () => {

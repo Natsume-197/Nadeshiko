@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { Tier } from '@app/models';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
@@ -158,8 +159,8 @@ export async function upsertManualMark(req: Request, res: Response): Promise<voi
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const wordId = Number(req.params.wordId);
-  if (!Number.isInteger(wordId) || wordId <= 0) {
+  const wordId = readPositiveInt(req.params.wordId);
+  if (wordId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid wordId.' });
     return;
   }
@@ -214,14 +215,18 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const setId = Number(req.params.setId);
-  if (!Number.isInteger(setId) || setId <= 0) {
+  const setId = readPositiveInt(req.params.setId);
+  if (setId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid setId.' });
     return;
   }
 
-  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 40)));
-  const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const limit = readBoundedInt(req.query.limit, { min: 1, max: 100, fallback: 40 });
+  const offset = readBoundedInt(req.query.offset, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+  if (limit === null || offset === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'limit and offset must be integers.' });
+    return;
+  }
 
   const setsMap = await loadWordSetsMap(AppDataSource);
   const ws = setsMap.get(setId);
@@ -274,8 +279,8 @@ export async function updateWordSetSubscription(req: Request, res: Response): Pr
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const setId = Number(req.params.setId);
-  if (!Number.isInteger(setId) || setId <= 0) {
+  const setId = readPositiveInt(req.params.setId);
+  if (setId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid setId.' });
     return;
   }
@@ -465,8 +470,12 @@ export async function listUnmatchedItems(req: Request, res: Response): Promise<v
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const limit = Math.min(200, Math.max(1, Number(req.query.limit ?? 50)));
-  const offset = Math.max(0, Number(req.query.offset ?? 0));
+  const limit = readBoundedInt(req.query.limit, { min: 1, max: 200, fallback: 50 });
+  const offset = readBoundedInt(req.query.offset, { min: 0, max: Number.MAX_SAFE_INTEGER, fallback: 0 });
+  if (limit === null || offset === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'limit and offset must be integers.' });
+    return;
+  }
   const reason = typeof req.query.reason === 'string' ? req.query.reason : null;
 
   const rows = await AppDataSource.query(
@@ -491,8 +500,9 @@ export async function upsertVocabularyAlias(req: Request, res: Response): Promis
     return;
   }
 
-  const wordId = req.body?.wordId === null || req.body?.wordId === undefined ? null : Number(req.body.wordId);
-  if (wordId !== null && (!Number.isInteger(wordId) || wordId <= 0)) {
+  const rawWordId = req.body?.wordId;
+  const wordId = rawWordId === null || rawWordId === undefined ? null : readPositiveInt(rawWordId);
+  if (rawWordId !== null && rawWordId !== undefined && wordId === null) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'wordId must be a positive integer or null.' });
     return;
   }
