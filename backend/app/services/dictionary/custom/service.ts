@@ -30,6 +30,10 @@ import { ZipFormatError, ZipLimitError } from './zipReader';
 export const BUILTIN_JMDICT_ID = 'jmdict';
 export const CUSTOM_DICT_PREFIX = 'custom:';
 
+function isPgUniqueViolation(err: unknown): boolean {
+  return typeof err === 'object' && err !== null && 'code' in err && err.code === '23505';
+}
+
 export interface UserDictionaryDto {
   id: number;
   stackId: string;
@@ -633,9 +637,9 @@ export async function attachOrQueueUploadedDictionary(
       try {
         await artifact.save();
         needsImport = true;
-      } catch (err: any) {
+      } catch (err: unknown) {
         // Concurrent upload race on unique sha256: reload the winning artifact.
-        if (err?.code === '23505') {
+        if (isPgUniqueViolation(err)) {
           artifact = await UserDictionaryArtifact.findOneByOrFail({ sha256 });
           deduplicated = artifact.status === 'ready' && (await artifactExistsInStorage(artifact.storageKey));
         } else {
@@ -655,9 +659,9 @@ export async function attachOrQueueUploadedDictionary(
       });
       try {
         await userDict.save();
-      } catch (err: any) {
+      } catch (err: unknown) {
         // The same file uploaded twice at once by this account: the other request linked it first.
-        if (err?.code === '23505') {
+        if (isPgUniqueViolation(err)) {
           await dropUnlinkedArtifact(needsImport ? artifact : null);
           throw new DuplicateKeyError(`"${index.title}" is already in your dictionary list`);
         }

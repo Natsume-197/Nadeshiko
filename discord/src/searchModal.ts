@@ -7,6 +7,7 @@ import {
   ButtonBuilder,
   ButtonStyle,
   type ButtonInteraction,
+  type Interaction,
   type ModalSubmitInteraction,
   type StringSelectMenuInteraction,
   type Client,
@@ -596,7 +597,7 @@ export function setupModalListener(
   // anywhere by anyone; tracing before the user check would attribute other
   // people's interactions to this collector's owner and emit a span per modal
   // per listener, of which there is one alive per active search.
-  const handler = async (i: { isModalSubmit(): boolean } & ModalSubmitInteraction) => {
+  const handler = async (i: Interaction) => {
     if (!i.isModalSubmit()) return;
     if (i.user.id !== userId) return;
 
@@ -628,7 +629,7 @@ export function setupModalListener(
     })(i);
   };
 
-  client.on('interactionCreate', handler as any);
+  client.on('interactionCreate', handler);
 
-  return () => client.off('interactionCreate', handler as any);
+  return () => client.off('interactionCreate', handler);
 }

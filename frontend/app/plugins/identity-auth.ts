@@ -1,4 +1,11 @@
 import { getRequestHeader } from 'h3';
+import type { UserPreferences } from '@brigadasos/nadeshiko-sdk';
+import type { SessionInfo, SessionUser } from '~/stores/auth';
+
+type SsrSessionPayload = {
+  user?: (SessionUser & { preferences?: UserPreferences }) | null;
+  session?: SessionInfo | null;
+};
 
 /**
  * SSR identity outcome: `none` means no cookie; `resolved` means the backend answered. Only `failed` or an
@@ -66,7 +73,7 @@ export default defineNuxtPlugin({
             // Use `.raw` to forward renewed Set-Cookie headers; otherwise backend sliding renewal never
             // reaches the browser.
             const sessionResponse = await $fetch
-              .raw<{ user?: any; session?: any }>(sessionUrl, {
+              .raw<SsrSessionPayload>(sessionUrl, {
                 method: 'GET',
                 headers,
                 // Do not retry a render-blocking request on 429/5xx; use the signed-out fallback instead of

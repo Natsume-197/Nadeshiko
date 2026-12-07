@@ -18,6 +18,19 @@ import type {
   SearchPagination,
   WordMatchMedia,
 } from '@brigadasos/nadeshiko-sdk';
+import type { SlimToken } from '~/utils/tokenEnrichment';
+
+export interface SegmentComprehension {
+  unknownCount: number;
+  unknownWords?: string[];
+  unknownTokenIndices?: number[];
+  unknownTokens?: Array<{ idx: number; wordId: number; word: string }>;
+}
+
+export type AnnotatedSegment = Segment & {
+  comprehension?: SegmentComprehension | null;
+  textJa: Segment['textJa'] & { tokens?: SlimToken[] };
+};
 
 /** A span of playback, in milliseconds from the start of the episode or video. */
 export type ClipWindow = { startMs: number; endMs: number };
@@ -25,7 +38,7 @@ export type ClipWindow = { startMs: number; endMs: number };
 /** A search result with includes resolved (segment joined with its media). */
 export type SearchResult = {
   media: Media;
-  segment: Segment;
+  segment: AnnotatedSegment;
   /** Client-side audio concatenation blob, set by useSegmentConcatenation. */
   blobAudio: Blob | null;
   blobAudioUrl: string | null;

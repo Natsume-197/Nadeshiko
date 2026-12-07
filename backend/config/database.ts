@@ -37,8 +37,15 @@ export const AppDataSource = new DataSource({
   },
 });
 
+interface PgPoolStats {
+  totalCount: number;
+  idleCount: number;
+  waitingCount: number;
+  options?: { max?: number };
+}
+
 function registerPoolMetrics(): void {
-  const pool = (AppDataSource.driver as any).master;
+  const pool = (AppDataSource.driver as unknown as { master?: PgPoolStats }).master;
   if (!pool) return;
 
   const meter = getMeter();

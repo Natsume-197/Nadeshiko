@@ -85,7 +85,7 @@ function configureMiddleware(
   app.use(WEBHOOK_SES_PATH, express.text({ type: '*/*', limit: WEBHOOK_BODY_LIMIT }));
 
   // Parse incoming request bodies BEFORE httpLogger so req.rawBody is available for logging
-  app.use(express.json({ limit: JSON_BODY_LIMIT, verify: rawBodySaver as any }));
+  app.use(express.json({ limit: JSON_BODY_LIMIT, verify: rawBodySaver }));
   app.use(handleJsonParseErrors as ErrorRequestHandler);
 
   app.use(httpLogger);

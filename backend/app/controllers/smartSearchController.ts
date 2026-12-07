@@ -259,11 +259,13 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   }
 
   const dto = toSearchResponseDTO(searchResults, body.include);
-  const pageTokens: AttributableToken[] = [];
-  for (const seg of dto.segments as Array<{
+  type TokenizedSegment = (typeof dto.segments)[number] & {
     textJa?: { tokens?: AttributableToken[] };
     tokens?: AttributableToken[];
-  }>) {
+  };
+  const dtoSegments = dto.segments as TokenizedSegment[];
+  const pageTokens: AttributableToken[] = [];
+  for (const seg of dtoSegments) {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
     if (Array.isArray(tokens)) {
       for (const token of tokens) {
@@ -273,7 +275,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   }
   const attributedTokens = await attributeTokensOnDemand(pageTokens);
 
-  const annotatedSegments = dto.segments.map((seg: any) => {
+  const annotatedSegments = dtoSegments.map((seg) => {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
     const wordIdSet = new Set<number>();
     const unknownTokenIndices: number[] = [];
@@ -283,6 +285,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     if (Array.isArray(tokens)) {
       for (let i = 0; i < tokens.length; i++) {
         const tok = tokens[i];
+        if (!tok) continue;
         const wid = isCountableToken(tok) ? (attributedTokens.get(tokenAttributionCacheKey(tok)) ?? null) : null;
         if (wid !== null) {
           wordIdSet.add(wid);

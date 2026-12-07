@@ -33,10 +33,10 @@ const esHost = new URL(config.ELASTICSEARCH_HOST);
 const esServerAddress = esHost.hostname;
 const esServerPort = Number(esHost.port) || 9200;
 
-const requestStartTimes = new Map<any, number>();
+const requestStartTimes = new Map<unknown, number>();
 
 function suppressInternalHttpSpans(esClient: Client): void {
-  const transport = esClient.transport as any;
+  const transport = esClient.transport as unknown as Record<symbol, unknown>;
   const otelSym = Object.getOwnPropertySymbols(transport).find((s) => s.toString() === 'Symbol(opentelemetry options)');
   if (otelSym) {
     transport[otelSym] = { enabled: true, suppressInternalInstrumentation: true };

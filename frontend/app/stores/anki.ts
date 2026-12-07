@@ -2,7 +2,7 @@ import { firstNonBlank } from '~/utils/strings';
 
 interface AnkiNote {
   cards: number[];
-  fields: { [key: string]: any };
+  fields: Record<string, { value: string; order?: number }>;
   mod: number;
   modelName: string;
   noteId: number;
@@ -713,11 +713,18 @@ export const ankiStore = defineStore('anki', {
           }
         }
 
-        let imageResult: any = null;
-        let audioResult: any = null;
-        let wordAudioResult: any = null;
+        type StoreMediaResult = { result?: string | null } | null;
+        const mediaResults: {
+          image: StoreMediaResult;
+          audio: StoreMediaResult;
+          wordAudio: StoreMediaResult;
+        } = {
+          image: null,
+          audio: null,
+          wordAudio: null,
+        };
 
-        const mediaRequests: Promise<any>[] = [];
+        const mediaRequests: Promise<void>[] = [];
 
         // A failed still or clip must not abort the rest of the note: the
         // sentence text can still land, and a missing file is the same
@@ -731,7 +738,7 @@ export const ankiStore = defineStore('anki', {
             filename: `${sentence.segment.publicId}.webp`,
             url: sentence.segment.urls.imageUrl,
           }).then((r) => {
-            imageResult = r;
+            mediaResults.image = r as StoreMediaResult;
           });
           mediaRequests.push(req.catch((error: unknown) => ignoreMediaFailure(error, 'image')));
         }
@@ -761,7 +768,7 @@ export const ankiStore = defineStore('anki', {
           mediaRequests.push(
             req
               .then((r) => {
-                audioResult = r;
+                mediaResults.audio = r as StoreMediaResult;
               })
               .catch((error: unknown) => ignoreMediaFailure(error, 'audio')),
           );
@@ -777,7 +784,7 @@ export const ankiStore = defineStore('anki', {
               url: minedWord.audioUrl,
             })
               .then((r) => {
-                wordAudioResult = r;
+                mediaResults.wordAudio = r as StoreMediaResult;
               })
               .catch((error: unknown) => ignoreMediaFailure(error, 'word-audio')),
           );
@@ -876,11 +883,11 @@ export const ankiStore = defineStore('anki', {
               return text ? `<div>${escapeHtml(text)}</div>` : undefined;
             }
             case 'image':
-              return imageResult?.result ? `<img src="${escapeHtml(imageResult.result)}">` : undefined;
+              return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
             case 'sentence-audio':
-              return audioResult?.result ? `[sound:${audioResult.result}]` : undefined;
+              return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
             case 'word-audio':
-              return wordAudioResult?.result ? `[sound:${wordAudioResult.result}]` : undefined;
+              return mediaResults.wordAudio?.result ? `[sound:${mediaResults.wordAudio.result}]` : undefined;
             case 'sentence-info': {
               const isMovie = sentence.media.airingFormat === 'MOVIE';
               const unit = episodeUnitName(sentence.media);
@@ -1059,7 +1066,7 @@ export const ankiStore = defineStore('anki', {
           // Which word-card button made it (#541): the dictionary form or the
           // sentence's own form. Null when no word fields were written.
           word_form: withWordFields ? (minedWord?.form ?? null) : null,
-          has_pitch_audio: Boolean(wordAudioResult?.result),
+          has_pitch_audio: Boolean(mediaResults.wordAudio?.result),
         });
 
         useToastSuccess($i18n.t('anki.toast.cardAdded'));

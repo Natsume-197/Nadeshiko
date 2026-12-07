@@ -14,10 +14,11 @@ import {
 } from '@brigadasos/nadeshiko-sdk';
 
 import { ALL_CATEGORIES, CATEGORY_API_MAPPING } from '../utils/categories';
+import { apiErrorStatus } from '../utils/apiError';
 import { reportError, reportEvent } from '../utils/reportError';
 import { classifySearchFailure, type SearchFailure, type SearchFetchScope } from '../utils/searchFailure';
 import { resolveSearchResponse, resolveStatsResponse } from '../utils/resolvers';
-import type { MediaFilterItem, SearchResponse, SearchStatsResponse } from '~/types/search';
+import type { MediaFilterItem, SdkSearchResponse, SearchResponse, SearchStatsResponse } from '~/types/search';
 import type { InjectionKey, Ref } from 'vue';
 
 /** The request's `query`, carrying the match mode only when the reader picked one. */
@@ -450,14 +451,17 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
       if (scope.comprehension || scope.annotateComprehension) {
         const t0 = performance.now();
         try {
-          const compRes = await $fetch<any>('/v1/search/comprehension', {
-            method: 'POST',
-            signal: generation.signal,
-            body: {
-              ...searchBody,
-              ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
+          const compRes = await $fetch<SdkSearchResponse & { smartSearch?: { quota?: { remaining?: number | null } } }>(
+            '/v1/search/comprehension',
+            {
+              method: 'POST',
+              signal: generation.signal,
+              body: {
+                ...searchBody,
+                ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
+              },
             },
-          });
+          );
           if (stale()) return { status: 'stale' };
           const resolved = resolveSearchResponse(compRes);
           if (scope.comprehension && import.meta.client) {
@@ -479,9 +483,9 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
             }
           }
           return { status: 'ok', data: resolved };
-        } catch (err: any) {
+        } catch (err: unknown) {
           if (stale()) return { status: 'stale' };
-          const status = err?.statusCode ?? err?.response?.status;
+          const status = apiErrorStatus(err);
           if (status === 429 || status === 403) {
             if (import.meta.client) {
               usePostHog()?.capture('smart_search_limit_reached', {

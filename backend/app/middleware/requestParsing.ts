@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { InvalidJsonError } from '@app/errors';
 
-export const handleJsonParseErrors = (err: any, req: Request, res: Response, next: NextFunction): void => {
+export const handleJsonParseErrors = (err: unknown, req: Request, res: Response, next: NextFunction): void => {
   if (err instanceof SyntaxError && 'body' in err) {
     const error = new InvalidJsonError('Invalid JSON in request body');
     error.instance = req.requestId || 'unknown';

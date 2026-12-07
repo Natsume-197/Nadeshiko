@@ -369,7 +369,7 @@ watch(ytPlayer.clipProgress, (p) => {
   }
 });
 
-const getAnimeImage = (result: any) => {
+const getAnimeImage = (result: { segment: { urls: { imageUrl: string } } } | null | undefined) => {
   if (!result) return '';
   return result.segment.urls.imageUrl;
 };

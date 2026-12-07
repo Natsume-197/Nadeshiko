@@ -13,12 +13,22 @@ const page = computed(() => {
 });
 const pageSize = 9;
 
+interface BlogPostItem {
+  slug: string;
+  title: string;
+  description: string;
+  date: string | Date | null;
+  image?: string;
+  path?: string;
+  rawbody?: string;
+}
+
 const { data: posts, refresh } = await useAsyncData(
   `blog-posts-${locale.value}-${page.value}`,
   async () => {
     const lang = locale.value;
 
-    const result = await $fetch<{ posts: any[]; isFallback: boolean }>('/api/blog/posts', {
+    const result = await $fetch<{ posts: BlogPostItem[]; isFallback: boolean }>('/api/blog/posts', {
       query: { locale: lang },
     }).catch((error: unknown) => {
       // SSR needs an inline error, not a toast or a misleading "no posts yet" state.
@@ -95,7 +105,7 @@ useHead({
           </div>
 
           <div v-else-if="posts.posts.length" :lang="posts.isFallback ? 'en' : undefined">
-            <BlogCard v-for="post in posts.posts" :key="(post as any).slug || post.path" :post="post as any" />
+            <BlogCard v-for="post in posts.posts" :key="post.slug || post.path" :post="post" />
           </div>
 
           <div v-else class="text-center text-gray-400 py-20">

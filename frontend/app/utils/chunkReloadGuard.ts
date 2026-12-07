@@ -30,7 +30,13 @@ const CHUNK_LOAD_MESSAGES = [
  */
 export function isChunkLoadError(error: unknown): boolean {
   const message =
-    error instanceof Error ? error.message : typeof error === 'string' ? error : String((error as any)?.message ?? '');
+    error instanceof Error
+      ? error.message
+      : typeof error === 'string'
+        ? error
+        : typeof error === 'object' && error !== null && 'message' in error
+          ? String((error as { message?: unknown }).message ?? '')
+          : '';
 
   const normalized = message.toLowerCase();
   return CHUNK_LOAD_MESSAGES.some((phrase) => normalized.includes(phrase));

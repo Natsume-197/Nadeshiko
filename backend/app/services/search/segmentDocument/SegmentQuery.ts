@@ -435,12 +435,12 @@ export class SegmentQuery {
   }
 
   private static withStableSortTieBreakers(sort: estypes.Sort): estypes.Sort {
-    const sortArray = (Array.isArray(sort) ? [...sort] : [sort]) as Record<string, any>[];
+    const sortArray: estypes.SortCombinations[] = Array.isArray(sort) ? [...sort] : [sort];
     const existingSortFields = new Set(
       sortArray.flatMap((item) => (item && typeof item === 'object' ? Object.keys(item) : [])),
     );
 
-    const appendIfMissing = (field: string, spec: Record<string, unknown>) => {
+    const appendIfMissing = (field: string, spec: estypes.FieldSort) => {
       if (!existingSortFields.has(field)) {
         sortArray.push({ [field]: spec });
         existingSortFields.add(field);

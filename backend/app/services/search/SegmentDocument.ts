@@ -340,10 +340,14 @@ export class SegmentDocument {
       }
     }
 
-    if (randomScoreQuery && (isMatchAll || hasQuery)) {
+    if (
+      randomScoreQuery?.function_score &&
+      !Array.isArray(randomScoreQuery.function_score) &&
+      (isMatchAll || hasQuery)
+    ) {
       const lastQuery = must.pop();
       if (lastQuery) {
-        (randomScoreQuery.function_score as any).query = lastQuery;
+        randomScoreQuery.function_score.query = lastQuery;
         must.push(randomScoreQuery);
       }
     }
