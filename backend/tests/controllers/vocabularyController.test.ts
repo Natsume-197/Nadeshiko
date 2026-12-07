@@ -12,11 +12,17 @@ import {
   activateSmartSearchTrial,
   bulkUpsertManualMarks,
   deleteVocabularySource,
+  dismissNonWordUnmatched,
+  exportUserVocabulary,
   getVocabularyOverview,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
+  importJpdbVocabulary,
+  importTextVocabulary,
+  importWaniKaniVocabulary,
   listUnmatchedItems,
+  listUserVocabularyWords,
   listWordSets,
   resetUserVocabulary,
   searchUserVocabulary,
@@ -27,13 +33,21 @@ import {
 } from '@app/controllers/vocabularyController';
 
 function makeRes() {
-  const state = { statusCode: 200, body: undefined as unknown };
+  const state = { statusCode: 200, body: undefined as unknown, headers: {} as Record<string, string> };
   const res = {
     status: vi.fn().mockImplementation((code: number) => {
       state.statusCode = code;
       return res;
     }),
+    setHeader: vi.fn().mockImplementation((k: string, v: string) => {
+      state.headers[k] = v;
+      return res;
+    }),
     json: vi.fn().mockImplementation((body: unknown) => {
+      state.body = body;
+      return res;
+    }),
+    send: vi.fn().mockImplementation((body: unknown) => {
       state.body = body;
       return res;
     }),
@@ -263,5 +277,167 @@ describe('vocabularyController', () => {
     const okTrial = makeRes();
     await activateSmartSearchTrial(makeReq(), okTrial.res);
     expect(okTrial.state.statusCode).toBe(200);
+  });
+
+  it('lists and exports user vocabulary words with state, leech, source, and format filters', async () => {
+    const detailedMap = new Map([
+      [
+        10,
+        {
+          state: 1 as const,
+          source: 'anki',
+          observedAtMs: 1000,
+          priority: 1,
+          lapses: 6,
+          wordSetName: null,
+          contributors: [
+            { source: 'anki', state: 'known' as const },
+            { source: 'word_set', state: 'known' as const, wordSetSlug: 'jlpt-n5' },
+          ],
+        },
+      ],
+      [
+        11,
+        {
+          state: 2 as const,
+          source: 'manual',
+          observedAtMs: 2000,
+          priority: 1,
+          lapses: 0,
+          wordSetName: null,
+          contributors: [{ source: 'manual', state: 'learning' as const }],
+        },
+      ],
+    ]);
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(detailedMap);
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 100, jlpt: 5, total_count: 1 },
+    ]);
+
+    const leechesRes = makeRes();
+    await listUserVocabularyWords(
+      makeReq({ query: { state: 'leeches', source: 'word_set:jlpt-n5', q: '猫', sort: 'default' } }),
+      leechesRes.res,
+    );
+    expect(leechesRes.state.statusCode).toBe(200);
+    expect((leechesRes.state.body as { total: number }).total).toBe(1);
+
+    const emptyRes = makeRes();
+    await listUserVocabularyWords(makeReq({ query: { state: 'ignored', source: 'jpdb' } }), emptyRes.res);
+    expect(emptyRes.state.body).toEqual({ total: 0, words: [] });
+
+    const effectiveMap = new Map([
+      [10, { state: 1 as const, source: 'anki', observedAtMs: 1000, priority: 1 }],
+      [11, { state: 2 as const, source: 'manual', observedAtMs: 2000, priority: 1 }],
+    ]);
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(effectiveMap);
+
+    const jsonExport = makeRes();
+    await exportUserVocabulary(makeReq({ query: { format: 'json', state: 'known' } }), jsonExport.res);
+    expect(jsonExport.state.statusCode).toBe(200);
+    expect((jsonExport.state.body as { words: unknown[] }).words).toHaveLength(1);
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([{ headword: '猫' }, { headword: '犬' }]);
+    const txtExport = makeRes();
+    await exportUserVocabulary(makeReq({ query: { format: 'txt', state: 'all' } }), txtExport.res);
+    expect(txtExport.state.body).toBe('猫\n犬');
+  });
+
+  it('imports text, JPDB, and WaniKani vocabulary and dismisses non-word unmatched items', async () => {
+    const lookup = {
+      ...EMPTY_WORD_ATTRIBUTION_LOOKUP,
+      bySurface: new Map([
+        ['猫', [10]],
+        ['犬', [11]],
+      ]),
+    };
+    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(lookup);
+    vi.spyOn(repoSvc, 'replaceSourceVocabulary').mockResolvedValue(mergedStub);
+
+    // importTextVocabulary validation + merge with existing
+    const badText = makeRes();
+    await importTextVocabulary(makeReq({ body: { text: '   ' } }), badText.res);
+    expect(badText.state.statusCode).toBe(400);
+
+    vi.spyOn(AppDataSource, 'query')
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ word_ids: [11], states: [1], observed_at: ['1000'] }]);
+    const okText = makeRes();
+    await importTextVocabulary(makeReq({ body: { text: '猫\n', state: 'known', replace: false } }), okText.res);
+    expect(okText.state.statusCode).toBe(200);
+
+    // importJpdbVocabulary validation + API + reviewsJson merge
+    const badJpdb = makeRes();
+    await importJpdbVocabulary(makeReq({ body: {} }), badJpdb.res);
+    expect(badJpdb.state.statusCode).toBe(400);
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('list-user-decks')) {
+        return { ok: true, status: 200, json: async () => ({ decks: [[1]] }) } as unknown as globalThis.Response;
+      }
+      if (url.includes('deck/list-vocabulary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ vocabulary: [[100, 1]] }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('lookup-vocabulary')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ vocabulary_info: [['猫', 'ねこ', ['known']]] }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('wanikani.com/v2/assignments')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            pages: { next_url: null },
+            data: [{ data: { subject_id: 50, srs_stage: 6, passed_at: '2026-01-01T00:00:00Z' } }],
+          }),
+        } as unknown as globalThis.Response;
+      }
+      if (url.includes('wanikani.com/v2/subjects')) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: [{ id: 50, data: { characters: '犬', readings: [{ reading: 'いぬ', primary: true }] } }],
+          }),
+        } as unknown as globalThis.Response;
+      }
+      return { ok: false, status: 500, json: async () => ({}) } as unknown as globalThis.Response;
+    });
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([]);
+    const okJpdb = makeRes();
+    await importJpdbVocabulary(
+      makeReq({ body: { apiKey: 'jpdb-key', reviewsJson: { cards_vocabulary_jp_en: [] } } }),
+      okJpdb.res,
+    );
+    expect(okJpdb.state.statusCode).toBe(200);
+
+    // importWaniKaniVocabulary validation + success
+    const badWk = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: '' } }), badWk.res);
+    expect(badWk.state.statusCode).toBe(400);
+
+    vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([]);
+    const okWk = makeRes();
+    await importWaniKaniVocabulary(makeReq({ body: { apiKey: 'wk-key', minKnownStage: 5 } }), okWk.res);
+    expect(okWk.state.statusCode).toBe(200);
+    fetchSpy.mockRestore();
+
+    // dismissNonWordUnmatched
+    vi.spyOn(AppDataSource, 'query')
+      .mockResolvedValueOnce([{ raw: '123' }, { raw: '???' }])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([]);
+    const dismissRes = makeRes();
+    await dismissNonWordUnmatched(makeReq(), dismissRes.res);
+    expect(dismissRes.state.body).toEqual({ dismissed: 2 });
   });
 });

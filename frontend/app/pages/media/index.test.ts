@@ -13,8 +13,7 @@ const push = vi.fn();
 const listMedia = vi.fn();
 
 vi.stubGlobal('useI18n', () => ({
-  t: (k: string, params?: Record<string, unknown>) =>
-    params ? `${k}:${Object.values(params).join(',')}` : k,
+  t: (k: string, params?: Record<string, unknown>) => (params ? `${k}:${Object.values(params).join(',')}` : k),
   locale: ref('en'),
 }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));

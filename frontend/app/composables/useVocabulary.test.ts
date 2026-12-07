@@ -266,4 +266,59 @@ describe('useVocabulary', () => {
     });
     expect(res).toEqual({ matched: 2, ambiguous: 0, unmatched: 0 });
   });
+
+  test('supports text, JPDB, WaniKani imports, bulk marks, dismissing non-words, and clearing a source', async () => {
+    const vocab = useVocabulary();
+    const ov = makeOverview();
+
+    // importTextList (ok + error)
+    fetchMock.mockResolvedValueOnce({ matched: 4, ambiguous: 1, unmatched: 0 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importTextList({ text: '猫\n犬', state: 'known' })).toEqual({
+      matched: 4,
+      ambiguous: 1,
+      unmatched: 0,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importTextList({ text: '猫', state: 'known' })).toBeNull();
+
+    // importJpdb with reviewsFile (ok + error)
+    const reviewsFile = { text: async () => JSON.stringify({ cards: [] }) } as unknown as File;
+    fetchMock.mockResolvedValueOnce({ matched: 10, ambiguous: 0, unmatched: 2 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importJpdb({ apiKey: ' k ', reviewsFile })).toEqual({
+      matched: 10,
+      ambiguous: 0,
+      unmatched: 2,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importJpdb({ apiKey: 'k' })).toBeNull();
+
+    // importWaniKani (ok + error)
+    fetchMock.mockResolvedValueOnce({ matched: 20, ambiguous: 0, unmatched: 1 }).mockResolvedValueOnce(ov);
+    expect(await vocab.importWaniKani({ apiKey: 'wk', minKnownStage: 5, includeLearning: true })).toEqual({
+      matched: 20,
+      ambiguous: 0,
+      unmatched: 1,
+    });
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.importWaniKani({ apiKey: 'wk', minKnownStage: 5, includeLearning: false })).toBeNull();
+
+    // markWordsBulk (ok + error)
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov);
+    await vocab.markWordsBulk([10, 11], 'known');
+    expect(vocab.sessionOverrides.value[10]).toBe('known');
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    await vocab.markWordsBulk([12], 'ignored');
+
+    // dismissNonWordUnmatched (ok + error)
+    fetchMock.mockResolvedValueOnce({ dismissed: 3 }).mockResolvedValueOnce({ items: [] }).mockResolvedValueOnce(ov);
+    expect(await vocab.dismissNonWordUnmatched()).toBe(3);
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.dismissNonWordUnmatched()).toBe(0);
+
+    // clearSource (ok + error)
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce(ov).mockResolvedValueOnce({ items: [] });
+    expect(await vocab.clearSource('jpdb')).toBe(true);
+    fetchMock.mockRejectedValueOnce(new Error('fail'));
+    expect(await vocab.clearSource('jpdb')).toBe(false);
+  });
 });

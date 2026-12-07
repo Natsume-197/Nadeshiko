@@ -171,32 +171,30 @@ describe('smartSearchController', () => {
       getMany: vi.fn().mockResolvedValue([{ id: 50, publicId: 'media-abc' }]),
     };
     vi.spyOn(Media, 'createQueryBuilder').mockReturnValueOnce(qb as never);
-    const statsSpy = vi
-      .spyOn(SegmentDocument, 'mediaComprehensionStats')
-      .mockResolvedValueOnce(
-        new Map([
-          [
-            50,
-            {
-              knownWordPct: 85,
-              uniqueWordPct: 62.5,
-              knownSentencePct: 70,
-              i1SentencePct: 20,
-              i2SentencePct: 5,
-              i0Count: 70,
-              i1Count: 20,
-              i2Count: 5,
-              totalRated: 100,
-              wordCount: 400,
-              uniqueWordCount: 160,
-              uniqueKnownCount: 100,
-              characterCount: 1500,
-              avgSentenceLength: 15,
-              avgDifficulty: 1800,
-            },
-          ],
-        ]),
-      );
+    const statsSpy = vi.spyOn(SegmentDocument, 'mediaComprehensionStats').mockResolvedValueOnce(
+      new Map([
+        [
+          50,
+          {
+            knownWordPct: 85,
+            uniqueWordPct: 62.5,
+            knownSentencePct: 70,
+            i1SentencePct: 20,
+            i2SentencePct: 5,
+            i0Count: 70,
+            i1Count: 20,
+            i2Count: 5,
+            totalRated: 100,
+            wordCount: 400,
+            uniqueWordCount: 160,
+            uniqueKnownCount: 100,
+            characterCount: 1500,
+            avgSentenceLength: 15,
+            avgDifficulty: 1800,
+          },
+        ],
+      ]),
+    );
 
     const mediaRes = makeRes();
     await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), mediaRes.res);
