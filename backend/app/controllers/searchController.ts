@@ -36,7 +36,9 @@ export const getSearchStats: GetSearchStats = async ({ body }, respond, req) => 
     await resolveGrammarFilterSlugs(clampSegmentStatus(body.filters, req), req),
   );
   if (isGrammarAccessLimited(req)) {
-    return respond.with200().body(toSearchResponseDTO({ media: [], categories: [], includes: { media: {} } }, body.include));
+    return respond
+      .with200()
+      .body(toSearchResponseDTO({ media: [], categories: [], includes: { media: {} } }, body.include));
   }
   const stats = await SegmentDocument.searchStats({ ...body, filters });
   return respond.with200().body(toSearchResponseDTO(stats, body.include));

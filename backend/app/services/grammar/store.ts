@@ -15,7 +15,10 @@ const levelName = (n: number): GrammarLevel => (n === 0 ? 'NON_JLPT' : (`N${n}` 
 
 /** A rule's identity: re-tag a point only when this changes. */
 export const ruleHash = (point: GrammarPoint): string =>
-  createHash('sha256').update(`v${MATCHER_VERSION}:${JSON.stringify(point.patterns)}`).digest('hex').slice(0, 16);
+  createHash('sha256')
+    .update(`v${MATCHER_VERSION}:${JSON.stringify(point.patterns)}`)
+    .digest('hex')
+    .slice(0, 16);
 
 export interface ImportReport {
   points: number;

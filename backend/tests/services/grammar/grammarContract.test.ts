@@ -82,7 +82,11 @@ describe('production token snapshot contract (precision & recall)', () => {
     },
     {
       name: '恐れがある (merged expression)',
-      tokens: rawToks({ s: '感染', pt: 'noun' }, { s: 'の', pt: 'prt', kind: 'function' }, { s: '恐れがある', kind: 'expression' }),
+      tokens: rawToks(
+        { s: '感染', pt: 'noun' },
+        { s: 'の', pt: 'prt', kind: 'function' },
+        { s: '恐れがある', kind: 'expression' },
+      ),
       mustMatch: ['osore-ga-aru'],
     },
     {
@@ -108,7 +112,11 @@ describe('production token snapshot contract (precision & recall)', () => {
     },
     {
       name: '感覚に至るまで (に + 至るまで exp)',
-      tokens: rawToks({ s: '感覚', pt: 'noun' }, { s: 'に', pt: 'prt', kind: 'function' }, { s: '至るまで', pt: 'exp', kind: 'expression' }),
+      tokens: rawToks(
+        { s: '感覚', pt: 'noun' },
+        { s: 'に', pt: 'prt', kind: 'function' },
+        { s: '至るまで', pt: 'exp', kind: 'expression' },
+      ),
       mustMatch: ['ni-itaru-made'],
     },
     {
@@ -149,7 +157,11 @@ describe('production token snapshot contract (precision & recall)', () => {
     },
     {
       name: 'スマホをなくして vs 私たちなくして',
-      tokens: rawToks({ s: 'スマホ', pt: 'noun' }, { s: 'を', pt: 'prt', kind: 'function' }, { s: 'なくして', pt: 'verb' }),
+      tokens: rawToks(
+        { s: 'スマホ', pt: 'noun' },
+        { s: 'を', pt: 'prt', kind: 'function' },
+        { s: 'なくして', pt: 'verb' },
+      ),
       mustNotMatch: ['nakushite'],
     },
     {
@@ -159,12 +171,20 @@ describe('production token snapshot contract (precision & recall)', () => {
     },
     {
       name: '三年生である二人 (must not trigger de-are)',
-      tokens: rawToks({ s: '三年生', pt: 'noun' }, { s: 'である', pt: 'exp', kind: 'expression' }, { s: '二人', pt: 'noun' }),
+      tokens: rawToks(
+        { s: '三年生', pt: 'noun' },
+        { s: 'である', pt: 'exp', kind: 'expression' },
+        { s: '二人', pt: 'noun' },
+      ),
       mustNotMatch: ['de-are'],
     },
     {
       name: '潜水艦による作戦 (must not trigger ni-yoru-to)',
-      tokens: rawToks({ s: '潜水艦', pt: 'noun' }, { s: 'による', pt: 'exp', kind: 'expression' }, { s: '作戦', pt: 'noun' }),
+      tokens: rawToks(
+        { s: '潜水艦', pt: 'noun' },
+        { s: 'による', pt: 'exp', kind: 'expression' },
+        { s: '作戦', pt: 'noun' },
+      ),
       mustNotMatch: ['ni-yoru-to'],
     },
   ];

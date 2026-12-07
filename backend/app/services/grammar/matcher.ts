@@ -196,7 +196,10 @@ function mergedStepCounts(token: SlimToken, seq: readonly Step[]): number[] {
             matchedHere = true;
           }
         }
-        if (nextPrefixes.length < MAX_MERGED_LITERALS && candidates.some((c) => c.length > joined.length && c.startsWith(joined))) {
+        if (
+          nextPrefixes.length < MAX_MERGED_LITERALS &&
+          candidates.some((c) => c.length > joined.length && c.startsWith(joined))
+        ) {
           nextPrefixes.push(joined);
         }
       }
@@ -208,7 +211,12 @@ function mergedStepCounts(token: SlimToken, seq: readonly Step[]): number[] {
   return matchedCounts;
 }
 
-function hasOtherInClause(tokens: readonly SlimToken[], matchStart: number, matchEnd: number, test: TokenTest): boolean {
+function hasOtherInClause(
+  tokens: readonly SlimToken[],
+  matchStart: number,
+  matchEnd: number,
+  test: TokenTest,
+): boolean {
   for (let j = matchStart - 1; j >= 0; j--) {
     const tok = tokens[j]!;
     if (tok.kind === 'symbol' && SENTENCE_END.test(tok.s)) break;
