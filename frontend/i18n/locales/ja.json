@@ -3056,7 +3056,9 @@
       "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
-      "lapsesCount": "{n} lapses"
+      "lapsesCount": "{n} lapses",
+      "leechBadge": "リーチ",
+      "partialSuspended": "{total}枚中{suspended}枚一時停止"
     },
     "addModal": {
       "title": "Add words",

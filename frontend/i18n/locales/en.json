@@ -3056,7 +3056,9 @@
       "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
-      "lapsesCount": "{n} lapses"
+      "lapsesCount": "{n} lapses",
+      "leechBadge": "Leech",
+      "partialSuspended": "{suspended} of {total} cards suspended"
     },
     "addModal": {
       "title": "Add words",

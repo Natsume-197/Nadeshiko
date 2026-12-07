@@ -26,6 +26,9 @@ import {
 export interface DetailedEffectiveEntry extends EffectiveEntry {
   wordSetName?: string;
   lapses: number;
+  isLeech: boolean;
+  cardCount: number;
+  suspendedCount: number;
   contributors: WordSourceContributor[];
 }
 
@@ -136,6 +139,9 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
       ...entry,
       ...(wordSetName ? { wordSetName } : {}),
       lapses: 0,
+      isLeech: false,
+      cardCount: 0,
+      suspendedCount: 0,
       contributors: [primary],
     });
   }
@@ -166,9 +172,17 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
         state: VOCAB_STATE_TO_NAME[src.states[i]!],
       });
       const lapseVal = src.lapses?.[i] ?? 0;
-      if (lapseVal > 0) {
+      const leechVal = Boolean(src.isLeech?.[i]);
+      const cardCountVal = src.cardCount?.[i] ?? 0;
+      const suspendedCountVal = src.suspendedCount?.[i] ?? 0;
+      if (lapseVal > 0 || leechVal || cardCountVal > 0 || suspendedCountVal > 0) {
         const entry = detailed.get(wordId);
-        if (entry && lapseVal > entry.lapses) entry.lapses = lapseVal;
+        if (entry) {
+          if (lapseVal > entry.lapses) entry.lapses = lapseVal;
+          if (leechVal) entry.isLeech = true;
+          if (cardCountVal > 0) entry.cardCount += cardCountVal;
+          if (suspendedCountVal > 0) entry.suspendedCount += suspendedCountVal;
+        }
       }
     }
   }

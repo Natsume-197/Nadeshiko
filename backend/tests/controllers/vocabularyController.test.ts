@@ -289,6 +289,9 @@ describe('vocabularyController', () => {
           observedAtMs: 1000,
           priority: 1,
           lapses: 6,
+          isLeech: true,
+          cardCount: 2,
+          suspendedCount: 1,
           wordSetName: null,
           contributors: [
             { source: 'anki', state: 'known' as const },

@@ -243,18 +243,24 @@ export async function replaceSourceVocabulary(
   states: readonly VocabStateCode[],
   observedAt: readonly number[],
   lapses: readonly number[] = [],
+  isLeech: readonly boolean[] = [],
+  cardCount: readonly number[] = [],
+  suspendedCount: readonly number[] = [],
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   await dataSource.query(
-    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, lapses, revision, updated_at)
-     VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], $6::smallint[], 1, now())
+    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, lapses, is_leech, card_count, suspended_count, revision, updated_at)
+     VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], $6::smallint[], $7::boolean[], $8::smallint[], $9::smallint[], 1, now())
      ON CONFLICT (user_id, source) DO UPDATE SET
        word_ids = EXCLUDED.word_ids,
        states = EXCLUDED.states,
        observed_at = EXCLUDED.observed_at,
        lapses = EXCLUDED.lapses,
+       is_leech = EXCLUDED.is_leech,
+       card_count = EXCLUDED.card_count,
+       suspended_count = EXCLUDED.suspended_count,
        revision = "UserVocabularySource".revision + 1,
        updated_at = now()`,
-    [userId, source, wordIds, states, observedAt, lapses],
+    [userId, source, wordIds, states, observedAt, lapses, isLeech, cardCount, suspendedCount],
   );
   return recomputeUserVocabulary(dataSource, userId);
 }
@@ -290,7 +296,7 @@ async function loadUserMergeInput(dataSource: DataSource, userId: number) {
       [userId],
     ) as Promise<Array<{ word_id: number; state: VocabStateCode; updated_ms: string }>>,
     dataSource.query(
-      `SELECT source, word_ids, states, observed_at, lapses FROM "UserVocabularySource" WHERE user_id = $1`,
+      `SELECT source, word_ids, states, observed_at, lapses, is_leech, card_count, suspended_count FROM "UserVocabularySource" WHERE user_id = $1`,
       [userId],
     ) as Promise<
       Array<{
@@ -299,6 +305,9 @@ async function loadUserMergeInput(dataSource: DataSource, userId: number) {
         states: VocabStateCode[];
         observed_at: string[];
         lapses?: number[];
+        is_leech?: boolean[];
+        card_count?: number[];
+        suspended_count?: number[];
       }>
     >,
     dataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
@@ -331,6 +340,9 @@ async function loadUserMergeInput(dataSource: DataSource, userId: number) {
     states: r.states ?? [],
     observedAt: (r.observed_at ?? []).map((v) => Number(v)),
     lapses: r.lapses ?? [],
+    isLeech: r.is_leech ?? [],
+    cardCount: r.card_count ?? [],
+    suspendedCount: r.suspended_count ?? [],
   }));
 
   const wordSets: SubscribedWordSetInput[] = [];

@@ -458,6 +458,9 @@ export function useVocabulary() {
           intervalDays: number;
           reps: number;
           lapses: number;
+          isLeech: boolean;
+          cardCount: number;
+          suspendedCount: number;
           suspended: boolean;
         }
       >();
@@ -525,24 +528,62 @@ export function useVocabulary() {
           const intervalDays = Math.max(0, c.interval ?? 0);
           const reps = Math.max(0, c.reps ?? 0);
           const lapses = Math.max(0, c.lapses ?? 0);
-          const suspended = c.queue === -1;
+          const cardSuspended = c.queue === -1;
 
-          if (!prev || intervalDays > prev.intervalDays) {
+          if (!prev) {
             noteById.set(c.note, {
               noteId: c.note,
               rawWord,
               rawReading,
               intervalDays,
               reps,
-              lapses: Math.max(prev?.lapses ?? 0, lapses),
-              suspended,
+              lapses,
+              isLeech: false,
+              cardCount: 1,
+              suspendedCount: cardSuspended ? 1 : 0,
+              suspended: cardSuspended,
             });
-          } else if (lapses > prev.lapses) {
-            prev.lapses = lapses;
+          } else {
+            prev.cardCount += 1;
+            if (cardSuspended) prev.suspendedCount += 1;
+            const prevAllSuspended = prev.suspended;
+            const nextAllSuspended = prev.suspendedCount === prev.cardCount;
+            prev.suspended = nextAllSuspended;
+            if (lapses > prev.lapses) prev.lapses = lapses;
+
+            // Prefer an active card's interval/reps over a suspended card; otherwise keep the highest interval.
+            const takeMetrics =
+              (prevAllSuspended && !cardSuspended) ||
+              ((!cardSuspended || nextAllSuspended) && intervalDays > prev.intervalDays);
+            if (takeMetrics) {
+              prev.rawWord = rawWord || prev.rawWord;
+              prev.rawReading = rawReading ?? prev.rawReading;
+              prev.intervalDays = intervalDays;
+              prev.reps = reps;
+            }
           }
         }
         if (!silent) {
           ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
+        }
+      }
+
+      // Fetch Anki note tags so "Leeches" matches Anki's own `leech` tag rather than a hardcoded lapse threshold.
+      const noteIds = [...noteById.keys()];
+      for (let i = 0; i < noteIds.length; i += BATCH) {
+        try {
+          const notes = await invoke<Array<{ noteId: number; tags?: string[] }>>('notesInfo', {
+            notes: noteIds.slice(i, i + BATCH),
+          });
+          for (const n of notes ?? []) {
+            const entry = noteById.get(n.noteId);
+            if (entry && Array.isArray(n.tags) && n.tags.some((tag) => tag.toLowerCase() === 'leech')) {
+              entry.isLeech = true;
+            }
+          }
+        } catch {
+          // Non-fatal: continue without note tags if AnkiConnect rejects notesInfo.
+          break;
         }
       }
 

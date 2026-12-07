@@ -793,6 +793,9 @@ interface UserVocabWord {
   jlpt: string | null;
   state: 'known' | 'learning' | 'ignored' | 'unknown';
   lapses?: number;
+  isLeech?: boolean;
+  cardCount?: number;
+  suspendedCount?: number;
   source: string;
   sourceLabel?: string | null;
   sources?: WordSourceContributor[];
@@ -1602,8 +1605,14 @@ onMounted(async () => {
                       >
                         {{ w.headword }}
                       </NuxtLink>
-                      <AdminUiBadge v-if="(w.lapses ?? 0) >= 4" tone="warning">
-                        {{ t('vocabulary.wordsTable.lapsesCount', { n: w.lapses }) }}
+                      <AdminUiBadge v-if="w.isLeech" tone="warning">
+                        {{ (w.lapses ?? 0) > 0 ? t('vocabulary.wordsTable.lapsesCount', { n: w.lapses }) : t('vocabulary.wordsTable.leechBadge') }}
+                      </AdminUiBadge>
+                      <AdminUiBadge
+                        v-if="(w.cardCount ?? 0) > 1 && (w.suspendedCount ?? 0) > 0 && (w.suspendedCount ?? 0) < (w.cardCount ?? 0)"
+                        tone="neutral"
+                      >
+                        {{ t('vocabulary.wordsTable.partialSuspended', { suspended: w.suspendedCount, total: w.cardCount }) }}
                       </AdminUiBadge>
                     </div>
                     <div v-if="w.reading && w.reading !== w.headword" class="mt-0.5 text-xs text-ink-muted" lang="ja">

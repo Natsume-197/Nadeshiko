@@ -3056,7 +3056,9 @@
       "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
-      "lapsesCount": "{n} lapses"
+      "lapsesCount": "{n} lapses",
+      "leechBadge": "难点词",
+      "partialSuspended": "{total} 张卡片中有 {suspended} 张已暂停"
     },
     "addModal": {
       "title": "Add words",

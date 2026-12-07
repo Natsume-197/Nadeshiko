@@ -36,8 +36,6 @@ export type VocabSourceName =
 
 export type WordSetStateCode = typeof VOCAB_STATE.KNOWN | typeof VOCAB_STATE.IGNORED;
 
-export const ANKI_LEECH_MIN_LAPSES = 4;
-
 export interface PackedSourceEntries {
   source: Exclude<VocabSourceName, 'manual' | 'word_set' | 'frequency'>;
   wordIds: readonly number[];
@@ -46,6 +44,12 @@ export interface PackedSourceEntries {
   observedAt: readonly number[];
   /** Optional per-word Anki lapse counts (0 when unknown). */
   lapses?: readonly number[];
+  /** Optional per-word Anki `leech` tag flag (true when tagged `leech` in Anki). */
+  isLeech?: readonly boolean[];
+  /** Optional per-word total Anki card count across the note's cards. */
+  cardCount?: readonly number[];
+  /** Optional per-word suspended Anki card count (`queue === -1`). */
+  suspendedCount?: readonly number[];
 }
 
 export interface ManualMarkEntry {

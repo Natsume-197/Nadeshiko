@@ -221,7 +221,8 @@ describe('useVocabulary', () => {
     const globalFetch = vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
       const req = JSON.parse(init?.body ?? '{}') as { action: string };
       if (req.action === 'version') return { ok: true, json: async () => ({ result: 6, error: null }) };
-      if (req.action === 'findCards') return { ok: true, json: async () => ({ result: [1001, 1002], error: null }) };
+      if (req.action === 'findCards')
+        return { ok: true, json: async () => ({ result: [1001, 1003, 1002], error: null }) };
       if (req.action === 'cardsInfo') {
         return {
           ok: true,
@@ -232,7 +233,17 @@ describe('useVocabulary', () => {
                 note: 101,
                 interval: 30,
                 reps: 5,
+                lapses: 6,
                 queue: 2,
+                fields: { Expression: { value: '猫' }, Reading: { value: 'ねこ' } },
+              },
+              {
+                cardId: 1003,
+                note: 101,
+                interval: 10,
+                reps: 2,
+                lapses: 1,
+                queue: -1,
                 fields: { Expression: { value: '猫' }, Reading: { value: 'ねこ' } },
               },
               {
@@ -243,6 +254,18 @@ describe('useVocabulary', () => {
                 queue: 1,
                 fields: { Expression: { value: '犬' }, Reading: { value: 'いぬ' } },
               },
+            ],
+            error: null,
+          }),
+        };
+      }
+      if (req.action === 'notesInfo') {
+        return {
+          ok: true,
+          json: async () => ({
+            result: [
+              { noteId: 101, tags: ['leech', 'mining'] },
+              { noteId: 102, tags: [] },
             ],
             error: null,
           }),
@@ -265,6 +288,22 @@ describe('useVocabulary', () => {
       matureIntervalDays: 21,
     });
     expect(res).toEqual({ matched: 2, ambiguous: 0, unmatched: 0 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              noteId: 101,
+              isLeech: true,
+              cardCount: 2,
+              suspendedCount: 1,
+              suspended: false,
+            }),
+          ]),
+        }),
+      }),
+    );
   });
 
   test('supports text, JPDB, WaniKani imports, bulk marks, dismissing non-words, and clearing a source', async () => {

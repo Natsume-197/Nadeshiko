@@ -30,6 +30,9 @@ export interface ParsedImportEntry {
   state: VocabStateCode;
   observedAtMs: number;
   lapses?: number;
+  isLeech?: boolean;
+  cardCount?: number;
+  suspendedCount?: number;
 }
 
 const STATE_PRIORITY: Readonly<Record<VocabStateCode, number>> = {
@@ -154,6 +157,12 @@ export interface AnkiNoteItem {
   reps: number;
   /** Number of lapses (times forgotten in Anki) for leech tracking. */
   lapses?: number;
+  /** True when the Anki note carries Anki's `leech` tag. */
+  isLeech?: boolean;
+  /** Total number of Anki cards belonging to this note. */
+  cardCount?: number;
+  /** Number of suspended Anki cards (`queue === -1`) belonging to this note. */
+  suspendedCount?: number;
   suspended?: boolean;
   /** Optional explicit state override (used by JPDB, WaniKani, etc.) bypassing intervalDays calculation. */
   explicitState?: VocabStateCode;
@@ -202,6 +211,39 @@ export function matchAnkiItems(
       typeof item.lapses === 'number' && Number.isFinite(item.lapses) && item.lapses > 0
         ? Math.min(32_767, Math.round(item.lapses))
         : 0;
+    const itemIsLeech = item.isLeech === true;
+    const itemCardCount =
+      typeof item.cardCount === 'number' && Number.isFinite(item.cardCount) && item.cardCount > 0
+        ? Math.min(32_767, Math.round(item.cardCount))
+        : 0;
+    const itemSuspendedCount =
+      typeof item.suspendedCount === 'number' && Number.isFinite(item.suspendedCount) && item.suspendedCount > 0
+        ? Math.min(itemCardCount || 32_767, Math.round(item.suspendedCount))
+        : 0;
+
+    const recordMatch = (wordId: number) => {
+      const prev = matchedMap.get(wordId);
+      const nextLapses = Math.max(prev?.lapses ?? 0, itemLapses);
+      const nextIsLeech = Boolean(prev?.isLeech) || itemIsLeech;
+      const nextCardCount = Math.min(32_767, (prev?.cardCount ?? 0) + itemCardCount);
+      const nextSuspendedCount = Math.min(nextCardCount || 32_767, (prev?.suspendedCount ?? 0) + itemSuspendedCount);
+      if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
+        matchedMap.set(wordId, {
+          wordId,
+          state,
+          observedAtMs: itemObservedAt,
+          ...(nextLapses > 0 ? { lapses: nextLapses } : {}),
+          ...(nextIsLeech ? { isLeech: true } : {}),
+          ...(nextCardCount > 0 ? { cardCount: nextCardCount } : {}),
+          ...(nextSuspendedCount > 0 ? { suspendedCount: nextSuspendedCount } : {}),
+        });
+      } else {
+        if (nextLapses > (prev.lapses ?? 0)) prev.lapses = nextLapses;
+        if (nextIsLeech) prev.isLeech = true;
+        if (nextCardCount > 0) prev.cardCount = nextCardCount;
+        if (nextSuspendedCount > 0) prev.suspendedCount = nextSuspendedCount;
+      }
+    };
 
     // 1. Reader's explicit alias rule always wins before automatic matching
     if (aliases.has(item.rawWord)) {
@@ -210,18 +252,7 @@ export function matchAnkiItems(
         skipped++; // marked "not a word"
         continue;
       }
-      const prev = matchedMap.get(aliasWordId);
-      const nextLapses = Math.max(prev?.lapses ?? 0, itemLapses);
-      if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
-        matchedMap.set(aliasWordId, {
-          wordId: aliasWordId,
-          state,
-          observedAtMs: itemObservedAt,
-          ...(nextLapses > 0 ? { lapses: nextLapses } : {}),
-        });
-      } else if (nextLapses > (prev.lapses ?? 0)) {
-        prev.lapses = nextLapses;
-      }
+      recordMatch(aliasWordId);
       continue;
     }
 
@@ -312,18 +343,7 @@ export function matchAnkiItems(
       continue;
     }
 
-    const prev = matchedMap.get(best.id);
-    const nextLapses = Math.max(prev?.lapses ?? 0, itemLapses);
-    if (!prev || STATE_PRIORITY[state] > STATE_PRIORITY[prev.state]) {
-      matchedMap.set(best.id, {
-        wordId: best.id,
-        state,
-        observedAtMs: itemObservedAt,
-        ...(nextLapses > 0 ? { lapses: nextLapses } : {}),
-      });
-    } else if (nextLapses > (prev.lapses ?? 0)) {
-      prev.lapses = nextLapses;
-    }
+    recordMatch(best.id);
   }
 
   return {

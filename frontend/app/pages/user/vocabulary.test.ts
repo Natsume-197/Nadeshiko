@@ -163,6 +163,9 @@ beforeEach(() => {
         source: 'manual',
         sourceLabel: null,
         lapses: 6,
+        isLeech: true,
+        cardCount: 2,
+        suspendedCount: 1,
       },
     ],
     total: 2,
@@ -198,6 +201,7 @@ describe('user/vocabulary.vue', () => {
 
     expect(wrapper.text()).toContain('猫');
     expect(wrapper.text()).toContain('犬');
+    expect(wrapper.text()).toContain('vocabulary.wordsTable.partialSuspended');
 
     // Switch to Word Sets tab
     const setsTab = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.tabs.wordSets'));

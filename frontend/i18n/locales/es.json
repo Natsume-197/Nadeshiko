@@ -3056,7 +3056,9 @@
       "activeRule": "Activa",
       "emptySearch": "Ninguna palabra coincide con este filtro.",
       "leeches": "Leeches",
-      "lapsesCount": "{n} fallos"
+      "lapsesCount": "{n} fallos",
+      "leechBadge": "Leech",
+      "partialSuspended": "{suspended} de {total} tarjetas suspendidas"
     },
     "addModal": {
       "title": "Añadir palabras",

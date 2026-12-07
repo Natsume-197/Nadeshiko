@@ -34,7 +34,6 @@ import {
   type WaniKaniSubjectInput,
 } from '@app/services/vocabulary/importers';
 import {
-  ANKI_LEECH_MIN_LAPSES,
   NAME_TO_VOCAB_STATE,
   VOCAB_STATE,
   VOCAB_STATE_TO_NAME,
@@ -90,9 +89,9 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
       >,
       AppDataSource.query(
         `SELECT source, array_length(word_ids, 1) AS count, updated_at,
-                (SELECT count(*)::int FROM unnest(lapses) AS l WHERE l >= $2) AS leech_count
+                (SELECT count(*)::int FROM unnest(is_leech) AS l WHERE l = true) AS leech_count
            FROM "UserVocabularySource" WHERE user_id = $1`,
-        [userId, ANKI_LEECH_MIN_LAPSES],
+        [userId],
       ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
       AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
         userId,
@@ -494,31 +493,64 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
   let finalStates = result.matched.map((m) => m.state);
   let finalObserved = result.matched.map((m) => m.observedAtMs);
   let finalLapses = result.matched.map((m) => m.lapses ?? 0);
+  let finalIsLeech = result.matched.map((m) => Boolean(m.isLeech));
+  let finalCardCount = result.matched.map((m) => m.cardCount ?? 0);
+  let finalSuspendedCount = result.matched.map((m) => m.suspendedCount ?? 0);
 
   if (!replace) {
-    const existingRows: Array<{ word_ids: number[]; states: number[]; observed_at: string[]; lapses?: number[] }> =
-      await AppDataSource.query(
-        `SELECT word_ids, states, observed_at, lapses FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'anki'`,
-        [userId],
-      );
+    const existingRows: Array<{
+      word_ids: number[];
+      states: number[];
+      observed_at: string[];
+      lapses?: number[];
+      is_leech?: boolean[];
+      card_count?: number[];
+      suspended_count?: number[];
+    }> = await AppDataSource.query(
+      `SELECT word_ids, states, observed_at, lapses, is_leech, card_count, suspended_count FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'anki'`,
+      [userId],
+    );
     const existing = existingRows[0];
     if (existing?.word_ids?.length) {
-      const mergedMap = new Map<number, { state: (typeof finalStates)[number]; observedAt: number; lapses: number }>();
+      const mergedMap = new Map<
+        number,
+        {
+          state: (typeof finalStates)[number];
+          observedAt: number;
+          lapses: number;
+          isLeech: boolean;
+          cardCount: number;
+          suspendedCount: number;
+        }
+      >();
       for (let i = 0; i < existing.word_ids.length; i++) {
         mergedMap.set(existing.word_ids[i]!, {
           state: existing.states[i] as (typeof finalStates)[number],
           observedAt: Number(existing.observed_at[i] ?? 0),
           lapses: Number(existing.lapses?.[i] ?? 0),
+          isLeech: Boolean(existing.is_leech?.[i]),
+          cardCount: Number(existing.card_count?.[i] ?? 0),
+          suspendedCount: Number(existing.suspended_count?.[i] ?? 0),
         });
       }
       for (const m of result.matched) {
-        mergedMap.set(m.wordId, { state: m.state, observedAt: m.observedAtMs, lapses: m.lapses ?? 0 });
+        mergedMap.set(m.wordId, {
+          state: m.state,
+          observedAt: m.observedAtMs,
+          lapses: m.lapses ?? 0,
+          isLeech: Boolean(m.isLeech),
+          cardCount: m.cardCount ?? 0,
+          suspendedCount: m.suspendedCount ?? 0,
+        });
       }
       const sorted = [...mergedMap.entries()].sort((a, b) => a[0] - b[0]);
       finalWordIds = sorted.map(([id]) => id);
       finalStates = sorted.map(([, v]) => v.state);
       finalObserved = sorted.map(([, v]) => v.observedAt);
       finalLapses = sorted.map(([, v]) => v.lapses);
+      finalIsLeech = sorted.map(([, v]) => v.isLeech);
+      finalCardCount = sorted.map(([, v]) => v.cardCount);
+      finalSuspendedCount = sorted.map(([, v]) => v.suspendedCount);
     }
   }
 
@@ -530,6 +562,9 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
     finalStates,
     finalObserved,
     finalLapses,
+    finalIsLeech,
+    finalCardCount,
+    finalSuspendedCount,
   );
 
   res.json({
@@ -755,7 +790,7 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   const matchingIds: number[] = [];
   for (const [wordId, entry] of detailed.entries()) {
     if (entry.state === VOCAB_STATE.UNKNOWN) continue;
-    if (leechesOnly && entry.lapses < ANKI_LEECH_MIN_LAPSES) continue;
+    if (leechesOnly && !entry.isLeech) continue;
     if (targetStateCode !== null && entry.state !== targetStateCode) continue;
     if (sourceParam) {
       if (sourceParam.startsWith('word_set:')) {
@@ -842,6 +877,9 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
         jlpt: r.jlpt ? `N${r.jlpt}` : null,
         state: entry ? VOCAB_STATE_TO_NAME[entry.state] : 'unknown',
         lapses: entry?.lapses ?? 0,
+        isLeech: entry?.isLeech ?? false,
+        cardCount: entry?.cardCount ?? 0,
+        suspendedCount: entry?.suspendedCount ?? 0,
         source: entry?.source ?? 'manual',
         sourceLabel: entry?.wordSetName ?? null,
         sources: entry?.contributors ?? [],
