@@ -5,6 +5,9 @@ order: 8
 pattern: 〜として
 meaning: as, in the capacity of
 lesson: false
+notes: >
+  Noun + として ("as a student"). Concessive としても after a predicate (行ったとしても,
+  そうだとしても) and ぼっとして (adverb ぼっ + として) are not this point.
 rule:
   patterns:
   - seq:
@@ -13,3 +16,11 @@ rule:
       - としては
       - としても
       pt: exp
+    before:
+      pt:
+      - noun
+      - pron
+      - suf
+      - exp
+      not:
+        kind: inflected
