@@ -309,7 +309,7 @@ describe('vocabularyController', () => {
         },
       ],
     ]);
-    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(detailedMap);
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(detailedMap as never);
     vi.spyOn(AppDataSource, 'query').mockResolvedValue([
       { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 100, jlpt: 5, total_count: 1 },
     ]);
@@ -330,7 +330,7 @@ describe('vocabularyController', () => {
       [10, { state: 1 as const, source: 'anki', observedAtMs: 1000, priority: 1 }],
       [11, { state: 2 as const, source: 'manual', observedAtMs: 2000, priority: 1 }],
     ]);
-    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(effectiveMap);
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(effectiveMap as never);
 
     const jsonExport = makeRes();
     await exportUserVocabulary(makeReq({ query: { format: 'json', state: 'known' } }), jsonExport.res);
