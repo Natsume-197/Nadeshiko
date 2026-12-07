@@ -32,7 +32,6 @@ export interface VocabularyOverview {
   unmatchedByReason: Record<string, number>;
   access: {
     unlimited: boolean;
-    betaOpen?: boolean;
     trialActive: boolean;
     trialAvailable: boolean;
     trialEndsAt: string | null;
