@@ -2079,6 +2079,17 @@
       "loggedInCta": "前往設定綁定 Patreon",
       "loggedOutCta": "登入並綁定"
     },
+    "smartSearch": {
+      "headline": "只留下含有{accent}的句子",
+      "headlineAccent": "1 到 3 個生詞",
+      "body": "i+N 會根據你從 Anki、JPDB、WaniKani 或 Jiten 匯入的詞彙，只留下還有 1、2 或 3 個生詞的句子。每句都帶有動畫和日劇的原聲音訊。",
+      "included": "從 Seed 方案起即可使用，每月 {price}。",
+      "samples": "每天可免費試用 {count} 次 i+N 搜尋。",
+      "howTo": "如何試用",
+      "stepImport": "從 Anki、JPDB、WaniKani 或 Jiten 匯入詞彙。",
+      "stepPick": "在搜尋裡選擇 i+1。",
+      "cta": "在 Patreon 上取得 i+N"
+    },
     "allFrom": "以上全部，{price} 起",
     "allFromPrice": "每月 {price}",
     "donate": {

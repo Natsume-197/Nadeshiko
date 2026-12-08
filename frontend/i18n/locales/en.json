@@ -2079,6 +2079,17 @@
       "loggedInCta": "Link Patreon in Settings",
       "loggedOutCta": "Sign in to link"
     },
+    "smartSearch": {
+      "headline": "Sentences with only {accent}",
+      "headlineAccent": "1 to 3 new words",
+      "body": "i+N keeps sentences where just 1, 2, or 3 words are still unknown, using the vocabulary you imported from Anki, JPDB, WaniKani, or Jiten. Every sentence plays the real audio from anime and dramas.",
+      "included": "Included from the Seed tier, {price} a month.",
+      "samples": "Try it with {count} free i+N searches a day.",
+      "howTo": "How to try it",
+      "stepImport": "Import your vocabulary from Anki, JPDB, WaniKani, or Jiten.",
+      "stepPick": "On search, pick i+1.",
+      "cta": "Get i+N on Patreon"
+    },
     "allFrom": "All of this from {price}",
     "allFromPrice": "{price} a month",
     "donate": {

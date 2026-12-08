@@ -2079,6 +2079,17 @@
       "loggedInCta": "設定で Patreon を連携",
       "loggedOutCta": "ログインして連携"
     },
+    "smartSearch": {
+      "headline": "未知語が{accent}だけの文",
+      "headlineAccent": "1〜3語",
+      "body": "i+Nは、Anki・JPDB・WaniKani・Jitenから読み込んだ語彙をもとに、未知の単語が1〜3語だけの文に絞ります。文にはアニメやドラマの本物の音声が付きます。",
+      "included": "Seedプラン（月{price}）から使えます。",
+      "samples": "1日{count}回まで、i+N検索を無料で試せます。",
+      "howTo": "試し方",
+      "stepImport": "Anki、JPDB、WaniKani、Jitenから語彙を読み込みます。",
+      "stepPick": "検索で i+1 を選びます。",
+      "cta": "Patreonでi+Nを使う"
+    },
     "allFrom": "このすべてが{price}から",
     "allFromPrice": "月額{price}",
     "donate": {

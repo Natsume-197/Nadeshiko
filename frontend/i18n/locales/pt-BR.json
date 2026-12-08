@@ -2079,6 +2079,17 @@
       "loggedInCta": "Vincular Patreon em Configurações",
       "loggedOutCta": "Entrar para vincular"
     },
+    "smartSearch": {
+      "headline": "Frases com só {accent}",
+      "headlineAccent": "1 a 3 palavras novas",
+      "body": "O i+N deixa só as frases em que 1, 2 ou 3 palavras ainda são desconhecidas, a partir do vocabulário importado do Anki, JPDB, WaniKani ou Jiten. Cada frase traz o áudio real de anime e doramas.",
+      "included": "Incluído a partir do nível Seed, {price} por mês.",
+      "samples": "Experimente com {count} buscas i+N grátis por dia.",
+      "howTo": "Como experimentar",
+      "stepImport": "Importe seu vocabulário do Anki, JPDB, WaniKani ou Jiten.",
+      "stepPick": "Na busca, escolha i+1.",
+      "cta": "Garanta o i+N no Patreon"
+    },
     "allFrom": "Tudo isso a partir de {price}",
     "allFromPrice": "{price} por mês",
     "donate": {
