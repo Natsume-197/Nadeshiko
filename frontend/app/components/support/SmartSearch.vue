@@ -10,7 +10,9 @@ import { SUPPORT_TIERS, tierCheckoutUrl } from '~/utils/supportTiers';
 const { t } = useI18n();
 const { formatUsdWhole } = useFormat();
 
-const seed = SUPPORT_TIERS.find((tier) => tier.key === 'seed') ?? SUPPORT_TIERS[0];
+const seedTier = SUPPORT_TIERS.find((tier) => tier.key === 'seed');
+if (!seedTier) throw new Error('SUPPORT_TIERS is missing the Seed tier');
+const seed = seedTier;
 const checkoutUrl = tierCheckoutUrl(seed);
 </script>
 
