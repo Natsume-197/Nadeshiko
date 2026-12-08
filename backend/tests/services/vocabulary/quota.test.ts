@@ -76,6 +76,56 @@ describe('smart search quota & gating', () => {
     expect(consumed.used).toBe(1);
     expect(consumed.remaining).toBe(9);
   });
+
+  it('decreases the daily count, refuses the 11th search, and resets the next UTC day', async () => {
+    const rows = new Map<string, { hashes: string[]; count: number }>();
+    const dates: string[] = [];
+    const query = vi.fn(async (sql: string, params: unknown[]) => {
+      const userId = params[0];
+      const usageDate = String(params[1]);
+      const hash = String(params[2]);
+      const limit = Number(params[3] ?? 10);
+      dates.push(usageDate);
+      const key = `${userId}|${usageDate}`;
+      const current = rows.get(key) ?? { hashes: [], count: 0 };
+      if (sql.includes('INSERT INTO')) {
+        if (!current.hashes.includes(hash) && current.count < limit) {
+          current.hashes.push(hash);
+          current.count += 1;
+        }
+        rows.set(key, current);
+      }
+      return [{ count: current.count, has_hash: current.hashes.includes(hash) }];
+    });
+    const ds = { query } as unknown as DataSource;
+    const day = new Date('2026-12-08T22:00:00Z');
+
+    let remaining = 10;
+    for (let n = 1; n <= 10; n++) {
+      const result = await consumeSmartSearchQuota(ds, 7, `search-${n}`, 10, day);
+      expect(result.allowed).toBe(true);
+      expect(result.used).toBe(n);
+      remaining -= 1;
+      expect(result.remaining).toBe(remaining);
+    }
+
+    const sameSearch = await consumeSmartSearchQuota(ds, 7, 'search-1', 10, day);
+    expect(sameSearch.allowed).toBe(true);
+    expect(sameSearch.used).toBe(10);
+
+    const eleventh = await checkSmartSearchQuota(ds, 7, 'search-11', 10, day);
+    expect(eleventh.allowed).toBe(false);
+    expect(eleventh.remaining).toBe(0);
+    expect(eleventh.used).toBe(10);
+
+    const nextDay = new Date('2026-12-09T00:30:00Z');
+    const reset = await consumeSmartSearchQuota(ds, 7, 'search-11', 10, nextDay);
+    expect(reset.allowed).toBe(true);
+    expect(reset.used).toBe(1);
+    expect(reset.remaining).toBe(9);
+    expect(dates).toContain('2026-12-08');
+    expect(dates).toContain('2026-12-09');
+  });
 });
 
 const SEED = '22710324';

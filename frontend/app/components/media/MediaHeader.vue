@@ -178,6 +178,11 @@ const {
 
 function onClickI1Filter() {
   if (!isSmartSearchFilterAllowed(vocabOverview.value?.access, 1)) {
+    if (vocabOverview.value?.quota?.remaining !== 0) {
+      paywallPrompt.value = null;
+      setComprehensionFilter(1, 'exact');
+      return;
+    }
     usePostHog()?.capture('smart_search_upgrade_clicked', { level: 1, source: 'media-header' });
     paywallPrompt.value = { reason: 'upgrade', level: 1 };
     return;

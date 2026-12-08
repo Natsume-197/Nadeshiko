@@ -104,6 +104,7 @@ describe('vocabularyController', () => {
       .mockResolvedValueOnce([{ count: 4 }])
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
       .mockResolvedValueOnce([{ reason: 'no_match', count: 3 }])
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([]);
   }
 
@@ -149,6 +150,7 @@ describe('vocabularyController', () => {
       frequencyBootstrapRank: 1500,
       counts: { known: 100, learning: 5, ignored: 2, manualMarks: 4, activeWordSets: 1 },
       access: { unlimited: false },
+      quota: { remaining: 10, limit: 10, used: 0 },
     });
   });
 

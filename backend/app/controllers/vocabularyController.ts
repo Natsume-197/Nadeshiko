@@ -2,7 +2,11 @@ import type { Request, Response } from 'express';
 import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
-import { resolveUserSmartSearchAccess } from '@app/services/vocabulary/quota';
+import {
+  checkSmartSearchQuota,
+  isComprehensionLevelAllowed,
+  resolveUserSmartSearchAccess,
+} from '@app/services/vocabulary/quota';
 import {
   deleteSourceVocabulary,
   getCachedUserVocabulary,
@@ -99,6 +103,11 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
 
   const u = userRows[0];
   const v = vocabRows[0];
+  // Unlimited readers (active membership, assigned tier, or admin) have no daily counter.
+  // The hash is not a search, so it never spends a sample.
+  const quota = isComprehensionLevelAllowed(access, 0)
+    ? null
+    : await checkSmartSearchQuota(AppDataSource, userId, 'overview');
 
   res.json({
     enabled: true,
@@ -120,6 +129,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     ankiConfig: ankiRows[0] ?? null,
     unmatchedByReason: Object.fromEntries(unmatchedRows.map((r) => [r.reason, r.count])),
     access,
+    quota,
   });
 }
 

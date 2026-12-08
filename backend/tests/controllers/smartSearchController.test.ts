@@ -5,6 +5,7 @@ import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
+import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as searchFilters from '@app/controllers/searchFilters';
 import * as searchMapper from '@app/controllers/mappers/searchMapper';
 import {
@@ -91,15 +92,26 @@ describe('smartSearchController', () => {
     vi.spyOn(PatreonConnection, 'findOne').mockImplementation(async () => membership as never);
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
     vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
+    const denied = {
+      allowed: false,
+      alreadyCounted: false,
+      used: 10,
+      remaining: 0,
+      limit: 10,
+      resetAtUtc: '2026-12-09T00:00:00.000Z',
+    };
+    const checkQuota = vi.spyOn(quotaSvc, 'checkSmartSearchQuota').mockResolvedValue(denied);
 
-    // A free account with no linked membership is refused for every i+N filter.
+    // A signed-in reader with no samples left is refused. An active member never reaches this check.
     const upgradeI1 = makeRes();
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 1 } } }), upgradeI1.res);
-    expect(upgradeI1.state.statusCode).toBe(403);
+    expect(upgradeI1.state.statusCode).toBe(429);
+    expect((upgradeI1.state.body as { code: string }).code).toBe('SMART_SEARCH_QUOTA_EXCEEDED');
 
     const upgradeI2 = makeRes();
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 2 } } }), upgradeI2.res);
-    expect(upgradeI2.state.statusCode).toBe(403);
+    expect(upgradeI2.state.statusCode).toBe(429);
+    checkQuota.mockClear();
 
     // Free user running regular search (no comprehension filter) gets 200 with badges
     vi.spyOn(searchFilters, 'resolveMediaFilterIds').mockResolvedValue({});
@@ -148,6 +160,7 @@ describe('smartSearchController', () => {
       ok.res,
     );
     expect(ok.state.statusCode).toBe(200);
+    expect(checkQuota).not.toHaveBeenCalled();
 
     // Second identical call hits in-memory response cache
     const cached = makeRes();
@@ -158,7 +171,7 @@ describe('smartSearchController', () => {
     expect(cached.state.statusCode).toBe(200);
   });
 
-  it('gates i+N on the linked Patreon membership, and still allows admin and an admin-set tier', async () => {
+  it('gates i+N on the linked Patreon membership and counts a free sample', async () => {
     invalidateTierCache();
     vi.spyOn(Tier, 'find').mockResolvedValue(paidTiers);
     let membership:
@@ -176,9 +189,26 @@ describe('smartSearchController', () => {
       media: {},
       pagination: { total: 1, estimatedTotalHits: 1, hasMore: false },
     } as never);
+    vi.spyOn(quotaSvc, 'checkSmartSearchQuota').mockResolvedValue({
+      allowed: true,
+      alreadyCounted: false,
+      used: 3,
+      remaining: 7,
+      limit: 10,
+      resetAtUtc: '2026-12-09T00:00:00.000Z',
+    });
+    const consume = vi.spyOn(quotaSvc, 'consumeSmartSearchQuota').mockResolvedValue({
+      allowed: true,
+      alreadyCounted: true,
+      used: 4,
+      remaining: 6,
+      limit: 10,
+      resetAtUtc: '2026-12-09T00:00:00.000Z',
+    });
 
     const run = async (user: { id: number; tierId: string; role: string }, query: string, level: 0 | 1 | 2 | 3 = 1) => {
       invalidatePatreonQuotaCache(user.id);
+      consume.mockClear();
       const result = makeRes();
       await searchWithComprehension(
         makeReq({
@@ -187,43 +217,72 @@ describe('smartSearchController', () => {
         }),
         result.res,
       );
-      return result.state.statusCode;
+      return result;
     };
 
     membership = activePatron([SEED]);
-    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed', 0)).toBe(200);
-    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-1', 1)).toBe(200);
-    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-3', 3)).toBe(200);
+    expect((await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed', 0)).state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
+    expect((await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-1', 1)).state.statusCode).toBe(200);
+    expect((await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-3', 3)).state.statusCode).toBe(200);
 
     membership = activePatron([FLOWER]);
-    expect(await run({ id: 102, tierId: 'free', role: 'USER' }, 'flower')).toBe(200);
+    expect((await run({ id: 102, tierId: 'free', role: 'USER' }, 'flower')).state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
 
     membership = activePatron([NADESHIKO]);
-    expect(await run({ id: 103, tierId: 'free', role: 'USER' }, 'nadeshiko')).toBe(200);
+    expect((await run({ id: 103, tierId: 'free', role: 'USER' }, 'nadeshiko')).state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
 
     membership = null;
-    expect(await run({ id: 104, tierId: 'free', role: 'USER' }, 'free')).toBe(403);
+    const free = await run({ id: 104, tierId: 'free', role: 'USER' }, 'free');
+    expect(free.state.statusCode).toBe(200);
+    expect(consume).toHaveBeenCalledTimes(1);
+    expect(
+      (free.state.body as { smartSearch: { quota: { remaining: number; used: number } } }).smartSearch.quota,
+    ).toMatchObject({
+      used: 4,
+      remaining: 6,
+    });
 
     membership = {
       patronStatus: 'declined_patron',
       entitledTierIds: [SEED],
       membershipCheckedAt: new Date(),
     };
-    expect(await run({ id: 105, tierId: 'free', role: 'USER' }, 'declined')).toBe(403);
+    expect((await run({ id: 105, tierId: 'free', role: 'USER' }, 'declined')).state.statusCode).toBe(200);
+    expect(consume).toHaveBeenCalledTimes(1);
 
     membership = {
       patronStatus: 'former_patron',
       entitledTierIds: [NADESHIKO],
       membershipCheckedAt: new Date(),
     };
-    expect(await run({ id: 106, tierId: 'free', role: 'USER' }, 'lapsed')).toBe(403);
+    expect((await run({ id: 106, tierId: 'free', role: 'USER' }, 'lapsed')).state.statusCode).toBe(200);
+    expect(consume).toHaveBeenCalledTimes(1);
 
     membership = activePatron([SEED], new Date(Date.now() - PATREON_QUOTA_STALE_MS - 1));
-    expect(await run({ id: 107, tierId: 'free', role: 'USER' }, 'expired')).toBe(403);
+    expect((await run({ id: 107, tierId: 'free', role: 'USER' }, 'expired')).state.statusCode).toBe(200);
+    expect(consume).toHaveBeenCalledTimes(1);
 
     membership = null;
-    expect(await run({ id: 108, tierId: 'free', role: 'ADMIN' }, 'admin')).toBe(200);
-    expect(await run({ id: 109, tierId: 'plus', role: 'USER' }, 'assigned-tier')).toBe(200);
+    expect((await run({ id: 108, tierId: 'free', role: 'ADMIN' }, 'admin')).state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
+    expect((await run({ id: 109, tierId: 'plus', role: 'USER' }, 'assigned-tier')).state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
+
+    vi.spyOn(quotaSvc, 'checkSmartSearchQuota').mockResolvedValue({
+      allowed: false,
+      alreadyCounted: false,
+      used: 10,
+      remaining: 0,
+      limit: 10,
+      resetAtUtc: '2026-12-09T00:00:00.000Z',
+    });
+    const exhausted = await run({ id: 104, tierId: 'free', role: 'USER' }, 'eleventh');
+    expect(exhausted.state.statusCode).toBe(429);
+    expect((exhausted.state.body as { code: string }).code).toBe('SMART_SEARCH_QUOTA_EXCEEDED');
+    expect(consume).not.toHaveBeenCalled();
   });
 
   it('handles getComprehensionCounts and getMediaComprehension including caching', async () => {

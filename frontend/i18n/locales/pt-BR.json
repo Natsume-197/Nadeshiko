@@ -3165,17 +3165,19 @@
     "title": "Frases no seu nível",
     "manage": "Gerenciar vocabulário",
     "off": "Desligado",
+    "locked": "Bloqueado",
     "knownSummary": "{count} conhecidas",
     "bannerExact": "Mostrando frases com exatamente {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
     "bannerAtMost": "Mostrando frases com até {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
     "tryNext": "Tentar i+{n}",
     "clearFilter": "Mostrar todas",
     "paywall": {
-      "upgradeTitle": "Desbloquear o filtro i+0 a i+3",
-      "body": "Ouça a palavra que você está aprendendo em cenas reais em que ela é a única que você não sabe. i+0 a i+3 ilimitado com Seed no Patreon, a partir de US$ 5 por mês.",
-      "unlockSeed": "Desbloquear com Seed",
-      "continueRegular": "Continuar com a busca normal"
-    }
+      "title": "Filtro i+N",
+      "body": "Filtre frases com só 1 palavra nova. A partir de {price}/mês com Seed.",
+      "unlock": "Desbloquear"
+    },
+    "freeRemaining": "{count} grátis hoje",
+    "signIn": "Entre para experimentar i+1"
   },
   "polls": {
     "label": "Enquete",
