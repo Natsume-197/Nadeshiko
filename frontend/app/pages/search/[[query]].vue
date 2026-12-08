@@ -11,9 +11,9 @@ import type { Media } from '@brigadasos/nadeshiko-sdk';
 import { reportError } from '~/utils/reportError';
 import { seoEpisodeLabel } from '~/utils/media';
 import { buildMediaPath, decodeSearchQuery, readSearchRouteFilters } from '~/utils/routes';
-import { cardSenses, glossLanguageFor, pageGlossPreference } from '~/utils/wordCard';
+import { cardForms, cardSenses, glossLanguageFor, pageGlossPreference } from '~/utils/wordCard';
 import { personalEntryFor, type WordEntryAnswer } from '~/utils/personalWordEntry';
-import { isEnglishWordQuery, isWordQuery } from '#shared/utils/wordEntry';
+import { isEnglishWordQuery, isWordQuery, toHiragana } from '#shared/utils/wordEntry';
 
 definePageMeta({
   // Leaving a title scope changes the route, not the list's scroll position.
@@ -285,6 +285,13 @@ watch(
 );
 const shownWordEntry = computed(() => personalWordEntry.value ?? wordEntryAnswer.value);
 
+/** Other spellings of the searched word, which an empty page offers when they have sentences (task 65). */
+const emptyAlternates = computed<string[]>(() => {
+  const entry = shownWordEntry.value?.entry;
+  if (!entry || !wantsWordEntry.value) return [];
+  return [entry.headword, ...cardForms(entry), entry.reading ? toHiragana(entry.reading) : ''].filter(Boolean);
+});
+
 /** The entry's first meanings in the page's language, for the meta description and structured data. */
 const entryMeaning = computed(() => {
   const entry = wordEntry.value;
@@ -484,7 +491,8 @@ useSchemaOrg(schemaOrgNodes);
                         <SearchContainer
                             :initial-sentence-outcome="initialSentenceOutcome"
                             :initial-stats-outcome="initialStatsOutcome"
-                            :media-display-name="scopedMedia ? mediaName(scopedMedia) : null">
+                            :media-display-name="scopedMedia ? mediaName(scopedMedia) : null"
+                            :empty-alternates="emptyAlternates">
                             <!-- Keep the hero below tabs. Use the requested scope; scopedMedia can lag a tick. -->
                             <template #below-tabs>
                                 <MediaHeader v-if="scopedMedia && mediaQueryParam" :media="scopedMedia" heading="h2" />

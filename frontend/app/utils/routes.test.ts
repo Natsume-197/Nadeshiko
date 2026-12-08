@@ -96,6 +96,17 @@ describe('normalizeSearchQuery', () => {
     );
   });
 
+  it('strips Anki furigana and the spaces it puts before kanji', () => {
+    expect(normalizeSearchQuery('冴[さ]える')).toBe('冴える');
+    expect(normalizeSearchQuery(' 相[あい] 槌[づち]')).toBe('相槌');
+    expect(normalizeSearchQuery('痛[いた]い one piece')).toBe('痛い one piece');
+  });
+
+  it('leaves brackets that are not furigana alone', () => {
+    expect(normalizeSearchQuery('[笑]')).toBe('[笑]');
+    expect(normalizeSearchQuery('食べる 飲む')).toBe('食べる 飲む');
+  });
+
   it('leaves straight quotes alone', () => {
     expect(normalizeSearchQuery('"\u98df\u3079\u3089\u308c\u306a\u3044"')).toBe(
       '"\u98df\u3079\u3089\u308c\u306a\u3044"',

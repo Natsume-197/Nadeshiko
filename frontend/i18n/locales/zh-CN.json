@@ -1415,6 +1415,13 @@
     "endOfResults": "已显示全部结果",
     "categoryAll": "全部",
     "selectedMediaFallback": "所选作品",
+    "emptyFallback": {
+      "otherTitles": "其他作品中有 {count} 条",
+      "otherEpisodes": "其他集中有 {count} 条",
+      "try": "试试",
+      "seeTitle": "查看 {title}",
+      "wordInTitle": "{title} 中的「{word}」"
+    },
     "categoryAnime": "动画",
     "categoryLiveaction": "真人影视",
     "categoryYoutube": "YouTube",

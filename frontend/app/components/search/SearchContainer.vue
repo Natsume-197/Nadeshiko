@@ -60,6 +60,8 @@ const props = defineProps<{
    * comes off the URL as before.
    */
   mediaPublicId?: string | null;
+  /** Other spellings of the searched word (dictionary form, reading, other forms), for the empty page (task 65). */
+  emptyAlternates?: string[];
 }>();
 
 const { t } = useI18n();
@@ -67,6 +69,7 @@ const localePath = useLocalePath();
 const sdk = useNadeshikoSdk();
 const { fetchSentences, fetchStats, cancelSentences } = useSearchFetch();
 const posthog = usePostHog();
+const { formatNumber } = useFormat();
 const searchFilterUsage = useSearchFilterUsage();
 const signupNudge = useSignupNudge();
 const { contentRating } = useContentRating();
@@ -137,6 +140,17 @@ const canWatchEmptySearch = computed(
     !selectedApiCategory.value &&
     !hasBarFilter.value &&
     isWordQuery(query.value),
+);
+/** Other spellings and anime titles on an empty search with nothing narrowing it (task 65). */
+const canSuggestOnEmpty = computed(
+  () =>
+    !sentenceFailure.value &&
+    !isLoading.value &&
+    !media.value &&
+    !props.collectionId &&
+    !hasBarFilter.value &&
+    Boolean(query.value.trim()) &&
+    searchData.value.results.length === 0,
 );
 // A title is a refinement of a word search, not its replacement. Keep an
 // explicit way back to the unscoped word results while a `?media=` filter is
@@ -954,6 +968,35 @@ const clearMediaFilter = () => {
   setQuery({ media: null, episode: null, category: categoryParam });
 };
 
+/**
+ * A word search inside a title (or one of its episodes) that found nothing there, while the word has sentences
+ * elsewhere: the empty page offers the wider search in one click (task 65). Not on `/media/<slug>`, where the title
+ * is the page.
+ */
+const emptyScopeFallback = computed<{ kind: 'episode' | 'media'; count: number } | null>(() => {
+  if (!media.value || props.mediaPublicId || !query.value || isLoading.value || sentenceFailure.value) return null;
+  if (searchData.value.results.length > 0) return null;
+  if (episode.value !== null) {
+    const titleCount = (searchData.value?.media || []).find((item) => item.mediaPublicId === media.value)?.matchCount ?? 0;
+    if (titleCount > 0) return { kind: 'episode', count: titleCount };
+  }
+  const count = unfilteredResultCount.value;
+  return count > 0 ? { kind: 'media', count } : null;
+});
+
+const applyEmptyScopeFallback = () => {
+  const fallback = emptyScopeFallback.value;
+  if (!fallback) return;
+  posthog?.capture('search_empty_fallback_clicked', {
+    query: query.value,
+    kind: fallback.kind,
+    media_id: media.value,
+    results_count: fallback.count,
+  });
+  if (fallback.kind === 'episode') setQuery({ episode: null });
+  else clearMediaFilter();
+};
+
 const removingFromCollection = new Set<string>();
 
 const dropSegmentFromView = (segmentPublicId: string) => {
@@ -1395,6 +1438,18 @@ onBeforeRouteUpdate(async (to, from) => {
                             @click="setTrackerFilterMode('all')">
                             {{ $t('trackerFilter.clear') }}
                         </button>
+                        <button
+                            v-if="emptyScopeFallback"
+                            type="button"
+                            data-testid="search-empty-scope-fallback"
+                            class="nd-btn mt-4"
+                            @click="applyEmptyScopeFallback">
+                            {{ $t(emptyScopeFallback.kind === 'episode' ? 'searchContainer.emptyFallback.otherEpisodes' : 'searchContainer.emptyFallback.otherTitles', { count: formatNumber(emptyScopeFallback.count) }) }}
+                        </button>
+                        <SearchEmptySuggestions
+                            v-if="canSuggestOnEmpty"
+                            :query="query.trim()"
+                            :alternates="emptyAlternates ?? []" />
                         <!-- Word alerts (task 52): a word with no sentences yet can be watched from its empty search. -->
                         <SearchWordWatchButton
                             v-if="canWatchEmptySearch"

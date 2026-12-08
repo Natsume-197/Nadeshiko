@@ -1415,6 +1415,13 @@
     "endOfResults": "すべての検索結果を表示しました",
     "categoryAll": "すべて",
     "selectedMediaFallback": "選択した作品",
+    "emptyFallback": {
+      "otherTitles": "他の作品に{count}件",
+      "otherEpisodes": "他のエピソードに{count}件",
+      "try": "こちらは？",
+      "seeTitle": "{title}を見る",
+      "wordInTitle": "{title}の「{word}」"
+    },
     "categoryAnime": "アニメ",
     "categoryLiveaction": "実写",
     "categoryYoutube": "YouTube",

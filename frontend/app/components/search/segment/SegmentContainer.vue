@@ -716,7 +716,7 @@ watch(playingVideoId, (id) => {
             <NuxtLink
               :to="localePath('/requests')"
               data-testid="no-results-requests"
-              class="mt-8 flex w-full items-center gap-3.5 rounded-xl bg-surface px-5 py-4 text-left transition-colors hover:bg-surface-hover"
+              class="mt-6 flex w-full [[data-testid=word-watch-card]+&]:mt-3 items-center gap-3.5 rounded-xl bg-surface px-5 py-4 text-left transition-colors hover:bg-surface-hover"
             >
               <!-- Requests replaced the Patreon chat as the place to ask for a title (task 49), so the dead end now
                    leads there: anyone can file or vote, no membership needed. -->

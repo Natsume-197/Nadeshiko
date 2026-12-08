@@ -76,7 +76,7 @@ const label = computed(() => {
 </script>
 
 <template>
-  <div v-if="mode === 'FIRST'" class="mt-4 w-full" data-testid="word-watch-card">
+  <div v-if="mode === 'FIRST'" class="mt-6 w-full" data-testid="word-watch-card">
     <button
       type="button"
       class="flex w-full items-center gap-3.5 rounded-xl bg-surface px-5 py-4 text-left transition-colors hover:bg-surface-hover disabled:opacity-60"

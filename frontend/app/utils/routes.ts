@@ -57,10 +57,26 @@ export function buildScopedSearchPath(word: string, mediaPublicId?: string | nul
 /**
  * Fold only U+201C/U+201D to Lucene's straight-double-quote phrase delimiter. Other quote-like punctuation
  * remains literal; folding it would invent exact-match intent. Corpus punctuation problems belong in the
- * analyzer.
+ * analyzer. Anki furigana goes too (see `stripAnkiFurigana`).
  */
 export function normalizeSearchQuery(raw: string): string {
-  return raw.replace(/[\u201C\u201D]/g, '"');
+  return stripAnkiFurigana(raw.replace(/[\u201C\u201D]/g, '"'));
+}
+
+const FURIGANA_READING = /\[[\p{Script=Hiragana}\p{Script=Katakana}\u30FC\u30FB]+\]/gu;
+
+/**
+ * Anki's furigana markup, pasted from a card: `\u51B4[\u3055]\u3048\u308B` \u2192 `\u51B4\u3048\u308B`, ` \u76F8[\u3042\u3044] \u69CC[\u3065\u3061]` \u2192 `\u76F8\u69CC`. Only when a kanji
+ * carries a kana reading in brackets; then the space Anki puts before each kanji run goes too, but not one next to
+ * Latin text (`\u75DB[\u3044\u305F]\u3044 one piece`).
+ */
+export function stripAnkiFurigana(raw: string): string {
+  if (!/[\p{Script=Han}\u3005\u3006\u30F6]\[[\p{Script=Hiragana}\p{Script=Katakana}\u30FC\u30FB]+\]/u.test(raw))
+    return raw;
+  return raw
+    .replace(FURIGANA_READING, '')
+    .replace(/(?<=[^\p{ASCII}])\s+(?=[^\p{ASCII}])/gu, '')
+    .trim();
 }
 
 /**

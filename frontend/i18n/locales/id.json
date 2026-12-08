@@ -1415,6 +1415,13 @@
     "endOfResults": "Semua hasil sudah ditampilkan",
     "categoryAll": "Semua",
     "selectedMediaFallback": "Judul yang dipilih",
+    "emptyFallback": {
+      "otherTitles": "{count} di judul lain",
+      "otherEpisodes": "{count} di episode lain",
+      "try": "Coba",
+      "seeTitle": "Lihat {title}",
+      "wordInTitle": "{word} di {title}"
+    },
     "categoryAnime": "Anime",
     "categoryLiveaction": "Live action",
     "categoryYoutube": "YouTube",

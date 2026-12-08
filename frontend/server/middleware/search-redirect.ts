@@ -4,6 +4,7 @@ import {
   isJunkSearchQuery,
   overEscapedSearchQuery,
   splitLocalePrefix,
+  stripAnkiFurigana,
   withLocalePrefix,
 } from '~/utils/routes';
 
@@ -97,6 +98,18 @@ export default defineEventHandler((event) => {
     if (rawQuery && isJunkSearchQuery(rawQuery)) {
       return sendRedirect(event, withLocalePrefix(localePrefix, '/search'), 301);
     }
+
+    // A word pasted from an Anki card with its furigana (`冴[さ]える`) is searched without it.
+    const decoded = rawQuery ? decodeQuerySafely(rawQuery) : null;
+    const stripped = decoded ? stripAnkiFurigana(decoded) : null;
+    if (decoded && stripped && stripped !== decoded) {
+      const remaining = url.searchParams.toString();
+      return sendRedirect(
+        event,
+        `${withLocalePrefix(localePrefix, buildWordSearchPath(stripped))}${remaining ? `?${remaining}` : ''}`,
+        302,
+      );
+    }
   }
 
   if (normalizedLegacyParams) {
@@ -108,3 +121,11 @@ export default defineEventHandler((event) => {
     );
   }
 });
+
+function decodeQuerySafely(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+}

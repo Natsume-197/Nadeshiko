@@ -1415,6 +1415,13 @@
     "endOfResults": "No hay más resultados",
     "categoryAll": "Todo",
     "selectedMediaFallback": "Título seleccionado",
+    "emptyFallback": {
+      "otherTitles": "{count} en otros títulos",
+      "otherEpisodes": "{count} en otros episodios",
+      "try": "Prueba",
+      "seeTitle": "Ver {title}",
+      "wordInTitle": "{word} en {title}"
+    },
     "categoryAnime": "Anime",
     "categoryLiveaction": "Acción real",
     "categoryYoutube": "YouTube",

@@ -26,6 +26,7 @@ const setQuery = vi.fn();
 vi.stubGlobal('useQuerySync', () => ({ setQuery }));
 const capture = vi.fn();
 vi.stubGlobal('usePostHog', () => ({ capture }));
+vi.stubGlobal('useFormat', () => ({ formatNumber: (value: number) => value.toLocaleString('en') }));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('useEventListener', vi.fn());
 vi.stubGlobal('onBeforeRouteUpdate', vi.fn());
@@ -168,6 +169,11 @@ function render({
             <button data-act="toggle" @click="$emit('toggle')">t</button></div>`,
         },
         CommonInfiniteScrollObserver: true,
+        SearchWordWatchButton: true,
+        SearchEmptySuggestions: {
+          props: ['query', 'alternates'],
+          template: '<div data-testid="empty-suggestions">{{ query }}|{{ alternates.join(",") }}</div>',
+        },
         CommonTabsContainer: { template: '<div><slot /></div>' },
         CommonTabsHeader: { template: '<div><slot /></div>' },
         CommonTabsItem: { template: '<div><slot /></div>' },
@@ -232,6 +238,68 @@ describe('the search-inside-words notice', () => {
     expect(notice.attributes('data-active')).toBe('true');
     await notice.get('[data-act="toggle"]').trigger('click');
     expect(setQuery).toHaveBeenCalledWith({ match: null }, { scroll: true });
+  });
+});
+
+describe('an empty search (task 65)', () => {
+  const inTitle = (query: Record<string, unknown>) => {
+    route.path = '/search/冴える';
+    route.params = { query: '冴える' };
+    route.query = query;
+  };
+
+  test('offers the other titles when the word is not in the selected one', async () => {
+    inTitle({ media: 'm-frieren' });
+    const wrapper = render({
+      statsData: { media: [mediaRow('m-other', { matchCount: 28 })], categories: [categoryRow('ANIME', 28)] },
+    });
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="search-empty-scope-fallback"]');
+    expect(button.text()).toBe('searchContainer.emptyFallback.otherTitles');
+    await button.trigger('click');
+    expect(setQuery).toHaveBeenCalledWith({ media: null, episode: null, category: null });
+    expect(capture).toHaveBeenCalledWith('search_empty_fallback_clicked', {
+      query: '冴える',
+      kind: 'media',
+      media_id: 'm-frieren',
+      results_count: 28,
+    });
+  });
+
+  test('offers the other episodes first when the title has the word', async () => {
+    inTitle({ media: 'm-frieren', episode: '3' });
+    const wrapper = render({
+      statsData: { media: [mediaRow('m-frieren', { matchCount: 4 })], categories: [categoryRow('ANIME', 30)] },
+    });
+    await flushPromises();
+
+    const button = wrapper.get('[data-testid="search-empty-scope-fallback"]');
+    expect(button.text()).toBe('searchContainer.emptyFallback.otherEpisodes');
+    await button.trigger('click');
+    expect(setQuery).toHaveBeenCalledWith({ episode: null });
+  });
+
+  test('offers nothing when the word has no sentences anywhere', async () => {
+    inTitle({ media: 'm-frieren' });
+    const wrapper = render();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="search-empty-scope-fallback"]').exists()).toBe(false);
+  });
+
+  test('hands the other spellings to the suggestions on an unscoped search', async () => {
+    inTitle({});
+    const wrapper = render({ emptyAlternates: ['冴える', 'さえる'] });
+    await flushPromises();
+    expect(wrapper.get('[data-testid="empty-suggestions"]').text()).toBe('冴える|冴える,さえる');
+    expect(wrapper.find('[data-testid="search-empty-scope-fallback"]').exists()).toBe(false);
+  });
+
+  test('suggests nothing inside a title', async () => {
+    inTitle({ media: 'm-frieren' });
+    const wrapper = render();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="empty-suggestions"]').exists()).toBe(false);
   });
 });
 

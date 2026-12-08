@@ -223,3 +223,19 @@ describe('the status code', () => {
     expect(visit(path)?.status).toBe(301);
   });
 });
+
+describe('Anki furigana', () => {
+  test('a word pasted with its furigana is searched without it', () => {
+    expect(visit(`/search/${encodeURIComponent('冴[さ]える')}?media=m-1`)).toEqual({
+      location: `/search/${encodeURIComponent('冴える')}?media=m-1`,
+      status: 302,
+    });
+    expect(locationOf(`/es/search/${encodeURIComponent('相[あい] 槌[づち]')}`)).toBe(
+      `/es/search/${encodeURIComponent('相槌')}`,
+    );
+  });
+
+  test('brackets that are not furigana stay', () => {
+    expect(locationOf(`/search/${encodeURIComponent('[笑]')}`)).toBeNull();
+  });
+});

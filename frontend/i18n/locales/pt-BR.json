@@ -1415,6 +1415,13 @@
     "endOfResults": "Você chegou ao fim dos resultados!",
     "categoryAll": "Todas",
     "selectedMediaFallback": "Título selecionado",
+    "emptyFallback": {
+      "otherTitles": "{count} em outros títulos",
+      "otherEpisodes": "{count} em outros episódios",
+      "try": "Tente",
+      "seeTitle": "Ver {title}",
+      "wordInTitle": "{word} em {title}"
+    },
     "categoryAnime": "Anime",
     "categoryLiveaction": "Live-action",
     "categoryYoutube": "YouTube",
