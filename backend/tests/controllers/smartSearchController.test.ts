@@ -238,7 +238,9 @@ describe('smartSearchController', () => {
     const free = await run({ id: 104, tierId: 'free', role: 'USER' }, 'free');
     expect(free.state.statusCode).toBe(200);
     expect(consume).toHaveBeenCalledTimes(1);
-    expect((free.state.body as { smartSearch: { quota: { remaining: number; used: number } } }).smartSearch.quota).toMatchObject({
+    expect(
+      (free.state.body as { smartSearch: { quota: { remaining: number; used: number } } }).smartSearch.quota,
+    ).toMatchObject({
       used: 4,
       remaining: 6,
     });
