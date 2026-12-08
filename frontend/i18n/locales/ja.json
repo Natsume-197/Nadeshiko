@@ -3165,18 +3165,18 @@
     "title": "自分のレベルに合った文",
     "manage": "語彙を管理",
     "off": "オフ",
+    "locked": "ロック中",
     "knownSummary": "既知 {count}",
     "bannerExact": "未知の単語がちょうど {n} 個の文を表示しています。ほかの未知語は青で強調されます。名前・助詞・助動詞は数えません。",
     "bannerAtMost": "未知の単語が {n} 個までの文を表示しています。ほかの未知語は青で強調されます。名前・助詞・助動詞は数えません。",
     "tryNext": "i+{n} を試す",
     "clearFilter": "すべて表示",
     "paywall": {
-      "upgradeTitle": "i+0〜i+3のフィルターを解除",
-      "body": "覚えたい単語が、それだけ知らない本物の場面で聞けます。Patreon の Seed なら i+0 から i+3 まで使い放題、月額 $5 から。",
-      "unlockSeed": "Seed で解除",
-      "continueRegular": "通常の検索を続ける"
+      "title": "i+Nフィルター",
+      "body": "新しい単語が1つだけの文に絞ります。Seedなら月{price}から。",
+      "unlock": "解除する"
     },
-    "freeRemaining": "今日の無料 i+1 検索は残り {count} 回です | 今日の無料 i+1 検索は残り {count} 回です",
+    "freeRemaining": "本日あと{count}回",
     "signIn": "ログインして i+1 を試す"
   },
   "polls": {

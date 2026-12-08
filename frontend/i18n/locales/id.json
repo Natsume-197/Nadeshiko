@@ -3165,18 +3165,18 @@
     "title": "Kalimat sesuai levelmu",
     "manage": "Kelola kosakata",
     "off": "Mati",
+    "locked": "Terkunci",
     "knownSummary": "{count} diketahui",
     "bannerExact": "Menampilkan kalimat dengan tepat {n} kata yang belum diketahui. Kata lain yang belum diketahui disorot biru; nama, partikel, dan kata bantu tidak dihitung.",
     "bannerAtMost": "Menampilkan kalimat dengan maksimal {n} kata yang belum diketahui. Kata lain yang belum diketahui disorot biru; nama, partikel, dan kata bantu tidak dihitung.",
     "tryNext": "Coba i+{n}",
     "clearFilter": "Tampilkan semua",
     "paywall": {
-      "upgradeTitle": "Buka filter i+0 sampai i+3",
-      "body": "Dengar kata yang sedang kamu pelajari di adegan asli, saat itu satu-satunya yang belum kamu tahu. i+0 sampai i+3 tanpa batas dengan Seed di Patreon, mulai $5 per bulan.",
-      "unlockSeed": "Buka dengan Seed",
-      "continueRegular": "Lanjut dengan pencarian biasa"
+      "title": "Filter i+N",
+      "body": "Saring kalimat dengan 1 kata baru saja. Mulai {price}/bulan dengan Seed.",
+      "unlock": "Buka"
     },
-    "freeRemaining": "Sisa {count} pencarian i+1 gratis hari ini | Sisa {count} pencarian i+1 gratis hari ini",
+    "freeRemaining": "{count} gratis hari ini",
     "signIn": "Masuk untuk mencoba i+1"
   },
   "polls": {

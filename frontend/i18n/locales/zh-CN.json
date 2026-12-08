@@ -3165,18 +3165,18 @@
     "title": "适合你水平的句子",
     "manage": "管理词汇",
     "off": "关闭",
+    "locked": "已锁定",
     "knownSummary": "已知 {count}",
     "bannerExact": "正在显示恰好有 {n} 个未知词的句子。其他未知词以蓝色标出；名字、助词和助动词不计入。",
     "bannerAtMost": "正在显示最多有 {n} 个未知词的句子。其他未知词以蓝色标出；名字、助词和助动词不计入。",
     "tryNext": "试试 i+{n}",
     "clearFilter": "显示全部",
     "paywall": {
-      "upgradeTitle": "解锁 i+0 到 i+3 筛选",
-      "body": "在真实场景里听你正在学的词，而它是你唯一不认识的词。Patreon 上的 Seed 可无限使用 i+0 到 i+3，每月 $5 起。",
-      "unlockSeed": "用 Seed 解锁",
-      "continueRegular": "继续使用普通搜索"
+      "title": "i+N 筛选",
+      "body": "只看含 1 个生词的句子。Seed 每月 {price} 起。",
+      "unlock": "解锁"
     },
-    "freeRemaining": "今天还剩 {count} 次免费 i+1 搜索 | 今天还剩 {count} 次免费 i+1 搜索",
+    "freeRemaining": "今天还剩 {count} 次",
     "signIn": "登录以试用 i+1"
   },
   "polls": {

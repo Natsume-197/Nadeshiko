@@ -2,10 +2,12 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
+import { SUPPORT_TIERS } from '~/utils/supportTiers';
 
 const loadOverview = vi.fn();
 const setComprehensionFilter = vi.fn();
 const openLoginModal = vi.fn();
+const capture = vi.fn();
 const isLoggedIn = ref(true);
 
 const overview = ref<any>(null);
@@ -32,12 +34,20 @@ vi.stubGlobal('userStore', () => ({
   },
 }));
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
-vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
-vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
+vi.stubGlobal('useI18n', () => ({
+  t: (key: string, params?: Record<string, unknown>) =>
+    params && Object.keys(params).length > 0 ? `${key} ${JSON.stringify(params)}` : key,
+}));
+vi.stubGlobal('useFormat', () => ({
+  formatNumber: (n: number) => String(n),
+  formatUsdWhole: (n: number) => `$${n}`,
+}));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
-vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+vi.stubGlobal('usePostHog', () => ({ capture }));
 
 import ComprehensionFilterMenu from './ComprehensionFilterMenu.vue';
+
+const seedPrice = SUPPORT_TIERS.find((tier) => tier.key === 'seed')?.priceUsd;
 
 function mountMenu() {
   return mount(ComprehensionFilterMenu, {
@@ -45,6 +55,10 @@ function mountMenu() {
       stubs: {
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        CommonBaseModal: {
+          props: ['open', 'labelledby'],
+          template: '<div v-if="open" role="dialog" aria-modal="true" :aria-labelledby="labelledby"><slot /></div>',
+        },
       },
     },
   });
@@ -72,6 +86,9 @@ describe('ComprehensionFilterMenu', () => {
     expect(loadOverview).toHaveBeenCalledTimes(1);
     expect(wrapper.text()).toContain('i+0');
     expect(wrapper.text()).toContain('1k+');
+    expect(wrapper.get('[data-testid="comprehension-level-off"]').attributes('aria-label')).toBe(
+      'comprehensionFilter.off',
+    );
 
     const buttons = wrapper.findAll('button');
     // buttons: [Off, i+0, i+1, i+2, i+3]
@@ -117,7 +134,7 @@ describe('ComprehensionFilterMenu', () => {
   });
 
   test.each(['a free account', 'a declined membership', 'an expired membership'])(
-    'keeps the Patreon paywall for %s once the free samples are used up',
+    'opens the paywall modal for %s once the free samples are used up',
     async () => {
       overview.value = {
         ...overview.value,
@@ -127,15 +144,33 @@ describe('ComprehensionFilterMenu', () => {
       const wrapper = mountMenu();
       await flushPromises();
 
-      await wrapper.findAll('button')[2]!.trigger('click');
+      const card = wrapper.get('[data-testid="comprehension-filter"]');
+      expect(card.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+      expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('aria-label')).toContain(
+        'comprehensionFilter.locked',
+      );
+
+      await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
       expect(setComprehensionFilter).not.toHaveBeenCalled();
       expect(paywallPrompt.value).toEqual({ reason: 'upgrade', level: 1 });
       await flushPromises();
 
+      expect(card.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
       const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
-      expect(paywall.text()).toContain('comprehensionFilter.paywall.unlockSeed');
+      expect(paywall.attributes('role')).toBe('dialog');
+      expect(paywall.attributes('aria-modal')).toBe('true');
+      expect(paywall.attributes('aria-labelledby')).toBe('smart-search-paywall-title');
+      expect(paywall.get('#smart-search-paywall-title').text()).toContain('comprehensionFilter.paywall.title');
+      expect(paywall.text()).toContain('comprehensionFilter.paywall.unlock');
+      expect(paywall.text()).toContain(`$${seedPrice}`);
       expect(paywall.text()).not.toContain('vocabulary.startTrial');
       expect(paywall.get('a').attributes('href')).toBe('/supporters');
+      expect(paywall.get('[data-testid="smart-search-paywall-dismiss"]').attributes('aria-label')).toBe('common.close');
+      expect(capture).toHaveBeenCalledWith('smart_search_upgrade_clicked', { level: 1, source: 'search-chip' });
+      expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'search-chip', level: 1 });
+
+      await paywall.get('a').trigger('click');
+      expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'search-chip' });
     },
   );
 
@@ -155,7 +190,7 @@ describe('ComprehensionFilterMenu', () => {
     expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
   });
 
-  test('clears filter when continuing regular search from paywall', async () => {
+  test('dismiss closes the paywall and leaves the search filter untouched', async () => {
     overview.value.access.unlimited = false;
     paywallPrompt.value = { reason: 'upgrade', level: 2 };
 
@@ -163,10 +198,13 @@ describe('ComprehensionFilterMenu', () => {
     await flushPromises();
 
     const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
-    const continueBtn = paywall.findAll('button').at(-1)!;
-    await continueBtn.trigger('click');
+    expect(
+      wrapper.get('[data-testid="comprehension-filter"]').find('[data-testid="smart-search-paywall"]').exists(),
+    ).toBe(false);
+    await paywall.get('[data-testid="smart-search-paywall-dismiss"]').trigger('click');
 
     expect(paywallPrompt.value).toBeNull();
-    expect(setComprehensionFilter).toHaveBeenCalledWith(null);
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
   });
 });

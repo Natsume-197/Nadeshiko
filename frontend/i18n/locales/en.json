@@ -3165,18 +3165,18 @@
     "title": "Sentences at your level",
     "manage": "Manage vocabulary",
     "off": "Off",
+    "locked": "Locked",
     "knownSummary": "{count} known",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "bannerAtMost": "Showing sentences with up to {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "upgradeTitle": "Unlock i+0 to i+3 filtering",
-      "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed on Patreon, from $5 a month.",
-      "unlockSeed": "Unlock with Seed",
-      "continueRegular": "Continue with regular search"
+      "title": "i+N filter",
+      "body": "Filter sentences with only 1 new word. From {price}/month with Seed.",
+      "unlock": "Unlock"
     },
-    "freeRemaining": "{count} free i+1 search left today | {count} free i+1 searches left today",
+    "freeRemaining": "{count} free today",
     "signIn": "Sign in to try i+1"
   },
   "polls": {
