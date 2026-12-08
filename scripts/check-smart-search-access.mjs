@@ -4,8 +4,13 @@
  *
  * On 96a57536 the backend returned `access.unlimited` and the frontend read that field again in
  * ComprehensionFilterMenu.vue, MediaHeader.vue, and media/index.vue. The formula also treated an
- * in-app trial and SMART_SEARCH_BETA_OPEN as access. Patreon owns the trial (a trial patron is Seed),
- * and there is no beta flag. Access is the Seed tier feature or admin.
+ * in-app trial and SMART_SEARCH_BETA_OPEN as access. Patreon owns the trial (a trial patron is an
+ * active paid tier), and there is no beta flag.
+ *
+ * Access is an active Seed, Flower, or Nadeshiko membership, an admin, or an admin-assigned account
+ * tier that includes `smart-search`. The membership is loaded in `effectiveQuota.ts` (the same cache
+ * API quota uses). The controllers and the allow rule must not read the account tier themselves:
+ * linking Patreon does not write it, so a direct read locks paying members who are still stored as Free.
  *
  * The `User.smart_search_trial_ends_at` column stays: migration 1792600000000 is already on main.
  * This check fails if the app still grants, routes, or copies that trial.
@@ -21,6 +26,19 @@ const CALL_SITES = [
   'frontend/app/components/media/MediaHeader.vue',
   'frontend/app/pages/media/index.vue',
   'backend/app/services/vocabulary/quota.ts',
+];
+
+/** These decide i+N. They must not read the account tier; `effectiveQuota.ts` is the loader. */
+const TIER_BLIND = [
+  'backend/app/services/vocabulary/quota.ts',
+  'backend/app/controllers/smartSearchController.ts',
+  'backend/app/controllers/vocabularyController.ts',
+  ...CALL_SITES.slice(0, 3),
+];
+
+const SERVER_GATES = [
+  'backend/app/controllers/smartSearchController.ts',
+  'backend/app/controllers/vocabularyController.ts',
 ];
 
 /**
@@ -83,7 +101,28 @@ export function findAccessDrift(root) {
   }
   const quota = readFileSync(join(root, 'backend/app/services/vocabulary/quota.ts'), 'utf8');
   if (!quota.includes('hasTierFeature || isAdmin')) {
-    errors.push('quota.ts must set unlimited from the Seed tier feature or admin, and nothing else.');
+    errors.push('quota.ts must set unlimited from the smart-search feature or admin, and nothing else.');
+  }
+  if (!quota.includes('loadAssignedAndPatreonTiers') || !quota.includes('patreonTier?.features')) {
+    errors.push('quota.ts must fold the Patreon-earned tier features into the i+N decision.');
+  }
+  if (!quota.includes('resolveUserSmartSearchAccess')) {
+    errors.push('quota.ts must export resolveUserSmartSearchAccess for the controllers.');
+  }
+  for (const rel of TIER_BLIND) {
+    const source = readFileSync(join(root, rel), 'utf8');
+    if (/\btierId\b|\btier_id\b|\bTier\.find/.test(source)) {
+      errors.push(
+        `${rel} reads the account tier directly. i+N has to go through resolveUserSmartSearchAccess, which loads the linked membership.`,
+      );
+    }
+  }
+  for (const rel of SERVER_GATES) {
+    const source = readFileSync(join(root, rel), 'utf8');
+    const withoutLoader = source.replaceAll('resolveUserSmartSearchAccess', '');
+    if (withoutLoader.includes('resolveSmartSearchAccess') || !source.includes('resolveUserSmartSearchAccess')) {
+      errors.push(`${rel} must call resolveUserSmartSearchAccess and not resolveSmartSearchAccess.`);
+    }
   }
   for (const banned of ['smartSearchTrialEndsAt', 'betaOpen', 'grantSmartSearchTrial', 'TRIAL_DURATION_DAYS']) {
     if (quota.includes(banned)) errors.push(`quota.ts still mentions ${banned}.`);
@@ -98,9 +137,25 @@ export function findAccessDrift(root) {
     errors.push('quota.test.ts does not cover the Seed smart-search feature.');
   }
   if (!quotaTest.includes('unlimited: false')) errors.push('quota.test.ts does not cover a free reader.');
+  for (const needle of [
+    "tierId: 'free'",
+    'active_patron',
+    'declined_patron',
+    'former_patron',
+    'PATREON_QUOTA_STALE_MS',
+  ]) {
+    if (!quotaTest.includes(needle)) errors.push(`quota.test.ts does not cover ${needle}.`);
+  }
   const controllerTest = readFileSync(join(root, 'backend/tests/controllers/smartSearchController.test.ts'), 'utf8');
   if (!controllerTest.includes('toBe(401)')) {
     errors.push('smartSearchController.test.ts does not cover a logged-out reader.');
+  }
+  for (const needle of ["tierId: 'free'", "role: 'ADMIN'", 'active_patron', 'declined_patron', 'former_patron']) {
+    if (!controllerTest.includes(needle)) errors.push(`smartSearchController.test.ts does not cover ${needle}.`);
+  }
+  const menuTest = readFileSync(join(root, 'frontend/app/components/search/ComprehensionFilterMenu.test.ts'), 'utf8');
+  for (const needle of ['Seed', 'Flower', 'Nadeshiko', '/supporters']) {
+    if (!menuTest.includes(needle)) errors.push(`ComprehensionFilterMenu.test.ts does not cover ${needle}.`);
   }
   for (const locale of ['en', 'es', 'ja', 'id', 'pt-BR', 'zh-CN', 'zh-Hant']) {
     const data = JSON.parse(readFileSync(join(root, `frontend/i18n/locales/${locale}.json`), 'utf8'));
@@ -121,7 +176,9 @@ function main() {
     for (const error of errors) console.error(`- ${error}\n`);
     process.exit(1);
   }
-  console.log('Smart Search access check passed: Seed or admin, one shared allow rule, no in-app trial');
+  console.log(
+    'Smart Search access check passed: active Patreon tier, assigned tier, or admin; no raw account-tier reads; no in-app trial',
+  );
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) main();

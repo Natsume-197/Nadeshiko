@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
-import { Tier } from '@app/models';
+import { PatreonConnection, Tier } from '@app/models';
+import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
@@ -73,6 +74,8 @@ const mergedStub = {
 
 describe('vocabularyController', () => {
   afterEach(() => {
+    invalidateTierCache();
+    for (const id of [7, 11, 12, 13]) invalidatePatreonQuotaCache(id);
     vi.restoreAllMocks();
   });
 
@@ -82,10 +85,10 @@ describe('vocabularyController', () => {
     expect(state.statusCode).toBe(401);
   });
 
-  it('returns vocabulary overview', async () => {
-    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
-    vi.spyOn(Tier, 'findOne').mockResolvedValue(null);
-    vi.spyOn(AppDataSource, 'query')
+  function mockOverviewQueries() {
+    const query = vi.spyOn(AppDataSource, 'query');
+    query.mockReset();
+    query
       .mockResolvedValueOnce([
         {
           vocabulary_revision: 2,
@@ -102,6 +105,40 @@ describe('vocabularyController', () => {
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
       .mockResolvedValueOnce([{ reason: 'no_match', count: 3 }])
       .mockResolvedValueOnce([]);
+  }
+
+  const overviewTiers = [
+    { id: 'free', displayName: 'Free', monthlyQuotaLimit: 5000, patreonTierId: null, features: [] },
+    {
+      id: 'plus',
+      displayName: 'Seed',
+      monthlyQuotaLimit: 15_000,
+      patreonTierId: '22710324',
+      features: ['smart-search'],
+    },
+    {
+      id: 'pro',
+      displayName: 'Flower',
+      monthlyQuotaLimit: 30_000,
+      patreonTierId: '28118736',
+      features: ['smart-search'],
+    },
+    {
+      id: 'max',
+      displayName: 'Nadeshiko',
+      monthlyQuotaLimit: 60_000,
+      patreonTierId: '30077695',
+      features: ['smart-search'],
+    },
+  ] as unknown as Tier[];
+
+  it('returns vocabulary overview', async () => {
+    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
+    invalidateTierCache();
+    invalidatePatreonQuotaCache(7);
+    vi.spyOn(Tier, 'find').mockResolvedValue(overviewTiers);
+    vi.spyOn(PatreonConnection, 'findOne').mockResolvedValue(null);
+    mockOverviewQueries();
 
     const { state, res } = makeRes();
     await getVocabularyOverview(makeReq(), res);
@@ -111,7 +148,34 @@ describe('vocabularyController', () => {
       revision: 2,
       frequencyBootstrapRank: 1500,
       counts: { known: 100, learning: 5, ignored: 2, manualMarks: 4, activeWordSets: 1 },
+      access: { unlimited: false },
     });
+  });
+
+  it('reports i+N as unlocked when a Free account has an active paid Patreon membership', async () => {
+    invalidateTierCache();
+    vi.spyOn(Tier, 'find').mockResolvedValue(overviewTiers);
+    const cases = [
+      ['22710324', 11],
+      ['28118736', 12],
+      ['30077695', 13],
+    ] as const;
+    for (const [patreonTierId, userId] of cases) {
+      invalidatePatreonQuotaCache(userId);
+      vi.spyOn(PatreonConnection, 'findOne').mockResolvedValue({
+        patronStatus: 'active_patron',
+        entitledTierIds: [patreonTierId],
+        membershipCheckedAt: new Date(),
+      } as unknown as PatreonConnection);
+      mockOverviewQueries();
+      const { state, res } = makeRes();
+      await getVocabularyOverview(
+        makeReq({ user: { id: userId, tierId: 'free', role: 'USER', vocabularyRevision: 2 } as never }),
+        res,
+      );
+      expect(state.statusCode).toBe(200);
+      expect(state.body).toMatchObject({ access: { unlimited: true } });
+    }
   });
 
   it('updates frequency bootstrap and manual marks with validation', async () => {

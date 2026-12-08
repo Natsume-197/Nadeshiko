@@ -74,24 +74,40 @@ describe('ComprehensionFilterMenu', () => {
     expect(setComprehensionFilter).toHaveBeenCalledWith(null, 'exact');
   });
 
-  test('shows the Seed paywall when a level is locked', async () => {
-    overview.value.access.unlimited = false;
+  test.each(['Seed', 'Flower', 'Nadeshiko', 'an admin'])(
+    'selects i+0 through i+3 when the server unlocks the filter for %s',
+    async () => {
+      overview.value = { ...overview.value, access: { unlimited: true } };
+      const wrapper = mountMenu();
+      await flushPromises();
 
-    const wrapper = mountMenu();
-    await flushPromises();
+      const buttons = wrapper.findAll('button');
+      for (const level of [0, 1, 2, 3] as const) {
+        await buttons[level + 1]!.trigger('click');
+        expect(setComprehensionFilter).toHaveBeenLastCalledWith(level, 'exact');
+      }
+      expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+    },
+  );
 
-    const buttons = wrapper.findAll('button');
-    await buttons[2]!.trigger('click');
+  test.each(['a free account', 'a declined membership', 'an expired membership'])(
+    'keeps the Patreon paywall for %s',
+    async () => {
+      overview.value = { ...overview.value, access: { unlimited: false } };
+      const wrapper = mountMenu();
+      await flushPromises();
 
-    expect(setComprehensionFilter).not.toHaveBeenCalled();
-    expect(paywallPrompt.value).toEqual({ reason: 'upgrade', level: 1 });
-    await flushPromises();
+      await wrapper.findAll('button')[2]!.trigger('click');
+      expect(setComprehensionFilter).not.toHaveBeenCalled();
+      expect(paywallPrompt.value).toEqual({ reason: 'upgrade', level: 1 });
+      await flushPromises();
 
-    const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
-    expect(paywall.text()).toContain('comprehensionFilter.paywall.unlockSeed');
-    expect(paywall.text()).not.toContain('vocabulary.startTrial');
-    expect(paywall.get('a').attributes('href')).toBe('/supporters');
-  });
+      const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
+      expect(paywall.text()).toContain('comprehensionFilter.paywall.unlockSeed');
+      expect(paywall.text()).not.toContain('vocabulary.startTrial');
+      expect(paywall.get('a').attributes('href')).toBe('/supporters');
+    },
+  );
 
   test('clears filter when continuing regular search from paywall', async () => {
     overview.value.access.unlimited = false;

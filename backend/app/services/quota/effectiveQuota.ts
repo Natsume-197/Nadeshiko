@@ -79,17 +79,26 @@ export interface EffectiveQuota extends ResolvedQuota {
   assignedTier: Tier | null;
 }
 
+/**
+ * The assigned tier row plus the tier a linked Patreon membership earns, through the same caches as
+ * {@link resolveEffectiveQuota}. `patreonTier` is null unless the membership is `active_patron`, entitled to
+ * Seed, Flower, or Nadeshiko, and was checked within the quota staleness window.
+ */
+export async function loadAssignedAndPatreonTiers(
+  user: { id: number; tierId?: string | null },
+  cached = true,
+): Promise<{ assignedTier: Tier | null; patreonTier: Tier | null }> {
+  const [tiers, membership] = await Promise.all([loadTiers(cached), loadMembership(user.id, cached)]);
+  // `null` (loaded, no row) rather than `undefined` for a dangling tier id, so the resolver warns about it.
+  const assignedTier = user.tierId ? (tiers.get(user.tierId) ?? null) : null;
+  return { assignedTier, patreonTier: patreonQuotaTier(tiers.values(), membership) };
+}
+
 export async function resolveEffectiveQuota(
   user: Pick<User, 'id' | 'quotaOverride' | 'monthlyQuotaLimit' | 'tierId'>,
   { cached = false }: { cached?: boolean } = {},
 ): Promise<EffectiveQuota> {
-  const [tiers, membership] = await Promise.all([loadTiers(cached), loadMembership(user.id, cached)]);
-  // `null` (loaded, no row) rather than `undefined` for a dangling tier id, so the resolver warns about it.
-  const assignedTier = user.tierId ? (tiers.get(user.tierId) ?? null) : null;
-  const resolved = resolveQuotaLimit({
-    ...user,
-    tier: assignedTier,
-    patreonTier: patreonQuotaTier(tiers.values(), membership),
-  });
+  const { assignedTier, patreonTier } = await loadAssignedAndPatreonTiers(user, cached);
+  const resolved = resolveQuotaLimit({ ...user, tier: assignedTier, patreonTier });
   return { ...resolved, assignedTier };
 }

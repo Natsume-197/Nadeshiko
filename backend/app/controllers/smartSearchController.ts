@@ -1,6 +1,6 @@
 import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
-import { Media, Tier } from '@app/models';
+import { Media } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
   buildComprehensionFilterClause,
@@ -16,7 +16,7 @@ import {
 } from '@app/services/search/segmentDocument/wordAttribution';
 import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
-import { isComprehensionLevelAllowed, resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
+import { isComprehensionLevelAllowed, resolveUserSmartSearchAccess } from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import {
   clampSegmentStatus,
@@ -25,21 +25,6 @@ import {
   resolveMediaFilterIds,
   resolvePreferredMediaIds,
 } from './searchFilters';
-
-/** Short-lived in-process cache of `Tier.features` (3–4 rows total) so search avoids a Postgres hit per request. */
-const TIER_CACHE_TTL_MS = 5 * 60 * 1000;
-const tierFeaturesCache = new Map<string, { features: string[] | null; expiresAt: number }>();
-
-async function getCachedTierFeatures(tierId: string | null | undefined): Promise<string[] | null> {
-  if (!tierId) return null;
-  const now = Date.now();
-  const hit = tierFeaturesCache.get(tierId);
-  if (hit && hit.expiresAt > now) return hit.features;
-  const tier = await Tier.findOne({ where: { id: tierId } });
-  const features = tier?.features ?? null;
-  tierFeaturesCache.set(tierId, { features, expiresAt: now + TIER_CACHE_TTL_MS });
-  return features;
-}
 
 /** Per-user LRU cache for `/v1/search/comprehension/counts` (never shared across users, invalidated by revision). */
 const COUNTS_CACHE_MAX = 500;
@@ -121,18 +106,16 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     return;
   }
 
-  const [tierFeatures, vocab] = await Promise.all([
-    getCachedTierFeatures(user.tierId),
+  const [access, vocab] = await Promise.all([
+    resolveUserSmartSearchAccess(user),
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
   ]);
-
-  const access = resolveSmartSearchAccess(user, tierFeatures);
 
   if (hasFilter && level !== undefined) {
     if (!isComprehensionLevelAllowed(access, level)) {
       res.status(403).json({
         code: 'SMART_SEARCH_UPGRADE_REQUIRED',
-        detail: `i+${level} requires Seed on Patreon.`,
+        detail: `i+${level} requires an active Patreon membership.`,
         access,
       });
       return;
