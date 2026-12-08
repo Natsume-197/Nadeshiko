@@ -17,7 +17,7 @@
  * frontend/config/env.ts. Fix a feature toggle by deleting it and keeping the feature on.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,7 +101,8 @@ export function findFeatureToggles(root) {
   for (const tree of FEATURE_TREES) {
     for (const file of walk(join(root, tree))) {
       if (/\.(test|spec)\.[jt]sx?$/.test(file)) continue;
-      const rel = relative(root, file);
+      // Forward slashes, as ALLOWED and SCHEMA_FILES write them; Windows gives backslashes.
+      const rel = relative(root, file).split(sep).join('/');
       for (const name of disallowedFeatureToggles(readFileSync(file, 'utf8'), { keys: SCHEMA_FILES.has(rel) })) {
         errors.push(
           `${rel}: \`${name}\` is an env feature toggle. Delete it and keep the feature on. ` +
@@ -148,7 +149,8 @@ export function findEnvBypass(root) {
   for (const tree of TREES) {
     for (const file of walk(join(root, tree))) {
       if (/\.(test|spec)\.[jt]sx?$/.test(file)) continue;
-      const rel = relative(root, file);
+      // Forward slashes, as ALLOWED and SCHEMA_FILES write them; Windows gives backslashes.
+      const rel = relative(root, file).split(sep).join('/');
       const allowed = ALLOWED.get(rel) ?? new Set();
       for (const hit of disallowedEnvReads(readFileSync(file, 'utf8'), allowed)) {
         const where = hit.name === null ? 'reads process.env without a name' : `reads process.env.${hit.name}`;

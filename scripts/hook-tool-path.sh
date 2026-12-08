@@ -4,6 +4,10 @@
 # script used, plus the newest installed nvm Node when `nvm use` has not created
 # a current shim. Repo binaries (biome, lefthook) come first.
 root=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd) || exit 1
+# Git for Windows can hand hooks a `C:/...` path; its `:` would split PATH and lose node_modules/.bin.
+if command -v cygpath >/dev/null 2>&1; then
+  root=$(cygpath -u "$root")
+fi
 
 nvm_node() {
   [ -d "$HOME/.nvm/versions/node" ] || return 0
