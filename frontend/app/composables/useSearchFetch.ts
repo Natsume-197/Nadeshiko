@@ -19,6 +19,7 @@ import { reportError, reportEvent } from '../utils/reportError';
 import { classifySearchFailure, type SearchFailure, type SearchFetchScope } from '../utils/searchFailure';
 import { resolveSearchResponse, resolveStatsResponse } from '../utils/resolvers';
 import type { MediaFilterItem, SdkSearchResponse, SearchResponse, SearchStatsResponse } from '~/types/search';
+import { userStore } from '~/stores/auth';
 import type { InjectionKey, Ref } from 'vue';
 
 /** The request's `query`, carrying the match mode only when the reader picked one. */
@@ -490,6 +491,14 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
             }
           }
           if (scope.comprehension && import.meta.client) {
+            const level = scope.comprehension.level;
+            const posthog = usePostHog();
+            if (typeof remaining === 'number') {
+              posthog?.capture('smart_search_sample_used', { level, remaining });
+              if (remaining === 0) posthog?.capture('smart_search_samples_exhausted', { level, remaining: 0 });
+            } else {
+              capturePatronFirstSearch(level);
+            }
             const latencyMs = Math.round(performance.now() - t0);
             if (resolved.results.length === 0) {
               usePostHog()?.capture('smart_search_no_results', {
@@ -523,10 +532,17 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
               }
             }
             if ((status === 429 || status === 403) && import.meta.client) {
-              usePostHog()?.capture('smart_search_limit_reached', {
+              const posthog = usePostHog();
+              posthog?.capture('smart_search_limit_reached', {
                 level: scope.comprehension?.level,
                 status,
               });
+              if (status === 429) {
+                posthog?.capture('smart_search_samples_exhausted', {
+                  level: scope.comprehension?.level ?? null,
+                  remaining: 0,
+                });
+              }
               useState<{ reason: 'upgrade'; level?: number } | null>('smart-search-paywall').value = {
                 reason: 'upgrade',
                 level: scope.comprehension?.level,
@@ -627,6 +643,29 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
     cancelSentences: sentenceRequests.cancel,
     cancelStats: statsRequests.cancel,
   };
+}
+
+const PATRON_FIRST_SEARCH_KEY = 'nd-smart-search-patron-first';
+
+/** Once per browser, the first unlimited i+N search. Admins are skipped. No account id is sent. */
+function capturePatronFirstSearch(level: number): void {
+  if (!import.meta.client) return;
+  const posthog = usePostHog();
+  if (!posthog) return;
+  let role: string | undefined;
+  try {
+    role = userStore().userInfo?.role;
+  } catch {
+    return;
+  }
+  if (role === 'ADMIN') return;
+  try {
+    if (localStorage.getItem(PATRON_FIRST_SEARCH_KEY)) return;
+    localStorage.setItem(PATRON_FIRST_SEARCH_KEY, '1');
+  } catch {
+    return;
+  }
+  posthog.capture('smart_search_patron_first', { level });
 }
 
 export type SearchFetcher = ReturnType<typeof createSearchFetcher>;

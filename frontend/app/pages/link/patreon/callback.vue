@@ -25,11 +25,13 @@ onMounted(async () => {
       { method: 'POST', body: { code, state: sealed } },
     );
     const active = Boolean(data?.connection?.active);
+    const patronStatus = data?.connection?.patronStatus ?? null;
     posthog.capture('patreon_connected', {
       active,
-      patron_status: data?.connection?.patronStatus ?? null,
+      patron_status: patronStatus,
       $set: { patreon_linked: true, is_patron: active },
     });
+    posthog.capture('patreon_linked', { active, patron_status: patronStatus });
     await router.replace({ path: route.path, query: {} });
     state.value = 'done';
   } catch (caught) {

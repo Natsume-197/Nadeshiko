@@ -14,6 +14,14 @@ const seedTier = SUPPORT_TIERS.find((tier) => tier.key === 'seed');
 if (!seedTier) throw new Error('SUPPORT_TIERS is missing the Seed tier');
 const seed = seedTier;
 const checkoutUrl = tierCheckoutUrl(seed);
+
+onMounted(() => {
+  usePostHog()?.capture('smart_search_paywall_shown', { source: 'supporters' });
+});
+
+function trackCta() {
+  usePostHog()?.capture('smart_search_paywall_cta_clicked', { source: 'supporters' });
+}
 </script>
 
 <template>
@@ -66,6 +74,7 @@ const checkoutUrl = tierCheckoutUrl(seed);
         rel="noopener"
         data-testid="support-smart-search-cta"
         class="inline-flex h-14 items-center justify-center rounded-full bg-brand-solid px-9 text-base font-semibold text-on-accent transition-colors hover:bg-brand-hover"
+        @click="trackCta"
       >
         {{ t('support.smartSearch.cta') }}
       </a>

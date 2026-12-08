@@ -10,6 +10,9 @@ vi.stubGlobal('useI18n', () => ({
   locale: ref('en'),
 }));
 vi.stubGlobal('useFormat', () => ({ formatUsdWhole: (n: number) => `$${n}` }));
+const capture = vi.fn();
+vi.stubGlobal('usePostHog', () => ({ capture }));
+vi.stubGlobal('onMounted', (fn: () => void) => fn());
 
 import SmartSearch from './SmartSearch.vue';
 
@@ -38,5 +41,9 @@ describe('SupportSmartSearch', () => {
     expect(wrapper.get('[data-testid="support-smart-search-cta"]').attributes('href')).toBe(
       seed ? tierCheckoutUrl(seed) : '',
     );
+    expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'supporters' });
+
+    await wrapper.get('[data-testid="support-smart-search-cta"]').trigger('click');
+    expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'supporters' });
   });
 });

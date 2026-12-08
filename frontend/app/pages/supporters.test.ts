@@ -10,6 +10,8 @@ vi.stubGlobal('useI18n', () => ({
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
 vi.stubGlobal('useRequestURL', () => new URL('https://nadeshiko.test/supporters'));
 vi.stubGlobal('useSeoMeta', vi.fn());
+vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+vi.stubGlobal('onMounted', (fn: () => void) => fn());
 vi.stubGlobal('useMotionPreference', () => ({ prefersReducedMotion: () => true }));
 
 import SupportersPage from './supporters.vue';

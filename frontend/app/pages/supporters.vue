@@ -3,6 +3,10 @@ import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 
 const { t } = useI18n();
 
+onMounted(() => {
+  usePostHog()?.capture('supporters_page_viewed');
+});
+
 useSeoMeta({
   title: () => t('supporters.seoTitle'),
   description: () => t('supporters.seoDescription'),
