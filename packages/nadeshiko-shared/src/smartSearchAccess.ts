@@ -12,6 +12,9 @@ export interface SmartSearchFilterAccess {
 
 export const SMART_SEARCH_FILTER_LEVELS = [0, 1, 2, 3] as const;
 
+/** Signed-in readers who are not Seed (or admin) may run this many i+N searches per UTC day. */
+export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
+
 export function isSmartSearchFilterAllowed(
   access: SmartSearchFilterAccess | null | undefined,
   _level?: number,

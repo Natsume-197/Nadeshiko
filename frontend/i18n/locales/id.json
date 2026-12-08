@@ -3175,7 +3175,9 @@
       "body": "Dengar kata yang sedang kamu pelajari di adegan asli, saat itu satu-satunya yang belum kamu tahu. i+0 sampai i+3 tanpa batas dengan Seed di Patreon, mulai $5 per bulan.",
       "unlockSeed": "Buka dengan Seed",
       "continueRegular": "Lanjut dengan pencarian biasa"
-    }
+    },
+    "freeRemaining": "Sisa {count} pencarian i+1 gratis hari ini | Sisa {count} pencarian i+1 gratis hari ini",
+    "signIn": "Masuk untuk mencoba i+1"
   },
   "polls": {
     "label": "Polling",

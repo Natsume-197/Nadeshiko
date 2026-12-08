@@ -6,6 +6,8 @@ import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabul
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
+const user = userStore();
+const { openLoginModal } = useLoginModal();
 const {
   overview,
   isEnabled,
@@ -31,11 +33,27 @@ onMounted(() => {
 
 const LEVELS: readonly ComprehensionLevel[] = [0, 1, 2, 3];
 
+const showMenu = computed(() => (isEnabled.value && overview.value) || !user.isLoggedIn);
+
+/** Patrons and admins are unlimited. A signed-in reader is locked only after today's samples are gone. */
 function isLocked(lvl: ComprehensionLevel): boolean {
-  return !isSmartSearchFilterAllowed(overview.value?.access, lvl);
+  if (!overview.value) return false;
+  if (isSmartSearchFilterAllowed(overview.value.access, lvl)) return false;
+  return overview.value.quota?.remaining === 0;
 }
 
+const showFreeRemaining = computed(
+  () =>
+    Boolean(overview.value) &&
+    !isSmartSearchFilterAllowed(overview.value?.access) &&
+    typeof overview.value?.quota?.remaining === 'number',
+);
+
 function selectLevel(lvl: ComprehensionLevel | null) {
+  if (lvl !== null && !user.isLoggedIn) {
+    openLoginModal('smart_search');
+    return;
+  }
   if (lvl !== null && isLocked(lvl)) {
     usePostHog()?.capture('smart_search_upgrade_clicked', { level: lvl, source: 'search-chip' });
     paywallPrompt.value = { reason: 'upgrade', level: lvl };
@@ -55,7 +73,7 @@ function continueRegularSearch() {
 
 <template>
   <div
-    v-if="isEnabled && overview"
+    v-if="showMenu"
     data-testid="comprehension-filter"
     class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
   >
@@ -65,6 +83,7 @@ function continueRegularSearch() {
         <span class="min-w-0 flex-1 truncate">{{ t('comprehensionFilter.title') }}</span>
       </div>
       <NuxtLink
+        v-if="overview"
         :to="localePath('/user/vocabulary')"
         :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: formatNumber(overview.counts.known) })}`"
         :aria-label="t('comprehensionFilter.manage')"
@@ -106,13 +125,32 @@ function continueRegularSearch() {
             <span>i+{{ lvl }}</span>
             <UiBaseIcon v-if="isLocked(lvl)" :path="mdiLockOutline" size="10" />
           </span>
-          <span v-if="classCounts" class="text-[10px] font-normal text-ink-faint tabular-nums leading-tight">
+          <span v-if="overview && classCounts" class="text-[10px] font-normal text-ink-faint tabular-nums leading-tight">
             {{ formatCount(classCounts[lvl]) }}
           </span>
         </button>
       </div>
 
-      <!-- Paywall: Seed on Patreon -->
+      <p
+        v-if="showFreeRemaining"
+        data-testid="smart-search-free-remaining"
+        class="px-1 text-[11px] leading-relaxed text-ink-muted"
+      >
+        {{ t('comprehensionFilter.freeRemaining', { count: overview?.quota?.remaining ?? 0 }) }}
+      </p>
+
+      <p v-else-if="!user.isLoggedIn" class="px-1 text-[11px] text-ink-muted">
+        <button
+          type="button"
+          data-testid="smart-search-sign-in"
+          class="font-semibold text-brand hover:underline"
+          @click="openLoginModal('smart_search')"
+        >
+          {{ t('comprehensionFilter.signIn') }}
+        </button>
+      </p>
+
+      <!-- Paywall: Seed on Patreon, after the day's free samples are gone -->
       <div
         v-if="paywallPrompt"
         data-testid="smart-search-paywall"

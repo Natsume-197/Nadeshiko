@@ -2,25 +2,32 @@ import assert from 'node:assert/strict';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { clientQuotaHits, findDeadQuota, overviewQuotaHits } from './check-smart-search-quota.mjs';
+import { findQuotaDrift, quotaGaps } from './check-smart-search-quota.mjs';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-test('flags the overview counter and the 429 paywall from 96a57536', () => {
-  assert.equal(overviewQuotaHits('      limit: FREE_DAILY_SMART_SEARCH_LIMIT,').length, 1);
-  assert.equal(
-    overviewQuotaHits(
-      '      AppDataSource.query(`SELECT count FROM "SmartSearchQuotaUsage" WHERE user_id = $1 AND usage_date = $2::date`, [',
-    ).length,
-    1,
+const locales = Object.fromEntries(
+  ['en', 'es', 'ja', 'id', 'pt-BR', 'zh-CN', 'zh-Hant'].map((locale) => [
+    locale,
+    { comprehensionFilter: { freeRemaining: '{count} left' } },
+  ]),
+);
+
+test('flags a filter that advertises a daily counter it does not consume', () => {
+  const errors = quotaGaps(
+    'export async function searchWithComprehension() { return res.status(403).json({ code: "SMART_SEARCH_UPGRADE_REQUIRED" }); }',
+    'res.json({ access })',
+    '<p>locked</p>',
+    'const status = apiErrorStatus(err);',
+    locales,
   );
-  assert.ok(clientQuotaHits("                reason: status === 429 ? 'quota' : 'upgrade',").length > 0);
-  assert.ok(
-    clientQuotaHits('            const quotaLeft = compRes?.smartSearch?.quota?.remaining ?? null;').length > 0,
-  );
-  assert.ok(clientQuotaHits("            paywallPrompt.reason === 'quota'").length > 0);
+  assert.ok(errors.some((error) => error.includes('consumeSmartSearchQuota')));
+  assert.ok(errors.some((error) => error.includes('429')));
+  assert.ok(errors.some((error) => error.includes('isComprehensionLevelAllowed')));
+  assert.ok(errors.some((error) => error.includes('vocabularyController')));
+  assert.ok(errors.some((error) => error.includes('freeRemaining')));
 });
 
-test('the working tree does not advertise a daily Smart Search quota', () => {
-  assert.deepEqual(findDeadQuota(repoRoot), []);
+test('the working tree counts free i+N samples and leaves patrons unlimited', () => {
+  assert.deepEqual(findQuotaDrift(repoRoot), []);
 });

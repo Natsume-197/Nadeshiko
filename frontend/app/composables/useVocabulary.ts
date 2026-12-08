@@ -34,6 +34,13 @@ export interface VocabularyOverview {
     /** Active paid Patreon membership, an admin-assigned tier with the feature, or an admin. */
     unlimited: boolean;
   };
+  /** Null for patrons and admins. Signed-in readers otherwise have a UTC-day sample counter. */
+  quota?: {
+    used: number;
+    remaining: number;
+    limit: number;
+    resetAtUtc: string;
+  } | null;
 }
 
 export interface WordSetItem {

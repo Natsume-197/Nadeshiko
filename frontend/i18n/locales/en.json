@@ -3175,7 +3175,9 @@
       "body": "Hear the word you're learning in real scenes where it's the only thing you don't know. Unlimited i+0 to i+3 with Seed on Patreon, from $5 a month.",
       "unlockSeed": "Unlock with Seed",
       "continueRegular": "Continue with regular search"
-    }
+    },
+    "freeRemaining": "{count} free i+1 search left today | {count} free i+1 searches left today",
+    "signIn": "Sign in to try i+1"
   },
   "polls": {
     "label": "Poll",

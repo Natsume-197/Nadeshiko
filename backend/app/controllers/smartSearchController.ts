@@ -16,7 +16,14 @@ import {
 } from '@app/services/search/segmentDocument/wordAttribution';
 import { attributeTokensOnDemand } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
-import { isComprehensionLevelAllowed, resolveUserSmartSearchAccess } from '@app/services/vocabulary/quota';
+import {
+  buildSmartSearchHash,
+  checkSmartSearchQuota,
+  consumeSmartSearchQuota,
+  isComprehensionLevelAllowed,
+  resolveUserSmartSearchAccess,
+  type QuotaCheckResult,
+} from '@app/services/vocabulary/quota';
 import { toSearchResponseDTO } from './mappers/searchMapper';
 import {
   clampSegmentStatus,
@@ -111,11 +118,25 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
   ]);
 
-  if (hasFilter && level !== undefined) {
-    if (!isComprehensionLevelAllowed(access, level)) {
-      res.status(403).json({
-        code: 'SMART_SEARCH_UPGRADE_REQUIRED',
-        detail: `i+${level} requires an active Patreon membership.`,
+  // Who skips the daily samples lives in resolveUserSmartSearchAccess (active Patreon
+  // membership, an admin-assigned tier with smart-search, or an admin). Everyone else gets
+  // FREE_DAILY_SMART_SEARCH_LIMIT i+N searches per UTC day.
+  let sampleHash: string | null = null;
+  if (hasFilter && level !== undefined && !isComprehensionLevelAllowed(access, level)) {
+    sampleHash = buildSmartSearchHash({
+      userId: user.id,
+      query: typeof body.query?.search === 'string' ? body.query.search : '',
+      level,
+      mode,
+      filtersKey: JSON.stringify(body.filters ?? {}),
+      vocabularyRevision: vocab.revision,
+    });
+    const quota = await checkSmartSearchQuota(AppDataSource, user.id, sampleHash);
+    if (!quota.allowed) {
+      res.status(429).json({
+        code: 'SMART_SEARCH_QUOTA_EXCEEDED',
+        detail: 'Daily free i+N searches are used up. An active Patreon membership removes the limit.',
+        quota,
         access,
       });
       return;
@@ -163,7 +184,13 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   if (responseCacheKey) {
     const cachedPayload = getCachedSearchPayload(responseCacheKey);
     if (cachedPayload) {
-      res.json(cachedPayload);
+      if (!sampleHash) {
+        res.json(cachedPayload);
+        return;
+      }
+      const quota = await checkSmartSearchQuota(AppDataSource, user.id, sampleHash);
+      const cached = cachedPayload as { smartSearch?: Record<string, unknown> };
+      res.json({ ...cached, smartSearch: { ...cached.smartSearch, quota } });
       return;
     }
   }
@@ -198,6 +225,20 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     }
   } else {
     searchResults = await SegmentDocument.search({ ...body, filters }, 'strict', preferredMediaIds);
+  }
+
+  let quota: QuotaCheckResult | null = null;
+  if (sampleHash && !smartSearchBusy) {
+    quota = await consumeSmartSearchQuota(AppDataSource, user.id, sampleHash);
+    if (!quota.allowed) {
+      res.status(429).json({
+        code: 'SMART_SEARCH_QUOTA_EXCEEDED',
+        detail: 'Daily free i+N searches are used up. An active Patreon membership removes the limit.',
+        quota,
+        access,
+      });
+      return;
+    }
   }
 
   const dto = toSearchResponseDTO(searchResults, body.include);
@@ -257,6 +298,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
       revision: vocab.revision,
       knownCount: vocab.knownIds.length,
       access,
+      ...(quota ? { quota } : {}),
     },
   };
 

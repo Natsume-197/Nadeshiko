@@ -451,19 +451,44 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
       if (scope.comprehension || scope.annotateComprehension) {
         const t0 = performance.now();
         try {
-          const compRes = await $fetch<SdkSearchResponse & { smartSearch?: { quota?: { remaining?: number | null } } }>(
-            '/v1/search/comprehension',
-            {
-              method: 'POST',
-              signal: generation.signal,
-              body: {
-                ...searchBody,
-                ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
-              },
+          const compRes = await $fetch<
+            SdkSearchResponse & {
+              smartSearch?: {
+                quota?: {
+                  remaining?: number | null;
+                  used?: number;
+                  limit?: number | null;
+                  resetAtUtc?: string;
+                } | null;
+              };
+            }
+          >('/v1/search/comprehension', {
+            method: 'POST',
+            signal: generation.signal,
+            body: {
+              ...searchBody,
+              ...(scope.comprehension ? { comprehension: scope.comprehension } : {}),
             },
-          );
+          });
           if (stale()) return { status: 'stale' };
           const resolved = resolveSearchResponse(compRes);
+          const remaining = compRes.smartSearch?.quota?.remaining;
+          if (typeof remaining === 'number') {
+            const overview = useState<{
+              quota?: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
+            } | null>('vocab-overview');
+            const quota = overview.value?.quota;
+            if (overview.value && quota) {
+              overview.value = {
+                ...overview.value,
+                quota: {
+                  ...quota,
+                  remaining,
+                  used: compRes.smartSearch?.quota?.used ?? quota.used,
+                },
+              };
+            }
+          }
           if (scope.comprehension && import.meta.client) {
             const latencyMs = Math.round(performance.now() - t0);
             if (resolved.results.length === 0) {
@@ -484,8 +509,20 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
         } catch (err: unknown) {
           if (stale()) return { status: 'stale' };
           const status = apiErrorStatus(err);
-          if (status === 429 || status === 403) {
-            if (import.meta.client) {
+          if (status === 401 || status === 429 || status === 403) {
+            if (status === 401 && import.meta.client) {
+              useLoginModal().openLoginModal('smart_search');
+            }
+            if (status === 429) {
+              const overview = useState<{
+                quota?: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
+              } | null>('vocab-overview');
+              const quota = overview.value?.quota;
+              if (overview.value && quota) {
+                overview.value = { ...overview.value, quota: { ...quota, remaining: 0, used: quota.limit } };
+              }
+            }
+            if ((status === 429 || status === 403) && import.meta.client) {
               usePostHog()?.capture('smart_search_limit_reached', {
                 level: scope.comprehension?.level,
                 status,

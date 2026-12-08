@@ -2,9 +2,12 @@ import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { loadAssignedAndPatreonTiers } from '@app/services/quota/effectiveQuota';
 import type { ComprehensionLevel } from '@app/services/search/segmentDocument/comprehensionFilter';
-import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import {
+  FREE_DAILY_SMART_SEARCH_LIMIT,
+  isSmartSearchFilterAllowed,
+} from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 
-export const FREE_DAILY_SMART_SEARCH_LIMIT = 10;
+export { FREE_DAILY_SMART_SEARCH_LIMIT };
 export const SMART_SEARCH_FEATURE = 'smart-search';
 
 export interface SmartSearchAccess {

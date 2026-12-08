@@ -5,6 +5,8 @@ import { ref } from 'vue';
 
 const loadOverview = vi.fn();
 const setComprehensionFilter = vi.fn();
+const openLoginModal = vi.fn();
+const isLoggedIn = ref(true);
 
 const overview = ref<any>(null);
 const isEnabled = ref(true);
@@ -24,6 +26,12 @@ vi.mock('~/composables/useVocabulary', () => ({
   }),
 }));
 
+vi.stubGlobal('userStore', () => ({
+  get isLoggedIn() {
+    return isLoggedIn.value;
+  },
+}));
+vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
@@ -44,6 +52,7 @@ function mountMenu() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  isLoggedIn.value = true;
   isEnabled.value = true;
   level.value = null;
   classCounts.value = { 0: 12, 1: 45, 2: 1200, 3: 5 };
@@ -87,13 +96,34 @@ describe('ComprehensionFilterMenu', () => {
         expect(setComprehensionFilter).toHaveBeenLastCalledWith(level, 'exact');
       }
       expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="smart-search-free-remaining"]').exists()).toBe(false);
     },
   );
 
+  test('shows how many free i+N searches remain and still runs the filter', async () => {
+    overview.value.access.unlimited = false;
+    overview.value.quota = { used: 6, remaining: 4, limit: 10, resetAtUtc: '2026-12-09T00:00:00.000Z' };
+
+    const wrapper = mountMenu();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="smart-search-free-remaining"]').text()).toContain(
+      'comprehensionFilter.freeRemaining',
+    );
+    const buttons = wrapper.findAll('button');
+    await buttons[2]!.trigger('click');
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+  });
+
   test.each(['a free account', 'a declined membership', 'an expired membership'])(
-    'keeps the Patreon paywall for %s',
+    'keeps the Patreon paywall for %s once the free samples are used up',
     async () => {
-      overview.value = { ...overview.value, access: { unlimited: false } };
+      overview.value = {
+        ...overview.value,
+        access: { unlimited: false },
+        quota: { used: 10, remaining: 0, limit: 10, resetAtUtc: '2026-12-09T00:00:00.000Z' },
+      };
       const wrapper = mountMenu();
       await flushPromises();
 
@@ -108,6 +138,22 @@ describe('ComprehensionFilterMenu', () => {
       expect(paywall.get('a').attributes('href')).toBe('/supporters');
     },
   );
+
+  test('asks a signed-out reader to sign in instead of showing the paywall', async () => {
+    isLoggedIn.value = false;
+    isEnabled.value = false;
+    overview.value = null;
+
+    const wrapper = mountMenu();
+    await flushPromises();
+
+    expect(wrapper.get('[data-testid="smart-search-sign-in"]').text()).toContain('comprehensionFilter.signIn');
+    const buttons = wrapper.findAll('button');
+    await buttons[2]!.trigger('click');
+    expect(openLoginModal).toHaveBeenCalledWith('smart_search');
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+  });
 
   test('clears filter when continuing regular search from paywall', async () => {
     overview.value.access.unlimited = false;

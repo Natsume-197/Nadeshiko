@@ -3175,7 +3175,9 @@
       "body": "在真實場景裡聽你正在學的詞，而它是你唯一不認識的詞。Patreon 上的 Seed 可無限使用 i+0 到 i+3，每月 $5 起。",
       "unlockSeed": "用 Seed 解鎖",
       "continueRegular": "繼續使用一般搜尋"
-    }
+    },
+    "freeRemaining": "今天還剩 {count} 次免費 i+1 搜尋 | 今天還剩 {count} 次免費 i+1 搜尋",
+    "signIn": "登入以試用 i+1"
   },
   "polls": {
     "label": "投票",

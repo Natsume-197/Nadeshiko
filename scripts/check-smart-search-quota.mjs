@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * The i+N filter no longer spends a daily quota. `searchWithComprehension` on 96a57536 does not call
- * `consumeSmartSearchQuota` and does not answer 429. The vocabulary overview still returns
- * `quota.limit` from `FREE_DAILY_SMART_SEARCH_LIMIT`, and the client still labels a 429 as
- * "Daily free limit reached" (`comprehensionFilter.paywall.quotaTitle`).
+ * Signed-in readers who are not Seed or admin get a daily i+N sample counter.
+ * `searchWithComprehension` pre-checks and consumes `SmartSearchQuotaUsage`, and answers 429
+ * `SMART_SEARCH_QUOTA_EXCEEDED` when the UTC day is used up. Patrons and admins skip that counter
+ * via `isComprehensionLevelAllowed` (the shared gate in resolveSmartSearchAccess).
  *
- * Fix: stop publishing the counter, and stop treating 429 as that paywall. A 403 is still the upgrade prompt.
+ * The vocabulary overview publishes the counter for everyone else, and the filter menu shows
+ * `comprehensionFilter.freeRemaining`. A counter the search handler does not consume is a lie.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -17,87 +18,78 @@ const SEARCH = 'backend/app/controllers/smartSearchController.ts';
 const OVERVIEW = 'backend/app/controllers/vocabularyController.ts';
 const FETCH = 'frontend/app/composables/useSearchFetch.ts';
 const MENU = 'frontend/app/components/search/ComprehensionFilterMenu.vue';
-const STATE = 'frontend/app/composables/useVocabulary.ts';
 const LOCALES = ['en', 'es', 'ja', 'id', 'pt-BR', 'zh-CN', 'zh-Hant'];
 
 /**
- * @param {string} source
+ * @param {string} search
+ * @param {string} overview
+ * @param {string} menu
+ * @param {string} fetchSource
+ * @param {Record<string, { comprehensionFilter?: { freeRemaining?: string } }>} locales
  * @returns {string[]}
  */
-export function overviewQuotaHits(source) {
+export function quotaGaps(search, overview, menu, fetchSource, locales) {
   /** @type {string[]} */
-  const hits = [];
-  for (const raw of source.split('\n')) {
-    if (raw.includes('FREE_DAILY_SMART_SEARCH_LIMIT') || raw.includes('SmartSearchQuotaUsage')) hits.push(raw.trim());
+  const errors = [];
+  if (!search.includes('checkSmartSearchQuota') || !search.includes('consumeSmartSearchQuota')) {
+    errors.push(
+      `${SEARCH} must call checkSmartSearchQuota and consumeSmartSearchQuota. A free i+N search that is not counted is not a sample.`,
+    );
   }
-  return hits;
-}
-
-/**
- * @param {string} source
- * @returns {string[]}
- */
-export function clientQuotaHits(source) {
-  /** @type {string[]} */
-  const hits = [];
-  for (const raw of source.split('\n')) {
-    if (
-      raw.includes("status === 429 ? 'quota'") ||
-      raw.includes('smartSearch?.quota') ||
-      raw.includes("reason === 'quota'") ||
-      raw.includes('paywall.quotaTitle') ||
-      raw.includes("| 'quota'")
-    ) {
-      hits.push(raw.trim());
+  if (!search.includes('SMART_SEARCH_QUOTA_EXCEEDED') || !search.includes('status(429)')) {
+    errors.push(`${SEARCH} must answer 429 SMART_SEARCH_QUOTA_EXCEEDED when the day's samples are used up.`);
+  }
+  if (!search.includes('isComprehensionLevelAllowed')) {
+    errors.push(
+      `${SEARCH} must skip the counter when isComprehensionLevelAllowed is true, so patrons and admins stay unlimited.`,
+    );
+  }
+  if (!overview.includes('checkSmartSearchQuota')) {
+    errors.push(`${OVERVIEW} must publish the daily sample counter for readers who are not unlimited.`);
+  }
+  if (!menu.includes('freeRemaining') || !menu.includes('smart-search-free-remaining')) {
+    errors.push(`${MENU} must show comprehensionFilter.freeRemaining while samples remain.`);
+  }
+  if (!fetchSource.includes('smartSearch?.quota') && !fetchSource.includes('quota?.remaining')) {
+    errors.push(`${FETCH} must read the remaining sample count off the search response.`);
+  }
+  for (const locale of LOCALES) {
+    const text = locales[locale]?.comprehensionFilter?.freeRemaining;
+    if (typeof text !== 'string' || !text.includes('{count}')) {
+      errors.push(`${locale}.json comprehensionFilter.freeRemaining must include {count}.`);
     }
   }
-  return hits;
+  return errors;
 }
 
 /**
  * @param {string} root
  * @returns {string[]}
  */
-export function findDeadQuota(root) {
-  /** @type {string[]} */
-  const errors = [];
-  const search = readFileSync(join(root, SEARCH), 'utf8');
-  if (!search.includes('consumeSmartSearchQuota')) {
-    for (const line of overviewQuotaHits(readFileSync(join(root, OVERVIEW), 'utf8'))) {
-      errors.push(
-        `${OVERVIEW}: \`${line}\` still publishes the 10/day counter, and ${SEARCH} does not call consumeSmartSearchQuota. ` +
-          'On 96a57536 a free filter is a 403, not a daily quota, so the counter is a lie.',
-      );
-    }
-  }
-  for (const rel of [FETCH, MENU, STATE]) {
-    for (const line of clientQuotaHits(readFileSync(join(root, rel), 'utf8'))) {
-      errors.push(
-        `${rel}: \`${line}\` still treats Smart Search as a 10/day quota. The handler on 96a57536 answers 403 for a locked filter and never 429 for one.`,
-      );
-    }
-  }
+export function findQuotaDrift(root) {
+  /** @type {Record<string, { comprehensionFilter?: { freeRemaining?: string } }>} */
+  const locales = {};
   for (const locale of LOCALES) {
-    const rel = `frontend/i18n/locales/${locale}.json`;
-    const json = JSON.parse(readFileSync(join(root, rel), 'utf8'));
-    if (json?.comprehensionFilter?.paywall?.quotaTitle !== undefined) {
-      errors.push(
-        `${rel}: comprehensionFilter.paywall.quotaTitle is the "Daily free limit reached" copy for a quota the search handler no longer returns.`,
-      );
-    }
+    locales[locale] = JSON.parse(readFileSync(join(root, `frontend/i18n/locales/${locale}.json`), 'utf8'));
   }
-  return errors;
+  return quotaGaps(
+    readFileSync(join(root, SEARCH), 'utf8'),
+    readFileSync(join(root, OVERVIEW), 'utf8'),
+    readFileSync(join(root, MENU), 'utf8'),
+    readFileSync(join(root, FETCH), 'utf8'),
+    locales,
+  );
 }
 
 function main() {
   const root = process.argv[2] ? resolve(process.argv[2]) : repoRoot;
-  const errors = findDeadQuota(root);
+  const errors = findQuotaDrift(root);
   if (errors.length > 0) {
     console.error(`Smart Search quota check failed (${errors.length}):\n`);
     for (const error of errors) console.error(`- ${error}\n`);
     process.exit(1);
   }
-  console.log('Smart Search quota check passed: no daily counter beside a filter that does not consume one');
+  console.log('Smart Search quota check passed: 10 free i+N searches a day, unlimited for Seed and admin');
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) main();

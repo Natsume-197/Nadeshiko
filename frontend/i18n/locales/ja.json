@@ -3175,7 +3175,9 @@
       "body": "覚えたい単語が、それだけ知らない本物の場面で聞けます。Patreon の Seed なら i+0 から i+3 まで使い放題、月額 $5 から。",
       "unlockSeed": "Seed で解除",
       "continueRegular": "通常の検索を続ける"
-    }
+    },
+    "freeRemaining": "今日の無料 i+1 検索は残り {count} 回です | 今日の無料 i+1 検索は残り {count} 回です",
+    "signIn": "ログインして i+1 を試す"
   },
   "polls": {
     "label": "アンケート",

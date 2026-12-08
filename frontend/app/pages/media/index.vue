@@ -322,7 +322,12 @@ function difficultyTier(avgDifficulty: number | null | undefined): { key: string
 
 async function openMediaComprehension(mediaInfo: Media, targetLevel: 0 | 1 | 2) {
   trackMediaSelected(mediaInfo, `list-i${targetLevel}`);
-  if (isSmartSearchFilterAllowed(vocabOverview.value?.access, targetLevel)) {
+  if (!user.isLoggedIn) {
+    useLoginModal().openLoginModal('smart_search');
+  } else if (
+    isSmartSearchFilterAllowed(vocabOverview.value?.access, targetLevel) ||
+    vocabOverview.value?.quota?.remaining !== 0
+  ) {
     paywallPrompt.value = null;
     setComprehensionFilter(targetLevel, 'exact');
   } else {

@@ -22,6 +22,8 @@ export const AUTH_GATES = [
   'poll_vote',
   // The search bar's lock on combining grammar points: signing in unlocks one free combination a day.
   'grammar_combo',
+  // i+N comprehension filter. Signed-out readers get the login modal; samples start after sign-in.
+  'smart_search',
 ] as const;
 
 export type AuthGate = (typeof AUTH_GATES)[number];

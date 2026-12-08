@@ -3175,7 +3175,9 @@
       "body": "Ouça a palavra que você está aprendendo em cenas reais em que ela é a única que você não sabe. i+0 a i+3 ilimitado com Seed no Patreon, a partir de US$ 5 por mês.",
       "unlockSeed": "Desbloquear com Seed",
       "continueRegular": "Continuar com a busca normal"
-    }
+    },
+    "freeRemaining": "{count} busca i+1 grátis restante hoje | {count} buscas i+1 grátis restantes hoje",
+    "signIn": "Entre para experimentar i+1"
   },
   "polls": {
     "label": "Enquete",
