@@ -20,6 +20,7 @@ useSeoMeta({
     <main class="mx-auto max-w-5xl space-y-28 px-4 md:space-y-36">
       <!-- What you get comes before the price. -->
       <SupportSharedPerks />
+      <SupportSmartSearch />
       <SupportTiers />
     </main>
   </div>

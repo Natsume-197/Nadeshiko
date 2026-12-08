@@ -23,6 +23,7 @@ async function render() {
       stubs: {
         SupportHero: { template: '<div data-testid="hero-stub" />' },
         SupportSharedPerks: { template: '<div data-testid="perks-stub" />' },
+        SupportSmartSearch: { template: '<div data-testid="smart-search-stub" />' },
         SupportTiers: { template: '<div data-testid="tiers-stub" />' },
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -44,7 +45,8 @@ describe('Supporters page', () => {
     const html = (await render()).html();
 
     expect(html.indexOf('perks-stub')).toBeGreaterThan(-1);
-    expect(html.indexOf('perks-stub')).toBeLessThan(html.indexOf('tiers-stub'));
+    expect(html.indexOf('perks-stub')).toBeLessThan(html.indexOf('smart-search-stub'));
+    expect(html.indexOf('smart-search-stub')).toBeLessThan(html.indexOf('tiers-stub'));
   });
 
   test('opens on the hero, with no price before the tiers', async () => {

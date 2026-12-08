@@ -2079,6 +2079,17 @@
       "loggedInCta": "Tautkan Patreon di Pengaturan",
       "loggedOutCta": "Masuk untuk menautkan"
     },
+    "smartSearch": {
+      "headline": "Kalimat dengan hanya {accent}",
+      "headlineAccent": "1 sampai 3 kata baru",
+      "body": "i+N menyaring kalimat supaya hanya 1, 2, atau 3 kata yang belum diketahui, dari kosakata yang kamu impor dari Anki, JPDB, WaniKani, atau Jiten. Setiap kalimat memakai audio asli dari anime dan drama.",
+      "included": "Termasuk mulai tingkat Seed, {price} per bulan.",
+      "samples": "Coba dengan {count} pencarian i+N gratis per hari.",
+      "howTo": "Cara mencoba",
+      "stepImport": "Impor kosakatamu dari Anki, JPDB, WaniKani, atau Jiten.",
+      "stepPick": "Di pencarian, pilih i+1.",
+      "cta": "Dapatkan i+N di Patreon"
+    },
     "allFrom": "Semua ini mulai dari {price}",
     "allFromPrice": "{price} per bulan",
     "donate": {
