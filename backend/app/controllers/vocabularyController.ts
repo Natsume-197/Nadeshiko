@@ -1,9 +1,8 @@
 import type { Request, Response } from 'express';
 import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
-import { Tier } from '@app/models';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
-import { resolveSmartSearchAccess } from '@app/services/vocabulary/quota';
+import { resolveUserSmartSearchAccess } from '@app/services/vocabulary/quota';
 import {
   deleteSourceVocabulary,
   getCachedUserVocabulary,
@@ -47,19 +46,18 @@ function requireUserId(req: Request, res: Response): number | null {
 
 export async function getVocabularyOverview(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
-  if (!userId) return;
+  if (!userId || !req.user) return;
 
-  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, tier] = await Promise.all([
+  const reader = req.user;
+  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] = await Promise.all([
     AppDataSource.query(
-      `SELECT vocabulary_revision, frequency_bootstrap_rank, role, tier_id
+      `SELECT vocabulary_revision, frequency_bootstrap_rank
            FROM "User" WHERE id = $1`,
       [userId],
     ) as Promise<
       Array<{
         vocabulary_revision: number;
         frequency_bootstrap_rank: number | null;
-        role: string;
-        tier_id: string | null;
       }>
     >,
     AppDataSource.query(
@@ -96,12 +94,11 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
       [userId],
     ),
-    req.user?.tierId ? Tier.findOne({ where: { id: req.user.tierId } }) : Promise.resolve(null),
+    resolveUserSmartSearchAccess(reader),
   ]);
 
   const u = userRows[0];
   const v = vocabRows[0];
-  const access = resolveSmartSearchAccess({ role: u?.role }, tier?.features);
 
   res.json({
     enabled: true,

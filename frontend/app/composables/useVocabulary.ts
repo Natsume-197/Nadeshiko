@@ -31,6 +31,7 @@ export interface VocabularyOverview {
   } | null;
   unmatchedByReason: Record<string, number>;
   access: {
+    /** Active paid Patreon membership, an admin-assigned tier with the feature, or an admin. */
     unlimited: boolean;
   };
 }

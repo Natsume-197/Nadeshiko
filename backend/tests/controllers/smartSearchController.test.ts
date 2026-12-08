@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
-import { Media, Tier } from '@app/models';
+import { Media, PatreonConnection, PATREON_QUOTA_STALE_MS, Tier } from '@app/models';
+import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
@@ -35,6 +36,27 @@ function makeReq(overrides: Partial<Request> = {}): Request {
   } as unknown as Request;
 }
 
+const SEED = '22710324';
+const FLOWER = '28118736';
+const NADESHIKO = '30077695';
+
+const paidTiers = [
+  { id: 'free', displayName: 'Free', monthlyQuotaLimit: 5000, patreonTierId: null, features: [] },
+  { id: 'plus', displayName: 'Seed', monthlyQuotaLimit: 15_000, patreonTierId: SEED, features: ['smart-search'] },
+  { id: 'pro', displayName: 'Flower', monthlyQuotaLimit: 30_000, patreonTierId: FLOWER, features: ['smart-search'] },
+  {
+    id: 'max',
+    displayName: 'Nadeshiko',
+    monthlyQuotaLimit: 60_000,
+    patreonTierId: NADESHIKO,
+    features: ['smart-search'],
+  },
+] as unknown as Tier[];
+
+function activePatron(entitledTierIds: string[], checkedAt = new Date()) {
+  return { patronStatus: 'active_patron', entitledTierIds, membershipCheckedAt: checkedAt };
+}
+
 const vocabStub = {
   userId: 9,
   revision: 1,
@@ -48,6 +70,8 @@ const vocabStub = {
 
 describe('smartSearchController', () => {
   afterEach(() => {
+    invalidateTierCache();
+    for (const id of [9, 101, 102, 103, 104, 105, 106, 107, 108, 109]) invalidatePatreonQuotaCache(id);
     vi.restoreAllMocks();
   });
 
@@ -60,11 +84,15 @@ describe('smartSearchController', () => {
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 9 } } }), badLevel.res);
     expect(badLevel.state.statusCode).toBe(400);
 
-    vi.spyOn(Tier, 'findOne').mockResolvedValue({ id: 'tier-free', features: [] } as unknown as Tier);
+    invalidateTierCache();
+    invalidatePatreonQuotaCache(9);
+    vi.spyOn(Tier, 'find').mockResolvedValue(paidTiers);
+    let membership: ReturnType<typeof activePatron> | null = null;
+    vi.spyOn(PatreonConnection, 'findOne').mockImplementation(async () => membership as never);
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
     vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
 
-    // Free user requesting any i+N filter gets 403; Seed is required.
+    // A free account with no linked membership is refused for every i+N filter.
     const upgradeI1 = makeRes();
     await searchWithComprehension(makeReq({ body: { comprehension: { level: 1 } } }), upgradeI1.res);
     expect(upgradeI1.state.statusCode).toBe(403);
@@ -90,14 +118,15 @@ describe('smartSearchController', () => {
     await searchWithComprehension(makeReq({ body: { query: { search: '猫' } } }), regularFree.res);
     expect(regularFree.state.statusCode).toBe(200);
 
-    // Seed reader requesting i+1 succeeds and caches the response.
-    vi.spyOn(Tier, 'findOne').mockResolvedValue({ id: 'tier-seed', features: ['smart-search'] } as unknown as Tier);
+    // An active Seed member whose account tier is still Free is allowed, and the response is cached.
+    membership = activePatron([SEED]);
+    invalidatePatreonQuotaCache(9);
     const seedReq = (body: Record<string, unknown>) =>
       makeReq({
         user: {
           id: 9,
-          tierId: 'tier-seed',
-          role: 'PATREON',
+          tierId: 'free',
+          role: 'USER',
           vocabularyRevision: 1,
         } as unknown as Request['user'],
         body,
@@ -127,6 +156,74 @@ describe('smartSearchController', () => {
       cached.res,
     );
     expect(cached.state.statusCode).toBe(200);
+  });
+
+  it('gates i+N on the linked Patreon membership, and still allows admin and an admin-set tier', async () => {
+    invalidateTierCache();
+    vi.spyOn(Tier, 'find').mockResolvedValue(paidTiers);
+    let membership:
+      | ReturnType<typeof activePatron>
+      | { patronStatus: string; entitledTierIds: string[]; membershipCheckedAt: Date }
+      | null = null;
+    vi.spyOn(PatreonConnection, 'findOne').mockImplementation(async () => membership as never);
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
+    vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(new Map());
+    vi.spyOn(searchFilters, 'resolveMediaFilterIds').mockResolvedValue({});
+    vi.spyOn(searchFilters, 'resolvePreferredMediaIds').mockResolvedValue(new Set());
+    vi.spyOn(SegmentDocument, 'searchWithFilters').mockResolvedValue({ segments: [{ id: 1 }], total: 1 } as never);
+    vi.spyOn(searchMapper, 'toSearchResponseDTO').mockReturnValue({
+      segments: [{ publicId: 's1', textJa: { content: '猫', tokens: [] } }],
+      media: {},
+      pagination: { total: 1, estimatedTotalHits: 1, hasMore: false },
+    } as never);
+
+    const run = async (user: { id: number; tierId: string; role: string }, query: string, level: 0 | 1 | 2 | 3 = 1) => {
+      invalidatePatreonQuotaCache(user.id);
+      const result = makeRes();
+      await searchWithComprehension(
+        makeReq({
+          user: { ...user, vocabularyRevision: 1 } as unknown as Request['user'],
+          body: { query: { search: query }, comprehension: { level, mode: 'exact' } },
+        }),
+        result.res,
+      );
+      return result.state.statusCode;
+    };
+
+    membership = activePatron([SEED]);
+    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed', 0)).toBe(200);
+    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-1', 1)).toBe(200);
+    expect(await run({ id: 101, tierId: 'free', role: 'USER' }, 'seed-3', 3)).toBe(200);
+
+    membership = activePatron([FLOWER]);
+    expect(await run({ id: 102, tierId: 'free', role: 'USER' }, 'flower')).toBe(200);
+
+    membership = activePatron([NADESHIKO]);
+    expect(await run({ id: 103, tierId: 'free', role: 'USER' }, 'nadeshiko')).toBe(200);
+
+    membership = null;
+    expect(await run({ id: 104, tierId: 'free', role: 'USER' }, 'free')).toBe(403);
+
+    membership = {
+      patronStatus: 'declined_patron',
+      entitledTierIds: [SEED],
+      membershipCheckedAt: new Date(),
+    };
+    expect(await run({ id: 105, tierId: 'free', role: 'USER' }, 'declined')).toBe(403);
+
+    membership = {
+      patronStatus: 'former_patron',
+      entitledTierIds: [NADESHIKO],
+      membershipCheckedAt: new Date(),
+    };
+    expect(await run({ id: 106, tierId: 'free', role: 'USER' }, 'lapsed')).toBe(403);
+
+    membership = activePatron([SEED], new Date(Date.now() - PATREON_QUOTA_STALE_MS - 1));
+    expect(await run({ id: 107, tierId: 'free', role: 'USER' }, 'expired')).toBe(403);
+
+    membership = null;
+    expect(await run({ id: 108, tierId: 'free', role: 'ADMIN' }, 'admin')).toBe(200);
+    expect(await run({ id: 109, tierId: 'plus', role: 'USER' }, 'assigned-tier')).toBe(200);
   });
 
   it('handles getComprehensionCounts and getMediaComprehension including caching', async () => {

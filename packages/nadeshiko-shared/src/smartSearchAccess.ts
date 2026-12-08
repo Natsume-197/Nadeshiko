@@ -1,7 +1,8 @@
 /**
  * Whether a reader may use the i+N comprehension filter.
  *
- * Seed (the tier feature `smart-search`, which Patreon grants, including a Patreon trial) or an admin.
+ * The server sets `unlimited` for an active Seed, Flower, or Nadeshiko membership, an admin, or an
+ * account tier an admin assigned that includes the feature. A lapsed or declined membership stays locked.
  * The level is part of the signature so a future exception has one place to live; today every level
  * follows the same rule. Profile, imports, and per-title coverage stay outside this check.
  */

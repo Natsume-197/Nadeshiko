@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
+import { loadAssignedAndPatreonTiers } from '@app/services/quota/effectiveQuota';
 import type { ComprehensionLevel } from '@app/services/search/segmentDocument/comprehensionFilter';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 
@@ -10,9 +11,13 @@ export interface SmartSearchAccess {
   unlimited: boolean;
 }
 
-/** Seed (tier feature `smart-search`, including a Patreon trial that grants Seed) or an admin. */
+/**
+ * Pure allow rule: the `smart-search` feature (Seed, Flower, Nadeshiko, or an admin-assigned tier that has it)
+ * or an admin. Callers that have a user must use {@link resolveUserSmartSearchAccess}, which loads the feature
+ * from the linked membership as well as the assigned tier.
+ */
 export function resolveSmartSearchAccess(
-  user: { role?: string },
+  user: { role?: string | null },
   tierFeatures: readonly string[] | null | undefined,
 ): SmartSearchAccess {
   const hasTierFeature = Boolean(tierFeatures?.includes(SMART_SEARCH_FEATURE));
@@ -21,7 +26,20 @@ export function resolveSmartSearchAccess(
 }
 
 /**
- * The i+0..i+3 search filter requires Seed or admin.
+ * i+N for a linked active Patreon membership on any paid tier, an admin, or an account tier an admin assigned
+ * that includes `smart-search`. A lapsed, declined, or stale membership does not count. Linking Patreon does
+ * not change the tier stored on the account, so this reads the membership the same way API quota does.
+ */
+export async function resolveUserSmartSearchAccess(
+  user: Parameters<typeof loadAssignedAndPatreonTiers>[0] & { role?: string | null },
+): Promise<SmartSearchAccess> {
+  const { assignedTier, patreonTier } = await loadAssignedAndPatreonTiers(user);
+  const features = [...(assignedTier?.features ?? []), ...(patreonTier?.features ?? [])];
+  return resolveSmartSearchAccess(user, features);
+}
+
+/**
+ * The i+0..i+3 search filter follows {@link resolveUserSmartSearchAccess}.
  * Profile, imports, and per-title word coverage stay free for all logged-in readers.
  */
 export function isComprehensionLevelAllowed(access: SmartSearchAccess, level: ComprehensionLevel): boolean {

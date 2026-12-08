@@ -14,6 +14,6 @@ test('flags the copied unlimited reads from 96a57536', () => {
   assert.deepEqual(unlimitedReads("  shared: t('support.limits.unlimited'),"), []);
 });
 
-test('the working tree shares the Seed-or-admin rule and has no in-app trial', () => {
+test('the working tree shares the Patreon membership rule and has no in-app trial', () => {
   assert.deepEqual(findAccessDrift(repoRoot), []);
 });
