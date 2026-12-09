@@ -394,6 +394,24 @@ export default defineNuxtConfig({
             disallow: ['/'],
             _skipI18n: true,
           },
+          // Keep these two out of the unbounded sentence and search pages only: ~95% of their requests in
+          // December 2026, enough to saturate the backend's event loop. Media, kanji and learn pages stay open,
+          // so AhrefsBot still reports and ShapBot (Parallel's search index) can still find us. A crawler with its
+          // own group ignores the * group, so the * rules are repeated here (already locale-expanded or wildcarded).
+          {
+            userAgent: ['ShapBot', 'AhrefsBot'],
+            disallow: [
+              ...PRIVATE_DISALLOW,
+              '/api/',
+              '/*/api/',
+              '/v1/',
+              '/*/v1/',
+              '/_nuxt/',
+              '/*/sentence/',
+              '/*/search/',
+            ],
+            _skipI18n: true,
+          },
           // Block training crawlers, not answer/citation crawlers; mirrors brigadasos-infra/cloudflare-security.tf.
           // robots.txt covers compliant crawlers before edge verification. Google-Extended is a usage token, not a crawler,
           // so only robots.txt can exclude Gemini training without blocking Googlebot indexing.
