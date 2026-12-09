@@ -165,6 +165,8 @@ describe('probing the collection', () => {
     expect(m.minedNoteId.value).toBe(900);
   });
 
+  const findNotesCalls = () => anki.executeAction.mock.calls.filter(([action]) => action === 'findNotes').length;
+
   test('asks the WHOLE collection when the mining deck has nothing', async () => {
     // Anki's own duplicate check ignores decks, so a word mined elsewhere looked
     // new here, offered a create, and got refused with a dead-end error.
@@ -173,7 +175,7 @@ describe('probing the collection', () => {
 
     await m.probeMined();
 
-    expect(anki.executeAction).toHaveBeenCalledTimes(2);
+    expect(findNotesCalls()).toBe(2);
     expect(m.minedNoteId.value).toBe(77);
   });
 
@@ -184,7 +186,20 @@ describe('probing the collection', () => {
 
     await m.probeMined();
 
-    expect(anki.executeAction).toHaveBeenCalledTimes(1);
+    expect(findNotesCalls()).toBe(1);
+  });
+
+  test('reads how far the mined note is from its cards, as Yomitan does', async () => {
+    anki.executeAction.mockImplementation(async (action: string) => {
+      if (action === 'findNotes') return found([42]);
+      if (action === 'findCards') return { result: [1, 2] };
+      if (action === 'cardsInfo') return { result: [{ queue: 0 }, { queue: 2 }] };
+      return null;
+    });
+    const m = await mining();
+
+    await m.probeMined();
+    await vi.waitFor(() => expect(m.minedCardState.value).toBe('review'));
   });
 
   test('leaves the word unstarred when the collection has never seen it', async () => {
@@ -533,4 +548,18 @@ test('an AnkiConnect error response never authorizes note creation', async () =>
   anki.executeAction.mockResolvedValue({ result: null, error: 'invalid query' });
   await m.mineSentence();
   expect(anki.addResultToAnki).toHaveBeenCalledWith(sentence, expect.objectContaining({ create: false }));
+});
+
+describe('cardStateOf', () => {
+  test.each([
+    [[0, 0], 'new'],
+    [[0, 1], 'learning'],
+    [[3], 'learning'],
+    [[1, 2], 'review'],
+    [[2, -1], 'suspended'],
+    [[-1, -2], 'buried'],
+  ] as const)('%j is %s', async (queues, state) => {
+    const { cardStateOf } = await import('./useWordMining');
+    expect(cardStateOf(queues)).toBe(state);
+  });
 });

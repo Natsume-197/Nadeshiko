@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count} traços"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "Adicionar {form}",
+      "addTo": "Adicionar esta frase à nota de {form}",
+      "view": "Ver nota de {form} ({state})",
+      "state": {
+        "new": "nova",
+        "learning": "aprendendo",
+        "review": "revisão",
+        "suspended": "suspensa",
+        "buried": "enterrada"
+      }
+    },
     "lookupIn": "Consultar em",
     "loading": "Consultando…",
     "moreSentences": "Mais frases",
@@ -1386,16 +1398,10 @@
     "noEntry": "Nenhum verbete encontrado para esta palavra.",
     "definitionsHidden": "Definições ocultas",
     "showDefinitions": "Mostrar",
-    "openInAnki": "Abrir nota no Anki",
     "mineContextOnly": "Adicionar frase, áudio e imagem, mantendo suas definições",
     "minedActions": "Já está no Anki",
     "alsoWritten": "Também escrito como",
-    "mineToNote": "Substituir tudo, incluindo as definições",
-    "mineToLastCard": "Adicionar frase, áudio e imagem ao último cartão adicionado ao Anki",
-    "mineSurface": "Minerar “{form}” como aparece na frase",
-    "mineDictionaryForm": "Minerar “{form}”, a forma de dicionário",
     "mineForms": "Adicionar ao Anki em uma destas formas",
-    "openSurfaceInAnki": "Abrir no Anki a nota de “{form}”",
     "otherMatches": "Mais {count}",
     "showLess": "Mostrar menos",
     "isName": "Isto parece ser um nome.",
@@ -3179,6 +3185,20 @@
       "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
+    },
+    "commonWords": {
+      "title": "Faltam palavras comuns",
+      "desc": "Você conhece {known} das {total} palavras mais comuns. As que aprendeu antes do Anki contam como novas em cada frase.",
+      "button": "Marcar as {count} mais comuns como conhecidas",
+      "dismiss": "Dispensar"
+    },
+    "wordState": {
+      "unknown": "Nova",
+      "known": "Conhecida",
+      "covered": "Conhecida (forma relacionada)",
+      "learning": "Aprendendo",
+      "ignored": "Ignorada",
+      "clear": "Remover marcação"
     },
     "derivations": {
       "title": "Formas relacionadas",

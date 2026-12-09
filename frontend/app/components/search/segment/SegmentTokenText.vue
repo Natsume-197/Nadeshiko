@@ -13,7 +13,7 @@ import {
   type DictionaryLinkSurface,
 } from '~/utils/wordCard';
 import type { DictionaryId } from '~/composables/useDictionaryLinks';
-import { distinctSurface, minedWord } from '~/utils/ankiWord';
+import { distinctSurface, kanaForm, minedWord } from '~/utils/ankiWord';
 import { createSegmentTaps } from '~/utils/segmentTaps';
 import { fetchWord, peekWord, type WordLookup } from '~/utils/wordLookup';
 import { buildKanjiPath } from '~/utils/routes';
@@ -22,23 +22,10 @@ import type { KanjiCardWordRef } from '~/utils/kanjiLookup';
 import WordCardKanji from './WordCardKanji.vue';
 import PitchPattern from './PitchPattern.vue';
 import YomitanContent from './YomitanContent.vue';
-// Two different verbs, so two different shapes. These sit side by side at 16px,
-// where `mdiStarCheckOutline` and `mdiStarPlusOutline` -- the pair that was here
-// -- were one star with a smudge in the corner: the reader could not tell "show
-// me the card I already have" from "put this sentence on it" without reading
-// both tooltips.
-//
-// `mdiFileDocumentPlusOutline` is the same mark the segment menu's Anki entries
-// use for adding, so the two places that mine agree with each other.
-import {
-  mdiChevronLeft,
-  mdiCheck,
-  mdiChevronRight,
-  mdiFileDocumentCheckOutline,
-  mdiFileDocumentPlusOutline,
-  mdiImagePlusOutline,
-  mdiOpenInNew,
-} from '@mdi/js';
+// The note buttons use Yomitan's own icons (public/icons/anki); `mdiFileDocumentPlusOutline` stays for the
+// control that leads to the Anki settings.
+import { mdiChevronLeft, mdiChevronRight, mdiDotsVertical, mdiFileDocumentPlusOutline, mdiImagePlusOutline } from '@mdi/js';
+import type { MinedCardState } from '~/composables/useWordMining';
 import type { SearchResult } from '~/types/search';
 // Import the queued singleton: usePostHog needs Nuxt context, which detached post-await continuations do not
 // retain.
@@ -88,16 +75,15 @@ const unknownTokenSet = computed<Set<number>>(() => {
   const list = comp?.unknownTokenIndices;
   return Array.isArray(list) ? new Set<number>(list) : new Set<number>();
 });
+/** The word whose state the card shows: a JMdict word, outside the kanji view, while Smart Search is on. */
+const stateWordId = computed(() => (vocabEnabled.value && !kanjiShown.value ? currentJmdictWordId.value : null));
 const currentJmdictWordId = computed<number | null>(() => {
   const w = word.value;
   if (!w || w.dictionary !== 'jmdict') return null;
   const id = Number(w.sourceId);
   return Number.isInteger(id) && id > 0 ? id : null;
 });
-async function onMarkWord(state: VocabStateName) {
-  const wid = currentJmdictWordId.value;
-  if (!wid) return;
-  void markWord(wid, state, 'word-card');
+function onWordStateChanged(state: VocabStateName | null) {
   if (state === 'known' || state === 'ignored') {
     hoveredToken.value = null;
   }
@@ -225,6 +211,7 @@ const minedCard = computed(() =>
 
 const {
   minedNoteId,
+  minedCardState,
   mining,
   canConfigureMine,
   mineBlockedReason,
@@ -261,6 +248,7 @@ const minedSurfaceCard = computed(() =>
 
 const {
   minedNoteId: surfaceMinedNoteId,
+  minedCardState: surfaceCardState,
   mining: surfaceMining,
   probeMined: probeSurfaceMined,
   clearMined: clearSurfaceMined,
@@ -273,9 +261,39 @@ const {
   { reportProbes: false },
 );
 
-/** Ask Anki about both forms. A form that is not on offer asks nothing: its getter answers ''. */
+/** The dictionary form in kana (たべる for 食べる): a third note button, for readers who keep a card per reading. */
+const kanaWord = computed(() => kanaForm(headword.value, word.value?.reading ?? hoveredToken.value?.readingHiragana));
+
+const minedKanaCard = computed(() =>
+  minedWord(
+    word.value,
+    hoveredToken.value,
+    glossLanguages.value,
+    props.result?.segment.textJa.content ?? '',
+    pickedForExport.value,
+    'kana',
+  ),
+);
+
+const {
+  minedNoteId: kanaMinedNoteId,
+  minedCardState: kanaCardState,
+  mining: kanaMining,
+  probeMined: probeKanaMined,
+  clearMined: clearKanaMined,
+  openMinedNote: openKanaMinedNote,
+  mineSentence: mineKanaSentence,
+} = useWordMining(
+  () => props.result,
+  () => kanaWord.value ?? '',
+  () => minedKanaCard.value,
+  { reportProbes: false },
+);
+
+/** Ask Anki about every form. A form that is not on offer asks nothing: its getter answers ''. */
 function probeForms(): void {
   void probeMined();
+  void probeKanaMined();
   void probeSurfaceMined();
 }
 
@@ -453,6 +471,7 @@ const closeTooltip = () => {
   revealDefinitions.value = false;
   cancelPending();
   clearMined();
+  clearKanaMined();
   clearSurfaceMined();
 };
 
@@ -774,6 +793,77 @@ const viewSurfaceMinedNote = () => {
   void openSurfaceMinedNote();
 };
 
+const mineKana = async () => {
+  await mineKanaSentence();
+  recordMinedLearning();
+};
+
+/**
+ * The note buttons in the card's corner, one per form, as Yomitan shows one per card format: the shape tells the
+ * forms apart (big circle the word, small circle its kana, square the sentence's form). A form already on a note
+ * turns its "+" into "add this sentence to the note" and grows a "view note" button below, tinted by how far the
+ * note's cards are in Anki.
+ */
+interface NoteForm {
+  key: 'dictionary' | 'kana' | 'surface';
+  shape: 'big-circle' | 'small-circle' | 'big-square';
+  form: string;
+  noteId: number | null;
+  cardState: MinedCardState | null;
+  busy: boolean;
+  add: () => void;
+  view: () => void;
+}
+const noteForms = computed<NoteForm[]>(() => {
+  const forms: NoteForm[] = [
+    {
+      key: 'dictionary',
+      shape: 'big-circle',
+      form: headword.value,
+      noteId: minedNoteId.value,
+      cardState: minedCardState.value,
+      busy: mining.value,
+      add: () => void mineThisSentence(),
+      view: viewMinedNote,
+    },
+  ];
+  if (kanaWord.value) {
+    forms.push({
+      key: 'kana',
+      shape: 'small-circle',
+      form: kanaWord.value,
+      noteId: kanaMinedNoteId.value,
+      cardState: kanaCardState.value,
+      busy: kanaMining.value,
+      add: () => void mineKana(),
+      view: () => {
+        posthog.capture('anki_note_viewed_from_card', { lemma: miningWord.value, form: 'kana' });
+        void openKanaMinedNote();
+      },
+    });
+  }
+  if (surfaceForm.value && surfaceForm.value !== kanaWord.value) {
+    forms.push({
+      key: 'surface',
+      shape: 'big-square',
+      form: surfaceForm.value,
+      noteId: surfaceMinedNoteId.value,
+      cardState: surfaceCardState.value,
+      busy: surfaceMining.value,
+      add: () => void mineSurface(),
+      view: viewSurfaceMinedNote,
+    });
+  }
+  return forms;
+});
+
+function noteIcon(f: NoteForm): string {
+  return `/icons/anki/${f.noteId === null ? '' : 'overwrite-'}${f.shape}.svg`;
+}
+function viewIcon(f: NoteForm): string {
+  return f.cardState && f.cardState !== 'new' ? `/icons/anki/view-note-${f.cardState}.svg` : '/icons/anki/view-note.svg';
+}
+
 /** The sentence, its audio and its still, without touching the word's own
  *  fields -- for a card whose definition the reader wrote themselves. */
 const addContextOnly = () => {
@@ -1010,95 +1100,56 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                 sentence-form segment opens its note. A word with one form keeps
                 the single icon.
               -->
-              <span
-                v-if="mineReady"
-                class="token-tooltip__mine"
-                :class="{ 'is-split': !!surfaceForm }"
-                :role="surfaceForm ? 'group' : undefined"
-                :aria-label="surfaceForm ? $t('tokenTooltip.mineForms') : undefined">
-              <svg v-if="surfaceForm" class="token-tooltip__mine-icon" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path :d="mdiFileDocumentPlusOutline" fill="currentColor" /></svg>
-              <SearchDropdownContainer
-                v-if="minedNoteId !== null"
-                dropdownId="nd-word-mine"
-                dropdown-container-class="absolute top-full right-0 z-50 w-64 mt-1.5">
-                <template #default="{ toggle, isOpen }">
+              <!-- Yomitan's note actions: one column per form, "+" on top, "view note" below once the form is on a note. -->
+              <fieldset v-if="mineReady" class="token-tooltip__notes" :aria-label="$t('tokenTooltip.mineForms')">
+                <span v-for="f in noteForms" :key="f.key" class="token-tooltip__note" :class="{ 'is-mined': f.noteId !== null }">
                   <button
                     type="button"
-                    data-testid="word-mined-menu"
-                    :class="surfaceForm ? 'token-tooltip__segment is-mined' : 'token-tooltip__tool is-mined'"
-                    :disabled="mining"
-                    :aria-expanded="isOpen"
-                    :aria-label="$t('tokenTooltip.minedActions')"
-                    :title="$t('tokenTooltip.minedActions')"
-                    @click="toggle()">
-                    <span v-if="mining" class="token-tooltip__spinner" />
-                    <svg v-else viewBox="0 0 24 24" :width="surfaceForm ? 12 : 16" :height="surfaceForm ? 12 : 16" aria-hidden="true"><path :d="surfaceForm ? mdiCheck : mdiFileDocumentCheckOutline" fill="currentColor" /></svg>
-                    <span v-if="surfaceForm" lang="ja">{{ headword }}</span>
+                    class="token-tooltip__note-btn"
+                    :data-testid="`word-mine-${f.key}`"
+                    :disabled="f.busy"
+                    :aria-label="$t(f.noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form: f.form })"
+                    :title="$t(f.noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form: f.form })"
+                    @click="f.add()">
+                    <span v-if="f.busy" class="token-tooltip__spinner" />
+                    <img v-else :src="noteIcon(f)" width="16" height="16" alt="" />
                   </button>
-                </template>
-
-                <!-- No `close()` here: the container closes itself on any
-                     button clicked inside the menu. -->
-                <template #content>
-                  <SearchDropdownItem
-                    :text="$t('tokenTooltip.openInAnki')"
-                    :iconPath="mdiOpenInNew"
-                    @click="viewMinedNote" />
-                  <SearchDropdownItem
-                    :text="$t('tokenTooltip.mineContextOnly')"
-                    :iconPath="mdiImagePlusOutline"
-                    @click="addContextOnly" />
-                  <SearchDropdownItem
-                    :text="$t('tokenTooltip.mineToNote')"
-                    :iconPath="mdiFileDocumentPlusOutline"
-                    @click="mineThisSentence" />
-                </template>
-              </SearchDropdownContainer>
-
-              <!-- New to them: nothing to choose between, so clicking makes the card. -->
-              <button
-                v-else
-                type="button"
-                data-testid="word-mine"
-                :class="surfaceForm ? 'token-tooltip__segment' : 'token-tooltip__tool'"
-                :disabled="mining"
-                :aria-label="surfaceForm ? $t('tokenTooltip.mineDictionaryForm', { form: headword }) : $t('tokenTooltip.mineToLastCard')"
-                :title="surfaceForm ? $t('tokenTooltip.mineDictionaryForm', { form: headword }) : $t('tokenTooltip.mineToLastCard')"
-                @click="mineThisSentence">
-                <span v-if="mining" class="token-tooltip__spinner" />
-                <span v-else-if="surfaceForm" lang="ja">{{ headword }}</span>
-                <svg v-else viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="mdiFileDocumentPlusOutline" fill="currentColor" /></svg>
-              </button>
-
-              <template v-if="surfaceForm">
-                <button
-                  v-if="surfaceMinedNoteId !== null"
-                  type="button"
-                  data-testid="word-mine-surface-mined"
-                  class="token-tooltip__segment is-mined"
-                  :disabled="surfaceMining"
-                  :aria-label="$t('tokenTooltip.openSurfaceInAnki', { form: surfaceForm })"
-                  :title="$t('tokenTooltip.openSurfaceInAnki', { form: surfaceForm })"
-                  @click="viewSurfaceMinedNote">
-                  <span v-if="surfaceMining" class="token-tooltip__spinner" />
-                  <svg v-else viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path :d="mdiCheck" fill="currentColor" /></svg>
-                  <span lang="ja">{{ surfaceForm }}</span>
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  data-testid="word-mine-surface"
-                  class="token-tooltip__segment"
-                  :disabled="surfaceMining"
-                  :aria-label="$t('tokenTooltip.mineSurface', { form: surfaceForm })"
-                  :title="$t('tokenTooltip.mineSurface', { form: surfaceForm })"
-                  @click="mineSurface">
-                  <span v-if="surfaceMining" class="token-tooltip__spinner" />
-                  <span v-else lang="ja">{{ surfaceForm }}</span>
-                </button>
-              </template>
-              </span>
-
+                  <button
+                    v-if="f.noteId !== null"
+                    type="button"
+                    class="token-tooltip__note-btn"
+                    :data-testid="`word-mine-view-${f.key}`"
+                    :aria-label="$t('tokenTooltip.ankiNote.view', { form: f.form, state: $t(`tokenTooltip.ankiNote.state.${f.cardState ?? 'new'}`) })"
+                    :title="$t('tokenTooltip.ankiNote.view', { form: f.form, state: $t(`tokenTooltip.ankiNote.state.${f.cardState ?? 'new'}`) })"
+                    @click="f.view()">
+                    <img :src="viewIcon(f)" width="16" height="16" alt="" />
+                  </button>
+                </span>
+                <!-- Yomitan's ⋮: the rarer action, for a card whose definition the reader wrote themselves. -->
+                <SearchDropdownContainer
+                  v-if="minedNoteId !== null"
+                  dropdownId="nd-word-mine"
+                  dropdown-container-class="absolute top-full right-0 z-50 w-64 mt-1.5">
+                  <template #default="{ toggle, isOpen }">
+                    <button
+                      type="button"
+                      data-testid="word-mined-menu"
+                      class="token-tooltip__note-btn"
+                      :aria-expanded="isOpen"
+                      :aria-label="$t('tokenTooltip.minedActions')"
+                      :title="$t('tokenTooltip.minedActions')"
+                      @click="toggle()">
+                      <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="mdiDotsVertical" fill="currentColor" /></svg>
+                    </button>
+                  </template>
+                  <template #content>
+                    <SearchDropdownItem
+                      :text="$t('tokenTooltip.mineContextOnly')"
+                      :iconPath="mdiImagePlusOutline"
+                      @click="addContextOnly" />
+                  </template>
+                </SearchDropdownContainer>
+              </fieldset>
               <button
                 v-else
                 type="button"
@@ -1111,6 +1162,16 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                 <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="mdiFileDocumentPlusOutline" fill="currentColor" /></svg>
               </button>
             </span>
+            <!-- The reader's state for the word, last in the corner's actions: an icon whose colour is the state. -->
+            <SearchWordStateControl
+              v-if="stateWordId"
+              class="token-tooltip__state"
+              :word-id="stateWordId"
+              where="word-card"
+              size="card"
+              data-testid="word-card-vocab-actions"
+              @changed="onWordStateChanged"
+            />
           </div>
 
           <!-- Live, because the interesting part of this card arrives after it
@@ -1130,36 +1191,6 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
             />
           </div>
           <div v-else class="token-tooltip__body" aria-live="polite">
-            <div
-              v-if="vocabEnabled && currentJmdictWordId"
-              class="mb-2 flex items-center gap-1.5"
-              data-testid="word-card-vocab-actions"
-            >
-              <button
-                v-for="st in (['known', 'learning', 'ignored'] as const)"
-                :key="st"
-                type="button"
-                class="flex-1 rounded-md border px-2 py-1 text-[11px] font-semibold transition-colors"
-                :class="
-                  sessionOverrides[currentJmdictWordId] === st
-                    ? st === 'known'
-                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
-                      : st === 'learning'
-                        ? 'border-brand/50 bg-brand/15 text-brand'
-                        : 'border-amber-500/50 bg-amber-500/15 text-amber-300'
-                    : 'border-hairline bg-white/5 text-ink-muted hover:text-ink hover:bg-white/10'
-                "
-                @click="onMarkWord(st)"
-              >
-                {{
-                  st === 'known'
-                    ? $t('vocabulary.counts.known')
-                    : st === 'learning'
-                      ? $t('vocabulary.counts.learning')
-                      : $t('vocabulary.counts.ignored')
-                }}
-              </button>
-            </div>
             <p v-if="inflectionLine" class="token-tooltip__inflection">{{ inflectionLine }}</p>
 
             <div v-if="badges.length > 0 || customFrequencies.length > 0" class="token-tooltip__badges">
@@ -1667,6 +1698,19 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
 /* Navigation owns the header's auto margin when present; two auto margins split free space rather than
  * stacking.
  */
+.token-tooltip__state {
+  flex: 0 0 auto;
+  align-self: flex-start;
+  margin-top: -1px;
+  margin-left: auto;
+}
+
+/* The arrows or the Anki tools already pushed the corner right. */
+.token-tooltip__nav ~ .token-tooltip__state,
+.token-tooltip__tools ~ .token-tooltip__state {
+  margin-left: 0;
+}
+
 .token-tooltip__nav {
   flex: 0 0 auto;
   align-self: flex-start;
@@ -2018,6 +2062,58 @@ a.token-tooltip__word:hover {
 /* The same quiet circle as the pronunciation button below, because they are the
    same kind of thing: a small action hanging off the word rather than part of
    what the card says about it. */
+/* Yomitan's note actions: bare 16px icons, one column per form, a faint line tying "+" to "view note". */
+.token-tooltip__notes {
+  display: inline-flex;
+  align-items: flex-start;
+  min-width: 0;
+  margin: -1px 0 0;
+  padding: 0;
+  border: 0;
+}
+.token-tooltip__note {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+}
+.token-tooltip__note.is-mined::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - 0.5px);
+  top: 12px;
+  bottom: 12px;
+  width: 1px;
+  background: var(--ink-faint);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.token-tooltip__note-btn {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+.token-tooltip__note-btn:focus-visible {
+  background: var(--surface-lift);
+}
+.token-tooltip__note-btn:active:not(:disabled) {
+  background: color-mix(in srgb, white 14%, transparent);
+}
+.token-tooltip__note-btn:disabled {
+  cursor: default;
+  filter: grayscale(100%);
+  opacity: 0.4;
+}
+
 .token-tooltip__tool {
   display: inline-flex;
   align-items: center;

@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count} goresan"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "Tambah {form}",
+      "addTo": "Tambahkan kalimat ini ke catatan {form}",
+      "view": "Lihat catatan {form} ({state})",
+      "state": {
+        "new": "baru",
+        "learning": "dipelajari",
+        "review": "ulasan",
+        "suspended": "ditangguhkan",
+        "buried": "dikubur"
+      }
+    },
     "lookupIn": "Cari di",
     "loading": "Mencari…",
     "moreSentences": "Kalimat lainnya",
@@ -1386,16 +1398,10 @@
     "noEntry": "Tidak ada entri kamus untuk kata ini.",
     "definitionsHidden": "Definisi disembunyikan",
     "showDefinitions": "Tampilkan",
-    "openInAnki": "Buka catatan di Anki",
     "mineContextOnly": "Perbarui kalimat, audio, dan gambar (pertahankan definisi)",
     "minedActions": "Sudah ada di Anki",
     "alsoWritten": "juga ditulis",
-    "mineToNote": "Ganti semua isi, termasuk definisi",
-    "mineToLastCard": "Tambahkan kalimat, audio, dan gambar ini ke kartu Anki yang terakhir ditambahkan",
-    "mineSurface": "Tambang “{form}” sesuai bentuk di kalimat",
-    "mineDictionaryForm": "Tambang “{form}”, bentuk kamusnya",
     "mineForms": "Tambahkan ke Anki dalam salah satu bentuk ini",
-    "openSurfaceInAnki": "Buka catatan untuk “{form}” di Anki",
     "otherMatches": "{count} lainnya",
     "showLess": "Tampilkan lebih sedikit",
     "isName": "Kata ini tampaknya merupakan nama.",
@@ -3179,6 +3185,20 @@
       "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
+    },
+    "commonWords": {
+      "title": "Kata umum belum ada",
+      "desc": "Kamu tahu {known} dari {total} kata paling umum. Kata yang kamu pelajari sebelum Anki dihitung baru di setiap kalimat.",
+      "button": "Tandai {count} kata paling umum sebagai dikenal",
+      "dismiss": "Tutup"
+    },
+    "wordState": {
+      "unknown": "Baru",
+      "known": "Dikenal",
+      "covered": "Dikenal (bentuk terkait)",
+      "learning": "Dipelajari",
+      "ignored": "Diabaikan",
+      "clear": "Hapus tanda"
     },
     "derivations": {
       "title": "Bentuk terkait",

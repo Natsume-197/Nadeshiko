@@ -10,6 +10,8 @@ export interface VocabularyOverview {
   enabled: boolean;
   revision: number;
   frequencyBootstrapRank: number | null;
+  /** Of the most common words, how many the profile knows; only while no frequency level is set. */
+  commonWords?: { known: number; total: number } | null;
   /** Derivation families that count as known through their base word (お約束 through 約束). */
   derivationGroups?: DerivationGroup[];
   counts: {
@@ -43,6 +45,13 @@ export interface VocabularyOverview {
     limit: number;
     resetAtUtc: string;
   } | null;
+}
+
+/** A word's state for the reader; `covered` is known through a base word (お約束 through 約束). */
+export interface WordStateInfo {
+  state: VocabStateName | 'unknown' | 'covered';
+  /** A manual mark decides the state, so it can be cleared. */
+  manual: boolean;
 }
 
 export interface DerivationGroup {
@@ -237,12 +246,35 @@ export function useVocabulary() {
     }
   }
 
+  /** The reader's saved state per word, for the word card and the definition box; filled by `loadWordState`. */
+  const wordStates = useState<Record<number, WordStateInfo>>('vocab-word-states', () => ({}));
+
+  async function loadWordState(wordId: number, force = false): Promise<void> {
+    if (!force && wordStates.value[wordId]) return;
+    try {
+      const res = await $fetch<{ states: Record<number, WordStateInfo> }>('/v1/user/vocabulary/states', {
+        query: { ids: String(wordId) },
+      });
+      wordStates.value = { ...wordStates.value, ...res.states };
+    } catch (error) {
+      handleApiError('vocabulary.loadWordState', error);
+    }
+  }
+
   async function markWord(wordId: number, state: VocabStateName | null, where = 'page'): Promise<void> {
     // Optimistically update in-session overrides so badges & blue highlights update in 0 ms across all cards.
     sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
     working.value = true;
     try {
       await $fetch(`/v1/user/vocabulary/marks/${wordId}`, { method: 'PUT', body: { state } });
+      if (state === null) {
+        // Clearing a mark falls back to the other sources; ask what that leaves.
+        const { [wordId]: _cleared, ...rest } = sessionOverrides.value;
+        sessionOverrides.value = rest;
+        await loadWordState(wordId, true);
+      } else {
+        wordStates.value = { ...wordStates.value, [wordId]: { state, manual: true } };
+      }
       captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where });
       await loadOverview(true);
     } catch (error) {
@@ -825,6 +857,8 @@ export function useVocabulary() {
     classCounts,
     classCountsLoading,
     sessionOverrides,
+    wordStates,
+    loadWordState,
     paywallPrompt,
     isEnabled,
     hasProfile,

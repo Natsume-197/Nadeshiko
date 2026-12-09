@@ -54,6 +54,9 @@ function requireUserId(req: Request, res: Response): number | null {
   return id;
 }
 
+/** "The most common words" for `commonWords` in the overview: the top of our corpus frequency list. */
+const COMMON_WORDS_RANK = 1_000;
+
 export async function getVocabularyOverview(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId || !req.user) return;
@@ -110,6 +113,19 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
 
   const u = userRows[0];
   const v = vocabRows[0];
+  // How many of the most common words the profile knows, while no frequency level fills them in: an Anki import
+  // usually leaves out the words learned before Anki, and each of them makes every sentence it is in a word harder.
+  const commonRows: Array<{ known: number; total: number }> =
+    u && u.frequency_bootstrap_rank === null && v
+      ? await AppDataSource.query(
+          `SELECT count(*) FILTER (WHERE f.word_id = ANY(v.known_ids))::int AS known, count(*)::int AS total
+             FROM dict.frequency f
+             JOIN dict.word w ON w.id = f.word_id AND w.source = 'jmdict' AND w.active
+             JOIN "UserVocabulary" v ON v.user_id = $1
+            WHERE f.rank <= $2`,
+          [userId, COMMON_WORDS_RANK],
+        )
+      : [];
   // Unlimited readers (active membership, assigned tier, or admin) have no daily counter.
   // The hash is not a search, so it never spends a sample.
   const quota = isComprehensionLevelAllowed(access, 0)
@@ -120,6 +136,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     enabled: true,
     revision: u?.vocabulary_revision ?? 0,
     frequencyBootstrapRank: u?.frequency_bootstrap_rank ?? null,
+    commonWords: commonRows[0] ?? null,
     derivationGroups: derivationGroupsPayload(u?.derivation_groups ?? null),
     counts: {
       known: v?.known_count ?? 0,
@@ -785,6 +802,42 @@ export async function searchUserVocabulary(req: Request, res: Response): Promise
       state: vocab.knownSet.has(r.word_id) ? 'known' : vocab.ignoredSet.has(r.word_id) ? 'ignored' : 'unknown',
     })),
   });
+}
+
+/** At most this many ids per `GET /v1/user/vocabulary/states`. */
+const MAX_STATE_IDS = 50;
+
+/**
+ * The reader's state for a few words, for the word card and the definition box: `known`, `learning`, `ignored`, or
+ * `covered` (known through a base word, see derivations.ts), else `unknown`. `manual` says a manual mark decides it,
+ * so clearing the mark can change the state.
+ */
+export async function getVocabularyWordStates(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+  const raw = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
+  const ids = [...new Set(raw.map((x) => Number(x)))];
+  if (ids.length === 0 || ids.length > MAX_STATE_IDS || ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${MAX_STATE_IDS} word ids.` });
+    return;
+  }
+
+  const [detailed, vocab] = await Promise.all([
+    loadUserDetailedVocabulary(AppDataSource, userId),
+    getCachedUserVocabulary(AppDataSource, userId, req.user?.vocabularyRevision ?? 0),
+  ]);
+  const covered = new Set(vocab.coveredIds);
+  const states: Record<number, { state: VocabStateName | 'covered'; manual: boolean }> = {};
+  for (const id of ids) {
+    const entry = detailed.get(id);
+    const manual = Boolean(entry?.contributors.some((c) => c.source === 'manual'));
+    if (entry && entry.state !== VOCAB_STATE.UNKNOWN) {
+      states[id] = { state: VOCAB_STATE_TO_NAME[entry.state], manual };
+    } else {
+      states[id] = { state: covered.has(id) ? 'covered' : 'unknown', manual };
+    }
+  }
+  res.json({ states });
 }
 
 export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {

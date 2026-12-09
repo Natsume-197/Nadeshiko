@@ -100,6 +100,22 @@ describe('ComprehensionFilterMenu', () => {
     expect(setComprehensionFilter).toHaveBeenLastCalledWith(null, 'exact');
   });
 
+  test('disables a level with no sentences, but keeps it usable while selected', async () => {
+    classCounts.value = { 0: 0, 1: 5, 2: 17, 3: 21 };
+    const wrapper = mountMenu();
+    await flushPromises();
+
+    const empty = wrapper.get('[data-testid="comprehension-level-0"]');
+    expect(empty.attributes('disabled')).toBeDefined();
+    await empty.trigger('click');
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('disabled')).toBeUndefined();
+
+    level.value = 0;
+    await flushPromises();
+    expect(wrapper.get('[data-testid="comprehension-level-0"]').attributes('disabled')).toBeUndefined();
+  });
+
   test('"All" turns the filter off', async () => {
     const wrapper = mountMenu();
     await flushPromises();

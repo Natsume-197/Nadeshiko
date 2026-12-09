@@ -35,6 +35,17 @@ type FindNotesResponse = { result?: number[] | null } | null;
  *                      lookup lands after the card opens, so a value read any
  *                      earlier would be the fallback rather than the dictionary.
  */
+export type MinedCardState = 'new' | 'learning' | 'review' | 'suspended' | 'buried';
+
+/** One state for a note's cards, the most telling first; Anki's queue numbers, read as Yomitan reads them. */
+export function cardStateOf(queues: readonly number[]): MinedCardState {
+  if (queues.includes(-3) || queues.includes(-2)) return 'buried';
+  if (queues.includes(-1)) return 'suspended';
+  if (queues.includes(2)) return 'review';
+  if (queues.includes(1) || queues.includes(3)) return 'learning';
+  return 'new';
+}
+
 export function useWordMining(
   currentResult: () => SearchResult | undefined,
   currentWord: () => string,
@@ -52,6 +63,8 @@ export function useWordMining(
   /** The note the open word is already mined into, the most recent one if there
    *  are several. Null means "asked, and there is none" or "not asked". */
   const minedNoteId = ref<number | null>(null);
+  /** The mined note's cards, summed up as one state for the "view note" icon; null until Anki answers. */
+  const minedCardState = ref<MinedCardState | null>(null);
   const mining = ref(false);
   /** Word for which Anki answered the last probe; distinguishes "none found" from "not yet probed". */
   let probedWord: string | null = null;
@@ -130,6 +143,7 @@ export function useWordMining(
     const word = currentWord();
     if (inFlightProbe?.word === word) return inFlightProbe.promise;
     minedNoteId.value = null;
+    minedCardState.value = null;
     probedWord = null;
 
     if (!import.meta.client || !word || !canCheckMined.value || ankiUnreachable) return;
@@ -176,6 +190,7 @@ export function useWordMining(
       // ago. Same reduction the last-added-card export uses.
       minedNoteId.value = ids.length > 0 ? Math.max(...ids) : null;
       probedWord = word;
+      if (minedNoteId.value !== null) void loadCardState(word, minedNoteId.value);
 
       if (report && reportProbes) reportProbe(word, minedNoteId.value !== null);
     })();
@@ -202,11 +217,26 @@ export function useWordMining(
     posthog.capture('word_card_mined_checked', { mined, lemma: word });
   }
 
+  /** Ask Anki how far the note's cards are; a failure only leaves the plain icon. */
+  async function loadCardState(word: string, noteId: number): Promise<void> {
+    const found = (await anki.executeAction('findCards', { query: `nid:${noteId}` }, { silent: true })) as {
+      result?: number[] | null;
+    } | null;
+    const cards = found?.result ?? [];
+    if (cards.length === 0 || currentWord() !== word) return;
+    const info = (await anki.executeAction('cardsInfo', { cards }, { silent: true })) as {
+      result?: Array<{ queue?: number }> | null;
+    } | null;
+    if (currentWord() !== word || minedNoteId.value !== noteId) return;
+    minedCardState.value = cardStateOf((info?.result ?? []).map((c) => c.queue ?? 0));
+  }
+
   /** Forget what the closed card knew, so the next one never opens wearing the
    *  previous word's star. Any probe still in flight cancels itself, because
    *  `currentWord` no longer answers what it was asked about. */
   function clearMined(): void {
     minedNoteId.value = null;
+    minedCardState.value = null;
     probedWord = null;
   }
 
@@ -277,6 +307,7 @@ export function useWordMining(
   // honestly claim either way.
   return {
     minedNoteId,
+    minedCardState,
     mining,
     canConfigureMine,
     canMine,

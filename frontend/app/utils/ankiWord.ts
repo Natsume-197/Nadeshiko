@@ -196,7 +196,7 @@ const EMPTY_PICK: ReadonlySet<string> = new Set<string>();
  * Which form a mine writes to `{word}`: the dictionary form (`食べる`), or the form the sentence
  * uses (`食べた`, a kana spelling such as `もしかして`) for readers who study what they read.
  */
-export type MinedForm = 'dictionary' | 'surface';
+export type MinedForm = 'dictionary' | 'kana' | 'surface';
 
 /**
  * The sentence's own form when it differs from `headword`, or null when there is only one form to
@@ -222,6 +222,23 @@ function asSurface(mined: MinedWord, token: EnrichedToken): MinedWord {
     reading: reading === surface ? '' : reading,
     furigana: furiganaNotation(token.furigana),
   };
+}
+
+/**
+ * The dictionary form written in kana (たべる for 食べる), for readers who keep a card per reading. Null when the
+ * headword has no kanji or no reading to spell it with.
+ */
+export function kanaForm(headword: string, reading: string | null | undefined): string | null {
+  const kana = toHiragana(reading ?? '');
+  if (!kana || !/[㐀-鿿々]/.test(headword) || kana === toHiragana(headword)) return null;
+  return kana;
+}
+
+/** Rewrite the word fields for the kana form: the reading becomes the word, so it needs no ruby. */
+function asKana(mined: MinedWord): MinedWord {
+  const kana = kanaForm(mined.word, mined.reading);
+  if (!kana) return mined;
+  return { ...mined, form: 'kana', word: kana, reading: '', furigana: kana };
 }
 
 const EMPTY: MinedWord = {
@@ -418,7 +435,9 @@ export function minedWord(
   form: MinedForm = 'dictionary',
 ): MinedWord {
   const mined = minedDictionaryWord(word, token, preference, sentenceText, picked);
-  return withKanaReadings(form === 'surface' && token?.displaySurface ? asSurface(mined, token) : mined);
+  if (form === 'surface' && token?.displaySurface) return withKanaReadings(asSurface(mined, token));
+  if (form === 'kana') return withKanaReadings(asKana(mined));
+  return withKanaReadings(mined);
 }
 
 function toKatakana(text: string): string {
