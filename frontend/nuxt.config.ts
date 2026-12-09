@@ -68,7 +68,7 @@ const SITEMAP_STATIC_PATHS = [
   '/media',
   '/blog',
   '/changelog',
-  '/supporters',
+  '/plus',
   '/requests',
   '/stats',
   '/stats/words',

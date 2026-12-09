@@ -68,6 +68,6 @@ describe('what the search did with a combination', () => {
     const spent = mountWith('limited-patreon').get('[data-testid="grammar-filter-notice-access"]');
     expect(spent.text()).toContain('searchFilters.noticeLimitedPatreon');
     expect(spent.find('button').exists()).toBe(false);
-    expect(spent.get('a').attributes('href')).toBe('/supporters');
+    expect(spent.get('a').attributes('href')).toBe('/plus');
   });
 });

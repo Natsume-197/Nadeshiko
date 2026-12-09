@@ -39,7 +39,7 @@ const extraCount = computed(() => Math.max(0, props.watchingTitles.length - 1));
     </span>
     <span aria-hidden="true" class="text-white/20">·</span>
     <NuxtLink
-      :to="localePath('/supporters')"
+      :to="localePath('/plus')"
       data-testid="tracker-spoiler-prompt-cta"
       class="font-medium text-brand hover:text-brand-hover underline underline-offset-2 transition-colors"
     >

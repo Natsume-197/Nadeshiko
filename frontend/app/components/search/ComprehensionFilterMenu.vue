@@ -64,7 +64,7 @@ const freeRemainingCount = computed(() => overview.value?.quota?.remaining ?? 0)
 const isRunningLow = computed(() => showFreeRemaining.value && freeRemainingCount.value <= LOW_FREE_SMART_SEARCHES);
 
 /** The tier cards, not the top of the page: a reader at the paywall already knows the feature. */
-const supportersTiersPath = computed(() => `${localePath('/supporters')}#support`);
+const supportersTiersPath = computed(() => `${localePath('/plus')}#support`);
 
 /** "4 sentences at i+1": what the locked level holds for this search, when the counts are loaded. */
 function lockedMatches(lvl: number | null | undefined): string {

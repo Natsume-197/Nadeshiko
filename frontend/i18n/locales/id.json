@@ -38,7 +38,7 @@
       "changelog": "Catatan pembaruan",
       "stats": "Statistik",
       "media": "Katalog",
-      "supporters": "Pendukung",
+      "supporters": "Plus",
       "collections": "Koleksi",
       "language": "Bahasa",
       "logout": "Keluar",
@@ -736,7 +736,7 @@
       "quotaTierFree": "Tingkatan gratis",
       "burstLimit": "Selain batas ini, setiap kunci dibatasi hingga {max} permintaan per menit.",
       "patreonHint": "Pendukung di Patreon mendapat hingga {max} permintaan per bulan.",
-      "patreonHintSupport": "Dukung Nadeshiko",
+      "patreonHintSupport": "Dapatkan Plus",
       "patreonHintLink": "Tautkan akun Patreon-mu",
       "usageLimitMessage": {
         "prefix": "Untuk meningkatkan batas penggunaan API, hubungi kami di"
@@ -831,7 +831,7 @@
         "custom": "Kustom"
       },
       "customTheme": {
-        "patronBadge": "Patron",
+        "patronBadge": "Plus",
         "description": "Pilih tema siap pakai atau warnamu sendiri. Tema kustom adalah ucapan terima kasih karena mendukung Nadeshiko di Patreon.",
         "presetNames": {
           "sepia": "Sepia",
@@ -1513,7 +1513,7 @@
     "grammarComboLockedSignIn": "Menggabungkan atau mengecualikan poin adalah fitur patron. Masuk untuk mencoba satu kombinasi gratis per hari.",
     "grammarComboLockedPatreon": "Kombinasi gratis hari ini sudah dipakai. Gabungkan tanpa batas dengan Patreon.",
     "grammarComboSignIn": "Masuk",
-    "grammarComboSeePatreon": "Lihat Patreon",
+    "grammarComboSeePatreon": "Dapatkan Plus",
     "grammarChipLocked": "Tidak diterapkan: menggabungkan poin tata bahasa adalah fitur patron",
     "noticeTrial": "Kamu sedang memakai kombinasi gratis hari ini.",
     "noticeLimitedPatreon": "Hanya poin pertama yang diterapkan: kombinasi gratis hari ini sudah dipakai.",
@@ -1866,7 +1866,7 @@
       "requestTitle": "Minta",
       "requested": "Diminta",
       "patronSectionTitle": "Sinkronisasi otomatis & anti-spoiler",
-      "unlockPatron": "Patreon",
+      "unlockPatron": "Plus",
       "autoSyncLabel": "Sinkronisasi otomatis harian",
       "autoSyncDesc": "Perbarui daftar anime dan progres episode Anda setiap hari di latar belakang.",
       "spoilerGuardLabel": "Anti-spoiler per episode",
@@ -1876,15 +1876,15 @@
     }
   },
   "supporters": {
-    "seoTitle": "Pendukung | Nadeshiko",
-    "seoDescription": "Dukung Nadeshiko di Patreon, lihat apa yang diberikan setiap tingkatan, dan judul serta fitur apa yang akan datang.",
+    "seoTitle": "Nadeshiko Plus",
+    "seoDescription": "Nadeshiko Plus membuka pencarian i+N, batas lebih tinggi, dan lainnya. Lihat isi setiap tingkatan.",
     "hero": {
       "from": "Mulai {price}/bulan",
       "more": "Lihat isinya"
     },
-    "headline": "Dukung Nadeshiko dan bantu ia terus {accent}",
-    "headlineAccent": "berkembang",
-    "intro": "Pencarian, audio, kartu kata, dan ekspor Anki gratis selamanya. Pendukung menjaga server tetap hidup dan membantu Nadeshiko berkembang."
+    "headline": "Lakukan lebih banyak dengan {accent}",
+    "headlineAccent": "Nadeshiko Plus",
+    "intro": "Pencarian, audio, kartu kata, dan ekspor Anki gratis selamanya. Plus membuka sisanya dan menjaga server tetap hidup."
   },
   "feedback": {
     "open": "Masukan",
@@ -2140,7 +2140,7 @@
     "title": "Permintaan",
     "intro": "Minta anime, drama, buku audio, dan kanal YouTube yang ingin kamu pakai belajar, dan pilih permintaan orang lain. Judul yang paling diminati didahulukan.",
     "newRequest": "Permintaan baru",
-    "boostWithPatreon": "Boost lewat Patreon",
+    "boostWithPatreon": "Boost lewat Plus",
     "manageAdmin": "Kelola",
     "yours": "Milikmu",
     "allowance": {
@@ -2239,7 +2239,7 @@
       "nudge": "Ingin {title} lebih cepat? Patron bisa memberi boost +5 suara.",
       "done": "Kamu memberi boost pada {title}.",
       "failed": "Boost tidak dapat diberikan. Mungkin jatahmu bulan ini sudah habis.",
-      "unlockHeading": "Buka boost dengan Patreon",
+      "unlockHeading": "Buka boost dengan Plus",
       "unlockBody": "Ingin “{title}” lebih cepat? Patron mendapat 3 hingga 10 boost setiap bulan, dan setiap boost bernilai 5 suara.",
       "alreadyPatronSignIn": "Sudah jadi patron? Masuk"
     },
@@ -2696,8 +2696,8 @@
     "allLists": "Semua daftar",
     "spoilerPromptSingle": "Menampilkan {title} setelah episode {episode}",
     "spoilerPromptMultiple": "Menampilkan {title} dan {others} lainnya setelah progresmu",
-    "spoilerPromptCta": "Sembunyikan dengan Patreon",
-    "spoilerPromptCtaWithPlanning": "Sembunyikan beserta Rencana Ditonton dengan Patreon",
+    "spoilerPromptCta": "Sembunyikan dengan Plus",
+    "spoilerPromptCtaWithPlanning": "Sembunyikan beserta Rencana Ditonton dengan Plus",
     "dismissPrompt": "Tutup pemberitahuan",
     "connect": "Hubungkan"
   },
@@ -3224,8 +3224,8 @@
       "matches": "1 kalimat di i+{n} | {count} kalimat di i+{n}",
       "title": "Tanpa batas",
       "price": "mulai {price}/bulan",
-      "support": "Dukung",
-      "supportOnPatreon": "Dukung di Patreon"
+      "support": "Dapatkan Plus",
+      "supportOnPatreon": "Dapatkan Plus"
     },
     "freeRemaining": "{count} gratis hari ini",
     "freePerDay": "{count} gratis per hari"
@@ -3241,7 +3241,7 @@
     "vote": "Pilih",
     "next": "Berikutnya",
     "dismiss": "Sembunyikan polling",
-    "patrons": "Patron",
+    "patrons": "Plus",
     "noneOpen": "Tidak ada polling yang dibuka",
     "more": "Lihat lainnya",
     "admin": {

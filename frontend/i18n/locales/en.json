@@ -38,7 +38,7 @@
       "changelog": "Changelog",
       "stats": "Stats",
       "media": "Media",
-      "supporters": "Supporters",
+      "supporters": "Plus",
       "collections": "Collections",
       "language": "Language",
       "logout": "Sign out",
@@ -736,7 +736,7 @@
       "quotaTierFree": "Free tier",
       "burstLimit": "Separately, each key is limited to {max} requests per minute.",
       "patreonHint": "Patreon supporters get up to {max} requests a month.",
-      "patreonHintSupport": "Support Nadeshiko",
+      "patreonHintSupport": "Get Plus",
       "patreonHintLink": "Link your Patreon account",
       "usageLimitMessage": {
         "prefix": "If you need to increase your API usage limit, please reach out to us at"
@@ -831,7 +831,7 @@
         "custom": "Custom"
       },
       "customTheme": {
-        "patronBadge": "Patrons",
+        "patronBadge": "Plus",
         "description": "Pick a ready-made theme or your own colours. Custom themes are a thank-you for supporting Nadeshiko on Patreon.",
         "presetNames": {
           "sepia": "Sepia",
@@ -1513,7 +1513,7 @@
     "grammarComboLockedSignIn": "Sign in for 5 free grammar searches a day, or unlock unlimited on Patreon.",
     "grammarComboLockedPatreon": "You’ve used today’s 5 free grammar searches. Unlock unlimited on Patreon.",
     "grammarComboSignIn": "Sign in",
-    "grammarComboSeePatreon": "Unlock on Patreon",
+    "grammarComboSeePatreon": "Get Plus",
     "grammarChipLocked": "Not applied: grammar search requires signing in (5/day free) or Patreon",
     "noticeTrial": "Using one of today’s 5 free grammar searches.",
     "noticeLimitedPatreon": "Grammar filter not applied: you’ve used today’s 5 free grammar searches.",
@@ -1866,7 +1866,7 @@
       "requestTitle": "Request",
       "requested": "Requested",
       "patronSectionTitle": "Automatic sync & anti-spoilers",
-      "unlockPatron": "Patreon",
+      "unlockPatron": "Plus",
       "autoSyncLabel": "Automatic daily sync",
       "autoSyncDesc": "Keep your watched list and episode progress updated every day in the background.",
       "spoilerGuardLabel": "Episode spoiler guard",
@@ -1876,15 +1876,15 @@
     }
   },
   "supporters": {
-    "seoTitle": "Supporters | Nadeshiko",
-    "seoDescription": "Support Nadeshiko on Patreon, see what each tier gives back, and see which titles and features are coming next.",
+    "seoTitle": "Nadeshiko Plus",
+    "seoDescription": "Nadeshiko Plus unlocks i+N search, higher limits and more. See what each tier includes.",
     "hero": {
       "from": "From {price}/month",
       "more": "See what's included"
     },
-    "headline": "Support Nadeshiko and help it keep {accent}",
-    "headlineAccent": "growing",
-    "intro": "Search, audio, word cards, and Anki export stay free forever. Supporters keep the servers running and help Nadeshiko grow."
+    "headline": "Do more with {accent}",
+    "headlineAccent": "Nadeshiko Plus",
+    "intro": "Search, audio, word cards, and Anki export stay free forever. Plus unlocks the rest and keeps the servers running."
   },
   "feedback": {
     "open": "Feedback",
@@ -2140,7 +2140,7 @@
     "title": "Requests",
     "intro": "Ask for the anime, dramas, audiobooks and YouTube channels you want to study with, and vote for the ones others asked for. The most wanted titles come first.",
     "newRequest": "New request",
-    "boostWithPatreon": "Boost with Patreon",
+    "boostWithPatreon": "Boost with Plus",
     "manageAdmin": "Manage",
     "yours": "Yours",
     "allowance": {
@@ -2239,7 +2239,7 @@
       "nudge": "Want {title} sooner? Patrons can boost a title by +5 votes.",
       "done": "You boosted {title}.",
       "failed": "That boost could not be given. You may have none left this month.",
-      "unlockHeading": "Unlock boosts with Patreon",
+      "unlockHeading": "Unlock boosts with Plus",
       "unlockBody": "Want “{title}” sooner? Patrons get 3 to 10 monthly boosts, and each boost counts as 5 votes.",
       "alreadyPatronSignIn": "Already a patron? Sign in"
     },
@@ -2696,8 +2696,8 @@
     "allLists": "All lists",
     "spoilerPromptSingle": "Showing {title} past episode {episode}",
     "spoilerPromptMultiple": "Showing {title} and {others} more past your progress",
-    "spoilerPromptCta": "Hide them with Patreon",
-    "spoilerPromptCtaWithPlanning": "Hide them and Plan to Watch with Patreon",
+    "spoilerPromptCta": "Hide them with Plus",
+    "spoilerPromptCtaWithPlanning": "Hide them and Plan to Watch with Plus",
     "dismissPrompt": "Dismiss notice",
     "connect": "Connect"
   },
@@ -3224,8 +3224,8 @@
       "matches": "1 sentence at i+{n} | {count} sentences at i+{n}",
       "title": "Unlimited",
       "price": "from {price}/month",
-      "support": "Support",
-      "supportOnPatreon": "Support on Patreon"
+      "support": "Get Plus",
+      "supportOnPatreon": "Get Plus"
     },
     "freeRemaining": "{count} free today",
     "freePerDay": "{count} free a day"
@@ -3241,7 +3241,7 @@
     "vote": "Vote",
     "next": "Next",
     "dismiss": "Hide poll",
-    "patrons": "Patrons",
+    "patrons": "Plus",
     "noneOpen": "No open polls",
     "more": "Show more",
     "admin": {

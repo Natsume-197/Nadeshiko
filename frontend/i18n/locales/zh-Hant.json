@@ -38,7 +38,7 @@
       "changelog": "更新日誌",
       "stats": "資料統計",
       "media": "作品目錄",
-      "supporters": "支持者",
+      "supporters": "Plus",
       "collections": "例句集",
       "language": "語言",
       "logout": "登出",
@@ -736,7 +736,7 @@
       "quotaTierFree": "免費等級",
       "burstLimit": "此外，每個金鑰每分鐘最多可傳送 {max} 次請求。",
       "patreonHint": "Patreon 贊助者每月最多可傳送 {max} 次請求。",
-      "patreonHintSupport": "支持 Nadeshiko",
+      "patreonHintSupport": "取得 Plus",
       "patreonHintLink": "連結你的 Patreon 帳戶",
       "usageLimitMessage": {
         "prefix": "如需提高 API 用量上限，請聯絡我們："
@@ -831,7 +831,7 @@
         "custom": "自訂"
       },
       "customTheme": {
-        "patronBadge": "贊助者",
+        "patronBadge": "Plus",
         "description": "選擇現成的主題或你自己的顏色。自訂主題是對在 Patreon 上支持 Nadeshiko 的感謝。",
         "presetNames": {
           "sepia": "復古",
@@ -1513,7 +1513,7 @@
     "grammarComboLockedSignIn": "組合或排除文法點是贊助者功能。登入即可每天免費試用一次組合。",
     "grammarComboLockedPatreon": "你已用完今天的免費組合。透過 Patreon 無限制組合。",
     "grammarComboSignIn": "登入",
-    "grammarComboSeePatreon": "查看 Patreon",
+    "grammarComboSeePatreon": "取得 Plus",
     "grammarChipLocked": "未套用：組合文法點是贊助者功能",
     "noticeTrial": "你正在使用今天的免費組合。",
     "noticeLimitedPatreon": "只套用了第一個文法點：你已用完今天的免費組合。",
@@ -1866,7 +1866,7 @@
       "requestTitle": "請求收錄",
       "requested": "已請求",
       "patronSectionTitle": "自動同步與防劇透",
-      "unlockPatron": "Patreon",
+      "unlockPatron": "Plus",
       "autoSyncLabel": "每日自動同步",
       "autoSyncDesc": "每天在背景自動保持觀看清單與集數進度最新。",
       "spoilerGuardLabel": "依集數防劇透",
@@ -1876,15 +1876,15 @@
     }
   },
   "supporters": {
-    "seoTitle": "支持者 | Nadeshiko",
-    "seoDescription": "在 Patreon 上支持 Nadeshiko，了解每個等級的回饋，以及即將加入的作品和功能。",
+    "seoTitle": "Nadeshiko Plus",
+    "seoDescription": "Nadeshiko Plus 解鎖 i+N 搜尋、更高的上限等功能。查看每個等級包含的內容。",
     "hero": {
       "from": "每月 {price} 起",
       "more": "查看權益"
     },
-    "headline": "支持 Nadeshiko，幫助它{accent}",
-    "headlineAccent": "持續成長",
-    "intro": "例句搜尋、音訊、單字卡與 Anki 匯出永久免費。贊助者的支持用於維持伺服器並讓 Nadeshiko 持續成長。"
+    "headline": "用 {accent} 解鎖更多",
+    "headlineAccent": "Nadeshiko Plus",
+    "intro": "例句搜尋、音訊、單字卡與 Anki 匯出永久免費。Plus 解鎖其餘功能，並維持伺服器運作。"
   },
   "feedback": {
     "open": "意見回饋",
@@ -2140,7 +2140,7 @@
     "title": "請求",
     "intro": "請求你想用來學習的動畫、日劇、有聲書和 YouTube 頻道，並為別人的請求投票。最受期待的作品優先。",
     "newRequest": "新增請求",
-    "boostWithPatreon": "透過 Patreon 助推",
+    "boostWithPatreon": "透過 Plus 助推",
     "manageAdmin": "管理",
     "yours": "我的",
     "allowance": {
@@ -2239,7 +2239,7 @@
       "nudge": "想更快看到 {title}？贊助者可以使用 +5 票助推。",
       "done": "你助推了 {title}。",
       "failed": "無法助推。你本月的次數可能已用完。",
-      "unlockHeading": "透過 Patreon 解鎖助推",
+      "unlockHeading": "透過 Plus 解鎖助推",
       "unlockBody": "想更快看到《{title}》？贊助者每月可獲得 3 至 10 次助推，每次助推等同於 5 票。",
       "alreadyPatronSignIn": "已是贊助者？登入"
     },
@@ -2696,8 +2696,8 @@
     "allLists": "全部清單",
     "spoilerPromptSingle": "正在顯示 {title} 第 {episode} 集之後的內容",
     "spoilerPromptMultiple": "正在顯示 {title} 等 {others} 部超出進度的內容",
-    "spoilerPromptCta": "透過 Patreon 隱藏",
-    "spoilerPromptCtaWithPlanning": "透過 Patreon 隱藏這些和想看",
+    "spoilerPromptCta": "透過 Plus 隱藏",
+    "spoilerPromptCtaWithPlanning": "透過 Plus 隱藏這些和想看",
     "dismissPrompt": "關閉提示",
     "connect": "連結"
   },
@@ -3224,8 +3224,8 @@
       "matches": "i+{n} 有 1 個句子 | i+{n} 有 {count} 個句子",
       "title": "無限制",
       "price": "每月 {price} 起",
-      "support": "支持",
-      "supportOnPatreon": "在 Patreon 上支持"
+      "support": "取得 Plus",
+      "supportOnPatreon": "取得 Plus"
     },
     "freeRemaining": "今天還剩 {count} 次",
     "freePerDay": "每天免費 {count} 次"
@@ -3241,7 +3241,7 @@
     "vote": "投票",
     "next": "下一個",
     "dismiss": "隱藏投票",
-    "patrons": "贊助者",
+    "patrons": "Plus",
     "noneOpen": "目前沒有進行中的投票",
     "more": "顯示更多",
     "admin": {

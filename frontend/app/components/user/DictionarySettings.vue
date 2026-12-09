@@ -801,7 +801,7 @@ onBeforeUnmount(stopPolling);
           zipMb: zipMegabytes(CUSTOM_DICTIONARY_LIMITS.patron.zipBytes),
         })
       }}
-      <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline">
+      <NuxtLink :to="localePath('/plus')" class="text-brand hover:underline">
         {{ t('accountSettings.account.customTheme.seeSupport') }}
       </NuxtLink>
     </p>

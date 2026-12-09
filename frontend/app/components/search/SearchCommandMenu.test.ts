@@ -381,7 +381,7 @@ describe('the lock on combining grammar points', () => {
     const gate = wrapper.get('[data-testid="search-grammar-combo-gate"]');
     expect(gate.text()).toContain('searchFilters.grammarComboTrial');
     expect(gate.find('[data-testid="search-grammar-combo-sign-in"]').exists()).toBe(false);
-    expect(wrapper.get('[data-testid="search-grammar-combo-patreon"]').attributes('href')).toBe('/supporters');
+    expect(wrapper.get('[data-testid="search-grammar-combo-patreon"]').attributes('href')).toBe('/plus');
     expect(wrapper.find('[data-testid="search-grammar-item-lock"]').exists()).toBe(false);
   });
 

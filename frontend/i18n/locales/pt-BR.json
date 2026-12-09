@@ -38,7 +38,7 @@
       "changelog": "Histórico de versões",
       "stats": "Estatísticas",
       "media": "Catálogo",
-      "supporters": "Apoiadores",
+      "supporters": "Plus",
       "collections": "Coleções",
       "language": "Idioma",
       "logout": "Sair",
@@ -736,7 +736,7 @@
       "quotaTierFree": "Nível gratuito",
       "burstLimit": "Cada chave também tem um limite de {max} solicitações por minuto.",
       "patreonHint": "Apoiadores no Patreon têm até {max} solicitações por mês.",
-      "patreonHintSupport": "Apoie o Nadeshiko",
+      "patreonHintSupport": "Assine o Plus",
       "patreonHintLink": "Vincule sua conta do Patreon",
       "usageLimitMessage": {
         "prefix": "Para aumentar seu limite de uso da API, entre em contato pelo e-mail"
@@ -831,7 +831,7 @@
         "custom": "Personalizado"
       },
       "customTheme": {
-        "patronBadge": "Patronos",
+        "patronBadge": "Plus",
         "description": "Escolha um tema pronto ou suas próprias cores. Temas personalizados são um agradecimento por apoiar o Nadeshiko no Patreon.",
         "presetNames": {
           "sepia": "Sépia",
@@ -1513,7 +1513,7 @@
     "grammarComboLockedSignIn": "Combinar ou excluir pontos é para patronos. Entre para testar uma combinação grátis por dia.",
     "grammarComboLockedPatreon": "Você já usou a combinação grátis de hoje. Combine sem limites com o Patreon.",
     "grammarComboSignIn": "Entrar",
-    "grammarComboSeePatreon": "Ver Patreon",
+    "grammarComboSeePatreon": "Assine o Plus",
     "grammarChipLocked": "Não aplicado: combinar pontos de gramática é para patronos",
     "noticeTrial": "Você está usando a combinação grátis de hoje.",
     "noticeLimitedPatreon": "Só o primeiro ponto foi aplicado: você já usou a combinação grátis de hoje.",
@@ -1866,7 +1866,7 @@
       "requestTitle": "Pedir",
       "requested": "Pedido",
       "patronSectionTitle": "Sincronização automática e anti-spoilers",
-      "unlockPatron": "Patreon",
+      "unlockPatron": "Plus",
       "autoSyncLabel": "Sincronização automática diária",
       "autoSyncDesc": "Mantém sua lista e progresso de episódios atualizados todos os dias em segundo plano.",
       "spoilerGuardLabel": "Anti-spoilers por episódio",
@@ -1876,15 +1876,15 @@
     }
   },
   "supporters": {
-    "seoTitle": "Apoiadores | Nadeshiko",
-    "seoDescription": "Apoie o Nadeshiko no Patreon, veja o que cada nível oferece e quais títulos e recursos vêm por aí.",
+    "seoTitle": "Nadeshiko Plus",
+    "seoDescription": "O Nadeshiko Plus libera a busca i+N, limites maiores e mais. Veja o que cada nível inclui.",
     "hero": {
       "from": "A partir de {price}/mês",
       "more": "Ver o que está incluído"
     },
-    "headline": "Apoie o Nadeshiko e ajude-o a continuar {accent}",
-    "headlineAccent": "crescendo",
-    "intro": "Busca, áudio, cartões e exportação Anki são grátis para sempre. Os apoiadores mantêm os servidores no ar e ajudam o Nadeshiko a crescer."
+    "headline": "Faça mais com o {accent}",
+    "headlineAccent": "Nadeshiko Plus",
+    "intro": "Busca, áudio, cartões e exportação Anki são grátis para sempre. O Plus libera o resto e mantém os servidores no ar."
   },
   "feedback": {
     "open": "Feedback",
@@ -2140,7 +2140,7 @@
     "title": "Pedidos",
     "intro": "Peça os animes, doramas, audiolivros e canais do YouTube com os quais você quer estudar e vote nos que outras pessoas pediram. Os mais pedidos vêm primeiro.",
     "newRequest": "Novo pedido",
-    "boostWithPatreon": "Dê boost com o Patreon",
+    "boostWithPatreon": "Dê boost com o Plus",
     "manageAdmin": "Gerenciar",
     "yours": "Seu",
     "allowance": {
@@ -2239,7 +2239,7 @@
       "nudge": "Quer {title} mais rápido? Patrons podem impulsionar um título com +5 votos.",
       "done": "Você deu boost em {title}.",
       "failed": "Não foi possível dar esse boost. Talvez não reste nenhum este mês.",
-      "unlockHeading": "Desbloqueie boosts com o Patreon",
+      "unlockHeading": "Desbloqueie boosts com o Plus",
       "unlockBody": "Quer “{title}” mais cedo? Patrons recebem de 3 a 10 boosts por mês, e cada boost vale 5 votos.",
       "alreadyPatronSignIn": "Já é patron? Entrar"
     },
@@ -2696,8 +2696,8 @@
     "allLists": "Todas as listas",
     "spoilerPromptSingle": "Mostrando {title} depois do episódio {episode}",
     "spoilerPromptMultiple": "Mostrando {title} e mais {others} depois do seu progresso",
-    "spoilerPromptCta": "Oculte com o Patreon",
-    "spoilerPromptCtaWithPlanning": "Oculte junto com Planejo assistir no Patreon",
+    "spoilerPromptCta": "Oculte com o Plus",
+    "spoilerPromptCtaWithPlanning": "Oculte junto com Planejo assistir no Plus",
     "dismissPrompt": "Dispensar aviso",
     "connect": "Conectar"
   },
@@ -3224,8 +3224,8 @@
       "matches": "1 frase em i+{n} | {count} frases em i+{n}",
       "title": "Sem limite",
       "price": "a partir de {price}/mês",
-      "support": "Apoiar",
-      "supportOnPatreon": "Apoiar no Patreon"
+      "support": "Assine o Plus",
+      "supportOnPatreon": "Assine o Plus"
     },
     "freeRemaining": "{count} grátis hoje",
     "freePerDay": "{count} grátis por dia"
@@ -3241,7 +3241,7 @@
     "vote": "Votar",
     "next": "Próxima",
     "dismiss": "Ocultar enquete",
-    "patrons": "Apoiadores",
+    "patrons": "Plus",
     "noneOpen": "Nenhuma enquete aberta",
     "more": "Ver mais",
     "admin": {

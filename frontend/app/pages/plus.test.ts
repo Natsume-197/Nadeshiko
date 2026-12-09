@@ -8,13 +8,13 @@ vi.stubGlobal('useI18n', () => ({
   locale: ref('en'),
 }));
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
-vi.stubGlobal('useRequestURL', () => new URL('https://nadeshiko.test/supporters'));
+vi.stubGlobal('useRequestURL', () => new URL('https://nadeshiko.test/plus'));
 vi.stubGlobal('useSeoMeta', vi.fn());
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
 vi.stubGlobal('onMounted', (fn: () => void) => fn());
 vi.stubGlobal('useMotionPreference', () => ({ prefersReducedMotion: () => true }));
 
-import SupportersPage from './supporters.vue';
+import SupportersPage from './plus.vue';
 
 const mounted: { unmount: () => void }[] = [];
 

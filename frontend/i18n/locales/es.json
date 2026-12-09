@@ -38,7 +38,7 @@
       "changelog": "Historial de cambios",
       "stats": "Estadísticas",
       "media": "Catálogo",
-      "supporters": "Mecenas",
+      "supporters": "Plus",
       "collections": "Colecciones",
       "language": "Idioma",
       "logout": "Cerrar sesión",
@@ -736,7 +736,7 @@
       "quotaTierFree": "Nivel gratuito",
       "burstLimit": "Cada clave de API tiene además un límite de {max} solicitudes por minuto.",
       "patreonHint": "Quienes apoyan en Patreon tienen hasta {max} solicitudes al mes.",
-      "patreonHintSupport": "Apoya a Nadeshiko",
+      "patreonHintSupport": "Consigue Plus",
       "patreonHintLink": "Vincula tu cuenta de Patreon",
       "usageLimitMessage": {
         "prefix": "Si necesitas aumentar tu límite de uso de la API, contáctanos en"
@@ -831,7 +831,7 @@
         "custom": "Personalizado"
       },
       "customTheme": {
-        "patronBadge": "Mecenas",
+        "patronBadge": "Plus",
         "description": "Elige un tema ya hecho o tus propios colores. Los temas personalizados son un agradecimiento por apoyar a Nadeshiko en Patreon.",
         "presetNames": {
           "sepia": "Sepia",
@@ -1513,7 +1513,7 @@
     "grammarComboLockedSignIn": "Inicia sesión para tener 5 búsquedas por gramática gratis al día, o desbloquea ilimitadas en Patreon.",
     "grammarComboLockedPatreon": "Ya usaste tus 5 búsquedas por gramática gratis de hoy. Desbloquea ilimitadas en Patreon.",
     "grammarComboSignIn": "Iniciar sesión",
-    "grammarComboSeePatreon": "Ver Patreon",
+    "grammarComboSeePatreon": "Consigue Plus",
     "grammarChipLocked": "No aplicado: la búsqueda por gramática requiere cuenta (5/día gratis) o Patreon",
     "noticeTrial": "Estás usando una de tus 5 búsquedas por gramática gratis de hoy.",
     "noticeLimitedPatreon": "Filtro de gramática no aplicado: ya usaste tus 5 búsquedas gratis de hoy.",
@@ -1866,7 +1866,7 @@
       "requestTitle": "Pedir",
       "requested": "Pedido",
       "patronSectionTitle": "Sincronización automática y anti-spoilers",
-      "unlockPatron": "Patreon",
+      "unlockPatron": "Plus",
       "autoSyncLabel": "Sincronización automática diaria",
       "autoSyncDesc": "Mantiene tu lista y tu episodio actual al día todos los días en segundo plano.",
       "spoilerGuardLabel": "Anti-spoilers por episodio",
@@ -1876,15 +1876,15 @@
     }
   },
   "supporters": {
-    "seoTitle": "Mecenas | Nadeshiko",
-    "seoDescription": "Apoya a Nadeshiko en Patreon, mira lo que da cada nivel y qué títulos y funciones llegan pronto.",
+    "seoTitle": "Nadeshiko Plus",
+    "seoDescription": "Nadeshiko Plus desbloquea la búsqueda i+N, límites más altos y más. Mira lo que incluye cada nivel.",
     "hero": {
       "from": "Desde {price}/mes",
       "more": "Ver qué incluye"
     },
-    "headline": "Apoya a Nadeshiko y ayúdalo a seguir {accent}",
-    "headlineAccent": "creciendo",
-    "intro": "Buscar frases, audio, tarjetas y Anki son gratis para siempre. Los mecenas mantienen los servidores vivos y ayudan a que Nadeshiko crezca."
+    "headline": "Haz más con {accent}",
+    "headlineAccent": "Nadeshiko Plus",
+    "intro": "Buscar frases, audio, tarjetas y Anki son gratis para siempre. Plus desbloquea el resto y mantiene los servidores vivos."
   },
   "feedback": {
     "open": "Comentarios",
@@ -2140,7 +2140,7 @@
     "title": "Pedidos",
     "intro": "Pide el anime, los dramas, los audiolibros y los canales de YouTube con los que quieres estudiar, y vota por los que pidieron otros. Los más pedidos van primero.",
     "newRequest": "Nuevo pedido",
-    "boostWithPatreon": "Boostea con Patreon",
+    "boostWithPatreon": "Boostea con Plus",
     "manageAdmin": "Gestionar",
     "yours": "Tuyo",
     "allowance": {
@@ -2239,7 +2239,7 @@
       "nudge": "¿Quieres {title} antes? Los mecenas pueden impulsar un título con +5 votos.",
       "done": "Diste boost a {title}.",
       "failed": "No se pudo dar ese boost. Puede que no te queden este mes.",
-      "unlockHeading": "Desbloquea boosts con Patreon",
+      "unlockHeading": "Desbloquea boosts con Plus",
       "unlockBody": "¿Quieres «{title}» antes? Los mecenas reciben de 3 a 10 boosts al mes, y cada boost cuenta como 5 votos.",
       "alreadyPatronSignIn": "¿Ya eres mecenas? Inicia sesión"
     },
@@ -2696,8 +2696,8 @@
     "allLists": "Todas las listas",
     "spoilerPromptSingle": "Se ven episodios de {title} después del {episode}",
     "spoilerPromptMultiple": "Se ven episodios de {title} y {others} más después de tu progreso",
-    "spoilerPromptCta": "Ocúltalos con Patreon",
-    "spoilerPromptCtaWithPlanning": "Oculta esos y «Planeo ver» con Patreon",
+    "spoilerPromptCta": "Ocúltalos con Plus",
+    "spoilerPromptCtaWithPlanning": "Oculta esos y «Planeo ver» con Plus",
     "dismissPrompt": "Cerrar aviso",
     "connect": "Conectar"
   },
@@ -3224,8 +3224,8 @@
       "matches": "1 frase en i+{n} | {count} frases en i+{n}",
       "title": "Sin límite",
       "price": "desde {price}/mes",
-      "support": "Apoyar",
-      "supportOnPatreon": "Apoyar en Patreon"
+      "support": "Consigue Plus",
+      "supportOnPatreon": "Consigue Plus"
     },
     "freeRemaining": "{count} gratis hoy",
     "freePerDay": "{count} gratis al día"
@@ -3241,7 +3241,7 @@
     "vote": "Votar",
     "next": "Siguiente",
     "dismiss": "Ocultar encuesta",
-    "patrons": "Mecenas",
+    "patrons": "Plus",
     "noneOpen": "No hay encuestas abiertas",
     "more": "Ver más",
     "admin": {

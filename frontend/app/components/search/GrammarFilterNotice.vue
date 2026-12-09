@@ -59,7 +59,7 @@ const isLimited = computed(() => props.access === 'limited-sign-in' || props.acc
           {{ t('searchFilters.grammarComboSignIn') }}
         </button>
         <NuxtLink
-          :to="localePath('/supporters')"
+          :to="localePath('/plus')"
           :class="
             access === 'limited-sign-in'
               ? 'nd-btn px-4 py-2 text-sm font-medium'
@@ -77,7 +77,7 @@ const isLimited = computed(() => props.access === 'limited-sign-in' || props.acc
       :data-access="access"
     >
       <span>{{ t(ACCESS_MESSAGES[access] ?? '') }}</span>
-      <NuxtLink :to="localePath('/supporters')" class="font-medium text-ink underline-offset-2 hover:underline">
+      <NuxtLink :to="localePath('/plus')" class="font-medium text-ink underline-offset-2 hover:underline">
         {{ t('searchFilters.grammarComboSeePatreon') }}
       </NuxtLink>
     </p>

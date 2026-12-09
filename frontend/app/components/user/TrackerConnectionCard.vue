@@ -389,7 +389,7 @@ async function toggleSetting(key: keyof TrackerSettings) {
             </div>
             <NuxtLink
               v-if="!canUsePatronPerks"
-              :to="localePath('/supporters')"
+              :to="localePath('/plus')"
               class="inline-flex items-center gap-1 rounded-full bg-brand/15 px-2.5 py-0.5 text-xs font-medium text-brand hover:bg-brand/25 transition-colors"
               data-testid="tracker-patron-cta"
             >
@@ -423,7 +423,7 @@ async function toggleSetting(key: keyof TrackerSettings) {
               </div>
               <NuxtLink
                 v-else
-                :to="localePath('/supporters')"
+                :to="localePath('/plus')"
                 class="-mx-2 flex items-center justify-between gap-4 rounded-lg px-2 py-1 hover:bg-white/5 transition-colors"
                 :data-testid="`${setting.testId}-locked`"
               >

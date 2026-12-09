@@ -169,7 +169,7 @@ describe('ComprehensionFilterMenu', () => {
       expect(upsell.text()).toContain(`$${seedPrice}`);
       expect(upsell.text()).toContain('comprehensionFilter.paywall.support');
       expect(upsell.text()).not.toMatch(/seed/i);
-      expect(upsell.get('a').attributes('href')).toBe('/supporters#support');
+      expect(upsell.get('a').attributes('href')).toBe('/plus#support');
       expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
       expect(capture).toHaveBeenCalledWith('smart_search_upgrade_clicked', { level: 1, source: 'search-chip' });
       expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'search-chip', level: 1 });
@@ -197,7 +197,7 @@ describe('ComprehensionFilterMenu', () => {
     expect(paywall.get('#smart-search-paywall-title').text()).toContain('comprehensionFilter.paywall.title');
     expect(paywall.text()).toContain(`$${seedPrice}`);
     expect(paywall.text()).toContain('comprehensionFilter.paywall.supportOnPatreon');
-    expect(paywall.get('a').attributes('href')).toBe('/supporters#support');
+    expect(paywall.get('a').attributes('href')).toBe('/plus#support');
     expect(paywall.get('[data-testid="smart-search-paywall-matches"]').text()).toBe(
       'comprehensionFilter.paywall.matches {"count":"45","n":1}',
     );

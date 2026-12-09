@@ -154,7 +154,7 @@ export function findAccessDrift(root) {
     if (!controllerTest.includes(needle)) errors.push(`smartSearchController.test.ts does not cover ${needle}.`);
   }
   const menuTest = readFileSync(join(root, 'frontend/app/components/search/ComprehensionFilterMenu.test.ts'), 'utf8');
-  for (const needle of ['Seed', 'Flower', 'Nadeshiko', '/supporters']) {
+  for (const needle of ['Seed', 'Flower', 'Nadeshiko', '/plus']) {
     if (!menuTest.includes(needle)) errors.push(`ComprehensionFilterMenu.test.ts does not cover ${needle}.`);
   }
   for (const locale of ['en', 'es', 'ja', 'id', 'pt-BR', 'zh-CN', 'zh-Hant']) {

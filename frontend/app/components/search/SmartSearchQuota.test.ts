@@ -30,7 +30,7 @@ describe('Smart search quota notice', () => {
   test('tells a free reader how many searches are left and links to the tiers with the price', async () => {
     const notice = render().get('[data-testid="smart-search-quota"]');
 
-    expect(notice.attributes('href')).toBe('/supporters#support');
+    expect(notice.attributes('href')).toBe('/plus#support');
     expect(notice.text()).toContain('comprehensionFilter.freeRemaining {"count":7}');
     expect(notice.text()).toContain('comprehensionFilter.paywall.price {"price":"$5"}');
     expect(notice.classes()).not.toContain('border-brand/40');

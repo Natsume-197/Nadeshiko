@@ -126,7 +126,7 @@ watch(isAuth, () => void loadOpenPolls(true));
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
                 <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu />
-                    <NuxtLink :to="localePath('/supporters')" data-testid="nav-supporters"
+                    <NuxtLink :to="localePath('/plus')" data-testid="nav-plus"
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
@@ -282,7 +282,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </NuxtLink>
                 </template>
                 <div class="nd-menu-divider my-2" />
-                <NuxtLink :to="localePath('/supporters')"
+                <NuxtLink :to="localePath('/plus')"
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiHandHeartOutline" :size="18" />
                     {{ $t("navbar.buttons.supporters") }}

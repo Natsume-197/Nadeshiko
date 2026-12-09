@@ -255,7 +255,7 @@ const editorStart = computed<CustomTheme>(() => ownTheme.value ?? saved.value ??
           data-testid="custom-theme-needs-patron"
         >
           {{ t('accountSettings.account.customTheme.needsPatron') }}
-          <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline" data-testid="custom-theme-support-link">{{
+          <NuxtLink :to="localePath('/plus')" class="text-brand hover:underline" data-testid="custom-theme-support-link">{{
             t('accountSettings.account.customTheme.seeSupport')
           }}</NuxtLink>
         </p>

@@ -25,7 +25,7 @@ export interface NavMenuGroup {
 }
 
 /**
- * The header's dropdowns, shared by the desktop menu and the phone drawer. Blog, About, Supporters and API stay
+ * The header's dropdowns, shared by the desktop menu and the phone drawer. Blog, About, Plus and API stay
  * outside them.
  */
 export const NAV_MENU: NavMenuGroup[] = [

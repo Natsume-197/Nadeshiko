@@ -94,7 +94,7 @@ describe('patron themes', () => {
     await flushPromises();
 
     expect(wrapper.find('[data-testid="custom-theme-needs-patron"]').exists()).toBe(true);
-    expect(wrapper.get('[data-testid="custom-theme-support-link"]').attributes('href')).toBe('/en/supporters');
+    expect(wrapper.get('[data-testid="custom-theme-support-link"]').attributes('href')).toBe('/en/plus');
     expect(setCustomTheme).not.toHaveBeenCalled();
     expect(handleApiError).not.toHaveBeenCalled();
   });

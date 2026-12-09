@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * The i+N pitch on /supporters, right after the hero. It plays the feature the way a reader meets it, twice over:
+ * The i+N pitch on /plus, right after the hero. It plays the feature the way a reader meets it, twice over:
  * a search for 今日, a word they know, then a press on i+0 that leaves sentences they can read whole; then a search
  * for 勇気, a word they do not know, and a press on i+1 that leaves only sentences where 勇気 is the one new word.
  * It plays by itself once it scrolls into view and stops for good when the reader picks a word or a level (never with

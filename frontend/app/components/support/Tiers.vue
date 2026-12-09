@@ -10,7 +10,7 @@ import {
 } from '~/utils/supportTiers';
 
 /**
- * The support tab of the Supporters page (`/supporters#support`):
+ * The support tab of the Plus page (`/plus#support`):
  * 1. Three clean, subgrid-aligned Patreon tier cards + supporter status / link strip
  * 3. Limits, free next to each tier (LimitsTable)
  * 4. FAQ accordion

@@ -280,7 +280,7 @@ const deactivateApiKey = async (item: ApiKeyListItem) => {
                      when /me fails has no tier at all. -->
                 <p v-if="fieldOptions.quota?.tier?.id === 'free'" data-testid="quota-patreon-hint">
                     {{ $t('accountSettings.developer.patreonHint', { max: formatNumber(HIGHEST_MONTHLY_API_REQUESTS) }) }}
-                    <NuxtLink :to="localePath('/supporters')" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintSupport') }}</NuxtLink>
+                    <NuxtLink :to="localePath('/plus')" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintSupport') }}</NuxtLink>
                     &middot;
                     <NuxtLink :to="localePath('/user/connections')" class="text-brand hover:underline">{{ $t('accountSettings.developer.patreonHintLink') }}</NuxtLink>
                 </p>

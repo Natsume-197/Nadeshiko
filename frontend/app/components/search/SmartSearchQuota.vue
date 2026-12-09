@@ -29,7 +29,7 @@ const lowestPrice = formatUsdWhole(Math.min(...SUPPORT_TIERS.map((tier) => tier.
 <template>
   <NuxtLink
     v-if="remaining !== null"
-    :to="`${localePath('/supporters')}#support`"
+    :to="`${localePath('/plus')}#support`"
     data-testid="smart-search-quota"
     class="mb-3 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs transition-colors"
     :class="
