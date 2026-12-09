@@ -18,7 +18,6 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const LIMIT_COPY_PATHS = [
   'accountSettings.dictionaries.patronUpsell',
   'support.shared.descriptions.dictionaries',
-  'support.shared.descriptions.alerts',
   'requests.how.boost',
   'requests.how.limits',
 ];

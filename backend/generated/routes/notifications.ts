@@ -111,7 +111,7 @@ export type ListWordWatchesResponder = {
   with200(): ExpressRuntimeResponse<{
     activeCount: number;
     items: t_WordWatch[];
-    limit: number;
+    limit: number | null;
   }>;
   with401(): ExpressRuntimeResponse<t_Error401>;
   with429(): ExpressRuntimeResponse<t_Error429>;
@@ -384,7 +384,10 @@ export function createNotificationsRouter(
 
   const listWordWatchesResponseBodyValidator = responseValidationFactory(
     [
-      ['200', z.object({ items: z.array(s_WordWatch), activeCount: z.coerce.number(), limit: z.coerce.number() })],
+      [
+        '200',
+        z.object({ items: z.array(s_WordWatch), activeCount: z.coerce.number(), limit: z.coerce.number().nullable() }),
+      ],
       ['401', s_Error401],
       ['429', s_Error429],
       ['500', s_Error500],
@@ -407,7 +410,7 @@ export function createNotificationsRouter(
           return new ExpressRuntimeResponse<{
             activeCount: number;
             items: t_WordWatch[];
-            limit: number;
+            limit: number | null;
           }>(200);
         },
         with401() {

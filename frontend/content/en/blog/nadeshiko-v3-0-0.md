@@ -132,7 +132,7 @@ We have three membership [tiers](/supporters):
 All three tiers also include:
 
 - **Custom themes:** Choose from additional themes or create your own.
-- **Higher limits:** Upload up to 10 custom dictionaries instead of 3, keep up to 100 active word alerts instead of 20, and have up to 15 open content requests instead of 5.
+- **Higher limits:** Upload up to 10 custom dictionaries instead of 3, keep unlimited active word alerts instead of 20, and have up to 15 open content requests instead of 5.
 - **Advanced anime list features:** Daily automatic syncing with AniList or MyAnimeList, spoiler protection for episodes you haven't watched, the ability to hide Plan to Watch titles from searches, and support for AniList custom lists as filters.
 
 And some small extra features you can check out on Nadeshiko! We'll continue improving these benefits over time, and we'd love to hear what else you'd like to see.

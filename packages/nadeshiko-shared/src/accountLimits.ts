@@ -19,8 +19,8 @@ export const CUSTOM_DICTIONARY_LIMITS = {
 /** Open requests one account may have waiting, and how many it may file in a rolling day. */
 export const OPEN_REQUEST_LIMITS = { free: 5, patron: 15, perDay: 5 } as const;
 
-/** Active word alerts. Patrons are capped too; the support table used to call that unlimited. */
-export const WORD_ALERT_LIMITS = { free: 20, patron: 100 } as const;
+/** Active word alerts on a free account. Patrons have no cap. */
+export const WORD_ALERT_LIMITS = { free: 20 } as const;
 
 /** Votes one boost adds to a request's score. */
 export const REQUEST_BOOST_WEIGHT = 5;

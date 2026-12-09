@@ -73,6 +73,17 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
 });
 
+describe('the alert count', () => {
+  test('shows the cap on a free account and only the count for a patron, who has none', async () => {
+    const free = await render({});
+    expect(free.get('[data-testid="alerts-count"]').text()).toBe('notifications.alerts.count');
+
+    listWatches.mockResolvedValue({ items: [], activeCount: 0, limit: null });
+    const patron = await render({});
+    expect(patron.get('[data-testid="alerts-count"]').text()).toBe('0');
+  });
+});
+
 describe('the per-category email switches', () => {
   test('start ON unless the account explicitly turned one off', async () => {
     const wrapper = await render({ productEmails: { recap: false } });

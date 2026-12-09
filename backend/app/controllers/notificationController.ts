@@ -71,7 +71,7 @@ export const markNotificationsRead: MarkNotificationsRead = async ({ body }, res
 
 export const listWordWatches: ListWordWatches = async (_params, respond, req) => {
   const user = assertUser(req);
-  const [items, { limit }] = await Promise.all([
+  const [items, limit] = await Promise.all([
     WordWatch.find({ where: { userId: user.id }, order: { createdAt: 'DESC', id: 'DESC' } }),
     wordWatchLimit(user),
   ]);

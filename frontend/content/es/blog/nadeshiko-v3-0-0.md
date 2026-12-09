@@ -131,7 +131,7 @@ Tenemos tres [niveles](/es/supporters):
 Los tres niveles incluyen además:
 
 - **Temas personalizados:** elige entre temas adicionales o crea el tuyo.
-- **Límites más altos:** sube hasta 10 diccionarios propios en vez de 3, mantén hasta 100 alertas de palabras activas en vez de 20, y ten hasta 15 peticiones de contenido abiertas en vez de 5.
+- **Límites más altos:** sube hasta 10 diccionarios propios en vez de 3, mantén alertas de palabras activas sin límite en vez de 20, y ten hasta 15 peticiones de contenido abiertas en vez de 5.
 - **Funciones avanzadas para tu lista de anime:** sincronización automática diaria con AniList o MyAnimeList, protección contra spoilers de episodios que no has visto, la opción de ocultar de tus búsquedas los títulos en «Planeo ver», y tus listas personalizadas de AniList como filtros.
 
 ¡Y algunas pequeñas funciones extra que puedes descubrir en Nadeshiko! Seguiremos mejorando estas ventajas con el tiempo, y nos encantaría saber qué más te gustaría ver.

@@ -18,7 +18,7 @@ get:
                 type: array
                 items: { $ref: "../../components/schemas/WordWatch.yaml" }
               activeCount: { type: integer }
-              limit: { type: integer, description: Active alerts this reader may have (more for patrons). }
+              limit: { type: [integer, "null"], description: Active alerts this reader may have; null for patrons (no cap). }
     "401": { $ref: "../../components/responses/Unauthorized.yaml" }
     "429": { $ref: "../../components/responses/TooManyRequests.yaml" }
     "500": { $ref: "../../components/responses/InternalServerError.yaml" }

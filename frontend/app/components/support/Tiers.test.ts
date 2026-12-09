@@ -123,7 +123,7 @@ describe('Support section', () => {
       ['grammarCombos', 'support.limits.grammarCombosFree', 'support.limits.unlimited'],
       ['dictionaries', String(PATRON_LIMITS.customDictionaries.free), String(PATRON_LIMITS.customDictionaries.patron)],
       ['openRequests', String(PATRON_LIMITS.openRequests.free), String(PATRON_LIMITS.openRequests.patron)],
-      ['wordAlerts', String(PATRON_LIMITS.wordAlerts.free), String(PATRON_LIMITS.wordAlerts.patron)],
+      ['wordAlerts', String(PATRON_LIMITS.wordAlerts.free), 'support.limits.unlimited'],
     ]) {
       const tds = wrapper.get(`[data-testid="support-limits-${key}"]`).findAll('td');
       expect(tds).toHaveLength(2);

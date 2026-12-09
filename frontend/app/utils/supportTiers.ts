@@ -42,7 +42,8 @@ export const PATRON_LIMITS = {
     patron: CUSTOM_DICTIONARY_LIMITS.patron.dictionaries,
   },
   openRequests: { free: OPEN_REQUEST_LIMITS.free, patron: OPEN_REQUEST_LIMITS.patron },
-  wordAlerts: { free: WORD_ALERT_LIMITS.free, patron: WORD_ALERT_LIMITS.patron },
+  /** Patrons have no cap. */
+  wordAlerts: { free: WORD_ALERT_LIMITS.free },
 } as const;
 
 /** The limit every account has without a membership; the backend `free` tier. */

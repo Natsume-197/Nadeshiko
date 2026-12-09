@@ -165,7 +165,11 @@ async function toggleEmailCategory(category: NotificationCategory) {
     <div class="mb-2 flex items-center justify-between gap-4 px-1">
       <h2 class="nd-settings-section-label !mb-0 !px-0">{{ $t('notifications.alerts.title') }}</h2>
       <span v-if="alerts" class="shrink-0 text-xs text-ink-muted" data-testid="alerts-count">
-        {{ $t('notifications.alerts.count', { active: alerts.activeCount, limit: alerts.limit }) }}
+        {{
+          alerts.limit === null
+            ? alerts.activeCount
+            : $t('notifications.alerts.count', { active: alerts.activeCount, limit: alerts.limit })
+        }}
       </span>
     </div>
 

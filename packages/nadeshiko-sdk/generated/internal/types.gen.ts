@@ -4932,9 +4932,9 @@ export type ListWordWatchesResponses = {
         items: Array<WordWatch>;
         activeCount: number;
         /**
-         * Active alerts this reader may have (more for patrons).
+         * Active alerts this reader may have; null for patrons (no cap).
          */
-        limit: number;
+        limit: number | null;
     };
 };
 

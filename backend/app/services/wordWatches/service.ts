@@ -8,18 +8,17 @@ import { COMMON_WORD_SENTENCES, WORD_WATCH_LIMIT, normalizeWordQuery } from './r
 
 type Reader = Pick<User, 'id' | 'role' | 'preferences'>;
 
-/** Active alerts the reader may have: patrons (anyone custom themes call one, admins included) get more. */
-export async function wordWatchLimit(user: Pick<User, 'id' | 'role'>): Promise<{ limit: number; isPatron: boolean }> {
-  const isPatron = await canUseCustomTheme(user);
-  return { limit: isPatron ? WORD_WATCH_LIMIT.patron : WORD_WATCH_LIMIT.free, isPatron };
+/** Active alerts the reader may have; `null` for patrons (anyone custom themes call one, admins included): no cap. */
+export async function wordWatchLimit(user: Pick<User, 'id' | 'role'>): Promise<number | null> {
+  return (await canUseCustomTheme(user)) ? null : WORD_WATCH_LIMIT.free;
 }
 
 async function assertRoomForOneMore(user: Reader): Promise<void> {
-  const [{ limit, isPatron }, active] = await Promise.all([
+  const [limit, active] = await Promise.all([
     wordWatchLimit(user),
     WordWatch.countBy({ userId: user.id, status: WordWatchStatus.ACTIVE }),
   ]);
-  if (isPatron || active < limit) return;
+  if (limit === null || active < limit) return;
   throw new AccessDeniedError(
     `You have ${limit} active word alerts, the most you can have at once. Patrons get unlimited word alerts.`,
   );
