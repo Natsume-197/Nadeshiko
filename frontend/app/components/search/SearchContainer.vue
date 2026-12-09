@@ -1374,6 +1374,7 @@ onBeforeRouteUpdate(async (to, from) => {
                     :watching-titles="trackerSearchFilters.watchingPromptTitles"
                     :plan-to-watch-count="trackerSearchFilters.planToWatchCount"
                     @dismiss="dismissTrackerPrompt()" />
+                <SearchSmartSearchQuota v-if="comprehensionLevel !== null && !collectionId && !isSingleSentenceView" />
                 <div
                     v-if="comprehensionLevel !== null && !isLoading && searchData.results.length === 0"
                     data-testid="comprehension-context-banner"

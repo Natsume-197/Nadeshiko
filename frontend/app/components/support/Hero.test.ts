@@ -8,6 +8,9 @@ vi.stubGlobal('useI18n', () => ({
   locale: ref('en'),
 }));
 
+vi.stubGlobal('useFormat', () => ({ formatUsdWhole: (n: number) => `$${n}` }));
+vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+
 import SupportHero from './Hero.vue';
 
 function render() {
@@ -22,12 +25,13 @@ function render() {
 }
 
 describe('Supporters hero', () => {
-  test('links down to i+N and leaves prices to the tier cards', () => {
+  test('the main button names the lowest price and jumps to the tiers; a link leads down to i+N', () => {
     const wrapper = render();
 
+    const price = wrapper.get('[data-testid="support-hero-price"]');
+    expect(price.attributes('href')).toBe('#support');
+    expect(price.text()).toBe('supporters.hero.from({"price":"$5"})');
     expect(wrapper.get('[data-testid="support-hero-more"]').attributes('href')).toBe('#smart-search');
-    expect(wrapper.find('[data-testid="support-hero-price"]').exists()).toBe(false);
-    expect(wrapper.text()).not.toMatch(/\$\d/);
   });
 
   test('the phone shows a real i+1 search, with no theme picker', () => {

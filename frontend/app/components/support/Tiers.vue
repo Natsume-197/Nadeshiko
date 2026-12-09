@@ -33,6 +33,10 @@ const activeSupportTier = computed<SupportTier | null>(
 
 const isActiveTier = (tier: SupportTier) => activeSupportTier.value?.quotaTierId === tier.quotaTierId;
 
+/** Read by the page's sticky bar, which hides for a reader who already supports. */
+const isSupporter = useState<boolean>('supporters-is-supporter', () => false);
+watch(activeSupportTier, (tier) => (isSupporter.value = tier !== null), { immediate: true });
+
 async function loadAccountTier() {
   if (!store.isLoggedIn) {
     quota.value = null;
@@ -81,6 +85,8 @@ const TIER_ACCENTS: Record<SupportTier['key'], { tile: string }> = {
 };
 
 const lowestPrice = Math.min(...SUPPORT_TIERS.map((tier) => tier.priceUsd));
+/** The cheapest tier already unlocks every shared perk, so it is the card that stands out. */
+const isFeatured = (tier: SupportTier) => tier.priceUsd === lowestPrice;
 const accent = (tier: SupportTier) => TIER_ACCENTS[tier.key];
 
 /** The Discord mark, as the footer draws it (`@mdi/js` has none). */
@@ -173,8 +179,11 @@ const faq = computed(() => [
           :class="
             isActiveTier(tier)
               ? 'bg-card-background ring-2 ring-emerald-500/50'
-              : 'bg-card-background'
+              : isFeatured(tier) && !activeSupportTier
+                ? 'bg-card-background ring-2 ring-brand/60'
+                : 'bg-card-background'
           "
+          :data-featured="isFeatured(tier) || undefined"
         >
           <span
             v-if="isActiveTier(tier)"
@@ -238,7 +247,7 @@ const faq = computed(() => [
               data-testid="support-patreon-link"
               class="inline-flex h-12 w-full items-center justify-center rounded-full text-[15px] font-semibold transition"
               :class="
-                tier.priorityRequests
+                isFeatured(tier)
                   ? 'bg-brand-solid text-on-accent hover:bg-brand-hover'
                   : 'bg-surface-lift text-ink hover:bg-surface-hover'
               "

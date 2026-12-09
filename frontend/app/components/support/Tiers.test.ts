@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { defineComponent, reactive } from 'vue';
+import { defineComponent, reactive, ref } from 'vue';
 
 /** The support section on the Supporters page states the tiers from the shared list, links directly to each tier's
  * Patreon checkout URL, and guides readers to link their Patreon account (or highlights their active tier). */
@@ -15,6 +15,7 @@ const storeState = reactive({ isLoggedIn: false });
 vi.stubGlobal('useNadeshikoSdk', () => ({ getMe }));
 vi.stubGlobal('userStore', () => storeState);
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
+vi.stubGlobal('useState', (_key: string, init: () => unknown) => ref(init()));
 vi.stubGlobal('useMotionPreference', () => ({ prefersReducedMotion: () => true }));
 vi.stubGlobal('useI18n', () => ({
   t: (k: string, p?: Record<string, unknown>) => (p ? `${k}(${JSON.stringify(p)})` : k),
@@ -141,6 +142,20 @@ describe('Support section', () => {
     SUPPORT_TIERS.forEach((tier, i) => {
       expect(links[i]?.attributes('href')).toBe(tierCheckoutUrl(tier));
     });
+  });
+
+  test('the cheapest tier is the one that stands out, until the reader has a tier of their own', async () => {
+    const cards = (await render()).findAll('[data-testid="support-tier-cards"] > li');
+
+    expect(cards.map((card) => card.attributes('data-featured'))).toEqual(['true', undefined, undefined]);
+    expect(cards[0]?.get('[data-testid="support-patreon-link"]').classes()).toContain('bg-brand-solid');
+    expect(cards[2]?.get('[data-testid="support-patreon-link"]').classes()).not.toContain('bg-brand-solid');
+    expect(cards[0]?.classes()).toContain('ring-2');
+
+    storeState.isLoggedIn = true;
+    getMe.mockResolvedValue({ quota: { limit: 30000, tier: { id: 'pro', displayName: 'Flower' } } });
+    const supporterCards = (await render()).findAll('[data-testid="support-tier-cards"] > li');
+    expect(supporterCards[0]?.classes()).not.toContain('ring-2');
   });
 
   test('each tier card carries its short description and the Discord line', async () => {

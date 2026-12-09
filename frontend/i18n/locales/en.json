@@ -1879,6 +1879,7 @@
     "seoTitle": "Supporters | Nadeshiko",
     "seoDescription": "Support Nadeshiko on Patreon, see what each tier gives back, and see which titles and features are coming next.",
     "hero": {
+      "from": "From {price}/month",
       "more": "See what's included"
     },
     "headline": "Support Nadeshiko and help it keep {accent}",
@@ -2098,7 +2099,25 @@
         "l2": "You know everything but {word} and one more.",
         "l3": "You know everything but {word} and two more."
       },
+      "newWords": {
+        "l0": "You know every word.",
+        "l1": "One new word.",
+        "l2": "Two new words.",
+        "l3": "Three new words."
+      },
       "demo": {
+        "kyouHot": "It sure is hot today!",
+        "kyouWhat": "What was that today?",
+        "kyouMovie": "This is the movie we’re watching today.",
+        "kyouNailing": "I’m nailing it today!",
+        "kyouCram": "Don’t you have cram school tonight?",
+        "kyouAnniversary": "Well, today’s the anniversary.",
+        "kyouSetlist": "Here’s today’s set list and score.",
+        "kyouExcited": "I was so excited for today.",
+        "kyouTrain": "Master, let’s train on our way home again!",
+        "kyouMao": "Once again, Mao-sama is muttering at the wooden dolls in Japanese.",
+        "kyouCarp": "Today’s carp are fine ones; negotiate well and you can buy plenty.",
+        "kyouNoon": "Today at noon, at an art university in Yamagata City…",
         "outstanding": "That takes real courage.",
         "confess": "I don’t have the courage to tell him how I feel.",
         "brave": "I have to say, you’re very brave.",
@@ -3202,6 +3221,7 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
+      "matches": "1 sentence at i+{n} | {count} sentences at i+{n}",
       "title": "Unlimited",
       "price": "from {price}/month",
       "support": "Support",

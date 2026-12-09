@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { mdiArrowDown } from '@mdi/js';
+import { SUPPORT_TIERS } from '~/utils/supportTiers';
 
 /**
  * The Supporters hook: headline on the left, a real i+1 search on a phone on the right.
- * Prices live on the tier cards only.
+ * The main button names the lowest price and jumps to the tier cards; the link under it leads to what is included.
  */
 
 const { t } = useI18n();
+const { formatUsdWhole } = useFormat();
+
+function trackCta() {
+  usePostHog()?.capture('supporters_cta_clicked', { source: 'hero' });
+}
+
+const lowestPrice = formatUsdWhole(Math.min(...SUPPORT_TIERS.map((tier) => tier.priceUsd)));
 </script>
 
 <template>
@@ -26,11 +34,19 @@ const { t } = useI18n();
       </p>
       <div class="hero-in mt-9 flex flex-col items-center gap-3 md:items-start" style="--hero-step: 2">
         <a
+          href="#support"
+          data-testid="support-hero-price"
+          class="inline-flex h-14 items-center rounded-full bg-brand-solid px-9 text-base font-semibold text-on-accent transition-colors hover:bg-brand-hover"
+          @click="trackCta"
+        >
+          {{ t('supporters.hero.from', { price: lowestPrice }) }}
+        </a>
+        <a
           href="#smart-search"
           data-testid="support-hero-more"
-          class="inline-flex h-14 items-center gap-2 rounded-full bg-brand-solid px-9 text-base font-semibold text-on-accent transition-colors hover:bg-brand-hover"
+          class="inline-flex items-center gap-1.5 px-2 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"
         >
-          {{ t('supporters.hero.more') }} <UiBaseIcon :path="mdiArrowDown" size="18" />
+          {{ t('supporters.hero.more') }} <UiBaseIcon :path="mdiArrowDown" size="16" />
         </a>
       </div>
     </div>

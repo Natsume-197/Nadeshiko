@@ -1879,6 +1879,7 @@
     "seoTitle": "Mecenas | Nadeshiko",
     "seoDescription": "Apoya a Nadeshiko en Patreon, mira lo que da cada nivel y qué títulos y funciones llegan pronto.",
     "hero": {
+      "from": "Desde {price}/mes",
       "more": "Ver qué incluye"
     },
     "headline": "Apoya a Nadeshiko y ayúdalo a seguir {accent}",
@@ -2098,7 +2099,25 @@
         "l2": "Conoces todo menos {word} y otra.",
         "l3": "Conoces todo menos {word} y dos más."
       },
+      "newWords": {
+        "l0": "Conoces todas las palabras.",
+        "l1": "Una palabra nueva.",
+        "l2": "Dos palabras nuevas.",
+        "l3": "Tres palabras nuevas."
+      },
       "demo": {
+        "kyouHot": "¡Hoy sí que hace calor!",
+        "kyouWhat": "¿Qué fue eso de hoy?",
+        "kyouMovie": "Esta es la película que vamos a ver hoy.",
+        "kyouNailing": "¡Hoy no fallo ni una!",
+        "kyouCram": "¿Hoy no tienes academia?",
+        "kyouAnniversary": "Bueno, hoy se volvió un aniversario.",
+        "kyouSetlist": "Aquí tienes el repertorio y las partituras de hoy.",
+        "kyouExcited": "Estaba tan emocionado por hoy.",
+        "kyouTrain": "¡Maestra, volvamos a entrenar de camino a casa!",
+        "kyouMao": "Una vez más, Mao-sama murmura en japonés con las muñecas de madera.",
+        "kyouCarp": "Hoy hay buenas carpas; si negocias bien, puedes comprar muchas.",
+        "kyouNoon": "Hoy al mediodía, en una universidad de arte de la ciudad de Yamagata…",
         "outstanding": "Eso es tener mucho valor.",
         "confess": "No tengo el valor de decirle lo que siento.",
         "brave": "La verdad, eres muy valiente.",
@@ -3202,6 +3221,7 @@
     "tryNext": "Probar i+{n}",
     "clearFilter": "Ver todas",
     "paywall": {
+      "matches": "1 frase en i+{n} | {count} frases en i+{n}",
       "title": "Sin límite",
       "price": "desde {price}/mes",
       "support": "Apoyar",

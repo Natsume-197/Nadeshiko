@@ -1879,6 +1879,7 @@
     "seoTitle": "支持者 | Nadeshiko",
     "seoDescription": "在 Patreon 上支持 Nadeshiko，了解每个档位的回馈，以及即将加入的作品和功能。",
     "hero": {
+      "from": "每月 {price} 起",
       "more": "查看权益"
     },
     "headline": "支持 Nadeshiko，帮助它{accent}",
@@ -2098,7 +2099,25 @@
         "l2": "除了{word}和另一个词，其他你都认识。",
         "l3": "除了{word}和另外两个词，其他你都认识。"
       },
+      "newWords": {
+        "l0": "每个词你都认识。",
+        "l1": "一个生词。",
+        "l2": "两个生词。",
+        "l3": "三个生词。"
+      },
       "demo": {
+        "kyouHot": "今天好热啊！",
+        "kyouWhat": "今天那是什么？",
+        "kyouMovie": "这是我们今天要看的电影。",
+        "kyouNailing": "今天百发百中！",
+        "kyouCram": "你今天不是要去补习班吗？",
+        "kyouAnniversary": "今天成了纪念日呢。",
+        "kyouSetlist": "这是今天的歌单和乐谱。",
+        "kyouExcited": "我一直很期待今天。",
+        "kyouTrain": "师父！今天回家路上也来修行吧！",
+        "kyouMao": "猫大人今天又在用日语对着木人嘀嘀咕咕。",
+        "kyouCarp": "今天的鲤鱼很不错，谈得好的话能买很多。",
+        "kyouNoon": "今天正午，在山形市的一所美术大学校内……",
         "outstanding": "这需要很大的勇气。",
         "confess": "我没有勇气说出自己的心意。",
         "brave": "说真的，你很勇敢。",
@@ -3202,6 +3221,7 @@
     "tryNext": "试试 i+{n}",
     "clearFilter": "显示全部",
     "paywall": {
+      "matches": "i+{n} 有 1 个句子 | i+{n} 有 {count} 个句子",
       "title": "无限制",
       "price": "每月 {price} 起",
       "support": "支持",

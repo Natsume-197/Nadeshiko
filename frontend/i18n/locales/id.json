@@ -1879,6 +1879,7 @@
     "seoTitle": "Pendukung | Nadeshiko",
     "seoDescription": "Dukung Nadeshiko di Patreon, lihat apa yang diberikan setiap tingkatan, dan judul serta fitur apa yang akan datang.",
     "hero": {
+      "from": "Mulai {price}/bulan",
       "more": "Lihat isinya"
     },
     "headline": "Dukung Nadeshiko dan bantu ia terus {accent}",
@@ -2098,7 +2099,25 @@
         "l2": "Kamu tahu semuanya kecuali {word} dan satu lagi.",
         "l3": "Kamu tahu semuanya kecuali {word} dan dua lagi."
       },
+      "newWords": {
+        "l0": "Kamu tahu semua katanya.",
+        "l1": "Satu kata baru.",
+        "l2": "Dua kata baru.",
+        "l3": "Tiga kata baru."
+      },
       "demo": {
+        "kyouHot": "Hari ini panas sekali!",
+        "kyouWhat": "Tadi itu apa?",
+        "kyouMovie": "Ini film yang kita tonton hari ini.",
+        "kyouNailing": "Hari ini aku tepat sasaran terus!",
+        "kyouCram": "Hari ini kamu ada bimbel, kan?",
+        "kyouAnniversary": "Yah, hari ini jadi hari peringatan.",
+        "kyouSetlist": "Ini daftar lagu dan partitur hari ini.",
+        "kyouExcited": "Aku sangat menantikan hari ini.",
+        "kyouTrain": "Guru, ayo latihan lagi sambil pulang!",
+        "kyouMao": "Lagi-lagi Mao-sama bergumam dalam bahasa Jepang dengan boneka kayu.",
+        "kyouCarp": "Ikan mas hari ini bagus-bagus; kalau pandai menawar, bisa beli banyak.",
+        "kyouNoon": "Hari ini tengah hari, di sebuah universitas seni di Kota Yamagata…",
         "outstanding": "Itu butuh keberanian besar.",
         "confess": "Aku nggak punya keberanian untuk bilang perasaanku.",
         "brave": "Harus kuakui, kamu berani sekali.",
@@ -3202,6 +3221,7 @@
     "tryNext": "Coba i+{n}",
     "clearFilter": "Tampilkan semua",
     "paywall": {
+      "matches": "1 kalimat di i+{n} | {count} kalimat di i+{n}",
       "title": "Tanpa batas",
       "price": "mulai {price}/bulan",
       "support": "Dukung",

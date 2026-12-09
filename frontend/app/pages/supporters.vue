@@ -27,6 +27,8 @@ useSeoMeta({
       <SupportSharedPerks class="!mt-0 !pt-0" />
       <SupportTiers />
     </main>
+
+    <SupportStickyCta />
   </div>
 </template>
 

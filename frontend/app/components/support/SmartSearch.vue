@@ -1,23 +1,83 @@
 <script setup lang="ts">
 /**
- * The i+N pitch on /supporters, right after the hero. It plays the feature the way a reader meets it: a search for
- * 勇気, the comprehension filter with its counts, then a press on i+1 that leaves only sentences where 勇気 is the one
- * word they do not know. It plays by itself once it scrolls into view and stops for good when the reader picks a
- * level (never with reduced motion). Sentences, frames and counts are real, for a reader who knows JLPT N5, N4 and
- * the 1.5k starter set; i+0 is left out because a word you are looking up is never one you already know.
+ * The i+N pitch on /supporters, right after the hero. It plays the feature the way a reader meets it, twice over:
+ * a search for 今日, a word they know, then a press on i+0 that leaves sentences they can read whole; then a search
+ * for 勇気, a word they do not know, and a press on i+1 that leaves only sentences where 勇気 is the one new word.
+ * It plays by itself once it scrolls into view and stops for good when the reader picks a word or a level (never with
+ * reduced motion). Sentences, frames and counts are real, for a reader who knows JLPT N5, N4 and the 1.5k starter set.
+ * "All" counts what the four levels hold together.
  */
 const { t } = useI18n();
 const { prefersReducedMotion } = useMotionPreference();
 
-const WORD = '勇気';
-const TYPING = ['ゆ', 'ゆう', 'ゆうき', WORD];
-
-type Level = 1 | 2 | 3;
+type Level = 0 | 1 | 2 | 3;
 type Filter = 'all' | Level;
 type Part = { text: string; isNew?: boolean };
 type Sentence = { parts: Part[]; show: string; level: Level };
 
 const SENTENCES = {
+  // 今日: a word the reader knows.
+  kyouHot: { parts: [{ text: '今日 暑いからねー' }], show: 'Bocchi the Rock!', level: 0 },
+  kyouWhat: { parts: [{ text: '今日のあれ 何?' }], show: 'Cyberpunk: Edgerunners', level: 0 },
+  kyouMovie: { parts: [{ text: 'これ今日見る映画' }], show: '17.3 about a sex', level: 0 },
+  kyouNailing: { parts: [{ text: '今日は' }, { text: '百発百中', isNew: true }, { text: 'だよ!' }], show: 'Hinamatsuri', level: 1 },
+  kyouCram: { parts: [{ text: '今日は' }, { text: '塾', isNew: true }, { text: 'の日でしょ?' }], show: 'Death Note', level: 1 },
+  kyouAnniversary: { parts: [{ text: '今日は' }, { text: '記念日', isNew: true }, { text: 'になったな' }], show: 'Suzume', level: 1 },
+  kyouSetlist: {
+    parts: [{ text: 'これ 今日の' }, { text: 'セットリスト', isNew: true }, { text: 'と' }, { text: 'スコア', isNew: true }],
+    show: 'Bocchi the Rock!',
+    level: 2,
+  },
+  kyouExcited: {
+    parts: [{ text: '今日だって ' }, { text: 'すっごい', isNew: true }, { text: '楽しみにしてて', isNew: true }],
+    show: 'I Cannot Reach You',
+    level: 2,
+  },
+  kyouTrain: {
+    parts: [{ text: '師匠', isNew: true }, { text: '! 今日も帰りに' }, { text: '修行しよ', isNew: true }, { text: '!' }],
+    show: 'Hinamatsuri',
+    level: 2,
+  },
+  kyouMao: {
+    parts: [
+      { text: 'マオ様は今日も木人人形と　' },
+      { text: '日本語', isNew: true },
+      { text: 'で ' },
+      { text: 'ブツブツ', isNew: true },
+      { text: ' ' },
+      { text: '話をして', isNew: true },
+      { text: 'おられます' },
+    ],
+    show: 'Hinamatsuri',
+    level: 3,
+  },
+  kyouCarp: {
+    parts: [
+      { text: '今日は' },
+      { text: '鯉', isNew: true },
+      { text: 'のいいのが上がってますから　うまく' },
+      { text: '交渉すれば', isNew: true },
+      { text: 'たくさん' },
+      { text: '買いつけられます', isNew: true },
+      { text: 'よ' },
+    ],
+    show: 'Spice and Wolf II',
+    level: 3,
+  },
+  kyouNoon: {
+    parts: [
+      { text: '今日 ' },
+      { text: '正午', isNew: true },
+      { text: ' 山形県山形市の ' },
+      { text: '美術大学', isNew: true },
+      { text: 'の' },
+      { text: '校内', isNew: true },
+      { text: 'にて' },
+    ],
+    show: 'Look Back',
+    level: 3,
+  },
+  // 勇気: a word the reader does not know yet, so it is one of the new words in every sentence.
   outstanding: { parts: [{ text: 'それはすごい' }, { text: '勇気', isNew: true }, { text: 'ですね' }], show: 'Death Note', level: 1 },
   confess: { parts: [{ text: '気持ちを伝える' }, { text: '勇気', isNew: true }, { text: 'なんてない' }], show: 'I Cannot Reach You', level: 1 },
   brave: { parts: [{ text: 'それにしても あなたは ' }, { text: '勇気', isNew: true }, { text: 'がありますね' }], show: 'Death Note', level: 1 },
@@ -44,22 +104,67 @@ const SENTENCES = {
 } satisfies Record<string, Sentence>;
 type SentenceId = keyof typeof SENTENCES;
 
-/** What each filter lists, and how many sentences the real search finds there (the corpus has two on i+3). */
-const FILTERS: { id: Filter; count: number; shown: SentenceId[] }[] = [
-  { id: 'all', count: 13, shown: ['refuse', 'outstanding', 'blessing'] },
-  { id: 1, count: 4, shown: ['outstanding', 'confess', 'brave'] },
-  { id: 2, count: 7, shown: ['refuse', 'jumpIn', 'concert'] },
-  { id: 3, count: 2, shown: ['blessing'] },
+type Scenario = {
+  word: string;
+  typing: string[];
+  /** Whether the reader knows the word: it decides what the caption over a level says. */
+  known: boolean;
+  /** The level the pointer presses when the scenario plays. */
+  press: Level;
+  /**
+   * What each filter lists, and how many sentences the real search finds there. A word the reader does not know has
+   * no i+0, since every sentence with it holds at least that one new word, so its filter leaves that level out.
+   */
+  filters: { id: Filter; count: number; shown: SentenceId[] }[];
+};
+
+const SCENARIOS: Scenario[] = [
+  {
+    word: '今日',
+    typing: ['き', 'きょ', 'きょう', '今日'],
+    known: true,
+    press: 0,
+    filters: [
+      { id: 'all', count: 314, shown: ['kyouHot', 'kyouNailing', 'kyouSetlist'] },
+      { id: 0, count: 161, shown: ['kyouHot', 'kyouWhat', 'kyouMovie'] },
+      { id: 1, count: 118, shown: ['kyouNailing', 'kyouCram', 'kyouAnniversary'] },
+      { id: 2, count: 28, shown: ['kyouSetlist', 'kyouExcited', 'kyouTrain'] },
+      { id: 3, count: 7, shown: ['kyouMao', 'kyouCarp', 'kyouNoon'] },
+    ],
+  },
+  {
+    word: '勇気',
+    typing: ['ゆ', 'ゆう', 'ゆうき', '勇気'],
+    known: false,
+    press: 1,
+    filters: [
+      { id: 'all', count: 13, shown: ['refuse', 'outstanding', 'blessing'] },
+      { id: 1, count: 4, shown: ['outstanding', 'confess', 'brave'] },
+      { id: 2, count: 7, shown: ['refuse', 'jumpIn', 'concert'] },
+      { id: 3, count: 2, shown: ['blessing'] },
+    ],
+  },
 ];
 
-// The resting state is the finished search, so the page reads right before (and without) the animation.
-const query = ref(WORD);
+// The resting state is the first finished search, so the page reads right before (and without) the animation.
+const scenarioIndex = ref(0);
+const scenario = computed<Scenario>(() => SCENARIOS[scenarioIndex.value] ?? (SCENARIOS[0] as Scenario));
+const query = ref(scenario.value.word);
 const typing = ref(false);
 const filter = ref<Filter>('all');
-const current = computed(() => FILTERS.find((f) => f.id === filter.value) ?? FILTERS[0]);
-const shown = computed(() => (current.value?.shown ?? []).map((id) => ({ id, ...SENTENCES[id] })));
+const current = computed(() => scenario.value.filters.find((f) => f.id === filter.value) ?? scenario.value.filters[0]);
+const shown = computed(() =>
+  (current.value?.shown ?? []).map((id): Sentence & { id: SentenceId } => ({ id, ...SENTENCES[id] })),
+);
 /** Bumped on every change of list, so the rows and their marks animate in again. */
 const run = ref(0);
+
+/** Over a level: how many new words its sentences hold, counting the word looked up when the reader does not know it. */
+const caption = computed(() => {
+  if (filter.value === 'all' || !current.value?.count) return '';
+  if (scenario.value.known) return t(`support.smartSearch.newWords.l${filter.value}`);
+  return t(`support.smartSearch.except.l${filter.value}`, { word: scenario.value.word });
+});
 
 const card = ref<HTMLElement | null>(null);
 const cursor = reactive({ visible: false, x: 0, y: 0, pressing: false });
@@ -80,19 +185,22 @@ function stop() {
 }
 
 /**
- * Retype the word over the results already on screen, then move the pointer to i+1 and press it. The list is never
- * empty, so a reader who scrolls in at any moment sees sentences. Loops until the reader takes over.
+ * Type one scenario's word, then move the pointer to its level and press it; then the next scenario, until the reader
+ * takes over. The list is never empty while it plays, so a reader who scrolls in at any moment sees sentences.
  */
-function play() {
+function play(index: number) {
   stop();
+  scenarioIndex.value = index;
+  const { typing: steps, press } = scenario.value;
   if (filter.value !== 'all') pick('all');
+  else run.value++;
   query.value = '';
   typing.value = true;
-  for (const [i, text] of TYPING.entries()) later(250 + i * 200, () => (query.value = text));
-  later(1100, () => (typing.value = false));
+  for (const [i, text] of steps.entries()) later(250 + i * 200, () => (query.value = text));
+  later(250 + steps.length * 200, () => (typing.value = false));
   later(2400, () => {
     const box = card.value?.getBoundingClientRect();
-    const button = card.value?.querySelector('[data-testid="support-smart-search-level-1"]')?.getBoundingClientRect();
+    const button = card.value?.querySelector(`[data-testid="support-smart-search-level-${press}"]`)?.getBoundingClientRect();
     if (!box || !button) return;
     cursor.x = button.left - box.left + button.width / 2 - 6;
     cursor.y = button.top - box.top + button.height / 2 - 4;
@@ -101,16 +209,23 @@ function play() {
   later(3300, () => (cursor.pressing = true));
   later(3450, () => {
     cursor.pressing = false;
-    pick(1);
+    pick(press);
   });
   later(4300, () => (cursor.visible = false));
-  later(9500, play);
+  later(9500, () => play((index + 1) % SCENARIOS.length));
 }
 
 function choose(next: Filter) {
   stop();
-  query.value = WORD;
+  query.value = scenario.value.word;
   pick(next);
+}
+
+function chooseWord(index: number) {
+  stop();
+  scenarioIndex.value = index;
+  query.value = scenario.value.word;
+  pick('all');
 }
 
 let observer: IntersectionObserver | null = null;
@@ -121,7 +236,7 @@ onMounted(() => {
     (entries) => {
       if (!entries[0]?.isIntersecting) return;
       observer?.disconnect();
-      play();
+      play(0);
     },
     { threshold: 0.3 },
   );
@@ -152,13 +267,29 @@ onBeforeUnmount(() => {
       style="--reveal-step: 1"
       data-testid="support-smart-search-demo"
     >
-      <div class="smart-search flex items-center gap-2.5 px-3.5 py-3 text-lg" :class="typing && 'is-typing'" aria-hidden="true">
+      <div class="smart-search flex items-center gap-2.5 px-3.5 py-3 text-lg" :class="typing && 'is-typing'">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="shrink-0 text-ink-faint">
           <circle cx="10" cy="10" r="7" />
           <path d="m21 21-6-6" />
         </svg>
         <span lang="ja" class="text-ink" data-testid="support-smart-search-query">{{ query }}</span>
         <span class="smart-caret" />
+        <!-- The two searches the demo plays; picking one stops it. -->
+        <span class="ms-auto flex shrink-0 gap-1">
+          <button
+            v-for="(item, i) in SCENARIOS"
+            :key="item.word"
+            type="button"
+            lang="ja"
+            class="rounded-full px-2.5 py-0.5 text-sm transition-colors"
+            :class="i === scenarioIndex ? 'bg-surface-lift text-ink' : 'text-ink-faint hover:text-ink'"
+            :aria-pressed="i === scenarioIndex"
+            :data-testid="`support-smart-search-word-${i}`"
+            @click="chooseWord(i)"
+          >
+            {{ item.word }}
+          </button>
+        </span>
       </div>
 
       <div>
@@ -166,8 +297,8 @@ onBeforeUnmount(() => {
           <p class="text-sm text-ink-muted">
             {{ t('support.smartSearch.sentences', { count: current?.count ?? 0 }) }}
           </p>
-          <p v-if="filter !== 'all'" class="text-sm text-ink" data-testid="support-smart-search-caption">
-            {{ t(`support.smartSearch.except.l${filter}`, { word: WORD }) }}
+          <p v-if="caption" class="text-sm text-ink" data-testid="support-smart-search-caption">
+            {{ caption }}
           </p>
         </div>
 
@@ -175,13 +306,13 @@ onBeforeUnmount(() => {
         <fieldset class="nd-segmented flex gap-0.5 rounded-md border border-hairline p-0.5 text-sm">
           <legend class="sr-only">i+N</legend>
           <button
-            v-for="item in FILTERS"
+            v-for="item in scenario.filters"
             :key="item.id"
             type="button"
             class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded py-1.5 transition-[background-color,color,scale] motion-reduce:transition-none"
             :class="[
               filter === item.id ? 'bg-control-hover font-semibold text-ink shadow-sm' : 'text-ink-faint hover:text-ink',
-              cursor.pressing && item.id === 1 && 'scale-95',
+              cursor.pressing && item.id === scenario.press && 'scale-95',
             ]"
             :aria-pressed="filter === item.id"
             :data-testid="`support-smart-search-level-${item.id}`"

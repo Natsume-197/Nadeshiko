@@ -5,6 +5,7 @@ import {
   isSmartSearchFilterAllowed,
 } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
+import { LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
 import { SUPPORT_TIERS } from '~/utils/supportTiers';
 
 const { t } = useI18n();
@@ -59,6 +60,19 @@ const showFreeRemaining = computed(
 );
 
 const freeRemainingCount = computed(() => overview.value?.quota?.remaining ?? 0);
+/** The last few samples of the day: the badge turns to the brand colour. */
+const isRunningLow = computed(() => showFreeRemaining.value && freeRemainingCount.value <= LOW_FREE_SMART_SEARCHES);
+
+/** The tier cards, not the top of the page: a reader at the paywall already knows the feature. */
+const supportersTiersPath = computed(() => `${localePath('/supporters')}#support`);
+
+/** "4 sentences at i+1": what the locked level holds for this search, when the counts are loaded. */
+function lockedMatches(lvl: number | null | undefined): string {
+  if (lvl === null || lvl === undefined) return '';
+  const count = classCounts.value?.[lvl as ComprehensionLevel];
+  if (!count) return '';
+  return t('comprehensionFilter.paywall.matches', { count: formatCount(count), n: lvl }, count);
+}
 
 /** What a non-patron has left, in the card's top corner. Patrons and admins see no badge. */
 const freeBadge = computed(() => {
@@ -133,7 +147,8 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           <span
             v-if="freeBadge"
             :data-testid="showFreeRemaining ? 'smart-search-free-remaining' : 'smart-search-free-badge'"
-            class="shrink-0 rounded border border-hairline bg-lift-strong px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink-muted tabular-nums"
+            class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums"
+            :class="isRunningLow ? 'border-brand/40 bg-brand/15 text-brand' : 'border-hairline bg-lift-strong text-ink-muted'"
           >
             {{ freeBadge }}
           </span>
@@ -212,11 +227,13 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           class="flex items-center gap-2.5 rounded-md border border-hairline bg-background py-1.5 pl-3 pr-1.5 text-xs"
         >
           <span class="min-w-0 flex-1 truncate text-ink-muted">
-            <span class="font-semibold text-ink">{{ t('comprehensionFilter.paywall.title') }}</span>
+            <span class="font-semibold text-ink">{{
+              lockedMatches(upsellLevel) || t('comprehensionFilter.paywall.title')
+            }}</span>
             · {{ t('comprehensionFilter.paywall.price', { price: lowestPrice }) }}
           </span>
           <NuxtLink
-            :to="localePath('/supporters')"
+            :to="supportersTiersPath"
             data-testid="smart-search-upsell-cta"
             class="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-surface-hover px-2.5 py-1 font-semibold text-ink hover:bg-control-hover"
             @click="trackPaywallCta('search-chip')"
@@ -234,7 +251,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       :open="paywallPrompt !== null"
       z-index-class="z-[90]"
       overlay-class="items-center justify-center bg-fixed-scrim/60 px-4"
-      panel-class="relative w-full max-w-[15rem] rounded-xl border border-hairline bg-background px-4 pb-4 pt-5 text-center shadow-xl"
+      panel-class="relative w-full max-w-[19rem] rounded-xl border border-hairline bg-background px-5 pb-5 pt-6 text-center shadow-xl"
       labelledby="smart-search-paywall-title"
       @close="dismissPaywall"
     >
@@ -247,20 +264,31 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       >
         <UiBaseIcon :path="mdiClose" size="16" w="w-4" h="h-4" />
       </button>
-      <UiBaseIcon :path="mdiHeart" size="20" w="w-5" h="h-5" class="mx-auto text-brand" />
-      <h2 id="smart-search-paywall-title" class="mt-1.5 text-sm font-semibold text-ink">
-        {{ t('comprehensionFilter.paywall.title') }}
-      </h2>
-      <p class="mt-0.5 text-xs text-ink-muted">
-        {{ t('comprehensionFilter.paywall.price', { price: lowestPrice }) }}
+      <!-- Why the filter did not apply, what it would have shown, then the price. -->
+      <span
+        v-if="showFreeRemaining && freeRemainingCount === 0"
+        data-testid="smart-search-paywall-used"
+        class="inline-block rounded border border-brand/40 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand tabular-nums"
+      >
+        {{ t('comprehensionFilter.freeRemaining', { count: 0 }) }}
+      </span>
+      <p
+        v-if="lockedMatches(paywallPrompt?.level)"
+        data-testid="smart-search-paywall-matches"
+        class="mt-3 text-base font-semibold text-ink first:mt-0"
+      >
+        {{ lockedMatches(paywallPrompt?.level) }}
       </p>
+      <h2 id="smart-search-paywall-title" class="mt-3 text-sm font-semibold text-ink">
+        {{ t('comprehensionFilter.paywall.title') }}
+        <span class="font-normal text-ink-muted">· {{ t('comprehensionFilter.paywall.price', { price: lowestPrice }) }}</span>
+      </h2>
       <NuxtLink
-        :to="localePath('/supporters')"
+        :to="supportersTiersPath"
         data-autofocus
-        class="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface-hover px-3 py-2 text-xs font-semibold text-ink hover:bg-control-hover"
+        class="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-brand-solid px-3 text-sm font-semibold text-on-accent transition-colors hover:bg-brand-hover"
         @click="trackPaywallCta('search-dialog')"
       >
-        <UiBaseIcon :path="mdiHeart" size="14" w="w-3.5" h="h-3.5" class="text-brand" />
         {{ t('comprehensionFilter.paywall.supportOnPatreon') }}
       </NuxtLink>
     </CommonBaseModal>
