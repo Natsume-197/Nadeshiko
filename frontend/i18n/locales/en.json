@@ -1883,8 +1883,7 @@
     },
     "headline": "Support Nadeshiko and help it keep {accent}",
     "headlineAccent": "growing",
-    "intro": "Search, audio, word cards, and Anki export stay free forever. Supporters keep the servers running and help Nadeshiko grow.",
-    "fromPrice": "From {price} a month"
+    "intro": "Search, audio, word cards, and Anki export stay free forever. Supporters keep the servers running and help Nadeshiko grow."
   },
   "feedback": {
     "open": "Feedback",
@@ -1990,8 +1989,8 @@
       "requestBoosts": "{count} request boost a month | {count} request boosts a month"
     },
     "shared": {
-      "headline": "Included in {accent}",
-      "headlineAccent": "every tier",
+      "headline": "More {accent}",
+      "headlineAccent": "features",
       "dictionaries": "Custom dictionaries",
       "openRequests": "Open requests",
       "hidePlanning": "Hide Plan to Watch from searches",
@@ -2017,7 +2016,8 @@
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
         "alerts": "Follow up to {max} words and hear when new sentences with them arrive.",
         "grammar": "Search real dialogue by JLPT grammar, bind specific verbs, combine multiple patterns, or exclude forms you already know.",
-        "polls": "Vote in the polls only patrons can answer."
+        "polls": "Vote in the polls only patrons can answer.",
+        "themes": "Pick your own colours or start from a preset."
       },
       "pollExample": {
         "question": "What should we build next?",
@@ -2087,15 +2087,26 @@
       "loggedOutCta": "Sign in to link"
     },
     "smartSearch": {
-      "headline": "Sentences with only {accent}",
-      "headlineAccent": "1 to 3 new words",
-      "body": "i+N keeps sentences where just 1, 2, or 3 words are still unknown, using the vocabulary you imported from Anki, JPDB, WaniKani, or Jiten. Every sentence plays the real audio from anime and dramas.",
-      "included": "Included from the Seed tier, {price} a month.",
-      "samples": "Try it with {count} free i+N searches a day.",
-      "howTo": "How to try it",
-      "stepImport": "Import your vocabulary from Anki, JPDB, WaniKani, or Jiten.",
-      "stepPick": "On search, pick i+1.",
-      "cta": "Get i+N on Patreon"
+      "headline": "Sentences you {accent} understand",
+      "headlineAccent": "almost",
+      "heroAlt": "An i+1 search on Nadeshiko",
+      "body": "Look up a word and pick how many new words you’ll take. Nadeshiko knows your vocabulary from Anki, JPDB or WaniKani.",
+      "sentences": "{count} sentences",
+      "all": "All",
+      "except": {
+        "l1": "You know everything but {word}.",
+        "l2": "You know everything but {word} and one more.",
+        "l3": "You know everything but {word} and two more."
+      },
+      "demo": {
+        "outstanding": "That takes real courage.",
+        "confess": "I don’t have the courage to tell him how I feel.",
+        "brave": "I have to say, you’re very brave.",
+        "refuse": "If we had the courage to say no, we wouldn’t have social anxiety.",
+        "jumpIn": "Work up your courage and jump right in!",
+        "concert": "We’ve barely played a real show, so I don’t have the courage…",
+        "blessing": "May God bless those with wisdom and courage."
+      }
     },
     "allFrom": "All of this from {price}",
     "allFromPrice": "{price} a month",
@@ -3181,6 +3192,7 @@
   },
   "comprehensionFilter": {
     "title": "Sentences at your level",
+    "all": "All",
     "manage": "Manage vocabulary",
     "off": "Off",
     "locked": "Locked",
@@ -3190,12 +3202,13 @@
     "tryNext": "Try i+{n}",
     "clearFilter": "Show all",
     "paywall": {
-      "title": "i+N filter",
-      "body": "Filter sentences with only 1 new word. From {price}/month with Seed.",
-      "unlock": "Unlock"
+      "title": "Unlimited",
+      "price": "from {price}/month",
+      "support": "Support",
+      "supportOnPatreon": "Support on Patreon"
     },
     "freeRemaining": "{count} free today",
-    "signIn": "Sign in to try i+1"
+    "freePerDay": "{count} free a day"
   },
   "polls": {
     "label": "Poll",

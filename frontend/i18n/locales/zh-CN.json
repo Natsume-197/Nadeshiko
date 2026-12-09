@@ -1883,8 +1883,7 @@
     },
     "headline": "支持 Nadeshiko，帮助它{accent}",
     "headlineAccent": "持续成长",
-    "intro": "句子搜索、音频、词卡和 Anki 导出永久免费。赞助者的支持用于维持服务器并让 Nadeshiko 持续成长。",
-    "fromPrice": "每月 {price} 起"
+    "intro": "句子搜索、音频、词卡和 Anki 导出永久免费。赞助者的支持用于维持服务器并让 Nadeshiko 持续成长。"
   },
   "feedback": {
     "open": "意见反馈",
@@ -1990,8 +1989,8 @@
       "requestBoosts": "每月 {count} 次请求助推"
     },
     "shared": {
-      "headline": "{accent}均包含",
-      "headlineAccent": "所有档位",
+      "headline": "更多{accent}",
+      "headlineAccent": "功能",
       "dictionaries": "自定义词典",
       "openRequests": "进行中的请求",
       "hidePlanning": "在搜索中隐藏想看",
@@ -2017,7 +2016,8 @@
         "boosts": "每次助推算作 5 票，你想要的作品会更快上线。",
         "alerts": "关注最多 {max} 个单词，有新例句时第一时间知道。",
         "grammar": "在一次搜索中组合多个语法点，或排除其中一个。每个人每天都可以试用一次组合。",
-        "polls": "参与只有赞助者才能回答的投票。"
+        "polls": "参与只有赞助者才能回答的投票。",
+        "themes": "自选颜色，或从预设主题开始。"
       },
       "pollExample": {
         "question": "接下来做什么？",
@@ -2087,15 +2087,26 @@
       "loggedOutCta": "登录并绑定"
     },
     "smartSearch": {
-      "headline": "只留下含有{accent}的句子",
-      "headlineAccent": "1 到 3 个生词",
-      "body": "i+N 会根据你从 Anki、JPDB、WaniKani 或 Jiten 导入的词汇，只留下还有 1、2 或 3 个生词的句子。每句都带有动画和日剧的原声音频。",
-      "included": "从 Seed 档起即可使用，每月 {price}。",
-      "samples": "每天可免费试用 {count} 次 i+N 搜索。",
-      "howTo": "如何试用",
-      "stepImport": "从 Anki、JPDB、WaniKani 或 Jiten 导入词汇。",
-      "stepPick": "在搜索里选择 i+1。",
-      "cta": "在 Patreon 上获得 i+N"
+      "headline": "你{accent}能看懂的句子",
+      "headlineAccent": "几乎",
+      "heroAlt": "Nadeshiko 上的 i+1 搜索",
+      "body": "搜索一个词，再选择能接受几个生词。Nadeshiko 了解你在 Anki、JPDB 或 WaniKani 里的词汇。",
+      "sentences": "{count} 句",
+      "all": "全部",
+      "except": {
+        "l1": "除了{word}，其他你都认识。",
+        "l2": "除了{word}和另一个词，其他你都认识。",
+        "l3": "除了{word}和另外两个词，其他你都认识。"
+      },
+      "demo": {
+        "outstanding": "这需要很大的勇气。",
+        "confess": "我没有勇气说出自己的心意。",
+        "brave": "说真的，你很勇敢。",
+        "refuse": "要是有勇气拒绝，就不会社恐了。",
+        "jumpIn": "鼓起勇气冲进去吧！",
+        "concert": "我们几乎没正式演出过，所以还没有勇气……",
+        "blessing": "愿神祝福拥有智慧与勇气的人。"
+      }
     },
     "allFrom": "以上全部，{price} 起",
     "allFromPrice": "每月 {price}",
@@ -3181,6 +3192,7 @@
   },
   "comprehensionFilter": {
     "title": "适合你水平的句子",
+    "all": "全部",
     "manage": "管理词汇",
     "off": "关闭",
     "locked": "已锁定",
@@ -3190,12 +3202,13 @@
     "tryNext": "试试 i+{n}",
     "clearFilter": "显示全部",
     "paywall": {
-      "title": "i+N 筛选",
-      "body": "只看含 1 个生词的句子。Seed 每月 {price} 起。",
-      "unlock": "解锁"
+      "title": "无限制",
+      "price": "每月 {price} 起",
+      "support": "支持",
+      "supportOnPatreon": "在 Patreon 上支持"
     },
     "freeRemaining": "今天还剩 {count} 次",
-    "signIn": "登录以试用 i+1"
+    "freePerDay": "每天免费 {count} 次"
   },
   "polls": {
     "label": "投票",

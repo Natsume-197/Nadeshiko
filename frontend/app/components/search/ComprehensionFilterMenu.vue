@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiLockOutline } from '@mdi/js';
-import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiHeart, mdiLock } from '@mdi/js';
+import {
+  FREE_DAILY_SMART_SEARCH_LIMIT,
+  isSmartSearchFilterAllowed,
+} from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
 import { SUPPORT_TIERS } from '~/utils/supportTiers';
 
@@ -19,8 +22,9 @@ const {
   loadOverview,
 } = useVocabulary();
 
-const seedTier = SUPPORT_TIERS.find((tier) => tier.key === 'seed');
-const seedPrice = formatUsdWhole(seedTier?.priceUsd);
+/** The cheapest tier that lifts the daily limit. Readers see a price, never the tier's name. */
+const lowestTier = SUPPORT_TIERS.find((tier) => tier.key === 'seed');
+const lowestPrice = formatUsdWhole(lowestTier?.priceUsd);
 
 function formatCount(n: number | undefined): string {
   if (n === undefined) return '';
@@ -56,6 +60,16 @@ const showFreeRemaining = computed(
 
 const freeRemainingCount = computed(() => overview.value?.quota?.remaining ?? 0);
 
+/** What a non-patron has left, in the card's top corner. Patrons and admins see no badge. */
+const freeBadge = computed(() => {
+  if (showFreeRemaining.value) return t('comprehensionFilter.freeRemaining', { count: freeRemainingCount.value });
+  if (!user.isLoggedIn) return t('comprehensionFilter.freePerDay', { count: FREE_DAILY_SMART_SEARCH_LIMIT });
+  return '';
+});
+
+/** The locked level whose upsell shows under the levels, in this card only. */
+const upsellLevel = ref<ComprehensionLevel | null>(null);
+
 function levelAria(lvl: ComprehensionLevel): string {
   const count = classCounts.value?.[lvl];
   const countText = count === undefined ? '' : `, ${formatCount(count)}`;
@@ -69,10 +83,17 @@ function selectLevel(lvl: ComprehensionLevel | null) {
     return;
   }
   if (lvl !== null && isLocked(lvl)) {
-    usePostHog()?.capture('smart_search_upgrade_clicked', { level: lvl, source: 'search-chip' });
-    paywallPrompt.value = { reason: 'upgrade', level: lvl };
+    if (upsellLevel.value === lvl) {
+      upsellLevel.value = null;
+      return;
+    }
+    upsellLevel.value = lvl;
+    const posthog = usePostHog();
+    posthog?.capture('smart_search_upgrade_clicked', { level: lvl, source: 'search-chip' });
+    posthog?.capture('smart_search_paywall_shown', { source: 'search-chip', level: lvl });
     return;
   }
+  upsellLevel.value = null;
   paywallPrompt.value = null;
   setComprehensionFilter(lvl, 'exact');
   emit('selected');
@@ -82,22 +103,23 @@ function dismissPaywall() {
   paywallPrompt.value = null;
 }
 
+/** Set from outside the card (a title page, a 429 fallback): the card may be in a closed drawer, so it is a dialog. */
 watch(paywallPrompt, (prompt) => {
   if (!prompt || !import.meta.client) return;
   usePostHog()?.capture('smart_search_paywall_shown', {
-    source: 'search-chip',
+    source: 'search-dialog',
     level: prompt.level ?? null,
   });
 });
 
-function trackPaywallCta() {
-  usePostHog()?.capture('smart_search_paywall_cta_clicked', { source: 'search-chip' });
+function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
+  usePostHog()?.capture('smart_search_paywall_cta_clicked', { source });
 }
 </script>
 
 <template>
-  <!-- `contents` keeps the card the only flex item in the drawer. The paywall
-       is a sibling dialog, not a block inside the card. -->
+  <!-- `contents` keeps the card the only flex item in the drawer. The dialog
+       is a sibling, not a block inside the card. -->
   <div class="contents">
     <div
       v-if="showMenu"
@@ -108,6 +130,13 @@ function trackPaywallCta() {
         <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink">
           <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
           <span class="min-w-0 flex-1 truncate">{{ t('comprehensionFilter.title') }}</span>
+          <span
+            v-if="freeBadge"
+            :data-testid="showFreeRemaining ? 'smart-search-free-remaining' : 'smart-search-free-badge'"
+            class="shrink-0 rounded border border-hairline bg-lift-strong px-1.5 py-0.5 text-[10px] font-semibold leading-none text-ink-muted tabular-nums"
+          >
+            {{ freeBadge }}
+          </span>
         </div>
         <NuxtLink
           v-if="overview"
@@ -121,8 +150,8 @@ function trackPaywallCta() {
       </div>
 
       <div class="flex flex-col gap-1.5 px-3 pb-2.5">
-        <!-- Same track as the A–Z / most-sentences toggle. The off segment is a
-             dash so a long "off" word cannot overflow a fifth of the drawer. -->
+        <!-- Same track as the A–Z / most-sentences toggle. "All" turns the filter off, and so does
+             pressing the active level again. -->
         <fieldset
           data-testid="comprehension-levels"
           class="nd-segmented flex min-w-0 gap-0.5 rounded-md border border-hairline p-0.5 text-xs"
@@ -130,20 +159,13 @@ function trackPaywallCta() {
           <legend class="sr-only">{{ t('comprehensionFilter.title') }}</legend>
           <button
             type="button"
-            data-testid="comprehension-level-off"
+            data-testid="comprehension-level-all"
             :aria-pressed="level === null"
-            :aria-label="t('comprehensionFilter.off')"
-            :title="t('comprehensionFilter.off')"
-            class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
-            :class="
-              level === null
-                ? 'bg-control-hover text-ink font-semibold shadow-sm'
-                : 'text-ink-faint hover:text-ink'
-            "
+            class="flex min-w-0 flex-1 items-center justify-center rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
+            :class="level === null ? 'bg-control-hover text-ink font-semibold shadow-sm' : 'text-ink-faint hover:text-ink'"
             @click="selectLevel(null)"
           >
-            <span aria-hidden="true" class="leading-none">–</span>
-            <span v-if="showCounts" aria-hidden="true" class="invisible text-[10px] leading-none">0</span>
+            <span class="truncate leading-none">{{ t('comprehensionFilter.all') }}</span>
           </button>
           <button
             v-for="lvl in LEVELS"
@@ -152,53 +174,57 @@ function trackPaywallCta() {
             :data-testid="`comprehension-level-${lvl}`"
             :aria-pressed="level === lvl"
             :aria-label="levelAria(lvl)"
-            class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
-            :class="
+            :title="level === lvl ? t('comprehensionFilter.off') : undefined"
+            class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
+            :class="[
               level === lvl
                 ? 'bg-control-hover text-ink font-semibold shadow-sm'
-                : 'text-ink-faint hover:text-ink'
-            "
-            @click="selectLevel(lvl)"
+                : 'text-ink-faint hover:text-ink',
+              upsellLevel === lvl && 'bg-surface-hover',
+            ]"
+            @click="selectLevel(level === lvl ? null : lvl)"
           >
-            <span class="inline-flex items-center gap-0.5 leading-none whitespace-nowrap">
-              <span class="tabular-nums">i+{{ lvl }}</span>
-              <UiBaseIcon
-                v-if="isLocked(lvl)"
-                :path="mdiLockOutline"
-                size="12"
-                w="w-3"
-                h="h-3"
-                class="shrink-0"
-              />
-            </span>
+            <span
+              class="leading-none whitespace-nowrap tabular-nums"
+              :class="isLocked(lvl) && 'opacity-50'"
+            >i+{{ lvl }}</span>
             <span
               v-if="showCounts"
               class="text-[10px] font-normal leading-none text-ink-faint tabular-nums"
+              :class="isLocked(lvl) && 'opacity-50'"
             >
               {{ formatCount(classCounts?.[lvl]) }}
+            </span>
+            <span
+              v-if="isLocked(lvl)"
+              aria-hidden="true"
+              data-testid="comprehension-level-lock"
+              class="absolute right-1 top-0.5 inline-flex size-3 items-center justify-center rounded-full bg-brand text-fixed-white"
+            >
+              <UiBaseIcon :path="mdiLock" size="8" w="w-2" h="h-2" />
             </span>
           </button>
         </fieldset>
 
-        <p
-          v-if="showFreeRemaining"
-          data-testid="smart-search-free-remaining"
-          class="truncate px-0.5 text-[11px] leading-4 text-ink-faint"
-          :title="t('comprehensionFilter.freeRemaining', { count: freeRemainingCount })"
+        <div
+          v-if="upsellLevel !== null"
+          data-testid="smart-search-upsell"
+          class="flex items-center gap-2.5 rounded-md border border-hairline bg-background py-1.5 pl-3 pr-1.5 text-xs"
         >
-          {{ t('comprehensionFilter.freeRemaining', { count: freeRemainingCount }) }}
-        </p>
-
-        <p v-else-if="!user.isLoggedIn" class="px-0.5 text-[11px] leading-4 text-ink-muted">
-          <button
-            type="button"
-            data-testid="smart-search-sign-in"
-            class="font-semibold text-brand hover:underline"
-            @click="openLoginModal('smart_search')"
+          <span class="min-w-0 flex-1 truncate text-ink-muted">
+            <span class="font-semibold text-ink">{{ t('comprehensionFilter.paywall.title') }}</span>
+            · {{ t('comprehensionFilter.paywall.price', { price: lowestPrice }) }}
+          </span>
+          <NuxtLink
+            :to="localePath('/supporters')"
+            data-testid="smart-search-upsell-cta"
+            class="inline-flex shrink-0 items-center gap-1 rounded-md border border-hairline bg-surface-hover px-2.5 py-1 font-semibold text-ink hover:bg-control-hover"
+            @click="trackPaywallCta('search-chip')"
           >
-            {{ t('comprehensionFilter.signIn') }}
-          </button>
-        </p>
+            <UiBaseIcon :path="mdiHeart" size="12" w="w-3" h="h-3" class="text-brand" />
+            {{ t('comprehensionFilter.paywall.support') }}
+          </NuxtLink>
+        </div>
       </div>
     </div>
 
@@ -208,37 +234,34 @@ function trackPaywallCta() {
       :open="paywallPrompt !== null"
       z-index-class="z-[90]"
       overlay-class="items-center justify-center bg-fixed-scrim/60 px-4"
-      panel-class="w-full max-w-[17.5rem] rounded-xl border border-hairline bg-background p-4 shadow-xl"
+      panel-class="relative w-full max-w-[15rem] rounded-xl border border-hairline bg-background px-4 pb-4 pt-5 text-center shadow-xl"
       labelledby="smart-search-paywall-title"
       @close="dismissPaywall"
     >
-      <div class="flex items-start gap-2">
-        <h2 id="smart-search-paywall-title" class="min-w-0 flex-1 pt-0.5 text-sm font-semibold leading-5 text-ink">
-          {{ t('comprehensionFilter.paywall.title') }}
-        </h2>
-        <button
-          type="button"
-          data-testid="smart-search-paywall-dismiss"
-          class="-mr-1 -mt-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink"
-          :aria-label="t('common.close')"
-          @click="dismissPaywall"
-        >
-          <UiBaseIcon :path="mdiClose" size="16" w="w-4" h="h-4" />
-        </button>
-      </div>
-      <p class="mt-1.5 text-xs leading-relaxed text-ink-muted">
-        {{ t('comprehensionFilter.paywall.body', { price: seedPrice }) }}
-      </p>
-      <p v-if="showFreeRemaining" class="mt-2 text-[11px] leading-4 text-ink-faint">
-        {{ t('comprehensionFilter.freeRemaining', { count: freeRemainingCount }) }}
+      <button
+        type="button"
+        data-testid="smart-search-paywall-dismiss"
+        class="absolute right-2 top-2 inline-flex size-7 items-center justify-center rounded-full text-ink-muted hover:bg-surface-hover hover:text-ink"
+        :aria-label="t('common.close')"
+        @click="dismissPaywall"
+      >
+        <UiBaseIcon :path="mdiClose" size="16" w="w-4" h="h-4" />
+      </button>
+      <UiBaseIcon :path="mdiHeart" size="20" w="w-5" h="h-5" class="mx-auto text-brand" />
+      <h2 id="smart-search-paywall-title" class="mt-1.5 text-sm font-semibold text-ink">
+        {{ t('comprehensionFilter.paywall.title') }}
+      </h2>
+      <p class="mt-0.5 text-xs text-ink-muted">
+        {{ t('comprehensionFilter.paywall.price', { price: lowestPrice }) }}
       </p>
       <NuxtLink
         :to="localePath('/supporters')"
         data-autofocus
-        class="nd-btn-accent mt-3.5 w-full"
-        @click="trackPaywallCta"
+        class="mt-3.5 flex w-full items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface-hover px-3 py-2 text-xs font-semibold text-ink hover:bg-control-hover"
+        @click="trackPaywallCta('search-dialog')"
       >
-        {{ t('comprehensionFilter.paywall.unlock') }}
+        <UiBaseIcon :path="mdiHeart" size="14" w="w-3.5" h="h-3.5" class="text-brand" />
+        {{ t('comprehensionFilter.paywall.supportOnPatreon') }}
       </NuxtLink>
     </CommonBaseModal>
   </div>

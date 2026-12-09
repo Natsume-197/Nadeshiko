@@ -22,9 +22,9 @@ useSeoMeta({
     <SupportHero />
 
     <main class="mx-auto max-w-5xl space-y-28 px-4 md:space-y-36">
-      <!-- What you get comes before the price. -->
-      <SupportSharedPerks />
+      <!-- What you get comes before the price: i+N first, then right below it everything else every tier includes. -->
       <SupportSmartSearch />
+      <SupportSharedPerks class="!mt-0 !pt-0" />
       <SupportTiers />
     </main>
   </div>

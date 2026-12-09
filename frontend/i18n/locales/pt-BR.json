@@ -1883,8 +1883,7 @@
     },
     "headline": "Apoie o Nadeshiko e ajude-o a continuar {accent}",
     "headlineAccent": "crescendo",
-    "intro": "Busca, áudio, cartões e exportação Anki são grátis para sempre. Os apoiadores mantêm os servidores no ar e ajudam o Nadeshiko a crescer.",
-    "fromPrice": "A partir de {price} por mês"
+    "intro": "Busca, áudio, cartões e exportação Anki são grátis para sempre. Os apoiadores mantêm os servidores no ar e ajudam o Nadeshiko a crescer."
   },
   "feedback": {
     "open": "Feedback",
@@ -1990,8 +1989,8 @@
       "requestBoosts": "{count} boost de pedido por mês | {count} boosts de pedidos por mês"
     },
     "shared": {
-      "headline": "Incluído em {accent}",
-      "headlineAccent": "todos os níveis",
+      "headline": "Mais {accent}",
+      "headlineAccent": "recursos",
       "dictionaries": "Dicionários próprios",
       "openRequests": "Pedidos abertos",
       "hidePlanning": "Ocultar Planejo assistir das buscas",
@@ -2017,7 +2016,8 @@
         "boosts": "Cada boost vale 5 votos, então os títulos que você quer chegam antes.",
         "alerts": "Siga até {max} palavras e saiba quando chegarem frases novas com elas.",
         "grammar": "Combine vários pontos de gramática em uma busca ou deixe um de fora. Todos podem testar uma combinação por dia.",
-        "polls": "Vote nas enquetes que só apoiadores podem responder."
+        "polls": "Vote nas enquetes que só apoiadores podem responder.",
+        "themes": "Escolha suas próprias cores ou comece de um tema pronto."
       },
       "pollExample": {
         "question": "O que construímos a seguir?",
@@ -2087,15 +2087,26 @@
       "loggedOutCta": "Entrar para vincular"
     },
     "smartSearch": {
-      "headline": "Frases com só {accent}",
-      "headlineAccent": "1 a 3 palavras novas",
-      "body": "O i+N deixa só as frases em que 1, 2 ou 3 palavras ainda são desconhecidas, a partir do vocabulário importado do Anki, JPDB, WaniKani ou Jiten. Cada frase traz o áudio real de anime e doramas.",
-      "included": "Incluído a partir do nível Seed, {price} por mês.",
-      "samples": "Experimente com {count} buscas i+N grátis por dia.",
-      "howTo": "Como experimentar",
-      "stepImport": "Importe seu vocabulário do Anki, JPDB, WaniKani ou Jiten.",
-      "stepPick": "Na busca, escolha i+1.",
-      "cta": "Garanta o i+N no Patreon"
+      "headline": "Frases que você {accent} entende",
+      "headlineAccent": "quase",
+      "heroAlt": "Uma busca i+1 no Nadeshiko",
+      "body": "Busque uma palavra e escolha quantas palavras novas você aceita. O Nadeshiko conhece seu vocabulário do Anki, JPDB ou WaniKani.",
+      "sentences": "{count} frases",
+      "all": "Todas",
+      "except": {
+        "l1": "Você conhece tudo menos {word}.",
+        "l2": "Você conhece tudo menos {word} e mais uma.",
+        "l3": "Você conhece tudo menos {word} e mais duas."
+      },
+      "demo": {
+        "outstanding": "Isso é muita coragem.",
+        "confess": "Não tenho coragem de dizer o que sinto.",
+        "brave": "Tenho que admitir, você é muito corajoso.",
+        "refuse": "Se a gente tivesse coragem de dizer não, não teria ansiedade social.",
+        "jumpIn": "Crie coragem e se jogue!",
+        "concert": "A gente mal fez show de verdade, e eu não tenho coragem…",
+        "blessing": "Que Deus abençoe quem tem sabedoria e coragem."
+      }
     },
     "allFrom": "Tudo isso a partir de {price}",
     "allFromPrice": "{price} por mês",
@@ -3181,6 +3192,7 @@
   },
   "comprehensionFilter": {
     "title": "Frases no seu nível",
+    "all": "Todas",
     "manage": "Gerenciar vocabulário",
     "off": "Desligado",
     "locked": "Bloqueado",
@@ -3190,12 +3202,13 @@
     "tryNext": "Tentar i+{n}",
     "clearFilter": "Mostrar todas",
     "paywall": {
-      "title": "Filtro i+N",
-      "body": "Filtre frases com só 1 palavra nova. A partir de {price}/mês com Seed.",
-      "unlock": "Desbloquear"
+      "title": "Sem limite",
+      "price": "a partir de {price}/mês",
+      "support": "Apoiar",
+      "supportOnPatreon": "Apoiar no Patreon"
     },
     "freeRemaining": "{count} grátis hoje",
-    "signIn": "Entre para experimentar i+1"
+    "freePerDay": "{count} grátis por dia"
   },
   "polls": {
     "label": "Enquete",

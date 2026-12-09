@@ -79,25 +79,36 @@ beforeEach(() => {
 });
 
 describe('ComprehensionFilterMenu', () => {
-  test('renders Off and i+0..i+3 with formatted counts and selects a level when unlocked', async () => {
+  test('renders i+0..i+3 with formatted counts, selects a level and turns it off on a second press', async () => {
     const wrapper = mountMenu();
     await flushPromises();
 
     expect(loadOverview).toHaveBeenCalledTimes(1);
     expect(wrapper.text()).toContain('i+0');
     expect(wrapper.text()).toContain('1k+');
-    expect(wrapper.get('[data-testid="comprehension-level-off"]').attributes('aria-label')).toBe(
-      'comprehensionFilter.off',
-    );
+    expect(wrapper.get('[data-testid="comprehension-level-all"]').attributes('aria-pressed')).toBe('true');
 
-    const buttons = wrapper.findAll('button');
-    // buttons: [Off, i+0, i+1, i+2, i+3]
-    await buttons[2]!.trigger('click');
+    await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
     expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
     expect(wrapper.emitted('selected')).toHaveLength(1);
 
-    await buttons[0]!.trigger('click');
-    expect(setComprehensionFilter).toHaveBeenCalledWith(null, 'exact');
+    level.value = 1;
+    await flushPromises();
+    expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('title')).toBe('comprehensionFilter.off');
+    await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenLastCalledWith(null, 'exact');
+  });
+
+  test('"All" turns the filter off', async () => {
+    const wrapper = mountMenu();
+    await flushPromises();
+
+    level.value = 2;
+    await flushPromises();
+    expect(wrapper.get('[data-testid="comprehension-level-all"]').attributes('aria-pressed')).toBe('false');
+    await wrapper.get('[data-testid="comprehension-level-all"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenLastCalledWith(null, 'exact');
   });
 
   test.each(['Seed', 'Flower', 'Nadeshiko', 'an admin'])(
@@ -107,12 +118,12 @@ describe('ComprehensionFilterMenu', () => {
       const wrapper = mountMenu();
       await flushPromises();
 
-      const buttons = wrapper.findAll('button');
       for (const level of [0, 1, 2, 3] as const) {
-        await buttons[level + 1]!.trigger('click');
+        await wrapper.get(`[data-testid="comprehension-level-${level}"]`).trigger('click');
         expect(setComprehensionFilter).toHaveBeenLastCalledWith(level, 'exact');
       }
       expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
+      expect(wrapper.find('[data-testid="smart-search-free-badge"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="smart-search-free-remaining"]').exists()).toBe(false);
     },
   );
@@ -127,14 +138,13 @@ describe('ComprehensionFilterMenu', () => {
     expect(wrapper.get('[data-testid="smart-search-free-remaining"]').text()).toContain(
       'comprehensionFilter.freeRemaining',
     );
-    const buttons = wrapper.findAll('button');
-    await buttons[2]!.trigger('click');
+    await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
     expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
     expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
   });
 
   test.each(['a free account', 'a declined membership', 'an expired membership'])(
-    'opens the paywall modal for %s once the free samples are used up',
+    'shows the upsell under the levels for %s once the free samples are used up',
     async () => {
       overview.value = {
         ...overview.value,
@@ -144,35 +154,56 @@ describe('ComprehensionFilterMenu', () => {
       const wrapper = mountMenu();
       await flushPromises();
 
-      const card = wrapper.get('[data-testid="comprehension-filter"]');
-      expect(card.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
-      expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('aria-label')).toContain(
-        'comprehensionFilter.locked',
-      );
+      const levelButton = wrapper.get('[data-testid="comprehension-level-1"]');
+      expect(levelButton.attributes('aria-label')).toContain('comprehensionFilter.locked');
+      expect(levelButton.find('[data-testid="comprehension-level-lock"]').exists()).toBe(true);
+      expect(wrapper.find('[data-testid="smart-search-upsell"]').exists()).toBe(false);
 
-      await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
+      await levelButton.trigger('click');
       expect(setComprehensionFilter).not.toHaveBeenCalled();
-      expect(paywallPrompt.value).toEqual({ reason: 'upgrade', level: 1 });
-      await flushPromises();
+      expect(paywallPrompt.value).toBeNull();
+      expect(wrapper.emitted('selected')).toBeUndefined();
 
-      expect(card.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
-      const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
-      expect(paywall.attributes('role')).toBe('dialog');
-      expect(paywall.attributes('aria-modal')).toBe('true');
-      expect(paywall.attributes('aria-labelledby')).toBe('smart-search-paywall-title');
-      expect(paywall.get('#smart-search-paywall-title').text()).toContain('comprehensionFilter.paywall.title');
-      expect(paywall.text()).toContain('comprehensionFilter.paywall.unlock');
-      expect(paywall.text()).toContain(`$${seedPrice}`);
-      expect(paywall.text()).not.toContain('vocabulary.startTrial');
-      expect(paywall.get('a').attributes('href')).toBe('/supporters');
-      expect(paywall.get('[data-testid="smart-search-paywall-dismiss"]').attributes('aria-label')).toBe('common.close');
+      const upsell = wrapper.get('[data-testid="comprehension-filter"]').get('[data-testid="smart-search-upsell"]');
+      expect(upsell.text()).toContain('comprehensionFilter.paywall.title');
+      expect(upsell.text()).toContain(`$${seedPrice}`);
+      expect(upsell.text()).toContain('comprehensionFilter.paywall.support');
+      expect(upsell.text()).not.toMatch(/seed/i);
+      expect(upsell.get('a').attributes('href')).toBe('/supporters');
+      expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
       expect(capture).toHaveBeenCalledWith('smart_search_upgrade_clicked', { level: 1, source: 'search-chip' });
       expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'search-chip', level: 1 });
 
-      await paywall.get('a').trigger('click');
+      await upsell.get('a').trigger('click');
       expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'search-chip' });
+
+      await levelButton.trigger('click');
+      expect(wrapper.find('[data-testid="smart-search-upsell"]').exists()).toBe(false);
     },
   );
+
+  test('opens the compact dialog when the paywall is set from outside the card', async () => {
+    overview.value.access.unlimited = false;
+    const wrapper = mountMenu();
+    await flushPromises();
+
+    paywallPrompt.value = { reason: 'upgrade', level: 1 };
+    await flushPromises();
+
+    const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
+    expect(paywall.attributes('role')).toBe('dialog');
+    expect(paywall.attributes('aria-modal')).toBe('true');
+    expect(paywall.attributes('aria-labelledby')).toBe('smart-search-paywall-title');
+    expect(paywall.get('#smart-search-paywall-title').text()).toContain('comprehensionFilter.paywall.title');
+    expect(paywall.text()).toContain(`$${seedPrice}`);
+    expect(paywall.text()).toContain('comprehensionFilter.paywall.supportOnPatreon');
+    expect(paywall.get('a').attributes('href')).toBe('/supporters');
+    expect(paywall.get('[data-testid="smart-search-paywall-dismiss"]').attributes('aria-label')).toBe('common.close');
+    expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'search-dialog', level: 1 });
+
+    await paywall.get('a').trigger('click');
+    expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'search-dialog' });
+  });
 
   test('asks a signed-out reader to sign in instead of showing the paywall', async () => {
     isLoggedIn.value = false;
@@ -182,9 +213,9 @@ describe('ComprehensionFilterMenu', () => {
     const wrapper = mountMenu();
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="smart-search-sign-in"]').text()).toContain('comprehensionFilter.signIn');
-    const buttons = wrapper.findAll('button');
-    await buttons[2]!.trigger('click');
+    expect(wrapper.get('[data-testid="smart-search-free-badge"]').text()).toContain('comprehensionFilter.freePerDay');
+    expect(wrapper.find('[data-testid="comprehension-level-lock"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
     expect(openLoginModal).toHaveBeenCalledWith('smart_search');
     expect(setComprehensionFilter).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);

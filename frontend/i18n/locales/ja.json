@@ -1883,8 +1883,7 @@
     },
     "headline": "Nadeshikoを応援して、{accent}",
     "headlineAccent": "これからの成長を支えよう",
-    "intro": "例文検索・音声・単語カード・Anki出力はずっと無料。ご支援はサーバー維持と継続的な開発に使われます。",
-    "fromPrice": "月額 {price} から"
+    "intro": "例文検索・音声・単語カード・Anki出力はずっと無料。ご支援はサーバー維持と継続的な開発に使われます。"
   },
   "feedback": {
     "open": "フィードバック",
@@ -1990,8 +1989,8 @@
       "requestBoosts": "毎月{count}回のリクエストブースト"
     },
     "shared": {
-      "headline": "{accent}に含まれるもの",
-      "headlineAccent": "すべてのプラン",
+      "headline": "{accent}",
+      "headlineAccent": "その他の機能",
       "dictionaries": "自分の辞書",
       "openRequests": "進行中のリクエスト",
       "hidePlanning": "視聴予定を検索から隠す",
@@ -2017,7 +2016,8 @@
         "boosts": "ブースト1回は5票分。見たい作品がより早く追加されます。",
         "alerts": "最大{max}語をフォローし、新しい例文が届いたら通知を受け取れます。",
         "grammar": "複数の文法ポイントを1回の検索で組み合わせたり、一部を除外したりできます。組み合わせは誰でも1日1回お試しできます。",
-        "polls": "パトロンだけが答えられるアンケートに投票できます。"
+        "polls": "パトロンだけが答えられるアンケートに投票できます。",
+        "themes": "好きな色を選ぶか、用意されたテーマから始められます。"
       },
       "pollExample": {
         "question": "次に何を作りましょう？",
@@ -2087,15 +2087,26 @@
       "loggedOutCta": "ログインして連携"
     },
     "smartSearch": {
-      "headline": "未知語が{accent}だけの文",
-      "headlineAccent": "1〜3語",
-      "body": "i+Nは、Anki・JPDB・WaniKani・Jitenから読み込んだ語彙をもとに、未知の単語が1〜3語だけの文に絞ります。文にはアニメやドラマの本物の音声が付きます。",
-      "included": "Seedプラン（月{price}）から使えます。",
-      "samples": "1日{count}回まで、i+N検索を無料で試せます。",
-      "howTo": "試し方",
-      "stepImport": "Anki、JPDB、WaniKani、Jitenから語彙を読み込みます。",
-      "stepPick": "検索で i+1 を選びます。",
-      "cta": "Patreonでi+Nを使う"
+      "headline": "{accent}わかる文",
+      "headlineAccent": "ほぼ",
+      "heroAlt": "Nadeshikoでのi+1検索",
+      "body": "単語を検索して、未知語をいくつまで許すか選ぶだけ。Anki・JPDB・WaniKaniの語彙をNadeshikoが把握しています。",
+      "sentences": "{count}文",
+      "all": "すべて",
+      "except": {
+        "l1": "{word}以外はすべて既知。",
+        "l2": "{word}ともう1語以外はすべて既知。",
+        "l3": "{word}ともう2語以外はすべて既知。"
+      },
+      "demo": {
+        "outstanding": "That takes real courage.",
+        "confess": "I don’t have the courage to tell him how I feel.",
+        "brave": "I have to say, you’re very brave.",
+        "refuse": "If we had the courage to say no, we wouldn’t have social anxiety.",
+        "jumpIn": "Work up your courage and jump right in!",
+        "concert": "We’ve barely played a real show, so I don’t have the courage…",
+        "blessing": "May God bless those with wisdom and courage."
+      }
     },
     "allFrom": "このすべてが{price}から",
     "allFromPrice": "月額{price}",
@@ -3181,6 +3192,7 @@
   },
   "comprehensionFilter": {
     "title": "自分のレベルに合った文",
+    "all": "すべて",
     "manage": "語彙を管理",
     "off": "オフ",
     "locked": "ロック中",
@@ -3190,12 +3202,13 @@
     "tryNext": "i+{n} を試す",
     "clearFilter": "すべて表示",
     "paywall": {
-      "title": "i+Nフィルター",
-      "body": "新しい単語が1つだけの文に絞ります。Seedなら月{price}から。",
-      "unlock": "解除する"
+      "title": "無制限",
+      "price": "月{price}から",
+      "support": "支援する",
+      "supportOnPatreon": "Patreonで支援"
     },
     "freeRemaining": "本日あと{count}回",
-    "signIn": "ログインして i+1 を試す"
+    "freePerDay": "1日{count}回無料"
   },
   "polls": {
     "label": "アンケート",

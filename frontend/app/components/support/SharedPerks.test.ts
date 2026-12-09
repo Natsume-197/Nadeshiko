@@ -27,8 +27,18 @@ const pressed = (els: { attributes: (n: string) => string | undefined }[]) =>
   els.map((e) => e.attributes('aria-pressed'));
 
 describe('Shared perks', () => {
-  test('is the #perks anchor the hero links to', () => {
+  test('is the #perks anchor', () => {
     expect(render().get('[data-testid="support-shared-perks"]').attributes('id')).toBe('perks');
+  });
+
+  test('a theme dot switches the screenshot and marks itself picked', async () => {
+    const wrapper = render();
+
+    expect(wrapper.get('[data-testid="perk-themes"]').text()).toContain('support.perks.customThemes');
+    await wrapper.get('[data-testid="perk-theme-indigo"]').trigger('click');
+    expect(wrapper.get('[data-testid="perk-theme-indigo"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-testid="perk-theme-shot-indigo"]').classes()).toContain('opacity-100');
+    expect(wrapper.get('[data-testid="perk-theme-shot-default"]').classes()).toContain('opacity-0');
   });
 
   test('picking an episode marks it and every earlier one as watched', async () => {

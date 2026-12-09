@@ -56,6 +56,14 @@ const REQUESTS = [
   { id: 'fmab', title: 'Fullmetal Alchemist: Brotherhood', votes: 6 },
 ];
 
+/** The site in a few custom themes; dot is the header colour of each screenshot. */
+const THEMES = [
+  { id: 'default', dot: '#ef5552', label: 'accountSettings.account.themeOptions.dark' },
+  { id: 'sepia', dot: '#a0522d', label: 'accountSettings.account.customTheme.presetNames.sepia' },
+  { id: 'indigo', dot: '#2f5d8a', label: 'accountSettings.account.customTheme.presetNames.indigo' },
+  { id: 'midnight', dot: '#6c8cff', label: 'accountSettings.account.customTheme.presetNames.midnight' },
+] as const;
+
 const ALERT_WORD = '会う';
 const ALERT_SHOTS = ['ep2', 'ep5', 'row-bocchi'];
 /** A made-up patron poll with made-up results, for the polls card. */
@@ -235,6 +243,7 @@ const boosted = ref<string | null>(null);
 const following = ref(true);
 const alertShown = ref(true);
 const activeGrammarScenario = ref(0);
+const activeTheme = ref(0);
 
 /** Which demos the reader has taken over; a demo they touched stops playing by itself. */
 const touched = reactive({
@@ -245,6 +254,7 @@ const touched = reactive({
   boosts: false,
   alerts: false,
   grammar: false,
+  themes: false,
 });
 
 function pickEpisode(n: number) {
@@ -271,6 +281,10 @@ function toggleFollow() {
   touched.alerts = true;
   following.value = !following.value;
   alertShown.value = following.value;
+}
+function pickTheme(i: number) {
+  touched.themes = true;
+  activeTheme.value = i;
 }
 function pickGrammarScenario(i: number) {
   touched.grammar = true;
@@ -312,6 +326,9 @@ onMounted(() => {
   autoplay(() => {
     if (!touched.alerts) alertShown.value = !alertShown.value;
   }, 2900);
+  autoplay(() => {
+    if (!touched.themes) activeTheme.value = (activeTheme.value + 1) % THEMES.length;
+  }, 3100);
   autoplay(() => {
     if (!touched.grammar) {
       activeGrammarScenario.value = (activeGrammarScenario.value + 1) % GRAMMAR_SCENARIOS.length;
@@ -716,16 +733,56 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
       </li>
 
 
-      <!-- Patron polls (task 60): a full-width last row, the text beside its example on large screens -->
-      <li class="perk-card perk-wide md:col-span-2 lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-polls">
-        <div class="lg:self-center">
+      <!-- Custom themes: the same search in a few presets; the dots switch it -->
+      <li class="perk-card" data-reveal style="--reveal-step: 0" data-testid="perk-themes">
+        <div class="perk-head">
+          <h3 class="perk-title">{{ t('support.perks.customThemes') }}</h3>
+          <span class="perk-example">{{ t('support.shared.example') }}</span>
+        </div>
+        <p class="perk-desc">{{ t('support.shared.descriptions.themes') }}</p>
+        <div class="perk-stage flex flex-col gap-3 p-3">
+          <div class="relative min-h-0 flex-1 overflow-hidden rounded-xl">
+            <img
+              v-for="(theme, i) in THEMES"
+              :key="theme.id"
+              :src="`/assets/supporters/hero-${theme.id}.webp`"
+              alt=""
+              width="780"
+              height="1560"
+              loading="lazy"
+              class="absolute inset-0 h-full w-full object-cover object-top transition-opacity duration-500"
+              :class="i === activeTheme ? 'opacity-100' : 'opacity-0'"
+              :data-testid="`perk-theme-shot-${theme.id}`"
+            />
+          </div>
+          <div class="flex shrink-0 justify-center gap-2.5">
+            <button
+              v-for="(theme, i) in THEMES"
+              :key="theme.id"
+              type="button"
+              class="h-5 w-5 rounded-full ring-2 ring-offset-2 ring-offset-[var(--background)] transition-transform hover:scale-110"
+              :class="i === activeTheme ? 'ring-ink' : 'ring-transparent'"
+              :style="{ background: theme.dot }"
+              :aria-label="t(theme.label)"
+              :aria-pressed="i === activeTheme"
+              :data-testid="`perk-theme-${theme.id}`"
+              @click="pickTheme(i)"
+            />
+          </div>
+        </div>
+      </li>
+
+
+      <!-- Patron polls (task 60): beside the themes on the last row -->
+      <li class="perk-card md:col-span-2" data-reveal style="--reveal-step: 1" data-testid="perk-polls">
+        <div>
           <div class="perk-head">
             <h3 class="perk-title">{{ t('support.shared.titles.polls') }}</h3>
             <span class="perk-example">{{ t('support.shared.example') }}</span>
           </div>
           <p class="perk-desc">{{ t('support.shared.descriptions.polls') }}</p>
         </div>
-        <div class="perk-stage flex flex-col justify-center gap-1.5 p-4 lg:!h-auto" aria-hidden="true">
+        <div class="perk-stage flex flex-col justify-center gap-1.5 p-4" aria-hidden="true">
           <p class="mb-1 text-sm font-semibold text-ink">{{ t('support.shared.pollExample.question') }}</p>
           <div v-for="option in POLL_EXAMPLE" :key="option.key" class="perk-sub relative overflow-hidden text-sm">
             <div class="absolute inset-y-0 left-0 bg-brand/15" :style="{ width: `${option.percent}%` }" />

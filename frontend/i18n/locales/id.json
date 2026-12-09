@@ -1883,8 +1883,7 @@
     },
     "headline": "Dukung Nadeshiko dan bantu ia terus {accent}",
     "headlineAccent": "berkembang",
-    "intro": "Pencarian, audio, kartu kata, dan ekspor Anki gratis selamanya. Pendukung menjaga server tetap hidup dan membantu Nadeshiko berkembang.",
-    "fromPrice": "Mulai {price} per bulan"
+    "intro": "Pencarian, audio, kartu kata, dan ekspor Anki gratis selamanya. Pendukung menjaga server tetap hidup dan membantu Nadeshiko berkembang."
   },
   "feedback": {
     "open": "Masukan",
@@ -1990,8 +1989,8 @@
       "requestBoosts": "{count} boost permintaan per bulan"
     },
     "shared": {
-      "headline": "Termasuk di {accent}",
-      "headlineAccent": "semua tingkat",
+      "headline": "Fitur {accent}",
+      "headlineAccent": "lainnya",
       "dictionaries": "Kamus sendiri",
       "openRequests": "Permintaan terbuka",
       "hidePlanning": "Sembunyikan Rencana Ditonton dari pencarian",
@@ -2017,7 +2016,8 @@
         "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
         "alerts": "Ikuti hingga {max} kata dan dapat kabar saat kalimat baru dengannya tiba.",
         "grammar": "Gabungkan beberapa poin tata bahasa dalam satu pencarian, atau kecualikan salah satunya. Semua orang bisa mencoba satu kombinasi per hari.",
-        "polls": "Ikut memilih di polling yang hanya bisa dijawab patron."
+        "polls": "Ikut memilih di polling yang hanya bisa dijawab patron.",
+        "themes": "Pilih warnamu sendiri atau mulai dari tema bawaan."
       },
       "pollExample": {
         "question": "Apa yang kita buat berikutnya?",
@@ -2087,15 +2087,26 @@
       "loggedOutCta": "Masuk untuk menautkan"
     },
     "smartSearch": {
-      "headline": "Kalimat dengan hanya {accent}",
-      "headlineAccent": "1 sampai 3 kata baru",
-      "body": "i+N menyaring kalimat supaya hanya 1, 2, atau 3 kata yang belum diketahui, dari kosakata yang kamu impor dari Anki, JPDB, WaniKani, atau Jiten. Setiap kalimat memakai audio asli dari anime dan drama.",
-      "included": "Termasuk mulai tingkat Seed, {price} per bulan.",
-      "samples": "Coba dengan {count} pencarian i+N gratis per hari.",
-      "howTo": "Cara mencoba",
-      "stepImport": "Impor kosakatamu dari Anki, JPDB, WaniKani, atau Jiten.",
-      "stepPick": "Di pencarian, pilih i+1.",
-      "cta": "Dapatkan i+N di Patreon"
+      "headline": "Kalimat yang {accent} kamu pahami",
+      "headlineAccent": "hampir",
+      "heroAlt": "Pencarian i+1 di Nadeshiko",
+      "body": "Cari sebuah kata dan pilih berapa kata baru yang kamu terima. Nadeshiko tahu kosakatamu dari Anki, JPDB, atau WaniKani.",
+      "sentences": "{count} kalimat",
+      "all": "Semua",
+      "except": {
+        "l1": "Kamu tahu semuanya kecuali {word}.",
+        "l2": "Kamu tahu semuanya kecuali {word} dan satu lagi.",
+        "l3": "Kamu tahu semuanya kecuali {word} dan dua lagi."
+      },
+      "demo": {
+        "outstanding": "Itu butuh keberanian besar.",
+        "confess": "Aku nggak punya keberanian untuk bilang perasaanku.",
+        "brave": "Harus kuakui, kamu berani sekali.",
+        "refuse": "Kalau berani menolak, kami nggak bakal punya kecemasan sosial.",
+        "jumpIn": "Kumpulkan keberanianmu dan langsung terjun!",
+        "concert": "Kami belum pernah manggung beneran, jadi aku belum berani…",
+        "blessing": "Semoga Tuhan memberkati mereka yang bijak dan berani."
+      }
     },
     "allFrom": "Semua ini mulai dari {price}",
     "allFromPrice": "{price} per bulan",
@@ -3181,6 +3192,7 @@
   },
   "comprehensionFilter": {
     "title": "Kalimat sesuai levelmu",
+    "all": "Semua",
     "manage": "Kelola kosakata",
     "off": "Mati",
     "locked": "Terkunci",
@@ -3190,12 +3202,13 @@
     "tryNext": "Coba i+{n}",
     "clearFilter": "Tampilkan semua",
     "paywall": {
-      "title": "Filter i+N",
-      "body": "Saring kalimat dengan 1 kata baru saja. Mulai {price}/bulan dengan Seed.",
-      "unlock": "Buka"
+      "title": "Tanpa batas",
+      "price": "mulai {price}/bulan",
+      "support": "Dukung",
+      "supportOnPatreon": "Dukung di Patreon"
     },
     "freeRemaining": "{count} gratis hari ini",
-    "signIn": "Masuk untuk mencoba i+1"
+    "freePerDay": "{count} gratis per hari"
   },
   "polls": {
     "label": "Polling",
