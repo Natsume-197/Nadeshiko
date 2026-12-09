@@ -3095,7 +3095,8 @@
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
       "myWords": "My Words",
-      "sources": "Sources"
+      "sources": "Sources",
+      "settings": "設定"
     },
     "sources": {
       "text": "Text list",
@@ -3179,6 +3180,31 @@
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
     },
+    "derivations": {
+      "title": "相關詞形",
+      "intro": "認識原詞時，也把這些詞形算作已知。",
+      "colForm": "詞形",
+      "colExample": "例子",
+      "colEnabled": "算作已知",
+      "offByDefault": "預設關閉：這些詞形常常改變意思",
+      "groups": {
+        "honorific": "禮貌前綴 お〜 / ご〜",
+        "potential": "可能形（〜える、〜れる）",
+        "nominal": "形容詞變名詞（〜さ、〜み）",
+        "adverbs": "形容詞變副詞（〜く、〜に）",
+        "appearance": "「看起來」（〜げ、〜そう、〜っぽい）",
+        "feelings": "表達感受（〜がる、〜がり）",
+        "degree": "「過度」「稍多」（〜すぎる、〜め）",
+        "tendency": "「容易」（〜がち、〜気味）",
+        "intensifier": "強調前綴 真っ〜",
+        "toori": "「按照」（〜通り）",
+        "doublets": "同一動詞的另一詞尾（〜す、〜ずる）",
+        "masuStem": "動詞連用形作名詞",
+        "passive": "有獨立詞條的被動形（〜れる）",
+        "teAdverb": "て形副詞",
+        "classical": "文言形（〜き）"
+      }
+    },
     "exportModal": {
       "title": "Export vocabulary"
     },
@@ -3228,7 +3254,8 @@
       "supportOnPatreon": "取得 Plus"
     },
     "freeRemaining": "今天還剩 {count} 次",
-    "freePerDay": "每天免費 {count} 次"
+    "freePerDay": "每天免費 {count} 次",
+    "busy": "目前繁忙：顯示全部結果"
   },
   "polls": {
     "label": "投票",

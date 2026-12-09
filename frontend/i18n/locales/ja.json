@@ -3095,7 +3095,8 @@
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
       "myWords": "My Words",
-      "sources": "Sources"
+      "sources": "Sources",
+      "settings": "設定"
     },
     "sources": {
       "text": "Text list",
@@ -3179,6 +3180,31 @@
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
     },
+    "derivations": {
+      "title": "関連する形",
+      "intro": "元の語を知っていれば、これらの形も既知として数えます。",
+      "colForm": "形",
+      "colExample": "例",
+      "colEnabled": "既知に数える",
+      "offByDefault": "既定ではオフ：意味が変わることが多い形",
+      "groups": {
+        "honorific": "丁寧の接頭辞 お〜・ご〜",
+        "potential": "可能形（〜える・〜れる）",
+        "nominal": "形容詞の名詞化（〜さ・〜み）",
+        "adverbs": "形容詞の副詞化（〜く・〜に）",
+        "appearance": "様子（〜げ・〜そう・〜っぽい）",
+        "feelings": "感情を表す（〜がる・〜がり）",
+        "degree": "程度（〜すぎる・〜め）",
+        "tendency": "傾向（〜がち・〜気味）",
+        "intensifier": "強調の 真っ〜",
+        "toori": "〜通り",
+        "doublets": "同じ動詞の別の語尾（〜す・〜ずる）",
+        "masuStem": "連用形の名詞",
+        "passive": "辞書にある受身形（〜れる）",
+        "teAdverb": "て形の副詞",
+        "classical": "文語形（〜き）"
+      }
+    },
     "exportModal": {
       "title": "Export vocabulary"
     },
@@ -3228,7 +3254,8 @@
       "supportOnPatreon": "Plusにする"
     },
     "freeRemaining": "本日あと{count}回",
-    "freePerDay": "1日{count}回無料"
+    "freePerDay": "1日{count}回無料",
+    "busy": "混雑中のため、すべての結果を表示しています"
   },
   "polls": {
     "label": "アンケート",

@@ -3,6 +3,11 @@ import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import {
+  DERIVATION_GROUP_KEYS,
+  DERIVATION_GROUPS,
+  effectiveDerivationGroups,
+} from '@app/services/dictionary/derivations';
+import {
   checkSmartSearchQuota,
   isComprehensionLevelAllowed,
   resolveUserSmartSearchAccess,
@@ -15,6 +20,7 @@ import {
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
+  setDerivationGroups,
   setManualMark,
   setManualMarksBulk,
   setWordSetSubscription,
@@ -55,13 +61,14 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   const reader = req.user;
   const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] = await Promise.all([
     AppDataSource.query(
-      `SELECT vocabulary_revision, frequency_bootstrap_rank
+      `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups
            FROM "User" WHERE id = $1`,
       [userId],
     ) as Promise<
       Array<{
         vocabulary_revision: number;
         frequency_bootstrap_rank: number | null;
+        derivation_groups: string[] | null;
       }>
     >,
     AppDataSource.query(
@@ -113,6 +120,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     enabled: true,
     revision: u?.vocabulary_revision ?? 0,
     frequencyBootstrapRank: u?.frequency_bootstrap_rank ?? null,
+    derivationGroups: derivationGroupsPayload(u?.derivation_groups ?? null),
     counts: {
       known: v?.known_count ?? 0,
       learning: v?.learning_count ?? 0,
@@ -147,6 +155,41 @@ export async function updateFrequencyBootstrap(req: Request, res: Response): Pro
   const merged = await setFrequencyBootstrap(AppDataSource, userId, rank);
   res.json({
     frequencyBootstrapRank: rank,
+    revision: merged.revision,
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+  });
+}
+
+function derivationGroupsPayload(saved: readonly string[] | null) {
+  const enabled = new Set<string>(effectiveDerivationGroups(saved));
+  return DERIVATION_GROUPS.map((group) => ({
+    key: group.key,
+    base: group.base,
+    derived: group.derived,
+    byDefault: group.byDefault,
+    enabled: enabled.has(group.key),
+  }));
+}
+
+/** Which derivation families count as known through their base (お約束 through 約束). */
+export async function updateDerivationGroups(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const raw: unknown = req.body?.groups;
+  if (
+    !Array.isArray(raw) ||
+    raw.length > DERIVATION_GROUP_KEYS.size ||
+    !raw.every((key) => typeof key === 'string' && DERIVATION_GROUP_KEYS.has(key))
+  ) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'groups must be a list of derivation group keys.' });
+    return;
+  }
+
+  const groups = effectiveDerivationGroups(raw as string[]);
+  const merged = await setDerivationGroups(AppDataSource, userId, groups);
+  res.json({
+    derivationGroups: derivationGroupsPayload(groups),
     revision: merged.revision,
     counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
   });

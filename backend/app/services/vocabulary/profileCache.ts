@@ -30,6 +30,7 @@ class VocabularyProfileCache {
     revision: number,
     knownIds: readonly number[],
     ignoredIds: readonly number[],
+    coveredIds: readonly number[] = [],
   ): CachedUserVocabulary {
     // Evict any older cached revisions for this user so a stale auth-cache revision can never serve old words.
     const prefix = `${userId}:`;
@@ -45,9 +46,11 @@ class VocabularyProfileCache {
       revision,
       knownIds,
       ignoredIds,
-      knownSet: new Set(knownIds),
+      coveredIds,
+      knownSet: new Set([...knownIds, ...coveredIds]),
       ignoredSet: new Set(ignoredIds),
-      packedKnown: packWordIdSet(knownIds),
+      // Covered words count as known in every search; the packer wants one sorted list.
+      packedKnown: packWordIdSet(coveredIds.length > 0 ? [...knownIds, ...coveredIds].sort((a, b) => a - b) : knownIds),
       packedIgnored: packWordIdSet(ignoredIds),
     };
     this.map.set(k, entry);

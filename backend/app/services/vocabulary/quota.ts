@@ -49,19 +49,19 @@ export function isComprehensionLevelAllowed(access: SmartSearchAccess, level: Co
   return isSmartSearchFilterAllowed(access, level);
 }
 
-/** Deterministic idempotency key for a Smart Search query so paging, reloads and retries never double-count. */
+/**
+ * Deterministic idempotency key for a Smart Search query so paging, reloads and retries never double-count.
+ * The vocabulary revision is not part of it: marking a word known while reading results is not a new search.
+ */
 export function buildSmartSearchHash(input: {
   userId: number;
-  query: string;
+  queryKey: string;
   level: ComprehensionLevel;
   mode: 'exact' | 'at_most';
   filtersKey: string;
-  vocabularyRevision: number;
 }): string {
   return createHash('sha256')
-    .update(
-      `${input.userId}|${input.vocabularyRevision}|${input.level}|${input.mode}|${input.query}|${input.filtersKey}`,
-    )
+    .update(`${input.userId}|${input.level}|${input.mode}|${input.queryKey}|${input.filtersKey}`)
     .digest('hex')
     .slice(0, 24);
 }

@@ -34,23 +34,23 @@ describe('smart search quota & gating', () => {
     expect(isComprehensionLevelAllowed(admin, 3)).toBe(true);
   });
 
-  it('produces deterministic search hashes that change when query, level, mode or revision changes', () => {
+  it('produces deterministic search hashes that change when query, level, mode or filters change', () => {
     const base = {
       userId: 42,
-      query: '食べる',
+      queryKey: '{"search":"食べる"}',
       level: 1 as const,
       mode: 'exact' as const,
       filtersKey: 'cat=ANIME',
-      vocabularyRevision: 3,
     };
     const h1 = buildSmartSearchHash(base);
     const h2 = buildSmartSearchHash({ ...base });
-    const hRev = buildSmartSearchHash({ ...base, vocabularyRevision: 4 });
+    const hQuery = buildSmartSearchHash({ ...base, queryKey: '{"search":"見る"}' });
+    const hLevel = buildSmartSearchHash({ ...base, level: 2 });
     const hMode = buildSmartSearchHash({ ...base, mode: 'at_most' });
+    const hFilters = buildSmartSearchHash({ ...base, filtersKey: 'cat=JDRAMA' });
 
     expect(h1).toBe(h2);
-    expect(h1).not.toBe(hRev);
-    expect(h1).not.toBe(hMode);
+    expect(new Set([h1, hQuery, hLevel, hMode, hFilters]).size).toBe(5);
   });
 
   it('checks and consumes the daily quota', async () => {

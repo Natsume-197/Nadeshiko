@@ -13,6 +13,7 @@ import { importDictionary, importFurigana } from './import/importDictionary';
 import { importKanjidic, importKradfile } from './import/importKanji';
 import { type FuriganaEntry, readDictionary, readJsonArray } from './import/readers';
 import { extractTgz } from './import/untar';
+import { buildWordDerivations } from './derivations';
 import { buildGlossTerms } from './glossTerms';
 
 /**
@@ -131,6 +132,8 @@ export async function refreshDictionary(dataSource: DataSource): Promise<Refresh
     // New JMdict meanings reach the English → Japanese lookup (task 62).
     if (outcomes.some((outcome) => outcome.source === 'jmdict' && outcome.result === 'imported')) {
       await buildGlossTerms(dataSource);
+      // New JMdict words and meanings reach the i+N derivation families.
+      await buildWordDerivations(dataSource);
     }
   } finally {
     await rm(dir, { recursive: true, force: true });

@@ -3,6 +3,8 @@ import type { Request, Response } from 'express';
 import { Media, PatreonConnection, PATREON_QUOTA_STALE_MS, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
+import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
+import { tokenAttributionCacheKey } from '@app/services/search/segmentDocument/wordAttribution';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as quotaSvc from '@app/services/vocabulary/quota';
@@ -62,6 +64,7 @@ const vocabStub = {
   userId: 9,
   revision: 1,
   knownIds: [10],
+  coveredIds: [],
   ignoredIds: [],
   knownSet: new Set([10]),
   ignoredSet: new Set<number>(),
@@ -282,6 +285,97 @@ describe('smartSearchController', () => {
     const exhausted = await run({ id: 104, tierId: 'free', role: 'USER' }, 'eleventh');
     expect(exhausted.state.statusCode).toBe(429);
     expect((exhausted.state.body as { code: string }).code).toBe('SMART_SEARCH_QUOTA_EXCEEDED');
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it('validates the search body like /v1/search', async () => {
+    for (const body of [{ take: 3000 }, { take: 'abc' }, { cursor: 'x'.repeat(501) }]) {
+      const search = makeRes();
+      await searchWithComprehension(makeReq({ body: { ...body, comprehension: { level: 1 } } }), search.res);
+      expect(search.state.statusCode).toBe(400);
+      const counts = makeRes();
+      await getComprehensionCounts(makeReq({ body }), counts.res);
+      expect(counts.state.statusCode).toBe(400);
+    }
+  });
+
+  it('rates from indexed wordIds, keeps the sort when busy and does not charge an empty search', async () => {
+    invalidateTierCache();
+    vi.spyOn(Tier, 'find').mockResolvedValue(paidTiers);
+    vi.spyOn(PatreonConnection, 'findOne').mockResolvedValue(null);
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue(vocabStub);
+    vi.spyOn(searchFilters, 'resolveMediaFilterIds').mockResolvedValue({});
+    vi.spyOn(searchFilters, 'resolvePreferredMediaIds').mockResolvedValue(new Set());
+    vi.spyOn(quotaSvc, 'checkSmartSearchQuota').mockResolvedValue({
+      allowed: true,
+      alreadyCounted: false,
+      used: 0,
+      remaining: 10,
+      limit: 10,
+      resetAtUtc: '2026-12-10T00:00:00.000Z',
+    });
+    const consume = vi.spyOn(quotaSvc, 'consumeSmartSearchQuota').mockResolvedValue({
+      allowed: true,
+      alreadyCounted: true,
+      used: 1,
+      remaining: 9,
+      limit: 10,
+      resetAtUtc: '2026-12-10T00:00:00.000Z',
+    });
+    const tokens = [
+      { s: '猫', d: '猫', r: 'ネコ', p: '名詞' },
+      { s: '犬', d: '犬', r: 'イヌ', p: '名詞' },
+      { s: '鳥', d: '鳥', r: 'トリ', p: '名詞' },
+    ];
+    // Live attribution maps the tokens to 10 (known), 20 and 21; the index holds only 10 and 20.
+    vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockResolvedValue(
+      new Map(tokens.map((t, i) => [tokenAttributionCacheKey(t), [10, 20, 21][i] as number])),
+    );
+    vi.spyOn(SegmentDocument, 'getIndexedWordIds').mockResolvedValue(new Map([[1, [10, 20]]]));
+    vi.spyOn(SegmentDocument, 'searchWithFilters').mockResolvedValue({ segments: [{ id: 1 }] } as never);
+    vi.spyOn(searchMapper, 'toSearchResponseDTO').mockReturnValue({
+      segments: [
+        { id: 1, publicId: 's1', textJa: { content: '猫犬鳥', tokens } },
+        { id: 2, publicId: 's2', textJa: { content: '猫犬鳥', tokens } },
+      ],
+      pagination: { hasMore: false },
+    } as never);
+    const freeReq = (id: number, search: string) =>
+      makeReq({
+        user: { id, tierId: 'free', role: 'USER', vocabularyRevision: 1 } as unknown as Request['user'],
+        body: { query: { search }, comprehension: { level: 1 } },
+      });
+
+    const rated = makeRes();
+    await searchWithComprehension(freeReq(201, 'a'), rated.res);
+    expect(rated.state.statusCode).toBe(200);
+    const segs = (
+      rated.state.body as {
+        segments: Array<{ comprehension: { unknownCount: number; unknownTokenIndices: number[] } | null }>;
+      }
+    ).segments;
+    // The index says i+1 (word 20); the token live attribution maps to 21 is neither counted nor underlined.
+    expect(segs[0]?.comprehension?.unknownCount).toBe(1);
+    expect(segs[0]?.comprehension?.unknownTokenIndices).toEqual([1]);
+    // Indexed without wordIds: the filter never returns it, so it is not rated either.
+    expect(segs[1]?.comprehension).toBeNull();
+    expect(consume).toHaveBeenCalledTimes(1);
+
+    // Nothing found: no unit charged.
+    consume.mockClear();
+    vi.spyOn(SegmentDocument, 'searchWithFilters').mockResolvedValue({ segments: [] } as never);
+    const empty = makeRes();
+    await searchWithComprehension(freeReq(202, 'b'), empty.res);
+    expect(empty.state.statusCode).toBe(200);
+    expect(consume).not.toHaveBeenCalled();
+
+    // Busy: the unfiltered fallback keeps the filtered search's sort, so a cursor from page 1 still fits.
+    vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValue({ busy: true });
+    const fallback = vi.spyOn(SegmentDocument, 'search').mockResolvedValue({ segments: [{ id: 1 }] } as never);
+    const busy = makeRes();
+    await searchWithComprehension(freeReq(203, 'c'), busy.res);
+    expect(fallback.mock.calls[0]?.[0].sort).toEqual({ mode: 'DIFFICULTY_ASC' });
+    expect((busy.state.body as { smartSearch: { busy: boolean } }).smartSearch.busy).toBe(true);
     expect(consume).not.toHaveBeenCalled();
   });
 

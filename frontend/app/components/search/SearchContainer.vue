@@ -44,7 +44,20 @@ const {
   hasProfile: vocabHasProfile,
   setComprehensionFilter,
   loadClassCounts,
+  loadOverview: loadVocabOverview,
 } = useVocabulary();
+const smartSearchBusy = useState<boolean>('smart-search-busy', () => false);
+// The filter menu also loads the profile, but on a phone it sits in a closed drawer; the underlines need it anyway.
+// Cached after the first call. Watches the session, which can arrive after the first render.
+onMounted(() => {
+  watch(
+    () => userStore().isLoggedIn,
+    (loggedIn) => {
+      if (loggedIn) void loadVocabOverview();
+    },
+    { immediate: true },
+  );
+});
 
 const props = defineProps<{
   initialSentenceOutcome?: FetchOutcome<SearchResponse> | null;
@@ -1144,9 +1157,20 @@ watch(trackerFilterFingerprint, () => {
 });
 
 watch([comprehensionLevel, comprehensionMode], () => {
+  if (comprehensionLevel.value === null) smartSearchBusy.value = false;
   if (!import.meta.client || props.collectionId || uuid.value) return;
   loadSentences({ append: false });
 });
+
+// The reader's profile loads on the client after the first render, so a page served without it has no underlines.
+// Load the first page again once it arrives.
+watch(
+  () => vocabEnabled.value && vocabHasProfile.value,
+  (ready, wasReady) => {
+    if (!ready || wasReady || !import.meta.client || props.collectionId || uuid.value) return;
+    loadSentences({ append: false });
+  },
+);
 
 watch(
   [query, matchMode, category, media, episode, trackerFilterFingerprint, vocabEnabled, vocabHasProfile],
@@ -1375,6 +1399,12 @@ onBeforeRouteUpdate(async (to, from) => {
                     :plan-to-watch-count="trackerSearchFilters.planToWatchCount"
                     @dismiss="dismissTrackerPrompt()" />
                 <SearchSmartSearchQuota v-if="comprehensionLevel !== null && !collectionId && !isSingleSentenceView" />
+                <p
+                    v-if="comprehensionLevel !== null && smartSearchBusy && !isLoading"
+                    data-testid="smart-search-busy"
+                    class="mb-3 rounded-lg border border-hairline px-3.5 py-2 text-xs text-ink-muted">
+                    {{ $t('comprehensionFilter.busy') }}
+                </p>
                 <div
                     v-if="comprehensionLevel !== null && !isLoading && searchData.results.length === 0"
                     data-testid="comprehension-context-banner"

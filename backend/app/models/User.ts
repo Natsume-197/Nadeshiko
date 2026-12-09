@@ -169,6 +169,10 @@ export class User extends BaseEntity {
   @Column({ name: 'frequency_bootstrap_rank', type: 'int', nullable: true })
   frequencyBootstrapRank?: number | null;
 
+  /** Derivation families (`DERIVATION_GROUPS` keys) that count as known through their base; NULL means the defaults. */
+  @Column({ name: 'derivation_groups', type: 'text', array: true, nullable: true })
+  derivationGroups?: string[] | null;
+
   /** Column from migration 1792600000000, which is already on main. Patreon owns the trial now; the app does not read this. */
   @Column({ name: 'smart_search_trial_ends_at', type: 'timestamptz', nullable: true })
   smartSearchTrialEndsAt?: Date | null;

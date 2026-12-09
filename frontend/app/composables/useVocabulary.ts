@@ -10,6 +10,8 @@ export interface VocabularyOverview {
   enabled: boolean;
   revision: number;
   frequencyBootstrapRank: number | null;
+  /** Derivation families that count as known through their base word (お約束 through 約束). */
+  derivationGroups?: DerivationGroup[];
   counts: {
     known: number;
     learning: number;
@@ -41,6 +43,17 @@ export interface VocabularyOverview {
     limit: number;
     resetAtUtc: string;
   } | null;
+}
+
+export interface DerivationGroup {
+  key: string;
+  /** Example base word, e.g. `茶`. */
+  base: string;
+  /** Example derived word, e.g. `お茶`. */
+  derived: string;
+  /** On unless the reader turned it off; the rest change meaning more often. */
+  byDefault: boolean;
+  enabled: boolean;
 }
 
 export interface WordSetItem {
@@ -198,6 +211,27 @@ export function useVocabulary() {
       await loadOverview(true);
     } catch (error) {
       handleApiError('vocabulary.setBootstrap', error);
+    } finally {
+      working.value = false;
+    }
+  }
+
+  async function setDerivationGroup(key: string, enabled: boolean): Promise<void> {
+    const current = overview.value?.derivationGroups;
+    if (!current) return;
+    const next = current.map((group) => (group.key === key ? { ...group, enabled } : group));
+    // Optimistic: the switch moves at once; a failure puts it back.
+    overview.value = overview.value ? { ...overview.value, derivationGroups: next } : overview.value;
+    working.value = true;
+    try {
+      await $fetch('/v1/user/vocabulary/derivations', {
+        method: 'PATCH',
+        body: { groups: next.filter((group) => group.enabled).map((group) => group.key) },
+      });
+      await loadOverview(true);
+    } catch (error) {
+      if (overview.value) overview.value = { ...overview.value, derivationGroups: current };
+      handleApiError('vocabulary.setDerivationGroup', error);
     } finally {
       working.value = false;
     }
@@ -801,6 +835,7 @@ export function useVocabulary() {
     loadClassCounts,
     loadMediaComprehension,
     setBootstrapRank,
+    setDerivationGroup,
     markWord,
     markWordsBulk,
     subscribeWordSet,

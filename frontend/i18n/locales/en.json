@@ -3095,7 +3095,8 @@
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
       "myWords": "My Words",
-      "sources": "Sources"
+      "sources": "Sources",
+      "settings": "Settings"
     },
     "sources": {
       "text": "Text list",
@@ -3179,6 +3180,31 @@
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
     },
+    "derivations": {
+      "title": "Related forms",
+      "intro": "Count these forms as known when you know the word they come from.",
+      "colForm": "Form",
+      "colExample": "Example",
+      "colEnabled": "Count as known",
+      "offByDefault": "Off by default: these often change the meaning",
+      "groups": {
+        "honorific": "Polite prefix お〜 / ご〜",
+        "potential": "Potential: \"can do\" (〜える, 〜れる)",
+        "nominal": "Adjective to noun (〜さ, 〜み)",
+        "adverbs": "Adjective to adverb (〜く, 〜に)",
+        "appearance": "\"Looks like\" (〜げ, 〜そう, 〜っぽい)",
+        "feelings": "Showing a feeling (〜がる, 〜がり)",
+        "degree": "\"Too much\", \"a bit more\" (〜すぎる, 〜め)",
+        "tendency": "\"Tends to\" (〜がち, 〜気味)",
+        "intensifier": "Intensifier 真っ〜",
+        "toori": "\"As planned\" (〜通り)",
+        "doublets": "Same verb, other ending (〜す, 〜ずる)",
+        "masuStem": "Verb stem as a noun",
+        "passive": "Passive with its own entry (〜れる)",
+        "teAdverb": "て-form as an adverb",
+        "classical": "Literary form (〜き)"
+      }
+    },
     "exportModal": {
       "title": "Export vocabulary"
     },
@@ -3228,7 +3254,8 @@
       "supportOnPatreon": "Get Plus"
     },
     "freeRemaining": "{count} free today",
-    "freePerDay": "{count} free a day"
+    "freePerDay": "{count} free a day",
+    "busy": "Busy right now: showing all results"
   },
   "polls": {
     "label": "Poll",

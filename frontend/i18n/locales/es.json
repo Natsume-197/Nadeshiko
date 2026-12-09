@@ -3095,7 +3095,8 @@
       "ariaLabel": "Secciones de vocabulario",
       "wordSets": "Word Sets",
       "myWords": "Mis palabras",
-      "sources": "Fuentes"
+      "sources": "Fuentes",
+      "settings": "Ajustes"
     },
     "sources": {
       "text": "Lista de texto",
@@ -3179,6 +3180,31 @@
       "lookupTab": "Buscar palabra",
       "importTab": "Importar lote"
     },
+    "derivations": {
+      "title": "Formas relacionadas",
+      "intro": "Cuenta estas formas como conocidas cuando conoces la palabra de la que vienen.",
+      "colForm": "Forma",
+      "colExample": "Ejemplo",
+      "colEnabled": "Contar como conocida",
+      "offByDefault": "Desactivadas por defecto: a menudo cambian el significado",
+      "groups": {
+        "honorific": "Prefijo cortés お〜 / ご〜",
+        "potential": "Potencial: \"poder hacer\" (〜える, 〜れる)",
+        "nominal": "Adjetivo a sustantivo (〜さ, 〜み)",
+        "adverbs": "Adjetivo a adverbio (〜く, 〜に)",
+        "appearance": "\"Parece\" (〜げ, 〜そう, 〜っぽい)",
+        "feelings": "Mostrar un sentimiento (〜がる, 〜がり)",
+        "degree": "\"Demasiado\", \"un poco más\" (〜すぎる, 〜め)",
+        "tendency": "\"Suele\" (〜がち, 〜気味)",
+        "intensifier": "Intensificador 真っ〜",
+        "toori": "\"Según lo previsto\" (〜通り)",
+        "doublets": "El mismo verbo, otra terminación (〜す, 〜ずる)",
+        "masuStem": "Raíz verbal como sustantivo",
+        "passive": "Pasiva con entrada propia (〜れる)",
+        "teAdverb": "Forma て como adverbio",
+        "classical": "Forma literaria (〜き)"
+      }
+    },
     "exportModal": {
       "title": "Exportar vocabulario"
     },
@@ -3228,7 +3254,8 @@
       "supportOnPatreon": "Consigue Plus"
     },
     "freeRemaining": "{count} gratis hoy",
-    "freePerDay": "{count} gratis al día"
+    "freePerDay": "{count} gratis al día",
+    "busy": "Mucha carga: se muestran todos los resultados"
   },
   "polls": {
     "label": "Encuesta",

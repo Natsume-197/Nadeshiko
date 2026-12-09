@@ -78,6 +78,9 @@ export interface MergedVocabularyProfile {
   knownIds: number[];
   /** Distinct sorted JMdict word ids explicitly ignored (excluded from sentence counts). */
   ignoredIds: number[];
+  /** Distinct sorted ids of words with no state of their own that the reader knows through their base (お約束
+   * through 約束). Searches count them as known; counts and lists do not. */
+  coveredIds: number[];
   /** Distinct words currently in `learning` state (counted as unknown in i+N, shown distinctly on the card). */
   learningCount: number;
   knownCount: number;
@@ -99,10 +102,12 @@ export interface CachedUserVocabulary {
   revision: number;
   knownIds: readonly number[];
   ignoredIds: readonly number[];
-  /** Sorted union of `knownIds` and `ignoredIds` when checking ES, or kept separate when `ignoredIds` is non-empty. */
+  /** Words known through their base (`MergedVocabularyProfile.coveredIds`); in `knownSet` and `packedKnown`. */
+  coveredIds: readonly number[];
+  /** Known and covered words: what i+N counts as known. */
   knownSet: ReadonlySet<number>;
   ignoredSet: ReadonlySet<number>;
-  /** Pre-encoded O(1) bitsets reused across every ES query for this `(userId, revision)`. */
+  /** `knownSet` and `ignoredIds` pre-encoded as O(1) bitsets, reused across every ES query for this `(userId, revision)`. */
   packedKnown: PackedWordIdSet;
   packedIgnored: PackedWordIdSet;
 }

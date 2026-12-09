@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { stripEpisodeHits, stripUnreadTokenFields, type SearchScope } from '~/composables/useSearchFetch';
+import { useVocabulary } from '~/composables/useVocabulary';
 import {
   buildDefaultMetaTags,
   buildMediaMetaTags,
@@ -34,6 +35,12 @@ const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
 const { defaultCategorySlug } = useDefaultSearchCategory();
 const { searchFilters: trackerSearchFilters, filterMode: trackerFilterMode } = useTrackerSync();
+const {
+  level: comprehensionLevel,
+  mode: comprehensionMode,
+  isEnabled: vocabEnabled,
+  hasProfile: vocabHasProfile,
+} = useVocabulary();
 
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
 const mediaQueryParam = computed(() => routeFilters.value.mediaPublicId);
@@ -87,7 +94,20 @@ const searchScope = computed<SearchScope>(() => ({
   ...(trackerSearchFilters.value.include.length > 0 ? { trackerMediaInclude: trackerSearchFilters.value.include } : {}),
   ...(trackerSearchFilters.value.exclude.length > 0 ? { trackerMediaExclude: trackerSearchFilters.value.exclude } : {}),
   ...(trackerSearchFilters.value.emptyIncludeMatch ? { trackerEmptyInclude: true } : {}),
+  // Same as SearchContainer's scope: a new search keeps the reader's i+N filter and underlines.
+  ...(comprehensionLevel.value !== null
+    ? { comprehension: { level: comprehensionLevel.value, mode: comprehensionMode.value } }
+    : {}),
+  ...(vocabEnabled.value && vocabHasProfile.value ? { annotateComprehension: true } : {}),
 }));
+
+const comprehensionCacheTag = computed(() =>
+  comprehensionLevel.value !== null
+    ? `comp-${comprehensionLevel.value}-${comprehensionMode.value}`
+    : vocabEnabled.value && vocabHasProfile.value
+      ? 'comp-annotated'
+      : '',
+);
 
 const trackerCacheTag = computed(() => {
   const f = trackerSearchFilters.value;
@@ -126,6 +146,7 @@ const sentenceCacheKey = computed(() => {
     Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
+    comprehensionCacheTag.value,
   ]
     .filter(Boolean)
     .join('-');

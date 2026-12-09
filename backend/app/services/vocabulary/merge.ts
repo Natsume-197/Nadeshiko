@@ -38,6 +38,10 @@ export interface MergeVocabularyInput {
   wordSets: readonly SubscribedWordSetInput[];
   /** Distinct JMdict word ids covered by `User.frequency_bootstrap_rank` (empty when unset). */
   bootstrapWordIds: readonly number[];
+  /** Base word id → words derived from it (`dict.word_derivation`); omitted, no word is covered. */
+  derivations?: ReadonlyMap<number, ReadonlyArray<{ derivedId: number; category: number }>>;
+  /** Rule categories the reader has on; omitted, every link counts. */
+  derivationCategories?: ReadonlySet<number>;
 }
 
 interface EffectiveEntry {
@@ -225,9 +229,23 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
   knownIds.sort((a, b) => a - b);
   ignoredIds.sort((a, b) => a - b);
 
+  // A derived word the reader has no state for is known through its base (お約束 through 約束). Any state of its
+  // own wins: an Anki card still in learning, a mark, an ignore.
+  const covered = new Set<number>();
+  if (input.derivations && input.derivations.size > 0) {
+    for (const baseId of knownIds) {
+      for (const { derivedId, category } of input.derivations.get(baseId) ?? []) {
+        if (input.derivationCategories && !input.derivationCategories.has(category)) continue;
+        if (!effective.has(derivedId)) covered.add(derivedId);
+      }
+    }
+  }
+  const coveredIds = [...covered].sort((a, b) => a - b);
+
   return {
     knownIds,
     ignoredIds,
+    coveredIds,
     knownCount: knownIds.length,
     learningCount,
     ignoredCount: ignoredIds.length,

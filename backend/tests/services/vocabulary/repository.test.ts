@@ -60,7 +60,7 @@ describe('vocabulary/repository', () => {
           },
         ];
       }
-      if (sql.includes('SELECT vocabulary_revision, frequency_bootstrap_rank FROM "User"')) {
+      if (sql.includes('SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups FROM "User"')) {
         return [{ vocabulary_revision: 3, frequency_bootstrap_rank: 500 }];
       }
       if (sql.includes('FROM "UserVocabularyMark"')) {

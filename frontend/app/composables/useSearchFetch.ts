@@ -473,6 +473,11 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
           });
           if (stale()) return { status: 'stale' };
           const resolved = resolveSearchResponse(compRes);
+          if (scope.comprehension && import.meta.client) {
+            // The server was too busy to filter and sent unfiltered results; say so instead of passing them off as i+N.
+            useState<boolean>('smart-search-busy', () => false).value =
+              (compRes.smartSearch as { busy?: boolean } | undefined)?.busy === true;
+          }
           const remaining = compRes.smartSearch?.quota?.remaining;
           if (typeof remaining === 'number') {
             const overview = useState<{
@@ -548,8 +553,17 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
                 level: scope.comprehension?.level,
               };
             }
-            // Fall back cleanly to regular search so the paywall never blocks search.
-            const fallback = await search({ ...requestOptions(generation), body: searchBody });
+            if (status === 429 && import.meta.client) {
+              // Turn the filter off: left on, every later search and page would hit the limit and reopen the paywall
+              // over unfiltered results. The change reloads the list as a regular search, superseding this request.
+              useState<0 | 1 | 2 | 3 | null>('smart-search-level').value = null;
+            }
+            // Fall back cleanly to regular search so the paywall never blocks search. A cursor from the comprehension
+            // endpoint does not fit the regular search, so the fallback always starts from the first page.
+            const fallback = await search({
+              ...requestOptions(generation),
+              body: { ...searchBody, cursor: undefined },
+            });
             if (stale()) return { status: 'stale' };
             if (!fallback.data) return failedResponseOutcome('corpus', 'sentences', fallback.response);
             reportGrammarAccess(scope, fallback.response);

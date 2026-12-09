@@ -7,7 +7,38 @@ import {
 } from '@app/services/vocabulary/merge';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 
+const links = (...pairs: Array<[number, number]>) => pairs.map(([derivedId, category]) => ({ derivedId, category }));
+
 describe('vocabulary merge rule', () => {
+  it('counts a derived word with no state of its own as known through its base', () => {
+    const result = mergeVocabularyProfile({
+      marks: [{ wordId: 30, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 10 }],
+      sources: [
+        {
+          source: 'anki',
+          wordIds: [1, 2, 3, 21],
+          states: [VOCAB_STATE.KNOWN, VOCAB_STATE.KNOWN, VOCAB_STATE.LEARNING, VOCAB_STATE.LEARNING],
+          observedAt: [5, 5, 5, 5],
+        },
+      ],
+      wordSets: [],
+      bootstrapWordIds: [],
+      // 1 → 10, 11 (no state) and 21 (an Anki card in learning); 2 → 1 (known itself) and 30 (marked unknown);
+      // 3 is in learning, so 13 is not covered.
+      derivations: new Map([
+        [1, links([10, 20], [11, 20], [21, 20], [40, 10])],
+        [2, links([1, 20], [30, 20])],
+        [3, links([13, 20])],
+      ]),
+      // Category 10 (verb stem nouns) is off: 40 stays unknown.
+      derivationCategories: new Set([20]),
+    });
+
+    expect(result.knownIds).toEqual([1, 2]);
+    expect(result.coveredIds).toEqual([10, 11]);
+    expect(result.knownCount).toBe(2);
+  });
+
   it('manual mark always beats every source, word set and bootstrap', () => {
     const result = mergeVocabularyProfile({
       marks: [{ wordId: 100, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 10 }],

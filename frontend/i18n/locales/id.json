@@ -3095,7 +3095,8 @@
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
       "myWords": "My Words",
-      "sources": "Sources"
+      "sources": "Sources",
+      "settings": "Pengaturan"
     },
     "sources": {
       "text": "Text list",
@@ -3179,6 +3180,31 @@
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
     },
+    "derivations": {
+      "title": "Bentuk terkait",
+      "intro": "Hitung bentuk ini sebagai dikenal jika kamu tahu kata asalnya.",
+      "colForm": "Bentuk",
+      "colExample": "Contoh",
+      "colEnabled": "Hitung dikenal",
+      "offByDefault": "Nonaktif secara bawaan: sering mengubah arti",
+      "groups": {
+        "honorific": "Awalan sopan お〜 / ご〜",
+        "potential": "Potensial: \"bisa melakukan\" (〜える, 〜れる)",
+        "nominal": "Adjektiva menjadi nomina (〜さ, 〜み)",
+        "adverbs": "Adjektiva menjadi adverbia (〜く, 〜に)",
+        "appearance": "\"Tampak\" (〜げ, 〜そう, 〜っぽい)",
+        "feelings": "Menunjukkan perasaan (〜がる, 〜がり)",
+        "degree": "\"Terlalu\", \"agak lebih\" (〜すぎる, 〜め)",
+        "tendency": "\"Cenderung\" (〜がち, 〜気味)",
+        "intensifier": "Penguat 真っ〜",
+        "toori": "\"Sesuai rencana\" (〜通り)",
+        "doublets": "Verba sama, akhiran lain (〜す, 〜ずる)",
+        "masuStem": "Akar verba sebagai nomina",
+        "passive": "Pasif dengan entri sendiri (〜れる)",
+        "teAdverb": "Bentuk て sebagai adverbia",
+        "classical": "Bentuk sastra (〜き)"
+      }
+    },
     "exportModal": {
       "title": "Export vocabulary"
     },
@@ -3228,7 +3254,8 @@
       "supportOnPatreon": "Dapatkan Plus"
     },
     "freeRemaining": "{count} gratis hari ini",
-    "freePerDay": "{count} gratis per hari"
+    "freePerDay": "{count} gratis per hari",
+    "busy": "Sedang sibuk: menampilkan semua hasil"
   },
   "polls": {
     "label": "Polling",

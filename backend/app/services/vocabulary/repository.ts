@@ -1,5 +1,10 @@
 import type { DataSource } from 'typeorm';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
+import {
+  derivationCategoriesFor,
+  effectiveDerivationGroups,
+  loadDerivationIndex,
+} from '@app/services/dictionary/derivations';
 import { mergeVocabularyProfile, resolveEffectiveVocabulary, resolveEffectiveVocabularyDetailed } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
@@ -24,16 +29,25 @@ export async function getCachedUserVocabulary(
   const hit = vocabularyProfileCache.get(userId, revision);
   if (hit) return hit;
 
-  const rows: Array<{ known_ids: number[]; ignored_ids: number[]; revision: number }> = await dataSource.query(
-    `SELECT known_ids, ignored_ids, revision FROM "UserVocabulary" WHERE user_id = $1`,
-    [userId],
-  );
+  const rows: Array<{ known_ids: number[]; ignored_ids: number[]; covered_ids: number[] | null; revision: number }> =
+    await dataSource.query(
+      `SELECT known_ids, ignored_ids, covered_ids, revision FROM "UserVocabulary" WHERE user_id = $1`,
+      [userId],
+    );
 
   const row = rows[0];
   if (!row) {
     return vocabularyProfileCache.set(userId, revision, [], []);
   }
-  return vocabularyProfileCache.set(userId, row.revision, row.known_ids ?? [], row.ignored_ids ?? []);
+  if (row.covered_ids === null) {
+    // Saved before derivation families existed, or the families were rebuilt since: merge again once.
+    const merged = await recomputeUserVocabulary(dataSource, userId);
+    return (
+      vocabularyProfileCache.get(userId, merged.revision) ??
+      vocabularyProfileCache.set(userId, merged.revision, merged.knownIds, merged.ignoredIds, merged.coveredIds)
+    );
+  }
+  return vocabularyProfileCache.set(userId, row.revision, row.known_ids ?? [], row.ignored_ids ?? [], row.covered_ids);
 }
 
 /**
@@ -45,13 +59,20 @@ export async function recomputeUserVocabulary(
   dataSource: DataSource,
   userId: number,
 ): Promise<MergedVocabularyProfile & { revision: number }> {
-  const wordSetsMap = await loadWordSetsMap(dataSource);
+  const [wordSetsMap, derivations] = await Promise.all([loadWordSetsMap(dataSource), loadDerivationIndex(dataSource)]);
 
   for (let attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
     const [userRows, markRows, sourceRows, subRows] = await Promise.all([
-      dataSource.query(`SELECT vocabulary_revision, frequency_bootstrap_rank FROM "User" WHERE id = $1`, [
-        userId,
-      ]) as Promise<Array<{ vocabulary_revision: number; frequency_bootstrap_rank: number | null }>>,
+      dataSource.query(
+        `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups FROM "User" WHERE id = $1`,
+        [userId],
+      ) as Promise<
+        Array<{
+          vocabulary_revision: number;
+          frequency_bootstrap_rank: number | null;
+          derivation_groups: string[] | null;
+        }>
+      >,
       dataSource.query(
         `SELECT word_id, state, EXTRACT(EPOCH FROM updated_at) * 1000 AS updated_ms
            FROM "UserVocabularyMark" WHERE user_id = $1`,
@@ -114,7 +135,14 @@ export async function recomputeUserVocabulary(
       });
     }
 
-    const merged = mergeVocabularyProfile({ marks, sources, wordSets, bootstrapWordIds });
+    const merged = mergeVocabularyProfile({
+      marks,
+      sources,
+      wordSets,
+      bootstrapWordIds,
+      derivations,
+      derivationCategories: derivationCategoriesFor(effectiveDerivationGroups(userRow.derivation_groups)),
+    });
     const nextRevision = userRow.vocabulary_revision + 1;
 
     // Atomic CAS on User.vocabulary_revision + upsert UserVocabulary
@@ -132,11 +160,12 @@ export async function recomputeUserVocabulary(
     }
 
     await dataSource.query(
-      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, known_count, learning_count, ignored_count, revision, updated_at)
-       VALUES ($1, $2::int[], $3::int[], $4, $5, $6, $7, now())
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, learning_count, ignored_count, revision, updated_at)
+       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $5, $6, $7, now())
        ON CONFLICT (user_id) DO UPDATE SET
          known_ids = EXCLUDED.known_ids,
          ignored_ids = EXCLUDED.ignored_ids,
+         covered_ids = EXCLUDED.covered_ids,
          known_count = EXCLUDED.known_count,
          learning_count = EXCLUDED.learning_count,
          ignored_count = EXCLUDED.ignored_count,
@@ -150,10 +179,11 @@ export async function recomputeUserVocabulary(
         merged.learningCount,
         merged.ignoredCount,
         nextRevision,
+        merged.coveredIds,
       ],
     );
 
-    vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds);
+    vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds, merged.coveredIds);
     invalidateUserCache(userId);
     return { ...merged, revision: nextRevision };
   }
@@ -232,6 +262,16 @@ export async function setFrequencyBootstrap(
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   const clamped = rank === null ? null : Math.max(0, Math.min(50_000, Math.round(rank)));
   await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, clamped]);
+  return recomputeUserVocabulary(dataSource, userId);
+}
+
+/** Saves the derivation families a reader has on (`DERIVATION_GROUPS` keys) and merges the profile again. */
+export async function setDerivationGroups(
+  dataSource: DataSource,
+  userId: number,
+  groups: readonly string[],
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  await dataSource.query(`UPDATE "User" SET derivation_groups = $2::text[] WHERE id = $1`, [userId, groups]);
   return recomputeUserVocabulary(dataSource, userId);
 }
 

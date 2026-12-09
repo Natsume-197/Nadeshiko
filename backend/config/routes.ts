@@ -195,6 +195,7 @@ import {
   resetUserVocabulary,
   searchUserVocabulary,
   updateFrequencyBootstrap,
+  updateDerivationGroups,
   updateWordSetSubscription,
   upsertManualMark,
   upsertVocabularyAlias,
@@ -672,6 +673,13 @@ router.get(
   setRouteTemplate('/v1/user/vocabulary/search'),
   requireSessionAuth,
   searchUserVocabulary,
+);
+router.patch(
+  '/v1/user/vocabulary/derivations',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/derivations'),
+  requireSessionAuth,
+  updateDerivationGroups,
 );
 router.patch(
   '/v1/user/vocabulary/bootstrap',

@@ -22,6 +22,7 @@ import {
   mdiPlus,
   mdiRefresh,
   mdiSync,
+  mdiTuneVariant,
   mdiUnfoldMoreHorizontal,
 } from '@mdi/js';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
@@ -45,6 +46,7 @@ const {
   loadWordSets,
   loadUnmatched,
   setBootstrapRank,
+  setDerivationGroup,
   subscribeWordSet,
   markWord,
   markWordsBulk,
@@ -59,7 +61,7 @@ const {
   resetAll,
 } = useVocabulary();
 
-type MainTab = 'words' | 'sets' | 'sources';
+type MainTab = 'words' | 'sets' | 'sources' | 'settings';
 type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' | 'text';
 
 const activeTab = ref<MainTab>('words');
@@ -79,6 +81,7 @@ const pageTitle = computed(() => {
   if (showOnboarding.value) return t('accountSettings.tabs.vocabulary');
   if (activeTab.value === 'words') return t('vocabulary.tabs.myWords');
   if (activeTab.value === 'sets') return t('vocabulary.tabs.wordSets');
+  if (activeTab.value === 'settings') return t('vocabulary.tabs.settings');
   return t('vocabulary.tabs.sources');
 });
 
@@ -1282,6 +1285,23 @@ onMounted(async () => {
           <UiBaseIcon :path="mdiDatabaseOutline" size="15" :class="activeTab === 'sources' ? 'text-brand' : 'opacity-75'" />
           {{ t('vocabulary.tabs.sources') }}
         </button>
+
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer"
+          :class="
+            activeTab === 'settings'
+              ? 'border-brand-solid text-ink font-semibold'
+              : 'border-transparent text-ink-muted hover:text-ink'
+          "
+          @click="
+            activeTab = 'settings';
+            activeImport = null;
+          "
+        >
+          <UiBaseIcon :path="mdiTuneVariant" size="15" :class="activeTab === 'settings' ? 'text-brand' : 'opacity-75'" />
+          {{ t('vocabulary.tabs.settings') }}
+        </button>
       </nav>
 
       <!-- ============================================================ -->
@@ -1863,6 +1883,60 @@ onMounted(async () => {
       <!-- ============================================================ -->
       <!-- TAB 3: SOURCES (Nexus Sources Table + Export + Reset)        -->
       <!-- ============================================================ -->
+      <!-- ============================================================ -->
+      <!-- TAB 4: SETTINGS (related forms counted as known)             -->
+      <!-- ============================================================ -->
+      <template v-else-if="activeTab === 'settings'">
+        <section v-if="overview?.derivationGroups?.length" data-testid="derivation-groups">
+          <h2 class="nd-settings-section-label">{{ t('vocabulary.derivations.title') }}</h2>
+          <p class="mb-3 text-xs text-ink-muted">{{ t('vocabulary.derivations.intro') }}</p>
+          <div class="nd-admin-table-wrap">
+            <table class="nd-admin-table min-w-[560px]">
+              <thead>
+                <tr>
+                  <th class="min-w-[260px]">{{ t('vocabulary.derivations.colForm') }}</th>
+                  <th class="w-48">{{ t('vocabulary.derivations.colExample') }}</th>
+                  <th class="w-40 text-right">{{ t('vocabulary.derivations.colEnabled') }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template v-for="recommended in [true, false]" :key="String(recommended)">
+                  <tr v-if="!recommended">
+                    <td colspan="3" class="!py-2 text-xs text-ink-muted">
+                      {{ t('vocabulary.derivations.offByDefault') }}
+                    </td>
+                  </tr>
+                  <tr
+                    v-for="group in overview.derivationGroups.filter((g) => g.byDefault === recommended)"
+                    :key="group.key"
+                  >
+                    <td class="font-medium text-ink">{{ t(`vocabulary.derivations.groups.${group.key}`) }}</td>
+                    <td class="text-ink-muted" lang="ja">{{ group.base }} → {{ group.derived }}</td>
+                    <td class="text-right">
+                      <button
+                        type="button"
+                        role="switch"
+                        :aria-checked="group.enabled"
+                        :aria-label="t(`vocabulary.derivations.groups.${group.key}`)"
+                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent align-middle transition-colors duration-200 ease-in-out disabled:opacity-50"
+                        :class="group.enabled ? 'bg-brand-solid' : 'bg-gray-600'"
+                        :disabled="working"
+                        @click="setDerivationGroup(group.key, !group.enabled)"
+                      >
+                        <span
+                          class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-fixed-white shadow ring-0 transition duration-200 ease-in-out"
+                          :class="group.enabled ? 'translate-x-5' : 'translate-x-0'"
+                        />
+                      </button>
+                    </td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </template>
+
       <template v-else-if="activeTab === 'sources'">
         <!-- Inline Anki Sync Progress (when syncing via 1-click Sync) -->
         <div

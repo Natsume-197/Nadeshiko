@@ -24,6 +24,7 @@ import {
   listWordSets,
   resetUserVocabulary,
   searchUserVocabulary,
+  updateDerivationGroups,
   updateFrequencyBootstrap,
   updateWordSetSubscription,
   upsertManualMark,
@@ -66,6 +67,7 @@ function makeReq(overrides: Partial<Request> = {}): Request {
 const mergedStub = {
   knownIds: [1],
   ignoredIds: [],
+  coveredIds: [],
   knownCount: 1,
   learningCount: 0,
   ignoredCount: 0,
@@ -204,6 +206,30 @@ describe('vocabularyController', () => {
     expect(okMark.state.statusCode).toBe(200);
   });
 
+  it('saves derivation groups, keeping only known keys in their fixed order', async () => {
+    for (const groups of [undefined, 'honorific', ['honorific', 'nope'], [1]]) {
+      const bad = makeRes();
+      await updateDerivationGroups(makeReq({ body: { groups } }), bad.res);
+      expect(bad.state.statusCode).toBe(400);
+    }
+
+    const save = vi.spyOn(repoSvc, 'setDerivationGroups').mockResolvedValueOnce(mergedStub);
+    const ok = makeRes();
+    await updateDerivationGroups(makeReq({ body: { groups: ['masuStem', 'honorific'] } }), ok.res);
+    expect(ok.state.statusCode).toBe(200);
+    expect(save).toHaveBeenCalledWith(expect.anything(), expect.any(Number), ['honorific', 'masuStem']);
+    const body = ok.state.body as { derivationGroups: Array<{ key: string; enabled: boolean }> };
+    expect(body.derivationGroups.filter((group) => group.enabled).map((group) => group.key)).toEqual([
+      'honorific',
+      'masuStem',
+    ]);
+
+    // An empty list turns every family off; it is not "the defaults".
+    const none = vi.spyOn(repoSvc, 'setDerivationGroups').mockResolvedValueOnce(mergedStub);
+    await updateDerivationGroups(makeReq({ body: { groups: [] } }), makeRes().res);
+    expect(none).toHaveBeenCalledWith(expect.anything(), expect.any(Number), []);
+  });
+
   it('lists word sets, gets word set words, and updates subscriptions', async () => {
     const ws = {
       id: 1,
@@ -315,6 +341,7 @@ describe('vocabularyController', () => {
       revision: 2,
       knownIds: [10],
       ignoredIds: [],
+      coveredIds: [],
       knownSet: new Set([10]),
       ignoredSet: new Set(),
       packedKnown: { bits: '', minId: 0, maxId: -1, overflow: [10] },

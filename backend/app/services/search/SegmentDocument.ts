@@ -154,6 +154,24 @@ export class SegmentDocument {
     return SegmentDocument.executeSearch(request, parserMode, extraFilters, preferredMediaIds);
   }
 
+  /** The indexed `wordIds` of the given segments: the same ids the comprehension script reads, so a badge built from
+   * them always agrees with the filter. A segment indexed without `wordIds` is left out of the map. */
+  static async getIndexedWordIds(segmentIds: readonly number[]): Promise<Map<number, number[]>> {
+    const result = new Map<number, number[]>();
+    if (segmentIds.length === 0) return result;
+    const response = await client.search<{ wordIds?: number[] }>({
+      index: INDEX_NAME,
+      size: segmentIds.length,
+      query: { ids: { values: segmentIds.map(String) } },
+      _source: ['wordIds'],
+    });
+    for (const hit of response.hits.hits) {
+      const wordIds = hit._source?.wordIds;
+      if (Array.isArray(wordIds) && wordIds.length > 0) result.set(Number(hit._id), wordIds);
+    }
+    return result;
+  }
+
   /** Single-pass i+0..i+3 counts aggregation for the Smart Search chip (on demand, capped). */
   static async comprehensionCounts(
     request: SearchRequestInput,

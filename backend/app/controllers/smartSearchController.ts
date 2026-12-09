@@ -1,5 +1,8 @@
 import type { Request, Response } from 'express';
+import type { z } from 'zod/v4';
+import { s_SearchRequest } from 'generated/schemas';
 import { AppDataSource } from '@config/database';
+import { logger } from '@config/log';
 import { Media } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
@@ -32,6 +35,32 @@ import {
   resolveMediaFilterIds,
   resolvePreferredMediaIds,
 } from './searchFilters';
+
+/**
+ * The comprehension routes are outside the OpenAPI validator, so they parse the search part of the body with the
+ * same schema as `/v1/search`: the same caps (`take` up to 50, cursor length, `preferMedia` size) and defaults.
+ */
+function parseSearchBody(
+  raw: Record<string, unknown>,
+): { success: true; data: z.infer<typeof s_SearchRequest> } | { success: false; detail: string } {
+  const { comprehension: _comprehension, ...searchPart } = raw;
+  const result = s_SearchRequest.safeParse(searchPart);
+  if (result.success) return { success: true, data: result.data };
+  const issue = result.error.issues[0];
+  return { success: false, detail: issue ? `${issue.path.join('.') || 'body'}: ${issue.message}` : 'Invalid request.' };
+}
+
+/** JSON with object keys sorted, so the same query or filters always give the same quota key. */
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`;
+  }
+  return JSON.stringify(value) ?? 'null';
+}
 
 /** Per-user LRU cache for `/v1/search/comprehension/counts` (never shared across users, invalidated by revision). */
 const COUNTS_CACHE_MAX = 500;
@@ -102,8 +131,15 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     return;
   }
 
-  const body = req.body ?? {};
-  const compReq = body.comprehension as { level?: number; mode?: ComprehensionMode } | undefined;
+  const rawBody = req.body ?? {};
+  const parsed = parseSearchBody(rawBody);
+  if (!parsed.success) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: parsed.detail });
+    return;
+  }
+  // Typed like `req.body`, as before: the validated values feed the same filter helpers as the regular search.
+  const body: typeof rawBody = parsed.data;
+  const compReq = rawBody.comprehension as { level?: number; mode?: ComprehensionMode } | undefined;
   const hasFilter = compReq !== undefined && compReq.level !== undefined;
 
   const level = hasFilter ? (Number(compReq.level) as ComprehensionLevel) : undefined;
@@ -125,11 +161,10 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
   if (hasFilter && level !== undefined && !isComprehensionLevelAllowed(access, level)) {
     sampleHash = buildSmartSearchHash({
       userId: user.id,
-      query: typeof body.query?.search === 'string' ? body.query.search : '',
+      queryKey: stableStringify(body.query ?? {}),
       level,
       mode,
-      filtersKey: JSON.stringify(body.filters ?? {}),
-      vocabularyRevision: vocab.revision,
+      filtersKey: stableStringify(body.filters ?? {}),
     });
     const quota = await checkSmartSearchQuota(AppDataSource, user.id, sampleHash);
     if (!quota.allowed) {
@@ -219,7 +254,12 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     );
     if (slot.busy) {
       smartSearchBusy = true;
-      searchResults = await SegmentDocument.search({ ...body, filters }, 'strict', preferredMediaIds);
+      // Same sort as the filtered search, so a cursor from an earlier filtered page still fits.
+      searchResults = await SegmentDocument.search(
+        { ...body, sort: effectiveSort, filters },
+        'strict',
+        preferredMediaIds,
+      );
     } else {
       searchResults = slot.value;
     }
@@ -227,8 +267,10 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
     searchResults = await SegmentDocument.search({ ...body, filters }, 'strict', preferredMediaIds);
   }
 
+  // A search that finds nothing is not charged: the reader got nothing for it.
+  const foundSomething = searchResults.segments.length > 0;
   let quota: QuotaCheckResult | null = null;
-  if (sampleHash && !smartSearchBusy) {
+  if (sampleHash && !smartSearchBusy && foundSomething) {
     quota = await consumeSmartSearchQuota(AppDataSource, user.id, sampleHash);
     if (!quota.allowed) {
       res.status(429).json({
@@ -243,6 +285,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
 
   const dto = toSearchResponseDTO(searchResults, body.include);
   type TokenizedSegment = (typeof dto.segments)[number] & {
+    id?: number;
     textJa?: { tokens?: AttributableToken[] };
     tokens?: AttributableToken[];
   };
@@ -256,10 +299,21 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
       }
     }
   }
-  const attributedTokens = await attributeTokensOnDemand(pageTokens);
+  const segmentIds = dtoSegments.map((seg) => Number(seg.id)).filter((id) => Number.isFinite(id));
+  const [attributedTokens, indexedWordIds] = await Promise.all([
+    attributeTokensOnDemand(pageTokens),
+    SegmentDocument.getIndexedWordIds(segmentIds).catch((error: unknown) => {
+      logger.warn({ err: error }, 'Smart Search: indexed wordIds lookup failed, rating from live attribution');
+      return null;
+    }),
+  ]);
 
   const annotatedSegments = dtoSegments.map((seg) => {
     const tokens = seg.textJa?.tokens ?? seg.tokens;
+    // The count comes from the indexed `wordIds`, the ids the filter script reads, so the badge and the filter
+    // agree even after a dictionary update changed live attribution. Live attribution only places the underlines.
+    const indexedIds = indexedWordIds ? (indexedWordIds.get(Number(seg.id)) ?? null) : undefined;
+    const indexedIdSet = indexedIds ? new Set(indexedIds) : null;
     const wordIdSet = new Set<number>();
     const unknownTokenIndices: number[] = [];
     const unknownTokens: Array<{ idx: number; wordId: number; word: string }> = [];
@@ -270,7 +324,7 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
         const tok = tokens[i];
         if (!tok) continue;
         const wid = isCountableToken(tok) ? (attributedTokens.get(tokenAttributionCacheKey(tok)) ?? null) : null;
-        if (wid !== null) {
+        if (wid !== null && (indexedIds === undefined || indexedIdSet?.has(wid))) {
           wordIdSet.add(wid);
           if (!vocab.ignoredSet.has(wid) && !vocab.knownSet.has(wid)) {
             const label = tok.d || tok.s;
@@ -284,7 +338,14 @@ export async function searchWithComprehension(req: Request, res: Response): Prom
         }
       }
     }
-    const wordIds = wordIdSet.size > 0 ? [...wordIdSet].sort((a, b) => a - b) : undefined;
+    // `indexedIds === null`: indexed without `wordIds`, so the filter never returns it; it is not rated here either.
+    // `undefined`: the lookup failed, so fall back to the live ids.
+    const wordIds =
+      indexedIds !== undefined
+        ? (indexedIds ?? undefined)
+        : wordIdSet.size > 0
+          ? [...wordIdSet].sort((a, b) => a - b)
+          : undefined;
     const baseComp = computeComprehension(wordIds, vocab.knownSet, vocab.ignoredSet);
     const comprehension = baseComp ? { ...baseComp, unknownTokenIndices, unknownTokens, unknownWords } : null;
     return { ...seg, comprehension };
@@ -316,7 +377,13 @@ export async function getComprehensionCounts(req: Request, res: Response): Promi
     res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
     return;
   }
-  const body = req.body ?? {};
+  const rawBody = req.body ?? {};
+  const parsed = parseSearchBody(rawBody);
+  if (!parsed.success) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: parsed.detail });
+    return;
+  }
+  const body: typeof rawBody = parsed.data;
   const rawFilters = {
     ...(body.filters ?? {}),
     status: Array.isArray(body.filters?.status) && body.filters.status.length > 0 ? body.filters.status : ['ACTIVE'],
