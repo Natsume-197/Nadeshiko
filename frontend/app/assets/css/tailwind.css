@@ -804,6 +804,9 @@
        filter too, so a stuck panel stops short of the window's bottom edge by the same amount.
        In rem: `syncSidebarHeight` converts it. */
     --search-panel-gap: 0.75rem;
+    /* A sentence card's height from 650px, set by its image (SegmentContainer.vue). The word entry above the
+       results is never taller (SearchWordEntry.vue). */
+    --segment-card-height: 14rem;
   }
 
   /*

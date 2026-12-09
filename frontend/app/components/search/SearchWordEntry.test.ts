@@ -3,6 +3,7 @@ import { mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { resetWordEntryPreferencesForTest } from '~/composables/useWordEntryPreferences';
+import { DICTIONARY_PRESETS } from '~/composables/useDictionaryLinks';
 
 const locale = ref('en');
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale }));
@@ -10,6 +11,13 @@ vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => new Intl.Number
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 const play = vi.fn();
 vi.stubGlobal('useHeadwordAudio', () => ({ playingUrl: ref(''), playHeadword: play, stopHeadword: vi.fn() }));
+const enabledDictionaries = ref<string[]>([]);
+vi.stubGlobal('useDictionaryLinks', () => ({
+  presets: DICTIONARY_PRESETS,
+  enabledDictionaries,
+  isDictionaryEnabled: (id: string) => enabledDictionaries.value.includes(id),
+  setDictionaryEnabled: vi.fn(),
+}));
 
 import SearchWordEntry from './SearchWordEntry.vue';
 import type { DictionaryWord } from '~/utils/wordCard';
@@ -417,5 +425,23 @@ describe('definition box settings popover', () => {
     expect(formLinks[0]?.attributes('title')).toBe('#120');
     expect(formLinks[1]?.attributes('title')).toBe('#1,450');
     expect(formLinks[2]?.attributes('title')).toBe('#19,000');
+    // The share is a number only, no bar under it.
+    expect(wrapper.find('.word-entry__form-bar').exists()).toBe(false);
+  });
+
+  test('links the word to the dictionaries the reader turned on, in settings order', () => {
+    enabledDictionaries.value = ['jisho', 'shirabe'];
+    const links = render(TABERU).findAll('[data-testid="word-entry-lookup"]');
+    enabledDictionaries.value = [];
+
+    expect(links.map((a) => a.text())).toEqual(['shirabe.org', 'Jisho']);
+    expect(links[0]?.attributes('href')).toContain('/en/word/%E9%A3%9F%E3%81%B9%E3%82%8B');
+    expect(links[0]?.attributes('href')).toContain('utm_content=word-entry');
+    expect(links[1]?.attributes('href')).toBe('https://jisho.org/search/%E9%A3%9F%E3%81%B9%E3%82%8B');
+    expect(links[1]?.attributes('target')).toBe('_blank');
+  });
+
+  test('no dictionaries turned on, no row', () => {
+    expect(render(TABERU).find('[data-testid="word-entry-lookup"]').exists()).toBe(false);
   });
 });

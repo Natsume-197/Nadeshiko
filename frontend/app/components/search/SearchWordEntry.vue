@@ -16,6 +16,7 @@ import { inflectionLine as joinInflection } from '~/utils/inflectionLabels';
 import { buildKanjiPath, buildWordSearchPath } from '~/utils/routes';
 import { posthog } from '~/utils/posthogClient';
 import { useWordEntryPreferences } from '~/composables/useWordEntryPreferences';
+import type { DictionaryId } from '~/composables/useDictionaryLinks';
 import ModalConjugations from '~/components/search/modal/ModalConjugations.vue';
 import PitchPattern from '~/components/search/segment/PitchPattern.vue';
 import YomitanContent from '~/components/search/segment/YomitanContent.vue';
@@ -151,6 +152,7 @@ function choose(index: number) {
   collapsedDicts.value = {};
   expandedSenses.value = {};
   frequencyOpen.value = false;
+  entryOpen.value = false;
   // On a phone the chips are one sliding row: keep the chosen one in view.
   // Only the row scrolls, never the page.
   nextTick(() => {
@@ -209,6 +211,12 @@ function visibleSensesFor(group: (typeof dictionaryGroups.value)[number]) {
   return expandedSenses.value[group.name] ? group.allSenses : group.allSenses.slice(0, SENSES_SHOWN);
 }
 
+/** The sense's number for its badge: a circled ① reads as a plain 1 inside the circle the badge already draws. */
+function senseBadge(number: string): string {
+  const code = number.codePointAt(0) ?? 0;
+  return number.length === 1 && code >= 0x2460 && code <= 0x2473 ? String(code - 0x2460 + 1) : number;
+}
+
 function toggleGroupSenses(name: string) {
   expandedSenses.value = { ...expandedSenses.value, [name]: !expandedSenses.value[name] };
 }
@@ -248,8 +256,73 @@ watch(
   () => {
     localCollapsed.value = null;
     conjugationsOpen.value = false;
+    entryOpen.value = false;
   },
 );
+
+/**
+ * The entry is never taller than a sentence card (`--segment-card-height`): it introduces the sentences, it must
+ * not push them down. What does not fit fades out at the card's height until the reader opens the whole entry.
+ * The server renders the capped height, so nothing moves on hydration; only whether it overflows is measured here.
+ */
+const entryOpen = ref(false);
+const overflows = ref(false);
+const bodyEl = ref<HTMLElement | null>(null);
+let bodyObserver: ResizeObserver | null = null;
+
+function measureOverflow() {
+  const body = bodyEl.value;
+  overflows.value = !entryOpen.value && body !== null && body.scrollHeight > body.clientHeight + 1;
+}
+
+watch(bodyEl, (body, previous) => {
+  if (typeof ResizeObserver === 'undefined') return;
+  bodyObserver ??= new ResizeObserver(measureOverflow);
+  if (previous) bodyObserver.unobserve(previous);
+  if (body) bodyObserver.observe(body);
+  measureOverflow();
+});
+
+onBeforeUnmount(() => bodyObserver?.disconnect());
+
+// The body's own box does not resize when its content grows past the cap: re-measure on any change inside it.
+watch(
+  () => [selected.value, entryOpen.value, expandedSenses.value, collapsedDicts.value, frequencyOpen.value],
+  () => nextTick(measureOverflow),
+);
+
+/** The reader's other dictionaries for this word, the ones the word card offers too, in the order settings list them. */
+const { presets: dictionaryPresets, isDictionaryEnabled } = useDictionaryLinks();
+const dictionaryLinks = computed(() =>
+  dictionaryPresets
+    .filter((preset) => isDictionaryEnabled(preset.id))
+    .map((preset) => ({
+      id: preset.id,
+      label: preset.label,
+      href: preset.buildUrl(
+        shown.value.headword,
+        toHiragana(shown.value.reading ?? ''),
+        glossLanguageFor(locale.value),
+        'word-entry',
+      ),
+    })),
+);
+
+function reportDictionaryClick(dictionary: DictionaryId, position: number) {
+  posthog.capture('dictionary_link_clicked', {
+    dictionary,
+    surface: 'word-entry',
+    outcome: 'shown',
+    position,
+    alternatives_enabled: dictionaryLinks.value.length,
+    lemma: shown.value.headword,
+  });
+}
+
+function toggleEntryOpen() {
+  entryOpen.value = !entryOpen.value;
+  posthog.capture('word_entry_interacted', { action: entryOpen.value ? 'entry_opened' : 'entry_closed' });
+}
 
 function toggleCollapsed() {
   const next = !isCollapsed.value;
@@ -556,7 +629,13 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
         </ul>
       </div>
 
-      <div v-if="!isCollapsed" class="word-entry__body">
+      <div
+        v-if="!isCollapsed"
+        ref="bodyEl"
+        class="word-entry__body"
+        :class="{ 'is-open': entryOpen, 'is-overflowing': overflows }"
+        data-testid="word-entry-body"
+      >
         <div
           class="word-entry__content"
           :class="{ 'has-kanji': kanji.length > 0, 'has-many-kanji': kanji.length >= 4 }"
@@ -589,7 +668,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               <span v-if="isDictCollapsed(group.name)" class="word-entry__dict-count">({{ group.total }})</span>
             </button>
 
-            <div v-if="!isDictCollapsed(group.name)" class="word-entry__dict-body">
+            <div
+              v-if="!isDictCollapsed(group.name)"
+              class="word-entry__dict-body"
+            >
               <ol
                 class="word-entry__senses"
                 :class="{ 'is-clamped': group.hasLongContent && !expandedSenses[group.name] }"
@@ -599,10 +681,9 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
                   v-for="(sense, index) in visibleSensesFor(group)"
                   :key="index"
                   class="word-entry__sense"
-                  :class="[`is-indent-${sense.indent}`, { 'is-single': group.total === 1 }]"
+                  :class="`is-indent-${sense.indent}`"
                 >
-                  <!-- A dictionary that gives one entry numbers its own senses inside it (❶❷): ours would be a second number. -->
-                  <span v-if="group.total > 1" class="word-entry__sense-number">{{ sense.number }}</span>
+                  <span class="word-entry__sense-number">{{ senseBadge(sense.number) }}</span>
                   <div class="word-entry__sense-body">
                     <div v-if="sense.partsOfSpeech.length > 0 || sense.tags.length > 0" class="word-entry__chips">
                       <span
@@ -709,7 +790,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
         </aside>
         </div>
 
-        <footer v-if="formItems.length > 0 || parts.length > 0" class="word-entry__footer">
+        <footer
+          v-if="formItems.length > 0 || parts.length > 0 || dictionaryLinks.length > 0 || entryOpen"
+          class="word-entry__footer"
+        >
           <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
             <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
             <div class="word-entry__row word-entry__forms-list" :class="{ 'has-shares': hasFormShares }">
@@ -727,12 +811,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
                       formatFormShare(item.share)
                     }}</span>
                   </span>
-                  <span v-if="hasFormShares" class="word-entry__form-bar" aria-hidden="true">
-                    <span
-                      class="word-entry__form-bar-fill"
-                      :style="{ width: `${Math.max(2, Math.round((item.share ?? 0) * 100))}%` }"
-                    />
-                  </span>
                 </span>
                 <NuxtLink
                   v-else
@@ -747,12 +825,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
                     <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
                       formatFormShare(item.share)
                     }}</span>
-                  </span>
-                  <span v-if="hasFormShares" class="word-entry__form-bar" aria-hidden="true">
-                    <span
-                      class="word-entry__form-bar-fill"
-                      :style="{ width: `${Math.max(2, Math.round((item.share ?? 0) * 100))}%` }"
-                    />
                   </span>
                 </NuxtLink>
               </template>
@@ -772,8 +844,49 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               >{{ part.text }}</NuxtLink>
             </div>
           </div>
+
+          <div v-if="dictionaryLinks.length > 0" class="word-entry__footer-group word-entry__lookup">
+            <span class="word-entry__label">{{ $t('tokenTooltip.lookupIn') }}</span>
+            <div class="word-entry__row">
+              <a
+                v-for="(link, index) in dictionaryLinks"
+                :key="link.id"
+                :href="link.href"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="word-entry__part"
+                data-testid="word-entry-lookup"
+                @click="reportDictionaryClick(link.id, index)"
+              >{{ link.label }}</a>
+            </div>
+          </div>
+
+          <!-- Once open, the way back is a quiet link at the end of the footer row, not a button of its own. -->
+          <button
+            v-if="entryOpen"
+            type="button"
+            class="word-entry__close"
+            aria-expanded="true"
+            data-testid="word-entry-open"
+            @click="toggleEntryOpen"
+          >
+            {{ $t('wordEntry.fewerSenses') }}
+            <span aria-hidden="true">▴</span>
+          </button>
         </footer>
       </div>
+
+      <button
+        v-if="!isCollapsed && overflows && !entryOpen"
+        type="button"
+        class="word-entry__open"
+        aria-expanded="false"
+        data-testid="word-entry-open"
+        @click="toggleEntryOpen"
+      >
+        {{ $t('wordEntry.showMore') }}
+        <span aria-hidden="true">▾</span>
+      </button>
 
       <ModalConjugations
         v-if="conjugations"
@@ -802,13 +915,14 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 
 .word-entry {
   position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 14px;
   color: var(--ink);
-  box-shadow: 0 2px 12px rgb(0 0 0 / 0.16), inset 0 1px 0 color-mix(in srgb, var(--ink) 4%, transparent);
 }
 
 /* Homograph chips: an integrated top bar inside the card; only the chosen one has colour. */
@@ -1146,6 +1260,91 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   flex-direction: column;
 }
 
+/* Never taller than a sentence card: the chips and the header keep their height, the body takes what is left and
+   fades out at the card's edge. The section itself does not clip, so the settings menu still drops below it. */
+@media (min-width: 650px) {
+  .word-entry {
+    max-height: var(--segment-card-height);
+  }
+
+  .word-entry:has(.word-entry__body.is-open) {
+    max-height: none;
+  }
+
+  .word-entry__choices,
+  .word-entry__header {
+    flex: none;
+  }
+
+  .word-entry__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .word-entry__body.is-open {
+    overflow: visible;
+  }
+
+  .word-entry__body.is-overflowing {
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+  }
+}
+
+/* Opens the whole entry, over the fade while it is capped. */
+.word-entry__open {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+
+.word-entry__open:hover,
+.word-entry__open:focus-visible {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.word-entry__close {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-end;
+  margin-left: auto;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.12s ease;
+}
+
+@media (min-width: 640px) {
+  .word-entry__close {
+    align-self: center;
+  }
+}
+
+.word-entry__close:hover,
+.word-entry__close:focus-visible {
+  color: var(--ink);
+}
+
 .word-entry__content {
   display: flex;
   flex-direction: column;
@@ -1194,8 +1393,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   gap: 10px;
   padding: 11px 16px;
   border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
-  border-radius: 0 0 13px 13px;
-  background: color-mix(in srgb, var(--background) 34%, transparent);
 }
 
 @media (min-width: 640px) {
@@ -1383,8 +1580,12 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   color: var(--ink-faint);
 }
 
+/* The senses hang under the dictionary's name, past its chevron: the name heads them, the definition reads as
+   its own block. 18px is where the name's text starts (the chevron's 15px and 5px gap, less the header's -4px
+   margin and 2px padding). */
 .word-entry__dict-body {
   margin-top: 8px;
+  padding-left: 18px;
 }
 
 /* A dictionary's own long entry reads as body text, a step below JMdict's short glosses. */
@@ -1412,10 +1613,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   color: var(--ink);
 }
 
-.word-entry__sense.is-single {
-  grid-template-columns: 1fr;
-}
-
 .word-entry__sense + .word-entry__sense {
   margin-top: 8px;
 }
@@ -1428,10 +1625,23 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   padding-left: 28px;
 }
 
+/* Every sense is numbered, a single one too: the number marks where each definition starts. Centred on the
+   first line (15px at 1.45 is ~22px tall). */
 .word-entry__sense-number {
-  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: start;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
+  color: var(--ink-muted);
 }
 
 .word-entry__sense-body {
@@ -1577,7 +1787,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 .word-entry__search {
   display: block;
   width: fit-content;
-  margin: 10px 0 0 27px;
+  margin: 10px 0 0 18px;
   font-size: 12px;
   font-weight: 600;
   color: var(--accent-soft);
@@ -1664,17 +1874,10 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
 }
 
-.word-entry__forms-list.has-shares .word-entry__form {
-  display: flex;
-  min-width: 110px;
-  font-size: 13px;
-}
-
 .word-entry__form-head {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .word-entry__form.is-current {
@@ -1687,22 +1890,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
-}
-
-.word-entry__form-bar {
-  display: block;
-  width: 100%;
-  height: 3px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 8%, transparent);
-  overflow: hidden;
-}
-
-.word-entry__form-bar-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: color-mix(in srgb, rgb(var(--c-brand)) 72%, transparent);
 }
 
 .word-entry__part {

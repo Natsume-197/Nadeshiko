@@ -1,5 +1,5 @@
 import { DICT_LINKS_COOKIE } from '#shared/utils/preferenceCookies';
-import { shirabeWordUrl, type GlossLanguage } from '~/utils/wordCard';
+import { shirabeWordUrl, type DictionaryLinkSurface, type GlossLanguage } from '~/utils/wordCard';
 
 export type DictionaryId = 'jisho' | 'jpdb' | 'shirabe' | 'weblio' | 'takoboto' | 'jiten';
 
@@ -9,8 +9,9 @@ export type DictionaryPreset = {
   /**
    * `locale` is the reader's gloss language, used by shirabe.org (`/en/` and `/es/`).
    * Every other dictionary here is single-language or does its own negotiation, so they ignore it.
+   * `surface` says where on Nadeshiko the link sits, for the presets whose links carry attribution.
    */
-  buildUrl: (word: string, reading: string, locale: GlossLanguage) => string;
+  buildUrl: (word: string, reading: string, locale: GlossLanguage, surface?: DictionaryLinkSurface) => string;
   defaultEnabled: boolean;
 };
 
@@ -20,7 +21,7 @@ export const DICTIONARY_PRESETS: DictionaryPreset[] = [
   {
     id: 'shirabe',
     label: 'shirabe.org',
-    buildUrl: (word, _reading, locale) => shirabeWordUrl(word, locale),
+    buildUrl: (word, _reading, locale, surface) => shirabeWordUrl(word, locale, surface),
     defaultEnabled: true,
   },
   {

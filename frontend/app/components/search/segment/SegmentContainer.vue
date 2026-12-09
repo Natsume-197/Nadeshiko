@@ -416,7 +416,7 @@ watch(playingVideoId, (id) => {
         'nd-row-hover': focusedIndex !== index
           && !(currentResult && result.segment.publicId === currentResult.segment.publicId),
       }">
-      <div class="shrink-0 w-auto min-[650px]:w-2/5 min-[900px]:w-[25rem] aspect-video min-[650px]:aspect-auto min-[650px]:h-56 min-w-[200px] flex justify-center relative overflow-hidden">
+      <div class="shrink-0 w-auto min-[650px]:w-2/5 min-[900px]:w-[25rem] aspect-video min-[650px]:aspect-auto min-[650px]:h-[var(--segment-card-height)] min-w-[200px] flex justify-center relative overflow-hidden">
         <!-- YouTube: the host is always present so the IFrame API can mount its
              iframe synchronously inside the tap (required for iOS autoplay).
              Empty Vue-managed wrapper; the API mounts its iframe into a JS-created
@@ -658,7 +658,7 @@ watch(playingVideoId, (id) => {
     <div v-for="i in 10" :key="i"
       class="hover:bg-neutral-800/20 mb-11 animate-pulse items-stretch b-2 rounded-lg group transition-all flex flex-col min-[650px]:flex-row py-2">
       <div class="shrink-0 w-auto min-[650px]:w-2/5 min-[900px]:w-[26em]">
-        <div class="aspect-video min-[650px]:aspect-auto min-[650px]:h-56 w-full max-w-2xl min-[650px]:max-w-none mx-auto bg-gray-300 dark:bg-neutral-700"></div>
+        <div class="aspect-video min-[650px]:aspect-auto min-[650px]:h-[var(--segment-card-height)] w-full max-w-2xl min-[650px]:max-w-none mx-auto bg-gray-300 dark:bg-neutral-700"></div>
       </div>
 
       <div class="w-full py-3 sm:py-2 px-4 rounded-e-md flex flex-col justify-between">

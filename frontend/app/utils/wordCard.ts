@@ -702,7 +702,7 @@ const SHIRABE_SITE = 'https://shirabe.org';
 /**
  * Outbound surface recorded as `utm_content` for external dictionary clicks.
  */
-export type DictionaryLinkSurface = 'word-card';
+export type DictionaryLinkSurface = 'word-card' | 'word-entry';
 
 /**
  * Use standard UTM parameters for external attribution because `noreferrer` strips the referrer. Keep that
