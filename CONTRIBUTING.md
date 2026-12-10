@@ -86,6 +86,7 @@ npm run test:coverage # The same suites under coverage, gated (see below)
 - `npm run typecheck` for each touched workspace, the same commands as [`.github/workflows/checks.yml`](.github/workflows/checks.yml)
 - `npm run lint` in the frontend when the push includes the frontend, packages, or the root manifests (`lint:i18n` and `lint:auto-imports`, the same script CI runs)
 - the codegen drift check when the push includes the backend, the SDK, or the root manifests: regenerate, then fail if the generated trees differ from the commit
+- a warning (never a failure) when the push changes how a derived dataset is built without bumping its version in `backend/app/services/derivedData/registry.ts`; see [Derived data](DEPLOYMENT.md#derived-data-datasync)
 
 A push that only touches the frontend does not typecheck the backend or regenerate the SDK. Codegen runs `generate:auth-spec`, which needs the local Postgres from `npm run setup`.
 

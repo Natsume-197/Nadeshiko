@@ -1,0 +1,192 @@
+import { createHash } from 'node:crypto';
+import type { Client } from '@elastic/elasticsearch';
+import type { DataSource } from 'typeorm';
+import { isElasticsearchNotFound } from '@lib/elasticsearchErrors';
+import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadPoints';
+import { importGrammar } from '@app/services/grammar/store';
+import type { RegistryEntry, Stamp, StampStore } from './sync';
+
+/**
+ * Every dataset the app derives from other data, in build order. `npm run data:sync` rebuilds what is out of date;
+ * the release workflows run it after each deploy and local setup runs it last, so nobody has to remember a script.
+ *
+ * Changing how a dataset is built? Bump its `version`. Adding a dataset? Add it here, after what it depends on.
+ * Rules for each one's commands: safe to rerun, and a failed run leaves the old data serving.
+ */
+
+export interface DerivedDataContext {
+  ds: DataSource;
+  es: Client;
+  /** The search alias (`nadedb_<env>`). */
+  index: string;
+  /** The version the active parser writes into `Segment.parser_version`. */
+  parserVersion: string;
+}
+
+const npm = (script: string, ...args: string[]): string[] =>
+  args.length ? ['npm', 'run', script, '--', ...args] : ['npm', 'run', script];
+
+async function exists(ds: DataSource, sql: string, params: unknown[] = []): Promise<boolean> {
+  const [row]: Array<{ found: boolean }> = await ds.query(`SELECT EXISTS (${sql}) AS found`, params);
+  return row?.found === true;
+}
+
+/** The index stamp lives in the index's own `_meta`, so a restored or rolled-back index carries its real version. */
+export function indexStamps(es: Client, index: string): StampStore {
+  return {
+    async get() {
+      try {
+        const response = await es.indices.getMapping({ index });
+        const meta = Object.values(response)[0]?.mappings?._meta?.derivedData as
+          | { version?: unknown; builtAt?: unknown }
+          | undefined;
+        if (!meta || typeof meta.builtAt !== 'string') return null;
+        return { version: String(meta.version), builtAt: new Date(meta.builtAt) };
+      } catch (error) {
+        if (isElasticsearchNotFound(error)) return null;
+        throw error;
+      }
+    },
+    async set(_name, stamp: Stamp) {
+      await es.indices.putMapping({
+        index,
+        _meta: { derivedData: { version: stamp.version, builtAt: stamp.builtAt.toISOString() } },
+      });
+    },
+  };
+}
+
+async function grammarFiles() {
+  const points = loadGrammarPoints();
+  const units = loadGrammarUnits();
+  return {
+    points,
+    units,
+    hash: createHash('sha256').update(JSON.stringify({ points, units })).digest('hex').slice(0, 16),
+  };
+}
+
+export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
+  {
+    // JMdict and the other dictionary sources, refreshed weekly by `dictionaryRefreshWorker` (and locally by
+    // `dictionary:setup`). Only its import time matters here.
+    name: 'dictionary',
+    external: true,
+    async builtAt({ ds }) {
+      const [row]: Array<{ at: Date | null }> = await ds.query('SELECT max(imported_at) AS at FROM dict.source');
+      return row?.at ?? null;
+    },
+  },
+  {
+    // Word frequency over every served sentence.
+    name: 'word_frequency',
+    version: 1,
+    sources: ['app/services/dictionary/frequency.ts'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM dict.frequency'),
+    commands: () => [npm('dictionary:frequency')],
+  },
+  {
+    // English → Japanese reverse search (`/search/eat` → 食べる), ranked by frequency.
+    name: 'gloss_terms',
+    version: 1,
+    dependsOn: ['dictionary', 'word_frequency'],
+    sources: ['app/services/dictionary/glossTerms.ts'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM dict.gloss_term'),
+    commands: () => [npm('dictionary:gloss-terms')],
+  },
+  {
+    // Derivation families i+N counts as known (お約束 from 約束, 見れる from 見る).
+    name: 'word_derivations',
+    version: 1,
+    dependsOn: ['dictionary'],
+    sources: ['app/services/dictionary/derivations.ts'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM dict.word_derivation'),
+    commands: () => [npm('dictionary:derivations')],
+  },
+  {
+    // Sentence tokens. The parser stamps each row with its version, so the data itself says what is stale.
+    name: 'segment_tokens',
+    async isStale({ ds, parserVersion }) {
+      const stale = await exists(ds, 'SELECT 1 FROM "Segment" WHERE parser_version IS DISTINCT FROM $1', [
+        parserVersion,
+      ]);
+      return stale ? `sentences parsed by a parser other than ${parserVersion}` : null;
+    },
+    commands: () => [npm('tokens:reparse', '--stale')],
+  },
+  {
+    // Grammar points from `app/services/grammar/points/` and the sentences tagged with them. The version is the
+    // files' content, and tagging is incremental (only the points whose rule changed), unless the tokens changed.
+    name: 'grammar',
+    version: async () => (await grammarFiles()).hash,
+    dependsOn: ['segment_tokens'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM grammar.point'),
+    async isStale({ ds }) {
+      const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
+      return untagged ? 'points whose rule changed since they were tagged' : null;
+    },
+    async commands({ ds }, { full }) {
+      const { points, units } = await grammarFiles();
+      const pending = await importGrammar(ds, points, units, { dryRun: true });
+      const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
+      const retags = full || untagged || pending.ruleChanged.length > 0 || pending.removed.length > 0;
+      return [
+        npm('grammar:import'),
+        ...(retags ? [full ? npm('grammar:tag', '--all') : npm('grammar:tag'), npm('grammar:sync-es')] : []),
+      ];
+    },
+  },
+  {
+    // The search index. Bump when a document gains or changes a field older documents need (like `wordIds`):
+    // adding the field to the mapping alone leaves every existing document without it.
+    name: 'segment_index',
+    version: 1,
+    dependsOn: ['segment_tokens'],
+    sources: [
+      'app/services/search/SegmentDocument.ts',
+      'app/services/search/segmentDocument',
+      'config/elasticsearch-schema.json',
+    ],
+    async hasData({ es, index }) {
+      try {
+        return (await es.count({ index })).count > 0;
+      } catch (error) {
+        if (isElasticsearchNotFound(error)) return false;
+        throw error;
+      }
+    },
+    stamps: ({ es, index }) => indexStamps(es, index),
+    commands: () => [npm('es:reindex', '--allow-prod-destructive')],
+  },
+  {
+    // Each title's words, characters, sentence length and difficulty on "Media", read from the index.
+    name: 'title_stats',
+    version: 1,
+    dependsOn: ['segment_index'],
+    sources: ['scripts/backfill-media-stats.ts'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "Media" WHERE word_count IS NOT NULL'),
+    commands: () => [
+      ['node', '--env-file-if-exists=.env', '--import', 'tsx', 'scripts/backfill-media-stats.ts', '--write'],
+    ],
+  },
+];
+
+/** Stamps in Postgres (`DerivedData`), for every dataset but the index. */
+export function databaseStamps(ds: DataSource): StampStore {
+  return {
+    async get(name) {
+      const [row]: Array<{ version: string; built_at: Date }> = await ds.query(
+        'SELECT version, built_at FROM "DerivedData" WHERE name = $1',
+        [name],
+      );
+      return row ? { version: row.version, builtAt: new Date(row.built_at) } : null;
+    },
+    async set(name, stamp) {
+      await ds.query(
+        `INSERT INTO "DerivedData" (name, version, built_at) VALUES ($1, $2, $3)
+         ON CONFLICT (name) DO UPDATE SET version = excluded.version, built_at = excluded.built_at`,
+        [name, stamp.version, stamp.builtAt],
+      );
+    },
+  };
+}

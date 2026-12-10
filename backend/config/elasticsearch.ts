@@ -191,7 +191,9 @@ export async function initializeElasticsearchIndex(esClient: Client = client): P
  * Fields added to the schema after indices already existed. An existing index only learns a schema change on a full
  * reindex, so these are added to the live index in place at boot: adding a new field is allowed without a reindex,
  * and putting an identical definition again is a no-op. Documents written before the field existed simply lack it.
- * Only additive fields belong here -- changing an existing field still needs a reindex.
+ * Only additive fields belong here -- changing an existing field still needs a reindex. When older documents need the
+ * new field filled (as i+N needed `wordIds`), also bump `segment_index` in `app/services/derivedData/registry.ts`:
+ * the next release's `data:sync` then reindexes.
  */
 const ADDITIVE_MAPPING_FIELDS = ['recurringRepeat', 'difficulty', 'quality', 'wordIds'] as const;
 

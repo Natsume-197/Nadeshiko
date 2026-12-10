@@ -466,7 +466,7 @@ async function handleSeedDownload(adminUser: string, appDatabase: string): Promi
   }
 }
 
-async function handleDictionaryDownload(): Promise<void> {
+async function handleDictionaryDownload(): Promise<boolean> {
   printSection('Dictionary & kanji sources');
   printInfo('Word cards, /kanji pages, pitch accents, and JLPT/Kanken badges read from the local');
   printInfo('dict.* tables (JMdict, JMnedict, furigana, KANJIDIC2, KRADFILE, KanjiVG, JLPT,');
@@ -476,12 +476,22 @@ async function handleDictionaryDownload(): Promise<void> {
   const answer = await prompt('Download and import dictionary & kanji sources? (y/N) ');
   if (answer.toLowerCase() !== 'y') {
     printInfo('Skipping dictionary sources. Word cards and /kanji will show "No entry" until imported.');
-    printInfo('Run `npm run dictionary:setup --workspace backend` later to import them.');
-    return;
+    printInfo('Run `npm run dictionary:setup --workspace backend` later to import them,');
+    printInfo('then `npm run data:sync --workspace backend` to build what is derived from them.');
+    return false;
   }
 
   runNpmScript('dictionary:setup');
   printSuccess('Dictionary & kanji sources imported');
+  return true;
+}
+
+/** Everything derived from the data above (frequency, reverse search, grammar tags, title stats...). The same step
+ * every release runs, so a local database never misses one. */
+function syncDerivedData(): void {
+  printSection('Derived data');
+  runNpmScript('data:sync');
+  printSuccess('Derived data up to date');
 }
 
 async function main() {
@@ -501,7 +511,7 @@ async function main() {
     runDbSetup();
     setupElasticsearchTestUser();
     await handleSeedDownload(adminUser, appDatabase);
-    await handleDictionaryDownload();
+    if (await handleDictionaryDownload()) syncDerivedData();
 
     console.log('');
     console.log('====================================');

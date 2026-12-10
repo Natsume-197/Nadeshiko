@@ -289,6 +289,40 @@ jobs:
           cd backend
           kamal app exec -d staging --reuse 'npm run db:verify'
 
+  # Rebuilds the derived datasets this release left out of date (backend/app/services/derivedData/registry.ts);
+  # usually a no-op. A one-off container of the new image (no --reuse), so a long rebuild never shares the API's
+  # memory, and one data sync at a time across staging and production, which share the host.
+  data-sync:
+    needs: deploy-backend
+    runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 330
+    concurrency:
+      group: nadeshiko-data-sync
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.RELEASE_SHA }}
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
+        with:
+          role-to-assume: arn:aws:iam::${{ secrets.AWS_ACCOUNT_ID }}:role/github-actions-nadeshiko-staging
+          aws-region: eu-north-1
+
+      - name: Set up Tailscale, SSH and Kamal
+        uses: ./.github/actions/kamal-deploy-setup
+        with:
+          tailscale-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          tailscale-audience: ${{ secrets.TS_AUDIENCE }}
+          ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
+
+      - name: Rebuild out-of-date derived data
+        run: |
+          set -euo pipefail
+          cd backend
+          kamal app exec -d staging --version "$RELEASE_SHA" 'npm run data:sync'
 
   deploy-frontend:
     # Deliberately not ordered after deploy-backend: staging is for feedback, so

@@ -23,6 +23,10 @@ pre-push:
               - "**/*.{js,jsx,mjs,cjs,ts,tsx,vue,json,jsonc,css}"
               - biome.jsonc
             run: scripts/hook-tool-path.sh scripts/pre-push-biome.sh {push_files}
+          - name: derived-versions
+            glob:
+              - backend/**
+            run: node scripts/check-derived-versions.mjs
           - name: codegen
             glob:
               - backend/**

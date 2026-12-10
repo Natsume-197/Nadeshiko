@@ -277,6 +277,34 @@ Node. Postgres and Elasticsearch publish on the host's `127.0.0.1` only, so it
 opens an SSH port-forward over Tailscale as `docker` (the Kamal user) on two
 free local ports, points the command at them and closes the tunnel on exit.
 
+## Derived data (`data:sync`)
+
+Some data is built from other data by a script: word frequency, reverse-search
+terms, word derivations, sentence tokens, grammar tags, the search index and the
+title stats. Migrations do not rebuild it, so a change to how one is built used to
+need someone to remember the script after the deploy.
+
+`backend/app/services/derivedData/registry.ts` lists them in build order, each
+with a `version`, what it `dependsOn` and the command that rebuilds it.
+`npm run data:sync` rebuilds whatever is out of date: never built, a different
+version, a dependency rebuilt after it, or the dataset's own check (sentences
+parsed by an older parser, grammar points whose rule changed). Existing data
+with no stamp is adopted as current. With everything current it changes nothing.
+
+- **Who runs it:** the `data-sync` job of `[Stg] Release` and `[Prod] Release`,
+  after the backend deploy, in a one-off container of the new image (its own
+  memory limit, not the API's), one at a time across both environments. Local
+  setup runs it last. A failure fails the release run and keeps the old stamp, so
+  the next run retries.
+- **Changing a builder:** bump its `version`. The pre-push hook
+  (`scripts/check-derived-versions.mjs`) warns when a dataset's `sources` changed
+  and its version did not. A new index field older documents need (as i+N needed
+  `wordIds`) is a `segment_index` bump.
+- **Where stamps live:** the `DerivedData` table, except the search index, which
+  keeps its stamp in its own `_meta` (Postgres and Elasticsearch can be restored
+  apart).
+- **See what it would do:** `npm run data:sync -- --dry-run`.
+
 ## Privileged service API keys
 
 `READ_ADMIN` grants access to the moderation report queue and agent activity
