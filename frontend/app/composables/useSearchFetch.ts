@@ -359,7 +359,15 @@ const failedResponseOutcome = (
  */
 export type GrammarAccessListener = (outcome: GrammarAccessOutcome | null, combo: string | null) => void;
 
-export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: GrammarAccessListener) {
+/**
+ * `request` sends the calls that go through Nuxt's own `/v1` proxy rather than the SDK. A server render passes
+ * `useRequestFetch()` so they carry the reader's session; without it they use the global `$fetch`.
+ */
+export function createSearchFetcher(
+  sdk: NadeshikoClient,
+  onGrammarAccess?: GrammarAccessListener,
+  request?: typeof $fetch,
+) {
   const sentenceRequests = createRequestSequencer();
 
   /** Pass on what the response said about the grammar filter the scope asked for. */
@@ -452,7 +460,7 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
       if (scope.comprehension || scope.annotateComprehension) {
         const t0 = performance.now();
         try {
-          const compRes = await $fetch<
+          const compRes = await (request ?? $fetch)<
             SdkSearchResponse & {
               smartSearch?: {
                 quota?: {
@@ -479,7 +487,8 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
               (compRes.smartSearch as { busy?: boolean } | undefined)?.busy === true;
           }
           const remaining = compRes.smartSearch?.quota?.remaining;
-          if (typeof remaining === 'number') {
+          // Client only, like the rest of the reader's state below: past an await a server render has no Nuxt context.
+          if (typeof remaining === 'number' && import.meta.client) {
             const overview = useState<{
               quota?: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
             } | null>('vocab-overview');
@@ -527,7 +536,7 @@ export function createSearchFetcher(sdk: NadeshikoClient, onGrammarAccess?: Gram
             if (status === 401 && import.meta.client) {
               useLoginModal().openLoginModal('smart_search');
             }
-            if (status === 429) {
+            if (status === 429 && import.meta.client) {
               const overview = useState<{
                 quota?: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
               } | null>('vocab-overview');
@@ -685,5 +694,9 @@ function capturePatronFirstSearch(level: number): void {
 export type SearchFetcher = ReturnType<typeof createSearchFetcher>;
 
 export function useSearchFetch(): SearchFetcher {
-  return createSearchFetcher(useNadeshikoSdk(), useGrammarAccess().record);
+  return createSearchFetcher(
+    useNadeshikoSdk(),
+    useGrammarAccess().record,
+    import.meta.server ? useRequestFetch() : undefined,
+  );
 }

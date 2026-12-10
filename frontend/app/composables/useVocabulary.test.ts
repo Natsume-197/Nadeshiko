@@ -67,6 +67,29 @@ afterEach(() => {
 });
 
 describe('useVocabulary', () => {
+  test('answers every component that asks for the overview while it loads with one request', async () => {
+    const ov = makeOverview();
+    let finish!: (value: VocabularyOverview) => void;
+    fetchMock.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    // The search page, its container and the filter menu each hold their own useVocabulary().
+    const pending = [useVocabulary().loadOverview(), useVocabulary().loadOverview(), useVocabulary().loadOverview()];
+    finish(ov);
+
+    expect(await Promise.all(pending)).toEqual([ov, ov, ov]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // A forced reload is a new request, not the finished one.
+    fetchMock.mockResolvedValueOnce(ov);
+    await useVocabulary().loadOverview(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
   test('loads overview, word sets, and unmatched items, and handles logged-out / error states', async () => {
     const vocab = useVocabulary();
 

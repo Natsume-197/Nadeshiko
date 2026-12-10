@@ -162,10 +162,18 @@ function captureVocabEvent(event: string, properties: Record<string, unknown> = 
 }
 
 /**
+ * The overview request in flight in this browser, shared by every component that asks for it while it is on its way.
+ * Browser only: on the server, module state is shared by every reader's request.
+ */
+let overviewRequest: Promise<VocabularyOverview | null> | null = null;
+
+/**
  * Shared client state for the reader's vocabulary profile, Word Sets, and "Sentences at your level" filter (task 56).
  */
 export function useVocabulary() {
   const user = userStore();
+  // A server render loads the overview with the reader's session, so the page is drawn with it.
+  const requestFetch = import.meta.server ? useRequestFetch() : undefined;
   const overview = useState<VocabularyOverview | null>('vocab-overview', () => null);
   const wordSets = useState<WordSetItem[]>('vocab-word-sets', () => []);
   const unmatched = useState<UnmatchedItem[]>('vocab-unmatched', () => []);
@@ -210,17 +218,10 @@ export function useVocabulary() {
   );
   const episodeComprehensionRev = useState<number>('vocab-episode-comprehension-rev', () => -1);
 
-  async function loadOverview(force = false): Promise<VocabularyOverview | null> {
-    if (!user.isLoggedIn) {
-      overview.value = null;
-      level.value = null;
-      return null;
-    }
-    if (!force && overview.value !== null) return overview.value;
-
+  async function fetchOverview(): Promise<VocabularyOverview | null> {
     loading.value = true;
     try {
-      const data = await $fetch<VocabularyOverview>('/v1/user/vocabulary');
+      const data = await (requestFetch ?? $fetch)<VocabularyOverview>('/v1/user/vocabulary');
       overview.value = data;
       if (import.meta.client && !autoRefreshAttempted.value && data.enabled && data.ankiConfig) {
         autoRefreshAttempted.value = true;
@@ -228,10 +229,31 @@ export function useVocabulary() {
       }
       return data;
     } catch (error) {
-      handleApiError('vocabulary.loadOverview', error, { toastKey: false });
+      // A server render that cannot read the profile draws the page without it; the browser asks again after mount.
+      if (import.meta.client) handleApiError('vocabulary.loadOverview', error, { toastKey: false });
       return null;
     } finally {
       loading.value = false;
+    }
+  }
+
+  async function loadOverview(force = false): Promise<VocabularyOverview | null> {
+    if (!user.isLoggedIn) {
+      overview.value = null;
+      level.value = null;
+      return null;
+    }
+    if (!force && overview.value !== null) return overview.value;
+    if (!import.meta.client) return fetchOverview();
+    // The search page, its container and the filter menu all ask on mount: one request answers them all.
+    if (!force && overviewRequest) return overviewRequest;
+
+    const pending = fetchOverview();
+    overviewRequest = pending;
+    try {
+      return await pending;
+    } finally {
+      if (overviewRequest === pending) overviewRequest = null;
     }
   }
 
@@ -298,6 +320,8 @@ export function useVocabulary() {
   const wordStates = useState<Record<number, WordStateInfo>>('vocab-word-states', () => ({}));
 
   async function loadWordState(wordId: number, force = false): Promise<void> {
+    // Browser only: a server render does not wait for it, so the request would be thrown away.
+    if (!import.meta.client) return;
     if (!force && wordStates.value[wordId]) return;
     try {
       const res = await $fetch<{ states: Record<number, WordStateInfo> }>('/v1/user/vocabulary/states', {

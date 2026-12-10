@@ -40,7 +40,12 @@ const {
   mode: comprehensionMode,
   isEnabled: vocabEnabled,
   hasProfile: vocabHasProfile,
+  loadOverview: loadVocabOverview,
 } = useVocabulary();
+// The first page's request and cache key depend on the reader's profile (the i+N underlines). Read it before asking,
+// on the server too, so the page is fetched once, already annotated, instead of plain and then again once the
+// profile arrives after mount. Kept in state after the first load: later searches do not wait for it.
+if (userStore().isLoggedIn) await loadVocabOverview();
 
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
 const mediaQueryParam = computed(() => routeFilters.value.mediaPublicId);

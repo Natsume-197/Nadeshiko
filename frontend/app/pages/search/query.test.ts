@@ -121,6 +121,7 @@ function stubPrimedAsyncData() {
 stubPrimedAsyncData();
 
 import { createSearchFetcher } from '~/composables/useSearchFetch';
+import { userStore as authStore } from '~/stores/auth';
 import { getStringQueryValue } from '~/utils/routes';
 vi.stubGlobal('getStringQueryValue', getStringQueryValue);
 
@@ -650,5 +651,33 @@ describe('route-to-scope priming', () => {
     expect(wrapper.findComponent({ name: 'SearchContainer' }).props('initialSentenceOutcome')).toEqual(forwarded);
     if (heading === false) expect(wrapper.find('h1').exists()).toBe(false);
     else expect(wrapper.find('h1').text()).toBe(heading);
+  });
+
+  test("a signed-in reader's profile is read first, so the first page is fetched once, already annotated", async () => {
+    signedIn('all');
+    authStore().isLoggedIn = true;
+    const calls: string[] = [];
+    vi.stubGlobal('$fetch', async (url: string) => {
+      calls.push(url);
+      if (url === '/v1/user/vocabulary') {
+        return {
+          enabled: true,
+          revision: 1,
+          frequencyBootstrapRank: 2000,
+          counts: { known: 2000, learning: 0, ignored: 0 },
+        };
+      }
+      if (url === '/v1/search/comprehension') {
+        return { segments: [], includes: { media: {} }, pagination: forwarded.data.pagination };
+      }
+      return null;
+    });
+    const probe = probePage();
+    await render(null, '/en/search/cat');
+
+    expect(calls.slice(0, 2)).toEqual(['/v1/user/vocabulary', '/v1/search/comprehension']);
+    expect(probe.sentenceScopes).toEqual([expect.objectContaining({ query: 'cat', annotateComprehension: true })]);
+    expect(probe.asyncKeys[0]).toBe('search-sentence-outcomes-cat-all-comp-annotated');
+    expect(sdkHttp.search).not.toHaveBeenCalled();
   });
 });
