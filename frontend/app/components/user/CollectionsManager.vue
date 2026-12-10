@@ -254,7 +254,7 @@ const submitDelete = async () => {
                 dropdown-id="nd-collection-actions"
                 teleport
                 teleport-align="end"
-                dropdown-container-class="z-[60] min-w-[10rem]"
+                dropdown-container-class="z-60 min-w-[10rem]"
               >
                 <SearchDropdownMainButton
                   :show-chevron="false"

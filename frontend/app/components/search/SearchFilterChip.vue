@@ -71,12 +71,12 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
     <button
       type="button"
       data-testid="search-chip-remove"
-      class="mr-0.5 inline-flex h-7 w-7 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink active:bg-surface-hover sm:mr-1 sm:h-5 sm:w-5"
+      class="mr-0.5 inline-flex size-7 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink active:bg-surface-hover sm:mr-1 sm:h-5 sm:w-5"
       :aria-label="props.removeLabel"
       :title="props.removeLabel"
       @click.stop="emit('remove')"
     >
-      <UiBaseIcon :path="mdiClose" w="w-4 h-4 sm:w-3.5 sm:h-3.5" h="h-4 sm:h-3.5" size="14" />
+      <UiBaseIcon :path="mdiClose" w="size-4 sm:w-3.5 sm:h-3.5" h="h-4 sm:h-3.5" size="14" />
     </button>
   </span>
 </template>

@@ -149,7 +149,7 @@ const track = (kind: 'word' | 'title' | 'word_in_title', suggestion: string) => 
       }}
     </NuxtLink>
     <template v-if="words.length > 0">
-      <span class="text-sm text-white/60">{{ $t('searchContainer.emptyFallback.try') }}</span>
+      <span class="text-sm text-ink-muted">{{ $t('searchContainer.emptyFallback.try') }}</span>
       <NuxtLink
         v-for="suggestion in words"
         :key="suggestion.word"

@@ -152,7 +152,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           <span
             v-if="freeBadge"
             :data-testid="showFreeRemaining ? 'smart-search-free-remaining' : 'smart-search-free-badge'"
-            class="shrink-0 rounded border px-1.5 py-0.5 text-[10px] font-semibold leading-none tabular-nums"
+            class="shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none tabular-nums"
             :class="isRunningLow ? 'border-brand/40 bg-brand/15 text-brand' : 'border-hairline bg-lift-strong text-ink-muted'"
           >
             {{ freeBadge }}
@@ -213,7 +213,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
             >i+{{ lvl }}</span>
             <span
               v-if="showCounts"
-              class="text-[10px] font-normal leading-none text-ink-faint tabular-nums"
+              class="text-xs font-normal leading-none text-ink-faint tabular-nums"
               :class="isLocked(lvl) && 'opacity-50'"
             >
               {{ formatCount(classCounts?.[lvl]) }}
@@ -257,7 +257,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
     <CommonBaseModal
       data-testid="smart-search-paywall"
       :open="paywallPrompt !== null"
-      z-index-class="z-[90]"
+      z-index-class="z-90"
       overlay-class="items-center justify-center bg-fixed-scrim/60 px-4"
       panel-class="relative w-full max-w-[19rem] rounded-xl border border-hairline bg-background px-5 pb-5 pt-6 text-center shadow-xl"
       labelledby="smart-search-paywall-title"
@@ -276,7 +276,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       <span
         v-if="showFreeRemaining && freeRemainingCount === 0"
         data-testid="smart-search-paywall-used"
-        class="inline-block rounded border border-brand/40 bg-brand/15 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-brand tabular-nums"
+        class="inline-block rounded border border-brand/40 bg-brand/15 px-1.5 py-0.5 text-xs font-semibold leading-none text-brand tabular-nums"
       >
         {{ t('comprehensionFilter.freeRemaining', { count: 0 }) }}
       </span>

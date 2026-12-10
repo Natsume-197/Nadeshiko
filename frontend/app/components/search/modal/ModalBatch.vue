@@ -163,13 +163,13 @@ watch(inputText, (newValue) => {
     panel-class="max-h-[calc(100%-3.5rem)] w-full flex flex-col bg-background border border-hairline shadow-sm rounded-xl lg:max-w-3xl m-3 sm:mx-auto"
     @close="closeModal">
         <div class="nd-modal-header">
-          <h3 id="nd-batch-modal-title" class="font-bold text-gray-800 dark:text-white">
+          <h3 id="nd-batch-modal-title" class="font-bold text-ink">
             {{ showResults ? t("batchSearch.results.title") : t("batchSearch.title") }}
           </h3>
           <button type="button" @click="closeModal"
-            class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400 transition-all text-sm">
+            class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted transition-colors text-sm">
             <span class="sr-only">{{ t('modalBatch.closeSrOnly') }}</span>
-            <svg aria-hidden="true" class="w-3.5 h-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none"
+            <svg aria-hidden="true" class="size-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none"
               xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M0.258206 1.00652C0.351976 0.912791 0.479126 0.860131 0.611706 0.860131C0.744296 0.860131 0.871447 0.912791 0.965207 1.00652L3.61171 3.65302L6.25822 1.00652C6.30432 0.958771 6.35952 0.920671 6.42052 0.894471C6.48152 0.868271 6.54712 0.854471 6.61352 0.853901C6.67992 0.853321 6.74572 0.865971 6.80722 0.891111C6.86862 0.916251 6.92442 0.953381 6.97142 1.00032C7.01832 1.04727 7.05552 1.1031 7.08062 1.16454C7.10572 1.22599 7.11842 1.29183 7.11782 1.35822C7.11722 1.42461 7.10342 1.49022 7.07722 1.55122C7.05102 1.61222 7.01292 1.6674 6.96522 1.71352L4.31871 4.36002L6.96522 7.00648C7.05632 7.10078 7.10672 7.22708 7.10552 7.35818C7.10442 7.48928 7.05182 7.61468 6.95912 7.70738C6.86642 7.80018 6.74102 7.85268 6.60992 7.85388C6.47882 7.85498 6.35252 7.80458 6.25822 7.71348L3.61171 5.06702L0.965207 7.71348C0.870907 7.80458 0.744606 7.85498 0.613506 7.85388C0.482406 7.85268 0.357007 7.80018 0.264297 7.70738C0.171597 7.61468 0.119017 7.48928 0.117877 7.35818C0.116737 7.22708 0.167126 7.10078 0.258206 7.00648L2.90471 4.36002L0.258206 1.71352C0.164476 1.61976 0.111816 1.4926 0.111816 1.36002C0.111816 1.22744 0.164476 1.10028 0.258206 1.00652Z"
@@ -182,7 +182,7 @@ watch(inputText, (newValue) => {
           <div class="flex flex-row mx-auto">
             <div class="sm:mx-4 mx-auto flex flex-col">
               <div class="p-6 space-y-6 flex flex-col">
-                <p class="text-base leading-relaxed text-gray-500 dark:text-gray-400">
+                <p class="text-base leading-relaxed text-ink-muted">
                   {{ t("batchSearch.description1") }}.
                   <br />
                   <br />
@@ -206,9 +206,9 @@ watch(inputText, (newValue) => {
 
                         <UiBaseIcon :path="mdiTagSearchOutline" w="w-5 md:w-5" h="h-5 md:h-5" size=25 class="mt-1" />
                         <span class="ml-5">
-                          <span class="block font-medium text-gray-800 dark:text-gray-200">{{
+                          <span class="block font-medium text-ink">{{
                             t("searchSettingsModal.exactMatchTitle") }}</span>
-                          <span class="block text-sm text-gray-500">{{ t("searchSettingsModal.exactMatchDescription")
+                          <span class="block text-sm text-ink-faint">{{ t("searchSettingsModal.exactMatchDescription")
                             }}</span>
                         </span>
                       </span>
@@ -224,9 +224,9 @@ watch(inputText, (newValue) => {
                       <span class="flex mr-5">
                         <UiBaseIcon :path="mdiTextSearchVariant" w="w-5 md:w-5" h="h-5 md:h-5" size=25 class="mt-1" />
                         <span class="ml-5">
-                          <span class="block font-medium text-gray-800 dark:text-gray-200">{{
+                          <span class="block font-medium text-ink">{{
                             t("modalBatch.containsTitle") }}</span>
-                          <span class="block text-sm text-gray-500">{{ t("modalBatch.containsDescription") }}</span>
+                          <span class="block text-sm text-ink-faint">{{ t("modalBatch.containsDescription") }}</span>
                         </span>
                       </span>
 
@@ -238,7 +238,7 @@ watch(inputText, (newValue) => {
                 </div>
               </div>
               <div v-if="errorMessage" role="alert" data-testid="batch-error" class="p-4 sm:p-6 ml-auto text-red-500">{{ errorMessage }}</div>
-              <div v-if="!errorMessage" class="p-4 sm:p-6  leading-relaxed text-gray-500 dark:text-gray-400 ml-auto">
+              <div v-if="!errorMessage" class="p-4 sm:p-6 leading-relaxed text-ink-muted ml-auto">
                 {{ t("batchSearch.totalWords") }}: {{ wordCount }} / {{ MAX_WORDS }}
               </div>
             </div>
@@ -249,7 +249,7 @@ watch(inputText, (newValue) => {
           <div class="flex flex-col">
             <div class="-m-1.5 overflow-x-auto">
               <div v-if="!isLoading" class="p-1.5 min-w-full inline-block align-middle">
-                <div class="mb-2 text-sm leading-relaxed text-gray-500 dark:text-gray-400 ml-auto">
+                <div class="mb-2 text-sm leading-relaxed text-ink-muted ml-auto">
                   {{ t('modalBatch.searchTypeLabel', { type: t(SEARCH_TYPE_KEYS[searchedMode]) }) }}
                   <br />
                   {{ t("batchSearch.results.words") }}: {{ wordCount }}
@@ -259,24 +259,24 @@ watch(inputText, (newValue) => {
                   {{ t("batchSearch.results.percentageMatched") }}: {{ percentageMatched.toFixed(2) }}%
                 </div>
                 <div class="border rounded-lg shadow overflow-hidden dark:border-modal-border dark:shadow-gray-900">
-                  <table class="min-w-full divide-y dark:bg-neutral-800 divide-gray-200 dark:divide-white/30">
+                  <table class="min-w-full divide-y dark:bg-neutral-800 divide-hairline">
                     <thead>
-                      <tr class="divide-x divide-gray-200 dark:divide-white/30">
-                        <th scope="col" class="py-3 text-center text-xs font-medium text-white/60 uppercase">
+                      <tr class="divide-x divide-hairline">
+                        <th scope="col" class="py-3 text-center text-xs font-medium text-ink-muted uppercase">
                           {{ t("batchSearch.results.wordColumn") }}
                         </th>
-                        <th scope="col" class="py-3 text-center text-xs font-medium text-white/60 uppercase">
+                        <th scope="col" class="py-3 text-center text-xs font-medium text-ink-muted uppercase">
                           {{ t("batchSearch.results.match") }}
                         </th>
-                        <th scope="col" class="py-3 text-center text-xs font-medium text-white/60 uppercase">
+                        <th scope="col" class="py-3 text-center text-xs font-medium text-ink-muted uppercase">
                           {{ t("batchSearch.results.matchesCount") }}
                         </th>
                       </tr>
                     </thead>
-                    <tbody class="divide-y divide-gray-200 dark:divide-white/30">
+                    <tbody class="divide-y divide-hairline">
                       <tr v-for="(item, index) in sortedWordsMatch">
                         <td
-                          class="y-4 whitespace-nowrap text-base text-center font-medium text-gray-800 dark:text-gray-200">
+                          class="y-4 whitespace-nowrap text-base text-center font-medium text-ink">
                           <NuxtLink v-if="item.isMatch" :to="localePath(wordResultPath(item.word))"
                             class="text-blue-500 underline-offset-2 underline" target="_blank">
                             {{ item.word }}
@@ -287,7 +287,7 @@ watch(inputText, (newValue) => {
                         </td>
 
                         <td
-                          class="py-4 whitespace-nowrap text-base font-medium text-gray-800 dark:text-gray-200 flex justify-center items-center">
+                          class="py-4 whitespace-nowrap text-base font-medium text-ink flex justify-center items-center">
                           <span :class="{
                             'bg-green-500/20 text-white': item.isMatch,
                             'bg-red-500/20 text-white': !item.isMatch
@@ -298,7 +298,7 @@ watch(inputText, (newValue) => {
                         </td>
 
                         <td
-                          class="py-4 whitespace-nowrap text-center text-base font-medium text-gray-800 dark:text-gray-200">
+                          class="py-4 whitespace-nowrap text-center text-base font-medium text-ink">
                           {{ item.matchCount }}
                         </td>
                       </tr>
@@ -308,7 +308,7 @@ watch(inputText, (newValue) => {
               </div>
               <div v-else-if="isLoading" class="p-1.5 min-w-full inline-block align-middle">
                 <span
-                  class="animate-spin text-center inline-block mt-1 mr-2 w-5 h-5 border-[3px] border-current border-t-transparent text-white rounded-full"
+                  class="animate-spin text-center inline-block mt-1 mr-2 size-5 border-[3px] border-current border-t-transparent text-ink rounded-full"
                   role="status" :aria-label="t('common.loading')">
                   <span class="sr-only">{{ t('common.loading') }}</span>
                 </span>
@@ -321,18 +321,18 @@ watch(inputText, (newValue) => {
         <div class="flex justify-end items-center gap-x-2 py-3 px-4 border-t dark:border-modal-border">
           <template v-if="!showResults">
             <button type="button" :disabled="!canSearch" @click="getWordMatch"
-              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-gray-700 shadow-sm align-middle hover:bg-sgrayhover transition-all text-sm dark:border-modal-border dark:text-white dark:hover:text-white disabled:opacity-50 disabled:cursor-not-allowed">
+              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-ink shadow-sm align-middle hover:bg-surface-hover transition-colors text-sm dark:border-modal-border hover:text-ink disabled:opacity-50 disabled:cursor-not-allowed">
               {{ t("batchSearch.search") }}
             </button>
             <button type="button"
-              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-gray-700 shadow-sm align-middle hover:bg-sgrayhover transition-all text-sm dark:border-modal-border dark:text-white dark:hover:text-white"
+              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-ink shadow-sm align-middle hover:bg-surface-hover transition-colors text-sm dark:border-modal-border hover:text-ink"
               @click="closeModal">
               {{ t("batchSearch.close") }}
             </button>
           </template>
           <template v-else>
             <button type="button" @click="goBackToInput"
-              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-gray-700 shadow-sm align-middle hover:bg-sgrayhover transition-all text-sm dark:border-modal-border dark:text-white dark:hover:text-white">
+              class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-ink shadow-sm align-middle hover:bg-surface-hover transition-colors text-sm dark:border-modal-border hover:text-ink">
               {{ t("batchSearch.results.return") }}
             </button>
           </template>

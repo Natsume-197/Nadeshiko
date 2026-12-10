@@ -36,20 +36,20 @@ defineExpose({ open });
   <CommonBaseModal
     data-testid="shortcuts-modal"
     :open="showModal"
-    z-index-class="z-[70]"
+    z-index-class="z-70"
     overlay-class="items-center justify-center bg-fixed-black/50"
-    panel-class="bg-background border border-hairline rounded-xl shadow-xl w-full max-w-2xl mx-4 max-h-[80vh] overflow-y-auto"
+    panel-class="bg-background border border-hairline rounded-xl shadow-xl w-full max-w-2xl mx-4 max-h-[80dvh] overflow-y-auto"
     labelledby="nd-shortcuts-modal-title"
     @close="close"
   >
         <div class="flex justify-between items-center py-3 px-5 border-b border-hairline">
-          <h3 id="nd-shortcuts-modal-title" class="font-bold text-white text-lg">{{ $t('shortcuts.title') }}</h3>
+          <h3 id="nd-shortcuts-modal-title" class="font-bold text-ink text-lg">{{ $t('shortcuts.title') }}</h3>
           <button
             type="button"
-            class="inline-flex justify-center items-center h-8 w-8 rounded-md text-gray-400 hover:text-white transition-colors"
+            class="inline-flex justify-center items-center size-8 rounded-md text-ink-muted hover:text-ink transition-colors"
             @click="close"
           >
-            <svg aria-hidden="true" class="w-3.5 h-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg aria-hidden="true" class="size-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path d="M0.772004 0.772004C0.907186 0.636856 1.08918 0.560669 1.279 0.560669C1.46882 0.560669 1.65081 0.636856 1.786 0.772004L6.228 5.21401C6.36315 5.34919 6.43933 5.53119 6.43933 5.72101C6.43933 5.91082 6.36315 6.09282 6.228 6.22801C6.09282 6.36315 5.91082 6.43933 5.721 6.43933C5.53119 6.43933 5.34919 6.36315 5.214 6.22801L0.772004 1.786C0.636856 1.65081 0.560669 1.46882 0.560669 1.279C0.560669 1.08918 0.636856 0.907186 0.772004 0.772004Z" fill="currentColor" />
               <path d="M6.228 0.772004C6.36315 0.907186 6.43933 1.08918 6.43933 1.279C6.43933 1.46882 6.36315 1.65081 6.228 1.786L1.786 6.22801C1.65081 6.36315 1.46882 6.43933 1.279 6.43933C1.08918 6.43933 0.907186 6.36315 0.772004 6.22801C0.636856 6.09282 0.560669 5.91082 0.560669 5.72101C0.560669 5.53119 0.636856 5.34919 0.772004 5.21401L5.214 0.772004C5.34919 0.636856 5.53119 0.560669 5.721 0.560669C5.91082 0.560669 6.09282 0.636856 6.228 0.772004Z" fill="currentColor" />
             </svg>
@@ -58,7 +58,7 @@ defineExpose({ open });
 
         <div class="p-5 space-y-5">
           <div>
-            <h4 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">{{ $t('shortcuts.navigation') }}</h4>
+            <h4 class="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{{ $t('shortcuts.navigation') }}</h4>
             <div class="space-y-2">
               <SearchModalShortcutRow :keys="['↑', '↓']" :description="$t('shortcuts.navigateCards')" />
               <SearchModalShortcutRow :keys="['←', '→']" :description="$t('shortcuts.prevNextSegment')" />
@@ -67,7 +67,7 @@ defineExpose({ open });
           </div>
 
           <div>
-            <h4 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">{{ $t('shortcuts.playback') }}</h4>
+            <h4 class="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{{ $t('shortcuts.playback') }}</h4>
             <div class="space-y-2">
               <SearchModalShortcutRow :keys="['Enter']" :description="$t('shortcuts.playSelected')" />
               <SearchModalShortcutRow :keys="['Space']" :description="$t('shortcuts.playPause')" />
@@ -78,7 +78,7 @@ defineExpose({ open });
           </div>
 
           <div>
-            <h4 class="text-sm font-semibold text-gray-400 uppercase tracking-wide mb-3">{{ $t('shortcuts.actions') }}</h4>
+            <h4 class="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{{ $t('shortcuts.actions') }}</h4>
             <div class="space-y-2">
               <SearchModalShortcutRow :keys="['A']" :description="$t('shortcuts.openAnki')" />
               <SearchModalShortcutRow :keys="['C']" :description="$t('shortcuts.openContext')" />
@@ -87,7 +87,7 @@ defineExpose({ open });
         </div>
 
         <div class="px-5 pb-4">
-          <p class="text-xs text-gray-500">{{ $t('shortcuts.hint') }}</p>
+          <p class="text-xs text-ink-faint">{{ $t('shortcuts.hint') }}</p>
         </div>
   </CommonBaseModal>
 </template>

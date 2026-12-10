@@ -345,7 +345,7 @@ onMounted(() => {
                 dropdown-id="nd-user-actions"
                 teleport
                 teleport-align="end"
-                dropdown-container-class="z-[60] min-w-[11rem]"
+                dropdown-container-class="z-60 min-w-[11rem]"
               >
                 <SearchDropdownMainButton
                   :show-chevron="false"

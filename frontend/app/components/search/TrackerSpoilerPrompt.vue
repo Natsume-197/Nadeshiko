@@ -20,7 +20,7 @@ const extraCount = computed(() => Math.max(0, props.watchingTitles.length - 1));
   <div
     v-if="primary"
     data-testid="tracker-spoiler-prompt"
-    class="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 md:px-0 py-2.5 text-sm text-white/50"
+    class="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 md:px-0 py-2.5 text-sm text-ink-muted"
   >
     <UiBaseIcon :path="mdiShieldAlertOutline" size="16" class="shrink-0 text-brand" />
     <span>
@@ -53,7 +53,7 @@ const extraCount = computed(() => Math.max(0, props.watchingTitles.length - 1));
       type="button"
       data-testid="tracker-spoiler-prompt-dismiss"
       :aria-label="t('trackerFilter.dismissPrompt')"
-      class="ml-auto inline-flex items-center rounded p-0.5 text-white/40 hover:text-white/80 transition-colors"
+      class="ml-auto inline-flex items-center rounded p-0.5 text-ink-faint hover:text-ink transition-colors"
       @click="$emit('dismiss')"
     >
       <UiBaseIcon :path="mdiClose" size="15" />

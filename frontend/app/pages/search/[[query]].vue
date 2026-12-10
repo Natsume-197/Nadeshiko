@@ -503,7 +503,7 @@ useSchemaOrg(schemaOrgNodes);
 
 <template>
     <div class="mx-auto">
-            <div class="relative text-white">
+            <div class="relative text-ink">
                     <div class="nd-page">
                         <h1 v-if="searchQuery" class="sr-only">{{ searchQuery }}</h1>
                         <div class="px-4 md:px-0">

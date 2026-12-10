@@ -88,14 +88,14 @@ const handleSelectNote = (noteId: number) => {
     panel-class="max-h-[calc(100%-3.5rem)] flex flex-col bg-background border border-hairline shadow-sm rounded-xl lg:max-w-3xl m-3 sm:mx-auto"
     @close="emit('close')">
         <div class="nd-modal-header">
-          <h3 id="nd-anki-notes-modal-title" class="font-bold text-gray-800 dark:text-white">
+          <h3 id="nd-anki-notes-modal-title" class="font-bold text-ink">
             {{ $t('anki.modal.title') }}
           </h3>
           <button type="button"
-            class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400 transition-all text-sm"
+            class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted transition-colors text-sm"
             @click="emit('close')">
             <span class="sr-only">{{ $t('modalAnkiNotes.closeSrOnly') }}</span>
-            <svg aria-hidden="true" class="w-3.5 h-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none"
+            <svg aria-hidden="true" class="size-3.5" width="8" height="8" viewBox="0 0 8 8" fill="none"
               xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M0.258206 1.00652C0.351976 0.912791 0.479126 0.860131 0.611706 0.860131C0.744296 0.860131 0.871447 0.912791 0.965207 1.00652L3.61171 3.65302L6.25822 1.00652C6.30432 0.958771 6.35952 0.920671 6.42052 0.894471C6.48152 0.868271 6.54712 0.854471 6.61352 0.853901C6.67992 0.853321 6.74572 0.865971 6.80722 0.891111C6.86862 0.916251 6.92442 0.953381 6.97142 1.00032C7.01832 1.04727 7.05552 1.1031 7.08062 1.16454C7.10572 1.22599 7.11842 1.29183 7.11782 1.35822C7.11722 1.42461 7.10342 1.49022 7.07722 1.55122C7.05102 1.61222 7.01292 1.6674 6.96522 1.71352L4.31871 4.36002L6.96522 7.00648C7.05632 7.10078 7.10672 7.22708 7.10552 7.35818C7.10442 7.48928 7.05182 7.61468 6.95912 7.70738C6.86642 7.80018 6.74102 7.85268 6.60992 7.85388C6.47882 7.85498 6.35252 7.80458 6.25822 7.71348L3.61171 5.06702L0.965207 7.71348C0.870907 7.80458 0.744606 7.85498 0.613506 7.85388C0.482406 7.85268 0.357007 7.80018 0.264297 7.70738C0.171597 7.61468 0.119017 7.48928 0.117877 7.35818C0.116737 7.22708 0.167126 7.10078 0.258206 7.00648L2.90471 4.36002L0.258206 1.71352C0.164476 1.61976 0.111816 1.4926 0.111816 1.36002C0.111816 1.22744 0.164476 1.10028 0.258206 1.00652Z"
@@ -107,7 +107,7 @@ const handleSelectNote = (noteId: number) => {
           <div class="flex flex-row mx-auto">
             <div class="sm:mx-4 mx-auto flex flex-col">
               <div class="p-6 space-y-6 flex flex-col">
-                <p class="text-base leading-relaxed text-gray-500 dark:text-gray-400">
+                <p class="text-base leading-relaxed text-ink-muted">
                   {{ $t('anki.modal.description') }}
                   <br />
                 </p>
@@ -119,7 +119,7 @@ const handleSelectNote = (noteId: number) => {
                         <div class="flex items-center gap-2 text-blue-800 dark:text-blue-100">
                           <div role="status">
                             <svg aria-hidden="true"
-                              class="inline w-5 h-5 text-gray-200 animate-spin dark:text-gray-400 fill-gray-500 dark:fill-gray-200"
+                              class="inline size-5 text-ink-muted animate-spin fill-gray-500 dark:fill-gray-200"
                               viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                               <path
                                 d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
@@ -142,7 +142,7 @@ const handleSelectNote = (noteId: number) => {
                         class="rounded border-s-4 border-red-500 bg-red-50 p-4 dark:border-red-600 dark:bg-red-900/70">
                         <div class="flex items-center gap-2 text-red-800 dark:text-red-100">
                           <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
-                            class="h-5 w-5">
+                            class="size-5">
                             <path fill-rule="evenodd"
                               d="M9.401 3.003c1.155-2 4.043-2 5.197 0l7.355 12.748c1.154 2-.29 4.5-2.599 4.5H4.645c-2.309 0-3.752-2.5-2.598-4.5L9.4 3.003zM12 8.25a.75.75 0 01.75.75v3.75a.75.75 0 01-1.5 0V9a.75.75 0 01.75-.75zm0 8.25a.75.75 0 100-1.5.75.75 0 000 1.5z"
                               clip-rule="evenodd" />
@@ -170,28 +170,28 @@ const handleSelectNote = (noteId: number) => {
 
                 <div class="mt-6">
                   <div class="border rounded-lg h-96 overflow-hidden dark:border-modal-border">
-                    <table class="w-full divide-y bg-graypalid/20 divide-gray-200 dark:divide-white/30">
+                    <table class="w-full divide-y bg-graypalid/20 divide-hairline">
                       <thead>
-                        <tr class=" bg-input-background divide-gray-200 dark:divide-white/30">
-                          <th scope="col" class="py-3 text-center text-xs font-medium text-white/90 uppercase">
+                        <tr class=" bg-input-background divide-hairline">
+                          <th scope="col" class="py-3 text-center text-xs font-medium text-ink uppercase">
                             {{ $t('anki.modal.idColumn') }}
                           </th>
-                          <th scope="col" class="py-3 text-center text-xs font-medium text-white/90 uppercase">
+                          <th scope="col" class="py-3 text-center text-xs font-medium text-ink uppercase">
                             {{ store.activeProfile?.key || $t('anki.modal.keyColumn') }}
                           </th>
-                          <th scope="col" class="py-3 text-center text-xs font-medium text-white/90 uppercase">
+                          <th scope="col" class="py-3 text-center text-xs font-medium text-ink uppercase">
                           </th>
                         </tr>
                       </thead>
 
-                      <tbody class="divide-y divide-gray-200 dark:divide-white/20">
+                      <tbody class="divide-y divide-hairline">
                         <tr v-for="note in notes" class="divide-gray-200 text-center dark:divide-white/20">
                           <td
-                            class="w-2/12 py-4 whitespace-nowrap text-base text-center px-2 font-medium text-gray-800 dark:text-gray-200">
+                            class="w-2/12 py-4 whitespace-nowrap text-base text-center px-2 font-medium text-ink">
                             {{ note.noteId }}
                           </td>
                           <td lang="ja"
-                            class="w-2/12 py-4 whitespace-nowrap text-base text-center px-2 font-medium text-gray-800 dark:text-gray-200">
+                            class="w-2/12 py-4 whitespace-nowrap text-base text-center px-2 font-medium text-ink">
                             {{ note.value }}
                           </td>
                           <td class="w-1/12">
@@ -208,13 +208,13 @@ const handleSelectNote = (noteId: number) => {
                         <div class="flex flex-col w-full max-w-sm px-4 mx-auto">
                           <div class="p-3 mx-auto bg-blue-100 rounded-full dark:bg-card-background">
                             <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5"
-                              stroke="currentColor" class="w-6 h-6">
+                              stroke="currentColor" class="size-6">
                               <path stroke-linecap="round" stroke-linejoin="round"
                                 d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                             </svg>
                           </div>
-                          <h1 class="mt-3 text-lg text-gray-800 dark:text-white">{{ $t('anki.modal.noCardsFound') }}</h1>
-                          <p class="mt-2 text-gray-500 dark:text-gray-400">
+                          <h1 class="mt-3 text-lg text-ink">{{ $t('anki.modal.noCardsFound') }}</h1>
+                          <p class="mt-2 text-ink-muted">
                             {{ $t('anki.modal.noCardsMessage') }}
                           </p>
                         </div>
@@ -229,7 +229,7 @@ const handleSelectNote = (noteId: number) => {
         </div>
         <div class="flex justify-end items-center gap-x-2 py-3 px-4 border-t dark:border-modal-border">
           <button type="button"
-            class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-gray-700 shadow-sm align-middle hover:bg-sgrayhover transition-all text-sm dark:border-modal-border dark:text-white dark:hover:text-white"
+            class="h-14 lg:h-12 py-3 px-4 inline-flex justify-center items-center gap-2 rounded-md border font-medium bg-sgray text-ink shadow-sm align-middle hover:bg-surface-hover transition-colors text-sm dark:border-modal-border hover:text-ink"
             @click="emit('close')">
             {{ t("batchSearch.close") }}
           </button>

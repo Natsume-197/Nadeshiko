@@ -93,7 +93,7 @@ const label = computed(() => {
         class="shrink-0 text-brand"
         aria-hidden="true"
       />
-      <span class="text-sm font-semibold text-white">{{ label }}</span>
+      <span class="text-sm font-semibold text-ink">{{ label }}</span>
     </button>
   </div>
 
@@ -103,13 +103,12 @@ const label = computed(() => {
       class="word-watch-chip"
       :class="{ 'is-on': isOn }"
       :aria-pressed="isOn"
-      :aria-label="label"
-      :title="label"
       :disabled="busy"
       data-testid="word-watch-button"
       @click="toggle"
     >
       <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" :size="16" w="w-[16px]" h="h-[16px]" aria-hidden="true" />
+      <span>{{ label }}</span>
     </button>
     <span v-if="commonCount" class="word-watch-common" role="status">
       {{ $t('notifications.watch.commonWarning', { word: query, count: formatNumber(commonCount) }) }}
@@ -123,32 +122,34 @@ const label = computed(() => {
   align-items: center;
 }
 
-/* Matches SearchWordEntry's 28x28 header icon buttons (8px radius, hairline border). */
+/* Same shape as the word-state button beside it: 32px, hairline outline, label. */
 .word-watch-chip {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  gap: 7px;
+  height: 32px;
+  padding: 0 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
   cursor: pointer;
-  background: color-mix(in srgb, var(--background) 45%, transparent);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.word-watch-chip :deep(svg) {
   color: var(--ink-muted);
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .word-watch-chip:hover,
 .word-watch-chip:focus-visible {
-  background: var(--surface-lift);
-  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
-  color: var(--ink);
+  background: var(--surface-hover);
 }
 
-.word-watch-chip.is-on {
-  background: color-mix(in srgb, var(--accent-soft) 14%, var(--surface));
-  border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+.word-watch-chip.is-on :deep(svg) {
   color: var(--accent-soft);
 }
 

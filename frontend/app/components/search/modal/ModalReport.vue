@@ -57,7 +57,7 @@ const selectReason = (reason: string) => {
 
 const reasonPillClasses = (reason: string) => {
   const base =
-    'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-neutral-900 cursor-pointer';
+    'px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-neutral-900 cursor-pointer';
   if (form.reason !== reason)
     return `${base} border border-hairline text-ink-muted hover:border-line-hover hover:text-ink`;
   return `${base} bg-button-accent-main text-on-accent border border-transparent focus:ring-input-focus-ring`;
@@ -125,16 +125,16 @@ const submitReport = async () => {
     @close="closeModal"
   >
       <div class="nd-modal-header">
-        <h3 id="nd-report-modal-title" class="font-bold text-gray-800 dark:text-white">
+        <h3 id="nd-report-modal-title" class="font-bold text-ink">
           {{ t('reports.modalTitle') }}
         </h3>
         <button
           type="button"
-          class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400"
+          class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted"
           @click="closeModal"
         >
           <span class="sr-only">{{ t('modalSegmentEdit.close') }}</span>
-          <svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg aria-hidden="true" class="size-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path
               d="M0.258 1.007a.75.75 0 011.06 0L3.612 3.653 6.258 1.007a.75.75 0 111.06 1.06L4.672 4.36l2.647 2.647a.75.75 0 11-1.06 1.06L3.612 5.42l-2.647 2.646a.75.75 0 11-1.06-1.06L2.553 4.36.258 2.067a.75.75 0 010-1.06z"
               fill="currentColor"
@@ -143,7 +143,7 @@ const submitReport = async () => {
         </button>
       </div>
 
-      <div class="p-4 overflow-y-auto max-h-[70vh] space-y-4">
+      <div class="p-4 overflow-y-auto max-h-[70dvh] space-y-4">
         <div
           v-if="errorMessage"
           class="p-3 text-sm text-red-400 bg-red-900/20 border border-red-700 rounded-lg"
@@ -155,7 +155,7 @@ const submitReport = async () => {
           <button
             type="button"
             class="flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors"
-            :class="tab === 'SEGMENT' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-300'"
+            :class="tab === 'SEGMENT' ? 'bg-neutral-700 text-white' : 'text-ink-muted hover:text-ink'"
             @click="switchTab('SEGMENT')"
           >
             {{ t('reports.tabSegment') }}
@@ -163,7 +163,7 @@ const submitReport = async () => {
           <button
             type="button"
             class="flex-1 px-3 py-1.5 text-sm font-medium rounded-md transition-colors"
-            :class="tab === 'MEDIA' ? 'bg-neutral-700 text-white' : 'text-neutral-400 hover:text-neutral-300'"
+            :class="tab === 'MEDIA' ? 'bg-neutral-700 text-white' : 'text-ink-muted hover:text-ink'"
             @click="switchTab('MEDIA')"
           >
             {{ t('reports.tabMedia') }}
@@ -171,30 +171,30 @@ const submitReport = async () => {
         </div>
 
         <div v-if="segment" class="rounded-lg bg-control border border-hairline p-3 space-y-2 text-sm">
-          <div class="flex items-center gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.media') }}</span>
+          <div class="flex items-center gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.media') }}</span>
             <img
               v-if="segment.media.coverUrl"
               :src="segment.media.coverUrl"
-              class="w-10 h-10 rounded object-cover flex-shrink-0 text-transparent"
+              class="size-10 rounded object-cover flex-shrink-0 text-transparent"
               :alt="segment.media.nameRomaji"
             />
-            <span class="font-medium text-white truncate">{{ segment.media.nameRomaji }}</span>
-            <span class="text-neutral-500">—</span>
-            <span class="text-neutral-400">{{ t('modalSegmentEdit.metadata.episode') }} {{ segment.segment.episode }}</span>
+            <span class="font-medium text-ink truncate">{{ segment.media.nameRomaji }}</span>
+            <span class="text-ink-faint">—</span>
+            <span class="text-ink-muted">{{ t('modalSegmentEdit.metadata.episode') }} {{ segment.segment.episode }}</span>
           </div>
-          <div class="flex items-center gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.time') }}</span>
-            <span class="font-mono text-neutral-300">{{ formatMs(segment.segment.startTimeMs) }} → {{ formatMs(segment.segment.endTimeMs) }}</span>
-            <span class="text-neutral-600">·</span>
-            <span class="font-mono text-neutral-500 text-xs">{{ ((segment.segment.endTimeMs - segment.segment.startTimeMs) / 1000).toFixed(2) }}s</span>
+          <div class="flex items-center gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.time') }}</span>
+            <span class="font-mono text-ink">{{ formatMs(segment.segment.startTimeMs) }} → {{ formatMs(segment.segment.endTimeMs) }}</span>
+            <span class="text-ink-faint">·</span>
+            <span class="font-mono text-ink-faint text-xs">{{ ((segment.segment.endTimeMs - segment.segment.startTimeMs) / 1000).toFixed(2) }}s</span>
           </div>
-          <div class="flex items-center gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.id') }}</span>
-            <span class="font-mono text-neutral-300">#{{ segment.segment.publicId }} · {{ t('modalSegmentEdit.metadata.position') }} {{ segment.segment.position }}</span>
+          <div class="flex items-center gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.id') }}</span>
+            <span class="font-mono text-ink">#{{ segment.segment.publicId }} · {{ t('modalSegmentEdit.metadata.position') }} {{ segment.segment.position }}</span>
           </div>
-          <div class="flex items-center gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.contentRating') }}</span>
+          <div class="flex items-center gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.contentRating') }}</span>
             <span
               class="px-2 py-0.5 rounded text-xs font-medium"
               :class="contentRatingBadgeClasses[segment.segment.contentRating?.toUpperCase() ?? 'SAFE'] ?? contentRatingBadgeClasses.SAFE"
@@ -202,13 +202,13 @@ const submitReport = async () => {
               {{ t(`segment.contentRating.${(segment.segment.contentRating || 'SAFE').toUpperCase()}`) }}
             </span>
           </div>
-          <div v-if="segment.segment.textJa.content" class="flex gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem] mt-0.5">{{ t('modalSegmentEdit.japanese') }}</span>
-            <span lang="ja" class="text-white text-sm leading-relaxed">{{ segment.segment.textJa.content }}</span>
+          <div v-if="segment.segment.textJa.content" class="flex gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem] mt-0.5">{{ t('modalSegmentEdit.japanese') }}</span>
+            <span lang="ja" class="text-ink text-sm leading-relaxed">{{ segment.segment.textJa.content }}</span>
           </div>
-          <div v-if="segment.segment.textEn.content" class="flex gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem] mt-0.5 flex-shrink-0">{{ t('modalSegmentEdit.english') }}</span>
-            <span class="text-neutral-300 text-sm leading-relaxed">{{ segment.segment.textEn.content }}</span>
+          <div v-if="segment.segment.textEn.content" class="flex gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem] mt-0.5 flex-shrink-0">{{ t('modalSegmentEdit.english') }}</span>
+            <span class="text-ink text-sm leading-relaxed">{{ segment.segment.textEn.content }}</span>
             <div v-if="segment.segment.textEn.isMachineTranslated" class="relative inline-flex group/mt-tooltip align-middle ml-1 flex-shrink-0 self-start mt-0.5">
               <UiBaseIcon display="inline-block" vertical-align="top" :path="mdiTranslate" fill="#DDDF" w="w-4" h="h-4" size="19" />
               <span class="pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-surface border border-hairline px-3 py-1.5 text-sm font-medium text-ink shadow-lg opacity-0 invisible transition-opacity duration-150 z-20 group-hover/mt-tooltip:opacity-100 group-hover/mt-tooltip:visible" role="tooltip">
@@ -217,9 +217,9 @@ const submitReport = async () => {
               </span>
             </div>
           </div>
-          <div v-if="segment.segment.textEs.content" class="flex gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem] mt-0.5 flex-shrink-0">{{ t('modalSegmentEdit.spanish') }}</span>
-            <span class="text-neutral-300 text-sm leading-relaxed">{{ segment.segment.textEs.content }}</span>
+          <div v-if="segment.segment.textEs.content" class="flex gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem] mt-0.5 flex-shrink-0">{{ t('modalSegmentEdit.spanish') }}</span>
+            <span class="text-ink text-sm leading-relaxed">{{ segment.segment.textEs.content }}</span>
             <div v-if="segment.segment.textEs.isMachineTranslated" class="relative inline-flex group/mt-tooltip align-middle ml-1 flex-shrink-0 self-start mt-0.5">
               <UiBaseIcon display="inline-block" vertical-align="top" :path="mdiTranslate" fill="#DDDF" w="w-4" h="h-4" size="19" />
               <span class="pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-surface border border-hairline px-3 py-1.5 text-sm font-medium text-ink shadow-lg opacity-0 invisible transition-opacity duration-150 z-20 group-hover/mt-tooltip:opacity-100 group-hover/mt-tooltip:visible" role="tooltip">
@@ -231,17 +231,17 @@ const submitReport = async () => {
         </div>
 
         <div v-else-if="target" class="rounded-lg bg-control border border-hairline p-3 text-sm">
-          <div class="flex items-center gap-2 text-neutral-300">
-            <span class="text-neutral-500 min-w-[4.5rem]">{{ t('reports.targetLabel') }}</span>
-            <span class="px-2 py-0.5 rounded text-xs font-medium bg-neutral-700 text-neutral-300">
+          <div class="flex items-center gap-2 text-ink">
+            <span class="text-ink-faint min-w-[4.5rem]">{{ t('reports.targetLabel') }}</span>
+            <span class="px-2 py-0.5 rounded text-xs font-medium bg-neutral-700 text-white">
               {{ target.type.charAt(0) + target.type.slice(1).toLowerCase() }}
             </span>
-            <span v-if="mediaName" class="font-medium text-white truncate">{{ mediaName }}</span>
+            <span v-if="mediaName" class="font-medium text-ink truncate">{{ mediaName }}</span>
           </div>
         </div>
 
         <fieldset class="min-w-0">
-          <legend class="block text-sm font-medium text-gray-300 mb-2">
+          <legend class="block text-sm font-medium text-ink mb-2">
             {{ t('reports.reason') }}
           </legend>
           <div class="flex flex-wrap gap-2">
@@ -258,7 +258,7 @@ const submitReport = async () => {
         </fieldset>
 
         <div>
-          <label for="report-description" class="block text-sm font-medium text-gray-300 mb-1">
+          <label for="report-description" class="block text-sm font-medium text-ink mb-1">
             {{ t('reports.description') }}
           </label>
           <textarea

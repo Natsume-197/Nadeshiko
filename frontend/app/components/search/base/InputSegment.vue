@@ -1076,7 +1076,7 @@ const showBatchModal = ref(false);
       class="relative flex space-x-3 rounded-lg shadow-gray-100 dark:border-neutral-500"
     >
       <div class="relative flex-[1_0_0%] self-start">
-        <label for="sentence-search-input" class="block text-sm text-gray-700 font-medium dark:text-white"><span
+        <label for="sentence-search-input" class="block text-sm text-ink font-medium"><span
             class="sr-only">{{ $t('common.searchAnything') }}</span></label>
         <!--
           Unified search box: active filter chips sit beside the real native `<input>` so the IME is never disturbed,
@@ -1135,7 +1135,7 @@ const showBatchModal = ref(false);
               <button
                 type="button"
                 data-testid="grammar-word-pill-clear"
-                class="inline-flex h-5 w-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+                class="inline-flex size-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
                 :aria-label="t('searchFilters.grammarBack')"
                 @click="updateGrammarWord(token.value, ''); typingGrammarWord = false; focusAtEnd()"
               >
@@ -1342,7 +1342,7 @@ const showBatchModal = ref(false);
             <UiBaseIcon :path="mdiTextSearch" w="w-5" h="h-5" size="20" />
           </button>
           <span
-            class="hidden md:inline-flex items-center whitespace-nowrap py-3 text-center gap-x-1 text-base text-gray-400 dark:text-white">
+            class="hidden md:inline-flex items-center whitespace-nowrap py-3 text-center gap-x-1 text-base text-ink">
             <kbd
               class="min-h-[30px] min-w-[30px] inline-flex justify-center items-center py-1 px-1.5 font-mono text-sm rounded-md bg-control border border-hairline text-ink">
               <svg aria-hidden="true" class="flex-shrink-0 size-4" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
@@ -1372,7 +1372,7 @@ const showBatchModal = ref(false);
           data-testid="search-button"
           :aria-label="$t('common.search')"
           :title="$t('common.search')"
-          class="col-span-1 py-4 px-4 border border-hairline inline-flex justify-center items-center text-sm font-semibold rounded-lg bg-button-primary-main text-white hover:bg-button-primary-hover disabled:opacity-50 disabled:pointer-events-none"
+          class="col-span-1 py-4 px-4 border border-hairline inline-flex justify-center items-center text-sm font-semibold rounded-lg bg-button-primary-main text-ink hover:bg-button-primary-hover disabled:opacity-50 disabled:pointer-events-none"
           @click="submitFromSearchButton">
           <svg aria-hidden="true" class="flex-shrink-0 size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24"
             viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
@@ -1385,7 +1385,7 @@ const showBatchModal = ref(false);
         <button type="button"
           :aria-label="$t('batchSearch.title')"
           :title="$t('batchSearch.title')"
-          class="col-span-1 py-4 px-4 border border-hairline inline-flex justify-center items-center text-sm font-semibold rounded-lg bg-button-primary-main text-white hover:bg-button-primary-hover disabled:opacity-50 disabled:pointer-events-none"
+          class="col-span-1 py-4 px-4 border border-hairline inline-flex justify-center items-center text-sm font-semibold rounded-lg bg-button-primary-main text-ink hover:bg-button-primary-hover disabled:opacity-50 disabled:pointer-events-none"
           @click="showBatchModal = true">
           <UiBaseIcon :path="mdiTextSearch" w="w-5 md:w-5" h="h-5 md:h-5" size="20" class="" />
         </button>

@@ -28,7 +28,7 @@ const localePath = useLocalePath();
 <template>
   <div
     data-testid="hidden-results-notice"
-    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:px-0 py-2.5 text-sm text-white/45">
+    class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 md:px-0 py-2.5 text-sm text-ink-faint">
     <UiBaseIcon :path="mdiEyeOff" size="16" class="shrink-0" />
 
     <span v-if="revealed">{{ $t('searchContainer.hiddenResultsRevealed') }}</span>
@@ -58,7 +58,7 @@ const localePath = useLocalePath();
                 type="button"
                 data-testid="hidden-results-breakdown-trigger"
                 :aria-expanded="isOpen"
-                class="underline decoration-dotted underline-offset-2 hover:text-white/80 transition-colors"
+                class="underline decoration-dotted underline-offset-2 hover:text-ink transition-colors"
                 @click="toggle(); $emit('breakdown')">
                 {{ $t('searchContainer.hiddenResultsFilters') }}
               </button>
@@ -94,7 +94,7 @@ const localePath = useLocalePath();
     <button
       type="button"
       data-testid="hidden-results-toggle"
-      class="font-medium text-white/70 hover:text-white underline underline-offset-2 transition-colors"
+      class="font-medium text-ink-muted hover:text-ink underline underline-offset-2 transition-colors"
       @click="revealed ? $emit('restore') : $emit('reveal')">
       {{ revealed ? $t('searchContainer.hiddenResultsRestore') : $t('searchContainer.hiddenResultsShow') }}
     </button>
@@ -103,7 +103,7 @@ const localePath = useLocalePath();
 
     <NuxtLink
       :to="localePath('/user/media')"
-      class="font-medium text-white/70 hover:text-white underline underline-offset-2 transition-colors"
+      class="font-medium text-ink-muted hover:text-ink underline underline-offset-2 transition-colors"
       @click="$emit('manage')">
       {{ $t('searchContainer.hiddenResultsManage') }}
     </NuxtLink>

@@ -249,34 +249,34 @@ const submitEdit = async () => {
     :open="!!segment"
     labelledby="nd-segment-edit-modal-title"
     :panel-class="[
-      'mx-auto flex flex-col bg-background border border-hairline shadow-sm rounded-xl transition-all duration-200',
+      'mx-auto flex flex-col bg-background border border-hairline shadow-sm rounded-xl',
       showHistory ? 'w-full max-w-6xl' : 'w-full max-w-3xl',
     ]"
     @close="closeModal"
   >
       <div class="nd-modal-header">
-        <h3 id="nd-segment-edit-modal-title" class="font-bold text-gray-800 dark:text-white">
+        <h3 id="nd-segment-edit-modal-title" class="font-bold text-ink">
           {{ t('modalSegmentEdit.title') }}
         </h3>
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400"
+            class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted"
             :title="t('modalSegmentEdit.historyToggle')"
             @click="toggleHistory"
           >
-            <svg aria-hidden="true" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <svg aria-hidden="true" class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" />
               <polyline points="12 6 12 12 16 14" />
             </svg>
           </button>
           <button
             type="button"
-            class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400"
+            class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted"
             @click="closeModal"
           >
             <span class="sr-only">{{ t('modalSegmentEdit.close') }}</span>
-            <svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <svg aria-hidden="true" class="size-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
               <path
                 d="M0.258 1.007a.75.75 0 011.06 0L3.612 3.653 6.258 1.007a.75.75 0 111.06 1.06L4.672 4.36l2.647 2.647a.75.75 0 11-1.06 1.06L3.612 5.42l-2.647 2.646a.75.75 0 11-1.06-1.06L2.553 4.36.258 2.067a.75.75 0 010-1.06z"
                 fill="currentColor"
@@ -333,7 +333,7 @@ const submitEdit = async () => {
             >
               <span
                 v-if="isDeletingEpisode"
-                class="animate-spin inline-block w-3 h-3 border-[2px] border-current border-t-transparent rounded-full mr-1"
+                class="animate-spin inline-block size-3 border-[2px] border-current border-t-transparent rounded-full mr-1"
               />
               {{ t('modalSegmentEdit.deleteEpisodeYes') }}
             </button>

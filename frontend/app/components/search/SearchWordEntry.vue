@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiChevronUp, mdiCogOutline, mdiTable } from '@mdi/js';
+import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiChevronUp, mdiDotsHorizontal, mdiTable } from '@mdi/js';
 import {
   cardForms,
   cardSenses,
@@ -531,6 +531,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
         <div class="word-entry__header-actions">
           <SearchWordStateControl v-if="stateWordId" :word-id="stateWordId" where="word-entry" size="entry" />
           <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
+          <span v-if="stateWordId || watchQuery" class="word-entry__actions-sep" aria-hidden="true" />
 
           <button
             v-if="conjugations"
@@ -543,20 +544,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
           >
             <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               <path :d="mdiTable" />
-            </svg>
-          </button>
-
-          <button
-            type="button"
-            class="word-entry__icon-btn"
-            :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :aria-expanded="!isCollapsed"
-            data-testid="word-entry-collapse"
-            @click="toggleCollapsed"
-          >
-            <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
             </svg>
           </button>
 
@@ -573,7 +560,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               @click.stop="settingsOpen = !settingsOpen"
             >
               <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path :d="mdiCogOutline" />
+                <path :d="mdiDotsHorizontal" />
               </svg>
             </button>
 
@@ -614,6 +601,20 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
               </div>
             </div>
           </div>
+
+          <button
+            type="button"
+            class="word-entry__icon-btn"
+            :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
+            :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
+            :aria-expanded="!isCollapsed"
+            data-testid="word-entry-collapse"
+            @click="toggleCollapsed"
+          >
+            <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
+            </svg>
+          </button>
         </div>
 
         <!-- A conjugated search (食べた) says what the conjugation does, as the card does for a word met in a
@@ -633,7 +634,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
           data-testid="word-entry-ranks"
         >
           <li v-for="split in byCategory" :key="split.category">
-            {{ t(split.labelKey) }} <strong>#{{ formatNumber(split.rank) }}</strong>
+            {{ t(split.labelKey) }} <strong class="tabular-nums">#{{ formatNumber(split.rank) }}</strong>
           </li>
         </ul>
       </div>
@@ -1106,26 +1107,50 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
     flex: 1 1 0%;
   }
 
-  .word-entry__meta {
-    order: 4;
-    flex: 0 0 auto;
-    margin-left: auto;
-    justify-content: flex-end;
+  /* Word, pitch and tags on the left; the actions span both rows, centred on the right. */
+  .word-entry__header {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    align-items: center;
   }
 
-  .word-entry__collapsed-gloss + .word-entry__meta {
-    margin-left: 0;
+  .word-entry__title {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .word-entry__pitch-line {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .word-entry__collapsed-gloss {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .word-entry__meta {
+    grid-column: 1 / 4;
+    grid-row: 2;
   }
 
   .word-entry__header-actions {
-    order: 5;
+    grid-column: 4;
+    grid-row: 1 / 3;
+    align-self: center;
   }
 
-  .word-entry__meta + .word-entry__header-actions {
-    margin-left: 0;
-    padding-left: 10px;
-    border-left: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  .word-entry__inflection,
+  .word-entry__freq-split {
+    grid-column: 1 / -1;
   }
+}
+
+.word-entry__actions-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--line);
 }
 
 @media (min-width: 768px) {
@@ -1138,13 +1163,13 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--background) 45%, transparent);
-  color: var(--ink-muted);
+  background: transparent;
+  color: var(--ink-faint);
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
@@ -1153,7 +1178,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 .word-entry__icon-btn:focus-visible,
 .word-entry__icon-btn.is-open {
   background: var(--surface-lift);
-  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
   color: var(--ink);
 }
 
@@ -1185,7 +1209,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   padding: 4px 8px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   margin-bottom: 4px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -1270,35 +1294,41 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 /* Never taller than a sentence card: the chips and the header keep their height, the body takes what is left and
-   fades out at the card's edge. The section itself does not clip, so the settings menu still drops below it. */
+   fades out at the card's edge. The section itself does not clip, so the settings menu still drops below it.
+   On a phone the header stacks (word, pitch, chips) and the card is one column, so the cap is taller there; without
+   it the entry filled the whole first screen and no sentence showed until the reader scrolled. */
+.word-entry {
+  max-height: 22rem;
+}
+
 @media (min-width: 650px) {
   .word-entry {
     max-height: var(--segment-card-height);
   }
+}
 
-  .word-entry:has(.word-entry__body.is-open) {
-    max-height: none;
-  }
+.word-entry:has(.word-entry__body.is-open) {
+  max-height: none;
+}
 
-  .word-entry__choices,
-  .word-entry__header {
-    flex: none;
-  }
+.word-entry__choices,
+.word-entry__header {
+  flex: none;
+}
 
-  .word-entry__body {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow: hidden;
-  }
+.word-entry__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
 
-  .word-entry__body.is-open {
-    overflow: visible;
-  }
+.word-entry__body.is-open {
+  overflow: visible;
+}
 
-  .word-entry__body.is-overflowing {
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
-  }
+.word-entry__body.is-overflowing {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
 }
 
 /* Opens the whole entry, over the fade while it is capped. */
@@ -1584,7 +1614,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__dict-count {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
 }
@@ -1646,7 +1676,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   margin-top: 1px;
   border-radius: 50%;
   background: color-mix(in srgb, var(--ink) 9%, transparent);
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -1669,7 +1699,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 
 .word-entry__gloss {
   font-weight: 500;
-  color: rgb(var(--c-white));
+  color: var(--ink);
 }
 
 .word-entry__chips {
@@ -1684,50 +1714,13 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   align-items: center;
   height: 21px;
   padding: 0 7px;
-  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
   border-radius: 6px;
-  background: color-mix(in srgb, var(--ink) 6%, var(--surface));
-  font-size: 11px;
+  background: var(--surface-lift);
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
   color: var(--ink-muted);
-}
-
-.word-entry__chip--pos-verb {
-  background: color-mix(in srgb, rgb(134 239 172) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(134 239 172) 22%, transparent);
-  color: color-mix(in srgb, rgb(134 239 172) 45%, var(--ink));
-}
-
-.word-entry__chip--pos-noun {
-  background: color-mix(in srgb, rgb(147 197 253) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(147 197 253) 22%, transparent);
-  color: color-mix(in srgb, rgb(147 197 253) 45%, var(--ink));
-}
-
-.word-entry__chip--pos-adj {
-  background: color-mix(in srgb, rgb(253 224 140) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(253 224 140) 22%, transparent);
-  color: color-mix(in srgb, rgb(253 224 140) 45%, var(--ink));
-}
-
-.word-entry__chip--pos-other {
-  background: color-mix(in srgb, rgb(216 180 254) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(216 180 254) 22%, transparent);
-  color: color-mix(in srgb, rgb(216 180 254) 45%, var(--ink));
-}
-
-.word-entry__chip--field {
-  background: color-mix(in srgb, rgb(147 197 253) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(147 197 253) 22%, transparent);
-  color: color-mix(in srgb, rgb(147 197 253) 42%, var(--ink));
-}
-
-.word-entry__chip--dialect {
-  background: color-mix(in srgb, rgb(216 180 254) 10%, var(--surface));
-  border-color: color-mix(in srgb, rgb(216 180 254) 22%, transparent);
-  color: color-mix(in srgb, rgb(216 180 254) 42%, var(--ink));
 }
 
 .word-entry__gloss-row {
@@ -1895,7 +1888,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__form-share {
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
@@ -1961,12 +1954,11 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   height: 36px;
   flex-shrink: 0;
   border-radius: 9px;
-  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  background: color-mix(in srgb, var(--ink) 4%, var(--background));
+  background: var(--surface-lift);
   font-size: 18px;
   font-weight: 600;
   line-height: 1;
-  color: rgb(var(--c-white));
+  color: var(--ink);
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
@@ -1978,8 +1970,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 .word-entry__kanji-link:hover {
-  background: color-mix(in srgb, var(--accent-soft) 14%, var(--background));
-  border-color: color-mix(in srgb, var(--accent-soft) 45%, transparent);
+  background: var(--surface-hover);
   color: var(--accent-soft);
 }
 
@@ -2007,7 +1998,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 11.5px;
+  font-size: 0.75rem;
   line-height: 1.3;
   color: var(--ink-faint);
   white-space: nowrap;

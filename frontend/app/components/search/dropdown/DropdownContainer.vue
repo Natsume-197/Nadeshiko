@@ -95,7 +95,7 @@ const placeMenu = (menuSize: { width: number; height: number }) => {
     // Above every modal, because teleporting takes the menu out of the one it
     // was opened from. Inside a dialog the class's `z-50` used to sit in that
     // dialog's own stacking context and simply worked; against `body` it lands
-    // under the `z-[60]`-`z-[80]` a modal draws at, and the menu opens
+    // under the `z-60`-`z-80` a modal draws at, and the menu opens
     // invisibly behind it -- which is what the context view showed. Below the
     // skip link at 100, which has to stay reachable over anything.
     zIndex: '90',

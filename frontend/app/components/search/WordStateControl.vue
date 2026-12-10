@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onClickOutside, onKeyStroke } from '@vueuse/core';
-import { mdiCheck, mdiCheckCircle, mdiCheckCircleOutline, mdiEyeOff, mdiSprout } from '@mdi/js';
+import { mdiCheck, mdiCheckCircle, mdiChevronDown, mdiCheckCircleOutline, mdiEyeOff, mdiSprout } from '@mdi/js';
 import type { VocabStateName } from '~/composables/useVocabulary';
 
 /**
@@ -78,7 +78,12 @@ function choose(next: VocabStateName | null) {
       data-testid="word-state-button"
       @click.stop="open = !open"
     >
-      <svg class="word-state__icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[state]" fill="currentColor" /></svg>
+      <template v-if="size === 'entry'">
+        <span class="word-state__dot" aria-hidden="true" />
+        <span>{{ label(state) }}</span>
+        <svg class="word-state__chevron" viewBox="0 0 24 24" aria-hidden="true"><path :d="mdiChevronDown" fill="currentColor" /></svg>
+      </template>
+      <svg v-else class="word-state__icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[state]" fill="currentColor" /></svg>
     </button>
     <span v-if="open" class="word-state__menu" role="menu" data-testid="word-state-menu">
       <button
@@ -127,19 +132,34 @@ function choose(next: VocabStateName | null) {
   color: var(--tint);
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
-/* The definition box's header buttons. */
+/* The definition box's header: a labelled button, the state as a dot, so it reads as an action and not a tag. */
 .word-state__btn.size-entry {
-  width: 28px;
-  height: 28px;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px 0 12px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--background) 45%, transparent);
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 .word-state__btn.size-entry:hover,
 .word-state__btn.size-entry:focus-visible,
 .word-state__btn.size-entry[aria-expanded='true'] {
-  background: var(--surface-lift);
-  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+  background: var(--surface-hover);
+}
+.word-state__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--tint);
+}
+.word-state__chevron {
+  width: 16px;
+  height: 16px;
+  color: var(--ink-faint);
 }
 /* The word card's corner: bare 16px icons, as the note actions beside it. */
 .word-state__btn.size-card {

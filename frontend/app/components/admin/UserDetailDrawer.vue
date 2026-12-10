@@ -519,7 +519,7 @@ async function confirmAction() {
       :title="t(confirm === 'delete' ? 'adminUsers.confirmDelete' : 'adminUsers.confirmSignOut', { name })"
       :description="confirm === 'delete' ? t('adminUsers.confirmDeleteBody') : ''"
       :confirm-label="confirm === 'delete' ? t('adminUsers.delete') : t('adminUsers.signOutAll')"
-      z-index-class="z-[70]"
+      z-index-class="z-70"
       @confirm="confirmAction"
       @cancel="confirm = null"
     />

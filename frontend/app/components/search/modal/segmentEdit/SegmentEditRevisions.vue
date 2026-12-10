@@ -17,12 +17,12 @@ const { formatRelativeTime } = useFormat();
 </script>
 
 <template>
-  <div class="w-80 flex-shrink-0 overflow-y-auto max-h-[70vh] p-4 space-y-2">
-    <h4 class="text-sm font-semibold text-neutral-300 mb-3">{{ t('modalSegmentEdit.history') }}</h4>
+  <div class="w-80 flex-shrink-0 overflow-y-auto max-h-[70dvh] p-4 space-y-2">
+    <h4 class="text-sm font-semibold text-ink mb-3">{{ t('modalSegmentEdit.history') }}</h4>
 
-    <div v-if="isLoading" class="text-xs text-neutral-500">{{ t('modalSegmentEdit.loading') }}</div>
+    <div v-if="isLoading" class="text-xs text-ink-faint">{{ t('modalSegmentEdit.loading') }}</div>
 
-    <div v-else-if="revisions.length === 0" class="text-xs text-neutral-500">
+    <div v-else-if="revisions.length === 0" class="text-xs text-ink-faint">
       {{ t('modalSegmentEdit.noRevisions') }}
     </div>
 
@@ -49,7 +49,7 @@ const { formatRelativeTime } = useFormat();
         @click="emit('select-revision', rev)"
       >
         <div class="font-medium">{{ t('modalSegmentEdit.snapshot') }} {{ rev.revisionNumber }}</div>
-        <div class="text-xs mt-0.5 text-neutral-500">
+        <div class="text-xs mt-0.5 text-ink-faint">
           {{ formatRelativeTime(rev.createdAt) }}
           <span v-if="rev.userName"> · {{ rev.userName }}</span>
         </div>

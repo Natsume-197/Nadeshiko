@@ -20,8 +20,8 @@ const isPlayerBarVisible = computed(() => showPlayer.value && !!currentResult.va
 
 <template>
   <div
-    class="fixed end-6 z-50 flex flex-col items-center gap-3 transition-[bottom] duration-300 ease-in-out"
-    :class="isPlayerBarVisible ? 'bottom-40 md:bottom-24' : 'bottom-6'"
+    class="fixed bottom-6 end-6 z-50 flex flex-col items-center gap-3 transition-transform duration-200 ease-out"
+    :class="isPlayerBarVisible ? '-translate-y-[8.5rem] md:-translate-y-[4.5rem]' : undefined"
   >
     <!-- `contents` so an empty dock costs no height and no gap: a plain empty
          flex child would still push the feedback button up by one gap. -->
@@ -33,14 +33,14 @@ const isPlayerBarVisible = computed(() => showPlayer.value && !!currentResult.va
       v-if="!isImmersive"
       type="button"
       data-testid="feedback-fab"
-      class="nd-fab hidden sm:flex"
+      class="nd-fab nd-fab--quiet hidden sm:flex"
       :aria-label="t('feedback.open')"
       :title="t('feedback.open')"
       aria-haspopup="dialog"
       :aria-expanded="isFeedbackOpen"
       @click="openFeedback()"
     >
-      <UiBaseIcon :path="mdiMessageTextOutline" :size="24" />
+      <UiBaseIcon :path="mdiMessageTextOutline" :size="20" />
     </button>
   </div>
 </template>

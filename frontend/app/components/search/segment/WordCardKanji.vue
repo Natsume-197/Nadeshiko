@@ -549,7 +549,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
 
 .kanji-view__heading,
 .kanji-view__label {
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -604,7 +604,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
   padding: 1px 4px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
   color: var(--ink-muted);
@@ -621,7 +621,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
   padding: 1px 7px;
   border-radius: 999px;
   background: var(--surface-lift);
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -706,7 +706,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
 }
 
 .kanji-view__share-text {
-  font-size: 10px;
+  font-size: 0.75rem;
   line-height: 1;
   color: var(--ink-faint);
   font-variant-numeric: tabular-nums;
@@ -718,7 +718,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
 
 .kanji-view__no-sentences {
   margin-left: 8px;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-faint);
   white-space: nowrap;
 }
@@ -1064,7 +1064,7 @@ button.kanji-view__glyph:focus-visible {
 }
 
 .kanji-view__tile-reading {
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-muted);
 }
 
@@ -1073,7 +1073,7 @@ button.kanji-view__glyph:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-faint);
 }
 

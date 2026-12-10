@@ -1241,10 +1241,10 @@ onBeforeRouteUpdate(async (to, from) => {
         <section class="w-full py-10 px-4">
             <div class="flex flex-col items-center max-w-lg mx-auto text-center">
                 <img class="mb-6" src="/assets/hidden-media.gif" :alt="$t('searchContainer.hiddenMediaImageAlt')" />
-                <h1 class="mt-2 text-2xl font-semibold text-gray-800 dark:text-white md:text-3xl">{{ $t('searchContainer.hiddenMediaNotice') }}</h1>
-                <p class="mt-4 text-gray-500 dark:text-gray-400">{{ $t('searchContainer.hiddenMediaDescription') }}</p>
+                <h1 class="mt-2 text-balance text-2xl font-semibold text-ink md:text-3xl">{{ $t('searchContainer.hiddenMediaNotice') }}</h1>
+                <p class="mt-4 text-pretty text-ink-muted">{{ $t('searchContainer.hiddenMediaDescription') }}</p>
                 <button type="button"
-                    class="mt-6 px-5 py-2.5 rounded-lg text-sm font-medium border border-white/10 text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
+                    class="mt-6 px-5 py-2.5 rounded-lg text-sm font-medium border border-hairline text-ink hover:bg-white/5 hover:text-ink transition-colors"
                     @click="showAnywayAndRefresh()"
                 >
                     {{ $t('searchContainer.hiddenMediaShowAnyway') }}
@@ -1274,9 +1274,9 @@ onBeforeRouteUpdate(async (to, from) => {
                             <li v-if="collectionId" class="shrink-0 flex items-center">
                                 <NuxtLink
                                     :to="localePath('/user/collections')"
-                                    class="inline-flex items-center gap-1.5 text-sm font-medium text-white/40 hover:text-white/80 transition-colors pe-4 me-1 py-4 border-e border-hairline"
+                                    class="inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint hover:text-ink transition-colors pe-4 me-1 py-4 border-e border-hairline"
                                 >
-                                    <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                    <svg aria-hidden="true" class="size-3" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                                         <path fill-rule="evenodd" clip-rule="evenodd" d="M15 8C15 8.55228 14.5523 9 14 9L1.91421 9L7.20711 14.2929C7.59763 14.6834 7.59763 15.3166 7.20711 15.7071C6.81658 16.0976 6.18342 16.0976 5.79289 15.7071L-0.0303268 9.88388C-0.518518 9.39573 -0.518518 8.60427 -0.0303268 8.11612L5.79289 0.292893C6.18342 -0.097631 6.81658 -0.097631 7.20711 0.292893C7.59763 0.683417 7.59763 1.31658 7.20711 1.70711L1.91421 7L14 7C14.5523 7 15 7.44772 15 8Z"/>
                                     </svg>
                                     {{ $t('searchContainer.backToCollections') }}
@@ -1317,7 +1317,7 @@ onBeforeRouteUpdate(async (to, from) => {
                     v-if="canRetrySearchFailure(statsFailure)"
                     :disabled="isStatsLoading"
                     type="button"
-                    class="py-1.5 px-3 text-xs font-bold rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors"
+                    class="py-1.5 px-3 text-xs font-bold rounded-lg bg-white/10 text-ink hover:bg-white/20 transition-colors"
                     @click="loadStats()"
                 >
                     {{ isStatsLoading ? $t('searchContainer.retrying') : $t('searchErrors.retry') }}
@@ -1331,7 +1331,7 @@ onBeforeRouteUpdate(async (to, from) => {
             <CommonTabsContainer>
                 <CommonTabsHeader>
                     <div v-for="i in 3" :key="i" class="flex  flex-row space-x-10 gap-10 py-5">
-                        <p class="p-2 bg-gray-200 rounded-lg mr-6 dark:bg-neutral-700 px-16"></p>
+                        <p class="p-2 bg-surface-lift rounded-lg mr-6 px-16"></p>
                     </div>
                 </CommonTabsHeader>
             </CommonTabsContainer>
@@ -1341,14 +1341,14 @@ onBeforeRouteUpdate(async (to, from) => {
                 <NuxtLink
                     v-if="collectionId"
                     :to="localePath('/user/collections')"
-                    class="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium text-white/40 hover:text-white/80 transition-colors pr-4 py-4 border-r border-hairline"
+                    class="shrink-0 inline-flex items-center gap-1.5 text-sm font-medium text-ink-faint hover:text-ink transition-colors pr-4 py-4 border-r border-hairline"
                 >
-                    <svg aria-hidden="true" class="w-3 h-3" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                    <svg aria-hidden="true" class="size-3" viewBox="0 0 16 16" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
                         <path fill-rule="evenodd" clip-rule="evenodd" d="M15 8C15 8.55228 14.5523 9 14 9L1.91421 9L7.20711 14.2929C7.59763 14.6834 7.59763 15.3166 7.20711 15.7071C6.81658 16.0976 6.18342 16.0976 5.79289 15.7071L-0.0303268 9.88388C-0.518518 9.39573 -0.518518 8.60427 -0.0303268 8.11612L5.79289 0.292893C6.18342 -0.097631 6.81658 -0.097631 7.20711 0.292893C7.59763 0.683417 7.59763 1.31658 7.20711 1.70711L1.91421 7L14 7C14.5523 7 15 7.44772 15 8Z"/>
                     </svg>
                     {{ $t('searchContainer.backToCollections') }}
                 </NuxtLink>
-                <span v-if="collectionId && collectionName" class="text-white/70 font-medium text-sm truncate max-w-[20rem]">{{ collectionName }}</span>
+                <span v-if="collectionId && collectionName" class="text-ink-muted font-medium text-sm truncate max-w-[20rem]">{{ collectionName }}</span>
                 <div class="shrink-0 ml-auto">
                     <SearchResultControls />
                 </div>
@@ -1443,7 +1443,7 @@ onBeforeRouteUpdate(async (to, from) => {
                                 {{ $t('searchContainer.retrying') }}
                                 <div role="status">
                                     <svg aria-hidden="true"
-                                        class="inline w-5 h-5 text-gray-200 animate-spin dark:text-gray-400 fill-gray-500 dark:fill-gray-200"
+                                        class="inline size-5 text-ink-muted animate-spin fill-gray-500 dark:fill-gray-200"
                                         viewBox="0 0 100 101" fill="none" xmlns="http://www.w3.org/2000/svg">
                                         <path
                                             d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
@@ -1499,7 +1499,7 @@ onBeforeRouteUpdate(async (to, from) => {
                 </div>
 
                 <div v-if="endOfResults && !hasMoreResults && searchData?.results?.length > 0" class="text-center mt-4 mb-8 yomitan-ignore">
-                    <p class="text-sm text-gray-500 dark:text-gray-400">
+                    <p class="text-sm text-ink-muted">
                         {{ $t('searchContainer.endOfResults') }}
                     </p>
                 </div>
@@ -1527,12 +1527,12 @@ onBeforeRouteUpdate(async (to, from) => {
                 </div>
                 <div v-else-if="isLoading && !searchData?.results?.length || !searchData">
                     <div class="pl-4 mx-auto hidden 2xl:block min-w-[340px]">
-                        <div role=" status" class="hidden w-10/12 2xl:flex flex-col py-6 animate-pulse">
-                            <div class="h-2 bg-gray-200 rounded-full dark:bg-neutral-700 max-w-[460px] mb-2.5"></div>
-                            <div class="h-2 bg-gray-200 rounded-full dark:bg-neutral-700 max-w-[300px] mb-2.5"></div>
-                            <div class="h-2 bg-gray-200 rounded-full dark:bg-neutral-700 max-w-[330px] mb-2.5"></div>
-                            <div class="h-2 bg-gray-200 rounded-full dark:bg-neutral-700 max-w-[300px] mb-2.5"></div>
-                            <div class="h-2 bg-gray-200 rounded-full dark:bg-neutral-700 max-w-[300px] mb-2.5"></div>
+                        <div role="status" class="hidden w-10/12 2xl:flex flex-col py-6 animate-pulse">
+                            <div class="h-2 bg-surface-lift rounded-full max-w-[460px] mb-2.5"></div>
+                            <div class="h-2 bg-surface-lift rounded-full max-w-[300px] mb-2.5"></div>
+                            <div class="h-2 bg-surface-lift rounded-full max-w-[330px] mb-2.5"></div>
+                            <div class="h-2 bg-surface-lift rounded-full max-w-[300px] mb-2.5"></div>
+                            <div class="h-2 bg-surface-lift rounded-full max-w-[300px] mb-2.5"></div>
                             <span class="sr-only">{{ $t('searchContainer.loading') }}</span>
                         </div>
                     </div>

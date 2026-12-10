@@ -57,7 +57,7 @@
   }
 
   .nd-skip-link:focus-visible {
-    @apply not-sr-only fixed left-4 top-4 z-[100] rounded-md px-4 py-2;
+    @apply not-sr-only fixed left-4 top-4 z-100 rounded-md px-4 py-2;
     background: var(--surface);
     color: var(--ink);
     outline: 2px solid var(--accent);
@@ -268,6 +268,18 @@
   /* A light custom theme paints the buttons in its accent: keep their icons white there. */
   :root[data-header="accent"] .nd-fab {
     color: rgb(var(--on-accent));
+  }
+  /* A secondary dock button (feedback): neutral, so the page's own button (filters) is the one red in the corner. */
+  .nd-fab.nd-fab--quiet,
+  :root[data-header="accent"] .nd-fab.nd-fab--quiet {
+    @apply size-11 border border-hairline;
+    background: var(--surface);
+    color: var(--ink-muted);
+    box-shadow: 0 4px 16px -6px rgb(0 0 0 / 0.5);
+  }
+  .nd-fab.nd-fab--quiet:hover {
+    background: var(--surface-hover);
+    color: var(--ink);
   }
 
   /* Inline loading spinner sized to sit next to button text. */
@@ -903,25 +915,14 @@
     box-shadow: var(--shadow-card);
   }
 
-  /* Light theme: each category tab's count wears its category's tint (`--cat-*` in themePalette.js). */
-  :root[data-theme="light"] [data-category="anime"] .nd-tab-count {
-    background: var(--cat-anime);
-    color: var(--cat-anime-ink);
+  /* Light theme: the word card's tags mix a pastel into the ink, which washes out on a white card. They take
+     a deep tone of the same hue instead. */
+  :root[data-theme="light"] .word-entry__badge.is-common {
+    color: #1f6b3a;
   }
 
-  :root[data-theme="light"] [data-category="liveaction"] .nd-tab-count {
-    background: var(--cat-liveaction);
-    color: var(--cat-liveaction-ink);
-  }
-
-  :root[data-theme="light"] [data-category="youtube"] .nd-tab-count {
-    background: var(--cat-youtube);
-    color: var(--cat-youtube-ink);
-  }
-
-  :root[data-theme="light"] [data-category="audiobook"] .nd-tab-count {
-    background: var(--cat-audiobook);
-    color: var(--cat-audiobook-ink);
+  :root[data-theme="light"] .word-entry__badge.is-jlpt {
+    color: #1f4f86;
   }
 
   /* Light theme: Zen Maru Gothic for the Japanese sentence and headword and the sentence
@@ -968,47 +969,13 @@
       0 6px 16px -8px rgb(40 30 25 / 0.22);
   }
 
-  /* Light theme: the word card's chips mix a pastel into the ink, which washes out on a white card. They take
-     a deep tone of the same hue instead. */
-  :root[data-theme="light"] .word-entry__badge.is-common,
-  :root[data-theme="light"] .word-entry__chip--pos-verb {
-    color: #1f6b3a;
-  }
-
-  :root[data-theme="light"] .word-entry__badge.is-jlpt,
-  :root[data-theme="light"] .word-entry__chip--pos-noun,
-  :root[data-theme="light"] .word-entry__chip--field {
-    color: #1f4f86;
-  }
-
-  :root[data-theme="light"] .word-entry__chip--pos-adj {
-    color: #6e4d00;
-  }
-
-  :root[data-theme="light"] .word-entry__chip--pos-other,
-  :root[data-theme="light"] .word-entry__chip--dialect {
-    color: #6b3fa0;
-  }
-
   @media (prefers-color-scheme: light) {
-    :root[data-theme="system"] .word-entry__badge.is-common,
-    :root[data-theme="system"] .word-entry__chip--pos-verb {
+    :root[data-theme="system"] .word-entry__badge.is-common {
       color: #1f6b3a;
     }
 
-    :root[data-theme="system"] .word-entry__badge.is-jlpt,
-    :root[data-theme="system"] .word-entry__chip--pos-noun,
-    :root[data-theme="system"] .word-entry__chip--field {
+    :root[data-theme="system"] .word-entry__badge.is-jlpt {
       color: #1f4f86;
-    }
-
-    :root[data-theme="system"] .word-entry__chip--pos-adj {
-      color: #6e4d00;
-    }
-
-    :root[data-theme="system"] .word-entry__chip--pos-other,
-    :root[data-theme="system"] .word-entry__chip--dialect {
-      color: #6b3fa0;
     }
 
     :root[data-theme="system"] .nd-sentence-ja,
@@ -1048,26 +1015,6 @@
       box-shadow:
         0 1px 2px rgb(40 30 25 / 0.08),
         0 6px 16px -8px rgb(40 30 25 / 0.22);
-    }
-
-    :root[data-theme="system"] [data-category="anime"] .nd-tab-count {
-      background: var(--cat-anime);
-      color: var(--cat-anime-ink);
-    }
-
-    :root[data-theme="system"] [data-category="liveaction"] .nd-tab-count {
-      background: var(--cat-liveaction);
-      color: var(--cat-liveaction-ink);
-    }
-
-    :root[data-theme="system"] [data-category="youtube"] .nd-tab-count {
-      background: var(--cat-youtube);
-      color: var(--cat-youtube-ink);
-    }
-
-    :root[data-theme="system"] [data-category="audiobook"] .nd-tab-count {
-      background: var(--cat-audiobook);
-      color: var(--cat-audiobook-ink);
     }
 
     :root[data-theme="system"] .nd-site-header {

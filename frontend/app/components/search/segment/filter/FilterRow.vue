@@ -43,7 +43,7 @@ defineEmits<{ select: [] }>();
          `pl-5` it replaces), so the label and the count do not move. -->
     <div
       :class="{ 'bg-sgrayhover': selected }"
-      class="flex duration-300 items-center mx-2 my-0.5 rounded-lg hover:bg-sgrayhover text-xs xxl:text-base xxm:text-2xl text-left">
+      class="flex transition-colors duration-150 items-center mx-2 my-0.5 rounded-lg hover:bg-surface-hover text-xs xxl:text-base xxm:text-2xl text-left">
       <button
         type="button"
         :title="title"
@@ -55,10 +55,10 @@ defineEmits<{ select: [] }>();
         <span
           v-if="badge"
           data-testid="media-filter-row-badge"
-          class="shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium leading-none bg-white/5 text-white/50">
+          class="shrink-0 rounded px-1.5 py-0.5 text-xs font-medium leading-none bg-white/5 text-ink-muted">
           {{ badge }}
         </span>
-        <span class="bg-neutral-700 text-white rounded-lg px-3 ml-3 py-1 text-xs shrink-0">
+        <span class="bg-surface-lift text-ink-muted rounded-lg px-3 ml-3 py-1 text-xs tabular-nums shrink-0">
           {{ count }}
         </span>
       </button>

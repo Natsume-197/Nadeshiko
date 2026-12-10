@@ -401,7 +401,7 @@ const deactivateApiKey = async (item: ApiKeyListItem) => {
                                         dropdown-id="nd-apikey-actions"
                                         teleport
                                         teleport-align="end"
-                                        dropdown-container-class="z-[60] min-w-[15rem]"
+                                        dropdown-container-class="z-60 min-w-[15rem]"
                                     >
                                         <SearchDropdownMainButton
                                             :show-chevron="false"

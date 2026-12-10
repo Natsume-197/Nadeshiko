@@ -36,7 +36,7 @@ const currentIcon = computed(() => MODE_ITEMS.find((item) => item.id === props.m
     :dropdown-id="`nd-visibility-${testId}`"
     teleport
     teleport-align="end"
-    dropdown-container-class="z-[60] min-w-44 max-w-[calc(100vw-2rem)]"
+    dropdown-container-class="z-60 min-w-44 max-w-[calc(100vw-2rem)]"
   >
     <template #default="{ toggle, isOpen }">
       <button
@@ -83,7 +83,7 @@ const currentIcon = computed(() => MODE_ITEMS.find((item) => item.id === props.m
       </div>
       <template v-if="showLanguageSettingsHint">
         <div class="nd-menu-divider" />
-        <NuxtLink :to="localePath('/user/settings')" class="nd-menu-item text-left text-xs text-gray-400">
+        <NuxtLink :to="localePath('/user/settings')" class="nd-menu-item text-left text-xs text-ink-muted">
           {{ t('searchpage.main.translationPreferences.languageSettingsHint') }}
         </NuxtLink>
       </template>

@@ -6,7 +6,7 @@ const props = withDefaults(
     description: string;
     confirmLabel?: string;
     confirmClass?: string;
-    /** Raise it when confirming from inside another modal (a drawer sits at `z-[60]`). */
+    /** Raise it when confirming from inside another modal (a drawer sits at `z-60`). */
     zIndexClass?: string;
   }>(),
   {

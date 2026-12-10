@@ -1049,7 +1049,7 @@ onMounted(async () => {
     <!-- PAGE HEADER (Title + Global Export / Add words actions)      -->
     <!-- ============================================================ -->
     <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-2xl font-semibold tracking-tight text-ink">
+      <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
         {{ pageTitle }}
       </h1>
 
@@ -1082,7 +1082,7 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <template v-if="showOnboarding">
       <section class="mb-6">
-        <p class="text-sm sm:text-[15px] text-ink-muted leading-relaxed max-w-2xl">
+        <p class="text-pretty text-sm sm:text-[15px] text-ink-muted leading-relaxed max-w-2xl">
           {{ t('vocabulary.onboarding.subtitle') }}
         </p>
 
@@ -1113,12 +1113,12 @@ onMounted(async () => {
                 </div>
                 <div class="min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.onboarding.ankiTitle') }}</h2>
+                    <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.onboarding.ankiTitle') }}</h2>
                     <AdminUiBadge tone="neutral">
                       {{ t('vocabulary.tiles.recommended') }}
                     </AdminUiBadge>
                   </div>
-                  <p class="mt-1 text-xs sm:text-[13px] leading-relaxed text-ink-muted max-w-xl">
+                  <p class="mt-1 text-pretty text-xs sm:text-sm leading-relaxed text-ink-muted max-w-xl">
                     {{ t('vocabulary.onboarding.ankiDesc') }}
                   </p>
                 </div>
@@ -1145,8 +1145,8 @@ onMounted(async () => {
                 <UiBaseIcon :path="mdiCreationOutline" size="22" />
               </div>
               <div class="min-w-0">
-                <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.onboarding.quickTitle') }}</h2>
-                <p class="mt-0.5 text-xs sm:text-[13px] leading-relaxed text-ink-muted">
+                <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.onboarding.quickTitle') }}</h2>
+                <p class="mt-0.5 text-pretty text-xs sm:text-sm leading-relaxed text-ink-muted">
                   {{ t('vocabulary.onboarding.quickDesc') }}
                 </p>
               </div>
@@ -1234,6 +1234,7 @@ onMounted(async () => {
         <button
           type="button"
           class="text-ink-faint hover:text-ink transition-colors cursor-pointer shrink-0"
+          :aria-label="t('common.close')"
           @click="banner = null"
         >
           <UiBaseIcon :path="mdiClose" size="15" />
@@ -1284,7 +1285,7 @@ onMounted(async () => {
           {{ t('vocabulary.tabs.wordSets') }}
           <span
             v-if="overview && overview.counts.activeWordSets > 0"
-            class="rounded-full bg-lift-strong px-1.5 py-0.2 text-[11px] text-ink-muted tabular-nums"
+            class="rounded-full bg-lift-strong px-1.5 py-0.2 text-xs text-ink-muted tabular-nums"
           >
             {{ overview.counts.activeWordSets }}
           </span>
@@ -1378,7 +1379,7 @@ onMounted(async () => {
               @click="browseState = 'all'"
             >
               <span>{{ t('vocabulary.wordsTable.allWords') }}</span>
-              <span class="tabular-nums text-[11px]" :class="browseState === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
+              <span class="tabular-nums text-xs" :class="browseState === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
                 {{ formatNumber(totalWordsCount) }}
               </span>
             </button>
@@ -1395,7 +1396,7 @@ onMounted(async () => {
             >
               <span class="size-1.5 rounded-full bg-emerald-400" />
               <span>{{ t('vocabulary.counts.known') }}</span>
-              <span class="tabular-nums text-[11px] opacity-80">
+              <span class="tabular-nums text-xs opacity-80">
                 {{ formatNumber(overview?.counts.known ?? 0) }}
               </span>
             </button>
@@ -1412,7 +1413,7 @@ onMounted(async () => {
             >
               <span class="size-1.5 rounded-full bg-sky-400" />
               <span>{{ t('vocabulary.counts.learning') }}</span>
-              <span class="tabular-nums text-[11px] opacity-80">
+              <span class="tabular-nums text-xs opacity-80">
                 {{ formatNumber(overview?.counts.learning ?? 0) }}
               </span>
             </button>
@@ -1429,7 +1430,7 @@ onMounted(async () => {
             >
               <span class="size-1.5 rounded-full bg-ink-faint" />
               <span>{{ t('vocabulary.counts.ignored') }}</span>
-              <span class="tabular-nums text-[11px]" :class="browseState === 'ignored' ? 'text-ink-muted' : 'text-ink-faint'">
+              <span class="tabular-nums text-xs" :class="browseState === 'ignored' ? 'text-ink-muted' : 'text-ink-faint'">
                 {{ formatNumber(overview?.counts.ignored ?? 0) }}
               </span>
             </button>
@@ -1447,7 +1448,7 @@ onMounted(async () => {
             >
               <span class="size-1.5 rounded-full bg-amber-400" />
               <span>{{ t('vocabulary.wordsTable.leeches') }}</span>
-              <span class="tabular-nums text-[11px] opacity-80">
+              <span class="tabular-nums text-xs opacity-80">
                 {{ formatNumber(overview?.counts.leeches ?? 0) }}
               </span>
             </button>
@@ -1687,7 +1688,7 @@ onMounted(async () => {
                     :dropdown-id="`vocab-state-${w.wordId}`"
                     teleport
                     teleport-align="start"
-                    dropdown-container-class="z-[60] w-44"
+                    dropdown-container-class="z-60 w-44"
                   >
                     <SearchDropdownMainButton
                       :show-chevron="false"
@@ -1737,7 +1738,7 @@ onMounted(async () => {
                     :dropdown-id="`vocab-sources-${w.wordId}`"
                     teleport
                     teleport-align="end"
-                    dropdown-container-class="z-[60] w-56 !p-2.5"
+                    dropdown-container-class="z-60 w-56 !p-2.5"
                   >
                     <SearchDropdownMainButton
                       :show-chevron="false"
@@ -1747,7 +1748,7 @@ onMounted(async () => {
                       <AdminUiBadge v-if="w.sources.length > 1">+{{ w.sources.length - 1 }}</AdminUiBadge>
                     </SearchDropdownMainButton>
                     <template #content>
-                      <p class="mb-2 text-[11px] font-medium text-ink-faint">
+                      <p class="mb-2 text-xs font-medium text-ink-faint">
                         {{ t('vocabulary.wordsTable.sourcesTooltipTitle') }}
                       </p>
                       <div class="space-y-1.5">
@@ -1763,7 +1764,7 @@ onMounted(async () => {
                             <AdminUiBadge v-if="idx === 0" tone="brand">
                               {{ t('vocabulary.wordsTable.activeRule') }}
                             </AdminUiBadge>
-                            <span class="text-[11px] text-ink-faint">
+                            <span class="text-xs text-ink-faint">
                               {{ t(`vocabulary.counts.${src.state === 'unknown' ? 'ignored' : src.state}`) }}
                             </span>
                           </span>
@@ -1822,7 +1823,7 @@ onMounted(async () => {
             @click="activeWordSetGroup = 'all'"
           >
             <span>{{ t('vocabulary.wordSets.all') }}</span>
-            <span class="tabular-nums text-[11px]" :class="activeWordSetGroup === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
+            <span class="tabular-nums text-xs" :class="activeWordSetGroup === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
               {{ formatNumber(wordSets.length) }}
             </span>
           </button>
@@ -1841,7 +1842,7 @@ onMounted(async () => {
           >
             <span>{{ group.title }}</span>
             <span
-              class="tabular-nums text-[11px]"
+              class="tabular-nums text-xs"
               :class="activeWordSetGroup === group.key ? 'text-ink-muted' : 'text-ink-faint'"
             >
               {{ formatNumber(group.items.length) }}
@@ -1887,7 +1888,7 @@ onMounted(async () => {
                     >
                       {{ ws.name }}
                     </button>
-                    <span class="text-[11px] text-ink-faint">· {{ t('vocabulary.wordSets.viewWords') }}</span>
+                    <span class="text-xs text-ink-faint">· {{ t('vocabulary.wordSets.viewWords') }}</span>
                   </div>
                   <div v-if="ws.description" class="mt-0.5 text-xs text-ink-muted line-clamp-1">
                     {{ ws.description }}
@@ -1980,7 +1981,7 @@ onMounted(async () => {
                         @click="setDerivationGroup(group.key, !group.enabled)"
                       >
                         <span
-                          class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-fixed-white shadow ring-0 transition duration-200 ease-in-out"
+                          class="pointer-events-none inline-block size-5 transform rounded-full bg-fixed-white shadow ring-0 transition duration-200 ease-in-out"
                           :class="group.enabled ? 'translate-x-5' : 'translate-x-0'"
                         />
                       </button>
@@ -2007,9 +2008,9 @@ onMounted(async () => {
           </div>
           <div class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-background">
             <div
-              class="h-full bg-brand-solid transition-all duration-200"
+              class="h-full w-full origin-left bg-brand-solid transition-transform duration-200 ease-out"
               :style="{
-                width: `${ankiProgress.total > 0 ? Math.round((ankiProgress.done / ankiProgress.total) * 100) : 15}%`,
+                transform: `scaleX(${ankiProgress.total > 0 ? ankiProgress.done / ankiProgress.total : 0.15})`,
               }"
             />
           </div>
@@ -2272,7 +2273,7 @@ onMounted(async () => {
       :open="Boolean(activeImport)"
       :label="activeImportTile?.title"
       overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-xl max-h-[85vh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
+      panel-class="w-full max-w-xl max-h-[85dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
       @close="activeImport = null"
     >
       <template v-if="activeImportTile">
@@ -2318,6 +2319,7 @@ onMounted(async () => {
             <button
               type="button"
               class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
+              :aria-label="t('common.close')"
               @click="activeImport = null"
             >
               <UiBaseIcon :path="mdiClose" size="18" />
@@ -2502,7 +2504,7 @@ onMounted(async () => {
                     {{ jpdbReviewsFile ? jpdbReviewsFile.name : t('vocabulary.imports.jpdbUploadReviews') }}
                   </span>
                 </span>
-                <span class="text-[11px] text-ink-faint shrink-0">.json</span>
+                <span class="text-xs text-ink-faint shrink-0">.json</span>
                 <input
                   type="file"
                   accept=".json,application/json"
@@ -2512,7 +2514,7 @@ onMounted(async () => {
                 />
               </label>
             </div>
-            <p class="text-[11px] text-ink-faint">{{ t('vocabulary.imports.keyNotStored') }}</p>
+            <p class="text-xs text-ink-faint">{{ t('vocabulary.imports.keyNotStored') }}</p>
           </template>
 
           <!-- WANIKANI -->
@@ -2545,7 +2547,7 @@ onMounted(async () => {
                 <span>{{ t('vocabulary.imports.wanikaniIncludeLearning') }}</span>
               </label>
             </div>
-            <p class="text-[11px] text-ink-faint">{{ t('vocabulary.imports.keyNotStored') }}</p>
+            <p class="text-xs text-ink-faint">{{ t('vocabulary.imports.keyNotStored') }}</p>
           </template>
 
           <!-- FREQUENCY & QUICK LEVEL -->
@@ -2685,9 +2687,9 @@ onMounted(async () => {
             </div>
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-background">
               <div
-                class="h-full bg-brand-solid transition-all"
+                class="h-full w-full origin-left bg-brand-solid transition-transform duration-200 ease-out"
                 :style="{
-                  width: `${ankiProgress.total > 0 ? Math.round((ankiProgress.done / ankiProgress.total) * 100) : 15}%`,
+                  transform: `scaleX(${ankiProgress.total > 0 ? ankiProgress.done / ankiProgress.total : 0.15})`,
                 }"
               />
             </div>
@@ -2751,12 +2753,13 @@ onMounted(async () => {
     >
       <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
         <div>
-          <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.addModal.title') }}</h2>
+          <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.addModal.title') }}</h2>
           <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.addModal.subtitle') }}</p>
         </div>
         <button
           type="button"
           class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
+          :aria-label="t('common.close')"
           @click="showAddModal = false"
         >
           <UiBaseIcon :path="mdiClose" size="18" />
@@ -2868,10 +2871,11 @@ onMounted(async () => {
       @close="showExportModal = false"
     >
       <div class="flex items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
-        <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.exportModal.title') }}</h2>
+        <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.exportModal.title') }}</h2>
         <button
           type="button"
           class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
+          :aria-label="t('common.close')"
           @click="showExportModal = false"
         >
           <UiBaseIcon :path="mdiClose" size="18" />
@@ -2935,7 +2939,7 @@ onMounted(async () => {
       :open="!!inspectedSet"
       :label="inspectedSet?.name"
       overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-2xl max-h-[82vh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
+      panel-class="w-full max-w-2xl max-h-[82dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
       @close="closeWordSetModal()"
     >
       <template v-if="inspectedSet">
@@ -2984,6 +2988,7 @@ onMounted(async () => {
             <button
               type="button"
               class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
+              :aria-label="t('common.close')"
               @click="closeWordSetModal()"
             >
               <UiBaseIcon :path="mdiClose" size="18" />
@@ -3067,12 +3072,12 @@ onMounted(async () => {
                     <AdminUiBadge v-if="w.state === 'learning'" tone="info" dot>
                       {{ t('vocabulary.counts.learning') }}
                     </AdminUiBadge>
-                    <span v-else-if="w.rank" class="mr-1 text-[11px] text-ink-faint tabular-nums">
+                    <span v-else-if="w.rank" class="mr-1 text-xs text-ink-faint tabular-nums">
                       #{{ formatNumber(w.rank) }}
                     </span>
                     <button
                       type="button"
-                      class="nd-btn !h-6 !px-2 text-[11px]"
+                      class="nd-btn !h-6 !px-2 text-xs"
                       :class="w.state === 'known' ? '!border-emerald-500/40 !bg-emerald-500/15 !text-emerald-400' : ''"
                       @click="markInspectedWord(w.wordId, 'known')"
                     >
@@ -3080,7 +3085,7 @@ onMounted(async () => {
                     </button>
                     <button
                       type="button"
-                      class="nd-btn !h-6 !px-2 text-[11px]"
+                      class="nd-btn !h-6 !px-2 text-xs"
                       :class="w.state === 'ignored' ? '!border-hairline !bg-lift-strong !text-ink' : ''"
                       @click="markInspectedWord(w.wordId, 'ignored')"
                     >
@@ -3115,13 +3120,13 @@ onMounted(async () => {
       :open="showReviewQueue && totalUnmatched > 0"
       :label="t('vocabulary.review.title')"
       overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-2xl max-h-[82vh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
+      panel-class="w-full max-w-2xl max-h-[82dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
       @close="showReviewQueue = false"
     >
       <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
         <div class="min-w-0">
           <div class="flex items-center gap-2">
-            <h2 class="text-base font-semibold text-ink">{{ t('vocabulary.review.title') }}</h2>
+            <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.review.title') }}</h2>
             <AdminUiBadge tone="danger">{{ formatNumber(totalUnmatched) }}</AdminUiBadge>
           </div>
           <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.review.desc') }}</p>
@@ -3140,6 +3145,7 @@ onMounted(async () => {
           <button
             type="button"
             class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
+            :aria-label="t('common.close')"
             @click="showReviewQueue = false"
           >
             <UiBaseIcon :path="mdiClose" size="18" />
@@ -3200,7 +3206,7 @@ onMounted(async () => {
       :title="pendingConfirm?.title ?? ''"
       :description="pendingConfirm?.description ?? ''"
       :confirm-label="pendingConfirm?.confirmLabel"
-      z-index-class="z-[70]"
+      z-index-class="z-70"
       @confirm="executePendingConfirm()"
       @cancel="pendingConfirm = null"
     />

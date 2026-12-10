@@ -30,7 +30,7 @@ const props = withDefaults(
     labelledby: undefined,
     closeOnBackdrop: true,
     closeOnEscape: true,
-    zIndexClass: 'z-[60]',
+    zIndexClass: 'z-60',
   },
 );
 

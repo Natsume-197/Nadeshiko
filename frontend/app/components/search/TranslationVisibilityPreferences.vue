@@ -88,7 +88,7 @@ const groups = computed(() =>
       dropdown-id="nd-visibility-combined"
       teleport
       teleport-align="end"
-      dropdown-container-class="z-[60] w-[220px] min-w-56"
+      dropdown-container-class="z-60 w-[220px] min-w-56"
     >
       <template #default="{ toggle, isOpen }">
         <button
@@ -137,7 +137,7 @@ const groups = computed(() =>
             </div>
           </div>
           <div class="nd-menu-divider" />
-          <NuxtLink :to="localePath('/user/settings')" class="nd-menu-item text-left text-xs text-gray-400">
+          <NuxtLink :to="localePath('/user/settings')" class="nd-menu-item text-left text-xs text-ink-muted">
             {{ $t('searchpage.main.translationPreferences.languageSettingsHint') }}
           </NuxtLink>
         </div>

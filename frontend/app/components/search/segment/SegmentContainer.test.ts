@@ -397,7 +397,7 @@ describe('the existing no-results view', () => {
     expect(view.get('img').element.parentElement?.className).toBe(
       'flex flex-col items-center max-w-lg mx-auto text-center',
     );
-    expect(view.get('h1').attributes('class')).toBe('text-2xl font-semibold text-gray-800 dark:text-white md:text-3xl');
+    expect(view.get('h1').attributes('class')).toBe('text-balance text-2xl font-semibold text-ink md:text-3xl');
     expect(view.get('h1').text()).toBe(`searchErrors.${key}.title`);
     expect(view.get('p').text()).toBe(`searchErrors.${key}.message`);
     expect(view.find('[data-testid="no-results-requests"]').exists()).toBe(true);

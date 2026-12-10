@@ -18,79 +18,79 @@ const copySegmentId = () => copyToClipboard(props.segment.segment.publicId);
 
 <template>
   <div class="rounded-lg bg-control border border-hairline p-3 space-y-2 text-sm">
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.media') }}</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.media') }}</span>
       <img
         v-if="segment.media.coverUrl"
         :src="segment.media.coverUrl"
-        class="w-10 h-10 rounded object-cover flex-shrink-0 text-transparent"
+        class="size-10 rounded object-cover flex-shrink-0 text-transparent"
         :alt="segment.media.nameRomaji"
         @error="($event.target as HTMLImageElement).classList.remove('text-transparent')"
       />
-      <span class="font-medium text-white truncate">{{ segment.media.nameRomaji }}</span>
-      <span class="text-neutral-500">—</span>
-      <span class="text-neutral-400">{{ t('modalSegmentEdit.metadata.episode') }} {{ segment.segment.episode }}</span>
+      <span class="font-medium text-ink truncate">{{ segment.media.nameRomaji }}</span>
+      <span class="text-ink-faint">—</span>
+      <span class="text-ink-muted">{{ t('modalSegmentEdit.metadata.episode') }} {{ segment.segment.episode }}</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.time') }}</span>
-      <span class="font-mono text-neutral-300">{{ formatMs(segment.segment.startTimeMs) }} → {{ formatMs(segment.segment.endTimeMs) }}</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.time') }}</span>
+      <span class="font-mono text-ink">{{ formatMs(segment.segment.startTimeMs) }} → {{ formatMs(segment.segment.endTimeMs) }}</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.duration') }}</span>
-      <span class="font-mono text-neutral-300">{{ ((segment.segment.endTimeMs - segment.segment.startTimeMs) / 1000).toFixed(2) }}s</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.duration') }}</span>
+      <span class="font-mono text-ink">{{ ((segment.segment.endTimeMs - segment.segment.startTimeMs) / 1000).toFixed(2) }}s</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.id') }}</span>
-      <span class="font-mono text-neutral-300">#{{ segment.segment.publicId }} · {{ t('modalSegmentEdit.metadata.position') }} {{ segment.segment.position }}</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.id') }}</span>
+      <span class="font-mono text-ink">#{{ segment.segment.publicId }} · {{ t('modalSegmentEdit.metadata.position') }} {{ segment.segment.position }}</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.publicId') }}</span>
-      <code class="text-xs text-neutral-400 bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ segment.segment.publicId }}</code>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.publicId') }}</span>
+      <code class="text-xs text-ink-muted bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ segment.segment.publicId }}</code>
       <button
         type="button"
-        class="text-neutral-500 hover:text-neutral-300 transition-colors"
+        class="text-ink-faint hover:text-ink transition-colors"
         :title="t('modalSegmentEdit.metadata.copyPublicId')"
         @click="copySegmentId"
       >
-        <svg aria-hidden="true" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg aria-hidden="true" class="size-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
           <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
         </svg>
       </button>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.mediaId') }}</span>
-      <span class="font-mono text-neutral-300">{{ segment.segment.mediaPublicId }}</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.mediaId') }}</span>
+      <span class="font-mono text-ink">{{ segment.segment.mediaPublicId }}</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.hashedId') }}</span>
-      <span v-if="isLoadingInternal" class="text-xs text-neutral-500">{{ t('modalSegmentEdit.loading') }}</span>
-      <code v-else-if="internalHashedId" class="text-xs text-neutral-400 bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ internalHashedId }}</code>
-      <span v-else class="text-xs text-neutral-500">—</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.hashedId') }}</span>
+      <span v-if="isLoadingInternal" class="text-xs text-ink-faint">{{ t('modalSegmentEdit.loading') }}</span>
+      <code v-else-if="internalHashedId" class="text-xs text-ink-muted bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ internalHashedId }}</code>
+      <span v-else class="text-xs text-ink-faint">—</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.storage') }}</span>
-      <span v-if="isLoadingInternal" class="text-xs text-neutral-500">{{ t('modalSegmentEdit.loading') }}</span>
-      <span v-else-if="internalStorage" class="font-mono text-neutral-300">{{ internalStorage }}</span>
-      <span v-else class="text-xs text-neutral-500">—</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.storage') }}</span>
+      <span v-if="isLoadingInternal" class="text-xs text-ink-faint">{{ t('modalSegmentEdit.loading') }}</span>
+      <span v-else-if="internalStorage" class="font-mono text-ink">{{ internalStorage }}</span>
+      <span v-else class="text-xs text-ink-faint">—</span>
     </div>
-    <div class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.storagePath') }}</span>
-      <span v-if="isLoadingInternal" class="text-xs text-neutral-500">{{ t('modalSegmentEdit.loading') }}</span>
-      <code v-else-if="internalStorageBasePath" class="text-xs text-neutral-400 bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ internalStorageBasePath }}</code>
-      <span v-else class="text-xs text-neutral-500">—</span>
+    <div class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.storagePath') }}</span>
+      <span v-if="isLoadingInternal" class="text-xs text-ink-faint">{{ t('modalSegmentEdit.loading') }}</span>
+      <code v-else-if="internalStorageBasePath" class="text-xs text-ink-muted bg-neutral-900 px-1.5 py-0.5 rounded font-mono truncate max-w-[20rem]">{{ internalStorageBasePath }}</code>
+      <span v-else class="text-xs text-ink-faint">—</span>
     </div>
-    <div v-if="segment.segment.urls.imageUrl" class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.image') }}</span>
-      <a :href="segment.segment.urls.imageUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-neutral-400 hover:text-neutral-200 truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.imageUrl }}</a>
+    <div v-if="segment.segment.urls.imageUrl" class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.image') }}</span>
+      <a :href="segment.segment.urls.imageUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-ink-muted hover:text-ink truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.imageUrl }}</a>
     </div>
-    <div v-if="segment.segment.urls.audioUrl" class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.audio') }}</span>
-      <a :href="segment.segment.urls.audioUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-neutral-400 hover:text-neutral-200 truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.audioUrl }}</a>
+    <div v-if="segment.segment.urls.audioUrl" class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.audio') }}</span>
+      <a :href="segment.segment.urls.audioUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-ink-muted hover:text-ink truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.audioUrl }}</a>
     </div>
-    <div v-if="segment.segment.urls.videoUrl" class="flex items-center gap-2 text-neutral-300">
-      <span class="text-neutral-500 min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.video') }}</span>
-      <a :href="segment.segment.urls.videoUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-neutral-400 hover:text-neutral-200 truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.videoUrl }}</a>
+    <div v-if="segment.segment.urls.videoUrl" class="flex items-center gap-2 text-ink">
+      <span class="text-ink-faint min-w-[4.5rem]">{{ t('modalSegmentEdit.metadata.video') }}</span>
+      <a :href="segment.segment.urls.videoUrl" target="_blank" rel="noopener noreferrer" class="text-xs text-ink-muted hover:text-ink truncate max-w-[24rem] transition-colors">{{ segment.segment.urls.videoUrl }}</a>
     </div>
   </div>
 </template>

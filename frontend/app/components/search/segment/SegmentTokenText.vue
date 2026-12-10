@@ -1236,7 +1236,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
             </div>
             <ul v-if="frequencyOpen && frequencySplit.length > 0" class="token-tooltip__freq-split" data-testid="word-card-frequency-split">
               <li v-for="entry in frequencySplit" :key="entry.category">
-                {{ $t(entry.labelKey) }} <strong>#{{ formatNumber(entry.rank) }}</strong>
+                {{ $t(entry.labelKey) }} <strong class="tabular-nums">#{{ formatNumber(entry.rank) }}</strong>
               </li>
             </ul>
 
@@ -1680,7 +1680,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 12px;
-  /* Above `BaseModal`'s z-[60]. The card teleports to <body>, so a z-index
+  /* Above `BaseModal`'s z-60. The card teleports to <body>, so a z-index
      inside the modal's stacking context cannot save it: at 50 it opened
      behind the context dialog and the word looked unclickable. */
   z-index: 70;
@@ -1869,7 +1869,7 @@ a.token-tooltip__word:hover {
   flex: 0 0 auto;
   border-color: transparent;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 
 /* Back to the glance, at the end of the list it collapses. */
@@ -1879,7 +1879,7 @@ a.token-tooltip__word:hover {
   border: 0;
   background: transparent;
   color: var(--ink-faint);
-  font-size: 11px;
+  font-size: 0.75rem;
   text-align: left;
   cursor: pointer;
 }
@@ -1953,14 +1953,14 @@ a.token-tooltip__word:hover {
 }
 
 .token-tooltip__candidate-reading {
-  font-size: 11px;
+  font-size: 0.75rem;
   opacity: 0.75;
 }
 
 /* The part of speech, on a chip whose spelling is not enough to choose by.
    Quiet: it is a tiebreak, not something to read. */
 .token-tooltip__candidate-kind {
-  font-size: 9px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   opacity: 0.6;
@@ -1973,14 +1973,14 @@ a.token-tooltip__word:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-faint);
 }
 
 /* Not a row about a word, so it does not pretend to be one. */
 .token-tooltip__candidate.is-more {
   justify-content: center;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-faint);
 }
 
@@ -1988,7 +1988,7 @@ a.token-tooltip__word:hover {
    under the glosses it qualifies and set apart from them. */
 .token-tooltip__note {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-style: italic;
   color: var(--ink-muted);
   margin-top: 2px;
@@ -2007,7 +2007,7 @@ a.token-tooltip__word:hover {
 }
 
 .token-tooltip__parts-label {
-  font-size: 10px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -2043,7 +2043,7 @@ a.token-tooltip__word:hover {
 }
 
 .token-tooltip__forms-label {
-  font-size: 10px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -2224,7 +2224,7 @@ a.token-tooltip__word:hover {
 .token-tooltip__badge {
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -2318,7 +2318,7 @@ a.token-tooltip__word:hover {
 /* The section's name on a line of its own, above the graphs, in the card's label style (ALSO WRITTEN). */
 .token-tooltip__pitch-label {
   flex: 0 0 100%;
-  font-size: 10px;
+  font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--ink-faint);
@@ -2338,7 +2338,7 @@ a.token-tooltip__word:hover {
 
 .token-tooltip__pitch-source {
   margin-left: 6px;
-  font-size: 10px;
+  font-size: 0.75rem;
   color: rgb(var(--c-gray-400));
 }
 
@@ -2422,7 +2422,7 @@ a.token-tooltip__word:hover {
 .token-tooltip__pick-text {
   flex: 1;
   min-width: 0;
-  font-size: 11px;
+  font-size: 0.75rem;
   line-height: 1.4;
   color: var(--ink-faint);
 }
@@ -2434,7 +2434,7 @@ a.token-tooltip__word:hover {
 .token-tooltip__pick-action {
   flex: none;
   padding: 0;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--ink-soft);
   background: none;
   border: 0;
@@ -2498,7 +2498,7 @@ a.token-tooltip__word:hover {
   border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
   border-radius: 999px;
   background: color-mix(in srgb, currentColor 12%, transparent);
-  font-size: 10px;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
@@ -2606,7 +2606,7 @@ a.token-tooltip__word:hover {
   padding: 1px 4px;
   border: 1px solid var(--line);
   border-radius: 4px;
-  font-size: 9px;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.03em;
   line-height: 1.4;
@@ -2621,7 +2621,7 @@ a.token-tooltip__word:hover {
 /* Display names can be Japanese; slug-era tiny uppercase styling is not readable for them. */
 .token-tooltip__source {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
   font-weight: 500;
   color: var(--ink-faint);
 }
@@ -2719,7 +2719,7 @@ a.token-tooltip__word:hover {
    were drawn at three different weights of the same idea: 10/faint, 10/muted
    and 11/faint. */
 .token-tooltip__links-label {
-  font-size: 10px;
+  font-size: 0.75rem;
   color: var(--ink-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;

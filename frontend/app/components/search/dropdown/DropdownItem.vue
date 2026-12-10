@@ -9,7 +9,7 @@
       class="hidden md:group-hover/tooltip:block absolute z-50 left-1/2 -translate-x-1/2 bottom-full mb-2 px-3 py-1.5 text-xs text-ink bg-surface-soft rounded-md shadow-lg whitespace-nowrap pointer-events-none border border-hairline"
     >
       {{ tooltip }}
-      <div class="absolute left-1/2 -translate-x-1/2 top-full w-0 h-0 border-x-4 border-x-transparent border-t-4 border-t-surface-soft"></div>
+      <div class="absolute left-1/2 -translate-x-1/2 top-full size-0 border-x-4 border-x-transparent border-t-4 border-t-surface-soft"></div>
     </div>
   </div>
 </template>

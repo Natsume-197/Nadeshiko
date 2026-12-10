@@ -55,7 +55,7 @@ const onToggle = () => {
     data-testid="media-filter-favorite"
     class="shrink-0 p-1 rounded hover:bg-white/10 disabled:opacity-40 disabled:hover:bg-transparent outline-none"
     @click.stop="onToggle">
-    <svg class="w-4 h-4" :class="starred ? 'text-yellow-400' : 'text-white/40'"
+    <svg class="size-4" :class="starred ? 'text-yellow-400' : 'text-ink-faint'"
       :fill="starred ? 'currentColor' : 'none'" stroke="currentColor"
       stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
       <path stroke-linecap="round" stroke-linejoin="round"
@@ -67,6 +67,6 @@ const onToggle = () => {
        while some row in the list has a star: signed out, nothing does, and every
        row runs to the edge. -->
   <span v-else-if="user.isLoggedIn" v-bind="$attrs" aria-hidden="true" class="shrink-0 p-1">
-    <span class="block w-4 h-4"></span>
+    <span class="block size-4"></span>
   </span>
 </template>

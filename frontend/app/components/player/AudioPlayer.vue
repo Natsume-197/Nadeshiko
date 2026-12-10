@@ -513,7 +513,7 @@ const selectPlaybackRate = (rate: number) => {
 
             <transition name="player-float" appear>
             <div v-if="!isImmersive" ref="barRef" data-testid="player-bar"
-                class="fixed inset-x-0 bottom-0 player-surface z-[70] text-ink border-t safe-pb"
+                class="fixed inset-x-0 bottom-0 player-surface z-70 text-ink border-t safe-pb"
                 >
                 <!-- Clipped by a layer the card's own shape rather than `overflow-hidden` on the
                      card: the speed menu opens upward out of the card and would be cut off. A
@@ -637,7 +637,7 @@ const selectPlaybackRate = (rate: number) => {
                         </button>
                         <!-- Below `md`: the less-used controls, behind a settings button instead of a row of buttons. -->
                         <SearchDropdownContainer class="md:hidden" dropdown-id="nd-player-settings" teleport teleport-align="end"
-                            dropdown-container-class="z-[80] w-60">
+                            dropdown-container-class="z-80 w-60">
                             <template #default="{ toggle, isOpen }">
                                 <button type="button" data-testid="player-settings" @click="toggle"
                                     class="inline-flex size-[44px] shrink-0 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] transition-colors"

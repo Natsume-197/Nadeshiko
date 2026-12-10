@@ -246,7 +246,7 @@ function describeLength(value: string): string {
         </span>
         <span class="ml-auto inline-flex shrink-0 items-center gap-1.5 text-xs text-ink-muted">
           <kbd
-            class="hidden items-center gap-1 rounded border border-hairline bg-control px-1.5 py-0.5 text-[11px] text-ink-muted md:inline-flex"
+            class="hidden items-center gap-1 rounded border border-hairline bg-control px-1.5 py-0.5 text-xs text-ink-muted md:inline-flex"
           >
             <UiBaseIcon :path="mdiKeyboardReturn" w="w-3" h="h-3" size="12" />
             Enter
@@ -506,7 +506,7 @@ function describeLength(value: string): string {
             />
             <span
               v-else
-              class="flex h-4 w-4 shrink-0 items-center justify-center rounded border"
+              class="flex size-4 shrink-0 items-center justify-center rounded border"
               :class="
                 isSelectedGrammar(point)
                   ? 'border-accent bg-accent text-white'
@@ -602,7 +602,7 @@ function describeLength(value: string): string {
             <button
               type="button"
               data-testid="search-grammar-back"
-              class="inline-flex h-7 w-7 shrink-0 touch-manipulation items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
+              class="inline-flex size-7 shrink-0 touch-manipulation items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-surface-hover hover:text-ink"
               :aria-label="t('searchFilters.grammarBack')"
               @click="emit('exit-grammar')"
             >

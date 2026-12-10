@@ -22,6 +22,21 @@ export default {
       },
     },
     extend: {
+      // The site's stacking scale. 0-50 (Tailwind's own) are in-page: content, sticky bars, the header at 50.
+      // Above them, one tier per kind of layer; arbitrary `z-[…]` values are not used.
+      //   60  modals (BaseModal's default) and menus that must clear the sticky header
+      //   70  the fixed audio player, a modal opened from a drawer or another modal, the teleported word card
+      //   80  drawers (nav, filters) and menus inside the player
+      //   90  teleported dropdown menus and modals that must sit above a drawer
+      //   100 the skip link and the image zoom
+      // Toasts stay above all of it at vue-toastification's own 9999.
+      zIndex: {
+        60: '60',
+        70: '70',
+        80: '80',
+        90: '90',
+        100: '100',
+      },
       // What a bare `border` draws with; see `--c-border-default` in themePalette.js.
       borderColor: {
         DEFAULT: 'rgb(var(--c-border-default) / <alpha-value>)',

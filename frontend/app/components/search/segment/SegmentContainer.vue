@@ -370,7 +370,7 @@ watch(playingVideoId, (id) => {
     <CommonBaseModal
       data-testid="image-zoom-overlay"
       :open="!!zoomedImageUrl"
-      z-index-class="z-[9999]"
+      z-index-class="z-100"
       overlay-class="items-center justify-center bg-fixed-black/80"
       panel-class="flex items-center justify-center max-w-[90%] max-h-[90%]"
       :label="$t('searchpage.main.labels.zoomedImage')"
@@ -406,7 +406,7 @@ watch(playingVideoId, (id) => {
       :id="result.segment.publicId"
       data-testid="segment-card"
       :data-focused="focusedIndex === index ? 'true' : 'false'"
-      class="items-stretch b-2 min-[650px]:rounded-lg group transition-all flex flex-col min-[650px]:flex-row relative yomitan-ignore"
+      class="items-stretch b-2 min-[650px]:rounded-lg group transition-colors flex flex-col min-[650px]:flex-row relative yomitan-ignore"
       :class="{
         'nd-row-active': currentResult && result.segment.publicId === currentResult.segment.publicId,
         'nd-row-highlight': highlightedPosition != null && result.segment.position === highlightedPosition
@@ -434,7 +434,7 @@ watch(playingVideoId, (id) => {
           loading="lazy" data-testid="segment-image" :src="result.segment.urls.imageUrl"
           :alt="mediaName(result.media) ? $t('mediaMetadata.screenshot', { media: mediaName(result.media) }) : $t('mediaMetadata.screenshotFallback')"
           @click="onImageClick(result)"
-          class="absolute inset-0 z-10 w-full h-full object-cover object-center filter transition-all duration-300 text-transparent"
+          class="absolute inset-0 z-10 w-full h-full object-cover object-center filter transition-transform duration-200 ease-out text-transparent"
           :class="shouldBlur(result.segment.contentRating) && !revealedContent.has(result.segment.publicId) ? 'blur-[20px] scale-110' : 'hover:brightness-75 cursor-pointer'"
           @error="($event.target as HTMLImageElement).classList.remove('text-transparent')"
           :key="result.segment.urls.imageUrl" />
@@ -460,7 +460,7 @@ watch(playingVideoId, (id) => {
           <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
         </button>
         <div v-else class="flex items-center gap-2 bg-surface rounded-md px-3 py-2">
-          <span class="text-sm text-white/90">{{ $t('accountSettings.collections.confirmRemove') }}</span>
+          <span class="text-sm text-ink">{{ $t('accountSettings.collections.confirmRemove') }}</span>
           <button type="button"
             data-testid="remove-from-collection-confirm"
             @click.stop="executeRemove(result.segment.publicId)"
@@ -473,18 +473,18 @@ watch(playingVideoId, (id) => {
         </div>
       </div>
 
-      <div class="w-full py-3 px-4 rounded-e-lg text-white flex flex-col"
+      <div class="w-full py-3 px-4 rounded-e-lg text-ink flex flex-col"
         :class="segmentLangRows.length > 0 ? 'sm:py-2' : 'sm:pt-5 sm:pb-3'"
       >
         <div class="flex flex-col">
           <div class="flex items-center justify-between py-1">
             <!-- Audio button (plays the inline YouTube embed for YouTube segments) -->
             <button type="button" data-testid="audio-play-button" :aria-label="$t('segment.playAudio')" @click="playerStore.setPlaylist(resultList, index)"
-              class="py-2 px-2 mr-0.5 inline-flex items-center gap-x-2 text-sm font-semibold rounded-lg border border-hairline bg-gray-100 text-gray-500 hover:bg-gray-200 disabled:opacity-50 disabled:pointer-events-none dark:bg-button-primary-main dark:hover:bg-button-primary-hover dark:text-neutral-400 dark:hover:text-neutral-300">
+              class="py-2 px-2 mr-0.5 inline-flex items-center gap-x-2 text-sm font-semibold rounded-lg border border-hairline bg-gray-100 text-ink-muted hover:bg-gray-200 disabled:opacity-50 disabled:pointer-events-none dark:bg-button-primary-main dark:hover:bg-button-primary-hover hover:text-ink">
               <UiBaseIcon v-if="!((isPlaying && currentResult && currentResult.segment.publicId === result.segment.publicId) || playingVideoId === result.segment.publicId)" w="w-5" h="h-5" size="24"
                 class="" :path="mdiVolumeHigh" />
               <span v-else
-                class="animate-spin inline-block w-5 h-5 border-[3px] border-current border-t-transparent text-white rounded-full"
+                class="animate-spin inline-block size-5 border-[3px] border-current border-t-transparent text-ink rounded-full"
                 role="status" :aria-label="$t('segment.loading')"></span>
             </button>
 
@@ -503,7 +503,7 @@ watch(playingVideoId, (id) => {
               </h3>
               <span v-if="result.segment.contentRating?.toUpperCase() === 'QUESTIONABLE'"
                 class="relative inline-flex group/nsfw items-center justify-center rounded-lg border border-orange-700/50 bg-orange-100 px-2.5 py-1.5 font-semibold leading-none text-orange-800 dark:bg-orange-900/40 dark:text-orange-300 whitespace-nowrap shrink-0 self-center yomitan-ignore">
-                <span class="text-[11px]">{{ $t('segment.nsfwTag') }}</span>
+                <span class="text-xs">{{ $t('segment.nsfwTag') }}</span>
                 <span
                   class="pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-surface border border-hairline px-3 py-1.5 text-sm font-medium text-ink shadow-lg opacity-0 invisible transition-opacity duration-150 z-20 group-hover/nsfw:opacity-100 group-hover/nsfw:visible"
                   role="tooltip">
@@ -513,7 +513,7 @@ watch(playingVideoId, (id) => {
               </span>
               <span v-else-if="result.segment.contentRating?.toUpperCase() === 'EXPLICIT'"
                 class="relative inline-flex group/nsfw items-center justify-center rounded-lg border border-red-700/50 bg-red-100 px-2.5 py-1.5 font-semibold leading-none text-red-800 dark:bg-red-900/40 dark:text-red-300 whitespace-nowrap shrink-0 self-center yomitan-ignore">
-                <span class="text-[11px]">{{ $t('segment.nsfwTag') }}</span>
+                <span class="text-xs">{{ $t('segment.nsfwTag') }}</span>
                 <span
                   class="pointer-events-none absolute left-1/2 bottom-full mb-2 -translate-x-1/2 whitespace-nowrap rounded-lg bg-surface border border-hairline px-3 py-1.5 text-sm font-medium text-ink shadow-lg opacity-0 invisible transition-opacity duration-150 z-20 group-hover/nsfw:opacity-100 group-hover/nsfw:visible"
                   role="tooltip">
@@ -524,15 +524,15 @@ watch(playingVideoId, (id) => {
             </div>
           </div>
           <div v-if="segmentLangRows.length > 0" class="mt-1 pb-2 flex-1 flex items-center">
-            <ul class="m-0 w-full list-none text-gray-400 space-y-1.5">
+            <ul class="m-0 w-full list-none text-ink-muted space-y-1.5">
               <li :data-testid="`translation-row-${segmentLanguageLabel[row.lang]}`"
                 class="text-base xxl:text-lg xxm:text-2xl flex items-center gap-2 transition-opacity duration-200"
                 v-for="row in segmentLangRows"
                 :key="row.lang">
                 <span
                   :data-testid="`translation-badge-${segmentLanguageLabel[row.lang]}`"
-                  class="inline-flex w-9 items-center justify-center rounded-md border border-hairline bg-control px-2.5 py-1.5 text-[11px] font-semibold leading-none tracking-wide transition-all duration-200"
-                  :class="row.isSpoiler ? 'text-neutral-300/80' : 'text-neutral-200'">
+                  class="inline-flex w-9 items-center justify-center py-1.5 text-xs font-semibold leading-none transition-colors duration-200"
+                  :class="row.isSpoiler ? 'text-ink-faint opacity-70' : 'text-ink-faint'">
                   {{ segmentLanguageLabel[row.lang] }}
                 </span>
                 <div data-testid="translation-text" class="min-w-0 flex-1">
@@ -543,7 +543,7 @@ watch(playingVideoId, (id) => {
                   <span data-testid="translation-content" class="inline rounded-sm px-1 py-1 leading-snug transition-colors duration-200"
                     :class="row.isSpoiler && !isTranslationRevealed(result.segment.publicId, row.lang)
                       ? 'nd-translation-spoiler bg-neutral-700/85 text-transparent [@media(hover:hover)]:group-hover/translation:bg-transparent [@media(hover:hover)]:group-hover/translation:text-gray-400'
-                      : 'bg-transparent text-gray-400'"
+                      : 'bg-transparent text-ink-muted'"
                     v-html="row.isSpoiler
                       ? escapeCorpusText(result.segment[row.lang].content)
                       : segmentTextHtml(result.segment[row.lang])
@@ -574,11 +574,11 @@ watch(playingVideoId, (id) => {
             </div>
 
             <div class="justify-left">
-              <p data-testid="segment-media-info" class="text-sm xxl:text-base xxm:text-2xl text-white/50 tracking-wide font-semibold mt-0 mb-0">
+              <p data-testid="segment-media-info" class="text-sm xxl:text-base xxm:text-2xl text-ink-faint font-medium mt-0 mb-0">
                 <NuxtLink
                   data-testid="segment-media-name"
                   :to="mediaFilterLink(result.media)"
-                  class="select-text hover:text-white hover:underline transition-colors cursor-pointer"
+                  class="select-text hover:text-ink hover:underline transition-colors cursor-pointer"
                   lang="ja">
                   {{ mediaName(result.media) }}
                 </NuxtLink>
@@ -586,7 +586,7 @@ watch(playingVideoId, (id) => {
                   v-if="isMediaHidden(result.media.publicId)"
                   data-testid="segment-hidden-badge"
                   :title="$t('searchpage.main.labels.hiddenMediaBadgeTitle')"
-                  class="ml-2 inline-flex items-center gap-1 align-middle rounded px-1.5 py-0.5 bg-white/5 text-white/40 text-xs font-medium">
+                  class="ml-2 inline-flex items-center gap-1 align-middle rounded px-1.5 py-0.5 bg-white/5 text-ink-faint text-xs font-medium">
                   <UiBaseIcon :path="mdiEyeOff" size="12" />
                   {{ $t('searchpage.main.labels.hiddenMediaBadge') }}
                 </span>
@@ -600,7 +600,7 @@ watch(playingVideoId, (id) => {
                     :title="episodeLabel($t, result.media, result.segment.episode, result.segment.episodeTitle)"
                     :to="mediaFilterLink(result.media, result.segment.episode)"
                     lang="ja"
-                    class="inline-block max-w-[min(28rem,55vw)] truncate align-bottom select-text hover:text-white hover:underline transition-colors cursor-pointer">
+                    class="inline-block max-w-[min(28rem,55vw)] truncate align-bottom select-text hover:text-ink hover:underline transition-colors cursor-pointer">
                     {{ episodeLabel($t, result.media, result.segment.episode, result.segment.episodeTitle) }}
                   </NuxtLink>
                   <span v-if="result.segment.externalVideoId"> &bull; </span>
@@ -610,7 +610,7 @@ watch(playingVideoId, (id) => {
                     :href="youtubeWatchUrl(result.segment.externalVideoId, result.segment.startTimeMs)"
                     target="_blank"
                     rel="noopener noreferrer"
-                    class="select-text hover:text-white hover:underline transition-colors cursor-pointer">
+                    class="select-text hover:text-ink hover:underline transition-colors cursor-pointer">
                     YouTube
                   </a>
                 </template>
@@ -619,7 +619,7 @@ watch(playingVideoId, (id) => {
                   <NuxtLink
                     v-if="result.media.airingFormat === 'MOVIE'"
                     :to="mediaFilterLink(result.media)"
-                    class="select-text hover:text-white hover:underline transition-colors cursor-pointer">
+                    class="select-text hover:text-ink hover:underline transition-colors cursor-pointer">
                     {{ $t('searchpage.main.labels.movie') }}
                   </NuxtLink>
                   <NuxtLink
@@ -627,7 +627,7 @@ watch(playingVideoId, (id) => {
                     data-testid="segment-episode-link"
                     :title="episodeLabel($t, result.media, result.segment.episode, result.segment.episodeTitle)"
                     :to="mediaFilterLink(result.media, result.segment.episode)"
-                    class="select-text hover:text-white hover:underline transition-colors cursor-pointer">
+                    class="select-text hover:text-ink hover:underline transition-colors cursor-pointer">
                     {{ episodeLabel($t, result.media, result.segment.episode, result.segment.episodeTitle) }}
                   </NuxtLink>
                 </template>
@@ -635,7 +635,7 @@ watch(playingVideoId, (id) => {
                 <NuxtLink
                   data-testid="segment-time-link"
                   :to="sentenceLink(result.segment.publicId)"
-                  class="select-text hover:text-white hover:underline transition-colors cursor-pointer">
+                  class="select-text hover:text-ink hover:underline transition-colors cursor-pointer">
                   {{ formatMs(result.segment.startTimeMs) }}
                 </NuxtLink>
               </p>
@@ -648,7 +648,7 @@ watch(playingVideoId, (id) => {
 
     <div v-if="isLoading" class="text-center">
       <div
-        class="animate-spin inline-block w-6 h-6 my-5 border-[3px] border-current border-t-transparent text-white rounded-full"
+        class="animate-spin inline-block size-6 my-5 border-[3px] border-current border-t-transparent text-ink rounded-full"
         role="status" :aria-label="$t('segment.loading')">
         <span class="sr-only">{{ $t('segment.loading') }}</span>
       </div>
@@ -656,30 +656,30 @@ watch(playingVideoId, (id) => {
   </div>
   <div v-else-if="!failure && ((isLoading && (searchData?.results?.length ?? 0) === 0) || !searchData)" class="w-full">
     <div v-for="i in 10" :key="i"
-      class="hover:bg-neutral-800/20 mb-11 animate-pulse items-stretch b-2 rounded-lg group transition-all flex flex-col min-[650px]:flex-row py-2">
+      class="hover:bg-neutral-800/20 mb-11 animate-pulse items-stretch b-2 rounded-lg group flex flex-col min-[650px]:flex-row py-2">
       <div class="shrink-0 w-auto min-[650px]:w-2/5 min-[900px]:w-[26em]">
-        <div class="aspect-video min-[650px]:aspect-auto min-[650px]:h-[var(--segment-card-height)] w-full max-w-2xl min-[650px]:max-w-none mx-auto bg-gray-300 dark:bg-neutral-700"></div>
+        <div class="aspect-video min-[650px]:aspect-auto min-[650px]:h-[var(--segment-card-height)] w-full max-w-2xl min-[650px]:max-w-none mx-auto bg-surface-lift"></div>
       </div>
 
       <div class="w-full py-3 sm:py-2 px-4 rounded-e-md flex flex-col justify-between">
         <div class="flex items-center space-x-2 py-1">
-          <div class="h-6 bg-gray-300 dark:bg-neutral-700 rounded-full w-5/6"></div>
+          <div class="h-6 bg-surface-lift rounded-full w-5/6"></div>
         </div>
 
         <div class="mt-4 space-y-4">
-          <div class="h-4 bg-gray-300 dark:bg-neutral-700 rounded-full w-3/4"></div>
-          <div class="h-4 bg-gray-300 dark:bg-neutral-700 rounded-full w-3/4"></div>
+          <div class="h-4 bg-surface-lift rounded-full w-3/4"></div>
+          <div class="h-4 bg-surface-lift rounded-full w-3/4"></div>
         </div>
 
         <div class="flex space-x-2 mt-4">
-          <div class="w-24 h-8 bg-gray-300 dark:bg-neutral-700 rounded-md"></div>
-          <div class="w-24 h-8 bg-gray-300 dark:bg-neutral-700 rounded-md"></div>
-          <div class="w-24 h-8 bg-gray-300 dark:bg-neutral-700 rounded-md"></div>
-          <div class="w-24 h-8 bg-gray-300 dark:bg-neutral-700 rounded-md"></div>
+          <div class="w-24 h-8 bg-surface-lift rounded-md"></div>
+          <div class="w-24 h-8 bg-surface-lift rounded-md"></div>
+          <div class="w-24 h-8 bg-surface-lift rounded-md"></div>
+          <div class="w-24 h-8 bg-surface-lift rounded-md"></div>
         </div>
 
         <div class="mt-4">
-          <div class="h-4 bg-gray-300 dark:bg-neutral-700 rounded-full w-2/4"></div>
+          <div class="h-4 bg-surface-lift rounded-full w-2/4"></div>
         </div>
       </div>
     </div>
@@ -692,8 +692,8 @@ watch(playingVideoId, (id) => {
             <img class="mb-6"
               src="/assets/no-results.gif" :alt="$t('searchContainer.noResultsImageAlt')" />
             <!-- An empty search is not a 404; keep one honest heading rather than duplicate no-results labels. -->
-            <h1 class="text-2xl font-semibold text-gray-800 dark:text-white md:text-3xl">{{ $t(failure ? SEARCH_FAILURE_MESSAGES[failure.kind].title : 'searchpage.main.labels.noresults') }}</h1>
-            <p class="mt-4 text-gray-500 dark:text-gray-400">
+            <h1 class="text-balance text-2xl font-semibold text-ink md:text-3xl">{{ $t(failure ? SEARCH_FAILURE_MESSAGES[failure.kind].title : 'searchpage.main.labels.noresults') }}</h1>
+            <p class="mt-4 text-pretty text-ink-muted">
               <i18n-t v-if="!failure || failure.kind === 'not-found'" keypath="segment.noResultsMessage" tag="span">
                 <template #link>
                   <a href="https://www.immersionkit.com" target="_blank" rel="noopener noreferrer" class="text-brand hover:text-brand-hover underline underline-offset-4">immersionkit.com</a>

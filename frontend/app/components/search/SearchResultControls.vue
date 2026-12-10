@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { mdiKeyboardOutline } from '@mdi/js';
+
 const shortcutsModal = ref<{ open: () => void } | null>(null);
 const { t } = useI18n();
 </script>
@@ -10,9 +12,10 @@ const { t } = useI18n();
     <button type="button"
       class="nd-btn hidden lg:inline-flex"
       :title="t('shortcuts.title')"
+      :aria-label="t('shortcuts.title')"
       @click="shortcutsModal?.open()"
     >
-      {{ t('shortcuts.title') }}
+      <UiBaseIcon :path="mdiKeyboardOutline" :size="16" />
     </button>
   </div>
 </template>

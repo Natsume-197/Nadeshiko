@@ -250,7 +250,7 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
         dropdown-id="nd-listening-practice"
         teleport
         teleport-align="end"
-        dropdown-container-class="z-[60] w-[17rem]"
+        dropdown-container-class="z-60 w-[17rem]"
       >
         <template #default="{ toggle, isOpen }">
           <button

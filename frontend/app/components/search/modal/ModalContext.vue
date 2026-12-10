@@ -90,15 +90,15 @@ const scrollToElement = (id: string) => {
     :panel-style="{ maxHeight: showPlayer ? '85vh' : '95vh', marginBottom: showPlayer ? '5rem' : '0' }"
     @close="emit('close')">
     <div class="nd-modal-header">
-      <h3 id="nd-context-modal-title" data-testid="context-modal-title" class="font-bold text-gray-800 dark:text-white">
+      <h3 id="nd-context-modal-title" data-testid="context-modal-title" class="font-bold text-ink">
         {{ t('searchpage.modalcontext.labels.context') }} - {{
           contextData?.results?.[0]?.media ? mediaName(contextData.results[0].media) : '' }}
       </h3>
       <button type="button" data-testid="context-modal-close"
-        class="inline-flex flex-shrink-0 justify-center items-center h-8 w-8 rounded-md text-gray-500 hover:text-gray-400"
+        class="inline-flex flex-shrink-0 justify-center items-center size-8 rounded-md text-ink-faint hover:text-ink-muted"
         @click="emit('close')">
         <span class="sr-only">{{ t('modalContext.closeSrOnly') }}</span>
-        <svg aria-hidden="true" class="w-3.5 h-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg aria-hidden="true" class="size-3.5" viewBox="0 0 8 8" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path
             d="M0.258 1.007a.75.75 0 011.06 0L3.612 3.653 6.258 1.007a.75.75 0 111.06 1.06L4.672 4.36l2.647 2.647a.75.75 0 11-1.06 1.06L3.612 5.42l-2.647 2.646a.75.75 0 11-1.06-1.06L2.553 4.36.258 2.067a.75.75 0 010-1.06z"
             fill="currentColor" />
@@ -113,7 +113,7 @@ const scrollToElement = (id: string) => {
       <div v-else-if="loadFailed" class="text-center py-10" data-testid="context-modal-error">
         <p class="text-red-400 text-sm">{{ t('searchpage.modalcontext.labels.loadError') }}</p>
         <button type="button"
-          class="mt-3 py-1.5 px-3 text-xs font-bold rounded-lg bg-white/10 text-white hover:bg-white/20 transition-colors"
+          class="mt-3 py-1.5 px-3 text-xs font-bold rounded-lg bg-white/10 text-ink hover:bg-white/20 transition-colors"
           @click="getContextSentence()">
           {{ t('searchContainer.retryButton') }}
         </button>

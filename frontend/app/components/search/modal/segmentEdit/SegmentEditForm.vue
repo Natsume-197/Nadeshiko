@@ -49,7 +49,7 @@ const charCountColor = (len: number) => {
 
 const statusPillClasses = (value: string, active: boolean) => {
   const base =
-    'px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-neutral-900 cursor-pointer';
+    'px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-offset-1 focus:ring-offset-neutral-900 cursor-pointer';
   if (!active) return `${base} border border-hairline text-ink-muted hover:border-line-hover hover:text-ink`;
   const colors: Record<string, string> = {
     green: 'bg-green-600/80 text-green-100 border border-green-500 focus:ring-green-500',
@@ -68,7 +68,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
 </script>
 
 <template>
-  <div class="flex-1 min-w-0 p-4 overflow-y-auto max-h-[70vh] space-y-5">
+  <div class="flex-1 min-w-0 p-4 overflow-y-auto max-h-[70dvh] space-y-5">
     <div
       v-if="activeSnapshotNumber !== null"
       class="p-2.5 text-sm text-blue-300 bg-blue-900/20 border border-blue-700 rounded-lg flex items-center justify-between"
@@ -100,7 +100,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
     />
 
     <div>
-      <label :for="`${fieldId}-ja`" class="block text-sm font-medium text-gray-300 mb-1">
+      <label :for="`${fieldId}-ja`" class="block text-sm font-medium text-ink mb-1">
         {{ t('modalSegmentEdit.japanese') }}
       </label>
       <textarea
@@ -118,13 +118,13 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
 
     <div>
       <div class="flex items-center justify-between mb-1">
-        <label :for="`${fieldId}-en`" class="text-sm font-medium text-gray-300">
+        <label :for="`${fieldId}-en`" class="text-sm font-medium text-ink">
           {{ t('modalSegmentEdit.english') }}
         </label>
         <label class="toggle-switch">
           <input v-model="form.enMt" type="checkbox" class="sr-only peer" />
           <span class="toggle-track peer-checked:bg-button-accent-main peer-focus-visible:ring-2 peer-focus-visible:ring-input-focus-ring" />
-          <span class="ml-2 text-xs text-neutral-400">{{ t('modalSegmentEdit.machineTranslated') }}</span>
+          <span class="ml-2 text-xs text-ink-muted">{{ t('modalSegmentEdit.machineTranslated') }}</span>
         </label>
       </div>
       <textarea
@@ -141,13 +141,13 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
 
     <div>
       <div class="flex items-center justify-between mb-1">
-        <label :for="`${fieldId}-es`" class="text-sm font-medium text-gray-300">
+        <label :for="`${fieldId}-es`" class="text-sm font-medium text-ink">
           {{ t('modalSegmentEdit.spanish') }}
         </label>
         <label class="toggle-switch">
           <input v-model="form.esMt" type="checkbox" class="sr-only peer" />
           <span class="toggle-track peer-checked:bg-button-accent-main peer-focus-visible:ring-2 peer-focus-visible:ring-input-focus-ring" />
-          <span class="ml-2 text-xs text-neutral-400">{{ t('modalSegmentEdit.machineTranslated') }}</span>
+          <span class="ml-2 text-xs text-ink-muted">{{ t('modalSegmentEdit.machineTranslated') }}</span>
         </label>
       </div>
       <textarea
@@ -163,12 +163,12 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
     </div>
 
     <fieldset class="min-w-0">
-      <legend class="block text-sm font-medium text-gray-300 mb-2">
+      <legend class="block text-sm font-medium text-ink mb-2">
         {{ t('modalSegmentEdit.timing') }}
       </legend>
       <div class="grid grid-cols-3 gap-3">
         <div>
-          <label :for="`${fieldId}-position`" class="block text-xs text-neutral-500 mb-1">{{ t('modalSegmentEdit.position') }}</label>
+          <label :for="`${fieldId}-position`" class="block text-xs text-ink-faint mb-1">{{ t('modalSegmentEdit.position') }}</label>
           <input
             :id="`${fieldId}-position`"
             v-model.number="form.position"
@@ -178,7 +178,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
           />
         </div>
         <div>
-          <label :for="`${fieldId}-startTimeMs`" class="block text-xs text-neutral-500 mb-1">{{ t('modalSegmentEdit.startTimeMs') }}</label>
+          <label :for="`${fieldId}-startTimeMs`" class="block text-xs text-ink-faint mb-1">{{ t('modalSegmentEdit.startTimeMs') }}</label>
           <input
             :id="`${fieldId}-startTimeMs`"
             v-model.number="form.startTimeMs"
@@ -188,7 +188,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
           />
         </div>
         <div>
-          <label :for="`${fieldId}-endTimeMs`" class="block text-xs text-neutral-500 mb-1">{{ t('modalSegmentEdit.endTimeMs') }}</label>
+          <label :for="`${fieldId}-endTimeMs`" class="block text-xs text-ink-faint mb-1">{{ t('modalSegmentEdit.endTimeMs') }}</label>
           <input
             :id="`${fieldId}-endTimeMs`"
             v-model.number="form.endTimeMs"
@@ -201,7 +201,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
     </fieldset>
 
     <fieldset class="min-w-0">
-      <legend class="block text-sm font-medium text-gray-300 mb-2">
+      <legend class="block text-sm font-medium text-ink mb-2">
         {{ t('modalSegmentEdit.status') }}
       </legend>
       <div class="flex flex-wrap gap-2">
@@ -218,7 +218,7 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
     </fieldset>
 
     <fieldset class="min-w-0">
-      <legend class="block text-sm font-medium text-gray-300 mb-2">
+      <legend class="block text-sm font-medium text-ink mb-2">
         {{ t('modalSegmentEdit.contentRating') }}
       </legend>
       <div class="flex flex-wrap gap-2">
@@ -236,17 +236,17 @@ const validateField = (json: string, field: SegmentEditJsonField) =>
 
     <div>
       <div class="flex items-center justify-between mb-1">
-        <label :for="`${fieldId}-ratingAnalysisJson`" class="text-sm font-medium text-gray-300">
+        <label :for="`${fieldId}-ratingAnalysisJson`" class="text-sm font-medium text-ink">
           {{ t('modalSegmentEdit.ratingAnalysis') }}
         </label>
-        <span v-if="isLoadingInternal" class="text-xs text-neutral-500">{{ t('modalSegmentEdit.loading') }}</span>
+        <span v-if="isLoadingInternal" class="text-xs text-ink-faint">{{ t('modalSegmentEdit.loading') }}</span>
       </div>
-      <p class="text-xs text-neutral-500 mb-1.5">{{ t('modalSegmentEdit.ratingAnalysisDesc') }}</p>
+      <p class="text-xs text-ink-faint mb-1.5">{{ t('modalSegmentEdit.ratingAnalysisDesc') }}</p>
       <textarea
         :id="`${fieldId}-ratingAnalysisJson`"
         v-model="form.ratingAnalysisJson"
         rows="6"
-        class="w-full rounded-lg border bg-neutral-900 text-neutral-200 px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-input-focus-ring focus:border-transparent"
+        class="w-full rounded-lg border bg-neutral-900 text-white px-3 py-2 text-xs font-mono focus:ring-2 focus:ring-input-focus-ring focus:border-transparent"
         :class="jsonErrors.ratingAnalysis ? 'border-red-500' : 'border-hairline'"
         @blur="validateField(form.ratingAnalysisJson, 'ratingAnalysis')"
       />
