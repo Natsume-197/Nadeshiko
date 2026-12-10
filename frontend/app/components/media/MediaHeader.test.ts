@@ -29,6 +29,7 @@ vi.stubGlobal('useI18n', () => ({
     key.startsWith('mediaMetadata.') ? metadataI18n.global.t(key, values) : key,
 }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
+vi.stubGlobal('useLocalePath', () => (path: string) => `/en${path}`);
 vi.stubGlobal('useMediaCardDefault', () => ({ startsOpen }));
 vi.stubGlobal('useMediaName', () => ({
   mediaName: (m: Record<string, string>) =>
@@ -303,5 +304,19 @@ describe('the details id', () => {
     const ids = wrapper.findAll('[data-testid="media-header-toggle"]').map((b) => b.attributes('aria-controls'));
     expect(ids[0]).toBeTruthy();
     expect(ids[0]).not.toBe(ids[1]);
+  });
+});
+
+describe('the episode count', () => {
+  test('links to the episode page when the title has more than one', () => {
+    const link = render({ slug: 'death-note', episodeCount: 37 }).find('[data-testid="media-header-episodes-link"]');
+    expect(link.exists()).toBe(true);
+    expect(link.attributes('to')).toBe('/en/media/death-note/episodes');
+  });
+
+  test('stays plain text for a film', () => {
+    expect(
+      render({ slug: 'kimi-no-na-wa', episodeCount: 1 }).find('[data-testid="media-header-episodes-link"]').exists(),
+    ).toBe(false);
   });
 });

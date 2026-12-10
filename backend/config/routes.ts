@@ -163,6 +163,7 @@ import {
 import {
   completeTrackerLink,
   getTrackerConnection,
+  listTrackerMedia,
   startTrackerLink,
   syncTrackerConnection,
   unlinkTracker,
@@ -204,6 +205,7 @@ import {
 import {
   getComprehensionCounts,
   getMediaComprehension,
+  getMediaEpisodeComprehension,
   searchWithComprehension,
 } from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
@@ -662,6 +664,13 @@ router.post(
 // Smart Search & User Vocabulary (task 56): internal session-only site routes (never exposed to public API / SDKs
 // and never cached by Cloudflare/Nitro).
 router.get(
+  '/v1/user/connections/tracker/media',
+  noCache,
+  setRouteTemplate('/v1/user/connections/tracker/media'),
+  requireSessionAuth,
+  listTrackerMedia,
+);
+router.get(
   '/v1/user/vocabulary',
   noCache,
   setRouteTemplate('/v1/user/vocabulary'),
@@ -838,6 +847,14 @@ router.post(
   requireSessionAuth,
   searchInFlightLimit,
   getMediaComprehension,
+);
+router.post(
+  '/v1/search/comprehension/media/episodes',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media/episodes'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  getMediaEpisodeComprehension,
 );
 
 // Async coverage scan endpoints (admin-only) so full 100k-word rescans never hit reverse-proxy 504 timeouts.

@@ -113,7 +113,7 @@ stubPrimedAsyncData();
 
 import { createSearchFetcher } from '~/composables/useSearchFetch';
 
-import MediaSlugPage from './[slug].vue';
+import MediaSlugPage from './[slug]/index.vue';
 
 function media(over: Record<string, unknown> = {}) {
   return {

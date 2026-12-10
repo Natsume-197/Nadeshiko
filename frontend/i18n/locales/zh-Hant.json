@@ -242,6 +242,7 @@
     "requestHint": "缺少你想找的動畫、日劇、有聲書或 YouTube 頻道？到請求頁面提出吧。",
     "requestCta": "請求作品",
     "sortByCoverage": "按覆蓋率排序",
+    "myList": "我的清單",
     "coverageHookTitle": "查看每部作品的詞彙覆蓋率——匯入 Anki、Jiten 或選擇你的程度。",
     "coverageHookCta": "設定詞彙表",
     "stats": {
@@ -262,13 +263,15 @@
       "vocabularyCoverage": "詞彙覆蓋率",
       "allWords": "所有詞",
       "sentenceBreakdown": "句子分佈",
-      "synopsis": "簡介",
       "coverageTooltip": "此作品中你已掌握詞彙的比例。",
       "breakdownTooltip": "按生詞數量（0個、1個、2個或3個以上）統計的參與評估句子比例（僅計入含可統計詞典詞的句子）。",
       "i2Sentences": "2個生詞",
       "i2Tooltip": "包含2個生詞的句子 (i+2)",
       "i3PlusSentences": "3個以上生詞",
-      "ratedSentences": "{count} 句參與統計"
+      "ratedSentences": "{count} 句參與統計",
+      "perEpisode": "每集 {count}",
+      "perChapter": "每章 {count}",
+      "perVideo": "每部影片 {count}"
     },
     "difficulty": {
       "beginner": "入門",
@@ -2701,6 +2704,7 @@
     },
     "progress": "{progress}/{total}集",
     "progressOnly": "第{progress}集",
+    "next": "下一集：第{episode}集",
     "hiddenAfter": "已隱藏第{progress}集之後",
     "hiddenTitle": "已在搜尋中隱藏",
     "shown": "顯示劇透",
@@ -3300,5 +3304,10 @@
     },
     "wordCount": "{count} 個詞",
     "noResults": "沒有結果"
+  },
+  "mediaEpisodes": {
+    "find": "編號或標題",
+    "sortNumber": "編號",
+    "next": "下一集"
   }
 }

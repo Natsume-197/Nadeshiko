@@ -107,7 +107,9 @@ const searchScope = computed<SearchScope>(() => ({
 const trackerCacheSuffix = computed(() => {
   const f = trackerSearchFilters.value;
   if (f.include.length === 0 && f.exclude.length === 0) return '';
-  return `-tracker-${f.include.length}-${f.exclude.length}`;
+  // Episode bounds are in the key: opening the next episode moves the guard without changing the counts.
+  const bounds = [...f.include, ...f.exclude].map((item) => `${item.minEpisode ?? ''}:${item.maxEpisode ?? ''}`).join(',');
+  return `-tracker-${f.include.length}-${f.exclude.length}-${bounds}`;
 });
 
 const comprehensionCacheSuffix = computed(() =>

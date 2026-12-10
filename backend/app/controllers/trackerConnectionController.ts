@@ -1,3 +1,4 @@
+import type { Request, Response } from 'express';
 import type {
   CompleteTrackerLink,
   GetTrackerConnection,
@@ -8,7 +9,8 @@ import type {
 } from 'generated/routes/user';
 import { NotFoundError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
-import { TrackerProviderType } from '@app/models';
+import { Media, TrackerProviderType, UserMediaProgress } from '@app/models';
+import { toMediaListDTO } from './mappers/mediaMapper';
 import {
   completeTrackerLink as complete,
   getTrackerState,
@@ -51,3 +53,38 @@ export const unlinkTracker: UnlinkTracker = async (_params, respond, req) => {
   }
   return respond.with204();
 };
+
+/** Cap on the titles returned for the reader's list, far above any real tracker list in our catalog. */
+const TRACKER_MEDIA_LIMIT = 1000;
+
+/**
+ * The catalog titles on the reader's linked tracker list (any status), as media cards for `/media`'s My list.
+ * Session-only, outside the public API.
+ */
+export async function listTrackerMedia(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
+    return;
+  }
+
+  const ids = await UserMediaProgress.createQueryBuilder('p')
+    .select('DISTINCT p.media_id', 'mediaId')
+    .where('p.user_id = :userId', { userId: user.id })
+    .andWhere('p.media_id IS NOT NULL')
+    .limit(TRACKER_MEDIA_LIMIT)
+    .getRawMany<{ mediaId: number }>();
+  if (ids.length === 0) {
+    res.json({ media: [] });
+    return;
+  }
+
+  const media = await Media.createQueryBuilder('media')
+    .leftJoinAndSelect('media.externalIds', 'externalIds')
+    .leftJoinAndSelect('media.episodes', 'episodes')
+    .where('media.id IN (:...ids)', { ids: ids.map((row) => Number(row.mediaId)) })
+    .orderBy('media.id', 'DESC')
+    .getMany();
+
+  res.json({ media: toMediaListDTO(media) });
+}

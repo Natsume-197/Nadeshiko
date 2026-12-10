@@ -3,6 +3,7 @@ import { mdiChevronDown } from '@mdi/js';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { useVocabulary } from '~/composables/useVocabulary';
+import { mediaEpisodesPath } from '~/utils/routes';
 
 /** Reuse one heading/poster across disclosure states. Collapse details without v-if so they remain in the page
  * markup.
@@ -22,6 +23,8 @@ const props = withDefaults(
 const { t } = useI18n();
 const { mediaName, language } = useMediaName();
 const { formatNumber } = useFormat();
+const localePath = useLocalePath();
+const episodesPath = computed(() => mediaEpisodesPath(props.media));
 const { startsOpen } = useMediaCardDefault();
 
 const title = computed(() => mediaName(props.media));
@@ -278,7 +281,13 @@ watch(
         >
           {{ formatNumber(media.segmentCount) }} {{ $t('animeList.sentenceCount') }}
           <span class="dark:text-gray-500"> · </span>
-          <MediaCountLabel :media="media" />
+          <NuxtLink
+            v-if="episodesPath"
+            data-testid="media-header-episodes-link"
+            :to="localePath(episodesPath)"
+            class="underline decoration-dotted underline-offset-2 hover:text-white"
+          ><MediaCountLabel :media="media" /></NuxtLink>
+          <MediaCountLabel v-else :media="media" />
           <template v-if="comprehensionStats">
             <span class="dark:text-gray-500"> · </span>
             <span
@@ -301,6 +310,7 @@ watch(
         </p>
 
         <MediaTrackerStatus :media="media" />
+        <MediaNextEpisode :media="media" />
 
         <!--
           Collapsed by a grid row rather than by height, which is what lets it

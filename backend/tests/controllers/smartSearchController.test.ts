@@ -13,6 +13,7 @@ import * as searchMapper from '@app/controllers/mappers/searchMapper';
 import {
   getComprehensionCounts,
   getMediaComprehension,
+  getMediaEpisodeComprehension,
   searchWithComprehension,
 } from '@app/controllers/smartSearchController';
 
@@ -448,5 +449,71 @@ describe('smartSearchController', () => {
     const mediaCached = makeRes();
     await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), mediaCached.res);
     expect(statsSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('serves per-episode comprehension for one title, cached per revision', async () => {
+    const unauth = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ user: undefined }), unauth.res);
+    expect(unauth.state.statusCode).toBe(401);
+
+    const missing = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ body: {} }), missing.res);
+    expect(missing.state.statusCode).toBe(400);
+
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({ ...vocabStub, revision: 7 });
+    const qb = {
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      getOne: vi.fn().mockResolvedValue({ id: 51, publicId: 'media-eps' }),
+    };
+    vi.spyOn(Media, 'createQueryBuilder').mockReturnValue(qb as never);
+    const statsSpy = vi.spyOn(SegmentDocument, 'mediaEpisodeComprehensionStats').mockResolvedValueOnce(
+      new Map([
+        [1, { knownWordPct: 91.2, i0Count: 40, i1Count: 12, i2Count: 5, totalRated: 70 }],
+        [2, { knownWordPct: 84, i0Count: 30, i1Count: 15, i2Count: 9, totalRated: 66 }],
+      ]),
+    );
+
+    const first = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'media-eps' } }), first.res);
+    expect(first.state.statusCode).toBe(200);
+    expect(first.state.body).toEqual({
+      episodes: {
+        '1': { knownWordPct: 91.2, i0Count: 40, i1Count: 12, i2Count: 5, totalRated: 70 },
+        '2': { knownWordPct: 84, i0Count: 30, i1Count: 15, i2Count: 9, totalRated: 66 },
+      },
+      revision: 7,
+    });
+    expect(statsSpy).toHaveBeenCalledWith(
+      51,
+      vocabStub.knownIds,
+      vocabStub.ignoredIds,
+      vocabStub.packedKnown,
+      vocabStub.packedIgnored,
+    );
+
+    const cached = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'media-eps' } }), cached.res);
+    expect(statsSpy).toHaveBeenCalledTimes(1);
+    expect((cached.state.body as { episodes: Record<string, unknown> }).episodes['2']).toBeDefined();
+  });
+
+  it('returns no episodes for an unknown title and 503 when Smart Search is busy', async () => {
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({ ...vocabStub, revision: 8 });
+    const qb = {
+      select: vi.fn().mockReturnThis(),
+      where: vi.fn().mockReturnThis(),
+      getOne: vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 52, publicId: 'media-busy' }),
+    };
+    vi.spyOn(Media, 'createQueryBuilder').mockReturnValue(qb as never);
+
+    const unknown = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'nope' } }), unknown.res);
+    expect(unknown.state.body).toEqual({ episodes: {}, revision: 8 });
+
+    vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValueOnce({ busy: true } as never);
+    const busy = makeRes();
+    await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'media-busy' } }), busy.res);
+    expect(busy.state.statusCode).toBe(503);
   });
 });

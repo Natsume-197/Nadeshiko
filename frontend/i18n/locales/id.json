@@ -242,6 +242,7 @@
     "requestHint": "Tidak menemukan anime, drama, buku audio, atau kanal YouTube? Minta di halaman permintaan.",
     "requestCta": "Minta judul",
     "sortByCoverage": "Cakupan saya",
+    "myList": "Daftar saya",
     "coverageHookTitle": "Lihat seberapa banyak tiap judul yang kamu pahami — impor Anki, Jiten, atau pilih levelmu.",
     "coverageHookCta": "Atur kosakata",
     "stats": {
@@ -262,13 +263,15 @@
       "vocabularyCoverage": "Cakupan kosakata",
       "allWords": "Semua kata",
       "sentenceBreakdown": "Rincian kalimat",
-      "synopsis": "Sinopsis",
       "coverageTooltip": "Persentase kata dalam judul ini yang sudah kamu ketahui.",
       "breakdownTooltip": "Rincian kalimat yang dinilai (yang memiliki kata kamus terhitung) berdasarkan jumlah kata baru (0, 1, 2, atau 3+).",
       "i2Sentences": "2 kata baru",
       "i2Tooltip": "Kalimat dengan 2 kata baru (i+2)",
       "i3PlusSentences": "3+ kata baru",
-      "ratedSentences": "{count} dinilai"
+      "ratedSentences": "{count} dinilai",
+      "perEpisode": "{count} per episode",
+      "perChapter": "{count} per bab",
+      "perVideo": "{count} per video"
     },
     "difficulty": {
       "beginner": "Pemula",
@@ -2701,6 +2704,7 @@
     },
     "progress": "Ep {progress}/{total}",
     "progressOnly": "Ep {progress}",
+    "next": "Berikutnya: ep {episode}",
     "hiddenAfter": "Disembunyikan setelah ep {progress}",
     "hiddenTitle": "Disembunyikan di pencarian",
     "shown": "Spoiler ditampilkan",
@@ -3300,5 +3304,10 @@
     },
     "wordCount": "{count} kata",
     "noResults": "Tidak ada hasil"
+  },
+  "mediaEpisodes": {
+    "find": "Nomor atau judul",
+    "sortNumber": "Nomor",
+    "next": "Berikutnya"
   }
 }

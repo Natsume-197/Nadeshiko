@@ -4,7 +4,7 @@ import { s_SearchRequest } from 'generated/schemas';
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { Media } from '@app/models';
-import { SegmentDocument } from '@app/services/search/SegmentDocument';
+import { type EpisodeComprehensionStats, SegmentDocument } from '@app/services/search/SegmentDocument';
 import {
   buildComprehensionFilterClause,
   smartSearchSemaphore,
@@ -552,4 +552,66 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
   }
 
   res.json({ media: result, revision: vocab.revision });
+}
+
+const episodeCompCache = new Map<string, { value: Record<string, EpisodeComprehensionStats>; expiresAt: number }>();
+
+/**
+ * Per-episode comprehension for one title (`% known words`, i+0 / i+1 / i+2 counts), keyed by episode number. Cached
+ * per `(user, revision, title)` like the title stats.
+ */
+export async function getMediaEpisodeComprehension(req: Request, res: Response): Promise<void> {
+  const user = req.user;
+  if (!user) {
+    res.status(401).json({ code: 'UNAUTHORIZED', detail: 'Sign in required.' });
+    return;
+  }
+  const publicId = typeof req.body?.mediaPublicId === 'string' ? req.body.mediaPublicId : '';
+  if (!publicId) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'mediaPublicId is required.' });
+    return;
+  }
+
+  const vocab = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
+  const cacheKey = `${user.id}:${vocab.revision}:${publicId}`;
+  const hit = episodeCompCache.get(cacheKey);
+  if (hit && hit.expiresAt > Date.now()) {
+    res.json({ episodes: hit.value, revision: vocab.revision });
+    return;
+  }
+
+  const media = await Media.createQueryBuilder('m')
+    .select(['m.id', 'm.publicId'])
+    .where('m.publicId = :pid', { pid: publicId })
+    .getOne();
+  if (!media) {
+    res.json({ episodes: {}, revision: vocab.revision });
+    return;
+  }
+
+  const slot = await smartSearchSemaphore.run(() =>
+    SegmentDocument.mediaEpisodeComprehensionStats(
+      media.id,
+      vocab.knownIds,
+      vocab.ignoredIds,
+      vocab.packedKnown,
+      vocab.packedIgnored,
+    ),
+  );
+  if (slot.busy) {
+    res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
+    return;
+  }
+
+  const episodes: Record<string, EpisodeComprehensionStats> = {};
+  for (const [episode, stats] of slot.value.entries()) episodes[String(episode)] = stats;
+
+  episodeCompCache.delete(cacheKey);
+  episodeCompCache.set(cacheKey, { value: episodes, expiresAt: Date.now() + MEDIA_COMP_CACHE_TTL_MS });
+  if (episodeCompCache.size > MEDIA_COMP_CACHE_MAX) {
+    const oldest = episodeCompCache.keys().next().value;
+    if (oldest !== undefined) episodeCompCache.delete(oldest);
+  }
+
+  res.json({ episodes, revision: vocab.revision });
 }

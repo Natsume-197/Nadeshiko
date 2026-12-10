@@ -242,6 +242,7 @@
     "requestHint": "¿Falta un anime, drama, audiolibro o canal de YouTube? Pídelo en la sección de pedidos.",
     "requestCta": "Pedir un título",
     "sortByCoverage": "Mi cobertura",
+    "myList": "Mi lista",
     "coverageHookTitle": "Mira cuánto entiendes de cada obra: importa Anki, Jiten o elige tu nivel.",
     "coverageHookCta": "Configurar vocabulario",
     "stats": {
@@ -262,13 +263,15 @@
       "vocabularyCoverage": "Cobertura de vocabulario",
       "allWords": "Todas las palabras",
       "sentenceBreakdown": "Desglose de frases",
-      "synopsis": "Sinopsis",
       "coverageTooltip": "Porcentaje de palabras de esta obra que ya conoces.",
       "breakdownTooltip": "Distribución de frases evaluadas (con palabras contables de diccionario) según cuántas palabras nuevas tienen (0, 1, 2 o 3+).",
       "i2Sentences": "2 palabras nuevas",
       "i2Tooltip": "Frases con 2 palabras desconocidas (i+2)",
       "i3PlusSentences": "3+ palabras nuevas",
-      "ratedSentences": "{count} evaluadas"
+      "ratedSentences": "{count} evaluadas",
+      "perEpisode": "{count} por episodio",
+      "perChapter": "{count} por capítulo",
+      "perVideo": "{count} por vídeo"
     },
     "difficulty": {
       "beginner": "Principiante",
@@ -2701,6 +2704,7 @@
     },
     "progress": "Ep {progress}/{total}",
     "progressOnly": "Ep {progress}",
+    "next": "Siguiente: ep {episode}",
     "hiddenAfter": "Oculto tras el ep {progress}",
     "hiddenTitle": "Oculto en la búsqueda",
     "shown": "Spoilers visibles",
@@ -3300,5 +3304,10 @@
     },
     "wordCount": "{count} palabras",
     "noResults": "Sin resultados"
+  },
+  "mediaEpisodes": {
+    "find": "Número o título",
+    "sortNumber": "Número",
+    "next": "Siguiente"
   }
 }

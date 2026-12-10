@@ -117,6 +117,15 @@ export interface MediaComprehensionStats {
   avgDifficulty?: number | null;
 }
 
+/** One episode's comprehension for the reader (task 67). */
+export interface EpisodeComprehensionStats {
+  knownWordPct: number;
+  i0Count: number;
+  i1Count: number;
+  i2Count: number;
+  totalRated: number;
+}
+
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
   if (!import.meta.client) return;
   usePostHog()?.capture(event, properties);
@@ -163,6 +172,12 @@ export function useVocabulary() {
   const autoRefreshAttempted = useState<boolean>('vocab-anki-auto-refresh-tried', () => false);
   const mediaComprehension = useState<Record<string, MediaComprehensionStats>>('vocab-media-comprehension', () => ({}));
   const mediaComprehensionRev = useState<number>('vocab-media-comprehension-rev', () => -1);
+  /** Per title, its episodes' comprehension keyed by episode number; reset with the profile revision. */
+  const episodeComprehension = useState<Record<string, Record<string, EpisodeComprehensionStats>>>(
+    'vocab-episode-comprehension',
+    () => ({}),
+  );
+  const episodeComprehensionRev = useState<number>('vocab-episode-comprehension-rev', () => -1);
 
   async function loadOverview(force = false): Promise<VocabularyOverview | null> {
     if (!user.isLoggedIn) {
@@ -785,6 +800,25 @@ export function useVocabulary() {
     }
   }
 
+  async function loadEpisodeComprehension(mediaPublicId: string | null | undefined): Promise<void> {
+    if (!mediaPublicId || !user.isLoggedIn || !overview.value?.enabled || !hasProfile.value) return;
+    const rev = overview.value.revision;
+    if (episodeComprehensionRev.value !== rev) {
+      episodeComprehension.value = {};
+      episodeComprehensionRev.value = rev;
+    }
+    if (episodeComprehension.value[mediaPublicId]) return;
+    try {
+      const res = await $fetch<{ episodes: Record<string, EpisodeComprehensionStats> }>(
+        '/v1/search/comprehension/media/episodes',
+        { method: 'POST', body: { mediaPublicId } },
+      );
+      episodeComprehension.value = { ...episodeComprehension.value, [mediaPublicId]: res.episodes };
+    } catch {
+      // Non-fatal: the episode list renders without numbers.
+    }
+  }
+
   async function saveAlias(raw: string, wordId: number | null): Promise<void> {
     working.value = true;
     try {
@@ -871,6 +905,8 @@ export function useVocabulary() {
     isEnabled,
     hasProfile,
     mediaComprehension,
+    episodeComprehension,
+    loadEpisodeComprehension,
     loadOverview,
     loadWordSets,
     loadUnmatched,

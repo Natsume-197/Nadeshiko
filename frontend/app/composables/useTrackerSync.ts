@@ -73,13 +73,15 @@ export function useTrackerSync() {
   const filterMode = useState<TrackerFilterMode>('tracker-search-filter', () => 'all');
   const promptDismissed = useState<boolean>('tracker-spoiler-prompt-dismissed', () => false);
   const unlockedIds = useState<string[]>('tracker-unlocked-titles', () => []);
+  /** Titles whose next episode is open for practice, for this page view only (never stored). */
+  const peekIds = useState<string[]>('tracker-peek-next-titles', () => []);
 
   const isConnected = computed(() => Boolean(user.isLoggedIn && state.value?.connection));
   const unlockedTitles = computed(() => new Set(unlockedIds.value));
 
   const searchFilters = computed(() =>
     user.isLoggedIn
-      ? buildTrackerSearchMediaFilters(state.value, filterMode.value, unlockedTitles.value)
+      ? buildTrackerSearchMediaFilters(state.value, filterMode.value, unlockedTitles.value, new Set(peekIds.value))
       : buildTrackerSearchMediaFilters(null, 'all'),
   );
 
@@ -245,6 +247,13 @@ export function useTrackerSync() {
     });
   }
 
+  /** Let the spoiler guard through one more episode of a title (`true`), or put it back (`false`). */
+  function setNextEpisodePeek(mediaPublicId: string, peek: boolean): void {
+    const has = peekIds.value.includes(mediaPublicId);
+    if (peek === has) return;
+    peekIds.value = peek ? [...peekIds.value, mediaPublicId] : peekIds.value.filter((id) => id !== mediaPublicId);
+  }
+
   function dismissPrompt(): void {
     promptDismissed.value = true;
   }
@@ -267,5 +276,6 @@ export function useTrackerSync() {
     dismissPrompt,
     titleStatus,
     setTitleUnlocked,
+    setNextEpisodePeek,
   };
 }

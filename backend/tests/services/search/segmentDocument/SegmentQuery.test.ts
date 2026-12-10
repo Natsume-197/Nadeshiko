@@ -215,3 +215,16 @@ it('isolates stats by grammar-word association while sharing keys for equivalent
   expect(key({ nagara: '食べる', tai: '歩く' })).toBe(key({ tai: '歩く', nagara: '食べる' }));
   expect(key({ nagara: '食べる', tai: '歩く' })).not.toBe(key({ nagara: '歩く', tai: '食べる' }));
 });
+
+it('keeps spoiler-guard episode bounds apart in the stats cache', () => {
+  const key = (media: SearchFiltersOutput['media']) =>
+    SegmentQuery.buildSearchStatsCacheKey({ filters: { ...baseFilters, media } as SearchFiltersOutput }, 'strict');
+  const guardAt = (minEpisode: number) => key({ exclude: [{ mediaPublicId: 'dn', minEpisode }] });
+  const listUpTo = (maxEpisode: number) => key({ include: [{ mediaPublicId: 'dn', maxEpisode }] });
+
+  expect(guardAt(11)).not.toBe(guardAt(12));
+  expect(listUpTo(10)).not.toBe(listUpTo(11));
+  expect(key({ include: [{ mediaPublicId: 'dn', episodes: [10, 2] }] })).toBe(
+    key({ include: [{ mediaPublicId: 'dn', episodes: [2, 10] }] }),
+  );
+});

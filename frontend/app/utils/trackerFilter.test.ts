@@ -156,6 +156,27 @@ function makePatronState(): TrackerState {
   });
 }
 
+describe('opening the next episode', () => {
+  it('lets the spoiler guard through exactly one more episode of that title', () => {
+    const state = makePatronState();
+    const peek = new Set(['media-watch1']);
+
+    const all = buildTrackerSearchMediaFilters(state, 'all', new Set(), peek);
+    expect(all.exclude).toContainEqual({ mediaPublicId: 'media-watch1', minEpisode: 8 });
+
+    const mine = buildTrackerSearchMediaFilters(state, 'my-anime', new Set(), peek);
+    expect(mine.include).toContainEqual({ mediaPublicId: 'media-watch1', maxEpisode: 7 });
+  });
+
+  it('changes nothing without the peek', () => {
+    const state = makePatronState();
+    expect(buildTrackerSearchMediaFilters(state, 'all').exclude).toContainEqual({
+      mediaPublicId: 'media-watch1',
+      minEpisode: 7,
+    });
+  });
+});
+
 describe('trackerTitleStatus', () => {
   it('is null for titles off the list and when no tracker is linked', () => {
     expect(trackerTitleStatus(makeState(), 'media-other1')).toBeNull();

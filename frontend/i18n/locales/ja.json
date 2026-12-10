@@ -242,6 +242,7 @@
     "requestHint": "お探しのアニメ・ドラマ・オーディオブック・YouTubeチャンネルがない場合は、リクエストから依頼できます。",
     "requestCta": "作品をリクエスト",
     "sortByCoverage": "理解度順",
+    "myList": "マイリスト",
     "coverageHookTitle": "各作品の理解度を表示できます。Anki・Jitenのインポートまたはレベル設定をしましょう。",
     "coverageHookCta": "語彙を設定",
     "stats": {
@@ -262,13 +263,15 @@
       "vocabularyCoverage": "語彙カバー率",
       "allWords": "すべての単語",
       "sentenceBreakdown": "文の内訳",
-      "synopsis": "あらすじ",
       "coverageTooltip": "この作品に含まれる既知の単語の割合です。",
       "breakdownTooltip": "対象となる文（集計対象の語を含む文）における未知語の数（0・1・2・3つ以上）の割合です。",
       "i2Sentences": "未知語2つ",
       "i2Tooltip": "知らない単語が2つの文 (i+2)",
       "i3PlusSentences": "未知語3つ以上",
-      "ratedSentences": "{count}文対象"
+      "ratedSentences": "{count}文対象",
+      "perEpisode": "1話あたり{count}",
+      "perChapter": "1章あたり{count}",
+      "perVideo": "1本あたり{count}"
     },
     "difficulty": {
       "beginner": "初級",
@@ -2701,6 +2704,7 @@
     },
     "progress": "{progress}/{total}話",
     "progressOnly": "{progress}話",
+    "next": "次: {episode}話",
     "hiddenAfter": "{progress}話以降を非表示",
     "hiddenTitle": "検索で非表示",
     "shown": "ネタバレ表示中",
@@ -3300,5 +3304,10 @@
     },
     "wordCount": "{count}語",
     "noResults": "見つかりませんでした"
+  },
+  "mediaEpisodes": {
+    "find": "番号またはタイトル",
+    "sortNumber": "番号順",
+    "next": "次"
   }
 }

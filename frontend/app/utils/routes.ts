@@ -196,6 +196,11 @@ export function mediaBrowsePath(
   return media.slug ? buildMediaPath(media.slug, episode) : buildMediaSearchPath(media.publicId, episode);
 }
 
+/** `/media/<slug>/episodes`, or null for a title with one episode (a film) or no slug. */
+export function mediaEpisodesPath(media: { slug?: string | null; episodeCount?: number | null }): string | null {
+  return media.slug && (media.episodeCount ?? 0) > 1 ? `/media/${encodeURIComponent(media.slug)}/episodes` : null;
+}
+
 export function buildSentencePath(segmentPublicId: string): string {
   return `/sentence/${segmentPublicId}`;
 }

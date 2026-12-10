@@ -62,6 +62,21 @@ export const DIFFICULTY_MISSING_DESC = -1;
 /** `quality` sort value for a segment without tokens: with the fragments. */
 export const QUALITY_MISSING = 2;
 
+/** The parts of a media filter item that change what a stats query counts. */
+function statsCacheMediaItem(m: {
+  mediaPublicId: string;
+  episodes?: number[];
+  minEpisode?: number;
+  maxEpisode?: number;
+}) {
+  return {
+    mediaPublicId: m.mediaPublicId,
+    episodes: m.episodes ? [...m.episodes].sort((a, b) => a - b) : undefined,
+    minEpisode: m.minEpisode,
+    maxEpisode: m.maxEpisode,
+  };
+}
+
 export class SegmentQuery {
   static buildSearchMust(
     request: { query?: SearchRequestOutput['query']; filters: SearchFiltersOutput },
@@ -425,10 +440,9 @@ export class SegmentQuery {
       category: SegmentQuery.normalizeStringArray(f.category),
       excludedLanguages: excludedSearchLanguages(f.languages),
       contentRating: SegmentQuery.normalizeStringArray(f.contentRating),
-      mediaInclude:
-        f.media?.include?.map((m) => ({ mediaPublicId: m.mediaPublicId, episodes: m.episodes?.sort() })) ?? null,
-      mediaExclude:
-        f.media?.exclude?.map((m) => ({ mediaPublicId: m.mediaPublicId, episodes: m.episodes?.sort() })) ?? null,
+      // Episode bounds are part of the key: the spoiler guard sends a different cut-off per reader.
+      mediaInclude: f.media?.include?.map(statsCacheMediaItem) ?? null,
+      mediaExclude: f.media?.exclude?.map(statsCacheMediaItem) ?? null,
       segmentLengthChars: f.segmentLengthChars ?? null,
       segmentDurationMs: f.segmentDurationMs ?? null,
       grammar: SegmentQuery.normalizeStringArray(f.grammar),

@@ -28,6 +28,8 @@ vi.stubGlobal('defineBreadcrumb', (v: unknown) => v);
 vi.stubGlobal('defineItemList', (v: unknown) => v);
 vi.stubGlobal('useQuerySync', () => ({ setQuery: vi.fn() }));
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+const trackerConnected = ref(false);
+vi.stubGlobal('useTrackerSync', () => ({ isConnected: trackerConnected, load: vi.fn() }));
 // The directly imported userStore uses real Pinia defaults; global stubs cannot replace it.
 vi.stubGlobal('useMediaName', () => ({
   mediaName: (m: Record<string, string>) => m.nameEn ?? '',
@@ -99,6 +101,8 @@ async function render(titles: unknown[] = [title('a'), title('b')], cursor: stri
         MediaCountLabel: true,
         // Stub MediaCover: list rendering otherwise reaches composables absent from this harness.
         MediaCover: true,
+        MediaTrackerStatus: true,
+        MediaNextEpisode: true,
         CommonBaseModal: true,
       },
     },
@@ -218,6 +222,46 @@ describe('what a reader has hidden', () => {
   });
 });
 
+describe('my list', () => {
+  afterEach(() => {
+    trackerConnected.value = false;
+  });
+
+  test('keeps the category picked', async () => {
+    trackerConnected.value = true;
+    route.query = { category: 'ANIME' };
+    vi.stubGlobal(
+      '$fetch',
+      vi.fn().mockResolvedValue({ media: [title('mine'), title('tube', { category: 'YOUTUBE' })] }),
+    );
+    const wrapper = await render([title('a')]);
+
+    await wrapper.find('[data-testid="media-my-list-button"]').trigger('click');
+    await flushPromises();
+
+    expect(cardTitles(wrapper)).toEqual(['mine']);
+  });
+
+  test('is only offered with a linked tracker', async () => {
+    const wrapper = await render([title('a')]);
+    expect(wrapper.find('[data-testid="media-my-list-button"]').exists()).toBe(false);
+  });
+
+  test("shows the reader's whole list instead of the catalog page, without paging", async () => {
+    trackerConnected.value = true;
+    const fetchMock = vi.fn().mockResolvedValue({ media: [title('mine'), title('tube', { category: 'YOUTUBE' })] });
+    vi.stubGlobal('$fetch', fetchMock);
+    const wrapper = await render([title('a'), title('b')], 'CUR');
+
+    await wrapper.find('[data-testid="media-my-list-button"]').trigger('click');
+    await flushPromises();
+
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/connections/tracker/media');
+    expect(cardTitles(wrapper)).toEqual(['mine', 'tube']);
+    expect(wrapper.findAll('a').some((a) => a.attributes('data-to')?.includes('CUR'))).toBe(false);
+  });
+});
+
 describe('paging', () => {
   test('offers a next page only when there is a cursor', async () => {
     expect((await render([title('a')], null)).html()).not.toContain('cursor');
@@ -264,11 +308,62 @@ describe('sentence breakdown card details', () => {
       expect(wrapper.get('[data-testid="media-list-i2-cta"]').text()).toContain('16%');
 
       const i3Plus = wrapper.get('[data-testid="media-list-i3plus-row"]');
-      expect(i3Plus.element.tagName).toBe('DIV');
+      // 3+ is not a filter, so its row is not a button.
+      expect(i3Plus.element.tagName).not.toBe('BUTTON');
       expect(i3Plus.text()).toContain('3811');
       expect(i3Plus.text()).toContain('69%');
     } finally {
       mediaComprehension.value = {};
     }
+  });
+});
+
+describe('the episode page', () => {
+  test('is linked from a series card', async () => {
+    const wrapper = await render([title('death-note', { episodeCount: 37 })]);
+    const links = wrapper.findAll('[data-testid^="media-card-episodes-"]');
+    expect(links.length).toBeGreaterThan(0);
+    expect(links[0]!.attributes('data-to')).toContain('/media/death-note/episodes');
+  });
+
+  test('is not offered for a film', async () => {
+    const wrapper = await render([title('your-name', { airingFormat: 'MOVIE', episodeCount: 1 })]);
+    expect(wrapper.findAll('[data-testid^="media-card-episodes-"]')).toHaveLength(0);
+  });
+});
+
+describe('list card details', () => {
+  test('audiobook covers get a square frame; anime keeps the poster', async () => {
+    const wrapper = await render([title('book', { category: 'AUDIOBOOK' }), title('show')]);
+    const covers = wrapper.findAll('[data-testid="media-card-cover"]');
+
+    expect(covers.at(0)?.classes()).toContain('aspect-square');
+    expect(covers.at(1)?.classes()).toContain('aspect-[2/3]');
+  });
+
+  test('characters per part, named by the kind of part', async () => {
+    const wrapper = await render([
+      title('book', { category: 'AUDIOBOOK', episodeCount: 9, characterCount: 122713 }),
+      title('film', { episodeCount: 1, characterCount: 14438 }),
+    ]);
+    const perPart = wrapper.findAll('[data-testid="media-card-chars-per-part"]');
+
+    expect(perPart).toHaveLength(1);
+    expect(perPart.at(0)?.text()).toBe('mediaBrowse.stats.perChapter:13600');
+  });
+
+  test('difficulty gets its own figure, with a five-step meter', async () => {
+    const wrapper = await render([title('hard', { avgDifficulty: 2500 }), title('unknown')]);
+    const cells = wrapper.findAll('[data-testid="media-card-difficulty"]');
+
+    expect(cells).toHaveLength(1);
+    expect(cells.at(0)?.text()).toContain('mediaBrowse.difficulty.hard');
+    expect(cells.at(0)?.findAll('.bg-orange-400')).toHaveLength(4);
+  });
+
+  test('signed out, each card offers to set up coverage instead of leaving a gap', async () => {
+    const wrapper = await render();
+
+    expect(wrapper.findAll('[data-testid="media-card-coverage-setup"]')).toHaveLength(2);
   });
 });

@@ -43,6 +43,15 @@ import {
 import { loadSegmentGrammarSpans, mergeHighlightSpans } from './segmentDocument/grammarLookup';
 import type { SlimToken } from '@app/models/Segment';
 
+/** One episode's comprehension for a reader: `% known words` and the i+0 / i+1 / i+2 sentence counts. */
+export interface EpisodeComprehensionStats {
+  knownWordPct: number;
+  i0Count: number;
+  i1Count: number;
+  i2Count: number;
+  totalRated: number;
+}
+
 export interface SegmentDocumentShape {
   uuid: string;
   publicId: string;
@@ -344,6 +353,60 @@ export class SegmentDocument {
         characterCount: Math.round(charSum),
         avgSentenceLength: Math.round(charAvg * 10) / 10,
         avgDifficulty: diffAvg,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * Per-episode comprehension (`% known words`, i+0 / i+1 / i+2 counts) for one title, in one ES pass. Same filters and
+   * repeats rule as {@link mediaComprehensionStats}, so the episodes add up to the title.
+   */
+  static async mediaEpisodeComprehensionStats(
+    mediaId: number,
+    knownIds: readonly number[],
+    ignoredIds: readonly number[] = [],
+    packedKnown?: PackedWordIdSet,
+    packedIgnored?: PackedWordIdSet,
+  ): Promise<Map<number, EpisodeComprehensionStats>> {
+    const out = new Map<number, EpisodeComprehensionStats>();
+
+    const res = await client.search({
+      index: INDEX_NAME,
+      size: 0,
+      track_total_hits: false,
+      query: {
+        bool: {
+          filter: [{ term: { status: 'ACTIVE' } }, { term: { mediaId } }],
+          must_not: [HIDE_RECURRING_REPEATS],
+        },
+      },
+      aggs: {
+        by_episode: {
+          terms: { field: 'episode', size: 5000 },
+          aggs: { stats: buildMediaComprehensionAgg(knownIds, ignoredIds, packedKnown, packedIgnored) },
+        },
+      },
+    });
+
+    const buckets = ((res.aggregations?.by_episode as { buckets?: unknown[] } | undefined)?.buckets ?? []) as Array<{
+      key: number | string;
+      stats?: { value?: number[] };
+    }>;
+
+    for (const b of buckets) {
+      const v = b.stats?.value;
+      if (!Array.isArray(v) || v.length < 5) continue;
+      const totalRated = Number(v[2] ?? 0);
+      if (totalRated <= 0) continue;
+      const knownWords = Number(v[3] ?? 0);
+      const totalWords = Number(v[4] ?? 0);
+      out.set(Number(b.key), {
+        knownWordPct: totalWords > 0 ? Math.round((knownWords / totalWords) * 1000) / 10 : 0,
+        i0Count: Number(v[0] ?? 0),
+        i1Count: Number(v[1] ?? 0),
+        i2Count: Number(v[5] ?? 0),
+        totalRated,
       });
     }
     return out;

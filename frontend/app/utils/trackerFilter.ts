@@ -106,6 +106,11 @@ export interface ComputedTrackerSearchFilters {
 
 const CUSTOM_LIST_PREFIX = 'custom:';
 
+/** The last episode the spoiler guard lets through: the progress, or one more while the next episode is opened. */
+function guardedProgress(entry: TrackerProgressEntry, peekNext: ReadonlySet<string>): number {
+  return peekNext.has(entry.mediaPublicId) ? entry.progress + 1 : entry.progress;
+}
+
 export function customListNameFromMode(mode: TrackerFilterMode): string | null {
   return mode.startsWith(CUSTOM_LIST_PREFIX) ? mode.slice(CUSTOM_LIST_PREFIX.length) : null;
 }
@@ -136,6 +141,8 @@ export function buildTrackerSearchMediaFilters(
   mode: TrackerFilterMode,
   /** Titles the reader chose to see in full: no spoiler guard and no Plan to Watch hiding for them. */
   unlocked: ReadonlySet<string> = new Set(),
+  /** Watching titles whose next episode (progress + 1) the reader opened to practise: the guard moves one episode on. */
+  peekNext: ReadonlySet<string> = new Set(),
 ): ComputedTrackerSearchFilters {
   if (!state?.connection) {
     return {
@@ -168,8 +175,9 @@ export function buildTrackerSearchMediaFilters(
         activeSpoilerProtectionCount += 1;
       }
     } else if (entry.status === 'WATCHING' && spoilerGuard) {
-      if (entry.progress > 0) {
-        exclude.push({ mediaPublicId: entry.mediaPublicId, minEpisode: entry.progress + 1 });
+      const seen = guardedProgress(entry, peekNext);
+      if (seen > 0) {
+        exclude.push({ mediaPublicId: entry.mediaPublicId, minEpisode: seen + 1 });
       } else {
         // Episode 0 progress means the reader hasn't watched episode 1 yet: hide the whole title.
         exclude.push({ mediaPublicId: entry.mediaPublicId });
@@ -213,8 +221,9 @@ export function buildTrackerSearchMediaFilters(
   const include: MediaFilterItem[] = [];
   for (const entry of matchingEntries) {
     if (entry.status === 'WATCHING' && spoilerGuard && !unlocked.has(entry.mediaPublicId)) {
-      if (entry.progress > 0) {
-        include.push({ mediaPublicId: entry.mediaPublicId, maxEpisode: entry.progress });
+      const seen = guardedProgress(entry, peekNext);
+      if (seen > 0) {
+        include.push({ mediaPublicId: entry.mediaPublicId, maxEpisode: seen });
       }
       // Progress 0 with spoiler guard on means no episodes are safe to show yet.
       continue;
