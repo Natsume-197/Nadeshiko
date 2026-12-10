@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "この機能を使うには、設定画面でAnkiとの連携を設定してください。",
     "notRunning": "Ankiが応答していません。AnkiConnectアドオンを有効にしたAnkiを起動してから、もう一度お試しください。",
+    "mobileUnreachable": "ブラウザからAnkiへの追加は、AnkiConnect入りのAnkiを開いているパソコンでのみ使えます。スマホやタブレットではなく、そのパソコンでNadeshikoを開いてください。",
     "keyFieldRequired": "この機能を使うには、Anki設定でキーフィールドを設定してください。",
     "modal": {
       "title": "Ankiのノートを検索",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Ankiから応答がありませんでした",
           "body": "AnkiConnectに接続できませんでした。以下の項目を確認してください。"
+        },
+        "mobile": {
+          "title": "Ankiへの書き出しにはパソコンが必要です",
+          "body": "AnkiConnectはパソコン版Ankiのアドオンなので、スマホやタブレットからは接続できません。カードの書き出しや語彙の同期は、Ankiを開いているパソコンでNadeshikoを開いて行ってください。"
         },
         "blocked_by_csp": {
           "title": "このAnkiConnectアドレスには接続できません",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "新規カード",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,7 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "Ankiの同期を完了できませんでした。語彙は変更されていません。もう一度お試しください。",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3192,7 @@
       "known": "既知",
       "covered": "既知（関連形）",
       "learning": "学習中",
+      "new": "新規カード",
       "ignored": "無視",
       "clear": "マークを外す"
     },

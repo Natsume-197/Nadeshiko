@@ -3,7 +3,10 @@ import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ref } from 'vue';
 
 const handleApiError = vi.fn();
-vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handleApiError(...a) }));
+vi.mock('~/utils/apiError', () => ({
+  handleApiError: (...a: unknown[]) => handleApiError(...a),
+  apiErrorFields: () => null,
+}));
 
 const isLoggedIn = ref(true);
 vi.mock('~/stores/auth', () => ({
@@ -276,8 +279,22 @@ describe('useVocabulary', () => {
     });
     vi.stubGlobal('fetch', globalFetch);
 
+    const importStatus = {
+      importId: 5,
+      chunkTotal: 1,
+      chunksReceived: 1,
+      totalItems: 2,
+      matched: 0,
+      ambiguous: 0,
+      unmatched: 0,
+      skipped: 0,
+      durationMs: null,
+      error: null,
+    };
     fetchMock
-      .mockResolvedValueOnce({ matched: 2, ambiguous: 0, unmatched: 0 })
+      // The upload answers at once; the job's outcome comes from polling.
+      .mockResolvedValueOnce({ ...importStatus, status: 'processing' })
+      .mockResolvedValueOnce({ ...importStatus, status: 'applied', matched: 2, durationMs: 40 })
       .mockResolvedValueOnce(makeOverview())
       .mockResolvedValueOnce({ items: [] });
 
@@ -289,10 +306,18 @@ describe('useVocabulary', () => {
       matureIntervalDays: 21,
     });
     expect(res).toEqual({ matched: 2, ambiguous: 0, unmatched: 0 });
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/import/anki/5');
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'vocabulary_import_completed',
+      expect.objectContaining({ source: 'anki', matched: 2, note_count: 2, chunk_total: 1, silent: false }),
+    );
     expect(fetchMock).toHaveBeenCalledWith(
       '/v1/user/vocabulary/import/anki',
       expect.objectContaining({
         body: expect.objectContaining({
+          chunkIndex: 0,
+          chunkTotal: 1,
+          replace: true,
           items: expect.arrayContaining([
             expect.objectContaining({
               noteId: 101,
@@ -304,6 +329,149 @@ describe('useVocabulary', () => {
           ]),
         }),
       }),
+    );
+  });
+
+  test('uploads a large Anki collection in chunks and reports a failed background apply', async () => {
+    const vocab = useVocabulary();
+    const NOTES = 4_500;
+    const globalFetch = vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
+      const req = JSON.parse(init?.body ?? '{}') as { action: string; params?: { cards?: number[] } };
+      if (req.action === 'findCards') {
+        return {
+          ok: true,
+          json: async () => ({ result: Array.from({ length: NOTES }, (_, i) => i + 1), error: null }),
+        };
+      }
+      if (req.action === 'cardsInfo') {
+        const cards = (req.params?.cards ?? []).map((id) => ({
+          cardId: id,
+          note: id,
+          interval: 0,
+          reps: 0,
+          queue: 0,
+          fields: { Expression: { value: '猫' } },
+        }));
+        return { ok: true, json: async () => ({ result: cards, error: null }) };
+      }
+      return { ok: true, json: async () => ({ result: [], error: null }) };
+    });
+    vi.stubGlobal('fetch', globalFetch);
+
+    const base = { importId: 9, chunkTotal: 3, totalItems: NOTES, matched: 0, ambiguous: 0, unmatched: 0, skipped: 0 };
+    fetchMock
+      .mockResolvedValueOnce({ ...base, status: 'reading', chunksReceived: 1, durationMs: null, error: null })
+      .mockResolvedValueOnce({ ...base, status: 'reading', chunksReceived: 2, durationMs: null, error: null })
+      .mockResolvedValueOnce({ ...base, status: 'processing', chunksReceived: 3, durationMs: null, error: null })
+      .mockResolvedValueOnce({ ...base, status: 'failed', chunksReceived: 3, durationMs: 12, error: 'import_failed' });
+
+    const res = await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Mining',
+      wordField: 'Expression',
+      matureIntervalDays: 21,
+    });
+    expect(res).toBeNull();
+
+    const uploads = fetchMock.mock.calls.filter(([url]) => url === '/v1/user/vocabulary/import/anki');
+    expect(uploads.map(([, init]) => [init.body.importId, init.body.chunkIndex, init.body.items.length])).toEqual([
+      [undefined, 0, 2_000],
+      [9, 1, 2_000],
+      [9, 2, 500],
+    ]);
+    expect(uploads.every(([, init]) => init.body.chunkTotal === 3 && init.body.replace === true)).toBe(true);
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'vocabulary_import_failed',
+      expect.objectContaining({ source: 'anki', reason: 'failed', note_count: NOTES, chunk_total: 3, silent: false }),
+    );
+    expect(posthogCapture).not.toHaveBeenCalledWith('vocabulary_import_completed', expect.anything());
+    expect(handleApiError).toHaveBeenCalledWith(
+      'vocabulary.importAnki',
+      expect.anything(),
+      expect.objectContaining({ toastKey: 'vocabulary.importAnkiFailed' }),
+    );
+  });
+
+  test('falls back to one-by-one merged chunks against a server from before background imports', async () => {
+    const vocab = useVocabulary();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
+        const req = JSON.parse(init?.body ?? '{}') as { action: string; params?: { cards?: number[] } };
+        if (req.action === 'findCards') {
+          return {
+            ok: true,
+            json: async () => ({ result: Array.from({ length: 2_500 }, (_, i) => i + 1), error: null }),
+          };
+        }
+        if (req.action === 'cardsInfo') {
+          const cards = (req.params?.cards ?? []).map((id) => ({
+            cardId: id,
+            note: id,
+            interval: 3,
+            reps: 2,
+            queue: 2,
+            fields: { Expression: { value: '猫' } },
+          }));
+          return { ok: true, json: async () => ({ result: cards, error: null }) };
+        }
+        return { ok: true, json: async () => ({ result: [], error: null }) };
+      }),
+    );
+    fetchMock
+      .mockResolvedValueOnce({ matched: 3, ambiguous: 1, unmatched: 0 })
+      .mockResolvedValueOnce({ matched: 2, ambiguous: 0, unmatched: 1 })
+      .mockResolvedValueOnce(makeOverview())
+      .mockResolvedValueOnce({ items: [] });
+
+    const res = await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Mining',
+      wordField: 'Expression',
+      matureIntervalDays: 21,
+    });
+    expect(res).toEqual({ matched: 5, ambiguous: 1, unmatched: 1 });
+    const uploads = fetchMock.mock.calls.filter(([url]) => url === '/v1/user/vocabulary/import/anki');
+    // Only the first chunk replaces; the second merges, as the old server expects.
+    expect(uploads.map(([, init]) => init.body.replace)).toEqual([true, false]);
+    expect(uploads[1]![1].body.chunkTotal).toBeUndefined();
+  });
+
+  test('reports a silent background Anki refresh that fails, without a toast', async () => {
+    const vocab = useVocabulary();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
+        const req = JSON.parse(init?.body ?? '{}') as { action: string };
+        if (req.action === 'findCards') return { ok: true, json: async () => ({ result: [1], error: null }) };
+        return {
+          ok: true,
+          json: async () => ({
+            result: [{ cardId: 1, note: 1, interval: 3, reps: 2, queue: 2, fields: { Expression: { value: '猫' } } }],
+            error: null,
+          }),
+        };
+      }),
+    );
+    fetchMock.mockRejectedValueOnce(Object.assign(new Error('Gateway Timeout'), { status: 504 }));
+
+    const res = await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Mining',
+      wordField: 'Expression',
+      matureIntervalDays: 21,
+      silent: true,
+      incremental: true,
+    });
+    expect(res).toBeNull();
+    expect(posthogCapture).toHaveBeenCalledWith(
+      'vocabulary_import_failed',
+      expect.objectContaining({ silent: true, incremental: true, chunk_index: 0, chunk_total: 1, note_count: 1 }),
+    );
+    expect(handleApiError).toHaveBeenCalledWith(
+      'vocabulary.importAnki',
+      expect.anything(),
+      expect.objectContaining({ toastKey: false }),
     );
   });
 

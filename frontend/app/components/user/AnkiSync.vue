@@ -17,7 +17,7 @@ import {
 import { useTimeoutFn } from '@vueuse/core';
 import type { AnkiConnectFailure, AnkiProfile } from '@/stores/anki';
 import { isAnkiUnavailable, parseAnkiTags } from '@/stores/anki';
-import { isHttpAnkiAddress, isSafariBrowser } from '~/utils/ankiAddress';
+import { isHttpAnkiAddress, isMobileBrowser, isSafariBrowser } from '~/utils/ankiAddress';
 import { ANKI_CARD_CSS } from '~/utils/ankiWord';
 import { EXPORT_VOLUMES, type ExportVolume } from '~/utils/media';
 import { copyToClipboard } from '~/utils/media';
@@ -32,6 +32,7 @@ const isLoading = ref(false);
 const isSuccess = ref(false);
 const isSaving = ref(false);
 const isSafari = ref(false);
+const isMobile = ref(false);
 
 const deckOptions = ref<string[]>([]);
 const modelOptions = ref<string[]>([]);
@@ -285,6 +286,7 @@ async function loadUserDictionaries() {
 
 onMounted(async () => {
   isSafari.value = isSafariBrowser(navigator.userAgent);
+  isMobile.value = isMobileBrowser(navigator.userAgent);
   await store.migrateFromLocalStorage();
   if (store.profiles.length === 0) {
     await store.createProfile(t('accountSettings.anki.defaultProfile'));
@@ -308,9 +310,15 @@ onMounted(async () => {
  * generic advice fits, which is exactly what an unknown failure needs.
  */
 const failureReason = computed<AnkiConnectFailure>(() => store.connectFailure ?? 'unreachable');
-const failureTitle = computed(() => t(`accountSettings.anki.connectFailure.${failureReason.value}.title`));
-const failureBody = computed(() => t(`accountSettings.anki.connectFailure.${failureReason.value}.body`));
-const showGenericTips = computed(() => failureReason.value === 'unreachable');
+/** On a phone or tablet nothing answers at the AnkiConnect address: the add-on runs on the reader's computer. */
+const failureKey = computed(() =>
+  isMobile.value && (failureReason.value === 'unreachable' || failureReason.value === 'connect_error')
+    ? 'mobile'
+    : failureReason.value,
+);
+const failureTitle = computed(() => t(`accountSettings.anki.connectFailure.${failureKey.value}.title`));
+const failureBody = computed(() => t(`accountSettings.anki.connectFailure.${failureKey.value}.body`));
+const showGenericTips = computed(() => failureKey.value === 'unreachable');
 const showSafariNotice = computed(
   () =>
     isSafari.value &&

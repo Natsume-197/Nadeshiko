@@ -102,7 +102,7 @@ describe('vocabulary importers', () => {
         { noteId: 3, rawWord: '開く', intervalDays: 30, reps: 8 }, // no reading -> ambiguous!
         { noteId: 4, rawWord: 'custom-alias', intervalDays: 30, reps: 5 },
         { noteId: 5, rawWord: 'grammar-note', intervalDays: 30, reps: 5 },
-        { noteId: 6, rawWord: 'new-unseen', intervalDays: 0, reps: 0 }, // new -> skipped
+        { noteId: 6, rawWord: 'new-unseen', intervalDays: 0, reps: 0 }, // never reviewed: matched as `new`, if a word
         { noteId: 7, rawWord: 'これはとても長いマークのない日本語の文です。', intervalDays: 30, reps: 4 },
         { noteId: 8, rawWord: 'EnglishOnly', intervalDays: 30, reps: 4 },
         { noteId: 9, rawWord: '謎のスラング語', intervalDays: 30, reps: 4 },
@@ -118,11 +118,43 @@ describe('vocabulary importers', () => {
     ]);
     expect(res.ambiguous.map((a) => a.noteId)).toEqual([3]);
     expect(res.unmatched.map((u) => [u.noteId, u.reason])).toEqual([
+      [6, 'non_word'],
       [7, 'sentence'],
       [8, 'non_word'],
       [9, 'not_in_dict'],
     ]);
-    expect(res.skipped).toBe(2); // grammar-note + new-unseen
+    expect(res.skipped).toBe(1); // grammar-note
+  });
+
+  it('maps never-reviewed Anki notes to `new` instead of skipping them, without beating a studied note', () => {
+    const lookup = buildWordAttributionLookup(
+      [makeWord(1358280, '食べる', 'たべる', ['v1'], 300), makeWord(1196010, '開く', 'ひらく', ['v5k'], 120)],
+      [
+        { key: '食べる', word_id: 1358280 },
+        { key: '開く', word_id: 1196010 },
+      ],
+    );
+
+    const res = matchAnkiItems(
+      [
+        // Never reviewed: `new`.
+        { noteId: 1, rawWord: '食べる', intervalDays: 0, reps: 0 },
+        // Same word on a second note: a never-reviewed note, then a studied one; the studied state wins.
+        { noteId: 2, rawWord: '開く', intervalDays: 0, reps: 0 },
+        { noteId: 3, rawWord: '開く', intervalDays: 3, reps: 2 },
+        // Suspended and never reviewed: still skipped unless suspended cards are included.
+        { noteId: 4, rawWord: '食べる', intervalDays: 0, reps: 0, suspended: true },
+      ],
+      lookup,
+      new Map(),
+      { nowMs: 9_000 },
+    );
+
+    expect(res.matched).toEqual([
+      { wordId: 1196010, state: VOCAB_STATE.LEARNING, observedAtMs: 9_000 },
+      { wordId: 1358280, state: VOCAB_STATE.NEW, observedAtMs: 9_000 },
+    ]);
+    expect(res.skipped).toBe(1);
   });
 
   it('parses plain text, TSV, CSV, and Anki .txt exports into matchable items', () => {

@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "Configure o Anki nas configurações para usar este recurso.",
     "notRunning": "O Anki não está respondendo. Abra o Anki com o complemento AnkiConnect ativado e tente novamente.",
+    "mobileUnreachable": "Enviar cartões ao Anki pelo navegador só funciona no computador em que o Anki está aberto com o AnkiConnect. No celular ou tablet, abra o Nadeshiko nesse computador.",
     "keyFieldRequired": "Defina um campo de busca nas configurações do Anki para usar este recurso.",
     "modal": {
       "title": "Buscar na sua coleção do Anki",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "O Anki não respondeu",
           "body": "O Nadeshiko não conseguiu se conectar ao AnkiConnect. Confira as três causas mais comuns abaixo."
+        },
+        "mobile": {
+          "title": "Exportar para o Anki precisa do seu computador",
+          "body": "O AnkiConnect é um complemento do Anki para computador, então um celular ou tablet não tem a que se conectar. Abra o Nadeshiko no computador em que o Anki está aberto para exportar cartões e sincronizar seu vocabulário."
         },
         "blocked_by_csp": {
           "title": "Este endereço do servidor Anki não é permitido",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "Cartão novo",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,7 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "A sincronização com o Anki não terminou. Seu vocabulário não foi alterado; tente de novo.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3192,7 @@
       "known": "Conhecida",
       "covered": "Conhecida (forma relacionada)",
       "learning": "Aprendendo",
+      "new": "Cartão novo",
       "ignored": "Ignorada",
       "clear": "Remover marcação"
     },

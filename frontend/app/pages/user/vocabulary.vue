@@ -806,7 +806,7 @@ interface UserVocabWord {
   gloss: string;
   rank: number | null;
   jlpt: string | null;
-  state: 'known' | 'learning' | 'ignored' | 'unknown';
+  state: 'known' | 'learning' | 'new' | 'ignored' | 'unknown';
   lapses?: number;
   isLeech?: boolean;
   cardCount?: number;
@@ -817,7 +817,7 @@ interface UserVocabWord {
 }
 
 const PAGE_SIZE = 20;
-const browseState = ref<'all' | 'known' | 'learning' | 'ignored' | 'leeches'>('all');
+const browseState = ref<'all' | 'known' | 'learning' | 'new' | 'ignored' | 'leeches'>('all');
 const browseSource = ref<string>('all');
 const browseQuery = ref('');
 const browseSort = ref<'default' | 'word:asc' | 'word:desc' | 'meaning:asc' | 'meaning:desc'>('default');
@@ -897,12 +897,12 @@ function toggleColumnSort(col: 'word' | 'meaning') {
   else browseSort.value = `${col}:asc`;
 }
 
-async function updateBrowsedWord(wordId: number, state: 'known' | 'learning' | 'ignored' | null) {
+async function updateBrowsedWord(wordId: number, state: 'known' | 'learning' | 'new' | 'ignored' | null) {
   await markWord(wordId, state, 'vocabulary-browse');
   await loadMyWords();
 }
 
-async function applyBulkState(state: 'known' | 'learning' | 'ignored' | null) {
+async function applyBulkState(state: 'known' | 'learning' | 'new' | 'ignored' | null) {
   if (selectedWordIds.value.length === 0) return;
   const ok = await markWordsBulk(selectedWordIds.value, state, 'vocabulary-bulk');
   if (ok) {
@@ -994,7 +994,7 @@ async function quickMarkSearchedWord(wordId: number, state: 'known' | 'learning'
 // ============================================================
 // EXPORT MODAL & RESET
 // ============================================================
-const exportState = ref<'all' | 'known' | 'learning' | 'ignored'>('all');
+const exportState = ref<'all' | 'known' | 'learning' | 'new' | 'ignored'>('all');
 
 function downloadExport(format: 'json' | 'txt') {
   if (!import.meta.client) return;
@@ -1422,6 +1422,23 @@ onMounted(async () => {
               type="button"
               class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
               :class="
+                browseState === 'new'
+                  ? 'border-violet-500/35 bg-violet-500/12 text-violet-400 font-medium'
+                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
+              "
+              @click="browseState = 'new'"
+            >
+              <span class="size-1.5 rounded-full bg-violet-400" />
+              <span>{{ t('vocabulary.counts.new') }}</span>
+              <span class="tabular-nums text-xs opacity-80">
+                {{ formatNumber(overview?.counts.new ?? 0) }}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
+              :class="
                 browseState === 'ignored'
                   ? 'border-hairline bg-lift-strong text-ink font-medium'
                   : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
@@ -1537,6 +1554,15 @@ onMounted(async () => {
             >
               <span class="size-1.5 rounded-full bg-sky-400" />
               {{ t('vocabulary.counts.learning') }}
+            </button>
+            <button
+              type="button"
+              :disabled="working"
+              class="nd-btn !h-7 !px-2.5 text-xs"
+              @click="applyBulkState('new')"
+            >
+              <span class="size-1.5 rounded-full bg-violet-400" />
+              {{ t('vocabulary.counts.new') }}
             </button>
             <button
               type="button"
@@ -1700,7 +1726,7 @@ onMounted(async () => {
                     </SearchDropdownMainButton>
                     <template #content>
                       <button
-                        v-for="st in (['known', 'learning', 'ignored'] as const)"
+                        v-for="st in (['known', 'learning', 'new', 'ignored'] as const)"
                         :key="st"
                         type="button"
                         class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs text-left transition-colors hover:bg-lift cursor-pointer"
@@ -1710,7 +1736,7 @@ onMounted(async () => {
                         <span class="inline-flex items-center gap-2">
                           <span
                             class="size-1.5 rounded-full"
-                            :class="st === 'known' ? 'bg-emerald-400' : st === 'learning' ? 'bg-sky-400' : 'bg-ink-faint'"
+                            :class="st === 'known' ? 'bg-emerald-400' : st === 'learning' ? 'bg-sky-400' : st === 'new' ? 'bg-violet-400' : 'bg-ink-faint'"
                           />
                           {{ t(`vocabulary.counts.${st}`) }}
                         </span>
@@ -2195,7 +2221,7 @@ onMounted(async () => {
                   </div>
                   <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
                     <button
-                      v-for="st in (['all', 'known', 'learning', 'ignored'] as const)"
+                      v-for="st in (['all', 'known', 'learning', 'new', 'ignored'] as const)"
                       :key="st"
                       type="button"
                       class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
@@ -2890,7 +2916,7 @@ onMounted(async () => {
           </div>
           <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-surface-lift/40 p-0.5">
             <button
-              v-for="st in (['all', 'known', 'learning', 'ignored'] as const)"
+              v-for="st in (['all', 'known', 'learning', 'new', 'ignored'] as const)"
               :key="st"
               type="button"
               class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
@@ -3071,6 +3097,9 @@ onMounted(async () => {
                   <div class="inline-flex items-center gap-1.5">
                     <AdminUiBadge v-if="w.state === 'learning'" tone="info" dot>
                       {{ t('vocabulary.counts.learning') }}
+                    </AdminUiBadge>
+                    <AdminUiBadge v-else-if="w.state === 'new'" tone="neutral" dot>
+                      {{ t('vocabulary.counts.new') }}
                     </AdminUiBadge>
                     <span v-else-if="w.rank" class="mr-1 text-xs text-ink-faint tabular-nums">
                       #{{ formatNumber(w.rank) }}

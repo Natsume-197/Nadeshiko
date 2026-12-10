@@ -125,7 +125,7 @@ describe('vocabulary/repository', () => {
 
     const raceDs = {
       query: vi.fn().mockImplementation(async (sql: string) => {
-        if (sql.includes('SELECT vocabulary_revision')) {
+        if (sql.includes('SELECT vocabulary_revision, frequency_bootstrap_rank')) {
           return [{ vocabulary_revision: 1, frequency_bootstrap_rank: null }];
         }
         return [];

@@ -10,6 +10,50 @@ import { VOCAB_STATE } from '@app/services/vocabulary/types';
 const links = (...pairs: Array<[number, number]>) => pairs.map(([derivedId, category]) => ({ derivedId, category }));
 
 describe('vocabulary merge rule', () => {
+  it('treats `new` as unknown for i+N and as the weakest observation', () => {
+    const result = mergeVocabularyProfile({
+      marks: [
+        // A provisional `new` mark from mining, older than the Anki sync that saw the card studied: Anki wins.
+        { wordId: 4, state: VOCAB_STATE.NEW, updatedAtMs: 10 },
+        // A `new` mark newer than any observation stands.
+        { wordId: 6, state: VOCAB_STATE.NEW, updatedAtMs: 50 },
+      ],
+      sources: [
+        {
+          source: 'jiten',
+          wordIds: [1, 2, 6],
+          states: [VOCAB_STATE.KNOWN, VOCAB_STATE.LEARNING, VOCAB_STATE.KNOWN],
+          observedAt: [1, 1, 1],
+        },
+        {
+          source: 'anki',
+          // 1 and 2 are on fresh Anki cards: a later `new` must not downgrade what Jiten said. 3 is only `new`.
+          wordIds: [1, 2, 3, 4],
+          states: [VOCAB_STATE.NEW, VOCAB_STATE.NEW, VOCAB_STATE.NEW, VOCAB_STATE.LEARNING],
+          observedAt: [20, 20, 20, 20],
+        },
+      ],
+      wordSets: [],
+      // Frequency bootstrap `known` is not downgraded by a fresh card either.
+      bootstrapWordIds: [5],
+    });
+    expect(result.knownIds).toEqual([1, 5]);
+    expect(result.learningCount).toBe(2); // 2 (Jiten) and 4 (Anki beats the older mark)
+    expect(result.newCount).toBe(2); // 3 and 6
+    expect(result.knownIds).not.toContain(3);
+
+    const later = resolveEffectiveVocabulary({
+      marks: [],
+      sources: [
+        { source: 'anki', wordIds: [7], states: [VOCAB_STATE.LEARNING], observedAt: [1] },
+        { source: 'jiten', wordIds: [7], states: [VOCAB_STATE.NEW], observedAt: [99] },
+      ],
+      wordSets: [],
+      bootstrapWordIds: [],
+    });
+    expect(later.get(7)?.state).toBe(VOCAB_STATE.LEARNING);
+  });
+
   it('counts a derived word with no state of its own as known through its base', () => {
     const result = mergeVocabularyProfile({
       marks: [{ wordId: 30, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 10 }],

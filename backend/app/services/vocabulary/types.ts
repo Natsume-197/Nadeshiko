@@ -4,16 +4,19 @@ export const VOCAB_STATE = {
   LEARNING: 2,
   UNKNOWN: 3,
   IGNORED: 4,
+  /** On an Anki card the reader has not reviewed yet (mined or added, never studied). Counts as unknown in i+N. */
+  NEW: 5,
 } as const;
 
 export type VocabStateCode = (typeof VOCAB_STATE)[keyof typeof VOCAB_STATE];
-export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored';
+export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored' | 'new';
 
 export const VOCAB_STATE_TO_NAME: Readonly<Record<VocabStateCode, VocabStateName>> = {
   [VOCAB_STATE.KNOWN]: 'known',
   [VOCAB_STATE.LEARNING]: 'learning',
   [VOCAB_STATE.UNKNOWN]: 'unknown',
   [VOCAB_STATE.IGNORED]: 'ignored',
+  [VOCAB_STATE.NEW]: 'new',
 };
 
 export const NAME_TO_VOCAB_STATE: Readonly<Record<VocabStateName, VocabStateCode>> = {
@@ -21,6 +24,7 @@ export const NAME_TO_VOCAB_STATE: Readonly<Record<VocabStateName, VocabStateCode
   learning: VOCAB_STATE.LEARNING,
   unknown: VOCAB_STATE.UNKNOWN,
   ignored: VOCAB_STATE.IGNORED,
+  new: VOCAB_STATE.NEW,
 };
 
 export type VocabSourceName =
@@ -83,6 +87,8 @@ export interface MergedVocabularyProfile {
   coveredIds: number[];
   /** Distinct words currently in `learning` state (counted as unknown in i+N, shown distinctly on the card). */
   learningCount: number;
+  /** Distinct words in `new` state (on an unreviewed Anki card); unknown for i+N. */
+  newCount: number;
   knownCount: number;
   ignoredCount: number;
 }

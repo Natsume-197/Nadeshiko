@@ -21,6 +21,24 @@ vi.mock('~/utils/kanjiLookup', async (importOriginal) => ({
   fetchKanji: (...a: unknown[]) => fetchKanji(...a),
 }));
 
+// The vocabulary profile, so a test can turn Smart Search on and watch what mining records. Off by default.
+const vocab = vi.hoisted(() => ({ enabled: { value: false }, markWord: vi.fn() }));
+vi.mock('~/composables/useVocabulary', async () => {
+  const { ref: vueRef, computed } = await import('vue');
+  const enabled = vueRef(false);
+  vocab.enabled = enabled;
+  return {
+    useVocabulary: () => ({
+      isEnabled: computed(() => enabled.value),
+      markWord: vocab.markWord,
+      sessionOverrides: vueRef({}),
+      level: vueRef(null),
+      wordStates: vueRef({}),
+      loadWordState: vi.fn(),
+    }),
+  };
+});
+
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => new Intl.NumberFormat('en').format(n) }));
 const routerPush = vi.fn();
@@ -338,6 +356,35 @@ describe('mining the form the sentence uses', () => {
     expect(instances[DICTIONARY]!.mining.mineSentence).not.toHaveBeenCalled();
     document.querySelector<HTMLButtonElement>('[data-testid="word-mine-kana"]')!.click();
     expect(instances[KANA]!.mining.mineSentence).toHaveBeenCalled();
+  });
+
+  test('records the mined word as `new` only after Anki confirms the export', async () => {
+    vocab.enabled.value = true;
+    try {
+      peekWord.mockReturnValue({
+        candidates: [candidate('食べる', 'verb', { reading: 'たべる', dictionary: 'jmdict', sourceId: '1358280' })],
+        reason: null,
+        nameOnly: false,
+      });
+      const wrapper = render([token('食べた', { d: '食べる', r: 'タベタ' })], result);
+      await clickableTokens(wrapper)[0]!.trigger('click');
+      await nextTick();
+
+      // Anki refused (closed, no card to fill, duplicate): nothing is recorded.
+      instances[DICTIONARY]!.mining.mineSentence.mockResolvedValueOnce(false);
+      document.querySelector<HTMLButtonElement>('[data-testid="word-mine-dictionary"]')!.click();
+      await vi.waitFor(() => expect(instances[DICTIONARY]!.mining.mineSentence).toHaveBeenCalledTimes(1));
+      await nextTick();
+      expect(vocab.markWord).not.toHaveBeenCalled();
+
+      instances[DICTIONARY]!.mining.mineSentence.mockResolvedValueOnce(true);
+      document.querySelector<HTMLButtonElement>('[data-testid="word-mine-dictionary"]')!.click();
+      await vi.waitFor(() =>
+        expect(vocab.markWord).toHaveBeenCalledWith(1358280, 'new', 'anki-export', { onlyIfUnknown: true }),
+      );
+    } finally {
+      vocab.enabled.value = false;
+    }
   });
 
   test('every form is checked against Anki when the card opens', async () => {

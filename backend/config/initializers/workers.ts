@@ -13,6 +13,8 @@ import { registerWordWatchWorkers } from '@app/workers/wordWatchWorker';
 import { registerTrackerSyncWorker } from '@app/workers/trackerSyncWorker';
 import { registerNotificationBroadcastWorker } from '@app/workers/notificationBroadcastWorker';
 import { registerEmailBroadcastWorker } from '@app/workers/emailBroadcastWorker';
+import { registerVocabularyAnkiImportWorker } from '@app/workers/vocabularyAnkiImportWorker';
+import { ANKI_IMPORT_JOB_EXPIRE_SECONDS } from '@app/services/vocabulary/ankiImport';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
@@ -38,6 +40,7 @@ import {
   TRACKER_SYNC_QUEUE,
   NOTIFICATION_BROADCAST_QUEUE,
   EMAIL_BROADCAST_QUEUE,
+  VOCABULARY_ANKI_IMPORT_QUEUE,
 } from '@app/workers/queueNames';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -279,6 +282,17 @@ export const workersInitializer: RuntimeInitializer = {
           retentionSeconds: 7 * 86400,
         },
       },
+      {
+        name: VOCABULARY_ANKI_IMPORT_QUEUE,
+        options: {
+          // No retries: a failed apply is rolled back and recorded on the import row, and its staged chunks are
+          // dropped; the reader syncs again. The expiry matches ANKI_IMPORT_JOB_EXPIRE_SECONDS.
+          retryLimit: 0,
+          retryDelay: 0,
+          expireInSeconds: ANKI_IMPORT_JOB_EXPIRE_SECONDS,
+          retentionSeconds: 86400,
+        },
+      },
     ];
 
     // `createQueue` leaves existing queues unchanged, so update each one to keep the stored options in sync.
@@ -329,6 +343,7 @@ export const workersInitializer: RuntimeInitializer = {
     await registerTrackerSyncWorker(boss);
     await registerNotificationBroadcastWorker(boss);
     await registerEmailBroadcastWorker(boss);
+    await registerVocabularyAnkiImportWorker(boss);
   },
   shutdown: async () => {
     closeAllArtifactHandles();

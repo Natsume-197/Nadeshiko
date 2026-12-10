@@ -1,4 +1,4 @@
-import type { DataSource } from 'typeorm';
+import { EntityManager, type DataSource } from 'typeorm';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import {
   derivationCategoriesFor,
@@ -19,6 +19,18 @@ import type {
 } from './types';
 
 const MAX_CAS_RETRIES = 4;
+
+/** A transaction has one connection: queue its queries instead of overlapping them (`pg` deprecates overlap). */
+function serializeQueries(manager: EntityManager): Pick<EntityManager, 'query'> {
+  let tail: Promise<unknown> = Promise.resolve();
+  return {
+    query: (sql: string, params?: unknown[]) => {
+      const run = tail.then(() => manager.query(sql, params));
+      tail = run.catch(() => undefined);
+      return run;
+    },
+  } as Pick<EntityManager, 'query'>;
+}
 
 /** Loads the merged vocabulary profile for search, hitting the in-process LRU first. */
 export async function getCachedUserVocabulary(
@@ -56,10 +68,17 @@ export async function getCachedUserVocabulary(
  * retry so concurrent writers never lose an update.
  */
 export async function recomputeUserVocabulary(
-  dataSource: DataSource,
+  db: DataSource | EntityManager,
   userId: number,
 ): Promise<MergedVocabularyProfile & { revision: number }> {
-  const [wordSetsMap, derivations] = await Promise.all([loadWordSetsMap(dataSource), loadDerivationIndex(dataSource)]);
+  // Inside a transaction (`EntityManager`) the per-user reads and writes join it, one at a time on its single
+  // connection; the shared word-set and derivation caches still load through the pool.
+  const dataSource = db instanceof EntityManager ? serializeQueries(db) : db;
+  const loaderSource: DataSource = db instanceof EntityManager ? db.connection : db;
+  const [wordSetsMap, derivations] = await Promise.all([
+    loadWordSetsMap(loaderSource),
+    loadDerivationIndex(loaderSource),
+  ]);
 
   for (let attempt = 0; attempt < MAX_CAS_RETRIES; attempt++) {
     const [userRows, markRows, sourceRows, subRows] = await Promise.all([
@@ -146,11 +165,16 @@ export async function recomputeUserVocabulary(
     const nextRevision = userRow.vocabulary_revision + 1;
 
     // Atomic CAS on User.vocabulary_revision + upsert UserVocabulary
+    // A CTE, because TypeORM hands back a raw `UPDATE ... RETURNING` as [rows, count]: `updated.length` was always
+    // 2, so a lost race was never noticed.
     const updated: Array<{ vocabulary_revision: number }> = await dataSource.query(
-      `UPDATE "User"
-          SET vocabulary_revision = $3
-        WHERE id = $1 AND vocabulary_revision = $2
-      RETURNING vocabulary_revision`,
+      `WITH u AS (
+         UPDATE "User"
+            SET vocabulary_revision = $3
+          WHERE id = $1 AND vocabulary_revision = $2
+        RETURNING vocabulary_revision
+       )
+       SELECT vocabulary_revision FROM u`,
       [userId, userRow.vocabulary_revision, nextRevision],
     );
 
@@ -160,8 +184,8 @@ export async function recomputeUserVocabulary(
     }
 
     await dataSource.query(
-      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, learning_count, ignored_count, revision, updated_at)
-       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $5, $6, $7, now())
+      `INSERT INTO "UserVocabulary" (user_id, known_ids, ignored_ids, covered_ids, known_count, learning_count, ignored_count, revision, new_count, updated_at)
+       VALUES ($1, $2::int[], $3::int[], $8::int[], $4, $5, $6, $7, $9, now())
        ON CONFLICT (user_id) DO UPDATE SET
          known_ids = EXCLUDED.known_ids,
          ignored_ids = EXCLUDED.ignored_ids,
@@ -169,6 +193,7 @@ export async function recomputeUserVocabulary(
          known_count = EXCLUDED.known_count,
          learning_count = EXCLUDED.learning_count,
          ignored_count = EXCLUDED.ignored_count,
+         new_count = EXCLUDED.new_count,
          revision = EXCLUDED.revision,
          updated_at = now()`,
       [
@@ -180,6 +205,7 @@ export async function recomputeUserVocabulary(
         merged.ignoredCount,
         nextRevision,
         merged.coveredIds,
+        merged.newCount,
       ],
     );
 
@@ -276,7 +302,7 @@ export async function setDerivationGroups(
 }
 
 export async function replaceSourceVocabulary(
-  dataSource: DataSource,
+  dataSource: DataSource | EntityManager,
   userId: number,
   source: PackedSourceEntries['source'],
   wordIds: readonly number[],

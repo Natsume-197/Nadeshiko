@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "請先在設定中設定 Anki，再使用此功能。",
     "notRunning": "Anki 沒有響應。請開啟 Anki，確認已啟用 AnkiConnect 外掛，然後重試。",
+    "mobileUnreachable": "從瀏覽器傳送卡片到 Anki 只能在開著 Anki 與 AnkiConnect 的電腦上使用。請在那台電腦上開啟 Nadeshiko，而不是在手機或平板上。",
     "keyFieldRequired": "請先在 Anki 設定中選擇檢索欄位。",
     "modal": {
       "title": "搜尋 Anki 筆記",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Anki 沒有響應",
           "body": "Nadeshiko 無法連線到 AnkiConnect。請檢查下方三項常見原因。"
+        },
+        "mobile": {
+          "title": "匯出到 Anki 需要使用電腦",
+          "body": "AnkiConnect 是電腦版 Anki 的外掛，手機或平板無法連線。請在執行 Anki 的電腦上開啟 Nadeshiko 來匯出卡片與同步詞彙。"
         },
         "blocked_by_csp": {
           "title": "Anki 伺服器地址不受支援",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "新卡片",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,7 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "Anki 同步未能完成。你的詞彙沒有變更，請再試一次。",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3192,7 @@
       "known": "已知",
       "covered": "已知（相關形式）",
       "learning": "學習中",
+      "new": "新卡片",
       "ignored": "已忽略",
       "clear": "取消標記"
     },

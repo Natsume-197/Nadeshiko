@@ -30,6 +30,7 @@ import {
   buildWaniKaniImportItems,
   mapJpdbCardState,
   matchAnkiItems,
+  MAX_IMPORT_WORDS,
   parseJitenExportJson,
   parseJpdbReviewsJson,
   parseTextVocabularyLines,
@@ -38,12 +39,32 @@ import {
   type WaniKaniSubjectInput,
 } from '@app/services/vocabulary/importers';
 import {
+  applyAnkiImport,
+  AnkiImportError,
+  getAnkiImportStatus,
+  MAX_ANKI_CHUNK_ITEMS,
+  MAX_ANKI_CHUNKS,
+  sanitizeAnkiConfig,
+  sanitizeAnkiItems,
+  stageAnkiChunk,
+} from '@app/services/vocabulary/ankiImport';
+import {
   NAME_TO_VOCAB_STATE,
   VOCAB_STATE,
   VOCAB_STATE_TO_NAME,
+  type MergedVocabularyProfile,
   type VocabStateName,
   type WordSetStateCode,
 } from '@app/services/vocabulary/types';
+
+function vocabCounts(merged: MergedVocabularyProfile) {
+  return {
+    known: merged.knownCount,
+    learning: merged.learningCount,
+    new: merged.newCount,
+    ignored: merged.ignoredCount,
+  };
+}
 
 function requireUserId(req: Request, res: Response): number | null {
   const id = req.user?.id;
@@ -75,13 +96,14 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
       }>
     >,
     AppDataSource.query(
-      `SELECT known_count, learning_count, ignored_count, revision, updated_at
+      `SELECT known_count, learning_count, new_count, ignored_count, revision, updated_at
            FROM "UserVocabulary" WHERE user_id = $1`,
       [userId],
     ) as Promise<
       Array<{
         known_count: number;
         learning_count: number;
+        new_count?: number;
         ignored_count: number;
         revision: number;
         updated_at: Date;
@@ -141,6 +163,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
     counts: {
       known: v?.known_count ?? 0,
       learning: v?.learning_count ?? 0,
+      new: v?.new_count ?? 0,
       ignored: v?.ignored_count ?? 0,
       leeches: sourceRows.reduce((sum, s) => sum + (s.leech_count ?? 0), 0),
       manualMarks: markCountRows[0]?.count ?? 0,
@@ -173,7 +196,7 @@ export async function updateFrequencyBootstrap(req: Request, res: Response): Pro
   res.json({
     frequencyBootstrapRank: rank,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -208,7 +231,7 @@ export async function updateDerivationGroups(req: Request, res: Response): Promi
   res.json({
     derivationGroups: derivationGroupsPayload(groups),
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -227,16 +250,37 @@ export async function upsertManualMark(req: Request, res: Response): Promise<voi
   if (stateName !== null && stateName !== undefined && !stateCode) {
     res
       .status(400)
-      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, unknown, ignored, or null.' });
+      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, new, unknown, ignored, or null.' });
     return;
+  }
+
+  // Mining a word asks for `new` only where the reader has no state yet: a word already learning, known (also
+  // through its base word) or ignored is left as it is, so exporting a card never downgrades it.
+  if (req.body?.onlyIfUnknown === true && stateCode) {
+    const [effective, vocab] = await Promise.all([
+      loadUserEffectiveVocabulary(AppDataSource, userId),
+      getCachedUserVocabulary(AppDataSource, userId, req.user?.vocabularyRevision ?? 0),
+    ]);
+    const entry = effective.get(wordId);
+    const current: VocabStateName | 'covered' | null =
+      entry && entry.state !== VOCAB_STATE.UNKNOWN
+        ? VOCAB_STATE_TO_NAME[entry.state]
+        : vocab.coveredIds.includes(wordId)
+          ? 'covered'
+          : null;
+    if (current) {
+      res.json({ wordId, state: current, applied: false, revision: vocab.revision });
+      return;
+    }
   }
 
   const merged = await setManualMark(AppDataSource, userId, wordId, stateCode ?? null);
   res.json({
     wordId,
     state: stateName ?? null,
+    applied: true,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -256,7 +300,7 @@ export async function bulkUpsertManualMarks(req: Request, res: Response): Promis
   if (stateName !== null && stateName !== undefined && !stateCode) {
     res
       .status(400)
-      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, unknown, ignored, or null.' });
+      .json({ code: 'INVALID_REQUEST', detail: 'state must be known, learning, new, unknown, ignored, or null.' });
     return;
   }
 
@@ -265,7 +309,7 @@ export async function bulkUpsertManualMarks(req: Request, res: Response): Promis
     updated: wordIds.length,
     state: stateName ?? null,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -409,7 +453,7 @@ export async function updateWordSetSubscription(req: Request, res: Response): Pr
     setId,
     state: rawState ?? null,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -432,195 +476,103 @@ export async function importJitenVocabulary(req: Request, res: Response): Promis
     source: 'jiten',
     matched: entries.length,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
+/**
+ * AnkiConnect upload.
+ *
+ * With `chunkTotal` (current browsers): stage one chunk and answer 202 at once with the import's status; the chunk
+ * that completes the set queues the background job (`ankiImport.ts`). Poll `GET /v1/user/vocabulary/import/anki/:id`.
+ *
+ * Without it (browsers loaded before this change): apply this one request synchronously, as before, but in one
+ * transaction.
+ */
 export async function importAnkiChunk(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  const items = Array.isArray(req.body?.items) ? (req.body.items as AnkiNoteItem[]) : [];
-  if (items.length === 0 || items.length > 50_000) {
-    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'items must be a non-empty array (max 50,000).' });
+  const items = sanitizeAnkiItems(req.body?.items);
+  const config = sanitizeAnkiConfig(req.body?.config);
+  const replace = req.body?.replace !== false;
+  const rawChunkTotal = req.body?.chunkTotal;
+
+  if (rawChunkTotal === undefined || rawChunkTotal === null) {
+    if (!items || items.length === 0 || items.length > MAX_IMPORT_WORDS) {
+      res.status(400).json({ code: 'INVALID_REQUEST', detail: 'items must be a non-empty array (max 50,000).' });
+      return;
+    }
+    const { result, merged } = await applyAnkiImport(AppDataSource, userId, items, { replace, config });
+    res.json({
+      source: 'anki',
+      matched: result.matched.length,
+      ambiguous: result.ambiguous.length,
+      unmatched: result.unmatched.length,
+      skipped: result.skipped,
+      revision: merged.revision,
+      counts: vocabCounts(merged),
+    });
     return;
   }
 
-  const configBody = req.body?.config as
-    | {
-        decksQuery?: string;
-        noteType?: string;
-        wordField?: string;
-        readingField?: string;
-        matureIntervalDays?: number;
-        includeSuspended?: boolean;
-      }
-    | undefined;
-
-  const [lookup, aliasRows] = await Promise.all([
-    loadWordAttributionLookup(),
-    AppDataSource.query(`SELECT raw, word_id FROM "UserVocabularyAlias" WHERE user_id = $1`, [userId]) as Promise<
-      Array<{ raw: string; word_id: number | null }>
-    >,
-  ]);
-  const aliases = new Map<string, number | null>(aliasRows.map((r) => [r.raw, r.word_id]));
-
-  const result = matchAnkiItems(items, lookup, aliases, {
-    matureIntervalDays: configBody?.matureIntervalDays ?? 21,
-    includeSuspended: configBody?.includeSuspended ?? false,
-  });
-
-  // Save unmatched + ambiguous rows (replace previous Anki review queue on full import)
-  const replace = req.body?.replace !== false;
-  if (replace) {
-    await AppDataSource.query(`DELETE FROM "UserVocabularyUnmatched" WHERE user_id = $1 AND source = 'anki'`, [userId]);
+  if (!items || items.length === 0 || items.length > MAX_ANKI_CHUNK_ITEMS) {
+    res.status(400).json({
+      code: 'INVALID_REQUEST',
+      detail: `items must be a non-empty array (max ${MAX_ANKI_CHUNK_ITEMS} per chunk).`,
+    });
+    return;
+  }
+  const rawImportId = req.body?.importId;
+  const importId = rawImportId === undefined || rawImportId === null ? undefined : readPositiveInt(rawImportId);
+  if (importId === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'importId must be a positive integer.' });
+    return;
   }
 
-  const reviewRows: Array<[number, string, number, string, string, number[] | null]> = [
-    ...result.unmatched
-      .slice(0, 2000)
-      .map((u): [number, string, number, string, string, number[] | null] => [
-        userId,
-        'anki',
-        u.noteId,
-        u.raw,
-        u.reason,
-        null,
-      ]),
-    ...result.ambiguous
-      .slice(0, 2000)
-      .map((a): [number, string, number, string, string, number[] | null] => [
-        userId,
-        'anki',
-        a.noteId,
-        a.raw,
-        'ambiguous',
-        a.candidates,
-      ]),
-  ];
-
-  for (const r of reviewRows) {
-    await AppDataSource.query(
-      `INSERT INTO "UserVocabularyUnmatched" (user_id, source, note_id, raw, reason, candidates)
-       VALUES ($1, $2, $3, $4, $5, $6::int[])`,
-      r,
-    );
+  // Out-of-range values clamp to one past the edge, which `stageAnkiChunk` rejects with a 400.
+  const chunkTotal = readBoundedInt(rawChunkTotal, { min: 0, max: MAX_ANKI_CHUNKS + 1, fallback: 0 });
+  const chunkIndex = readBoundedInt(req.body?.chunkIndex, { min: -1, max: MAX_ANKI_CHUNKS, fallback: 0 });
+  if (chunkTotal === null || chunkIndex === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'chunkIndex and chunkTotal must be integers.' });
+    return;
   }
 
-  if (configBody) {
-    await AppDataSource.query(
-      `INSERT INTO "AnkiSyncConfig" (user_id, decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, now(), CASE WHEN $8 THEN now() ELSE NULL END, now())
-       ON CONFLICT (user_id) DO UPDATE SET
-         decks_query = EXCLUDED.decks_query,
-         note_type = EXCLUDED.note_type,
-         word_field = EXCLUDED.word_field,
-         reading_field = EXCLUDED.reading_field,
-         mature_interval_days = EXCLUDED.mature_interval_days,
-         include_suspended = EXCLUDED.include_suspended,
-         last_refresh_at = now(),
-         last_full_read_at = CASE WHEN $8 THEN now() ELSE "AnkiSyncConfig".last_full_read_at END,
-         updated_at = now()`,
-      [
-        userId,
-        configBody.decksQuery ?? '',
-        configBody.noteType ?? null,
-        configBody.wordField ?? null,
-        configBody.readingField ?? null,
-        configBody.matureIntervalDays ?? 21,
-        configBody.includeSuspended ?? false,
-        replace,
-      ],
-    );
-  }
-
-  let finalWordIds = result.matched.map((m) => m.wordId);
-  let finalStates = result.matched.map((m) => m.state);
-  let finalObserved = result.matched.map((m) => m.observedAtMs);
-  let finalLapses = result.matched.map((m) => m.lapses ?? 0);
-  let finalIsLeech = result.matched.map((m) => Boolean(m.isLeech));
-  let finalCardCount = result.matched.map((m) => m.cardCount ?? 0);
-  let finalSuspendedCount = result.matched.map((m) => m.suspendedCount ?? 0);
-
-  if (!replace) {
-    const existingRows: Array<{
-      word_ids: number[];
-      states: number[];
-      observed_at: string[];
-      lapses?: number[];
-      is_leech?: boolean[];
-      card_count?: number[];
-      suspended_count?: number[];
-    }> = await AppDataSource.query(
-      `SELECT word_ids, states, observed_at, lapses, is_leech, card_count, suspended_count FROM "UserVocabularySource" WHERE user_id = $1 AND source = 'anki'`,
-      [userId],
-    );
-    const existing = existingRows[0];
-    if (existing?.word_ids?.length) {
-      const mergedMap = new Map<
-        number,
-        {
-          state: (typeof finalStates)[number];
-          observedAt: number;
-          lapses: number;
-          isLeech: boolean;
-          cardCount: number;
-          suspendedCount: number;
-        }
-      >();
-      for (let i = 0; i < existing.word_ids.length; i++) {
-        mergedMap.set(existing.word_ids[i]!, {
-          state: existing.states[i] as (typeof finalStates)[number],
-          observedAt: Number(existing.observed_at[i] ?? 0),
-          lapses: Number(existing.lapses?.[i] ?? 0),
-          isLeech: Boolean(existing.is_leech?.[i]),
-          cardCount: Number(existing.card_count?.[i] ?? 0),
-          suspendedCount: Number(existing.suspended_count?.[i] ?? 0),
-        });
-      }
-      for (const m of result.matched) {
-        mergedMap.set(m.wordId, {
-          state: m.state,
-          observedAt: m.observedAtMs,
-          lapses: m.lapses ?? 0,
-          isLeech: Boolean(m.isLeech),
-          cardCount: m.cardCount ?? 0,
-          suspendedCount: m.suspendedCount ?? 0,
-        });
-      }
-      const sorted = [...mergedMap.entries()].sort((a, b) => a[0] - b[0]);
-      finalWordIds = sorted.map(([id]) => id);
-      finalStates = sorted.map(([, v]) => v.state);
-      finalObserved = sorted.map(([, v]) => v.observedAt);
-      finalLapses = sorted.map(([, v]) => v.lapses);
-      finalIsLeech = sorted.map(([, v]) => v.isLeech);
-      finalCardCount = sorted.map(([, v]) => v.cardCount);
-      finalSuspendedCount = sorted.map(([, v]) => v.suspendedCount);
+  try {
+    const status = await stageAnkiChunk(AppDataSource, userId, {
+      importId,
+      chunkIndex,
+      chunkTotal,
+      items,
+      config,
+      replace,
+    });
+    res.status(202).json(status);
+  } catch (error) {
+    if (error instanceof AnkiImportError) {
+      res.status(error.status).json({ code: error.code, detail: error.message });
+      return;
     }
+    throw error;
   }
+}
 
-  const merged = await replaceSourceVocabulary(
-    AppDataSource,
-    userId,
-    'anki',
-    finalWordIds,
-    finalStates,
-    finalObserved,
-    finalLapses,
-    finalIsLeech,
-    finalCardCount,
-    finalSuspendedCount,
-  );
+/** Status of a background Anki import, for the browser to poll after the last chunk. */
+export async function getAnkiImport(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
 
-  res.json({
-    source: 'anki',
-    matched: result.matched.length,
-    ambiguous: result.ambiguous.length,
-    unmatched: result.unmatched.length,
-    skipped: result.skipped,
-    revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
-  });
+  const importId = readPositiveInt(req.params.importId);
+  if (importId === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'Invalid importId.' });
+    return;
+  }
+  const status = await getAnkiImportStatus(AppDataSource, userId, importId);
+  if (!status) {
+    res.status(404).json({ code: 'NOT_FOUND', detail: 'Import not found.' });
+    return;
+  }
+  res.json(status);
 }
 
 export async function listUnmatchedItems(req: Request, res: Response): Promise<void> {
@@ -1096,7 +1048,7 @@ export async function importTextVocabulary(req: Request, res: Response): Promise
     ambiguous: result.ambiguous.length,
     unmatched: result.unmatched.length,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -1248,7 +1200,7 @@ export async function importJpdbVocabulary(req: Request, res: Response): Promise
     ambiguous: result.ambiguous.length,
     unmatched: result.unmatched.length,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -1375,7 +1327,7 @@ export async function importWaniKaniVocabulary(req: Request, res: Response): Pro
     ambiguous: result.ambiguous.length,
     unmatched: result.unmatched.length,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 
@@ -1399,7 +1351,7 @@ export async function deleteVocabularySource(req: Request, res: Response): Promi
   res.json({
     source,
     revision: merged.revision,
-    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
+    counts: vocabCounts(merged),
   });
 }
 

@@ -136,7 +136,7 @@ import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { attenuatedFilename, episodeUnitName, exportGain, fetchAttenuatedAudio, withChapterTitle } from '~/utils/media';
 import { reportError, reportEvent } from '~/utils/reportError';
 import { cspViolationLog, installCspViolationLog } from '~/utils/cspViolations';
-import { classifyAnkiAddress } from '~/utils/ankiAddress';
+import { classifyAnkiAddress, isMobileBrowser } from '~/utils/ankiAddress';
 import { buildSentencePath } from '~/utils/routes';
 
 /** Sample enough recent notes to tolerate strays without fetching every note's full card HTML. */
@@ -547,8 +547,8 @@ export const ankiStore = defineStore('anki', {
      * Sentence exports remain positional and do not require a key field: the picker supplies an
      * id, and last-card lookup uses deck, note type, and recency.
      */
-    async addSentenceToAnki(sentence: SearchResult, id?: number, method?: string) {
-      await this.addResultToAnki(sentence, { noteId: id, method });
+    async addSentenceToAnki(sentence: SearchResult, id?: number, method?: string): Promise<boolean> {
+      return this.addResultToAnki(sentence, { noteId: id, method });
     },
 
     /**
@@ -559,7 +559,7 @@ export const ankiStore = defineStore('anki', {
     async addResultToAnki(
       sentence: SearchResult,
       options: { noteId?: number; method?: string; word?: MinedWord; create?: boolean; wordFields?: boolean } = {},
-    ) {
+    ): Promise<boolean> {
       const { noteId: id, method, word: minedWord } = options;
       /**
        * wordFields=false adds sentence context without replacing the reader's glossary.
@@ -567,7 +567,7 @@ export const ankiStore = defineStore('anki', {
        */
       const withWordFields = options.wordFields !== false;
       const creating = !id && options.create === true;
-      if (!import.meta.client) return;
+      if (!import.meta.client) return false;
       const { $i18n } = useNuxtApp();
       const locale = $i18n.locale.value;
       const user = userStore();
@@ -603,11 +603,18 @@ export const ankiStore = defineStore('anki', {
         });
       };
 
+      // A phone or tablet cannot reach AnkiConnect on the reader's computer: say that instead of "Anki did not
+      // answer", which sends them looking for a problem with Anki.
+      const unavailableMessage = (reason: string) =>
+        (reason === 'unreachable' || reason === 'connect_error') && isMobileBrowser(navigator.userAgent)
+          ? $i18n.t('anki.mobileUnreachable')
+          : $i18n.t(`accountSettings.anki.connectFailure.${reason}.title`);
+
       const profile = this.activeProfile;
       if (!profile) {
         trackExportFailed('no_profile');
         useToastError($i18n.t('anki.toast.noSettings'));
-        return;
+        return false;
       }
 
       try {
@@ -630,8 +637,8 @@ export const ankiStore = defineStore('anki', {
           if (!response?.result) {
             const reason = this.connectFailure ?? 'unreachable';
             trackExportFailed('anki_unavailable', { 'anki.reason': reason });
-            useToastError($i18n.t(`accountSettings.anki.connectFailure.${reason}.title`));
-            return;
+            useToastError(unavailableMessage(reason));
+            return false;
           }
 
           const noteIDs = response.result;
@@ -646,8 +653,8 @@ export const ankiStore = defineStore('anki', {
             if (!globalResponse?.result) {
               const reason = this.connectFailure ?? 'unreachable';
               trackExportFailed('anki_unavailable', { 'anki.reason': reason });
-              useToastError($i18n.t(`accountSettings.anki.connectFailure.${reason}.title`));
-              return;
+              useToastError(unavailableMessage(reason));
+              return false;
             }
             if (globalResponse.result.length > 0) {
               trackExportFailed('card_in_other_deck');
@@ -660,8 +667,8 @@ export const ankiStore = defineStore('anki', {
               if (!deckResponse?.result) {
                 const reason = this.connectFailure ?? 'unreachable';
                 trackExportFailed('anki_unavailable', { 'anki.reason': reason });
-                useToastError($i18n.t(`accountSettings.anki.connectFailure.${reason}.title`));
-                return;
+                useToastError(unavailableMessage(reason));
+                return false;
               }
               if (deckResponse.result.length > 0) {
                 trackExportFailed('card_wrong_model');
@@ -671,7 +678,7 @@ export const ankiStore = defineStore('anki', {
                 useToastError($i18n.t('anki.toast.noCardToExport'));
               }
             }
-            return;
+            return false;
           }
 
           cardID = latestCard;
@@ -710,7 +717,7 @@ export const ankiStore = defineStore('anki', {
             reportError('anki:lower-audio-failed', error, { 'segment.publicId': sentence.segment.publicId });
             trackExportFailed('audio_volume_failed');
             useToastError($i18n.t('anki.toast.cardAddError', { error: 'could not lower the audio volume' }));
-            return;
+            return false;
           }
         }
 
@@ -1013,7 +1020,7 @@ export const ankiStore = defineStore('anki', {
           if (!added?.result) {
             trackExportFailed('create_failed', { error_message: added?.error ?? 'addNote returned no id' });
             useToastError($i18n.t('anki.toast.cardAddError', { error: added?.error ?? 'could not create the note' }));
-            return;
+            return false;
           }
           writtenNoteId = added.result;
         } else {
@@ -1021,7 +1028,7 @@ export const ankiStore = defineStore('anki', {
           if (!noteInfo) {
             trackExportFailed('no_note_info');
             useToastError($i18n.t('anki.toast.cardAddError', { error: 'No note info found' }));
-            return;
+            return false;
           }
 
           await this.executeAction('updateNoteFields', {
@@ -1069,12 +1076,14 @@ export const ankiStore = defineStore('anki', {
         });
 
         useToastSuccess($i18n.t('anki.toast.cardAdded'));
+        return true;
       } catch (error) {
         reportError('anki:export-failed', error, { 'segment.publicId': sentence.segment.publicId });
         trackExportFailed('error', {
           error_message: error instanceof Error ? error.message : String(error),
         });
         useToastError($i18n.t('anki.toast.cardAddError', { error: error }));
+        return false;
       }
     },
 

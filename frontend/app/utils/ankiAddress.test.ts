@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { ANKI_ADDRESS_KINDS, classifyAnkiAddress, isHttpAnkiAddress, isSafariBrowser } from './ankiAddress';
+import {
+  ANKI_ADDRESS_KINDS,
+  classifyAnkiAddress,
+  isHttpAnkiAddress,
+  isMobileBrowser,
+  isSafariBrowser,
+} from './ankiAddress';
 
 describe('classifyAnkiAddress', () => {
   it('classifies the default address as v4 loopback', () => {
@@ -122,5 +128,22 @@ describe('isHttpAnkiAddress', () => {
     expect(isHttpAnkiAddress('https://localhost:8766')).toBe(false);
     expect(isHttpAnkiAddress('https://127.0.0.1:8766')).toBe(false);
     expect(isHttpAnkiAddress('not-a-url')).toBe(false);
+  });
+});
+
+describe('isMobileBrowser', () => {
+  it('phones and tablets, including an iPad that reports a desktop Safari UA', () => {
+    expect(isMobileBrowser('Mozilla/5.0 (Linux; Android 14; Pixel 8) Chrome/131.0 Mobile Safari/537.36', 5)).toBe(true);
+    expect(isMobileBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Mobile/15E148', 5)).toBe(true);
+    expect(isMobileBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15', 5)).toBe(
+      true,
+    );
+  });
+
+  it('desktops, including a Mac without touch', () => {
+    expect(isMobileBrowser('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/18.0 Safari/605.1.15', 0)).toBe(
+      false,
+    );
+    expect(isMobileBrowser('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36', 0)).toBe(false);
   });
 });
