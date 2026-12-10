@@ -14,7 +14,7 @@ import { registerTrackerSyncWorker } from '@app/workers/trackerSyncWorker';
 import { registerNotificationBroadcastWorker } from '@app/workers/notificationBroadcastWorker';
 import { registerEmailBroadcastWorker } from '@app/workers/emailBroadcastWorker';
 import { registerVocabularyAnkiImportWorker } from '@app/workers/vocabularyAnkiImportWorker';
-import { ANKI_IMPORT_JOB_EXPIRE_SECONDS } from '@app/services/vocabulary/ankiImport';
+import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_SWEEP_CRON } from '@app/services/vocabulary/ankiImport';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
@@ -324,6 +324,8 @@ export const workersInitializer: RuntimeInitializer = {
     // after the daily sweep has run.
     await boss.schedule(WORD_WATCH_FIRST_QUEUE, '30 5 * * *', {});
     await boss.schedule(WORD_WATCH_DIGEST_QUEUE, '15 6 * * 1', {});
+    // Anki imports a deploy cut mid-apply: marked failed once past the job expiry, their staged chunks dropped.
+    await boss.schedule(VOCABULARY_ANKI_IMPORT_QUEUE, ANKI_IMPORT_SWEEP_CRON, { sweep: true });
     logger.info('PgBoss initialized, queues created, cron scheduled');
 
     setBossInstance(boss);

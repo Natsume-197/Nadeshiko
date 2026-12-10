@@ -6,9 +6,8 @@ import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/
 import { VOCABULARY_ANKI_IMPORT_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
 
-export interface VocabularyAnkiImportPayload {
-  importId: number;
-}
+/** An import to apply, or the scheduled sweep of interrupted imports (`ANKI_IMPORT_SWEEP_CRON`). */
+export type VocabularyAnkiImportPayload = { importId: number; sweep?: undefined } | { sweep: true };
 
 /** Applies staged AnkiConnect uploads one at a time, off the request path (`ankiImport.ts`). */
 export async function registerVocabularyAnkiImportWorker(boss: PgBoss): Promise<void> {
@@ -17,6 +16,11 @@ export async function registerVocabularyAnkiImportWorker(boss: PgBoss): Promise<
     { batchSize: 1 },
     instrumentedHandler(VOCABULARY_ANKI_IMPORT_QUEUE, async (jobs: Job<VocabularyAnkiImportPayload>[]) => {
       for (const job of jobs) {
+        if (job.data.sweep) {
+          const failed = await failInterruptedAnkiImports(AppDataSource);
+          if (failed > 0) logger.warn({ failed }, 'Marked interrupted Anki imports as failed');
+          continue;
+        }
         // Failures are recorded on the import row and reported to PostHog inside; the job itself succeeds.
         await processAnkiImportJob(job.data.importId);
       }
