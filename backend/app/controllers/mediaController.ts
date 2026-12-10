@@ -27,9 +27,7 @@ import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { sendBulkEsSyncJobs } from '@app/workers/esSyncQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
-import { fillMissingSynopses } from '@app/services/media/synopsis';
-import { AppDataSource } from '@config/database';
-import { logger } from '@config/log';
+import { findSynopsis } from '@app/services/media/synopsis';
 
 export const listMedia: ListMedia = async ({ query }, respond) => {
   if (query.query) {
@@ -130,16 +128,11 @@ export const createMedia: CreateMedia = async ({ body }, respond) => {
   const attrs = toMediaCreateAttributes(body);
   const externalIds = (attrs.externalIds ?? []).map((externalId) => externalId?.externalId);
   const slug = await resolveUniqueSlug(pickSlugSource(attrs.nameRomaji, attrs.nameEn, externalIds));
-  const media = await Media.create({ ...attrs, slug } as DeepPartial<Media>).save();
-
-  // The synopsis its ids point to, unless the ingest sent one. Never fails the ingest: data:sync retries.
-  if (!media.description) {
-    try {
-      media.description = (await fillMissingSynopses(AppDataSource, { mediaIds: [media.id] })).get(media.id) ?? null;
-    } catch (error) {
-      logger.warn({ err: error, mediaId: media.id }, 'Could not fill the synopsis of a new title');
-    }
-  }
+  // The synopsis its ids point to, unless the ingest sent one. A miss never fails the ingest: data:sync retries.
+  const description =
+    attrs.description ||
+    (await findSynopsis(Object.fromEntries((attrs.externalIds ?? []).map((id) => [id?.source, id?.externalId]))));
+  const media = await Media.create({ ...attrs, description, slug } as DeepPartial<Media>).save();
 
   Cache.invalidate(MEDIA_INFO_CACHE);
   Cache.invalidate(SegmentDocument.SEARCH_STATS_CACHE);

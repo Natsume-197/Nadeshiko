@@ -15,7 +15,7 @@ const ANILIST_BATCH_SIZE = 50;
 const ANILIST_PAUSE_MS = 2_500;
 const PAUSE_MS = 250;
 
-type Ids = Partial<Record<ExternalSourceType, string>>;
+export type SynopsisIds = Partial<Record<ExternalSourceType, string>>;
 
 function sources(): ExternalSourceType[] {
   return [
@@ -102,7 +102,7 @@ async function fromTvmaze(key: 'imdb' | 'thetvdb', id: string): Promise<string |
   return cleanSynopsis(body?.summary);
 }
 
-async function fromOwnIds(ids: Ids): Promise<string | null> {
+async function fromOwnIds(ids: SynopsisIds): Promise<string | null> {
   if (ids.ASIN) {
     const synopsis = await fromAudnexus(ids.ASIN);
     if (synopsis) return synopsis;
@@ -117,6 +117,18 @@ async function fromOwnIds(ids: Ids): Promise<string | null> {
   }
   if (ids.TVDB) return fromTvmaze('thetvdb', ids.TVDB);
   return null;
+}
+
+function aniListId(ids: SynopsisIds): number | null {
+  const id = Number(ids.ANILIST);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+/** One title's synopsis, from its ids. Null when no catalogue has one or none answers. */
+export async function findSynopsis(ids: SynopsisIds): Promise<string | null> {
+  const anilist = aniListId(ids);
+  const synopsis = anilist ? (await fromAniList([anilist])).get(anilist) : undefined;
+  return synopsis ?? fromOwnIds(ids);
 }
 
 const MISSING = `(m.description IS NULL OR m.description = '') AND e.source::text = ANY($1)`;
@@ -139,7 +151,7 @@ export async function fillMissingSynopses(
   ds: DataSource,
   { mediaIds, dryRun = false }: { mediaIds?: number[]; dryRun?: boolean } = {},
 ): Promise<Map<number, string>> {
-  const pending: Array<{ id: number; ids: Ids }> = await ds.query(
+  const pending: Array<{ id: number; ids: SynopsisIds }> = await ds.query(
     `SELECT m.id, jsonb_object_agg(e.source, e.external_id) AS ids
        FROM "Media" m
        JOIN "MediaExternalId" e ON e.media_id = m.id
@@ -149,7 +161,7 @@ export async function fillMissingSynopses(
     [sources(), mediaIds ?? null],
   );
 
-  const anilistIds = pending.map((title) => Number(title.ids.ANILIST)).filter((id) => Number.isInteger(id) && id > 0);
+  const anilistIds = pending.map((title) => aniListId(title.ids)).filter((id): id is number => id !== null);
   const byAniList = new Map<number, string>();
   for (let offset = 0; offset < anilistIds.length; offset += ANILIST_BATCH_SIZE) {
     if (offset > 0) await sleep(ANILIST_PAUSE_MS);
