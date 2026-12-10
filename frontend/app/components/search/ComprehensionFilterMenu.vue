@@ -84,6 +84,11 @@ const freeBadge = computed(() => {
 /** The locked level whose upsell shows under the levels, in this card only. */
 const upsellLevel = ref<ComprehensionLevel | null>(null);
 
+/** A level with no sentences for this search, such as i+0 when the searched word itself is new. Selected stays usable. */
+function isEmpty(lvl: ComprehensionLevel): boolean {
+  return showCounts.value && classCounts.value?.[lvl] === 0 && level.value !== lvl;
+}
+
 function levelAria(lvl: ComprehensionLevel): string {
   const count = classCounts.value?.[lvl];
   const countText = count === undefined ? '' : `, ${formatCount(count)}`;
@@ -190,11 +195,14 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
             :aria-pressed="level === lvl"
             :aria-label="levelAria(lvl)"
             :title="level === lvl ? t('comprehensionFilter.off') : undefined"
+            :disabled="isEmpty(lvl)"
             class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
             :class="[
               level === lvl
                 ? 'bg-control-hover text-ink font-semibold shadow-sm'
-                : 'text-ink-faint hover:text-ink',
+                : isEmpty(lvl)
+                  ? 'text-ink-faint opacity-40 cursor-default'
+                  : 'text-ink-faint hover:text-ink',
               upsellLevel === lvl && 'bg-surface-hover',
             ]"
             @click="selectLevel(level === lvl ? null : lvl)"

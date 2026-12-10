@@ -576,6 +576,27 @@ const activeImportTile = computed(() => importTiles.value.find((tile) => tile.ke
 // TAB: WORD SETS (Grouped into JLPT / Frequency / Categories)
 // ============================================================
 const RECOMMENDED_BASE_SLUGS = ['expressions', 'jlpt-n5', 'english-loanwords'] as const;
+// An Anki import usually leaves out the words learned before Anki; each one counts as new in every sentence.
+const COMMON_WORDS_HINT_KEY = 'nadeshiko.vocabulary.commonWordsHintDismissed';
+const COMMON_WORDS_SUGGESTED_RANK = 2000;
+const commonWordsHintDismissed = ref(false);
+onMounted(() => {
+  commonWordsHintDismissed.value = localStorage.getItem(COMMON_WORDS_HINT_KEY) === '1';
+});
+const showCommonWordsHint = computed(() => {
+  const common = overview.value?.commonWords;
+  return (
+    hasProfile.value &&
+    !commonWordsHintDismissed.value &&
+    overview.value?.frequencyBootstrapRank === null &&
+    Boolean(common && common.total > 0 && common.known / common.total < 0.5)
+  );
+});
+function dismissCommonWordsHint(): void {
+  commonWordsHintDismissed.value = true;
+  localStorage.setItem(COMMON_WORDS_HINT_KEY, '1');
+}
+
 const missingRecommendedSets = computed(() =>
   wordSets.value.filter(
     (ws) => (RECOMMENDED_BASE_SLUGS as readonly string[]).includes(ws.slug) && ws.subscriptionState === null,
@@ -1308,6 +1329,41 @@ onMounted(async () => {
       <!-- TAB 1: MY WORDS (Primary Nexus Table View)                   -->
       <!-- ============================================================ -->
       <template v-if="activeTab === 'words'">
+        <section v-if="showCommonWordsHint" class="mb-4" data-testid="common-words-hint">
+          <div class="nd-settings-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div class="min-w-0">
+              <p class="nd-settings-row-title">{{ t('vocabulary.commonWords.title') }}</p>
+              <p class="nd-settings-row-desc">
+                {{
+                  t('vocabulary.commonWords.desc', {
+                    known: formatNumber(overview?.commonWords?.known ?? 0),
+                    total: formatNumber(overview?.commonWords?.total ?? 0),
+                  })
+                }}
+              </p>
+            </div>
+            <div class="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                :disabled="working"
+                class="nd-btn-accent"
+                @click="setBootstrapRank(COMMON_WORDS_SUGGESTED_RANK)"
+              >
+                {{ t('vocabulary.commonWords.button', { count: formatNumber(COMMON_WORDS_SUGGESTED_RANK) }) }}
+              </button>
+              <button
+                type="button"
+                class="nd-btn !px-2"
+                :aria-label="t('vocabulary.commonWords.dismiss')"
+                :title="t('vocabulary.commonWords.dismiss')"
+                @click="dismissCommonWordsHint()"
+              >
+                <UiBaseIcon :path="mdiClose" size="15" />
+              </button>
+            </div>
+          </div>
+        </section>
+
         <!-- Sub-filter chips + Needs review trigger -->
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-1.5">

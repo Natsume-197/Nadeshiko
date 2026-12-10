@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count}画"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "{form}を追加",
+      "addTo": "この文を{form}のノートに追加",
+      "view": "{form}のノートを表示（{state}）",
+      "state": {
+        "new": "新規",
+        "learning": "学習中",
+        "review": "復習",
+        "suspended": "保留",
+        "buried": "延期"
+      }
+    },
     "lookupIn": "辞書で調べる",
     "loading": "検索中…",
     "moreSentences": "この単語の例文を検索",
@@ -1386,16 +1398,10 @@
     "noEntry": "この単語は辞書に見つかりませんでした。",
     "definitionsHidden": "語義は非表示です",
     "showDefinitions": "表示",
-    "openInAnki": "Ankiでノートを開く",
     "mineContextOnly": "例文・音声・画像を更新（語義は保持）",
     "minedActions": "Ankiに登録済み",
     "alsoWritten": "他の表記",
-    "mineToNote": "ノート全体を置き換える（語義も含む）",
-    "mineToLastCard": "例文・音声・画像を最後に追加したAnkiカードに書き出す",
-    "mineSurface": "「{form}」を文中の形のままAnkiに追加",
-    "mineDictionaryForm": "「{form}」を辞書形でAnkiに追加",
     "mineForms": "どちらかの形でAnkiに追加",
-    "openSurfaceInAnki": "「{form}」のノートをAnkiで開く",
     "otherMatches": "ほか{count}件",
     "showLess": "折りたたむ",
     "isName": "これは固有名詞のようです。",
@@ -3179,6 +3185,20 @@
       "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
+    },
+    "commonWords": {
+      "title": "よく使う語が足りません",
+      "desc": "最頻出の{total}語のうち{known}語しか既知になっていません。Anki以前に覚えた語は、どの文でも新出語として数えられます。",
+      "button": "最頻出の{count}語を既知にする",
+      "dismiss": "閉じる"
+    },
+    "wordState": {
+      "unknown": "未知",
+      "known": "既知",
+      "covered": "既知（関連形）",
+      "learning": "学習中",
+      "ignored": "無視",
+      "clear": "マークを外す"
     },
     "derivations": {
       "title": "関連する形",

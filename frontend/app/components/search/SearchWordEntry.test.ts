@@ -9,6 +9,7 @@ const locale = ref('en');
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => new Intl.NumberFormat('en').format(n) }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
+vi.stubGlobal('useVocabulary', () => ({ isEnabled: ref(false) }));
 const play = vi.fn();
 vi.stubGlobal('useHeadwordAudio', () => ({ playingUrl: ref(''), playHeadword: play, stopHeadword: vi.fn() }));
 const enabledDictionaries = ref<string[]>([]);

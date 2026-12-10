@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count} strokes"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "Add {form}",
+      "addTo": "Add this sentence to the {form} note",
+      "view": "View {form} note ({state})",
+      "state": {
+        "new": "new",
+        "learning": "learning",
+        "review": "review",
+        "suspended": "suspended",
+        "buried": "buried"
+      }
+    },
     "lookupIn": "Look up in",
     "loading": "Looking up…",
     "moreSentences": "More sentences",
@@ -1386,16 +1398,10 @@
     "noEntry": "No dictionary entry for this word.",
     "definitionsHidden": "Definitions hidden",
     "showDefinitions": "Show",
-    "openInAnki": "Open the note in Anki",
     "mineContextOnly": "Add this sentence, audio and image, keeping your definitions",
     "minedActions": "In your collection",
     "alsoWritten": "also written",
-    "mineToNote": "Replace everything, including the definitions",
-    "mineToLastCard": "Add this sentence, audio and image to your last added Anki card",
-    "mineSurface": "Mine “{form}”, as it appears in the sentence",
-    "mineDictionaryForm": "Mine “{form}”, the dictionary form",
     "mineForms": "Add to Anki, as one of these forms",
-    "openSurfaceInAnki": "Open the note for “{form}” in Anki",
     "otherMatches": "{count} more",
     "showLess": "Show fewer",
     "isName": "This looks like a name.",
@@ -3179,6 +3185,20 @@
       "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
+    },
+    "commonWords": {
+      "title": "Common words missing",
+      "desc": "You know {known} of the {total} most common words. Words you learned before Anki count as new in every sentence.",
+      "button": "Mark the {count} most common as known",
+      "dismiss": "Dismiss"
+    },
+    "wordState": {
+      "unknown": "New",
+      "known": "Known",
+      "covered": "Known (related form)",
+      "learning": "Learning",
+      "ignored": "Ignored",
+      "clear": "Clear mark"
     },
     "derivations": {
       "title": "Related forms",

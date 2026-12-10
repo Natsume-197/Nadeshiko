@@ -5,6 +5,7 @@ import {
   escapeHtml,
   highlightedSentence,
   infoHtml,
+  kanaForm,
   minedWord,
   pitchAudioFilename,
   pitchHtml,
@@ -778,5 +779,17 @@ describe('distinctSurface', () => {
     expect(distinctSurface(token({ displaySurface: '食べる' }), '食べる')).toBeNull();
     expect(distinctSurface(token({ displaySurface: '' }), '食べる')).toBeNull();
     expect(distinctSurface(null, '食べる')).toBeNull();
+  });
+});
+
+describe('kanaForm', () => {
+  it.each([
+    ['食べる', 'たべる', 'たべる'],
+    ['食べる', 'タベル', 'たべる'],
+    ['ねこ', 'ねこ', null],
+    ['テレビ', 'てれび', null],
+    ['食べる', undefined, null],
+  ])('%s read %s gives %s', (headword, reading, kana) => {
+    expect(kanaForm(headword, reading)).toBe(kana);
   });
 });

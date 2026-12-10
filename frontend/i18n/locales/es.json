@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count} trazos"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "Añadir {form}",
+      "addTo": "Añadir esta frase a la nota de {form}",
+      "view": "Ver nota de {form} ({state})",
+      "state": {
+        "new": "nueva",
+        "learning": "aprendiendo",
+        "review": "repaso",
+        "suspended": "suspendida",
+        "buried": "enterrada"
+      }
+    },
     "lookupIn": "Buscar en",
     "loading": "Buscando…",
     "moreSentences": "Buscar ejemplos de esta palabra",
@@ -1386,16 +1398,10 @@
     "noEntry": "No hay ninguna entrada de diccionario para esta palabra.",
     "definitionsHidden": "Definiciones ocultas",
     "showDefinitions": "Mostrar",
-    "openInAnki": "Abrir la nota en Anki",
     "mineContextOnly": "Actualizar frase, audio e imagen (conservar definiciones)",
     "minedActions": "Ya está en Anki",
     "alsoWritten": "también se escribe",
-    "mineToNote": "Reemplazar la nota, incluidas las definiciones",
-    "mineToLastCard": "Exportar frase, audio e imagen a la última tarjeta añadida en Anki",
-    "mineSurface": "Minar «{form}», tal como aparece en la frase",
-    "mineDictionaryForm": "Minar «{form}», la forma de diccionario",
     "mineForms": "Añadir a Anki con una de estas formas",
-    "openSurfaceInAnki": "Abrir en Anki la nota de «{form}»",
     "otherMatches": "{count} más",
     "showLess": "Ver menos",
     "isName": "Esto parece ser un nombre propio.",
@@ -3179,6 +3185,20 @@
       "subtitle": "Busca y marca palabras individuales o importa desde Anki, Jiten o una lista de texto.",
       "lookupTab": "Buscar palabra",
       "importTab": "Importar lote"
+    },
+    "commonWords": {
+      "title": "Faltan palabras comunes",
+      "desc": "Conoces {known} de las {total} palabras más comunes. Las que aprendiste antes de Anki cuentan como nuevas en cada frase.",
+      "button": "Marcar las {count} más comunes como conocidas",
+      "dismiss": "Descartar"
+    },
+    "wordState": {
+      "unknown": "Nueva",
+      "known": "Conocida",
+      "covered": "Conocida (forma relacionada)",
+      "learning": "Aprendiendo",
+      "ignored": "Ignorada",
+      "clear": "Quitar marca"
     },
     "derivations": {
       "title": "Formas relacionadas",

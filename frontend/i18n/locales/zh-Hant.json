@@ -1342,6 +1342,18 @@
     "strokeGroup": "{count} 畫"
   },
   "tokenTooltip": {
+    "ankiNote": {
+      "add": "新增{form}",
+      "addTo": "把這個句子加到{form}的筆記",
+      "view": "檢視{form}的筆記（{state}）",
+      "state": {
+        "new": "新卡",
+        "learning": "學習中",
+        "review": "複習",
+        "suspended": "已暫停",
+        "buried": "已擱置"
+      }
+    },
     "lookupIn": "在詞典中查詢",
     "loading": "查詢中…",
     "moreSentences": "更多例句",
@@ -1386,16 +1398,10 @@
     "noEntry": "詞典中沒有此詞的條目。",
     "definitionsHidden": "釋義已隱藏",
     "showDefinitions": "顯示",
-    "openInAnki": "在 Anki 中開啟此筆記",
     "mineContextOnly": "更新例句、音訊和圖片，保留現有釋義",
     "minedActions": "已在 Anki 中",
     "alsoWritten": "其他寫法",
-    "mineToNote": "替換全部內容，包括釋義",
-    "mineToLastCard": "將例句、音訊和圖片新增到 Anki 最近新增的卡片",
-    "mineSurface": "按句中形式新增「{form}」",
-    "mineDictionaryForm": "按辭典形新增「{form}」",
     "mineForms": "以其中一種形式新增到 Anki",
-    "openSurfaceInAnki": "在 Anki 中開啟「{form}」的筆記",
     "otherMatches": "另有 {count} 項",
     "showLess": "收起",
     "isName": "這個詞可能是專有名詞。",
@@ -3179,6 +3185,20 @@
       "subtitle": "Search and mark individual words, or import from Anki, Jiten, or a text list.",
       "lookupTab": "Lookup word",
       "importTab": "Import batch"
+    },
+    "commonWords": {
+      "title": "缺少常用詞",
+      "desc": "最常用的 {total} 個詞中你只認識 {known} 個。使用 Anki 之前學會的詞在每個句子裡都算作生詞。",
+      "button": "把最常用的 {count} 個詞標為已知",
+      "dismiss": "關閉"
+    },
+    "wordState": {
+      "unknown": "生詞",
+      "known": "已知",
+      "covered": "已知（相關形式）",
+      "learning": "學習中",
+      "ignored": "已忽略",
+      "clear": "取消標記"
     },
     "derivations": {
       "title": "相關詞形",

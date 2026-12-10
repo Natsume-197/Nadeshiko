@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import { mdiPlusBox } from '@mdi/js';
 
 /** Disambiguate chips by printed labels, not shared headwords: kanji can distinguish the same kana headword. */
 const peekWord = vi.fn();
@@ -49,6 +50,7 @@ vi.stubGlobal('onViewportWidthChange', vi.fn());
 vi.stubGlobal('userStore', () => ({ isLoggedIn: true, preferences: {} }));
 const fakeWordMining = (ready = false) => ({
   minedNoteId: ref<number | null>(null),
+  minedCardState: ref<string | null>(null),
   mining: ref(false),
   canConfigureMine: ref(ready),
   canMine: ref(ready),
@@ -290,9 +292,12 @@ describe('telling two candidates apart', () => {
 });
 
 describe('mining the form the sentence uses', () => {
-  /** One fake per `useWordMining` call: the headword's first, the surface form's second. */
+  /** One fake per `useWordMining` call, in the card's order: the headword, the sentence's form, its kana. */
   let instances: { word: () => string; mining: ReturnType<typeof fakeWordMining> }[] = [];
   const result = { segment: { textJa: { content: '食べた' } } };
+  const DICTIONARY = 0;
+  const KANA = 2;
+  const SURFACE = 1;
 
   beforeEach(() => {
     instances = [];
@@ -307,57 +312,67 @@ describe('mining the form the sentence uses', () => {
     vi.stubGlobal('useWordMining', unconfiguredWordMining);
   });
 
-  test('an inflected word offers a second button that mines the sentence form', async () => {
-    peekWord.mockReturnValue({ candidates: [candidate('食べる', 'verb')], reason: null, nameOnly: false });
-    const wrapper = render([token('食べた', { d: '食べる', r: 'タベタ' })], result);
+  const tabeta = () => {
+    peekWord.mockReturnValue({
+      candidates: [candidate('食べる', 'verb', { reading: 'たべる' })],
+      reason: null,
+      nameOnly: false,
+    });
+    return render([token('食べた', { d: '食べる', r: 'タベタ' })], result);
+  };
+
+  test('offers one "+" per form, as Yomitan does per card format: the word, its kana and the sentence form', async () => {
+    const wrapper = tabeta();
+    await clickableTokens(wrapper)[0]!.trigger('click');
+    await nextTick();
+
+    expect(instances[DICTIONARY]!.word()).toBe('食べる');
+    expect(instances[KANA]!.word()).toBe('たべる');
+    expect(instances[SURFACE]!.word()).toBe('食べた');
+    for (const key of ['dictionary', 'kana', 'surface']) {
+      expect(document.querySelector(`[data-testid="word-mine-${key}"] svg`)).toBeTruthy();
+    }
+
+    document.querySelector<HTMLButtonElement>('[data-testid="word-mine-surface"]')!.click();
+    expect(instances[SURFACE]!.mining.mineSentence).toHaveBeenCalled();
+    expect(instances[DICTIONARY]!.mining.mineSentence).not.toHaveBeenCalled();
+    document.querySelector<HTMLButtonElement>('[data-testid="word-mine-kana"]')!.click();
+    expect(instances[KANA]!.mining.mineSentence).toHaveBeenCalled();
+  });
+
+  test('every form is checked against Anki when the card opens', async () => {
+    const wrapper = tabeta();
+    await clickableTokens(wrapper)[0]!.trigger('click');
+
+    for (const i of [DICTIONARY, KANA, SURFACE]) expect(instances[i]!.mining.probeMined).toHaveBeenCalled();
+  });
+
+  test('a kana word in its dictionary form gets only the one "+"', async () => {
+    peekWord.mockReturnValue({ candidates: [candidate('ねこ')], reason: null, nameOnly: false });
+    const wrapper = render([token('ねこ')], result);
 
     await clickableTokens(wrapper)[0]!.trigger('click');
     await nextTick();
 
-    const button = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-surface"]');
-    expect(button?.textContent).toContain('食べた');
-    expect(instances[0]!.word()).toBe('食べる');
-    expect(instances[1]!.word()).toBe('食べた');
-
-    button!.click();
-    expect(instances[1]!.mining.mineSentence).toHaveBeenCalled();
-    expect(instances[0]!.mining.mineSentence).not.toHaveBeenCalled();
-  });
-
-  test('both forms are checked against Anki when the card opens', async () => {
-    peekWord.mockReturnValue({ candidates: [candidate('食べる', 'verb')], reason: null, nameOnly: false });
-    const wrapper = render([token('食べた', { d: '食べる', r: 'タベタ' })], result);
-
-    await clickableTokens(wrapper)[0]!.trigger('click');
-
-    expect(instances[0]!.mining.probeMined).toHaveBeenCalled();
-    expect(instances[1]!.mining.probeMined).toHaveBeenCalled();
-  });
-
-  test('a word already in its dictionary form gets only the one button', async () => {
-    peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
-    const wrapper = render([token('猫')], result);
-
-    await clickableTokens(wrapper)[0]!.trigger('click');
-    await nextTick();
-
-    expect(document.querySelector('[data-testid="word-mine"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="word-mine-dictionary"]')).toBeTruthy();
+    expect(document.querySelector('[data-testid="word-mine-kana"]')).toBeNull();
     expect(document.querySelector('[data-testid="word-mine-surface"]')).toBeNull();
-    expect(instances[1]!.word()).toBe('');
+    expect(instances[KANA]!.word()).toBe('');
+    expect(instances[SURFACE]!.word()).toBe('');
   });
 
-  test('a surface form already in Anki shows as mined and opens its note', async () => {
-    peekWord.mockReturnValue({ candidates: [candidate('食べる', 'verb')], reason: null, nameOnly: false });
-    const wrapper = render([token('食べた', { d: '食べる', r: 'タベタ' })], result);
-
+  test('a form already in Anki overwrites on "+" and opens its note below, tinted by its cards', async () => {
+    const wrapper = tabeta();
     await clickableTokens(wrapper)[0]!.trigger('click');
-    instances[1]!.mining.minedNoteId.value = 42;
+    instances[SURFACE]!.mining.minedNoteId.value = 42;
+    instances[SURFACE]!.mining.minedCardState.value = 'learning';
     await nextTick();
 
-    const mined = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-surface-mined"]');
-    expect(mined).toBeTruthy();
-    mined!.click();
-    expect(instances[1]!.mining.openMinedNote).toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="word-mine-surface"] path')?.getAttribute('d')).toBe(mdiPlusBox);
+    const view = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-view-surface"]');
+    expect(view?.classList.contains('is-learning')).toBe(true);
+    view!.click();
+    expect(instances[SURFACE]!.mining.openMinedNote).toHaveBeenCalled();
   });
 });
 

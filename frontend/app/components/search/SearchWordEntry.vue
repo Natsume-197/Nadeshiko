@@ -132,6 +132,14 @@ const shownChoices = computed(() =>
 const hiddenChips = computed(() => choices.value.length - shownChoices.value.length);
 
 const shown = computed<DictionaryWord>(() => choices.value[selected.value]?.word ?? props.entry);
+const { isEnabled: vocabEnabled } = useVocabulary();
+/** The JMdict word the reader can mark from the header, when Smart Search is on. */
+const stateWordId = computed<number | null>(() => {
+  const w = shown.value;
+  if (!vocabEnabled.value || w.dictionary !== 'jmdict') return null;
+  const id = Number(w.sourceId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+});
 const isPrimary = computed(() => selected.value === 0);
 
 /** A word with kanji gets its reading on its chip: someone who searched in English may not read 喫する. */
@@ -521,6 +529,7 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
         </div>
 
         <div class="word-entry__header-actions">
+          <SearchWordStateControl v-if="stateWordId" :word-id="stateWordId" where="word-entry" size="entry" />
           <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
 
           <button

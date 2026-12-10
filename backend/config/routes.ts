@@ -183,6 +183,7 @@ import {
   dismissNonWordUnmatched,
   exportUserVocabulary,
   getVocabularyOverview,
+  getVocabularyWordStates,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
@@ -694,6 +695,13 @@ router.put(
   setRouteTemplate('/v1/user/vocabulary/marks/bulk'),
   requireSessionAuth,
   bulkUpsertManualMarks,
+);
+router.get(
+  '/v1/user/vocabulary/states',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/states'),
+  requireSessionAuth,
+  getVocabularyWordStates,
 );
 router.put(
   '/v1/user/vocabulary/marks/:wordId',

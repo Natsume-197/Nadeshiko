@@ -13,6 +13,7 @@ import {
   dismissNonWordUnmatched,
   exportUserVocabulary,
   getVocabularyOverview,
+  getVocabularyWordStates,
   getWordSetWords,
   importAnkiChunk,
   importJitenVocabulary,
@@ -154,6 +155,28 @@ describe('vocabularyController', () => {
       access: { unlimited: false },
       quota: { remaining: 10, limit: 10, used: 0 },
     });
+  });
+
+  it('counts the common words a profile knows while no frequency level is set', async () => {
+    invalidateTierCache();
+    invalidatePatreonQuotaCache(7);
+    vi.spyOn(Tier, 'find').mockResolvedValue(overviewTiers);
+    vi.spyOn(PatreonConnection, 'findOne').mockResolvedValue(null);
+    const query = vi.spyOn(AppDataSource, 'query');
+    query.mockReset();
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes('FROM "User" WHERE id')) return [{ vocabulary_revision: 2, frequency_bootstrap_rank: null }];
+      if (sql.includes('known_count, learning_count')) {
+        return [{ known_count: 4792, learning_count: 959, ignored_count: 0, revision: 2, updated_at: new Date() }];
+      }
+      if (sql.includes('FROM dict.frequency f')) return [{ known: 27, total: 1000 }];
+      return [];
+    });
+
+    const { state, res } = makeRes();
+    await getVocabularyOverview(makeReq(), res);
+    expect(state.statusCode).toBe(200);
+    expect(state.body).toMatchObject({ frequencyBootstrapRank: null, commonWords: { known: 27, total: 1000 } });
   });
 
   it('reports i+N as unlocked when a Free account has an active paid Patreon membership', async () => {
@@ -553,5 +576,35 @@ describe('vocabularyController', () => {
     await importWaniKaniVocabulary(makeReq({ body: { apiKey: 'bad-key' } }), wkErr.res);
     expect(wkErr.state.statusCode).toBe(502);
     errFetch.mockRestore();
+  });
+});
+
+describe('getVocabularyWordStates', () => {
+  it('returns each word state, covered words and whether a manual mark decides it', async () => {
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(
+      new Map([
+        [1, { state: 1, contributors: [{ source: 'anki' }] }],
+        [2, { state: 2, contributors: [{ source: 'manual' }, { source: 'anki' }] }],
+      ]) as never,
+    );
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({ coveredIds: [3] } as never);
+
+    const { state, res } = makeRes();
+    await getVocabularyWordStates(makeReq({ query: { ids: '1,2,3,4' } as never }), res);
+    expect(state.statusCode).toBe(200);
+    expect(state.body).toEqual({
+      states: {
+        1: { state: 'known', manual: false },
+        2: { state: 'learning', manual: true },
+        3: { state: 'covered', manual: false },
+        4: { state: 'unknown', manual: false },
+      },
+    });
+  });
+
+  it.each(['', 'abc', '0', Array.from({ length: 51 }, (_, i) => i + 1).join(',')])('rejects ids %#', async (ids) => {
+    const { state, res } = makeRes();
+    await getVocabularyWordStates(makeReq({ query: { ids } as never }), res);
+    expect(state.statusCode).toBe(400);
   });
 });
