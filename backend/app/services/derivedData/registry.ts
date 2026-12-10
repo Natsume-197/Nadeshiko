@@ -4,6 +4,7 @@ import type { DataSource } from 'typeorm';
 import { isElasticsearchNotFound } from '@lib/elasticsearchErrors';
 import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadPoints';
 import { importGrammar } from '@app/services/grammar/store';
+import { hasMissingSynopses } from '@app/services/media/synopsis';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
 
 /**
@@ -168,6 +169,13 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     commands: () => [
       ['node', '--env-file-if-exists=.env', '--import', 'tsx', 'scripts/backfill-media-stats.ts', '--write'],
     ],
+  },
+  {
+    // Title synopses from the catalogues their ids point to. New titles get theirs on create; this catches the rest
+    // (titles from before, or created while a catalogue was down).
+    name: 'media_synopsis',
+    isStale: async ({ ds }) => ((await hasMissingSynopses(ds)) ? 'titles without a synopsis' : null),
+    commands: () => [npm('media:synopses')],
   },
 ];
 

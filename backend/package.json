@@ -47,6 +47,7 @@
     "email:backfill-feedback": "node --env-file-if-exists=.env --import tsx bin/backfillFeedbackAsk.ts",
     "email:test": "node --env-file-if-exists=.env --import tsx scripts/test-email.ts",
     "data:sync": "node --env-file-if-exists=.env --import tsx bin/dataSync.ts",
+    "media:synopses": "node --env-file-if-exists=.env --import tsx bin/fillSynopses.ts",
     "dictionary:setup": "node --env-file-if-exists=.env --import tsx bin/setupDictionary.ts",
     "dictionary:frequency": "node --max-old-space-size=700 --env-file-if-exists=.env --import tsx bin/computeFrequency.ts",
     "dictionary:gloss-terms": "node --env-file-if-exists=.env --import tsx bin/buildGlossTerms.ts",

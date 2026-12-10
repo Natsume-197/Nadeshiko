@@ -212,7 +212,16 @@ describe('POST /v1/search/media', () => {
 });
 
 describe('POST /v1/media', () => {
+  function mockAniList(description: string | null) {
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json({ data: { Page: { media: [{ id: 12345, description }] } } }));
+    activeSpies.push(spy);
+    return spy;
+  }
+
   it('creates media with external ids', async () => {
+    const fetchSpy = mockAniList('A girl<br>meets a <i>boy</i>.');
     let createdPublicId: string | null = null;
 
     await assertDifference(
@@ -236,11 +245,13 @@ describe('POST /v1/media', () => {
         expect(res.status).toBe(201);
         expect(res.body).toMatchObject({
           nameEn: 'Create Test',
+          description: 'A girl\nmeets a boy.',
           externalIds: {
             anilist: '12345',
             imdb: 'tt12345',
           },
         });
+        expect(String(fetchSpy.mock.calls[0]?.[0])).toBe('https://graphql.anilist.co');
         createdPublicId = res.body.publicId as string;
       },
     );
@@ -250,6 +261,41 @@ describe('POST /v1/media', () => {
     const created = await Media.findOneByOrFail({ publicId: createdPublicId });
     const rows = await MediaExternalId.findBy({ mediaId: created.id });
     expect(rows).toHaveLength(2);
+    expect(created.description).toBe('A girl\nmeets a boy.');
+  });
+
+  it('creates the title without a synopsis when the catalogues are down', async () => {
+    activeSpies.push(vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline')));
+    const res = await request(app)
+      .post('/v1/media')
+      .send(
+        buildCreateMediaBody({
+          nameEn: 'Offline Create',
+          nameRomaji: 'Offline Create',
+          externalIds: { anilist: '12346', imdb: null, tvdb: null, tmdb: null, youtube: null },
+        }),
+      );
+
+    expect(res.status).toBe(201);
+    expect(res.body.description ?? null).toBeNull();
+  });
+
+  it('keeps a synopsis the ingest sent', async () => {
+    const fetchSpy = mockAniList('From AniList');
+    const res = await request(app)
+      .post('/v1/media')
+      .send(
+        buildCreateMediaBody({
+          nameEn: 'Sent Synopsis',
+          nameRomaji: 'Sent Synopsis',
+          description: 'From the ingest',
+          externalIds: { anilist: '12347', imdb: null, tvdb: null, tmdb: null, youtube: null },
+        }),
+      );
+
+    expect(res.status).toBe(201);
+    expect(res.body.description).toBe('From the ingest');
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
   it('never stores an empty slug for a Japanese-only name', async () => {
     const name = 'しおりのなんとなく日常';
