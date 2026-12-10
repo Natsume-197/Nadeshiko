@@ -11628,8 +11628,8 @@ components:
           enum:
             - ALL
             - PATRONS
-          description: ALL lets every signed-in account vote; PATRONS only accounts with
-            an active Patreon membership.
+          description: Legacy. Every signed-in account may vote in every poll; PATRONS
+            remains only on old polls.
         closesAt:
           type:
             - string
@@ -11678,8 +11678,8 @@ components:
           and the poll is open.: null
         restricted:
           type: boolean
-          description: A patron poll the reader may not vote on (signed out or not a
-            patron).
+          description: Legacy
+          always false. Polls are open to every signed-in account.: null
         createdAt:
           type: string
           format: date-time

@@ -66,13 +66,6 @@ const THEMES = [
 
 const ALERT_WORD = '会う';
 const ALERT_SHOTS = ['ep2', 'ep5', 'row-bocchi'];
-/** A made-up patron poll with made-up results, for the polls card. */
-const POLL_EXAMPLE = [
-  { key: 'vocabulary', percent: 54 },
-  { key: 'names', percent: 28 },
-  { key: 'anki', percent: 18 },
-] as const;
-
 /** Three concrete grammar-search scenarios visitors can switch between on /support. */
 const GRAMMAR_SCENARIOS = [
   {
@@ -734,7 +727,7 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
 
 
       <!-- Custom themes: the same search in a few presets; the dots switch it -->
-      <li class="perk-card" data-reveal style="--reveal-step: 0" data-testid="perk-themes">
+      <li class="perk-card lg:col-span-3" data-reveal style="--reveal-step: 0" data-testid="perk-themes">
         <div class="perk-head">
           <h3 class="perk-title">{{ t('support.perks.customThemes') }}</h3>
           <span class="perk-example">{{ t('support.shared.example') }}</span>
@@ -768,28 +761,6 @@ const progress = computed(() => (synced.value ? EPISODES : EPISODES - 1));
               :data-testid="`perk-theme-${theme.id}`"
               @click="pickTheme(i)"
             />
-          </div>
-        </div>
-      </li>
-
-
-      <!-- Patron polls (task 60): beside the themes on the last row -->
-      <li class="perk-card md:col-span-2" data-reveal style="--reveal-step: 1" data-testid="perk-polls">
-        <div>
-          <div class="perk-head">
-            <h3 class="perk-title">{{ t('support.shared.titles.polls') }}</h3>
-            <span class="perk-example">{{ t('support.shared.example') }}</span>
-          </div>
-          <p class="perk-desc">{{ t('support.shared.descriptions.polls') }}</p>
-        </div>
-        <div class="perk-stage flex flex-col justify-center gap-1.5 p-4" aria-hidden="true">
-          <p class="mb-1 text-sm font-semibold text-ink">{{ t('support.shared.pollExample.question') }}</p>
-          <div v-for="option in POLL_EXAMPLE" :key="option.key" class="perk-sub relative overflow-hidden text-sm">
-            <div class="absolute inset-y-0 left-0 bg-brand/15" :style="{ width: `${option.percent}%` }" />
-            <div class="relative flex items-center justify-between gap-3 px-3 py-2">
-              <span class="truncate text-ink">{{ t(`support.shared.pollExample.${option.key}`) }}</span>
-              <span class="shrink-0 tabular-nums text-ink-muted">{{ option.percent }}%</span>
-            </div>
           </div>
         </div>
       </li>

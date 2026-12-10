@@ -2003,8 +2003,7 @@
         "sync": "每日同步",
         "lists": "你的 AniList 列表",
         "boosts": "助推你的请求",
-        "grammar": "组合语法点",
-        "polls": "赞助者投票"
+        "grammar": "组合语法点"
       },
       "descriptions": {
         "spoilers": "根据你的动画列表，隐藏你还没看过的集数中的画面。",
@@ -2015,14 +2014,7 @@
         "boosts": "每次助推算作 5 票，你想要的作品会更快上线。",
         "alerts": "关注任意数量的单词，有新例句时第一时间知道。",
         "grammar": "在一次搜索中组合多个语法点，或排除其中一个。每个人每天都可以试用一次组合。",
-        "polls": "参与只有赞助者才能回答的投票。",
         "themes": "自选颜色，或从预设主题开始。"
-      },
-      "pollExample": {
-        "question": "接下来做什么？",
-        "vocabulary": "每部作品的词汇",
-        "names": "角色名",
-        "anki": "Anki 复习模式"
       }
     },
     "limits": {
@@ -3280,7 +3272,6 @@
     "vote": "投票",
     "next": "下一个",
     "dismiss": "隐藏投票",
-    "patrons": "Plus",
     "noneOpen": "暂无进行中的投票",
     "more": "显示更多",
     "admin": {
@@ -3292,8 +3283,6 @@
       "addOption": "添加选项",
       "removeOption": "删除选项",
       "multiple": "多选",
-      "audience": "谁可以投票",
-      "audienceAll": "所有人",
       "closesAt": "截止",
       "create": "创建投票",
       "closeNow": "立即结束",

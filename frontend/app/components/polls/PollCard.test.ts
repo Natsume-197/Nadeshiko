@@ -153,15 +153,15 @@ describe('after voting', () => {
 });
 
 describe('the header', () => {
-  test('shows the position, the patron badge, the link and the close button', async () => {
+  test('shows the position, the link and the close button', async () => {
     const wrapper = render({
-      poll: makePoll({ audience: 'PATRONS' }),
+      poll: makePoll(),
       position: { index: 2, total: 3 },
       dismissible: true,
       showLink: true,
     });
     expect(wrapper.text()).toContain('2/3');
-    expect(wrapper.text()).toContain('polls.patrons');
+    expect(wrapper.text()).not.toContain('polls.patrons');
     expect(wrapper.find('a').attributes('href')).toBe('/en/polls');
     await wrapper.find('button[aria-label="polls.dismiss"]').trigger('click');
     expect(wrapper.emitted('dismiss')).toHaveLength(1);

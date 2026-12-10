@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiArrowRight, mdiCheck, mdiChartBoxOutline, mdiClose, mdiLockOutline } from '@mdi/js';
+import { mdiArrowRight, mdiCheck, mdiChartBoxOutline, mdiClose } from '@mdi/js';
 import type { Poll } from '@brigadasos/nadeshiko-sdk';
 import { handleApiError } from '~/utils/apiError';
 import { pollClosingLabel, pollPercent } from '~/utils/polls';
@@ -73,10 +73,6 @@ async function submit(optionIds: string[]) {
         {{ t('polls.label') }}
       </span>
       <span v-if="position" class="tabular-nums font-normal text-ink-faint">{{ position.index }}/{{ position.total }}</span>
-      <span v-if="poll.audience === 'PATRONS'" class="inline-flex items-center gap-1 text-amber-300">
-        <UiBaseIcon :path="mdiLockOutline" w="w-3.5" h="h-3.5" size="14" />
-        {{ t('polls.patrons') }}
-      </span>
       <button
         v-if="dismissible"
         type="button"

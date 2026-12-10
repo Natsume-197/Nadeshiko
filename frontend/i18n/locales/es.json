@@ -2003,8 +2003,7 @@
         "sync": "Sincronización diaria",
         "lists": "Tus listas de AniList",
         "boosts": "Impulsa tus pedidos",
-        "grammar": "Búsqueda por gramática ilimitada",
-        "polls": "Encuestas de mecenas"
+        "grammar": "Búsqueda por gramática ilimitada"
       },
       "descriptions": {
         "spoilers": "Las escenas de episodios que no has visto quedan ocultas, según tu lista de anime.",
@@ -2015,14 +2014,7 @@
         "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
         "alerts": "Sigue todas las palabras que quieras y entérate cuando lleguen frases nuevas con ellas.",
         "grammar": "Busca diálogos reales por gramática JLPT, combínala con verbos específicos, mezcla varios puntos o excluye formas que ya dominas.",
-        "polls": "Vota en las encuestas que solo los mecenas pueden responder.",
         "themes": "Elige tus propios colores o parte de un tema listo."
-      },
-      "pollExample": {
-        "question": "¿Qué construimos después?",
-        "vocabulary": "Vocabulario de cada título",
-        "names": "Nombres de personajes",
-        "anki": "Modo repaso con Anki"
       }
     },
     "limits": {
@@ -3280,7 +3272,6 @@
     "vote": "Votar",
     "next": "Siguiente",
     "dismiss": "Ocultar encuesta",
-    "patrons": "Plus",
     "noneOpen": "No hay encuestas abiertas",
     "more": "Ver más",
     "admin": {
@@ -3292,8 +3283,6 @@
       "addOption": "Añadir opción",
       "removeOption": "Quitar opción",
       "multiple": "Varias respuestas",
-      "audience": "Quién vota",
-      "audienceAll": "Todos",
       "closesAt": "Cierra",
       "create": "Crear encuesta",
       "closeNow": "Cerrar ya",

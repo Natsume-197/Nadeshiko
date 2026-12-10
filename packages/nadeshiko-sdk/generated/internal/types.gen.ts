@@ -304,7 +304,7 @@ export type Poll = {
      */
     multiple: boolean;
     /**
-     * ALL lets every signed-in account vote; PATRONS only accounts with an active Patreon membership.
+     * Legacy. Every signed-in account may vote in every poll; PATRONS remains only on old polls.
      */
     audience: 'ALL' | 'PATRONS';
     /**
@@ -333,7 +333,7 @@ export type Poll = {
      */
     canVote: boolean;
     /**
-     * A patron poll the reader may not vote on (signed out or not a patron).
+     * Legacy
      */
     restricted: boolean;
     createdAt: string;

@@ -25,11 +25,9 @@ export function useOpenPolls() {
     polls.value = polls.value.map((poll) => (poll.id === updated.id ? updated : poll));
   }
 
-  /** An open poll this reader could still answer (signed out: any poll open to everyone). */
+  /** An open poll this reader could still answer (signed out: any open poll). */
   const hasPendingPoll = computed(() =>
-    (polls.value ?? []).some(
-      (poll) => poll.isOpen && poll.myVote === null && (user.isLoggedIn ? poll.canVote : poll.audience === 'ALL'),
-    ),
+    (polls.value ?? []).some((poll) => poll.isOpen && poll.myVote === null && (!user.isLoggedIn || poll.canVote)),
   );
 
   return { polls, loadOpenPolls, replacePoll, hasPendingPoll };

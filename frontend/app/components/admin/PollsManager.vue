@@ -22,7 +22,6 @@ const draft = reactive({
   question: '',
   options: ['', ''] as string[],
   multiple: false,
-  audience: 'ALL' as 'ALL' | 'PATRONS',
   closesAt: '',
 });
 
@@ -48,7 +47,6 @@ function resetDraft() {
   draft.question = '';
   draft.options = ['', ''];
   draft.multiple = false;
-  draft.audience = 'ALL';
   draft.closesAt = '';
 }
 
@@ -62,7 +60,6 @@ async function create() {
         question: draft.question.trim(),
         options: filledOptions.value,
         multiple: draft.multiple,
-        audience: draft.audience,
         closesAt: draft.closesAt ? new Date(draft.closesAt).toISOString() : null,
       },
     });
@@ -152,13 +149,6 @@ onMounted(load);
             {{ t('polls.admin.multiple') }}
           </label>
           <label class="flex flex-col gap-1">
-            <span class="text-ink-muted">{{ t('polls.admin.audience') }}</span>
-            <select v-model="draft.audience" class="nd-input">
-              <option value="ALL">{{ t('polls.admin.audienceAll') }}</option>
-              <option value="PATRONS">{{ t('polls.patrons') }}</option>
-            </select>
-          </label>
-          <label class="flex flex-col gap-1">
             <span class="text-ink-muted">{{ t('polls.admin.closesAt') }}</span>
             <input v-model="draft.closesAt" type="datetime-local" class="nd-input" />
           </label>
@@ -184,7 +174,6 @@ onMounted(load);
             <AdminUiBadge :tone="poll.isOpen ? 'success' : 'neutral'" dot>
               {{ poll.isOpen ? t('polls.open') : t('polls.closed') }}
             </AdminUiBadge>
-            <AdminUiBadge v-if="poll.audience === 'PATRONS'" tone="warning">{{ t('polls.patrons') }}</AdminUiBadge>
             <AdminUiBadge v-if="poll.multiple" tone="info">{{ t('polls.admin.multiple') }}</AdminUiBadge>
             <span>{{ t('polls.votes', { n: poll.voterCount }, poll.voterCount) }}</span>
             <span v-if="poll.isOpen && pollClosingLabel(poll, t, locale)">{{ pollClosingLabel(poll, t, locale) }}</span>

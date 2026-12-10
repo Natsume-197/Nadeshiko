@@ -2003,8 +2003,7 @@
         "sync": "Sinkron harian",
         "lists": "Daftar AniList-mu",
         "boosts": "Boost permintaanmu",
-        "grammar": "Gabungkan poin tata bahasa",
-        "polls": "Polling patron"
+        "grammar": "Gabungkan poin tata bahasa"
       },
       "descriptions": {
         "spoilers": "Adegan dari episode yang belum kamu tonton tetap tersembunyi, sesuai daftar animemu.",
@@ -2015,14 +2014,7 @@
         "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
         "alerts": "Ikuti kata sebanyak yang kamu mau dan dapat kabar saat kalimat baru dengannya tiba.",
         "grammar": "Gabungkan beberapa poin tata bahasa dalam satu pencarian, atau kecualikan salah satunya. Semua orang bisa mencoba satu kombinasi per hari.",
-        "polls": "Ikut memilih di polling yang hanya bisa dijawab patron.",
         "themes": "Pilih warnamu sendiri atau mulai dari tema bawaan."
-      },
-      "pollExample": {
-        "question": "Apa yang kita buat berikutnya?",
-        "vocabulary": "Kosakata tiap judul",
-        "names": "Nama karakter",
-        "anki": "Mode ulasan Anki"
       }
     },
     "limits": {
@@ -3280,7 +3272,6 @@
     "vote": "Pilih",
     "next": "Berikutnya",
     "dismiss": "Sembunyikan polling",
-    "patrons": "Plus",
     "noneOpen": "Tidak ada polling yang dibuka",
     "more": "Lihat lainnya",
     "admin": {
@@ -3292,8 +3283,6 @@
       "addOption": "Tambah pilihan",
       "removeOption": "Hapus pilihan",
       "multiple": "Beberapa jawaban",
-      "audience": "Siapa yang memilih",
-      "audienceAll": "Semua",
       "closesAt": "Ditutup",
       "create": "Buat polling",
       "closeNow": "Tutup sekarang",

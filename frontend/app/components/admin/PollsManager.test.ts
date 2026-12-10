@@ -86,7 +86,6 @@ describe('the list', () => {
     const wrapper = await render();
     expect(wrapper.text()).toContain('Q a');
     expect(wrapper.text()).toContain('3 · 75%');
-    expect(wrapper.text()).toContain('polls.patrons');
     expect(wrapper.text()).toContain('polls.closed');
     expect(wrapper.findAll('button').filter((b) => b.text() === 'polls.admin.closeNow')).toHaveLength(1);
   });
@@ -126,14 +125,14 @@ describe('creating', () => {
     await options[0]!.setValue(' A ');
     await options[1]!.setValue('B');
     await wrapper.find('input[type="checkbox"]').setValue(true);
-    await wrapper.find('select').setValue('PATRONS');
     await wrapper.find('input[type="datetime-local"]').setValue('2026-12-10T12:00');
 
     expect(submit().attributes('disabled')).toBeUndefined();
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
-    expect(body).toMatchObject({ question: 'Which one?', multiple: true, audience: 'PATRONS' });
+    expect(body).toMatchObject({ question: 'Which one?', multiple: true });
+    expect(body).not.toHaveProperty('audience');
     expect((body as { options: string[] }).options).toHaveLength(2);
     expect((body as { closesAt: string }).closesAt).toMatch(/^2026-12-10T/);
     expect(wrapper.text()).toContain('Q new');

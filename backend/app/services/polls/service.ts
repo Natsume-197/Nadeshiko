@@ -11,24 +11,21 @@ import {
   UserRoleType,
 } from '@app/models';
 import { AccessDeniedError, DuplicateKeyError, InvalidRequestError, NotFoundError } from '@app/errors';
-import { canUseCustomTheme } from '@app/services/themes/customTheme';
 
-/** Who is looking at a poll, worked out once per request. Null user: signed out. */
+/**
+ * Who is looking at a poll, worked out once per request. Null user: signed out. Every signed-in account may vote in
+ * every poll; `audience` is kept on old rows but no longer limits who votes.
+ */
 export interface PollViewer {
   user: Pick<User, 'id' | 'role'> | null;
-  isPatron: boolean;
 }
 
 export async function pollViewer(user: Pick<User, 'id' | 'role'> | null): Promise<PollViewer> {
-  return { user, isPatron: user ? await canUseCustomTheme(user) : false };
+  return { user };
 }
 
 function isAdmin(viewer: PollViewer): boolean {
   return viewer.user?.role === UserRoleType.ADMIN;
-}
-
-function mayVoteIn(poll: Poll, viewer: PollViewer): boolean {
-  return poll.audience === PollAudience.ALL || viewer.isPatron;
 }
 
 /** The option ids each viewer picked, per poll. */
@@ -48,7 +45,6 @@ function toPollJSON(poll: Poll, viewer: PollViewer, picked: number[] | undefined
   const isOpen = poll.isOpen(now);
   const voted = picked !== undefined && picked.length > 0;
   const showCounts = voted || !isOpen || isAdmin(viewer);
-  const allowed = mayVoteIn(poll, viewer);
   return {
     id: poll.publicId,
     question: poll.question,
@@ -63,8 +59,8 @@ function toPollJSON(poll: Poll, viewer: PollViewer, picked: number[] | undefined
       voteCount: showCounts ? option.voteCount : null,
     })),
     myVote: voted ? options.filter((option) => picked.includes(option.id)).map((option) => option.publicId) : null,
-    canVote: Boolean(viewer.user) && allowed && !voted && isOpen,
-    restricted: !allowed,
+    canVote: Boolean(viewer.user) && !voted && isOpen,
+    restricted: false,
     createdAt: poll.createdAt.toISOString(),
   };
 }
@@ -127,9 +123,6 @@ export async function votePoll(viewer: PollViewer, publicId: string, optionPubli
   if (!user) throw new AccessDeniedError('Sign in to vote.');
   const poll = await loadPoll({ publicId });
   if (!poll.isOpen()) throw new InvalidRequestError('This poll is closed.');
-  if (!mayVoteIn(poll, viewer)) {
-    throw new AccessDeniedError('This poll is for Nadeshiko patrons. Link an active Patreon membership.');
-  }
 
   const unique = [...new Set(optionPublicIds)];
   if (unique.length === 0 || (!poll.multiple && unique.length !== 1)) {

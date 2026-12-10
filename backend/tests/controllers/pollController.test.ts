@@ -1,6 +1,6 @@
 import type { Application, NextFunction, Request, Response } from 'express';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PatreonConnection, Poll, PollVote, User, UserRoleType } from '@app/models';
+import { Poll, PollVote, User, UserRoleType } from '@app/models';
 import { ApiKeyKind, ApiPermission, AuthType } from '@app/models/ApiPermission';
 import { buildApplication } from '@config/application';
 import { AdminRoutes, PollsRoutes } from '@config/routes';
@@ -33,20 +33,6 @@ async function makeUser(name: string, role: UserRoleType = UserRoleType.USER): P
     isActive: true,
     role,
     preferences: {},
-  }).save();
-}
-
-async function makePatron(user: User): Promise<void> {
-  await PatreonConnection.create({
-    userId: user.id,
-    patreonUserId: `p-${user.id}`,
-    accessTokenCiphertext: 'x',
-    refreshTokenCiphertext: 'x',
-    accessTokenExpiresAt: new Date(Date.now() + 3_600_000),
-    patronStatus: 'active_patron',
-    entitledAmountCents: 500,
-    entitledTierIds: ['t'],
-    membershipCheckedAt: new Date(),
   }).save();
 }
 
@@ -163,21 +149,12 @@ describe('voting', () => {
     expect(res.status).toBe(400);
   });
 
-  it('keeps patron polls to patrons', async () => {
+  it('lets any signed-in reader vote in an old patrons-only poll', async () => {
     const poll = await createPoll({ question: 'Patrons only', options: ['A', 'B'], audience: 'PATRONS' });
 
-    const reader = await makeUser('not-patron');
-    app.locals.testUser = reader;
+    app.locals.testUser = await makeUser('not-patron');
     const list = await request(app).get('/v1/polls');
-    expect(list.body.items[0]).toMatchObject({ restricted: true, canVote: false });
-    const refused = await request(app)
-      .post(`/v1/polls/${poll.id}/vote`)
-      .send({ optionIds: [poll.options[0]!.id] });
-    expect(refused.status).toBe(403);
-
-    const patron = await makeUser('patron');
-    await makePatron(patron);
-    app.locals.testUser = patron;
+    expect(list.body.items[0]).toMatchObject({ restricted: false, canVote: true });
     const ok = await request(app)
       .post(`/v1/polls/${poll.id}/vote`)
       .send({ optionIds: [poll.options[0]!.id] });

@@ -50,11 +50,14 @@ describe('pendingHomePolls', () => {
       poll({ id: 'voted', myVote: ['o'], canVote: false }),
       poll({ id: 'first' }),
       poll({ id: 'dismissed' }),
-      poll({ id: 'patrons', audience: 'PATRONS', canVote: false, restricted: true }),
+      poll({ id: 'old-patrons', audience: 'PATRONS' }),
       poll({ id: 'second' }),
     ];
-    expect(pendingHomePolls(polls, new Set(['dismissed']), true).map((p) => p.id)).toEqual(['first', 'second']);
-    expect(pendingHomePolls([polls[3]!], new Set(), false)).toEqual([]);
+    expect(pendingHomePolls(polls, new Set(['dismissed']), true).map((p) => p.id)).toEqual([
+      'first',
+      'old-patrons',
+      'second',
+    ]);
     expect(pendingHomePolls([poll({ id: 'open', canVote: false })], new Set(), false).map((p) => p.id)).toEqual([
       'open',
     ]);

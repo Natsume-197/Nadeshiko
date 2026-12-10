@@ -83,7 +83,7 @@ beforeEach(() => {
   isLoggedIn.value = false;
   openNudgePanels.value = 0;
   $fetch.mockReset();
-  $fetch.mockResolvedValue({ items: [poll('a'), poll('b'), poll('patrons', { audience: 'PATRONS' })] });
+  $fetch.mockResolvedValue({ items: [poll('a'), poll('b')] });
 });
 
 describe('the queue', () => {
@@ -135,13 +135,13 @@ test('the card waits while a nudge holds the corner', async () => {
   expect(wrapper.find('[data-testid="card"]').exists()).toBe(true);
 });
 
-test('signing in reloads, and patron polls reach a reader who can vote in them', async () => {
+test('signing in reloads the polls', async () => {
   const wrapper = await render();
-  $fetch.mockResolvedValue({ items: [poll('patrons', { audience: 'PATRONS', canVote: true })] });
+  $fetch.mockResolvedValue({ items: [poll('fresh', { canVote: true })] });
   isLoggedIn.value = true;
   await flushPromises();
   await nextTick();
-  expect(wrapper.find('.question').text()).toBe('Q patrons');
+  expect(wrapper.find('.question').text()).toBe('Q fresh');
 });
 
 describe('useOpenPolls', () => {

@@ -2003,8 +2003,7 @@
         "sync": "Daily sync",
         "lists": "Your AniList lists",
         "boosts": "Boost your requests",
-        "grammar": "Unlimited grammar search",
-        "polls": "Patron polls"
+        "grammar": "Unlimited grammar search"
       },
       "descriptions": {
         "spoilers": "Scenes from episodes you haven't watched stay hidden, following your anime list.",
@@ -2015,14 +2014,7 @@
         "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
         "alerts": "Follow as many words as you like and hear when new sentences with them arrive.",
         "grammar": "Search real dialogue by JLPT grammar, bind specific verbs, combine multiple patterns, or exclude forms you already know.",
-        "polls": "Vote in the polls only patrons can answer.",
         "themes": "Pick your own colours or start from a preset."
-      },
-      "pollExample": {
-        "question": "What should we build next?",
-        "vocabulary": "Vocabulary of each title",
-        "names": "Character names",
-        "anki": "Anki review mode"
       }
     },
     "limits": {
@@ -3280,7 +3272,6 @@
     "vote": "Vote",
     "next": "Next",
     "dismiss": "Hide poll",
-    "patrons": "Plus",
     "noneOpen": "No open polls",
     "more": "Show more",
     "admin": {
@@ -3292,8 +3283,6 @@
       "addOption": "Add option",
       "removeOption": "Remove option",
       "multiple": "Several answers",
-      "audience": "Who votes",
-      "audienceAll": "Everyone",
       "closesAt": "Closes",
       "create": "Create poll",
       "closeNow": "Close now",

@@ -34,9 +34,8 @@ export function pendingHomePolls(polls: Poll[], dismissed: ReadonlySet<string>, 
       poll.isOpen &&
       poll.myVote === null &&
       !dismissed.has(poll.id) &&
-      // Patron polls only reach patrons on the home page; a signed-out reader sees the open ones and is asked to
-      // sign in when they pick an option.
-      (signedIn ? poll.canVote : poll.audience === 'ALL'),
+      // A signed-out reader sees the open ones and is asked to sign in when they pick an option.
+      (!signedIn || poll.canVote),
   );
 }
 
