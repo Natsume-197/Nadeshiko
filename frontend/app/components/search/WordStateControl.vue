@@ -141,7 +141,7 @@ function choose(next: VocabStateName | null) {
   background: var(--surface-lift);
   border-color: color-mix(in srgb, var(--ink) 28%, transparent);
 }
-/* The word card's corner: bare 16px icons, as Yomitan's note actions beside it. */
+/* The word card's corner: bare 16px icons, as the note actions beside it. */
 .word-state__btn.size-card {
   width: 24px;
   height: 24px;

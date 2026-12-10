@@ -22,9 +22,18 @@ import type { KanjiCardWordRef } from '~/utils/kanjiLookup';
 import WordCardKanji from './WordCardKanji.vue';
 import PitchPattern from './PitchPattern.vue';
 import YomitanContent from './YomitanContent.vue';
-// The note buttons use Yomitan's own icons (public/icons/anki); `mdiFileDocumentPlusOutline` stays for the
-// control that leads to the Anki settings.
-import { mdiChevronLeft, mdiChevronRight, mdiDotsVertical, mdiFileDocumentPlusOutline, mdiImagePlusOutline } from '@mdi/js';
+import {
+  mdiCardTextOutline,
+  mdiChevronLeft,
+  mdiChevronRight,
+  mdiDotsVertical,
+  mdiFileDocumentPlusOutline,
+  mdiImagePlusOutline,
+  mdiPlusBox,
+  mdiPlusBoxOutline,
+  mdiPlusCircle,
+  mdiPlusCircleOutline,
+} from '@mdi/js';
 import type { MinedCardState } from '~/composables/useWordMining';
 import type { SearchResult } from '~/types/search';
 // Import the queued singleton: usePostHog needs Nuxt context, which detached post-await continuations do not
@@ -857,11 +866,12 @@ const noteForms = computed<NoteForm[]>(() => {
   return forms;
 });
 
+/** Flat icons in the card's ink, like the state control beside them: a circle for the word and its kana, a square for
+ *  the sentence's form, filled once the form is on a note. */
 function noteIcon(f: NoteForm): string {
-  return `/icons/anki/${f.noteId === null ? '' : 'overwrite-'}${f.shape}.svg`;
-}
-function viewIcon(f: NoteForm): string {
-  return f.cardState && f.cardState !== 'new' ? `/icons/anki/view-note-${f.cardState}.svg` : '/icons/anki/view-note.svg';
+  const mined = f.noteId !== null;
+  if (f.shape === 'big-square') return mined ? mdiPlusBox : mdiPlusBoxOutline;
+  return mined ? mdiPlusCircle : mdiPlusCircleOutline;
 }
 
 /** The sentence, its audio and its still, without touching the word's own
@@ -1102,7 +1112,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
               -->
               <!-- Yomitan's note actions: one column per form, "+" on top, "view note" below once the form is on a note. -->
               <fieldset v-if="mineReady" class="token-tooltip__notes" :aria-label="$t('tokenTooltip.mineForms')">
-                <span v-for="f in noteForms" :key="f.key" class="token-tooltip__note" :class="{ 'is-mined': f.noteId !== null }">
+                <span v-for="f in noteForms" :key="f.key" class="token-tooltip__note-form" :class="{ 'is-mined': f.noteId !== null }">
                   <button
                     type="button"
                     class="token-tooltip__note-btn"
@@ -1112,17 +1122,25 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                     :title="$t(f.noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form: f.form })"
                     @click="f.add()">
                     <span v-if="f.busy" class="token-tooltip__spinner" />
-                    <img v-else :src="noteIcon(f)" width="16" height="16" alt="" />
+                    <template v-else>
+                      <!-- The kana form: the word's circle with か where the "+" is, drawn to the same 24-unit grid. -->
+                      <svg v-if="f.key === 'kana'" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <circle cx="12" cy="12" :r="f.noteId === null ? 9 : 10" :fill="f.noteId === null ? 'none' : 'currentColor'" :stroke="f.noteId === null ? 'currentColor' : 'none'" stroke-width="2" />
+                        <text x="12" y="12.5" text-anchor="middle" dominant-baseline="central" font-size="12" font-weight="700" :class="{ 'token-tooltip__note-glyph--knockout': f.noteId !== null }" fill="currentColor">か</text>
+                      </svg>
+                      <svg v-else viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="noteIcon(f)" fill="currentColor" /></svg>
+                    </template>
                   </button>
                   <button
                     v-if="f.noteId !== null"
                     type="button"
-                    class="token-tooltip__note-btn"
+                    class="token-tooltip__note-btn token-tooltip__note-view"
+                    :class="`is-${f.cardState ?? 'new'}`"
                     :data-testid="`word-mine-view-${f.key}`"
                     :aria-label="$t('tokenTooltip.ankiNote.view', { form: f.form, state: $t(`tokenTooltip.ankiNote.state.${f.cardState ?? 'new'}`) })"
                     :title="$t('tokenTooltip.ankiNote.view', { form: f.form, state: $t(`tokenTooltip.ankiNote.state.${f.cardState ?? 'new'}`) })"
                     @click="f.view()">
-                    <img :src="viewIcon(f)" width="16" height="16" alt="" />
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="mdiCardTextOutline" fill="currentColor" /></svg>
                   </button>
                 </span>
                 <!-- Yomitan's ⋮: the rarer action, for a card whose definition the reader wrote themselves. -->
@@ -1711,6 +1729,13 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
   margin-left: 0;
 }
 
+/* One row with the note buttons: the same top (tools sit 3px down, the notes 1px back up) and no head gap
+   between their 24px boxes, so the spacing between icons is even. */
+.token-tooltip__tools:has(.token-tooltip__notes) ~ .token-tooltip__state {
+  margin-top: 2px;
+  margin-left: -8px;
+}
+
 .token-tooltip__nav {
   flex: 0 0 auto;
   align-self: flex-start;
@@ -2062,7 +2087,8 @@ a.token-tooltip__word:hover {
 /* The same quiet circle as the pronunciation button below, because they are the
    same kind of thing: a small action hanging off the word rather than part of
    what the card says about it. */
-/* Yomitan's note actions: bare 16px icons, one column per form, a faint line tying "+" to "view note". */
+/* The note actions: bare 16px icons in the same box as the state control, one column per form, a faint line tying
+   "+" to "view note". */
 .token-tooltip__notes {
   display: inline-flex;
   align-items: flex-start;
@@ -2071,12 +2097,12 @@ a.token-tooltip__word:hover {
   padding: 0;
   border: 0;
 }
-.token-tooltip__note {
+.token-tooltip__note-form {
   position: relative;
   display: inline-flex;
   flex-direction: column;
 }
-.token-tooltip__note.is-mined::after {
+.token-tooltip__note-form.is-mined::after {
   content: '';
   position: absolute;
   left: calc(50% - 0.5px);
@@ -2102,8 +2128,28 @@ a.token-tooltip__word:hover {
   color: var(--ink-muted);
   cursor: pointer;
 }
+.token-tooltip__note-btn:hover:not(:disabled) {
+  color: var(--ink);
+}
 .token-tooltip__note-btn:focus-visible {
   background: var(--surface-lift);
+}
+/* The kana icon's か, cut out of the filled circle once that form is on a note. */
+.token-tooltip__note-glyph--knockout {
+  fill: var(--surface);
+}
+/* "View note", tinted by how far the note's cards are in Anki. */
+.token-tooltip__note-view.is-learning {
+  color: rgb(239 68 68);
+}
+.token-tooltip__note-view.is-review {
+  color: rgb(34 197 94);
+}
+.token-tooltip__note-view.is-suspended {
+  color: rgb(234 179 8);
+}
+.token-tooltip__note-view.is-buried {
+  color: var(--ink-faint);
 }
 .token-tooltip__note-btn:active:not(:disabled) {
   background: color-mix(in srgb, white 14%, transparent);
@@ -2137,71 +2183,6 @@ a.token-tooltip__word:hover {
 .token-tooltip__tool:disabled {
   cursor: default;
   opacity: 0.6;
-}
-
-/* Split control: one pill, an Anki glyph, then one named segment per form.
-   The segments share the pill's background and are divided by a hairline, so
-   the pair reads as one choice rather than two unrelated buttons. */
-.token-tooltip__mine {
-  display: inline-flex;
-  align-items: center;
-}
-
-.token-tooltip__mine.is-split {
-  height: 26px;
-  padding-left: 9px;
-  border-radius: 999px;
-  background: var(--surface-lift);
-  color: var(--ink-faint);
-  overflow: hidden;
-}
-
-.token-tooltip__mine-icon {
-  flex: 0 0 auto;
-  margin-right: 3px;
-}
-
-.token-tooltip__segment {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 26px;
-  padding: 0 10px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-muted);
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
-}
-
-/* The divider between the two forms; the dropdown wraps the first segment
-   when it is mined, so match on the second segment's position instead. */
-[data-testid='word-mine-surface'],
-[data-testid='word-mine-surface-mined'] {
-  box-shadow: inset 1px 0 0 var(--line);
-}
-
-.token-tooltip__segment:hover:not(:disabled) {
-  background: color-mix(in srgb, white 14%, transparent);
-  color: var(--ink);
-}
-
-.token-tooltip__segment:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.token-tooltip__segment.is-mined {
-  background: color-mix(in srgb, var(--accent-soft) 18%, transparent);
-  color: var(--accent-soft);
-}
-
-.token-tooltip__segment.is-mined:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--accent-soft) 30%, transparent);
-  color: var(--accent-soft);
 }
 
 .token-tooltip__tool.is-configuration-required {

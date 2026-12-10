@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import { mdiPlusBox } from '@mdi/js';
 
 /** Disambiguate chips by printed labels, not shared headwords: kanji can distinguish the same kana headword. */
 const peekWord = vi.fn();
@@ -329,7 +330,7 @@ describe('mining the form the sentence uses', () => {
     expect(instances[KANA]!.word()).toBe('たべる');
     expect(instances[SURFACE]!.word()).toBe('食べた');
     for (const key of ['dictionary', 'kana', 'surface']) {
-      expect(document.querySelector(`[data-testid="word-mine-${key}"] img`)).toBeTruthy();
+      expect(document.querySelector(`[data-testid="word-mine-${key}"] svg`)).toBeTruthy();
     }
 
     document.querySelector<HTMLButtonElement>('[data-testid="word-mine-surface"]')!.click();
@@ -367,11 +368,9 @@ describe('mining the form the sentence uses', () => {
     instances[SURFACE]!.mining.minedCardState.value = 'learning';
     await nextTick();
 
-    expect(document.querySelector('[data-testid="word-mine-surface"] img')?.getAttribute('src')).toBe(
-      '/icons/anki/overwrite-big-square.svg',
-    );
+    expect(document.querySelector('[data-testid="word-mine-surface"] path')?.getAttribute('d')).toBe(mdiPlusBox);
     const view = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-view-surface"]');
-    expect(view?.querySelector('img')?.getAttribute('src')).toBe('/icons/anki/view-note-learning.svg');
+    expect(view?.classList.contains('is-learning')).toBe(true);
     view!.click();
     expect(instances[SURFACE]!.mining.openMinedNote).toHaveBeenCalled();
   });
