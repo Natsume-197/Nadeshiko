@@ -3,6 +3,7 @@ import { mdiCardMultiple, mdiDownload, mdiHistory, mdiRefresh, mdiSync } from '@
 import { DISCORD_BOT_INSTALL_URL, PATREON_URL } from '#shared/utils/socialLinks';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { mediaBrowsePath } from '~/utils/routes';
+import type { RouteLocationRaw } from 'vue-router';
 import { OPERATOR_HUES } from '~/utils/searchPopover';
 
 const { t, locale } = useI18n();
@@ -64,6 +65,66 @@ const otherLanguageExamples = computed(() => {
   return [english];
 });
 
+type ExampleToken = { text: string; op?: 'grammar' | 'exclude' | 'exact'; lang?: string };
+type SearchExample = { key: string; to: RouteLocationRaw; tokens: ExampleToken[] };
+
+// Each example shows the query as the search bar would read it: plain words plus coloured operator tokens.
+const searchExamples = computed<{ label: string; examples: SearchExample[] }[]>(() => [
+  {
+    label: t('home.nadeDbDescriptionJpSearch'),
+    examples: [{ key: 'ja', to: localePath('/search/彼女'), tokens: [{ text: '彼女', lang: 'ja' }] }],
+  },
+  {
+    label: t('home.nadeDbDescriptionOtherSearch'),
+    examples: otherLanguageExamples.value.map((example) => ({
+      key: example.query,
+      to: localePath(`/search/${example.query}`),
+      tokens: [{ text: example.label }],
+    })),
+  },
+  {
+    label: t('home.nadeDbDescriptionGrammarSearch'),
+    examples: [
+      {
+        key: 'te-iru',
+        to: { path: localePath('/search'), query: { grammar: 'te-iru', grammarWord: 'te-iru:食べる' } },
+        tokens: [{ op: 'grammar', text: '食べる + 〜ている', lang: 'ja' }],
+      },
+      {
+        key: 'nagara-tai',
+        to: { path: localePath('/search'), query: { grammar: 'nagara,tai' } },
+        tokens: [
+          { op: 'grammar', text: '〜ながら', lang: 'ja' },
+          { op: 'grammar', text: '〜たい', lang: 'ja' },
+        ],
+      },
+    ],
+  },
+  {
+    label: t('home.nadeDbDescriptionExclusiveSearch'),
+    examples: [
+      {
+        key: 'exclude',
+        to: localePath(`/search/${encodeURIComponent('卒業 -みんな')}`),
+        tokens: [
+          { text: '卒業', lang: 'ja' },
+          { op: 'exclude', text: 'みんな', lang: 'ja' },
+        ],
+      },
+    ],
+  },
+  {
+    label: t('home.nadeDbDescriptionExactSearch'),
+    examples: [
+      {
+        key: 'exact',
+        to: localePath(`/search/${encodeURIComponent('"食べられない"')}`),
+        tokens: [{ op: 'exact', text: '食べられない', lang: 'ja' }],
+      },
+    ],
+  },
+]);
+
 const filteredRecentMedia = computed(() => media.value?.media ?? []);
 
 // Autocapture is disabled, so record the Discord install funnel's outbound click explicitly.
@@ -83,7 +144,7 @@ function reportBotInstallClick(): void {
                         <div class="pt-3 pb-2 xl:pb-4">
                             <div class="flex dark:text-white/80 gap-10 flex-col xl:flex-row justify-between">
                                 <div class="flex-1 md:min-w-[30rem]">
-                                    <div class="flex rounded-lg flex-col first-letter:items-left">
+                                    <div class="flex rounded-lg flex-col">
                                         <!-- The version is not a heading: keep it out of the document outline and search title. -->
                                         <div class="ml-2 mt-3 md:mt-0 sm:mt-0">
                                             <div class="inline-flex">
@@ -99,7 +160,7 @@ function reportBotInstallClick(): void {
                                         </div>
 
                                         <!-- biome-ignore lint/a11y/noHeaderScope: vue-i18n scope, not a table header -->
-                                        <i18n-t keypath="home.nadeDbDescription" tag="p" scope="global" class="ml-2 pt-5 text-base">
+                                        <i18n-t keypath="home.nadeDbDescription" tag="p" scope="global" class="ml-2 pt-5 text-base text-pretty">
                                             <template #sentenceMining>
                                                 <a
                                                     href="https://unseen-japan.com/sentence-mining-japanese-how-to/"
@@ -109,148 +170,82 @@ function reportBotInstallClick(): void {
                                                 >{{ $t('home.sentenceMiningLabel') }}</a>
                                             </template>
                                         </i18n-t>
-                                        <ul class="ml-8 list-disc space-y-3 py-4 text-sm font-normal text-ink">
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionJpSearch') }}:</span>
+                                        <dl class="ml-2 grid grid-cols-1 gap-y-2 py-3 text-sm sm:grid-cols-[auto_1fr] sm:gap-x-6">
+                                            <template v-for="row in searchExamples" :key="row.label">
+                                                <dt class="text-ink-muted sm:pt-0.5">{{ row.label }}</dt>
+                                                <dd class="mb-1.5 flex flex-wrap gap-2 sm:mb-0">
                                                     <NuxtLink
-                                                        lang="ja"
-                                                        class="inline-flex touch-manipulation items-center rounded-md bg-lift-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                                                        :to="localePath('/search/彼女')"
-                                                    >彼女</NuxtLink>
-                                                </div>
-                                            </li>
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionOtherSearch') }}:</span>
-                                                    <NuxtLink
-                                                        v-for="example in otherLanguageExamples"
-                                                        :key="example.query"
-                                                        class="inline-flex touch-manipulation items-center rounded-md bg-lift-strong px-2 py-0.5 text-xs font-medium text-ink transition-colors hover:bg-surface-hover"
-                                                        :to="localePath(`/search/${example.query}`)"
-                                                    >{{ example.label }}</NuxtLink>
-                                                </div>
-                                            </li>
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionGrammarSearch') }}:</span>
-                                                    <NuxtLink
-                                                        :to="{ path: localePath('/search'), query: { grammar: 'te-iru', grammarWord: 'te-iru:食べる' } }"
-                                                        class="inline-flex touch-manipulation items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
-                                                        :style="{ '--op': OPERATOR_HUES.grammar }"
+                                                        v-for="example in row.examples"
+                                                        :key="example.key"
+                                                        :to="example.to"
+                                                        class="inline-flex touch-manipulation flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md border border-hairline bg-lift-strong px-2 py-0.5 transition-colors hover:bg-surface-hover"
                                                     >
-                                                        <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
-                                                        <span class="text-ink" lang="ja">食べる + 〜ている</span>
+                                                        <template v-for="(token, i) in example.tokens" :key="i">
+                                                            <span
+                                                                v-if="token.op"
+                                                                class="inline-flex items-center gap-1 whitespace-nowrap rounded bg-[color-mix(in_srgb,var(--op)_14%,transparent)] px-1.5"
+                                                                :style="{ '--op': OPERATOR_HUES[token.op] }"
+                                                            >
+                                                                <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">{{ token.op }}:</span>
+                                                                <span class="text-ink" :lang="token.lang">{{ token.text }}</span>
+                                                            </span>
+                                                            <span v-else class="whitespace-nowrap font-medium text-ink" :lang="token.lang">{{ token.text }}</span>
+                                                        </template>
                                                     </NuxtLink>
-                                                    <span class="text-ink-faint" aria-hidden="true">·</span>
-                                                    <NuxtLink
-                                                        :to="{ path: localePath('/search'), query: { grammar: 'nagara,tai' } }"
-                                                        class="group inline-flex touch-manipulation flex-wrap items-center gap-1.5"
-                                                    >
-                                                        <span
-                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
-                                                            :style="{ '--op': OPERATOR_HUES.grammar }"
-                                                        >
-                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
-                                                            <span class="text-ink" lang="ja">〜ながら</span>
-                                                        </span>
-                                                        <span
-                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
-                                                            :style="{ '--op': OPERATOR_HUES.grammar }"
-                                                        >
-                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">grammar:</span>
-                                                            <span class="text-ink" lang="ja">〜たい</span>
-                                                        </span>
-                                                    </NuxtLink>
-                                                </div>
-                                            </li>
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionExclusiveSearch') }}:</span>
-                                                    <NuxtLink
-                                                        :to="localePath(`/search/${encodeURIComponent('卒業 -みんな')}`)"
-                                                        class="group inline-flex touch-manipulation items-center gap-1.5"
-                                                    >
-                                                        <span class="text-xs font-medium text-ink" lang="ja">卒業</span>
-                                                        <span
-                                                            class="inline-flex items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors group-hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
-                                                            :style="{ '--op': OPERATOR_HUES.exclude }"
-                                                        >
-                                                            <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">exclude:</span>
-                                                            <span class="text-ink" lang="ja">みんな</span>
-                                                        </span>
-                                                    </NuxtLink>
-                                                </div>
-                                            </li>
-                                            <li>
-                                                <div class="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                    <span class="sm:w-44">{{ $t('home.nadeDbDescriptionExactSearch') }}:</span>
-                                                    <NuxtLink
-                                                        :to='localePath(`/search/${encodeURIComponent(`"食べられない"`)}`)'
-                                                        class="inline-flex touch-manipulation items-center gap-1 rounded-md bg-lift-strong px-2 py-0.5 text-xs transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
-                                                        :style="{ '--op': OPERATOR_HUES.exact }"
-                                                    >
-                                                        <span class="font-semibold text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]">exact:</span>
-                                                        <span class="text-ink" lang="ja">食べられない</span>
-                                                    </NuxtLink>
-                                                </div>
-                                            </li>
-                                        </ul>
+                                                </dd>
+                                            </template>
+                                        </dl>
                                     </div>
 
                                     <div class="border-b pt-2 border-b-line-subtle" />
 
                                     <div class="my-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <UiBaseIcon :path="mdiSync" w="w-12 md:w-12" h="h-12 md:h-12" size="30"
-                                                class="rotate-90" />
+                                            <UiBaseIcon :path="mdiSync" w="size-12" h="" size="30" class="rotate-90" />
                                         </div>
-                                        <div class="">
+                                        <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature1.title') }}</p>
-                                            <span class="font-normal dark:text-white/60">{{
+                                            <span class="font-normal text-pretty dark:text-white/60">{{
                                                 $t('home.keyFeatures.feature1.description') }}</span>
                                         </div>
                                     </div>
 
-                                    <div class="mb-5 flex text-sm font-medium">
+                                    <div class="mb-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <UiBaseIcon :path="mdiDownload" w="w-12 md:w-12" h="h-12 md:h-12" size="30"
-                                                class="" />
+                                            <UiBaseIcon :path="mdiDownload" w="size-12" h="" size="30" />
                                         </div>
-                                        <div class="">
+                                        <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature2.title') }}</p>
-                                            <span class="font-normal dark:text-white/60">{{
+                                            <span class="font-normal text-pretty dark:text-white/60">{{
                                                 $t('home.keyFeatures.feature2.description') }}</span>
                                         </div>
                                     </div>
 
-                                    <div class="mb-5 flex text-sm font-medium">
+                                    <div class="mb-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <UiBaseIcon :path="mdiHistory" w="w-12 md:w-12" h="h-12 md:h-12" size="30"
-                                                class="" />
+                                            <UiBaseIcon :path="mdiHistory" w="size-12" h="" size="30" />
                                         </div>
-                                        <div class="">
+                                        <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature3.title') }}</p>
-                                            <span class="font-normal dark:text-white/60">{{
+                                            <span class="font-normal text-pretty dark:text-white/60">{{
                                                 $t('home.keyFeatures.feature3.description') }}</span>
                                         </div>
                                     </div>
 
-                                    <div class="mb-5 flex text-sm font-medium">
+                                    <div class="mb-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <UiBaseIcon :path="mdiCardMultiple" w="w-12 md:w-12" h="h-12 md:h-12"
-                                                size="30" class="" />
+                                            <UiBaseIcon :path="mdiCardMultiple" w="size-12" h="" size="30" />
                                         </div>
-                                        <div class="">
+                                        <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature4.title') }}</p>
-                                            <span class="font-normal dark:text-white/60">{{
+                                            <span class="font-normal text-pretty dark:text-white/60">{{
                                                 $t('home.keyFeatures.feature4.description') }}</span>
                                         </div>
                                     </div>
 
-                                    <div class="mb-5 flex text-sm font-medium">
+                                    <div class="mb-4 flex text-sm font-medium">
                                         <div class="mr-4">
-                                            <span class="inline-flex justify-center items-center w-12 md:w-12 h-12 md:h-12">
+                                            <span class="inline-flex justify-center items-center size-12">
                                                 <svg class="inline-block" width="30" height="30"
                                                     viewBox="0 0 127.14 96.36" fill="currentColor" aria-hidden="true">
                                                     <path
@@ -258,9 +253,9 @@ function reportBotInstallClick(): void {
                                                 </svg>
                                             </span>
                                         </div>
-                                        <div class="">
+                                        <div>
                                             <p class="mb-2">{{ $t('home.keyFeatures.feature5.title') }}</p>
-                                            <span class="font-normal dark:text-white/60">{{
+                                            <span class="font-normal text-pretty dark:text-white/60">{{
                                                 $t('home.keyFeatures.feature5.description') }} <a
                                                     :href="DISCORD_BOT_INSTALL_URL"
                                                     target="_blank" rel="noopener noreferrer"
@@ -270,41 +265,41 @@ function reportBotInstallClick(): void {
                                         </div>
                                     </div>
 
-                                    <div class="mb-5 border-b border-b-line-subtle" />
+                                    <div class="mb-4 border-b border-b-line-subtle" />
 
                                     <!-- Full-width mobile cards need wrapping to avoid horizontal overflow. -->
                                     <div data-testid="stats-section" class="flex flex-wrap gap-4 text-center">
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-4 rounded-lg h-full">
-                                                <h2 class="title-font font-medium text-2xl text-white">
+                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-2xl text-white tabular-nums">
                                                     {{ formatNumber(Math.floor((media?.stats?.totalSegments || 0) / 100) * 100) }}+
-                                                </h2>
+                                                </p>
                                                 <p class="leading-relaxed text-sm">
                                                     {{ $t('home.stats.sentenceCount') }}
                                                 </p>
                                             </div>
                                         </div>
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-4 rounded-lg h-full">
-                                                <h2 class="title-font font-medium text-2xl text-white">
-                                                    {{ media?.stats?.totalEpisodes || 0 }}
-                                                </h2>
+                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-2xl text-white tabular-nums">
+                                                    {{ formatNumber(media?.stats?.totalEpisodes || 0) }}
+                                                </p>
                                                 <p class="leading-relaxed text-sm">
                                                     {{ $t('home.stats.episodeCount') }}
                                                 </p>
                                             </div>
                                         </div>
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-4 rounded-lg h-full">
-                                                <h2 class="title-font font-medium text-2xl text-white">{{
-                                                    media?.stats?.totalMedia || 0 }}</h2>
+                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-2xl text-white tabular-nums">{{
+                                                    formatNumber(media?.stats?.totalMedia || 0) }}</p>
                                                 <p class="leading-relaxed text-sm">
                                                     {{ $t('home.stats.mediaCount') }}
                                                 </p>
                                             </div>
                                         </div>
                                     </div>
-                                    <div class="mt-5 border-b border-b-line-subtle" />
+                                    <div class="mt-4 border-b border-b-line-subtle" />
                                 </div>
 
                                 <div class="flex-grow xl:max-w-[60rem]">
@@ -312,12 +307,11 @@ function reportBotInstallClick(): void {
                                         <div class="tab-content md:mx-2 flex-grow w-full">
                                             <div class="inline-flex justify-between items-center w-full mb-4">
                                                 <h2
-                                                    class="text-2xl font-bold md:text-2xl md:leading-tight dark:text-white">
+                                                    class="text-2xl font-bold text-balance md:leading-tight dark:text-white">
                                                     {{ $t('animeList.recentlyAddedTitle') }}
                                                 </h2>
-                                                <NuxtLink :to="localePath('/media')">
-                                                    <button type="button"
-                                                        class="py-3 px-4 inline-flex justify-center rounded-lg items-center gap-4 transition-all font-medium dark:hover:bg-button-primary-hover align-middle text-sm ">
+                                                <NuxtLink :to="localePath('/media')"
+                                                        class="py-3 px-4 inline-flex shrink-0 justify-center rounded-lg items-center gap-4 transition-colors font-medium dark:hover:bg-button-primary-hover align-middle text-sm">
                                                         {{ $t('animeList.seeAll') }}
                                                         <svg aria-hidden="true" class="w-2.5 h-auto" width="17" height="16"
                                                             viewBox="0 0 17 16" fill="none"
@@ -326,14 +320,15 @@ function reportBotInstallClick(): void {
                                                                 d="M1 7C0.447715 7 -3.73832e-07 7.44771 -3.49691e-07 8C-3.2555e-07 8.55228 0.447715 9 1 9L13.0858 9L7.79289 14.2929C7.40237 14.6834 7.40237 15.3166 7.79289 15.7071C8.18342 16.0976 8.81658 16.0976 9.20711 15.7071L16.0303 8.88388C16.5185 8.39573 16.5185 7.60427 16.0303 7.11612L9.20711 0.292893C8.81658 -0.0976318 8.18342 -0.0976318 7.79289 0.292893C7.40237 0.683417 7.40237 1.31658 7.79289 1.70711L13.0858 7L1 7Z"
                                                                 fill="currentColor" />
                                                         </svg>
-                                                    </button>
                                                 </NuxtLink>
                                             </div>
 
                                                 <div
                                                     v-if="isLoading"
+                                                    role="status"
                                                     class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-3">
-                                                    <div role="status" v-for="i in 10" :key="i"
+                                                    <span class="sr-only">{{ $t('common.loading') }}</span>
+                                                    <div v-for="i in 10" :key="i" aria-hidden="true"
                                                         class="animate-pulse relative">
                                                         <div
                                                             class="w-full pb-[145%] rounded-lg items-center overflow-hidden relative bg-[rgb(var(--c-white)_/_0.06)] block">
@@ -341,13 +336,13 @@ function reportBotInstallClick(): void {
                                                         <div
                                                             class="mt-2 text-center justify-center flex flex-col items-center">
                                                             <div
-                                                                class="h-2.5 bg-gray-200 rounded-full dark:bg-[rgb(var(--c-white)_/_0.06)] w-36 mt-2 mb-4">
+                                                                class="h-2.5 rounded-full bg-[rgb(var(--c-white)_/_0.06)] w-36 mt-2 mb-4">
                                                             </div>
                                                         </div>
                                                         <div
                                                             class="text-center mt-1 mb-4 justify-center flex flex-col items-center">
                                                             <div
-                                                                class="h-2.5 bg-gray-200 rounded-full dark:bg-[rgb(var(--c-white)_/_0.06)] w-28 mb-4">
+                                                                class="h-2.5 rounded-full bg-[rgb(var(--c-white)_/_0.06)] w-28 mb-4">
                                                             </div>
                                                         </div>
                                                     </div>
@@ -357,40 +352,30 @@ function reportBotInstallClick(): void {
                                                     v-else-if="error"
                                                     class="flex items-center justify-center py-16">
                                                     <div role="alert"
-                                                        class="rounded-lg flex items-center flex-col border-red-500 bg-red-50 p-4 dark:border-red-600 dark:bg-red-900/80">
+                                                        class="rounded-lg flex items-center flex-col p-4 border-red-600 bg-red-900/80">
                                                         <div
-                                                            class="flex items-center gap-2 mb-2 text-red-800 dark:text-red-100">
+                                                            class="flex items-center gap-2 mb-2 text-red-100">
                                                             <strong class="block font-medium">{{ $t('searchContainer.errorMessage1') }}</strong>
                                                         </div>
                                                         <UiButtonPrimaryAction @click="refresh">
-                                                            <template v-if="isLoading">
-                                                                {{ $t('searchContainer.retrying') }}
-                                                                <div role="status">
-                                                                    <svg aria-hidden="true"
-                                                                        class="inline w-5 h-5 text-gray-200 animate-spin dark:text-gray-400 fill-gray-500 dark:fill-gray-200"
-                                                                        viewBox="0 0 100 101" fill="none"
-                                                                        xmlns="http://www.w3.org/2000/svg">
-                                                                        <path
-                                                                            d="M100 50.5908C100 78.2051 77.6142 100.591 50 100.591C22.3858 100.591 0 78.2051 0 50.5908C0 22.9766 22.3858 0.59082 50 0.59082C77.6142 0.59082 100 22.9766 100 50.5908ZM9.08144 50.5908C9.08144 73.1895 27.4013 91.5094 50 91.5094C72.5987 91.5094 90.9186 73.1895 90.9186 50.5908C90.9186 27.9921 72.5987 9.67226 50 9.67226C27.4013 9.67226 9.08144 27.9921 9.08144 50.5908Z"
-                                                                            fill="currentColor" />
-                                                                        <path
-                                                                            d="M93.9676 39.0409C96.393 38.4038 97.8624 35.9116 97.0079 33.5539C95.2932 28.8227 92.871 24.3692 89.8167 20.348C85.8452 15.1192 80.8826 10.7238 75.2124 7.41289C69.5422 4.10194 63.2754 1.94025 56.7698 1.05124C51.7666 0.367541 46.6976 0.446843 41.7345 1.27873C39.2613 1.69328 37.813 4.19778 38.4501 6.62326C39.0873 9.04874 41.5694 10.4717 44.0505 10.1071C47.8511 9.54855 51.7191 9.52689 55.5402 10.0491C60.8642 10.7766 65.9928 12.5457 70.6331 15.2552C75.2735 17.9648 79.3347 21.5619 82.5849 25.841C84.9175 28.9121 86.7997 32.2913 88.1811 35.8758C89.083 38.2158 91.5421 39.6781 93.9676 39.0409Z"
-                                                                            fill="currentFill" />
-                                                                    </svg>
-                                                                    <span class="sr-only">{{ $t('common.loading') }}</span>
-                                                                </div>
-                                                            </template>
-                                                            <template v-else>
-                                                                <UiBaseIcon :path="mdiRefresh" />
-                                                                {{ $t('searchContainer.retryButton') }}
-                                                            </template>
+                                                            <UiBaseIcon :path="mdiRefresh" />
+                                                            {{ $t('searchContainer.retryButton') }}
                                                         </UiButtonPrimaryAction>
                                                     </div>
                                                 </div>
 
                                                 <div
+                                                    v-else-if="filteredRecentMedia.length === 0"
+                                                    class="flex justify-center py-16">
+                                                    <NuxtLink :to="localePath('/media')"
+                                                        class="py-3 px-4 inline-flex rounded-lg items-center transition-colors font-medium text-sm border border-hairline dark:hover:bg-button-primary-hover">
+                                                        {{ $t('animeList.seeAll') }}
+                                                    </NuxtLink>
+                                                </div>
+
+                                                <div
                                                     v-else
-                                                    class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-3">
+                                                    class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-8">
                                                     <NuxtLink
                                                         v-for="(media_info, index) in filteredRecentMedia"
                                                         :key="media_info.publicId"
@@ -413,13 +398,13 @@ function reportBotInstallClick(): void {
                                                             </h3>
                                                         </div>
                                                         <div
-                                                            class="text-center mt-1 mb-5 justify-center flex flex-col items-center">
-                                                            <h3 class="text-sm text-center font-medium">
-                                                                {{ media_info.segmentCount }} {{ $t('animeList.sentenceCount') }}
-                                                            </h3>
-                                                            <h3 class="text-sm text-center font-medium">
+                                                            class="text-center mt-1 justify-center flex flex-col items-center">
+                                                            <p class="text-sm text-center font-medium tabular-nums">
+                                                                {{ formatNumber(media_info.segmentCount) }} {{ $t('animeList.sentenceCount') }}
+                                                            </p>
+                                                            <p class="text-sm text-center font-medium tabular-nums">
                                                                 <MediaCountLabel :media="media_info" />
-                                                            </h3>
+                                                            </p>
                                                         </div>
                                                     </NuxtLink>
                                                 </div>
@@ -432,12 +417,12 @@ function reportBotInstallClick(): void {
                 <div class="pb-8 nd-page px-4 md:px-0">
                     <div class="rounded-lg p-6 dark:text-white/80 dark:bg-card-background relative">
                         <section class="py-2">
-                            <div class="flex mb-2 flex-col md:flex-row justify-top">
+                            <div class="flex mb-2 flex-col md:flex-row">
                                 <div class="md:flex-1">
-                                    <h2 class="text-xl font-bold md:text-xl mb-3 md:leading-tight dark:text-white">{{
+                                    <h2 class="text-xl font-bold text-balance mb-3 md:leading-tight dark:text-white">{{
                                         $t('home.support.title') }}
                                     </h2>
-                                    <p class="text-sm max-w-2xl text-gray-800 dark:text-gray-200">
+                                    <p class="text-sm max-w-2xl text-pretty text-gray-200">
                                         {{ $t('home.support.description') }}
                                     </p>
                                 </div>
