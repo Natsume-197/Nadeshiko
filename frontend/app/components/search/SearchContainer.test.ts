@@ -103,7 +103,10 @@ vi.stubGlobal('useSignupNudge', () => ({
 import { getStringQueryValue } from '~/utils/routes';
 // Auto-imported route helpers, real rather than faked.
 vi.stubGlobal('getStringQueryValue', getStringQueryValue);
+// Read only by the signed-in reader's i+N badge counts.
+vi.stubGlobal('buildSentenceFilters', () => ({}));
 
+import { userStore } from '~/stores/auth';
 import SearchContainer from './SearchContainer.vue';
 
 const mediaRow = (id: string, over: Record<string, unknown> = {}) => ({
@@ -531,6 +534,41 @@ describe('reusing the existing result view', () => {
     finish({ status: 'ok', data: { results: [], pagination: { hasMore: false } } });
     await flushPromises();
     expect(wrapper.findComponent({ name: 'SearchSegmentContainer' }).props('failure')).toBeNull();
+  });
+});
+
+describe('the vocabulary profile arriving after the first render', () => {
+  test('reloads the first page over the sentences on screen, without clearing them', async () => {
+    const rows = {
+      results: [{ segment: { publicId: 'a' } }, { segment: { publicId: 'b' } }],
+      pagination: { cursor: null, hasMore: false },
+    };
+    const wrapper = render({ sentenceData: rows });
+    await flushPromises();
+    expect(fetchSentences).not.toHaveBeenCalled();
+
+    let finish!: (value: unknown) => void;
+    fetchSentences.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    useState('vocab-overview').value = {
+      enabled: true,
+      revision: 1,
+      frequencyBootstrapRank: 2000,
+      counts: { known: 2000, learning: 0, new: 0, ignored: 0 },
+    };
+    userStore().isLoggedIn = true;
+    await flushPromises();
+
+    expect(fetchSentences).toHaveBeenCalledTimes(1);
+    // The list stays while the annotated page is on its way: no skeleton in between.
+    expect(wrapper.get('[data-testid="search-results"]').text()).toBe('2');
+    finish({ status: 'ok', data: rows });
+    await flushPromises();
+    expect(wrapper.get('[data-testid="search-results"]').text()).toBe('2');
   });
 });
 

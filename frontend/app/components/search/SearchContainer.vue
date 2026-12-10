@@ -769,8 +769,10 @@ const trackSearch = (response: SearchResponse) => {
  * flight, so a route change always wins over the request it replaces.
  * `append: true` is the pagination path and steps aside while a fetch is
  * already running, since cancelling it would drop a page of results.
+ * `keepResults` reloads the first page over the list on screen instead of
+ * clearing it: for a refetch that returns the same sentences with more on them.
  */
-const loadSentences = async ({ append }: { append: boolean }) => {
+const loadSentences = async ({ append, keepResults = false }: { append: boolean; keepResults?: boolean }) => {
   if (isViewingHiddenMedia.value) {
     cancelSentences();
     sentenceData.value = { results: [] };
@@ -784,7 +786,7 @@ const loadSentences = async ({ append }: { append: boolean }) => {
     return;
   }
 
-  if (!append) {
+  if (!append && !keepResults) {
     resetSentencePagination();
     playerStore.hidePlayer();
   }
@@ -1163,12 +1165,13 @@ watch([comprehensionLevel, comprehensionMode], () => {
 });
 
 // The reader's profile loads on the client after the first render, so a page served without it has no underlines.
-// Load the first page again once it arrives.
+// Load the first page again once it arrives, over the sentences already shown: clearing them flashed the skeleton
+// and made every search from a fresh page look like it loaded twice.
 watch(
   () => vocabEnabled.value && vocabHasProfile.value,
   (ready, wasReady) => {
     if (!ready || wasReady || !import.meta.client || props.collectionId || uuid.value) return;
-    loadSentences({ append: false });
+    loadSentences({ append: false, keepResults: true });
   },
 );
 
