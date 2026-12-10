@@ -10,7 +10,7 @@ on:
         required: false
         type: string
       refresh_sitemaps:
-        description: 'Rebuild persistent sitemaps; leave off to reuse the published files'
+        description: 'New content: rebuild sitemaps and refresh title stats; leave off to reuse the published files'
         required: false
         default: false
         type: boolean
@@ -279,6 +279,16 @@ jobs:
 
           cd backend
           VERSION="$RELEASE_SHA" kamal deploy -d prod --skip-push
+
+      # New content: each title's words, characters, sentence length and difficulty, from the index onto "Media",
+      # so the catalog shows them to readers without a vocabulary. Safe to rerun.
+      - name: Refresh title stats
+        if: ${{ inputs.refresh_sitemaps }}
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          cd backend
+          kamal app exec -d prod --reuse "node --import tsx scripts/backfill-media-stats.ts --write"
 
   release-frontend:
     needs: [release-backend, build-frontend]

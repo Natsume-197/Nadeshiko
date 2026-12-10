@@ -361,6 +361,17 @@ describe('list card details', () => {
     expect(cells.at(0)?.findAll('.bg-orange-400')).toHaveLength(4);
   });
 
+  test('figures the title lacks are left out, not shown as a dash', async () => {
+    const wrapper = await render([title('bare'), title('full', { wordCount: 3190, characterCount: 14438 })]);
+    const strips = wrapper.findAll('[data-testid="media-card-info"]');
+
+    expect(strips.at(0)?.find('[data-testid="media-card-words"]').exists()).toBe(false);
+    expect(strips.at(0)?.classes()).toContain('grid-cols-1');
+    expect(strips.at(0)?.text()).not.toContain('—');
+    expect(strips.at(1)?.find('[data-testid="media-card-words"]').text()).toContain('3190');
+    expect(strips.at(1)?.classes()).toContain('grid-cols-3');
+  });
+
   test('signed out, each card offers to set up coverage instead of leaving a gap', async () => {
     const wrapper = await render();
 

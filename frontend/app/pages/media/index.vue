@@ -368,6 +368,25 @@ function cardDifficulty(mediaInfo: Media): DifficultyTier | null {
   return difficultyTier(mediaInfo.avgDifficulty ?? mediaComprehension.value[mediaInfo.publicId]?.avgDifficulty);
 }
 
+/** How many figures the card's strip shows: sentences always, the rest only when the title has them. */
+function figureCount(mediaInfo: Media): number {
+  return (
+    1 +
+    (cardStat(mediaInfo, 'wordCount') ? 1 : 0) +
+    (cardStat(mediaInfo, 'characterCount') ? 1 : 0) +
+    (cardDifficulty(mediaInfo) ? 1 : 0)
+  );
+}
+
+function figureGridClass(mediaInfo: Media): string {
+  return ['grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-2 sm:grid-cols-4'][figureCount(mediaInfo) - 1] ?? 'grid-cols-3';
+}
+
+/** The line before every figure but the first; four figures wrap to 2×2 on phones, so there only from `sm`. */
+function figureDividerClass(mediaInfo: Media): string {
+  return figureCount(mediaInfo) === 4 ? 'sm:border-l sm:border-hairline' : 'border-l border-hairline';
+}
+
 /** Characters per episode, chapter or video, rounded to the hundred; null for single-part titles. */
 function charactersPerPart(mediaInfo: Media): number | null {
   const characters = cardStat(mediaInfo, 'characterCount');
@@ -1106,7 +1125,7 @@ watch(
             <dl
               data-testid="media-card-info"
               class="grid gap-y-4 border-t border-hairline pt-4 text-center tabular-nums"
-              :class="cardDifficulty(mediaInfo) ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'"
+              :class="figureGridClass(mediaInfo)"
             >
               <div class="flex flex-col items-center px-2">
                 <dt class="text-[11px] font-semibold uppercase text-ink-muted">{{ t('mediaBrowse.stats.sentences') }}</dt>
@@ -1115,20 +1134,26 @@ watch(
                   {{ t('mediaBrowse.stats.avgSentence') }} {{ cardStat(mediaInfo, 'avgSentenceLength') }} {{ t('mediaBrowse.stats.charsUnit') }}
                 </dd>
               </div>
-              <div class="flex flex-col items-center px-2 sm:border-l sm:border-hairline" :class="cardDifficulty(mediaInfo) ? '' : 'border-l border-hairline'">
+              <div
+                v-if="cardStat(mediaInfo, 'wordCount')"
+                data-testid="media-card-words"
+                class="flex flex-col items-center px-2"
+                :class="figureDividerClass(mediaInfo)"
+              >
                 <dt class="text-[11px] font-semibold uppercase text-ink-muted">{{ t('mediaBrowse.stats.wordCount') }}</dt>
-                <dd class="mt-1 text-xl font-bold" :class="cardStat(mediaInfo, 'wordCount') ? 'text-ink' : 'text-ink-faint'">
-                  {{ cardStat(mediaInfo, 'wordCount') ? formatNumber(cardStat(mediaInfo, 'wordCount') ?? 0) : '—' }}
-                </dd>
+                <dd class="mt-1 text-xl font-bold text-ink">{{ formatNumber(cardStat(mediaInfo, 'wordCount') ?? 0) }}</dd>
                 <dd v-if="cardStat(mediaInfo, 'uniqueWordCount')" class="mt-0.5 text-xs text-ink-muted">
                   {{ t('mediaBrowse.stats.uniqueWords') }} {{ formatNumber(cardStat(mediaInfo, 'uniqueWordCount') ?? 0) }}
                 </dd>
               </div>
-              <div class="flex flex-col items-center px-2 sm:border-l sm:border-hairline" :class="cardDifficulty(mediaInfo) ? '' : 'border-l border-hairline'">
+              <div
+                v-if="cardStat(mediaInfo, 'characterCount')"
+                data-testid="media-card-characters"
+                class="flex flex-col items-center px-2"
+                :class="figureDividerClass(mediaInfo)"
+              >
                 <dt class="text-[11px] font-semibold uppercase text-ink-muted">{{ t('mediaBrowse.stats.characterCount') }}</dt>
-                <dd class="mt-1 text-xl font-bold" :class="cardStat(mediaInfo, 'characterCount') ? 'text-ink' : 'text-ink-faint'">
-                  {{ cardStat(mediaInfo, 'characterCount') ? formatNumber(cardStat(mediaInfo, 'characterCount') ?? 0) : '—' }}
-                </dd>
+                <dd class="mt-1 text-xl font-bold text-ink">{{ formatNumber(cardStat(mediaInfo, 'characterCount') ?? 0) }}</dd>
                 <dd v-if="charactersPerPart(mediaInfo)" data-testid="media-card-chars-per-part" class="mt-0.5 text-xs text-ink-muted">
                   {{ t(perPartKey(mediaInfo), { count: formatNumber(charactersPerPart(mediaInfo) ?? 0) }) }}
                 </dd>
@@ -1136,7 +1161,8 @@ watch(
               <div
                 v-if="cardDifficulty(mediaInfo)"
                 data-testid="media-card-difficulty"
-                class="flex flex-col items-center px-2 sm:border-l sm:border-hairline"
+                class="flex flex-col items-center px-2"
+                :class="figureDividerClass(mediaInfo)"
               >
                 <dt class="text-[11px] font-semibold uppercase text-ink-muted">{{ t('mediaBrowse.stats.difficulty') }}</dt>
                 <dd class="mt-1 text-xl font-bold" :class="cardDifficulty(mediaInfo)?.colorClass">
