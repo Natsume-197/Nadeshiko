@@ -36,7 +36,13 @@ vi.stubGlobal('useFetch', async () => ({
 
 import HomePage from './index.vue';
 
-const media = (id: string) => ({ publicId: id, nameEn: id, slug: id, category: 'ANIME', episodeCount: 12 });
+const media = (id: string, category = 'ANIME') => ({
+  publicId: id,
+  nameEn: id,
+  slug: id,
+  category,
+  episodeCount: 12,
+});
 
 const mounted: { unmount: () => void }[] = [];
 
@@ -49,13 +55,19 @@ async function render() {
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
-        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        NuxtLink: {
+          props: ['to'],
+          template:
+            "<a :href=\"typeof to === 'string' ? to : to.path\" :data-query=\"typeof to === 'object' ? JSON.stringify(to.query) : ''\"><slot /></a>",
+        },
         NuxtImg: true,
         UiBaseIcon: true,
         'i18n-t': { template: '<span><slot name="sentenceMining" /></span>' },
         MediaCountLabel: true,
+        MediaCover: true,
         SearchBaseInputSegment: true,
         CommonBaseModal: true,
+        LayoutSystemAnnouncementBanner: true,
       },
     },
   });
@@ -141,6 +153,52 @@ describe('the recently added grid', () => {
     const wrapper = await render();
     expect(cards(wrapper)).toHaveLength(0);
     expect(wrapper.find('[data-testid="stats-section"]').exists()).toBe(true);
+  });
+
+  test('switches between All and per-category feeds and updates the See All link', async () => {
+    recentMedia.value = {
+      media: [media('all-1', 'ANIME'), media('all-2', 'YOUTUBE')],
+      byCategory: {
+        ANIME: [media('anime-1', 'ANIME')],
+        JDRAMA: [media('drama-1', 'JDRAMA')],
+        YOUTUBE: [media('yt-1', 'YOUTUBE'), media('yt-2', 'YOUTUBE')],
+        AUDIOBOOK: [media('book-1', 'AUDIOBOOK')],
+      },
+    };
+
+    const wrapper = await render();
+    expect(wrapper.get('[data-testid="recently-added-category-ALL"]').attributes('aria-pressed')).toBe('true');
+    expect(cards(wrapper).map((c) => c.get('h3').text())).toEqual(['all-1', 'all-2']);
+    expect(wrapper.get('[data-testid="recently-added-see-all"]').attributes('data-query')).toBe('');
+
+    await wrapper.get('[data-testid="recently-added-category-YOUTUBE"]').trigger('click');
+    expect(wrapper.get('[data-testid="recently-added-category-YOUTUBE"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-testid="recently-added-category-ALL"]').attributes('aria-pressed')).toBe('false');
+    expect(cards(wrapper).map((c) => c.get('h3').text())).toEqual(['yt-1', 'yt-2']);
+    expect(wrapper.get('[data-testid="recently-added-see-all"]').attributes('data-query')).toBe(
+      JSON.stringify({ category: 'YOUTUBE' }),
+    );
+
+    await wrapper.get('[data-testid="recently-added-category-AUDIOBOOK"]').trigger('click');
+    expect(cards(wrapper).map((c) => c.get('h3').text())).toEqual(['book-1']);
+    expect(wrapper.get('[data-testid="recently-added-see-all"]').attributes('data-query')).toBe(
+      JSON.stringify({ category: 'AUDIOBOOK' }),
+    );
+
+    await wrapper.get('[data-testid="recently-added-category-ALL"]').trigger('click');
+    expect(cards(wrapper).map((c) => c.get('h3').text())).toEqual(['all-1', 'all-2']);
+    expect(wrapper.get('[data-testid="recently-added-see-all"]').attributes('data-query')).toBe('');
+  });
+
+  test('falls back to filtering the main feed when byCategory is absent', async () => {
+    recentMedia.value = {
+      media: [media('a', 'ANIME'), media('y', 'YOUTUBE')],
+    };
+
+    const wrapper = await render();
+    await wrapper.get('[data-testid="recently-added-category-YOUTUBE"]').trigger('click');
+
+    expect(cards(wrapper).map((c) => c.get('h3').text())).toEqual(['y']);
   });
 });
 

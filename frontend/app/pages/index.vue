@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { mdiCardMultiple, mdiDownload, mdiHistory, mdiRefresh, mdiSync } from '@mdi/js';
+import type { Category } from '@brigadasos/nadeshiko-sdk';
 import { DISCORD_BOT_INSTALL_URL, PATREON_URL } from '#shared/utils/socialLinks';
+import { ALL_CATEGORIES, CATEGORY_LABEL_KEYS } from '~/utils/categories';
+import { REQUEST_CATEGORY_ICONS } from '~/utils/contentRequests';
 import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { mediaBrowsePath } from '~/utils/routes';
 import type { RouteLocationRaw } from 'vue-router';
@@ -125,7 +128,20 @@ const searchExamples = computed<{ label: string; examples: SearchExample[] }[]>(
   },
 ]);
 
-const filteredRecentMedia = computed(() => media.value?.media ?? []);
+const selectedCategory = ref<Category | null>(null);
+
+const filteredRecentMedia = computed(() => {
+  if (!selectedCategory.value) return media.value?.media ?? [];
+  const bucket = media.value?.byCategory?.[selectedCategory.value];
+  if (bucket) return bucket;
+  return (media.value?.media ?? []).filter((item) => item.category === selectedCategory.value);
+});
+
+const seeAllTo = computed<RouteLocationRaw>(() =>
+  selectedCategory.value
+    ? { path: localePath('/media'), query: { category: selectedCategory.value } }
+    : localePath('/media'),
+);
 
 // Autocapture is disabled, so record the Discord install funnel's outbound click explicitly.
 // Include the copy's locale; target="_blank" keeps this page alive without sendBeacon.
@@ -142,8 +158,8 @@ function reportBotInstallClick(): void {
                         <SearchBaseInputSegment />
                         <!-- Match the gap above the search bar; bottom padding separates sections. -->
                         <div class="pt-3 pb-2 xl:pb-4">
-                            <div class="flex dark:text-white/80 gap-10 flex-col xl:flex-row justify-between">
-                                <div class="flex-1 md:min-w-[30rem]">
+                            <div class="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] dark:text-white/80 gap-8 xl:gap-10 items-start">
+                                <div class="min-w-0">
                                     <div class="flex rounded-lg flex-col">
                                         <!-- The version is not a heading: keep it out of the document outline and search title. -->
                                         <div class="ml-2 mt-3 md:mt-0 sm:mt-0">
@@ -268,10 +284,10 @@ function reportBotInstallClick(): void {
                                     <div class="mb-4 border-b border-b-line-subtle" />
 
                                     <!-- Full-width mobile cards need wrapping to avoid horizontal overflow. -->
-                                    <div data-testid="stats-section" class="flex flex-wrap gap-4 text-center">
+                                    <div data-testid="stats-section" class="flex flex-wrap gap-3 2xl:gap-4 text-center">
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
-                                                <p class="font-medium text-2xl text-white tabular-nums">
+                                            <div class="dark:bg-card-background px-3 2xl:px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-xl 2xl:text-2xl text-white tabular-nums">
                                                     {{ formatNumber(Math.floor((media?.stats?.totalSegments || 0) / 100) * 100) }}+
                                                 </p>
                                                 <p class="leading-relaxed text-sm">
@@ -280,8 +296,8 @@ function reportBotInstallClick(): void {
                                             </div>
                                         </div>
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
-                                                <p class="font-medium text-2xl text-white tabular-nums">
+                                            <div class="dark:bg-card-background px-3 2xl:px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-xl 2xl:text-2xl text-white tabular-nums">
                                                     {{ formatNumber(media?.stats?.totalEpisodes || 0) }}
                                                 </p>
                                                 <p class="leading-relaxed text-sm">
@@ -290,8 +306,8 @@ function reportBotInstallClick(): void {
                                             </div>
                                         </div>
                                         <div class="w-full sm:w-auto sm:flex-1">
-                                            <div class="dark:bg-card-background px-4 py-3 rounded-lg h-full">
-                                                <p class="font-medium text-2xl text-white tabular-nums">{{
+                                            <div class="dark:bg-card-background px-3 2xl:px-4 py-3 rounded-lg h-full">
+                                                <p class="font-medium text-xl 2xl:text-2xl text-white tabular-nums">{{
                                                     formatNumber(media?.stats?.totalMedia || 0) }}</p>
                                                 <p class="leading-relaxed text-sm">
                                                     {{ $t('home.stats.mediaCount') }}
@@ -302,15 +318,16 @@ function reportBotInstallClick(): void {
                                     <div class="mt-4 border-b border-b-line-subtle" />
                                 </div>
 
-                                <div class="flex-grow xl:max-w-[60rem]">
+                                <div class="min-w-0">
                                     <section class="w-full rounded-lg">
-                                        <div class="tab-content md:mx-2 flex-grow w-full">
-                                            <div class="inline-flex justify-between items-center w-full mb-4">
+                                        <div class="tab-content w-full">
+                                            <div class="inline-flex justify-between items-center w-full mb-3">
                                                 <h2
                                                     class="text-2xl font-bold text-balance md:leading-tight dark:text-white">
                                                     {{ $t('animeList.recentlyAddedTitle') }}
                                                 </h2>
-                                                <NuxtLink :to="localePath('/media')"
+                                                <NuxtLink :to="seeAllTo"
+                                                        data-testid="recently-added-see-all"
                                                         class="py-3 px-4 inline-flex shrink-0 justify-center rounded-lg items-center gap-4 transition-colors font-medium dark:hover:bg-button-primary-hover align-middle text-sm">
                                                         {{ $t('animeList.seeAll') }}
                                                         <svg aria-hidden="true" class="w-2.5 h-auto" width="17" height="16"
@@ -323,10 +340,45 @@ function reportBotInstallClick(): void {
                                                 </NuxtLink>
                                             </div>
 
+                                            <fieldset
+                                                data-testid="recently-added-category-filter"
+                                                class="nd-segmented mb-5 flex flex-wrap gap-0.5 rounded-md border border-hairline p-0.5 text-sm">
+                                                <legend class="sr-only">{{ $t('animeList.recentlyAddedTitle') }}</legend>
+                                                <button
+                                                    type="button"
+                                                    data-testid="recently-added-category-ALL"
+                                                    class="flex min-w-0 flex-1 basis-[calc(33%-0.25rem)] sm:basis-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 transition-[background-color,color,scale] active:scale-[0.98] motion-reduce:transition-none"
+                                                    :class="
+                                                        selectedCategory === null
+                                                            ? 'bg-control-hover font-semibold text-ink shadow-sm'
+                                                            : 'text-ink-faint hover:text-ink'
+                                                    "
+                                                    :aria-pressed="selectedCategory === null"
+                                                    @click="selectedCategory = null">
+                                                    <span>{{ $t('searchContainer.categoryAll') }}</span>
+                                                </button>
+                                                <button
+                                                    v-for="category in ALL_CATEGORIES"
+                                                    :key="category"
+                                                    type="button"
+                                                    :data-testid="`recently-added-category-${category}`"
+                                                    class="flex min-w-0 flex-1 basis-[calc(33%-0.25rem)] sm:basis-0 touch-manipulation select-none items-center justify-center gap-1.5 whitespace-nowrap rounded px-3 py-1.5 transition-[background-color,color,scale] active:scale-[0.98] motion-reduce:transition-none"
+                                                    :class="
+                                                        selectedCategory === category
+                                                            ? 'bg-control-hover font-semibold text-ink shadow-sm'
+                                                            : 'text-ink-faint hover:text-ink'
+                                                    "
+                                                    :aria-pressed="selectedCategory === category"
+                                                    @click="selectedCategory = category">
+                                                    <UiBaseIcon :path="REQUEST_CATEGORY_ICONS[category]" w="w-4" h="h-4" size="15" class="shrink-0" />
+                                                    <span class="truncate">{{ $t(CATEGORY_LABEL_KEYS[category]) }}</span>
+                                                </button>
+                                            </fieldset>
+
                                                 <div
                                                     v-if="isLoading"
                                                     role="status"
-                                                    class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-3">
+                                                    class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-4 2xl:gap-x-6 gap-y-3">
                                                     <span class="sr-only">{{ $t('common.loading') }}</span>
                                                     <div v-for="i in 10" :key="i" aria-hidden="true"
                                                         class="animate-pulse relative">
@@ -367,7 +419,7 @@ function reportBotInstallClick(): void {
                                                 <div
                                                     v-else-if="filteredRecentMedia.length === 0"
                                                     class="flex justify-center py-16">
-                                                    <NuxtLink :to="localePath('/media')"
+                                                    <NuxtLink :to="seeAllTo"
                                                         class="py-3 px-4 inline-flex rounded-lg items-center transition-colors font-medium text-sm border border-hairline dark:hover:bg-button-primary-hover">
                                                         {{ $t('animeList.seeAll') }}
                                                     </NuxtLink>
@@ -375,7 +427,7 @@ function reportBotInstallClick(): void {
 
                                                 <div
                                                     v-else
-                                                    class="grid grid-cols-2 md:grid-cols-5 gap-x-6 gap-y-8">
+                                                    class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-x-4 2xl:gap-x-6 gap-y-6 2xl:gap-y-8">
                                                     <NuxtLink
                                                         v-for="(media_info, index) in filteredRecentMedia"
                                                         :key="media_info.publicId"
