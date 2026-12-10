@@ -146,6 +146,8 @@ export interface AnkiImportStatus {
 
 /** How long the page waits for the server job before giving up; the job itself keeps going. */
 const ANKI_IMPORT_POLL_TIMEOUT_MS = 10 * 60 * 1000;
+/** Notes one Anki import may hold; the server's MAX_ANKI_IMPORT_ITEMS. */
+const MAX_ANKI_IMPORT_ITEMS = 100_000;
 
 class AnkiImportFailedError extends Error {
   constructor(readonly status: string) {
@@ -728,6 +730,8 @@ export function useVocabulary() {
       if (allItems.length === 0) {
         return { matched: 0, ambiguous: 0, unmatched: 0 };
       }
+      // Refuse before uploading anything; the server checks the same cap.
+      if (allItems.length > MAX_ANKI_IMPORT_ITEMS) throw new AnkiImportFailedError('too_large');
 
       // Upload in chunks of 2,000: each request only stores its chunk and answers at once, however large the
       // collection. The server applies everything in one background job after the last chunk, so a failure part-way
@@ -760,7 +764,7 @@ export function useVocabulary() {
             body: legacy
               ? { items, config, replace: false }
               : {
-                  ...(importId !== undefined ? { importId } : {}),
+                  ...(importId !== undefined ? { importId } : { totalItems: allItems.length }),
                   chunkIndex,
                   chunkTotal,
                   items,
@@ -819,8 +823,18 @@ export function useVocabulary() {
         ...(failedChunk !== null ? { chunk_index: failedChunk } : {}),
         duration_ms: Math.round(performance.now() - startedAt),
       });
+      const tooLarge =
+        (error instanceof AnkiImportFailedError && error.status === 'too_large') ||
+        // Not in the OpenAPI error enums: the chunked Anki upload is an internal route.
+        String(apiErrorFields(error)?.code) === 'IMPORT_TOO_LARGE';
       handleApiError('vocabulary.importAnki', error, {
-        toastKey: silent ? false : error instanceof AnkiImportFailedError ? 'vocabulary.importAnkiFailed' : undefined,
+        toastKey: silent
+          ? false
+          : tooLarge
+            ? 'vocabulary.importAnkiTooLarge'
+            : error instanceof AnkiImportFailedError
+              ? 'vocabulary.importAnkiFailed'
+              : undefined,
         context: { silent: String(silent), incremental: String(incremental) },
       });
       return null;

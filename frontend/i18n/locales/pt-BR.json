@@ -3092,6 +3092,7 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
     "importAnkiFailed": "A sincronização com o Anki não terminou. Seu vocabulário não foi alterado; tente de novo.",
+    "importAnkiTooLarge": "Notas demais para uma sincronização com o Anki (máximo de 100.000). Restrinja a busca de baralhos.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",

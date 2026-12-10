@@ -3092,6 +3092,7 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
     "importAnkiFailed": "Ankiの同期を完了できませんでした。語彙は変更されていません。もう一度お試しください。",
+    "importAnkiTooLarge": "1回のAnki同期で扱えるノートは100,000件までです。デッキの検索条件を絞ってください。",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",

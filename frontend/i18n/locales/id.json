@@ -3092,6 +3092,7 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
     "importAnkiFailed": "Sinkronisasi Anki tidak dapat selesai. Kosakata Anda tidak berubah; coba lagi.",
+    "importAnkiTooLarge": "Terlalu banyak catatan untuk satu sinkronisasi Anki (maks. 100.000). Persempit pencarian dek.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",

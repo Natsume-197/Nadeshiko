@@ -14,7 +14,7 @@ import { registerTrackerSyncWorker } from '@app/workers/trackerSyncWorker';
 import { registerNotificationBroadcastWorker } from '@app/workers/notificationBroadcastWorker';
 import { registerEmailBroadcastWorker } from '@app/workers/emailBroadcastWorker';
 import { registerVocabularyAnkiImportWorker } from '@app/workers/vocabularyAnkiImportWorker';
-import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_SWEEP_CRON } from '@app/services/vocabulary/ankiImport';
+import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_JOB_HEARTBEAT_SECONDS } from '@app/services/vocabulary/ankiImport';
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
@@ -41,6 +41,7 @@ import {
   NOTIFICATION_BROADCAST_QUEUE,
   EMAIL_BROADCAST_QUEUE,
   VOCABULARY_ANKI_IMPORT_QUEUE,
+  VOCABULARY_ANKI_IMPORT_DLQ,
 } from '@app/workers/queueNames';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -283,13 +284,21 @@ export const workersInitializer: RuntimeInitializer = {
         },
       },
       {
+        // Created before its source queue, which references it.
+        name: VOCABULARY_ANKI_IMPORT_DLQ,
+        options: { retryLimit: 3, retryDelay: 30, retentionSeconds: 7 * 86400 },
+      },
+      {
         name: VOCABULARY_ANKI_IMPORT_QUEUE,
         options: {
           // No retries: a failed apply is rolled back and recorded on the import row, and its staged chunks are
-          // dropped; the reader syncs again. The expiry matches ANKI_IMPORT_JOB_EXPIRE_SECONDS.
+          // dropped; the reader syncs again. A job whose process died (no heartbeat) or that ran past the expiry
+          // goes to the dead letter queue, which marks its import failed.
           retryLimit: 0,
           retryDelay: 0,
           expireInSeconds: ANKI_IMPORT_JOB_EXPIRE_SECONDS,
+          heartbeatSeconds: ANKI_IMPORT_JOB_HEARTBEAT_SECONDS,
+          deadLetter: VOCABULARY_ANKI_IMPORT_DLQ,
           retentionSeconds: 86400,
         },
       },
@@ -324,8 +333,6 @@ export const workersInitializer: RuntimeInitializer = {
     // after the daily sweep has run.
     await boss.schedule(WORD_WATCH_FIRST_QUEUE, '30 5 * * *', {});
     await boss.schedule(WORD_WATCH_DIGEST_QUEUE, '15 6 * * 1', {});
-    // Anki imports a deploy cut mid-apply: marked failed once past the job expiry, their staged chunks dropped.
-    await boss.schedule(VOCABULARY_ANKI_IMPORT_QUEUE, ANKI_IMPORT_SWEEP_CRON, { sweep: true });
     logger.info('PgBoss initialized, queues created, cron scheduled');
 
     setBossInstance(boss);

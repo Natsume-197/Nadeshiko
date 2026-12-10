@@ -7,8 +7,8 @@ import * as wordAttributionLookup from '@app/services/search/segmentDocument/wor
 import * as repoSvc from '@app/services/vocabulary/repository';
 import { vocabularyProfileCache } from '@app/services/vocabulary/profileCache';
 import {
-  ANKI_IMPORT_JOB_EXPIRE_SECONDS,
   failInterruptedAnkiImports,
+  failLostAnkiImport,
   getAnkiImportStatus,
   MAX_ANKI_IMPORT_ITEMS,
   processAnkiImportJob,
@@ -314,7 +314,46 @@ describe('vocabulary/ankiImport', () => {
     expect(await ankiSource()).toBeUndefined();
   });
 
-  it('fails imports left processing past the job expiry and keeps the ones still within it', async () => {
+  it('refuses a first chunk that declares more notes than the cap, before creating the import', async () => {
+    const enqueue = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      stageAnkiChunk(
+        TestDataSource,
+        userId,
+        {
+          totalItems: MAX_ANKI_IMPORT_ITEMS + 1,
+          chunkIndex: 0,
+          chunkTotal: 1,
+          items: [note(1, '猫', 30, 9)],
+          config: null,
+          replace: true,
+        },
+        enqueue,
+      ),
+    ).rejects.toMatchObject({ status: 400, code: 'IMPORT_TOO_LARGE' });
+    const rows = await TestDataSource.query(`SELECT id FROM "UserVocabularyImport" WHERE user_id = $1`, [userId]);
+    expect(rows).toHaveLength(0);
+  });
+
+  it('marks an import failed when its job reaches the dead letter queue, and leaves settled ones alone', async () => {
+    const stage = (items: AnkiNoteItem[]) =>
+      stageAnkiChunk(
+        TestDataSource,
+        userId,
+        { chunkIndex: 0, chunkTotal: 1, items, config: null, replace: true },
+        vi.fn().mockResolvedValue(undefined),
+      );
+    const lost = await stage([note(1, '猫', 30, 9)]);
+    expect(await failLostAnkiImport(lost.importId, TestDataSource)).toBe(true);
+    expect((await getAnkiImportStatus(TestDataSource, userId, lost.importId))?.status).toBe('failed');
+    expect(await chunkCount(lost.importId)).toBe(0);
+
+    const { importId: applied } = await runImport([[note(2, '犬', 3, 2)]]);
+    expect(await failLostAnkiImport(applied, TestDataSource)).toBe(false);
+    expect((await getAnkiImportStatus(TestDataSource, userId, applied))?.status).toBe('applied');
+  });
+
+  it('fails at boot only imports left processing for an hour', async () => {
     const stage = (items: AnkiNoteItem[]) =>
       stageAnkiChunk(
         TestDataSource,
@@ -323,16 +362,20 @@ describe('vocabulary/ankiImport', () => {
         vi.fn().mockResolvedValue(undefined),
       );
     const stale = await stage([note(1, '猫', 30, 9)]);
-    const fresh = await stage([note(2, '犬', 3, 2)]);
+    const recent = await stage([note(2, '犬', 3, 2)]);
     await TestDataSource.query(
-      `UPDATE "UserVocabularyImport" SET updated_at = now() - ($2 || ' seconds')::interval WHERE id = $1`,
-      [stale.importId, String(ANKI_IMPORT_JOB_EXPIRE_SECONDS + 120)],
+      `UPDATE "UserVocabularyImport" SET updated_at = now() - interval '61 minutes' WHERE id = $1`,
+      [stale.importId],
+    );
+    await TestDataSource.query(
+      `UPDATE "UserVocabularyImport" SET updated_at = now() - interval '30 minutes' WHERE id = $1`,
+      [recent.importId],
     );
 
     expect(await failInterruptedAnkiImports(TestDataSource)).toBe(1);
     expect((await getAnkiImportStatus(TestDataSource, userId, stale.importId))?.status).toBe('failed');
     expect(await chunkCount(stale.importId)).toBe(0);
-    expect((await getAnkiImportStatus(TestDataSource, userId, fresh.importId))?.status).toBe('processing');
-    expect(await chunkCount(fresh.importId)).toBe(1);
+    expect((await getAnkiImportStatus(TestDataSource, userId, recent.importId))?.status).toBe('processing');
+    expect(await chunkCount(recent.importId)).toBe(1);
   });
 });

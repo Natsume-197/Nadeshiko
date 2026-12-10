@@ -380,6 +380,7 @@ describe('useVocabulary', () => {
       [9, 2, 500],
     ]);
     expect(uploads.every(([, init]) => init.body.chunkTotal === 3 && init.body.replace === true)).toBe(true);
+    expect(uploads.map(([, init]) => init.body.totalItems)).toEqual([NOTES, undefined, undefined]);
     expect(posthogCapture).toHaveBeenCalledWith(
       'vocabulary_import_failed',
       expect.objectContaining({ source: 'anki', reason: 'failed', note_count: NOTES, chunk_total: 3, silent: false }),
@@ -389,6 +390,49 @@ describe('useVocabulary', () => {
       'vocabulary.importAnki',
       expect.anything(),
       expect.objectContaining({ toastKey: 'vocabulary.importAnkiFailed' }),
+    );
+  });
+
+  test('refuses an Anki collection past the import cap before uploading anything', async () => {
+    const vocab = useVocabulary();
+    const NOTES = 100_001;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation(async (_url: string, init?: { body?: string }) => {
+        const req = JSON.parse(init?.body ?? '{}') as { action: string; params?: { cards?: number[] } };
+        if (req.action === 'findCards') {
+          return {
+            ok: true,
+            json: async () => ({ result: Array.from({ length: NOTES }, (_, i) => i + 1), error: null }),
+          };
+        }
+        if (req.action === 'cardsInfo') {
+          const cards = (req.params?.cards ?? []).map((id) => ({
+            cardId: id,
+            note: id,
+            interval: 30,
+            reps: 5,
+            queue: 2,
+            fields: { Expression: { value: '猫' } },
+          }));
+          return { ok: true, json: async () => ({ result: cards, error: null }) };
+        }
+        return { ok: true, json: async () => ({ result: [], error: null }) };
+      }),
+    );
+
+    const res = await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Mining',
+      wordField: 'Expression',
+      matureIntervalDays: 21,
+    });
+    expect(res).toBeNull();
+    expect(fetchMock.mock.calls.filter(([url]) => url === '/v1/user/vocabulary/import/anki')).toHaveLength(0);
+    expect(handleApiError).toHaveBeenCalledWith(
+      'vocabulary.importAnki',
+      expect.anything(),
+      expect.objectContaining({ toastKey: 'vocabulary.importAnkiTooLarge' }),
     );
   });
 

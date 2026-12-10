@@ -3092,6 +3092,7 @@
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
     "importAnkiFailed": "Anki 同步未能完成。你的詞彙沒有變更，請再試一次。",
+    "importAnkiTooLarge": "單次 Anki 同步的筆記過多（最多 100,000 則）。請縮小牌組搜尋範圍。",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",

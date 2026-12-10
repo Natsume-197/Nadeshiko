@@ -529,6 +529,12 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
     res.status(400).json({ code: 'INVALID_REQUEST', detail: 'importId must be a positive integer.' });
     return;
   }
+  const rawTotalItems = req.body?.totalItems;
+  const totalItems = rawTotalItems === undefined || rawTotalItems === null ? undefined : readPositiveInt(rawTotalItems);
+  if (totalItems === null) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'totalItems must be a positive integer.' });
+    return;
+  }
 
   // Out-of-range values clamp to one past the edge, which `stageAnkiChunk` rejects with a 400.
   const chunkTotal = readBoundedInt(rawChunkTotal, { min: 0, max: MAX_ANKI_CHUNKS + 1, fallback: 0 });
@@ -541,6 +547,7 @@ export async function importAnkiChunk(req: Request, res: Response): Promise<void
   try {
     const status = await stageAnkiChunk(AppDataSource, userId, {
       importId,
+      totalItems,
       chunkIndex,
       chunkTotal,
       items,

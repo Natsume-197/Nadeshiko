@@ -3092,6 +3092,7 @@
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
     "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar.",
     "importAnkiFailed": "La sincronización con Anki no pudo terminar. Tu vocabulario no cambió; inténtalo de nuevo.",
+    "importAnkiTooLarge": "Demasiadas notas para una sincronización con Anki (máximo 100.000). Acota la búsqueda de mazos.",
     "tabs": {
       "ariaLabel": "Secciones de vocabulario",
       "wordSets": "Word Sets",

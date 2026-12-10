@@ -20,21 +20,24 @@ import { VOCAB_STATE, type MergedVocabularyProfile, type VocabStateCode } from '
 
 /** Notes per uploaded chunk. The browser sends 2,000; the cap keeps one request well inside the JSON body limit. */
 export const MAX_ANKI_CHUNK_ITEMS = 5_000;
-/** Chunks per import: the browser's 2,000-note chunks reach MAX_ANKI_IMPORT_ITEMS in 100. */
-export const MAX_ANKI_CHUNKS = 200;
-/** Notes per import, across every chunk. Staged chunks are held in the DB and the job loads them all into memory,
- *  so the total is bounded; 200,000 is far past any real vocabulary deck. */
-export const MAX_ANKI_IMPORT_ITEMS = 200_000;
+/** Notes per import, across every chunk. Staged chunks are held in the DB and the job loads them all into the web
+ *  process, so the total is bounded; 100,000 is twice the old per-request cap and past any real vocabulary deck. */
+export const MAX_ANKI_IMPORT_ITEMS = 100_000;
+/** Chunks per import: the browser's 2,000-note chunks reach MAX_ANKI_IMPORT_ITEMS in 50. */
+export const MAX_ANKI_CHUNKS = 100;
 /** Review-queue rows kept per kind (unmatched, ambiguous), as before. */
 const MAX_REVIEW_ROWS = 2_000;
 /** A field longer than this is not a word; keep staged rows small. */
 const MAX_FIELD_LENGTH = 400;
 /** Uploads abandoned this long ago (tab closed mid-upload) are cancelled and their chunks dropped. */
 const STALE_UPLOAD_MS = 6 * 60 * 60 * 1000;
-/** A job still `processing` after this long died with its container. Matches the queue's `expireInSeconds`. */
+/** The queue's `expireInSeconds`: pg-boss fails a job still running after this long. */
 export const ANKI_IMPORT_JOB_EXPIRE_SECONDS = 900;
-/** How often interrupted imports are swept (`failInterruptedAnkiImports`). */
-export const ANKI_IMPORT_SWEEP_CRON = '*/10 * * * *';
+/** The worker refreshes a running job's heartbeat; pg-boss fails the job once it goes this long without one (the
+ *  process died, e.g. in a deploy) and copies it to the dead letter queue (`failLostAnkiImport`). */
+export const ANKI_IMPORT_JOB_HEARTBEAT_SECONDS = 120;
+/** Boot-time safety net for an import no job will ever settle (`failInterruptedAnkiImports`). */
+const INTERRUPTED_IMPORT_SECONDS = 60 * 60;
 
 export type AnkiImportStatusName = 'reading' | 'processing' | 'applied' | 'failed' | 'cancelled';
 
@@ -320,6 +323,7 @@ interface ImportRow {
   duration_ms: number | null;
   error_message: string | null;
   created_at: Date | string;
+  started_at?: Date | string | null;
   chunks_received?: number | string;
 }
 
@@ -358,11 +362,21 @@ export async function enqueueAnkiImport(importId: number): Promise<void> {
 
 export interface StageChunkInput {
   importId?: number;
+  /** Notes across every chunk, declared with the first one so an oversized import is refused before any upload. */
+  totalItems?: number;
   chunkIndex: number;
   chunkTotal: number;
   items: AnkiNoteItem[];
   config: AnkiImportConfig | null;
   replace: boolean;
+}
+
+function tooLargeError(): AnkiImportError {
+  return new AnkiImportError(
+    400,
+    'IMPORT_TOO_LARGE',
+    `An Anki import holds at most ${MAX_ANKI_IMPORT_ITEMS.toLocaleString('en-US')} notes.`,
+  );
 }
 
 /**
@@ -391,6 +405,7 @@ export async function stageAnkiChunk(
     if (chunkIndex !== 0) {
       throw new AnkiImportError(400, 'INVALID_REQUEST', 'importId is required after the first chunk.');
     }
+    if (input.totalItems !== undefined && input.totalItems > MAX_ANKI_IMPORT_ITEMS) throw tooLargeError();
     // A new read supersedes any upload of this reader's that never finished (closed tab, lost connection).
     await db.query(
       `UPDATE "UserVocabularyImport"
@@ -470,13 +485,8 @@ export async function stageAnkiChunk(
     return { row: next, transitioned: complete, received };
   });
 
-  if (outcome.tooLarge) {
-    throw new AnkiImportError(
-      400,
-      'IMPORT_TOO_LARGE',
-      `An Anki import holds at most ${MAX_ANKI_IMPORT_ITEMS.toLocaleString('en-US')} notes.`,
-    );
-  }
+  // Browsers that do not declare the total find out here, at the chunk that crosses the cap.
+  if (outcome.tooLarge) throw tooLargeError();
   if (outcome.transitioned) {
     try {
       await enqueue(id);
@@ -609,14 +619,46 @@ export async function getAnkiImportStatus(
   return row ? toStatus(row) : null;
 }
 
-/** Margin past the job expiry before a `processing` row counts as dead, so a job finishing at the wire is not cut. */
-const INTERRUPTED_MARGIN_SECONDS = 60;
+/**
+ * The dead letter queue's job: the import's job failed without settling the row, because the process running it died
+ * (lost heartbeat), it ran past the expiry, or it threw before claiming the row. Marks the import failed and drops its
+ * chunks. A job that finishes after its heartbeat was lost still writes `applied` over this.
+ */
+export async function failLostAnkiImport(
+  importId: number,
+  ds: Pick<DataSource, 'query'> = AppDataSource,
+): Promise<boolean> {
+  const rows: ImportRow[] = await ds.query(
+    `WITH u AS (
+       UPDATE "UserVocabularyImport"
+          SET status = 'failed', error_message = 'job_lost', completed_at = now(), updated_at = now()
+        WHERE id = $1 AND source = 'anki' AND status = 'processing'
+      RETURNING *
+     )
+     SELECT * FROM u`,
+    [importId],
+  );
+  const row = rows[0];
+  if (!row) return false;
+  await ds.query(`DELETE FROM "UserVocabularyImportChunk" WHERE import_id = $1`, [importId]);
+  const startedMs = row.started_at ? new Date(row.started_at).getTime() : Number.NaN;
+  captureVocabularyImportJob({
+    userId: row.user_id,
+    outcome: 'failed',
+    source: 'anki',
+    importId,
+    noteCount: row.total_items,
+    chunkTotal: row.chunk_total,
+    replace: row.replace_existing,
+    durationMs: Number.isFinite(startedMs) ? Date.now() - startedMs : 0,
+    errorKind: 'job_lost',
+  });
+  return true;
+}
 
 /**
- * Jobs a container was running when it stopped never finish, and pg-boss does not retry them: report them failed and
- * drop their chunks. Runs at boot and every few minutes (`ANKI_IMPORT_SWEEP_CRON`), since a job cut by a deploy is
- * younger than the expiry when the new container boots. `updated_at` is set when the job claims the row, and pg-boss
- * stops a job at the expiry, so a row older than that is no longer being applied.
+ * At boot: an import still `processing` an hour on has no job left to settle it (the process died between marking it
+ * and queuing the job). Lost jobs are normally settled within minutes by `failLostAnkiImport`; this is the net.
  */
 export async function failInterruptedAnkiImports(db: Pick<DataSource, 'query'>): Promise<number> {
   const rows: Array<{ id: number }> = await db.query(
@@ -628,7 +670,7 @@ export async function failInterruptedAnkiImports(db: Pick<DataSource, 'query'>):
       RETURNING id
      )
      SELECT id FROM u`,
-    [String(ANKI_IMPORT_JOB_EXPIRE_SECONDS + INTERRUPTED_MARGIN_SECONDS)],
+    [String(INTERRUPTED_IMPORT_SECONDS)],
   );
   if (rows.length > 0) {
     await db.query(`DELETE FROM "UserVocabularyImportChunk" WHERE import_id = ANY($1::int[])`, [rows.map((r) => r.id)]);
