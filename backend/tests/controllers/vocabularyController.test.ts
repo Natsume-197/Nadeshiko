@@ -5,6 +5,8 @@ import { PatreonConnection, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
+import * as ankiImportSvc from '@app/services/vocabulary/ankiImport';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
 import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
 import {
@@ -15,6 +17,7 @@ import {
   getVocabularyOverview,
   getVocabularyWordStates,
   getWordSetWords,
+  getAnkiImport,
   importAnkiChunk,
   importJitenVocabulary,
   importJpdbVocabulary,
@@ -71,6 +74,7 @@ const mergedStub = {
   coveredIds: [],
   knownCount: 1,
   learningCount: 0,
+  newCount: 0,
   ignoredCount: 0,
   revision: 3,
 };
@@ -376,6 +380,139 @@ describe('vocabularyController', () => {
     const searchRes = makeRes();
     await searchUserVocabulary(makeReq({ query: { q: '猫' } }), searchRes.res);
     expect(searchRes.state.statusCode).toBe(200);
+  });
+
+  it('stages chunked Anki uploads with 202, reports their status, and keeps the one-request upload working', async () => {
+    const staged = {
+      importId: 41,
+      status: 'reading' as const,
+      chunkTotal: 3,
+      chunksReceived: 1,
+      totalItems: 1,
+      matched: 0,
+      ambiguous: 0,
+      unmatched: 0,
+      skipped: 0,
+      durationMs: null,
+      error: null,
+    };
+    const stage = vi.spyOn(ankiImportSvc, 'stageAnkiChunk').mockResolvedValueOnce(staged);
+    const chunk = makeRes();
+    await importAnkiChunk(
+      makeReq({
+        body: {
+          chunkIndex: 0,
+          chunkTotal: 3,
+          items: [{ noteId: 1, rawWord: '猫', intervalDays: 0, reps: 0, extra: 'dropped' }],
+          config: { decksQuery: 'deck:Mining', matureIntervalDays: 21 },
+        },
+      }),
+      chunk.res,
+    );
+    expect(chunk.state.statusCode).toBe(202);
+    expect(chunk.state.body).toEqual(staged);
+    expect(stage).toHaveBeenCalledWith(expect.anything(), 7, {
+      importId: undefined,
+      chunkIndex: 0,
+      chunkTotal: 3,
+      items: [expect.not.objectContaining({ extra: expect.anything() })],
+      config: expect.objectContaining({ decksQuery: 'deck:Mining', matureIntervalDays: 21 }),
+      replace: true,
+    });
+
+    vi.spyOn(ankiImportSvc, 'stageAnkiChunk').mockRejectedValueOnce(
+      new ankiImportSvc.AnkiImportError(409, 'IMPORT_CLOSED', 'Import is failed.'),
+    );
+    const closed = makeRes();
+    await importAnkiChunk(
+      makeReq({ body: { importId: 41, chunkIndex: 1, chunkTotal: 3, items: [{ noteId: 2, rawWord: '犬' }] } }),
+      closed.res,
+    );
+    expect(closed.state.statusCode).toBe(409);
+
+    const tooBig = makeRes();
+    await importAnkiChunk(
+      makeReq({
+        body: {
+          chunkIndex: 0,
+          chunkTotal: 1,
+          items: Array.from({ length: ankiImportSvc.MAX_ANKI_CHUNK_ITEMS + 1 }, (_, i) => ({
+            noteId: i,
+            rawWord: 'x',
+          })),
+        },
+      }),
+      tooBig.res,
+    );
+    expect(tooBig.state.statusCode).toBe(400);
+
+    vi.spyOn(ankiImportSvc, 'getAnkiImportStatus').mockResolvedValueOnce(null);
+    const missing = makeRes();
+    await getAnkiImport(makeReq({ params: { importId: '41' } }), missing.res);
+    expect(missing.state.statusCode).toBe(404);
+    vi.spyOn(ankiImportSvc, 'getAnkiImportStatus').mockResolvedValueOnce({ ...staged, status: 'applied' });
+    const found = makeRes();
+    await getAnkiImport(makeReq({ params: { importId: '41' } }), found.res);
+    expect(found.state.body).toMatchObject({ importId: 41, status: 'applied' });
+
+    // Older browsers send one chunk without `chunkTotal` and wait for the result.
+    const apply = vi.spyOn(ankiImportSvc, 'applyAnkiImport').mockResolvedValueOnce({
+      result: { matched: [], ambiguous: [], unmatched: [], skipped: 0 },
+      merged: { ...mergedStub, revision: 4 },
+    });
+    const legacy = makeRes();
+    await importAnkiChunk(makeReq({ body: { items: [{ noteId: 1, rawWord: '猫' }], replace: false } }), legacy.res);
+    expect(legacy.state.statusCode).toBe(200);
+    expect(legacy.state.body).toMatchObject({ source: 'anki', revision: 4, counts: { new: 0 } });
+    expect(apply).toHaveBeenCalledWith(
+      expect.anything(),
+      7,
+      expect.any(Array),
+      expect.objectContaining({ replace: false }),
+    );
+  });
+
+  it('marks a mined word `new` only when the reader has no state for it', async () => {
+    const setMark = vi.spyOn(repoSvc, 'setManualMark').mockResolvedValue({ ...mergedStub, revision: 9 });
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({
+      userId: 7,
+      revision: 2,
+      knownIds: [],
+      ignoredIds: [],
+      coveredIds: [12],
+      knownSet: new Set([12]),
+      ignoredSet: new Set(),
+      packedKnown: { bits: '', minId: 0, maxId: -1, overflow: [12] },
+      packedIgnored: { bits: '', minId: 0, maxId: -1, overflow: [] },
+    });
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(
+      new Map([[10, { state: VOCAB_STATE.LEARNING, source: 'anki', observedAtMs: 1, priority: 2 }]]) as Awaited<
+        ReturnType<typeof repoSvc.loadUserEffectiveVocabulary>
+      >,
+    );
+
+    const learning = makeRes();
+    await upsertManualMark(
+      makeReq({ params: { wordId: '10' }, body: { state: 'new', onlyIfUnknown: true } }),
+      learning.res,
+    );
+    expect(learning.state.body).toMatchObject({ wordId: 10, state: 'learning', applied: false });
+
+    const covered = makeRes();
+    await upsertManualMark(
+      makeReq({ params: { wordId: '12' }, body: { state: 'new', onlyIfUnknown: true } }),
+      covered.res,
+    );
+    expect(covered.state.body).toMatchObject({ state: 'covered', applied: false });
+    expect(setMark).not.toHaveBeenCalled();
+
+    const fresh = makeRes();
+    await upsertManualMark(
+      makeReq({ params: { wordId: '11' }, body: { state: 'new', onlyIfUnknown: true } }),
+      fresh.res,
+    );
+    expect(fresh.state.body).toMatchObject({ wordId: 11, state: 'new', applied: true, revision: 9 });
+    expect(setMark).toHaveBeenCalledWith(expect.anything(), 7, 11, VOCAB_STATE.NEW);
   });
 
   it('lists and exports user vocabulary words with state, leech, source, and format filters', async () => {

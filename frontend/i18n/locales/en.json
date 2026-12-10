@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "Configure Anki in Settings to use this feature",
     "notRunning": "Anki isn't responding. Open Anki with the AnkiConnect add-on enabled, then try again.",
+    "mobileUnreachable": "Sending cards to Anki from the browser only works on the computer where Anki is open with AnkiConnect. On a phone or tablet, open Nadeshiko on that computer instead.",
     "keyFieldRequired": "Set a Key Field in your Anki settings to use this.",
     "modal": {
       "title": "Search your collection",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Anki did not answer",
           "body": "Nadeshiko could not reach AnkiConnect at all. One of the three below is almost always the reason."
+        },
+        "mobile": {
+          "title": "Anki export needs your computer",
+          "body": "AnkiConnect is an add-on for Anki on a computer, so a phone or tablet has nothing to connect to. Open Nadeshiko on the computer where Anki is running to export cards and sync your vocabulary."
         },
         "blocked_by_csp": {
           "title": "Your Anki server address is not one we allow",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "New card",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,8 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "The Anki sync could not finish. Your vocabulary was not changed; try again.",
+    "importAnkiTooLarge": "Too many notes for one Anki sync (100,000 max). Narrow the deck search.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3193,7 @@
       "known": "Known",
       "covered": "Known (related form)",
       "learning": "Learning",
+      "new": "New card",
       "ignored": "Ignored",
       "clear": "Clear mark"
     },

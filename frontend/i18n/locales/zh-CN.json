@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "请先在设置中配置 Anki，再使用此功能。",
     "notRunning": "Anki 没有响应。请打开 Anki，确认已启用 AnkiConnect 插件，然后重试。",
+    "mobileUnreachable": "从浏览器发送卡片到 Anki 只能在打开了 Anki 和 AnkiConnect 的电脑上使用。请在那台电脑上打开 Nadeshiko，而不是在手机或平板上。",
     "keyFieldRequired": "请先在 Anki 设置中选择检索字段。",
     "modal": {
       "title": "搜索 Anki 笔记",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Anki 没有响应",
           "body": "Nadeshiko 无法连接到 AnkiConnect。请检查下方三项常见原因。"
+        },
+        "mobile": {
+          "title": "导出到 Anki 需要使用电脑",
+          "body": "AnkiConnect 是电脑版 Anki 的插件，手机或平板无法连接。请在运行 Anki 的电脑上打开 Nadeshiko 来导出卡片和同步词汇。"
         },
         "blocked_by_csp": {
           "title": "Anki 服务器地址不受支持",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "新卡片",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,8 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "Anki 同步未能完成。你的词汇没有改变，请重试。",
+    "importAnkiTooLarge": "单次 Anki 同步的笔记过多（最多 100,000 条）。请缩小牌组搜索范围。",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3193,7 @@
       "known": "已知",
       "covered": "已知（相关形式）",
       "learning": "学习中",
+      "new": "新卡片",
       "ignored": "已忽略",
       "clear": "取消标记"
     },

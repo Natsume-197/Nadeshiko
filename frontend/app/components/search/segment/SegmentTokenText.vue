@@ -17,6 +17,7 @@ import { distinctSurface, kanaForm, minedWord } from '~/utils/ankiWord';
 import { createSegmentTaps } from '~/utils/segmentTaps';
 import { fetchWord, peekWord, type WordLookup } from '~/utils/wordLookup';
 import { buildKanjiPath } from '~/utils/routes';
+import { isMobileBrowser } from '~/utils/ankiAddress';
 import { useKanjiView } from '~/composables/useKanjiView';
 import type { KanjiCardWordRef } from '~/utils/kanjiLookup';
 import WordCardKanji from './WordCardKanji.vue';
@@ -778,23 +779,27 @@ const viewMinedNote = () => {
   void openMinedNote();
 };
 
-function recordMinedLearning() {
-  if (!vocabEnabled.value) return;
-  const wid = currentJmdictWordId.value;
-  if (wid) void markWord(wid, 'learning', 'anki-export');
+/**
+ * After an export that Anki confirmed: the word is on a card the reader has not reviewed yet, so it is `new` --
+ * unless it already has a state (learning, known, ignored), which mining must not downgrade. A failed export records
+ * nothing.
+ */
+function recordMinedWord(exported: boolean) {
+  if (!exported) return;
   if (comprehensionLevel.value !== null) {
     posthog.capture('smart_search_anki_export_completed', { level: comprehensionLevel.value });
   }
+  if (!vocabEnabled.value) return;
+  const wid = currentJmdictWordId.value;
+  if (wid) void markWord(wid, 'new', 'anki-export', { onlyIfUnknown: true });
 }
 
 const mineThisSentence = async () => {
-  await mineSentence();
-  recordMinedLearning();
+  recordMinedWord(await mineSentence());
 };
 
 const mineSurface = async () => {
-  await mineSurfaceSentence();
-  recordMinedLearning();
+  recordMinedWord(await mineSurfaceSentence());
 };
 
 const viewSurfaceMinedNote = () => {
@@ -803,8 +808,7 @@ const viewSurfaceMinedNote = () => {
 };
 
 const mineKana = async () => {
-  await mineKanaSentence();
-  recordMinedLearning();
+  recordMinedWord(await mineKanaSentence());
 };
 
 /**
@@ -891,7 +895,7 @@ const addContextOnly = () => {
 const mineBlockedMessage = computed(() => {
   switch (mineBlockedReason.value) {
     case 'offline':
-      return t('anki.notRunning');
+      return import.meta.client && isMobileBrowser(navigator.userAgent) ? t('anki.mobileUnreachable') : t('anki.notRunning');
     case 'no-key':
       return t('anki.keyFieldRequired');
     default:

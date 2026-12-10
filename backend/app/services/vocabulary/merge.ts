@@ -53,6 +53,24 @@ interface EffectiveEntry {
 }
 
 /**
+ * Whether a source observation replaces the entry already chosen for a word (levels 2-4).
+ *
+ * `new` (an unreviewed Anki card) is the weakest observation: it never replaces a studied state from another
+ * source (`known`/`learning`/`ignored`), whatever its date, nor a `known` from a word set or the frequency
+ * bootstrap. Any studied observation replaces a `new` one. Otherwise the most recent observation wins.
+ */
+function newObservationWins(prev: EffectiveEntry, state: VocabStateCode, observedAtMs: number): boolean {
+  if (prev.priority > 2) {
+    return !(state === VOCAB_STATE.NEW && prev.state === VOCAB_STATE.KNOWN);
+  }
+  const prevIsNew = prev.state === VOCAB_STATE.NEW;
+  const nextIsNew = state === VOCAB_STATE.NEW;
+  if (nextIsNew && !prevIsNew && prev.state !== VOCAB_STATE.UNKNOWN) return false;
+  if (prevIsNew && !nextIsNew) return true;
+  return prev.observedAtMs <= observedAtMs;
+}
+
+/**
  * Computes the effective per-word map obeying the 5-level merge rule.
  * Used both to produce the packed `UserVocabulary` snapshot and to explain any word's state in `/user/vocabulary`.
  */
@@ -96,7 +114,7 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
       const observedAtMs = src.observedAt[i] ?? 0;
       const prev = effective.get(wordId);
       if (prev && prev.priority < 2) continue;
-      if (prev && prev.priority === 2 && prev.observedAtMs > observedAtMs) continue;
+      if (prev && !newObservationWins(prev, state, observedAtMs)) continue;
       effective.set(wordId, {
         state,
         source: src.source,
@@ -106,8 +124,19 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
     }
   }
 
-  // Level 1: Manual marks (always win)
+  // Level 1: Manual marks (always win), except a provisional `new` mark (set when a word is mined) that a later
+  // Anki/other source observation of a studied state replaces: the reader's sync says how the card is going.
   for (const mark of input.marks) {
+    const prev = effective.get(mark.wordId);
+    if (
+      mark.state === VOCAB_STATE.NEW &&
+      prev?.priority === 2 &&
+      prev.state !== VOCAB_STATE.NEW &&
+      prev.state !== VOCAB_STATE.UNKNOWN &&
+      prev.observedAtMs >= mark.updatedAtMs
+    ) {
+      continue;
+    }
     effective.set(mark.wordId, {
       state: mark.state,
       source: 'manual',
@@ -219,11 +248,13 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
   const knownIds: number[] = [];
   const ignoredIds: number[] = [];
   let learningCount = 0;
+  let newCount = 0;
 
   for (const [wordId, entry] of effective) {
     if (entry.state === VOCAB_STATE.KNOWN) knownIds.push(wordId);
     else if (entry.state === VOCAB_STATE.IGNORED) ignoredIds.push(wordId);
     else if (entry.state === VOCAB_STATE.LEARNING) learningCount++;
+    else if (entry.state === VOCAB_STATE.NEW) newCount++;
   }
 
   knownIds.sort((a, b) => a - b);
@@ -248,6 +279,7 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
     coveredIds,
     knownCount: knownIds.length,
     learningCount,
+    newCount,
     ignoredCount: ignoredIds.length,
   };
 }

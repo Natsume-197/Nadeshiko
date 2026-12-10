@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { onClickOutside, onKeyStroke } from '@vueuse/core';
-import { mdiCheck, mdiCheckCircle, mdiChevronDown, mdiCheckCircleOutline, mdiEyeOff, mdiSprout } from '@mdi/js';
+import {
+  mdiCheck,
+  mdiCheckCircle,
+  mdiChevronDown,
+  mdiCheckCircleOutline,
+  mdiEyeOff,
+  mdiSeedOutline,
+  mdiSprout,
+} from '@mdi/js';
 import type { VocabStateName } from '~/composables/useVocabulary';
 
 /**
@@ -17,7 +25,7 @@ const { t } = useI18n();
 const { wordStates, sessionOverrides, loadWordState, markWord } = useVocabulary();
 
 type Shown = VocabStateName | 'covered';
-const MARKS = ['known', 'learning', 'ignored'] as const;
+const MARKS = ['known', 'learning', 'new', 'ignored'] as const;
 
 const open = ref(false);
 const root = ref<HTMLElement | null>(null);
@@ -50,6 +58,7 @@ const ICONS: Record<Shown, string> = {
   known: mdiCheckCircle,
   covered: mdiCheckCircleOutline,
   learning: mdiSprout,
+  new: mdiSeedOutline,
   ignored: mdiEyeOff,
 };
 
@@ -191,6 +200,10 @@ function choose(next: VocabStateName | null) {
 }
 .is-learning {
   --tint: rgb(var(--c-brand));
+}
+/* On an Anki card not reviewed yet: still unknown for i+N, so quieter than learning. */
+.is-new {
+  --tint: rgb(167 139 250);
 }
 .is-ignored {
   --tint: rgb(245 158 11);

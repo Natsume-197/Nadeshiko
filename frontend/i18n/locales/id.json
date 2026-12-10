@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "Atur Anki di Pengaturan untuk menggunakan fitur ini.",
     "notRunning": "Anki tidak merespons. Buka Anki dengan add-on AnkiConnect aktif, lalu coba lagi.",
+    "mobileUnreachable": "Mengirim kartu ke Anki dari browser hanya berfungsi di komputer tempat Anki terbuka dengan AnkiConnect. Di ponsel atau tablet, buka Nadeshiko di komputer itu.",
     "keyFieldRequired": "Pilih bidang pencarian di pengaturan Anki untuk menggunakan fitur ini.",
     "modal": {
       "title": "Cari di koleksi Anki",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Anki tidak merespons",
           "body": "Nadeshiko tidak dapat menghubungi AnkiConnect. Biasanya penyebabnya adalah salah satu dari tiga hal di bawah."
+        },
+        "mobile": {
+          "title": "Ekspor Anki memerlukan komputer Anda",
+          "body": "AnkiConnect adalah add-on Anki untuk komputer, jadi ponsel atau tablet tidak punya apa pun untuk dihubungkan. Buka Nadeshiko di komputer tempat Anki berjalan untuk mengekspor kartu dan menyinkronkan kosakata."
         },
         "blocked_by_csp": {
           "title": "Alamat server Anki ini tidak diizinkan",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Known",
       "learning": "Learning",
+      "new": "Kartu baru",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3085,6 +3091,8 @@
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
     "importSummaryAnki": "Anki import done: {matched} matched · {ambiguous} to choose · {unmatched} unmatched.",
+    "importAnkiFailed": "Sinkronisasi Anki tidak dapat selesai. Kosakata Anda tidak berubah; coba lagi.",
+    "importAnkiTooLarge": "Terlalu banyak catatan untuk satu sinkronisasi Anki (maks. 100.000). Persempit pencarian dek.",
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
@@ -3185,6 +3193,7 @@
       "known": "Dikenal",
       "covered": "Dikenal (bentuk terkait)",
       "learning": "Dipelajari",
+      "new": "Kartu baru",
       "ignored": "Diabaikan",
       "clear": "Hapus tanda"
     },

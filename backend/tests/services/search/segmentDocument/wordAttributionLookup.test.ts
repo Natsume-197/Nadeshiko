@@ -24,7 +24,7 @@ describe('wordAttributionLookup', () => {
     expect(lookup).toBe(EMPTY_WORD_ATTRIBUTION_LOOKUP);
   });
 
-  it('loads, caches, and idle-evicts compact JMdict attribution snapshot from AppDataSource', async () => {
+  it('loads and caches the compact JMdict attribution snapshot from AppDataSource, and keeps it resident when idle', async () => {
     vi.useFakeTimers();
     vi.spyOn(AppDataSource, 'isInitialized', 'get').mockReturnValue(true);
     const querySpy = vi
@@ -49,16 +49,11 @@ describe('wordAttributionLookup', () => {
     expect(second).toBe(first);
     expect(querySpy).toHaveBeenCalledTimes(4);
 
-    // After 15 minutes of inactivity, the full snapshot is evicted to free heap
+    // Still resident after long idle periods (no 15-minute eviction): no reload, same snapshot
     vi.advanceTimersByTime(15 * 60 * 1000 + 1);
-    querySpy
-      .mockResolvedValueOnce([{ id: 1001, common: true, jlpt: 5, per_million: 500 }])
-      .mockResolvedValueOnce([{ word_id: 1001, text: '猫', kana: false, common: true, tags: [], active: true }])
-      .mockResolvedValueOnce([{ word_id: 1001, pos: ['n'], misc: [] }])
-      .mockResolvedValueOnce([{ key: '猫', word_id: 1001 }]);
-    const reloaded = await loadWordAttributionLookup();
-    expect(reloaded).not.toBe(first);
-    expect(querySpy).toHaveBeenCalledTimes(8);
+    const stillResident = await loadWordAttributionLookup();
+    expect(stillResident).toBe(first);
+    expect(querySpy).toHaveBeenCalledTimes(4);
 
     // Empty dict.word returns EMPTY_WORD_ATTRIBUTION_LOOKUP
     resetWordAttributionLookup();
@@ -69,6 +64,55 @@ describe('wordAttributionLookup', () => {
     resetWordAttributionLookup();
     querySpy.mockRejectedValueOnce(new Error('db down'));
     expect(await loadWordAttributionLookup()).toBe(EMPTY_WORD_ATTRIBUTION_LOOKUP);
+  });
+
+  it('refreshes the snapshot in the background after 24 hours without dropping the current one, even if the reload fails', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(AppDataSource, 'isInitialized', 'get').mockReturnValue(true);
+    const word = [{ id: 1001, common: true, jlpt: 5, per_million: 500 }];
+    const form = [{ word_id: 1001, text: '猫', kana: false, common: true, tags: [], active: true }];
+    const sense = [{ word_id: 1001, pos: ['n'], misc: [] }];
+    const lookup = [{ key: '猫', word_id: 1001 }];
+    let releaseReload: () => void = () => undefined;
+    const reloadGate = new Promise<void>((resolve) => {
+      releaseReload = resolve;
+    });
+    const querySpy = vi.spyOn(AppDataSource, 'query');
+    querySpy
+      .mockResolvedValueOnce(word)
+      .mockResolvedValueOnce(form)
+      .mockResolvedValueOnce(sense)
+      .mockResolvedValueOnce(lookup);
+    const first = await loadWordAttributionLookup();
+
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000 + 1);
+    // The reload is held open: callers still get the snapshot already loaded.
+    querySpy.mockImplementation(async (sql: string) => {
+      await reloadGate;
+      if (sql.includes('FROM dict.form')) return form;
+      if (sql.includes('FROM dict.sense')) return sense;
+      if (sql.includes('FROM dict.lookup')) return lookup;
+      return word;
+    });
+    expect(await loadWordAttributionLookup()).toBe(first);
+    expect(querySpy).toHaveBeenCalledTimes(8);
+
+    // It finishes: the next call sees the new snapshot.
+    releaseReload();
+    await vi.waitFor(async () => {
+      expect(await loadWordAttributionLookup()).not.toBe(first);
+    });
+
+    // A failing reload a day later keeps the current snapshot.
+    const current = await loadWordAttributionLookup();
+    vi.advanceTimersByTime(24 * 60 * 60 * 1000 + 1);
+    querySpy.mockRejectedValue(new Error('db down'));
+    expect(await loadWordAttributionLookup()).toBe(current);
+    await vi.waitFor(() => {
+      expect(querySpy.mock.calls.length).toBeGreaterThanOrEqual(12);
+    });
+    await Promise.resolve();
+    expect(await loadWordAttributionLookup()).toBe(current);
   });
 
   it('attributes Smart Search tokens on demand with bounded LRU caching and zero full-dictionary load', async () => {

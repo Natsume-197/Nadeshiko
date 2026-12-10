@@ -1051,6 +1051,29 @@ describe('addResultToAnki: choosing what to write to', () => {
     );
   });
 
+  test('on a phone, an unreachable Anki explains that export needs the computer running Anki', async () => {
+    const ua = vi
+      .spyOn(navigator, 'userAgent', 'get')
+      .mockReturnValue(
+        'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36',
+      );
+    try {
+      queueFetch(new TypeError('Failed to fetch'));
+      const store = withProfile(makeProfile({ openBrowserOnExport: false }));
+
+      // The export says it failed, so the word card records nothing.
+      expect(await store.addResultToAnki(asResult(sentence), {})).toBe(false);
+
+      expect(toasts.error).toHaveBeenCalledWith('anki.mobileUnreachable');
+      expect(posthog.capture).toHaveBeenCalledWith(
+        'anki_export_failed',
+        expect.objectContaining({ reason: 'anki_unavailable', 'anki.reason': 'unreachable' }),
+      );
+    } finally {
+      ua.mockRestore();
+    }
+  });
+
   test('AnkiConnect refusing the search is caught too, though it answers with a 200', async () => {
     // The shape that no `catch` will ever see.
     queueFetch(ankiRefused());
@@ -1095,7 +1118,7 @@ describe('addResultToAnki: choosing what to write to', () => {
       makeProfile({ fields: [{ key: 'S', value: '{sentence-jp}' }], openBrowserOnExport: false } as never),
     );
 
-    await store.addResultToAnki(asResult(sentence), { create: true });
+    expect(await store.addResultToAnki(asResult(sentence), { create: true })).toBe(true);
 
     const add = ankiCall('addNote')!;
     expect(add.params.note).toMatchObject({ deckName: 'Mining', modelName: 'Lapis', tags: ['nadeshiko'] });

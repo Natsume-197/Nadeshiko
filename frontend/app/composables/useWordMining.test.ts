@@ -470,6 +470,14 @@ describe('mining a sentence', () => {
     expect(anki.executeAction).not.toHaveBeenCalled();
   });
 
+  test('says whether Anki took the export, so the card records the word only on success', async () => {
+    const m = await mining();
+    anki.addResultToAnki.mockResolvedValueOnce(true);
+    expect(await m.mineSentence()).toBe(true);
+    anki.addResultToAnki.mockResolvedValueOnce(false);
+    expect(await m.mineSentence()).toBe(false);
+  });
+
   test('clears the in-flight flag even when the export threw', async () => {
     // Otherwise the button is disabled for the rest of the card's life.
     anki.addResultToAnki.mockRejectedValue(new Error('anki closed'));

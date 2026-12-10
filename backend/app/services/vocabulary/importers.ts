@@ -36,9 +36,11 @@ export interface ParsedImportEntry {
 }
 
 const STATE_PRIORITY: Readonly<Record<VocabStateCode, number>> = {
-  [VOCAB_STATE.KNOWN]: 4,
-  [VOCAB_STATE.LEARNING]: 3,
-  [VOCAB_STATE.IGNORED]: 2,
+  [VOCAB_STATE.KNOWN]: 5,
+  [VOCAB_STATE.LEARNING]: 4,
+  [VOCAB_STATE.IGNORED]: 3,
+  // Another note for the same word that has been studied says more than one still waiting in Anki's new queue.
+  [VOCAB_STATE.NEW]: 2,
   [VOCAB_STATE.UNKNOWN]: 1,
 };
 
@@ -151,7 +153,7 @@ export interface AnkiNoteItem {
   noteId: number;
   rawWord: string;
   rawReading?: string;
-  /** Maximum review interval (days) across this note's cards; 0 = new / never reviewed. */
+  /** Maximum review interval (days) across this note's cards; 0 with `reps` 0 = never reviewed (`new`). */
   intervalDays: number;
   /** Number of reviews (> 0 means studied even if interval is 0). */
   reps: number;
@@ -199,13 +201,12 @@ export function matchAnkiItems(
       skipped++;
       continue;
     }
-    if (!item.explicitState && item.reps <= 0 && item.intervalDays <= 0) {
-      skipped++;
-      continue;
-    }
-
+    // A note never reviewed (all cards still in Anki's new queue) is `new`: the reader is about to study it, which
+    // is not the same as not knowing it exists. Reviewed notes keep the interval rule.
+    const neverReviewed = item.reps <= 0 && item.intervalDays <= 0;
     const state: VocabStateCode =
-      item.explicitState ?? (item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING);
+      item.explicitState ??
+      (neverReviewed ? VOCAB_STATE.NEW : item.intervalDays >= matureDays ? VOCAB_STATE.KNOWN : VOCAB_STATE.LEARNING);
     const itemObservedAt = item.observedAtMs && item.observedAtMs > 0 ? item.observedAtMs : nowMs;
     const itemLapses =
       typeof item.lapses === 'number' && Number.isFinite(item.lapses) && item.lapses > 0

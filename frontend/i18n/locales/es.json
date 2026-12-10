@@ -288,6 +288,7 @@
   "anki": {
     "configRequired": "Configura la conexión con Anki en Ajustes para usar esta función.",
     "notRunning": "Anki no responde. Abre Anki con el complemento AnkiConnect activado e inténtalo de nuevo.",
+    "mobileUnreachable": "Enviar tarjetas a Anki desde el navegador solo funciona en el ordenador donde Anki está abierto con AnkiConnect. En el móvil o la tableta, abre Nadeshiko en ese ordenador.",
     "keyFieldRequired": "Selecciona un campo clave en los ajustes de Anki para usar esta función.",
     "modal": {
       "title": "Buscar notas en Anki",
@@ -1083,6 +1084,10 @@
         "unreachable": {
           "title": "Anki no ha respondido",
           "body": "No se pudo conectar con AnkiConnect. Comprueba los siguientes puntos."
+        },
+        "mobile": {
+          "title": "Exportar a Anki necesita tu ordenador",
+          "body": "AnkiConnect es un complemento de Anki para ordenador, así que en un móvil o una tableta no hay nada a lo que conectarse. Abre Nadeshiko en el ordenador donde tienes Anki para exportar tarjetas y sincronizar tu vocabulario."
         },
         "blocked_by_csp": {
           "title": "No se permite esta dirección de AnkiConnect",
@@ -3006,6 +3011,7 @@
     "counts": {
       "known": "Conocidas",
       "learning": "Aprendiendo",
+      "new": "Tarjeta nueva",
       "ignored": "Ignoradas"
     },
     "bootstrap": {
@@ -3085,6 +3091,8 @@
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
     "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar.",
+    "importAnkiFailed": "La sincronización con Anki no pudo terminar. Tu vocabulario no cambió; inténtalo de nuevo.",
+    "importAnkiTooLarge": "Demasiadas notas para una sincronización con Anki (máximo 100.000). Acota la búsqueda de mazos.",
     "tabs": {
       "ariaLabel": "Secciones de vocabulario",
       "wordSets": "Word Sets",
@@ -3185,6 +3193,7 @@
       "known": "Conocida",
       "covered": "Conocida (forma relacionada)",
       "learning": "Aprendiendo",
+      "new": "Tarjeta nueva",
       "ignored": "Ignorada",
       "clear": "Quitar marca"
     },

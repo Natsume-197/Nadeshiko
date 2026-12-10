@@ -195,6 +195,59 @@ function toIsoString(value: Date | string | undefined): string | undefined {
 }
 
 /** Flush the queue at shutdown; otherwise a deploy can drop events still waiting in the client. */
+export interface VocabularyImportJobInput {
+  userId: number | string;
+  outcome: 'applied' | 'failed';
+  source: 'anki';
+  importId: number;
+  /** Notes received across every chunk. */
+  noteCount: number;
+  chunkTotal: number;
+  /** Full read (replaces the Anki list) or incremental (merges into it). */
+  replace: boolean;
+  /** Time spent in the background job (match, write, profile merge). */
+  durationMs: number;
+  /** From upload of the first chunk to the end of the job. */
+  totalDurationMs?: number;
+  matched?: number;
+  ambiguous?: number;
+  unmatched?: number;
+  skipped?: number;
+  newCount?: number;
+  /** Bounded error class, never the message text (it can carry note contents). */
+  errorKind?: string;
+}
+
+/** The background Anki import's outcome: the browser only sees it by polling, and a closed tab never reports it. */
+export function captureVocabularyImportJob(input: VocabularyImportJobInput): void {
+  const posthog = analyticsClient();
+  if (!posthog) return;
+
+  try {
+    posthog.capture({
+      distinctId: String(input.userId),
+      event: input.outcome === 'applied' ? 'vocabulary_import_job_applied' : 'vocabulary_import_job_failed',
+      properties: {
+        source: input.source,
+        import_id: input.importId,
+        note_count: input.noteCount,
+        chunk_total: input.chunkTotal,
+        replace: input.replace,
+        duration_ms: input.durationMs,
+        ...(input.totalDurationMs !== undefined ? { total_duration_ms: input.totalDurationMs } : {}),
+        ...(input.matched !== undefined ? { matched: input.matched } : {}),
+        ...(input.ambiguous !== undefined ? { ambiguous: input.ambiguous } : {}),
+        ...(input.unmatched !== undefined ? { unmatched: input.unmatched } : {}),
+        ...(input.skipped !== undefined ? { skipped: input.skipped } : {}),
+        ...(input.newCount !== undefined ? { new_count: input.newCount } : {}),
+        ...(input.errorKind ? { error_kind: input.errorKind } : {}),
+      },
+    });
+  } catch (error) {
+    logger.error({ err: error }, 'Failed to enqueue vocabulary import analytics event');
+  }
+}
+
 export async function shutdownAnalytics(): Promise<void> {
   if (!client) return;
 

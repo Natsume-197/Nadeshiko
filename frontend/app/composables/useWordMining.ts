@@ -252,10 +252,10 @@ export function useWordMining(
    * Target the probed note; otherwise create only when canCreate permits a findable note after
    * a negative probe. All other cases retain last-added-card behavior.
    */
-  async function mineSentence({ wordFields = true }: { wordFields?: boolean } = {}): Promise<void> {
+  async function mineSentence({ wordFields = true }: { wordFields?: boolean } = {}): Promise<boolean> {
     const sentence = currentResult();
     const word = currentWord();
-    if (!sentence || !word || mining.value || !canMine.value) return;
+    if (!sentence || !word || mining.value || !canMine.value) return false;
 
     // The reader is asking for Anki by name, so give it another chance: the
     // breaker exists to stop pointless probes, not to lock the feature out for
@@ -263,22 +263,23 @@ export function useWordMining(
     const wasUnreachable = ankiUnreachable;
     ankiUnreachable = false;
     mining.value = true;
+    let exported = false;
     try {
       // Ensure a live probe completes before creating a note: an in-flight probe or a
       // previously tripped breaker would otherwise leave `minedNoteId` null and trigger
       // a duplicate `addNote`.
       if (inFlightProbe?.word === word) {
         await inFlightProbe.promise;
-        if (currentWord() !== word) return;
+        if (currentWord() !== word) return false;
       }
       if (minedNoteId.value === null && probedWord !== word && (canCreate.value || wasUnreachable)) {
         ankiUnreachable = false;
         await probeMined({ report: false });
-        if (currentWord() !== word) return;
+        if (currentWord() !== word) return false;
       }
 
       const creating = minedNoteId.value === null && canCreate.value && probedWord === word;
-      await anki.addResultToAnki(sentence, {
+      exported = await anki.addResultToAnki(sentence, {
         noteId: minedNoteId.value ?? undefined,
         method:
           minedNoteId.value !== null
@@ -295,10 +296,11 @@ export function useWordMining(
     } finally {
       mining.value = false;
     }
-    // Re-probe only if the card still shows this word: export does not return an outcome and
-    // may target another word's last-added note. Do not count this bookkeeping probe, which
+    // Re-probe only if the card still shows this word: a last-card export may target another
+    // word's last-added note. Do not count this bookkeeping probe, which
     // would inflate the mined rate.
     if (currentWord() === word) await probeMined({ report: false });
+    return exported;
   }
 
   // `canCheckMined` stays internal: it decides whether a probe is worth making,

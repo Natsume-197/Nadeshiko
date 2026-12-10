@@ -1,10 +1,11 @@
 import { computed } from 'vue';
 import { userStore } from '~/stores/auth';
-import { handleApiError } from '~/utils/apiError';
+import { apiErrorFields, handleApiError } from '~/utils/apiError';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
-export type VocabStateName = 'known' | 'learning' | 'unknown' | 'ignored';
+/** `new`: on an Anki card the reader has not reviewed yet; counts as unknown for i+N. */
+export type VocabStateName = 'known' | 'learning' | 'new' | 'unknown' | 'ignored';
 
 export interface VocabularyOverview {
   enabled: boolean;
@@ -17,6 +18,8 @@ export interface VocabularyOverview {
   counts: {
     known: number;
     learning: number;
+    /** Words on unreviewed Anki cards; absent from servers older than the `new` state. */
+    new?: number;
     ignored: number;
     leeches?: number;
     manualMarks: number;
@@ -126,6 +129,33 @@ export interface EpisodeComprehensionStats {
   totalRated: number;
 }
 
+/** A background Anki import's status (`GET /v1/user/vocabulary/import/anki/:id`). */
+export interface AnkiImportStatus {
+  importId: number;
+  status: 'reading' | 'processing' | 'applied' | 'failed' | 'cancelled';
+  chunkTotal: number;
+  chunksReceived: number;
+  totalItems: number;
+  matched: number;
+  ambiguous: number;
+  unmatched: number;
+  skipped: number;
+  durationMs: number | null;
+  error: string | null;
+}
+
+/** How long the page waits for the server job before giving up; the job itself keeps going. */
+const ANKI_IMPORT_POLL_TIMEOUT_MS = 10 * 60 * 1000;
+/** Notes one Anki import may hold; the server's MAX_ANKI_IMPORT_ITEMS. */
+const MAX_ANKI_IMPORT_ITEMS = 100_000;
+
+class AnkiImportFailedError extends Error {
+  constructor(readonly status: string) {
+    super(`Anki import ${status}`);
+    this.name = 'AnkiImportFailedError';
+  }
+}
+
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
   if (!import.meta.client) return;
   usePostHog()?.capture(event, properties);
@@ -164,6 +194,7 @@ export function useVocabulary() {
       overview.value &&
         (overview.value.counts.known > 0 ||
           overview.value.counts.learning > 0 ||
+          (overview.value.counts.new ?? 0) > 0 ||
           overview.value.counts.ignored > 0 ||
           overview.value.frequencyBootstrapRank !== null),
     ),
@@ -278,12 +309,32 @@ export function useVocabulary() {
     }
   }
 
-  async function markWord(wordId: number, state: VocabStateName | null, where = 'page'): Promise<void> {
-    // Optimistically update in-session overrides so badges & blue highlights update in 0 ms across all cards.
-    sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
+  /**
+   * Sets the reader's mark for a word. `onlyIfUnknown` (mining) asks the server to leave a word that already has a
+   * state alone, so exporting a card never downgrades a known or learning word to `new`.
+   */
+  async function markWord(
+    wordId: number,
+    state: VocabStateName | null,
+    where = 'page',
+    options: { onlyIfUnknown?: boolean } = {},
+  ): Promise<void> {
+    const conditional = Boolean(options.onlyIfUnknown && state);
+    // Optimistically update in-session overrides so badges & blue highlights update in 0 ms across all cards. A
+    // conditional mark waits for the server, which knows whether the word already has a state.
+    if (!conditional) sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
     working.value = true;
     try {
-      await $fetch(`/v1/user/vocabulary/marks/${wordId}`, { method: 'PUT', body: { state } });
+      const res = await $fetch<{ applied?: boolean; state?: WordStateInfo['state'] | null }>(
+        `/v1/user/vocabulary/marks/${wordId}`,
+        { method: 'PUT', body: conditional ? { state, onlyIfUnknown: true } : { state } },
+      );
+      if (conditional && res?.applied === false) {
+        // Already learning, known, ignored or `new`: nothing changed.
+        await loadWordState(wordId, true);
+        return;
+      }
+      if (conditional) sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
       if (state === null) {
         // Clearing a mark falls back to the other sources; ask what that leaves.
         const { [wordId]: _cleared, ...rest } = sessionOverrides.value;
@@ -508,6 +559,10 @@ export function useVocabulary() {
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
     const silent = Boolean(params.silent);
     const incremental = Boolean(params.incremental);
+    const startedAt = performance.now();
+    let noteCount = 0;
+    let chunkCount = 0;
+    let failedChunk: number | null = null;
     if (!silent) {
       working.value = true;
       ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
@@ -675,48 +730,113 @@ export function useVocabulary() {
       if (allItems.length === 0) {
         return { matched: 0, ambiguous: 0, unmatched: 0 };
       }
+      // Refuse before uploading anything; the server checks the same cap.
+      if (allItems.length > MAX_ANKI_IMPORT_ITEMS) throw new AnkiImportFailedError('too_large');
 
-      // Send in chunks of 2,000 so large decks never exceed HTTP JSON payload limits.
+      // Upload in chunks of 2,000: each request only stores its chunk and answers at once, however large the
+      // collection. The server applies everything in one background job after the last chunk, so a failure part-way
+      // never leaves the vocabulary half replaced; poll that job for the outcome.
       const UPLOAD_CHUNK = 2_000;
-      let totalMatched = 0;
-      let totalAmbiguous = 0;
-      let totalUnmatched = 0;
+      const chunkTotal = Math.ceil(allItems.length / UPLOAD_CHUNK);
+      noteCount = allItems.length;
+      chunkCount = chunkTotal;
+      let importId: number | undefined;
+      let status: AnkiImportStatus | null = null;
+      // A server from before background imports answers the first chunk with its result instead of an import id;
+      // the rest then go one by one, merged, as they used to (only for the length of a rolling deploy).
+      let legacy: { matched: number; ambiguous: number; unmatched: number } | null = null;
+      const config = {
+        decksQuery: params.decksQuery,
+        wordField: params.wordField,
+        readingField: params.readingField || undefined,
+        matureIntervalDays: params.matureIntervalDays,
+      };
 
-      for (let offset = 0; offset < allItems.length; offset += UPLOAD_CHUNK) {
-        if (!silent) ankiProgress.value = { phase: 'processing', done: offset, total: allItems.length };
-        const chunk = allItems.slice(offset, offset + UPLOAD_CHUNK);
-        const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
+      for (let chunkIndex = 0; chunkIndex < chunkTotal; chunkIndex++) {
+        const offset = chunkIndex * UPLOAD_CHUNK;
+        if (!silent) ankiProgress.value = { phase: 'uploading', done: offset, total: allItems.length };
+        failedChunk = chunkIndex;
+        const items = allItems.slice(offset, offset + UPLOAD_CHUNK);
+        const res = await $fetch<AnkiImportStatus | { matched: number; ambiguous: number; unmatched: number }>(
           '/v1/user/vocabulary/import/anki',
           {
             method: 'POST',
-            body: {
-              items: chunk,
-              config: {
-                decksQuery: params.decksQuery,
-                wordField: params.wordField,
-                readingField: params.readingField || undefined,
-                matureIntervalDays: params.matureIntervalDays,
-              },
-              replace: !incremental && offset === 0,
-            },
+            body: legacy
+              ? { items, config, replace: false }
+              : {
+                  ...(importId !== undefined ? { importId } : { totalItems: allItems.length }),
+                  chunkIndex,
+                  chunkTotal,
+                  items,
+                  config,
+                  replace: !incremental,
+                },
           },
         );
-        totalMatched += res.matched;
-        totalAmbiguous += res.ambiguous;
-        totalUnmatched += res.unmatched;
+        if (legacy || !('importId' in res)) {
+          legacy ??= { matched: 0, ambiguous: 0, unmatched: 0 };
+          legacy.matched += res.matched;
+          legacy.ambiguous += res.ambiguous;
+          legacy.unmatched += res.unmatched;
+          continue;
+        }
+        status = res;
+        importId = res.importId;
+      }
+      failedChunk = null;
+
+      let outcome: { matched: number; ambiguous: number; unmatched: number; durationMs: number | null };
+      if (legacy) {
+        outcome = { ...legacy, durationMs: null };
+      } else {
+        if (!status || importId === undefined) throw new Error('Anki import was not created');
+        if (!silent) ankiProgress.value = { phase: 'applying', done: 0, total: allItems.length };
+        status = await waitForAnkiImport(importId, status);
+        if (status.status !== 'applied') {
+          throw new AnkiImportFailedError(status.status);
+        }
+        outcome = status;
       }
 
-      if (!silent) {
-        captureVocabEvent('vocabulary_import_completed', {
-          source: 'anki',
-          matched: totalMatched,
-          unmatched: totalUnmatched + totalAmbiguous,
-        });
-      }
+      captureVocabEvent('vocabulary_import_completed', {
+        source: 'anki',
+        matched: outcome.matched,
+        unmatched: outcome.unmatched + outcome.ambiguous,
+        silent,
+        incremental,
+        note_count: noteCount,
+        chunk_total: chunkTotal,
+        duration_ms: Math.round(performance.now() - startedAt),
+        server_duration_ms: outcome.durationMs,
+      });
       await (silent ? loadOverview(true) : Promise.all([loadOverview(true), loadUnmatched()]));
-      return { matched: totalMatched, ambiguous: totalAmbiguous, unmatched: totalUnmatched };
+      return { matched: outcome.matched, ambiguous: outcome.ambiguous, unmatched: outcome.unmatched };
     } catch (error) {
-      if (!silent) handleApiError('vocabulary.importAnki', error);
+      // Silent (background) refreshes report too, so a sync that breaks for readers who never open the page shows up.
+      captureVocabEvent('vocabulary_import_failed', {
+        source: 'anki',
+        silent,
+        incremental,
+        reason: error instanceof AnkiImportFailedError ? error.status : (apiErrorFields(error)?.code ?? 'error'),
+        note_count: noteCount,
+        chunk_total: chunkCount,
+        ...(failedChunk !== null ? { chunk_index: failedChunk } : {}),
+        duration_ms: Math.round(performance.now() - startedAt),
+      });
+      const tooLarge =
+        (error instanceof AnkiImportFailedError && error.status === 'too_large') ||
+        // Not in the OpenAPI error enums: the chunked Anki upload is an internal route.
+        String(apiErrorFields(error)?.code) === 'IMPORT_TOO_LARGE';
+      handleApiError('vocabulary.importAnki', error, {
+        toastKey: silent
+          ? false
+          : tooLarge
+            ? 'vocabulary.importAnkiTooLarge'
+            : error instanceof AnkiImportFailedError
+              ? 'vocabulary.importAnkiFailed'
+              : undefined,
+        context: { silent: String(silent), incremental: String(incremental) },
+      });
       return null;
     } finally {
       if (!silent) {
@@ -724,6 +844,20 @@ export function useVocabulary() {
         ankiProgress.value = null;
       }
     }
+  }
+
+  /** Polls a background import until it is applied or failed; about a second apart, slower as it goes on. */
+  async function waitForAnkiImport(importId: number, initial: AnkiImportStatus): Promise<AnkiImportStatus> {
+    const deadline = Date.now() + ANKI_IMPORT_POLL_TIMEOUT_MS;
+    let status = initial;
+    let delay = 800;
+    while (status.status === 'processing' || status.status === 'reading') {
+      if (Date.now() > deadline) throw new AnkiImportFailedError('timeout');
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      delay = Math.min(3_000, Math.round(delay * 1.4));
+      status = await $fetch<AnkiImportStatus>(`/v1/user/vocabulary/import/anki/${importId}`);
+    }
+    return status;
   }
 
   /**

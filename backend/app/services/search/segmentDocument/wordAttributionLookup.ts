@@ -17,26 +17,14 @@ import {
 
 /** JMdict updates weekly; 24 hours bounds stale data during continuous indexing. */
 const MAX_TTL_MS = 24 * 60 * 60 * 1000;
-/** Drop the full compact snapshot after 15 minutes without bulk indexing/import calls so idle RAM stays low. */
-const IDLE_EVICT_MS = 15 * 60 * 1000;
-/** Bounded LRU for live Smart Search token attribution (~4–6 MB max, avoids holding full JMdict in the web process). */
+/** Bounded LRU for live Smart Search token attribution (~4–6 MB max), used while the full snapshot is not loaded. */
 const MAX_TOKEN_LRU_SIZE = 50_000;
 
 let cached: { lookup: WordAttributionLookup; loadedAt: number } | null = null;
 let pending: Promise<WordAttributionLookup> | null = null;
-let idleTimer: ReturnType<typeof setTimeout> | null = null;
 
 const tokenLru = new Map<string, number | null>();
 let tokenLruCreatedAt = Date.now();
-
-function scheduleIdleEviction(): void {
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-    idleTimer = null;
-    cached = null;
-  }, IDLE_EVICT_MS);
-  idleTimer.unref();
-}
 
 function getTokenLru(key: string): number | null | undefined {
   if (Date.now() - tokenLruCreatedAt >= MAX_TTL_MS) {
@@ -99,21 +87,24 @@ async function loadFullSnapshot(): Promise<WordAttributionLookup> {
     ]);
 
     if (wordsRes.length === 0) {
+      // A background refresh that reads an empty dictionary keeps the snapshot already loaded.
+      if (cached && cached.lookup.words.size > 0) {
+        logger.warn('dict.word is empty; keeping the previous JMdict attribution snapshot');
+        cached = { lookup: cached.lookup, loadedAt: Date.now() };
+        return cached.lookup;
+      }
       logger.warn('dict.word is empty; segments are indexed without wordIds');
       cached = { lookup: EMPTY_WORD_ATTRIBUTION_LOOKUP, loadedAt: Date.now() };
-      scheduleIdleEviction();
       return EMPTY_WORD_ATTRIBUTION_LOOKUP;
     }
 
     const lookup = buildCompactWordAttributionLookup(wordsRes, formsRes, sensesRes, lookupRes);
     cached = { lookup, loadedAt: Date.now() };
-    scheduleIdleEviction();
     return lookup;
   } catch (error) {
     // Indexing must not fail over wordIds. Keep previous snapshot if available; otherwise index without wordIds.
     if (cached) {
       logger.warn({ err: error }, 'Could not reload JMdict attribution lookup; keeping previous snapshot');
-      scheduleIdleEviction();
       return cached.lookup;
     }
     logger.warn({ err: error }, 'Could not load JMdict attribution lookup; indexing without wordIds');
@@ -125,11 +116,12 @@ async function loadFullSnapshot(): Promise<WordAttributionLookup> {
 
 /**
  * Shared compact JMdict attribution snapshot for bulk operations (`SegmentIndexer`, Anki import).
- * Auto-evicts after 15 minutes of inactivity so idle web processes stay near baseline heap.
+ * Kept resident for the life of the process (preloaded at boot), so an Anki import never waits for it to reload.
+ * Every 24 hours it is refreshed in the background: callers keep getting the current snapshot until the new one is
+ * ready, and a failed reload keeps the current one.
  */
 export function loadWordAttributionLookup(): Promise<WordAttributionLookup> {
   if (cached) {
-    scheduleIdleEviction();
     if (Date.now() - cached.loadedAt >= MAX_TTL_MS && !pending) {
       pending = loadFullSnapshot();
     }
@@ -150,9 +142,8 @@ export async function attributeTokensOnDemand(
   const results = new Map<string, number | null>();
   if (tokens.length === 0) return results;
 
-  // Fast path: if a full compact snapshot is already warm (e.g. during/right after bulk indexing), reuse it directly.
+  // Fast path: the full compact snapshot is resident after boot, so live Smart Search normally reuses it directly.
   if (cached && cached.lookup.words.size > 0) {
-    scheduleIdleEviction();
     for (const token of tokens) {
       if (!isCountableToken(token)) continue;
       const key = tokenAttributionCacheKey(token);
@@ -246,12 +237,8 @@ export async function attributeTokensOnDemand(
   return results;
 }
 
-/** Drops the cached snapshot, idle timer, and on-demand token LRU, for tests. */
+/** Drops the cached snapshot and on-demand token LRU, for tests. */
 export function resetWordAttributionLookup(): void {
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = null;
-  }
   cached = null;
   pending = null;
   tokenLru.clear();

@@ -18,6 +18,9 @@ export const WORD_WATCH_DIGEST_QUEUE = 'word-watch-digest';
 export const TRACKER_SYNC_QUEUE = 'tracker-sync';
 export const NOTIFICATION_BROADCAST_QUEUE = 'notification-broadcast';
 export const EMAIL_BROADCAST_QUEUE = 'email-broadcast';
+export const VOCABULARY_ANKI_IMPORT_QUEUE = 'vocabulary-anki-import';
+/** Dead letter queue of VOCABULARY_ANKI_IMPORT_QUEUE: imports whose job died without settling them. */
+export const VOCABULARY_ANKI_IMPORT_DLQ = 'vocabulary-anki-import-dlq';
 
 const ES_SYNC_QUEUES = [ES_SYNC_CREATE_QUEUE, ES_SYNC_UPDATE_QUEUE, ES_SYNC_DELETE_QUEUE] as const;
 
@@ -42,6 +45,8 @@ export const ALL_QUEUES = [
   TRACKER_SYNC_QUEUE,
   NOTIFICATION_BROADCAST_QUEUE,
   EMAIL_BROADCAST_QUEUE,
+  VOCABULARY_ANKI_IMPORT_QUEUE,
+  VOCABULARY_ANKI_IMPORT_DLQ,
 ] as const;
 
 export type EsSyncQueueName = (typeof ES_SYNC_QUEUES)[number];

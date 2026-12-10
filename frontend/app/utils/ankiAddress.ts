@@ -81,3 +81,15 @@ export function isHttpAnkiAddress(address: string): boolean {
     return false;
   }
 }
+
+/**
+ * True for phones and tablets, where AnkiConnect (a desktop add-on) is never on the device: browser export only
+ * reaches the computer the page runs on. iPadOS reports a desktop Safari UA, so a touch Mac UA counts as mobile.
+ */
+export function isMobileBrowser(
+  userAgent: string,
+  maxTouchPoints = globalThis.navigator?.maxTouchPoints ?? 0,
+): boolean {
+  if (/Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|Opera Mini|IEMobile/i.test(userAgent)) return true;
+  return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
+}

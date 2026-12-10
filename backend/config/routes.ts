@@ -187,6 +187,7 @@ import {
   getVocabularyWordStates,
   getWordSetWords,
   importAnkiChunk,
+  getAnkiImport,
   importJitenVocabulary,
   importJpdbVocabulary,
   importTextVocabulary,
@@ -753,6 +754,13 @@ router.post(
   setRouteTemplate('/v1/user/vocabulary/import/anki'),
   requireSessionAuth,
   importAnkiChunk,
+);
+router.get(
+  '/v1/user/vocabulary/import/anki/:importId',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/import/anki/:importId'),
+  requireSessionAuth,
+  getAnkiImport,
 );
 router.get(
   '/v1/user/vocabulary/unmatched',
