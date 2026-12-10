@@ -126,10 +126,6 @@ watch(isAuth, () => void loadOpenPolls(true));
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
                 <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu />
-                    <NuxtLink :to="localePath('/plus')" data-testid="nav-plus"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.supporters") }}
-                    </NuxtLink>
                     <NuxtLink to="/docs/api/index.html" external
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.api") }}
@@ -141,6 +137,10 @@ watch(isAuth, () => void loadOpenPolls(true));
                     <NuxtLink :to="localePath('/about')" data-testid="nav-about"
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.about") }}
+                    </NuxtLink>
+                    <NuxtLink :to="localePath('/plus')" data-testid="nav-plus"
+                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
+                        {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
                 </div>
                 <div class="gap-2 flex flex-row">
@@ -226,7 +226,7 @@ watch(isAuth, () => void loadOpenPolls(true));
         data-testid="nav-menu"
         :open="isNavSidebarOpen"
         transition="nd-drawer"
-        z-index-class="z-[80]"
+        z-index-class="z-80"
         overlay-class="xl:hidden"
         panel-class="h-full max-w-xs w-full bg-surface border-s border-hairline"
         :label="$t('common.navigationMenu')"
@@ -282,11 +282,6 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </NuxtLink>
                 </template>
                 <div class="nd-menu-divider my-2" />
-                <NuxtLink :to="localePath('/plus')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiHandHeartOutline" :size="18" />
-                    {{ $t("navbar.buttons.supporters") }}
-                </NuxtLink>
                 <NuxtLink to="/docs/api/index.html" external
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiApi" :size="18" />
@@ -301,6 +296,11 @@ watch(isAuth, () => void loadOpenPolls(true));
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiInformationOutline" :size="18" />
                     {{ $t("navbar.buttons.about") }}
+                </NuxtLink>
+                <NuxtLink :to="localePath('/plus')"
+                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                    <UiBaseIcon :path="mdiHandHeartOutline" :size="18" />
+                    {{ $t("navbar.buttons.supporters") }}
                 </NuxtLink>
                 <!-- The floating button is hidden below `sm`, so on a phone this
                      is the way into the feedback panel. -->
