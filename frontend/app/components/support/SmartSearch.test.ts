@@ -46,7 +46,7 @@ describe('SupportSmartSearch', () => {
     expect(wrapper.get('[data-testid="support-smart-search-word-0"]').attributes('aria-pressed')).toBe('true');
     expect(wrapper.find('a').exists()).toBe(false);
     expect(wrapper.html()).not.toMatch(/\$\d|seed|smartSearch\.free/i);
-    expect(capture).toHaveBeenCalledWith('smart_search_paywall_shown', { source: 'supporters' });
+    expect(capture).not.toHaveBeenCalledWith('smart_search_paywall_shown', expect.anything());
   });
 
   test('the filter has every level with the real counts, "All" adding them up', async () => {

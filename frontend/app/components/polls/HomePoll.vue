@@ -49,6 +49,7 @@ function dismiss() {
     const ids = readDismissedPolls(storage());
     ids.add(poll.id);
     writeDismissedPolls(storage(), ids);
+    usePostHog()?.capture('poll_dismissed', { poll_id: poll.id });
   }
   next();
 }
@@ -73,6 +74,7 @@ watch(
         :poll="current"
         dismissible
         show-link
+        surface="home"
         :position="queue.length > 1 ? { index: index + 1, total: queue.length } : undefined"
         :has-next="index < queue.length - 1"
         class="max-h-[70vh] overflow-y-auto shadow-2xl shadow-black/40"

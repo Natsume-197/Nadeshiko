@@ -8,9 +8,11 @@ import { DISMISSED_POLLS_KEY } from '~/utils/polls';
 /** The home card walks through pending polls one at a time and waits for nudges in the same corner. */
 
 const $fetch = vi.fn();
+const capture = vi.fn();
 const isLoggedIn = ref(false);
 const state = new Map<string, Ref<unknown>>();
 vi.stubGlobal('$fetch', $fetch);
+vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('computed', computed);
 vi.stubGlobal('useState', <T>(key: string, init: () => T) => {
   if (!state.has(key)) state.set(key, ref(init()));
@@ -83,6 +85,7 @@ beforeEach(() => {
   isLoggedIn.value = false;
   openNudgePanels.value = 0;
   $fetch.mockReset();
+  capture.mockReset();
   $fetch.mockResolvedValue({ items: [poll('a'), poll('b')] });
 });
 
@@ -100,6 +103,7 @@ describe('the queue', () => {
     expect(wrapper.find('.question').text()).toBe('Q b');
     expect(wrapper.find('.has-next').text()).toBe('false');
     expect(JSON.parse(localStorage.getItem(DISMISSED_POLLS_KEY) ?? '[]')).toEqual(['a']);
+    expect(capture).toHaveBeenCalledWith('poll_dismissed', { poll_id: 'a' });
     await wrapper.find('.dismiss').trigger('click');
     expect(wrapper.find('[data-testid="card"]').exists()).toBe(false);
   });

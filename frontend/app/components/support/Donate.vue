@@ -20,6 +20,10 @@ const links = computed(() =>
     { key: 'github', url: props.githubSponsorsUrl, label: 'GitHub Sponsors', icon: mdiGithub, color: '' },
   ].filter((link) => link.url),
 );
+
+function trackDonate(provider: string) {
+  usePostHog()?.capture('supporters_donate_clicked', { provider });
+}
 </script>
 
 <template>
@@ -45,6 +49,7 @@ const links = computed(() =>
         rel="noopener"
         class="inline-flex h-12 items-center gap-2 rounded-full bg-surface-lift px-5 text-[15px] font-semibold text-ink transition-colors hover:bg-surface-hover"
         :data-testid="`support-donate-${link.key}`"
+        @click="trackDonate(link.key)"
       >
         <UiBaseIcon :path="link.icon" :size="20" :style="link.color ? { color: link.color } : undefined" />
         {{ link.label }}

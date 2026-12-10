@@ -154,7 +154,7 @@ useSeoMeta({
             :data-testid="`kanji-index-by-${grouping}`"
           >{{ groupingLabel(grouping) }}</NuxtLink>
         </nav>
-        <LearnSearchBox :model-value="query" @update:model-value="setQuery" />
+        <LearnSearchBox :model-value="query" surface="kanji" @update:model-value="setQuery" />
       </div>
     </header>
 

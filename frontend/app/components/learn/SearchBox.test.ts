@@ -4,14 +4,19 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en') }));
+const capture = vi.fn();
+vi.stubGlobal('usePostHog', () => ({ capture }));
 
 import SearchBox from './SearchBox.vue';
 
-function render(modelValue = '') {
-  return mount(SearchBox, { props: { modelValue }, global: { stubs: { UiBaseIcon: true } } });
+function render(modelValue = '', surface?: 'grammar' | 'vocabulary' | 'kanji') {
+  return mount(SearchBox, { props: { modelValue, surface }, global: { stubs: { UiBaseIcon: true } } });
 }
 
-beforeEach(() => vi.useFakeTimers());
+beforeEach(() => {
+  vi.useFakeTimers();
+  capture.mockReset();
+});
 afterEach(() => vi.useRealTimers());
 
 describe('SearchBox', () => {
@@ -25,6 +30,7 @@ describe('SearchBox', () => {
 
     vi.advanceTimersByTime(300);
     expect(wrapper.emitted('update:modelValue')).toEqual([['勉強']]);
+    expect(capture).toHaveBeenCalledWith('learn_searched', { surface: null, query: '勉強' });
   });
 
   test('sends at once on Enter', async () => {

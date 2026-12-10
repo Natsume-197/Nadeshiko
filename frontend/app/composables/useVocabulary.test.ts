@@ -130,6 +130,7 @@ describe('useVocabulary', () => {
     // setBootstrapRank
     await vocab.setBootstrapRank(2000);
     expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank: 2000 } });
+    expect(posthogCapture).toHaveBeenCalledWith('vocabulary_bootstrap_changed', { rank: 2000 });
 
     // markWord sets optimistic override and captures analytics
     await vocab.markWord(42, 'known', 'card');
@@ -142,6 +143,11 @@ describe('useVocabulary', () => {
     expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/word-sets/1', {
       method: 'PUT',
       body: { state: 'known' },
+    });
+    expect(posthogCapture).toHaveBeenCalledWith('vocabulary_word_set_changed', {
+      set_id: 1,
+      slug: null,
+      state: 'known',
     });
 
     // importJitenFile

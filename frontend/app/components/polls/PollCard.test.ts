@@ -11,8 +11,10 @@ vi.mock('~/utils/apiError', () => ({ handleApiError: (...a: unknown[]) => handle
 
 const $fetch = vi.fn();
 const openLoginModal = vi.fn();
+const capture = vi.fn();
 const isLoggedIn = ref(true);
 vi.stubGlobal('$fetch', $fetch);
+vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('useI18n', () => ({
   t: (k: string, params?: unknown) => (params === undefined ? k : `${k}:${JSON.stringify(params)}`),
   locale: ref('en'),
@@ -88,6 +90,12 @@ describe('before voting', () => {
     await optionButtons(wrapper)[0]!.trigger('click');
     await flushPromises();
     expect($fetch).toHaveBeenCalledWith('/v1/polls/p1/vote', { method: 'POST', body: { optionIds: ['o1'] } });
+    expect(capture).toHaveBeenCalledWith('poll_voted', {
+      poll_id: 'p1',
+      multiple: false,
+      option_count: 1,
+      surface: 'polls',
+    });
     expect(wrapper.emitted('voted')?.[0]).toEqual([voted]);
   });
 

@@ -10,7 +10,9 @@ vi.stubGlobal('useI18n', () => ({
 }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 const openLoginModal = vi.fn();
+const capture = vi.fn();
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
+vi.stubGlobal('usePostHog', () => ({ capture }));
 
 import GrammarFilterNotice from './GrammarFilterNotice.vue';
 
@@ -54,12 +56,15 @@ describe('what the search did with a combination', () => {
   });
 
   test('says when today’s free combination is in use', () => {
+    capture.mockClear();
     expect(mountWith('trial').get('[data-testid="grammar-filter-notice-access"]').text()).toContain(
       'searchFilters.noticeTrial',
     );
+    expect(capture).toHaveBeenCalledWith('grammar_filter_notice_shown', { access: 'trial', grammar_count: 2 });
   });
 
   test('says only the first point was applied, with the step that unlocks the rest', async () => {
+    capture.mockClear();
     const signedOut = mountWith('limited-sign-in').get('[data-testid="grammar-filter-notice-access"]');
     expect(signedOut.text()).toContain('searchFilters.noticeLimitedSignIn');
     await signedOut.get('button').trigger('click');
@@ -69,5 +74,7 @@ describe('what the search did with a combination', () => {
     expect(spent.text()).toContain('searchFilters.noticeLimitedPatreon');
     expect(spent.find('button').exists()).toBe(false);
     expect(spent.get('a').attributes('href')).toBe('/plus');
+    await spent.get('a').trigger('click');
+    expect(capture).toHaveBeenCalledWith('grammar_filter_cta_clicked', { access: 'limited-patreon' });
   });
 });

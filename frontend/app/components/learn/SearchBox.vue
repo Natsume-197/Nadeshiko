@@ -5,7 +5,7 @@ import { mdiClose, mdiMagnify } from '@mdi/js';
  * The search box of the learn lists (kanji, vocabulary, grammar). Sends what is typed a moment after typing stops, or
  * at once on Enter, so the page can put it in the address.
  */
-const props = defineProps<{ modelValue: string }>();
+const props = defineProps<{ modelValue: string; surface?: 'grammar' | 'vocabulary' | 'kanji' }>();
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
 const { t } = useI18n();
@@ -23,7 +23,10 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 const send = () => {
   clearTimeout(timer);
   const value = text.value.trim();
-  if (value !== props.modelValue) emit('update:modelValue', value);
+  if (value !== props.modelValue) {
+    if (value) usePostHog()?.capture('learn_searched', { surface: props.surface ?? null, query: value });
+    emit('update:modelValue', value);
+  }
 };
 const onInput = () => {
   clearTimeout(timer);

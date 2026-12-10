@@ -28,6 +28,23 @@ const ACCESS_MESSAGES: Partial<Record<GrammarAccessOutcome, string>> = {
 };
 
 const isLimited = computed(() => props.access === 'limited-sign-in' || props.access === 'limited-patreon');
+
+watch(
+  () => props.access,
+  (access) => {
+    if (!import.meta.client || !access || !ACCESS_MESSAGES[access]) return;
+    usePostHog()?.capture('grammar_filter_notice_shown', {
+      access,
+      grammar_count: props.slugs.length + props.excluded.length,
+    });
+  },
+  { immediate: true },
+);
+
+function trackPlusCta() {
+  if (!props.access) return;
+  usePostHog()?.capture('grammar_filter_cta_clicked', { access: props.access });
+}
 </script>
 
 <template>
@@ -65,6 +82,7 @@ const isLimited = computed(() => props.access === 'limited-sign-in' || props.acc
               ? 'nd-btn px-4 py-2 text-sm font-medium'
               : 'nd-btn-primary px-4 py-2 text-sm font-medium'
           "
+          @click="trackPlusCta"
         >
           {{ t('searchFilters.grammarComboSeePatreon') }}
         </NuxtLink>
@@ -77,7 +95,7 @@ const isLimited = computed(() => props.access === 'limited-sign-in' || props.acc
       :data-access="access"
     >
       <span>{{ t(ACCESS_MESSAGES[access] ?? '') }}</span>
-      <NuxtLink :to="localePath('/plus')" class="font-medium text-ink underline-offset-2 hover:underline">
+      <NuxtLink :to="localePath('/plus')" class="font-medium text-ink underline-offset-2 hover:underline" @click="trackPlusCta">
         {{ t('searchFilters.grammarComboSeePatreon') }}
       </NuxtLink>
     </p>

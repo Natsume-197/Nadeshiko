@@ -84,9 +84,17 @@ const play = (result: SearchResult) => {
   audio.addEventListener('ended', () => {
     if (playing.value === id) playing.value = null;
   });
-  void audio.play().catch(() => {
-    playing.value = null;
-  });
+  void audio
+    .play()
+    .then(() => {
+      usePostHog()?.capture('grammar_lesson_example_played', {
+        slug: lesson.value?.slug ?? null,
+        level: lesson.value?.level ?? null,
+      });
+    })
+    .catch(() => {
+      playing.value = null;
+    });
 };
 onBeforeUnmount(stopAudio);
 
@@ -113,6 +121,10 @@ const share = async () => {
   try {
     await navigator.clipboard.writeText(window.location.href);
     copied.value = true;
+    usePostHog()?.capture('grammar_lesson_shared', {
+      slug: lesson.value?.slug ?? null,
+      level: lesson.value?.level ?? null,
+    });
     setTimeout(() => (copied.value = false), 1800);
   } catch {
     // Clipboard refused: nothing to do.

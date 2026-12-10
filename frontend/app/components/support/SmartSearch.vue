@@ -230,7 +230,6 @@ function chooseWord(index: number) {
 
 let observer: IntersectionObserver | null = null;
 onMounted(() => {
-  usePostHog()?.capture('smart_search_paywall_shown', { source: 'supporters' });
   if (prefersReducedMotion() || !card.value || typeof IntersectionObserver === 'undefined') return;
   observer = new IntersectionObserver(
     (entries) => {

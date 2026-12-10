@@ -8,15 +8,20 @@ import { pollClosingLabel, pollPercent } from '~/utils/polls';
  * One poll (task 60). Options are buttons until the reader votes; then, or once the poll closes, they turn into bars
  * with percentages. A single-answer poll votes on the first click; a multiple-answer one collects ticks first.
  */
-const props = defineProps<{
-  poll: Poll;
-  dismissible?: boolean;
-  showLink?: boolean;
-  /** "2/3" in the header when the card walks through several polls. */
-  position?: { index: number; total: number };
-  /** Offer a button to the next poll once this one shows its results. */
-  hasNext?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    poll: Poll;
+    dismissible?: boolean;
+    showLink?: boolean;
+    /** "2/3" in the header when the card walks through several polls. */
+    position?: { index: number; total: number };
+    /** Offer a button to the next poll once this one shows its results. */
+    hasNext?: boolean;
+    /** Where the poll is shown, for analytics attribution. */
+    surface?: 'home' | 'polls';
+  }>(),
+  { surface: 'polls' },
+);
 const emit = defineEmits<{ voted: [poll: Poll]; dismiss: []; next: [] }>();
 
 const { t, locale } = useI18n();
@@ -52,6 +57,12 @@ async function submit(optionIds: string[]) {
   try {
     const updated = await $fetch<Poll>(`/v1/polls/${props.poll.id}/vote`, { method: 'POST', body: { optionIds } });
     picked.value = [];
+    usePostHog()?.capture('poll_voted', {
+      poll_id: props.poll.id,
+      multiple: props.poll.multiple,
+      option_count: optionIds.length,
+      surface: props.surface,
+    });
     emit('voted', updated);
   } catch (error) {
     handleApiError('polls.vote', error);

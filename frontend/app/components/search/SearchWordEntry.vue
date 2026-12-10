@@ -141,6 +141,7 @@ const stateWordId = computed<number | null>(() => {
   return Number.isInteger(id) && id > 0 ? id : null;
 });
 const isPrimary = computed(() => selected.value === 0);
+const isReverse = computed(() => props.entryMatched !== null || props.others.some((other) => Boolean(other.matched)));
 
 /** A word with kanji gets its reading on its chip: someone who searched in English may not read 喫する. */
 const hasKanji = (text: string): boolean => /[\u3400-\u9fff\u3005]/.test(text);
@@ -154,6 +155,7 @@ function choose(index: number) {
       action: 'homograph_selected',
       index,
       total_choices: choices.value.length,
+      is_reverse: isReverse.value,
     });
   }
   selected.value = index;

@@ -217,6 +217,7 @@ export function useVocabulary() {
     working.value = true;
     try {
       await $fetch('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank } });
+      captureVocabEvent('vocabulary_bootstrap_changed', { rank });
       await loadOverview(true);
     } catch (error) {
       handleApiError('vocabulary.setBootstrap', error);
@@ -237,6 +238,7 @@ export function useVocabulary() {
         method: 'PATCH',
         body: { groups: next.filter((group) => group.enabled).map((group) => group.key) },
       });
+      captureVocabEvent('vocabulary_derivation_toggled', { group: key, enabled });
       await loadOverview(true);
     } catch (error) {
       if (overview.value) overview.value = { ...overview.value, derivationGroups: current };
@@ -352,7 +354,13 @@ export function useVocabulary() {
   async function subscribeWordSet(setId: number, state: 'known' | 'ignored' | null): Promise<void> {
     working.value = true;
     try {
+      const slug = wordSets.value.find((item) => item.id === setId)?.slug ?? null;
       await $fetch(`/v1/user/vocabulary/word-sets/${setId}`, { method: 'PUT', body: { state } });
+      captureVocabEvent('vocabulary_word_set_changed', {
+        set_id: setId,
+        slug,
+        state: state ?? 'unsubscribed',
+      });
       await Promise.all([loadWordSets(), loadOverview(true)]);
     } catch (error) {
       handleApiError('vocabulary.subscribeWordSet', error);

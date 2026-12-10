@@ -158,7 +158,7 @@ useSchemaOrg(
     <header class="vocabulary__head">
       <!-- A search looks through every level, so its heading names none. -->
       <h1 class="vocabulary__title">{{ query ? t('vocabularyList.title') : t('learn.heading.vocabulary', { level: levelName }) }}</h1>
-      <LearnSearchBox :model-value="query" @update:model-value="setQuery" />
+      <LearnSearchBox :model-value="query" surface="vocabulary" @update:model-value="setQuery" />
     </header>
 
     <template v-if="data">
