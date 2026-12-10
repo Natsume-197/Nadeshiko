@@ -319,6 +319,9 @@ jobs:
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
 
       - name: Rebuild out-of-date derived data
+        env:
+          # A new container pulls the image, so Kamal logs in to GHCR with this.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           cd backend
