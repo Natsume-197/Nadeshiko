@@ -420,17 +420,20 @@ export class SegmentDocument {
       }
     }
 
+    // `number_of_fragments: 0` returns the whole field. A fragment of a long sentence can start mid-text, and the
+    // site maps `<em>` offsets onto the tokens, so a trimmed start shifted the mark onto another word.
     const highlightFields: Record<string, estypes.SearchHighlightField> = {
       textJa: {
         matched_fields: ['textJa', 'textJa.kana', 'textJa.baseform', 'textJa.normalized'],
         type: 'fvh',
+        number_of_fragments: 0,
       },
     };
     if (!excludedLanguages.includes('EN')) {
-      highlightFields.textEn = { matched_fields: ['textEn', 'textEn.exact'], type: 'fvh' };
+      highlightFields.textEn = { matched_fields: ['textEn', 'textEn.exact'], type: 'fvh', number_of_fragments: 0 };
     }
     if (!excludedLanguages.includes('ES')) {
-      highlightFields.textEs = { matched_fields: ['textEs', 'textEs.exact'], type: 'fvh' };
+      highlightFields.textEs = { matched_fields: ['textEs', 'textEs.exact'], type: 'fvh', number_of_fragments: 0 };
     }
 
     // Reports exclude sentences (in `readerViewExclusions`) and demote titles (below); both read the same cached list.
