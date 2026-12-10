@@ -14,7 +14,7 @@ const props = defineProps<{
 
 <template>
   <span
-    class="inline-flex items-center rounded-md border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-4 tracking-tight text-[color-mix(in_srgb,var(--op)_72%,var(--ink))] border-[color-mix(in_srgb,var(--op)_28%,transparent)] bg-[color-mix(in_srgb,var(--op)_12%,transparent)]"
+    class="inline-flex items-center rounded-md bg-[color-mix(in_srgb,var(--op)_14%,transparent)] px-1.5 py-0.5 text-xs font-semibold leading-4 text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]"
     :style="{ '--op': OPERATOR_HUES[props.negated ? 'exclude' : props.kind] }"
     :data-operator="props.kind"
   >

@@ -61,19 +61,18 @@ describe('main view', () => {
     ]);
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
     expect(exact.text()).toContain('searchFilters.exactTitle');
-    expect(exact.text()).toContain('searchFilters.exactHint');
     expect(exact.get('[data-operator]').attributes('style')).toContain('--op');
-    expect(wrapper.get('[data-testid="search-filter-option-grammar"]').text()).toContain('searchFilters.grammarHint');
+    // A row is its key and its title: no sentence under it unless it carries state.
+    expect(exact.text()).toBe('exact:searchFilters.exactTitle');
   });
 
-  test('an applied filter is marked, and says how to undo it', () => {
+  test('an applied filter is marked', () => {
     const wrapper = render({
       filterOptions: buildFilterOptions({ query: '', tokens: [{ kind: 'exact', value: '食べる' }] }),
     });
 
     const exact = wrapper.get('[data-testid="search-filter-option-exact"]');
     expect(exact.text()).toContain('searchFilters.activeBadge');
-    expect(exact.text()).toContain('searchFilters.exactActiveHint');
   });
 
   test('a disabled filter says why and ignores clicks', async () => {
@@ -86,9 +85,6 @@ describe('main view', () => {
     expect(exact.text()).toContain('searchFilters.exactDisabledWithContains');
     // Exclude is never off: with no word it reads as "every sentence except these".
     expect(wrapper.get('[data-testid="search-filter-option-exclude"]').attributes('aria-disabled')).toBeUndefined();
-    expect(wrapper.get('[data-testid="search-filter-option-contains"]').text()).toContain(
-      'searchFilters.containsActiveHint',
-    );
 
     await exact.trigger('click');
     await exact.trigger('mouseenter');
@@ -115,9 +111,7 @@ describe('main view', () => {
       selectedGrammarSlugs: ['te-iru'],
     });
 
-    expect(wrapper.get('[data-testid="search-filter-option-grammar"]').text()).toContain(
-      'searchFilters.grammarSelectedCount:{"count":1,"max":5}',
-    );
+    expect(wrapper.get('[data-testid="search-filter-option-grammar"]').text()).toContain('1/5');
   });
 
   test('the highlighted row is the one the box announces', () => {
@@ -217,7 +211,6 @@ describe('grammar submenu', () => {
     const wrapper = render({ mode: 'grammar', grammarPoints: points });
 
     expect(wrapper.find('input').exists()).toBe(false);
-    expect(wrapper.text()).toContain('searchFilters.grammarTypeHint');
     await wrapper.get('[data-testid="search-grammar-back"]').trigger('click');
 
     expect(wrapper.emitted('exit-grammar')).toHaveLength(1);
@@ -236,12 +229,11 @@ describe('grammar submenu', () => {
 });
 
 describe('typing a value', () => {
-  test('asks for the value while the key stands alone', () => {
+  test('says nothing while the key stands alone: the faint hint in the bar asks for the value', () => {
     const wrapper = render({ mode: 'value', valueHint: { kind: 'exact', value: '' } });
 
-    const hint = wrapper.get('[data-testid="search-value-hint"]');
-    expect(hint.get('[data-operator]').text()).toBe('exact:');
-    expect(hint.text()).toContain('searchFilters.typeValueExact');
+    expect(wrapper.find('[data-testid="search-value-apply"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="search-value-hint"]').text()).toBe('');
     expect(wrapper.find('[data-testid^="search-filter-option-"]').exists()).toBe(false);
   });
 
@@ -249,7 +241,6 @@ describe('typing a value', () => {
     const wrapper = render({ mode: 'value', valueHint: { kind: 'exclude', value: '車' } });
 
     const hint = wrapper.get('[data-testid="search-value-hint"]');
-    expect(hint.text()).toContain('searchFilters.applyHint');
     expect(hint.get('[data-testid="search-value-preview"]').text()).toBe('exclude:車');
     expect(hint.text()).toContain('Enter');
   });
@@ -318,12 +309,11 @@ describe('the include and exclude polarity', () => {
     expect(wrapper.emitted('toggle-grammar-negated')).toHaveLength(1);
   });
 
-  test('the polarity hint is on the page at every width', () => {
+  test('the polarity toggle is on the page at every width', () => {
     const wrapper = render({ mode: 'grammar', grammarPoints: points });
-    const hint = wrapper.get('[data-testid="search-grammar-mode-hint"]');
 
-    expect(hint.text()).toContain('searchFilters.grammarTypeHint');
-    expect(hint.classes()).not.toContain('hidden');
+    expect(wrapper.get('[data-testid="search-grammar-mode-include"]').attributes('aria-pressed')).toBe('true');
+    expect(wrapper.get('[data-testid="search-grammar-mode-exclude"]').classes()).not.toContain('hidden');
   });
 });
 
@@ -332,7 +322,7 @@ describe('ruling grammar out', () => {
     const wrapper = render({ mode: 'grammar', grammarPoints: [point('kara')], grammarNegated: true });
 
     expect(wrapper.get('[data-testid="search-grammar-back"] [data-operator]').text()).toBe('-grammar:');
-    expect(wrapper.text()).toContain('searchFilters.grammarExcludeHint');
+    expect(wrapper.get('[data-testid="search-grammar-mode-exclude"]').attributes('aria-pressed')).toBe('true');
   });
 });
 
@@ -355,7 +345,6 @@ describe('length submenu', () => {
       ['searchFilters.lenLong', 'searchFilters.lenAtLeast:{"n":41}'],
     ]);
     expect(rows.map((row) => row.attributes('aria-selected'))).toEqual(['false', 'false', 'true', 'false']);
-    expect(wrapper.text()).toContain('searchFilters.lenTypeHint');
   });
 
   test('picking a row, pointing at it and going back report to the box', async () => {
@@ -433,7 +422,6 @@ describe('a word belonging to its grammar filter', () => {
       grammarWordTokens: [{ value: 'nagara' }],
       grammarWordSuggestion: '分かる',
     });
-    expect(wrapper.text()).toContain('searchFilters.grammarWordOptional');
     await wrapper.get('[data-testid="search-grammar-word-option"]').trigger('click');
     expect(wrapper.emitted('start-grammar-word')).toHaveLength(1);
     await wrapper.get('[data-testid="search-grammar-use-word"]').trigger('click');

@@ -99,8 +99,9 @@ interface OperatorSegment {
   negated: boolean;
   /** The value as typed, quotes included. */
   value: string;
-  /** Where the key's word starts in the box, and where its value ends. */
+  /** Where the key's word starts in the box, where its value starts, and where its value ends. */
   start: number;
+  valueStart: number;
   end: number;
 }
 
@@ -133,9 +134,47 @@ function readOperatorSegments(raw: string): OperatorSegment[] {
       negated: key.negated,
       value: rest.slice(0, length),
       start: key.start,
+      valueStart: key.valueStart,
       end: key.valueStart + length,
     };
   });
+}
+
+/** A run of the box's text as the bar paints it while it is typed: free text, a key (`grammar:`) or its value. */
+export interface TypedPart {
+  text: string;
+  kind?: SearchOperatorKind;
+  negated?: boolean;
+  part: 'plain' | 'key' | 'value';
+}
+
+/**
+ * The box's text cut into the runs the bar colours as the reader types, so `grammar:` reads as a key the moment its
+ * colon goes in. The runs join back to the text exactly: the paint sits under the real input and must line up with it.
+ */
+export function typedParts(raw: string): TypedPart[] {
+  const parts: TypedPart[] = [];
+  let at = 0;
+  for (const segment of readOperatorSegments(raw)) {
+    if (segment.start > at) parts.push({ text: raw.slice(at, segment.start), part: 'plain' });
+    parts.push({
+      text: raw.slice(segment.start, segment.valueStart),
+      kind: segment.kind,
+      negated: segment.negated,
+      part: 'key',
+    });
+    if (segment.end > segment.valueStart) {
+      parts.push({
+        text: raw.slice(segment.valueStart, segment.end),
+        kind: segment.kind,
+        negated: segment.negated,
+        part: 'value',
+      });
+    }
+    at = segment.end;
+  }
+  if (at < raw.length) parts.push({ text: raw.slice(at), part: 'plain' });
+  return parts;
 }
 
 export interface TrailingOperator {
@@ -146,6 +185,8 @@ export interface TrailingOperator {
   value: string;
   /** The box's text before the key, trailing space removed. */
   before: string;
+  /** Where the value starts in the box: everything from here on is what the reader is typing after the colon. */
+  valueStart: number;
 }
 
 /**
@@ -157,7 +198,13 @@ export function readTrailingOperator(raw: string): TrailingOperator | null {
   if (!last || raw.slice(last.end).trim() !== '' || (!PHRASE_KINDS.has(last.kind) && /\s$/.test(raw))) return null;
   // A closed quoted value followed by a space is finished: the reader has moved on to free text.
   if (/^"[^"]*"$/.test(last.value) && /\s$/.test(raw)) return null;
-  return { kind: last.kind, negated: last.negated, value: last.value, before: raw.slice(0, last.start).trimEnd() };
+  return {
+    kind: last.kind,
+    negated: last.negated,
+    value: last.value,
+    before: raw.slice(0, last.start).trimEnd(),
+    valueStart: last.valueStart,
+  };
 }
 
 /**

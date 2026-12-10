@@ -35,8 +35,10 @@ import {
   parseSearchState,
   readTrailingOperator,
   tokensFromValue,
+  searchStateToText,
   searchTextToState,
   tokenAsText,
+  typedParts,
   resolveGrammarValue,
   SEARCH_COMMAND_LISTBOX_ID,
   suggestOperators,
@@ -229,7 +231,89 @@ const filteredGrammarPoints = computed(() =>
       : [],
 );
 
-const showMenu = computed(() => isMenuOpen.value);
+// A key with no value yet needs no menu: the faint hint in the bar says what to type.
+const showMenu = computed(() => isMenuOpen.value && !(menuMode.value === 'value' && !valueHint.value));
+
+/**
+ * The key being typed becomes a chip of its own the moment its colon goes in, the way a chat app turns a command into
+ * a pill: the input then holds only the value typed after it. `query` stays the whole text (`食べる grammar:て`); the
+ * input shows its tail from the value on, and what it types is written back after the head.
+ */
+const composing = ref(false);
+const pendingKey = computed(() => {
+  const token = trailing.value;
+  if (!token || editingGrammarSlug.value) return null;
+  return { kind: token.kind, negated: token.negated, before: token.before, valueStart: token.valueStart };
+});
+const inputHead = computed(() => (pendingKey.value ? query.value.slice(0, pendingKey.value.valueStart) : ''));
+const inputText = computed(() => query.value.slice(inputHead.value.length));
+const onInputText = (event: Event) => {
+  // Like `v-model`: an IME's text is taken when it is confirmed, not while it is still being composed.
+  if ((event as InputEvent).isComposing || composing.value) return;
+  query.value = inputHead.value + (event.target as HTMLInputElement).value;
+};
+
+/**
+ * Keys typed earlier in the text (not the one being typed, which is a chip already) keep their colour while they wait
+ * for Enter: painted under the input, whose own text is drawn transparent, so the IME, selection and undo stay native.
+ */
+const inputScrollLeft = ref(0);
+const parts = computed(() => typedParts(inputText.value));
+const showTypedPaint = computed(() => !composing.value && parts.value.some((part) => part.part !== 'plain'));
+const GHOST_HINTS: Record<SearchOperatorKind, string> = {
+  exact: 'searchFilters.ghost.exact',
+  contains: 'searchFilters.ghost.contains',
+  exclude: 'searchFilters.ghost.exclude',
+  grammar: 'searchFilters.ghost.grammar',
+  len: 'searchFilters.ghost.len',
+};
+/** What a key with no value yet expects, as the input's placeholder: the menu needs no sentence to say it. */
+const ghostHint = computed(() => (pendingKey.value && !inputText.value ? t(GHOST_HINTS[pendingKey.value.kind]) : ''));
+const syncInputScroll = () => {
+  inputScrollLeft.value = inputRef.value?.scrollLeft ?? 0;
+};
+watch(query, () => void nextTick(syncInputScroll));
+
+/** Backspace at the start of the value deletes the colon, as it would in plain text: the chip goes back to a word. */
+const unwrapPendingKey = (event: KeyboardEvent): boolean => {
+  const input = inputRef.value;
+  const key = pendingKey.value;
+  if (!key || !input || input.selectionStart !== 0 || input.selectionEnd !== 0) return false;
+  event.preventDefault();
+  const caret = key.valueStart - 1;
+  query.value = query.value.slice(0, caret) + query.value.slice(key.valueStart);
+  void nextTick(() => {
+    const at = caret - inputHead.value.length;
+    inputRef.value?.setSelectionRange(at, at);
+  });
+  return true;
+};
+
+/**
+ * Copying the whole box copies the whole search, chips included, as the text that types it
+ * (`食べる grammar:te-iru exact:食べられない`): pasted back here, into another tab or a chat, it is the same search.
+ */
+const onBarCopy = (event: ClipboardEvent) => {
+  if ((!hasActiveChips.value && !pendingKey.value) || !event.clipboardData) return;
+  const input = inputRef.value;
+  const fromInput = event.target === input;
+  if (fromInput && input && !(input.selectionStart === 0 && input.selectionEnd === input.value.length)) return;
+  event.preventDefault();
+  event.clipboardData.setData('text/plain', searchStateToText(query.value, tokens.value));
+};
+
+/** A pasted search comes in as chips at once, not as text that waits for Enter. */
+const onInputPaste = (event: ClipboardEvent) => {
+  const text = event.clipboardData?.getData('text/plain') ?? '';
+  const input = inputRef.value;
+  if (!input || typedParts(text).every((part) => part.part === 'plain')) return;
+  event.preventDefault();
+  const head = inputHead.value.length;
+  const start = head + (input.selectionStart ?? inputText.value.length);
+  const end = head + (input.selectionEnd ?? input.selectionStart ?? inputText.value.length);
+  query.value = `${query.value.slice(0, start)}${text}${query.value.slice(end)}`.replace(/\s+/g, ' ');
+  void applyTypedOperators().then(() => focusAtEnd());
+};
 const focusGrammarWordPill = () => {
   void nextTick(() => {
     searchBarRef.value?.querySelector<HTMLInputElement>('[data-testid="search-grammar-word"]')?.focus();
@@ -885,6 +969,7 @@ const onInputKeydown = (event: KeyboardEvent) => {
 
   // Backspace into a chip turns it back into the text it came from, to edit rather than lose: the search it filters
   // does not change until the reader presses Enter again.
+  if (event.key === 'Backspace' && unwrapPendingKey(event)) return;
   if (event.key === 'Backspace' && !query.value && hasActiveChips.value) {
     event.preventDefault();
     void editToken(tokens.value.length - 1, false);
@@ -950,6 +1035,16 @@ const enterSubmit = useEnterSubmit(submitFromInput);
 const inputHandlers = {
   ...enterSubmit,
   focus: onInputFocus,
+  paste: onInputPaste,
+  scroll: syncInputScroll,
+  compositionstart: () => {
+    composing.value = true;
+  },
+  compositionend: (event: CompositionEvent) => {
+    composing.value = false;
+    query.value = inputHead.value + (event.target as HTMLInputElement).value;
+    void nextTick(syncInputScroll);
+  },
   keydown: (event: KeyboardEvent) => {
     onInputKeydown(event);
     enterSubmit.keydown(event);
@@ -963,6 +1058,7 @@ watch(query, () => {
 });
 
 const inputPlaceholder = computed(() => {
+  if (ghostHint.value) return ghostHint.value;
   if (grammarSlugs.value.length > 0 && !query.value) {
     return t('searchFilters.placeholderWithGrammar');
   }
@@ -979,7 +1075,7 @@ const showBatchModal = ref(false);
       ref="searchBarRef"
       class="relative flex space-x-3 rounded-lg shadow-gray-100 dark:border-neutral-500"
     >
-      <div class="relative flex-[1_0_0%]">
+      <div class="relative flex-[1_0_0%] self-start">
         <label for="sentence-search-input" class="block text-sm text-gray-700 font-medium dark:text-white"><span
             class="sr-only">{{ $t('common.searchAnything') }}</span></label>
         <!--
@@ -989,6 +1085,7 @@ const showBatchModal = ref(false);
         <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking box padding focuses the native input -->
         <div
           :class="[showMenu ? 'rounded-b-none' : '', barAccentClass]"
+          @copy="onBarCopy"
           class="flex min-h-[50px] w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-input-background py-1.5 pl-3 pr-32 text-base text-ink transition-[border-radius,border-color] duration-200 ease-out focus-within:border-open motion-reduce:transition-none md:pr-44"
           @click="inputRef?.focus()"
         >
@@ -1061,11 +1158,55 @@ const showBatchModal = ref(false);
             />
           </template>
 
+          <span class="flex min-w-[7rem] flex-1 items-center self-stretch">
+          <!-- The words typed before the key being typed; Backspace through the value and the key reaches them. -->
+          <span
+            v-if="pendingKey?.before"
+            data-testid="search-pending-before"
+            class="shrink-0 whitespace-pre py-1.5 pl-1 pr-1.5 text-base text-ink"
+          >{{ pendingKey.before }}</span>
+          <!--
+            One box holds the key being typed and the input, so the pair reads as the chip it will become (the same
+            tile as an applied filter's): the value is typed straight after the key. The input never changes parent.
+          -->
+          <span
+            class="flex min-w-0 items-center"
+            :class="
+              pendingKey
+                ? 'h-7 max-w-full flex-none gap-1 rounded-md bg-lift-strong pl-2 pr-2 text-sm'
+                : 'flex-1 self-stretch'
+            "
+            :style="pendingKey ? { '--op': OPERATOR_HUES[pendingKey.negated ? 'exclude' : pendingKey.kind] } : undefined"
+          >
+          <span
+            v-if="pendingKey"
+            data-testid="search-pending-key"
+            :data-operator="pendingKey.kind"
+            class="shrink-0 font-semibold leading-6 text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]"
+          >{{ operatorLabel(pendingKey.kind, pendingKey.negated) }}:</span>
+          <span class="relative flex min-w-0 items-center" :class="pendingKey ? 'flex-none' : 'flex-1 self-stretch'">
+          <span
+            v-if="showTypedPaint"
+            aria-hidden="true"
+            data-testid="search-typed-paint"
+            class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre py-1.5 pl-1 text-base"
+          >
+            <span :style="{ transform: `translateX(${-inputScrollLeft}px)` }">
+              <span
+                v-for="(part, index) in parts"
+                :key="index"
+                :style="part.kind ? { '--op': OPERATOR_HUES[part.negated ? 'exclude' : part.kind] } : undefined"
+                :class="part.part === 'key' ? 'text-[color-mix(in_srgb,var(--op)_72%,var(--ink))]' : 'text-ink'"
+                :data-part="part.part"
+              >{{ part.text }}</span>
+            </span>
+          </span>
           <input
             ref="inputRef"
             id="sentence-search-input"
             data-testid="search-input"
-            v-model="query"
+            :value="inputText"
+            @input="onInputText"
             v-on="inputHandlers"
             role="combobox"
             aria-autocomplete="list"
@@ -1074,17 +1215,32 @@ const showBatchModal = ref(false);
             :aria-activedescendant="activeOptionId ?? undefined"
             autocomplete="off"
             @pointerdown="editingGrammarSlug = null; typingGrammarWord = false; openMenu()"
-            class="min-w-[7rem] flex-1 border-0 bg-transparent py-1.5 pl-1 text-base text-ink placeholder:text-ink-faint outline-none focus:ring-0"
+            class="relative min-w-0 border-0 outline-none caret-[color:var(--ink)] placeholder:text-ink-faint focus:ring-0"
+            :class="[
+              showTypedPaint ? 'text-transparent' : 'text-ink',
+              pendingKey
+                ? 'w-auto min-w-[4ch] bg-transparent p-0 text-base leading-6 [field-sizing:content] sm:text-sm sm:leading-6'
+                : 'w-full bg-transparent py-1.5 pl-1 text-base',
+            ]"
             :placeholder="inputPlaceholder"
           />
+          </span>
+          </span>
+          </span>
         </div>
         <span class="sr-only" role="status" aria-live="polite" data-testid="search-chip-announcement">{{ announcement }}</span>
 
+        <!--
+          The menu unrolls out of the bar's bottom edge, top first, its content still: a clip that opens downwards, so
+          nothing is laid out again per frame. The side and bottom insets leave room for its shadow.
+        -->
         <Transition
-          enter-active-class="origin-top transition-[opacity,transform,border-radius] duration-200 ease-out motion-reduce:transition-none"
-          enter-from-class="opacity-0 -translate-y-1.5 scale-y-[0.985] rounded-t-lg"
-          leave-active-class="origin-top transition-[opacity,transform,border-radius] duration-150 ease-in motion-reduce:transition-none"
-          leave-to-class="opacity-0 -translate-y-1.5 scale-y-[0.985] rounded-t-lg"
+          enter-active-class="transition-[clip-path] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none"
+          enter-from-class="[clip-path:inset(0_-3rem_100%_-3rem)]"
+          enter-to-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
+          leave-active-class="transition-[clip-path] duration-[120ms] ease-[cubic-bezier(0.4,0,1,1)] motion-reduce:transition-none"
+          leave-from-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
+          leave-to-class="[clip-path:inset(0_-3rem_100%_-3rem)]"
         >
           <SearchCommandMenu
             v-if="showMenu"

@@ -185,7 +185,16 @@ const input = (w: ReturnType<typeof render>) => w.get('[data-testid="search-inpu
 /** The row a screen reader would announce as current, or null for the input. */
 const activeRow = (w: ReturnType<typeof render>) => input(w).attributes('aria-activedescendant') ?? null;
 const rowsShown = (w: ReturnType<typeof render>) => w.findAll('[data-recent]').map((n) => n.text());
-const value = (w: ReturnType<typeof render>) => (input(w).element as HTMLInputElement).value;
+/**
+ * The box's whole text as the reader reads it: the words before a key being typed, that key's chip and the input.
+ */
+const value = (w: ReturnType<typeof render>) => {
+  const typed = (input(w).element as HTMLInputElement).value;
+  const key = w.find('[data-testid="search-pending-key"]');
+  if (!key.exists()) return typed;
+  const before = w.find('[data-testid="search-pending-before"]');
+  return `${before.exists() ? `${before.text()} ` : ''}${key.text()}${typed}`;
+};
 /** Let the async handlers (submit, focus at end) run to the end. */
 const flush = async () => {
   for (let i = 0; i < 4; i++) await nextTick();
@@ -249,6 +258,10 @@ describe('the box itself', () => {
     expect(value(wrapper)).toBe('grammar:てもいい');
     expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(true);
 
+    // Backspace at the start of the value takes the colon, as in plain text; then the reader clears the rest.
+    (input(wrapper).element as HTMLInputElement).setSelectionRange(0, 0);
+    await input(wrapper).trigger('keydown', { key: 'Backspace' });
+    expect(value(wrapper)).toBe('grammarてもいい');
     await input(wrapper).setValue('');
     await input(wrapper).trigger('keydown', { key: 'Backspace' });
     expect(wrapper.find('[data-testid="search-chip-contains"]').exists()).toBe(false);
@@ -485,6 +498,101 @@ describe('typed operators', () => {
     await input(wrapper).trigger('keydown', { key: ' ', isComposing: true });
 
     expect(value(wrapper)).toBe('contains:糊');
+  });
+});
+
+describe('typing, copying and pasting a search', () => {
+  const clipboard = (text = '') => ({ getData: vi.fn(() => text), setData: vi.fn() });
+
+  test('a key becomes a chip the moment its colon goes in, and the input asks for its value', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    await input(wrapper).setValue('食べる grammar:');
+    await flush();
+
+    expect(wrapper.get('[data-testid="search-pending-before"]').text()).toBe('食べる');
+    expect(wrapper.get('[data-testid="search-pending-key"]').text()).toBe('grammar:');
+    expect((input(wrapper).element as HTMLInputElement).value).toBe('');
+    expect(input(wrapper).attributes('placeholder')).toBe('searchFilters.ghost.grammar');
+
+    await input(wrapper).setValue('から');
+    await flush();
+    expect(value(wrapper)).toBe('食べる grammar:から');
+    expect(input(wrapper).attributes('placeholder')).not.toBe('searchFilters.ghost.grammar');
+  });
+
+  test('Backspace at the start of the value turns the key chip back into its word', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    await input(wrapper).setValue('exact:');
+    await flush();
+    (input(wrapper).element as HTMLInputElement).setSelectionRange(0, 0);
+    await input(wrapper).trigger('keydown', { key: 'Backspace' });
+    await flush();
+
+    expect(wrapper.find('[data-testid="search-pending-key"]').exists()).toBe(false);
+    expect(value(wrapper)).toBe('exact');
+  });
+
+  test('a key typed earlier keeps its colour; an IME mid-composition draws its own text', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    await input(wrapper).setValue('食べる');
+    expect(wrapper.find('[data-testid="search-typed-paint"]').exists()).toBe(false);
+
+    await input(wrapper).setValue('grammar:から 食べ');
+    await flush();
+    expect(wrapper.get('[data-testid="search-typed-paint"] [data-part="key"]').text()).toBe('grammar:');
+    expect(input(wrapper).classes()).toContain('text-transparent');
+    await input(wrapper).trigger('compositionstart');
+    expect(input(wrapper).classes()).not.toContain('text-transparent');
+    await input(wrapper).trigger('compositionend');
+    expect(input(wrapper).classes()).toContain('text-transparent');
+  });
+
+  test('pasting a typed search turns its keys into chips at once', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    const clipboardData = clipboard('食べる grammar:から exclude:車');
+    await input(wrapper).trigger('paste', { clipboardData });
+    await flush();
+
+    expect(value(wrapper)).toBe('食べる');
+    expect(wrapper.get('[data-testid="search-chip-grammar"]').attributes('data-value')).toBe('kara-because');
+    expect(wrapper.get('[data-testid="search-chip-exclude"]').attributes('data-value')).toBe('車');
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  test('pasting plain words is left to the input', async () => {
+    route.params = { query: '' };
+    const wrapper = render();
+    const clipboardData = clipboard('食べる');
+    await input(wrapper).trigger('paste', { clipboardData });
+    await flush();
+    expect(wrapper.findAll('[data-testid^="search-chip-"][data-value]')).toHaveLength(0);
+  });
+
+  test('copying the whole box copies the chips too, as the text that types them', async () => {
+    route.params = { query: '食べる' };
+    route.query = { grammar: 'te-mo-ii' };
+    const wrapper = render();
+    const el = input(wrapper).element as HTMLInputElement;
+    el.setSelectionRange(0, el.value.length);
+    const clipboardData = clipboard();
+    await input(wrapper).trigger('copy', { clipboardData });
+
+    expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '食べる grammar:te-mo-ii');
+  });
+
+  test('copying part of the words is left to the input', async () => {
+    route.params = { query: '食べる' };
+    route.query = { grammar: 'te-mo-ii' };
+    const wrapper = render();
+    (input(wrapper).element as HTMLInputElement).setSelectionRange(0, 1);
+    const clipboardData = clipboard();
+    await input(wrapper).trigger('copy', { clipboardData });
+
+    expect(clipboardData.setData).not.toHaveBeenCalled();
   });
 });
 

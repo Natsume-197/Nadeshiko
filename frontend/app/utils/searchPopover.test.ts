@@ -17,6 +17,7 @@ import {
   parseSearchState,
   readTrailingOperator,
   searchStateToText,
+  typedParts,
   searchTextToState,
   tokenAsText,
   resolveGrammarValue,
@@ -71,14 +72,19 @@ describe('operator names', () => {
 
 describe('readTrailingOperator', () => {
   it('reads the key:value being typed at the end of the box', () => {
-    expect(readTrailingOperator('grammar:n5')).toEqual({ kind: 'grammar', negated: false, value: 'n5', before: '' });
-    expect(readTrailingOperator('食べる exclude:')).toEqual({
+    expect(readTrailingOperator('grammar:n5')).toMatchObject({
+      kind: 'grammar',
+      negated: false,
+      value: 'n5',
+      before: '',
+    });
+    expect(readTrailingOperator('食べる exclude:')).toMatchObject({
       kind: 'exclude',
       negated: false,
       value: '',
       before: '食べる',
     });
-    expect(readTrailingOperator('exact:"食べ る')).toEqual({
+    expect(readTrailingOperator('exact:"食べ る')).toMatchObject({
       kind: 'exact',
       negated: false,
       value: '"食べ る',
@@ -87,7 +93,12 @@ describe('readTrailingOperator', () => {
   });
 
   it('takes the full-width colon a Japanese IME types', () => {
-    expect(readTrailingOperator('文法：ても')).toEqual({ kind: 'grammar', negated: false, value: 'ても', before: '' });
+    expect(readTrailingOperator('文法：ても')).toMatchObject({
+      kind: 'grammar',
+      negated: false,
+      value: 'ても',
+      before: '',
+    });
   });
 
   it('ignores words that are not one of the keys, and a word key the reader has moved past', () => {
@@ -98,13 +109,16 @@ describe('readTrailingOperator', () => {
   });
 
   it("reads a phrase key's value to the end of the box, spaces included", () => {
-    expect(readTrailingOperator('猫 exact:食べて いる')).toEqual({
+    expect(readTrailingOperator('猫 exact:食べて いる')).toMatchObject({
       kind: 'exact',
       negated: false,
       value: '食べて いる',
       before: '猫',
     });
     expect(readTrailingOperator('exclude:車 犬')?.value).toBe('車 犬');
+    // Where the value starts: the bar types the value into its input and keeps the text before it as a chip.
+    expect(readTrailingOperator('食べる grammar:て')?.valueStart).toBe(12);
+    expect(readTrailingOperator('食べる -grammar:')?.valueStart).toBe(13);
     // A closed quote, then a space: the phrase is finished.
     expect(readTrailingOperator('exact:"食べ る" ')).toBeNull();
   });
@@ -368,7 +382,7 @@ describe('ruled-out grammar (-grammar:)', () => {
     expect(parseOperatorName('-文法')).toEqual({ kind: 'grammar', negated: true });
     expect(parseOperatorName('-exact')).toBeNull();
     expect(parseOperatorName('grammar')).toEqual({ kind: 'grammar', negated: false });
-    expect(readTrailingOperator('食べる -grammar:から')).toEqual({
+    expect(readTrailingOperator('食べる -grammar:から')).toMatchObject({
       kind: 'grammar',
       negated: true,
       value: 'から',
@@ -485,4 +499,25 @@ it('restores an optional grammar word from URLs and search history without makin
   const state = parseSearchState('猫', null, ['nagara'], [], null, { nagara: '食べる' });
   expect(buildSearchTerm(state.plain, state.tokens)).toMatchObject({ term: '猫', grammarWords: { nagara: '食べる' } });
   expect(searchTextToState(searchStateToText(state.plain, state.tokens))).toEqual(state);
+});
+
+describe('typedParts', () => {
+  it('cuts the box into free text, keys and values that join back to it exactly', () => {
+    const raw = '食べる grammar:te-iru exact:食べて いる';
+    const parts = typedParts(raw);
+    expect(parts.map((part) => part.text).join('')).toBe(raw);
+    expect(parts.map((part) => [part.part, part.kind ?? null, part.text])).toEqual([
+      ['plain', null, '食べる '],
+      ['key', 'grammar', 'grammar:'],
+      ['value', 'grammar', 'te-iru'],
+      ['plain', null, ' '],
+      ['key', 'exact', 'exact:'],
+      ['value', 'exact', '食べて いる'],
+    ]);
+  });
+
+  it('a key with no value yet, a ruled-out key and an unknown word', () => {
+    expect(typedParts('-grammar:')).toEqual([{ text: '-grammar:', kind: 'grammar', negated: true, part: 'key' }]);
+    expect(typedParts('foo:bar')).toEqual([{ text: 'foo:bar', part: 'plain' }]);
+  });
 });
