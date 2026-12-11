@@ -25,24 +25,51 @@ export interface Morpheme {
 }
 
 const BATCH = 500;
+const CONCURRENCY = 3;
 const TIMEOUT_MS = 30_000;
 
-/** Morphemes of each text, in input order. Batches requests so one call can take a whole page of segments. */
+async function postBatch(url: string, texts: string[], mode: SplitMode): Promise<Morpheme[][]> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ texts, mode }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!response.ok) throw new Error(`Sudachi sidecar answered ${response.status}: ${await response.text()}`);
+  const { sentences } = (await response.json()) as { sentences: Morpheme[][] };
+  return sentences;
+}
+
+/**
+ * Morphemes of each text, in input order. Splits large pages into 500-text batches and runs up to three in parallel
+ * against the sidecar's threaded Rust tokenizers so bulk reparses saturate multiple cores without raising RAM.
+ */
 export async function analyse(texts: string[], mode: SplitMode = 'B'): Promise<Morpheme[][]> {
   const base = config.SUDACHI_URL;
   if (!base) throw new Error('SUDACHI_URL is not set: the Sudachi sidecar is needed to parse');
+  if (texts.length === 0) return [];
+
+  const url = `${base.replace(/\/$/, '')}/tokenize`;
+  if (texts.length <= BATCH) return postBatch(url, texts, mode);
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < texts.length; i += BATCH) {
+    chunks.push(texts.slice(i, i + BATCH));
+  }
+
+  const results = new Array<Morpheme[][]>(chunks.length);
+  let next = 0;
+  const workerCount = Math.min(CONCURRENCY, chunks.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (next < chunks.length) {
+        const index = next++;
+        results[index] = await postBatch(url, chunks[index] as string[], mode);
+      }
+    }),
+  );
 
   const out: Morpheme[][] = [];
-  for (let i = 0; i < texts.length; i += BATCH) {
-    const response = await fetch(`${base.replace(/\/$/, '')}/tokenize`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ texts: texts.slice(i, i + BATCH), mode }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    });
-    if (!response.ok) throw new Error(`Sudachi sidecar answered ${response.status}: ${await response.text()}`);
-    const { sentences } = (await response.json()) as { sentences: Morpheme[][] };
-    out.push(...sentences);
-  }
+  for (const chunk of results) out.push(...chunk);
   return out;
 }

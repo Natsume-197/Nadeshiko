@@ -11,6 +11,7 @@ import {
 } from '@config/elasticsearch';
 import { logger } from '@config/log';
 import { Segment } from '@app/models';
+import { In } from 'typeorm';
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
 import { AppDataSource } from '@config/database';
 import { ensureDestructiveAllowed } from './destructiveGuard';
@@ -32,6 +33,65 @@ async function reindex(): Promise<void> {
 
   const physical = await resolvePhysicalIndex();
   logger.info(`Alias '${INDEX_NAME}' now points to '${physical}'`);
+}
+
+async function syncChanged(args: string[]): Promise<void> {
+  const sinceIdx = args.indexOf('--since');
+  const sinceRaw = sinceIdx >= 0 ? args[sinceIdx + 1] : undefined;
+  if (!sinceRaw) {
+    throw new Error('sync-changed requires --since <iso>');
+  }
+  const since = new Date(sinceRaw);
+  if (Number.isNaN(since.getTime())) {
+    throw new Error(`--since expects an ISO timestamp, got: ${sinceRaw}`);
+  }
+
+  const startedAt = Date.now();
+  const BATCH_SIZE = 500;
+  let lastId = 0;
+  let indexed = 0;
+  let deleted = 0;
+  let failed = 0;
+
+  for (;;) {
+    const dirty: Array<{ segment_id: number }> = await AppDataSource.query(
+      `SELECT segment_id FROM "SegmentTokenChange"
+        WHERE changed_at >= $1 AND segment_id > $2
+        ORDER BY segment_id
+        LIMIT $3`,
+      [since, lastId, BATCH_SIZE],
+    );
+    if (dirty.length === 0) break;
+
+    const ids = dirty.map((row) => row.segment_id);
+    const segments = await Segment.find({ where: { id: In(ids) } });
+    const foundIds = new Set(segments.map((seg) => seg.id));
+    const missingIds = ids.filter((id) => !foundIds.has(id));
+
+    if (segments.length > 0) {
+      const res = await SegmentIndexer.bulkIndex(segments, INDEX_NAME);
+      indexed += res.succeeded;
+      failed += res.failed;
+    }
+    if (missingIds.length > 0) {
+      const res = await SegmentIndexer.bulkDelete(missingIds);
+      deleted += res.succeeded;
+      failed += res.failed;
+    }
+
+    lastId = ids[ids.length - 1] ?? lastId;
+    if ((indexed + deleted) % 25_000 < BATCH_SIZE) {
+      logger.info({ indexed, deleted, failed, lastId }, 'es:sync-changed progress');
+    }
+  }
+
+  logger.info(
+    { indexed, deleted, failed, since: since.toISOString(), seconds: Math.round((Date.now() - startedAt) / 1000) },
+    'es:sync-changed complete',
+  );
+  if (failed > 0) {
+    throw new Error(`es:sync-changed finished with ${failed} failure(s)`);
+  }
 }
 
 async function status(): Promise<void> {
@@ -120,6 +180,7 @@ Usage: node --import tsx bin/es.ts <command>
 
 Commands:
   reindex      Zero-downtime reindex: creates new versioned index, populates from DB, swaps alias
+  sync-changed Reindex in place only segments in SegmentTokenChange since --since <iso>
   status       Show alias info, versioned indices, and DB vs ES document count
   rollback     Swap alias back to the previous versioned index (instant)
   cleanup      Delete old versioned indices no longer pointed to by the alias
@@ -138,7 +199,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const validCommands = ['reindex', 'status', 'rollback', 'cleanup', 'migrate', 'setup-role'];
+  const validCommands = ['reindex', 'sync-changed', 'status', 'rollback', 'cleanup', 'migrate', 'setup-role'];
   if (!validCommands.includes(command)) {
     logger.error(`Unknown command: ${command}`);
     printUsage();
@@ -152,6 +213,9 @@ async function main(): Promise<void> {
       case 'reindex':
         ensureDestructiveAllowed('es:reindex', commandArgs);
         await reindex();
+        break;
+      case 'sync-changed':
+        await syncChanged(commandArgs);
         break;
       case 'status':
         await status();
