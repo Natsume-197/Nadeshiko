@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { type CombineContext, fromMorpheme, type Group, InMemoryLexicon } from '@app/services/parser/combine';
 import { toKatakana } from '@app/services/parser/combine/kana';
 import { applyCollocations, resolveOrphanDeverbalNoun } from '@app/services/parser/combine/stages/forms';
+import { assignKinds } from '@app/services/parser/combine/stages/kinds';
+import { repairLemmas } from '@app/services/parser/combine/stages/lemma';
 import { deconjugate } from '@app/services/parser/deconjugator';
 import type { Morpheme } from '@app/services/parser/sudachi';
 
@@ -65,9 +67,11 @@ describe('applyCollocations', () => {
   lexicon.addCollocation('風邪', 'を', 'ひく', '引く');
   const ctx: CombineContext = { lexicon, deconjugate };
 
-  it('names a kana verb after noun + particle (ピアノを|ひいた → 弾く)', () => {
+  it('names a kana verb after noun + particle and preserves its inflection chain (ピアノを|ひいた → 弾く)', () => {
     const out = applyCollocations(sentence(['ピアノ', NOUN], ['を', CASE], ['ひいた', VERB, 'ひく']), ctx);
     expect(view(out)[2]).toEqual(['ひいた', '弾く', 'Verb']);
+    expect(out[2]?.deconjugation?.text).toBe('弾く');
+    expect(out[2]?.deconjugation?.process).toContain('past');
   });
 
   it('files も under は', () => {
@@ -93,5 +97,93 @@ describe('applyCollocations', () => {
     usual.addCollocation('マッチ', 'を', 'する', '擦る');
     const input = sentence(['マッチ', NOUN], ['を', CASE], ['した', VERB, 'する']);
     expect(applyCollocations(input, { lexicon: usual, deconjugate })).toBe(input);
+  });
+});
+
+describe('repairLemmas', () => {
+  const lexicon = new InMemoryLexicon([], { verb: ['信じる', '分かりかねる', '荒れる', 'あれる'] });
+  const ctx: CombineContext = { lexicon, deconjugate };
+
+  it('modernises literary ずる lemmas to じる when the surface uses the じ stem (信じている → 信じる)', () => {
+    const morpheme: Morpheme = {
+      s: '信じている',
+      b: 0,
+      e: 5,
+      pos: ['動詞', '一般', '*', '*', 'サ行変格', '連用形-一般'],
+      d: '信ずる',
+      n: '信じる',
+      r: 'シンジテイル',
+      a: [],
+    };
+    const [out] = repairLemmas([fromMorpheme(morpheme)], ctx);
+    expect(out?.d).toBe('信じる');
+    expect(out?.deconjugation?.process).toContain('teiru');
+  });
+
+  it('keeps literary ずる when the surface explicitly writes ず or ぜ (信ぜぬ)', () => {
+    const morpheme: Morpheme = {
+      s: '信ぜぬ',
+      b: 0,
+      e: 3,
+      pos: ['動詞', '一般', '*', '*', 'サ行変格', '未然形-一般'],
+      d: '信ずる',
+      n: '信じる',
+      r: 'シンゼヌ',
+      a: [],
+    };
+    const [out] = repairLemmas([fromMorpheme(morpheme)], ctx);
+    expect(out?.d).toBe('信ずる');
+  });
+
+  it('normalises inflected user-dict verb entries using their base in `n` (分かりかねます → 分かりかねる)', () => {
+    const morpheme: Morpheme = {
+      s: '分かりかねます',
+      b: 0,
+      e: 7,
+      pos: ['動詞', '一般', '*', '*', '*', '*'],
+      d: '分かりかねます',
+      n: '分かりかねる',
+      r: 'ワカリカネマス',
+      a: [],
+    };
+    const [out] = repairLemmas([fromMorpheme(morpheme)], ctx);
+    expect(out?.d).toBe('分かりかねる');
+    expect(out?.deconjugation?.process).toContain('polite');
+  });
+
+  it('repairs kana あれている mislemmatised as ある to あれる while keeping あれば as ある', () => {
+    const rough = sentence(['あれている', VERB, 'ある']);
+    const [out] = repairLemmas(rough, ctx);
+    expect(out?.d).toBe('あれる');
+    expect(out?.deconjugation?.process).toContain('teiru');
+
+    const cond = sentence(['あれば', VERB, 'ある']);
+    const [condOut] = repairLemmas(cond, ctx);
+    expect(condOut?.d).toBe('ある');
+  });
+});
+
+describe('assignKinds', () => {
+  const ctx: CombineContext = { lexicon: new InMemoryLexicon([]), deconjugate };
+
+  it('does not attach verb imperative chains to na-adjectives or nouns with adnominal な', () => {
+    const [mattou] = assignKinds(sentence(['まっとうな', '形状詞,一般,*,*,*,*', 'まっとう']), ctx);
+    const [positive] = assignKinds(sentence(['ポジティブな', '名詞,普通名詞,形状詞可能,*,*,*', 'ポジティブ']), ctx);
+    expect(mattou?.deconjugation).toBeNull();
+    expect(positive?.deconjugation).toBeNull();
+  });
+
+  it('respects ichidan vs godan conjugation class on head verbs while preserving compound verbs', () => {
+    const [oboero] = assignKinds(sentence(['覚えろっ', '動詞,一般,*,*,下一段-ア行,命令形', '覚える']), ctx);
+    const [kaero] = assignKinds(sentence(['帰ろっ', '動詞,一般,*,*,五段-ラ行,意志推量形', '帰る']), ctx);
+    const [okurareru] = assignKinds(sentence(['送られる', '動詞,一般,*,*,五段-ラ行,連用形-一般', '送る']), ctx);
+    expect(oboero?.deconjugation).toBeNull();
+    expect(kaero?.deconjugation?.process).toEqual(['shortened volitional']);
+    expect(okurareru?.deconjugation?.process).toEqual(['passive', "('a' stem)"]);
+
+    // Compound verbs whose first member has a different dictionary form keep their ending verb's chain.
+    const ari = sentence(['あり得ない', '動詞,非自立可能,*,*,五段-ラ行,連用形-一般', 'ある'])[0] as Group;
+    const [ariEnai] = assignKinds([{ ...ari, d: 'あり得る', n: 'あり得る' }], ctx);
+    expect(ariEnai?.deconjugation?.process).toContain('negative');
   });
 });

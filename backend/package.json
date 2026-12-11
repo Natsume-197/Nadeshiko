@@ -46,6 +46,7 @@
     "create:service-key": "node --env-file-if-exists=.env --import tsx bin/createServiceKey.ts",
     "email:backfill-feedback": "node --env-file-if-exists=.env --import tsx bin/backfillFeedbackAsk.ts",
     "email:test": "node --env-file-if-exists=.env --import tsx scripts/test-email.ts",
+    "deconjugator:eval": "node --import tsx scripts/eval-deconjugator.ts",
     "data:sync": "node --env-file-if-exists=.env --import tsx bin/dataSync.ts",
     "media:synopses": "node --env-file-if-exists=.env --import tsx bin/fillSynopses.ts",
     "dictionary:setup": "node --env-file-if-exists=.env --import tsx bin/setupDictionary.ts",

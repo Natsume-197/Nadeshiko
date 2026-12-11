@@ -33,11 +33,37 @@ function kindOf(group: Group, ctx: CombineContext): GroupKind {
   return 'word';
 }
 
+function matchesGroup(group: Group, tags: readonly string[]): boolean {
+  const lastTag = tags.at(-1);
+  if (!lastTag) return true;
+  const conjType = group.pos[4] ?? '*';
+  // Na-adjectives and nouns without a verbal conjugation class (まっとうな, ポジティブな, リアルな) cannot take verb
+  // deconjugations or verb stems (only `stem-adj-base` like 静か過ぎる / 静かそう).
+  if (
+    conjType === '*' &&
+    (group.cls === 'NaAdjective' || group.cls === 'Noun' || group.cls === 'CommonNoun') &&
+    (lastTag.startsWith('v') || (lastTag.startsWith('stem-') && lastTag !== 'stem-adj-base'))
+  ) {
+    return false;
+  }
+  // Respect Sudachi's ichidan vs godan conjugation class when members[0] is the head verb itself (not a compound or
+  // expression like 見に行ったり or あり得ない where the inflecting verb is at the end).
+  if (group.members[0]?.d === group.d) {
+    if ((conjType.startsWith('上一段') || conjType.startsWith('下一段')) && lastTag.startsWith('v5')) return false;
+    if (conjType.startsWith('五段') && (lastTag === 'v1' || lastTag === 'v1-s')) return false;
+  }
+  return true;
+}
+
 /** The deconjugation from the surface to `d`, when there is one (食べました → 食べる via polite, past). */
 function deconjugationOf(group: Group, ctx: CombineContext) {
   if (group.s === group.d || !group.d) return null;
   const target = deconjugationKey(group.d);
-  return deconj(ctx, group.s).find((form) => form.text === target && form.process.length > 0) ?? null;
+  return (
+    deconj(ctx, group.s).find(
+      (form) => form.text === target && form.process.length > 0 && matchesGroup(group, form.tags),
+    ) ?? null
+  );
 }
 
 /**

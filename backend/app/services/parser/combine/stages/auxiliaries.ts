@@ -6,7 +6,6 @@ import {
 } from '../data/ruleData';
 import {
   append,
-  deconj,
   hasSection,
   isImperative,
   isNounClass,
@@ -115,28 +114,6 @@ export function combineConjunctiveParticle(groups: Group[], _ctx: CombineContext
 const isQuoteTakingVerb = (group: Group) =>
   ['思う', 'おもう', '言う', 'いう', '聞く', 'きく', '考える', '感じる'].includes(group.d);
 
-/** `IsNdaVerbForm`. */
-function isNdaVerbForm(ctx: CombineContext, text: string): boolean {
-  return deconj(ctx, text).some(
-    (form) =>
-      (form.tags.includes('v5m') && form.text.endsWith('む')) ||
-      (form.tags.includes('v5n') && form.text.endsWith('ぬ')) ||
-      (form.tags.includes('v5b') && form.text.endsWith('ぶ')) ||
-      (form.tags.includes('v5g') && form.text.endsWith('ぐ')),
-  );
-}
-
-/** True only for む/ぬ/ぶ/ぐ past tense (読んだ); a slurred negative ん + copula (知らん + だ) is false.
- * `IsValidNdaPastTense`. */
-function isValidNdaPastTense(ctx: CombineContext, verbText: string): boolean {
-  if (!verbText.endsWith('ん')) return false;
-  const slurred = deconj(ctx, verbText).some((form) =>
-    form.process.some((step) => step.includes('slurred negative') || step.includes('colloquial negative')),
-  );
-  if (slurred) return false;
-  return isNdaVerbForm(ctx, `${verbText}だ`);
-}
-
 /**
  * An auxiliary after a predicate or another auxiliary (行き|ます|た, だっ|た), minus the long list of auxiliaries
  * that must stay their own word (です, らしい, だろう…), plus で+ある → である. `CombineAuxiliary`.
@@ -189,7 +166,8 @@ export function combineAuxiliary(groups: Group[], ctx: CombineContext): Group[] 
       // Copula だって before a quote verb is quotative (大袈裟|だって|言いたい); ようって folds for CombineQuotativeToIu.
       !(d === 'だ' && s.endsWith('って') && next !== undefined && isQuoteTakingVerb(next)) &&
       !s.startsWith('なん') &&
-      (s !== 'だ' || (previous.s.endsWith('ん') && isValidNdaPastTense(ctx, previous.s))) &&
+      // RepairNdaPastTense already merges む/ぬ/ぶ/ぐ + だ (読んだ) earlier; bare だ here is copula.
+      s !== 'だ' &&
       !(s === 'じゃ' && d === 'だ');
 
     if (allowed) {
@@ -302,6 +280,7 @@ function combineVerbPossibleDependants(groups: Group[], ctx: CombineContext): Gr
       return (
         hasSection(next, SECTION.PossibleDependant) &&
         current.cls === 'Verb' &&
+        next.cls !== 'Interjection' &&
         !current.s.endsWith('たり') &&
         next.s !== current.s &&
         !current.s.endsWith('くて') &&
@@ -393,6 +372,7 @@ function combineVerbDependantsTeiru(groups: Group[], ctx: CombineContext): Group
         !current.s.endsWith('くて') &&
         !isClassicalWaRowTeForm &&
         next.cls !== 'IAdjective' &&
+        next.cls !== 'Interjection' &&
         (!isDemonstrative || koreIsPotentialStem)
       ) {
         let isKnownSubsidiary = false;

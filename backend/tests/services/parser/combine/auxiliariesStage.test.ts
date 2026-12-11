@@ -304,6 +304,7 @@ describe('combineVerbDependant: dependants tagged 非自立', () => {
     ['おる', ['来て', '動詞,一般', '来る'], ['おる', '動詞,非自立']],
     ['a repeated surface', ['いる', '動詞,一般'], ['いる', '動詞,非自立']],
     ['an interjection (持ち|あ)', ['持ち', '動詞,一般', '持つ'], ['あ', '感動詞,非自立']],
+    ['an interjection after て-form (持って|あ)', ['持って', '動詞,一般', '持つ'], ['あ', '感動詞,一般']],
     ['an adjective te-form', ['良くて', '動詞,一般', '良い'], ['しまう', '動詞,非自立']],
     ['a non-verb host', ['犬', '名詞,普通名詞'], ['しまう', '動詞,非自立']],
   ] as const)('does not join %s', (_name, head, tail) => {
