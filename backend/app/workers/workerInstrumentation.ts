@@ -19,28 +19,32 @@ const jobCount = meter.createCounter('pgboss.job.count', {
   unit: '{job}',
 });
 
+const FAILED_COUNTS_TTL_MS = 60_000;
+
 interface QueueSizeObserver {
   observe(value: number, attributes?: Attributes): void;
 }
 
 export async function observeQueueSizes(
-  boss: Pick<PgBoss, 'getQueue'>,
+  boss: Pick<PgBoss, 'getQueues'>,
   queueNames: readonly string[],
   obs: QueueSizeObserver,
 ): Promise<void> {
-  for (const queue of queueNames) {
-    try {
-      const stats = await boss.getQueue(queue);
-      if (!stats) {
-        logger.debug({ queue }, 'Queue not found while collecting stats');
-        continue;
-      }
-      obs.observe(stats.queuedCount, { 'pgboss.queue': queue, 'pgboss.state': 'queued' });
-      obs.observe(stats.activeCount, { 'pgboss.queue': queue, 'pgboss.state': 'active' });
-      obs.observe(stats.deferredCount, { 'pgboss.queue': queue, 'pgboss.state': 'deferred' });
-    } catch (err) {
-      logger.debug({ err, queue }, 'Failed to get queue stats');
+  if (queueNames.length === 0) return;
+
+  try {
+    // One batch query via pg-boss's public API replaces 22 sequential `getQueue()` round-trips per metrics scrape.
+    const queues = await boss.getQueues([...queueNames]);
+    const requested = new Set(queueNames);
+
+    for (const stats of queues) {
+      if (!stats || !requested.has(stats.name)) continue;
+      obs.observe(stats.queuedCount, { 'pgboss.queue': stats.name, 'pgboss.state': 'queued' });
+      obs.observe(stats.activeCount, { 'pgboss.queue': stats.name, 'pgboss.state': 'active' });
+      obs.observe(stats.deferredCount, { 'pgboss.queue': stats.name, 'pgboss.state': 'deferred' });
     }
+  } catch (err) {
+    logger.debug({ err }, 'Failed to get queue stats');
   }
 }
 
@@ -53,6 +57,9 @@ export function registerQueueMetrics(boss: PgBoss, queueNames: readonly string[]
     .addCallback((obs) => observeQueueSizes(boss, queueNames, obs));
 
   const db = boss.getDb();
+  let cachedFailedRows: Array<{ name: string; count: number }> = [];
+  let failedFetchedAt = 0;
+
   meter
     .createObservableGauge('pgboss.queue.failed', {
       description: 'Number of failed jobs per queue',
@@ -60,10 +67,15 @@ export function registerQueueMetrics(boss: PgBoss, queueNames: readonly string[]
     })
     .addCallback(async (obs) => {
       try {
-        const result = await db.executeSql(
-          `SELECT name, COUNT(*)::int AS count FROM pgboss.job WHERE state = 'failed' GROUP BY name`,
-        );
-        for (const row of result.rows) {
+        const now = Date.now();
+        if (now - failedFetchedAt >= FAILED_COUNTS_TTL_MS) {
+          const result = await db.executeSql(
+            `SELECT name, COUNT(*)::int AS count FROM pgboss.job WHERE state = 'failed' GROUP BY name`,
+          );
+          cachedFailedRows = result.rows as Array<{ name: string; count: number }>;
+          failedFetchedAt = now;
+        }
+        for (const row of cachedFailedRows) {
           obs.observe(row.count, { 'pgboss.queue': row.name });
         }
       } catch (err) {
