@@ -41,9 +41,9 @@ export const listMedia: ListMedia = async ({ query }, respond) => {
       // ranked branch and then cleared its search term.
       cursor: cursorMatchesKind(query.cursor, 'keyset') ? query.cursor : undefined,
       query: () => {
-        const qb = Media.createQueryBuilder('media')
-          .leftJoinAndSelect('media.externalIds', 'externalIds')
-          .leftJoinAndSelect('media.episodes', 'episodes');
+        // `toMediaListDTO` reads the denormalized `episodeCount` column, so joining `media.episodes` would hydrate
+        // thousands of episode rows only to discard them.
+        const qb = Media.createQueryBuilder('media').leftJoinAndSelect('media.externalIds', 'externalIds');
         if (query.category) qb.where({ category: query.category as CategoryType });
         return qb;
       },
@@ -95,9 +95,7 @@ async function listMediaRanked(query: ListMediaQueryOutput, respond: ListMediaRe
   const skip = decodeOffsetCursor(cursorMatchesKind(query.cursor, 'offset') ? query.cursor : undefined);
   const take = query.take;
 
-  const qb = Media.createQueryBuilder('media')
-    .leftJoinAndSelect('media.externalIds', 'externalIds')
-    .leftJoinAndSelect('media.episodes', 'episodes');
+  const qb = Media.createQueryBuilder('media').leftJoinAndSelect('media.externalIds', 'externalIds');
 
   applyMediaNameSearch(qb, normalizedQuery);
   qb.skip(skip).take(take + 1);
@@ -146,7 +144,7 @@ export const createMedia: CreateMedia = async ({ body }, respond) => {
 export const getMedia: GetMedia = async ({ params }, respond) => {
   const media = await Media.findOneOrFail({
     where: { publicId: params.mediaPublicId },
-    relations: Media.buildRelations(),
+    relations: Media.buildRelations({ includeEpisodes: false }),
   });
 
   return respond.with200().body(toMediaDTO(media));
@@ -177,7 +175,7 @@ export const updateMedia: UpdateMedia = async ({ params, body }, respond) => {
 
   const updated = await Media.findOneOrFail({
     where: { id: media.id },
-    relations: Media.buildRelations(),
+    relations: Media.buildRelations({ includeEpisodes: false }),
   });
 
   Cache.invalidate(MEDIA_INFO_CACHE);
