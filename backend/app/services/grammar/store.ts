@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import type { SlimToken } from '@app/models/Segment';
 import type { GrammarLessonText, GrammarLevel, GrammarPoint, GrammarUnit } from './loadPoints';
-import { MATCHER_VERSION, matchRule } from './matcher';
+import { type CompiledGrammarMatcher, compileGrammarRules, MATCHER_VERSION } from './matcher';
 import { type Candidate, type LessonPicks, pickSentences } from './pickSentences';
 
 /*
@@ -128,6 +128,7 @@ export async function tagGrammar(
 
   await ds.query('delete from grammar.segment_match where point = any($1)', [report.points]);
   const counts = new Map(todo.map((p) => [p.slug, 0]));
+  const matcher = compileGrammarRules(todo);
   let lastId = 0;
   for (;;) {
     const rows: Array<{ id: number; tokens: SlimToken[]; len: number }> = await ds.query(
@@ -143,16 +144,17 @@ export async function tagGrammar(
     const end: number[] = [];
     const length: number[] = [];
     for (const row of rows) {
-      for (const p of todo) {
-        const matches = matchRule(row.tokens, p);
-        if (matches.length > 0) counts.set(p.slug, (counts.get(p.slug) ?? 0) + 1);
-        for (const m of matches) {
-          point.push(p.slug);
-          segment.push(row.id);
-          begin.push(m.b);
-          end.push(m.e);
-          length.push(row.len);
+      let lastSlug = '';
+      for (const m of matcher.match(row.tokens)) {
+        if (m.slug !== lastSlug) {
+          counts.set(m.slug, (counts.get(m.slug) ?? 0) + 1);
+          lastSlug = m.slug;
         }
+        point.push(m.slug);
+        segment.push(row.id);
+        begin.push(m.b);
+        end.push(m.e);
+        length.push(row.len);
       }
     }
     if (point.length > 0) {
@@ -187,16 +189,19 @@ export async function tagGrammar(
 
 /** The imported rules, read once a minute at most: indexing tags every batch with them, and they change only on import. */
 const RULES_TTL_MS = 60_000;
-let rulesCache: { at: number; rules: GrammarPoint[] } | null = null;
+let rulesCache: { at: number; count: number; matcher: CompiledGrammarMatcher } | null = null;
 
-async function importedRules(ds: DataSource): Promise<GrammarPoint[]> {
-  if (rulesCache && Date.now() - rulesCache.at < RULES_TTL_MS) return rulesCache.rules;
+async function importedMatcher(ds: DataSource): Promise<{ count: number; matcher: CompiledGrammarMatcher }> {
+  if (rulesCache && Date.now() - rulesCache.at < RULES_TTL_MS) {
+    return { count: rulesCache.count, matcher: rulesCache.matcher };
+  }
   const rows: Array<{ slug: string; rule: GrammarPoint['patterns'] }> = await ds.query(
     'select slug, rule from grammar.point order by slug',
   );
   const rules = rows.map((row) => ({ slug: row.slug, patterns: row.rule }) as GrammarPoint);
-  rulesCache = { at: Date.now(), rules };
-  return rules;
+  const matcher = compileGrammarRules(rules);
+  rulesCache = { at: Date.now(), count: rules.length, matcher };
+  return { count: rules.length, matcher };
 }
 
 /** Forget the cached rules, for tests that import between taggings. */
@@ -217,8 +222,8 @@ export async function tagSegments(
   segments: ReadonlyArray<{ id: number; status: string; tokens?: SlimToken[] | null; contentJa: string }>,
 ): Promise<number> {
   if (segments.length === 0) return 0;
-  const rules = await importedRules(ds);
-  if (rules.length === 0) return 0;
+  const { count, matcher } = await importedMatcher(ds);
+  if (count === 0) return 0;
 
   await ds.query('delete from grammar.segment_match where segment_id = any($1)', [segments.map((s) => s.id)]);
 
@@ -231,14 +236,12 @@ export async function tagSegments(
     if (row.status !== 'ACTIVE' || !row.tokens?.length) continue;
     // `char_length`, as `tagGrammar` stores it: code points, not UTF-16 units.
     const len = Math.min([...row.contentJa].length, 32767);
-    for (const rule of rules) {
-      for (const m of matchRule(row.tokens, rule)) {
-        point.push(rule.slug);
-        segment.push(row.id);
-        begin.push(m.b);
-        end.push(m.e);
-        length.push(len);
-      }
+    for (const m of matcher.match(row.tokens)) {
+      point.push(m.slug);
+      segment.push(row.id);
+      begin.push(m.b);
+      end.push(m.e);
+      length.push(len);
     }
   }
   if (point.length > 0) {

@@ -92,7 +92,9 @@ jobs:
               run =
                 runs.data.workflow_runs.find(
                   (candidate) => candidate.status === 'completed' && candidate.conclusion === 'success',
-                ) ?? runs.data.workflow_runs[0];
+                ) ??
+                runs.data.workflow_runs.find((candidate) => candidate.status === 'in_progress') ??
+                runs.data.workflow_runs[0];
               if (run) break;
               if (Date.now() >= appearanceDeadline) {
                 throw new Error(`No staging release appeared for ${sha} within five minutes.`);
@@ -101,13 +103,28 @@ jobs:
               await new Promise((resolve) => setTimeout(resolve, 15_000));
             }
 
+            const requiredJobs = ['deploy-backend', 'deploy-frontend', 'e2e'];
             const deadline = Date.now() + 120 * 60 * 1000;
-            while (run.status !== 'completed') {
+            let jobs = [];
+
+            while (true) {
+              jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
+                owner,
+                repo,
+                run_id: run.id,
+                filter: 'latest',
+                per_page: 100,
+              });
+              const requiredDone = requiredJobs.every((name) => {
+                const job = jobs.find((candidate) => candidate.name === name);
+                return job && job.status === 'completed';
+              });
+              if (requiredDone || run.status === 'completed') break;
               if (Date.now() >= deadline) {
                 throw new Error(`Timed out waiting for staging run ${run.html_url}.`);
               }
 
-              core.info(`Waiting for staging run ${run.html_url} (${run.status})...`);
+              core.info(`Waiting for staging deploys and E2E in ${run.html_url} (${run.status})...`);
               await new Promise((resolve) => setTimeout(resolve, 30_000));
               const response = await github.rest.actions.getWorkflowRun({
                 owner,
@@ -117,14 +134,6 @@ jobs:
               run = response.data;
             }
 
-            const jobs = await github.paginate(github.rest.actions.listJobsForWorkflowRun, {
-              owner,
-              repo,
-              run_id: run.id,
-              filter: 'latest',
-              per_page: 100,
-            });
-            const requiredJobs = ['deploy-backend', 'deploy-frontend', 'e2e'];
             const outcomes = requiredJobs.map((name) => {
               const job = jobs.find((candidate) => candidate.name === name);
               return {

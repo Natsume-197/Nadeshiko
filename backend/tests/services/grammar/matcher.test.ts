@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SlimToken } from '@app/models/Segment';
 import { loadGrammarPoints, loadGrammarUnits, parseGrammarPoint } from '@app/services/grammar/loadPoints';
-import { type GrammarRule, matchRule, testToken } from '@app/services/grammar/matcher';
+import { type GrammarRule, compileGrammarRules, matchRule, testToken } from '@app/services/grammar/matcher';
 
 /** Build tokens from `surface/dict/pt/kind/labels` shorthand, offsets computed in order. */
 function toks(...specs: Array<[string, string?, string?, string?, string[]?, string?]>): SlimToken[] {
@@ -410,6 +410,36 @@ describe('audit precision & recall regressions', () => {
     expect(matchRule(toks(['を問わず', 'を問わず', '', 'expression']), point('wo-towazu'))).toHaveLength(1);
     expect(matchRule(toks(['相まって', '相まって', '', 'expression']), point('aimatte'))).toHaveLength(1);
     expect(matchRule(toks(['だの', 'だの', 'conj']), point('dano'))).toHaveLength(1);
+  });
+
+  it('compileGrammarRules matches identically to per-rule matchRule across all loaded grammar points', () => {
+    const allPoints = loadGrammarPoints();
+    const compiled = compileGrammarRules(allPoints);
+    const samples: SlimToken[][] = [
+      toks(['恐れがある', '恐れがある', '', 'expression']),
+      toks(['それなりに', 'それなりに', 'adv']),
+      toks(['だったっけ', 'だったっけ', 'aux']),
+      toks(['を問わず', 'を問わず', '', 'expression']),
+      toks(['相まって', '相まって', '', 'expression']),
+      toks(['だの', 'だの', 'conj']),
+      toks(['ばかりでなく', 'ばかりでなく', '', 'expression']),
+      toks(['大切な', '大切', 'adj'], ['人', '人', 'noun']),
+      toks(['変な', '変', 'noun'], ['クセ', 'クセ', 'noun']),
+      toks(['変な', '変', 'noun'], ['の', 'の', 'prt'], ['？', '?', '', 'symbol']),
+      toks(['食べて', '食べる', 'verb', 'inflected', ['te-form']], ['も', 'も', 'prt'], ['いい', 'いい', 'adj']),
+      toks(['食べ過ぎた', '食べる', 'verb', 'inflected', ['past', 'excessive (〜過ぎる)']]),
+      toks(['送られた', '送る', 'verb', 'inflected', ['past', 'passive']]),
+      toks(
+        ['彼', '彼', 'pron'],
+        ['に', 'に', 'prt'],
+        ['食べられた', '食べる', 'verb', 'inflected', ['past', 'potential / passive']],
+      ),
+      toks(['待ってくれ', '待つ', 'verb', 'inflected', ['imperative', 'done for me (〜てくれる)']]),
+      toks(['行ってきます', '行く', 'verb', 'inflected', ['polite', 'progression toward (〜てくる)']]),
+    ];
+    for (const tokens of samples) {
+      expect(compiled.match(tokens)).toEqual(allPoints.flatMap((p) => matchRule(tokens, p)));
+    }
   });
 });
 
