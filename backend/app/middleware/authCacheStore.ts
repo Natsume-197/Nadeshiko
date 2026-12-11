@@ -1,9 +1,12 @@
 import { createHash } from 'crypto';
-import { ApiKeyKind, User } from '@app/models';
+import { ApiKeyKind, ApiPermission, User } from '@app/models';
 import { Cache, createCacheNamespace } from '@lib/cache';
 
 const USER_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 const API_KEY_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// Keep SERVICE key verification cached for 60s so internal callers avoid Better Auth DB writes on every request
+// while still picking up revocations or permission edits promptly.
+export const SERVICE_API_KEY_CACHE_TTL_MS = 60 * 1000; // 1 minute
 const USER_CACHE_MAX_ENTRIES = 10_000;
 const API_KEY_CACHE_MAX_ENTRIES = 10_000;
 const AUTH_USER_CACHE = createCacheNamespace('authUser', USER_CACHE_MAX_ENTRIES);
@@ -26,9 +29,11 @@ export function invalidateUserCache(userId: number): void {
   Cache.delete(AUTH_USER_CACHE, String(userId));
 }
 
-interface ApiKeyCacheEntry {
+export interface ApiKeyCacheEntry {
+  id?: string;
   userId: number;
   apiKeyKind: ApiKeyKind;
+  permissions?: ApiPermission[];
 }
 
 export function getCachedApiKey(key: string): ApiKeyCacheEntry | null {
@@ -36,7 +41,8 @@ export function getCachedApiKey(key: string): ApiKeyCacheEntry | null {
 }
 
 export function setCachedApiKey(key: string, entry: ApiKeyCacheEntry): void {
-  Cache.set(AUTH_API_KEY_CACHE, apiKeyCacheKey(key), entry, API_KEY_CACHE_TTL_MS);
+  const ttlMs = entry.apiKeyKind === ApiKeyKind.SERVICE ? SERVICE_API_KEY_CACHE_TTL_MS : API_KEY_CACHE_TTL_MS;
+  Cache.set(AUTH_API_KEY_CACHE, apiKeyCacheKey(key), entry, ttlMs);
 }
 
 export function invalidateApiKeyCacheForUser(userId: number): void {

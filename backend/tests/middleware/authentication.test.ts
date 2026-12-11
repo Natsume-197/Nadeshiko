@@ -6,7 +6,11 @@ import { sessionResult } from '../helpers/session';
 import { seedCoreFixtures, type CoreFixtures } from '../fixtures/core';
 import { requestIdMiddleware } from '@app/middleware/requestId';
 import { requireApiKeyAuth, requireSessionAuth, assertUser } from '@app/middleware/authentication';
-import { invalidateUserCache, invalidateApiKeyCacheForUser } from '@app/middleware/authCacheStore';
+import {
+  invalidateUserCache,
+  invalidateApiKeyCacheForUser,
+  SERVICE_API_KEY_CACHE_TTL_MS,
+} from '@app/middleware/authCacheStore';
 import { handleErrors } from '@app/middleware/errorHandler';
 import { User } from '@app/models';
 import { auth } from '@config/auth';
@@ -639,6 +643,85 @@ describe('user cache — expiry', () => {
     expect(mockVerifyApiKey).toHaveBeenCalledTimes(1);
 
     vi.spyOn(Date, 'now').mockRestore();
+  });
+
+  it('caches verified SERVICE API keys and owner lookup for 60s, then re-verifies after expiry or invalidation', async () => {
+    invalidateUserCache(fixtures.users.kevin.id);
+    invalidateApiKeyCacheForUser(fixtures.users.kevin.id);
+
+    const originalDateNow = Date.now;
+    let currentTime = originalDateNow();
+    const dateNowSpy = vi.spyOn(Date, 'now').mockImplementation(() => currentTime);
+    const findOneSpy = vi.spyOn(User, 'findOne');
+
+    try {
+      mockVerifyApiKey.mockResolvedValue({
+        valid: true,
+        key: {
+          id: 'ba-service-cache-1',
+          referenceId: String(fixtures.users.kevin.id),
+          permissions: { api: ['READ_MEDIA'] },
+          metadata: { keyType: 'service' },
+        },
+      });
+
+      const app = createApiKeyApp();
+      const token = 'nade_service_cached_key';
+
+      const firstRes = await request(app).get('/test').set('Authorization', `Bearer ${token}`);
+      expect(firstRes.status).toBe(200);
+      expect(firstRes.body).toMatchObject({
+        userId: fixtures.users.kevin.id,
+        authType: 'api-key',
+        permissions: ['READ_MEDIA'],
+      });
+      expect(mockVerifyApiKey).toHaveBeenCalledTimes(1);
+
+      mockVerifyApiKey.mockClear();
+      findOneSpy.mockClear();
+
+      // Within the 60s TTL: served from cache without Better Auth verifyApiKey or User.findOne.
+      currentTime += SERVICE_API_KEY_CACHE_TTL_MS - 1_000;
+      const secondRes = await request(app).get('/test').set('Authorization', `Bearer ${token}`);
+      expect(secondRes.status).toBe(200);
+      expect(secondRes.body).toMatchObject({
+        userId: fixtures.users.kevin.id,
+        authType: 'api-key',
+        permissions: ['READ_MEDIA'],
+      });
+      expect(mockVerifyApiKey).not.toHaveBeenCalled();
+      expect(findOneSpy).not.toHaveBeenCalled();
+
+      // Past the 60s TTL: re-verifies through Better Auth and picks up updated permissions.
+      mockVerifyApiKey.mockResolvedValue({
+        valid: true,
+        key: {
+          id: 'ba-service-cache-1',
+          referenceId: String(fixtures.users.kevin.id),
+          permissions: { api: ['READ_MEDIA', 'ADD_MEDIA'] },
+          metadata: { keyType: 'service' },
+        },
+      });
+      currentTime += 2_000;
+      const thirdRes = await request(app).get('/test').set('Authorization', `Bearer ${token}`);
+      expect(thirdRes.status).toBe(200);
+      expect(thirdRes.body.permissions).toEqual(['READ_MEDIA', 'ADD_MEDIA']);
+      expect(mockVerifyApiKey).toHaveBeenCalledTimes(1);
+
+      // Explicit invalidation forces immediate re-verification before TTL expires.
+      mockVerifyApiKey.mockClear();
+      mockVerifyApiKey.mockResolvedValue({ valid: false, error: { code: 'KEY_DISABLED' } });
+      invalidateApiKeyCacheForUser(fixtures.users.kevin.id);
+
+      const fourthRes = await request(app).get('/test').set('Authorization', `Bearer ${token}`);
+      expect(fourthRes.status).toBe(401);
+      expect(fourthRes.body).toMatchObject({ code: 'AUTH_CREDENTIALS_EXPIRED' });
+      expect(mockVerifyApiKey).toHaveBeenCalledTimes(1);
+    } finally {
+      findOneSpy.mockRestore();
+      dateNowSpy.mockRestore();
+      invalidateApiKeyCacheForUser(fixtures.users.kevin.id);
+    }
   });
 });
 

@@ -12,7 +12,13 @@ import { logger } from '@config/log';
 import { fromNodeHeaders } from 'better-auth/node';
 import { trace } from '@opentelemetry/api';
 import { recordApiLastSeen } from '@app/services/auth/lastSeen';
-import { getCachedUser, invalidateUserCache, setCachedApiKey, setCachedUser } from '@app/middleware/authCacheStore';
+import {
+  getCachedApiKey,
+  getCachedUser,
+  invalidateUserCache,
+  setCachedApiKey,
+  setCachedUser,
+} from '@app/middleware/authCacheStore';
 
 type VerifyApiKey = (args: { body: { key: string } }) => Promise<unknown>;
 
@@ -244,8 +250,10 @@ async function attachAuthPayloadToRequest(
   apiKey?: { id?: string; kind?: ApiKeyKind; permissions: ApiPermission[] },
   impersonatedBy?: unknown,
 ): Promise<void> {
-  // For API keys, re-read the owner’s current ban state; unlike sessions, a key has no session row to revoke.
-  const user = await loadActiveUser(userId, authType === AuthType.API_KEY);
+  // For USER API keys, re-read the owner’s current ban state; unlike sessions, a key has no session row to revoke.
+  // Trusted SERVICE keys (frontend proxy, Discord bot, ingest) use the bounded user cache alongside their 60s key TTL.
+  const requireCurrentUserState = authType === AuthType.API_KEY && apiKey?.kind !== ApiKeyKind.SERVICE;
+  const user = await loadActiveUser(userId, requireCurrentUserState);
 
   req.user = user;
   req.auth = {
@@ -288,8 +296,18 @@ function isActiveAndNotBanned(user: User | null | undefined): user is User {
 }
 
 async function authenticateBetterAuthApiKey(req: Request, apiKey: string): Promise<void> {
-  // Always call `verifyApiKey`: it advances Better Auth’s rate-limit counter; the metadata cache must not grant a
-  // five-minute burst.
+  // Reuse the 60s verification cache for trusted SERVICE keys (frontend SSR/proxy, Discord bot, ingest): they are
+  // exempt from Better Auth metering and otherwise generate millions of redundant `apikey` reads/writes.
+  // USER keys always call `verifyApiKey` so Better Auth can atomically enforce per-key rate limits and quotas.
+  const cached = getCachedApiKey(apiKey);
+  if (cached?.apiKeyKind === ApiKeyKind.SERVICE && cached.permissions !== undefined) {
+    await attachAuthPayloadToRequest(req, cached.userId, AuthType.API_KEY, {
+      id: cached.id,
+      kind: cached.apiKeyKind,
+      permissions: cached.permissions,
+    });
+    return;
+  }
 
   let verification: {
     valid?: boolean;
@@ -340,7 +358,7 @@ async function authenticateBetterAuthApiKey(req: Request, apiKey: string): Promi
   const apiKeyKind = inferApiKeyKind(verification.key);
   const permissions = flattenBetterAuthPermissions(verification.key.permissions);
 
-  setCachedApiKey(apiKey, { userId, apiKeyKind });
+  setCachedApiKey(apiKey, { id: apiKeyId, userId, apiKeyKind, permissions });
 
   await attachAuthPayloadToRequest(req, userId, AuthType.API_KEY, {
     id: apiKeyId,
