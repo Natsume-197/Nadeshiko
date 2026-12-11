@@ -7,6 +7,7 @@
 .playwright-mcp/
 /backend/scripts/.jpdb-cache/
 /backend/scripts/.jiten-cache/
+/backend/scripts/.deconjugator-ref-cache/
 .claude/
 .codex
 node_modules/

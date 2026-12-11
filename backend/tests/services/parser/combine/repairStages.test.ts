@@ -765,9 +765,10 @@ describe('repairQuotativeTte: sentence-final and particle thieves', () => {
     expect(surfaces(out)).toEqual(['行こう', 'な', 'って']);
   });
 
-  it('keeps genuine うなる after a particle (犬が|うなっ|て)', () => {
+  it('keeps genuine うなる after a particle (犬が|うなっ|て), even when うなる is not in the lexicon', () => {
     const input = sentence(['犬', NOUN], ['が', CASE], ['うなっ', VERB, 'うなる'], ['て', CONJ_PRT]);
     expect(repairQuotativeTte(input, cx(['うなる'], { verb: ['うなる'] }))).toBe(input);
+    expect(repairQuotativeTte(input, empty)).toBe(input);
   });
 
   it('reads すご|くっ(来る)|て as すごく|って', () => {
@@ -867,13 +868,15 @@ describe('repairQuotativeTte: sentence-final and particle thieves', () => {
     expect(repairQuotativeTte(sasayaku, empty)).toBe(sasayaku);
   });
 
-  it('prefers a clause-final imperative (信|じろっ|て → 信じろ|って)', () => {
+  it('prefers a clause-final imperative with the verb lemma (信|じろっ|て → 信じろ (信じる)|って)', () => {
     const out = repairQuotativeTte(
       sentence(['信', NOUN], ['じろっ', VERB, 'じろる'], ['て', CONJ_PRT]),
       cx(['信じる'], { verb: ['信じる'] }),
     );
-    expect(surfaces(out)).toEqual(['信じろ', 'って']);
-    expect(out[0]?.cls).toBe('Verb');
+    expect(view(out)).toEqual([
+      ['信じろ', '信じる', 'Verb'],
+      ['って', 'って', 'Particle'],
+    ]);
   });
 
   it('keeps a genuine te-stem (よく|わかっ|て)', () => {
@@ -953,9 +956,14 @@ describe('repairStolenUBeforeSsu', () => {
     ]);
   });
 
-  it('reads the katakana greeting form うッス after a shred the same way (そ|うッス)', () => {
+  it('reads the katakana greeting form うッス and katakana ウッ|ス without throwing (そ|うッス, ソ|ウッ|ス)', () => {
     const out = repairStolenUBeforeSsu(sentence(['そ', ADV, 'そう'], ['うッス', INTJ]), empty);
     expect(surfaces(out)).toEqual(['そう', 'ッス']);
+    const kata = repairStolenUBeforeSsu(sentence(['ソ', ADV, 'そう'], ['ウッ', INTJ], ['ス', AUX]), empty);
+    expect(view(kata)).toEqual([
+      ['ソウ', 'そう', 'Adverb'],
+      ['ッス', 'です', 'Auxiliary'],
+    ]);
   });
 
   it.each<[string, Group[]]>([

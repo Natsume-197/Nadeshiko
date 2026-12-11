@@ -44,6 +44,56 @@ function potentialRepair(group: Group, ctx: CombineContext): Group | undefined {
   return { ...group, d: base.text, n: base.text, deconjugation: chain };
 }
 
+function zuruToJiruRepair(group: Group, ctx: CombineContext): Group | undefined {
+  // Sudachi lemmatises modern ichidan じる stems (信じ, 感じ, 論じ) to literary ずる while keeping じる in `n`.
+  // Prefer the modern じる lemma when the surface carries no literary ず/ぜ form, and recompute the inflection chain.
+  if (
+    group.cls !== 'Verb' ||
+    !group.d.endsWith('ずる') ||
+    !group.n.endsWith('じる') ||
+    group.n === group.d ||
+    group.s.includes('ず') ||
+    group.s.includes('ぜ') ||
+    !ctx.lexicon.hasClass(group.n, 'verb')
+  )
+    return undefined;
+  const target = deconjugationKey(group.n);
+  const chain =
+    group.s === group.n
+      ? null
+      : (deconj(ctx, group.s).find((form) => form.text === target && form.process.length > 0) ?? group.deconjugation);
+  return { ...group, d: group.n, deconjugation: chain };
+}
+
+function normalizedVerbLemmaRepair(group: Group, ctx: CombineContext): Group | undefined {
+  // User-dictionary inflected verb entries arrive with d === s and the base verb in `n` (分かりかねます -> 分かりかねる).
+  if (
+    group.cls !== 'Verb' ||
+    !group.d ||
+    group.s !== group.d ||
+    !group.n ||
+    group.n === group.d ||
+    ctx.lexicon.has(group.d) ||
+    !ctx.lexicon.hasClass(group.n, 'verb')
+  )
+    return undefined;
+  const target = deconjugationKey(group.n);
+  const chain = deconj(ctx, group.s).find((form) => form.text === target && form.process.length > 0);
+  if (!chain) return undefined;
+  return { ...group, d: group.n, kind: 'inflected', deconjugation: chain };
+}
+
+function aruToAreruRepair(group: Group, ctx: CombineContext): Group | undefined {
+  // Sudachi tags kana あれ (荒れる's 連用形) as ある's 仮定形; when followed by て/た (あれている, あれた) it cannot
+  // deconjugate to ある (no potential) and is instead あれる (荒れる). 仮定形 あれば still reaches ある and stays ある.
+  if (group.cls !== 'Verb' || group.d !== 'ある' || !group.s.startsWith('あれ') || group.s === 'あれ') return undefined;
+  const forms = deconj(ctx, group.s);
+  if (forms.some((form) => form.text === 'ある')) return undefined;
+  const areru = forms.find((form) => form.text === 'あれる' && form.process.length > 0);
+  if (!areru) return undefined;
+  return { ...group, d: 'あれる', n: '荒れる', kind: 'inflected', deconjugation: areru };
+}
+
 export function repairLemmas(groups: Group[], ctx: CombineContext): Group[] {
   let changed = false;
   const out = groups.map((group) => {
@@ -51,6 +101,21 @@ export function repairLemmas(groups: Group[], ctx: CombineContext): Group[] {
     if (noun) {
       changed = true;
       return { ...group, d: noun, n: noun };
+    }
+    const jiru = zuruToJiruRepair(group, ctx);
+    if (jiru) {
+      changed = true;
+      return jiru;
+    }
+    const normalized = normalizedVerbLemmaRepair(group, ctx);
+    if (normalized) {
+      changed = true;
+      return normalized;
+    }
+    const areru = aruToAreruRepair(group, ctx);
+    if (areru) {
+      changed = true;
+      return areru;
     }
     const potential = potentialRepair(group, ctx);
     if (potential) {

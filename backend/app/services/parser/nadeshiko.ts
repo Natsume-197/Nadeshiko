@@ -16,7 +16,7 @@ import { analyseSentences } from './preprocess';
  */
 
 /** `<revision>`: bump when output changes in a way stored rows should be reparsed for. */
-export const NADESHIKO_PARSER_REVISION = 6;
+export const NADESHIKO_PARSER_REVISION = 7;
 
 /** Dictionary rubies per spelling, from `dict.furigana` (JMdict's own first). */
 async function rubiesFor(

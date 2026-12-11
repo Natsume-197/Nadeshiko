@@ -71,7 +71,7 @@ rule:
     # Predicate + の + ? (知らないの? / 行くの? / 何してたの?). The question mark is required: without it the same
     # の is a statement.
     - seq: [{ s: の, pt: prt }]
-      before: { anyOf: [{ pt: [verb, adj, aux, exp] }, { kind: inflected }, { s: [な, ん] }, { sRe: "な$", label: "polite imperative" }] }
+      before: { anyOf: [{ pt: [verb, adj, aux, exp] }, { kind: inflected }, { s: [な, ん] }, { pt: noun, suffix: な }] }
       after: { s: [？, "?"] }
     # Joined: なの? / 何なの? / どうしたの?
     - seq: [{ sRe: "の$", pt: exp }]

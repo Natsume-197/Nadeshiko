@@ -14,6 +14,8 @@ import rulesJson from './rules.json';
 export interface DeconjugationRule {
   type: string;
   contextrule?: string;
+  /** Rule cannot apply immediately after a step whose `detail` is listed here. */
+  notAfter?: string[];
   dec_end: string[];
   con_end: string[];
   dec_tag?: string[];
@@ -218,14 +220,50 @@ export class Deconjugator {
           if (rule.contextrule === 'v1inftrap' && !v1InfTrapCheck(form)) continue;
           if (rule.contextrule === 'saspecial' && !saSpecialCheck(form, rule)) continue;
           if (rule.contextrule === 'temirurule' && !temiruCheck(form, rule)) continue;
+          if (rule.contextrule === 'tekuNoKiI' && !tekuNoKiICheck(form)) continue;
+          if (rule.contextrule === 'noPassiveChain' && hasPassiveInChain(form.process)) continue;
         }
+
+        if (rule.notAfter && form.process.length > 0 && rule.notAfter.includes(form.process.at(-1) as string)) continue;
+        if (wouldRepeatCategory(form.process, rule.detail)) continue;
 
         if (!rule.detail && form.tags.length === 0) continue;
 
         if (form.tags.length > 0 && lastTag !== virtualRule.conTag) continue;
 
+        // Bare 〜てくれ is imperative of くれる (rule #3, v1-s), not continuative (rule #7, suffixLen 0).
+        if (
+          virtualRule.detail === 'do for me' &&
+          form.process.length === 1 &&
+          form.process[0] === '(infinitive)' &&
+          form.originalText.endsWith('くれ')
+        )
+          continue;
+
         const newText = text.slice(0, text.length - virtualRule.conEnd.length) + virtualRule.decEnd;
         if (newText === form.originalText) continue;
+
+        // `ある` has no potential form (`あれる` is 荒れる), and `する` has no `すれる` potential (`すれば` stays).
+        if (
+          virtualRule.detail === '(izenkei)' &&
+          form.process.at(-1) === 'potential' &&
+          (newText === 'ある' || newText === '有る' || newText === '在る' || virtualRule.conEnd === 'すれ')
+        )
+          continue;
+
+        // Casual imperative 〜な attaches to a 連用形 (食べな, 行きな), never to a plain dictionary-form verb (行くな, 食べるな).
+        if (virtualRule.detail === 'casual kind request' && DICT_VERB_END_RE.test(newText)) continue;
+
+        // Irregular 促音便 (`っ -> く`) belongs only to 行く/いく/逝く/往く and contracted 〜てく/〜でく, never ゆく or もどく.
+        if (
+          virtualRule.decTag === 'v5k-s' &&
+          virtualRule.conEnd === 'っ' &&
+          virtualRule.decEnd === 'く' &&
+          !IKU_SOKUONBIN_RE.test(newText)
+        )
+          continue;
+
+        if (mode === 'context' && rule.contextrule === 'naiYoiSasou' && !NAI_YOI_BASES.has(newText)) continue;
 
         const newForm = createNewForm(form, newText, virtualRule);
         const key = formKey(newForm);
@@ -320,6 +358,39 @@ function sortForms(ordered: DeconjugatedForm[]): readonly DeconjugatedForm[] {
       return a.i - b.i;
     })
     .map(({ form }) => form);
+}
+
+const IKU_SOKUONBIN_RE = /(?:行く|いく|逝く|往く|てく|でく)$/;
+const DICT_VERB_END_RE = /[うくぐすつぬぶむる]$/;
+const NAI_YOI_BASES = new Set(['ない', '無い', 'よい', '良い']);
+
+const CAUSATIVE_DETAILS = new Set(['causative', 'short causative']);
+const CONTINUOUS_DETAILS = new Set(['teiru', 'teru (teiru)', 'teoru', 'toru (teoru)']);
+const PREPARATORY_DETAILS = new Set(['for now', 'toku (for now)']);
+
+/** Rejects impossible repeated categories in a single deconjugation chain (e.g. 見させさせる, 見ていている, 見とけとく). */
+function wouldRepeatCategory(process: readonly string[], detail: string): boolean {
+  if (CAUSATIVE_DETAILS.has(detail)) return process.some((step) => CAUSATIVE_DETAILS.has(step));
+  if (CONTINUOUS_DETAILS.has(detail)) return process.some((step) => CONTINUOUS_DETAILS.has(step));
+  if (PREPARATORY_DETAILS.has(detail)) return process.some((step) => PREPARATORY_DETAILS.has(step));
+  return false;
+}
+
+const PASSIVE_DETAILS = new Set(['passive', 'passive/potential']);
+
+function hasPassiveInChain(process: readonly string[]): boolean {
+  return process.some((step) => PASSIVE_DETAILS.has(step));
+}
+
+/** Spoken 〜てく/〜でく never derives through the き or い stem (買ってきます is 〜てくる, 食べていた/見ていている is 〜ている). */
+function tekuNoKiICheck(form: DeconjugatedForm): boolean {
+  if (form.process.at(-1) === '(infinitive)') {
+    const prev = form.seenText.at(-2);
+    if (prev && (prev.endsWith('き') || prev.endsWith('い'))) return false;
+  }
+  // Reject いて -> っ -> く (見ていて -> 見てっ -> 見てく), which is ている's te-form rather than 〜てく.
+  if (form.process.at(-1) === '(unstressed infinitive)' && form.seenText.at(-3)?.endsWith('いて')) return false;
+  return true;
 }
 
 function temiruCheck(form: DeconjugatedForm, rule: DeconjugationRule): boolean {

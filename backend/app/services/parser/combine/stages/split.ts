@@ -116,7 +116,9 @@ export function splitTatteParticle(groups: Group[], _ctx: CombineContext): Group
       word.cls === 'Particle' &&
       hasSection(word, SECTION.ConjunctionParticle) &&
       (word.s === 'たって' || word.s === 'だって') &&
-      (prev.cls === 'Verb' || prev.cls === 'IAdjective' || prev.cls === 'Auxiliary')
+      (prev.cls === 'Verb' || prev.cls === 'IAdjective' || prev.cls === 'Auxiliary') &&
+      // Concessive たって after an i-adj/aux く-stem (高くたって, 行かなくたって) is not past た + って (高くた is invalid).
+      !(word.s === 'たって' && (prev.cls === 'IAdjective' || prev.cls === 'Auxiliary') && prev.s.endsWith('く'))
     ) {
       const past = word.s === 'たって' ? 'た' : 'だ';
       emit().push(
@@ -317,7 +319,10 @@ export function splitUnresolvableSuruCompounds(groups: Group[], ctx: CombineCont
         deconj(ctx, text).some((form) => form.text === deconjugationKey(word.n))
       )
         break;
-      if (ctx.deconjugate(cs.slice(p).join('')).some((form) => form.text === 'する')) splitAt = p;
+      const suruTail = cs.slice(p).join('');
+      // Honorifics starting with さ (さん, さま) must never be read as slurred negative する (田中さん).
+      if (suruTail === 'さん' || suruTail === 'さま') continue;
+      if (ctx.deconjugate(suruTail).some((form) => form.text === 'する')) splitAt = p;
     }
     if (splitAt < 0) return 0;
 

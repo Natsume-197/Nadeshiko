@@ -135,6 +135,15 @@ describe('inflectionLabels', () => {
     ['分かんない', '分かる', ['n-slang', 'negative']],
     ['すごくねえ', 'すごい', ['slang (〜え)', 'negative']],
     ['食べへん', '食べる', ['negative', 'kansai dialect']],
+    ['食べんかった', '食べる', ['past', 'negative', 'kansai dialect']],
+    ['買ってきます', '買う', ['polite', 'progression toward (〜てくる)']],
+    ['読んでくれ', '読む', ['imperative', 'done for me (〜てくれる)']],
+    ['行くな', '行く', ['negative', 'imperative']],
+    ['なさそう', 'ない', ['looks like (〜そう)']],
+    ['察せさせる', '察する', ['causative']],
+    ['開けさした', '開ける', ['past', 'short causative']],
+    ['食べましょっ', '食べる', ['volitional', 'polite']],
+    ['行こっ', '行く', ['volitional']],
   ])('labels %s', (surface, base, expected) => {
     expect(labelsOf(surface, base)).toEqual(expected);
   });

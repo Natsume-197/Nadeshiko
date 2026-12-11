@@ -11,7 +11,7 @@
  */
 
 import { deconj, hasSection, SECTION } from '../group';
-import { hasKanji, isKanji, toHiragana } from '../kana';
+import { deconjugationKey, hasKanji, isKanji, toHiragana } from '../kana';
 import { collocationParticle } from '../lexicon';
 import type { CombineContext, Group, WordClass } from '../types';
 
@@ -101,8 +101,17 @@ export function applyCollocations(groups: Group[], ctx: CombineContext): Group[]
     const target = ctx.lexicon.collocation(noun.d, filed, toHiragana(verb.d));
     // The target must be a spelling of the same reading, or the table and the token disagree on the word.
     if (!target || !ctx.lexicon.readingsOf(target).some((word) => word.kana.includes(toHiragana(verb.d)))) continue;
+    // Recover the inflection chain against the original kana lemma before switching to kanji (やめちゃった -> やめる -> 辞める),
+    // because AssignKinds later deconjugates against `d` and cannot match a kana surface to a kanji lemma.
+    const kanaChain =
+      verb.deconjugation ??
+      (verb.s !== verb.d
+        ? (deconj(ctx, verb.s).find((form) => form.text === deconjugationKey(verb.d) && form.process.length > 0) ??
+          null)
+        : null);
+    const deconjugation = kanaChain ? { ...kanaChain, text: target } : verb.deconjugation;
     out ??= [...groups];
-    out[i] = { ...verb, d: target, n: target };
+    out[i] = { ...verb, d: target, n: target, deconjugation };
   }
   return out ?? groups;
 }

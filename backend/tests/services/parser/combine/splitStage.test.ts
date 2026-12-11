@@ -155,14 +155,22 @@ describe('SplitTatteParticle', () => {
   });
 
   it.each([
-    ['an adjective (高くたって)', ['高く', '形容詞,一般', '高い']],
-    ['an auxiliary (なくたって)', ['なく', AUX, 'ない']],
+    ['an adjective past stem (高かったって)', ['高かっ', '形容詞,一般', '高い']],
+    ['an auxiliary past stem (なかったって)', ['なかっ', AUX, 'ない']],
   ] as Array<[string, Spec]>)('splits たって after %s into た + って', (_label, prev) => {
     const out = splitTatteParticle(line(prev, ['たって', CONJ_PARTICLE]), ctx);
     expect(shape(out).slice(1)).toEqual([
       ['た', 'た', 'Auxiliary', 'タ'],
       ['って', 'って', 'Particle', 'ッテ'],
     ]);
+  });
+
+  it.each([
+    ['an adjective く-stem (高くたって)', ['高く', '形容詞,一般', '高い']],
+    ['an auxiliary く-stem (なくたって)', ['なく', AUX, 'ない']],
+  ] as Array<[string, Spec]>)('keeps concessive たって intact after %s', (_label, prev) => {
+    const input = line(prev, ['たって', CONJ_PARTICLE]);
+    expect(splitTatteParticle(input, ctx)).toBe(input);
   });
 
   it('splits だって after a verb into だ + って (読んだって)', () => {
@@ -552,6 +560,7 @@ describe('SplitUnresolvableSuruCompounds', () => {
     ['a surface JMdict has whole (思い出す)', ['思い出す', '動詞,一般']],
     ['a surface with no known noun before し/さ/す/せ', ['走らせる', '動詞,一般', '走る']],
     ['a tail that is no form of する (田中さま)', ['田中さま', '名詞,固有名詞,人名']],
+    ['a fused honorific さん (田中さん)', ['田中さん', '名詞,固有名詞,人名']],
   ] as Array<[string, Spec]>)('leaves %s alone', (_label, spec) => {
     const input = line(spec);
     expect(splitUnresolvableSuruCompounds(input, ctx)).toBe(input);

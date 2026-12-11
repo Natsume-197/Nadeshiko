@@ -72,7 +72,7 @@ related:
 
 rule:
   patterns:
-    - seq: [{ pt: adj, sRe: "な$", label: polite imperative }]
+    - seq: [{ pt: [adj, noun], suffix: な, not: { sRe: "(そう|よう|みたい)な$" } }]
       after: { pt: [noun, pron, pref] }
     - seq:
         - { d: [上手, 下手, 暇, 元気, 便利, 不便, 有名, 綺麗, きれい, 静か, 親切, 簡単, 大切, 大事, 大丈夫, 嫌, 好き, 嫌い, 大好き, 大嫌い, 丈夫, 変, 失礼, 退屈, 適当, 大変, 特別, 素敵, 残念, 必要, 心配] }

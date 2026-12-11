@@ -1243,6 +1243,7 @@ export function repairQuotativeTte(groups: Group[], ctx: CombineContext): Group[
     let shouldRepair = false;
     let mergeIntoPrev = false;
     let mergeAsVerb = false;
+    let mergeVerbLemma: string | undefined;
     const sc = chars(stripped);
     if (sc.length === 1 && /[ぁ-ゖ]/.test(stripped) && thief.cls !== 'Adverb') {
       if (prev) {
@@ -1272,15 +1273,16 @@ export function repairQuotativeTte(groups: Group[], ctx: CombineContext): Group[
         }
       }
     } else if (sc.length >= 2 && isAllKana(stripped) && !COMMON_TE_FORM_VERBS.has(thief.d)) {
-      // Prefer a clause-final reattachment: 信|じろっ|て → 信じろ|って.
-      if (
-        prev &&
-        ['Verb', 'Noun', 'CommonNoun'].includes(prev.cls) &&
-        oneStepFinalFormBase(ctx, prev.s + stripped, true)
-      ) {
+      // Prefer a clause-final reattachment: 信|じろっ|て → 信じろ|って (lemma 信じる).
+      const finalBase =
+        prev && ['Verb', 'Noun', 'CommonNoun'].includes(prev.cls)
+          ? oneStepFinalFormBase(ctx, prev.s + stripped, true)
+          : undefined;
+      if (finalBase) {
         shouldRepair = true;
         mergeIntoPrev = true;
         mergeAsVerb = true;
+        mergeVerbLemma = finalBase;
       } else if (thief.cls !== 'Adverb') {
         // A genuine te-stem (わかっ+て → わかる) is no theft, unless a quote verb follows (かなっ|て|思ったら).
         // The frame is deliberately broad: わかって思った loses its boundary, but narrowing costs more.
@@ -1297,7 +1299,18 @@ export function repairQuotativeTte(groups: Group[], ctx: CombineContext): Group[
           const dictHira = toHiragana(thief.d);
           selfTeForm = ctx.deconjugate(`${toHiragana(thief.s)}て`).some((form) => form.text === dictHira);
         }
-        if (!selfTeForm) shouldRepair = ctx.deconjugate(stripped).length > 0;
+        if (!selfTeForm) {
+          const isReduplicated = !!prev && prev.s === stripped && known(ctx, prev.s + stripped);
+          const isKnownDeconj = ctx
+            .deconjugate(stripped)
+            .some(
+              (form) =>
+                form.process.length > 0 &&
+                form.tags.some((tag) => tag.startsWith('v') || tag.startsWith('adj')) &&
+                known(ctx, form.text),
+            );
+          shouldRepair = quoteVerbFollows || isReduplicated || known(ctx, stripped) || isKnownDeconj;
+        }
       }
       // Adverb-tagged するっ|て is する|って; the う-row gate keeps ことっ a noun.
       else if (isVerbReattachment(stripped)) shouldRepair = true;
@@ -1307,13 +1320,14 @@ export function repairQuotativeTte(groups: Group[], ctx: CombineContext): Group[
       if (mergeIntoPrev && prev) {
         const merged = prev.s + stripped;
         const inflected = mergeAsVerb ? undefined : inflectedLemmaOf(ctx, merged, prev);
+        const lemma = mergeVerbLemma ?? inflected?.lemma;
         repair(
           [
             {
               s: merged,
               from: prev,
-              d: inflected?.lemma ?? prev.d,
-              n: inflected?.lemma ?? prev.n,
+              d: lemma ?? prev.d,
+              n: lemma ?? prev.n,
               cls: mergeAsVerb ? 'Verb' : (inflected?.cls ?? prev.cls),
             },
           ],
@@ -1357,19 +1371,24 @@ export function repairStolenUBeforeSsu(groups: Group[], ctx: CombineContext): Gr
     const prev = last() as Group;
     if (prev.flags.pin !== undefined || prev.s.length === 0 || isSymbolClass(prev.cls) || prev.cls === 'Particle')
       return 0;
-    const completed = `${prev.s}う`;
+    const stolenU = chars(ssu.s)[0] ?? 'う';
+    const completed = `${prev.s}${stolenU}`;
+    const completedHira = toHiragana(completed);
     let lemma: string;
     let cls: WordClass;
     if (deconjugationKey(prev.d) === deconjugationKey(completed)) {
       // Sudachi already lemmatised the shred as the completed word (そ → そう).
       lemma = prev.d;
       cls = prev.cls;
-    } else if (prev.cls === 'Auxiliary' && prev.s.endsWith('ょ')) {
+    } else if (prev.cls === 'Auxiliary' && (prev.s.endsWith('ょ') || prev.s.endsWith('ョ'))) {
       // Volitional auxiliaries (ましょ|う, でしょ|う) keep their lemma.
       lemma = prev.d;
       cls = 'Auxiliary';
     } else if (knownVerbOrAdjective(ctx, completed)) {
       lemma = completed;
+      cls = 'Verb';
+    } else if (completedHira !== completed && knownVerbOrAdjective(ctx, completedHira)) {
+      lemma = completedHira;
       cls = 'Verb';
     } else return 0;
     const inputs = list.slice(i, i + consumed);

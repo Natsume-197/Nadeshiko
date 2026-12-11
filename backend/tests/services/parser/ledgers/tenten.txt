@@ -1,0 +1,56 @@
+# source: birchill/10ten-ja-reader@d69c09ce6e34a28e28a0216dfbf15dbac0213e7d (src/background/deinflect.test.ts)
+# overall: 183/233 passed (50 disagreements)
+# single-token: 178/225 passed (47 disagreements)
+# split-token: 5/8 passed (3 disagreements)
+# format: <scope>\t<category>\t<surface> -> <expected>\t<detail>
+
+single-token	deinflects -得る	あり得る -> ある	missed
+single-token	deinflects -得る	しうる -> する	missed
+single-token	deinflects -得る	しえる -> する	missed
+single-token	deinflects -得る	し得る -> する	missed
+single-token	deinflects -得る	来得る -> 来る	missed
+single-token	deinflects -得る	考え得る -> 考える	missed
+single-token	deinflects kana variations	走っタ -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走ッた -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走ッタ -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走りまス -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走りマス -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走リマす -> 走る	missed [mask 2]
+single-token	deinflects kana variations	走リマス -> 走る	missed [mask 2]
+single-token	deinflects respectful continuous forms	分かっていらっしゃい -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かっていらっしゃいます -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かっていらっしゃって -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かっていらっしゃる -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かってらっしゃい -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かってらっしゃいます -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かってらっしゃって -> 分かる	missed
+single-token	deinflects respectful continuous forms	分かってらっしゃる -> 分かる	missed
+single-token	deinflects respectful continuous forms	読んでいらっしゃい -> 読む	missed
+single-token	deinflects respectful continuous forms	読んでいらっしゃる -> 読む	missed
+single-token	deinflects respectful continuous forms	読んでらっしゃい -> 読む	missed
+single-token	deinflects respectful continuous forms	読んでらっしゃる -> 読む	missed
+single-token	deinflects respectful continuous forms	起きていらっしゃい -> 起きる	missed
+single-token	deinflects respectful continuous forms	起きていらっしゃる -> 起きる	missed
+single-token	deinflects respectful continuous forms	起きてらっしゃい -> 起きる	missed
+single-token	deinflects respectful continuous forms	起きてらっしゃる -> 起きる	missed
+single-token	deinflects ざるを得ない	やらざるえぬ -> やる	missed
+single-token	deinflects ざるを得ない	やらざるをえぬ -> やる	missed
+single-token	deinflects ざるを得ない	やらざるを得ぬ -> やる	missed
+single-token	deinflects ざるを得ない	やらざる得ぬ -> やる	missed
+single-token	deinflects ざるを得ない	闘わざるえなかった -> 闘う	missed
+single-token	deinflects ざるを得ない	闘わざるをえなかった -> 闘う	missed
+single-token	deinflects ざるを得ない	闘わざるを得なかった -> 闘う	missed
+single-token	deinflects ざるを得ない	闘わざる得なかった -> 闘う	missed
+single-token	deinflects なさる as respectful speech for する	エンジョイなさって -> エンジョイ	missed
+single-token	deinflects なさる as respectful speech for する	仕事なさる -> 仕事	missed
+single-token	deinflects なさる as respectful speech for する	喜びなさった -> 喜ぶ	missed
+single-token	deinflects なさる as respectful speech for する	帰りなさいませ -> 帰る	missed
+split-token	deinflects になる as respectful speech	到着になります -> 到着	missed
+split-token	deinflects になる as respectful speech	見えになります -> 見える	missed
+split-token	deinflects になる as respectful speech	読みになります -> 読む	missed
+single-token	deinflects 致す as humble speech for する	お願いいたします -> お願い	missed
+single-token	deinflects 致す as humble speech for する	お願い致します -> お願い	missed
+single-token	deinflects 致す as humble speech for する	待ちいたします -> 待つ	missed
+single-token	deinflects 致す as humble speech for する	待ち致します -> 待つ	missed
+single-token	deinflects 致す as humble speech for する	食べいたします -> 食べる	missed
+single-token	deinflects 致す as humble speech for する	食べ致します -> 食べる	missed

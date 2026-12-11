@@ -14,6 +14,8 @@ export interface TokenTest {
   s?: OneOrMany;
   /** Surface matches this regular expression. */
   sRe?: string;
+  /** Surface equals dictionary form (`d`) plus one of these suffixes (`大切な` with `d: 大切` matches `suffix: な`). */
+  suffix?: OneOrMany;
   /** Dictionary form (`d`) equals one of. */
   d?: OneOrMany;
   /** Lemma: the inflection's base when there is one (行動している → 行動する), else `d`. */
@@ -65,7 +67,7 @@ export interface GrammarMatch {
 }
 
 /** Bump whenever matcher semantics change so `grammar:tag` re-tags points whose YAML did not change. */
-export const MATCHER_VERSION = 2;
+export const MATCHER_VERSION = 3;
 
 const SENTENCE_END = /^[。．！？!?]+$/;
 
@@ -103,6 +105,7 @@ export function lemmaOf(token: SlimToken): string {
 export function testToken(token: SlimToken, test: TokenTest): boolean {
   if (!oneOf(token.s, test.s)) return false;
   if (test.sRe !== undefined && !regex(test.sRe).test(token.s)) return false;
+  if (test.suffix !== undefined && !asList(test.suffix).some((suf) => token.s === `${token.d}${suf}`)) return false;
   if (!oneOf(token.d, test.d)) return false;
   if (!oneOf(lemmaOf(token), test.lemma)) return false;
   if (!matchesPt(token, test.pt)) return false;
@@ -144,6 +147,7 @@ function mergeableLiterals(step: Step): string[] | null {
   if (isGap(step)) return null;
   if (
     step.sRe !== undefined ||
+    step.suffix !== undefined ||
     step.r !== undefined ||
     step.rRe !== undefined ||
     step.label !== undefined ||

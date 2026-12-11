@@ -53,7 +53,7 @@ describe('deconjugate', () => {
     expect(new Deconjugator().deconjugate(text).map((f) => f.text)).toContain(expected);
   });
 
-  // Negative volitional まい reaches the verb of every godan class, not only く verbs.
+  // Negative volitional まい reaches the verb of every godan class, not only く verbs, plus 来る (vk).
   it.each([
     ['書くまい', '書く', 'v5k'],
     ['読むまい', '読む', 'v5m'],
@@ -61,13 +61,113 @@ describe('deconjugate', () => {
     ['待つまい', '待つ', 'v5t'],
     ['あるまい', 'ある', 'v5r'],
     ['話すまい', '話す', 'v5s'],
+    ['来まい', '来る', 'vk'],
+    ['こまい', 'くる', 'vk'],
   ])('reads %s as %s with まい', (text, expected, tag) => {
     const forms = new Deconjugator().deconjugate(text);
     expect(
       forms.some(
-        (f) => f.text === expected && f.tags.at(-1) === tag && f.process.includes('negative volition/conjecture'),
+        (f) =>
+          f.text === expected &&
+          f.tags.at(-1) === tag &&
+          (f.process.includes('negative volition/conjecture') || f.process.includes('mai')),
       ),
     ).toBe(true);
+  });
+
+  describe('Phase 2 rule fixes and false-positive guards', () => {
+    it('reads 買ってきます and 行ってきます as 〜てくる, not 〜てく', () => {
+      const bought = deconjugate('買ってきます').find((f) => f.text === '買う');
+      expect(bought?.process).toContain('tekuru');
+      expect(bought?.process).not.toContain('teku (teiku)');
+      const going = deconjugate('行ってきます').find((f) => f.text === '行く');
+      expect(going?.process).toContain('tekuru');
+      expect(going?.process).not.toContain('teku (teiku)');
+    });
+
+    it('reads なさそう and よさそう as seemingness, not volitional', () => {
+      expect(deconjugate('なさそう').find((f) => f.text === 'ない')?.process).toEqual(['seemingness']);
+      expect(deconjugate('よさそう').find((f) => f.text === 'よい')?.process).toEqual(['seemingness']);
+      // Does not fire on arbitrary adjectives.
+      expect(deconjugate('高さそう').some((f) => f.text === '高い' && f.process.includes('seemingness'))).toBe(false);
+    });
+
+    it('reads bare 〜てくれ as imperative of くれる, keeping polite/past forms intact', () => {
+      const imp = deconjugate('読んでくれ').find((f) => f.text === '読む');
+      expect(imp?.process[0]).toBe('imperative');
+      expect(imp?.process).toContain('do for me');
+      const polite = deconjugate('読んでくれます').find((f) => f.text === '読む');
+      expect(polite?.process[0]).toBe('polite');
+      expect(polite?.process).toContain('do for me');
+    });
+
+    it('reads negative imperative 〜な with the plain verb class', () => {
+      for (const [surface, expected, tag] of [
+        ['行くな', '行く', 'v5k'],
+        ['食べるな', '食べる', 'v1'],
+        ['するな', 'する', 'vs-i'],
+        ['来るな', '来る', 'vk'],
+      ] as const) {
+        const hit = deconjugate(surface).find((f) => f.text === expected && f.tags.at(-1) === tag);
+        expect(hit?.process).toEqual(['negative imperative']);
+      }
+    });
+
+    it('blocks irregular 行く 促音便 on other -く verbs and ゆく', () => {
+      expect(deconjugate('もどって').some((f) => f.text === 'もどく')).toBe(false);
+      expect(deconjugate('ゆった').some((f) => f.text === 'ゆく')).toBe(false);
+      expect(deconjugate('ゆっちゃう').some((f) => f.text === 'ゆく')).toBe(false);
+      // Real 行く / いく / 持ってった still pass.
+      expect(deconjugate('行った').some((f) => f.text === '行く')).toBe(true);
+      expect(deconjugate('持ってった').some((f) => f.text === '持つ')).toBe(true);
+    });
+
+    it('blocks impossible potentials on ある and すれる while keeping conditional ば', () => {
+      expect(deconjugate('あれる').some((f) => f.text === 'ある')).toBe(false);
+      expect(deconjugate('あれている').some((f) => f.text === 'ある')).toBe(false);
+      expect(deconjugate('あれば').some((f) => f.text === 'ある')).toBe(true);
+      expect(deconjugate('すれる').some((f) => f.text === 'する' && (f.tags.at(-1) ?? '').startsWith('vs'))).toBe(
+        false,
+      );
+      expect(deconjugate('すれない').some((f) => f.text === 'する' && (f.tags.at(-1) ?? '').startsWith('vs'))).toBe(
+        false,
+      );
+      expect(deconjugate('すれば').some((f) => f.text === 'する')).toBe(true);
+    });
+
+    it('rejects duplicate causative/continuous/preparatory chains and short-causative passive', () => {
+      for (const [surface, base] of [
+        ['見させさせる', '見る'],
+        ['見させてさせる', '見る'],
+        ['見ていている', '見る'],
+        ['見てさせている', '見る'],
+        ['見とけとく', '見る'],
+        ['話さされる', '話す'],
+        ['食べさされる', '食べる'],
+      ] as const) {
+        expect(deconjugate(surface).some((f) => f.text === base)).toBe(false);
+      }
+    });
+
+    it('handles ichidan short causative, vs-s/vz causative, Kansai んかった and casual volitionals', () => {
+      expect(deconjugate('開けさした').some((f) => f.text === '開ける' && f.tags.at(-1) === 'v1')).toBe(true);
+      expect(deconjugate('開けささない').some((f) => f.text === '開ける' && f.tags.at(-1) === 'v1')).toBe(true);
+      expect(deconjugate('察せさせる').find((f) => f.text === '察する')?.process).toEqual(['causative']);
+      expect(deconjugate('信ぜさせる').some((f) => f.text === '信ずる' && f.tags.at(-1) === 'vz')).toBe(true);
+      expect(deconjugate('食べんかった').some((f) => f.text === '食べる' && f.tags.at(-1) === 'v1')).toBe(true);
+      expect(deconjugate('行かんかった').some((f) => f.text === '行く' && f.tags.at(-1) === 'v5k')).toBe(true);
+      expect(deconjugate('食べましょっ').some((f) => f.text === '食べる' && f.tags.at(-1) === 'v1')).toBe(true);
+      expect(deconjugate('食べましょっか').some((f) => f.text === '食べる' && f.tags.at(-1) === 'v1')).toBe(true);
+      expect(deconjugate('行こっ').some((f) => f.text === '行く' && f.tags.at(-1) === 'v5k')).toBe(true);
+      expect(deconjugate('行こっか').some((f) => f.text === '行く' && f.tags.at(-1) === 'v5k')).toBe(true);
+    });
+
+    it('supports kanji 過ぎる alongside kana すぎる on verbs and adjectives', () => {
+      expect(deconjugate('食べ過ぎた').some((f) => f.text === '食べる' && f.process.includes('too much'))).toBe(true);
+      expect(deconjugate('美し過ぎる').some((f) => f.text === '美しい' && f.process.includes('excess'))).toBe(true);
+      expect(deconjugate('なさ過ぎる').some((f) => f.text === 'ない' && f.process.includes('excess'))).toBe(true);
+      expect(deconjugate('静か過ぎる').some((f) => f.text === '静か' && f.process.includes('excess'))).toBe(true);
+    });
   });
 
   it('is deterministic for the same input', () => {

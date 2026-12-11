@@ -36,6 +36,17 @@ describe('testToken', () => {
     expect(testToken(tabetai, { anyOf: [{ pt: 'adj' }, { pt: 'verb' }], not: { sRe: 'ない$' } })).toBe(true);
     expect(testToken(tabetai, { not: { pt: 'verb' } })).toBe(false);
   });
+
+  it('matches dictionary form plus a surface suffix (大切な with d=大切, never そんな or バナナ)', () => {
+    const [taisetsu] = toks(['大切な', '大切', 'adj']);
+    const [hen] = toks(['変な', '変', 'noun']);
+    const [sonna] = toks(['そんな', 'そんな', 'adj']);
+    const [banana] = toks(['バナナ', 'バナナ', 'noun']);
+    expect(testToken(taisetsu, { suffix: 'な' })).toBe(true);
+    expect(testToken(hen, { suffix: 'な' })).toBe(true);
+    expect(testToken(sonna, { suffix: 'な' })).toBe(false);
+    expect(testToken(banana, { suffix: 'な' })).toBe(false);
+  });
 });
 
 describe('matchRule', () => {

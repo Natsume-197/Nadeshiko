@@ -79,6 +79,7 @@ export const DETAIL_LABELS: Readonly<Record<string, Mapping>> = {
   'shortened volitional': ['volitional'],
   presumptive: ['volitional'],
   imperative: ['imperative'],
+  'negative imperative': ['negative', 'imperative'],
   potential: ['potential'],
   passive: ['passive'],
   'passive/potential': ['potential / passive'],
