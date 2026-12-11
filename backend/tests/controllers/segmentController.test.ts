@@ -409,6 +409,25 @@ describe('GET /v1/media/segments/:segmentPublicId', () => {
     expect(res.body.textJa.tokens).toEqual(tokens);
   });
 
+  it('resolves mediaPublicId from the media cache without an extra Media query', async () => {
+    const fixtures = await loadFixtures(['mediaWithEpisode']);
+    const media = fixtures.media.testShow;
+    const segment = await seedSegment(media.id, fixtures.episodes.pilot.episodeNumber, { position: 6 });
+
+    // Warm the media cache first, then assert `findOneOrFail` is not called on the segment lookup.
+    Cache.invalidate(MEDIA_INFO_CACHE);
+    await Media.getMediaInfoMap();
+
+    const findMediaSpy = vi.spyOn(Media, 'findOneOrFail');
+    activeSpies.push(findMediaSpy);
+
+    const res = await request(app).get(`/v1/media/segments/${segment.publicId}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.mediaPublicId).toBe(media.publicId);
+    expect(findMediaSpy).not.toHaveBeenCalled();
+  });
+
   it('returns 404 when segment does not exist', async () => {
     const res = await request(app).get(`/v1/media/segments/${MISSING_SEGMENT_PUBLIC_ID}`);
     expect(res.status).toBe(404);

@@ -277,6 +277,15 @@ async function findSegmentByUuidOrPublicId(
   if (!segment) {
     throw new NotFoundError('Segment not found');
   }
+
+  // `Media.getMediaInfoMap()` is already kept in memory and read by `getSegment` immediately after;
+  // fall back to Postgres only when the cache does not yet hold a freshly created title.
+  const { results } = await Media.getMediaInfoMap();
+  const cachedPublicId = results.get(segment.mediaId)?.publicId;
+  if (cachedPublicId) {
+    return { segment, mediaPublicId: cachedPublicId };
+  }
+
   const media = await Media.findOneOrFail({
     where: { id: segment.mediaId },
     select: {
