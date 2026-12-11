@@ -59,6 +59,7 @@
     "grammar:sync-es": "node --env-file-if-exists=.env --import tsx bin/syncGrammarEs.ts",
     "tokens:reparse": "node --env-file-if-exists=.env --import tsx bin/reparseTokens.ts",
     "es:reindex": "node --import tsx bin/es.ts reindex",
+    "es:sync-changed": "node --env-file-if-exists=.env --import tsx bin/es.ts sync-changed",
     "es:status": "node --import tsx bin/es.ts status",
     "routes": "node --import tsx bin/routes.ts",
     "test": "vitest run && node --test ../scripts/check-feature-toggles.test.mjs && node --test ../scripts/check-smart-search-access.test.mjs && node --test ../scripts/check-smart-search-quota.test.mjs && node --test ../scripts/check-jmdict-tags.test.mjs && node --test ../scripts/check-derived-versions.test.mjs",

@@ -150,6 +150,30 @@ describe('syncDerivedData', () => {
     expect(own.data.has('index')).toBe(true);
     expect(shared.data.has('index')).toBe(false);
   });
+
+  it('passes previousStamp and versionChanged so dependants can choose incremental sync vs full rebuild', async () => {
+    const old = at('2026-12-01T00:00:00Z');
+    const stamps = memoryStamps({ a: { version: '1', builtAt: old }, b: { version: '1', builtAt: old } });
+    const seen: Array<{ previousStamp: Stamp | null; versionChanged: boolean; full: boolean }> = [];
+    await sync(
+      [
+        dataset('a', { version: 2 }),
+        dataset('b', {
+          dependsOn: ['a'],
+          commands: (_ctx, reason) => {
+            seen.push({
+              previousStamp: reason.previousStamp,
+              versionChanged: reason.versionChanged,
+              full: reason.full,
+            });
+            return [['sync-changed', 'b']];
+          },
+        }),
+      ],
+      stamps,
+    );
+    expect(seen).toEqual([{ previousStamp: { version: '1', builtAt: old }, versionChanged: false, full: true }]);
+  });
 });
 
 describe('validateRegistry', () => {

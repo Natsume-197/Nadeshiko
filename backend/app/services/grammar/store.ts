@@ -187,6 +187,108 @@ export async function tagGrammar(
   return report;
 }
 
+/**
+ * Re-tag only the segments whose tokens changed since `since` (recorded in `"SegmentTokenChange"` by `tokens:reparse`).
+ * Keeps `grammar.segment_match`, `grammar.point.sentences`, and affected lesson picks identical to a full `--all` pass
+ * while skipping the ~93% of segments whose tokens were unchanged.
+ */
+export async function tagChangedSegments(
+  ds: DataSource,
+  points: GrammarPoint[],
+  since: Date,
+  { onPage }: { onPage?: (done: number) => void } = {},
+): Promise<TagReport> {
+  const state: Array<{ slug: string }> = await ds.query('select slug from grammar.point');
+  const imported = new Set(state.map((r) => r.slug));
+  const todo = points.filter((p) => imported.has(p.slug));
+  const report: TagReport = { points: [], sentences: 0, matches: 0 };
+  if (todo.length === 0) return report;
+
+  const matcher = compileGrammarRules(todo);
+  const touchedSlugs = new Set<string>();
+  let lastId = 0;
+
+  for (;;) {
+    const rows: Array<{ id: number; status: string; tokens: SlimToken[] | null; len: number }> = await ds.query(
+      `select s.id, s.status, s.tokens, least(char_length(s.content), 32767) as len
+         from "SegmentTokenChange" c
+         join "Segment" s on s.id = c.segment_id
+        where c.changed_at >= $1 and c.segment_id > $2
+        order by c.segment_id
+        limit 5000`,
+      [since, lastId],
+    );
+    if (rows.length === 0) break;
+
+    const ids = rows.map((r) => r.id);
+    const oldRows: Array<{ point: string }> = await ds.query(
+      'select distinct point from grammar.segment_match where segment_id = any($1)',
+      [ids],
+    );
+    for (const r of oldRows) touchedSlugs.add(r.point);
+
+    await ds.query('delete from grammar.segment_match where segment_id = any($1)', [ids]);
+
+    const point: string[] = [];
+    const segment: number[] = [];
+    const begin: number[] = [];
+    const end: number[] = [];
+    const length: number[] = [];
+    for (const row of rows) {
+      if (row.status !== 'ACTIVE' || !row.tokens?.length) continue;
+      for (const m of matcher.match(row.tokens)) {
+        touchedSlugs.add(m.slug);
+        point.push(m.slug);
+        segment.push(row.id);
+        begin.push(m.b);
+        end.push(m.e);
+        length.push(row.len);
+      }
+    }
+    if (point.length > 0) {
+      await ds.query(
+        `insert into grammar.segment_match (point, segment_id, b, e, len)
+         select * from unnest($1::text[], $2::int[], $3::smallint[], $4::smallint[], $5::smallint[])
+         on conflict do nothing`,
+        [point, segment, begin, end, length],
+      );
+    }
+    report.sentences += rows.length;
+    report.matches += point.length;
+    lastId = rows[rows.length - 1]?.id ?? lastId;
+    onPage?.(report.sentences);
+  }
+
+  const touched = [...touchedSlugs];
+  report.points = touched;
+  if (touched.length > 0) {
+    // Recompute exact distinct-sentence counts only for the points whose matches changed (index scan on PK prefix).
+    await ds.query(
+      `with target as (select unnest($1::text[]) as slug),
+            counts as (
+              select m.point as slug, count(distinct m.segment_id)::int as n
+                from grammar.segment_match m
+               where m.point = any($1)
+               group by m.point
+            )
+       update grammar.point p
+          set sentences = coalesce(c.n, 0), tagged_at = now(), picks = null
+         from target t
+         left join counts c on c.slug = t.slug
+        where p.slug = t.slug`,
+      [touched],
+    );
+    const lessons: PointRow[] = await ds.query(
+      'select * from grammar.point where slug = any($1) and lesson and text is not null',
+      [touched],
+    );
+    for (const lesson of lessons) {
+      if (lesson.text) await storedPicks(ds, { ...lesson, text: lesson.text });
+    }
+  }
+  return report;
+}
+
 /** The imported rules, read once a minute at most: indexing tags every batch with them, and they change only on import. */
 const RULES_TTL_MS = 60_000;
 let rulesCache: { at: number; count: number; matcher: CompiledGrammarMatcher } | null = null;

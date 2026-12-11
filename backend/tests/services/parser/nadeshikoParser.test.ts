@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { fromMorpheme, InMemoryLexicon } from '@app/services/parser/combine';
-import { parseWithNadeshiko, toSlimToken } from '@app/services/parser/nadeshiko';
+import { parseWithNadeshiko, resetFuriganaCache, toSlimToken } from '@app/services/parser/nadeshiko';
 import type { Morpheme } from '@app/services/parser/sudachi';
 import { morphemes } from './combine/fixtures';
 import { lexicon } from './combine/testLexicon';
@@ -141,5 +141,29 @@ describe('toSlimToken', () => {
   it('guesses furigana from the reading when no ruby is known (猫)', () => {
     const token = toSlimToken(fromMorpheme(m('猫', 0, '名詞,普通名詞', '猫', 'ネコ')), '猫', new Map());
     expect(token.f).toEqual([{ t: '猫', r: 'ねこ' }]);
+  });
+
+  it('caches dict.furigana lookups per DataSource across pages and clears on resetFuriganaCache', async () => {
+    const text = 'さすがは内家拳の達人と言われるお方';
+    mocks.analyse.mockResolvedValue([morphemes(text)]);
+    const { source, query } = dataSource([
+      {
+        text: '達人',
+        reading: 'たつじん',
+        segments: [
+          { text: '達', ruby: 'たつ' },
+          { text: '人', ruby: 'じん' },
+        ],
+      },
+    ]);
+
+    const first = await parseWithNadeshiko(source, [text]);
+    const second = await parseWithNadeshiko(source, [text]);
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(second).toEqual(first);
+
+    resetFuriganaCache(source);
+    await parseWithNadeshiko(source, [text]);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 });

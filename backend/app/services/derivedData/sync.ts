@@ -27,6 +27,10 @@ export interface StampStore {
 export interface BuildReason {
   reasons: string[];
   full: boolean;
+  /** The stamp recorded before this rebuild, or null when never built. */
+  previousStamp: Stamp | null;
+  /** True when the dataset was never built or its own declared version changed (not merely a dependency). */
+  versionChanged: boolean;
 }
 
 export interface DerivedDataset<Ctx> {
@@ -121,6 +125,7 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
     const reasons: string[] = [];
     let full = false;
     let adopted = false;
+    let versionChanged = false;
 
     if (!stamp) {
       // A dataset judged only by its own check (no version) has nothing a missing stamp could mean.
@@ -129,10 +134,12 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
       } else {
         reasons.push('never built');
         full = true;
+        versionChanged = true;
       }
     } else {
       if (entry.version !== undefined && stamp.version !== version) {
         reasons.push(`version ${stamp.version} → ${version}`);
+        versionChanged = true;
       }
       for (const dependency of entry.dependsOn ?? []) {
         if ((builtAt.get(dependency) ?? EPOCH) > stamp.builtAt) {
@@ -159,7 +166,7 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
     }
 
     const startedAt = now();
-    const commands = await entry.commands(ctx, { reasons, full });
+    const commands = await entry.commands(ctx, { reasons, full, previousStamp: stamp, versionChanged });
     record({ name: entry.name, action: 'build', version, reasons, full, commands });
     if (!dryRun) {
       for (const command of commands) await run(command);

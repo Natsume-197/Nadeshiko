@@ -126,20 +126,36 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
       const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
       return untagged ? 'points whose rule changed since they were tagged' : null;
     },
-    async commands({ ds }, { full }) {
+    async commands({ ds }, { full, previousStamp }) {
       const { points, units } = await grammarFiles();
       const pending = await importGrammar(ds, points, units, { dryRun: true });
       const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
-      const retags = full || untagged || pending.ruleChanged.length > 0 || pending.removed.length > 0;
-      return [
-        npm('grammar:import'),
-        ...(retags ? [full ? npm('grammar:tag', '--all') : npm('grammar:tag'), npm('grammar:sync-es')] : []),
-      ];
+      const rulesChanged = untagged || pending.ruleChanged.length > 0 || pending.removed.length > 0;
+
+      // Never built yet: full pass over all points and segments.
+      if (!previousStamp) {
+        return [npm('grammar:import'), npm('grammar:tag', '--all'), npm('grammar:sync-es')];
+      }
+
+      // Parser tokens updated: re-tag only rules whose YAML changed (if any) plus only the segments whose tokens
+      // actually changed since `previousStamp.builtAt`.
+      if (full) {
+        const since = previousStamp.builtAt.toISOString();
+        return [
+          npm('grammar:import'),
+          ...(rulesChanged ? [npm('grammar:tag')] : []),
+          npm('grammar:tag', '--changed-since', since),
+          ...(rulesChanged ? [npm('grammar:sync-es')] : [npm('grammar:sync-es', '--changed-since', since)]),
+        ];
+      }
+
+      return [npm('grammar:import'), ...(rulesChanged ? [npm('grammar:tag'), npm('grammar:sync-es')] : [])];
     },
   },
   {
     // The search index. Bump when a document gains or changes a field older documents need (like `wordIds`):
     // adding the field to the mapping alone leaves every existing document without it.
+    // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed.
     name: 'segment_index',
     version: 1,
     dependsOn: ['segment_tokens'],
@@ -157,7 +173,10 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
       }
     },
     stamps: ({ es, index }) => indexStamps(es, index),
-    commands: () => [npm('es:reindex', '--allow-prod-destructive')],
+    commands: (_ctx, { previousStamp, versionChanged }) =>
+      !versionChanged && previousStamp
+        ? [npm('es:sync-changed', '--since', previousStamp.builtAt.toISOString())]
+        : [npm('es:reindex', '--allow-prod-destructive')],
   },
   {
     // Each title's words, characters, sentence length and difficulty on "Media", read from the index.

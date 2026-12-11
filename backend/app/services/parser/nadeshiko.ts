@@ -18,23 +18,90 @@ import { analyseSentences } from './preprocess';
 /** `<revision>`: bump when output changes in a way stored rows should be reparsed for. */
 export const NADESHIKO_PARSER_REVISION = 7;
 
+type RubyEntry = { reading: string; segments: RubySegment[] };
+
+const EMPTY_RUBIES: RubyEntry[] = [];
+const FURIGANA_CACHE_MAX = 25_000;
+const FURIGANA_CACHE_TTL_MS = 10 * 60 * 1000;
+
+/** Two-generation bounded cache of `dict.furigana` rows per DataSource so bulk reparses avoid repeating queries for
+ * common spellings while staying bounded in RAM and never leaking across mock DataSources in tests. */
+interface FuriganaCache {
+  createdAt: number;
+  current: Map<string, RubyEntry[]>;
+  previous: Map<string, RubyEntry[]>;
+}
+
+const furiganaCaches = new WeakMap<DataSource, FuriganaCache>();
+
+function furiganaCacheFor(dataSource: DataSource): FuriganaCache {
+  const now = Date.now();
+  let cache = furiganaCaches.get(dataSource);
+  if (!cache || now - cache.createdAt > FURIGANA_CACHE_TTL_MS) {
+    cache = { createdAt: now, current: new Map(), previous: new Map() };
+    furiganaCaches.set(dataSource, cache);
+  }
+  return cache;
+}
+
+function cacheGet(cache: FuriganaCache, key: string): RubyEntry[] | undefined {
+  const hit = cache.current.get(key);
+  if (hit !== undefined) return hit;
+  const old = cache.previous.get(key);
+  if (old !== undefined) {
+    cacheSet(cache, key, old);
+    return old;
+  }
+  return undefined;
+}
+
+function cacheSet(cache: FuriganaCache, key: string, value: RubyEntry[]): void {
+  if (cache.current.size >= FURIGANA_CACHE_MAX) {
+    cache.previous = cache.current;
+    cache.current = new Map();
+  }
+  cache.current.set(key, value);
+}
+
+/** Drop the cached furigana entries for a DataSource, for tests or after a dictionary refresh. */
+export function resetFuriganaCache(dataSource: DataSource): void {
+  furiganaCaches.delete(dataSource);
+}
+
 /** Dictionary rubies per spelling, from `dict.furigana` (JMdict's own first). */
-async function rubiesFor(
-  dataSource: DataSource,
-  spellings: string[],
-): Promise<Map<string, Array<{ reading: string; segments: RubySegment[] }>>> {
-  const out = new Map<string, Array<{ reading: string; segments: RubySegment[] }>>();
+async function rubiesFor(dataSource: DataSource, spellings: string[]): Promise<Map<string, RubyEntry[]>> {
+  const out = new Map<string, RubyEntry[]>();
   if (spellings.length === 0) return out;
-  const rows: Array<{ text: string; reading: string; segments: RubySegment[] }> = await dataSource.query(
-    `SELECT text, reading, segments FROM dict.furigana
-      WHERE text = ANY($1::varchar[])
-      ORDER BY text, source = 'jmdict-furigana' DESC`,
-    [spellings],
-  );
-  for (const row of rows) {
-    const list = out.get(row.text) ?? [];
-    list.push({ reading: row.reading, segments: row.segments });
-    out.set(row.text, list);
+
+  const cache = furiganaCacheFor(dataSource);
+  const missing: string[] = [];
+  for (const spelling of spellings) {
+    const cached = cacheGet(cache, spelling);
+    if (cached !== undefined) {
+      if (cached.length > 0) out.set(spelling, cached);
+    } else {
+      missing.push(spelling);
+    }
+  }
+
+  if (missing.length > 0) {
+    const fetched = new Map<string, RubyEntry[]>();
+    const rows: Array<{ text: string; reading: string; segments: RubySegment[] }> = await dataSource.query(
+      `SELECT text, reading, segments FROM dict.furigana
+        WHERE text = ANY($1::varchar[])
+        ORDER BY text, source = 'jmdict-furigana' DESC`,
+      [missing],
+    );
+    for (const row of rows) {
+      const list = fetched.get(row.text) ?? [];
+      list.push({ reading: row.reading, segments: row.segments });
+      fetched.set(row.text, list);
+    }
+    for (const spelling of missing) {
+      const entries = fetched.get(spelling) ?? EMPTY_RUBIES;
+      cacheSet(cache, spelling, entries);
+      if (entries.length > 0) out.set(spelling, entries);
+    }
   }
   return out;
 }
