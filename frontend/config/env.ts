@@ -52,6 +52,9 @@ const envSchema = z.object({
   // Per-process SSR admission cap: excess gets 503. Workers cannot share event-loop
   // capacity; see server/middleware/99-ssr-admission.ts for default sizing.
   NUXT_SSR_MAX_INFLIGHT: z.coerce.number().int().positive().default(8),
+  // Optional cap for bulk crawlers inside NUXT_SSR_MAX_INFLIGHT; defaults to min(3, floor(max/2))
+  // so humans and live unfurlers always keep dedicated render slots.
+  NUXT_SSR_BOT_MAX_INFLIGHT: workerCount,
   LOG_LEVEL: optionalString,
   // Set by the process supervisor when Nitro actually forked. Reading it ad hoc, and trusting it when no worker
   // was forked, divided every limit by 3 in production. `perWorkerShare` still ignores it unless `cluster.isWorker`.

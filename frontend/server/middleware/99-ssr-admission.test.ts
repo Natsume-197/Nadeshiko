@@ -16,9 +16,10 @@ type FakeEvent = {
   method: string;
   url: URL;
   headers: Record<string, string>;
+  context: Record<string, unknown>;
   status?: number;
   responseHeaders: Record<string, string>;
-  node: { res: EventEmitter };
+  node: { req: { headers: Record<string, string> }; res: EventEmitter };
 };
 
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn);
@@ -34,12 +35,14 @@ vi.stubGlobal('setResponseHeader', (event: FakeEvent, name: string, value: strin
 const handler = (await import('./99-ssr-admission')).default as (event: FakeEvent) => unknown;
 
 function makeEvent(path: string, method = 'GET', headers: Record<string, string> = {}): FakeEvent {
+  const normalizedHeaders = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
   return {
     method,
     url: new URL(`https://nadeshiko.co${path}`),
-    headers,
+    headers: normalizedHeaders,
+    context: {},
     responseHeaders: {},
-    node: { res: new EventEmitter() },
+    node: { req: { headers: normalizedHeaders }, res: new EventEmitter() },
   };
 }
 
@@ -146,5 +149,52 @@ describe('99-ssr-admission', () => {
 
     first.node.res.emit('close');
     second.node.res.emit('close');
+  });
+
+  test('throttles bulk crawlers with 429 past the bot cap while keeping a slot open for readers', () => {
+    // With NUXT_SSR_MAX_INFLIGHT=2, botMax resolves to 1.
+    const bingFirst = makeEvent('/en/sentence/abc', 'GET', {
+      'user-agent': 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+    });
+    expect(handler(bingFirst)).toBeUndefined();
+
+    const bingSecond = makeEvent('/en/sentence/def', 'GET', {
+      'user-agent': 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)',
+    });
+    const body = handler(bingSecond);
+    expect(bingSecond.status).toBe(429);
+    expect(bingSecond.responseHeaders['retry-after']).toBe('5');
+    expect(bingSecond.responseHeaders['cache-control']).toBe('no-store');
+    expect(bingSecond.responseHeaders['x-nd-admission']).toBe('bot-throttled');
+    expect(typeof body).toBe('string');
+
+    // A human reader still gets the reserved second slot.
+    const reader = makeEvent('/en/search/word', 'GET', {
+      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/150.0.0.0 Safari/537.36',
+    });
+    expect(handler(reader)).toBeUndefined();
+    expect(reader.status).toBeUndefined();
+
+    bingFirst.node.res.emit('close');
+    reader.node.res.emit('close');
+  });
+
+  test.each([
+    ['Googlebot', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
+    ['OAI-SearchBot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OAI-SearchBot/1.4'],
+    ['ChatGPT-User', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0'],
+    ['Discordbot', 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)'],
+  ])('keeps %s in the priority lane even when the bot cap is full', (_label, userAgent) => {
+    const bulkBot = makeEvent('/en/sentence/abc', 'GET', {
+      'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Applebot/0.1',
+    });
+    expect(handler(bulkBot)).toBeUndefined();
+
+    const priorityBot = makeEvent('/en/sentence/xyz', 'GET', { 'user-agent': userAgent });
+    expect(handler(priorityBot)).toBeUndefined();
+    expect(priorityBot.status).toBeUndefined();
+
+    bulkBot.node.res.emit('close');
+    priorityBot.node.res.emit('close');
   });
 });
