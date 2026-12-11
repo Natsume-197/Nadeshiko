@@ -71,6 +71,8 @@ describe('normalizeRoute', () => {
     expect(normalizeRoute('/ja/media/re-zero-kara-hajimeru-isekai-seikatsu')).toBe('/:locale/media/:id');
     expect(normalizeRoute('/en/media/86')).toBe('/:locale/media/:id');
     expect(normalizeRoute('/en/media/12')).toBe('/:locale/media/:id');
+    expect(normalizeRoute('/en/media/jujutsu-kaisen/episodes')).toBe('/:locale/media/:id/episodes');
+    expect(normalizeRoute('/es/media/spy-family/episodes')).toBe('/:locale/media/:id/episodes');
   });
 
   it('leaves the media index and the API paths beside it alone', () => {

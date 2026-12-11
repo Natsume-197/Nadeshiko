@@ -111,6 +111,10 @@ const PRIVATE_DISALLOW = INDEXED_LOCALES.flatMap((locale) =>
   PRIVATE_PATH_SEGMENTS.flatMap((segment) => [`/${locale}${segment}`, `/${locale}${segment}/`]),
 );
 
+// Repeated on every named crawler group that does not disallow `/`, because robots.txt ignores the `*` group
+// once a crawler matches its own `User-agent` block.
+const NAMED_GROUP_BASE_DISALLOW = [...PRIVATE_DISALLOW, '/api/', '/*/api/', '/v1/', '/*/v1/', '/_nuxt/'];
+
 const PRIVATE_ROUTE_RULES = Object.fromEntries(
   INDEXED_LOCALES.flatMap((locale) =>
     PRIVATE_PATH_SEGMENTS.map((segment) => [`/${locale}${segment}/**`, { robots: false }] as const),
@@ -387,10 +391,10 @@ export default defineNuxtConfig({
             // Then restore /ja and /ja/ disallows to save crawl budget.
             disallow: [...PRIVATE_DISALLOW, '/api/', '/v1/', '/_nuxt/'],
           },
-          // Block compliant commercial backlink crawlers; keep AhrefsBot for reporting we use.
+          // Block compliant commercial backlink/scrape crawlers with no search/AI reader referral value.
           // _skipI18n avoids expanding an already universal / disallow into redundant locale entries.
           {
-            userAgent: ['MJ12bot', 'DotBot'],
+            userAgent: ['MJ12bot', 'DotBot', 'Epochal-Search'],
             disallow: ['/'],
             _skipI18n: true,
           },
@@ -400,16 +404,15 @@ export default defineNuxtConfig({
           // own group ignores the * group, so the * rules are repeated here (already locale-expanded or wildcarded).
           {
             userAgent: ['ShapBot', 'AhrefsBot'],
-            disallow: [
-              ...PRIVATE_DISALLOW,
-              '/api/',
-              '/*/api/',
-              '/v1/',
-              '/*/v1/',
-              '/_nuxt/',
-              '/*/sentence/',
-              '/*/search/',
-            ],
+            disallow: [...NAMED_GROUP_BASE_DISALLOW, '/*/sentence/', '/*/search/'],
+            _skipI18n: true,
+          },
+          // Keep Bingbot, YandexBot and Baiduspider open across the full public site (including sentences), while
+          // server/plugins/06-robots-crawl-delay.ts injects `Crawl-delay: 5` into this group so bursts do not starve
+          // human SSR slots. Repeat the base disallows because named groups do not inherit from `*`.
+          {
+            userAgent: ['Bingbot', 'YandexBot', 'Baiduspider'],
+            disallow: NAMED_GROUP_BASE_DISALLOW,
             _skipI18n: true,
           },
           // Block training crawlers, not answer/citation crawlers; mirrors brigadasos-infra/cloudflare-security.tf.

@@ -89,6 +89,7 @@ const ROUTE_PATTERNS = [
   [/^\/og\/kanji-index\/[^/]+$/, '/og/kanji-index/:file'],
   // Media slugs need an explicit bounded label. Use :id to merge with the existing numeric-media series.
   [/^\/media\/[^/]+$/, '/media/:id'],
+  [/^\/media\/[^/]+\/episodes$/, '/media/:id/episodes'],
   [/^\/admin\//, '/admin/:slug'],
   // Known catch-all pages stay exact via STATIC_PAGES; bound unlisted /user and /settings pages to one series each.
   [/^\/user\//, '/user/:slug'],
