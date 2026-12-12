@@ -1,4 +1,5 @@
 import { expect, test, vi } from 'vitest';
+import { readLeechMetadata } from './leechMetadata';
 import { scanLeeches } from './liveLeeches';
 
 const scope = { decks: 'deck:Mining', word: 'Term', reading: 'Kana', threshold: 4 };
@@ -91,4 +92,15 @@ test('keeps first paint small and bounds round trips on a large collection', asy
   expect(batches[0]).toBe(20);
   expect(batches.length).toBeLessThanOrEqual(15);
   expect(result?.rows.map((row) => row.noteId)).toEqual(ids);
+});
+
+test('asks only for table metadata and falls back for older AnkiConnect versions', async () => {
+  const invoke = vi
+    .fn()
+    .mockResolvedValueOnce({ result: null, error: "unexpected keyword argument 'fields'" })
+    .mockResolvedValueOnce({ result: [{ cardId: 3, note: 1, deckName: 'Mining', queue: 0, lapses: 5 }] });
+  const result = await readLeechMetadata([1], invoke, undefined, { cardIds: [3], deferReviews: true });
+  expect(invoke.mock.calls[0]?.[1]).toEqual({ cards: [3], fields: ['cardId', 'note', 'deckName', 'queue', 'lapses'] });
+  expect(invoke.mock.calls[1]?.[1]).toEqual({ cards: [3] });
+  expect(result[1]?.lapses).toBe(5);
 });

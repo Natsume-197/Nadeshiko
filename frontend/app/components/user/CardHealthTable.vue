@@ -3,7 +3,8 @@ import { mdiChevronLeft, mdiChevronRight, mdiClose, mdiImageOffOutline, mdiMagni
 import { readLeechMetadata, type LeechMetadata } from '~/utils/leechMetadata';
 import { ankiStore } from '~/stores/anki';
 import type { Check, HealthRow, createHealthCache } from '~/utils/cardHealth';
-import { cardDocument, readCardDesign, escapeCardText } from '~/utils/ankiCardPreview';
+import AnkiCardPreview from './AnkiCardPreview.vue';
+import { renderedDesign, readCardDesign, escapeCardText } from '~/utils/ankiCardPreview';
 
 const props = defineProps<{
   cache: ReturnType<typeof createHealthCache>;
@@ -188,12 +189,17 @@ const soundLabel = (key: typeof sounds[number]) => key === 'wordAudio'
 
 const design = shallowRef<ReturnType<typeof readCardDesign>>(null);
 const values = shallowRef<Map<string, string> | null>(null);
+const previewModel = ref('');
+const previewAudio = shallowRef<Partial<Record<typeof sounds[number], string>>>({});
 const loading = ref(false);
 const back = ref(true);
 const ordinal = ref(0);
 watch(selected, async (row, _, cleanup) => {
   stop();
   values.value = null;
+  design.value = null;
+  previewModel.value = '';
+  previewAudio.value = row ?? {};
   if (!row) return;
   const controller = new AbortController();
   cleanup(() => controller.abort());
@@ -202,17 +208,32 @@ watch(selected, async (row, _, cleanup) => {
   ordinal.value = 0;
   back.value = true;
   try {
+    // The review queue also contains notes from models other than the export profile.
+    const snapshot = await anki.getNoteSnapshot(row.id, signal, true);
+    if (signal.aborted || snapshot?.noteId !== row.id) return;
+    previewModel.value = snapshot.modelName;
+    const audio = { wordAudio: row.wordAudio, sentenceAudio: row.sentenceAudio };
+    for (const [field, value] of Object.entries(snapshot.fields)) {
+      const file = value.match(/\[sound:([^\]/\\:]+)\]/i)?.[1];
+      if (!file) continue;
+      if (/sentence|example|例文/i.test(field)) audio.sentenceAudio ??= file;
+      else if (/word|vocab|expression|単語/i.test(field)) audio.wordAudio ??= file;
+    }
+    previewAudio.value = audio;
     const actions = ['modelTemplates', 'modelStyling'].map(action => ({
-      action, version: 6, params: { modelName: props.model },
+      action, version: 6, params: { modelName: snapshot.modelName },
     }));
-    const [snapshot, response] = await Promise.all([
-      anki.getNoteSnapshot(row.id, signal),
-      design.value ? null : anki.executeAction('multi', { actions }, { silent: true, signal }),
-    ]);
-    if (signal.aborted || snapshot?.noteId !== row.id || snapshot.modelName !== props.model) return;
-    if (response) design.value = readCardDesign(response);
+    const response = await anki.executeAction('multi', { actions }, { silent: true, signal }).catch(() => null);
+    if (controller.signal.aborted) return;
+    const model = readCardDesign(response);
+    if (snapshot.renderedCards?.length) {
+      design.value = renderedDesign(snapshot.renderedCards, model);
+      values.value = new Map();
+      return;
+    }
+    design.value = model;
     const data = new Map(Object.entries(snapshot.fields));
-    data.set('Type', escapeCardText(props.model));
+    data.set('Type', escapeCardText(snapshot.modelName));
     data.set('Tags', escapeCardText(snapshot.tags.join(' ')));
     values.value = data;
   } catch {
@@ -221,12 +242,7 @@ watch(selected, async (row, _, cleanup) => {
     if (!controller.signal.aborted) loading.value = false;
   }
 });
-const preview = computed(() => {
-  const template = design.value?.cards[ordinal.value];
-  if (!design.value || !template || !values.value) return '';
-  return cardDocument(template, design.value.css, values.value, back.value, ordinal.value + 1,
-    document.documentElement.classList.contains('dark'), images.value);
-});
+const preview = computed(() => design.value?.cards[ordinal.value]);
 </script>
 
 <template>
@@ -355,21 +371,17 @@ const preview = computed(() => {
         <header class="flex items-center justify-between gap-3">
           <div class="min-w-0">
             <h2 lang="ja" class="break-words text-xl font-semibold">{{ selected.word || '#' + selected.id }}</h2>
-            <span class="text-sm text-ink-muted">{{ selected.reading }} · {{ model }}</span>
+            <span class="text-sm text-ink-muted">{{ selected.reading }}<span v-if="previewModel"> · {{ previewModel }}</span></span>
           </div>
           <button type="button" class="nd-btn !size-8 !px-0" :aria-label="t('adminLayout.close')" @click="selected = null"><UiBaseIcon :path="mdiClose" size="16" /></button>
         </header>
         <p v-if="loading" role="status">{{ t('accountSettings.anki.loadingTemplate') }}</p>
-        <div v-else-if="preview" class="space-y-3">
-          <select v-if="design && design.cards.length > 1" v-model="ordinal" class="nd-select w-full" :aria-label="t('accountSettings.anki.preview')">
+        <div v-else-if="preview && design && values" class="space-y-3">
+          <select v-if="design.cards.length > 1" v-model.number="ordinal" class="nd-select w-full" :aria-label="t('accountSettings.anki.preview')">
             <option v-for="(card, index) in design.cards" :key="index" :value="index">{{ card.name }}</option>
           </select>
-          <div class="nd-settings-segments">
-            <button type="button" :aria-pressed="!back" @click="back = false">{{ t('accountSettings.anki.cardFront') }}</button>
-            <button type="button" :aria-pressed="back" @click="back = true">{{ t('accountSettings.anki.cardBack') }}</button>
-          </div>
-          <iframe sandbox="" referrerpolicy="no-referrer" :srcdoc="preview" :title="t('accountSettings.anki.preview')"
-            class="block h-[42dvh] w-full rounded-xl border-0" />
+          <AnkiCardPreview v-model:back="back" :card="preview" :css="design.css" :values="values"
+            :ordinal="(preview.rendered?.ord ?? ordinal) + 1" :images="images" />
         </div>
         <div v-else class="space-y-3 rounded-xl bg-surface p-4">
           <img v-if="selected.image && images.has(selected.image)" :src="images.get(selected.image)" alt="" class="max-h-60 rounded-lg object-contain" />
@@ -377,9 +389,9 @@ const preview = computed(() => {
           <p class="text-xs text-ink-muted">{{ t('accountSettings.anki.previewHint') }}</p>
         </div>
         <div class="flex flex-wrap gap-2">
-          <button v-for="key in sounds" :key="key" class="nd-btn !text-xs" type="button" :disabled="!selected[key]"
-            :aria-pressed="!!selected[key] && playing === selected[key]" @click="selected[key] && play(selected[key])">
-            <UiBaseIcon :path="selected[key] && playing === selected[key] ? mdiPause : mdiVolumeHigh" size="15" />{{ soundLabel(key) }}
+          <button v-for="key in sounds" :key="key" class="nd-btn !text-xs" type="button" :disabled="!previewAudio[key]"
+            :aria-pressed="!!previewAudio[key] && playing === previewAudio[key]" @click="previewAudio[key] && play(previewAudio[key])">
+            <UiBaseIcon :path="previewAudio[key] && playing === previewAudio[key] ? mdiPause : mdiVolumeHigh" size="15" />{{ soundLabel(key) }}
           </button>
           <span v-if="failed" role="status">{{ t('accountSettings.anki.noRecording') }}</span>
         </div>

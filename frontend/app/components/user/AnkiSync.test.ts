@@ -155,6 +155,37 @@ describe('loading the reader’s profile into the form', () => {
 });
 
 describe('Anki settings layout', () => {
+  test('keeps the active profile alongside the section controls and outside the page heading', async () => {
+    const wrapper = await render();
+    const profileButton = wrapper.get('[data-testid="anki-profile-toggle"]');
+    expect(profileButton.text()).toContain('Default');
+    expect(wrapper.get('header').text()).not.toContain('Default');
+    expect(wrapper.get('nav').element.parentElement?.contains(profileButton.element)).toBe(true);
+  });
+
+  test('switches sections without losing the field search or saving the profile', async () => {
+    activeProfile.value = profile({ fields: [{ key: 'Expression', value: '{word}' }] });
+    const wrapper = await render(true);
+    const [fields, options, style] = wrapper.findAll('nav button');
+    const search = wrapper.get('[data-testid="anki-field-search"]');
+    const volume = wrapper.get('[data-testid="anki-export-volume"]');
+    expect(fields!.attributes('aria-pressed')).toBe('true');
+    expect(volume.isVisible()).toBe(false);
+    await search.setValue('expr');
+    await options!.trigger('click');
+    expect(volume.isVisible()).toBe(true);
+    expect(search.isVisible()).toBe(false);
+    await style!.trigger('click');
+    expect(wrapper.get('pre').isVisible()).toBe(true);
+    expect(volume.isVisible()).toBe(false);
+    await fields!.trigger('click');
+    expect(search.isVisible()).toBe(true);
+    expect((search.element as HTMLInputElement).value).toBe('expr');
+    expect(wrapper.get('pre').isVisible()).toBe(false);
+    await vi.advanceTimersByTimeAsync(400);
+    expect(updateActiveProfile).not.toHaveBeenCalled();
+  });
+
   test('collapses a healthy connection and allows editing the server address on demand', async () => {
     const wrapper = await render();
     const toggle = wrapper.get('[data-testid="anki-connection-toggle"]');
@@ -287,8 +318,8 @@ describe('Anki template editor', () => {
       await wrapper.get('[data-testid="anki-preview-toggle"]').trigger('click');
       await vi.advanceTimersByTimeAsync(10);
       const html = wrapper.get('[data-testid="anki-preview"] iframe').attributes('srcdoc');
-      expect(html).toContain('background:#2f2f31');
-      expect(html).not.toContain('background:white');
+      expect(html).toContain('--canvas:#2c2c2c');
+      expect(html).toContain('body.nightMode{background-color:var(--canvas)');
       expect(html).toContain('勇気');
     } finally {
       document.documentElement.classList.remove('dark');

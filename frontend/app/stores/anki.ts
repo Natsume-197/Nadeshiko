@@ -2,7 +2,16 @@ import { firstNonBlank } from '~/utils/strings';
 import { trackActivity } from '~/utils/userActivity';
 import type { LeechUndoRecord } from '~/utils/leechUndoStore';
 
+export interface AnkiRenderedCard {
+  cardId: number;
+  ord: number;
+  question: string;
+  answer: string;
+  css?: string;
+}
+
 export interface AnkiNoteSnapshot {
+  renderedCards?: AnkiRenderedCard[];
   noteId: number;
   modelName: string;
   fields: Record<string, string>;
@@ -33,6 +42,10 @@ const ANKI_MEDIA_MIME: Record<string, string> = {
   jpeg: 'image/jpeg',
   gif: 'image/gif',
   avif: 'image/avif',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
   mp3: 'audio/mpeg',
   m4a: 'audio/mp4',
   ogg: 'audio/ogg',
@@ -1160,7 +1173,11 @@ export const ankiStore = defineStore('anki', {
     },
 
     /** Reads a single note's fields, tags, and suspended cards from AnkiConnect. */
-    async getNoteSnapshot(noteId: number, signal?: AbortSignal): Promise<AnkiNoteSnapshot | null> {
+    async getNoteSnapshot(
+      noteId: number,
+      signal?: AbortSignal,
+      includePreview = false,
+    ): Promise<AnkiNoteSnapshot | null> {
       const notesResp = (await this.executeAction(
         'notesInfo',
         { notes: [noteId] },
@@ -1174,12 +1191,26 @@ export const ankiStore = defineStore('anki', {
         fields[key] = entry?.value ?? '';
       }
 
+      // Only the open preview should retain the (often very large) rendered HTML.
+      let renderedCards: AnkiRenderedCard[] | undefined;
       let suspendedCardIds: number[] = [];
       if (Array.isArray(note.cards) && note.cards.length > 0) {
         try {
           const cardsResp = (await this.executeAction('cardsInfo', { cards: note.cards }, { signal })) as {
-            result?: Array<{ cardId: number; queue: number }>;
+            result?: Array<{ cardId: number; queue: number; note?: number } & Partial<AnkiRenderedCard>>;
           } | null;
+          if (includePreview) {
+            renderedCards = [];
+            const ids = new Set(note.cards);
+            for (const card of cardsResp?.result ?? []) {
+              const { cardId, ord, question, answer, css } = card;
+              if (!ids.has(cardId) || (card.note != null && card.note !== noteId)) continue;
+              if (typeof ord !== 'number' || !Number.isSafeInteger(ord) || ord < 0) continue;
+              if (typeof question !== 'string' || typeof answer !== 'string') continue;
+              renderedCards.push({ cardId, ord, question, answer, css });
+            }
+            renderedCards.sort((a, b) => a.ord - b.ord);
+          }
           suspendedCardIds = (cardsResp?.result ?? []).filter((c) => c.queue === -1).map((c) => c.cardId);
         } catch {
           suspendedCardIds = [];
@@ -1187,6 +1218,7 @@ export const ankiStore = defineStore('anki', {
       }
 
       return {
+        ...(renderedCards?.length ? { renderedCards } : {}),
         noteId: note.noteId,
         modelName: note.modelName,
         fields,

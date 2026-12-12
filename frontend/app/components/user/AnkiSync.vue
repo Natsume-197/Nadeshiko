@@ -2,6 +2,7 @@
 import {
   mdiBookOpenVariant,
   mdiChartLine,
+  mdiCheck,
   mdiClose,
   mdiEye,
   mdiChevronDown,
@@ -23,7 +24,8 @@ import { useTimeoutFn } from '@vueuse/core';
 import type { AnkiConnectFailure, AnkiProfile } from '@/stores/anki';
 import { isAnkiUnavailable, parseAnkiTags } from '@/stores/anki';
 import { isHttpAnkiAddress, isMobileBrowser, isSafariBrowser } from '~/utils/ankiAddress';
-import { cardDocument, escapeCardText, readCardDesign } from '~/utils/ankiCardPreview';
+import AnkiCardPreview from './AnkiCardPreview.vue';
+import { escapeCardText, readCardDesign } from '~/utils/ankiCardPreview';
 import { ANKI_CARD_CSS } from '~/utils/ankiWord';
 import { loadCardSample, type PreviewAudio, type CardSample } from '~/utils/ankiCardSample';
 import { exportGain, EXPORT_VOLUMES, type ExportVolume } from '~/utils/media';
@@ -58,6 +60,7 @@ const exportVolume = ref<ExportVolume>(100);
 const connectionExpanded = ref(false);
 const previewOpen = ref(false);
 const fieldsPanel = ref<HTMLElement | null>(null);
+const activeSection = ref<'fields' | 'export' | 'style'>('fields');
 const mappedOnly = ref(false);
 const editingKey = ref<string | null>(null);
 const fieldSearch = ref('');
@@ -355,7 +358,6 @@ const design = ref<ReturnType<typeof readCardDesign>>(null);
 const loadingDesign = ref(false);
 const cardIndex = ref(0);
 const showBack = ref(false);
-const nightPreview = ref(false);
 
 watch([previewOpen, selectedModel, activeProfileId, canEditProfile, () => store.activeProfile?.serverAddress], async (_, __, onCleanup) => {
   let cancelled = false;
@@ -365,7 +367,6 @@ watch([previewOpen, selectedModel, activeProfileId, canEditProfile, () => store.
   cardIndex.value = 0;
   showBack.value = false;
   if (!previewOpen.value || !canEditProfile.value || !selectedModel.value || missingModel.value) return;
-  nightPreview.value = document.documentElement.classList.contains('dark');
   loadingDesign.value = true;
   try {
     const actions = ['modelTemplates', 'modelStyling'].map(action => ({
@@ -450,7 +451,7 @@ watch([previewOpen, () => audioMarkers.value.length > 0], ([open, needsAudio]) =
 watch(audioMarkers, markers => {
   if (playing.value && !markers.includes(playing.value)) stopSampleAudio();
 });
-watch([cardIndex, showBack, activeProfileId, selectedModel], stopSampleAudio);
+watch([activeSection, cardIndex, showBack, activeProfileId, selectedModel], stopSampleAudio);
 watch(exportVolume, volume => {
   if (player) player.volume = exportGain(volume);
 });
@@ -463,7 +464,7 @@ function plainSample(value = '') {
 
 function sampleMarkup(part: ReturnType<typeof fieldParts>[number]) {
   if (part.name === 'word-audio' || part.name === 'sentence-audio') {
-    return sample.value?.audio[part.name] ? '<span aria-hidden="true">♫</span>' : '';
+    return sample.value?.audio[part.name] ? '[anki:play:q:0]' : '';
   }
   if (sample.value && part.marker) {
     if (part.name === 'image') return sample.value.image ? `<img src="${escapeCardText(sample.value.image)}" alt="">` : '';
@@ -481,9 +482,8 @@ function sampleMarkup(part: ReturnType<typeof fieldParts>[number]) {
   }
 }
 
-const previewDocument = computed(() => {
-  const card = design.value?.cards[cardIndex.value];
-  if (!card || !design.value) return '';
+const previewCard = computed(() => design.value?.cards[cardIndex.value]);
+const previewValues = computed(() => {
   const values = new Map([
     ['Type', escapeCardText(selectedModel.value)],
     ['Deck', escapeCardText(selectedDeck.value)],
@@ -491,7 +491,7 @@ const previewDocument = computed(() => {
     ['Tags', escapeCardText(tags.value.join(' '))],
   ]);
   for (const {field, parts} of previewRows.value) values.set(field.key, parts.map(sampleMarkup).join(''));
-  return cardDocument(card, design.value.css, values, showBack.value, cardIndex.value + 1, nightPreview.value);
+  return values;
 });
 
 function removeMarker(field: {value: string}, index: number) {
@@ -512,13 +512,6 @@ const visibleFields = computed(() => {
     field.key.toLowerCase().includes(query),
   );
 });
-
-function markerTone(name: string, group: string) {
-  if (name.endsWith('-audio')) return 'bg-violet-500/10 text-violet-700 dark:text-violet-300';
-  if (name === 'image') return 'bg-amber-500/10 text-amber-800 dark:text-amber-300';
-  if (name.startsWith('definition')) return 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-300';
-  return group === 'word' ? 'bg-sky-500/10 text-sky-800 dark:text-sky-300' : 'bg-brand/10 text-brand';
-}
 
 const { closeAllDropdowns } = useDropdownState();
 
@@ -715,54 +708,13 @@ watch(canEditProfile, (editable) => {
 });
 </script>
 <template>
-  <div class="anki space-y-6">
-    <section :aria-label="$t('accountSettings.anki.profile')">
-      <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class="anki min-w-0">
+    <header class="mb-5">
+      <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ $t('accountSettings.tabs.sync') }}</h1>
-        <div v-if="store.profiles.length" class="order-last flex w-full min-w-0 flex-wrap items-center gap-2 sm:order-none sm:me-auto sm:w-auto">
-          <label :for="`${fieldId}-profile`" class="sr-only">
-            {{ $t('accountSettings.anki.profile') }}
-          </label>
-          <select
-            :id="`${fieldId}-profile`"
-            :value="activeProfileId"
-            class="nd-select min-w-28 max-w-full flex-1 sm:w-48 sm:flex-none"
-            :disabled="isSaving || isLoading"
-            @change="switchProfile(($event.target as HTMLSelectElement).value)"
-          >
-            <option v-for="profile in store.profiles" :key="profile.id" :value="profile.id">{{ profile.name }}</option>
-          </select>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              class="nd-btn !w-9 !px-0"
-              :disabled="isSaving || !canEditProfile"
-              :title="$t('accountSettings.anki.renameProfile')"
-              @click="openRenameModal"
-            >
-              <UiBaseIcon :path="mdiPencil" size="16" />
-              <span class="sr-only">{{ $t('accountSettings.anki.renameProfile') }}</span>
-            </button>
-            <button type="button" class="nd-btn" :disabled="isSaving || !canEditProfile" @click="openCreateModal">
-              <UiBaseIcon :path="mdiPlus" size="16" />
-              {{ $t('accountSettings.anki.newProfile') }}
-            </button>
-            <button
-              v-if="store.profiles.length > 1"
-              type="button"
-              class="nd-btn !w-9 !px-0 hover:!text-red-400"
-              :disabled="isSaving || !canEditProfile"
-              :title="$t('accountSettings.anki.deleteProfile')"
-              @click="deleteCurrentProfile"
-            >
-              <UiBaseIcon :path="mdiDelete" size="16" />
-              <span class="sr-only">{{ $t('accountSettings.anki.deleteProfile') }}</span>
-            </button>
-          </div>
-        </div>
         <button
           type="button"
-          class="nd-btn"
+          class="nd-btn ms-auto"
           data-testid="anki-connection-toggle"
           :aria-expanded="connectionExpanded"
           :aria-controls="`${fieldId}-connection`"
@@ -771,9 +723,9 @@ watch(canEditProfile, (editable) => {
           @click="connectionExpanded = !connectionExpanded"
         >
           <UiBaseIcon v-if="isLoading" :path="mdiRefresh" size="15" class="animate-spin" />
-          <span v-else class="size-2 rounded-full" :class="canEditProfile ? 'bg-emerald-400' : 'bg-amber-400'" />
+          <span v-else class="size-2 rounded-full" :class="canEditProfile ? 'bg-emerald-400' : 'bg-ink-faint'" />
           <span aria-live="polite">
-            {{ isLoading ? $t('accountSettings.anki.loading') : canEditProfile ? $t('accountSettings.anki.connectionSuccess') : $t('mining.leeches.ankiOffline') }}
+            {{ isLoading ? $t('accountSettings.anki.loading') : canEditProfile ? $t('mining.leeches.ankiOnline') : $t('mining.leeches.ankiOffline') }}
           </span>
           <UiBaseIcon :path="mdiChevronDown" size="16" :class="{ 'rotate-180': connectionExpanded }" />
         </button>
@@ -838,16 +790,73 @@ watch(canEditProfile, (editable) => {
         </div>
 
       </div>
-    </section>
+    </header>
 
-    <fieldset v-if="store.activeProfile" :disabled="!canEditProfile" class="min-w-0" data-testid="anki-config">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+      <nav class="anki-tabs nd-settings-segments flex-wrap" :aria-label="$t('accountSettings.tabs.sync')">
+        <button v-if="store.activeProfile" id="anki-fields-title" type="button" :aria-pressed="activeSection === 'fields'" @click="activeSection = 'fields'">
+          {{ $t('accountSettings.anki.noteFields') }}
+          <span v-if="fieldOptions.length" class="ms-1 rounded bg-surface-lift px-1.5 tabular-nums" data-testid="anki-field-count"
+            :aria-label="$t('accountSettings.anki.mappedCount', { n: mappedCount, total: fieldOptions.length })"
+            :title="$t('accountSettings.anki.mappedCount', { n: mappedCount, total: fieldOptions.length })">
+            {{ mappedCount }}/{{ fieldOptions.length }}
+          </span>
+        </button>
+        <button v-if="store.activeProfile" type="button" :aria-pressed="activeSection === 'export'" @click="activeSection = 'export'">
+          {{ $t('accountSettings.anki.exportOptions') }}
+        </button>
+        <button type="button" :aria-pressed="activeSection === 'style' || !store.activeProfile" @click="activeSection = 'style'">
+          {{ $t('accountSettings.anki.cardStylingTitle') }}
+        </button>
+      </nav>
+      <SearchDropdownContainer v-if="store.profiles.length" dropdown-id="anki-profile" root-class="relative inline-flex min-w-0 max-w-full ms-auto"
+        dropdown-container-class="absolute end-0 top-full z-50 mt-1 w-56 max-w-[60vw]">
+        <template #default="{ isOpen, toggle, dropdownId }">
+          <button :id="dropdownId" type="button" data-testid="anki-profile-toggle"
+            class="nd-btn !h-9 min-w-0 max-w-full"
+            :aria-expanded="isOpen" :disabled="isSaving || isLoading" @click="toggle">
+            <span class="shrink-0 font-normal text-ink-muted">{{ $t('accountSettings.anki.profile') }}</span>
+            <span class="max-w-40 truncate">{{ store.activeProfile?.name ?? '—' }}</span>
+            <UiBaseIcon :path="mdiChevronDown" size="16" class="shrink-0" :class="{ 'rotate-180': isOpen }" />
+          </button>
+        </template>
+        <template #content>
+          <div class="max-h-48 overflow-y-auto">
+            <button v-for="profile in store.profiles" :key="profile.id" type="button"
+              class="nd-menu-item justify-between" :class="{ 'is-selected': profile.id === activeProfileId }"
+              :aria-pressed="profile.id === activeProfileId" :disabled="isSaving || isLoading"
+              @click="profile.id !== activeProfileId && switchProfile(profile.id)">
+              <span class="truncate" :title="profile.name">{{ profile.name }}</span>
+              <UiBaseIcon v-if="profile.id === activeProfileId" :path="mdiCheck" size="16" class="shrink-0" />
+            </button>
+          </div>
+          <div class="mt-1.5 border-t border-line-subtle pt-1.5">
+            <button type="button" class="nd-menu-item" :disabled="isSaving || !canEditProfile" @click="openCreateModal">
+              <UiBaseIcon :path="mdiPlus" size="16" />
+              {{ $t('accountSettings.anki.newProfile') }}
+            </button>
+            <button type="button" class="nd-menu-item" :disabled="isSaving || !canEditProfile" @click="openRenameModal">
+              <UiBaseIcon :path="mdiPencil" size="16" />
+              {{ $t('accountSettings.anki.renameProfile') }}
+            </button>
+            <button v-if="store.profiles.length > 1" type="button" class="nd-menu-item is-danger"
+              :disabled="isSaving || !canEditProfile" @click="deleteCurrentProfile">
+              <UiBaseIcon :path="mdiDelete" size="16" />
+              {{ $t('accountSettings.anki.deleteProfile') }}
+            </button>
+          </div>
+        </template>
+      </SearchDropdownContainer>
+    </div>
+
+    <fieldset v-if="store.activeProfile" v-show="activeSection !== 'style'" :disabled="!canEditProfile" class="min-w-0" data-testid="anki-config">
       <legend class="sr-only">{{ $t('accountSettings.anki.ankiConfig') }}</legend>
-      <div class="nd-settings-group">
-        <div class="nd-settings-item anki-destination grid gap-3">
+      <div :class="{ 'nd-settings-group': activeSection === 'export' }">
+        <div v-show="activeSection === 'fields'" class="anki-destination grid gap-3 pb-1">
           <div class="min-w-0">
-            <label :for="`${fieldId}-selectedDeck`" class="mb-1.5 block text-sm font-medium text-ink">{{ $t('accountSettings.anki.deckLabel') }}</label>
+            <label :for="`${fieldId}-selectedDeck`" class="mb-1.5 block text-xs font-medium text-ink-muted">{{ $t('accountSettings.anki.deckLabel') }}</label>
             <select :id="`${fieldId}-selectedDeck`" v-model="selectedDeck" data-testid="anki-deck-select"
-              class="nd-select w-full min-w-0 truncate">
+              class="nd-select !h-9 w-full min-w-0 truncate">
               <option value="">{{ $t('accountSettings.anki.selectDeck') }}</option>
               <option v-for="(option, index) in displayedDecks" :key="index" :value="option">
                 {{ option }}
@@ -862,9 +871,9 @@ watch(canEditProfile, (editable) => {
             </p>
           </div>
           <div class="min-w-0">
-            <label :for="`${fieldId}-selectedModel`" class="mb-1.5 block text-sm font-medium text-ink">{{ $t('accountSettings.anki.modelLabel') }}</label>
+            <label :for="`${fieldId}-selectedModel`" class="mb-1.5 block text-xs font-medium text-ink-muted">{{ $t('accountSettings.anki.modelLabel') }}</label>
             <select :id="`${fieldId}-selectedModel`" v-model="selectedModel" data-testid="anki-model-select"
-              class="nd-select w-full min-w-0 truncate">
+              class="nd-select !h-9 w-full min-w-0 truncate">
               <option value="">{{ $t('accountSettings.anki.selectModel') }}</option>
               <option v-for="(option, index) in displayedModels" :key="index" :value="option">
                 {{ option }}
@@ -879,9 +888,9 @@ watch(canEditProfile, (editable) => {
             </p>
           </div>
           <div class="min-w-0">
-            <label :for="`${fieldId}-modelKey`" class="mb-1.5 block text-sm font-medium text-ink">{{ $t('accountSettings.anki.keyFieldLabel') }}</label>
+            <label :for="`${fieldId}-modelKey`" class="mb-1.5 block text-xs font-medium text-ink-muted">{{ $t('accountSettings.anki.keyFieldLabel') }}</label>
             <select :id="`${fieldId}-modelKey`" v-model="modelKey" data-testid="anki-key-field-select"
-              class="nd-select w-full min-w-0 truncate">
+              class="nd-select !h-9 w-full min-w-0 truncate">
               <option :value="null">{{ $t('accountSettings.anki.selectKeyField') }}</option>
               <option v-for="(option, index) in displayedKeys" :key="index" :value="option">
                 {{ option }}
@@ -890,10 +899,10 @@ watch(canEditProfile, (editable) => {
           </div>
         </div>
         <div
-          v-if="!hasKeyField"
+          v-if="!hasKeyField && activeSection === 'fields'"
           data-testid="anki-key-field-warning"
           role="alert"
-          class="mx-4 mb-3 rounded-lg bg-amber-500/10 p-3 text-sm md:mx-5">
+          class="mt-2 rounded-lg bg-amber-500/10 p-3 text-sm">
           <p class="font-medium text-ink">
             {{ $t('accountSettings.anki.keyFieldRequiredTitle') }}
           </p>
@@ -901,13 +910,8 @@ watch(canEditProfile, (editable) => {
             {{ $t('accountSettings.anki.keyFieldRequiredMessage') }}
           </p>
         </div>
-        <details class="nd-settings-item group">
-          <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium text-ink-muted hover:text-ink">
-            <UiBaseIcon :path="mdiChevronDown" size="16" class="-rotate-90 group-open:rotate-0" />
-            {{ $t('accountSettings.anki.exportOptions') }}
-            <span class="ms-auto hidden min-w-0 truncate text-xs font-normal sm:block group-open:!hidden">{{ [...tags, `${exportVolume}%`].join(' · ') }}</span>
-          </summary>
-          <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)]">
+        <div v-show="activeSection === 'export'" class="nd-settings-item">
+          <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(10rem,auto)]">
             <div class="min-w-0">
               <label :for="`${fieldId}-tags`" class="mb-1.5 block text-sm font-medium text-ink">{{ $t('accountSettings.anki.tagsLabel') }}</label>
               <UiTagInput :id="`${fieldId}-tags`" v-model="tags" data-testid="anki-tags" :disabled="!canEditProfile"
@@ -926,40 +930,34 @@ watch(canEditProfile, (editable) => {
             <input v-model="openBrowserOnExport" :disabled="!canEditProfile" type="checkbox" class="nd-settings-switch order-last" />
             {{ $t('accountSettings.anki.openBrowserOnExport') }}
           </label>
-        </details>
+        </div>
       </div>
     </fieldset>
 
 
-    <section v-if="store.activeProfile" ref="fieldsPanel" aria-labelledby="anki-fields-title" class="note-fields min-w-0">
-      <div class="field-tools flex flex-wrap items-center justify-between gap-2 bg-background pb-3">
-        <div class="flex flex-wrap items-center gap-2">
-          <h2 id="anki-fields-title" class="nd-settings-section-label !mb-0">{{ $t('accountSettings.anki.noteFields') }}</h2>
-          <span v-if="fieldOptions.length" class="text-xs tabular-nums text-ink-muted" data-testid="anki-field-count">
-            {{ $t('accountSettings.anki.mappedCount', { n: mappedCount, total: fieldOptions.length }) }}
-          </span>
-        </div>
-        <div v-if="fieldOptions.length" class="tools-actions flex w-full min-w-0 flex-wrap items-center gap-3 sm:w-auto">
-          <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 text-sm text-ink-muted hover:text-ink">
+    <section v-if="store.activeProfile" v-show="activeSection === 'fields'" ref="fieldsPanel" aria-labelledby="anki-fields-title" class="note-fields min-w-0">
+      <div :class="{ 'preview-grid': previewOpen }">
+        <div v-if="fieldOptions.length" class="field-tools flex flex-wrap items-center gap-2 bg-background py-3">
+          <div class="relative min-w-0 flex-1 basis-48">
+            <UiBaseIcon :path="mdiMagnify" size="16" class="pointer-events-none absolute start-3 top-2.5 text-ink-muted" />
+            <input
+              v-model="fieldSearch"
+              type="search"
+              data-testid="anki-field-search"
+              class="nd-input !h-9 !rounded-full !ps-9 w-full"
+              :placeholder="$t('accountSettings.anki.searchFields')"
+              :aria-label="$t('accountSettings.anki.searchFields')"
+            />
+          </div>
+          <label class="inline-flex shrink-0 cursor-pointer items-center gap-2 px-2 text-sm text-ink-muted hover:text-ink">
             <input v-model="mappedOnly" type="checkbox" data-testid="anki-mapped-only" class="nd-settings-switch" />
             {{ $t('accountSettings.anki.mappedOnly') }}
           </label>
-          <div class="relative min-w-0 flex-1 sm:w-44">
-          <UiBaseIcon :path="mdiMagnify" size="16" class="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
-          <input
-            v-model="fieldSearch"
-            type="search"
-            data-testid="anki-field-search"
-            class="nd-input !h-9 !rounded-full !bg-surface !ps-8 !text-sm"
-            :placeholder="$t('accountSettings.anki.searchFields')"
-            :aria-label="$t('accountSettings.anki.searchFields')"
-          />
-          </div>
           <button
             type="button"
             data-testid="anki-preview-toggle"
             class="nd-btn !h-9 shrink-0"
-            :class="{ '!border-brand !text-brand': previewOpen }"
+            :class="{ '!bg-surface-lift !text-ink': previewOpen }"
             :aria-expanded="previewOpen"
             aria-controls="anki-note-example"
             @click="previewOpen = !previewOpen"
@@ -968,8 +966,6 @@ watch(canEditProfile, (editable) => {
             {{ $t('accountSettings.anki.preview') }}
           </button>
         </div>
-      </div>
-      <div :class="{ 'preview-grid': previewOpen }">
         <aside v-if="previewOpen" id="anki-note-example" data-testid="anki-preview" class="note-example min-w-0 self-start">
           <div class="rounded-[0.875rem] border border-line-subtle bg-surface p-3">
             <div class="flex items-center justify-between gap-2">
@@ -978,11 +974,7 @@ watch(canEditProfile, (editable) => {
                 <option v-for="(card, index) in design.cards" :key="card.name" :value="index">{{ card.name }}</option>
               </select>
               <h3 v-else class="min-w-0 truncate text-sm font-semibold text-ink">{{ design?.cards[0]?.name ?? $t('accountSettings.anki.preview') }}</h3>
-              <div v-if="design" class="nd-settings-segments nd-settings-inset ms-auto shrink-0">
-                <button v-for="back in [false, true]" :key="String(back)" type="button" :aria-pressed="showBack === back"
-                  @click="showBack = back">{{ back ? $t('accountSettings.anki.cardBack') : $t('accountSettings.anki.cardFront') }}</button>
-              </div>
-              <button type="button" class="nd-btn !size-7 !p-0" :aria-label="$t('adminLayout.close')" @click="previewOpen = false">
+              <button type="button" class="nd-btn ms-auto !size-7 !p-0" :aria-label="$t('adminLayout.close')" @click="previewOpen = false">
                 <UiBaseIcon :path="mdiClose" size="16" />
               </button>
             </div>
@@ -1014,10 +1006,9 @@ watch(canEditProfile, (editable) => {
               {{ $t('accountSettings.anki.noRecording') }} · {{ audioMarkers.filter(name => !sample?.audio[name]).map(name => placeholderByName.get(name)?.label).join(', ') }}
             </p>
             <div v-if="loadingDesign" role="status" class="mt-4 text-sm text-ink-muted">{{ $t('accountSettings.anki.loadingTemplate') }}</div>
-            <div v-else-if="design" class="mt-3 space-y-3">
-              <iframe sandbox="" referrerpolicy="no-referrer" :title="design.cards[cardIndex]?.name"
-                :srcdoc="previewDocument" class="block w-full rounded-lg border-0"
-                :class="showBack ? 'h-[clamp(16rem,56dvh,34rem)]' : 'h-[clamp(13rem,36dvh,24rem)]'" />
+            <div v-else-if="design && previewCard" class="mt-3 space-y-3">
+              <AnkiCardPreview v-model:back="showBack" :card="previewCard" :css="design.css"
+                :values="previewValues" :ordinal="cardIndex + 1" />
               <p class="text-xs leading-relaxed text-ink-muted">{{ $t('accountSettings.anki.cardSample') }}</p>
             </div>
             <template v-else>
@@ -1066,10 +1057,10 @@ watch(canEditProfile, (editable) => {
                 :data-field="item.key"
                 class="block border-b border-line-subtle last:border-0 md:table-row md:border-0"
               >
-                <td class="block break-words font-medium max-md:!pe-0 max-md:!border-0 max-md:!pb-1 md:table-cell">
+                <td class="block break-words font-medium max-md:!pe-0 max-md:!border-0 max-md:!pb-1 md:table-cell md:!py-1.5">
                   <span :class="item.value.trim() ? 'text-ink' : 'text-ink-muted'">{{ item.key }}</span>
                 </td>
-                <td class="block max-md:!border-0 max-md:!pt-0 md:table-cell md:!py-2.5">
+                <td class="block max-md:!border-0 max-md:!pt-0 md:table-cell md:!py-1.5">
                   <SearchDropdownContainer
                     :inert="!canEditProfile"
                     dropdownId="nd-dropdown-with-header"
@@ -1080,19 +1071,18 @@ watch(canEditProfile, (editable) => {
                     <template #default="{ isOpen, toggle }">
                       <div class="template-input relative min-w-0 flex-1">
                         <input v-model="item.value" data-testid="anki-field-value"
-                          class="h-9 w-full rounded-s-lg border-0 bg-transparent ps-3 pe-1 font-mono text-[13px] text-ink placeholder:font-sans placeholder:text-ink-faint focus:ring-0"
+                          class="h-8 w-full rounded-s-lg border-0 bg-transparent ps-3 pe-1 font-mono text-[13px] text-ink placeholder:font-sans placeholder:text-ink-faint focus:ring-0"
                           :aria-label="item.key" :disabled="!canEditProfile" :spellcheck="false"
                           :placeholder="canEditProfile ? $t('accountSettings.anki.addContent') : '—'"
                           type="text" @focus="editingKey = item.key; isOpen || toggle()" @blur="editingKey = null" />
-                        <div v-if="parts.some(part => part.marker)" class="marker-list pointer-events-none flex min-h-9 flex-wrap items-center gap-1.5 px-1.5 py-1">
+                        <div v-if="parts.some(part => part.marker)" class="marker-list pointer-events-none flex min-h-8 flex-wrap items-center gap-1.5 px-1.5 py-1">
                           <template v-for="(part, index) in parts" :key="index">
                             <span v-if="part.marker" :title="part.raw" data-testid="anki-marker"
-                              class="inline-flex max-w-full items-center gap-1 rounded-md py-1 ps-2 pe-1 text-xs font-medium"
-                              :class="markerTone(part.name, part.marker.group)">
-                              <UiBaseIcon :path="part.marker.icon" size="14" class="shrink-0" />
+                              class="inline-flex max-w-full items-center gap-1 rounded-md bg-ink/[0.08] py-0.5 ps-2 pe-1 text-xs font-medium text-ink">
+                              <UiBaseIcon :path="part.marker.icon" size="14" class="shrink-0 text-ink-muted" />
                               <span class="truncate">{{ part.marker.label }}</span>
                               <button v-if="canEditProfile" type="button"
-                                class="pointer-events-auto relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded hover:bg-black/10"
+                                class="pointer-events-auto relative inline-flex size-5 shrink-0 cursor-pointer items-center justify-center rounded text-ink-muted hover:bg-ink/10 hover:text-ink"
                                 :aria-label="$t('accountSettings.anki.removeMarker', { name: part.marker.label })"
                                 @click.stop="removeMarker(item, index)">
                                 <UiBaseIcon :path="mdiClose" size="13" />
@@ -1112,7 +1102,6 @@ watch(canEditProfile, (editable) => {
                         :entries="placeholders"
                         :dictionaries="userDictionaries"
                         :value="item.value"
-                        :tone="markerTone"
                         @pick="appendFieldPlaceholder(item.key, '{' + $event + '}')"
                       />
                       </template>
@@ -1134,18 +1123,14 @@ watch(canEditProfile, (editable) => {
       </div>
     </section>
 
-    <details class="group rounded-2xl bg-surface">
-      <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-medium text-ink select-none">
-        <UiBaseIcon :path="mdiChevronDown" size="16" class="-rotate-90 group-open:rotate-0" />
-        {{ $t('accountSettings.anki.cardStylingTitle') }}
-      </summary>
-      <div class="px-4 pb-4">
+    <section v-show="activeSection === 'style' || !store.activeProfile" class="nd-settings-group" :aria-label="$t('accountSettings.anki.cardStylingTitle')">
+      <div class="nd-settings-item">
         <p class="mb-3 text-sm text-ink-muted">{{ $t('accountSettings.anki.cardStylingHelp') }}</p>
         <div class="relative">
           <pre
             class="max-h-64 overflow-auto rounded-lg bg-input-background p-3 text-xs text-ink whitespace-pre"><code>{{ ankiCardCss }}</code></pre>
           <button type="button" @click="copyCardCss"
-            class="absolute top-2 end-2 inline-flex items-center gap-x-1 rounded-md bg-neutral-700 px-2 py-1 text-xs text-white hover:bg-neutral-600">
+            class="nd-btn absolute top-2 end-2 !h-8">
             <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true">
               <path :d="mdiContentCopy" fill="currentColor" />
             </svg>
@@ -1153,7 +1138,7 @@ watch(canEditProfile, (editable) => {
           </button>
         </div>
       </div>
-    </details>
+    </section>
 
     <CommonBaseModal
       :open="showNameModal"
@@ -1214,7 +1199,7 @@ watch(canEditProfile, (editable) => {
 }
 
 .anki-destination {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 0.8fr);
 }
 
 @container (max-width: 40rem) {
@@ -1225,24 +1210,35 @@ watch(canEditProfile, (editable) => {
 
 .preview-grid {
   display: grid;
-  gap: 1rem;
+  column-gap: 1rem;
   align-items: start;
 }
 
 .note-example {
+  margin-bottom: 0.75rem;
   max-height: 75dvh;
   overflow-y: auto;
 }
 
-@container (max-width: 40rem) {
-  .tools-actions {
-    width: 100%;
-    gap: 0.5rem;
+.anki-tabs > button {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 38rem) {
+  .anki-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
   }
 
-  .tools-actions label {
-    order: 1;
-    width: 100%;
+  .anki-tabs > button {
+    flex-wrap: wrap;
+  }
+
+  .field-tools > div {
+    flex-basis: 100%;
   }
 }
 
@@ -1260,13 +1256,15 @@ watch(canEditProfile, (editable) => {
 
   .preview-grid {
     grid-template-columns: minmax(0, 1fr) clamp(20rem, 37%, 34rem);
+    grid-template-rows: auto 1fr;
   }
 
   .note-example {
     grid-column: 2;
-    grid-row: 1;
+    grid-row: 1 / span 2;
     position: sticky;
-    top: 3.5rem;
+    margin-top: 0.75rem;
+    top: 0.75rem;
     max-height: calc(100dvh - 6rem);
   }
 }

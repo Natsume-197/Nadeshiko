@@ -1907,3 +1907,26 @@ describe('Leech rescue writes', () => {
     expect(ankiCalls().map((call) => call.action)).toEqual(['updateNoteFields', 'addTags']);
   });
 });
+
+test('only retains rendered siblings for previews, in template order, using the existing cardsInfo call', async () => {
+  const store = withProfile(makeProfile());
+  const notes = [{ noteId: 1, modelName: 'Example', fields: {}, cards: [10, 11] }];
+  const cards = [
+    { cardId: 11, note: 1, ord: 2, queue: -1, question: 'q3', answer: 'a3' },
+    { cardId: 10, note: 1, ord: 0, queue: 0, question: 'q1', answer: 'a1' },
+    { cardId: 12, note: 2, ord: 3, queue: 0, question: 'other', answer: 'other' },
+  ];
+  const invoke = vi.spyOn(store, 'executeAction').mockImplementation(async (action) => ({
+    result: action === 'notesInfo' ? notes : cards,
+    error: null,
+  }));
+  try {
+    const preview = await store.getNoteSnapshot(1, undefined, true);
+    expect(preview?.renderedCards?.map((card) => card.question)).toEqual(['q1', 'q3']);
+    expect(preview?.suspendedCardIds).toEqual([11]);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect((await store.getNoteSnapshot(1))?.renderedCards).toBeUndefined();
+  } finally {
+    invoke.mockRestore();
+  }
+});

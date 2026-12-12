@@ -5,7 +5,6 @@ import {
   mdiHistory,
   mdiChevronLeft,
   mdiChevronRight,
-  mdiBookCheckOutline,
   mdiCheck,
   mdiEye,
   mdiEyeOffOutline,
@@ -20,6 +19,7 @@ import {
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { requestRescueQuota, type RescueQuota } from '~/utils/cardRescueQuota';
 import type { ReviewInfo } from '~/utils/cardHealth';
+import CardHealthSetup from '~/components/user/CardHealthSetup.vue';
 import CardHealthChecks from '~/components/user/CardHealthChecks.vue';
 import { readLeechIndex, saveLeechIndex, scanLeeches, type LeechIndex, type HealthSession, type QueueScan } from '~/utils/liveLeeches';
 import { readLastLapses, readLeechMetadata, type LeechMetadata } from '~/utils/leechMetadata';
@@ -113,7 +113,9 @@ const checkingAnki = ref(false);
 const scanProgress = ref('');
 const initializing = ref(true);
 const auditProgress = ref<string | null>(null);
-const syncing = computed(() => checkingAnki.value || auditProgress.value !== null);
+const connecting = computed(() => initializing.value || checkingAnki.value);
+const syncing = computed(() => connecting.value || auditProgress.value !== null);
+const awaitingSource = computed(() => !live.value && !items.value.length && (loading.value || connecting.value));
 const syncLabel = computed(() => {
   const batch = queueScan.value;
   if (batch?.shared != null && allCardsCount.value != null) {
@@ -901,6 +903,8 @@ async function checkAnkiConnection(force = false, initialPermission?: Promise<un
     if (!isMobile.value && await (initialPermission ??
       readWithTimeout(signal => anki.requestPermission(signal), 4000)) === 'granted') {
       if (stale()) return;
+      // Once Anki grants access, a slow scan is not a reason to fetch the imported queue.
+      clearTimeout(fallbackTimer);
       if (live.value) ankiConnected.value = true;
       const session: HealthSession = (!force && recentSession()) || {
         key: sessionKey.value, started: 0, rows: new Map(), snapshots: {}, otherNotes: new Map(),
@@ -1431,7 +1435,7 @@ onMounted(async () => {
   const permission = isMobile.value ? undefined :
     readWithTimeout(signal => anki.requestPermission(signal), 4000).catch(() => null);
   const undoReady = loadUndoRecords().catch(() => null);
-  await readWithTimeout(() => loadOverview(), 3000).catch(() => null);
+  if (!vocabOverview.value) await readWithTimeout(() => loadOverview(), 3000).catch(() => null);
   if (disposed) return;
   const cached = readLeechIndex(cacheKey.value);
   if (cached) {
@@ -1478,7 +1482,7 @@ onBeforeUnmount(() => {
         <button v-if="!isMobile" type="button" class="nd-btn" :title="lastChecked ? t('connections.tracker.lastSynced', { date: new Date(lastChecked).toLocaleString(locale) }) : undefined"
           :disabled="syncing || metadataLoading || locked" @click="checkAnkiConnection(true)">
           <span class="size-2 shrink-0 rounded-full" :class="ankiConnected ? 'bg-emerald-400' : 'bg-ink-faint'" />
-          {{ syncing ? 'Anki' : ankiConnected ? t('mining.leeches.ankiOnline') : t('mining.leeches.ankiOffline') }}
+          {{ syncing ? (syncLabel ? 'Anki' : t('vocabulary.ankiDetect.checking')) : ankiConnected ? t('mining.leeches.ankiOnline') : t('mining.leeches.ankiOffline') }}
           <span v-if="syncing" class="tabular-nums" data-testid="health-progress" role="status" :aria-label="t('common.loading')">{{ syncLabel }}</span>
           <UiBaseIcon :path="mdiRefresh" size="14" :class="{ 'animate-spin': syncing }" />
         </button>
@@ -1500,7 +1504,7 @@ onBeforeUnmount(() => {
     <p v-if="rescueTab === 'rescued'" class="mb-3 text-sm text-ink-muted">{{ t('mining.leeches.historyHint') }}</p>
     <CardHealthChecks v-show="showCards || rescueTab === 'rescued' || (!loading && !loadError && queue.length)"
       :data-testid="rescueTab === 'rescued' ? 'rescued-history' : 'health-checks'"
-      :indexing="initializing || checkingAnki" :queue-scan="queueScan" :restored-table="restoredTable" :offline="!ankiConnected && !checkingAnki" @progress="auditProgress = $event"
+      :indexing="connecting" :awaiting-source="awaitingSource" :queue-scan="queueScan" :restored-table="restoredTable" :offline="!ankiConnected && !connecting" @progress="auditProgress = $event"
       :view="rescueTab" :decks="scope.decks" :account="account.userId" :changed-note="changedNote"
       :vocabulary-revision="vocabOverview?.revision" :can-check-difficulty="unlimited" :known="vocabOverview?.counts?.known ?? 0" :mobile="isMobile"
       :reviews="reviews" :snapshots="noteSnapshotByNoteId" :snapshot-time="lastChecked" :undo-disabled="!ankiConnected || checkingAnki || locked"
@@ -1525,9 +1529,10 @@ onBeforeUnmount(() => {
       </template>
     </CardHealthChecks>
 
-    <template v-if="rescueTab === 'leeches' || rescueTab === 'risk' || (rescueTab === 'cards' && !live && !ankiConnected && !loading && (loadError || !hasAnkiSource))">
+    <template v-if="rescueTab === 'leeches' || rescueTab === 'risk' ||
+      ((rescueTab === 'cards' || rescueTab === 'issues') && !connecting && !loading && !ankiConnected && !items.length && !historyRecords.length)">
       <!-- Loading -->
-      <div v-if="loading" class="leech-panel divide-y divide-line-subtle" :aria-busy="true">
+      <div v-if="awaitingSource || loading" class="leech-panel divide-y divide-line-subtle" :aria-busy="true">
         <div v-for="n in 6" :key="n" aria-hidden="true" class="flex items-center gap-5 px-4 py-4 motion-safe:animate-pulse">
           <div class="flex-1 space-y-2">
             <div class="h-4 w-20 rounded bg-surface-lift" />
@@ -1548,15 +1553,8 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- No Anki synced -->
-      <div v-else-if="!hasAnkiSource && total === 0" class="leech-panel px-5 py-12 text-center" data-testid="leeches-no-anki">
-        <p class="text-base font-semibold text-ink">{{ t('mining.leeches.noAnkiTitle') }}</p>
-        <p class="mx-auto mt-1 max-w-sm text-sm text-ink-muted">{{ t('mining.leeches.noAnkiDesc') }}</p>
-        <NuxtLink :to="localePath('/user/sync')" class="nd-btn-accent mt-5">
-          <UiBaseIcon :path="mdiBookCheckOutline" size="16" />
-          {{ t('mining.leeches.syncAnkiCta') }}
-        </NuxtLink>
-      </div>
+      <CardHealthSetup v-else-if="!items.length && (!hasAnkiSource || (!ankiConnected && showCards))"
+        :step="isMobile ? 'mobile' : 'connect'" @retry="retryLoading" />
 
       <div v-else>
         <template v-if="!queue.length && live && partialCount">

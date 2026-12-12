@@ -5,6 +5,8 @@ import { CARD_HEALTH_EXAMPLE_BATCH_SIZE as batchSize } from '@brigadasos/nadeshi
 import CardHealthChecks from './CardHealthChecks.vue';
 
 const executeAction = vi.fn();
+const renderedCards = vi.fn();
+const previewModel = vi.fn(() => 'Lapis');
 const retrieveMediaDataUrl = vi.fn(async () => 'data:image/jpeg;base64,AAAA');
 vi.mock('~/stores/anki', () => ({
   ankiStore: () => ({
@@ -22,7 +24,8 @@ vi.mock('~/stores/anki', () => ({
     executeAction,
     getNoteSnapshot: async (noteId: number) => ({
       noteId,
-      modelName: 'Lapis',
+      renderedCards: renderedCards(),
+      modelName: previewModel(),
       tags: [],
       fields: {
         Word: '鼓動',
@@ -424,4 +427,54 @@ test('keeps free checks available alongside the Plus difficulty setting', async 
   expect(switches.some((label) => label.includes('cardHealth.offTarget'))).toBe(true);
   expect(request).not.toHaveBeenCalled();
   page.unmount();
+});
+
+test('uses the actual cards and ordinals returned by Anki without reinterpreting rendered fields', async () => {
+  const page = render();
+  await flushPromises();
+  previewModel.mockReturnValueOnce('Other model');
+  renderedCards.mockReturnValueOnce([
+    {
+      cardId: 42,
+      ord: 1,
+      question: 'Native {{Word}}',
+      answer:
+        '<style>.card2{color:red}</style><strong>Native answer</strong><img src="detail%20pic.png">[anki:play:a:0]' +
+        '<div id="sentence_field"><a class="hint">SentenceFurigana</a><div class="hint" style="display:none">例文</div></div>' +
+        '<script>displayHintedSentence();</script>' +
+        '<svg><path d="M0 0" onclick="bad()"/></svg><script>bad()</script><img src="../private.jpg">',
+      css: '.card2{color:red}',
+    },
+    { cardId: 43, ord: 4, question: 'Fifth question', answer: 'Fifth answer' },
+  ]);
+  await page.get('[data-note="101"]').trigger('click');
+  await flushPromises();
+  const panel = page.get('[data-testid="health-preview"]');
+  const html = () => panel.get('iframe').attributes('srcdoc') ?? '';
+  expect(panel.text()).toContain('Other model');
+  expect(executeAction).toHaveBeenCalledWith(
+    'multi',
+    expect.objectContaining({
+      actions: expect.arrayContaining([expect.objectContaining({ params: { modelName: 'Other model' } })]),
+    }),
+    expect.anything(),
+  );
+  expect(html()).toContain('Native answer');
+  expect(html()).toContain('例文');
+  expect(html()).not.toContain('SentenceFurigana');
+  expect(html()).not.toContain('displayHintedSentence');
+  expect(html()).toContain('card card2');
+  expect(html().match(/color:red/g)).toHaveLength(1);
+  expect(html()).toContain('data:image/jpeg;base64,AAAA');
+  expect(html()).toContain('replay-button soundLink');
+  expect(html()).toContain('M0 0');
+  expect(html()).not.toContain('bad()');
+  expect(html()).not.toContain('../private');
+  expect(retrieveMediaDataUrl).toHaveBeenCalledWith('detail pic.png', expect.anything());
+  await panel.get('button[aria-pressed="false"]').trigger('click');
+  expect(html()).toContain('Native {{Word}}');
+  await panel.get('select').setValue('1');
+  expect(html()).toContain('Fifth question');
+  expect(html()).toContain('card card5');
+  expect(request).not.toHaveBeenCalled();
 });

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CARD_HEALTH_EXAMPLE_BATCH_SIZE } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import CardHealthSetup from './CardHealthSetup.vue';
 import CardHealthTable from './CardHealthTable.vue';
 import type { HealthSession, QueueScan } from '~/utils/liveLeeches';
 import { ankiStore, type AnkiNoteSnapshot } from '~/stores/anki';
@@ -12,6 +13,7 @@ const props = defineProps<{
   vocabularyRevision?: number; decks: string; canCheckDifficulty: boolean; known: number; account: string | null; mobile: boolean; view: string;
   reviews?: ReviewInfo[]; snapshots?: Record<number, AnkiNoteSnapshot | null>;
   restoredTable?: HealthSession['table'];
+  awaitingSource?: boolean;
   changedNote?: AnkiNoteSnapshot | null; queueScan?: QueueScan | null; offline?: boolean; indexing?: boolean; undoDisabled?: boolean; refresh?: number; snapshotTime?: number;
 }>();
 const emit = defineEmits<{
@@ -253,14 +255,27 @@ async function run(includeExamples = false) {
         signal.throwIfAborted();
       }
     }
+    // Let people search and page through completed batches. Keep a restored
+    // table intact, and never persist partial checks as a finished scan.
+    let published = preview.value.length;
     for (let start = 0; start < direct.length; start += batchSize) {
       inspect(await readBatch(direct.slice(start, start + batchSize)));
+      if (!rows.value && !includeExamples && summaries.size - published >= (published < batchSize ? batchSize : batchSize * 3)) {
+        preview.value = Array.from(summaries.values());
+        published = summaries.size;
+      }
     }
     // Wait only for the intersection. Queue notes with no usable headword still
     // belong to All, so fetch any missing snapshots as part of the audit.
     const snapshots = queue ? await queue.ready : recent;
     signal.throwIfAborted();
-    if (queue && !snapshots) throw new Error('Queue unavailable');
+    // The page owns connection failures and the imported fallback. A cancelled
+    // queue is not an independent failure of the checks.
+    if (queue && !snapshots) {
+      preview.value = [];
+      modelIds.value = null;
+      return;
+    }
     for (let start = 0; start < shared.length; start += batchSize) {
       const cached: HealthNote[] = [];
       const missing: number[] = [];
@@ -341,7 +356,7 @@ async function run(includeExamples = false) {
   } catch {
     if (!signal.aborted) {
       modelIds.value = null;
-      preview.value = [];
+      // Preserve the first usable rows on a later batch failure.
       error.value = true;
     }
   } finally {
@@ -466,12 +481,16 @@ watch(() => props.queueScan, queue => {
   if (props.view === 'cards' || issueView.value || modelIds.value) void run();
   else reset();
 });
-watch([() => props.view, () => props.indexing, () => props.mobile, storageKey, () => props.decks, () => props.refresh, () => props.vocabularyRevision, () => props.known, () => props.canCheckDifficulty, fields, missingHistory],
+watch([() => props.view, () => props.offline, () => props.indexing, () => props.mobile, storageKey, () => props.decks, () => props.refresh, () => props.vocabularyRevision, () => props.known, () => props.canCheckDifficulty, fields, missingHistory],
   () => {
     if (!import.meta.client || props.mobile || props.offline || props.indexing) return;
     if (!issueView.value && props.view !== 'cards' && !(props.view === 'rescued' && missingHistory.value)) return;
     if (!rows.value && !busy.value && !error.value) void run();
   }, { immediate: true, flush: 'post' });
+const needsMapping = computed(() => !profile.value?.model || !fields.value?.word);
+const showMapping = computed(() => needsMapping.value && !props.mobile && !props.offline && (!props.indexing || !!props.queueScan));
+const firstRead = computed(() => !showMapping.value && !displayRows.value.length && !rows.value &&
+  (props.awaitingSource || props.indexing || busy.value) && (props.view === 'cards' || issueView.value));
 </script>
 
 <template>
@@ -511,12 +530,28 @@ watch([() => props.view, () => props.indexing, () => props.mobile, storageKey, (
       </button>
     </div>
     <template v-if="controls || view === 'cards' || issueView">
-      <p v-if="mobile" class="nd-settings-row-desc">{{ t('mining.leeches.mobileOfflineHint') }}</p>
-      <div v-else-if="!profile?.model || !fields?.word" class="flex flex-wrap items-center gap-3">
-        <span class="nd-settings-row-desc">{{ t('cardHealth.needMapping') }}</span>
+      <div v-if="firstRead" class="nd-settings-group" aria-busy="true" data-testid="health-first-read">
+        <div class="nd-settings-item flex items-center gap-2 text-sm text-ink-muted">
+          {{ t(indexing && !queueScan ? 'vocabulary.ankiDetect.checking' : 'cardHealth.readingCards') }}
+        </div>
+        <div v-for="n in 5" :key="n" aria-hidden="true" class="nd-settings-item flex items-center gap-5 motion-safe:animate-pulse">
+          <div class="w-1/4 space-y-2">
+            <div class="h-3 w-2/3 rounded bg-surface-lift" />
+            <div class="h-2 w-1/2 rounded bg-surface-lift" />
+          </div>
+          <div class="h-10 w-16 shrink-0 rounded-lg bg-surface-lift" />
+          <div class="h-3 flex-1 rounded bg-surface-lift" />
+          <div class="size-7 rounded-lg bg-surface-lift" />
+        </div>
+      </div>
+      <p v-else-if="mobile && (controls || displayRows.length)" class="nd-settings-row-desc">{{ t('mining.leeches.mobileOfflineHint') }}</p>
+      <CardHealthSetup v-else-if="showMapping && !displayRows.length" step="mapping" />
+      <div v-else-if="showMapping" class="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+        {{ t('cardHealth.needMapping') }}
         <NuxtLink class="nd-btn" :to="localePath('/user/sync')">{{ t('mining.leeches.openAnkiSetup') }}</NuxtLink>
       </div>
-      <div v-if="error" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
+      <CardHealthSetup v-else-if="view === 'cards' && !offline && !mobile && !busy && !indexing && !error && rows && !displayRows.length" step="empty" />
+      <div v-if="error && !firstRead && !offline && !indexing" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
         {{ t('cardHealth.failed') }}
         <button type="button" class="nd-btn" :disabled="indexing" @click="run()">{{ t('searchErrors.retry') }}</button>
       </div>
@@ -525,10 +560,10 @@ watch([() => props.view, () => props.indexing, () => props.mobile, storageKey, (
       </p>
       <p v-if="skipped" class="nd-settings-row-desc">{{ t('cardHealth.skipped', { n: skipped }) }}</p>
     </template>
-    <p v-if="issueView && rows && !affected.length && !sentenceFilter" class="nd-settings-group p-6 text-center text-sm text-ink-muted" role="status">
+    <p v-if="issueView && rows && !affected.length && !sentenceFilter && !error && !busy && !indexing" class="nd-settings-group p-6 text-center text-sm text-ink-muted" role="status">
       {{ t('cardHealth.noIssues') }}
     </p>
-    <CardHealthTable v-else-if="!controls && (displayRows.length || (!sentenceFilter && rows) || view === 'rescued')" :key="view"
+    <CardHealthTable v-else-if="!controls && (displayRows.length || (issueView && !sentenceFilter && rows?.length && affected.length) || view === 'rescued')" :key="view"
       :cache="pageCache" :indexing="indexing" :view="view" :rows="displayRows" :model="profile?.model ?? ''" :selected-issue="selectedIssue" :undo-disabled="undoDisabled"
       @open="$emit('open', $event)" @review="(id, sequence) => $emit('review', id, sequence)"
       @undo="$emit('undo', $event)" @visible="(ids, recent, historyIds) => $emit('visible', ids, recent, historyIds)" @stop="$emit('stop')" />

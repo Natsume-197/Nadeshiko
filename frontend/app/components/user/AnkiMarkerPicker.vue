@@ -6,7 +6,6 @@ const props = defineProps<{
   entries: Marker[];
   dictionaries: { name: string; slug: string }[];
   value: string;
-  tone: (name: string, group: string) => string;
 }>();
 const emit = defineEmits<{ pick: [name: string] }>();
 const { t } = useI18n();
@@ -115,7 +114,7 @@ onMounted(() => {
         class="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-start text-[13px] text-ink hover:bg-surface-lift"
         :class="{ 'bg-surface-lift': cursor === index }"
         @pointermove="cursor = index" @click="pick(index)">
-        <span class="flex size-6 shrink-0 items-center justify-center rounded-md" :class="tone(entry.name, entry.group)">
+        <span class="flex size-6 shrink-0 items-center justify-center rounded-md bg-surface-lift text-ink-muted">
           <UiBaseIcon :path="entry.icon" size="15" />
         </span>
         <span class="min-w-0 flex-1 break-words leading-4">{{ entry.label }}</span>

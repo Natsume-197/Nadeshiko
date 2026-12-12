@@ -230,6 +230,99 @@ beforeEach(() => {
 });
 
 describe('/user/leeches', () => {
+  test('keeps the first-load placeholder when the import fails before local permission arrives', async () => {
+    vi.useFakeTimers();
+    try {
+      let grant!: (value: string) => void;
+      ankiConnectMock.mockReturnValueOnce(
+        new Promise<string>((resolve) => {
+          grant = resolve;
+        }),
+      );
+      fetchMock.mockRejectedValueOnce(new Error('import unavailable'));
+      findNotes.mockReturnValue([]);
+      const page = mountPage(ref(null), 'cards');
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(page.find('[data-testid=health-first-read]').exists()).toBe(true);
+      expect(page.text()).not.toContain('mining.leeches.loadError');
+      expect(page.text()).not.toContain('mining.leeches.ankiOffline');
+      expect(page.find('[data-testid=leeches-no-anki]').exists()).toBe(false);
+      grant('granted');
+      await vi.advanceTimersByTimeAsync(10);
+      expect(page.find('[data-testid=health-first-read]').exists()).toBe(false);
+      expect(page.find('[data-testid=health-empty]').exists()).toBe(true);
+      expect(page.text()).not.toContain('cardHealth.failed');
+      page.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('does not request imported data while a granted local search is still running', async () => {
+    vi.useFakeTimers();
+    try {
+      let resolveSearch!: (ids: number[]) => void;
+      findNotes
+        .mockReturnValueOnce(
+          new Promise<number[]>((resolve) => {
+            resolveSearch = resolve;
+          }),
+        )
+        .mockReturnValue([]);
+      const page = mountPage(ref(null), 'cards');
+      await vi.advanceTimersByTimeAsync(2300);
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(page.get('[data-testid=health-first-read]').attributes('aria-busy')).toBe('true');
+      resolveSearch([]);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(page.find('[data-testid=health-empty]').exists()).toBe(true);
+      page.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('guides a disconnected first visit through retry and missing mapping without duplicate warnings', async () => {
+    const model = activeProfile.value.model;
+    activeProfile.value.model = '';
+    try {
+      ankiConnectMock.mockResolvedValueOnce(null).mockResolvedValue('granted');
+      fetchMock.mockResolvedValue(makeLeechResponse({ total: 0, hasAnkiSource: false, items: [] }));
+      findNotes.mockReturnValue([]);
+      const page = mountPage(ref(null), 'cards');
+      await flushPromises();
+      const setup = page.get('[data-testid=leeches-no-anki]');
+      expect(setup.get('a').attributes('href')).toBe('/es/user/sync');
+      expect(page.find('[data-testid=health-mapping]').exists()).toBe(false);
+      expect(page.find('[role=alert]').exists()).toBe(false);
+      await setup.get('button').trigger('click');
+      await flushPromises();
+      expect(page.find('[data-testid=leeches-no-anki]').exists()).toBe(false);
+      expect(page.get('[data-testid=health-mapping]').text()).toContain('cardHealth.needMapping');
+      expect(ankiConnectMock).toHaveBeenCalledTimes(2);
+      page.unmount();
+    } finally {
+      activeProfile.value.model = model;
+    }
+  });
+
+  test('a failed local queue hands off to the imported page without a second scan error', async () => {
+    batchResponse.mockImplementation((action, params) => {
+      if (action === 'findNotes') return { result: [1] };
+      if (action === 'getMediaFilesNames') return { result: [] };
+      if (action === 'notesInfo')
+        return { result: params.notes.map((noteId: number) => ({ noteId, cards: [1], fields: {} })) };
+      if (action === 'cardsInfo') return { result: null, error: 'offline' };
+    });
+    fetchMock.mockResolvedValue(makeLeechResponse());
+    const page = mountPage(ref(null), 'cards');
+    await flushPromises();
+    expect(page.find('[data-testid=leech-row-500]').exists()).toBe(true);
+    expect(page.text()).not.toContain('cardHealth.failed');
+    expect(page.find('[data-testid=health-first-read]').exists()).toBe(false);
+    page.unmount();
+  });
+
   test('does not report a partial queue count as the collection total', async () => {
     findNotes.mockReturnValue(Array.from({ length: 21 }, (_, i) => i + 1));
     let finish!: () => void;
@@ -381,6 +474,36 @@ describe('/user/leeches', () => {
     expect(page.find('[data-testid=health-progress]').exists()).toBe(false);
     await page.get('[data-testid=tab-leeches]').trigger('click');
     expect(count.value).toBe(45);
+  });
+
+  test('can search the next page of notes before the final batch arrives', async () => {
+    const ids = Array.from({ length: 321 }, (_, i) => i + 1);
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    batchResponse.mockImplementation((action, params) => {
+      if (action === 'findNotes') return { result: params.query.includes('tag:leech') ? [] : ids };
+      if (action === 'getMediaFilesNames' || action === 'cardsInfo') return { result: [] };
+      if (action !== 'notesInfo') return;
+      const result = params.notes.map((noteId: number) => ({
+        noteId,
+        modelName: 'Lapis',
+        cards: [noteId],
+        fields: { Expression: { value: '語' + noteId } },
+      }));
+      return params.notes[0] === 321 ? gate.then(() => ({ result })) : { result };
+    });
+    const page = mountPage(ref(null), 'cards');
+    await flushPromises();
+    await page.get('input[type=search]').setValue('語319');
+    expect(page.get('[data-note="319"]').text()).toContain('語319');
+    expect(page.find('[data-testid=health-progress]').exists()).toBe(true);
+    release();
+    await flushPromises();
+    expect(page.get('[data-note="319"]').text()).toContain('語319');
+    expect(page.find('[data-testid=health-progress]').exists()).toBe(false);
+    page.unmount();
   });
 
   test('reads 5555 notes once and avoids rereading unchanged fields and scheduling data on return', async () => {

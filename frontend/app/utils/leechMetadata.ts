@@ -10,7 +10,7 @@ export type Invoke = (
   action: string,
   params: object,
   options: { silent: boolean },
-) => Promise<{ result?: unknown } | null>;
+) => Promise<{ result?: unknown; error?: unknown } | null>;
 type Card = { cardId: number; note: number; deckName: string; queue?: number; lapses?: number };
 type Review = { id: number; ease: number; type: number };
 
@@ -52,7 +52,15 @@ export async function readLeechMetadata(
   }
   const ids = options.cardIds ?? notes?.flatMap((note) => note?.cards ?? []) ?? [];
   if (!ids.length) return metadata;
-  const cards = (await invoke('cardsInfo', { cards: ids }, silent))?.result as Card[] | null;
+  // Without fields, Anki renders both faces and sends the CSS for every card.
+  // Keep those expensive reads for the note the reader opens.
+  const fields = ['cardId', 'note', 'deckName', 'queue', 'lapses'];
+  let response = await invoke('cardsInfo', { cards: ids, fields }, silent);
+  // Older AnkiConnect releases reject the extra argument. Do not repeat a timeout.
+  if (response?.error && /fields|unexpected keyword|invalid param/i.test(String(response.error))) {
+    response = await invoke('cardsInfo', { cards: ids }, silent);
+  }
+  const cards = response?.result as Card[] | null;
   if (onNote && (!Array.isArray(cards) || cards.length !== ids.length || cards.some((c) => !c?.note))) {
     throw new Error('Incomplete cardsInfo');
   }
