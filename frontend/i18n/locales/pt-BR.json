@@ -50,7 +50,8 @@
       "learn": "JLPT",
       "grammar": "Gramática",
       "polls": "Enquetes",
-      "vocabulary": "Vocabulário"
+      "vocabulary": "Vocabulário",
+      "mining": "Mining"
     },
     "menu": {
       "explore": "Explorar",
@@ -63,7 +64,10 @@
       "learn": "Gramática, vocabulário e kanji do N5 ao N1",
       "stats": "O corpus em números",
       "requests": "Peça títulos e vote nos de outros",
-      "polls": "Ajude a decidir o que vem a seguir"
+      "polls": "Ajude a decidir o que vem a seguir",
+      "mining": "Perfil de vocabulário e configuração do Anki",
+      "blog": "Novidades, guias e notas de versão",
+      "about": "O que é a Nadeshiko e como funciona"
     }
   },
   "announcementBanner": {
@@ -559,6 +563,8 @@
   },
   "accountSettings": {
     "menu": {
+      "search": "Buscar configurações…",
+      "noMatches": "Nenhuma configuração encontrada",
       "tabsAriaLabel": "Seções das configurações da conta",
       "title": "Suas configurações",
       "accountTitle": "Conta",
@@ -566,8 +572,8 @@
       "advancedTitle": "Avançado"
     },
     "themes": {
-      "description": "Escolha a aparência do Nadeshiko. Patronos também podem criar o próprio tema.",
-      "appearance": "Aparência",
+      "description": "Escolha um tema ou use o do seu dispositivo.",
+      "appearance": "Tema",
       "patronThemes": "Temas de patrono",
       "yourTheme": "Seu tema",
       "createOwn": "Criar o seu",
@@ -836,7 +842,7 @@
       },
       "customTheme": {
         "patronBadge": "Plus",
-        "description": "Escolha um tema pronto ou suas próprias cores. Temas personalizados são um agradecimento por apoiar o Nadeshiko no Patreon.",
+        "description": "Escolha uma paleta ou combine suas próprias cores.",
         "presetNames": {
           "sepia": "Sépia",
           "midnight": "Meia-noite",
@@ -901,7 +907,7 @@
       "contentRatingHiddenDesc": "Oculto. Não aparece nos resultados da busca.",
       "preferenceSaved": "Preferência salva",
       "preferenceError": "Não foi possível salvar a preferência",
-      "changeEmail": "Alterar",
+      "changeEmail": "Alterar e-mail",
       "changeEmailPlaceholder": "Novo endereço de e-mail",
       "changeEmailSend": "Enviar verificação",
       "changeEmailSending": "Enviando…",
@@ -939,7 +945,8 @@
       "hiddenCategoryDescriptions": {
         "anime": "Séries e filmes de anime.",
         "liveaction": "Doramas, séries e filmes japoneses com atores.",
-        "youtube": "Vídeos do YouTube."
+        "youtube": "Vídeos do YouTube.",
+        "audiobook": "Livros narrados em japonês."
       },
       "hiddenMedia": "Títulos ocultos",
       "hiddenMediaCount": "Ocultos: {count}",
@@ -1023,6 +1030,29 @@
       "loadError": "Não foi possível carregar suas coleções."
     },
     "anki": {
+      "exportOptions": "Opções de exportação",
+      "preview": "Prévia",
+      "cardFront": "Frente",
+      "cardBack": "Verso",
+      "cardTemplate": "Modelo do cartão",
+      "loadingTemplate": "Carregando modelo…",
+      "cardSample": "Dados de exemplo. Sem scripts ou arquivos locais.",
+      "previewHint": "Modelo indisponível. Exibindo o conteúdo dos campos.",
+      "previewEmpty": "Adicione um marcador para ver um exemplo.",
+      "removeMarker": "Remover {name}",
+      "reading": "Leitura",
+      "tryWord": "Testar outra palavra",
+      "audioWord": "Palavra",
+      "audioSentence": "Frase",
+      "noRecording": "Áudio indisponível",
+      "sampleMissing": "Sem resultados. O exemplo anterior foi mantido.",
+      "sampleDefinition": "coragem, bravura",
+      "noteFields": "Campos da nota",
+      "mappedOnly": "Só preenchidos",
+      "mappedCount": "{n} de {total} preenchidos",
+      "searchFields": "Buscar campo",
+      "addContent": "Adicionar conteúdo",
+      "clearSearch": "Limpar busca",
       "syncStatus": "Conexão com o Anki",
       "testConnection": "Testar conexão",
       "loading": "Carregando…",
@@ -1056,7 +1086,7 @@
       "sentenceGroup": "Frase",
       "sentenceImage": "Imagem da frase",
       "sentenceAudio": "Áudio da frase",
-      "selectedWordGroup": "Palavra selecionada",
+      "selectedWordGroup": "Palavra",
       "cardStylingTitle": "Estilo dos cartões",
       "cardStylingHelp": "Os campos da palavra já incluem formatação e aparecem no Anki como aqui. Para personalizar o visual, cole este código na seção Estilo do tipo de nota no Anki (Cartões… → Estilo) e edite como preferir.",
       "noFieldsFound": "Nenhum campo encontrado",
@@ -1075,9 +1105,9 @@
         "save": "Salvar"
       },
       "profileSaveError": "Não foi possível salvar seu perfil de exportação para o Anki.",
-      "dictionarySubmenu": "Definição (um dicionário)…",
-      "dictionaryBack": "Voltar",
-      "dictionaryGroup": "SEUS DICIONÁRIOS",
+      "searchMarkers": "Buscar marcador ou código",
+      "noMarkers": "Nenhum marcador encontrado",
+      "dictionaryGroup": "Dicionários",
       "safariHttpWarningTitle": "O Safari bloqueia conexões HTTP locais com o AnkiConnect",
       "safariHttpWarningMessage": "O Safari impede que sites HTTPS se conectem ao AnkiConnect via HTTP simples (como http://127.0.0.1:8765). Use Firefox, Chrome ou Brave para sincronizar com o Anki, ou aponte o endereço acima para um proxy HTTPS local (por exemplo, https://localhost:8766).",
       "connectFailure": {
@@ -1194,7 +1224,8 @@
     "general": {
       "searchSectionTitle": "Busca e conteúdo",
       "readingSectionTitle": "Cartão de palavra e links externos",
-      "displaySectionTitle": "Idioma e exibição"
+      "interfaceTitle": "Interface",
+      "displaySectionTitle": "Idioma e tradução"
     }
   },
   "blog": {
@@ -2004,6 +2035,8 @@
       "episode": "Episódio {n}",
       "example": "Exemplo",
       "tryIt": "Experimente!",
+      "tryRescue": "Resgatar cartão",
+      "undoRescue": "Desfazer",
       "titles": {
         "spoilers": "Sem spoilers",
         "dictionaries": "Seus dicionários",
@@ -2014,6 +2047,7 @@
         "grammar": "Combine pontos de gramática"
       },
       "descriptions": {
+        "cardHealth": "Resgate quantos cartões do Anki quiser. Encontre frases com muitas palavras desconhecidas e troque-as por exemplos i+1 com base no seu vocabulário.",
         "spoilers": "Cenas de episódios que você não viu ficam ocultas, conforme sua lista de anime.",
         "dictionaries": "Envie até {max} dicionários do Yomitan e use em todos os dispositivos e no Anki.",
         "planning": "Títulos que você só planeja assistir ficam fora das suas buscas.",
@@ -3097,8 +3131,7 @@
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
       "myWords": "My Words",
-      "sources": "Sources",
-      "settings": "Configurações"
+      "sources": "Sources"
     },
     "sources": {
       "text": "Text list",
@@ -3318,5 +3351,145 @@
     "find": "Número ou título",
     "sortNumber": "Número",
     "next": "Próximo"
+  },
+  "cardHealth": {
+    "rescuesLeft": "Resgates gratuitos restantes nesta semana · {left}/{limit}",
+    "rescueLimit": "Limite semanal atingido. A cota será renovada em {date}.",
+    "unlockRescues": "Resgates ilimitados com Plus",
+    "quotaError": "Não foi possível verificar sua cota de resgates. Tente novamente.",
+    "refundError": "Não foi possível confirmar a devolução da cota. Confira seus resgates disponíveis.",
+    "rescues": "Resgates de cartões do Anki",
+    "weekly": "{count} por semana",
+    "plusRescues": "Sugestões i+1 e análise de dificuldade",
+    "all": "Todos",
+    "otherIssues": "Outros problemas",
+    "tab": "Todos os cartões",
+    "allIssues": "Todos os problemas",
+    "noIssues": "Nenhum problema encontrado nas verificações concluídas.",
+    "search": "Buscar palavra, leitura ou frase",
+    "checks": "Problemas",
+    "checkHint": "Execute a verificação para ver os resultados em Outros problemas.",
+    "sentenceResults": "Frases verificadas {checked} · Correspondências {found}",
+    "noExamples": "Nenhum exemplo em japonês para analisar. Confira o campo de frase nas configurações do Anki.",
+    "unchecked": "Frases que faltam verificar · {n}",
+    "analysisFailed": "O Nadeshiko não conseguiu terminar a análise das frases. Tente novamente em instantes.",
+    "checkSentences": "Verificar frases",
+    "content": "Conteúdo",
+    "wordAudio": "Sem áudio da palavra",
+    "sentenceAudio": "Sem áudio da frase",
+    "image": "Sem imagem",
+    "sentence": "Sem frase de exemplo",
+    "offTarget": "Possível ausência da palavra-alvo",
+    "difficult": "Frases difíceis",
+    "missing": "Arquivos de mídia ausentes",
+    "word": "Sem palavra",
+    "duplicates": "Possíveis duplicatas",
+    "threshold": "Encontre frases com pelo menos duas palavras desconhecidas além da palavra-alvo. Palavras conhecidas ou ignoradas não contam.",
+    "needMapping": "Configure o campo nos ajustes do Anki.",
+    "needVocabulary": "Adicione palavras conhecidas ao Meu vocabulário.",
+    "unavailable": "Não verificado",
+    "failed": "Análise incompleta. Verifique o AnkiConnect e tente novamente.",
+    "privacy": "A análise enviará as palavras-alvo e suas frases de exemplo ao Nadeshiko.",
+    "skipped": "Frases não avaliadas · {n}",
+    "sentences": "Frases"
+  },
+  "mining": {
+    "menu": {
+      "preferences": "Preferências"
+    },
+    "guest": {
+      "title": "Sentence mining com Anki",
+      "subtitle": "Acompanhe as palavras que você já conhece e envie frases reais com áudio e capturas direto para o Anki.",
+      "browseMedia": "Explorar catálogo",
+      "vocabularyDesc": "Sincronize do Anki, JPDB, WaniKani ou Jiten para acompanhar palavras conhecidas e em estudo, desbloquear a busca i+1 e ver a cobertura por título.",
+      "ankiDesc": "Conecte o AnkiConnect, mapeie os campos das notas, tags e volume de áudio e adicione cartões com um clique.",
+      "leechesDesc": "Encontre os cartões do Anki que você mais erra, troque exemplos por cenas de animes que já assistiu e desfaça as alterações com um clique."
+    },
+    "tabs": {
+      "leeches": "Saúde dos cartões"
+    },
+    "leeches": {
+      "frequentLapses": "Esquecimentos frequentes",
+      "minimumLapses": "Mínimo de esquecimentos",
+      "minimumLapsesHint": "Inclui notas sem a etiqueta leech quando um dos cartões atinge este número de esquecimentos.",
+      "rescued": "Resgatadas",
+      "search": "Buscar palavra ou significado",
+      "deck": "Baralho",
+      "allDecks": "Todos os baralhos",
+      "order": "Ordenar",
+      "most": "Mais esquecimentos",
+      "least": "Menos esquecimentos",
+      "recent": "Esquecimentos recentes",
+      "last": "Último esquecimento",
+      "suggestion": "Frase sugerida",
+      "review": "Revisar",
+      "none": "Sem resultados",
+      "scope": "Filtros e ordenação se aplicam às {n} de {total} palavras carregadas.",
+      "more": "Carregar mais",
+      "history": "Histórico",
+      "historyHint": "Alterações neste navegador nos últimos 7 dias",
+      "partialUpdate": "Campos salvos. Verifique a etiqueta e a suspensão no Anki, pois algumas alterações falharam.",
+      "ankiOnline": "Anki conectado",
+      "ankiOffline": "Anki offline",
+      "minLapsesLabel": "Erros",
+      "busyNotice": "A busca está ocupada. Tente novamente em instantes.",
+      "loadError": "Não foi possível carregar seus leeches agora.",
+      "suspendedTotal": "Em suspensão · {n}",
+      "noAnkiTitle": "Conecte o Anki para ver seus leeches",
+      "noAnkiDesc": "Abra o Anki com o AnkiConnect para ver seus cartões e esquecimentos.",
+      "syncAnkiCta": "Configurar Anki",
+      "emptyTitle": "Nenhum leech para resgatar",
+      "emptyDesc": "Nenhum cartão corresponde a este filtro.",
+      "suspendedBadge": "Suspenso",
+      "openSearch": "Buscar",
+      "openInAnki": "Abrir no Anki",
+      "moreClips": "Mais clipes",
+      "noMoreClips": "Não foram encontrados mais clipes para esta palavra.",
+      "searchExamples": "Buscar exemplos",
+      "findSentence": "Encontre uma frase para esta palavra",
+      "searchHint": "Tente outra leitura ou uma expressão relacionada.",
+      "undoReady": "Atualizado no Anki",
+      "revertInAnki": "Desfazer no Anki",
+      "mobileOfflineHint": "Abra no PC com o Anki para atualizar cartões.",
+      "desktopOfflineHint": "Abra o Anki com AnkiConnect para atualizar cartões.",
+      "retryAnki": "Verificar Anki",
+      "openAnkiSetup": "Configurar Anki",
+      "noMappedFieldsHint": "Mapeie um campo de frase, áudio ou imagem no Anki.",
+      "noteNotFoundHint": "Nota não encontrada no Anki. Tente ressincronizar.",
+      "beforeLabel": "Atual no Anki",
+      "afterLabel": "Novo",
+      "previewAudio": "[Clipe de áudio]",
+      "previewImage": "[Captura]",
+      "removeLeechTag": "Remover tag \"leech\"",
+      "unsuspendCard": "Reativar cartão suspenso",
+      "updatingAnki": "Atualizando…",
+      "updateFailed": "Não foi possível atualizar a nota no Anki.",
+      "revertSuccess": "\"{word}\" restaurado no Anki",
+      "revertFailed": "Não foi possível desfazer a alteração no Anki.",
+      "markKnown": "Marcar como conhecida",
+      "dismissWord": "Ignorar",
+      "markedKnown": "Marcada como conhecida",
+      "markedIgnored": "Palavra ignorada",
+      "autoplay": "Reprodução automática",
+      "doneTitle": "Feed concluído",
+      "doneDesc": "Você passou por todos os leeches deste filtro.",
+      "doneAgain": "Voltar ao topo",
+      "skip": "Pular",
+      "rescue": "Atualizar cartão",
+      "next": "Próxima palavra",
+      "noImage": "Sem imagem",
+      "noSentence": "Sem frase",
+      "fieldsLabel": "Campos a substituir",
+      "prevClip": "Clipe anterior",
+      "nextClip": "Próximo clipe",
+      "listTitle": "{n} palavras",
+      "position": "{n} de {total}",
+      "prevWord": "Palavra anterior",
+      "nextWord": "Próxima palavra",
+      "audio": "Áudio",
+      "noAudio": "Sem áudio",
+      "imageNotSaved": "Sua configuração do Anki não salva a imagem",
+      "unchanged": "sem alteração"
+    }
   }
 }

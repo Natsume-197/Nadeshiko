@@ -25,6 +25,7 @@ import {
   mdiTuneVariant,
   mdiUnfoldMoreHorizontal,
 } from '@mdi/js';
+import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
 import AdminUiPagination from '~/components/admin/ui/Pagination.vue';
@@ -46,7 +47,6 @@ const {
   loadWordSets,
   loadUnmatched,
   setBootstrapRank,
-  setDerivationGroup,
   subscribeWordSet,
   markWord,
   markWordsBulk,
@@ -61,10 +61,16 @@ const {
   resetAll,
 } = useVocabulary();
 
-type MainTab = 'words' | 'sets' | 'sources' | 'settings';
+type MainTab = 'words' | 'sets' | 'sources' | 'preferences';
 type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' | 'text';
 
-const activeTab = ref<MainTab>('words');
+const route = useRoute();
+const router = useRouter();
+const activeTab = ref<MainTab>(route.query.tab === 'preferences' ? 'preferences' : 'words');
+watch(() => route.query.tab, (tab) => {
+  if (tab === 'preferences') activeTab.value = 'preferences';
+  else if (activeTab.value === 'preferences') activeTab.value = 'words';
+});
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
 const banner = ref<{ kind: 'ok' | 'err'; text: string } | null>(null);
@@ -75,13 +81,12 @@ const addModalTab = ref<'lookup' | 'import'>('lookup');
 const showExportModal = ref(false);
 
 // Show the focused first-time onboarding whenever the user has 0 words and hasn't skipped it.
-const showOnboarding = computed(() => Boolean(overview.value) && !hasProfile.value && !skippedOnboarding.value);
+const showOnboarding = computed(() => activeTab.value === 'words' && Boolean(overview.value) && !hasProfile.value && !skippedOnboarding.value);
 
 const pageTitle = computed(() => {
-  if (showOnboarding.value) return t('accountSettings.tabs.vocabulary');
+  if (showOnboarding.value || activeTab.value === 'preferences') return t('accountSettings.tabs.vocabulary');
   if (activeTab.value === 'words') return t('vocabulary.tabs.myWords');
   if (activeTab.value === 'sets') return t('vocabulary.tabs.wordSets');
-  if (activeTab.value === 'settings') return t('vocabulary.tabs.settings');
   return t('vocabulary.tabs.sources');
 });
 
@@ -935,6 +940,12 @@ watch([browseState, browseSource, browseSort], () => {
 });
 
 watch(activeTab, (tab) => {
+  if ((tab === 'preferences') !== (route.query.tab === 'preferences')) {
+    void router.replace({
+      query: { ...route.query, tab: tab === 'preferences' ? 'preferences' : undefined },
+      hash: route.hash,
+    });
+  }
   banner.value = null;
   if (tab === 'words' && hasProfile.value) {
     void loadMyWords();
@@ -1048,12 +1059,16 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- PAGE HEADER (Title + Global Export / Add words actions)      -->
     <!-- ============================================================ -->
-    <header class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
         {{ pageTitle }}
       </h1>
 
-      <div v-if="hasProfile || skippedOnboarding" class="flex flex-wrap items-center gap-2 shrink-0">
+      <button v-if="showOnboarding" type="button" class="nd-btn" @click="activeTab = 'preferences'">
+        <UiBaseIcon :path="mdiTuneVariant" size="15" />
+        {{ t('mining.menu.preferences') }}
+      </button>
+      <div v-else-if="activeTab !== 'preferences' && (hasProfile || skippedOnboarding)" class="flex flex-wrap items-center gap-2">
         <button
           type="button"
           :disabled="!hasProfile"
@@ -1241,20 +1256,15 @@ onMounted(async () => {
         </button>
       </div>
 
-      <!-- 3 CLEAN UNDERLINE TABS -->
       <nav
-        v-if="hasProfile || skippedOnboarding"
+        v-if="hasProfile || skippedOnboarding || activeTab !== 'words'"
         :aria-label="t('vocabulary.tabs.ariaLabel')"
-        class="mb-5 flex flex-wrap items-center gap-1 border-b border-line-subtle"
+        class="nd-settings-segments mb-5 flex-wrap"
       >
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer"
-          :class="
-            activeTab === 'words'
-              ? 'border-brand-solid text-ink font-semibold'
-              : 'border-transparent text-ink-muted hover:text-ink'
-          "
+          :aria-pressed="activeTab === 'words'"
+          class="!min-h-8 !px-3 !text-sm"
           @click="
             activeTab = 'words';
             activeImport = null;
@@ -1263,25 +1273,21 @@ onMounted(async () => {
           <UiBaseIcon
             :path="mdiBookOpenPageVariantOutline"
             size="15"
-            :class="activeTab === 'words' ? 'text-brand' : 'opacity-75'"
+            class="opacity-80"
           />
           {{ t('vocabulary.tabs.myWords') }}
         </button>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer"
-          :class="
-            activeTab === 'sets'
-              ? 'border-brand-solid text-ink font-semibold'
-              : 'border-transparent text-ink-muted hover:text-ink'
-          "
+          :aria-pressed="activeTab === 'sets'"
+          class="!min-h-8 !px-3 !text-sm"
           @click="
             activeTab = 'sets';
             activeImport = null;
           "
         >
-          <UiBaseIcon :path="mdiLayersOutline" size="15" :class="activeTab === 'sets' ? 'text-brand' : 'opacity-75'" />
+          <UiBaseIcon :path="mdiLayersOutline" size="15" class="opacity-80" />
           {{ t('vocabulary.tabs.wordSets') }}
           <span
             v-if="overview && overview.counts.activeWordSets > 0"
@@ -1293,43 +1299,37 @@ onMounted(async () => {
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer"
-          :class="
-            activeTab === 'sources'
-              ? 'border-brand-solid text-ink font-semibold'
-              : 'border-transparent text-ink-muted hover:text-ink'
-          "
+          :aria-pressed="activeTab === 'sources'"
+          class="!min-h-8 !px-3 !text-sm"
           @click="
             activeTab = 'sources';
             activeImport = null;
           "
         >
-          <UiBaseIcon :path="mdiDatabaseOutline" size="15" :class="activeTab === 'sources' ? 'text-brand' : 'opacity-75'" />
+          <UiBaseIcon :path="mdiDatabaseOutline" size="15" class="opacity-80" />
           {{ t('vocabulary.tabs.sources') }}
         </button>
 
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm whitespace-nowrap transition-colors cursor-pointer"
-          :class="
-            activeTab === 'settings'
-              ? 'border-brand-solid text-ink font-semibold'
-              : 'border-transparent text-ink-muted hover:text-ink'
-          "
+          :aria-pressed="activeTab === 'preferences'"
+          class="!min-h-8 !px-3 !text-sm"
           @click="
-            activeTab = 'settings';
+            activeTab = 'preferences';
             activeImport = null;
           "
         >
-          <UiBaseIcon :path="mdiTuneVariant" size="15" :class="activeTab === 'settings' ? 'text-brand' : 'opacity-75'" />
-          {{ t('vocabulary.tabs.settings') }}
+          <UiBaseIcon :path="mdiTuneVariant" size="15" class="opacity-80" />
+          {{ t('mining.menu.preferences') }}
         </button>
       </nav>
+
+      <VocabularyPreferences v-if="activeTab === 'preferences'" />
 
       <!-- ============================================================ -->
       <!-- TAB 1: MY WORDS (Primary Nexus Table View)                   -->
       <!-- ============================================================ -->
-      <template v-if="activeTab === 'words'">
+      <template v-else-if="activeTab === 'words'">
         <section v-if="showCommonWordsHint" class="mb-4" data-testid="common-words-hint">
           <div class="nd-settings-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div class="min-w-0">
@@ -1484,7 +1484,7 @@ onMounted(async () => {
         </div>
 
         <!-- Controls Row: Search + Source filter (left) | Sort (right) -->
-        <div class="mb-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div class="word-filters mb-3 flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
             <div class="relative w-full sm:w-72">
               <UiBaseIcon
@@ -1496,13 +1496,14 @@ onMounted(async () => {
               />
               <input
                 v-model="browseQuery"
+                :aria-label="t('vocabulary.wordsTable.searchPlaceholder')"
                 type="search"
                 :placeholder="t('vocabulary.wordsTable.searchPlaceholder')"
-                class="nd-input !h-8 !pl-8 !text-sm"
+                class="nd-input !h-9 !rounded-full !bg-surface !pl-8 !text-sm"
               />
             </div>
 
-            <select v-model="browseSource" class="nd-select !h-8 !text-sm">
+            <select v-model="browseSource" :aria-label="t('vocabulary.wordsTable.colSource')" class="nd-select !h-9 min-w-0 max-w-full truncate !text-sm">
               <option value="all">{{ t('vocabulary.browse.allSources') }}</option>
               <option value="manual">{{ t('vocabulary.sources.manual') }}</option>
               <option value="anki">Anki</option>
@@ -1518,7 +1519,7 @@ onMounted(async () => {
             </select>
           </div>
 
-          <select v-model="browseSort" class="nd-select !h-8 !text-sm shrink-0">
+          <select v-model="browseSort" :aria-label="t('mining.leeches.order')" class="nd-select !h-9 max-w-full truncate !text-sm">
             <option value="default">{{ t('vocabulary.wordsTable.sortDefault') }}</option>
             <option value="word:asc">{{ t('vocabulary.wordsTable.sortWordAsc') }}</option>
             <option value="word:desc">{{ t('vocabulary.wordsTable.sortWordDesc') }}</option>
@@ -1592,18 +1593,21 @@ onMounted(async () => {
         </div>
 
         <!-- ADMIN DATA TABLE -->
-        <div class="nd-admin-table-wrap">
-          <table class="nd-admin-table min-w-[640px]">
+        <div class="nd-settings-group nd-settings-table-wrap">
+          <table class="nd-settings-table word-table">
             <thead>
               <tr>
-                <th class="w-8 !pl-4 !pr-1">
-                  <input
-                    type="checkbox"
-                    :checked="allPageSelected"
-                    :indeterminate="somePageSelected"
-                    class="size-3.5 cursor-pointer align-middle accent-brand"
-                    @change="toggleSelectAllPage()"
-                  />
+                <th class="w-7 !pe-2">
+                  <label class="inline-flex cursor-pointer items-center gap-2 align-middle">
+                    <input
+                      type="checkbox"
+                      :checked="allPageSelected"
+                      :indeterminate="somePageSelected"
+                      class="size-3.5 cursor-pointer align-middle accent-brand"
+                      @change="toggleSelectAllPage()"
+                    />
+                    <span class="select-page">{{ t('tokenTooltip.pickSelectAll') }}</span>
+                  </label>
                 </th>
                 <th class="min-w-[150px]">
                   <button
@@ -1632,7 +1636,7 @@ onMounted(async () => {
 
             <tbody v-if="myWordsLoading && myWords.length === 0" role="status">
               <tr v-for="n in 8" :key="n">
-                <td class="w-8 !pl-4 !pr-1"><span class="block size-3.5 animate-pulse rounded bg-surface-lift" /></td>
+                <td class="w-7 !pe-2"><span class="block size-3.5 animate-pulse rounded bg-surface-lift" /></td>
                 <td>
                   <span class="block h-3.5 w-20 animate-pulse rounded bg-surface-lift" />
                   <span class="mt-1.5 block h-2.5 w-14 animate-pulse rounded bg-surface-lift" />
@@ -1667,9 +1671,10 @@ onMounted(async () => {
                 :class="{ 'is-active': selectedWordIds.includes(w.wordId) }"
               >
                 <!-- Checkbox -->
-                <td class="w-8 !pl-4 !pr-1">
+                <td class="w-7 !pe-2">
                   <input
                     type="checkbox"
+                    :aria-label="w.headword"
                     :checked="selectedWordIds.includes(w.wordId)"
                     class="size-3.5 cursor-pointer align-middle accent-brand"
                     @change="toggleSelectRow(w.wordId)"
@@ -1682,7 +1687,7 @@ onMounted(async () => {
                     <div class="flex flex-wrap items-center gap-1.5">
                       <NuxtLink
                         :to="localePath({ path: '/search', query: { q: w.headword } })"
-                        class="font-medium text-ink hover:text-brand hover:underline"
+                        class="text-base font-medium text-ink hover:text-brand hover:underline"
                         lang="ja"
                       >
                         {{ w.headword }}
@@ -1877,8 +1882,8 @@ onMounted(async () => {
         </div>
 
         <!-- Word Sets Admin Table -->
-        <div class="nd-admin-table-wrap">
-          <table class="nd-admin-table min-w-[600px]">
+        <div class="nd-settings-group nd-settings-table-wrap">
+          <table class="nd-settings-table source-table">
             <thead>
               <tr>
                 <th class="min-w-[240px]">{{ t('vocabulary.wordSets.colSet') }}</th>
@@ -1928,7 +1933,7 @@ onMounted(async () => {
                 </td>
 
                 <td class="text-right tabular-nums text-xs text-ink-muted">
-                  {{ formatNumber(ws.wordCount) }}
+                  <span class="source-count-label">{{ t('vocabulary.wordSets.colWords') }} · </span>{{ formatNumber(ws.wordCount) }}
                 </td>
 
                 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: keeps status buttons from opening the modal -->
@@ -1967,59 +1972,6 @@ onMounted(async () => {
       <!-- TAB 3: SOURCES (Nexus Sources Table + Export + Reset)        -->
       <!-- ============================================================ -->
       <!-- ============================================================ -->
-      <!-- TAB 4: SETTINGS (related forms counted as known)             -->
-      <!-- ============================================================ -->
-      <template v-else-if="activeTab === 'settings'">
-        <section v-if="overview?.derivationGroups?.length" data-testid="derivation-groups">
-          <h2 class="nd-settings-section-label">{{ t('vocabulary.derivations.title') }}</h2>
-          <p class="mb-3 text-xs text-ink-muted">{{ t('vocabulary.derivations.intro') }}</p>
-          <div class="nd-admin-table-wrap">
-            <table class="nd-admin-table min-w-[560px]">
-              <thead>
-                <tr>
-                  <th class="min-w-[260px]">{{ t('vocabulary.derivations.colForm') }}</th>
-                  <th class="w-48">{{ t('vocabulary.derivations.colExample') }}</th>
-                  <th class="w-40 text-right">{{ t('vocabulary.derivations.colEnabled') }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <template v-for="recommended in [true, false]" :key="String(recommended)">
-                  <tr v-if="!recommended">
-                    <td colspan="3" class="!py-2 text-xs text-ink-muted">
-                      {{ t('vocabulary.derivations.offByDefault') }}
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="group in overview.derivationGroups.filter((g) => g.byDefault === recommended)"
-                    :key="group.key"
-                  >
-                    <td class="font-medium text-ink">{{ t(`vocabulary.derivations.groups.${group.key}`) }}</td>
-                    <td class="text-ink-muted" lang="ja">{{ group.base }} → {{ group.derived }}</td>
-                    <td class="text-right">
-                      <button
-                        type="button"
-                        role="switch"
-                        :aria-checked="group.enabled"
-                        :aria-label="t(`vocabulary.derivations.groups.${group.key}`)"
-                        class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent align-middle transition-colors duration-200 ease-in-out disabled:opacity-50"
-                        :class="group.enabled ? 'bg-brand-solid' : 'bg-gray-600'"
-                        :disabled="working"
-                        @click="setDerivationGroup(group.key, !group.enabled)"
-                      >
-                        <span
-                          class="pointer-events-none inline-block size-5 transform rounded-full bg-fixed-white shadow ring-0 transition duration-200 ease-in-out"
-                          :class="group.enabled ? 'translate-x-5' : 'translate-x-0'"
-                        />
-                      </button>
-                    </td>
-                  </tr>
-                </template>
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </template>
-
       <template v-else-if="activeTab === 'sources'">
         <!-- Inline Anki Sync Progress (when syncing via 1-click Sync) -->
         <div
@@ -2042,9 +1994,9 @@ onMounted(async () => {
           </div>
         </div>
 
-        <!-- Connected Sources Admin Table -->
-        <div class="nd-admin-table-wrap">
-            <table class="nd-admin-table min-w-[600px]">
+        <!-- Connected sources -->
+        <div class="nd-settings-group nd-settings-table-wrap">
+            <table class="nd-settings-table source-table">
               <thead>
                 <tr>
                   <th class="min-w-[260px]">{{ t('vocabulary.sourcesTable.colSource') }}</th>
@@ -2077,7 +2029,7 @@ onMounted(async () => {
                     </AdminUiBadge>
                   </td>
                   <td class="text-right tabular-nums text-xs text-ink-muted">
-                    {{ tile.countLabel }}
+                    <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ tile.countLabel }}
                   </td>
                   <td class="text-right">
                     <div class="inline-flex items-center gap-1.5">
@@ -2138,7 +2090,7 @@ onMounted(async () => {
                     </AdminUiBadge>
                   </td>
                   <td class="text-right tabular-nums text-xs text-ink-muted">
-                    {{ (overview?.counts.activeWordSets ?? 0) > 0 ? overview?.counts.activeWordSets : '—' }}
+                    <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ (overview?.counts.activeWordSets ?? 0) > 0 ? overview?.counts.activeWordSets : '—' }}
                   </td>
                   <td class="text-right">
                     <button
@@ -2176,7 +2128,7 @@ onMounted(async () => {
                     </AdminUiBadge>
                   </td>
                   <td class="text-right tabular-nums text-xs text-ink-muted">
-                    {{ (overview?.counts.manualMarks ?? 0) > 0 ? formatNumber(overview?.counts.manualMarks ?? 0) : '—' }}
+                    <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ (overview?.counts.manualMarks ?? 0) > 0 ? formatNumber(overview?.counts.manualMarks ?? 0) : '—' }}
                   </td>
                   <td class="text-right">
                     <div class="inline-flex items-center gap-1.5">
@@ -2448,7 +2400,7 @@ onMounted(async () => {
                   <select
                     v-if="ankiFields.length"
                     v-model="ankiWordField"
-                    class="nd-select !h-8 !text-sm"
+                    class="nd-select !h-9 !text-sm"
                     @change="previewSelectedDeck()"
                   >
                     <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
@@ -2457,7 +2409,7 @@ onMounted(async () => {
                 </label>
                 <label class="flex flex-col gap-1 text-xs text-ink-muted">
                   {{ t('vocabulary.imports.readingField') }}
-                  <select v-if="ankiFields.length" v-model="ankiReadingField" class="nd-select !h-8 !text-sm">
+                  <select v-if="ankiFields.length" v-model="ankiReadingField" class="nd-select !h-9 !text-sm">
                     <option value="">—</option>
                     <option v-for="f in ankiFields" :key="f" :value="f">{{ f }}</option>
                   </select>
@@ -2485,7 +2437,7 @@ onMounted(async () => {
                     {{ t('vocabulary.ankiDetect.pickModel') }}
                     <select
                       v-model="selectedModel"
-                      class="nd-select !h-8 !text-sm"
+                      class="nd-select !h-9 !text-sm"
                       @change="loadModelFields(selectedModel)"
                     >
                       <option value="">{{ t('vocabulary.ankiDetect.anyModel') }}</option>
@@ -2560,7 +2512,7 @@ onMounted(async () => {
             <div class="grid gap-3 sm:grid-cols-2">
               <label class="flex flex-col gap-1 text-xs text-ink-muted">
                 {{ t('vocabulary.imports.wanikaniMinStage') }}
-                <select v-model.number="wanikaniMinKnownStage" class="nd-select !h-8 !text-sm">
+                <select v-model.number="wanikaniMinKnownStage" class="nd-select !h-9 !text-sm">
                   <option :value="5">{{ t('vocabulary.imports.wkStageGuru') }}</option>
                   <option :value="7">{{ t('vocabulary.imports.wkStageMaster') }}</option>
                   <option :value="8">{{ t('vocabulary.imports.wkStageEnlightened') }}</option>
@@ -3036,15 +2988,15 @@ onMounted(async () => {
               v-model="inspectedQuery"
               type="search"
               :placeholder="t('vocabulary.wordsTable.searchPlaceholder')"
-              class="nd-input !h-8 w-full !pl-8 !text-sm"
+              class="nd-input !h-9 !rounded-full !bg-surface w-full !pl-8 !text-sm"
             />
           </div>
         </div>
 
-        <!-- Modal Body: Admin Table of Words -->
-        <div class="flex-1 overflow-y-auto bg-background">
-          <table class="nd-admin-table">
-            <thead class="sticky top-0 z-10">
+        <!-- Word list -->
+        <div class="flex-1 overflow-y-auto bg-card-background px-4 md:px-5">
+          <table class="nd-settings-table">
+            <thead class="sticky top-0 z-10 bg-card-background">
               <tr>
                 <th class="min-w-[130px]">{{ t('vocabulary.wordsTable.colWord') }}</th>
                 <th>{{ t('vocabulary.wordsTable.colMeaning') }}</th>
@@ -3241,3 +3193,70 @@ onMounted(async () => {
     />
   </div>
 </template>
+
+<style scoped>
+.select-page {
+  position: absolute;
+  clip-path: inset(50%);
+}
+.source-count-label { display: none; }
+@container (max-width: 48rem) {
+  .source-table, .source-table tbody { display: block; }
+  .source-table thead { display: none; }
+  .source-count-label { display: inline; }
+  .source-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.625rem;
+    align-items: center;
+    padding-block: 0.875rem;
+  }
+  .source-table tr + tr { border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+  .source-table tr > td {
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow-wrap: anywhere;
+  }
+  .source-table td:first-child, .source-table td:nth-child(4) { grid-column: 1 / -1; text-align: start; }
+  .source-table td:nth-child(4) > :is(div, fieldset) { max-width: 100%; flex-wrap: wrap; }
+  .word-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+  .word-filters > div { display: contents; }
+  .word-filters .relative { grid-column: 1 / -1; width: 100%; }
+  .word-filters select { width: 100%; min-width: 0; }
+  .word-table, .word-table :is(thead, tbody) { display: block; }
+  .word-table tr {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 40%);
+    align-items: center;
+    padding: 0.875rem 0;
+    gap: 0.375rem;
+  }
+  .word-table tr + tr, .word-table tbody { border-top: 1px solid var(--line-subtle); }
+  .word-table tr > :is(th, td) {
+    min-width: 0;
+    width: auto;
+    max-width: 100%;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow-wrap: anywhere;
+  }
+  .word-table th:first-child { grid-column: 1 / -1; }
+  .word-table th:not(:first-child) { display: none; }
+  .select-page { position: static; clip-path: none; }
+  .word-table td:first-child { grid-area: 1 / 1 / 3 / 2; }
+  .word-table td:nth-child(3) { grid-area: 2 / 2; }
+  .word-table td:nth-child(n+4) { text-align: end; }
+  .word-table td:nth-child(n+4) :deep(button) { max-width: 100%; }
+  .word-table td:nth-child(n+4) :deep(button > span) { white-space: normal; }
+  .word-table td[colspan] { grid-area: 1 / 1 / 2 / -1; }
+  .word-table [role="status"] td { overflow: hidden; }
+}
+@container (max-width: 20rem) {
+  .word-filters select { grid-column: 1 / -1; }
+}
+</style>

@@ -26,17 +26,20 @@ function render() {
 }
 
 describe('NavMenu', () => {
-  test('shows Learn first, then Explore and Community, each with its links', () => {
+  test('shows Explore first, then Learn and Community, each with its links', () => {
     const wrapper = render();
 
     expect(wrapper.findAll('button').map((button) => button.attributes('data-testid'))).toEqual([
-      'nav-menu-learn',
       'nav-menu-explore',
+      'nav-menu-learn',
       'nav-menu-community',
     ]);
     const links = wrapper.findAll('a').map((link) => link.attributes('href'));
-    expect(links.slice(0, 2)).toEqual(['/es/learn', '/es/kanji']);
+    expect(links.slice(0, 2)).toEqual(['/es/media', '/es/stats']);
+    expect(links).toContain('/es/learn');
     expect(links).toContain('/es/polls');
+    expect(links).toContain('/es/blog');
+    expect(links).toContain('/es/about');
     expect(wrapper.text()).toContain('navbar.descriptions.learn');
   });
 

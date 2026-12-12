@@ -9,6 +9,8 @@ function legacyTarget(slugParts: string[]): string {
 
   const [first] = slugParts;
   if (first === 'account' || first === 'settings' || first === 'settigns') return '/user/settings';
+  if (first === 'anki') return '/user/sync';
+  if (first === 'preferences') return '/user/mining-preferences';
   if (first === 'dashboard') return '/user/admin/users';
   if (first === 'reports') return `/user/admin/${slugParts.join('/')}`;
 
