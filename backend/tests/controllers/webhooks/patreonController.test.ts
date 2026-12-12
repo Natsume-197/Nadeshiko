@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import express from 'express';
-import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { request } from '../../helpers/http';
 
 const mocks = vi.hoisted(() => ({
   secret: 'patreon-webhook-test-secret' as string | undefined,
