@@ -2,6 +2,8 @@ import { Column, Entity, Index, JoinColumn, OneToOne, PrimaryColumn } from 'type
 import type { User } from './User';
 import { BaseEntity } from './base.entity';
 
+export type PatreonLinkSource = 'oauth' | 'email_auto';
+
 @Entity('PatreonConnection')
 export class PatreonConnection extends BaseEntity {
   @PrimaryColumn({ type: 'int', generated: 'increment' })
@@ -15,14 +17,17 @@ export class PatreonConnection extends BaseEntity {
   @Column({ name: 'patreon_user_id', type: 'varchar' })
   patreonUserId!: string;
 
-  @Column({ name: 'access_token_ciphertext', type: 'text' })
-  accessTokenCiphertext!: string;
+  @Column({ name: 'access_token_ciphertext', type: 'text', nullable: true })
+  accessTokenCiphertext?: string | null;
 
-  @Column({ name: 'refresh_token_ciphertext', type: 'text' })
-  refreshTokenCiphertext!: string;
+  @Column({ name: 'refresh_token_ciphertext', type: 'text', nullable: true })
+  refreshTokenCiphertext?: string | null;
 
-  @Column({ name: 'access_token_expires_at', type: 'timestamptz' })
-  accessTokenExpiresAt!: Date;
+  @Column({ name: 'access_token_expires_at', type: 'timestamptz', nullable: true })
+  accessTokenExpiresAt?: Date | null;
+
+  @Column({ name: 'link_source', type: 'varchar', length: 16, default: 'oauth' })
+  linkSource!: PatreonLinkSource;
 
   @Column({ name: 'full_name', type: 'varchar', nullable: true })
   fullName?: string | null;
@@ -49,6 +54,10 @@ export class PatreonConnection extends BaseEntity {
   @OneToOne('User', { onDelete: 'CASCADE' })
   @JoinColumn({ name: 'user_id' })
   user?: User;
+
+  get hasOAuthTokens(): boolean {
+    return Boolean(this.accessTokenCiphertext && this.refreshTokenCiphertext && this.accessTokenExpiresAt);
+  }
 
   get active(): boolean {
     return this.patronStatus === 'active_patron' && this.entitledAmountCents > 0;
