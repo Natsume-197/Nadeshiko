@@ -99,3 +99,8 @@ test('keeps embedded styling when the model lookup fails and blocks active conte
   expect(face.css).toBe('.card{color:blue}');
   expect(face.html).toBe('<div>Q</div>');
 });
+
+test('uses the selected sibling for proposed cloze cards', () => {
+  const fields = new Map([['Text', '{{c1::first}} {{c2::second::hint}}']]);
+  expect(renderCardSide('{{cloze:Text}}', fields, false, 2)).toBe('first <span class="cloze">[hint]</span>');
+});

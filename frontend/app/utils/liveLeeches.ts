@@ -22,6 +22,7 @@ export interface LeechIndex {
 export interface HealthSession {
   key: string;
   started: number;
+  updatedAt?: number;
   rows: Map<number, LiveLeech>;
   snapshots: Record<number, AnkiNoteSnapshot>;
   otherNotes: Map<number, HealthNote>;

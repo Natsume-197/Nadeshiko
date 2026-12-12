@@ -30,6 +30,7 @@ const pageCache = shallowRef(createHealthCache());
 watch([storageKey, () => profile.value?.serverAddress, () => props.decks, () => props.refresh], () => {
   pageCache.value = createHealthCache();
 });
+let visibleNotes: number[] = [];
 const controls = computed(() => props.view === 'settings');
 const disabled = ref<Check[]>([]);
 const checks: Check[] = ['word', ...contentChecks];
@@ -215,8 +216,12 @@ async function run(includeExamples = false) {
       return notes;
     }
 
-    // No reviews in this collection? Paint a page before enumerating the media folder.
-    const first = !rows.value && !shared.length
+    // Prioritize the visible page when refreshing a restored or filtered collection.
+    const visible = new Set(visibleNotes);
+    if (visible.size) direct.sort((a, b) => Number(visible.has(b)) - Number(visible.has(a)));
+    // Paint the first page before enumerating media, even when a small queue
+    // overlaps the model. Queue notes arrive independently from the parent.
+    const first = !rows.value && shared.length < 20
       ? (reused.length ? reused.splice(0, 20) : direct.length ? await readBatch(direct.splice(0, 20)) : [])
       : [];
     if (first.length) {
@@ -344,7 +349,8 @@ async function run(includeExamples = false) {
       }
     }
 
-    rows.value = [...summaries.values()].sort((a, b) => b.issues.length - a.issues.length);
+    // Priority affects read order only, never the order of equally ranked rows.
+    rows.value = ids.flatMap(id => summaries.get(id) ?? []).sort((a, b) => b.issues.length - a.issues.length);
     if (queue?.session && !assessments && ids.length <= 10000 && !pending.value.length) {
       queue.session.table = { rows: rows.value, checks: localChecks.value, cache: pageCache.value };
     }
@@ -478,7 +484,7 @@ watch(() => props.queueScan, queue => {
   scan?.abort();
   scan = null;
   busy.value = false;
-  if (props.view === 'cards' || issueView.value || modelIds.value) void run();
+  if (props.view === 'cards' || issueView.value || modelIds.value || rows.value) void run();
   else reset();
 });
 watch([() => props.view, () => props.offline, () => props.indexing, () => props.mobile, storageKey, () => props.decks, () => props.refresh, () => props.vocabularyRevision, () => props.known, () => props.canCheckDifficulty, fields, missingHistory],
@@ -564,9 +570,9 @@ const firstRead = computed(() => !showMapping.value && !displayRows.value.length
       {{ t('cardHealth.noIssues') }}
     </p>
     <CardHealthTable v-else-if="!controls && (displayRows.length || (issueView && !sentenceFilter && rows?.length && affected.length) || view === 'rescued')" :key="view"
-      :cache="pageCache" :indexing="indexing" :view="view" :rows="displayRows" :model="profile?.model ?? ''" :selected-issue="selectedIssue" :undo-disabled="undoDisabled"
+      :preference-key="storageKey + ':' + view" :cache="pageCache" :indexing="indexing" :view="view" :rows="displayRows" :model="profile?.model ?? ''" :selected-issue="selectedIssue" :undo-disabled="undoDisabled"
       @open="$emit('open', $event)" @review="(id, sequence) => $emit('review', id, sequence)"
-      @undo="$emit('undo', $event)" @visible="(ids, recent, historyIds) => $emit('visible', ids, recent, historyIds)" @stop="$emit('stop')" />
+      @undo="$emit('undo', $event)" @page="visibleNotes = $event" @visible="(ids, recent, historyIds) => $emit('visible', ids, recent, historyIds)" @stop="$emit('stop')" />
     <template v-if="controls">
       <slot name="preferences" />
       <section v-if="visibleChecks.length" class="nd-settings-section">

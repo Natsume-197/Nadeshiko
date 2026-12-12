@@ -43,7 +43,7 @@ export function renderedDesign(cards: AnkiRenderedCard[], design: ReturnType<typ
 }
 
 // Render common Anki substitutions without treating interpolated field values as template code.
-export function renderCardSide(source: string, fields: Map<string, string>, back: boolean) {
+export function renderCardSide(source: string, fields: Map<string, string>, back: boolean, ordinal = 1) {
   const sections: boolean[] = [true];
   let html = '';
   for (const chunk of source.split(/(\{\{[^{}]+\}\})/g)) {
@@ -71,7 +71,7 @@ export function renderCardSide(source: string, fields: Map<string, string>, back
         value = '<a class="hint">' + escapeCardText(name) + '</a><div class="hint">' + value + '</div>';
       if (filter === 'cloze')
         value = value.replace(/\{\{c(\d+)::(.+?)(?:::(.*?))?\}\}/gs, (_, n, answer, hint) =>
-          n !== '1' ? answer : `<span class="cloze">${back ? answer : `[${hint || '...'}]`}</span>`,
+          Number(n) !== ordinal ? answer : `<span class="cloze">${back ? answer : `[${hint || '...'}]`}</span>`,
         );
       if (['furigana', 'kanji', 'kana'].includes(filter)) {
         value = value.replace(/ ?([^\s<>[\]]+)\[([^\]]+)\]/g, (_, word, kana) =>
@@ -101,7 +101,13 @@ function mediaName(raw: string) {
 const cssUrl = /url\(\s*(['"]?)([^'"\n()]+?)\1\s*\)/gi;
 
 // Keep markup inert throughout. Never pass Anki HTML to the app document.
-export function prepareCard(card: AnkiTemplate, styling: string, values: Map<string, string>, back: boolean) {
+export function prepareCard(
+  card: AnkiTemplate,
+  styling: string,
+  values: Map<string, string>,
+  back: boolean,
+  ordinal = 1,
+) {
   const template = document.createElement('template');
   const native = card.rendered;
   let css = native?.css || styling;
@@ -116,9 +122,9 @@ export function prepareCard(card: AnkiTemplate, styling: string, values: Map<str
   } else {
     const fields = new Map(values);
     fields.set('Card', escapeCardText(card.name));
-    const front = renderCardSide(card.Front, fields, false);
+    const front = renderCardSide(card.Front, fields, false, ordinal);
     fields.set('FrontSide', front);
-    template.innerHTML = back ? renderCardSide(card.Back, fields, true) : front;
+    template.innerHTML = back ? renderCardSide(card.Back, fields, true, ordinal) : front;
   }
   // BrigadaSOS expands its sentence hint on load. Preserve that presentation
   // declaratively rather than running the template's JavaScript.

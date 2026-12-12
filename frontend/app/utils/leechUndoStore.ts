@@ -120,3 +120,28 @@ export async function deleteLeechUndo(noteId: number): Promise<void> {
 export function clearMemoryLeechUndos(): void {
   memoryFallback.clear();
 }
+
+// Keep only note IDs and timestamps beyond the seven-day undo window.
+export function rescueDates(key: string, change?: { noteId: number; updatedAt: number | null }, now = Date.now()) {
+  const result: Record<number, number> = {};
+  try {
+    const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+    for (const [id, date] of Object.entries(stored)) {
+      if (Number.isSafeInteger(+id) && +id > 0 && typeof date === 'number' && date <= now && now - date < 30 * 86400000)
+        result[+id] = date;
+    }
+  } catch {
+    /* Corrupt or unavailable storage. */
+  }
+  if (change) {
+    if (change.updatedAt === null) delete result[change.noteId];
+    else result[change.noteId] = change.updatedAt;
+  }
+  try {
+    if (Object.keys(result).length) localStorage.setItem(key, JSON.stringify(result));
+    else localStorage.removeItem(key);
+  } catch {
+    /* Undo is still available independently. */
+  }
+  return result;
+}

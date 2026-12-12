@@ -6,6 +6,7 @@ import {
   LEECH_UNDO_TTL_MS,
   listLeechUndos,
   saveLeechUndo,
+  rescueDates,
   type LeechUndoRecord,
 } from './leechUndoStore';
 
@@ -48,4 +49,16 @@ describe('leechUndoStore', () => {
     const listed = await listLeechUndos(now);
     expect(listed.map((r) => r.noteId)).toEqual([20]);
   });
+});
+
+test('keeps only the rescue timestamp for 30 days and removes reverted entries', () => {
+  const record = makeRecord();
+  const now = record.updatedAt;
+  const key = 'test-rescues';
+  rescueDates(key, record, now);
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ 1001: now });
+  expect(rescueDates(key, undefined, now + 8 * 86400000)).toEqual({ 1001: now });
+  expect(rescueDates(key, undefined, now + 30 * 86400000)).toEqual({});
+  rescueDates(key, record, now);
+  expect(rescueDates(key, { noteId: 1001, updatedAt: null }, now)).toEqual({});
 });

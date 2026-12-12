@@ -189,7 +189,9 @@ export interface ReviewInfo {
   decks?: string[];
   lapses?: number;
   lastLapse?: number | null;
+  canUndo?: boolean;
   updatedAt?: number;
+  followUp?: LeechMetadata['followUp'];
 }
 
 export interface HealthRow {

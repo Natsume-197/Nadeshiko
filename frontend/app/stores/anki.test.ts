@@ -1872,8 +1872,58 @@ test('overlapping profile saves report configuration completion once', async () 
 });
 
 describe('Leech rescue writes', () => {
+  test('writes and undoes selected fields outside Vue setup using the title from the preview', async () => {
+    const store = withProfile(
+      makeProfile({
+        fields: [
+          { key: 'Sentence', value: '{sentence-jp}' },
+          { key: 'Info', value: '{sentence-info}' },
+          { key: 'Picture', value: '{image}' },
+          { key: 'Audio', value: '{sentence-audio}' },
+          { key: 'Hint', value: '{sentence-en}' },
+        ],
+      }),
+    );
+    const original = { Sentence: 'before', Info: 'old title', Picture: 'old image', Audio: 'old sound' };
+    const fields = Object.fromEntries(
+      Object.entries({ ...original, Hint: 'keep' }).map(([key, value]) => [key, { value }]),
+    );
+    queueFetch(
+      ankiOk([{ noteId: 42, fields, tags: ['leech'], cards: [123] }]),
+      ankiOk([{ cardId: 123, queue: -1 }]),
+      ankiOk('new.webp'),
+      ankiOk('new.mp3'),
+      ankiOk(null),
+      ankiOk(null),
+      ankiOk(true),
+    );
+    const record = await store.updateLeechNote({
+      noteId: 42,
+      wordId: 3,
+      headword: '食べる',
+      mediaTitle: '日本語 & English',
+      sentence: asResult(sentence),
+      allowedFieldKeys: Object.keys(original),
+      removeLeechTag: true,
+      unsuspendCards: true,
+    });
+    expect(ankiCall('updateNoteFields')?.params.note).toEqual({
+      id: 42,
+      fields: {
+        Sentence: '<div>食べたい</div>',
+        Info: expect.stringContaining('日本語 &amp; English'),
+        Picture: '<img src="new.webp">',
+        Audio: '[sound:new.mp3]',
+      },
+    });
+    expect(record).toMatchObject({ previousFields: original, removedLeechTag: true, unsuspendedCardIds: [123] });
+    queueFetch(ankiOk(null), ankiOk(null), ankiOk(true));
+    expect(await store.revertLeechNote(record!)).toBe(true);
+    expect(ankiCall('updateNoteFields')?.params.note).toEqual({ id: 42, fields: original });
+    expect(ankiCalls().map((call) => call.action)).toEqual(['updateNoteFields', 'addTags', 'suspend']);
+  });
+
   test('does not remove the tag after a refused field update', async () => {
-    vi.stubGlobal('useMediaName', () => ({ mediaName: () => 'Example' }));
     const store = withProfile(makeProfile({ fields: [{ key: 'Sentence', value: '{sentence-jp}' }] }));
     queueFetch(
       ankiOk([{ noteId: 42, fields: { Sentence: { value: 'old' } }, tags: ['leech'], cards: [] }]),
@@ -1883,6 +1933,7 @@ describe('Leech rescue writes', () => {
       noteId: 42,
       wordId: 3,
       headword: '勇気',
+      mediaTitle: 'Example',
       sentence: asResult(sentence),
       removeLeechTag: true,
     });

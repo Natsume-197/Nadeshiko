@@ -70,6 +70,70 @@ export function getSentenceMappedFields(profile: AnkiProfile | null | undefined)
   );
 }
 
+export function rescueFields(
+  original: Record<string, string>,
+  targetFields: readonly IField[],
+  sentence: SearchResult,
+  mediaResults: { image: { result?: string | null } | null; audio: { result?: string | null } | null },
+  mediaTitle: string,
+) {
+  const PLACEHOLDER = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`, 'g');
+  const resolvePlaceholder = (token: string): string | undefined => {
+    const key = token.slice(1, -1);
+    switch (key) {
+      case 'sentence-jp':
+      case 'content_jp_highlight':
+        return `<div>${escapeHtml(sentence.segment.textJa.content)}</div>`;
+      case 'sentence-furigana':
+        return escapeHtml(tokensToAnkiFurigana(sentence.segment.textJa.content, sentence.segment.textJa.tokens ?? []));
+      case 'sentence-es': {
+        const text = sentence.segment.textEs?.content;
+        return text ? `<div>${escapeHtml(text)}</div>` : undefined;
+      }
+      case 'sentence-en': {
+        const text = sentence.segment.textEn?.content;
+        return text ? `<div>${escapeHtml(text)}</div>` : undefined;
+      }
+      case 'image':
+        return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
+      case 'sentence-audio':
+        return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
+      case 'sentence-info': {
+        const isMovie = sentence.media.airingFormat === 'MOVIE';
+        const unit = episodeUnitName(sentence.media);
+        const episodePart = isMovie
+          ? 'Movie'
+          : withChapterTitle(`${unit} ${sentence.segment.episode}`, sentence.media, sentence.segment.episodeTitle);
+        const sentenceUrl = `${window.location.origin}${buildSentencePath(sentence.segment.publicId)}`;
+        return (
+          `<hr><small>${escapeHtml(mediaTitle)}・${escapeHtml(episodePart)}, Timestamp: ${formatMs(sentence.segment.startTimeMs)}` +
+          `<br><a href="${escapeHtml(sentenceUrl)}">View on Nadeshiko</a></small>`
+        );
+      }
+      default:
+        return undefined;
+    }
+  };
+
+  const fieldsNew: Record<string, string> = {};
+  const previousFields: Record<string, string> = {};
+  for (const field of targetFields) {
+    let resolvedAny = false;
+    const next = field.value.replace(PLACEHOLDER, (token) => {
+      const val = resolvePlaceholder(token);
+      if (val === undefined) return '';
+      resolvedAny = true;
+      return val;
+    });
+    if (resolvedAny) {
+      fieldsNew[field.key] = next;
+      previousFields[field.key] = original[field.key] ?? '';
+    }
+  }
+
+  return { fieldsNew, previousFields };
+}
+
 interface AnkiNote {
   cards: number[];
   fields: Record<string, { value: string; order?: number }>;
@@ -1267,6 +1331,7 @@ export const ankiStore = defineStore('anki', {
       noteId: number;
       wordId: number;
       headword: string;
+      mediaTitle: string;
       sentence: SearchResult;
       allowedFieldKeys?: readonly string[];
       removeLeechTag?: boolean;
@@ -1286,7 +1351,6 @@ export const ankiStore = defineStore('anki', {
       );
       if (targetFields.length === 0) return null;
 
-      const { mediaName } = useMediaName();
       const needsImage = targetFields.some((f) => f.value.includes('{image}'));
       const needsAudio = targetFields.some((f) => f.value.includes('{sentence-audio}'));
       const gain = exportGain(profile.exportVolume);
@@ -1354,69 +1418,13 @@ export const ankiStore = defineStore('anki', {
 
       await Promise.all(mediaRequests);
 
-      const PLACEHOLDER = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`, 'g');
-      const resolvePlaceholder = (token: string): string | undefined => {
-        const key = token.slice(1, -1);
-        switch (key) {
-          case 'sentence-jp':
-          case 'content_jp_highlight':
-            return `<div>${escapeHtml(options.sentence.segment.textJa.content)}</div>`;
-          case 'sentence-furigana':
-            return escapeHtml(
-              tokensToAnkiFurigana(
-                options.sentence.segment.textJa.content,
-                options.sentence.segment.textJa.tokens ?? [],
-              ),
-            );
-          case 'sentence-es': {
-            const text = options.sentence.segment.textEs.content;
-            return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-          }
-          case 'sentence-en': {
-            const text = options.sentence.segment.textEn.content;
-            return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-          }
-          case 'image':
-            return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
-          case 'sentence-audio':
-            return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
-          case 'sentence-info': {
-            const isMovie = options.sentence.media.airingFormat === 'MOVIE';
-            const unit = episodeUnitName(options.sentence.media);
-            const episodePart = isMovie
-              ? 'Movie'
-              : withChapterTitle(
-                  `${unit} ${options.sentence.segment.episode}`,
-                  options.sentence.media,
-                  options.sentence.segment.episodeTitle,
-                );
-            const sentenceUrl = `${window.location.origin}${buildSentencePath(options.sentence.segment.publicId)}`;
-            return (
-              `<hr><small>${escapeHtml(mediaName(options.sentence.media))}・${escapeHtml(episodePart)}, Timestamp: ${formatMs(options.sentence.segment.startTimeMs)}` +
-              `<br><a href="${escapeHtml(sentenceUrl)}">View on Nadeshiko</a></small>`
-            );
-          }
-          default:
-            return undefined;
-        }
-      };
-
-      const fieldsNew: Record<string, string> = {};
-      const previousFields: Record<string, string> = {};
-      for (const field of targetFields) {
-        let resolvedAny = false;
-        const next = field.value.replace(PLACEHOLDER, (token) => {
-          const val = resolvePlaceholder(token);
-          if (val === undefined) return '';
-          resolvedAny = true;
-          return val;
-        });
-        if (resolvedAny) {
-          fieldsNew[field.key] = next;
-          previousFields[field.key] = snapshot.fields[field.key] ?? '';
-        }
-      }
-
+      const { fieldsNew, previousFields } = rescueFields(
+        snapshot.fields,
+        targetFields,
+        options.sentence,
+        mediaResults,
+        options.mediaTitle,
+      );
       if (Object.keys(fieldsNew).length === 0) return null;
 
       const write = await this.executeAction('updateNoteFields', {

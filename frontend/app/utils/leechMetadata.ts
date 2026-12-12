@@ -1,6 +1,7 @@
 import type { AnkiNoteSnapshot } from '~/stores/anki';
 
 export interface LeechMetadata {
+  followUp?: FollowUp;
   decks: string[];
   lapses?: number;
   lastLapse: number | null;
@@ -14,12 +15,43 @@ export type Invoke = (
 type Card = { cardId: number; note: number; deckName: string; queue?: number; lapses?: number };
 type Review = { id: number; ease: number; type: number };
 
-export async function readLastLapses(ids: number[], invoke: Invoke): Promise<Record<number, number> | null> {
+export interface FollowUp {
+  since: number;
+  passed: number;
+  total: number;
+  latestFailed: boolean;
+}
+
+// A rescue edits a note. Count scheduled reviews across its sibling cards, never learning steps.
+export function afterRescue(cards: number[], reviews: Record<number, Review[]>, since: number): FollowUp | undefined {
+  if (!cards.length || cards.some((id) => !Array.isArray(reviews[id]))) return;
+  let latest = since;
+  const result = { since, passed: 0, total: 0, latestFailed: false };
+  for (const id of cards) {
+    for (const review of reviews[id]!) {
+      if (review.type !== 1 || !(review.id > since) || ![1, 2, 3, 4].includes(review.ease)) continue;
+      result.total++;
+      if (review.ease !== 1) result.passed++;
+      if (review.id > latest) {
+        result.latestFailed = review.ease === 1;
+        latest = review.id;
+      }
+    }
+  }
+  return result;
+}
+
+export async function readLastLapses(
+  ids: number[],
+  invoke: Invoke,
+  onReviews?: (logs: Record<number, Review[]>) => void,
+): Promise<Record<number, number> | null> {
   const dates: Record<number, number> = {};
   if (!ids.length) return dates;
   const reviews = (await invoke('getReviewsOfCards', { cards: ids }, { silent: true }).catch(() => null))
     ?.result as Record<number, Review[]> | null;
-  if (!reviews) return null;
+  if (!reviews || ids.some((id) => reviews[id] != null && !Array.isArray(reviews[id]))) return null;
+  onReviews?.(reviews);
   for (const id of ids) {
     for (const review of reviews?.[id] ?? []) {
       if (review.type === 1 && review.ease === 1 && review.id > (dates[id] ?? 0)) dates[id] = review.id;
@@ -33,7 +65,7 @@ export async function readLeechMetadata(
   noteIds: number[],
   invoke: Invoke,
   onNote?: (snapshot: AnkiNoteSnapshot, lapses: number, details: LeechMetadata) => void,
-  options: { deferReviews?: boolean; cardIds?: number[] } = {},
+  options: { deferReviews?: boolean; cardIds?: number[]; rescues?: Map<number, number> } = {},
 ) {
   const metadata: Record<number, LeechMetadata> = {};
   if (!noteIds.length) return metadata;
@@ -65,7 +97,16 @@ export async function readLeechMetadata(
     throw new Error('Incomplete cardsInfo');
   }
   if (!cards?.length) return metadata;
-  const dates = options.deferReviews ? {} : await readLastLapses(ids, invoke);
+  const followUps = new Map<number, FollowUp>();
+  const dates = options.deferReviews
+    ? {}
+    : await readLastLapses(ids, invoke, (logs) => {
+        for (const [note, since] of options.rescues ?? []) {
+          const siblings = cards.filter((card) => card?.note === note).map((card) => card.cardId);
+          const status = afterRescue(siblings, logs, since);
+          if (status) followUps.set(note, status);
+        }
+      });
   const suspended = new Map<number, number[]>();
   for (const card of cards) {
     if (!card?.note) continue;
@@ -76,6 +117,8 @@ export async function readLeechMetadata(
     }
     const entry: LeechMetadata = metadata[card.note] ?? { decks: [], lastLapse: null };
     metadata[card.note] = entry;
+    const status = followUps.get(card.note);
+    if (status) entry.followUp = status;
     if (typeof card.lapses === 'number') entry.lapses = Math.max(entry.lapses ?? 0, card.lapses);
     if (card.deckName && !entry.decks.includes(card.deckName)) entry.decks.push(card.deckName);
     const date = dates?.[card.cardId];

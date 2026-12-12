@@ -7,12 +7,13 @@ import AnkiCardPreview from './AnkiCardPreview.vue';
 import { renderedDesign, readCardDesign, escapeCardText } from '~/utils/ankiCardPreview';
 
 const props = defineProps<{
+  preferenceKey?: string;
   cache: ReturnType<typeof createHealthCache>;
   rows: HealthRow[]; selectedIssue?: Check | null; model: string;
   view?: string; undoDisabled?: boolean; indexing?: boolean;
 }>();
 const emit = defineEmits<{
-  open: [id: number]; review: [wordId: number, sequence: number[]];
+  page: [ids: number[]]; open: [id: number]; review: [wordId: number, sequence: number[]];
   undo: [id: number]; visible: [ids: number[], recent: boolean, historyIds: number[]]; stop: [];
 }>();
 const { t, locale } = useI18n();
@@ -24,6 +25,20 @@ const size = 20;
 const selected = ref<HealthRow | null>(null);
 const deck = ref('');
 const order = ref('most');
+watch(() => props.preferenceKey, key => {
+  if (!key || !import.meta.client) return;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    order.value = ['least', 'recent'].includes(saved?.order) ? saved.order : 'most';
+    deck.value = typeof saved?.deck === 'string' ? saved.deck : '';
+  } catch { /* Invalid preferences use defaults. */ }
+}, { immediate: true });
+watch([deck, order], () => {
+  if (!props.preferenceKey) return;
+  try {
+    sessionStorage.setItem(props.preferenceKey, JSON.stringify({ deck: deck.value, order: order.value }));
+  } catch { /* Storage is optional. */ }
+});
 const queue = computed(() => props.view === 'leeches' || props.view === 'risk');
 const decks = computed(() => [...new Set(props.rows.flatMap(row => row.review?.decks ?? []))].sort());
 const relativeTime = computed(() => new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' }));
@@ -58,14 +73,16 @@ const visible = computed(() => filtered.value.slice(page.value * size, (page.val
 // time, keeping review logs out of the full collection scan.
 const history = shallowRef<Record<number, LeechMetadata>>({});
 const missingIds = computed(() => visible.value.filter(row =>
-  row.id > 0 && row.review?.lapses == null && !row.summaryOnly).map(row => row.id));
+  row.id > 0 && row.review?.lapses == null && (!row.summaryOnly || row.review?.updatedAt)).map(row => row.id));
+const rescues = computed(() => new Map(visible.value.flatMap(row =>
+  row.review?.updatedAt ? [[row.id, row.review.updatedAt] as const] : [])));
 watch([() => missingIds.value.join(','), () => props.cache], async (_, __, cleanup) => {
   const cache = props.cache.history;
   const cached: Record<number, LeechMetadata> = {};
   const ids: number[] = [];
   for (const id of missingIds.value) {
     const entry = cache.get(id);
-    if (entry) cached[id] = entry;
+    if (entry && entry.followUp?.since === rescues.value.get(id)) cached[id] = entry;
     else ids.push(id);
   }
   history.value = cached;
@@ -77,7 +94,7 @@ watch([() => missingIds.value.join(','), () => props.cache], async (_, __, clean
     const known = new Map(visible.value.map(row => [row.id, row.cards]));
     const cardIds = ids.every(id => known.get(id)?.length) ? ids.flatMap(id => known.get(id)!) : undefined;
     const data = await readLeechMetadata(ids, (action, params, options) =>
-      anki.executeAction(action, params, { ...options, signal }), undefined, { cardIds });
+      anki.executeAction(action, params, { ...options, signal }), undefined, { cardIds, rescues: rescues.value });
     if (signal.aborted) return;
     for (const id of ids) {
       const entry = data[id];
@@ -88,13 +105,15 @@ watch([() => missingIds.value.join(','), () => props.cache], async (_, __, clean
   } catch { /* Offline or unsupported review history stays unknown. */ }
 }, { immediate: true });
 const tableRows = computed(() => visible.value.map(row => ({
-  row, waiting: props.indexing && row.summaryOnly,
+  row, followUp: row.review?.followUp ?? history.value[row.id]?.followUp, waiting: props.indexing && row.summaryOnly,
   lapses: row.review?.lapses ?? history.value[row.id]?.lapses,
   lastLapse: row.review?.lastLapse ?? history.value[row.id]?.lastLapse,
 })));
 watch([search, () => props.selectedIssue, deck, order], () => { page.value = 0; });
 watch([search, () => props.selectedIssue, deck, order, page], () => emit('stop'));
-watch(decks, names => { if (!names.includes(deck.value)) deck.value = ''; });
+watch([decks, () => props.indexing], ([names, scanning]) => {
+  if (!scanning && !names.includes(deck.value)) deck.value = '';
+}, { immediate: true });
 watch(() => filtered.value.length, n => { page.value = Math.min(page.value, Math.max(0, Math.ceil(n / size) - 1)); });
 function reviewIds(rows: HealthRow[]) {
   return rows.flatMap(row => row.review?.wordId != null && row.review.status !== 'rescued' ? [row.review.wordId] : []);
@@ -108,6 +127,7 @@ function activate(row: HealthRow) {
 }
 watch([visible, order], ([rows, sort]) => {
   const historyIds = rows.filter(row => row.review?.status === 'rescued').map(row => row.id);
+  emit('page', rows.map(row => row.id));
   emit('visible', reviewIds(rows), sort === 'recent', historyIds);
 }, { immediate: true });
 
@@ -277,7 +297,7 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
           <th />
         </tr></thead>
         <tbody>
-          <tr v-for="{ row, waiting, lapses, lastLapse } in tableRows" :aria-busy="waiting || undefined" :key="row.id" class="is-clickable" :data-note="row.id"
+          <tr v-for="{ row, waiting, lapses, lastLapse, followUp } in tableRows" :aria-busy="waiting || undefined" :key="row.id" class="is-clickable" :data-note="row.id"
             :data-testid="row.review?.wordId != null ? 'leech-row-' + row.review.wordId : undefined"
             :class="{ 'is-active': selected?.id === row.id }" @click="activate(row)">
             <td>
@@ -285,6 +305,14 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
               <span v-if="row.reading && row.reading !== row.word" class="block text-xs text-ink-muted" lang="ja">{{ row.reading }}</span>
               <span v-if="row.review?.updatedAt" class="block text-xs text-ink-muted" :title="new Date(row.review.updatedAt).toLocaleString(locale)">
                 {{ t('mining.leeches.rescued') }} · {{ date(row.review.updatedAt) }}
+              </span>
+              <span v-if="row.review?.updatedAt" class="block text-xs tabular-nums" data-testid="rescue-outcome"
+                :class="followUp?.latestFailed ? 'text-amber-500' : 'text-ink-muted'">
+                <template v-if="followUp?.since === row.review.updatedAt">
+                  {{ followUp.total ? t('cardHealth.passed', { passed: followUp.passed, total: followUp.total }) : t('cardHealth.waiting') }}
+                  <template v-if="followUp.latestFailed"> · {{ t('cardHealth.again') }}</template>
+                </template>
+                <template v-else>{{ t('cardHealth.unavailable') }}</template>
               </span>
               <span v-if="row.review?.decks?.length || row.review?.gloss" class="block truncate text-xs text-ink-muted"
                 :title="row.review.decks?.join(', ')">{{ [row.review.gloss, row.review.decks?.join(', ')].filter(Boolean).join(' · ') }}</span>
@@ -341,12 +369,12 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
               <span v-else class="text-ink-muted">—</span>
             </td>
             <td class="text-end">
-              <button v-if="row.review?.status === 'rescued'" data-testid="undo-rescue" type="button"
+              <button v-if="row.review?.status === 'rescued' && row.review.canUndo !== false" data-testid="undo-rescue" type="button"
                 class="nd-btn max-w-full !h-8 !px-2 !text-xs" :disabled="undoDisabled" :title="t('mining.leeches.revertInAnki')"
                 :aria-label="t('mining.leeches.revertInAnki') + ' ' + row.word" @click.stop="$emit('undo', row.id)">
                 <UiBaseIcon :path="mdiUndoVariant" size="16" /><span class="preview-label truncate">{{ t('mining.leeches.revertInAnki') }}</span>
               </button>
-              <button v-else-if="row.review" type="button" class="nd-btn !h-8 !px-2 !text-xs" :aria-label="t('mining.leeches.review') + ' ' + row.word">
+              <button v-else-if="row.review?.wordId != null" type="button" class="nd-btn !h-8 !px-2 !text-xs" :aria-label="t('mining.leeches.review') + ' ' + row.word">
                 <span class="preview-label">{{ t('mining.leeches.review') }}</span><UiBaseIcon :path="mdiChevronRight" size="15" />
               </button>
               <button v-else type="button" class="nd-btn !h-8 !px-2 !text-xs" :aria-label="t('accountSettings.anki.preview') + ' ' + row.word">
@@ -394,12 +422,6 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
             <UiBaseIcon :path="previewAudio[key] && playing === previewAudio[key] ? mdiPause : mdiVolumeHigh" size="15" />{{ soundLabel(key) }}
           </button>
           <span v-if="failed" role="status">{{ t('accountSettings.anki.noRecording') }}</span>
-        </div>
-        <div v-if="selected.issues.length" class="nd-settings-group">
-          <div v-for="issue in selected.issues" :key="issue.key" class="nd-settings-item">
-            <div class="nd-settings-row-title">{{ t('cardHealth.' + issue.key) }}</div>
-            <div class="nd-settings-row-desc break-words">{{ issue.detail }}</div>
-          </div>
         </div>
         <div class="flex flex-wrap gap-2">
           <NuxtLink v-if="selected.word" :to="localePath('/search/' + encodeURIComponent(selected.word))" target="_blank" rel="noopener" class="nd-btn">

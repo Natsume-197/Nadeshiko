@@ -268,6 +268,14 @@ async function fetchReplacementClipsForWord(
 
   const collected: LeechClipItem[] = [];
   const seen = new Set<string>(options.excludeSegmentIds ?? []);
+  // publicId is stored but not indexed. Filter by document ID before ranking so
+  // later batches can reach beyond the first page of easy examples.
+  const excluded: Array<{ id: number }> = seen.size
+    ? await AppDataSource.query('SELECT id FROM "Segment" WHERE public_id = ANY($1)', [[...seen]])
+    : [];
+  const exclusions: estypes.QueryDslQueryContainer[] = excluded.length
+    ? [{ bool: { must_not: [{ ids: { values: excluded.map(({ id }) => String(id)) } }] } }]
+    : [];
   let busy = false;
 
   const pushUnique = (items: LeechClipItem[]) => {
@@ -293,7 +301,7 @@ async function fetchReplacementClipsForWord(
     if (watchedPass && ctx.watched.watchedInclude.length === 0) return;
 
     const remaining = options.limit - collected.length;
-    const take = Math.min(20, Math.max(remaining * 2, remaining + seen.size));
+    const take = Math.min(20, Math.max(remaining * 2, remaining + collected.length));
     const request = {
       query: { search: headword, exactMatch: false },
       sort: { mode: 'DIFFICULTY_ASC' as const },
@@ -308,7 +316,7 @@ async function fetchReplacementClipsForWord(
     const exec = () =>
       SegmentDocument.searchWithFilters(
         request,
-        extraFilters,
+        [...extraFilters, ...exclusions],
         'strict',
         watchedPass ? undefined : ctx.watched.watchedMediaIds,
       );
@@ -574,7 +582,9 @@ export async function getLeechClips(req: Request, res: Response): Promise<void> 
   const limit = readBoundedInt(body.limit, { fallback: 6, min: 1, max: 12 }) ?? 6;
   const excludeSegmentIds = new Set<string>(
     Array.isArray(body.excludeSegmentIds)
-      ? body.excludeSegmentIds.filter((id): id is string => typeof id === 'string' && id.length > 0).slice(0, 50)
+      ? body.excludeSegmentIds
+          .filter((id): id is string => typeof id === 'string' && id.length > 0 && id.length <= 64)
+          .slice(0, 1000)
       : [],
   );
 

@@ -255,7 +255,10 @@ describe('leechRescueController', () => {
   });
 
   it('fetches additional clips for one word while excluding already-shown segments', async () => {
-    queryMock.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    queryMock
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 101 }]);
     searchWithFiltersMock
       .mockResolvedValueOnce(makeSegmentResult('seg-303', 12, 'media-12', 1))
       .mockResolvedValueOnce({ segments: [], includes: { media: {} } });
@@ -271,6 +274,10 @@ describe('leechRescueController', () => {
     expect(res.statusCode).toBe(200);
     const body = res.body as { clips: Array<{ result: { segment: { publicId: string } } }> };
     expect(body.clips.map((c) => c.result.segment.publicId)).toEqual(['seg-303']);
+    expect(queryMock).toHaveBeenCalledWith(expect.stringContaining('public_id = ANY'), [['seg-101']]);
+    for (const [, filters] of searchWithFiltersMock.mock.calls) {
+      expect(filters).toContainEqual({ bool: { must_not: [{ ids: { values: ['101'] } }] } });
+    }
   });
 
   it('keeps standard examples available without running i+1 on free accounts', async () => {

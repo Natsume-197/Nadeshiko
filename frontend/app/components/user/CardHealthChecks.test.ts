@@ -91,7 +91,8 @@ test('checks the configured scope locally and opens a flagged note by id', async
   expect(page.findAll('tbody tr')).toHaveLength(1);
   await page.get('[data-note="101"]').trigger('click');
   await flushPromises();
-  expect(page.get('[data-testid="health-preview"]').text()).toContain('cardHealth.image');
+  expect(page.get('[data-note="101"]').text()).toContain('cardHealth.image');
+  expect(page.get('[data-testid="health-preview"]').text()).not.toContain('cardHealth.image');
   expect(page.get('iframe').attributes('sandbox')).toBe('');
   expect(page.get('iframe').attributes('srcdoc')).toContain('心臓の鼓動が聞こえる。');
   await page
