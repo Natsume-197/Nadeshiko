@@ -111,6 +111,8 @@ describe('what a signed-OUT reader is offered', () => {
     await openDrawer(wrapper);
 
     expect(has(wrapper, 'nav-login')).toBe(true);
+    expect(has(wrapper, 'nav-mining')).toBe(false);
+    expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
   });
 
   test('quick theme toggle switches between dark and light even before signing in', async () => {
@@ -145,6 +147,9 @@ describe('what a signed-IN reader is offered', () => {
     for (const id of ['nav-settings', 'nav-anki', 'nav-collections']) {
       expect(has(wrapper, id)).toBe(true);
     }
+    expect(has(wrapper, 'nav-mining')).toBe(false);
+    expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
+    expect(get(wrapper, 'nav-anki').attributes('href')).toBe('/en/user/sync');
   });
 
   test('a way out', async () => {

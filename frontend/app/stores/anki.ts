@@ -1,5 +1,74 @@
 import { firstNonBlank } from '~/utils/strings';
 import { trackActivity } from '~/utils/userActivity';
+import type { LeechUndoRecord } from '~/utils/leechUndoStore';
+
+export interface AnkiRenderedCard {
+  cardId: number;
+  ord: number;
+  question: string;
+  answer: string;
+  css?: string;
+}
+
+export interface AnkiNoteSnapshot {
+  renderedCards?: AnkiRenderedCard[];
+  noteId: number;
+  modelName: string;
+  fields: Record<string, string>;
+  tags: string[];
+  cards: number[];
+  suspendedCardIds: number[];
+}
+
+const SENTENCE_FIELD_PLACEHOLDERS = [
+  'sentence-jp',
+  'content_jp_highlight',
+  'sentence-furigana',
+  'sentence-es',
+  'sentence-en',
+  'sentence-audio',
+  'sentence-info',
+  'image',
+] as const;
+
+const SENTENCE_ONLY_PATTERN = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`);
+const ANY_WORD_PATTERN =
+  /\{(?:definition|definition:[^}]+|definition-first|word|word-reading|word-reading-hiragana|word-reading-katakana|word-furigana|word-audio|word-pitch|word-pitch-num|word-pitch-categories|word-frequency|word-jlpt|word-info|word-surface|word-dictionary)\}/;
+
+const ANKI_MEDIA_MIME: Record<string, string> = {
+  webp: 'image/webp',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  avif: 'image/avif',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  ogg: 'audio/ogg',
+  opus: 'audio/ogg',
+  wav: 'audio/wav',
+};
+
+function ankiMediaMimeType(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase() ?? '';
+  return ANKI_MEDIA_MIME[ext] ?? 'application/octet-stream';
+}
+
+/** Returns the profile's field mappings that populate sentence/media context without touching word/glossary fields. */
+export function getSentenceMappedFields(profile: AnkiProfile | null | undefined): IField[] {
+  if (!profile?.fields?.length) return [];
+  return profile.fields.filter(
+    (field) =>
+      Boolean(field.key?.trim()) &&
+      Boolean(field.value?.trim()) &&
+      SENTENCE_ONLY_PATTERN.test(field.value) &&
+      !ANY_WORD_PATTERN.test(field.value),
+  );
+}
 
 interface AnkiNote {
   cards: number[];
@@ -240,7 +309,7 @@ export const ankiStore = defineStore('anki', {
      * Background word-card probes use silent to avoid reporting ordinary local setup failures;
      * CSP refusals remain reportable.
      */
-    async executeAction(action: string, params = {}, options: { silent?: boolean } = {}) {
+    async executeAction(action: string, params = {}, options: { silent?: boolean; signal?: AbortSignal } = {}) {
       if (!import.meta.client) return null;
       const serverAddress = this.activeProfile?.serverAddress ?? DEFAULT_SERVER_ADDRESS;
       // Install before fetch so violations emitted during failure are captured. Installation is
@@ -249,6 +318,7 @@ export const ankiStore = defineStore('anki', {
       const startedAt = Date.now();
       try {
         const response = await fetch(serverAddress, {
+          ...(options.signal ? { signal: options.signal } : {}),
           method: 'POST',
           mode: 'cors',
           headers: {
@@ -392,8 +462,8 @@ export const ankiStore = defineStore('anki', {
       );
     },
 
-    async requestPermission(): Promise<string | null> {
-      const response = (await this.executeAction('requestPermission')) as PermissionResponse | null;
+    async requestPermission(signal?: AbortSignal): Promise<string | null> {
+      const response = (await this.executeAction('requestPermission', {}, { signal })) as PermissionResponse | null;
       return response?.result?.permission ?? null;
     },
 
@@ -1090,6 +1160,310 @@ export const ankiStore = defineStore('anki', {
     async guiBrowse(query: string): Promise<number[]> {
       const response = (await this.executeAction('guiBrowse', { query: query })) as GuiBrowseResponse | null;
       return response?.result ?? [];
+    },
+
+    /** Reads a file from the reader's Anki media folder as a data URL, so a note's current image or audio can be previewed. */
+    async retrieveMediaDataUrl(filename: string, signal?: AbortSignal): Promise<string | null> {
+      const resp = (await this.executeAction('retrieveMediaFile', { filename }, { silent: true, signal })) as {
+        result?: string | false | null;
+      } | null;
+      const base64 = resp?.result;
+      if (!base64) return null;
+      return `data:${ankiMediaMimeType(filename)};base64,${base64}`;
+    },
+
+    /** Reads a single note's fields, tags, and suspended cards from AnkiConnect. */
+    async getNoteSnapshot(
+      noteId: number,
+      signal?: AbortSignal,
+      includePreview = false,
+    ): Promise<AnkiNoteSnapshot | null> {
+      const notesResp = (await this.executeAction(
+        'notesInfo',
+        { notes: [noteId] },
+        { signal },
+      )) as NotesInfoResponse | null;
+      const note = notesResp?.result?.[0];
+      if (!note?.noteId) return null;
+
+      const fields: Record<string, string> = {};
+      for (const [key, entry] of Object.entries(note.fields ?? {})) {
+        fields[key] = entry?.value ?? '';
+      }
+
+      // Only the open preview should retain the (often very large) rendered HTML.
+      let renderedCards: AnkiRenderedCard[] | undefined;
+      let suspendedCardIds: number[] = [];
+      if (Array.isArray(note.cards) && note.cards.length > 0) {
+        try {
+          const cardsResp = (await this.executeAction('cardsInfo', { cards: note.cards }, { signal })) as {
+            result?: Array<{ cardId: number; queue: number; note?: number } & Partial<AnkiRenderedCard>>;
+          } | null;
+          if (includePreview) {
+            renderedCards = [];
+            const ids = new Set(note.cards);
+            for (const card of cardsResp?.result ?? []) {
+              const { cardId, ord, question, answer, css } = card;
+              if (!ids.has(cardId) || (card.note != null && card.note !== noteId)) continue;
+              if (typeof ord !== 'number' || !Number.isSafeInteger(ord) || ord < 0) continue;
+              if (typeof question !== 'string' || typeof answer !== 'string') continue;
+              renderedCards.push({ cardId, ord, question, answer, css });
+            }
+            renderedCards.sort((a, b) => a.ord - b.ord);
+          }
+          suspendedCardIds = (cardsResp?.result ?? []).filter((c) => c.queue === -1).map((c) => c.cardId);
+        } catch {
+          suspendedCardIds = [];
+        }
+      }
+
+      return {
+        ...(renderedCards?.length ? { renderedCards } : {}),
+        noteId: note.noteId,
+        modelName: note.modelName,
+        fields,
+        tags: Array.isArray(note.tags) ? [...note.tags] : [],
+        cards: Array.isArray(note.cards) ? [...note.cards] : [],
+        suspendedCardIds,
+      };
+    },
+
+    /** Fallback locator for readers whose leech word was imported before `note_ids` were stored. */
+    async findNoteForLeech(
+      headword: string,
+      options?: { preferredField?: string | null; decksQuery?: string | null },
+    ): Promise<number | null> {
+      const term = headword.trim();
+      if (!term) return null;
+      const escaped = term.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+      const scope = options?.decksQuery?.trim() ? `(${options.decksQuery.trim()}) ` : '';
+      const field = options?.preferredField?.trim() || this.activeProfile?.key?.trim() || '';
+
+      const queries: string[] = [];
+      if (field) {
+        queries.push(`${scope}"${field}:${escaped}" tag:leech`);
+        queries.push(`${scope}"${field}:${escaped}"`);
+      }
+      queries.push(`${scope}"${escaped}" tag:leech`);
+      queries.push(`${scope}"${escaped}"`);
+
+      for (const query of queries) {
+        try {
+          const resp = (await this.executeAction('findNotes', { query })) as FindNotesResponse | null;
+          const first = resp?.result?.[0];
+          if (typeof first === 'number' && first > 0) return first;
+        } catch {
+          // Try next fallback query.
+        }
+      }
+      return null;
+    },
+
+    /**
+     * Replaces only the selected sentence/media fields of an existing Anki note with a fresh clip,
+     * returning a complete before-snapshot for 1-click Undo. Never alters SRS scheduling.
+     */
+    async updateLeechNote(options: {
+      noteId: number;
+      wordId: number;
+      headword: string;
+      sentence: SearchResult;
+      allowedFieldKeys?: readonly string[];
+      removeLeechTag?: boolean;
+      unsuspendCards?: boolean;
+    }): Promise<LeechUndoRecord | null> {
+      const profile = this.activeProfile;
+      if (!profile) return null;
+
+      const snapshot = await this.getNoteSnapshot(options.noteId);
+      if (!snapshot) return null;
+
+      const sentenceFields = getSentenceMappedFields(profile);
+      const allowedSet = options.allowedFieldKeys ? new Set(options.allowedFieldKeys) : null;
+      // Only update fields that exist on this note's model and are selected by the reader.
+      const targetFields = sentenceFields.filter(
+        (f) => f.key in snapshot.fields && (!allowedSet || allowedSet.has(f.key)),
+      );
+      if (targetFields.length === 0) return null;
+
+      const { mediaName } = useMediaName();
+      const needsImage = targetFields.some((f) => f.value.includes('{image}'));
+      const needsAudio = targetFields.some((f) => f.value.includes('{sentence-audio}'));
+      const gain = exportGain(profile.exportVolume);
+
+      const loweredAudio =
+        needsAudio && gain < 1
+          ? await fetchAttenuatedAudio(options.sentence.segment.urls.audioUrl, gain).catch((error: unknown) => {
+              reportError('anki:lower-audio-failed', error, {
+                'segment.publicId': options.sentence.segment.publicId,
+              });
+              return null;
+            })
+          : null;
+
+      type StoreMediaResult = { result?: string | null } | null;
+      const mediaResults: { image: StoreMediaResult; audio: StoreMediaResult } = {
+        image: null,
+        audio: null,
+      };
+      const mediaRequests: Promise<void>[] = [];
+
+      if (needsImage && options.sentence.segment.urls.imageUrl) {
+        mediaRequests.push(
+          this.executeAction('storeMediaFile', {
+            filename: `${options.sentence.segment.publicId}.webp`,
+            url: options.sentence.segment.urls.imageUrl,
+          })
+            .then((r) => {
+              mediaResults.image = r as StoreMediaResult;
+            })
+            .catch((error: unknown) => {
+              reportError('anki:store-image-failed', error, {
+                'segment.publicId': options.sentence.segment.publicId,
+              });
+            }),
+        );
+      }
+
+      if (needsAudio && options.sentence.segment.urls.audioUrl) {
+        let req: Promise<unknown>;
+        if (loweredAudio) {
+          const blob64 = await blobToBase64(loweredAudio);
+          req = this.executeAction('storeMediaFile', {
+            filename: attenuatedFilename(`${options.sentence.segment.publicId}.mp3`, gain),
+            data: blob64.substring(blob64.indexOf(',') + 1),
+          });
+        } else {
+          req = this.executeAction('storeMediaFile', {
+            filename: `${options.sentence.segment.publicId}.mp3`,
+            url: options.sentence.segment.urls.audioUrl,
+          });
+        }
+        mediaRequests.push(
+          req
+            .then((r) => {
+              mediaResults.audio = r as StoreMediaResult;
+            })
+            .catch((error: unknown) => {
+              reportError('anki:store-audio-failed', error, {
+                'segment.publicId': options.sentence.segment.publicId,
+              });
+            }),
+        );
+      }
+
+      await Promise.all(mediaRequests);
+
+      const PLACEHOLDER = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`, 'g');
+      const resolvePlaceholder = (token: string): string | undefined => {
+        const key = token.slice(1, -1);
+        switch (key) {
+          case 'sentence-jp':
+          case 'content_jp_highlight':
+            return `<div>${escapeHtml(options.sentence.segment.textJa.content)}</div>`;
+          case 'sentence-furigana':
+            return escapeHtml(
+              tokensToAnkiFurigana(
+                options.sentence.segment.textJa.content,
+                options.sentence.segment.textJa.tokens ?? [],
+              ),
+            );
+          case 'sentence-es': {
+            const text = options.sentence.segment.textEs.content;
+            return text ? `<div>${escapeHtml(text)}</div>` : undefined;
+          }
+          case 'sentence-en': {
+            const text = options.sentence.segment.textEn.content;
+            return text ? `<div>${escapeHtml(text)}</div>` : undefined;
+          }
+          case 'image':
+            return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
+          case 'sentence-audio':
+            return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
+          case 'sentence-info': {
+            const isMovie = options.sentence.media.airingFormat === 'MOVIE';
+            const unit = episodeUnitName(options.sentence.media);
+            const episodePart = isMovie
+              ? 'Movie'
+              : withChapterTitle(
+                  `${unit} ${options.sentence.segment.episode}`,
+                  options.sentence.media,
+                  options.sentence.segment.episodeTitle,
+                );
+            const sentenceUrl = `${window.location.origin}${buildSentencePath(options.sentence.segment.publicId)}`;
+            return (
+              `<hr><small>${escapeHtml(mediaName(options.sentence.media))}・${escapeHtml(episodePart)}, Timestamp: ${formatMs(options.sentence.segment.startTimeMs)}` +
+              `<br><a href="${escapeHtml(sentenceUrl)}">View on Nadeshiko</a></small>`
+            );
+          }
+          default:
+            return undefined;
+        }
+      };
+
+      const fieldsNew: Record<string, string> = {};
+      const previousFields: Record<string, string> = {};
+      for (const field of targetFields) {
+        let resolvedAny = false;
+        const next = field.value.replace(PLACEHOLDER, (token) => {
+          const val = resolvePlaceholder(token);
+          if (val === undefined) return '';
+          resolvedAny = true;
+          return val;
+        });
+        if (resolvedAny) {
+          fieldsNew[field.key] = next;
+          previousFields[field.key] = snapshot.fields[field.key] ?? '';
+        }
+      }
+
+      if (Object.keys(fieldsNew).length === 0) return null;
+
+      const write = await this.executeAction('updateNoteFields', {
+        note: { id: options.noteId, fields: fieldsNew },
+      });
+
+      if (!write || write.error) return null;
+
+      let removedLeechTag = false;
+      if (options.removeLeechTag && snapshot.tags.some((tag) => tag.toLowerCase() === 'leech')) {
+        const removed = await this.executeAction('removeTags', { notes: [options.noteId], tags: 'leech' });
+        removedLeechTag = !!removed && !removed.error;
+      }
+
+      let unsuspendedCardIds: number[] = [];
+      if (options.unsuspendCards && snapshot.suspendedCardIds.length > 0) {
+        const restored = await this.executeAction('unsuspend', { cards: snapshot.suspendedCardIds });
+        if (restored?.result && !restored.error) unsuspendedCardIds = [...snapshot.suspendedCardIds];
+      }
+
+      return {
+        noteId: options.noteId,
+        wordId: options.wordId,
+        headword: options.headword,
+        previousFields,
+        removedLeechTag,
+        unsuspendedCardIds,
+        segmentPublicId: options.sentence.segment.publicId,
+        updatedAt: Date.now(),
+      };
+    },
+
+    /** Reverts a Leech Rescue note edit from its saved browser-local snapshot. */
+    async revertLeechNote(record: LeechUndoRecord): Promise<boolean> {
+      const write = await this.executeAction('updateNoteFields', {
+        note: { id: record.noteId, fields: record.previousFields },
+      });
+      if (!write || write.error) return false;
+      if (record.removedLeechTag) {
+        const tagged = await this.executeAction('addTags', { notes: [record.noteId], tags: 'leech' });
+        if (!tagged || tagged.error) return false;
+      }
+      if (record.unsuspendedCardIds.length > 0) {
+        const suspended = await this.executeAction('suspend', { cards: record.unsuspendedCardIds });
+        if (!suspended?.result || suspended.error) return false;
+      }
+      return true;
     },
 
     async migrateFromLocalStorage() {

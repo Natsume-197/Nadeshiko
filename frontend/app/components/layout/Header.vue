@@ -3,10 +3,8 @@ import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
 import { NAV_MENU } from '~/utils/navMenu';
 import {
   mdiAccountCircleOutline,
-  mdiMagnify,
   mdiApi,
-  mdiInformationOutline,
-  mdiNewspaperVariantOutline,
+  mdiMagnify,
   mdiCogOutline,
   mdiSync,
   mdiFormatListBulletedSquare,
@@ -121,22 +119,12 @@ watch(isAuth, () => void loadOpenPolls(true));
                 </div>
             </div>
 
-            <!-- From xl, not xl: with the three menus the Spanish header needs ~1,090px, so at 1024px the Profile menu
-                 was pushed off screen. -->
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
                 <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu />
                     <NuxtLink to="/docs/api/index.html" external
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.api") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/blog')" data-testid="nav-blog"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.blog") }}
-                    </NuxtLink>
-                    <NuxtLink :to="localePath('/about')" data-testid="nav-about"
-                        class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
-                        {{ $t("navbar.buttons.about") }}
                     </NuxtLink>
                     <NuxtLink :to="localePath('/plus')" data-testid="nav-plus"
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
@@ -286,16 +274,6 @@ watch(isAuth, () => void loadOpenPolls(true));
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                     <UiBaseIcon :path="mdiApi" :size="18" />
                     {{ $t("navbar.buttons.api") }}
-                </NuxtLink>
-                <NuxtLink :to="localePath('/blog')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiNewspaperVariantOutline" :size="18" />
-                    {{ $t("navbar.buttons.blog") }}
-                </NuxtLink>
-                <NuxtLink :to="localePath('/about')"
-                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                    <UiBaseIcon :path="mdiInformationOutline" :size="18" />
-                    {{ $t("navbar.buttons.about") }}
                 </NuxtLink>
                 <NuxtLink :to="localePath('/plus')"
                     class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">

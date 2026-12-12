@@ -1,7 +1,9 @@
 import {
   mdiChartBar,
   mdiChartBoxOutline,
+  mdiInformationOutline,
   mdiMovieOpenOutline,
+  mdiNewspaperVariantOutline,
   mdiSchoolOutline,
   mdiThumbUpOutline,
   mdiTranslate,
@@ -25,17 +27,10 @@ export interface NavMenuGroup {
 }
 
 /**
- * The header's dropdowns, shared by the desktop menu and the phone drawer. Blog, About, Plus and API stay
- * outside them.
+ * The header's dropdowns, shared by the desktop menu and the phone drawer. Mining, API and Plus stay
+ * outside them as top-level links.
  */
 export const NAV_MENU: NavMenuGroup[] = [
-  {
-    key: 'learn',
-    items: [
-      { key: 'learn', icon: mdiSchoolOutline, to: '/learn', testId: 'nav-learn' },
-      { key: 'kanji', icon: mdiTranslate, to: '/kanji', testId: 'nav-kanji' },
-    ],
-  },
   {
     key: 'explore',
     items: [
@@ -44,10 +39,19 @@ export const NAV_MENU: NavMenuGroup[] = [
     ],
   },
   {
+    key: 'learn',
+    items: [
+      { key: 'learn', icon: mdiSchoolOutline, to: '/learn', testId: 'nav-learn' },
+      { key: 'kanji', icon: mdiTranslate, to: '/kanji', testId: 'nav-kanji' },
+    ],
+  },
+  {
     key: 'community',
     items: [
       { key: 'requests', icon: mdiThumbUpOutline, to: '/requests', testId: 'nav-requests' },
       { key: 'polls', icon: mdiChartBoxOutline, to: '/polls', testId: 'nav-polls', pollDot: true },
+      { key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' },
+      { key: 'about', icon: mdiInformationOutline, to: '/about', testId: 'nav-about' },
     ],
   },
 ];

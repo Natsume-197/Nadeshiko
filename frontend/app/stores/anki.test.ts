@@ -1870,3 +1870,63 @@ test('overlapping profile saves report configuration completion once', async () 
   await Promise.all([store.saveProfiles([complete]), store.saveProfiles([complete])]);
   expect(posthog.capture).toHaveBeenCalledTimes(1);
 });
+
+describe('Leech rescue writes', () => {
+  test('does not remove the tag after a refused field update', async () => {
+    vi.stubGlobal('useMediaName', () => ({ mediaName: () => 'Example' }));
+    const store = withProfile(makeProfile({ fields: [{ key: 'Sentence', value: '{sentence-jp}' }] }));
+    queueFetch(
+      ankiOk([{ noteId: 42, fields: { Sentence: { value: 'old' } }, tags: ['leech'], cards: [] }]),
+      ankiRefused(),
+    );
+    const record = await store.updateLeechNote({
+      noteId: 42,
+      wordId: 3,
+      headword: '勇気',
+      sentence: asResult(sentence),
+      removeLeechTag: true,
+    });
+    expect(record).toBeNull();
+    expect(ankiCalls().map((call) => call.action)).toEqual(['notesInfo', 'updateNoteFields']);
+  });
+
+  test('reports a failed undo when Anki refuses to restore the tag', async () => {
+    const store = withProfile(makeProfile());
+    queueFetch(ankiOk(null), ankiRefused());
+    const ok = await store.revertLeechNote({
+      noteId: 42,
+      wordId: 3,
+      headword: '勇気',
+      previousFields: { Sentence: 'old' },
+      removedLeechTag: true,
+      unsuspendedCardIds: [],
+      segmentPublicId: 'demo',
+      updatedAt: Date.now(),
+    });
+    expect(ok).toBe(false);
+    expect(ankiCalls().map((call) => call.action)).toEqual(['updateNoteFields', 'addTags']);
+  });
+});
+
+test('only retains rendered siblings for previews, in template order, using the existing cardsInfo call', async () => {
+  const store = withProfile(makeProfile());
+  const notes = [{ noteId: 1, modelName: 'Example', fields: {}, cards: [10, 11] }];
+  const cards = [
+    { cardId: 11, note: 1, ord: 2, queue: -1, question: 'q3', answer: 'a3' },
+    { cardId: 10, note: 1, ord: 0, queue: 0, question: 'q1', answer: 'a1' },
+    { cardId: 12, note: 2, ord: 3, queue: 0, question: 'other', answer: 'other' },
+  ];
+  const invoke = vi.spyOn(store, 'executeAction').mockImplementation(async (action) => ({
+    result: action === 'notesInfo' ? notes : cards,
+    error: null,
+  }));
+  try {
+    const preview = await store.getNoteSnapshot(1, undefined, true);
+    expect(preview?.renderedCards?.map((card) => card.question)).toEqual(['q1', 'q3']);
+    expect(preview?.suspendedCardIds).toEqual([11]);
+    expect(invoke).toHaveBeenCalledTimes(2);
+    expect((await store.getNoteSnapshot(1))?.renderedCards).toBeUndefined();
+  } finally {
+    invoke.mockRestore();
+  }
+});

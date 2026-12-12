@@ -777,7 +777,7 @@ watch(
           <span>{{ t('mediaBrowse.coverageHookTitle') }}</span>
         </div>
         <NuxtLink
-          :to="localePath('/user/vocabulary')"
+          :to="localePath(user.isLoggedIn ? '/user/vocabulary' : '/mining/vocabulary')"
           class="nd-btn-accent inline-flex h-8 shrink-0 items-center px-3 text-xs font-semibold"
         >
           {{ t('mediaBrowse.coverageHookCta') }}
