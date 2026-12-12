@@ -1,0 +1,581 @@
+<script setup lang="ts">
+import { CARD_HEALTH_EXAMPLE_BATCH_SIZE } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import CardHealthTable from './CardHealthTable.vue';
+import type { HealthSession, QueueScan } from '~/utils/liveLeeches';
+import { ankiStore, type AnkiNoteSnapshot } from '~/stores/anki';
+import {
+  contentChecks, createAudit, createHealthCache, mappings,
+  type Assessment, type Check, type HealthNote, summarizeNote, type HealthRow, type ReviewInfo,
+} from '~/utils/cardHealth';
+
+const props = defineProps<{
+  vocabularyRevision?: number; decks: string; canCheckDifficulty: boolean; known: number; account: string | null; mobile: boolean; view: string;
+  reviews?: ReviewInfo[]; snapshots?: Record<number, AnkiNoteSnapshot | null>;
+  restoredTable?: HealthSession['table'];
+  changedNote?: AnkiNoteSnapshot | null; queueScan?: QueueScan | null; offline?: boolean; indexing?: boolean; undoDisabled?: boolean; refresh?: number; snapshotTime?: number;
+}>();
+const emit = defineEmits<{
+  open: [id: number]; showIssues: []; total: [count: number | null]; issues: [count: number | null]; review: [wordId: number, sequence: number[]];
+  undo: [id: number]; visible: [ids: number[], recent: boolean, historyIds: number[]]; stop: []; progress: [value: string | null];
+}>();
+const { t } = useI18n();
+const localePath = useLocalePath();
+const anki = ankiStore();
+const profile = computed(() => anki.activeProfile);
+const fields = computed(() => profile.value ? mappings(profile.value) : null);
+const storageKey = computed(() => 'nd:health:1:' + JSON.stringify([props.account, profile.value?.id, profile.value?.model]));
+const pageCache = shallowRef(createHealthCache());
+watch([storageKey, () => profile.value?.serverAddress, () => props.decks, () => props.refresh], () => {
+  pageCache.value = createHealthCache();
+});
+const controls = computed(() => props.view === 'settings');
+const disabled = ref<Check[]>([]);
+const checks: Check[] = ['word', ...contentChecks];
+const languageChecks: Check[] = ['difficult', 'offTarget'];
+// Keep assessments only on this page. A background Anki refresh can reuse
+// a result when both the sentence and target still match, without uploading.
+type CheckedExample = { word: string; sentence: string; result: NonNullable<Assessment> };
+let assessments: Map<number, CheckedExample> | null = null;
+const checked = ref<number | null>(null);
+const unverified = ref(0);
+const checkingSentences = ref(false);
+const sentenceError = ref<number | null>(null);
+function clearAssessments() {
+  sentenceError.value = null;
+  assessments = null;
+  checked.value = null;
+  unverified.value = 0;
+}
+
+const pending = ref<Check[]>([]);
+const rows = shallowRef<HealthRow[] | null>(null);
+const preview = shallowRef<HealthRow[]>([]);
+const modelIds = shallowRef<number[] | null>(null);
+
+const busy = ref(false);
+const error = ref(false);
+const progress = ref('');
+watch([busy, progress], () => emit('progress', busy.value ? progress.value : null));
+const skipped = ref(0);
+let scan: AbortController | null = null;
+
+function available(key: Check) {
+  const map = fields.value;
+  if (!map?.word || (key === 'difficult' && !props.canCheckDifficulty)) return false;
+  if (key === 'offTarget' || key === 'difficult') return !!map.sentence.length && props.known > 0;
+  if (key === 'wordAudio' || key === 'sentenceAudio' || key === 'image' || key === 'sentence') return map[key].length > 0;
+  return true;
+}
+const visibleChecks = computed(() => contentChecks.filter(key =>
+  available(key) || (languageChecks.includes(key) && !!fields.value?.sentence.length && !!fields.value.word)));
+const enabled = computed(() => checks.filter(key => available(key) && !disabled.value.includes(key)));
+const localChecks = computed(() => enabled.value.filter(key => !languageChecks.includes(key)).join(','));
+const sendsExamples = computed(() => enabled.value.some(key => languageChecks.includes(key)));
+function label(key: Check) {
+  return t(`cardHealth.${key}`);
+}
+
+function reset() {
+  scan?.abort();
+  scan = null;
+  busy.value = false;
+  checkingSentences.value = false;
+  rows.value = null;
+  preview.value = [];
+  modelIds.value = null;
+  pending.value = [];
+  error.value = false;
+  skipped.value = 0;
+}
+
+watch(storageKey, key => {
+  clearAssessments();
+  reset();
+  disabled.value = ['offTarget', 'difficult'];
+  if (!import.meta.client) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
+    if (Array.isArray(saved?.disabled)) disabled.value = contentChecks.filter(k => saved.disabled.includes(k));
+  } catch { /* Storage unavailable. */ }
+}, { immediate: true });
+watch([() => props.decks, () => profile.value?.serverAddress, fields, () => props.vocabularyRevision], () => {
+  clearAssessments();
+  reset();
+});
+// A quota response may arrive when opening the drawer. Local checks don't depend
+// on that response. Discard language results only if access or vocabulary is lost.
+watch([() => props.known, () => props.canCheckDifficulty], ([known, access], [previousKnown, previousAccess]) => {
+  if ((previousKnown && !known) || (previousAccess && !access)) {
+    clearAssessments();
+    reset();
+  }
+});
+watch(disabled, () => {
+  clearAssessments();
+  reset();
+  try {
+    localStorage.setItem(storageKey.value, JSON.stringify({ disabled: disabled.value }));
+  } catch { /* Session-only preferences. */ }
+}, { deep: true });
+onBeforeUnmount(() => scan?.abort());
+
+// Reuse only local diagnostics with the same account, profile, mapping and
+// enabled checks. The page verifies the session scope and age before restoring.
+watch(() => props.restoredTable, table => {
+  if (!table || table.checks !== localChecks.value || rows.value) return;
+  pageCache.value = table.cache;
+  rows.value = table.rows;
+});
+
+function snapshotNote(snap: AnkiNoteSnapshot): HealthNote {
+  return {
+    noteId: snap.noteId, modelName: snap.modelName, cards: snap.cards,
+    fields: Object.fromEntries(Object.entries(snap.fields).map(([key, value]) => [key, { value }])),
+  };
+}
+
+async function run(includeExamples = false) {
+  const current = profile.value;
+  const queue = !includeExamples ? props.queueScan : null;
+  if ((props.indexing && !queue) || busy.value || !current?.model || !fields.value?.word) return;
+  if (includeExamples || (queue && !queue.session?.table)) pageCache.value = createHealthCache();
+  // Keep the previous complete table usable while refreshing the same collection.
+  error.value = false;
+  pending.value = [];
+  skipped.value = 0;
+  const controller = new AbortController();
+  scan = controller;
+  const { signal } = controller;
+  const selected = new Set(enabled.value.filter(key => includeExamples || assessments !== null || !languageChecks.includes(key)));
+  checkingSentences.value = includeExamples;
+  if (includeExamples) sentenceError.value = null;
+  busy.value = true;
+  progress.value = '';
+  async function invoke<T>(action: string, params: object) {
+    signal.throwIfAborted();
+    const response = await anki.executeAction(action, params, {
+      silent: true, signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    });
+    signal.throwIfAborted();
+    if (response?.result == null || response.error) throw new Error(action);
+    return response.result as T;
+  }
+  try {
+    const model = current.model.replace(/["\\]/g, '\\$&');
+    const query = (props.decks.trim() ? '(' + props.decks.trim() + ') ' : '') + '"note:' + model + '"';
+    const ids = await invoke<number[]>('findNotes', { query });
+    if (!Array.isArray(ids) || !ids.every(Number.isSafeInteger)) throw new Error('findNotes');
+    modelIds.value = ids;
+    const map = mappings(current);
+    const age = Date.now() - (props.snapshotTime ?? 0);
+    const recent = !includeExamples && !queue && age >= 0 && age < 30000 ? props.snapshots : undefined;
+    const cachedNotes = queue?.session?.otherNotes;
+    const reused: HealthNote[] = [];
+    const direct: number[] = [];
+    const shared: number[] = [];
+    for (const id of ids) {
+      if (queue?.ids.has(id) || recent?.[id]?.modelName === current.model) shared.push(id);
+      else {
+        const note = cachedNotes?.get(id);
+        if (note) reused.push(note);
+        else direct.push(id);
+      }
+    }
+    if (cachedNotes?.size) {
+      const valid = new Set(ids);
+      for (const id of cachedNotes.keys()) if (!valid.has(id)) cachedNotes.delete(id);
+    }
+    const mapped = new Set(current.fields.filter(field => field.value.trim()).map(field => field.key));
+    if (map.word) mapped.add(map.word);
+
+    const directCount = ids.length - shared.length;
+    const progressFor = (n: number) => {
+      const read = queue && !props.queueScan ? Math.min(ids.length, n + shared.length) : n;
+      return read + ' / ' + ids.length;
+    };
+    // While the queue is running, count the intersection only once. The
+    // remaining progress comes from the queue's own batches in the page header.
+    if (queue) queue.shared = shared.length;
+    progress.value = progressFor(0);
+    async function readBatch(batch: number[]) {
+      const notes = await invoke<HealthNote[]>('notesInfo', { notes: batch });
+      if (!Array.isArray(notes) || notes.length !== batch.length || notes.some(note => !note?.noteId || !note.fields)) {
+        throw new Error('notesInfo');
+      }
+      if (cachedNotes && ids.length <= 10000) {
+        for (const { noteId, modelName, cards, fields } of notes) {
+          cachedNotes.set(noteId, {
+            noteId, modelName, cards,
+            fields: Object.fromEntries(Object.entries(fields).filter(([key]) => mapped.has(key))),
+          });
+        }
+      }
+      return notes;
+    }
+
+    // No reviews in this collection? Paint a page before enumerating the media folder.
+    const first = !rows.value && !shared.length
+      ? (reused.length ? reused.splice(0, 20) : direct.length ? await readBatch(direct.splice(0, 20)) : [])
+      : [];
+    if (first.length) {
+      preview.value = first.map(note => summarizeNote(note, map, null));
+      progress.value = progressFor(first.length);
+      if (queue) queue.direct = first.length;
+    }
+    let files: Set<string> | null = null;
+    if (selected.has('missing') && ids.length) {
+      try {
+        const names = await invoke<string[]>('getMediaFilesNames', { pattern: '*' });
+        if (!Array.isArray(names)) throw new Error('media');
+        files = new Set(names.map(name => name.normalize('NFC')));
+      } catch {
+        signal.throwIfAborted();
+        pending.value.push('missing');
+      }
+    }
+    const audit = createAudit(current, selected, files);
+    const summaries = new Map<number, HealthRow>();
+    function inspect(notes: HealthNote[]) {
+      for (const note of notes) {
+        if (note.modelName !== current?.model) continue;
+        audit.inspect(note);
+        summaries.set(note.noteId, summarizeNote(note, map, files));
+      }
+      if (queue) queue.direct = Math.min(directCount, summaries.size);
+      progress.value = progressFor(summaries.size);
+    }
+    const batchSize = 300;
+    if (first.length) inspect(first);
+    for (let start = 0; start < reused.length; start += batchSize) {
+      inspect(reused.slice(start, start + batchSize));
+      if (start + batchSize < reused.length) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+      }
+    }
+    for (let start = 0; start < direct.length; start += batchSize) {
+      inspect(await readBatch(direct.slice(start, start + batchSize)));
+    }
+    // Wait only for the intersection. Queue notes with no usable headword still
+    // belong to All, so fetch any missing snapshots as part of the audit.
+    const snapshots = queue ? await queue.ready : recent;
+    signal.throwIfAborted();
+    if (queue && !snapshots) throw new Error('Queue unavailable');
+    for (let start = 0; start < shared.length; start += batchSize) {
+      const cached: HealthNote[] = [];
+      const missing: number[] = [];
+      for (const id of shared.slice(start, start + batchSize)) {
+        const snap = snapshots?.[id];
+        if (snap?.modelName === current.model) cached.push(snapshotNote(snap));
+        else missing.push(id);
+      }
+      if (missing.length) cached.push(...await readBatch(missing));
+      inspect(cached);
+      if (start + batchSize < shared.length) {
+        await new Promise(resolve => setTimeout(resolve, 0));
+        signal.throwIfAborted();
+      }
+    }
+    if (includeExamples || assessments) {
+      const next = new Map<number, CheckedExample>();
+      const missing = audit.examples.filter(example => {
+        const hit = assessments?.get(example.id);
+        if (!hit || hit.word !== example.word || hit.sentence !== example.sentence) return true;
+        next.set(example.id, hit);
+        audit.assess(example, hit.result);
+        return false;
+      });
+      // Only an explicit click authorizes sending examples. Retrying a partial
+      // scan requests only the batches which still need a result.
+      if (includeExamples) {
+        for (let start = 0; start < missing.length; start += CARD_HEALTH_EXAMPLE_BATCH_SIZE) {
+          signal.throwIfAborted();
+          const batch = missing.slice(start, start + CARD_HEALTH_EXAMPLE_BATCH_SIZE);
+          progress.value = t('cardHealth.sentences') + ' · ' + (start + batch.length) + ' / ' + missing.length;
+          try {
+            const { results } = await $fetch<{ results: Assessment[] }>('/v1/user/vocabulary/card-health/examples', {
+              method: 'POST', body: { examples: batch.map(({ word, sentence }) => ({ word, sentence })) },
+              signal: AbortSignal.any([signal, AbortSignal.timeout(35000)]), retry: 0,
+            });
+            signal.throwIfAborted();
+            if (results.length !== batch.length) throw new Error('examples');
+            batch.forEach((example, i) => {
+              const result = results[i];
+              if (!result) return;
+              next.set(example.id, { word: example.word, sentence: example.sentence, result });
+              audit.assess(example, result);
+            });
+          } catch (err) {
+            signal.throwIfAborted();
+            sentenceError.value = (err as { status?: number } | null)?.status ?? 0;
+            break;
+          }
+        }
+      }
+      signal.throwIfAborted();
+      assessments = next;
+      checked.value = next.size;
+      unverified.value = audit.examples.length - next.size;
+      if (!unverified.value) sentenceError.value = null;
+    }
+    signal.throwIfAborted();
+    preview.value = [];
+    if (ids.length && !summaries.size) throw new Error('No matching model');
+    const result = audit.finish();
+    for (const key of selected) {
+      if (pending.value.includes(key)) continue;
+      for (const issue of result.report[key]) {
+        summaries.get(issue.id)?.issues.push({ key, detail: issue.detail });
+      }
+    }
+
+    rows.value = [...summaries.values()].sort((a, b) => b.issues.length - a.issues.length);
+    if (queue?.session && !assessments && ids.length <= 10000 && !pending.value.length) {
+      queue.session.table = { rows: rows.value, checks: localChecks.value, cache: pageCache.value };
+    }
+    skipped.value = result.skipped;
+    if (includeExamples && controls.value) {
+      selectedIssue.value = selected.has('difficult') ? 'difficult' : 'offTarget';
+      emit('showIssues');
+    }
+  } catch {
+    if (!signal.aborted) {
+      modelIds.value = null;
+      preview.value = [];
+      error.value = true;
+    }
+  } finally {
+    if (scan === controller) { checkingSentences.value = false; busy.value = false; scan = null; }
+  }
+}
+function toggle(key: Check) {
+  disabled.value = disabled.value.includes(key) ? disabled.value.filter(v => v !== key) : [...disabled.value, key];
+}
+// The live queue already contains full fields. Show it immediately without
+// waiting for the wider collection scan or uploading any sentences.
+const localRows = computed(() => {
+  const result = new Map<number, HealthRow>();
+  const current = profile.value;
+  const map = fields.value;
+  if (!current || !map || !props.snapshots) return result;
+  const local = enabled.value.filter(key => !languageChecks.includes(key) && key !== 'missing');
+  const audit = createAudit(current, new Set(local), null);
+  for (const snap of Object.values(props.snapshots)) {
+    if (!snap) continue;
+    const note = snapshotNote(snap);
+    audit.inspect(note);
+    result.set(note.noteId, summarizeNote(note, map, null));
+  }
+  const { report } = audit.finish();
+  for (const key of local) {
+    for (const issue of report[key]) result.get(issue.id)?.issues.push({ key, detail: issue.detail });
+  }
+  return result;
+});
+
+const scanned = computed(() => new Map((rows.value ?? preview.value).map(row => [row.id, row])));
+// Count a note once even when it has several issues or also belongs to a queue.
+const collection = computed(() => {
+  const result = new Map(scanned.value);
+  for (const review of props.reviews ?? []) {
+    const id = review.id;
+    const row = scanned.value.get(id) ?? (props.snapshots?.[id] ? localRows.value.get(id) : undefined);
+    result.set(id, {
+      id, sentence: '', issues: [], ...row, review, summaryOnly: !row,
+      word: row?.word || review.word,
+      get reading() { return row?.reading || review.reading || ''; },
+    });
+  }
+  return [...result.values()];
+});
+const affected = computed(() => collection.value.filter(row => row.issues.length));
+// Count the same union as All, independently of pagination or the active tab.
+const total = computed(() => {
+  if (rows.value && !busy.value && !props.queueScan) return collection.value.length;
+  if (!modelIds.value) return rows.value ? collection.value.length : null;
+  const ids = new Set(modelIds.value);
+  if (props.queueScan) {
+    for (const id of props.queueScan.ids) ids.add(id);
+  }
+  for (const review of props.reviews ?? []) {
+    if (!props.queueScan || review.status === 'rescued') ids.add(review.id);
+  }
+  return ids.size;
+});
+watch(total, count => emit('total', count));
+watch(() => rows.value ? affected.value.length : null, count => emit('issues', count));
+
+const issueView = computed(() => props.view === 'issues');
+const selectedIssue = ref<Check | null>(null);
+const sentenceFilter = computed(() => issueView.value && !!selectedIssue.value && languageChecks.includes(selectedIssue.value));
+const breakdown = computed(() => {
+  const totals = new Map<Check, number>();
+  for (const row of affected.value) {
+    for (const { key } of row.issues) totals.set(key, (totals.get(key) ?? 0) + 1);
+  }
+  // Opted-in sentence filters remain discoverable before a scan and at zero.
+  const filters = languageChecks.filter(key => enabled.value.includes(key));
+  const local = [...totals].filter(([key]) => !languageChecks.includes(key)).sort((a, b) => b[1] - a[1]);
+  return [...filters.map(key => [key, totals.get(key) ?? 0] as const), ...local];
+});
+watch(() => props.view, view => { if (view !== 'issues') selectedIssue.value = null; });
+watch(() => selectedIssue.value && breakdown.value.some(([key]) => key === selectedIssue.value), exists => {
+  if (exists === false) selectedIssue.value = null;
+});
+const displayRows = computed(() => {
+  if (props.view === 'cards') return collection.value;
+  if (!issueView.value) return collection.value.filter(row => row.review?.status === props.view);
+  if (!selectedIssue.value) return affected.value;
+  return affected.value.filter(row => row.issues.some(issue => issue.key === selectedIssue.value));
+});
+
+// Automatic scans stay local even when language checks are enabled.
+const missingHistory = computed(() => props.view === 'rescued' &&
+  props.reviews?.some(row => row.status === 'rescued' && !props.snapshots?.[row.id]));
+// Rescue and undo only edit one note. Keep the other rows and the collection
+// total in place instead of fetching every Anki field again after each edit.
+watch(() => props.changedNote, snap => {
+  if (!snap || !rows.value || !profile.value || !fields.value) return;
+  if (assessments?.delete(snap.noteId)) {
+    checked.value = assessments.size;
+    unverified.value++;
+  }
+  const previous = scanned.value.get(snap.noteId);
+  if (!previous) return;
+  const note = snapshotNote(snap);
+  const updated = summarizeNote(note, fields.value, null);
+  const local = enabled.value.filter(key => !languageChecks.includes(key) && key !== 'missing');
+  const audit = createAudit(profile.value, new Set(local), null);
+  audit.inspect(note);
+  const { report } = audit.finish();
+  for (const key of local) {
+    for (const issue of report[key]) updated.issues.push({ key, detail: issue.detail });
+  }
+  for (const issue of previous.issues) {
+    if (issue.key === 'duplicates' && previous.word === updated.word) updated.issues.push(issue);
+  }
+  pageCache.value.history.delete(snap.noteId);
+  rows.value = rows.value.map(row => row.id === updated.id ? updated : row);
+});
+watch(() => props.refresh, reset);
+watch(() => props.queueScan, queue => {
+  if (!queue) return;
+  scan?.abort();
+  scan = null;
+  busy.value = false;
+  if (props.view === 'cards' || issueView.value || modelIds.value) void run();
+  else reset();
+});
+watch([() => props.view, () => props.indexing, () => props.mobile, storageKey, () => props.decks, () => props.refresh, () => props.vocabularyRevision, () => props.known, () => props.canCheckDifficulty, fields, missingHistory],
+  () => {
+    if (!import.meta.client || props.mobile || props.offline || props.indexing) return;
+    if (!issueView.value && props.view !== 'cards' && !(props.view === 'rescued' && missingHistory.value)) return;
+    if (!rows.value && !busy.value && !error.value) void run();
+  }, { immediate: true, flush: 'post' });
+</script>
+
+<template>
+  <section class="space-y-5" data-testid="health-checks">
+    <fieldset v-if="issueView && breakdown.length" :aria-label="t('cardHealth.checks')"
+      class="issue-breakdown flex flex-wrap gap-2" data-testid="issue-breakdown">
+      <button type="button" class="nd-btn !h-8 !rounded-full !px-3 !text-xs" :aria-pressed="!selectedIssue"
+        data-testid="issue-all" @click="selectedIssue = null">
+        {{ t('cardHealth.allIssues') }}
+      </button>
+      <button v-for="[key, count] in breakdown" :key="key" type="button" :data-testid="'issue-' + key"
+        class="nd-btn !h-auto min-h-8 max-w-full !whitespace-normal !rounded-full !px-3 !py-1 !text-xs"
+        :aria-pressed="selectedIssue === key" @click="selectedIssue = selectedIssue === key ? null : key">
+        {{ label(key) }}
+        <span v-if="!languageChecks.includes(key) || count || (checked !== null && !unverified)" class="tabular-nums text-ink-muted">{{ count }}</span>
+        <span v-else class="text-ink-muted">{{ t('cardHealth.unavailable') }}</span>
+      </button>
+    </fieldset>
+    <div v-if="sentenceFilter && !mobile" class="nd-settings-group flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+      data-testid="sentence-results">
+      <div class="min-w-0 flex-1 basis-56">
+        <p v-if="selectedIssue === 'difficult'" class="nd-settings-row-title">{{ t('cardHealth.threshold') }}</p>
+        <p v-if="checked" class="nd-settings-row-desc" role="status">
+          {{ t('cardHealth.sentenceResults', { checked, found: displayRows.length }) }}
+        </p>
+        <p v-else-if="checked === 0 && !unverified" class="nd-settings-row-desc" role="status">{{ t('cardHealth.noExamples') }}</p>
+        <p v-if="sentenceError !== null" role="alert" class="nd-settings-row-desc">
+          {{ sentenceError === 429 ? t('errors.rateLimited') : sentenceError === 422 ? t('cardHealth.needVocabulary') : t('cardHealth.analysisFailed') }}
+        </p>
+        <p v-if="unverified" class="nd-settings-row-desc" role="status">{{ t('cardHealth.unchecked', { n: unverified }) }}</p>
+        <p v-if="checked === null || unverified" class="nd-settings-row-desc">{{ t('cardHealth.privacy') }}</p>
+      </div>
+      <button v-if="checkingSentences" type="button" class="nd-btn" @click="reset">{{ t('common.cancel') }}</button>
+      <button v-else-if="checked === null || unverified" type="button" class="nd-btn-accent" data-testid="check-sentences"
+        :disabled="busy || indexing || offline" @click="run(true)">
+        {{ sentenceError !== null ? t('searchErrors.retry') : t('cardHealth.checkSentences') }}
+      </button>
+    </div>
+    <template v-if="controls || view === 'cards' || issueView">
+      <p v-if="mobile" class="nd-settings-row-desc">{{ t('mining.leeches.mobileOfflineHint') }}</p>
+      <div v-else-if="!profile?.model || !fields?.word" class="flex flex-wrap items-center gap-3">
+        <span class="nd-settings-row-desc">{{ t('cardHealth.needMapping') }}</span>
+        <NuxtLink class="nd-btn" :to="localePath('/user/sync')">{{ t('mining.leeches.openAnkiSetup') }}</NuxtLink>
+      </div>
+      <div v-if="error" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
+        {{ t('cardHealth.failed') }}
+        <button type="button" class="nd-btn" :disabled="indexing" @click="run()">{{ t('searchErrors.retry') }}</button>
+      </div>
+      <p v-if="pending.length" role="status" class="nd-settings-row-desc">
+        {{ t('cardHealth.unavailable') }} · {{ pending.filter(key => enabled.includes(key)).map(label).join(', ') }}
+      </p>
+      <p v-if="skipped" class="nd-settings-row-desc">{{ t('cardHealth.skipped', { n: skipped }) }}</p>
+    </template>
+    <p v-if="issueView && rows && !affected.length && !sentenceFilter" class="nd-settings-group p-6 text-center text-sm text-ink-muted" role="status">
+      {{ t('cardHealth.noIssues') }}
+    </p>
+    <CardHealthTable v-else-if="!controls && (displayRows.length || (!sentenceFilter && rows) || view === 'rescued')" :key="view"
+      :cache="pageCache" :indexing="indexing" :view="view" :rows="displayRows" :model="profile?.model ?? ''" :selected-issue="selectedIssue" :undo-disabled="undoDisabled"
+      @open="$emit('open', $event)" @review="(id, sequence) => $emit('review', id, sequence)"
+      @undo="$emit('undo', $event)" @visible="(ids, recent, historyIds) => $emit('visible', ids, recent, historyIds)" @stop="$emit('stop')" />
+    <template v-if="controls">
+      <slot name="preferences" />
+      <section v-if="visibleChecks.length" class="nd-settings-section">
+        <h3 class="nd-settings-section-label">{{ t('cardHealth.content') }}</h3>
+        <div class="nd-settings-group">
+          <div v-for="key in visibleChecks" :key="key" class="nd-settings-item">
+            <NuxtLink v-if="key === 'difficult' && !canCheckDifficulty" :to="localePath('/plus') + '#support'"
+              class="flex w-full items-center gap-3" data-testid="difficulty-plus">
+              <span class="min-w-0 flex-1 break-words">
+                <span class="nd-settings-row-title block">{{ label(key) }}</span>
+                <span class="nd-settings-row-desc block">{{ t('cardHealth.threshold') }}</span>
+              </span>
+              <span class="nd-btn !h-7 text-xs">Nadeshiko Plus</span>
+            </NuxtLink>
+            <button v-else class="flex w-full items-center gap-3 text-start enabled:cursor-pointer disabled:cursor-default"
+              role="switch" :aria-checked="enabled.includes(key)" type="button" :disabled="busy || !available(key)" @click="toggle(key)">
+              <span class="min-w-0 flex-1 break-words">
+                <span class="nd-settings-row-title block">{{ label(key) }}</span>
+                <span v-if="!available(key)" class="nd-settings-row-desc block">{{ t('cardHealth.needVocabulary') }}</span>
+                <span v-else-if="key === 'difficult'" class="nd-settings-row-desc block">{{ t('cardHealth.threshold') }}</span>
+              </span>
+              <span class="nd-settings-switch" aria-hidden="true" :aria-checked="enabled.includes(key)" />
+            </button>
+          </div>
+          <div v-if="sendsExamples && !mobile" class="nd-settings-item flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 flex-1 basis-48">
+              <p class="nd-settings-row-title">{{ t('cardHealth.checkHint') }}</p>
+              <p class="nd-settings-row-desc">{{ t('cardHealth.privacy') }}</p>
+            </div>
+            <button v-if="checkingSentences" type="button" class="nd-btn" @click="reset">{{ t('common.cancel') }}</button>
+            <button v-else type="button" class="nd-btn-accent" data-testid="check-sentences" :disabled="indexing || busy || offline" @click="run(true)">
+              {{ t('cardHealth.checkSentences') }}
+            </button>
+          </div>
+        </div>
+      </section>
+    </template>
+  </section>
+</template>
+
+<style scoped>
+.issue-breakdown button[aria-pressed="true"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 65%, transparent);
+}
+</style>
