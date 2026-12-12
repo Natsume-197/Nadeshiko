@@ -1,6 +1,7 @@
 import type { CompletePatreonLink, GetPatreonConnection, StartPatreonLink, UnlinkPatreon } from 'generated/routes/user';
 import { assertUser } from '@app/middleware/authentication';
 import { NotFoundError } from '@app/errors';
+import { tryAutoLinkPatreonByEmail } from '@app/services/patreon/autoLink';
 import {
   completePatreonLink as complete,
   getPatreonConnection as find,
@@ -8,12 +9,19 @@ import {
   unlinkPatreon as unlink,
 } from '@app/services/patreon/connection';
 import { config } from '@config/config';
+import { logger } from '@config/log';
 
 export const getPatreonConnection: GetPatreonConnection = async (_params, respond, req) => {
   const user = assertUser(req);
   // The explicit “Check again” bypasses the normal freshness window so a newly active Patreon membership is visible
   // immediately.
-  const connection = await find(user.id, true);
+  let connection = await find(user.id, true);
+  if (!connection && user.isVerified && user.email) {
+    connection = await tryAutoLinkPatreonByEmail(user.id, user.email).catch((err) => {
+      logger.warn({ err, userId: user.id }, 'Could not auto-link Patreon on connection check');
+      return null;
+    });
+  }
   return respond.with200().body({ connection: connection?.toJSON() ?? null, patreonUrl: config.PATREON_CAMPAIGN_URL });
 };
 

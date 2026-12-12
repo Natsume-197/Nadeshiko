@@ -1,5 +1,7 @@
 import { PgBoss, Job } from 'pg-boss';
 import { PatreonConnection } from '@app/models';
+import { syncAutoLinkedFromCampaignMember } from '@app/services/patreon/autoLink';
+import { fetchCampaignMembers, isPatreonCreatorConfigured } from '@app/services/patreon/campaign';
 import { getPatreonConnection, isPatreonConfigured } from '@app/services/patreon/connection';
 import { logger } from '@config/log';
 import { PATREON_MEMBERSHIP_REFRESH_QUEUE } from './queueNames';
@@ -26,17 +28,56 @@ export async function registerPatreonMembershipRefreshWorker(boss: PgBoss): Prom
 
 export async function refreshPatreonMemberships(): Promise<{ checked: number; failed: number }> {
   // Without credentials every connection would fail and log; one line saying why is enough.
-  if (!isPatreonConfigured()) {
+  if (!isPatreonConfigured() && !isPatreonCreatorConfigured()) {
     logger.info('Patreon is not configured; skipping the membership refresh');
     return { checked: 0, failed: 0 };
   }
 
-  const connections = await PatreonConnection.find({ select: { id: true, userId: true }, order: { id: 'ASC' } });
+  const connections = await PatreonConnection.find({ order: { id: 'ASC' } });
   let failed = 0;
+
+  const autoLinked = connections.filter((c) => c.linkSource === 'email_auto' && !c.accessTokenCiphertext);
+  const oauthLinked = connections.filter((c) => !(c.linkSource === 'email_auto' && !c.accessTokenCiphertext));
+
+  if (autoLinked.length > 0) {
+    if (!isPatreonCreatorConfigured()) {
+      failed += autoLinked.length;
+      logger.warn(
+        { count: autoLinked.length },
+        'Patreon creator token is not configured; skipping auto-linked membership refresh',
+      );
+    } else {
+      const snapshot = await fetchCampaignMembers(true);
+      if (snapshot.status !== 'ok') {
+        failed += autoLinked.length;
+        logger.warn(
+          { count: autoLinked.length, status: snapshot.status, error: snapshot.errorMessage },
+          'Patreon campaign fetch failed; could not refresh auto-linked memberships',
+        );
+      } else {
+        const memberByPatreonUserId = new Map(
+          snapshot.members
+            .filter((m): m is typeof m & { patreonUserId: string } => Boolean(m.patreonUserId))
+            .map((m) => [m.patreonUserId, m]),
+        );
+        for (const connection of autoLinked) {
+          try {
+            await syncAutoLinkedFromCampaignMember(connection, memberByPatreonUserId.get(connection.patreonUserId));
+          } catch (err) {
+            failed += 1;
+            logger.warn(
+              { err, userId: connection.userId },
+              'Patreon auto-linked membership refresh failed for one connection',
+            );
+          }
+        }
+      }
+    }
+  }
 
   // One at a time: the list is small, and Patreon rate-limits per client. A failure is logged and skipped rather than
   // thrown, so one revoked grant does not stop everyone after it, and a retry does not re-check the ones that worked.
-  for (const { userId } of connections) {
+  for (const { userId } of oauthLinked) {
     try {
       await getPatreonConnection(userId, true);
     } catch (err) {

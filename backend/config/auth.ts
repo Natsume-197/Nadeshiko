@@ -22,6 +22,7 @@ import { countryFromAuthContext } from '@app/services/auth/requestCountry';
 import { recordLastSeen, resolveUserId, shouldRecordLastSeen } from '@app/services/auth/lastSeen';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { gcOrphanArtifacts, getSessionCustomDictionaries } from '@app/services/dictionary/custom/service';
+import { tryAutoLinkPatreonByEmail } from '@app/services/patreon/autoLink';
 import { withUnlockedCustomTheme } from '@app/services/themes/customTheme';
 
 const postgres = getAppPostgresConfig();
@@ -366,6 +367,12 @@ export function buildAuthOptions(dependencies: BuildAuthOptionsDependencies = {}
       sendVerificationEmail: async ({ user, url }) => {
         await sendVerifyNewEmailFn(user.email, url);
       },
+      afterEmailVerification: async (user) => {
+        if (!user.id || !user.email) return;
+        await tryAutoLinkPatreonByEmail(Number(user.id), user.email).catch((error) => {
+          logger.warn({ err: error, userId: user.id }, 'Could not auto-link Patreon after email verification');
+        });
+      },
     },
     emailAndPassword: {
       enabled: true,
@@ -602,6 +609,11 @@ export function buildAuthOptions(dependencies: BuildAuthOptionsDependencies = {}
               await ensureDefaultCollectionsFn(Number(user.id)).catch((error) => {
                 logger.error({ err: error, userId: user.id }, 'Failed to create default collections for new user');
               });
+              if (user.emailVerified && user.email) {
+                await tryAutoLinkPatreonByEmail(Number(user.id), user.email).catch((error) => {
+                  logger.warn({ err: error, userId: user.id }, 'Could not auto-link Patreon on verified user signup');
+                });
+              }
             }
           },
         },

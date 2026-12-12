@@ -69,6 +69,7 @@ env:
     - PATREON_CONNECTION_SECRET
     - PATREON_CAMPAIGN_ID
     - PATREON_CREATOR_ACCESS_TOKEN
+    - PATREON_WEBHOOK_SECRET
     # Anime tracker sync (task 54): AniList and MyAnimeList OAuth clients. TRACKER_CONNECTION_SECRET encrypts the
     # stored tracker tokens and the OAuth state. All five must exist in SSM before a deploy.
     - ANILIST_OAUTH_CLIENT_ID

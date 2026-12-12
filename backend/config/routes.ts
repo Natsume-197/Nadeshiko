@@ -74,6 +74,7 @@ import {
   updateAdminNotificationSetting,
   uploadAdminEmailAsset,
 } from '@app/controllers/adminNotificationController';
+import { handlePatreonWebhook, WEBHOOK_PATREON_PATH } from '@app/controllers/webhooks/patreonController';
 import { handleSesWebhook, WEBHOOK_SES_PATH } from '@app/controllers/webhooks/sesController';
 import { listTiers, getAdminUserQuota, updateAdminUserQuota } from '@app/controllers/adminQuotaController';
 import { getAnnouncement, updateAnnouncement } from '@app/controllers/announcementController';
@@ -651,6 +652,7 @@ router.get(EMAIL_LINK_PATH, noCache, setRouteTemplate(EMAIL_LINK_PATH), handleEm
 router.get('/v1/email/assets/:assetId', setRouteTemplate('/v1/email/assets/:assetId'), serveEmailAsset);
 
 router.post(WEBHOOK_SES_PATH, noCache, setRouteTemplate(WEBHOOK_SES_PATH), handleSesWebhook);
+router.post(WEBHOOK_PATREON_PATH, noCache, setRouteTemplate(WEBHOOK_PATREON_PATH), handlePatreonWebhook);
 
 // Streaming raw `.zip` upload for custom Yomitan dictionaries (task 48): mounted outside `express.json()` so large
 // archives stream straight to disk without heap buffering.

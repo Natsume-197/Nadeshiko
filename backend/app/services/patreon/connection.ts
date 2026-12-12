@@ -5,6 +5,7 @@ import { logger } from '@config/log';
 import { InvalidRequestError, ValidationFailedError } from '@app/errors';
 import { invalidatePatreonQuotaCache } from '@app/services/quota/effectiveQuota';
 import { decryptSecret, encryptSecret } from '@lib/secretBox';
+import { fetchCampaignMembers, isPatreonCreatorConfigured } from './campaign';
 import { type PatreonResource, relationshipTierIds } from './jsonapi';
 
 const FLOW_TTL_MS = 10 * 60_000;
@@ -134,7 +135,7 @@ export function membershipFrom(response: IdentityResponse) {
  * Warn when an active patron's entitled tiers match no quota tier. Expected to be rare and always worth a look: it is
  * how a tier renamed or re-created on Patreon (a new id) shows up, since such a patron silently earns nothing.
  */
-async function warnOnUnmatchedTiers(connection: PatreonConnection): Promise<void> {
+export async function warnOnUnmatchedTiers(connection: PatreonConnection): Promise<void> {
   if (connection.patronStatus !== 'active_patron') return;
   try {
     // Fresh, not the quota cache: a tier mapped minutes ago must count, and this runs once per refresh.
@@ -176,6 +177,7 @@ export async function completePatreonLink(userId: number, code: string, state: s
   const connection = (await PatreonConnection.findOneBy({ userId })) ?? PatreonConnection.create({ userId });
   const member = membershipFrom(profile);
   connection.patreonUserId = profile.data.id;
+  connection.linkSource = 'oauth';
   connection.accessTokenCiphertext = encryptSecret(token.access_token, secret(), tokenContext('access', userId));
   connection.refreshTokenCiphertext = encryptSecret(token.refresh_token, secret(), tokenContext('refresh', userId));
   connection.accessTokenExpiresAt = new Date(Date.now() + (token.expires_in ?? 2_592_000) * 1000);
@@ -190,6 +192,9 @@ export async function completePatreonLink(userId: number, code: string, state: s
 }
 
 async function refreshAccess(connection: PatreonConnection): Promise<string> {
+  if (!connection.accessTokenCiphertext || !connection.refreshTokenCiphertext || !connection.accessTokenExpiresAt) {
+    throw new InvalidRequestError('Patreon OAuth tokens are not stored for this connection.');
+  }
   if (connection.accessTokenExpiresAt.getTime() > Date.now() + 60_000) {
     return decryptSecret(connection.accessTokenCiphertext, secret(), tokenContext('access', connection.userId));
   }
@@ -220,6 +225,29 @@ export async function getPatreonConnection(userId: number, force = false): Promi
   const connection = await PatreonConnection.findOneBy({ userId });
   if (!connection) return null;
   if (!force && Date.now() - connection.membershipCheckedAt.getTime() < MEMBERSHIP_FRESH_MS) return connection;
+  if (!connection.accessTokenCiphertext || !connection.refreshTokenCiphertext || !connection.accessTokenExpiresAt) {
+    if (!isPatreonCreatorConfigured()) return connection;
+    const snapshot = await fetchCampaignMembers(force);
+    if (snapshot.status !== 'ok') {
+      logger.warn(
+        { userId, status: snapshot.status, error: snapshot.errorMessage },
+        'Could not refresh auto-linked Patreon membership from campaign API',
+      );
+      return connection;
+    }
+    const member = snapshot.members.find((m) => m.patreonUserId === connection.patreonUserId);
+    connection.memberId = member?.memberId ?? null;
+    connection.campaignId = config.PATREON_CAMPAIGN_ID || connection.campaignId || null;
+    if (member?.fullName && member.fullName !== '—') connection.fullName = member.fullName;
+    connection.patronStatus = member?.patronStatus ?? null;
+    connection.entitledAmountCents = member?.entitledAmountCents ?? 0;
+    connection.entitledTierIds = member?.entitledTierIds ?? [];
+    connection.membershipCheckedAt = new Date();
+    const saved = await connection.save();
+    invalidatePatreonQuotaCache(userId);
+    await warnOnUnmatchedTiers(saved);
+    return saved;
+  }
   const profile = await identity(await refreshAccess(connection));
   Object.assign(connection, membershipFrom(profile), { membershipCheckedAt: new Date() });
   const saved = await connection.save();

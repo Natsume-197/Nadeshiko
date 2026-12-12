@@ -8,6 +8,9 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   getPatreonConnection: vi.fn(),
   isPatreonConfigured: vi.fn(),
+  isPatreonCreatorConfigured: vi.fn(),
+  fetchCampaignMembers: vi.fn(),
+  syncAutoLinkedFromCampaignMember: vi.fn(),
   warn: vi.fn(),
   info: vi.fn(),
 }));
@@ -16,6 +19,13 @@ vi.mock('@app/models', () => ({ PatreonConnection: { find: mocks.find } }));
 vi.mock('@app/services/patreon/connection', () => ({
   getPatreonConnection: mocks.getPatreonConnection,
   isPatreonConfigured: mocks.isPatreonConfigured,
+}));
+vi.mock('@app/services/patreon/campaign', () => ({
+  fetchCampaignMembers: mocks.fetchCampaignMembers,
+  isPatreonCreatorConfigured: mocks.isPatreonCreatorConfigured,
+}));
+vi.mock('@app/services/patreon/autoLink', () => ({
+  syncAutoLinkedFromCampaignMember: mocks.syncAutoLinkedFromCampaignMember,
 }));
 vi.mock('@config/log', () => ({ logger: { warn: mocks.warn, info: mocks.info, error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@app/workers/workerInstrumentation', () => ({
@@ -45,12 +55,14 @@ function fakeBoss() {
 describe('patreonMembershipRefreshWorker', () => {
   beforeEach(() => {
     mocks.isPatreonConfigured.mockReturnValue(true);
+    mocks.isPatreonCreatorConfigured.mockReturnValue(false);
     mocks.find.mockResolvedValue([
       { id: 1, userId: 11 },
       { id: 2, userId: 22 },
       { id: 3, userId: 33 },
     ]);
     mocks.getPatreonConnection.mockResolvedValue({});
+    mocks.syncAutoLinkedFromCampaignMember.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -118,10 +130,47 @@ describe('patreonMembershipRefreshWorker', () => {
 
   it('skips the whole run when Patreon is not configured', async () => {
     mocks.isPatreonConfigured.mockReturnValue(false);
+    mocks.isPatreonCreatorConfigured.mockReturnValue(false);
 
     await expect(refreshPatreonMemberships()).resolves.toEqual({ checked: 0, failed: 0 });
 
     expect(mocks.find).not.toHaveBeenCalled();
     expect(mocks.getPatreonConnection).not.toHaveBeenCalled();
+  });
+
+  it('refreshes email_auto connections in batch using a single campaign fetch alongside OAuth connections', async () => {
+    mocks.isPatreonCreatorConfigured.mockReturnValue(true);
+    const autoConn1 = {
+      id: 1,
+      userId: 11,
+      patreonUserId: 'p-11',
+      linkSource: 'email_auto',
+      accessTokenCiphertext: null,
+    };
+    const autoConn2 = {
+      id: 2,
+      userId: 22,
+      patreonUserId: 'p-22',
+      linkSource: 'email_auto',
+      accessTokenCiphertext: null,
+    };
+    const oauthConn = { id: 3, userId: 33, patreonUserId: 'p-33', linkSource: 'oauth', accessTokenCiphertext: 'enc' };
+    mocks.find.mockResolvedValue([autoConn1, autoConn2, oauthConn]);
+    const member11 = { memberId: 'm-11', patreonUserId: 'p-11', patronStatus: 'active_patron' };
+    mocks.fetchCampaignMembers.mockResolvedValue({
+      status: 'ok',
+      errorMessage: null,
+      fetchedAt: null,
+      members: [member11],
+    });
+
+    await expect(refreshPatreonMemberships()).resolves.toEqual({ checked: 3, failed: 0 });
+
+    expect(mocks.fetchCampaignMembers).toHaveBeenCalledTimes(1);
+    expect(mocks.fetchCampaignMembers).toHaveBeenCalledWith(true);
+    expect(mocks.syncAutoLinkedFromCampaignMember).toHaveBeenCalledWith(autoConn1, member11);
+    expect(mocks.syncAutoLinkedFromCampaignMember).toHaveBeenCalledWith(autoConn2, undefined);
+    expect(mocks.getPatreonConnection).toHaveBeenCalledTimes(1);
+    expect(mocks.getPatreonConnection).toHaveBeenCalledWith(33, true);
   });
 });
