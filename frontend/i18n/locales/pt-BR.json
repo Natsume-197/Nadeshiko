@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "Preferências"
     },
-    "guest": {
-      "subtitle": "Acompanhe as palavras que você já conhece e envie frases reais com áudio e capturas direto para o Anki.",
-      "browseMedia": "Explorar catálogo",
-      "vocabularyDesc": "Sincronize do Anki, JPDB, WaniKani ou Jiten para acompanhar palavras conhecidas e em estudo, desbloquear a busca i+1 e ver a cobertura por título.",
-      "ankiDesc": "Conecte o AnkiConnect, mapeie os campos das notas, tags e volume de áudio e adicione cartões com um clique.",
-      "leechesDesc": "Encontre os cartões do Anki que você mais erra, troque exemplos por cenas de animes que já assistiu e desfaça as alterações com um clique."
-    },
     "tabs": {
       "leeches": "Saúde dos cartões"
     },

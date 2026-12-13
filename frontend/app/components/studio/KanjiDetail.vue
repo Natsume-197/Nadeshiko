@@ -17,10 +17,10 @@ const {contentRating}=useContentRating();
 type Word={headword:string;reading:string|null;state:string;wordId:number;trouble:boolean;metrics:{interval:number;retention:number|null;stable:boolean|null}[]};
 const words=ref<Word[]>([]);
 const known=computed(()=>words.value.filter(word=>word.state==='known').length);
-const total=ref(0);
 const pending=ref(true);
 const failed=ref(false);
 const practice=ref(false);
+const examplesPending=ref(false);
 const sentences=shallowRef<SearchResponse>();
 const error=ref(false);
 const controller=new AbortController();
@@ -39,16 +39,16 @@ onMounted(async()=>{
  void show(props.glyph);
  try{
    const result=await $fetch<{words:Word[];readings:ReadingCounts}>('/v1/user/vocabulary/kanji',{query:{character:props.glyph,source:props.source,deck:props.deck,profile:props.profile},signal:controller.signal});
-   total.value=result.words.length;
    evidence.value=result.readings;
    words.value=result.words;
- }catch{failed.value=true;}finally{pending.value=false;}
+ }catch{if(!controller.signal.aborted)failed.value=true;}finally{pending.value=false;}
 });
 onBeforeUnmount(()=>{controller.abort();clear();});
 async function examples(){
  practice.value=true;
  error.value=false;
- if(sentences.value)return;
+ if(sentences.value||examplesPending.value)return;
+ examplesPending.value=true;
  try{
    const raw=await $fetch<SdkSearchResponse>('/v1/search/comprehension',{method:'POST',signal:controller.signal,retry:0,body:{
      query:{search:props.glyph,matchMode:'CONTAINS'},take:12,include:['media'],
@@ -62,7 +62,7 @@ async function examples(){
    };
    data.results.sort((a,b)=>score(a)-score(b));
    sentences.value={...data,results:data.results.slice(0,3)};
- }catch{error.value=true;}
+ }catch{if(!controller.signal.aborted)error.value=true;}finally{examplesPending.value=false;}
 }
 </script>
 
@@ -122,7 +122,7 @@ async function examples(){
         <small class="ms-auto">{{t('vocabulary.counts.'+word.state)}}</small>
         <i class="size-2 shrink-0 rounded-full" :style="{background:word.trouble?palette.struggling:word.state==='known'?palette.familiar:palette.learning}"/>
       </NuxtLink>
-      <NuxtLink v-if="total>100" class="nd-btn mt-3" :to="{path:localePath('/studio/vocabulary'),query:{q:glyph}}">{{t('tokenTooltip.kanjiAllWords',{count:total})}}</NuxtLink>
+      <NuxtLink v-if="words.length>100" class="nd-btn mt-3" :to="{path:localePath('/studio/vocabulary'),query:{q:glyph}}">{{t('tokenTooltip.kanjiAllWords',{count:words.length})}}</NuxtLink>
     </template>
   </CommonBaseModal>
 </template>

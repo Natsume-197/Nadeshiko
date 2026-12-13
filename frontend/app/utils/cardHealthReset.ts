@@ -7,9 +7,9 @@ export async function clearLocalHealth(account: string, reset: ResetMarker, prev
   const owns = (key: string, namespace: string) => key.startsWith(namespace + prefix);
   const marker = 'nd:health:reset:' + account;
   const browserEpoch = Number(localStorage.getItem(marker)) || 0;
-  const legacy = new Map<number, Set<number>>();
-  const historyKeys = Object.keys(localStorage).filter((key) => owns(key, 'nd:health:rescues:'));
   if (reset.history > browserEpoch) {
+    const legacy = new Map<number, Set<number>>();
+    const historyKeys = Object.keys(localStorage).filter((key) => owns(key, 'nd:health:rescues:'));
     for (const key of historyKeys) {
       try {
         const dates = JSON.parse(localStorage.getItem(key) ?? '{}');

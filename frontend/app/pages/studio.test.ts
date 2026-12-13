@@ -13,12 +13,23 @@ test('Studio renders the child page without repeating the site navigation', () =
   vi.stubGlobal('useSeoMeta', seo);
   vi.stubGlobal('useI18n', () => ({ t: String }));
   vi.stubGlobal('useRoute', () => route);
-  vi.stubGlobal('userStore', () => ({ userId: 1 }));
+  const user = reactive({ userId: 1, isLoggedIn: true });
+  const openLoginModal = vi.fn();
+  vi.stubGlobal('userStore', () => user);
+  vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
+  vi.stubGlobal('useLocalePath', () => (p: string) => `/es${p}`);
   vi.stubGlobal('navigateTo', navigate);
   const page = mount(Studio, { global: { stubs: { NuxtPage: true } } });
   expect(meta.mock.calls[0]?.[0].layout).toBeUndefined();
   expect(page.find('nuxt-page-stub').exists()).toBe(true);
   expect(page.find('nav, a, button, form').exists()).toBe(false);
+  const authGuard = meta.mock.calls[0]?.[0].middleware[0];
+  user.isLoggedIn = false;
+  authGuard(route);
+  expect(openLoginModal).toHaveBeenCalledWith('mining');
+  expect(navigate).toHaveBeenCalledWith('/es/', { replace: true });
+  user.isLoggedIn = true;
+  navigate.mockClear();
   const redirect = meta.mock.calls[0]?.[0].middleware.at(-1);
   redirect({ path: '/es/studio/', query: { q: '雨' }, hash: '#words' });
   expect(navigate).toHaveBeenCalledWith(

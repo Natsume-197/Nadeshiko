@@ -23,6 +23,8 @@ export interface NavMenuItem {
   testId: string;
   /** Marked with a dot while an open poll waits for the reader's vote. */
   pollDot?: boolean;
+  /** Opens the login modal in place for signed-out readers instead of navigating away. */
+  requiresAuth?: boolean;
 }
 
 interface NavSection {
@@ -87,25 +89,41 @@ const studio: NavMenuGroup = {
     {
       title: 'library',
       items: [
-        { key: 'myVocabulary', icon: mdiBookCheckOutline, to: '/studio/vocabulary', testId: 'nav-studio-vocabulary' },
+        {
+          key: 'myVocabulary',
+          icon: mdiBookCheckOutline,
+          to: '/studio/vocabulary',
+          testId: 'nav-studio-vocabulary',
+          requiresAuth: true,
+        },
         { key: 'myKanji', icon: mdiIdeogramCjkVariant, to: '/kanji?view=progress', testId: 'nav-studio-kanji' },
-        { key: 'collections', icon: mdiFormatListBulletedSquare, to: '/user/collections', testId: 'nav-collections' },
+        {
+          key: 'collections',
+          icon: mdiFormatListBulletedSquare,
+          to: '/user/collections',
+          testId: 'nav-collections',
+          requiresAuth: true,
+        },
       ],
     },
     {
       title: 'anki',
       items: [
-        { key: 'cardHealth', icon: mdiHeartPulse, to: '/studio/card-health', testId: 'nav-studio-health' },
-        { key: 'anki', icon: mdiSync, to: '/studio/anki', testId: 'nav-anki' },
+        {
+          key: 'cardHealth',
+          icon: mdiHeartPulse,
+          to: '/studio/card-health',
+          testId: 'nav-studio-health',
+          requiresAuth: true,
+        },
+        { key: 'anki', icon: mdiSync, to: '/studio/anki', testId: 'nav-anki', requiresAuth: true },
       ],
     },
   ],
 };
 
-const guestStudio: NavMenuGroup = { key: 'studio', to: '/mining', items: [] };
-
-export function navMenu(signedIn: boolean) {
-  return [explore, signedIn ? studio : guestStudio, community];
+export function navMenu(_signedIn = false) {
+  return [explore, studio, community];
 }
 
-export const NAV_MENU = navMenu(false);
+export const NAV_MENU = navMenu();

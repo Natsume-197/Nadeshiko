@@ -6,6 +6,8 @@ withDefaults(defineProps<{ groups?: NavMenuGroup[] }>(), { groups: () => NAV_MEN
 const { t } = useI18n();
 const localePath = useLocalePath();
 const { hasPendingPoll } = useOpenPolls();
+const account = userStore();
+const { openLoginModal } = useLoginModal();
 
 function groupHasDot(group: NavMenuGroup) {
   return hasPendingPoll.value && menuSections(group).some(section => section.items.some(item => item.pollDot));
@@ -40,24 +42,40 @@ function groupHasDot(group: NavMenuGroup) {
       <template #content>
         <div v-for="section in menuSections(group)" :key="section.title ?? group.key" :class="{ contents: !section.title }">
           <h3 v-if="section.title" class="nd-menu-header uppercase tracking-wide">{{ t(`navbar.menu.${section.title}`) }}</h3>
-          <NuxtLink
-            v-for="item in section.items"
-            :key="item.key"
-            :to="localePath(item.to)"
-            :data-testid="item.testId"
-            class="flex items-start gap-3 rounded-lg px-3 py-2.5 transition hover:bg-surface-hover"
-          >
-            <UiBaseIcon :path="item.icon" w="w-5" h="h-5" size="20" class="mt-0.5 shrink-0 text-ink-muted" />
-            <span class="min-w-0">
-              <span class="flex items-center gap-1.5 text-sm font-semibold text-ink">
-                {{ t(`navbar.buttons.${item.key}`) }}
-                <ClientOnly>
-                  <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
-                </ClientOnly>
+          <template v-for="item in section.items" :key="item.key">
+            <button
+              v-if="item.requiresAuth && !account.isLoggedIn"
+              type="button"
+              :data-testid="item.testId"
+              class="flex w-full cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 text-start transition hover:bg-surface-hover"
+              @click="openLoginModal('mining')"
+            >
+              <UiBaseIcon :path="item.icon" w="w-5" h="h-5" size="20" class="mt-0.5 shrink-0 text-ink-muted" />
+              <span class="min-w-0">
+                <span class="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  {{ t(`navbar.buttons.${item.key}`) }}
+                </span>
+                <span class="block text-xs text-ink-muted">{{ t(`navbar.descriptions.${item.key}`) }}</span>
               </span>
-              <span class="block text-xs text-ink-muted">{{ t(`navbar.descriptions.${item.key}`) }}</span>
-            </span>
-          </NuxtLink>
+            </button>
+            <NuxtLink
+              v-else
+              :to="localePath(item.to)"
+              :data-testid="item.testId"
+              class="flex items-start gap-3 rounded-lg px-3 py-2.5 transition hover:bg-surface-hover"
+            >
+              <UiBaseIcon :path="item.icon" w="w-5" h="h-5" size="20" class="mt-0.5 shrink-0 text-ink-muted" />
+              <span class="min-w-0">
+                <span class="flex items-center gap-1.5 text-sm font-semibold text-ink">
+                  {{ t(`navbar.buttons.${item.key}`) }}
+                  <ClientOnly>
+                    <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
+                  </ClientOnly>
+                </span>
+                <span class="block text-xs text-ink-muted">{{ t(`navbar.descriptions.${item.key}`) }}</span>
+              </span>
+            </NuxtLink>
+          </template>
         </div>
       </template>
     </SearchDropdownContainer>

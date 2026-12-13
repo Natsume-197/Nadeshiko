@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('legacy mining bookmarks', () => {
   test.each([
-    ['', 'studio'],
+    ['', 'studio/vocabulary'],
     ['/vocabulary', 'studio/vocabulary'],
     ['/leeches/', 'studio/card-health'],
     ['/anki', 'studio/anki'],

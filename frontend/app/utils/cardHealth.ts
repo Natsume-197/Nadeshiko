@@ -109,12 +109,21 @@ export function createAudit(profile: AnkiProfile, enabled: Set<Check>, files: Se
     const issue = (key: Check, detail: string, field?: string) => {
       if (enabled.has(key)) report[key].push({ id, word, detail, field });
     };
+    const mediaCache = new Map<string, ReturnType<typeof media>>();
+    const mediaFor = (key: string) => {
+      let cached = mediaCache.get(key);
+      if (!cached) {
+        cached = media(raw(key));
+        mediaCache.set(key, cached);
+      }
+      return cached;
+    };
     if (!word) issue('word', fields.word, fields.word);
     if (files && enabled.has('missing')) {
       const absent = new Set<string>();
       const brokenFields = new Set<string>();
       for (const field of mappedKeys) {
-        const { audio, image } = media(raw(field));
+        const { audio, image } = mediaFor(field);
         for (const src of [...audio, ...image]) {
           const file = localFile(src);
           if (file && !files.has(file) && !files.has(src)) {
@@ -137,18 +146,24 @@ export function createAudit(profile: AnkiProfile, enabled: Set<Check>, files: Se
     for (const kind of ['wordAudio', 'sentenceAudio', 'image'] as const) {
       if (!enabled.has(kind)) continue;
       const mapped = fields[kind].filter((key) => key in note.fields);
-      const absent = mapped.every((key) => !media(raw(key))[kind === 'image' ? 'image' : 'audio'].length);
+      const absent = mapped.every((key) => !mediaFor(key)[kind === 'image' ? 'image' : 'audio'].length);
       if (mapped.length && absent) issue(kind, mapped.join(' · '), mapped[0]);
     }
     const sentences = fields.sentence.filter((key) => key in note.fields);
     if (!sentences.length) return;
-    const field = sentences.find((key) => {
-      const sentence = text(raw(key)).replace(/[\s\p{P}]/gu, '');
-      return sentence && sentence !== word;
-    });
+    let field: string | undefined;
+    let sentence = '';
+    for (const key of sentences) {
+      const cleaned = text(raw(key));
+      const stripped = cleaned.replace(/[\s\p{P}]/gu, '');
+      if (stripped && stripped !== word) {
+        field = key;
+        sentence = cleaned;
+        break;
+      }
+    }
     if (!field) issue('sentence', sentences.join(' · '), sentences[0]);
     else if (enabled.has('difficult') || enabled.has('offTarget')) {
-      const sentence = text(raw(field));
       if (
         word.length > 80 ||
         sentence.length > 400 ||
@@ -235,16 +250,25 @@ export function summarizeNote(
     return undefined;
   };
   const word = text(raw(fields.word));
-  const sentenceField = fields.sentence.find((key) => text(raw(key)));
-  const sentence = raw(sentenceField);
+  let sentenceRaw = '';
+  let sentenceText = '';
+  for (const key of fields.sentence) {
+    const candidate = raw(key);
+    const cleaned = text(candidate);
+    if (cleaned) {
+      sentenceRaw = candidate;
+      sentenceText = cleaned;
+      break;
+    }
+  }
   const reading = text(raw(fields.reading).replace(/ ?([^\s<>[\]]+)\[([^\]]+)\]/g, '$2'));
   return {
     id: note.noteId,
     cards: note.cards,
     word,
     reading: reading === word ? '' : reading,
-    sentence: text(sentence),
-    sentenceTarget: ankiSentenceTarget(sentence),
+    sentence: sentenceText,
+    sentenceTarget: ankiSentenceTarget(sentenceRaw),
     image: first(fields.image, 'image'),
     wordAudio: first(fields.wordAudio, 'audio'),
     sentenceAudio: first(fields.sentenceAudio, 'audio'),

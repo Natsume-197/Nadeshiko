@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "Preferences"
     },
-    "guest": {
-      "subtitle": "Keep track of the words you know and send real sentences with audio and screenshots straight to Anki.",
-      "browseMedia": "Browse media",
-      "vocabularyDesc": "Sync from Anki, JPDB, WaniKani, or Jiten to track known and learning words, unlock i+1 search, and see title coverage.",
-      "ankiDesc": "Connect AnkiConnect, map note fields, tags, and export volume, and add immersion cards in one click.",
-      "leechesDesc": "Find struggling Anki cards, replace examples with clips from anime you’ve watched, and undo changes in one click."
-    },
     "tabs": {
       "leeches": "Card Health"
     },

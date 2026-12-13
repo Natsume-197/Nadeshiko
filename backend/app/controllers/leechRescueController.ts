@@ -344,27 +344,21 @@ async function fetchReplacementClipsForWord(
     });
 
     // Pass 1: Watched anime + i+0/i+1 comprehension filter (best possible replacement clip).
-    if (ctx.watched.watchedInclude.length > 0) {
-      await runPass([compClause], true, 'i1', true);
-    }
+    await runPass([compClause], true, 'i1', true);
 
     // Pass 2: Corpus-wide i+0/i+1 (respecting spoiler guard) unless the user requested watched-only.
-    if (!options.watchedOnly && collected.length < options.limit && !busy) {
+    if (!options.watchedOnly && !busy) {
       await runPass([compClause, ...spoilerExtra], false, 'i1', true);
     }
   }
 
   // Pass 3: Fallback without comprehension script filter so the reader still gets real examples.
-  if (collected.length < options.limit) {
-    if (ctx.watched.watchedInclude.length > 0) {
-      await runPass([], true, 'fallback', false);
-    }
-    if (!options.watchedOnly && collected.length < options.limit) {
-      await runPass(spoilerExtra, false, 'fallback', false);
-    }
+  await runPass([], true, 'fallback', false);
+  if (!options.watchedOnly) {
+    await runPass(spoilerExtra, false, 'fallback', false);
   }
 
-  return { clips: collected.slice(0, options.limit), busy };
+  return { clips: collected, busy };
 }
 
 /**

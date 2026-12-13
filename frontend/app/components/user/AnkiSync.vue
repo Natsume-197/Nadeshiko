@@ -899,10 +899,10 @@ watch(canEditProfile, (editable) => {
           </div>
         </div>
         <div
-          v-if="!hasKeyField && activeSection === 'fields'"
+          v-if="selectedModel && !hasKeyField && activeSection === 'fields'"
           data-testid="anki-key-field-warning"
           role="alert"
-          class="mt-2 rounded-lg bg-amber-500/10 p-3 text-sm">
+          class="my-4 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm">
           <p class="font-medium text-ink">
             {{ $t('accountSettings.anki.keyFieldRequiredTitle') }}
           </p>
@@ -935,7 +935,7 @@ watch(canEditProfile, (editable) => {
     </fieldset>
 
 
-    <section v-if="store.activeProfile" v-show="activeSection === 'fields'" ref="fieldsPanel" aria-labelledby="anki-fields-title" class="note-fields min-w-0">
+    <section v-if="store.activeProfile" v-show="activeSection === 'fields'" ref="fieldsPanel" aria-labelledby="anki-fields-title" class="note-fields min-w-0" :class="{ 'mt-3': !fieldOptions.length }">
       <div :class="{ 'preview-grid': previewOpen }">
         <div v-if="fieldOptions.length" class="field-tools flex flex-wrap items-center gap-2 bg-background py-3">
           <div class="relative min-w-0 flex-1 basis-48">

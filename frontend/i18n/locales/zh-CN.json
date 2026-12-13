@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "偏好设置"
     },
-    "guest": {
-      "subtitle": "记录你已掌握的词汇，把带音频和截图的真实原句一键发送到 Anki。",
-      "browseMedia": "浏览媒体",
-      "vocabularyDesc": "从 Anki、JPDB、WaniKani 或 Jiten 同步已掌握和学习中的词汇，解锁 i+1 搜索并查看作品覆盖率。",
-      "ankiDesc": "连接 AnkiConnect，配置笔记字段、标签与导出音量，一键添加沉浸式卡片。",
-      "leechesDesc": "找出经常遗忘的 Anki 卡片，用看过的动画片段替换例句，支持一键撤销。"
-    },
     "tabs": {
       "leeches": "卡片健康状况"
     },

@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "Preferensi"
     },
-    "guest": {
-      "subtitle": "Catat kata yang sudah kamu ketahui dan kirim kalimat asli lengkap dengan audio dan tangkapan layar langsung ke Anki.",
-      "browseMedia": "Jelajahi media",
-      "vocabularyDesc": "Sinkronkan dari Anki, JPDB, WaniKani, atau Jiten untuk melacak kata yang diketahui dan dipelajari, membuka pencarian i+1, dan melihat cakupan judul.",
-      "ankiDesc": "Hubungkan AnkiConnect, atur field catatan, tag, dan volume ekspor, lalu tambahkan kartu dengan satu klik.",
-      "leechesDesc": "Temukan kartu Anki yang sering terlupa, ganti contohnya dengan klip anime yang sudah ditonton, dan batalkan perubahan dengan satu klik."
-    },
     "tabs": {
       "leeches": "Kesehatan kartu"
     },

@@ -38,15 +38,14 @@ const from = `FROM "User" u LEFT JOIN "CardHealthState" c ON c.user_id=u.id AND 
  LEFT JOIN "CardHealthState" r ON r.user_id=u.id AND r.profile='' AND r.section='reset'
  LEFT JOIN "KanjiStudy" k ON k.user_id=u.id AND k.profile=$2`;
 
+const hasAnkiProfile = (user: NonNullable<Request['user']>, profile: string) =>
+  !profile || Boolean(user.preferences?.ankiProfiles?.some((p) => p.id === profile));
+
 export async function saveKanjiStudy(req: Request, res: Response) {
   const user = req.user;
   if (!user) return res.sendStatus(401);
   const { profile, account, kind } = req.body ?? {};
-  if (
-    String(user.id) !== account ||
-    typeof profile !== 'string' ||
-    (profile && !user.preferences?.ankiProfiles?.some((p) => p.id === profile))
-  )
+  if (String(user.id) !== account || typeof profile !== 'string' || !hasAnkiProfile(user, profile))
     return res.sendStatus(403);
   if (kind === 'appearance') {
     const parsed = appearance.safeParse(req.body.value);
@@ -88,8 +87,7 @@ export async function kanjiGrid(req: Request, res: Response) {
   const user = req.user;
   if (!user) return res.sendStatus(401);
   const profile = req.query.profile ?? '';
-  if (typeof profile !== 'string' || (profile && !user.preferences?.ankiProfiles?.some((p) => p.id === profile)))
-    return res.sendStatus(404);
+  if (typeof profile !== 'string' || !hasAnkiProfile(user, profile)) return res.sendStatus(404);
   if (req.query.media !== undefined) {
     if (typeof req.query.media !== 'string' || !/^[\w-]{1,64}$/.test(req.query.media)) return res.sendStatus(400);
     const [row] = await db.query<{ characters: string }[]>(
@@ -132,7 +130,7 @@ export async function kanjiGrid(req: Request, res: Response) {
       return res.sendStatus(400);
     return res.json(await readingProgress(db, user.id, profile, filter, req.query.character));
   }
-  const filtered = Boolean(filter.source || filter.deck);
+  const filtered = Boolean(filter.source);
   const words =
     filtered || !state.grid || filter.archive.length ? await loadGridWords(db, user.id, profile, filter) : [];
   const grid = (!filtered && state.grid) || classify(words);
@@ -148,27 +146,30 @@ export async function kanjiGrid(req: Request, res: Response) {
       );
     });
   }
-  const history = filtered
-    ? []
-    : await db.query<GridDay[]>(
-        `
+  const [history, sources, index] = await Promise.all([
+    filtered
+      ? Promise.resolve<GridDay[]>([])
+      : db.query<GridDay[]>(
+          `
    SELECT day::text AS day,metrics->'grid' AS grid FROM "StudioDaily"
    WHERE user_id=$1 AND profile=$2 AND kind='kanji' AND day<$3::date AND day>=$3::date-364 ORDER BY day`,
-        [...args, state.day],
-      );
-  const sources = await db.query<{ source: string; notes: number[] }[]>(
-    `
+          [...args, state.day],
+        ),
+    db.query<{ source: string; notes: number[] }[]>(
+      `
    SELECT source,CASE WHEN source='anki' THEN note_ids ELSE NULL END AS notes FROM "UserVocabularySource" WHERE user_id=$1
    UNION ALL SELECT 'manual',NULL WHERE EXISTS(SELECT FROM "UserVocabularyMark" WHERE user_id=$1)
    UNION ALL SELECT 'word_set',NULL WHERE EXISTS(SELECT FROM "UserWordSet" WHERE user_id=$1)
    UNION ALL SELECT 'frequency',NULL WHERE EXISTS(SELECT FROM "User" WHERE id=$1 AND frequency_bootstrap_rank IS NOT NULL)`,
-    [user.id],
-  );
+      [user.id],
+    ),
+    catalog(db),
+  ]);
   const notes = [...new Set((sources.find((s) => s.source === 'anki')?.notes ?? []).map(Number).filter((n) => n > 0))];
   const replay = !filter.source || filter.source === 'anki' ? replayWords(words) : [];
   res.json({
     days: [...history, { day: state.day, grid }],
-    index: await catalog(db),
+    index,
     replay,
     sources: sources.map((s) => s.source),
     decks: [...new Set(filter.archive.map((c) => c.deck))].sort(),

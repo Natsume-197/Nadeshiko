@@ -2171,7 +2171,7 @@ onBeforeUnmount(() => {
       </button>
     </nav>
 
-    <label v-if="rescueTab === 'cards'" class="mb-3 flex items-center gap-2 text-sm text-ink-muted">
+    <label v-if="rescueTab === 'cards' && (ankiConnected || allCardsCount != null)" class="mb-3 flex items-center gap-2 text-sm text-ink-muted">
       <input v-model="allNotes" type="checkbox" data-testid="all-notes" />
       {{ t('cardHealth.tab') }} <span v-if="allCardsCount != null" class="tabular-nums">({{ formatNumber(allCardsCount) }})</span>
     </label>

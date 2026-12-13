@@ -96,12 +96,20 @@ export async function readLeechMetadata(
   }
   if (!cards?.length) return metadata;
   const followUps = new Map<number, FollowUp>();
+  const cardsByNote = new Map<number, number[]>();
+  if (options.rescues?.size) {
+    for (const card of cards) {
+      if (!card?.note) continue;
+      const list = cardsByNote.get(card.note);
+      if (list) list.push(card.cardId);
+      else cardsByNote.set(card.note, [card.cardId]);
+    }
+  }
   const dates = options.deferReviews
     ? {}
     : await readLastLapses(ids, invoke, (logs) => {
         for (const [note, since] of options.rescues ?? []) {
-          const siblings = cards.filter((card) => card?.note === note).map((card) => card.cardId);
-          const status = afterRescue(siblings, logs, since);
+          const status = afterRescue(cardsByNote.get(note) ?? [], logs, since);
           if (status) followUps.set(note, status);
         }
       });

@@ -252,20 +252,33 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </p>
                     <div v-for="section in menuSections(group)" :key="section.title ?? group.key" :class="{ contents: !section.title }">
                       <h3 v-if="section.title && section.title !== group.key" class="px-5 pt-2 pb-1 text-xs font-medium text-ink-muted">{{ $t(`navbar.menu.${section.title}`) }}</h3>
-                      <NuxtLink v-for="item in section.items" :key="item.key"
-                          :to="localePath(item.to)"
-                          class="nd-sidebar-link flex items-start gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                          <UiBaseIcon :path="item.icon" :size="18" class="mt-0.5 shrink-0" />
-                          <span class="min-w-0">
-                              <span class="flex items-center gap-1.5">
-                                  {{ $t(`navbar.buttons.${item.key}`) }}
-                                  <ClientOnly>
-                                      <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
-                                  </ClientOnly>
-                              </span>
-                              <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
-                          </span>
-                      </NuxtLink>
+                      <template v-for="item in section.items" :key="item.key">
+                        <button v-if="item.requiresAuth && !isAuth" type="button"
+                            class="nd-sidebar-link flex w-full cursor-pointer items-start gap-3 px-5 py-2.5 text-start text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                            @click="closeNavSidebar(); showLoginModal('mining')">
+                            <UiBaseIcon :path="item.icon" :size="18" class="mt-0.5 shrink-0" />
+                            <span class="min-w-0">
+                                <span class="flex items-center gap-1.5">
+                                    {{ $t(`navbar.buttons.${item.key}`) }}
+                                </span>
+                                <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
+                            </span>
+                        </button>
+                        <NuxtLink v-else
+                            :to="localePath(item.to)"
+                            class="nd-sidebar-link flex items-start gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <UiBaseIcon :path="item.icon" :size="18" class="mt-0.5 shrink-0" />
+                            <span class="min-w-0">
+                                <span class="flex items-center gap-1.5">
+                                    {{ $t(`navbar.buttons.${item.key}`) }}
+                                    <ClientOnly>
+                                        <span v-if="item.pollDot && hasPendingPoll" class="size-1.5 rounded-full bg-brand" />
+                                    </ClientOnly>
+                                </span>
+                                <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
+                            </span>
+                        </NuxtLink>
+                      </template>
                     </div>
                 </template>
                 <div class="nd-menu-divider my-2" />

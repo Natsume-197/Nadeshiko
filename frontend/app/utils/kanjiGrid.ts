@@ -46,19 +46,24 @@ export function groupsFor(
   const add = (label: string, glyphs: string[]) => {
     if (glyphs.length) groups.push({ label, glyphs });
   };
+  const bucket = <K>(keyOf: (row: KanjiIndexRow) => K | null | undefined) => {
+    const map = new Map<K, string[]>();
+    for (const row of index) {
+      const key = keyOf(row);
+      if (key == null) continue;
+      const list = map.get(key);
+      if (list) list.push(row.character);
+      else map.set(key, [row.character]);
+    }
+    return map;
+  };
   if (mode === 'kanken') {
+    const byKanken = bucket((row) => row.kanken);
     for (const level of ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '準2級', '2級', '準1級', '1級'])
-      add(
-        level,
-        index.filter((row) => row.kanken === level).map((row) => row.character),
-      );
+      add(level, byKanken.get(level) ?? []);
   } else if (mode === 'strokes') {
-    const strokes = [...new Set(index.map((row) => row.strokes).filter((n): n is number => !!n))].sort((a, b) => a - b);
-    for (const count of strokes)
-      add(
-        String(count),
-        index.filter((row) => row.strokes === count).map((row) => row.character),
-      );
+    const byStrokes = bucket((row) => (row.strokes ? row.strokes : null));
+    for (const count of [...byStrokes.keys()].sort((a, b) => a - b)) add(String(count), byStrokes.get(count) ?? []);
   } else if (mode === 'wk')
     wanikaniLevels.forEach((glyphs, i) => {
       add(`WaniKani · ${i + 1}`, Array.from(glyphs));
@@ -75,17 +80,11 @@ export function groupsFor(
       );
     }
   } else if (mode === 'grade') {
-    for (const n of [1, 2, 3, 4, 5, 6, 8])
-      add(
-        grade(n),
-        index.filter((row) => row.grade === n).map((row) => row.character),
-      );
+    const byGrade = bucket((row) => row.grade);
+    for (const n of [1, 2, 3, 4, 5, 6, 8]) add(grade(n), byGrade.get(n) ?? []);
   } else {
-    for (const n of [5, 4, 3, 2, 1])
-      add(
-        `N${n}`,
-        index.filter((row) => row.jlpt === n).map((row) => row.character),
-      );
+    const byJlpt = bucket((row) => row.jlpt);
+    for (const n of [5, 4, 3, 2, 1]) add(`N${n}`, byJlpt.get(n) ?? []);
     add(
       unlisted,
       Array.from(
@@ -162,14 +161,16 @@ export function renderGrid(
     ctx.fillText(label, 32 + i * size * 7, size * 2.2, size * 6.8);
   });
   let y = size * 3.5;
+  const drawTile = tilePainter(ctx, size, palette);
   for (const group of groups) {
+    ctx.save();
     ctx.fillStyle = '#fff';
     ctx.font = `bold ${size * 0.65}px sans-serif`;
     ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
     ctx.fillText(group.label, 32, y, canvas.width - 64);
+    ctx.restore();
     y += size;
-    ctx.save();
-    const drawTile = tilePainter(ctx, size, palette);
     group.glyphs.forEach((glyph, i) => {
       drawTile(
         glyph,
@@ -178,7 +179,6 @@ export function renderGrid(
         y + Math.floor(i / columns) * size,
       );
     });
-    ctx.restore();
     y += (Math.ceil(group.glyphs.length / columns) + 1) * size;
   }
   return canvas;

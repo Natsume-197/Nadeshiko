@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { createReusableTemplate } from '@vueuse/core';
 import type ProgressPanel from './ProgressPanel.vue';
 import type { LevelRowItem } from '~/components/learn/LevelRow.vue';
 import { learnQuery } from '#shared/utils/learnSearch';
@@ -174,11 +175,15 @@ useSeoMeta({
   twitterTitle: () => title.value,
   twitterDescription: () => description.value,
 });
+const [DefineBrand, ReuseBrand] = createReusableTemplate();
+const [DefineGroupingNav, ReuseGroupingNav] = createReusableTemplate();
+const [DefineSearchBox, ReuseSearchBox] = createReusableTemplate();
+const [DefineLevelRow, ReuseLevelRow] = createReusableTemplate();
 </script>
 
 <template>
   <div class="nd-page kanji-index px-4 md:px-0 pb-16 pt-8">
-    <header v-if="!progress" class="kanji-index__head">
+    <DefineBrand>
       <div class="kanji-index__brand">
         <h1 class="kanji-index__title">{{ pageTitle }}</h1>
         <fieldset class="kanji-index__by" :aria-label="t('kanjiIndex.title')">
@@ -188,46 +193,57 @@ useSeoMeta({
             data-testid="kanji-progress" @click="switchView(true)">{{ t('kanjiIndex.progress') }}</button>
         </fieldset>
       </div>
-    </header>
+    </DefineBrand>
 
-    <template v-if="data">
-      <div v-if="!progress" class="kanji-index__bar">
-        <!-- How to group them: the ways a learner already counts their kanji. -->
-        <nav class="kanji-index__by" :aria-label="$t('kanjiIndex.groupBy')">
-          <NuxtLink
-            v-for="grouping in GROUPINGS"
-            :key="grouping"
-            :to="indexPath(buildKanjiIndexPath(grouping))"
-            class="kanji-index__by-option"
-            :aria-current="by === grouping ? 'page' : undefined"
-            :data-testid="`kanji-index-by-${grouping}`"
-          >{{ groupingLabel(grouping) }}</NuxtLink>
-        </nav>
-        <LearnSearchBox class="kanji-index__search" :model-value="query" surface="kanji" @update:model-value="setQuery" />
-      </div>
+    <DefineGroupingNav>
+      <!-- How to group them: the ways a learner already counts their kanji. -->
+      <nav class="kanji-index__by" :aria-label="$t('kanjiIndex.groupBy')">
+        <NuxtLink
+          v-for="grouping in GROUPINGS"
+          :key="grouping"
+          :to="indexPath(buildKanjiIndexPath(grouping))"
+          class="kanji-index__by-option"
+          :aria-current="by === grouping ? 'page' : undefined"
+          :data-testid="`kanji-index-by-${grouping}`"
+        >{{ groupingLabel(grouping) }}</NuxtLink>
+      </nav>
+    </DefineGroupingNav>
 
-      <LearnLevelRow v-if="!progress"
+    <DefineSearchBox>
+      <LearnSearchBox class="kanji-index__search" :model-value="query" surface="kanji" @update:model-value="setQuery" />
+    </DefineSearchBox>
+
+    <DefineLevelRow>
+      <LearnLevelRow v-if="data"
         :items="groupItems"
         :current="query ? '' : data.level"
         :label="$t('kanjiIndex.groups')"
         test-id="kanji-index-group"
       />
+    </DefineLevelRow>
 
-      <button v-if="requested && !progress" type="button" class="nd-btn mb-4"
-        @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
+    <header v-if="!progress" class="kanji-index__head">
+      <ReuseBrand />
+    </header>
+
+    <template v-if="data">
+      <div v-if="!progress" class="kanji-index__bar">
+        <ReuseGroupingNav />
+        <ReuseSearchBox />
+      </div>
+
+      <ReuseLevelRow v-if="!progress" />
+
+      <div v-if="requested && !progress" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-subtle bg-surface px-4 py-3">
+        <p class="max-w-prose text-sm text-ink-muted">{{ t('myKanji.hint') }}</p>
+        <button type="button" class="nd-btn-accent shrink-0"
+          @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
+      </div>
 
       <LazyKanjiProgressPanel v-if="progress" ref="panel" :key="account.userId ?? undefined"
         :selection="compact ? undefined : selection" :grouping="by" :class="{ 'mb-4': !compact }">
         <template #selection>
-          <div class="kanji-index__brand">
-            <h1 class="kanji-index__title">{{ pageTitle }}</h1>
-            <fieldset class="kanji-index__by" :aria-label="t('kanjiIndex.title')">
-              <button type="button" class="kanji-index__by-option" :aria-pressed="!requested"
-                data-testid="kanji-explore" @click="switchView(false)">{{ t('navbar.menu.explore') }}</button>
-              <button type="button" class="kanji-index__by-option" :aria-pressed="requested"
-                data-testid="kanji-progress" @click="switchView(true)">{{ t('kanjiIndex.progress') }}</button>
-            </fieldset>
-          </div>
+          <ReuseBrand />
         </template>
         <template #layout>
           <button type="button" class="nd-btn" :aria-pressed="compact" data-testid="kanji-overview"
@@ -236,27 +252,13 @@ useSeoMeta({
           </button>
         </template>
         <template v-if="!compact" #filters>
-          <nav class="kanji-index__by" :aria-label="$t('kanjiIndex.groupBy')">
-            <NuxtLink
-              v-for="grouping in GROUPINGS"
-              :key="grouping"
-              :to="indexPath(buildKanjiIndexPath(grouping))"
-              class="kanji-index__by-option"
-              :aria-current="by === grouping ? 'page' : undefined"
-              :data-testid="`kanji-index-by-${grouping}`"
-            >{{ groupingLabel(grouping) }}</NuxtLink>
-          </nav>
+          <ReuseGroupingNav />
         </template>
         <template v-if="!compact" #search>
-          <LearnSearchBox class="kanji-index__search" :model-value="query" surface="kanji" @update:model-value="setQuery" />
+          <ReuseSearchBox />
         </template>
         <template v-if="!compact" #levels>
-          <LearnLevelRow
-            :items="groupItems"
-            :current="query ? '' : data.level"
-            :label="$t('kanjiIndex.groups')"
-            test-id="kanji-index-group"
-          />
+          <ReuseLevelRow />
         </template>
       </LazyKanjiProgressPanel>
 

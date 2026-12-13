@@ -77,13 +77,14 @@ export function restoreRescues(events: Event[], scope: string) {
   const dates: Record<number, number> = {};
   const words: Record<number, string> = {};
   const records: Record<number, LeechUndoRecord> = {};
+  const now = Date.now();
   for (const e of events.slice().sort((a, b) => a.updatedAt - b.updatedAt)) {
     if (e.reverted) continue;
     const { noteId, updatedAt, headword } = e;
     const previousRescueAt = dates[noteId];
     dates[noteId] = updatedAt;
     words[noteId] = headword;
-    if (e.undo && Date.now() - updatedAt < LEECH_UNDO_TTL_MS) {
+    if (e.undo && now - updatedAt < LEECH_UNDO_TTL_MS) {
       records[noteId] = {
         ...e.undo,
         scope,

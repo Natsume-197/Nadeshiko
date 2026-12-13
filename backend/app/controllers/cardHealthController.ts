@@ -72,20 +72,26 @@ export async function checkCardExamples(req: Request, res: Response): Promise<vo
         if (!unlimited) return { present, unknown: [] };
         const unknown = new Map<number, string>();
         for (const token of tokens) {
-          if (!isCountableToken(token) || matches(token)) continue;
+          if (!isCountableToken(token)) continue;
           const id = ids.get(tokenAttributionCacheKey(token));
+          if (
+            token.d === word ||
+            token.s === word ||
+            (target.length === 1 && (token.d === target[0]?.d || targetIds.has(id)))
+          )
+            continue;
           if (!id || targetIds.has(id) || vocabulary.knownSet.has(id) || vocabulary.ignoredSet.has(id)) continue;
           unknown.set(id, token.d || token.s);
         }
         return { present, unknown: [...unknown.values()] };
       });
     });
-    if (!slot.busy && !slot.value) {
-      res.sendStatus(422);
-      return;
-    }
     if (slot.busy) {
       res.sendStatus(503);
+      return;
+    }
+    if (!slot.value) {
+      res.sendStatus(422);
       return;
     }
     res.json({ results: slot.value });

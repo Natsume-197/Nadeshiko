@@ -59,42 +59,58 @@ function isExpired(record: LeechUndoRecord, now: number): boolean {
   return now - record.updatedAt > LEECH_UNDO_TTL_MS;
 }
 
+function listMemory(now: number): LeechUndoRecord[] {
+  const valid: LeechUndoRecord[] = [];
+  for (const [id, rec] of memoryFallback.entries()) {
+    if (isExpired(rec, now)) memoryFallback.delete(id);
+    else valid.push(rec);
+  }
+  return valid.sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => Promise<T> | void): Promise<T> {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(STORE_NAME, mode);
+    const done = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+    });
+    const result = await run(tx.objectStore(STORE_NAME));
+    await done;
+    return result as T;
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveLeechUndo(record: LeechUndoRecord): Promise<void> {
   const key = keyFor(record.noteId, record.scope);
   memoryFallback.set(JSON.stringify(key), record);
   if (!hasIndexedDb()) return;
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put({ ...record, noteId: key });
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Failed to save undo snapshot'));
+    await withStore('readwrite', (store) => {
+      store.put({ ...record, noteId: key });
     });
-    db.close();
   } catch {
     // Keep the in-memory copy when IndexedDB is restricted (e.g. private browsing).
   }
 }
 
 export async function listLeechUndos(now = Date.now()): Promise<LeechUndoRecord[]> {
-  if (!hasIndexedDb()) {
-    const valid: LeechUndoRecord[] = [];
-    for (const [id, rec] of memoryFallback.entries()) {
-      if (isExpired(rec, now)) memoryFallback.delete(id);
-      else valid.push(rec);
-    }
-    return valid.sort((a, b) => b.updatedAt - a.updatedAt);
-  }
+  if (!hasIndexedDb()) return listMemory(now);
 
   try {
-    const db = await openDb();
-    const all = await new Promise<LeechUndoRecord[]>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readonly');
-      const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => resolve((req.result as StoredUndo[]).map(restore));
-      req.onerror = () => reject(req.error ?? new Error('Failed to list undo snapshots'));
-    });
+    const all = await withStore<LeechUndoRecord[]>(
+      'readonly',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const req = store.getAll();
+          req.onsuccess = () => resolve((req.result as StoredUndo[]).map(restore));
+          req.onerror = () => reject(req.error ?? new Error('Failed to list undo snapshots'));
+        }),
+    );
 
     const valid: LeechUndoRecord[] = [];
     const expiredIds: IDBValidKey[] = [];
@@ -104,15 +120,14 @@ export async function listLeechUndos(now = Date.now()): Promise<LeechUndoRecord[
     }
 
     if (expiredIds.length > 0) {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      const store = tx.objectStore(STORE_NAME);
-      for (const id of expiredIds) store.delete(id);
+      await withStore('readwrite', (store) => {
+        for (const id of expiredIds) store.delete(id);
+      });
     }
 
-    db.close();
     return valid.sort((a, b) => b.updatedAt - a.updatedAt);
   } catch {
-    return [...memoryFallback.values()].filter((r) => !isExpired(r, now)).sort((a, b) => b.updatedAt - a.updatedAt);
+    return listMemory(now);
   }
 }
 
@@ -121,14 +136,9 @@ export async function deleteLeechUndo(noteId: number, scope?: string): Promise<v
   memoryFallback.delete(JSON.stringify(key));
   if (!hasIndexedDb()) return;
   try {
-    const db = await openDb();
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error ?? new Error('Failed to delete undo snapshot'));
+    await withStore('readwrite', (store) => {
+      store.delete(key);
     });
-    db.close();
   } catch {
     // Non-fatal.
   }

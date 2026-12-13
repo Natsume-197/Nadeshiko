@@ -26,14 +26,14 @@ export async function loadGridWords(
     signals.set(signal.note, siblings);
   }
   const vocabulary = await loadUserDetailedVocabulary(db, userId);
-  const ids = [...vocabulary]
-    .filter(([, item]) => !filter.deck || signals.has(item.ankiNoteId ?? 0))
-    .filter(([, item]) =>
-      filter.source
-        ? item.contributors.some((c) => c.source === filter.source && (c.state === 'known' || c.state === 'learning'))
-        : item.state === VOCAB_STATE.KNOWN || item.state === VOCAB_STATE.LEARNING,
-    )
-    .map(([id]) => id);
+  const ids: number[] = [];
+  for (const [id, item] of vocabulary) {
+    if (filter.deck && !signals.has(item.ankiNoteId ?? 0)) continue;
+    const active = filter.source
+      ? item.contributors.some((c) => c.source === filter.source && (c.state === 'known' || c.state === 'learning'))
+      : item.state === VOCAB_STATE.KNOWN || item.state === VOCAB_STATE.LEARNING;
+    if (active) ids.push(id);
+  }
   if (!ids.length) return [];
   const rows = await db.query<Array<{ id: number; text: string; reading: string | null; parts: GridWord['parts'] }>>(
     `
@@ -47,20 +47,21 @@ export async function loadGridWords(
     FROM words WHERE spelling IS NOT NULL AND ($2='' OR strpos(spelling,$2)>0)`,
     [ids, character],
   );
-  const recent = profile
-    ? await db.query<{ id: string }[]>(
-        `
+  const anki = !filter.source || filter.source === 'anki';
+  const recent =
+    profile && anki
+      ? await db.query<{ id: string }[]>(
+          `
     SELECT item->>'noteId' AS id FROM "CardHealthState" CROSS JOIN LATERAL jsonb_array_elements(payload->'rows') item
     WHERE user_id=$1 AND profile=$2 AND section='index' AND (item->'details'->>'lastLapse')::bigint >= $3`,
-        [userId, profile, Date.now() - 30 * 86400000],
-      )
-    : [];
+          [userId, profile, Date.now() - 30 * 86400000],
+        )
+      : [];
   const failed = new Set(recent.map((item) => Number(item.id)));
 
   return rows.map((row) => {
     const entry = vocabulary.get(row.id);
     const source = filter.source ? entry?.contributors.find((c) => c.source === filter.source) : undefined;
-    const anki = !filter.source || filter.source === 'anki';
     const cards = anki ? (signals.get(entry?.ankiNoteId ?? 0) ?? []) : [];
     const strength = cards.length ? (Math.min(...cards.map((c) => c.strength)) as Strength) : undefined;
     return {
@@ -83,6 +84,9 @@ export function replayWords(rows: Awaited<ReturnType<typeof loadGridWords>>) {
   );
 }
 
+const isKnownWord = (word: Pick<GridWord, 'strength' | 'known'>) =>
+  word.strength !== undefined ? word.strength >= 3 : word.known;
+
 export async function readingProgress(
   db: DataSource,
   userId: number,
@@ -102,8 +106,7 @@ export async function readingProgress(
     const index = readingInWord(word.parts ?? [], character, keys);
     if (index === null) continue;
     const record = evidence[index];
-    if (record)
-      record[(word.strength !== undefined ? word.strength >= 3 : word.known) && !word.trouble ? 'known' : 'learning']++;
+    if (record) record[isKnownWord(word) && !word.trouble ? 'known' : 'learning']++;
   }
   return {
     readings: Object.fromEntries(readings.map((r, i) => [r, evidence[i]])),
@@ -111,7 +114,7 @@ export async function readingProgress(
       wordId: word.id,
       headword: word.text,
       reading: word.reading,
-      state: (word.strength != null ? word.strength >= 3 : word.known) ? 'known' : 'learning',
+      state: isKnownWord(word) ? 'known' : 'learning',
       trouble: word.trouble,
       metrics: word.cards.map(({ interval, retention, stable }) => ({ interval, retention, stable })),
     })),

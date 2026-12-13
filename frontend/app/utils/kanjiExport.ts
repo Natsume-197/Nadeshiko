@@ -51,9 +51,11 @@ async function video(
   const ctx = canvas.getContext('2d');
   if (!ctx || days.length < 2 || !MediaRecorder.isTypeSupported('video/webm')) throw new Error('Video unavailable');
   const glyphs = [...new Set(groups.flatMap((g) => g.glyphs))];
+  if (!glyphs.length) throw new Error('Empty selection');
   const size = Math.floor(Math.sqrt((1370 * 900) / glyphs.length));
   const columns = Math.max(1, Math.floor(1370 / size));
   const cell = Math.min(74, size, Math.floor(900 / Math.ceil(glyphs.length / columns)));
+  const drawTile = tilePainter(ctx, cell, palette);
   const stream = canvas.captureStream(15);
   const parts: Blob[] = [];
   try {
@@ -72,6 +74,7 @@ async function video(
         const frame = days[Math.round((i * (days.length - 1)) / (frames - 1))];
         if (!frame) continue;
         const states = decode(frame.grid);
+        ctx.save();
         ctx.fillStyle = '#19191b';
         ctx.fillRect(0, 0, 1440, 1080);
         ctx.fillStyle = '#fafafa';
@@ -80,7 +83,7 @@ async function video(
         ctx.fillText('Nadeshiko Studio', 36, 66);
         ctx.textAlign = 'right';
         ctx.fillText(frame.day, 1404, 66);
-        const drawTile = tilePainter(ctx, cell, palette);
+        ctx.restore();
         glyphs.forEach((glyph, j) => {
           drawTile(
             glyph,

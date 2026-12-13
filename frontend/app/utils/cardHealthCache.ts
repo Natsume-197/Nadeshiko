@@ -16,12 +16,36 @@ function openCache(): Promise<IDBDatabase> {
   });
 }
 
+function isValidSnapshot(snapshot: Snapshot | undefined, revision: number): snapshot is Snapshot {
+  return snapshot?.revision === revision && snapshot.expires > Date.now() && snapshot.entries instanceof Map;
+}
+
+async function withCacheStore<T>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => Promise<T> | void,
+): Promise<T> {
+  const db = await openCache();
+  try {
+    const tx = db.transaction(STORE, mode);
+    const done = new Promise<void>((resolve, reject) => {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    const result = await run(tx.objectStore(STORE));
+    await done;
+    return result as T;
+  } finally {
+    db.close();
+  }
+}
+
 // Fingerprint both inputs. Never persist complete sentences, notes or media.
-async function fingerprints(examples: Example[], signal: AbortSignal) {
+async function fingerprints(examples: Example[], signal?: AbortSignal) {
   const encoder = new TextEncoder();
   const keys = new Map<number, string>();
   for (let i = 0; i < examples.length; i += 256) {
-    signal.throwIfAborted();
+    signal?.throwIfAborted();
     await Promise.all(
       examples.slice(i, i + 256).map(async ({ id, word, sentence }) => {
         const data = encoder.encode(JSON.stringify([word, sentence]));
@@ -36,13 +60,16 @@ async function fingerprints(examples: Example[], signal: AbortSignal) {
 export async function exampleCache(scope: string, revision: number, examples: Example[], signal: AbortSignal) {
   if (typeof indexedDB === 'undefined' || !globalThis.crypto?.subtle) return;
   try {
-    const db = await openCache();
-    const snapshot = await new Promise<Snapshot | undefined>((resolve, reject) => {
-      const request = db.transaction(STORE).objectStore(STORE).get(scope);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    }).finally(() => db.close());
-    const valid = snapshot?.revision === revision && snapshot.expires > Date.now() && snapshot.entries instanceof Map;
+    const snapshot = await withCacheStore<Snapshot | undefined>(
+      'readonly',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.get(scope);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    );
+    const valid = isValidSnapshot(snapshot, revision);
     const keys = await fingerprints(examples, signal);
     const entries = new Map<number, Entry>();
     for (const [id, hash] of keys) {
@@ -60,23 +87,14 @@ export async function exampleCache(scope: string, revision: number, examples: Ex
           if (hash) entries.set(id, { hash, result });
         }
         try {
-          const database = await openCache();
-          try {
-            if (signal.aborted) return;
-            await new Promise<void>((resolve, reject) => {
-              const tx = database.transaction(STORE, 'readwrite');
-              const store = tx.objectStore(STORE);
-              const current = store.get(scope);
-              current.onsuccess = () => {
-                if (current.result?.revision > revision) return;
-                store.put({ revision, expires: valid ? snapshot.expires : Date.now() + MAX_AGE, entries }, scope);
-              };
-              tx.oncomplete = () => resolve();
-              tx.onabort = () => reject(tx.error);
-            });
-          } finally {
-            database.close();
-          }
+          if (signal.aborted) return;
+          await withCacheStore('readwrite', (store) => {
+            const current = store.get(scope);
+            current.onsuccess = () => {
+              if (current.result?.revision > revision) return;
+              store.put({ revision, expires: valid ? snapshot.expires : Date.now() + MAX_AGE, entries }, scope);
+            };
+          });
         } catch {
           /* Storage quota or private mode. The in-memory scan still works. */
         }
@@ -92,28 +110,18 @@ export async function exampleCache(scope: string, revision: number, examples: Ex
 export async function saveEditedExample(scope: string, revision: number, example: Example, result: Result) {
   if (typeof indexedDB === 'undefined' || !globalThis.crypto?.subtle) return;
   try {
-    const keys = await fingerprints([example], new AbortController().signal);
+    const keys = await fingerprints([example]);
     const hash = keys.get(example.id);
     if (!hash) return;
-    const db = await openCache();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction(STORE, 'readwrite');
-        const store = tx.objectStore(STORE);
-        const request = store.get(scope);
-        request.onsuccess = () => {
-          const snapshot: Snapshot | undefined = request.result;
-          if (snapshot?.revision !== revision || snapshot.expires <= Date.now() || !(snapshot.entries instanceof Map))
-            return;
-          snapshot.entries.set(example.id, { hash, result });
-          store.put(snapshot, scope);
-        };
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error);
-      });
-    } finally {
-      db.close();
-    }
+    await withCacheStore('readwrite', (store) => {
+      const request = store.get(scope);
+      request.onsuccess = () => {
+        const snapshot: Snapshot | undefined = request.result;
+        if (!isValidSnapshot(snapshot, revision)) return;
+        snapshot.entries.set(example.id, { hash, result });
+        store.put(snapshot, scope);
+      };
+    });
   } catch {
     /* The next scan will validate the edited note. */
   }
@@ -121,28 +129,19 @@ export async function saveEditedExample(scope: string, revision: number, example
 
 export async function clearHealthCache(account: string) {
   if (typeof indexedDB === 'undefined') return;
-  const db = await openCache();
-  try {
-    await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
-      const store = tx.objectStore(STORE);
-      const req = store.openKeyCursor();
-      req.onsuccess = () => {
-        const cursor = req.result;
-        if (!cursor) return;
-        try {
-          const scope = JSON.parse(String(cursor.key))?.[0];
-          if (typeof scope === 'string' && scope.startsWith('nd:health:1:[' + JSON.stringify(account) + ','))
-            store.delete(cursor.key);
-        } catch {
-          /* Ignore unrelated keys. */
-        }
-        cursor.continue();
-      };
-      tx.oncomplete = () => resolve();
-      tx.onabort = () => reject(tx.error);
-    });
-  } finally {
-    db.close();
-  }
+  await withCacheStore('readwrite', (store) => {
+    const req = store.openKeyCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      try {
+        const scope = JSON.parse(String(cursor.key))?.[0];
+        if (typeof scope === 'string' && scope.startsWith('nd:health:1:[' + JSON.stringify(account) + ','))
+          store.delete(cursor.key);
+      } catch {
+        /* Ignore unrelated keys. */
+      }
+      cursor.continue();
+    };
+  });
 }

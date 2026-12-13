@@ -71,24 +71,31 @@ export async function collectReviews(notes: number[], invoke: Invoke, progress: 
     /* Older schedulers supply only intervals. */
   }
   const results: ReviewSignal[] = [];
+  let supportsFields = true;
 
   for (let start = 0; start < notes.length; start += 200) {
     const batch = notes.slice(start, start + 200);
+    const batchSet = new Set(batch);
     const ids = (await call('findCards', { query: `nid:${batch.join(',')}` })) as number[];
     if (!Array.isArray(ids)) throw new Error('Invalid card list');
     for (let i = 0; i < ids.length; i += 200) {
       const cards = ids.slice(i, i + 200);
       let info: Card[];
-      try {
-        info = (await call('cardsInfo', { cards, fields: ['cardId', 'note', 'deckName', 'interval'] })) as Card[];
-      } catch (error) {
-        if (!/fields|unexpected keyword|invalid param/i.test(String(error))) throw error;
+      if (supportsFields) {
+        try {
+          info = (await call('cardsInfo', { cards, fields: ['cardId', 'note', 'deckName', 'interval'] })) as Card[];
+        } catch (error) {
+          if (!/fields|unexpected keyword|invalid param/i.test(String(error))) throw error;
+          supportsFields = false;
+          info = (await call('cardsInfo', { cards })) as Card[];
+        }
+      } else {
         info = (await call('cardsInfo', { cards })) as Card[];
       }
       const logs = (await call('getReviewsOfCards', { cards })) as Record<number, Review[]>;
       if (info.length !== cards.length) throw new Error('Incomplete cards');
       for (const card of info) {
-        if (!batch.includes(card.note) || !Number.isFinite(card.interval) || !Array.isArray(logs[card.cardId]))
+        if (!batchSet.has(card.note) || !Number.isFinite(card.interval) || !Array.isArray(logs[card.cardId]))
           throw new Error('Incomplete reviews');
         const stability = card.memoryState?.stability;
         const signal = reviewSignal(
@@ -115,17 +122,19 @@ export function withReplay(response?: GridResponse): GridDay[] {
   for (const date of dates) {
     const day = new Date(date * dayMs).toISOString().slice(0, 10);
     if (timeline.has(day) || !last || day >= last) continue;
-    // Evaluate only the selected day, not every frame on every visit.
+    // Evaluate lazily and cache per reconstructed day so timeline playback/scrubbing stays O(1) on repeat reads.
+    let cached: GridDay['grid'] | undefined;
     timeline.set(day, {
       day,
       reconstructed: true,
       get grid() {
+        if (cached) return cached;
         const byWord = new Map<string, Strength>();
         for (const word of words) {
           const rating = word.changes.findLast(([d]) => d <= date)?.[1];
           if (rating) byWord.set(word.text, Math.min(rating, byWord.get(word.text) ?? 4) as Strength);
         }
-        return classify(
+        cached = classify(
           [...byWord].map(([text, strength]) => ({
             text,
             strength,
@@ -134,6 +143,7 @@ export function withReplay(response?: GridResponse): GridDay[] {
             parts: null,
           })),
         );
+        return cached;
       },
     });
   }

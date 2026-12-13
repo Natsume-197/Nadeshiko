@@ -5,7 +5,12 @@ import type { HealthSession } from '~/utils/liveLeeches';
 definePageMeta({
   robots: false,
   middleware: [
-    'auth',
+    () => {
+      if (!userStore().isLoggedIn) {
+        if (import.meta.client) useLoginModal().openLoginModal('mining');
+        return navigateTo(useLocalePath()('/'), { replace: true });
+      }
+    },
     'locale-preference',
     (to) => {
       const path = to.path.replace(/\/+$/, '');

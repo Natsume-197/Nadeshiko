@@ -9,12 +9,13 @@ import {ankiStore} from '~/stores/anki';
 import {collectReviews,withReplay} from '~/utils/kanjiReview';
 import {encode} from '~/utils/cardHealthSync';
 import {exportKanji,type Format} from '~/utils/kanjiExport';
+import type {KanjiIndexGrouping} from '~/utils/routes';
 import {useToastSuccess,useToastError} from '~/utils/toast';
 const formats:Format[]=['png','pdf','json','webm'];
 const videoSupported=typeof MediaRecorder!=='undefined'&&MediaRecorder.isTypeSupported('video/webm');
 const props = defineProps<{
   selection?: KanjiGroup;
-  grouping?: 'jlpt' | 'grade' | 'kanken' | 'strokes';
+  grouping?: KanjiIndexGrouping;
 }>();
 
 const {t,locale}=useI18n();
@@ -123,15 +124,20 @@ const states=computed(()=>decode(current.value?.grid));
 const dateLabel=computed(()=>current.value?new Date(current.value.day).toLocaleDateString(locale.value,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'');
 const legend=computed(()=>Object.fromEntries(levels.map(k=>[k,t(`myKanji.${k}`)])) as Record<KanjiLevel,string>);
 const options=computed(()=>({jlpt:'JLPT',joyo:'Jōyō',grade:t('kanjiIndex.byGrade'),frequency:t('myKanji.frequency'),wk:'WaniKani',rtk:'RTK',klc:'KLC',jpdb:'JPDB',kanken:t('kanjiIndex.byKanken'),strokes:t('kanjiIndex.byStrokes'),media:t('myKanji.media')}));
-const groups=computed(()=>{
- if(props.selection)return [props.selection];
- if(mode.value in filenames)return lists.value[mode.value]??[];
+const extraKanji=computed(()=>{
  const index=response.value?.index??[];
  const known=new Set(index.filter(row=>row.jlpt!=null||row.rank!=null||(row.grade!=null&&row.grade<=8)).map(k=>k.character));
  const extra=new Set<string>();
  for(const day of response.value?.days??[])for(const glyphs of Object.values(day.grid))for(const glyph of glyphs)if(!known.has(glyph))extra.add(glyph);
  for(const word of response.value?.replay??[])for(const glyph of word.text.match(/\p{Unified_Ideograph}/gu)??[])if(!known.has(glyph))extra.add(glyph);
- const result=groupsFor(mode.value,index,[...extra],characters.value,media.value?mediaName(media.value):'',grade=>grade===8?t('kanjiIndex.secondary'):t('tokenTooltip.kanjiGrade',{grade}),t('kanjiIndex.noJlpt'));
+ return [...extra];
+});
+const groups=computed(()=>{
+ if(props.selection)return [props.selection];
+ if(mode.value in filenames)return lists.value[mode.value]??[];
+ const index=response.value?.index??[];
+ const extra=mode.value==='jlpt'?extraKanji.value:[];
+ const result=groupsFor(mode.value,index,extra,characters.value,media.value?mediaName(media.value):'',grade=>grade===8?t('kanjiIndex.secondary'):t('tokenTooltip.kanjiGrade',{grade}),t('kanjiIndex.noJlpt'));
  return mode.value==='strokes'?result.map(group=>({...group,label:t('kanjiIndex.strokeGroup',{count:Number(group.label)})})):result;
 });
 const level=(c:string)=>states.value.get(c)??'unseen';
@@ -164,6 +170,9 @@ function inspect(glyph: string) {
 }
 const tileSize = computed(() => style.value.size);
 defineExpose({ annotations, inspect, tileSize, summary });
+watch(() => props.grouping, (value) => {
+ if (value && props.selection) mode.value = value;
+});
 watch(() => props.selection, (selection, previous) => {
  selected.value = '';
  if (!!selection !== !!previous) {
@@ -312,7 +321,10 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
           <span v-if="current?.reconstructed" class="text-xs text-ink-muted">{{t('myKanji.replay')}}</span>
           <time class="text-sm tabular-nums">{{dateLabel}}</time>
         </div>
-        <NuxtLink v-if="!states.size" class="nd-btn mb-4" :to="localePath('/studio/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
+        <div v-if="!states.size" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-subtle bg-surface px-4 py-3">
+          <p class="max-w-prose text-sm text-ink-muted">{{ t('myKanji.hint') }}</p>
+          <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/studio/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
+        </div>
         <p v-if="!visible.length&&(!selection||selection.glyphs.length)" class="py-5 text-sm text-ink-muted">{{t('myKanji.empty')}}</p>
         <section v-for="group in selection ? [] : visible" :key="group.label" class="group-box">
           <button type="button" class="flex w-full items-center gap-3 p-4 text-start" :aria-expanded="expanded(group.label)" :disabled="!!(query||filter)" @click="toggle(group.label)">

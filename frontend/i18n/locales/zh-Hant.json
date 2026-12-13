@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "偏好設定"
     },
-    "guest": {
-      "subtitle": "記錄你已掌握的詞彙，將附帶音訊與截圖的真實原句一鍵傳送到 Anki。",
-      "browseMedia": "瀏覽媒體",
-      "vocabularyDesc": "從 Anki、JPDB、WaniKani 或 Jiten 同步已掌握與學習中的詞彙，解鎖 i+1 搜尋並檢視作品覆蓋率。",
-      "ankiDesc": "連接 AnkiConnect，設定筆記欄位、標籤與匯出音量，一鍵新增沉浸式卡片。",
-      "leechesDesc": "找出經常遺忘的 Anki 卡片，用看過的動畫片段替換例句，支援一鍵復原。"
-    },
     "tabs": {
       "leeches": "卡片健康狀況"
     },

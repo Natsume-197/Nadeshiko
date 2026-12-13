@@ -3496,13 +3496,6 @@
     "menu": {
       "preferences": "環境設定"
     },
-    "guest": {
-      "subtitle": "知っている単語を管理して、音声とスクリーンショット付きの実例をそのままAnkiに送れます。",
-      "browseMedia": "作品を見る",
-      "vocabularyDesc": "Anki・JPDB・WaniKani・Jitenから同期して既知語と学習中の単語を管理し、i+1検索や作品の理解度を確認できます。",
-      "ankiDesc": "AnkiConnectを接続し、ノートフィールドやタグ、音声ボリュームを設定してワンクリックでカードを追加できます。",
-      "leechesDesc": "忘れやすい Anki カードを見つけて、例文を視聴済みアニメのクリップに差し替えられます。変更はワンクリックで元に戻せます。"
-    },
     "tabs": {
       "leeches": "カードの健康状態"
     },

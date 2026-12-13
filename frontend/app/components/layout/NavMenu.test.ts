@@ -4,15 +4,25 @@ import { describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 
 const hasPendingPoll = ref(false);
+const isLoggedIn = ref(false);
+const openLoginModal = vi.fn();
 
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key, locale: ref('en') }));
 vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
 vi.stubGlobal('useOpenPolls', () => ({ hasPendingPoll }));
+vi.stubGlobal('userStore', () => ({
+  get isLoggedIn() {
+    return isLoggedIn.value;
+  },
+}));
+vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
 
 import { navMenu } from '~/utils/navMenu';
 import NavMenu from './NavMenu.vue';
 
 function render(signedIn = false) {
+  isLoggedIn.value = signedIn;
+  openLoginModal.mockClear();
   return mount(NavMenu, {
     props: { groups: navMenu(signedIn) },
     global: {
@@ -34,14 +44,15 @@ describe('NavMenu', () => {
     for (const group of groups) expect(group.attributes('open-on-hover')).toBeDefined();
   });
 
-  test('groups study resources under Explore and keeps social buttons separate', () => {
+  test('groups study resources under Explore and opens the login modal for gated Studio items when signed out', async () => {
     const wrapper = render();
 
-    expect(wrapper.findAll('button').map((button) => button.attributes('data-testid'))).toEqual([
-      'nav-menu-explore',
-      'nav-menu-community',
-    ]);
-    expect(wrapper.get('[data-testid="nav-studio"]').attributes('href')).toBe('/es/mining');
+    expect(
+      wrapper.findAll('button[data-testid^="nav-menu-"]').map((button) => button.attributes('data-testid')),
+    ).toEqual(['nav-menu-explore', 'nav-menu-studio', 'nav-menu-community']);
+    await wrapper.get('[data-testid="nav-studio-vocabulary"]').trigger('click');
+    expect(openLoginModal).toHaveBeenCalledWith('mining');
+    expect(wrapper.get('[data-testid="nav-studio-kanji"]').attributes('href')).toBe('/es/kanji?view=progress');
     expect(wrapper.find('a[href="/docs/api/index.html"]').exists()).toBe(false);
     expect(wrapper.find('a[href*="discord.gg"]').exists()).toBe(false);
     const links = wrapper.findAll('.group a').map((link) => link.attributes('href'));
@@ -55,7 +66,7 @@ describe('NavMenu', () => {
     expect(wrapper.text()).toContain('navbar.descriptions.learn');
   });
 
-  test('signed-in readers get Studio in two columns alongside Community', () => {
+  test('renders Studio in two columns alongside Explore and Community', () => {
     const wrapper = render(true);
     expect(wrapper.findAll('button').map((button) => button.attributes('data-testid'))).toEqual([
       'nav-menu-explore',
@@ -78,13 +89,13 @@ describe('NavMenu', () => {
     ]);
   });
 
-  test('keeps public menus working when Studio is added or removed', async () => {
+  test('keeps public menus working across auth state changes', async () => {
     const wrapper = render();
     for (const signedIn of [true, false]) {
       await wrapper.setProps({ groups: navMenu(signedIn) });
-      expect(wrapper.find('[data-testid="nav-menu-studio"]').exists()).toBe(signedIn);
+      expect(wrapper.find('[data-testid="nav-menu-studio"]').exists()).toBe(true);
       expect(wrapper.get('[data-testid="nav-polls"]').attributes('href')).toBe('/es/polls');
-      expect(wrapper.findAll('h3')).toHaveLength(signedIn ? 6 : 4);
+      expect(wrapper.findAll('h3')).toHaveLength(6);
     }
   });
 
