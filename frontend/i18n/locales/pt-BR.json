@@ -24,6 +24,10 @@
   },
   "navbar": {
     "buttons": {
+      "myVocabulary": "Meu vocabulário",
+      "myKanji": "Meus kanji",
+      "cardHealth": "Saúde dos cartões",
+      "anki": "Sincronização",
       "home": "Início",
       "about": "Sobre",
       "api": "API",
@@ -54,11 +58,22 @@
       "mining": "Mining"
     },
     "menu": {
+      "content": "Conteúdo",
+      "resources": "Recursos de japonês",
+      "project": "Nadeshiko",
+      "studio": "Studio",
+      "library": "Minha biblioteca",
+      "anki": "Anki",
       "explore": "Explorar",
       "learn": "Aprender",
       "community": "Comunidade"
     },
     "descriptions": {
+      "myVocabulary": "Organize suas palavras",
+      "collections": "Organize suas frases salvas",
+      "myKanji": "Acompanhe seu progresso em kanji",
+      "cardHealth": "Melhore os cartões difíceis",
+      "anki": "Conecte seus baralhos",
       "media": "Anime, doramas, filmes e YouTube",
       "kanji": "Kanji jōyō com frases de exemplo",
       "learn": "Gramática, vocabulário e kanji do N5 ao N1",
@@ -1369,6 +1384,10 @@
     "levels": "Níveis JLPT"
   },
   "kanjiIndex": {
+    "progress": "Meu progresso",
+    "allGroups": "Todos os grupos",
+    "signIn": "Entre para ver seu progresso",
+    "cards": "Ver dicionário",
     "title": "Kanji",
     "groupBy": "Agrupar kanji por",
     "byGrade": "Ano escolar",
@@ -3386,8 +3405,7 @@
     "noWords": "Ainda não há palavras conhecidas ou em aprendizado"
   },
   "studio": {
-    "days": "{n} dias",
-    "search": "Pesquisar no vocabulário"
+    "days": "{n} dias"
   },
   "cardHealth": {
     "againAction": "Resgatar de novo",

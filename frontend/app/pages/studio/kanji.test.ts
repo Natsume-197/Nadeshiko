@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { test, expect, vi } from 'vitest';
 import { ref } from 'vue';
-import Kanji from './kanji.vue';
+import Kanji from '~/components/kanji/ProgressPanel.vue';
 vi.mock('~/stores/anki', () => ({ ankiStore: () => ({ activeProfile: { id: 'a' }, profiles: [] }) }));
 vi.mock('~/components/studio/KanjiDetail.vue', () => ({
   default: { props: ['glyph'], template: '<aside>{{glyph}}</aside>' },
@@ -20,7 +20,6 @@ test('switches historical snapshots and filters without making new requests', as
     ],
   });
   vi.stubGlobal('$fetch', api);
-  vi.stubGlobal('definePageMeta', vi.fn());
   vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('es') }));
   vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
   vi.stubGlobal('userStore', () => ({ userId: 10 }));
@@ -36,6 +35,14 @@ test('switches historical snapshots and filters without making new requests', as
   expect(page.findAll('.tiles button')).toHaveLength(1);
   await page.find('.tiles button').trigger('click');
   expect(page.find('aside').text()).toBe('食');
+  await page.setProps({ selection: { label: 'N5', glyphs: ['食', '月'] } });
+  expect(page.find('.tiles').exists()).toBe(false);
+  expect(page.vm.annotations?.get('食')?.state).toBe('weak');
+  expect(page.vm.annotations?.get('月')?.state).toBe('learning');
+  await page.get('.pill').trigger('click');
+  expect(page.vm.annotations?.size).toBe(0);
+  await page.setProps({ selection: undefined });
+  expect(page.find('.tiles').exists()).toBe(true);
   expect(api).toHaveBeenCalledTimes(1);
   page.unmount();
   vi.unstubAllGlobals();

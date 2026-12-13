@@ -24,6 +24,10 @@
   },
   "navbar": {
     "buttons": {
+      "myVocabulary": "マイ単語帳",
+      "myKanji": "マイ漢字",
+      "cardHealth": "カードの健康状態",
+      "anki": "同期",
       "home": "ホーム",
       "about": "Nadeshikoについて",
       "api": "API",
@@ -54,11 +58,22 @@
       "mining": "Mining"
     },
     "menu": {
+      "content": "コンテンツ",
+      "resources": "日本語学習",
+      "project": "Nadeshiko",
+      "studio": "Studio",
+      "library": "マイライブラリ",
+      "anki": "Anki",
       "explore": "探す",
       "learn": "学ぶ",
       "community": "コミュニティ"
     },
     "descriptions": {
+      "myVocabulary": "保存した単語を管理",
+      "collections": "保存した例文を整理",
+      "myKanji": "覚えた漢字を確認",
+      "cardHealth": "苦手なカードを改善",
+      "anki": "デッキを接続",
       "media": "アニメ・ドラマ・映画・YouTube",
       "kanji": "常用漢字と例文",
       "learn": "N5〜N1の文法・語彙・漢字",
@@ -1369,6 +1384,10 @@
     "levels": "JLPTレベル"
   },
   "kanjiIndex": {
+    "progress": "学習状況",
+    "allGroups": "すべてのグループ",
+    "signIn": "ログインして学習状況を見る",
+    "cards": "辞書表示",
     "title": "漢字",
     "groupBy": "漢字の分け方",
     "byGrade": "学年",
@@ -3386,8 +3405,7 @@
     "noWords": "既知または学習中の単語がありません"
   },
   "studio": {
-    "days": "{n}日",
-    "search": "語彙を検索"
+    "days": "{n}日"
   },
   "cardHealth": {
     "againAction": "再救済",

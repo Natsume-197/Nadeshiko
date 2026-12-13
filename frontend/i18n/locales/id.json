@@ -24,6 +24,10 @@
   },
   "navbar": {
     "buttons": {
+      "myVocabulary": "Kosakata saya",
+      "myKanji": "Kanji saya",
+      "cardHealth": "Kesehatan kartu",
+      "anki": "Sinkronisasi",
       "home": "Beranda",
       "about": "Tentang",
       "api": "API",
@@ -54,11 +58,22 @@
       "mining": "Mining"
     },
     "menu": {
+      "content": "Konten",
+      "resources": "Materi bahasa Jepang",
+      "project": "Nadeshiko",
+      "studio": "Studio",
+      "library": "Koleksi saya",
+      "anki": "Anki",
       "explore": "Jelajahi",
       "learn": "Belajar",
       "community": "Komunitas"
     },
     "descriptions": {
+      "myVocabulary": "Kelola kosakata tersimpan",
+      "collections": "Atur kalimat tersimpan",
+      "myKanji": "Pantau penguasaan kanji",
+      "cardHealth": "Perbaiki kartu yang sulit",
+      "anki": "Hubungkan dek Anki",
       "media": "Anime, drama, film, dan YouTube",
       "kanji": "Kanji jōyō dengan contoh kalimat",
       "learn": "Tata bahasa, kosakata, dan kanji N5 sampai N1",
@@ -1369,6 +1384,10 @@
     "levels": "Level JLPT"
   },
   "kanjiIndex": {
+    "progress": "Progres saya",
+    "allGroups": "Semua grup",
+    "signIn": "Masuk untuk melihat progres",
+    "cards": "Tampilan kamus",
     "title": "Kanji",
     "groupBy": "Kelompokkan kanji menurut",
     "byGrade": "Kelas sekolah",
@@ -3386,8 +3405,7 @@
     "noWords": "Belum ada kata yang diketahui atau dipelajari"
   },
   "studio": {
-    "days": "{n} hari",
-    "search": "Cari kosakata"
+    "days": "{n} hari"
   },
   "cardHealth": {
     "againAction": "Perbaiki lagi",

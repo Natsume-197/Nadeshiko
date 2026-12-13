@@ -24,6 +24,10 @@
   },
   "navbar": {
     "buttons": {
+      "myVocabulary": "My vocabulary",
+      "myKanji": "My Kanji",
+      "cardHealth": "Card Health",
+      "anki": "Sync",
       "home": "Home",
       "about": "About",
       "api": "API",
@@ -54,11 +58,22 @@
       "mining": "Mining"
     },
     "menu": {
+      "content": "Content",
+      "resources": "Japanese resources",
+      "project": "Nadeshiko",
+      "studio": "Studio",
+      "library": "My library",
+      "anki": "Anki",
       "explore": "Explore",
       "learn": "Learn",
       "community": "Community"
     },
     "descriptions": {
+      "myVocabulary": "Manage your saved words",
+      "collections": "Organize saved sentences",
+      "myKanji": "Track the kanji you know",
+      "cardHealth": "Improve difficult cards",
+      "anki": "Connect your decks",
       "media": "Anime, dramas, films and YouTube",
       "kanji": "Jōyō kanji with example sentences",
       "learn": "Grammar, vocabulary and kanji from N5 to N1",
@@ -1369,6 +1384,10 @@
     "levels": "JLPT levels"
   },
   "kanjiIndex": {
+    "progress": "My progress",
+    "allGroups": "All groups",
+    "signIn": "Sign in to see your progress",
+    "cards": "Dictionary view",
     "title": "Kanji",
     "groupBy": "Group kanji by",
     "byGrade": "School grade",
@@ -3386,8 +3405,7 @@
     "noWords": "No known or learning words yet"
   },
   "studio": {
-    "days": "{n} days",
-    "search": "Search vocabulary"
+    "days": "{n} days"
   },
   "cardHealth": {
     "againAction": "Rescue again",
