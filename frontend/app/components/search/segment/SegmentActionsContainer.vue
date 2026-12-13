@@ -190,7 +190,7 @@ const openAnkiModal = () => {
 };
 
 const openAnkiSettings = () => {
-  void router.push(localePath('/user/sync'));
+  void router.push(localePath('/studio/anki'));
 };
 
 const addToCollection = async (collection: CollectionOption, isQuickAdd = false) => {

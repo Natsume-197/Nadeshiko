@@ -12,6 +12,7 @@ vi.mock('~/stores/anki', () => ({
   ankiStore: () => ({
     activeProfile: {
       id: 'one',
+      serverAddress: 'http://localhost:8765',
       model: 'Lapis',
       key: 'Word',
       fields: [
@@ -41,8 +42,14 @@ vi.stubGlobal('useLocalePath', () => (v: string) => v);
 const request = vi.fn();
 vi.stubGlobal('$fetch', request);
 
-function render(view = 'cards') {
+function render(view = 'cards', preference: 'manual' | 'default' = 'manual') {
   localStorage.clear();
+  if (preference === 'manual') {
+    localStorage.setItem(
+      'nd:health:1:["1","one","Lapis"]:difficulty:http://localhost:8765',
+      JSON.stringify({ automatic: false }),
+    );
+  }
   vi.clearAllMocks();
   executeAction.mockImplementation(async (action: string) => {
     if (action === 'getMediaFilesNames') return { result: null, error: 'Unavailable' };
@@ -89,10 +96,13 @@ test('checks the configured scope locally and opens a flagged note by id', async
   expect(page.find('[data-testid=scan]').exists()).toBe(false);
   expect(page.text()).not.toContain('cardHealth.sentenceAudio');
   expect(page.findAll('tbody tr')).toHaveLength(1);
+  const sentence = page.get('[data-note="101"] td:nth-child(2)');
+  expect(sentence.get('.underline').text()).toBe('鼓動');
+  expect(sentence.text()).toContain('心臓の鼓動が聞こえる。');
   await page.get('[data-note="101"]').trigger('click');
   await flushPromises();
   expect(page.get('[data-note="101"]').text()).toContain('cardHealth.image');
-  expect(page.get('[data-testid="health-preview"]').text()).not.toContain('cardHealth.image');
+  expect(page.get('[data-testid="health-preview"]').text()).toContain('cardHealth.image');
   expect(page.get('iframe').attributes('sandbox')).toBe('');
   expect(page.get('iframe').attributes('srcdoc')).toContain('心臓の鼓動が聞こえる。');
   await page
@@ -110,59 +120,93 @@ test('checks the configured scope locally and opens a flagged note by id', async
   page.unmount();
 });
 
-test('only sends minimal sentence data after opting in and starting a scan', async () => {
-  const page = render('settings');
-  await page
-    .findAll('[role=switch]')
-    .find((b) => b.text().includes('cardHealth.difficult'))!
-    .trigger('click');
+test('automatic checks default to on per profile and reuse unchanged examples', async () => {
+  const page = render('settings', 'default');
   expect(page.text()).toContain('cardHealth.privacy');
+  expect(page.get<HTMLSelectElement>('[data-testid=difficulty-threshold]').element.value).toBe('3');
   expect(request).not.toHaveBeenCalled();
-  await page.setProps({ view: 'cards' });
+  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる', '音'] }] });
+  expect(page.get('[data-testid=auto-difficulty]').attributes('aria-checked')).toBe('true');
   await flushPromises();
-  expect(page.find('[data-note="101"]').exists()).toBe(true);
-  expect(request).not.toHaveBeenCalled();
-  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる'] }] });
-  await page.setProps({ view: 'settings' });
-  await page.get('[data-testid=check-sentences]').trigger('click');
-  await flushPromises();
-  expect(page.emitted('showIssues')).toHaveLength(1);
-  await page.setProps({ view: 'issues' });
-  expect(page.get('[data-testid=issue-difficult]').attributes('aria-pressed')).toBe('true');
-  expect(page.get('[data-testid=sentence-results]').text()).toContain('cardHealth.sentenceResults');
-  expect(page.get('[data-note="101"]').text()).toContain('+2 · 心臓、聞こえる');
+  expect(page.emitted('showIssues')).toBeUndefined();
+  expect(request.mock.calls[0]?.[1].body).toEqual({ examples: [{ word: '鼓動', sentence: '心臓の鼓動が聞こえる。' }] });
+  await page.setProps({ view: 'difficult' });
+  expect(page.get('[data-note="101"]').text()).toContain('+3 · 心臓、聞こえる、音');
   await page.setProps({ refresh: 1 });
   await flushPromises();
-  expect(page.get('[data-note="101"]').text()).toContain('+2 · 心臓、聞こえる');
   expect(request).toHaveBeenCalledTimes(1);
-  expect(request.mock.calls[0]?.[1].body).toEqual({ examples: [{ word: '鼓動', sentence: '心臓の鼓動が聞こえる。' }] });
-  await page.get('[data-note="101"]').trigger('click');
+  await page.setProps({ view: 'settings' });
+  await page.get('[data-testid=difficulty-threshold]').setValue('4');
+  expect(page.emitted('difficult')?.at(-1)).toEqual([0]);
+  await page.setProps({ account: 'another', offline: true });
   await flushPromises();
-  expect(page.text()).toContain('+2 · 心臓、聞こえる');
+  expect(page.get('[data-testid=auto-difficulty]').attributes('aria-checked')).toBe('true');
+  expect(page.get<HTMLSelectElement>('[data-testid=difficulty-threshold]').element.value).toBe('3');
+  await page.setProps({ account: '1', offline: true });
+  expect(page.get('[data-testid=auto-difficulty]').attributes('aria-checked')).toBe('true');
+  expect(page.get<HTMLSelectElement>('[data-testid=difficulty-threshold]').element.value).toBe('4');
+  expect(request).toHaveBeenCalledTimes(1);
+  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる', '音'] }] });
+  await page.setProps({ offline: false });
+  await flushPromises();
+  expect(request).toHaveBeenCalledTimes(2);
+  await page.get('[data-testid=auto-difficulty]').trigger('click');
+  await page.setProps({ account: 'another', offline: true });
+  await page.setProps({ account: '1' });
+  expect(page.get('[data-testid=auto-difficulty]').attributes('aria-checked')).toBe('false');
+  await page.setProps({ refresh: 2, vocabularyRevision: 2, view: 'cards', offline: false });
+  await flushPromises();
+  expect(request).toHaveBeenCalledTimes(2);
+  page.unmount();
+});
+
+test('automatic scans send only changed examples and respect cancellation without changing preferences', async () => {
+  const page = render('settings');
+  const result = { present: true, unknown: ['犬', '猫', '鳥'] };
+  request.mockResolvedValueOnce({ results: [result] });
+  await page.get('[data-testid=auto-difficulty]').trigger('click');
+  await flushPromises();
+  executeAction.mockImplementation(async (action: string) => {
+    if (action === 'findNotes') return { result: [101, 102] };
+    if (action === 'getMediaFilesNames') return { result: [] };
+    return {
+      result: [101, 102].map((noteId) => ({
+        noteId,
+        modelName: 'Lapis',
+        fields: {
+          Word: { value: '鼓動' },
+          Sentence: { value: noteId === 101 ? '心臓の鼓動が聞こえる。' : '鼓動を感じる。' },
+        },
+      })),
+    };
+  });
+  request.mockImplementationOnce(() => new Promise(() => {}));
+  await page.setProps({ view: 'difficult', refresh: 1 });
+  await flushPromises();
+  expect(request.mock.calls[1]?.[1].body.examples).toEqual([{ word: '鼓動', sentence: '鼓動を感じる。' }]);
+  await page.get('[data-testid=sentence-results] button').trigger('click');
+  await flushPromises();
+  expect(request).toHaveBeenCalledTimes(2);
+  await page.setProps({ view: 'settings' });
+  expect(page.get('[data-testid=auto-difficulty]').attributes('aria-checked')).toBe('true');
   page.unmount();
 });
 
 test('distinguishes an unrun difficulty check from zero matches and retains the filter', async () => {
   const page = render('settings');
-  await page
-    .findAll('[role=switch]')
-    .find((b) => b.text().includes('cardHealth.difficult'))!
-    .trigger('click');
-  expect(page.text()).toContain('cardHealth.checkHint');
-  await page.setProps({ view: 'issues' });
+  expect(page.find('[data-testid=difficulty-settings]').exists()).toBe(true);
+  await page.setProps({ view: 'difficult' });
   await flushPromises();
-  const filter = page.get('[data-testid=issue-difficult]');
-  expect(filter.text()).toContain('cardHealth.unavailable');
-  await filter.trigger('click');
+  expect(page.emitted('difficult')?.at(-1)).toEqual([null]);
   expect(request).not.toHaveBeenCalled();
   expect(page.text()).toContain('cardHealth.privacy');
   request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓'] }] });
   await page.get('[data-testid=check-sentences]').trigger('click');
   await flushPromises();
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain('0');
+  expect(page.emitted('difficult')?.at(-1)).toEqual([0]);
   expect(page.get('[data-testid=sentence-results]').text()).toContain('cardHealth.sentenceResults');
   expect(page.find('table').exists()).toBe(false);
-  await page.get('[data-testid=issue-all]').trigger('click');
+  await page.setProps({ view: 'issues' });
   expect(page.find('[data-note="101"]').exists()).toBe(true);
   page.unmount();
 });
@@ -172,32 +216,33 @@ test.each([
   [429, 'errors.rateLimited'],
   [422, 'cardHealth.needVocabulary'],
   [undefined, 'cardHealth.analysisFailed'],
-] as const)('a failed check (%s) explains the error and can be retried in Other issues', async (status, message) => {
-  const page = render('settings');
-  await page
-    .findAll('[role=switch]')
-    .find((b) => b.text().includes('cardHealth.difficult'))!
-    .trigger('click');
-  request.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status }));
-  await page.get('[data-testid=check-sentences]').trigger('click');
-  await flushPromises();
-  await page.setProps({ view: 'issues' });
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain('cardHealth.unavailable');
-  expect(page.get('[data-testid=sentence-results] [role=alert]').text()).toBe(message);
-  expect(page.get('[data-testid=check-sentences]').text()).toBe('searchErrors.retry');
-  expect(page.text()).toContain('cardHealth.unchecked');
-  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる'] }] });
-  await page.get('[data-testid=check-sentences]').trigger('click');
-  await flushPromises();
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain('1');
-  expect(page.find('[data-testid=sentence-results] [role=alert]').exists()).toBe(false);
-  expect(page.get('[data-note="101"]').text()).toContain('心臓、聞こえる');
-  await page.setProps({ vocabularyRevision: 2 });
-  await flushPromises();
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain('cardHealth.unavailable');
-  expect(request).toHaveBeenCalledTimes(2);
-  page.unmount();
-});
+] as const)(
+  'a failed check (%s) explains the error and can be retried in Difficult sentences',
+  async (status, message) => {
+    const page = render('settings');
+    await page.setProps({ view: 'difficult' });
+    await flushPromises();
+    request.mockRejectedValueOnce(Object.assign(new Error('unavailable'), { status }));
+    await page.get('[data-testid=check-sentences]').trigger('click');
+    await flushPromises();
+    await page.setProps({ view: 'difficult' });
+    expect(page.emitted('difficult')?.at(-1)).toEqual([null]);
+    expect(page.get('[data-testid=sentence-results] [role=alert]').text()).toBe(message);
+    expect(page.get('[data-testid=check-sentences]').text()).toBe('searchErrors.retry');
+    expect(page.text()).toContain('cardHealth.unchecked');
+    request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる', '音'] }] });
+    await page.get('[data-testid=check-sentences]').trigger('click');
+    await flushPromises();
+    expect(page.emitted('difficult')?.at(-1)).toEqual([1]);
+    expect(page.find('[data-testid=sentence-results] [role=alert]').exists()).toBe(false);
+    expect(page.get('[data-note="101"]').text()).toContain('心臓、聞こえる');
+    await page.setProps({ vocabularyRevision: 2 });
+    await flushPromises();
+    expect(page.emitted('difficult')?.at(-1)).toEqual([null]);
+    expect(request).toHaveBeenCalledTimes(2);
+    page.unmount();
+  },
+);
 
 test('keeps completed batches and retries only unverified or changed sentences', async () => {
   const page = render('settings');
@@ -219,21 +264,19 @@ test('keeps completed batches and retries only unverified or changed sentences',
       };
     return { result: [] };
   });
-  await page
-    .findAll('[role=switch]')
-    .find((b) => b.text().includes('cardHealth.difficult'))!
-    .trigger('click');
-  const match = { present: true, unknown: ['心臓', '聞こえる'] };
+  await page.setProps({ view: 'difficult' });
+  await flushPromises();
+  const match = { present: true, unknown: ['心臓', '聞こえる', '音'] };
   request.mockResolvedValueOnce({ results: Array(batchSize).fill(match) }).mockRejectedValueOnce(new Error('timeout'));
   await page.get('[data-testid=check-sentences]').trigger('click');
   await flushPromises();
-  await page.setProps({ view: 'issues' });
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain(String(batchSize));
+  await page.setProps({ view: 'difficult' });
+  expect(page.emitted('difficult')?.at(-1)).toEqual([batchSize]);
   expect(page.text()).toContain('cardHealth.unchecked');
   edited = true;
   await page.setProps({ refresh: 1 });
   await flushPromises();
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain(String(batchSize - 1));
+  expect(page.emitted('difficult')?.at(-1)).toEqual([batchSize - 1]);
   expect(request).toHaveBeenCalledTimes(2);
   request.mockResolvedValueOnce({ results: [match, match] });
   await page.get('[data-testid=check-sentences]').trigger('click');
@@ -242,8 +285,27 @@ test('keeps completed batches and retries only unverified or changed sentences',
     { word: '語3', sentence: '語3の新しい例文' },
     { word: '語' + (batchSize + 1), sentence: '語' + (batchSize + 1) + 'の例文' },
   ]);
-  expect(page.get('[data-testid=issue-difficult]').text()).toContain(String(batchSize + 1));
+  expect(page.emitted('difficult')?.at(-1)).toEqual([batchSize + 1]);
   expect(page.text()).not.toContain('cardHealth.unchecked');
+  page.unmount();
+});
+
+test('runs directly from the difficulty tab only on request and filters locally', async () => {
+  const page = render('difficult');
+  await flushPromises();
+  expect(request).not.toHaveBeenCalled();
+  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['心臓', '聞こえる', '音'] }] });
+  await page.get('[data-testid=check-sentences]').trigger('click');
+  await flushPromises();
+  expect(page.get('[data-note="101"]').text()).toContain('心臓、聞こえる');
+  expect(page.find('[data-testid=sentence-results] select').exists()).toBe(false);
+  await page.setProps({ view: 'settings' });
+  await page.get('[data-testid=difficulty-threshold]').setValue('4');
+  await page.setProps({ view: 'difficult' });
+  expect(page.find('table').exists()).toBe(false);
+  expect(request).toHaveBeenCalledTimes(1);
+  await page.setProps({ view: 'issues' });
+  expect(page.find('[data-testid=issue-difficult]').exists()).toBe(false);
   page.unmount();
 });
 
@@ -279,7 +341,12 @@ test('groups issues per note, filters duplicates and loads media for the selecte
   expect(page.findAll('tbody tr')).toHaveLength(1);
   expect(page.find('[data-note="101"]').exists()).toBe(true);
   expect(page.get('[data-note="101"] td:nth-child(6)').text()).toContain('cardHealth.image');
-  expect(page.get('[data-note="101"] td:nth-child(6)').text()).toContain('cardHealth.wordAudio');
+  const status = page.get('[data-note="101"] [data-testid=status-details]');
+  expect(status.text()).not.toContain('cardHealth.wordAudio');
+  expect(status.text()).toMatch(/\+\d+/);
+  await status.trigger('click');
+  expect(page.get('[data-testid=all-statuses]').text()).toContain('cardHealth.wordAudio');
+  await page.get('[data-testid=health-preview] header button').trigger('click');
   await page.get('[data-testid=issue-all]').trigger('click');
   expect(page.findAll('tbody tr')).toHaveLength(2);
   await page.get('[data-testid=issue-duplicates]').trigger('click');
@@ -419,7 +486,7 @@ test('settings respect the profile mappings without a second field picker', () =
 });
 
 test('keeps free checks available alongside the Plus difficulty setting', async () => {
-  const page = render('settings');
+  const page = render('settings', 'default');
   await page.setProps({ canCheckDifficulty: false });
   await flushPromises();
   expect(page.find('[data-testid=difficulty-plus]').exists()).toBe(true);
@@ -478,4 +545,68 @@ test('uses the actual cards and ordinals returned by Anki without reinterpreting
   expect(html()).toContain('Fifth question');
   expect(html()).toContain('card card5');
   expect(request).not.toHaveBeenCalled();
+});
+
+test('editing a single note updates its difficulty without another collection scan', async () => {
+  const page = render('difficult', 'default');
+  request.mockResolvedValueOnce({ results: [{ present: true, unknown: ['一', '二', '三'] }] });
+  await flushPromises();
+  expect(page.emitted('difficult')?.at(-1)).toEqual([1]);
+  executeAction.mockClear();
+  request.mockResolvedValueOnce({ results: [{ present: true, unknown: [] }] });
+  const changedNote = {
+    noteId: 101,
+    modelName: 'Lapis',
+    cards: [1],
+    suspendedCardIds: [],
+    tags: [],
+    fields: { Word: '鼓動', Sentence: '鼓動を感じる。' },
+  };
+  await page.setProps({ changedNote });
+  await flushPromises();
+  expect(request.mock.calls[1]?.[1].body.examples).toEqual([{ word: '鼓動', sentence: '鼓動を感じる。' }]);
+  expect(page.emitted('difficult')?.at(-1)).toEqual([0]);
+  await page.setProps({ changedNote: { ...changedNote } });
+  await flushPromises();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(executeAction.mock.calls.some(([action]) => action === 'findNotes')).toBe(false);
+  page.unmount();
+});
+
+test('reads a synced report on mobile and reuses matching analyses on a new computer until the vocabulary changes', async () => {
+  request.mockResolvedValue({ results: [{ present: true, unknown: ['a', 'b', 'c'] }] });
+  const desktop = render('settings');
+  await desktop.setProps({ vocabularyRevision: 8, view: 'difficult' });
+  await flushPromises();
+  await desktop.get('[data-testid=check-sentences]').trigger('click');
+  await flushPromises();
+  const report = desktop.emitted('report')!.at(-1)![0] as import('~/utils/cardHealthSync').HealthReport;
+  expect(report.rows[0]).toMatchObject({ present: true, word: '鼓動', unknown: ['a', 'b', 'c'] });
+  expect(report.rows[0]).not.toHaveProperty('wordAudio');
+  desktop.unmount();
+  const mobile = render('settings');
+  await mobile.setProps({
+    accountReport: report,
+    mobile: true,
+    offline: true,
+    vocabularyRevision: 8,
+    view: 'difficult',
+  });
+  await flushPromises();
+  expect(mobile.text()).toContain('心臓の鼓動が聞こえる。');
+  expect(executeAction).not.toHaveBeenCalled();
+  expect(request).not.toHaveBeenCalled();
+  mobile.unmount();
+  const second = render('settings');
+  await second.setProps({ accountReport: report, vocabularyRevision: 8, view: 'difficult' });
+  await flushPromises();
+  expect(request).not.toHaveBeenCalled();
+  expect(second.text()).toContain('鼓動');
+  await second.setProps({ vocabularyRevision: 9 });
+  await flushPromises();
+  await flushPromises();
+  await second.get('[data-testid=check-sentences]').trigger('click');
+  await flushPromises();
+  expect(request).toHaveBeenCalledTimes(1);
+  second.unmount();
 });

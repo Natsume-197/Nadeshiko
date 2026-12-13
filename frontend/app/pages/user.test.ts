@@ -107,8 +107,10 @@ describe('which tabs are offered', () => {
       expect(tabs(wrapper)).toContain(`/en${path}`);
     }
     expect(tabs(wrapper)).not.toContain('/en/user/mining-preferences');
-    for (const path of ['dictionaries', 'sync', 'vocabulary', 'leeches']) {
-      expect(tabs(wrapper)).toContain(`/en/user/${path}`);
+    expect(tabs(wrapper)).toContain('/en/user/dictionaries');
+    expect(tabs(wrapper)).toContain('/en/studio/vocabulary');
+    for (const path of ['sync', 'vocabulary', 'leeches']) {
+      expect(tabs(wrapper)).not.toContain(`/en/user/${path}`);
     }
   });
 
@@ -171,25 +173,6 @@ describe('which tab is lit', () => {
   });
 });
 
-test('mining pages keep their own headings without showing imported word counts as pending notes', async () => {
-  const wrapper = render('/ja/user/leeches/');
-  expect(currentTab(wrapper)).toBe('/en/user/leeches');
-  expect(wrapper.find('header h1').exists()).toBe(false);
-  const links = wrapper.findAll('a[aria-current="page"]');
-  expect(links).toHaveLength(2);
-  expect(links.every((link) => !link.text().includes('4'))).toBe(true);
-  overview.value = { counts: { leeches: 9 } };
-  await wrapper.vm.$nextTick();
-  expect(links.every((link) => !link.text().includes('9'))).toBe(true);
-  for (const tab of ['sync', 'vocabulary']) {
-    expect(
-      render('/es/user/' + tab)
-        .find('header h1')
-        .exists(),
-    ).toBe(false);
-  }
-});
-
 test('settings search finds dictionaries outside the mining group and Anki tools', async () => {
   const wrapper = render();
   const search = wrapper.get('[data-testid="settings-search"]');
@@ -197,10 +180,10 @@ test('settings search finds dictionaries outside the mining group and Anki tools
   expect(tabs(wrapper)).toEqual(['/en/user/dictionaries']);
   for (const name of ['Card Health', 'Leech Rescue', 'leeches']) {
     await search.setValue(name);
-    expect(tabs(wrapper)).toEqual(['/en/user/leeches']);
+    expect(tabs(wrapper)).toEqual(['/en/studio/vocabulary']);
   }
   await search.setValue('Anki');
-  expect(tabs(wrapper)).toEqual(['/en/user/vocabulary', '/en/user/leeches', '/en/user/sync']);
+  expect(tabs(wrapper)).toEqual(['/en/studio/vocabulary']);
   await search.trigger('keydown', { key: 'Enter' });
-  expect(navigateTo).toHaveBeenCalledWith('/en/user/sync');
+  expect(navigateTo).toHaveBeenCalledWith('/en/studio/vocabulary');
 });

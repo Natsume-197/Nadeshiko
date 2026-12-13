@@ -16,7 +16,7 @@ definePageMeta({
   middleware: ['locale-preference'],
 });
 
-const seoTitle = computed(() => t('navbar.buttons.mining'));
+const seoTitle = computed(() => 'Nadeshiko Studio');
 const seoDescription = computed(() => t('mining.guest.subtitle'));
 useSeoMeta({
   title: () => seoTitle.value,
@@ -42,7 +42,7 @@ watch(isAuth, (loggedIn) => {
         <UiBaseIcon :path="mdiPickaxe" size="22" />
       </div>
       <h1 class="text-balance text-2xl sm:text-3xl font-semibold tracking-tight text-ink">
-        {{ t('mining.guest.title') }}
+        Nadeshiko Studio
       </h1>
       <p class="mt-2.5 max-w-2xl text-pretty text-sm sm:text-base leading-relaxed text-ink-muted">
         {{ t('mining.guest.subtitle') }}

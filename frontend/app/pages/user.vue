@@ -4,10 +4,7 @@ import { useI18n } from 'vue-i18n';
 import {
   mdiAccountOutline,
   mdiBellOutline,
-  mdiBookCheckOutline,
   mdiBookOpenVariantOutline,
-  mdiCardsOutline,
-  mdiHeartPulse,
   mdiCodeTags,
   mdiCogOutline,
   mdiFormatListBulletedSquare,
@@ -17,7 +14,6 @@ import {
   mdiPaletteOutline,
   mdiViewDashboardOutline,
 } from '@mdi/js';
-import type { HealthSession } from '~/utils/liveLeeches';
 import SettingsShell from '~/components/layout/SettingsShell.vue';
 import { splitLocalePrefix } from '~/utils/routes';
 
@@ -40,19 +36,11 @@ const tabsAccount = computed(() => [
 ]);
 
 const tabsStudy = computed(() => [
+  { name: 'Nadeshiko Studio', icon: mdiViewDashboardOutline, route: '/studio/vocabulary', trailingChevron: true },
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },
   { name: t('accountSettings.tabs.dictionaries'), icon: mdiBookOpenVariantOutline, route: '/user/dictionaries' },
   { name: t('accountSettings.tabs.collections'), icon: mdiFormatListBulletedSquare, route: '/user/collections' },
-]);
-
-const cardHealthCount = ref<number | null>(null);
-provide('cardHealthCount', cardHealthCount);
-provide('cardHealthSession', shallowRef<HealthSession | null>(null));
-const tabsMining = computed(() => [
-  { name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/user/vocabulary' },
-  { name: t('mining.tabs.leeches'), icon: mdiHeartPulse, route: '/user/leeches', badge: cardHealthCount.value ?? 0 },
-  { name: t('accountSettings.tabs.sync'), icon: mdiCardsOutline, route: '/user/sync' },
 ]);
 
 const tabsAdvanced = computed(() => [
@@ -74,7 +62,6 @@ const groups = computed(() => [
   { title: '', tabs: tabsPreferences.value },
   { title: t('accountSettings.menu.accountTitle'), tabs: tabsAccount.value },
   { title: t('accountSettings.menu.studyTitle'), tabs: tabsStudy.value },
-  { title: t('navbar.buttons.mining'), tabs: tabsMining.value },
   { title: t('accountSettings.menu.advancedTitle'), tabs: tabsAdvanced.value },
 ]);
 
@@ -90,10 +77,8 @@ const topics = computed<Record<string, string[]>>(() => ({
   '/user/media': [t('accountSettings.account.defaultSearchCategory'), t('accountSettings.account.questionableContent'),
     t('accountSettings.account.manageMedia'), t('accountSettings.account.hiddenCategories')],
   '/user/dictionaries': ['Yomitan', t('accountSettings.dictionaries.title'), t('accountSettings.account.dictionaryLinks'), t('accountSettings.account.definitionSize')],
-  '/user/vocabulary': ['Anki', 'JPDB', 'WaniKani', t('vocabulary.wordSets.title'),
-    t('mining.menu.preferences'), t('vocabulary.derivations.title')],
-  '/user/leeches': ['Anki', 'leeches', 'Card Health', 'Leech Rescue', t('cardHealth.tab'), t('cardHealth.checks'), t('cardHealth.duplicates'), t('cardHealth.missing'), t('mining.leeches.minLapsesLabel'), t('mining.leeches.history'), t('mining.leeches.frequentLapses'), t('mining.leeches.rescued')],
-  '/user/sync': ['AnkiConnect', t('accountSettings.anki.deckLabel'), t('accountSettings.anki.noteFields'), t('accountSettings.anki.profile')],
+  '/studio/vocabulary': ['Anki', t('accountSettings.tabs.vocabulary'), 'JPDB', 'WaniKani', t('vocabulary.wordSets.title'),
+    t('mining.menu.preferences'), t('vocabulary.derivations.title'), 'leeches', 'Card Health', 'Leech Rescue', t('cardHealth.tab'), t('cardHealth.checks'), t('cardHealth.duplicates'), t('cardHealth.missing'), t('mining.leeches.minLapsesLabel'), t('mining.leeches.history'), t('mining.leeches.frequentLapses'), t('mining.leeches.rescued'), 'AnkiConnect', t('accountSettings.anki.deckLabel'), t('accountSettings.anki.noteFields'), t('accountSettings.anki.profile')],
   '/user/collections': [t('accountSettings.collections.createButton'), t('accountSettings.collections.table.visibility')],
   '/user/connections': [t('connections.title'), 'Patreon', 'AniList'],
   '/user/developer': [t('accountSettings.developer.apiUsageTitle'), t('accountSettings.developer.apiKeyManagement')],
@@ -127,9 +112,7 @@ const activeTabRoute = computed(() => {
   return normalized === '/user' ? '/user/settings' : normalized;
 });
 
-// These pages position their own heading beside page-specific controls.
 const activeTab = computed(() => {
-  if (tabsMining.value.some(tab => tab.route === activeTabRoute.value)) return null;
   return groups.value.flatMap(group => group.tabs).find(tab => tab.route === activeTabRoute.value);
 });
 

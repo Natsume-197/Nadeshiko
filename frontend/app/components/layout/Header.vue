@@ -7,6 +7,7 @@ import {
   mdiMagnify,
   mdiCogOutline,
   mdiSync,
+  mdiViewDashboardOutline,
   mdiFormatListBulletedSquare,
   mdiLogin,
   mdiLogout,
@@ -122,6 +123,8 @@ watch(isAuth, () => void loadOpenPolls(true));
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
                 <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu />
+                    <NuxtLink :to="localePath(isAuth ? '/studio/vocabulary' : '/mining')" data-testid="nav-studio" :prefetch="false"
+                        class="text-sm font-semibold text-white transition-colors hover:text-white/80">Studio</NuxtLink>
                     <NuxtLink to="/docs/api/index.html" external
                         class="text-sm font-semibold text-white transition-all duration-200 hover:text-opacity-80">
                         {{ $t("navbar.buttons.api") }}
@@ -179,7 +182,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                                     <NuxtLink v-if="isAuth" :to="localePath('/user/settings')" data-testid="nav-settings" :prefetch="false">
                                         <SearchDropdownItem :text="$t('navbar.buttons.settings')" :icon-path="mdiCogOutline" />
                                     </NuxtLink>
-                                    <NuxtLink v-if="isAuth" :to="localePath('/user/sync')" data-testid="nav-anki" :prefetch="false">
+                                    <NuxtLink v-if="isAuth" :to="localePath('/studio/anki')" data-testid="nav-anki" :prefetch="false">
                                         <SearchDropdownItem :text="$t('accountSettings.tabs.sync')" :icon-path="mdiSync" />
                                     </NuxtLink>
                                     <NuxtLink v-if="isAuth" :to="localePath('/user/collections')" data-testid="nav-collections" :prefetch="false">
@@ -250,6 +253,10 @@ watch(isAuth, () => void loadOpenPolls(true));
             </div>
 
             <div class="flex flex-col py-2">
+                <NuxtLink :to="localePath(isAuth ? '/studio/vocabulary' : '/mining')" data-testid="nav-studio-mobile" :prefetch="false"
+                    class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-ink">
+                    <UiBaseIcon :path="mdiViewDashboardOutline" size="18" />Nadeshiko Studio
+                </NuxtLink>
                 <template v-for="group in NAV_MENU" :key="group.key">
                     <p class="px-5 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
                         {{ $t(`navbar.menu.${group.key}`) }}
@@ -298,7 +305,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                             <UiBaseIcon :path="mdiCogOutline" :size="18" />
                             {{ $t('navbar.buttons.settings') }}
                         </NuxtLink>
-                        <NuxtLink :to="localePath('/user/sync')"
+                        <NuxtLink :to="localePath('/studio/anki')"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                             <UiBaseIcon :path="mdiSync" :size="18" />
                             {{ $t('accountSettings.tabs.sync') }}

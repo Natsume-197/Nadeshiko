@@ -10,6 +10,7 @@ const props = defineProps<{
   tokens?: SlimToken[] | null;
   target?: string;
   singleWord?: boolean;
+  plain?: boolean;
   reading?: string | null;
 }>();
 const localePath = useLocalePath();
@@ -84,7 +85,12 @@ const highlight = computed(() => {
 </script>
 
 <template>
-  <SearchSegmentTokenText v-if="words.length" :key="text" :tokens="words" :result="annotatedResult"
+  <template v-if="plain || !words.length">
+    <template v-if="target">
+      <template v-for="(part, i) in text.split(target)" :key="i"><span v-if="i" class="text-accent-soft underline underline-offset-[3px]">{{ target }}</span>{{ part }}</template>
+    </template>
+    <template v-else>{{ text }}</template>
+  </template>
+  <SearchSegmentTokenText v-else :key="text" :tokens="words" :result="annotatedResult"
     :highlight="highlight" :disable-prefetch="!tokens?.length" @token-click="search" />
-  <template v-else>{{ text }}</template>
 </template>

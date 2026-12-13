@@ -1917,10 +1917,28 @@ describe('Leech rescue writes', () => {
       },
     });
     expect(record).toMatchObject({ previousFields: original, removedLeechTag: true, unsuspendedCardIds: [123] });
-    queueFetch(ankiOk(null), ankiOk(null), ankiOk(true));
+    const updated = ankiCall('updateNoteFields')?.params.note as { fields: Record<string, string> };
+    const restored = Object.fromEntries(Object.entries(updated.fields).map(([key, value]) => [key, { value }]));
+    if (record?.expectedDigest) {
+      queueFetch(ankiOk([{ noteId: 42, fields, tags: [], cards: [123] }]), ankiOk([]));
+      expect(await store.revertLeechNote(record)).toBe(false);
+      expect(ankiCall('updateNoteFields')).toBeUndefined();
+    }
+    queueFetch(
+      ...(record?.expectedDigest
+        ? [ankiOk([{ noteId: 42, fields: restored, tags: [], cards: [123] }]), ankiOk([])]
+        : []),
+      ankiOk(null),
+      ankiOk(null),
+      ankiOk(true),
+    );
     expect(await store.revertLeechNote(record!)).toBe(true);
     expect(ankiCall('updateNoteFields')?.params.note).toEqual({ id: 42, fields: original });
-    expect(ankiCalls().map((call) => call.action)).toEqual(['updateNoteFields', 'addTags', 'suspend']);
+    expect(
+      ankiCalls()
+        .map((call) => call.action)
+        .slice(-3),
+    ).toEqual(['updateNoteFields', 'addTags', 'suspend']);
   });
 
   test('does not remove the tag after a refused field update', async () => {

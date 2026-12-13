@@ -77,17 +77,19 @@ describe('signed-out visitors', () => {
     render('/es/mining/leeches');
     isLoggedIn.value = true;
     await nextTick();
-    expect(navigateTo).toHaveBeenCalledWith(expect.objectContaining({ path: '/en/user/leeches' }), { replace: true });
+    expect(navigateTo).toHaveBeenCalledWith(expect.objectContaining({ path: '/en/studio/card-health' }), {
+      replace: true,
+    });
   });
 
-  test('signing in from bare /mining opens vocabulary in settings', async () => {
+  test('signing in from bare /mining opens Studio', async () => {
     render('/en/mining');
 
     isLoggedIn.value = true;
     await nextTick();
 
     expect(navigateTo).toHaveBeenCalledWith(
-      { path: '/en/user/vocabulary', query: {}, hash: undefined },
+      { path: '/en/studio/vocabulary', query: {}, hash: undefined },
       { replace: true },
     );
   });

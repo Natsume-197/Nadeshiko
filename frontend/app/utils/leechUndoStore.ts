@@ -1,10 +1,15 @@
-/**
- * Browser-local 7-day Undo log for Leech Rescue Anki note edits (`updateNoteFields`).
- * Persists previous field values, `leech` tag state, and suspended card IDs in IndexedDB
- * (with an in-memory fallback when IndexedDB is unavailable) at zero server cost.
- */
+// Local fallback and migration source for the account's seven-day undo history.
+export async function fieldDigest(fields: Record<string, string>, keys = Object.keys(fields)) {
+  const input = JSON.stringify([...keys].sort().map((key) => [key, fields[key]]));
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+  return btoa(String.fromCharCode(...new Uint8Array(hash)));
+}
 
 export interface LeechUndoRecord {
+  scope?: string;
+  expectedDigest?: string;
+  previousRescueAt?: number;
+  previousUndo?: LeechUndoRecord;
   noteId: number;
   wordId: number;
   headword: string;
@@ -20,7 +25,17 @@ const STORE_NAME = 'leech_updates';
 const DB_VERSION = 1;
 export const LEECH_UNDO_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-const memoryFallback = new Map<number, LeechUndoRecord>();
+const memoryFallback = new Map<string, LeechUndoRecord>();
+
+// The original store uses noteId as its inline key. Compound keys keep notes
+// from different accounts / Anki profiles independent without a database upgrade.
+function keyFor(noteId: number, scope?: string): number | [string, number] {
+  return scope ? [scope, noteId] : noteId;
+}
+type StoredUndo = Omit<LeechUndoRecord, 'noteId'> & { noteId: ReturnType<typeof keyFor> };
+function restore(record: StoredUndo): LeechUndoRecord {
+  return { ...record, noteId: Array.isArray(record.noteId) ? record.noteId[1] : record.noteId };
+}
 
 function hasIndexedDb(): boolean {
   return typeof indexedDB !== 'undefined' && indexedDB !== null;
@@ -45,13 +60,14 @@ function isExpired(record: LeechUndoRecord, now: number): boolean {
 }
 
 export async function saveLeechUndo(record: LeechUndoRecord): Promise<void> {
-  memoryFallback.set(record.noteId, record);
+  const key = keyFor(record.noteId, record.scope);
+  memoryFallback.set(JSON.stringify(key), record);
   if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).put(record);
+      tx.objectStore(STORE_NAME).put({ ...record, noteId: key });
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to save undo snapshot'));
     });
@@ -76,14 +92,14 @@ export async function listLeechUndos(now = Date.now()): Promise<LeechUndoRecord[
     const all = await new Promise<LeechUndoRecord[]>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readonly');
       const req = tx.objectStore(STORE_NAME).getAll();
-      req.onsuccess = () => resolve((req.result as LeechUndoRecord[]) ?? []);
+      req.onsuccess = () => resolve((req.result as StoredUndo[]).map(restore));
       req.onerror = () => reject(req.error ?? new Error('Failed to list undo snapshots'));
     });
 
     const valid: LeechUndoRecord[] = [];
-    const expiredIds: number[] = [];
+    const expiredIds: IDBValidKey[] = [];
     for (const rec of all) {
-      if (isExpired(rec, now)) expiredIds.push(rec.noteId);
+      if (isExpired(rec, now)) expiredIds.push(keyFor(rec.noteId, rec.scope));
       else valid.push(rec);
     }
 
@@ -100,14 +116,15 @@ export async function listLeechUndos(now = Date.now()): Promise<LeechUndoRecord[
   }
 }
 
-export async function deleteLeechUndo(noteId: number): Promise<void> {
-  memoryFallback.delete(noteId);
+export async function deleteLeechUndo(noteId: number, scope?: string): Promise<void> {
+  const key = keyFor(noteId, scope);
+  memoryFallback.delete(JSON.stringify(key));
   if (!hasIndexedDb()) return;
   try {
     const db = await openDb();
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, 'readwrite');
-      tx.objectStore(STORE_NAME).delete(noteId);
+      tx.objectStore(STORE_NAME).delete(key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Failed to delete undo snapshot'));
     });
@@ -144,4 +161,28 @@ export function rescueDates(key: string, change?: { noteId: number; updatedAt: n
     /* Undo is still available independently. */
   }
   return result;
+}
+
+export async function clearAccountUndos(account: string, legacy: Map<number, Set<number>>) {
+  const prefix = 'nd:health:rescues:[' + JSON.stringify(account) + ',';
+  const owns = (r: LeechUndoRecord) => (r.scope ? r.scope.startsWith(prefix) : legacy.get(r.noteId)?.has(r.updatedAt));
+  for (const [key, value] of memoryFallback) if (owns(value)) memoryFallback.delete(key);
+  if (!hasIndexedDb()) return;
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const req = tx.objectStore(STORE_NAME).openCursor();
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (!cursor) return;
+        if (owns(restore(cursor.value))) cursor.delete();
+        cursor.continue();
+      };
+      tx.oncomplete = () => resolve();
+      tx.onabort = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
 }

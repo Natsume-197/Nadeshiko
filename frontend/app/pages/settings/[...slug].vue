@@ -26,7 +26,8 @@ definePageMeta({
       .split('/')
       .filter(Boolean);
 
-    return navigateTo(preferredLocalePath(legacyTarget(slugParts)), { replace: true, redirectCode: 301 });
+    const path = preferredLocalePath(legacyTarget(slugParts));
+    return navigateTo(to.hash || Object.keys(to.query ?? {}).length ? {path, query:to.query, hash:to.hash} : path, { replace: true, redirectCode: 301 });
   }),
 });
 </script>

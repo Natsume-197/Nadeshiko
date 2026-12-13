@@ -16,6 +16,9 @@ vi.stubGlobal('definePageMeta', (meta: { middleware: typeof redirect }) => {
 });
 
 import MiningRedirect from '../mining/[...slug].vue';
+import Vocabulary from './vocabulary.vue';
+import Anki from './sync.vue';
+import Health from './leeches.vue';
 import MiningIndex from '../mining/index.vue';
 
 beforeEach(() => {
@@ -25,18 +28,18 @@ beforeEach(() => {
 
 describe('legacy mining bookmarks', () => {
   test.each([
-    ['', 'vocabulary'],
-    ['/vocabulary', 'vocabulary'],
-    ['/leeches/', 'leeches'],
-    ['/anki', 'sync'],
-    ['/preferences', 'mining-preferences'],
-    ['/dictionaries', 'dictionaries'],
-    ['/unknown', 'vocabulary'],
+    ['', 'studio'],
+    ['/vocabulary', 'studio/vocabulary'],
+    ['/leeches/', 'studio/card-health'],
+    ['/anki', 'studio/anki'],
+    ['/preferences', 'user/mining-preferences'],
+    ['/dictionaries', 'user/dictionaries'],
+    ['/unknown', 'studio/vocabulary'],
   ])('preserves locale, query and hash for /mining%s', (suffix, target) => {
     const wrapper = mount(suffix ? MiningRedirect : MiningIndex);
     const query = { deck: 'Japanese' };
     redirect({ path: `/es/mining${suffix}`, query, hash: '#fields' });
-    expect(navigateTo).toHaveBeenCalledWith({ path: `/es/user/${target}`, query, hash: '#fields' }, { replace: true });
+    expect(navigateTo).toHaveBeenCalledWith({ path: `/es/${target}`, query, hash: '#fields' }, { replace: true });
     wrapper.unmount();
   });
 
@@ -47,4 +50,16 @@ describe('legacy mining bookmarks', () => {
     expect(navigateTo).not.toHaveBeenCalled();
     wrapper.unmount();
   });
+});
+
+test.each([
+  [Vocabulary, 'vocabulary'],
+  [Anki, 'anki'],
+  [Health, 'card-health'],
+] as const)('redirects old settings to Studio with the original query and hash %s', (page, target) => {
+  const wrapper = mount(page);
+  const query = { tab: 'preferences' };
+  redirect({ path: '/es/user', query, hash: '#section' });
+  expect(navigateTo).toHaveBeenCalledWith({ path: '/es/studio/' + target, query, hash: '#section' }, { replace: true });
+  wrapper.unmount();
 });

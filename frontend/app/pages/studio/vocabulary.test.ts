@@ -174,7 +174,7 @@ beforeEach(() => {
   });
 });
 
-describe('user/vocabulary.vue', () => {
+describe('studio/vocabulary.vue', () => {
   test('opens related forms from the vocabulary tabs', async () => {
     const wrapper = mountPage();
     await flushPromises();
@@ -293,4 +293,23 @@ describe('user/vocabulary.vue', () => {
     await addBtn!.trigger('click');
     await flushPromises();
   });
+});
+
+test('opens the Studio vocabulary search and state in the first request', async () => {
+  route.query = { q: '鼓動', state: 'learning' };
+  const page = mountPage();
+  await flushPromises();
+  const params = new URL(fetchMock.mock.calls[0]![0], 'https://example.org').searchParams;
+  expect(params.get('q')).toBe('鼓動');
+  expect(params.get('state')).toBe('learning');
+  page.unmount();
+});
+
+test('opens the add words dialog from Studio and consumes the action', async () => {
+  route.query = { add: '1' };
+  const page = mountPage();
+  await flushPromises();
+  expect(page.text()).toContain('vocabulary.addModal.title');
+  expect(replace).toHaveBeenCalledWith({ query: { add: undefined }, hash: '' });
+  page.unmount();
 });

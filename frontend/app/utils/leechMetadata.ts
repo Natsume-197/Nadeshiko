@@ -1,3 +1,5 @@
+import type { FollowUp } from '@brigadasos/nadeshiko-shared/rescueState';
+export { rescueState, type FollowUp } from '@brigadasos/nadeshiko-shared/rescueState';
 import type { AnkiNoteSnapshot } from '~/stores/anki';
 
 export interface LeechMetadata {
@@ -15,30 +17,26 @@ export type Invoke = (
 type Card = { cardId: number; note: number; deckName: string; queue?: number; lapses?: number };
 type Review = { id: number; ease: number; type: number };
 
-export interface FollowUp {
-  since: number;
-  passed: number;
-  total: number;
-  latestFailed: boolean;
-}
-
 // A rescue edits a note. Count scheduled reviews across its sibling cards, never learning steps.
 export function afterRescue(cards: number[], reviews: Record<number, Review[]>, since: number): FollowUp | undefined {
   if (!cards.length || cards.some((id) => !Array.isArray(reviews[id]))) return;
-  let latest = since;
-  const result = { since, passed: 0, total: 0, latestFailed: false };
-  for (const id of cards) {
-    for (const review of reviews[id]!) {
-      if (review.type !== 1 || !(review.id > since) || ![1, 2, 3, 4].includes(review.ease)) continue;
-      result.total++;
-      if (review.ease !== 1) result.passed++;
-      if (review.id > latest) {
-        result.latestFailed = review.ease === 1;
-        latest = review.id;
-      }
-    }
-  }
-  return result;
+  const scheduled = cards
+    .flatMap((id) => reviews[id]!)
+    .filter((review) => review.type === 1 && [1, 2, 3, 4].includes(review.ease))
+    .sort((a, b) => a.id - b.id);
+  const before = scheduled
+    .filter((review) => review.id < since)
+    .slice(-10)
+    .map((review) => review.ease !== 1);
+  const after = scheduled.filter((review) => review.id > since).map((review) => review.ease !== 1);
+  return {
+    since,
+    before,
+    recent: after.slice(-10),
+    total: after.length,
+    passed: after.filter(Boolean).length,
+    latestFailed: after.at(-1) === false,
+  };
 }
 
 export async function readLastLapses(

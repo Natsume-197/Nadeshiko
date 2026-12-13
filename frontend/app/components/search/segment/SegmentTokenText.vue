@@ -909,7 +909,7 @@ const mineBlockedMessage = computed(() => {
 
 const openAnkiSettings = () => {
   closeTooltip();
-  void router.push(localePath('/user/sync'));
+  void router.push(localePath('/studio/anki'));
 };
 
 const dictionaryLinks = computed(() => {

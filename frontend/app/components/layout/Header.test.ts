@@ -149,7 +149,9 @@ describe('what a signed-IN reader is offered', () => {
     }
     expect(has(wrapper, 'nav-mining')).toBe(false);
     expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
-    expect(get(wrapper, 'nav-anki').attributes('href')).toBe('/en/user/sync');
+    expect(get(wrapper, 'nav-studio').attributes('href')).toBe('/en/studio/vocabulary');
+    expect(get(wrapper, 'nav-studio-mobile').attributes('href')).toBe('/en/studio/vocabulary');
+    expect(get(wrapper, 'nav-anki').attributes('href')).toBe('/en/studio/anki');
   });
 
   test('a way out', async () => {

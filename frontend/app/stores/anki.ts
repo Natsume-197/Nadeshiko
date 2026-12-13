@@ -1,6 +1,6 @@
 import { firstNonBlank } from '~/utils/strings';
 import { trackActivity } from '~/utils/userActivity';
-import type { LeechUndoRecord } from '~/utils/leechUndoStore';
+import { fieldDigest, type LeechUndoRecord } from '~/utils/leechUndoStore';
 
 export interface AnkiRenderedCard {
   cardId: number;
@@ -1426,6 +1426,7 @@ export const ankiStore = defineStore('anki', {
         options.mediaTitle,
       );
       if (Object.keys(fieldsNew).length === 0) return null;
+      const expectedDigest = globalThis.crypto?.subtle ? await fieldDigest(fieldsNew) : undefined;
 
       const write = await this.executeAction('updateNoteFields', {
         note: { id: options.noteId, fields: fieldsNew },
@@ -1450,6 +1451,7 @@ export const ankiStore = defineStore('anki', {
         wordId: options.wordId,
         headword: options.headword,
         previousFields,
+        expectedDigest,
         removedLeechTag,
         unsuspendedCardIds,
         segmentPublicId: options.sentence.segment.publicId,
@@ -1457,8 +1459,25 @@ export const ankiStore = defineStore('anki', {
       };
     },
 
-    /** Reverts a Leech Rescue note edit from its saved browser-local snapshot. */
+    /** Refuse to overwrite intervening edits or a different note on another device. */
     async revertLeechNote(record: LeechUndoRecord): Promise<boolean> {
+      if (record.scope || record.expectedDigest) {
+        const profile = this.activeProfile;
+        const current = await this.getNoteSnapshot(record.noteId);
+        const keys = Object.keys(record.previousFields);
+        if (
+          !profile ||
+          profile !== this.activeProfile ||
+          current?.noteId !== record.noteId ||
+          !keys.length ||
+          !keys.every((key) => Object.hasOwn(current.fields, key)) ||
+          !record.unsuspendedCardIds.every((id) => current.cards.includes(id))
+        )
+          return false;
+        if (record.expectedDigest) {
+          if ((await fieldDigest(current.fields, keys)) !== record.expectedDigest) return false;
+        } else if (!profile.key || !current.fields[profile.key]?.includes(record.headword)) return false;
+      }
       const write = await this.executeAction('updateNoteFields', {
         note: { id: record.noteId, fields: record.previousFields },
       });
