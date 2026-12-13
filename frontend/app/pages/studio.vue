@@ -84,13 +84,11 @@ watch(() => account.userId, () => {
             :aria-label="searching ? t('common.cancel') : t('studio.search')" :aria-expanded="searching" @click="toggleSearch">
             <UiBaseIcon :path="searching ? mdiClose : mdiMagnify" size="21" />
           </button>
-          <search class="relative min-w-0 flex-1 sm:block sm:w-72 sm:flex-none" :class="{hidden: !searching}" @keydown.esc="searching = false">
-            <form @submit.prevent="search">
-              <UiBaseIcon :path="mdiMagnify" size="18" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"/>
-              <input ref="searchInput" v-model="query" class="nd-input !rounded-full !bg-surface !ps-9 !text-sm" type="search"
-                :placeholder="t('studio.search')" :aria-label="t('studio.search')" />
-            </form>
-          </search>
+          <form class="relative min-w-0 flex-1 sm:block sm:w-72 sm:flex-none" :class="{hidden: !searching}" @keydown.esc="searching = false" :aria-label="t('studio.search')" @submit.prevent="search">
+            <UiBaseIcon :path="mdiMagnify" size="18" class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted"/>
+            <input ref="searchInput" v-model="query" class="nd-input !rounded-full !bg-surface !ps-9 !text-sm" type="search"
+              :placeholder="t('studio.search')" :aria-label="t('studio.search')" />
+          </form>
           <NuxtLink :to="{path:localePath('/studio/vocabulary'),query:{add:'1'}}"
             class="flex h-9 shrink-0 items-center gap-1 rounded-full bg-brand/10 px-2.5 text-sm font-semibold text-brand hover:bg-brand/20 sm:px-4"
             :aria-label="t('vocabulary.header.addWords')" :title="t('vocabulary.header.addWords')">
