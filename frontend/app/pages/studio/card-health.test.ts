@@ -1668,7 +1668,9 @@ describe('/studio/card-health', () => {
     expect(rows[0]!.text()).toContain('勇気を出して');
     expect(rows[1]!.text()).toContain('Another example');
     expect(rows[0]!.find('[data-testid="share-button"]').exists()).toBe(false);
-    expect(rows[0]!.find('[data-testid="copy-dropdown"]').exists()).toBe(true);
+    expect(rows[0]!.find('[data-testid="copy-dropdown"]').exists()).toBe(false);
+    expect(rows[0]!.find('[data-testid="more-dropdown"]').exists()).toBe(false);
+    expect(rows[0]!.find('[data-testid="open-context"]').exists()).toBe(true);
     expect(rows[0]!.get('.segment-visual button[aria-pressed]').attributes('aria-label')).toBe(
       'cardHealth.useSentence 1',
     );

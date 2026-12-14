@@ -689,6 +689,25 @@ const needsMapping = computed(() => !profile.value?.model || !fields.value?.word
 const showMapping = computed(() => needsMapping.value && !props.mobile && !props.offline && (!props.indexing || !!props.queueScan));
 const firstRead = computed(() => !showMapping.value && !displayRows.value.length && !rows.value &&
   (props.awaitingSource || props.indexing || busy.value) && (collectionView.value || issueView.value));
+const missingDisplayFields = computed(() => {
+  if (!fields.value || needsMapping.value) return [];
+  const missing: string[] = [];
+  if (!fields.value.image.length) missing.push(t('searchpage.main.buttons.image'));
+  if (!fields.value.sentence.length) missing.push(t('searchpage.main.buttons.jpsentence'));
+  if (!fields.value.wordAudio.length) missing.push(t('searchpage.main.buttons.wordaudio'));
+  if (!fields.value.sentenceAudio.length) missing.push(t('searchpage.main.buttons.audio'));
+  return missing;
+});
+const showPartialMapping = computed(
+  () =>
+    !controls.value &&
+    !showMapping.value &&
+    !props.mobile &&
+    !props.offline &&
+    !firstRead.value &&
+    missingDisplayFields.value.length > 0 &&
+    displayRows.value.length > 0,
+);
 </script>
 
 <template>
@@ -744,22 +763,60 @@ const firstRead = computed(() => !showMapping.value && !displayRows.value.length
             <div class="h-3 w-2/3 rounded bg-surface-lift" />
             <div class="h-2 w-1/2 rounded bg-surface-lift" />
           </div>
-          <div class="h-10 w-16 shrink-0 rounded-lg bg-surface-lift" />
+          <div class="h-[4.5rem] w-32 shrink-0 rounded-lg bg-surface-lift" />
           <div class="h-3 flex-1 rounded bg-surface-lift" />
           <div class="size-7 rounded-lg bg-surface-lift" />
         </div>
       </div>
       <p v-else-if="mobile && (controls || displayRows.length)" class="nd-settings-row-desc">{{ t('mining.leeches.mobileOfflineHint') }}</p>
       <CardHealthSetup v-else-if="showMapping && !displayRows.length" step="mapping" />
-      <div v-else-if="showMapping" class="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-        {{ t('cardHealth.needMapping') }}
-        <NuxtLink class="nd-btn" :to="localePath('/studio/anki')">{{ t('mining.leeches.openAnkiSetup') }}</NuxtLink>
-      </div>
+      <UiCallout
+        v-else-if="showMapping"
+        variant="warning"
+        :title="t('cardHealth.chooseFields')"
+        data-testid="health-mapping-callout"
+        class="mb-4"
+      >
+        <p>{{ t('cardHealth.needMapping') }}</p>
+        <template #actions>
+          <NuxtLink class="nd-btn shrink-0" :to="localePath('/studio/anki')">{{ t('mining.leeches.openAnkiSetup') }}</NuxtLink>
+        </template>
+      </UiCallout>
       <CardHealthSetup v-else-if="(view === 'cards' || view === 'attention') && !collection.length && !offline && !mobile && !busy && !indexing && !error && rows && !displayRows.length" step="empty" />
-      <div v-if="error && !firstRead && !offline && !indexing" role="alert" class="flex flex-wrap items-center gap-3 text-sm">
-        {{ t('cardHealth.failed') }}
-        <button type="button" class="nd-btn" :disabled="indexing" @click="run()">{{ t('searchErrors.retry') }}</button>
-      </div>
+      <UiCallout
+        v-if="showPartialMapping"
+        variant="warning"
+        :title="t('cardHealth.partialMappingTitle')"
+        data-testid="health-partial-mapping"
+        class="mb-4"
+      >
+        <!-- biome-ignore lint/a11y/noHeaderScope: vue-i18n scope, not a table header -->
+        <i18n-t keypath="cardHealth.partialMappingBody" tag="p" scope="global">
+          <template #fields>
+            <span class="inline-flex flex-wrap items-center gap-1 align-baseline">
+              <code
+                v-for="field in missingDisplayFields"
+                :key="field"
+                class="rounded bg-white/15 px-1.5 py-0.5 font-mono text-xs font-medium text-white"
+              >{{ field }}</code>
+            </span>
+          </template>
+        </i18n-t>
+        <template #actions>
+          <NuxtLink class="nd-btn shrink-0" :to="localePath('/studio/anki')">{{ t('mining.leeches.openAnkiSetup') }}</NuxtLink>
+        </template>
+      </UiCallout>
+      <UiCallout
+        v-if="error && !firstRead && !offline && !indexing"
+        variant="danger"
+        role="alert"
+        class="mb-4"
+      >
+        <p>{{ t('cardHealth.failed') }}</p>
+        <template #actions>
+          <button type="button" class="nd-btn shrink-0" :disabled="indexing" @click="run()">{{ t('searchErrors.retry') }}</button>
+        </template>
+      </UiCallout>
       <p v-if="pending.length" role="status" class="nd-settings-row-desc">
         {{ t('cardHealth.unavailable') }} · {{ pending.filter(key => enabled.includes(key)).map(label).join(', ') }}
       </p>

@@ -3490,7 +3490,9 @@
     "syncError": "Sync failed",
     "privacy": "Saves words and analyzed sentences to your account.",
     "skipped": "Sentences not assessed · {n}",
-    "sentences": "Sentences"
+    "sentences": "Sentences",
+    "partialMappingTitle": "Some Anki fields are not assigned",
+    "partialMappingBody": "Card Health cannot display {fields} until you map those fields in Anki settings."
   },
   "mining": {
     "menu": {

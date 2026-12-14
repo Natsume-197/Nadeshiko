@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SettingsSection from './SettingsSection.vue';
-import { mdiKeyOutline, mdiPlus, mdiCheckBold, mdiPencilOutline, mdiContentCopy, mdiDotsVertical, mdiAlertOutline } from '@mdi/js';
+import { mdiKeyOutline, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiDotsVertical, mdiAlertOutline } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 
 import type { ApiKeyListItem, ApiKeyScope } from '@/stores/api';
@@ -300,35 +300,38 @@ const deactivateApiKey = async (item: ApiKeyListItem) => {
         {{ $t('accountSettings.developer.addApiKey') }}
       </button>
     </template>
-    <div v-if="generatedApiKey" role="alert" data-testid="api-key-created-alert"
-        class="nd-settings-item">
-        <div class="flex items-center gap-2 text-ink">
-            <UiBaseIcon :path="mdiCheckBold" size="20" />
-            <strong class="block font-medium">{{ $t('accountSettings.developer.keyCreated') }}</strong>
+    <div v-if="generatedApiKey" class="nd-settings-item">
+      <UiCallout
+        variant="tip"
+        :title="$t('accountSettings.developer.keyCreated')"
+        role="alert"
+        data-testid="api-key-created-alert"
+      >
+        <div class="flex items-center gap-2">
+          <code class="block min-w-0 flex-1 overflow-x-auto rounded bg-surface px-3 py-2 font-mono text-sm text-ink whitespace-nowrap">{{ generatedApiKey }}</code>
+          <button
+            type="button"
+            class="shrink-0 rounded p-1.5 text-white hover:bg-white/10 transition-colors"
+            :title="$t('accountSettings.developer.copyApiKey')"
+            @click="copyApiKey"
+          >
+            <UiBaseIcon :path="mdiContentCopy" size="18" />
+          </button>
         </div>
-        <div class="mt-2 flex items-center gap-2">
-            <code class="block min-w-0 flex-1 overflow-x-auto rounded bg-surface px-3 py-2 font-mono text-sm text-ink whitespace-nowrap">{{ generatedApiKey }}</code>
-            <button
-                type="button"
-                class="shrink-0 rounded p-1.5 text-ink hover:bg-surface-lift transition-colors"
-                :title="$t('accountSettings.developer.copyApiKey')"
-                @click="copyApiKey"
-            >
-                <UiBaseIcon :path="mdiContentCopy" size="18" />
-            </button>
-        </div>
-        <p v-if="apiKeyCopied" class="mt-1 text-xs text-ink-muted">{{ t('accountSettings.developer.copied') }}</p>
-        <p class="mt-2 text-sm text-ink-muted">
-            {{$t('accountSettings.developer.keyCreatedMessage', { key: generatedApiKey }) }}
+        <p v-if="apiKeyCopied" class="mt-1 text-xs text-white/80">{{ t('accountSettings.developer.copied') }}</p>
+        <p class="mt-2">
+          {{ $t('accountSettings.developer.keyCreatedMessage', { key: generatedApiKey }) }}
         </p>
+      </UiCallout>
     </div>
 
-    <div v-if="deactivatedApiKey" role="alert" data-testid="api-key-deactivated-alert"
-        class="nd-settings-item">
-        <div class="flex items-center gap-2 text-ink">
-            <UiBaseIcon :path="mdiCheckBold" size="20" />
-            <strong class="block font-medium">{{ $t('accountSettings.developer.keyDeactivated') }}</strong>
-        </div>
+    <div v-if="deactivatedApiKey" class="nd-settings-item">
+      <UiCallout
+        variant="info"
+        :title="$t('accountSettings.developer.keyDeactivated')"
+        role="alert"
+        data-testid="api-key-deactivated-alert"
+      />
     </div>
 
 

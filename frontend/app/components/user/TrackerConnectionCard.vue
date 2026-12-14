@@ -278,15 +278,15 @@ async function toggleSetting(key: keyof TrackerSettings) {
           </div>
         </div>
 
-        <p
+        <UiCallout
           v-if="connection.lastSyncError"
-          class="mt-3 rounded-lg bg-red-500/10 px-3 py-2 text-xs text-[var(--danger)]"
+          variant="danger"
+          class="mt-3"
           role="alert"
           data-testid="tracker-sync-error"
-          :title="connection.lastSyncError"
         >
-          {{ t('connections.tracker.syncFailed') }}
-        </p>
+          <span :title="connection.lastSyncError">{{ t('connections.tracker.syncFailed') }}</span>
+        </UiCallout>
       </div>
 
       <!-- Catalog coverage -->

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import CardHealthText from './CardHealthText.vue';
 import RescueProgress from './RescueProgress.vue';
-import { mdiChevronLeft, mdiChevronRight, mdiClose, mdiImageOffOutline, mdiMagnify, mdiPause, mdiVolumeHigh, mdiMessageTextOutline, mdiUndoVariant } from '@mdi/js';
+import { mdiChevronLeft, mdiChevronRight, mdiClose, mdiEyeOutline, mdiImageOffOutline, mdiMagnify, mdiPause, mdiVolumeHigh, mdiMessageTextOutline, mdiUndoVariant } from '@mdi/js';
 import { rescueState, readLeechMetadata, type LeechMetadata } from '~/utils/leechMetadata';
 import { ankiStore } from '~/stores/anki';
 import type { Check, HealthRow, createHealthCache } from '~/utils/cardHealth';
@@ -351,27 +351,27 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
             :data-testid="row.review?.wordId != null ? 'leech-row-' + row.review.wordId : undefined"
             :class="{ 'is-active': selected?.id === row.id }" @click="activate(row)">
             <td>
-              <strong :title="[row.review?.gloss, decksFor(row).join(', ')].filter(Boolean).join(' · ')" class="block text-base font-medium break-words" lang="ja">{{ row.word || '#' + row.id }}</strong>
-              <span v-if="row.reading && row.reading !== row.word" class="block text-xs text-ink-muted" lang="ja">{{ row.reading }}</span>
+              <strong :title="[row.review?.gloss, decksFor(row).join(', ')].filter(Boolean).join(' · ')" class="block text-xl font-semibold leading-snug break-words" lang="ja">{{ row.word || '#' + row.id }}</strong>
+              <span v-if="row.reading && row.reading !== row.word" class="mt-0.5 block text-sm text-ink-muted" lang="ja">{{ row.reading }}</span>
             </td>
             <td>
-              <div v-if="waiting" class="flex items-center gap-3" aria-hidden="true">
-                <span class="health-placeholder h-12 w-20 shrink-0 rounded-md" />
+              <div v-if="waiting" class="flex items-center gap-4" aria-hidden="true">
+                <span class="health-placeholder h-[4.5rem] w-32 shrink-0 rounded-lg" />
                 <span class="health-placeholder h-3 w-2/3 rounded" />
               </div>
               <span v-else-if="row.summaryOnly" class="text-ink-muted">—</span>
-              <div v-else class="flex items-center gap-3">
-                <button v-if="!offline" type="button" class="group relative grid h-12 w-20 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-md bg-surface-lift text-ink-faint"
+              <div v-else class="flex items-center gap-4">
+                <button v-if="!offline" type="button" class="group relative grid h-[4.5rem] w-32 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-lg bg-surface-lift text-ink-faint"
                   :title="t('accountSettings.anki.preview')" :aria-label="t('accountSettings.anki.preview') + ' ' + row.word"
                   @click.stop="selected = row; $emit('stop')">
                   <img v-if="row.image && images.has(row.image)" :src="images.get(row.image)" class="size-full object-cover" alt="" />
                   <span v-else-if="row.image && pendingImages.has(row.image)" class="health-placeholder size-full" aria-hidden="true" />
-                  <UiBaseIcon v-else :path="mdiImageOffOutline" size="18" />
+                  <UiBaseIcon v-else :path="mdiImageOffOutline" size="22" />
                   <span class="absolute inset-0 hidden place-items-center bg-black/50 text-white group-hover:grid group-focus-visible:grid">
-                    <UiBaseIcon :path="mdiMagnify" size="17" />
+                    <UiBaseIcon :path="mdiMagnify" size="20" />
                   </span>
                 </button>
-                <span lang="ja" class="line-clamp-2 break-words"><CardHealthText :text="row.sentence || '—'" :target="row.sentenceTarget || row.word" plain /></span>
+                <span lang="ja" class="line-clamp-3 break-words"><CardHealthText :text="row.sentence || '—'" :target="row.sentenceTarget || row.word" plain /></span>
               </div>
             </td>
             <td>
@@ -431,7 +431,7 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
               <span v-else-if="!row.review" class="text-ink-muted">—</span>
             </td>
             <td class="text-end">
-              <div v-if="!offline && canReplace(row)" class="inline-flex max-w-full items-center gap-1">
+              <div v-if="!offline && canReplace(row)" class="inline-flex max-w-full items-center gap-1.5">
                 <button type="button" class="nd-btn min-w-0 !h-8 !px-2 !text-xs" data-testid="rescue-again" :disabled="undoDisabled"
                   :title="t(row.review ? 'cardHealth.againAction' : 'cardHealth.replaceExample')"
                   :aria-label="t(row.review ? 'cardHealth.againAction' : 'cardHealth.replaceExample') + ' ' + row.word"
@@ -444,10 +444,34 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
                 :aria-label="t('mining.leeches.revertInAnki') + ' ' + row.word" @click.stop="$emit('undo', row.id)">
                   <UiBaseIcon :path="mdiUndoVariant" size="16" />
                 </button>
+                <button
+                  v-if="!row.summaryOnly"
+                  type="button"
+                  class="nd-btn shrink-0 !size-8 !px-0"
+                  data-testid="row-preview"
+                  :title="t('accountSettings.anki.preview')"
+                  :aria-label="t('accountSettings.anki.preview') + ' ' + row.word"
+                  @click.stop="selected = row; $emit('stop')"
+                >
+                  <UiBaseIcon :path="mdiEyeOutline" size="16" />
+                </button>
               </div>
-              <button v-else-if="row.review?.wordId != null" type="button" class="nd-btn max-w-full !h-8 !px-2 !text-xs" :aria-label="t('mining.leeches.review') + ' ' + row.word">
-                <span class="preview-label truncate">{{ t('mining.leeches.review') }}</span><UiBaseIcon :path="mdiChevronRight" size="15" />
-              </button>
+              <div v-else-if="row.review?.wordId != null" class="inline-flex max-w-full items-center gap-1.5">
+                <button type="button" class="nd-btn max-w-full !h-8 !px-2 !text-xs" :aria-label="t('mining.leeches.review') + ' ' + row.word">
+                  <span class="preview-label truncate">{{ t('mining.leeches.review') }}</span><UiBaseIcon :path="mdiChevronRight" size="15" />
+                </button>
+                <button
+                  v-if="!offline && !row.summaryOnly"
+                  type="button"
+                  class="nd-btn shrink-0 !size-8 !px-0"
+                  data-testid="row-preview"
+                  :title="t('accountSettings.anki.preview')"
+                  :aria-label="t('accountSettings.anki.preview') + ' ' + row.word"
+                  @click.stop="selected = row; $emit('stop')"
+                >
+                  <UiBaseIcon :path="mdiEyeOutline" size="16" />
+                </button>
+              </div>
               <button v-else type="button" class="nd-btn max-w-full !h-8 !px-2 !text-xs" :aria-label="t('accountSettings.anki.preview') + ' ' + row.word">
                 <span class="preview-label truncate">{{ t('accountSettings.anki.preview') }}</span><UiBaseIcon :path="mdiChevronRight" size="15" />
               </button>
@@ -519,6 +543,8 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
 <style scoped>
 .health-placeholder { background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .health-table { table-layout: fixed; }
+.health-table > thead > tr > th { text-align: center; }
+.health-table > tbody > tr > td { padding-block: 1rem; }
 .health-table.is-offline :is(th,td):nth-child(3) { display:none; }
 .health-table.is-offline.has-rescues th:last-child { width:8rem; }
 .health-table th:first-child { width: 15%; }
@@ -527,8 +553,8 @@ const preview = computed(() => design.value?.cards[ordinal.value]);
 .health-table th:nth-child(5) { width: 8rem; }
 .health-table th:nth-child(6) { width: 16%; }
 .metric-label { display: none; }
-.health-table th:last-child { width: 8rem; }
-.health-table.has-rescues th:last-child { width: 12rem; }
+.health-table th:last-child { width: 10.5rem; }
+.health-table.has-rescues th:last-child { width: 13.5rem; }
 .health-table :is(th, td) { overflow-wrap: anywhere; }
 @container (max-width: 66rem) {
   .preview-label { display: none; }

@@ -3490,7 +3490,9 @@
     "syncError": "Sinkronisasi gagal",
     "privacy": "Menyimpan kata dan kalimat yang dianalisis ke akun Anda.",
     "skipped": "Kalimat belum diperiksa · {n}",
-    "sentences": "Kalimat"
+    "sentences": "Kalimat",
+    "partialMappingTitle": "Beberapa kolom Anki belum ditetapkan",
+    "partialMappingBody": "Card Health tidak dapat menampilkan {fields} sampai Anda memetakan kolom tersebut di pengaturan Anki."
   },
   "mining": {
     "menu": {

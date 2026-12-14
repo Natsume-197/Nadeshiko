@@ -47,9 +47,7 @@ watch(() => account.userId, () => {
 </script>
 
 <template>
-  <div class="nd-page px-4 text-ink md:px-0">
-    <div class="mx-auto max-w-[86rem]">
-      <div class="nd-settings-content settings-content"><NuxtPage /></div>
-    </div>
+  <div class="nd-page-studio px-4 pt-5 text-ink md:px-0 sm:pt-7">
+    <div class="nd-settings-content settings-content"><NuxtPage /></div>
   </div>
 </template>

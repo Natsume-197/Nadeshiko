@@ -321,10 +321,12 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
           <span v-if="current?.reconstructed" class="text-xs text-ink-muted">{{t('myKanji.replay')}}</span>
           <time class="text-sm tabular-nums">{{dateLabel}}</time>
         </div>
-        <div v-if="!states.size" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-subtle bg-surface px-4 py-3">
-          <p class="max-w-prose text-sm text-ink-muted">{{ t('myKanji.hint') }}</p>
-          <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/studio/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
-        </div>
+        <UiCallout v-if="!states.size" variant="tip" class="mb-4">
+          <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
+          <template #actions>
+            <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/studio/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
+          </template>
+        </UiCallout>
         <p v-if="!visible.length&&(!selection||selection.glyphs.length)" class="py-5 text-sm text-ink-muted">{{t('myKanji.empty')}}</p>
         <section v-for="group in selection ? [] : visible" :key="group.label" class="group-box">
           <button type="button" class="flex w-full items-center gap-3 p-4 text-start" :aria-expanded="expanded(group.label)" :disabled="!!(query||filter)" @click="toggle(group.label)">

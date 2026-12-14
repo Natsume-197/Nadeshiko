@@ -78,12 +78,11 @@ describe('NavMenu', () => {
     expect(menu.get('button').attributes('data-testid')).toBe('nav-menu-studio');
     expect(menu.findAll('h3').map((title) => title.text())).toEqual(['navbar.menu.library', 'navbar.menu.anki']);
     expect(menu.findAll('h3').map((title) => title.element.parentElement?.querySelectorAll('a').length)).toEqual([
-      3, 2,
+      2, 2,
     ]);
     expect(menu.findAll('a').map((link) => link.attributes('href'))).toEqual([
       '/es/studio/vocabulary',
       '/es/kanji?view=progress',
-      '/es/user/collections',
       '/es/studio/card-health',
       '/es/studio/anki',
     ]);

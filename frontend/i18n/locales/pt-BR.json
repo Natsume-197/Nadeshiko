@@ -3490,7 +3490,9 @@
     "syncError": "Falha ao sincronizar",
     "privacy": "Salva palavras e frases analisadas na sua conta.",
     "skipped": "Frases não avaliadas · {n}",
-    "sentences": "Frases"
+    "sentences": "Frases",
+    "partialMappingTitle": "Alguns campos do Anki não estão atribuídos",
+    "partialMappingBody": "O Card Health não pode exibir {fields} até que você mapeie esses campos nas configurações do Anki."
   },
   "mining": {
     "menu": {

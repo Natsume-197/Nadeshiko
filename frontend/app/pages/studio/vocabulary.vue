@@ -5,7 +5,6 @@ import {
   mdiBookOpenPageVariantOutline,
   mdiChartBar,
   mdiCheck,
-  mdiCheckCircleOutline,
   mdiClose,
   mdiCloudUploadOutline,
   mdiConnection,
@@ -1250,28 +1249,16 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <template v-else>
       <!-- Status banner -->
-      <div
+      <UiCallout
         v-if="banner"
-        class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-line-subtle bg-card px-4 py-2.5 text-sm"
-        :class="banner.kind === 'ok' ? 'text-emerald-400' : 'text-red-400'"
+        :variant="banner.kind === 'ok' ? 'tip' : 'danger'"
+        dismissible
+        :dismiss-label="t('common.close')"
+        class="mb-4"
+        @dismiss="banner = null"
       >
-        <p class="flex items-center gap-2 min-w-0">
-          <UiBaseIcon
-            :path="banner.kind === 'ok' ? mdiCheckCircleOutline : mdiAlertCircleOutline"
-            size="16"
-            class="shrink-0"
-          />
-          <span class="truncate">{{ banner.text }}</span>
-        </p>
-        <button
-          type="button"
-          class="text-ink-faint hover:text-ink transition-colors cursor-pointer shrink-0"
-          :aria-label="t('common.close')"
-          @click="banner = null"
-        >
-          <UiBaseIcon :path="mdiClose" size="15" />
-        </button>
-      </div>
+        <span class="block truncate">{{ banner.text }}</span>
+      </UiCallout>
 
       <nav
         v-if="hasProfile || skippedOnboarding || activeTab !== 'words'"

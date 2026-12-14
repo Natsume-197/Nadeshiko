@@ -182,7 +182,7 @@ const [DefineLevelRow, ReuseLevelRow] = createReusableTemplate();
 </script>
 
 <template>
-  <div class="nd-page kanji-index px-4 md:px-0 pb-16 pt-8">
+  <div class="nd-page-studio kanji-index px-4 md:px-0 pb-16 pt-5 sm:pt-7">
     <DefineBrand>
       <div class="kanji-index__brand">
         <h1 class="kanji-index__title">{{ pageTitle }}</h1>
@@ -234,11 +234,13 @@ const [DefineLevelRow, ReuseLevelRow] = createReusableTemplate();
 
       <ReuseLevelRow v-if="!progress" />
 
-      <div v-if="requested && !progress" class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line-subtle bg-surface px-4 py-3">
-        <p class="max-w-prose text-sm text-ink-muted">{{ t('myKanji.hint') }}</p>
-        <button type="button" class="nd-btn-accent shrink-0"
-          @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
-      </div>
+      <UiCallout v-if="requested && !progress" variant="info" class="mb-4">
+        <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
+        <template #actions>
+          <button type="button" class="nd-btn-accent shrink-0"
+            @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
+        </template>
+      </UiCallout>
 
       <LazyKanjiProgressPanel v-if="progress" ref="panel" :key="account.userId ?? undefined"
         :selection="compact ? undefined : selection" :grouping="by" :class="{ 'mb-4': !compact }">

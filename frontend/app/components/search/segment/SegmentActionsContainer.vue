@@ -381,12 +381,12 @@ const sharedMediaName = computed(() =>
     </template>
   </SearchDropdownContainer>
 
-  <SearchDropdownContainer data-testid="copy-dropdown" class="mr-2 my-1 text-xs" dropdownId="nd-dropdown-with-header" teleport>
+  <SearchDropdownContainer v-if="!picking" data-testid="copy-dropdown" class="mr-2 my-1 text-xs" dropdownId="nd-dropdown-with-header" teleport>
     <template #default>
       <SearchDropdownMainButton segment-hover-border dropdownId="nd-dropdown-with-header"
         :aria-label="$t('searchpage.main.buttons.copyclipboard')">
         <UiBaseIcon :path="mdiContentCopy" />
-        <span :class="picking ? 'hidden sm:inline' : 'hidden min-[1250px]:inline'">{{ $t('searchpage.main.buttons.copyclipboard') }}</span>
+        <span class="hidden min-[1250px]:inline">{{ $t('searchpage.main.buttons.copyclipboard') }}</span>
       </SearchDropdownMainButton>
     </template>
     <template #content>
@@ -427,7 +427,7 @@ const sharedMediaName = computed(() =>
     <UiBaseIcon :path="mdiShareVariantOutline" />
   </UiButtonPrimaryAction>
 
-  <SearchDropdownContainer v-if="!picking || user.isLoggedIn" data-testid="more-dropdown" class="mr-2 my-1" dropdownId="nd-dropdown-with-header"
+  <SearchDropdownContainer v-if="!picking" data-testid="more-dropdown" class="mr-2 my-1" dropdownId="nd-dropdown-with-header"
     teleport teleportAlign="end"
     dropdownContainerClass="z-50 min-w-60">
     <template #default>

@@ -37,6 +37,7 @@
    * horizontal padding; below md is full-bleed. The shared navbar gap belongs to main, not this class.
    */
   .nd-page,
+  .nd-page-studio,
   .nd-page-narrow {
     @apply w-full mx-auto;
   }
@@ -44,6 +45,10 @@
   @screen md {
     .nd-page {
       max-width: min(var(--page-width), var(--page-max-width));
+    }
+    /* Studio tools (Vocabulary, Kanji, Card Health, Anki) share one column width so switching between them does not jump. */
+    .nd-page-studio {
+      max-width: min(var(--page-width), var(--page-studio-max-width));
     }
     /* Content pages (Supporters, Requests, Stats, blog, About and the other markdown pages) read better narrower. */
     .nd-page-narrow {
@@ -1021,8 +1026,9 @@
     /* Width of the page content column -- see `.nd-page`. */
     --page-width: 90%;
     --page-max-width: 1800px;
-    /* Content pages -- see `.nd-page-narrow`. */
-    --page-narrow-max-width: 72rem;
+    /* Studio, Explore and Community pages share one 86rem column width. */
+    --page-studio-max-width: 86rem;
+    --page-narrow-max-width: 86rem;
 
     /* Shared sticky-bar height for sidebar positioning: 69px with pb-3 and py-3 tabs. */
     --search-controls-height: 4.3125rem;

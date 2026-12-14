@@ -3490,7 +3490,9 @@
     "syncError": "同步失败",
     "privacy": "将单词和已分析的例句保存到你的账户。",
     "skipped": "未评估例句 · {n}",
-    "sentences": "例句"
+    "sentences": "例句",
+    "partialMappingTitle": "部分 Anki 字段尚未分配",
+    "partialMappingBody": "在 Anki 设置中映射 {fields} 字段之前，卡片健康无法显示这些内容。"
   },
   "mining": {
     "menu": {

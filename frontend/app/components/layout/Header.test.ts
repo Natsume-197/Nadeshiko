@@ -146,7 +146,7 @@ describe('what a signed-IN reader is offered', () => {
     await openDrawer(wrapper);
 
     expect(has(wrapper, 'nav-settings')).toBe(true);
-    expect(wrapper.findAll('a[href="/en/user/collections"]')).toHaveLength(1);
+    expect(wrapper.findAll('a[href="/en/studio/vocabulary"]')).toHaveLength(1);
     expect(wrapper.findAll('a[href="/en/studio/anki"]')).toHaveLength(1);
     expect(has(wrapper, 'nav-mining')).toBe(false);
     expect(has(wrapper, 'nav-mining-mobile')).toBe(false);

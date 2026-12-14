@@ -3490,7 +3490,9 @@
     "syncError": "同期に失敗しました",
     "privacy": "単語と解析済みの例文をアカウントに保存します。",
     "skipped": "未評価の例文 · {n}",
-    "sentences": "例文"
+    "sentences": "例文",
+    "partialMappingTitle": "未設定のAnkiフィールドがあります",
+    "partialMappingBody": "Anki設定で{fields}を割り当てるまで、カードヘルスに表示できません。"
   },
   "mining": {
     "menu": {

@@ -1,5 +1,4 @@
 import {
-  mdiFormatListBulletedSquare,
   mdiBookCheckOutline,
   mdiHeartPulse,
   mdiIdeogramCjkVariant,
@@ -97,13 +96,6 @@ const studio: NavMenuGroup = {
           requiresAuth: true,
         },
         { key: 'myKanji', icon: mdiIdeogramCjkVariant, to: '/kanji?view=progress', testId: 'nav-studio-kanji' },
-        {
-          key: 'collections',
-          icon: mdiFormatListBulletedSquare,
-          to: '/user/collections',
-          testId: 'nav-collections',
-          requiresAuth: true,
-        },
       ],
     },
     {
