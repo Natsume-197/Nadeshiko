@@ -170,36 +170,41 @@ watch(activeTabRoute, () => {
           v-if="!toolsNoticeDismissed"
           data-testid="settings-tools-notice"
           variant="info"
+          :title="t('navbar.menu.tools')"
           dismissible
           :dismiss-label="t('accountSettings.menu.dismissNotice')"
-          class="mb-5"
+          class="mb-6 !px-5 !py-4"
           @dismiss="dismissToolsNotice"
         >
-          <p>{{ t('accountSettings.menu.toolsMovedNotice') }}</p>
-          <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+          <p class="text-sm sm:text-base text-white/95">{{ t('accountSettings.menu.toolsMovedNotice') }}</p>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
             <NuxtLink
               :to="localePath('/tools/dictionaries')"
-              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-white/40 hover:bg-white/20"
             >
-              {{ t('accountSettings.tabs.dictionaries') }} →
+              <UiBaseIcon :path="mdiBookOpenVariantOutline" size="16" w="w-4" h="h-4" />
+              {{ t('accountSettings.tabs.dictionaries') }}
             </NuxtLink>
             <NuxtLink
               :to="localePath('/tools/collections')"
-              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-white/40 hover:bg-white/20"
             >
-              {{ t('accountSettings.tabs.collections') }} →
+              <UiBaseIcon :path="mdiFolderMultipleOutline" size="16" w="w-4" h="h-4" />
+              {{ t('accountSettings.tabs.collections') }}
             </NuxtLink>
             <NuxtLink
               :to="localePath('/tools/anki')"
-              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-white/40 hover:bg-white/20"
             >
-              Anki →
+              <UiBaseIcon :path="mdiSync" size="16" w="w-4" h="h-4" />
+              Anki
             </NuxtLink>
             <NuxtLink
               :to="localePath('/tools/vocabulary')"
-              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+              class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-white/40 hover:bg-white/20"
             >
-              {{ t('accountSettings.tabs.vocabulary') }} →
+              <UiBaseIcon :path="mdiBookCheckOutline" size="16" w="w-4" h="h-4" />
+              {{ t('accountSettings.tabs.vocabulary') }}
             </NuxtLink>
           </div>
         </UiCallout>
