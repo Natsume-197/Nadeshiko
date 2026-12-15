@@ -1968,7 +1968,8 @@
     "seoDescription": "Nadeshiko Plusでi+N検索や上限の拡大などが使えます。各ティアの内容をご覧ください。",
     "hero": {
       "from": "月{price}から",
-      "more": "特典を見る"
+      "more": "特典を見る",
+      "trial": "7日間無料トライアル"
     },
     "headline": "{accent}でもっと便利に",
     "headlineAccent": "Nadeshiko Plus",

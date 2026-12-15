@@ -1968,7 +1968,8 @@
     "seoDescription": "Nadeshiko Plus 解鎖 i+N 搜尋、更高的上限等功能。查看每個等級包含的內容。",
     "hero": {
       "from": "每月 {price} 起",
-      "more": "查看權益"
+      "more": "查看權益",
+      "trial": "7 天免費試用"
     },
     "headline": "用 {accent} 解鎖更多",
     "headlineAccent": "Nadeshiko Plus",
