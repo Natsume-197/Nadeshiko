@@ -6,12 +6,10 @@ import {
   mdiBellOutline,
   mdiCodeTags,
   mdiCogOutline,
-  mdiFormatListBulletedSquare,
   mdiHistory,
   mdiLinkVariant,
   mdiMagnify,
   mdiPaletteOutline,
-  mdiViewDashboardOutline,
 } from '@mdi/js';
 import SettingsShell from '~/components/layout/SettingsShell.vue';
 import { splitLocalePrefix } from '~/utils/routes';
@@ -37,21 +35,10 @@ const tabsAccount = computed(() => [
 const tabsStudy = computed(() => [
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },
-  { name: t('accountSettings.tabs.collections'), icon: mdiFormatListBulletedSquare, route: '/user/collections' },
 ]);
 
 const tabsAdvanced = computed(() => [
   { name: t('accountSettings.tabs.developer'), icon: mdiCodeTags, route: '/user/developer', trailingChevron: false },
-  ...(store.isAdmin
-    ? [
-        {
-          name: t('adminDashboard.nav.openDashboard'),
-          icon: mdiViewDashboardOutline,
-          route: '/admin',
-          trailingChevron: true,
-        },
-      ]
-    : []),
 ]);
 
 const search = ref('');
@@ -73,7 +60,6 @@ const topics = computed<Record<string, string[]>>(() => ({
   '/user/activity': [t('accountSettings.activity.heatmap.title'), t('accountSettings.activity.overview.title')],
   '/user/media': [t('accountSettings.account.defaultSearchCategory'), t('accountSettings.account.questionableContent'),
     t('accountSettings.account.manageMedia'), t('accountSettings.account.hiddenCategories')],
-  '/user/collections': [t('accountSettings.collections.createButton'), t('accountSettings.collections.table.visibility')],
   '/user/connections': [t('connections.title'), 'Patreon', 'AniList'],
   '/user/developer': [t('accountSettings.developer.apiUsageTitle'), t('accountSettings.developer.apiKeyManagement')],
 }));

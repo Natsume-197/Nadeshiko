@@ -26,6 +26,7 @@ const STATIC_PAGES = new Set([
   '/tools/kanji',
   '/tools/anki',
   '/tools/dictionaries',
+  '/tools/collections',
   '/studio',
   '/studio/vocabulary',
   '/studio/card-health',

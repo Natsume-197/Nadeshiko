@@ -101,7 +101,7 @@ const tools: NavMenuGroup = {
         {
           key: 'collections',
           icon: mdiFolderMultipleOutline,
-          to: '/user/collections',
+          to: '/tools/collections',
           testId: 'nav-collections',
           requiresAuth: true,
         },

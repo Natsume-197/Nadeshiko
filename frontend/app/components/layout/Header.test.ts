@@ -160,7 +160,7 @@ describe('what a signed-IN reader is offered', () => {
       'navbar.menu.project',
     ]);
     expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/kanji?view=progress"]').exists()).toBe(true);
-    expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/user/collections"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/tools/collections"]').exists()).toBe(true);
     for (const slug of ['vocabulary', 'card-health', 'anki', 'dictionaries']) {
       expect(wrapper.find(`[data-testid="nav-menu"] a[href="/en/tools/${slug}"]`).exists()).toBe(true);
     }

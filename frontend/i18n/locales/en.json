@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "Admin Dashboard",
     "nav": {
-      "openDashboard": "Admin Dashboard",
       "refresh": "Refresh counts"
     },
     "status": {

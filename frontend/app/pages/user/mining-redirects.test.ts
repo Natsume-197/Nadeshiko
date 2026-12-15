@@ -20,6 +20,7 @@ import Vocabulary from './vocabulary.vue';
 import Anki from './sync.vue';
 import Health from './leeches.vue';
 import Dictionaries from './dictionaries.vue';
+import Collections from './collections.vue';
 import MiningIndex from '../mining/index.vue';
 
 beforeEach(() => {
@@ -58,6 +59,7 @@ test.each([
   [Anki, 'anki'],
   [Health, 'card-health'],
   [Dictionaries, 'dictionaries'],
+  [Collections, 'collections'],
 ] as const)('redirects old settings to Tools with the original query and hash %s', (page, target) => {
   const wrapper = mount(page);
   const query = { tab: 'preferences' };

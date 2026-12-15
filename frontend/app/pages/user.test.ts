@@ -10,7 +10,7 @@ const overview = ref({ counts: { leeches: 4 } });
 vi.mock('~/composables/useVocabulary', () => ({
   useVocabulary: () => ({ overview, loadOverview: vi.fn() }),
 }));
-const route = reactive({ path: '/en/user/collections', params: {}, query: {}, fullPath: '/en/user/collections' });
+const route = reactive({ path: '/en/user/media', params: {}, query: {}, fullPath: '/en/user/media' });
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (k: string) => (k === 'accountSettings.tabs.sync' ? 'Anki' : k), locale: ref('en') }),
@@ -33,7 +33,7 @@ import UserShell from './user.vue';
 
 const mounted: { unmount: () => void }[] = [];
 
-function render(path = '/en/user/collections') {
+function render(path = '/en/user/media') {
   route.path = path;
   route.fullPath = path;
   const wrapper = mount(UserShell, {
@@ -100,7 +100,6 @@ describe('which tabs are offered', () => {
       '/user/notifications',
       '/user/account',
       '/user/connections',
-      '/user/collections',
       '/user/activity',
       '/user/media',
     ]) {
@@ -108,6 +107,7 @@ describe('which tabs are offered', () => {
     }
     expect(tabs(wrapper)).not.toContain('/en/user/mining-preferences');
     expect(tabs(wrapper)).not.toContain('/en/user/dictionaries');
+    expect(tabs(wrapper)).not.toContain('/en/user/collections');
     expect(tabs(wrapper)).not.toContain('/en/studio/vocabulary');
     expect(tabs(wrapper)).not.toContain('/en/tools/vocabulary');
     for (const path of ['sync', 'vocabulary', 'leeches']) {
@@ -119,19 +119,11 @@ describe('which tabs are offered', () => {
     expect(tabs(render())).toContain('/en/user/developer');
   });
 
-  test('but NOT the admin dashboard link', () => {
-    const wrapper = render();
-
-    expect(tabs(wrapper)).not.toContain('/en/admin');
-  });
-
-  test('an admin gets the admin dashboard link, after the ordinary ones', () => {
+  test('but NOT the admin dashboard link, even for admins', () => {
     isAdmin.value = true;
     const wrapper = render();
 
-    const all = tabs(wrapper);
-    expect(all).toContain('/en/admin');
-    expect(all.indexOf('/en/admin')).toBeGreaterThan(all.indexOf('/en/user/settings'));
+    expect(tabs(wrapper)).not.toContain('/en/admin');
   });
 
   test('the desktop and mobile strips offer the SAME tabs', () => {
@@ -157,16 +149,16 @@ describe('which tabs are offered', () => {
 
 describe('which tab is lit', () => {
   test('the one the child route is on', () => {
-    expect(currentTab(render('/en/user/collections'))).toBe('/en/user/collections');
+    expect(currentTab(render('/en/user/media'))).toBe('/en/user/media');
   });
 
   test('whatever language the reader is in', () => {
-    expect(currentTab(render('/es/user/collections'))).toBe('/en/user/collections');
-    expect(currentTab(render('/ja/user/collections'))).toBe('/en/user/collections');
+    expect(currentTab(render('/es/user/media'))).toBe('/en/user/media');
+    expect(currentTab(render('/ja/user/media'))).toBe('/en/user/media');
   });
 
   test('a trailing slash does not lose it', () => {
-    expect(currentTab(render('/en/user/collections/'))).toBe('/en/user/collections');
+    expect(currentTab(render('/en/user/media/'))).toBe('/en/user/media');
   });
 
   test('`/user` itself lights Settings, because that is where it lands', () => {

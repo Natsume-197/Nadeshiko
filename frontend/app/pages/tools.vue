@@ -36,6 +36,7 @@ useSeoMeta({
       '/tools/card-health': t('mining.tabs.leeches'),
       '/tools/anki': 'Anki',
       '/tools/dictionaries': t('accountSettings.tabs.dictionaries'),
+      '/tools/collections': t('accountSettings.tabs.collections'),
     };
     const toolsTitle = t('navbar.menu.tools');
     return titles[path] ? `${titles[path]} · ${toolsTitle}` : toolsTitle;

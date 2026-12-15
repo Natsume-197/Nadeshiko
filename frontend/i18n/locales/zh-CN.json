@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "管理控制台",
     "nav": {
-      "openDashboard": "管理控制台",
       "refresh": "刷新计数"
     },
     "status": {

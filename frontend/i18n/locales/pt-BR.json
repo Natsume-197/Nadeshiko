@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "Painel Admin",
     "nav": {
-      "openDashboard": "Painel Admin",
       "refresh": "Atualizar contagens"
     },
     "status": {

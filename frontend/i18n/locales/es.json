@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "Panel de administración",
     "nav": {
-      "openDashboard": "Panel de administración",
       "refresh": "Actualizar contadores"
     },
     "status": {

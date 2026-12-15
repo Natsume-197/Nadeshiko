@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "管理ダッシュボード",
     "nav": {
-      "openDashboard": "管理ダッシュボード",
       "refresh": "件数を更新"
     },
     "status": {

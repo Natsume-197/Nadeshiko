@@ -83,7 +83,7 @@ describe('NavMenu', () => {
     expect(menu.findAll('a').map((link) => link.attributes('href'))).toEqual([
       '/es/tools/vocabulary',
       '/es/kanji?view=progress',
-      '/es/user/collections',
+      '/es/tools/collections',
       '/es/tools/card-health',
       '/es/tools/anki',
       '/es/tools/dictionaries',

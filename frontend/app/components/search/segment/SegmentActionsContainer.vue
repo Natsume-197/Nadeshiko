@@ -231,7 +231,7 @@ const quickAddToLastCollection = async () => {
 };
 
 const openCollectionsPage = async () => {
-  await router.push(localePath('/user/collections'));
+  await router.push(localePath('/tools/collections'));
 };
 
 const isSplitAdd = computed(() => user.isLoggedIn && quickAction.value !== 'menu');

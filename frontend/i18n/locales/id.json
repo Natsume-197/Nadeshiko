@@ -2431,7 +2431,6 @@
   "adminDashboard": {
     "title": "Dasbor Admin",
     "nav": {
-      "openDashboard": "Dasbor Admin",
       "refresh": "Muat ulang hitungan"
     },
     "status": {
