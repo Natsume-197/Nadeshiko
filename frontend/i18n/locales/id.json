@@ -563,6 +563,34 @@
         "collectionsLoadFailed": "Gagal memuat koleksi Anda.",
         "collectionRemoveFailed": "Gagal menghapus kalimat ini dari koleksi.",
         "downloadFailed": "Gagal mengunduh berkas. Silakan coba lagi."
+      },
+      "quickAction": {
+        "customize": "Sesuaikan aksi cepat…",
+        "badge": "1-klik",
+        "moreOptions": "Opsi tambah lainnya",
+        "modalTitle": "Aksi cepat untuk tombol Tambah",
+        "modalSubtitle": "Pilih apa yang terjadi saat Anda mengklik Tambah secara langsung.",
+        "close": "Tutup",
+        "cancel": "Batal",
+        "save": "Simpan",
+        "options": {
+          "menu": {
+            "label": "Buka menu (bawaan)",
+            "description": "Mengklik Tambah membuka seluruh menu dropdown."
+          },
+          "ankiLast": {
+            "label": "Ekspor ke kartu Anki yang terakhir ditambahkan",
+            "description": "1-klik mengekspor ke kartu Anki terbaru Anda."
+          },
+          "ankiSearch": {
+            "label": "Ekspor ke Anki (Cari koleksi Anda)",
+            "description": "1-klik membuka pemilih kartu Anki."
+          },
+          "collectionLast": {
+            "label": "Tambahkan ke koleksi terakhir",
+            "description": "1-klik menyimpan ke koleksi terakhir yang digunakan."
+          }
+        }
       }
     },
     "modalcontext": {

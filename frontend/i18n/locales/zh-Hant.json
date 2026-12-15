@@ -563,6 +563,34 @@
         "collectionsLoadFailed": "無法載入你的例句集。",
         "collectionRemoveFailed": "無法從例句集中移除此例句。",
         "downloadFailed": "無法下載檔案，請重試。"
+      },
+      "quickAction": {
+        "customize": "自訂快速操作…",
+        "badge": "一鍵",
+        "moreOptions": "更多新增選項",
+        "modalTitle": "新增按鈕的快速操作",
+        "modalSubtitle": "選擇直接點擊「新增」按鈕時執行的操作。",
+        "close": "關閉",
+        "cancel": "取消",
+        "save": "儲存",
+        "options": {
+          "menu": {
+            "label": "開啟選單（預設）",
+            "description": "點擊「新增」將開啟完整的下拉選單。"
+          },
+          "ankiLast": {
+            "label": "新增到 Anki 最近新增的卡片",
+            "description": "一鍵匯出到你最近建立的 Anki 卡片。"
+          },
+          "ankiSearch": {
+            "label": "新增到 Anki（搜尋你的牌組）",
+            "description": "一鍵開啟 Anki 卡片選擇器。"
+          },
+          "collectionLast": {
+            "label": "新增到上次使用的收藏",
+            "description": "一鍵儲存到你上次使用的收藏。"
+          }
+        }
       }
     },
     "modalcontext": {

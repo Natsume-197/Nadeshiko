@@ -53,6 +53,11 @@ vi.stubGlobal('useLoginModal', () => ({ openLoginModal: vi.fn() }));
 vi.stubGlobal('useSignupNudge', () => ({}));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('useCollectionOptions', () => ({ collections: ref([]), restoreLastCollection: vi.fn() }));
+vi.stubGlobal('useAddQuickAction', () => ({
+  quickAction: ref('menu'),
+  restoreQuickAction: vi.fn(),
+  setQuickAction: vi.fn(),
+}));
 vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: () => 'auto' }));
 vi.stubGlobal('useHiddenMedia', () => ({ isMediaHidden: () => false }));
 vi.stubGlobal('useTranslationVisibility', () => ({ modeFor: () => 'visible' }));

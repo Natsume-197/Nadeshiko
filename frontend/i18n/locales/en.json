@@ -563,6 +563,34 @@
         "collectionsLoadFailed": "Couldn't load your collections.",
         "collectionRemoveFailed": "Couldn't remove that sentence from the collection.",
         "downloadFailed": "Couldn't download that file. Try again."
+      },
+      "quickAction": {
+        "customize": "Customize quick action…",
+        "badge": "1-click",
+        "moreOptions": "More add options",
+        "modalTitle": "Quick action for Add button",
+        "modalSubtitle": "Choose what happens when you click Add directly.",
+        "close": "Close",
+        "cancel": "Cancel",
+        "save": "Save",
+        "options": {
+          "menu": {
+            "label": "Open menu (default)",
+            "description": "Clicking Add opens the full dropdown."
+          },
+          "ankiLast": {
+            "label": "Add to Anki (Last added card)",
+            "description": "1-click exports to your most recently added Anki card."
+          },
+          "ankiSearch": {
+            "label": "Add to Anki (Search your collection)",
+            "description": "1-click opens the Anki card picker."
+          },
+          "collectionLast": {
+            "label": "Add to last collection",
+            "description": "1-click saves to your last used collection."
+          }
+        }
       }
     },
     "modalcontext": {

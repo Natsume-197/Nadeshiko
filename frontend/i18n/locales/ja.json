@@ -563,6 +563,34 @@
         "collectionsLoadFailed": "コレクションを読み込めませんでした。",
         "collectionRemoveFailed": "この例文をコレクションから削除できませんでした。",
         "downloadFailed": "ファイルをダウンロードできませんでした。もう一度お試しください。"
+      },
+      "quickAction": {
+        "customize": "クイックアクションを設定…",
+        "badge": "1クリック",
+        "moreOptions": "その他の追加オプション",
+        "modalTitle": "追加ボタンのクイックアクション",
+        "modalSubtitle": "追加ボタンを直接クリックしたときの動作を選択します。",
+        "close": "閉じる",
+        "cancel": "キャンセル",
+        "save": "保存",
+        "options": {
+          "menu": {
+            "label": "メニューを開く（デフォルト）",
+            "description": "追加をクリックするとメニュー全体が開きます。"
+          },
+          "ankiLast": {
+            "label": "最後に追加したAnkiカードに書き出す",
+            "description": "1クリックで最後に作成したAnkiカードに書き出します。"
+          },
+          "ankiSearch": {
+            "label": "Ankiに書き出す（コレクションを検索）",
+            "description": "1クリックでAnkiカード検索モーダルを開きます。"
+          },
+          "collectionLast": {
+            "label": "最後のコレクションに追加",
+            "description": "1クリックで最後に使ったコレクションに保存します。"
+          }
+        }
       }
     },
     "modalcontext": {
