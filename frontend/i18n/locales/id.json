@@ -614,7 +614,9 @@
       "title": "Pengaturan Anda",
       "accountTitle": "Akun",
       "studyTitle": "Belajar",
-      "advancedTitle": "Lanjutan"
+      "advancedTitle": "Lanjutan",
+      "toolsMovedNotice": "Mencari Kamus, Koleksi, Kosakata, atau Anki? Semuanya telah dipindahkan ke Alat di menu atas.",
+      "dismissNotice": "Tutup pemberitahuan"
     },
     "themes": {
       "description": "Pilih tema atau ikuti pengaturan perangkat.",

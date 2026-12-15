@@ -614,7 +614,9 @@
       "title": "你的设置",
       "accountTitle": "账户",
       "studyTitle": "学习",
-      "advancedTitle": "高级"
+      "advancedTitle": "高级",
+      "toolsMovedNotice": "在找词典、收藏夹、词汇或 Anki？它们已移至顶部菜单的“工具”中。",
+      "dismissNotice": "关闭提示"
     },
     "themes": {
       "description": "选择固定主题或跟随设备设置。",

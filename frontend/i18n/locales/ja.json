@@ -614,7 +614,9 @@
       "title": "設定",
       "accountTitle": "アカウント",
       "studyTitle": "学習",
-      "advancedTitle": "詳細設定"
+      "advancedTitle": "詳細設定",
+      "toolsMovedNotice": "辞書・コレクション・語彙・Ankiは上部メニューの「ツール」に移動しました。",
+      "dismissNotice": "お知らせを閉じる"
     },
     "themes": {
       "description": "テーマを選ぶか、端末の設定に合わせます。",

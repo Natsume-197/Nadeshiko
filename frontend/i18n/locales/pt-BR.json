@@ -614,7 +614,9 @@
       "title": "Suas configurações",
       "accountTitle": "Conta",
       "studyTitle": "Estudo",
-      "advancedTitle": "Avançado"
+      "advancedTitle": "Avançado",
+      "toolsMovedNotice": "Procurando Dicionários, Coleções, Vocabulário ou Anki? Eles foram movidos para Ferramentas no menu superior.",
+      "dismissNotice": "Fechar aviso"
     },
     "themes": {
       "description": "Escolha um tema ou use o do seu dispositivo.",

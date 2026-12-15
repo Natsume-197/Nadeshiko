@@ -614,7 +614,9 @@
       "title": "Your settings",
       "accountTitle": "Account",
       "studyTitle": "Study",
-      "advancedTitle": "Advanced"
+      "advancedTitle": "Advanced",
+      "toolsMovedNotice": "Looking for Dictionaries, Collections, Vocabulary, or Anki? They moved to Tools in the top menu.",
+      "dismissNotice": "Dismiss notice"
     },
     "themes": {
       "description": "Choose a theme or match your device.",

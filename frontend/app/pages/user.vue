@@ -4,12 +4,18 @@ import { useI18n } from 'vue-i18n';
 import {
   mdiAccountOutline,
   mdiBellOutline,
+  mdiBookCheckOutline,
+  mdiBookOpenVariantOutline,
+  mdiClose,
   mdiCodeTags,
   mdiCogOutline,
+  mdiFolderMultipleOutline,
+  mdiHeartPulse,
   mdiHistory,
   mdiLinkVariant,
   mdiMagnify,
   mdiPaletteOutline,
+  mdiSync,
 } from '@mdi/js';
 import SettingsShell from '~/components/layout/SettingsShell.vue';
 import { splitLocalePrefix } from '~/utils/routes';
@@ -41,6 +47,26 @@ const tabsAdvanced = computed(() => [
   { name: t('accountSettings.tabs.developer'), icon: mdiCodeTags, route: '/user/developer', trailingChevron: false },
 ]);
 
+const TOOLS_NOTICE_KEY = 'nd-settings-tools-notice-dismissed';
+function readToolsNoticeDismissed() {
+  if (!import.meta.client) return false;
+  try {
+    return localStorage.getItem(TOOLS_NOTICE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+const toolsNoticeDismissed = ref(readToolsNoticeDismissed());
+
+function dismissToolsNotice() {
+  toolsNoticeDismissed.value = true;
+  try {
+    localStorage.setItem(TOOLS_NOTICE_KEY, '1');
+  } catch {
+    // Keep dismissed in memory if storage is unavailable.
+  }
+}
+
 const search = ref('');
 const groups = computed(() => [
   { title: '', tabs: tabsPreferences.value },
@@ -48,6 +74,18 @@ const groups = computed(() => [
   { title: t('accountSettings.menu.studyTitle'), tabs: tabsStudy.value },
   { title: t('accountSettings.menu.advancedTitle'), tabs: tabsAdvanced.value },
 ]);
+
+/** Surfaced only while searching so users looking for moved pages still find them without cluttering the sidebar. */
+const searchableToolsGroup = computed(() => ({
+  title: t('navbar.menu.tools'),
+  tabs: [
+    { name: t('accountSettings.tabs.dictionaries'), icon: mdiBookOpenVariantOutline, route: '/tools/dictionaries', trailingChevron: true },
+    { name: t('accountSettings.tabs.collections'), icon: mdiFolderMultipleOutline, route: '/tools/collections', trailingChevron: true },
+    { name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/tools/vocabulary', trailingChevron: true },
+    { name: t('mining.tabs.leeches'), icon: mdiHeartPulse, route: '/tools/card-health', trailingChevron: true },
+    { name: 'Anki', icon: mdiSync, route: '/tools/anki', trailingChevron: true },
+  ],
+}));
 
 const topics = computed<Record<string, string[]>>(() => ({
   '/user/settings': [t('accountSettings.general.interfaceTitle'), t('accountSettings.general.displaySectionTitle'), t('accountSettings.account.mediaNameLanguage'), t('accountSettings.account.translationLanguages'),
@@ -62,6 +100,11 @@ const topics = computed<Record<string, string[]>>(() => ({
     t('accountSettings.account.manageMedia'), t('accountSettings.account.hiddenCategories')],
   '/user/connections': [t('connections.title'), 'Patreon', 'AniList'],
   '/user/developer': [t('accountSettings.developer.apiUsageTitle'), t('accountSettings.developer.apiKeyManagement')],
+  '/tools/dictionaries': ['Yomitan', t('accountSettings.dictionaries.title'), t('accountSettings.account.dictionaryLinks'), t('accountSettings.account.definitionSize')],
+  '/tools/collections': [t('accountSettings.collections.createButton'), t('accountSettings.collections.table.visibility')],
+  '/tools/vocabulary': ['JPDB', 'WaniKani', t('vocabulary.wordSets.title'), t('mining.menu.preferences'), t('vocabulary.derivations.title')],
+  '/tools/card-health': ['leeches', 'Card Health', 'Leech Rescue', t('cardHealth.tab'), t('cardHealth.checks'), t('cardHealth.duplicates'), t('cardHealth.missing')],
+  '/tools/anki': ['AnkiConnect', t('accountSettings.anki.deckLabel'), t('accountSettings.anki.noteFields'), t('accountSettings.anki.profile')],
 }));
 
 function normalize(value: string) {
@@ -69,7 +112,8 @@ function normalize(value: string) {
 }
 const filteredGroups = computed(() => {
   const query = normalize(search.value);
-  return groups.value.map(group => ({
+  const source = query ? [...groups.value, searchableToolsGroup.value] : groups.value;
+  return source.map(group => ({
     title: group.title,
     tabs: group.tabs.filter(tab => normalize([group.title, tab.name, ...(topics.value[tab.route] ?? [])].join(' ')).includes(query)),
   })).filter(group => group.tabs.length);
@@ -122,6 +166,40 @@ watch(activeTabRoute, () => {
       <p v-if="!visibleTabs.length" role="status" class="px-2 py-4 text-sm text-ink-muted">{{ t('accountSettings.menu.noMatches') }}</p>
     </template>
     <div class="settings-content">
+      <ClientOnly>
+        <div
+          v-if="!toolsNoticeDismissed"
+          data-testid="settings-tools-notice"
+          class="mb-5 flex items-start justify-between gap-3 rounded-xl border border-hairline bg-surface px-4 py-3 text-sm text-ink-muted"
+        >
+          <div class="min-w-0 space-y-1.5">
+            <p>{{ t('accountSettings.menu.toolsMovedNotice') }}</p>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+              <NuxtLink :to="localePath('/tools/dictionaries')" class="text-accent hover:underline">
+                {{ t('accountSettings.tabs.dictionaries') }} →
+              </NuxtLink>
+              <NuxtLink :to="localePath('/tools/collections')" class="text-accent hover:underline">
+                {{ t('accountSettings.tabs.collections') }} →
+              </NuxtLink>
+              <NuxtLink :to="localePath('/tools/anki')" class="text-accent hover:underline">
+                Anki →
+              </NuxtLink>
+              <NuxtLink :to="localePath('/tools/vocabulary')" class="text-accent hover:underline">
+                {{ t('accountSettings.tabs.vocabulary') }} →
+              </NuxtLink>
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="dismiss-tools-notice"
+            class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-control-hover hover:text-ink"
+            :aria-label="t('accountSettings.menu.dismissNotice')"
+            @click="dismissToolsNotice"
+          >
+            <UiBaseIcon :path="mdiClose" size="16" />
+          </button>
+        </div>
+      </ClientOnly>
       <header v-if="activeTab" class="mb-6 flex items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ activeTab.name }}</h1>
         <NuxtLink v-if="activeTabRoute === '/user/account'" class="nd-btn" :to="localePath('/user/activity')">

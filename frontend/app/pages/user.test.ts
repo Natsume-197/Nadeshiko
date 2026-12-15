@@ -43,6 +43,7 @@ function render(path = '/en/user/media') {
         // `class="active"` is how the shell marks the current tab; the stub has
         // to let the bound class through for that to be readable.
         NuxtLink: { props: ['to'], inheritAttrs: true, template: '<a :href="to"><slot /></a>' },
+        ClientOnly: { template: '<div><slot /></div>' },
         NuxtPage: true,
         UiBaseIcon: true,
       },
@@ -69,6 +70,7 @@ const currentTab = (w: ReturnType<typeof render>) => {
 
 beforeEach(() => {
   isAdmin.value = false;
+  localStorage.clear();
 });
 
 afterEach(() => {
@@ -132,7 +134,7 @@ describe('which tabs are offered', () => {
     const wrapper = render();
 
     const counts = new Map<string, number>();
-    for (const href of wrapper.findAll('a').map((a) => a.attributes('href') ?? '')) {
+    for (const href of wrapper.findAll('nav a').map((a) => a.attributes('href') ?? '')) {
       counts.set(href, (counts.get(href) ?? 0) + 1);
     }
     for (const [href, n] of counts) expect(`${href}:${n}`).toBe(`${href}:2`);
@@ -166,11 +168,33 @@ describe('which tab is lit', () => {
   });
 });
 
-test('settings search filters settings tabs and navigates on Enter', async () => {
+test('settings search surfaces moved Tools pages only while searching', async () => {
   const wrapper = render();
   const search = wrapper.get('[data-testid="settings-search"]');
-  await search.setValue('Patreon');
-  expect(tabs(wrapper)).toEqual(['/en/user/connections']);
+
+  expect(tabs(wrapper)).not.toContain('/en/tools/dictionaries');
+  expect(tabs(wrapper)).not.toContain('/en/tools/collections');
+
+  await search.setValue('Yomitan');
+  expect(tabs(wrapper)).toEqual(['/en/tools/dictionaries']);
+
+  await search.setValue('collections');
+  expect(tabs(wrapper)).toEqual(['/en/tools/collections']);
+
+  await search.setValue('Anki');
+  expect(tabs(wrapper)).toEqual(['/en/tools/anki']);
   await search.trigger('keydown', { key: 'Enter' });
-  expect(navigateTo).toHaveBeenCalledWith('/en/user/connections');
+  expect(navigateTo).toHaveBeenCalledWith('/en/tools/anki');
+});
+
+test('shows a dismissible Tools relocation notice and remembers dismissal', async () => {
+  const wrapper = render();
+  expect(wrapper.find('[data-testid="settings-tools-notice"]').exists()).toBe(true);
+
+  await wrapper.get('[data-testid="dismiss-tools-notice"]').trigger('click');
+  expect(wrapper.find('[data-testid="settings-tools-notice"]').exists()).toBe(false);
+  expect(localStorage.getItem('nd-settings-tools-notice-dismissed')).toBe('1');
+
+  const second = render();
+  expect(second.find('[data-testid="settings-tools-notice"]').exists()).toBe(false);
 });
