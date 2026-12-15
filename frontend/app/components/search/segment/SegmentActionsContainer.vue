@@ -197,7 +197,7 @@ const openAnkiModal = () => {
 };
 
 const openAnkiSettings = () => {
-  void router.push(localePath('/studio/anki'));
+  void router.push(localePath('/tools/anki'));
 };
 
 const addToCollection = async (collection: CollectionOption, isQuickAdd = false) => {

@@ -107,8 +107,9 @@ describe('which tabs are offered', () => {
       expect(tabs(wrapper)).toContain(`/en${path}`);
     }
     expect(tabs(wrapper)).not.toContain('/en/user/mining-preferences');
-    expect(tabs(wrapper)).toContain('/en/user/dictionaries');
-    expect(tabs(wrapper)).toContain('/en/studio/vocabulary');
+    expect(tabs(wrapper)).not.toContain('/en/user/dictionaries');
+    expect(tabs(wrapper)).not.toContain('/en/studio/vocabulary');
+    expect(tabs(wrapper)).not.toContain('/en/tools/vocabulary');
     for (const path of ['sync', 'vocabulary', 'leeches']) {
       expect(tabs(wrapper)).not.toContain(`/en/user/${path}`);
     }
@@ -173,17 +174,11 @@ describe('which tab is lit', () => {
   });
 });
 
-test('settings search finds dictionaries outside the mining group and Anki tools', async () => {
+test('settings search filters settings tabs and navigates on Enter', async () => {
   const wrapper = render();
   const search = wrapper.get('[data-testid="settings-search"]');
-  await search.setValue('Yomitan');
-  expect(tabs(wrapper)).toEqual(['/en/user/dictionaries']);
-  for (const name of ['Card Health', 'Leech Rescue', 'leeches']) {
-    await search.setValue(name);
-    expect(tabs(wrapper)).toEqual(['/en/studio/vocabulary']);
-  }
-  await search.setValue('Anki');
-  expect(tabs(wrapper)).toEqual(['/en/studio/vocabulary']);
+  await search.setValue('Patreon');
+  expect(tabs(wrapper)).toEqual(['/en/user/connections']);
   await search.trigger('keydown', { key: 'Enter' });
-  expect(navigateTo).toHaveBeenCalledWith('/en/studio/vocabulary');
+  expect(navigateTo).toHaveBeenCalledWith('/en/user/connections');
 });

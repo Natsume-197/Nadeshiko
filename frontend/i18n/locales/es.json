@@ -55,7 +55,8 @@
       "grammar": "Gramática",
       "polls": "Encuestas",
       "vocabulary": "Vocabulario",
-      "mining": "Mining"
+      "mining": "Mining",
+      "dictionaries": "Diccionarios"
     },
     "menu": {
       "content": "Contenido",
@@ -82,7 +83,8 @@
       "polls": "Ayuda a decidir qué viene después",
       "mining": "Perfil de vocabulario y conexión con Anki",
       "blog": "Novedades, guías y notas de versión",
-      "about": "Qué es Nadeshiko y cómo funciona"
+      "about": "Qué es Nadeshiko y cómo funciona",
+      "dictionaries": "Diccionarios Yomitan y enlaces de búsqueda"
     }
   },
   "announcementBanner": {

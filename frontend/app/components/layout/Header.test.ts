@@ -146,8 +146,9 @@ describe('what a signed-IN reader is offered', () => {
     await openDrawer(wrapper);
 
     expect(has(wrapper, 'nav-settings')).toBe(true);
-    expect(wrapper.findAll('a[href="/en/studio/vocabulary"]')).toHaveLength(1);
-    expect(wrapper.findAll('a[href="/en/studio/anki"]')).toHaveLength(1);
+    expect(wrapper.findAll('a[href="/en/tools/vocabulary"]')).toHaveLength(1);
+    expect(wrapper.findAll('a[href="/en/tools/anki"]')).toHaveLength(1);
+    expect(wrapper.findAll('a[href="/en/tools/dictionaries"]')).toHaveLength(1);
     expect(has(wrapper, 'nav-mining')).toBe(false);
     expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
     expect(has(wrapper, 'nav-tools-mobile')).toBe(false);
@@ -160,8 +161,8 @@ describe('what a signed-IN reader is offered', () => {
     ]);
     expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/kanji?view=progress"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/user/collections"]').exists()).toBe(true);
-    for (const slug of ['vocabulary', 'card-health', 'anki']) {
-      expect(wrapper.find(`[data-testid="nav-menu"] a[href="/en/studio/${slug}"]`).exists()).toBe(true);
+    for (const slug of ['vocabulary', 'card-health', 'anki', 'dictionaries']) {
+      expect(wrapper.find(`[data-testid="nav-menu"] a[href="/en/tools/${slug}"]`).exists()).toBe(true);
     }
     for (const suffix of ['', '-mobile']) {
       expect(get(wrapper, `nav-api${suffix}`).attributes('href')).toBe('/docs/api/index.html');

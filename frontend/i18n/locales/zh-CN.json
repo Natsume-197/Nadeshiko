@@ -55,7 +55,8 @@
       "grammar": "语法",
       "polls": "投票",
       "vocabulary": "词汇",
-      "mining": "Mining"
+      "mining": "Mining",
+      "dictionaries": "词典"
     },
     "menu": {
       "content": "内容",
@@ -82,7 +83,8 @@
       "polls": "一起决定接下来做什么",
       "mining": "词汇档案与 Anki 设置",
       "blog": "更新动态、使用指南与版本说明",
-      "about": "了解 Nadeshiko 及其工作原理"
+      "about": "了解 Nadeshiko 及其工作原理",
+      "dictionaries": "Yomitan 词典与查词链接"
     }
   },
   "announcementBanner": {

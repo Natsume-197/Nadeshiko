@@ -339,7 +339,7 @@ describe('Add button quick action', () => {
 
     await wrapper.find('[data-testid="quick-add-button"]').trigger('click');
     expect(addSentenceToAnki).not.toHaveBeenCalled();
-    expect(routerPush).toHaveBeenCalledWith('/en/studio/anki');
+    expect(routerPush).toHaveBeenCalledWith('/en/tools/anki');
   });
 
   test('renders split button for anki-search and opens the Anki modal on 1 click', async () => {

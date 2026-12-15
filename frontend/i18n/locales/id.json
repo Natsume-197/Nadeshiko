@@ -55,7 +55,8 @@
       "grammar": "Tata bahasa",
       "polls": "Polling",
       "vocabulary": "Kosakata",
-      "mining": "Mining"
+      "mining": "Mining",
+      "dictionaries": "Kamus"
     },
     "menu": {
       "content": "Konten",
@@ -82,7 +83,8 @@
       "polls": "Bantu tentukan apa berikutnya",
       "mining": "Profil kosakata dan pengaturan Anki",
       "blog": "Pembaruan, panduan, dan catatan rilis",
-      "about": "Tentang Nadeshiko dan cara kerjanya"
+      "about": "Tentang Nadeshiko dan cara kerjanya",
+      "dictionaries": "Kamus Yomitan dan tautan pencarian"
     }
   },
   "announcementBanner": {

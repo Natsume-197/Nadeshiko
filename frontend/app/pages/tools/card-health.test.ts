@@ -41,7 +41,7 @@ const activeProfile = ref({
 
 const isTokenTooltipOpen = ref(false);
 const openDropdownId = ref<string | null>(null);
-vi.stubGlobal('useRoute', () => ({ fullPath: '/studio/card-health', params: {}, query: {} }));
+vi.stubGlobal('useRoute', () => ({ fullPath: '/tools/card-health', params: {}, query: {} }));
 const openModals = ref<string[]>([]);
 vi.stubGlobal('useModalState', () => ({ openModals, isAnyModalOpen: ref(true) }));
 vi.stubGlobal('useRouter', () => ({ push: vi.fn() }));
@@ -300,7 +300,7 @@ beforeEach(() => {
   ankiRevertLeechNoteMock.mockResolvedValue(true);
 });
 
-describe('/studio/card-health', () => {
+describe('/tools/card-health', () => {
   test('keeps the first-load placeholder when the import fails before local permission arrives', async () => {
     vi.useFakeTimers();
     try {
@@ -363,7 +363,7 @@ describe('/studio/card-health', () => {
       const page = mountPage(ref(null), 'cards');
       await flushPromises();
       const setup = page.get('[data-testid=leeches-no-anki]');
-      expect(setup.get('a').attributes('href')).toBe('/es/studio/anki');
+      expect(setup.get('a').attributes('href')).toBe('/es/tools/anki');
       expect(page.find('[data-testid=health-mapping]').exists()).toBe(false);
       expect(page.find('[role=alert]').exists()).toBe(false);
       await setup.get('button').trigger('click');

@@ -4,7 +4,6 @@ import { useI18n } from 'vue-i18n';
 import {
   mdiAccountOutline,
   mdiBellOutline,
-  mdiBookOpenVariantOutline,
   mdiCodeTags,
   mdiCogOutline,
   mdiFormatListBulletedSquare,
@@ -36,10 +35,8 @@ const tabsAccount = computed(() => [
 ]);
 
 const tabsStudy = computed(() => [
-  { name: 'Nadeshiko Studio', icon: mdiViewDashboardOutline, route: '/studio/vocabulary', trailingChevron: true },
   // Favorites, hidden titles, and hidden categories share the search-filters tab.
   { name: t('accountSettings.tabs.media'), icon: mdiMagnify, route: '/user/media' },
-  { name: t('accountSettings.tabs.dictionaries'), icon: mdiBookOpenVariantOutline, route: '/user/dictionaries' },
   { name: t('accountSettings.tabs.collections'), icon: mdiFormatListBulletedSquare, route: '/user/collections' },
 ]);
 
@@ -76,9 +73,6 @@ const topics = computed<Record<string, string[]>>(() => ({
   '/user/activity': [t('accountSettings.activity.heatmap.title'), t('accountSettings.activity.overview.title')],
   '/user/media': [t('accountSettings.account.defaultSearchCategory'), t('accountSettings.account.questionableContent'),
     t('accountSettings.account.manageMedia'), t('accountSettings.account.hiddenCategories')],
-  '/user/dictionaries': ['Yomitan', t('accountSettings.dictionaries.title'), t('accountSettings.account.dictionaryLinks'), t('accountSettings.account.definitionSize')],
-  '/studio/vocabulary': ['Anki', t('accountSettings.tabs.vocabulary'), 'JPDB', 'WaniKani', t('vocabulary.wordSets.title'),
-    t('mining.menu.preferences'), t('vocabulary.derivations.title'), 'leeches', 'Card Health', 'Leech Rescue', t('cardHealth.tab'), t('cardHealth.checks'), t('cardHealth.duplicates'), t('cardHealth.missing'), t('mining.leeches.minLapsesLabel'), t('mining.leeches.history'), t('mining.leeches.frequentLapses'), t('mining.leeches.rescued'), 'AnkiConnect', t('accountSettings.anki.deckLabel'), t('accountSettings.anki.noteFields'), t('accountSettings.anki.profile')],
   '/user/collections': [t('accountSettings.collections.createButton'), t('accountSettings.collections.table.visibility')],
   '/user/connections': [t('connections.title'), 'Patreon', 'AniList'],
   '/user/developer': [t('accountSettings.developer.apiUsageTitle'), t('accountSettings.developer.apiKeyManagement')],
