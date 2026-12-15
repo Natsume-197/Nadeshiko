@@ -6,7 +6,6 @@ import {
   mdiBellOutline,
   mdiBookCheckOutline,
   mdiBookOpenVariantOutline,
-  mdiClose,
   mdiCodeTags,
   mdiCogOutline,
   mdiFolderMultipleOutline,
@@ -167,38 +166,43 @@ watch(activeTabRoute, () => {
     </template>
     <div class="settings-content">
       <ClientOnly>
-        <div
+        <UiCallout
           v-if="!toolsNoticeDismissed"
           data-testid="settings-tools-notice"
-          class="mb-5 flex items-start justify-between gap-3 rounded-xl border border-hairline bg-surface px-4 py-3 text-sm text-ink-muted"
+          variant="info"
+          dismissible
+          :dismiss-label="t('accountSettings.menu.dismissNotice')"
+          class="mb-5"
+          @dismiss="dismissToolsNotice"
         >
-          <div class="min-w-0 space-y-1.5">
-            <p>{{ t('accountSettings.menu.toolsMovedNotice') }}</p>
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
-              <NuxtLink :to="localePath('/tools/dictionaries')" class="text-accent hover:underline">
-                {{ t('accountSettings.tabs.dictionaries') }} →
-              </NuxtLink>
-              <NuxtLink :to="localePath('/tools/collections')" class="text-accent hover:underline">
-                {{ t('accountSettings.tabs.collections') }} →
-              </NuxtLink>
-              <NuxtLink :to="localePath('/tools/anki')" class="text-accent hover:underline">
-                Anki →
-              </NuxtLink>
-              <NuxtLink :to="localePath('/tools/vocabulary')" class="text-accent hover:underline">
-                {{ t('accountSettings.tabs.vocabulary') }} →
-              </NuxtLink>
-            </div>
+          <p>{{ t('accountSettings.menu.toolsMovedNotice') }}</p>
+          <div class="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium">
+            <NuxtLink
+              :to="localePath('/tools/dictionaries')"
+              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+            >
+              {{ t('accountSettings.tabs.dictionaries') }} →
+            </NuxtLink>
+            <NuxtLink
+              :to="localePath('/tools/collections')"
+              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+            >
+              {{ t('accountSettings.tabs.collections') }} →
+            </NuxtLink>
+            <NuxtLink
+              :to="localePath('/tools/anki')"
+              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+            >
+              Anki →
+            </NuxtLink>
+            <NuxtLink
+              :to="localePath('/tools/vocabulary')"
+              class="text-white underline decoration-white/50 underline-offset-2 hover:decoration-white"
+            >
+              {{ t('accountSettings.tabs.vocabulary') }} →
+            </NuxtLink>
           </div>
-          <button
-            type="button"
-            data-testid="dismiss-tools-notice"
-            class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-ink-faint transition-colors hover:bg-control-hover hover:text-ink"
-            :aria-label="t('accountSettings.menu.dismissNotice')"
-            @click="dismissToolsNotice"
-          >
-            <UiBaseIcon :path="mdiClose" size="16" />
-          </button>
-        </div>
+        </UiCallout>
       </ClientOnly>
       <header v-if="activeTab" class="mb-6 flex items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold tracking-tight text-ink">{{ activeTab.name }}</h1>

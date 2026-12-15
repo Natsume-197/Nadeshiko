@@ -44,6 +44,12 @@ function render(path = '/en/user/media') {
         // to let the bound class through for that to be readable.
         NuxtLink: { props: ['to'], inheritAttrs: true, template: '<a :href="to"><slot /></a>' },
         ClientOnly: { template: '<div><slot /></div>' },
+        UiCallout: {
+          props: { dismissible: Boolean, dismissLabel: String },
+          emits: ['dismiss'],
+          template:
+            '<div><slot /><button v-if="dismissible" data-testid="dismiss-tools-notice" :aria-label="dismissLabel" @click="$emit(\'dismiss\')" /></div>',
+        },
         NuxtPage: true,
         UiBaseIcon: true,
       },
