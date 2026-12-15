@@ -46,6 +46,8 @@ const signupNudge = useSignupNudge();
 type Props = {
   content: SearchResult;
   hideContextButton?: boolean;
+  /** Omit previous/next subtitle expansion items (used where audio is driven by an external playlist). */
+  hideExpand?: boolean;
   /** Card Health selects an existing clip to update a note. */
   picking?: boolean;
   /**
@@ -566,7 +568,7 @@ const sharedMediaName = computed(() =>
     <template #content>
       <SearchDropdownContent :header="$t('searchpage.main.buttons.more')">
         <!-- Selecting a replacement saves a single source clip, including its original audio. -->
-        <template v-if="!picking">
+        <template v-if="!picking && !hideExpand">
           <SearchDropdownItem v-if="isExpanded" :is-disabled="isExpanding" :text="$t('segment.revert')"
             :iconPath="mdiClose" @click="revertConcat" />
           <SearchDropdownItem data-testid="expand-previous-action" :is-disabled="isExpanding"
@@ -579,8 +581,8 @@ const sharedMediaName = computed(() =>
             :text="isExpanding ? $t('segment.expanding') : $t('searchpage.main.buttons.expandRight')"
             :iconPath="mdiTransferRight" @click="concatSentence('forward')" />
         </template>
-        <div :class="{ 'hidden min-[1250px]:block': !user.isLoggedIn }">
-          <div v-if="!picking" class="nd-menu-divider" />
+        <div :class="{ 'hidden min-[1250px]:block': !user.isLoggedIn && !hideExpand }">
+          <div v-if="!picking && !hideExpand" class="nd-menu-divider" />
           <SearchDropdownItem data-testid="report-segment-action" :text="$t('reports.reportSegment')" :iconPath="mdiFlagOutline"
             :isDisabled="!user.isLoggedIn"
             :tooltip="!user.isLoggedIn ? $t('reports.loginRequired') : undefined"

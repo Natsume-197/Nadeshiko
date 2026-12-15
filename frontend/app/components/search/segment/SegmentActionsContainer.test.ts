@@ -117,9 +117,9 @@ const ItemStub = {
     :data-tooltip="tooltip ?? ''" :data-badge="badge ?? ''" @click="$emit('click')">{{ text }}</button>`,
 };
 
-function render(picking = false) {
+function render(picking = false, extraProps: Record<string, unknown> = {}) {
   const wrapper = mount(SegmentActionsContainer, {
-    props: { content: content(), picking } as never,
+    props: { content: content(), picking, ...extraProps } as never,
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
@@ -356,5 +356,14 @@ describe('Add button quick action', () => {
     const wrapper = render();
 
     expect(wrapper.find('[data-testid="save-split-button"]').exists()).toBe(false);
+  });
+
+  test('omits expand items when hideExpand is true while keeping report', () => {
+    const wrapper = render(false, { hideExpand: true });
+
+    expect(wrapper.find('[data-testid="expand-previous-action"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="expand-both-action"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="expand-next-action"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="report-segment-action"]').exists()).toBe(true);
   });
 });
