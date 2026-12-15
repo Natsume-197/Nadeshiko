@@ -1968,8 +1968,7 @@
     "seoDescription": "Nadeshiko Plus membuka pencarian i+N, batas lebih tinggi, dan lainnya. Lihat isi setiap tingkatan.",
     "hero": {
       "from": "Mulai {price}/bulan",
-      "more": "Lihat isinya",
-      "trial": "Uji coba gratis 7 hari"
+      "more": "Lihat isinya"
     },
     "headline": "Lakukan lebih banyak dengan {accent}",
     "headlineAccent": "Nadeshiko Plus",

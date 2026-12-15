@@ -1968,8 +1968,7 @@
     "seoDescription": "Nadeshiko Plus unlocks i+N search, higher limits and more. See what each tier includes.",
     "hero": {
       "from": "From {price}/month",
-      "more": "See what's included",
-      "trial": "7-day free trial"
+      "more": "See what's included"
     },
     "headline": "Do more with {accent}",
     "headlineAccent": "Nadeshiko Plus",

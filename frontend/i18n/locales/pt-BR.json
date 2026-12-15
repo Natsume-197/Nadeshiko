@@ -1968,8 +1968,7 @@
     "seoDescription": "O Nadeshiko Plus libera a busca i+N, limites maiores e mais. Veja o que cada nível inclui.",
     "hero": {
       "from": "A partir de {price}/mês",
-      "more": "Ver o que está incluído",
-      "trial": "Teste grátis de 7 dias"
+      "more": "Ver o que está incluído"
     },
     "headline": "Faça mais com o {accent}",
     "headlineAccent": "Nadeshiko Plus",

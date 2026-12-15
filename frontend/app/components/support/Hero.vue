@@ -10,8 +10,8 @@ import { SUPPORT_TIERS } from '~/utils/supportTiers';
 const { t } = useI18n();
 const { formatUsdWhole } = useFormat();
 
-function trackCta(source: 'hero' | 'hero_trial' = 'hero') {
-  usePostHog()?.capture('supporters_cta_clicked', { source });
+function trackCta() {
+  usePostHog()?.capture('supporters_cta_clicked', { source: 'hero' });
 }
 
 const lowestPrice = formatUsdWhole(Math.min(...SUPPORT_TIERS.map((tier) => tier.priceUsd)));
@@ -136,24 +136,14 @@ onBeforeUnmount(() => {
           {{ t('supporters.intro') }}
         </p>
         <div class="hero-in mt-9 flex flex-col items-center gap-3 md:items-start" style="--hero-step: 2">
-          <div class="flex flex-wrap items-center justify-center gap-3 md:justify-start">
-            <a
-              href="#support"
-              data-testid="support-hero-price"
-              class="inline-flex h-14 items-center rounded-full bg-brand-solid px-8 text-base font-semibold text-on-accent transition-colors hover:bg-brand-hover"
-              @click="trackCta('hero')"
-            >
-              {{ t('supporters.hero.from', { price: lowestPrice }) }}
-            </a>
-            <a
-              href="#support"
-              data-testid="support-hero-trial"
-              class="inline-flex h-14 items-center rounded-full border border-hairline bg-surface px-7 text-base font-semibold text-ink transition-colors hover:bg-control-hover"
-              @click="trackCta('hero_trial')"
-            >
-              {{ t('supporters.hero.trial') }}
-            </a>
-          </div>
+          <a
+            href="#support"
+            data-testid="support-hero-price"
+            class="inline-flex h-14 items-center rounded-full bg-brand-solid px-9 text-base font-semibold text-on-accent transition-colors hover:bg-brand-hover"
+            @click="trackCta"
+          >
+            {{ t('supporters.hero.from', { price: lowestPrice }) }}
+          </a>
           <a
             href="#smart-search"
             data-testid="support-hero-more"
