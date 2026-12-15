@@ -3,8 +3,12 @@ import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
 import { menuSections, navMenu, type NavMenuGroup } from '~/utils/navMenu';
 import {
   mdiAccountCircleOutline,
+  mdiAccountGroupOutline,
   mdiChevronLeft,
   mdiChevronRight,
+  mdiCodeTags,
+  mdiCompassOutline,
+  mdiHeartOutline,
   mdiMagnify,
   mdiCogOutline,
   mdiViewDashboardOutline,
@@ -12,6 +16,7 @@ import {
   mdiLogout,
   mdiMessageTextOutline,
   mdiShieldCrownOutline,
+  mdiToolboxOutline,
   mdiWeatherNight,
   mdiWhiteBalanceSunny,
 } from '@mdi/js';
@@ -52,6 +57,12 @@ function groupHasPollDot(group: NavMenuGroup) {
   return hasPendingPoll.value && menuSections(group).some((section) => section.items.some((item) => item.pollDot));
 }
 
+const navGroupIcons: Record<string, string> = {
+  explore: mdiCompassOutline,
+  tools: mdiToolboxOutline,
+  community: mdiAccountGroupOutline,
+};
+
 // The drawer only closes itself on a route change, and this opens a panel
 // rather than navigating. Left alone it would stay open behind the panel.
 function openFeedbackPanel() {
@@ -89,6 +100,85 @@ watch(() => route.fullPath, closeNavSidebar);
 const { hasPendingPoll, loadOpenPolls } = useOpenPolls();
 onMounted(() => void loadOpenPolls());
 watch(isAuth, () => void loadOpenPolls(true));
+
+type SakuraPetal = {
+  id: number;
+  left: number;
+  size: number;
+  fallDuration: number;
+  swayDuration: number;
+  delay: number;
+  sway: number;
+  drift: number;
+  spin: number;
+  tilt: number;
+  opacity: number;
+  variant: 0 | 1 | 2;
+  color: string;
+};
+
+const PETAL_COLORS = ['#ffd6e0', '#ffc4d4', '#ffb3c6', '#ffe4ec', '#f9a8c4'] as const;
+const sakuraPetals = ref<SakuraPetal[]>([]);
+let nextPetalId = 0;
+let lastBurstAt = 0;
+const petalTimers = new Set<ReturnType<typeof setTimeout>>();
+
+function triggerSakuraShower() {
+  if (!import.meta.client) return;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const now = Date.now();
+  if (now - lastBurstAt < 1800) return;
+  lastBurstAt = now;
+
+  const count = 24;
+  const batchIds = new Set<number>();
+  let maxLifetimeMs = 0;
+
+  const batch: SakuraPetal[] = Array.from({ length: count }, () => {
+    const id = ++nextPetalId;
+    batchIds.add(id);
+    const dir = Math.random() > 0.45 ? 1 : -1;
+    const fallDuration = Number((4.8 + Math.random() * 3.8).toFixed(2));
+    const delay = Number((Math.random() * 2.4).toFixed(2));
+    maxLifetimeMs = Math.max(maxLifetimeMs, Math.ceil((fallDuration + delay) * 1000) + 250);
+    return {
+      id,
+      left: Math.round(Math.random() * 98 + 1),
+      size: 8 + Math.round(Math.random() * 8),
+      fallDuration,
+      swayDuration: Number((2.0 + Math.random() * 1.8).toFixed(2)),
+      delay,
+      sway: Math.round(dir * (18 + Math.random() * 38)),
+      drift: Math.round((Math.random() - 0.3) * 180),
+      spin: Math.round(dir * (160 + Math.random() * 240)),
+      tilt: Math.round((Math.random() > 0.5 ? 1 : -1) * (120 + Math.random() * 200)),
+      opacity: Number((0.45 + Math.random() * 0.32).toFixed(2)),
+      variant: Math.floor(Math.random() * 3) as 0 | 1 | 2,
+      color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)]!,
+    };
+  });
+
+  sakuraPetals.value = [...sakuraPetals.value, ...batch];
+
+  const timer = setTimeout(() => {
+    sakuraPetals.value = sakuraPetals.value.filter((p) => !batchIds.has(p.id));
+    petalTimers.delete(timer);
+  }, maxLifetimeMs);
+  petalTimers.add(timer);
+}
+
+watch(
+  () => route.path,
+  (path) => {
+    if (/(?:^|\/)plus\/?$/.test(path)) triggerSakuraShower();
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  for (const timer of petalTimers) clearTimeout(timer);
+  petalTimers.clear();
+});
 </script>
 <template>
     <header
@@ -127,7 +217,7 @@ watch(isAuth, () => void loadOpenPolls(true));
             </div>
 
             <div class="hidden xl:flex xl:flex-1 xl:items-center xl:ps-5">
-                <div class="gap-6 flex xl:flex-row xl:mr-auto whitespace-nowrap">
+                <div class="gap-6 flex xl:flex-row xl:items-center xl:mr-auto whitespace-nowrap">
                     <LayoutNavMenu :groups="groups" />
                     <NuxtLink to="/docs/api/index.html" external data-testid="nav-api"
                         class="text-sm font-semibold text-white transition-colors hover:text-white/80">
@@ -313,7 +403,8 @@ watch(isAuth, () => void loadOpenPolls(true));
                             class="nd-sidebar-link flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-3 text-start text-sm font-semibold text-gray-800 hover:bg-gray-100 dark:text-neutral-200 dark:hover:bg-neutral-700"
                             @click="activeNavGroupKey = group.key"
                         >
-                            <span class="flex items-center gap-2">
+                            <span class="flex items-center gap-3">
+                                <UiBaseIcon v-if="navGroupIcons[group.key]" :path="navGroupIcons[group.key]!" :size="18" class="shrink-0 text-ink-muted" />
                                 {{ $t(`navbar.menu.${group.key}`) }}
                                 <ClientOnly>
                                     <span v-if="groupHasPollDot(group)" class="size-1.5 rounded-full bg-brand" />
@@ -325,20 +416,14 @@ watch(isAuth, () => void loadOpenPolls(true));
                     <div class="nd-menu-divider my-2" />
                     <NuxtLink to="/docs/api/index.html" external data-testid="nav-api-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="mdiCodeTags" :size="18" class="shrink-0 text-ink-muted" />
                         {{ $t("navbar.buttons.api") }}
                     </NuxtLink>
                     <NuxtLink :to="localePath('/plus')" data-testid="nav-plus-mobile"
                         class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                        <UiBaseIcon :path="mdiHeartOutline" :size="18" class="shrink-0 text-ink-muted" />
                         {{ $t("navbar.buttons.supporters") }}
                     </NuxtLink>
-                    <!-- The floating button is hidden below `sm`, so on a phone this
-                         is the way into the feedback panel. -->
-                    <button type="button" data-testid="feedback-nav-link" aria-haspopup="dialog"
-                        @click="openFeedbackPanel"
-                        class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                        <UiBaseIcon :path="mdiMessageTextOutline" :size="18" />
-                        {{ $t("feedback.open") }}
-                    </button>
                 </div>
 
                 <div class="border-t border-hairline py-2">
@@ -346,28 +431,36 @@ watch(isAuth, () => void loadOpenPolls(true));
                         <template v-if="isAuth">
                             <NuxtLink :to="localePath('/user/settings')"
                                 class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                                <UiBaseIcon :path="mdiCogOutline" :size="18" />
+                                <UiBaseIcon :path="mdiCogOutline" :size="18" class="shrink-0 text-ink-muted" />
                                 {{ $t('navbar.buttons.settings') }}
                             </NuxtLink>
                             <NuxtLink v-if="isAdmin" :to="localePath('/admin')" data-testid="nav-admin-mobile"
                                 class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                                <UiBaseIcon :path="mdiShieldCrownOutline" :size="18" />
+                                <UiBaseIcon :path="mdiShieldCrownOutline" :size="18" class="shrink-0 text-ink-muted" />
                                 {{ $t('navbar.buttons.admin') }}
                             </NuxtLink>
                         </template>
+                        <!-- The floating button is hidden below `sm`, so on a phone this
+                             is the way into the feedback panel. -->
+                        <button type="button" data-testid="feedback-nav-link" aria-haspopup="dialog"
+                            @click="openFeedbackPanel"
+                            class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                            <UiBaseIcon :path="mdiMessageTextOutline" :size="18" class="shrink-0 text-ink-muted" />
+                            {{ $t("feedback.open") }}
+                        </button>
                         <button type="button" v-if="!isAuth" @click="openLoginModal"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                            <UiBaseIcon :path="mdiLogin" :size="18" />
+                            <UiBaseIcon :path="mdiLogin" :size="18" class="shrink-0 text-ink-muted" />
                             {{ $t('navbar.buttons.login') }}
                         </button>
                         <button type="button" @click="toggleTheme"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                            <UiBaseIcon :path="isLightTheme ? mdiWeatherNight : mdiWhiteBalanceSunny" :size="18" />
+                            <UiBaseIcon :path="isLightTheme ? mdiWeatherNight : mdiWhiteBalanceSunny" :size="18" class="shrink-0 text-ink-muted" />
                             {{ $t(isLightTheme ? 'navbar.buttons.darkMode' : 'navbar.buttons.lightMode') }}
                         </button>
                         <button type="button" v-if="isAuth" @click="logout"
                             class="nd-sidebar-link flex items-center gap-3 px-5 py-3 w-full text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
-                            <UiBaseIcon :path="mdiLogout" :size="18" />
+                            <UiBaseIcon :path="mdiLogout" :size="18" class="shrink-0 text-ink-muted" />
                             {{ $t('navbar.buttons.logout') }}
                         </button>
                         <template #fallback>
@@ -415,4 +508,91 @@ watch(isAuth, () => void loadOpenPolls(true));
             </div>
         </div>
     </CommonBaseModal>
+
+    <Teleport v-if="sakuraPetals.length > 0" to="body">
+        <div aria-hidden="true" class="pointer-events-none fixed inset-0 z-[100] overflow-hidden">
+            <span
+                v-for="petal in sakuraPetals"
+                :key="petal.id"
+                class="nd-sakura-fall absolute -top-8"
+                :style="{
+                    left: `${petal.left}%`,
+                    animationDuration: `${petal.fallDuration}s`,
+                    animationDelay: `${petal.delay}s`,
+                    '--petal-drift': `${petal.drift}px`,
+                    '--petal-opacity': String(petal.opacity),
+                }"
+            >
+                <svg
+                    aria-hidden="true"
+                    viewBox="0 0 20 24"
+                    class="nd-sakura-sway block"
+                    :style="{
+                        width: `${petal.size}px`,
+                        height: `${Math.round(petal.size * 1.2)}px`,
+                        animationDuration: `${petal.swayDuration}s`,
+                        animationDelay: `${petal.delay}s`,
+                        '--petal-sway': `${petal.sway}px`,
+                        '--petal-spin': `${petal.spin}deg`,
+                        '--petal-tilt': `${petal.tilt}deg`,
+                    }"
+                >
+                    <path
+                        v-if="petal.variant === 0"
+                        d="M10 22 C4 18 1 11 4 4.5 C5.6 1.2 8.2 1.5 10 5 C11.8 1.5 14.4 1.2 16 4.5 C19 11 16 18 10 22 Z"
+                        :fill="petal.color"
+                    />
+                    <path
+                        v-else-if="petal.variant === 1"
+                        d="M10 23 C5 18 3.5 10 6 4 C7.3 1.2 9.2 1.8 10.5 4.8 C12.2 1.8 14.5 2.4 15.5 6 C17 12 14.5 19 10 23 Z"
+                        :fill="petal.color"
+                    />
+                    <path
+                        v-else
+                        d="M9 21 C3.5 16.5 2 9.5 6 4 C8 1.5 11 2 13 5.5 C16.5 9.5 15 17 9 21 Z"
+                        :fill="petal.color"
+                    />
+                </svg>
+            </span>
+        </div>
+    </Teleport>
 </template>
+
+<style scoped>
+.nd-sakura-fall {
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: nd-sakura-drop linear forwards;
+}
+
+.nd-sakura-sway {
+  will-change: transform;
+  animation: nd-sakura-flutter ease-in-out infinite alternate;
+}
+
+@keyframes nd-sakura-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0);
+  }
+  8% {
+    opacity: var(--petal-opacity);
+  }
+  85% {
+    opacity: var(--petal-opacity);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--petal-drift), 108vh, 0);
+  }
+}
+
+@keyframes nd-sakura-flutter {
+  0% {
+    transform: translate3d(calc(var(--petal-sway) * -1), 0, 0) rotateZ(0deg) rotateX(0deg);
+  }
+  100% {
+    transform: translate3d(var(--petal-sway), 0, 0) rotateZ(var(--petal-spin)) rotateX(var(--petal-tilt));
+  }
+}
+</style>

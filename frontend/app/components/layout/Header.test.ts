@@ -156,7 +156,6 @@ describe('what a signed-IN reader is offered', () => {
       expect(get(wrapper, `nav-api${suffix}`).attributes('href')).toBe('/docs/api/index.html');
       const plus = get(wrapper, `nav-plus${suffix}`);
       expect(plus.attributes('href')).toBe('/en/plus');
-      expect(plus.element.children).toHaveLength(0);
     }
 
     // Drill into Tools category
