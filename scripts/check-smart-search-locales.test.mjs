@@ -34,11 +34,10 @@ test('flags the supporters demo gloss copied into Japanese on 4e31d1f4', () => {
     'zh-CN': { 'support.smartSearch.demo.kyouHot': '今天好热啊！' },
     'zh-Hant': { 'support.smartSearch.demo.kyouHot': '今天好熱啊！' },
   });
-  assert.ok(errors.some((error) => error.includes('ja.json support.smartSearch.demo.kyouHot') && error.includes('4e31d1f4')));
-  assert.equal(
-    errors.filter((error) => error.includes('still the English sentence')).length,
-    1,
+  assert.ok(
+    errors.some((error) => error.includes('ja.json support.smartSearch.demo.kyouHot') && error.includes('4e31d1f4')),
   );
+  assert.equal(errors.filter((error) => error.includes('still the English sentence')).length, 1);
 });
 
 test('the working tree translates Smart Search filter copy', () => {
