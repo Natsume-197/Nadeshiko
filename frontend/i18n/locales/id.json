@@ -3489,6 +3489,8 @@
     "days": "{n} hari"
   },
   "cardHealth": {
+    "ankiOpened": "Dibuka di Anki",
+    "ankiOpenFailed": "Kartu tidak dapat dibuka. Pastikan Anki berjalan dan coba lagi.",
     "availability": {
       "label": "Ketersediaan kalimat",
       "ready": "Ada alternatif",
