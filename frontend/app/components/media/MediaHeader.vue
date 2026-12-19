@@ -296,7 +296,7 @@ watch(
             >
               {{ comprehensionStats.knownWordPct }}% {{ t('vocabulary.counts.known').toLowerCase() }}
             </span>
-            <template v-if="comprehensionStats.i1Count > 0">
+            <template v-if="vocabOverview?.access?.unlimited && comprehensionStats.i1Count">
               <span class="dark:text-gray-500"> · </span>
               <button
                 type="button"

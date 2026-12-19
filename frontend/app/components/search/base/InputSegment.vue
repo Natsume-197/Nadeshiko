@@ -122,14 +122,28 @@ const urlSearch = computed(() =>
   parseSearchState(
     searchInUrl.value,
     matchModeInUrl.value,
-    grammarInUrl.value,
-    grammarExcludeInUrl.value,
+    grammarInUrl.value.map((value) => grammarCatalog.toSearchSlug(value)),
+    grammarExcludeInUrl.value.map((value) => grammarCatalog.toSearchSlug(value)),
     lengthInUrl.value,
-    grammarWordsInUrl.value,
+    Object.fromEntries(
+      Object.entries(grammarWordsInUrl.value).map(([key, word]) => [grammarCatalog.toSearchSlug(key), word]),
+    ),
   ),
 );
 const query = ref(urlSearch.value.plain);
 const tokens = ref<SearchToken[]>(urlSearch.value.tokens);
+
+// Once the catalog arrives on client-side navigation, normalize any Japanese URL grammar names
+// in active tokens to their canonical `searchSlug` so selection, locks, and edits stay consistent.
+watch(
+  () => grammarCatalog.loaded.value,
+  (isLoaded) => {
+    if (!isLoaded) return;
+    tokens.value = tokens.value.map((token) =>
+      token.kind === 'grammar' ? { ...token, value: grammarCatalog.toSearchSlug(token.value) } : token,
+    );
+  },
+);
 
 // Keyed on the search alone: a `?sort=` or `?media=` change must not throw away what the reader is typing.
 watch(
@@ -326,7 +340,10 @@ const onBarCopy = (event: ClipboardEvent) => {
   const fromInput = event.target === input;
   if (fromInput && input && !(input.selectionStart === 0 && input.selectionEnd === input.value.length)) return;
   event.preventDefault();
-  event.clipboardData.setData('text/plain', searchStateToText(query.value, tokens.value));
+  const displayTokens = tokens.value.map((token) =>
+    token.kind === 'grammar' ? { ...token, value: grammarCatalog.toUrlName(token.value) } : token,
+  );
+  event.clipboardData.setData('text/plain', searchStateToText(query.value, displayTokens));
 };
 
 /** A pasted search comes in as chips at once, not as text that waits for Enter. */
@@ -504,7 +521,12 @@ const grammarComboGate = computed<GrammarComboGate | null>(() => {
  * Chips the last search did not apply: a limited grammar search drops its grammar filter, so the grammar chips in
  * the URL are marked locked rather than left looking active.
  */
-const urlGrammarCombo = computed(() => activeGrammarComboKey(grammarInUrl.value, grammarExcludeInUrl.value));
+const urlGrammarCombo = computed(() =>
+  activeGrammarComboKey(
+    grammarInUrl.value.map((value) => grammarCatalog.toSearchSlug(value)),
+    grammarExcludeInUrl.value.map((value) => grammarCatalog.toSearchSlug(value)),
+  ),
+);
 const grammarLimited = computed(
   () => grammarAccess.outcomeFor(urlGrammarCombo.value)?.startsWith('limited') ?? false,
 );
@@ -704,7 +726,7 @@ watch(
   },
 );
 
-const grammarChipLabel = (slug: string): string => grammarCatalog.bySlug.value.get(slug)?.pattern ?? slug;
+const grammarChipLabel = (slug: string): string => grammarCatalog.labelFor(slug);
 const tokenLabel = (token: SearchToken): string => {
   if (token.kind === 'grammar') return token.word ? `${token.word} + ${grammarChipLabel(token.value)}` : grammarChipLabel(token.value);
   if (token.kind !== 'len') return token.value;
@@ -779,15 +801,19 @@ const navigateSearchSentence = async (
   if (built.contains) nextQuery.match = 'contains';
   else delete nextQuery.match;
 
-  const grammarParam = serializeGrammarParam(built.grammar);
+  const grammarParam = serializeGrammarParam(built.grammar.map((slug) => grammarCatalog.toUrlName(slug)));
   if (grammarParam) nextQuery.grammar = grammarParam;
   else delete nextQuery.grammar;
 
-  const grammarExcludeParam = serializeGrammarParam(built.grammarExclude);
+  const grammarExcludeParam = serializeGrammarParam(built.grammarExclude.map((slug) => grammarCatalog.toUrlName(slug)));
   if (grammarExcludeParam) nextQuery.grammarExclude = grammarExcludeParam;
   else delete nextQuery.grammarExclude;
 
-  const grammarWordParam = serializeGrammarWords(built.grammarWords);
+  const grammarWordParam = serializeGrammarWords(
+    Object.fromEntries(
+      Object.entries(built.grammarWords).map(([slug, word]) => [grammarCatalog.toUrlName(slug), word]),
+    ),
+  );
   if (grammarWordParam) nextQuery.grammarWord = grammarWordParam;
   else delete nextQuery.grammarWord;
 
@@ -821,7 +847,9 @@ const runRecent = (index: number) => {
   // Stored as the bar's typed syntax, so its chips come back with it (`searchStateToText`).
   const state = searchTextToState(item.query);
   query.value = state.plain;
-  tokens.value = state.tokens;
+  tokens.value = state.tokens.map((token) =>
+    token.kind === 'grammar' ? { ...token, value: grammarCatalog.toSearchSlug(token.value) } : token,
+  );
   closeMenu();
   navigateSearchSentence({ scope: item.media?.publicId ?? null, fromRecent: true });
 };
@@ -942,7 +970,7 @@ const editToken = async (index: number, openGrammarEditor = true) => {
   tokens.value = tokens.value.filter((_, at) => at !== index);
   const editableToken =
     token.kind === 'grammar'
-      ? { ...token, value: grammarCatalog.bySlug.value.get(token.value)?.name ?? token.value }
+      ? { ...token, value: grammarCatalog.toUrlName(token.value) }
       : token;
   query.value = [query.value.trimEnd(), tokenAsText(editableToken)].filter(Boolean).join(' ');
   openMenu();
@@ -1055,7 +1083,7 @@ function chooseSuggestion(item: SearchSuggestion, method: 'click' | 'keyboard' =
         return;
       }
       // Guests can sign in through the grammar picker.
-      query.value = `grammar:${item.point.slug}`;
+      query.value = `grammar:${item.point.name}`;
       activeOptionId.value = null;
       void focusAtEnd();
       return;

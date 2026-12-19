@@ -70,9 +70,7 @@ const setQuery = (value: string) => {
   void router.replace({ query: value ? { ...rest, q: value } : rest });
 };
 
-// On client navigation the full map needs no dictionary tiles. Fetch both in parallel.
-const backgroundIndex = route.query.view === 'progress' && account.isLoggedIn && !!account.userId &&
-  by.value === 'jlpt' && level.value === 'n5' && !query.value;
+// Keep SSR crawlable while client navigation renders the controls immediately.
 const { data, error, refresh } = await useAsyncData(
   () => `kanji-index-${glossLocale.value}-${by.value}-${level.value}-${query.value}`,
   () =>
@@ -84,13 +82,17 @@ const { data, error, refresh } = await useAsyncData(
         ...(query.value ? { q: query.value } : {}),
       },
     }),
-  { server: true, lazy: backgroundIndex, watch: [by, level, query] },
+  { server: true, lazy: true, deep: false },
 );
-if (error.value && !backgroundIndex) throw createError({ statusCode: 503, statusMessage: 'Dictionary temporarily unavailable' });
+if (import.meta.server && error.value) throw createError({ statusCode: 503, statusMessage: 'Dictionary temporarily unavailable' });
 // The index answers an unknown group with the grouping's first one: that address is not a page.
-if (data.value && (data.value.by !== by.value || data.value.level !== level.value)) {
-  throw createError({ statusCode: 404, statusMessage: 'Kanji group not found' });
+function validateGroup(answer: IndexAnswer | null | undefined) {
+  if (answer && (answer.by !== by.value || answer.level !== level.value)) {
+    throw createError({ statusCode: 404, statusMessage: 'Kanji group not found', fatal: true });
+  }
 }
+validateGroup(data.value);
+watch(data, validateGroup);
 
 /** The Kanji Kentei level of a group id: `k10` is 10級, `kp2` is 準2級. */
 const kankenLabel = (id: string) => `${id.startsWith('kp') ? '準' : ''}${id.replace(/^kp?/, '')}級`;
@@ -229,87 +231,98 @@ const [DefineLevelRow, ReuseLevelRow] = createReusableTemplate();
       <ReuseBrand />
     </header>
 
-    <template v-if="data || progress">
-      <div v-if="!progress" class="kanji-index__bar">
+    <div v-if="!progress" class="kanji-index__bar">
+      <ReuseGroupingNav />
+      <ReuseSearchBox />
+    </div>
+
+    <ReuseLevelRow v-if="!progress" />
+
+    <UiCallout v-if="requested && !progress" variant="info" class="mb-4">
+      <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
+      <template #actions>
+        <button type="button" class="nd-btn-accent shrink-0"
+          @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
+      </template>
+    </UiCallout>
+
+    <div v-if="progress && !panel" role="status" class="motion-safe:animate-pulse">
+      <span class="sr-only">{{ t('common.loading') }}</span>
+      <div class="mb-5 h-10 w-64 rounded-full bg-surface-lift" />
+      <div class="mb-4 h-10 rounded-full bg-surface-lift" />
+      <div v-if="compact" class="h-72 rounded-2xl bg-surface-lift" />
+    </div>
+    <LazyKanjiProgressPanel v-if="progress" ref="panel" :key="account.userId ?? undefined"
+      :selection="compact ? undefined : selection" :grouping="by" :class="{ 'mb-4': !compact }">
+      <template #selection>
+        <ReuseBrand />
+      </template>
+      <template #layout>
+        <button type="button" class="nd-btn" :aria-pressed="compact" data-testid="kanji-overview"
+          @click="overview = !compact">
+          {{ compact ? t('kanjiIndex.cards') : t('kanjiIndex.allGroups') }}
+        </button>
+      </template>
+      <template v-if="!compact" #filters>
         <ReuseGroupingNav />
+      </template>
+      <template v-if="!compact" #search>
         <ReuseSearchBox />
+      </template>
+      <template v-if="!compact" #levels>
+        <ReuseLevelRow />
+      </template>
+    </LazyKanjiProgressPanel>
+
+    <section v-if="!compact && data && (!progress || panel)" class="kanji-index__box">
+      <div class="kanji-index__box-head">
+        <b class="truncate">{{ query || currentLabel }}</b>
+        <template v-if="progress && panel?.summary">
+          <span class="ms-auto h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift">
+            <span class="block h-full rounded-full" :style="{ background: panel.summary.color, width: `${100 * panel.summary.familiar / panel.summary.total}%` }" />
+          </span>
+          <span class="shrink-0 text-sm tabular-nums">{{ panel.summary.familiar }} / {{ panel.summary.total }}</span>
+          <span class="w-12 text-end text-xs text-ink-muted">{{ Math.round(100 * panel.summary.familiar / panel.summary.total) }}%</span>
+        </template>
+        <span v-else class="ms-auto text-sm tabular-nums text-ink-muted">{{ tiles.length }}</span>
       </div>
 
-      <ReuseLevelRow v-if="!progress" />
+      <p v-if="query && data.kanji.length === 0" class="kanji-index__empty">{{ $t('learn.noResults') }}</p>
 
-      <UiCallout v-if="requested && !progress" variant="info" class="mb-4">
-        <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
-        <template #actions>
-          <button type="button" class="nd-btn-accent shrink-0"
-            @click="openLoginModal('unknown')">{{ t('kanjiIndex.signIn') }}</button>
-        </template>
-      </UiCallout>
+      <ul v-else class="kanji-index__grid nd-level" :data-level="data.level"
+        :style="progress && panel ? { '--scale': panel.tileSize / 40 } : undefined">
+        <li v-for="kanji in tiles" :key="kanji.character" class="flex min-w-0 flex-col"
+          :style="kanji.mark ? { '--tone': kanji.mark.color } : undefined">
 
-      <LazyKanjiProgressPanel v-if="progress" ref="panel" :key="account.userId ?? undefined"
-        :selection="compact ? undefined : selection" :grouping="by" :class="{ 'mb-4': !compact }">
-        <template #selection>
-          <ReuseBrand />
-        </template>
-        <template #layout>
-          <button type="button" class="nd-btn" :aria-pressed="compact" data-testid="kanji-overview"
-            @click="overview = !compact">
-            {{ compact ? t('kanjiIndex.cards') : t('kanjiIndex.allGroups') }}
+          <NuxtLink
+            no-prefetch
+            :to="kanjiPath(kanji.character)"
+            class="kanji-index__tile" :data-mastery="kanji.mark?.state"
+            :class="{ 'nd-level': query && kanji.jlpt }"
+            :data-level="query && kanji.jlpt ? `n${kanji.jlpt}` : undefined"
+            data-testid="kanji-index-tile"
+          >
+            <span v-if="query && kanji.jlpt" class="kanji-index__level">N{{ kanji.jlpt }}</span>
+            <span class="kanji-index__kanji" lang="ja">{{ kanji.character }}</span>
+            <span v-if="kanji.reading" class="kanji-index__reading" lang="ja">{{ kanji.reading }}</span>
+            <span v-if="kanji.meaning" class="kanji-index__meaning">{{ kanji.meaning }}</span>
+          </NuxtLink>
+          <button v-if="kanji.mark" type="button" class="kanji-index__status"
+            :aria-label="`${kanji.character} · ${kanji.mark.label}`" @click="panel?.inspect(kanji.character)">
+            {{ kanji.mark.label }}
           </button>
-        </template>
-        <template v-if="!compact" #filters>
-          <ReuseGroupingNav />
-        </template>
-        <template v-if="!compact" #search>
-          <ReuseSearchBox />
-        </template>
-        <template v-if="!compact" #levels>
-          <ReuseLevelRow />
-        </template>
-      </LazyKanjiProgressPanel>
-
-      <section v-if="!compact && data" class="kanji-index__box">
-        <div class="kanji-index__box-head">
-          <b class="truncate">{{ query || currentLabel }}</b>
-          <template v-if="progress && panel?.summary">
-            <span class="ms-auto h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift">
-              <span class="block h-full rounded-full" :style="{ background: panel.summary.color, width: `${100 * panel.summary.familiar / panel.summary.total}%` }" />
-            </span>
-            <span class="shrink-0 text-sm tabular-nums">{{ panel.summary.familiar }} / {{ panel.summary.total }}</span>
-            <span class="w-12 text-end text-xs text-ink-muted">{{ Math.round(100 * panel.summary.familiar / panel.summary.total) }}%</span>
-          </template>
-          <span v-else class="ms-auto text-sm tabular-nums text-ink-muted">{{ tiles.length }}</span>
-        </div>
-
-        <p v-if="query && data.kanji.length === 0" class="kanji-index__empty">{{ $t('learn.noResults') }}</p>
-
-        <ul v-else class="kanji-index__grid nd-level" :data-level="data.level"
-          :style="progress && panel ? { '--scale': panel.tileSize / 40 } : undefined">
-          <li v-for="kanji in tiles" :key="kanji.character" class="flex min-w-0 flex-col"
-            :style="kanji.mark ? { '--tone': kanji.mark.color } : undefined">
-
-            <NuxtLink
-              :to="kanjiPath(kanji.character)"
-              class="kanji-index__tile" :data-mastery="kanji.mark?.state"
-              :class="{ 'nd-level': query && kanji.jlpt }"
-              :data-level="query && kanji.jlpt ? `n${kanji.jlpt}` : undefined"
-              data-testid="kanji-index-tile"
-            >
-              <span v-if="query && kanji.jlpt" class="kanji-index__level">N{{ kanji.jlpt }}</span>
-              <span class="kanji-index__kanji" lang="ja">{{ kanji.character }}</span>
-              <span v-if="kanji.reading" class="kanji-index__reading" lang="ja">{{ kanji.reading }}</span>
-              <span v-if="kanji.meaning" class="kanji-index__meaning">{{ kanji.meaning }}</span>
-            </NuxtLink>
-            <button v-if="kanji.mark" type="button" class="kanji-index__status"
-              :aria-label="`${kanji.character} · ${kanji.mark.label}`" @click="panel?.inspect(kanji.character)">
-              {{ kanji.mark.label }}
-            </button>
-          </li>
-        </ul>
-      </section>
-    </template>
+        </li>
+      </ul>
+    </section>
     <template v-if="!compact && !data">
       <button v-if="error" class="nd-btn" type="button" @click="refresh()">{{ t('searchErrors.retry') }}</button>
-      <p v-else role="status">{{ t('common.loading') }}</p>
+      <div v-else class="kanji-index__box motion-safe:animate-pulse" role="status">
+        <span class="sr-only">{{ t('common.loading') }}</span>
+        <div class="kanji-index__box-head"><span class="h-4 w-24 rounded bg-surface-lift" /></div>
+        <div class="kanji-index__grid" aria-hidden="true">
+          <span v-for="n in 36" :key="n" class="h-24 rounded-xl bg-surface-lift" />
+        </div>
+      </div>
     </template>
   </div>
 </template>

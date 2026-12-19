@@ -93,6 +93,7 @@ export type CreateContentRequest = (
 export type GetContentRequestAllowanceResponder = {
   with200(): ExpressRuntimeResponse<{
     boostedIds: string[];
+    boostedThisMonthIds: string[];
     boosts: {
       perMonth: number;
       remaining: number;
@@ -404,6 +405,7 @@ export function createRequestsRouter(
           }),
           votedIds: z.array(z.string()),
           boostedIds: z.array(z.string()),
+          boostedThisMonthIds: z.array(z.string()),
           ownIds: z.array(z.string()),
         }),
       ],
@@ -428,6 +430,7 @@ export function createRequestsRouter(
         with200() {
           return new ExpressRuntimeResponse<{
             boostedIds: string[];
+            boostedThisMonthIds: string[];
             boosts: {
               perMonth: number;
               remaining: number;

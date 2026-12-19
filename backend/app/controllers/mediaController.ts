@@ -27,6 +27,7 @@ import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { sendBulkEsSyncJobs } from '@app/workers/esSyncQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
+import { fillCatalogStats } from '@app/services/media/catalogStats';
 import { findSynopsis } from '@app/services/media/synopsis';
 
 function applyCatalogFilters(qb: SelectQueryBuilder<Media>, query: ListMediaQueryOutput) {
@@ -59,6 +60,7 @@ export const listMedia: ListMedia = async ({ query }, respond) => {
     Media.getGlobalStats(),
   ]);
 
+  await fillCatalogStats(mediaList);
   return respond.with200().body({
     media: toMediaListDTO(mediaList),
     filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
@@ -115,6 +117,7 @@ async function listMediaRanked(query: ListMediaQueryOutput, respond: ListMediaRe
   const hasMore = rows.length > take;
   const mediaList = hasMore ? rows.slice(0, take) : rows;
 
+  await fillCatalogStats(mediaList);
   return respond.with200().body({
     media: toMediaListDTO(mediaList),
     filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
@@ -155,6 +158,7 @@ export const getMedia: GetMedia = async ({ params }, respond) => {
     relations: Media.buildRelations({ includeEpisodes: false }),
   });
 
+  await fillCatalogStats([media]);
   return respond.with200().body(toMediaDTO(media));
 };
 

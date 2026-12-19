@@ -4380,6 +4380,10 @@ export type GetContentRequestAllowanceResponses = {
         votedIds: Array<string>;
         boostedIds: Array<string>;
         /**
+         * Active requests boosted by this reader in the current UTC calendar month.
+         */
+        boostedThisMonthIds: Array<string>;
+        /**
          * Active requests this reader filed.
          */
         ownIds: Array<string>;

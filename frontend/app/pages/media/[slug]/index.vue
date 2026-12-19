@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import EpisodeCoverageChart from '~/components/media/EpisodeCoverageChart.vue';
+import MediaCard from '~/components/media/MediaCard.vue';
+import MediaSentenceBreakdown from '~/components/media/MediaSentenceBreakdown.vue';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
-import { mdiArrowRight } from '@mdi/js';
 import type { MediaEpisodeRow } from '~~/server/api/media/episodes/[publicId].get';
 import type { EpisodeStats } from '~~/server/api/media/episode-stats/[publicId].get';
 import {
@@ -10,7 +13,8 @@ import {
   useVocabulary,
 } from '~/composables/useVocabulary';
 import { apiErrorStatus, isMissing } from '~/utils/apiError';
-import { formatDuration, titleDifficulty } from '~/utils/episodePrep';
+import { mediaSummary } from '#shared/utils/mediaSummary';
+import { formatDuration } from '~/utils/episodePrep';
 import { buildDefaultMetaTags } from '~/utils/metaTags';
 import { episodeLabel } from '~/utils/media';
 import { buildMediaPath, buildMediaSentencesPath, mediaEpisodePrepPath } from '~/utils/routes';
@@ -18,9 +22,9 @@ import { buildMediaPath, buildMediaSentencesPath, mediaEpisodePrepPath } from '~
 // Title overview (/media/<slug>): the title's sheet, summary stats, and its episodes/chapters list.
 // Legacy /media/<slug>?episode=N links redirect to /media/<slug>/sentences?episode=N.
 
-type SortKey = 'number' | 'easiest' | 'hardest' | 'shortest';
+type SortKey = 'number' | 'shortest';
 
-const SORT_KEYS: readonly SortKey[] = ['number', 'easiest', 'hardest', 'shortest'];
+const SORT_KEYS: readonly SortKey[] = ['number', 'shortest'];
 
 const openSource = usePrepOpenSource();
 
@@ -152,7 +156,6 @@ if (personal.value?.totals && !episodeComprehensionTotals.value[current.value.pu
 const publicId = computed(() => current.value.publicId);
 const title = computed(() => mediaName(current.value));
 const titlePath = computed(() => localePath(buildMediaPath(slug.value)));
-const sentencesPath = computed(() => localePath(buildMediaSentencesPath(slug.value)));
 const unitKey = computed(() =>
   current.value.category === 'YOUTUBE'
     ? 'animeList.videos'
@@ -160,26 +163,10 @@ const unitKey = computed(() =>
       ? 'animeList.chapters'
       : 'animeList.episodes',
 );
-const year = computed(() => current.value.seasonYear ?? current.value.startDate?.slice(0, 4) ?? null);
 
 const showCoverage = computed(() => vocabEnabled.value && vocabHasProfile.value);
 const coverage = computed(() => episodeComprehension.value[publicId.value] ?? null);
-const titleComp = computed(() => mediaComprehension.value[publicId.value] ?? null);
 const statsByEpisode = computed(() => new Map((stats.value ?? []).map((entry) => [entry.episode, entry])));
-
-const titleProgress = computed(() => {
-  if (!showCoverage.value) return null;
-  const mc = titleComp.value;
-  const cov = mc?.knownWordPct ?? null;
-  const uniq =
-    mc?.uniqueWordPct ??
-    (mc?.uniqueWordCount && mc.uniqueKnownCount !== undefined ? (mc.uniqueKnownCount / mc.uniqueWordCount) * 100 : null);
-  if (cov === null && uniq === null) return null;
-  return {
-    coverage: cov !== null ? Number(cov.toFixed(1)) : null,
-    unique: uniq !== null ? Number(uniq.toFixed(1)) : null,
-  };
-});
 
 const status = computed(() => titleStatus(publicId.value));
 const progress = computed(() => status.value?.progress ?? 0);
@@ -228,39 +215,23 @@ const allEpisodes = computed(() =>
 );
 type EpisodeView = (typeof allEpisodes.value)[number];
 
-/** How easy an episode is: the reader's coverage, or the 5k-word estimate without a profile. */
-const ease = (row: EpisodeView) => (showCoverage.value ? row.pct : (row.figures?.estimates.k5000 ?? null));
-
 const episodes = computed(() => {
   const list = [...allEpisodes.value];
   const byNumber = (a: EpisodeView, b: EpisodeView) => a.number - b.number;
-  if (sortKey.value === 'easiest') return list.sort((a, b) => (ease(b) ?? -1) - (ease(a) ?? -1) || byNumber(a, b));
-  if (sortKey.value === 'hardest') return list.sort((a, b) => (ease(a) ?? 101) - (ease(b) ?? 101) || byNumber(a, b));
   if (sortKey.value === 'shortest') return list.sort((a, b) => a.durationMs - b.durationMs || byNumber(a, b));
   return list.sort(byNumber);
 });
 
 const hasFigures = computed(() => (stats.value?.length ?? 0) > 0);
 const sortOptions = computed(() =>
-  (hasFigures.value || showCoverage.value ? SORT_KEYS : (['number', 'shortest'] as const)).map((value) => ({
+  SORT_KEYS.map((value) => ({
     value,
     label: t(`mediaEpisodes.sort.${value}`),
   })),
 );
 
-/** The title's own figures, from its episodes'. */
-const totals = computed(() => {
-  const figures = stats.value ?? [];
-  const list = allEpisodes.value;
-  const pcts = list.map((row) => row.pct).filter((pct): pct is number => pct !== null);
-  return {
-    durationMs: list.reduce((sum, row) => sum + row.durationMs, 0),
-    words: figures.reduce((sum, entry) => sum + entry.words, 0),
-    speed: figures.length ? Math.round(figures.reduce((sum, entry) => sum + entry.charsPerMinute, 0) / figures.length) : 0,
-    difficulty: figures.length ? titleDifficulty(figures) : null,
-    pct: showCoverage.value && pcts.length ? Math.round(pcts.reduce((sum, pct) => sum + pct, 0) / pcts.length) : null,
-  };
-});
+const cardMedia = computed(() => ({ ...current.value, slug: slug.value }));
+const totals = computed(() => mediaSummary(rows.value ?? [], stats.value ?? []));
 
 function setSort(key: SortKey) {
   sortKey.value = key;
@@ -277,7 +248,7 @@ onMounted(() => {
 
 if (import.meta.client) {
   watch(
-    () => [publicId.value, showCoverage.value] as const,
+    () => [publicId.value, showCoverage.value, isSmartSearchFilterAllowed(vocabOverview.value?.access)] as const,
     ([id, shown]) => {
       if (shown) {
         void loadEpisodeComprehension(id);
@@ -313,86 +284,15 @@ useSchemaOrg(
 
 <template>
   <div class="nd-page-studio min-h-dvh px-4 pb-8 pt-5 md:px-0 sm:pt-7">
-    <section
-      data-testid="media-episodes-sheet"
-      class="grid grid-cols-[6rem_minmax(0,1fr)] gap-4 rounded-lg border border-hairline bg-card-background p-4 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:gap-5"
-    >
-      <div class="flex flex-col gap-3 self-start">
-        <div class="relative aspect-[2/3] overflow-hidden rounded-md bg-control-hover">
-          <MediaCover :media="current" :alt="title" />
-        </div>
-        <div v-if="titleProgress" data-testid="media-overview-progress" class="flex flex-col gap-2">
-          <div v-if="titleProgress.coverage !== null" class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-              <span class="text-ink-muted">{{ $t('mediaEpisodes.coverage') }}</span>
-              <span class="font-semibold text-ink">{{ titleProgress.coverage }}%</span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-control-hover">
-              <div class="h-full rounded-full" style="background:light-dark(#527988,#6ea0b5)" :style="{ width: `${titleProgress.coverage}%` }" />
-            </div>
-          </div>
-          <div v-if="titleProgress.unique !== null" class="flex flex-col gap-1">
-            <div class="flex items-baseline justify-between gap-1 text-[11px] tabular-nums">
-              <span class="text-ink-muted">{{ $t('mediaEpisodes.unique') }}</span>
-              <span class="font-semibold text-ink">{{ titleProgress.unique }}%</span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-control-hover">
-              <div class="h-full rounded-full" style="background:light-dark(#527988,#6ea0b5);opacity:0.8" :style="{ width: `${titleProgress.unique}%` }" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="contents sm:block">
-        <div class="mb-3 min-w-0">
-          <p v-if="year" class="text-xs font-semibold tabular-nums text-ink-faint">{{ year }}</p>
-          <h1 class="text-lg font-semibold leading-snug text-balance text-ink sm:text-xl">
-            {{ title }}
-          </h1>
-          <p v-if="current.description" data-testid="media-episodes-synopsis" class="mt-1.5 hidden max-w-3xl text-sm leading-relaxed text-pretty text-ink-muted line-clamp-3 sm:block">
-            {{ current.description }}
-          </p>
-        </div>
-        <p v-if="current.description" class="col-span-2 text-[13px] leading-relaxed text-pretty text-ink-muted line-clamp-4 sm:hidden">
-          {{ current.description }}
-        </p>
-        <dl
-          data-testid="media-episodes-summary"
-          class="col-span-2 grid grid-cols-2 gap-x-5 sm:mb-4 gap-y-1 text-[13px] sm:col-span-1 sm:grid-cols-3 sm:gap-x-8 sm:text-sm"
-        >
-          <div v-if="totals.pct !== null" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('episodePrep.understand') }}</dt>
-            <dd class="font-medium tabular-nums text-ink">{{ totals.pct }}%</dd>
-          </div>
-          <div class="flex justify-between gap-3">
-            <dt class="text-ink-faint first-letter:uppercase">{{ $t(unitKey) }}</dt>
-            <dd class="font-medium tabular-nums text-ink">{{ formatNumber(allEpisodes.length) }}</dd>
-          </div>
-          <div v-if="totals.durationMs" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('mediaEpisodes.duration') }}</dt>
-            <dd class="font-medium tabular-nums text-ink">{{ formatDuration(totals.durationMs) }}</dd>
-          </div>
-          <div v-if="totals.words" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('episodePrep.words') }}</dt>
-            <dd class="font-medium tabular-nums text-ink">{{ formatNumber(totals.words) }}</dd>
-          </div>
-          <div v-if="totals.speed" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('mediaEpisodes.speed') }}</dt>
-            <dd class="font-medium tabular-nums text-ink">{{ formatSpeed(totals.speed) }}</dd>
-          </div>
-          <div v-if="totals.difficulty" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('mediaEpisodes.difficultyLabel') }}</dt>
-            <dd class="font-medium text-ink"><MediaDifficultyDots :level="totals.difficulty" show-label /></dd>
-          </div>
-        </dl>
-        <div class="col-span-2 flex flex-wrap gap-2 sm:col-span-1">
-          <NuxtLink :to="sentencesPath" data-testid="media-overview-sentences" class="nd-btn-accent">
-            <span>{{ $t('episodePrep.watch') }}</span>
-            <UiBaseIcon :path="mdiArrowRight" size="16" />
-          </NuxtLink>
-        </div>
-      </div>
-    </section>
+    <MediaCard data-testid="media-episodes-sheet" :media-info="cardMedia" :summary="totals" overview />
+    <MediaSentenceBreakdown :media="cardMedia" />
+    <EpisodeCoverageChart
+      :key="publicId"
+      :episodes="allEpisodes"
+      :category="current.category"
+      :personal="showCoverage"
+      :title-coverage="mediaComprehension[publicId]?.knownWordPct"
+    />
 
     <div class="mt-7 mb-3 flex flex-wrap items-center justify-between gap-2.5">
       <h2 class="text-base font-semibold text-ink first-letter:uppercase">
@@ -422,7 +322,6 @@ useSchemaOrg(
           <span class="hidden w-16 shrink-0 text-end md:block">{{ $t('episodePrep.words') }}</span>
           <span class="hidden w-16 shrink-0 text-end md:block">{{ $t('mediaEpisodes.distinct') }}</span>
           <span class="hidden w-24 shrink-0 text-end lg:block">{{ $t('mediaEpisodes.speed') }}</span>
-          <span class="w-16 shrink-0 text-end">{{ $t('mediaEpisodes.difficultyLabel') }}</span>
         </template>
       </div>
       <ul class="flex flex-col gap-1.5">
@@ -484,9 +383,6 @@ useSchemaOrg(
               <span class="hidden w-16 shrink-0 text-end text-ink md:block">{{ row.figures ? formatNumber(row.figures.words) : '–' }}</span>
               <span class="hidden w-16 shrink-0 text-end text-ink md:block">{{ row.figures ? formatNumber(row.figures.uniqueWords) : '–' }}</span>
               <span class="hidden w-24 shrink-0 text-end text-ink lg:block">{{ row.figures ? formatSpeed(row.figures.charsPerMinute) : '–' }}</span>
-              <span class="flex w-16 shrink-0 justify-end">
-                <MediaDifficultyDots v-if="row.figures" data-testid="media-episodes-difficulty" :level="row.figures.difficulty" />
-              </span>
             </template>
           </NuxtLink>
         </li>

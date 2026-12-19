@@ -163,7 +163,8 @@ watch(
 );
 const grammarWordInvalid = computed(() => props.grammarWordTokens?.some((token) => /\s/u.test(token.word ?? '') || (token.word?.length ?? 0) > 100) ?? false);
 const wordEditorTokens = computed(() => props.editingGrammarSlug ? props.grammarWordTokens?.filter((token) => token.value === props.editingGrammarSlug) : props.grammarWordTokens);
-const grammarWordLabel = (slug: string) => props.grammarPoints.find((point) => point.searchSlug === slug)?.pattern ?? slug;
+const grammarWordLabel = (slug: string) =>
+  props.grammarPoints.find((point) => point.searchSlug === slug || point.slug === slug || point.name === slug)?.pattern ?? slug;
 const grammarSuggestion = computed(() => {
   const word = props.grammarWordSuggestion?.trim();
   return word && word.length <= 100 && !/\s/u.test(word) && /[\u3040-\u30ff\u3400-\u9fff]/u.test(word) ? word : '';

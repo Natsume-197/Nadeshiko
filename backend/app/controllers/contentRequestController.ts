@@ -26,7 +26,7 @@ import {
 } from '@app/models';
 import { assertUser } from '@app/middleware/authentication';
 import { escapeLikePattern } from '@app/controllers/mediaController';
-import { requestAllowance } from '@app/services/requests/allowance';
+import { monthStart, requestAllowance } from '@app/services/requests/allowance';
 import {
   boostRequest,
   createRequest,
@@ -136,8 +136,10 @@ export const previewContentRequest: PreviewContentRequest = async ({ body }, res
 export const getContentRequestAllowance: GetContentRequestAllowance = async (_params, respond, req) => {
   const user = assertUser(req);
   const active = In([...ACTIVE_REQUEST_STATUSES]);
+  const now = new Date();
+  const start = monthStart(now);
   const [allowance, votes, boosts, own, ownCount, votedCount] = await Promise.all([
-    requestAllowance(user),
+    requestAllowance(user, now),
     ContentRequestVote.find({
       where: { userId: user.id, request: { status: active } },
       relations: { request: true },
@@ -146,7 +148,7 @@ export const getContentRequestAllowance: GetContentRequestAllowance = async (_pa
     ContentRequestBoost.find({
       where: { userId: user.id, request: { status: active } },
       relations: { request: true },
-      select: { requestId: true, request: { id: true, publicId: true } },
+      select: { requestId: true, createdAt: true, request: { id: true, publicId: true } },
     }),
     ContentRequest.find({ where: { requesterUserId: user.id, status: active }, select: { id: true, publicId: true } }),
     ContentRequest.countBy({ requesterUserId: user.id }),
@@ -157,7 +159,10 @@ export const getContentRequestAllowance: GetContentRequestAllowance = async (_pa
     ownCount,
     votedCount,
     votedIds: votes.flatMap((vote) => (vote.request ? [vote.request.publicId] : [])),
-    boostedIds: boosts.flatMap((boost) => (boost.request ? [boost.request.publicId] : [])),
+    boostedIds: [...new Set(boosts.flatMap((boost) => (boost.request ? [boost.request.publicId] : [])))],
+    boostedThisMonthIds: boosts.flatMap((boost) =>
+      boost.request && boost.createdAt >= start ? [boost.request.publicId] : [],
+    ),
     ownIds: own.map((request) => request.publicId),
   });
 };

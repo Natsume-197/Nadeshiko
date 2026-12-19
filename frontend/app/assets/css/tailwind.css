@@ -400,18 +400,6 @@
   :root[data-header="accent"] .nd-fab {
     color: rgb(var(--on-accent));
   }
-  /* A secondary dock button (feedback): neutral, so the page's own button (filters) is the one red in the corner. */
-  .nd-fab.nd-fab--quiet,
-  :root[data-header="accent"] .nd-fab.nd-fab--quiet {
-    @apply size-11 border border-hairline;
-    background: var(--surface);
-    color: var(--ink-muted);
-    box-shadow: 0 4px 16px -6px rgb(0 0 0 / 0.5);
-  }
-  .nd-fab.nd-fab--quiet:hover {
-    background: var(--surface-hover);
-    color: var(--ink);
-  }
 
   /* Inline loading spinner sized to sit next to button text. */
   .nd-spinner {

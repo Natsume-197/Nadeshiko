@@ -288,36 +288,19 @@
       "sentences": "Kalimat",
       "uniqueWords": "Kata unik",
       "charsUnit": "kar.",
-      "difficulty": "Kesulitan",
-      "i1Sentences": "1 kata baru",
       "characterCount": "Karakter",
       "wordCount": "Kata",
       "avgSentence": "Rata-rata kalimat",
-      "i0Sentences": "Sepenuhnya dipahami",
       "openSentences": "Jelajahi kalimat",
       "viewMore": "Baca selengkapnya",
       "viewLess": "Lebih sedikit",
-      "i0Tooltip": "Kalimat yang semua katanya sudah kamu ketahui (i+0)",
-      "i1Tooltip": "Kalimat dengan hanya 1 kata baru — cocok untuk mining (i+1)",
       "vocabularyCoverage": "Cakupan kosakata",
       "allWords": "Semua kata",
-      "sentenceBreakdown": "Rincian kalimat",
       "coverageTooltip": "Persentase kata dalam judul ini yang sudah kamu ketahui.",
       "breakdownTooltip": "Rincian kalimat yang dinilai (yang memiliki kata kamus terhitung) berdasarkan jumlah kata baru (0, 1, 2, atau 3+).",
-      "i2Sentences": "2 kata baru",
-      "i2Tooltip": "Kalimat dengan 2 kata baru (i+2)",
-      "i3PlusSentences": "3+ kata baru",
-      "ratedSentences": "{count} dinilai",
       "perEpisode": "{count} per episode",
       "perChapter": "{count} per bab",
       "perVideo": "{count} per video"
-    },
-    "difficulty": {
-      "beginner": "Pemula",
-      "easy": "Mudah",
-      "intermediate": "Menengah",
-      "hard": "Sulit",
-      "expert": "Ahli"
     }
   },
   "searchSettingsModal": {
@@ -2166,7 +2149,7 @@
         "planning": "Judul yang baru rencana ditonton tidak muncul di hasil pencarianmu.",
         "sync": "Progres AniList atau MyAnimeList-mu masuk ke Nadeshiko setiap hari.",
         "lists": "Persempit pencarian ke salah satu daftar kustom AniList-mu.",
-        "boosts": "Setiap boost bernilai 5 suara, jadi judul yang kamu mau datang lebih cepat.",
+        "boosts": "Kamu bisa memberi boost pada permintaan yang sama sekali setiap bulan. Setiap boost menambah 5 suara yang tetap dihitung.",
         "alerts": "Ikuti kata sebanyak yang kamu mau dan dapat kabar saat kalimat baru dengannya tiba.",
         "grammar": "Gabungkan beberapa poin tata bahasa dalam satu pencarian, atau kecualikan salah satunya. Semua orang bisa mencoba satu kombinasi per hari.",
         "themes": "Pilih warnamu sendiri atau mulai dari tema bawaan."
@@ -2217,8 +2200,8 @@
         "a": "Tidak. Ko-fi dan GitHub Sponsors hanya untuk donasi. Manfaat keanggotaan dan batas lebih tinggi hanya terhubung melalui Patreon."
       },
       "boostRollover": {
-        "q": "Apakah boost permintaan yang tidak terpakai terbawa ke bulan berikutnya?",
-        "a": "Tidak. Boost permintaan bulanan Anda diatur ulang setiap tanggal 1 setiap bulan (UTC)."
+        "q": "Apakah boost terbawa ke bulan berikutnya?",
+        "a": "Boost yang belum dipakai akan hangus saat kuotamu diperbarui setiap tanggal 1 (UTC). Suara dari boost yang sudah dipakai tetap dihitung. Jika kamu memberi boost pada anime yang sama di bulan Januari dan Februari, totalnya bertambah 10 suara."
       }
     },
     "currentTierBadge": "Tingkat Anda saat ini",
@@ -2283,7 +2266,7 @@
     "seoTitle": "Minta anime, drama, buku audio, dan YouTube | Nadeshiko",
     "seoDescription": "Minta anime, drama Jepang, buku audio, dan kanal YouTube yang kamu inginkan di Nadeshiko, lalu pilih apa yang datang berikutnya.",
     "title": "Permintaan",
-    "intro": "Minta anime, drama, buku audio, dan kanal YouTube yang ingin kamu pakai belajar, dan pilih permintaan orang lain. Judul yang paling diminati didahulukan.",
+    "intro": "Usulkan judul atau pilih yang ingin kamu pelajari berikutnya.",
     "newRequest": "Permintaan baru",
     "boostWithPatreon": "Boost lewat Plus",
     "manageAdmin": "Kelola",
@@ -2294,9 +2277,11 @@
     },
     "form": {
       "heading": "Minta judul",
-      "help": "Tempel tautan AniList atau MyAnimeList untuk anime, TMDB atau MyDramaList untuk drama, Audible atau Amazon (atau ASIN saja) untuk buku audio, atau YouTube untuk kanal atau video. Jika sudah diminta, suaramu ditambahkan ke permintaan itu.",
+      "supportedLinks": "Tautan dan ASIN yang didukung",
+      "youtubeLinks": "Kanal atau video",
+      "help": "Jika sudah diminta, suaramu ditambahkan ke permintaan itu.",
       "url": "Tautan",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "Tempel tautan atau ASIN",
       "titleLabel": "Judul",
       "note": "Catatan (opsional)",
       "notePlaceholder": "Musim yang mana, di mana ada subtitle, apa pun yang membantu.",
@@ -2375,13 +2360,13 @@
     "boost": {
       "action": "Boost",
       "boosted": "Sudah di-boost",
-      "already": "Kamu sudah memberi boost pada permintaan ini.",
-      "hint": "Satu boost bernilai lima suara dan tidak bisa dibatalkan.",
+      "already": "Sudah diberi boost bulan ini. Bisa lagi pada {date}.",
+      "hint": "Satu boost per permintaan setiap bulan. Setiap boost menambah 5 suara permanen.",
+      "exhausted": "Boost habis hingga {date}.",
       "patronsOnly": "Khusus patron — boost bernilai 5 suara",
       "confirmHeading": "Beri boost pada permintaan ini?",
       "confirmBody": "Beri boost (+5 suara) untuk {title}? Boost bersifat permanen dan tidak bisa dibatalkan.",
       "remainingAfter": "Sisa boost bulan ini akan menjadi {remaining} dari {total}.",
-      "nudge": "Ingin {title} lebih cepat? Patron bisa memberi boost +5 suara.",
       "done": "Kamu memberi boost pada {title}.",
       "failed": "Boost tidak dapat diberikan. Mungkin jatahmu bulan ini sudah habis.",
       "unlockHeading": "Buka boost dengan Plus",
@@ -2397,7 +2382,7 @@
     "how": {
       "title": "Cara kerja permintaan",
       "vote": "Siapa pun yang punya akun bisa meminta judul dan memilih. Setiap suara dihitung sekali, dan meminta judul yang sudah diminta menambahkan suaramu ke permintaan itu.",
-      "boost": "Patron mendapat boost setiap bulan: {seed} untuk Seed, {flower} untuk Flower, dan {nadeshiko} untuk Nadeshiko. Satu boost bernilai {weight} suara.",
+      "boost": "Anggota Plus mendapat {seed} boost per bulan di Seed, {flower} di Flower, dan {nadeshiko} di Nadeshiko. Kamu bisa memberi boost pada permintaan yang sama sekali setiap bulan kalender (UTC). Setiap boost menambah {weight} suara dan suara dari bulan sebelumnya tetap dihitung.",
       "limits": "Kamu bisa punya {free} permintaan terbuka sekaligus ({patron} untuk patron) dan mengirim hingga {daily} per hari.",
       "news": "Kami mengirim email saat judul yang kamu pilih mulai dikerjakan dan saat dirilis. Kamu bisa mematikannya di pengaturan."
     },
@@ -3461,16 +3446,33 @@
     "wordCount": "{count} kata",
     "noResults": "Tidak ada hasil"
   },
+  "coverageChart": {
+    "colors": "Warna grafik",
+    "relative": "Relatif",
+    "target": "Target",
+    "single": "Satu warna",
+    "margin": "Kuning menandai kisaran 3 poin persentase di sekitar {value}.",
+    "selectRange": "Pilih rentang",
+    "empty": "Tidak ada data cakupan untuk rentang ini.",
+    "range": "{range} dari {total}",
+    "previous": "Rentang sebelumnya",
+    "next": "Rentang berikutnya",
+    "episodes": "Cakupan kosakata per episode",
+    "chapters": "Cakupan kosakata per bab",
+    "videos": "Cakupan kosakata per video",
+    "mine": "Kosakata saya",
+    "words": "{count} kata",
+    "estimate": "Perkiraan berdasarkan kata yang paling sering digunakan",
+    "overall": "Keseluruhan",
+    "average": "Rata-rata",
+    "high": "Tertinggi",
+    "low": "Terendah"
+  },
   "mediaEpisodes": {
     "next": "Berikutnya",
     "seen": "Sudah ditonton",
     "charsPerMinute": "{count} kar./mnt",
     "uniqueWords": "{count} kata",
-    "difficulty": {
-      "easy": "Mudah",
-      "medium": "Sedang",
-      "hard": "Sulit"
-    },
     "duration": "Durasi",
     "speech": "Ucapan",
     "distinct": "Berbeda",

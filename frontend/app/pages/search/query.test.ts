@@ -79,6 +79,19 @@ vi.stubGlobal('useDefaultSearchCategory', () => ({
   defaultCategorySlug: ref('all'),
   isDefaultCategoryHidden: ref(false),
 }));
+vi.stubGlobal('useSearchGrammarCatalog', () => ({
+  points: ref([]),
+  loaded: ref(true),
+  loading: ref(false),
+  failed: ref(false),
+  bySlug: ref(new Map()),
+  byName: ref(new Map()),
+  find: () => undefined,
+  toSearchSlug: (value: string) => value,
+  toUrlName: (value: string) => value,
+  labelFor: (value: string) => value,
+  load: vi.fn(),
+}));
 const defaultTrackerSync = () => ({
   filterMode: ref('all'),
   searchFilters: ref({ include: [], exclude: [], emptyIncludeMatch: false }),

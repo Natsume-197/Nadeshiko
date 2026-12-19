@@ -7,9 +7,8 @@ import {
   mdiClockOutline,
   mdiClockAlertOutline,
   mdiDice2,
-  mdiSignalCellular1,
-  mdiSignalCellular3,
 } from '@mdi/js';
+import { searchSort } from '~/utils/routes';
 
 const { t } = useI18n();
 const route = useRoute();
@@ -21,7 +20,7 @@ const emit = defineEmits<{
 }>();
 
 /** The URL keeps sidebar and drawer controls synchronized, including copies remounted during navigation. */
-const currentSort = computed(() => (typeof route.query.sort === 'string' ? route.query.sort : 'none'));
+const currentSort = computed(() => searchSort(typeof route.query.sort === 'string' ? route.query.sort : null) ?? 'none');
 
 /** Persist random seeds in the URL for reproducible reloads/shared links. Without one the backend uses a daily
  * shuffle; choose a different seed so re-picking Random changes the URL.
@@ -83,14 +82,6 @@ const sortContent = async (type: string) => {
                     :iconPath="mdiClockOutline" />
                 <SearchDropdownItem @click="sortContent('time_desc')" :text="t('searchpage.main.buttons.sorttime_desc')"
                     :iconPath="mdiClockAlertOutline" />
-                <!-- `title` falls through to the item's root: a native hover hint that the order estimates
-                     vocabulary and grammar, not speaking speed. -->
-                <SearchDropdownItem @click="sortContent('difficulty_asc')"
-                    :text="t('searchpage.main.buttons.sortdifficulty_asc')"
-                    :title="t('searchpage.main.buttons.sortdifficulty_hint')" :iconPath="mdiSignalCellular1" />
-                <SearchDropdownItem @click="sortContent('difficulty_desc')"
-                    :text="t('searchpage.main.buttons.sortdifficulty_desc')"
-                    :title="t('searchpage.main.buttons.sortdifficulty_hint')" :iconPath="mdiSignalCellular3" />
                 <SearchDropdownItem @click="sortContent('random')" :text="t('searchpage.main.buttons.sortrandom')"
                     :iconPath="mdiDice2" />
             </SearchDropdownContent>

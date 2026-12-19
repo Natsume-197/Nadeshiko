@@ -10,6 +10,22 @@ beforeEach(() => {
   loadUserDetailedVocabulary.mockReset();
 });
 
+test('imported Anki vocabulary counts without a profile or review history', async () => {
+  loadUserDetailedVocabulary.mockResolvedValue(
+    new Map([
+      [1, { state: VOCAB_STATE.KNOWN, ankiNoteId: 101, contributors: [{ source: 'anki', state: 'known' }] }],
+      [2, { state: VOCAB_STATE.LEARNING, ankiNoteId: 102, contributors: [{ source: 'anki', state: 'learning' }] }],
+    ]),
+  );
+  const query = vi.fn().mockResolvedValue([
+    { id: 1, text: '食べる', parts: null },
+    { id: 2, text: '読む', parts: null },
+  ]);
+  const words = await loadGridWords({ query } as unknown as DataSource, 7, '', { source: '', deck: '', archive: [] });
+  expect(query).toHaveBeenCalledWith(expect.any(String), [[1, 2], '']);
+  expect(classify(words)).toMatchObject({ weak: '食', learning: '読' });
+});
+
 function word(text: string, ruby?: string, trouble = false, known = true): GridWord {
   return { text, known, trouble, parts: ruby ? [{ text: '食', ruby }] : null };
 }

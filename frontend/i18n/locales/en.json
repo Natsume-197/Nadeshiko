@@ -288,36 +288,19 @@
       "sentences": "Sentences",
       "uniqueWords": "Unique words",
       "charsUnit": "chars",
-      "difficulty": "Difficulty",
-      "i1Sentences": "1 new word",
       "characterCount": "Characters",
       "wordCount": "Words",
       "avgSentence": "Avg. sentence",
-      "i0Sentences": "Fully known",
       "openSentences": "Explore sentences",
       "viewMore": "Read more",
       "viewLess": "Read less",
-      "i0Tooltip": "Sentences where you already know every word (i+0)",
-      "i1Tooltip": "Sentences with only 1 unknown word — ideal for mining (i+1)",
       "vocabularyCoverage": "Vocabulary coverage",
       "allWords": "All words",
-      "sentenceBreakdown": "Sentence breakdown",
       "coverageTooltip": "Share of words in this title that are in your known vocabulary.",
       "breakdownTooltip": "Breakdown of rated sentences (those with countable dictionary words) by unknown words (0, 1, 2, or 3+).",
-      "i2Sentences": "2 new words",
-      "i2Tooltip": "Sentences with 2 unknown words (i+2)",
-      "i3PlusSentences": "3+ new words",
-      "ratedSentences": "{count} rated",
       "perEpisode": "{count} per episode",
       "perChapter": "{count} per chapter",
       "perVideo": "{count} per video"
-    },
-    "difficulty": {
-      "beginner": "Beginner",
-      "easy": "Easy",
-      "intermediate": "Intermediate",
-      "hard": "Hard",
-      "expert": "Expert"
     }
   },
   "searchSettingsModal": {
@@ -2166,7 +2149,7 @@
         "planning": "Titles you only plan to watch stay out of your search results.",
         "sync": "Your AniList or MyAnimeList progress reaches Nadeshiko every day.",
         "lists": "Narrow any search to one of your AniList custom lists.",
-        "boosts": "Each boost counts as 5 votes, so the titles you want arrive sooner.",
+        "boosts": "Boost the same request once a month. Each boost adds 5 votes that stay on the request.",
         "alerts": "Follow as many words as you like and hear when new sentences with them arrive.",
         "grammar": "Search real dialogue by JLPT grammar, bind specific verbs, combine multiple patterns, or exclude forms you already know.",
         "themes": "Pick your own colours or start from a preset."
@@ -2217,8 +2200,8 @@
         "a": "No. Ko-fi and GitHub Sponsors are donation-only. Membership perks and higher limits are linked through Patreon."
       },
       "boostRollover": {
-        "q": "Do unused request boosts roll over to the next month?",
-        "a": "No. Your monthly request boosts reset on the 1st of each month (UTC)."
+        "q": "Do request boosts carry over to the next month?",
+        "a": "Unused boosts expire when your allowance resets on the 1st of each month (UTC). Votes from boosts you’ve used stay on the request. Boost the same anime in January and again in February, and you’ll have added 10 votes in total."
       }
     },
     "currentTierBadge": "Your current tier",
@@ -2283,7 +2266,7 @@
     "seoTitle": "Request anime, dramas, audiobooks and YouTube | Nadeshiko",
     "seoDescription": "Ask for the anime, Japanese dramas, audiobooks and YouTube channels you want on Nadeshiko, and vote for what comes next.",
     "title": "Requests",
-    "intro": "Ask for the anime, dramas, audiobooks and YouTube channels you want to study with, and vote for the ones others asked for. The most wanted titles come first.",
+    "intro": "Request a title or vote for what you want to study next.",
     "newRequest": "New request",
     "boostWithPatreon": "Boost with Plus",
     "manageAdmin": "Manage",
@@ -2294,9 +2277,11 @@
     },
     "form": {
       "heading": "Request a title",
-      "help": "Paste a link to AniList or MyAnimeList for anime, TMDB or MyDramaList for dramas, Audible or Amazon (or just the ASIN) for audiobooks, or YouTube for a channel or video. If it was already requested, your vote is added to it.",
+      "supportedLinks": "Supported links and ASINs",
+      "youtubeLinks": "Channel or video",
+      "help": "If a request already exists, you’ll add your vote to it.",
       "url": "Link",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "Paste a link or ASIN",
       "titleLabel": "Title",
       "note": "Note (optional)",
       "notePlaceholder": "Which season, where subtitles exist, anything that helps.",
@@ -2375,13 +2360,13 @@
     "boost": {
       "action": "Boost",
       "boosted": "Boosted",
-      "already": "You boosted this request.",
-      "hint": "A boost counts as five votes and cannot be taken back.",
+      "already": "Boosted this month. You can boost it again on {date}.",
+      "hint": "One boost per request each month. Each adds 5 permanent votes.",
+      "exhausted": "No boosts left until {date}.",
       "patronsOnly": "Patrons only — boost counts as 5 votes",
       "confirmHeading": "Boost this request?",
       "confirmBody": "Give {title} a boost (+5 votes)? Boosts are permanent and cannot be undone.",
       "remainingAfter": "{remaining} of {total} boosts will remain this month.",
-      "nudge": "Want {title} sooner? Patrons can boost a title by +5 votes.",
       "done": "You boosted {title}.",
       "failed": "That boost could not be given. You may have none left this month.",
       "unlockHeading": "Unlock boosts with Plus",
@@ -2397,7 +2382,7 @@
     "how": {
       "title": "How requests work",
       "vote": "Anyone with an account can request titles and vote. Each vote counts once, and asking for a title that is already requested adds your vote to it.",
-      "boost": "Patrons get boosts every month: {seed} for Seed, {flower} for Flower and {nadeshiko} for Nadeshiko. A boost counts as {weight} votes.",
+      "boost": "Plus members get {seed} boosts a month on Seed, {flower} on Flower and {nadeshiko} on Nadeshiko. You can boost the same request once each calendar month (UTC). Each boost adds {weight} votes to the total, and votes from previous months stay.",
       "limits": "You can have {free} open requests at a time ({patron} for patrons) and file up to {daily} a day.",
       "news": "We email you when a title you voted for is being worked on and when it is released. You can turn this off in your settings."
     },
@@ -3461,16 +3446,33 @@
     "wordCount": "{count} words",
     "noResults": "No results"
   },
+  "coverageChart": {
+    "colors": "Chart colors",
+    "relative": "Relative",
+    "target": "Target",
+    "single": "Single color",
+    "margin": "Within 3 percentage points of {value} is amber.",
+    "selectRange": "Select range",
+    "empty": "No coverage data for this range.",
+    "range": "{range} of {total}",
+    "previous": "Previous range",
+    "next": "Next range",
+    "episodes": "Vocabulary coverage by episode",
+    "chapters": "Vocabulary coverage by chapter",
+    "videos": "Vocabulary coverage by video",
+    "mine": "My vocabulary",
+    "words": "{count} words",
+    "estimate": "Estimate based on the most frequent words",
+    "overall": "Overall",
+    "average": "Average",
+    "high": "Highest",
+    "low": "Lowest"
+  },
   "mediaEpisodes": {
     "next": "Next",
     "seen": "Watched",
     "charsPerMinute": "{count} chars/min",
     "uniqueWords": "{count} word | {count} words",
-    "difficulty": {
-      "easy": "Easy",
-      "medium": "Medium",
-      "hard": "Hard"
-    },
     "duration": "Length",
     "speech": "Spoken",
     "distinct": "Distinct",

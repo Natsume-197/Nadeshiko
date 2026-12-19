@@ -288,36 +288,19 @@
       "sentences": "Frases",
       "uniqueWords": "Palabras únicas",
       "charsUnit": "car.",
-      "difficulty": "Dificultad",
-      "i1Sentences": "1 palabra nueva",
       "characterCount": "Caracteres",
       "wordCount": "Palabras",
       "avgSentence": "Frase media",
-      "i0Sentences": "100% conocidas",
       "openSentences": "Explorar frases",
       "viewMore": "Leer más",
       "viewLess": "Leer menos",
-      "i0Tooltip": "Frases donde ya conoces todas las palabras (i+0)",
-      "i1Tooltip": "Frases con solo 1 palabra desconocida — ideales para minar (i+1)",
       "vocabularyCoverage": "Cobertura de vocabulario",
       "allWords": "Todas las palabras",
-      "sentenceBreakdown": "Desglose de frases",
       "coverageTooltip": "Porcentaje de palabras de esta obra que ya conoces.",
       "breakdownTooltip": "Distribución de frases evaluadas (con palabras contables de diccionario) según cuántas palabras nuevas tienen (0, 1, 2 o 3+).",
-      "i2Sentences": "2 palabras nuevas",
-      "i2Tooltip": "Frases con 2 palabras desconocidas (i+2)",
-      "i3PlusSentences": "3+ palabras nuevas",
-      "ratedSentences": "{count} evaluadas",
       "perEpisode": "{count} por episodio",
       "perChapter": "{count} por capítulo",
       "perVideo": "{count} por vídeo"
-    },
-    "difficulty": {
-      "beginner": "Principiante",
-      "easy": "Fácil",
-      "intermediate": "Intermedio",
-      "hard": "Difícil",
-      "expert": "Experto"
     }
   },
   "searchSettingsModal": {
@@ -2166,7 +2149,7 @@
         "planning": "Los títulos que solo planeas ver no aparecen en tus búsquedas.",
         "sync": "Tu progreso de AniList o MyAnimeList llega a Nadeshiko cada día.",
         "lists": "Limita cualquier búsqueda a una de tus listas personalizadas de AniList.",
-        "boosts": "Cada boost cuenta como 5 votos, así los títulos que quieres llegan antes.",
+        "boosts": "Puedes dar un boost al mismo pedido una vez al mes. Cada boost suma 5 votos que se acumulan mes a mes.",
         "alerts": "Sigue todas las palabras que quieras y entérate cuando lleguen frases nuevas con ellas.",
         "grammar": "Busca diálogos reales por gramática JLPT, combínala con verbos específicos, mezcla varios puntos o excluye formas que ya dominas.",
         "themes": "Elige tus propios colores o parte de un tema listo."
@@ -2217,8 +2200,8 @@
         "a": "No. Ko-fi y GitHub Sponsors son solo donaciones. Los beneficios de membresía y los límites mayores se vinculan únicamente a través de Patreon."
       },
       "boostRollover": {
-        "q": "¿Los impulsos de pedidos sin usar se acumulan para el mes siguiente?",
-        "a": "No. Tus impulsos mensuales se reinician el día 1 de cada mes (UTC)."
+        "q": "¿Se acumulan los boosts de un mes a otro?",
+        "a": "Los boosts sin usar caducan cuando se renueva tu saldo el día 1 de cada mes (UTC). Los votos que ya aportaste se conservan. Si das un boost al mismo anime en enero y otro en febrero, habrás sumado 10 votos en total."
       }
     },
     "currentTierBadge": "Tu nivel actual",
@@ -2283,7 +2266,7 @@
     "seoTitle": "Pide anime, dramas, audiolibros y YouTube | Nadeshiko",
     "seoDescription": "Pide el anime, los dramas japoneses, los audiolibros y los canales de YouTube que quieres en Nadeshiko, y vota por lo que viene después.",
     "title": "Pedidos",
-    "intro": "Pide el anime, los dramas, los audiolibros y los canales de YouTube con los que quieres estudiar, y vota por los que pidieron otros. Los más pedidos van primero.",
+    "intro": "Pide un título o vota por el que quieras estudiar después.",
     "newRequest": "Nuevo pedido",
     "boostWithPatreon": "Boostea con Plus",
     "manageAdmin": "Gestionar",
@@ -2294,9 +2277,11 @@
     },
     "form": {
       "heading": "Pide un título",
-      "help": "Pega un enlace de AniList o MyAnimeList para anime, de TMDB o MyDramaList para dramas, de Audible o Amazon (o solo el ASIN) para audiolibros, o de YouTube para un canal o un video. Si ya estaba pedido, tu voto se suma a ese pedido.",
+      "supportedLinks": "Enlaces y códigos ASIN admitidos",
+      "youtubeLinks": "Canal o vídeo",
+      "help": "Si ya existe un pedido, se le sumará tu voto.",
       "url": "Enlace",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "Pega un enlace o un ASIN",
       "titleLabel": "Título",
       "note": "Nota (opcional)",
       "notePlaceholder": "Qué temporada, dónde hay subtítulos, lo que ayude.",
@@ -2375,13 +2360,13 @@
     "boost": {
       "action": "Boost",
       "boosted": "Boosteado",
-      "already": "Ya diste boost a este pedido.",
-      "hint": "Un boost cuenta como cinco votos y no se puede retirar.",
+      "already": "Ya diste un boost este mes. Podrás repetirlo el {date}.",
+      "hint": "Un boost por pedido al mes. Cada uno suma 5 votos permanentes.",
+      "exhausted": "No te quedan boosts hasta el {date}.",
       "patronsOnly": "Solo para mecenas — el boost cuenta como 5 votos",
       "confirmHeading": "¿Dar boost a este pedido?",
       "confirmBody": "¿Quieres dar un boost (+5 votos) a {title}? Los boosts son permanentes y no se pueden deshacer.",
       "remainingAfter": "Te quedarán {remaining} de {total} boosts este mes.",
-      "nudge": "¿Quieres {title} antes? Los mecenas pueden impulsar un título con +5 votos.",
       "done": "Diste boost a {title}.",
       "failed": "No se pudo dar ese boost. Puede que no te queden este mes.",
       "unlockHeading": "Desbloquea boosts con Plus",
@@ -2397,7 +2382,7 @@
     "how": {
       "title": "Cómo funcionan los pedidos",
       "vote": "Cualquiera con cuenta puede pedir títulos y votar. Cada voto cuenta una vez, y pedir un título que ya está pedido suma tu voto a ese pedido.",
-      "boost": "Los mecenas reciben boosts cada mes: {seed} en Seed, {flower} en Flower y {nadeshiko} en Nadeshiko. Un boost cuenta como {weight} votos.",
+      "boost": "Con Plus recibes {seed} boosts al mes en Seed, {flower} en Flower y {nadeshiko} en Nadeshiko. Puedes dar un boost al mismo pedido una vez al mes. Cada boost suma {weight} votos y los de meses anteriores se conservan. El saldo se renueva al inicio de cada mes (UTC).",
       "limits": "Puedes tener {free} pedidos abiertos a la vez ({patron} si eres mecenas) y enviar hasta {daily} al día.",
       "news": "Te avisamos por email cuando empezamos con un título que votaste y cuando se publica. Puedes desactivarlo en tus ajustes."
     },
@@ -3461,16 +3446,33 @@
     "wordCount": "{count} palabras",
     "noResults": "Sin resultados"
   },
+  "coverageChart": {
+    "colors": "Colores de la gráfica",
+    "relative": "Relativo",
+    "target": "Objetivo",
+    "single": "Un solo color",
+    "margin": "El ámbar indica un margen de 3 puntos porcentuales respecto al {value}.",
+    "selectRange": "Seleccionar rango",
+    "empty": "Sin datos de cobertura para este rango.",
+    "range": "{range} de {total}",
+    "previous": "Rango anterior",
+    "next": "Rango siguiente",
+    "episodes": "Cobertura de vocabulario por episodio",
+    "chapters": "Cobertura de vocabulario por capítulo",
+    "videos": "Cobertura de vocabulario por vídeo",
+    "mine": "Mi vocabulario",
+    "words": "{count} palabras",
+    "estimate": "Estimación basada en las palabras más frecuentes",
+    "overall": "Global",
+    "average": "Promedio",
+    "high": "Máxima",
+    "low": "Mínima"
+  },
   "mediaEpisodes": {
     "next": "Siguiente",
     "seen": "Visto",
     "charsPerMinute": "{count} car./min",
     "uniqueWords": "{count} palabra | {count} palabras",
-    "difficulty": {
-      "easy": "Fácil",
-      "medium": "Media",
-      "hard": "Difícil"
-    },
     "duration": "Duración",
     "speech": "Se habla",
     "distinct": "Distintas",

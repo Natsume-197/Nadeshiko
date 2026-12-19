@@ -595,10 +595,6 @@ watch(
               <dt class="text-ink-faint">{{ $t('mediaEpisodes.speed') }}</dt>
               <dd class="font-medium text-ink">{{ $t('mediaEpisodes.charsPerMinute', { count: formatNumber(stats.charsPerMinute) }) }}</dd>
             </div>
-            <div class="flex justify-between gap-3">
-              <dt class="text-ink-faint">{{ $t('mediaEpisodes.difficultyLabel') }}</dt>
-              <dd class="font-medium text-ink"><MediaDifficultyDots :level="stats.difficulty" show-label /></dd>
-            </div>
           </template>
         </dl>
 

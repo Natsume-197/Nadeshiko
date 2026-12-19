@@ -27,15 +27,22 @@ vi.stubGlobal('useSeoMeta', vi.fn());
 vi.stubGlobal('userStore', () => userState);
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
 vi.stubGlobal('useToastSuccess', toastSuccess);
-vi.stubGlobal('useAsyncData', async (_k: unknown, handler: () => Promise<unknown>, options?: { watch?: unknown[] }) => {
-  const data = ref<unknown>(null);
-  const refresh = async () => {
-    data.value = await handler();
-  };
-  await refresh();
-  if (options?.watch) watch(options.watch as never, refresh, { deep: true });
-  return { data, refresh, pending: ref(false), error: ref(null) };
-});
+vi.stubGlobal(
+  'useAsyncData',
+  async (
+    _k: unknown,
+    handler: (app: unknown, context: { signal?: AbortSignal }) => Promise<unknown>,
+    options?: { watch?: unknown[] },
+  ) => {
+    const data = ref<unknown>(null);
+    const refresh = async () => {
+      data.value = await handler(null, {});
+    };
+    await refresh();
+    if (options?.watch) watch(options.watch as never, refresh, { deep: true });
+    return { data, refresh, pending: ref(false), error: ref(null) };
+  },
+);
 
 import RequestsPage from './requests.vue';
 
@@ -71,6 +78,7 @@ const allowance = {
   },
   votedIds: [] as string[],
   boostedIds: [] as string[],
+  boostedThisMonthIds: [] as string[],
   ownIds: [] as string[],
 };
 
@@ -127,7 +135,7 @@ describe('/requests', () => {
     });
     expect(wrapper.get(`[data-testid="request-${frieren.id}"]`).text()).toContain('Frieren');
     expect(wrapper.find('[data-testid="requests-allowance"]').exists()).toBe(false);
-    expect(wrapper.find('[data-testid="requests-patreon-cta"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="requests-boost-nudge"] a').attributes('href')).toBe('/en/plus');
 
     // Clicking the locked boost icon opens the Patreon unlock modal instead of doing nothing.
     const boostBtn = wrapper.get(`[data-testid="request-boost-${frieren.id}"]`);
@@ -185,7 +193,7 @@ describe('/requests', () => {
 
   test('a signed-in patron votes and boosts', async () => {
     userState.isLoggedIn = true;
-    const state = { ...allowance };
+    const state = { ...allowance, boostedIds: [frieren.id] };
     route({
       '/v1/requests': () => ({ items: [frieren], total: 1 }),
       '/v1/requests/me': () => ({ ...state }),
@@ -194,12 +202,18 @@ describe('/requests', () => {
         return { ...frieren, voteCount: 4, score: 9 };
       },
       [`POST /v1/requests/${frieren.id}/boost`]: () => {
-        state.boostedIds = [frieren.id];
+        state.boostedThisMonthIds = [frieren.id];
+        state.boosts = { ...state.boosts, remaining: 3, used: 2 };
         return { ...frieren, voteCount: 4, boostCount: 2, score: 14 };
       },
     });
     const wrapper = await render();
     expect(wrapper.get('[data-testid="requests-allowance"]').text()).toContain('"remaining":4');
+    const meter = wrapper.get('meter');
+    expect(meter.attributes('max')).toBe('5');
+    expect(meter.attributes('value')).toBe('4');
+    expect(wrapper.findAll('[data-testid="requests-allowance"] div[aria-hidden="true"] span')).toHaveLength(5);
+    expect(wrapper.find('[data-testid="requests-boost-nudge"]').exists()).toBe(false);
 
     await wrapper.get(`[data-testid="request-vote-${frieren.id}"]`).trigger('click');
     await flushPromises();
@@ -207,9 +221,15 @@ describe('/requests', () => {
     expect(vote.attributes('aria-pressed')).toBe('true');
     expect(vote.text()).toContain('9');
 
-    await wrapper.get(`[data-testid="request-boost-${frieren.id}"]`).trigger('click');
+    const boost = wrapper.get(`[data-testid="request-boost-${frieren.id}"]`);
+    expect(boost.attributes('disabled')).toBeUndefined();
+    expect(boost.attributes('title')).toBe('requests.boost.hint');
+    await boost.trigger('click');
     await wrapper.get('[data-testid="requests-boost-confirm"]').trigger('click');
     await flushPromises();
+    expect(meter.attributes('value')).toBe('3');
+    expect(boost.text()).toContain('+5');
+    expect(boost.attributes('title')).toContain('requests.boost.already');
     expect(wrapper.get(`[data-testid="request-vote-${frieren.id}"]`).text()).toContain('14');
     expect(wrapper.get(`[data-testid="request-boost-${frieren.id}"]`).attributes('disabled')).toBeDefined();
     expect(toastSuccess).toHaveBeenCalled();
@@ -271,6 +291,7 @@ describe('/requests', () => {
     await new Promise((resolve) => setTimeout(resolve, 450));
     await flushPromises();
 
+    expect(wrapper.get('[data-testid="request-preview"]').text()).toContain('ONE PIECE');
     const notice = wrapper.get('[data-testid="requests-existing"]');
     expect(notice.text()).toContain('requests.form.alreadyHere');
     expect(notice.text()).toContain('requests.form.count.ANIME {"count":100}');
@@ -307,6 +328,32 @@ describe('/requests', () => {
     );
     expect(wrapper.find('[data-testid="requests-note"]').exists()).toBe(false);
     expect(wrapper.get('[data-testid="requests-form"] button[type="submit"]').attributes('disabled')).toBeDefined();
+  });
+
+  test('previews an open request as a vote and clears it when the link changes', async () => {
+    userState.isLoggedIn = true;
+    route({
+      '/v1/requests': () => ({ items: [frieren], total: 1 }),
+      '/v1/requests/me': () => allowance,
+      'POST /v1/requests/preview': () => ({ ...frieren, activeRequestId: frieren.id }),
+    });
+    const wrapper = await render();
+    await wrapper.get('[data-testid="requests-new"]').trigger('click');
+    const input = wrapper.get('#request-url');
+    expect(wrapper.findAll('#request-sources li')).toHaveLength(4);
+    expect(wrapper.get('#request-sources').text()).toContain('TMDB');
+    expect(wrapper.get('#request-sources').text()).toContain('Audible');
+    expect(wrapper.get('#request-sources').text()).toContain('requests.category.YOUTUBE');
+    await input.setValue(frieren.sourceUrl);
+    expect(wrapper.find('#request-sources').exists()).toBe(false);
+    await vi.waitFor(() => expect(wrapper.get('[data-testid="request-preview"]').text()).toContain('Frieren'));
+    const submit = wrapper.get('[data-testid="requests-form"] button[type="submit"]');
+    expect(wrapper.get('#request-preview').text()).toContain('requests.category.ANIME');
+    expect(submit.text()).toBe('requests.vote');
+    await input.setValue('');
+    expect(wrapper.findAll('#request-sources li')).toHaveLength(4);
+    expect(wrapper.find('[data-testid="request-preview"]').exists()).toBe(false);
+    expect(submit.text()).toBe('requests.form.submit');
   });
 
   test('the form refuses unsupported sites and asks for a title when the link has none', async () => {
@@ -400,10 +447,12 @@ describe('/requests', () => {
     expect(wrapper.get('[data-testid="requests-tab-MINE"]').text()).toContain('2');
     expect(wrapper.get('[data-testid="requests-tab-VOTED"]').text()).toContain('4');
 
-    // Clicking vote updates score & shows the non-patron boost nudge immediately before the request resolves.
+    // Voting must not insert an extra promotion into the row.
+    const promo = wrapper.get('[data-testid="requests-boost-nudge"]').element;
+    expect(promo.closest('li')).toBeNull();
     await wrapper.get(`[data-testid="request-vote-${frieren.id}"]`).trigger('click');
     expect(wrapper.get(`[data-testid="request-vote-${frieren.id}"]`).text()).toContain('9');
-    expect(wrapper.find('[data-testid="requests-boost-nudge"]').exists()).toBe(true);
+    expect(wrapper.get('[data-testid="requests-boost-nudge"]').element).toBe(promo);
 
     resolveVote({ ...frieren, voteCount: 4, score: 9 });
     await flushPromises();
@@ -468,7 +517,7 @@ describe('/requests', () => {
     });
     const wrapper = await render();
 
-    expect(wrapper.find('[data-testid="requests-patreon-cta"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="requests-boost-nudge"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="requests-admin-link"]').exists()).toBe(true);
     expect(wrapper.find(`[data-testid="request-yours-${frieren.id}"]`).exists()).toBe(true);
 
@@ -516,7 +565,7 @@ describe('/requests', () => {
 
     const wrapper = await render();
     // Signed-in users do not see the Patreon CTA flash before `/v1/requests/me` resolves.
-    expect(wrapper.find('[data-testid="requests-patreon-cta"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="requests-boost-nudge"]').exists()).toBe(false);
 
     resolveAllowance({ ...allowance, boostedIds: [inProgressBoosted.id] });
     await flushPromises();
@@ -525,12 +574,14 @@ describe('/requests', () => {
     expect(wrapper.find(`[data-testid="request-boost-${inProgressUnboosted.id}"]`).exists()).toBe(false);
     expect(wrapper.find(`[data-testid="request-boost-${inProgressBoosted.id}"]`).exists()).toBe(true);
 
-    // Submitting a link whose request is already IN_PROGRESS switches to the IN_PROGRESS tab.
+    // Submitting a link whose request is already IN_PROGRESS switches tabs with a single list fetch.
+    $fetch.mockClear();
     await wrapper.get('[data-testid="requests-new"]').trigger('click');
     await wrapper.get('#request-url').setValue('https://anilist.co/anime/171018');
     await wrapper.get('[data-testid="requests-form"]').trigger('submit');
     await flushPromises();
     expect(wrapper.get('[data-testid="requests-tab-IN_PROGRESS"]').attributes('aria-selected')).toBe('true');
+    expect($fetch.mock.calls.filter(([url, options]) => url === '/v1/requests' && options?.query)).toHaveLength(1);
   });
 
   test('links request titles to Nadeshiko media when available, otherwise to the external source URL', async () => {
@@ -556,6 +607,9 @@ describe('/requests', () => {
     const sourceHeading = wrapper.get(`[data-testid="request-${frieren.id}"] h2 a`);
     expect(sourceHeading.attributes('href')).toBe('https://anilist.co/anime/154587');
     expect(sourceHeading.attributes('target')).toBe('_blank');
+    const sourceLink = wrapper.get(`[data-testid="request-${frieren.id}"] a[title="requests.viewSource"]`);
+    expect(sourceLink.text()).toBe('AniList');
+    expect(sourceLink.attributes('href')).toBe(sourceHeading.attributes('href'));
 
     expect(wrapper.find(`[data-testid="request-${withoutUrl.id}"] h2 a`).exists()).toBe(false);
     expect(wrapper.get(`[data-testid="request-${withoutUrl.id}"] h2`).text()).toBe('Plain Title');

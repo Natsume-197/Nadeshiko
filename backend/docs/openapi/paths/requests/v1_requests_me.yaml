@@ -13,7 +13,7 @@ get:
         application/json:
           schema:
             type: object
-            required: [isPatron, openCount, openLimit, ownCount, votedCount, boosts, votedIds, boostedIds, ownIds]
+            required: [isPatron, openCount, openLimit, ownCount, votedCount, boosts, votedIds, boostedIds, boostedThisMonthIds, ownIds]
             properties:
               isPatron: { type: boolean }
               openCount: { type: integer }
@@ -30,6 +30,7 @@ get:
                   resetsAt: { type: string, format: date-time }
               votedIds: { type: array, items: { type: string, format: uuid } }
               boostedIds: { type: array, items: { type: string, format: uuid } }
+              boostedThisMonthIds: { type: array, items: { type: string, format: uuid }, description: Active requests boosted by this reader in the current UTC calendar month. }
               ownIds: { type: array, items: { type: string, format: uuid }, description: Active requests this reader filed. }
     "401": { $ref: "../../components/responses/Unauthorized.yaml" }
     "429": { $ref: "../../components/responses/TooManyRequests.yaml" }

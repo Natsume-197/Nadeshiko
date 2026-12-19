@@ -288,36 +288,19 @@
       "sentences": "句子数",
       "uniqueWords": "不重复词数",
       "charsUnit": "字",
-      "difficulty": "难度",
-      "i1Sentences": "仅1个生词",
       "characterCount": "字数",
       "wordCount": "词数",
       "avgSentence": "平均句长",
-      "i0Sentences": "全部已知",
       "openSentences": "浏览例句",
       "viewMore": "阅读更多",
       "viewLess": "收起",
-      "i0Tooltip": "所有词汇都已认识的句子 (i+0)",
-      "i1Tooltip": "只有1个生词的句子——最适合挖句学习 (i+1)",
       "vocabularyCoverage": "词汇覆盖率",
       "allWords": "所有词",
-      "sentenceBreakdown": "句子分布",
       "coverageTooltip": "此作品中你已掌握词汇的比例。",
       "breakdownTooltip": "按生词数量（0个、1个、2个或3个以上）统计的参与评估句子比例（仅计入含可统计词典词的句子）。",
-      "i2Sentences": "2个生词",
-      "i2Tooltip": "包含2个生词的句子 (i+2)",
-      "i3PlusSentences": "3个以上生词",
-      "ratedSentences": "{count} 句参与统计",
       "perEpisode": "每集 {count}",
       "perChapter": "每章 {count}",
       "perVideo": "每个视频 {count}"
-    },
-    "difficulty": {
-      "beginner": "入门",
-      "easy": "简单",
-      "intermediate": "中等",
-      "hard": "困难",
-      "expert": "高阶"
     }
   },
   "searchSettingsModal": {
@@ -2166,7 +2149,7 @@
         "planning": "只是想看的作品不会出现在搜索结果中。",
         "sync": "你在 AniList 或 MyAnimeList 的进度每天同步到 Nadeshiko。",
         "lists": "用你的 AniList 自定义列表缩小任何搜索。",
-        "boosts": "每次助推算作 5 票，你想要的作品会更快上线。",
+        "boosts": "每月都可以为同一个请求助推一次。每次增加 5 票，票数逐月累加。",
         "alerts": "关注任意数量的单词，有新例句时第一时间知道。",
         "grammar": "在一次搜索中组合多个语法点，或排除其中一个。每个人每天都可以试用一次组合。",
         "themes": "自选颜色，或从预设主题开始。"
@@ -2217,8 +2200,8 @@
         "a": "不能。Ko-fi 和 GitHub Sponsors 仅用于捐赠。会员权益和更高额度仅通过 Patreon 关联提供。"
       },
       "boostRollover": {
-        "q": "未使用的请求加速次数会结转到下个月吗？",
-        "a": "不会。每月的请求加速次数会在每月 1 日（UTC）重置。"
+        "q": "助推次数可以留到下个月吗？",
+        "a": "每月 1 日（UTC）额度重置时，未使用的助推次数会失效。已助推的票数会保留。例如，1 月和 2 月各为同一部动画助推一次，累计增加 10 票。"
       }
     },
     "currentTierBadge": "当前档位",
@@ -2283,7 +2266,7 @@
     "seoTitle": "请求动画、日剧、有声书和 YouTube | Nadeshiko",
     "seoDescription": "请求你想在 Nadeshiko 上看到的动画、日剧、有声书和 YouTube 频道，并为接下来的内容投票。",
     "title": "请求",
-    "intro": "请求你想用来学习的动画、日剧、有声书和 YouTube 频道，并为别人的请求投票。最受期待的作品优先。",
+    "intro": "申请添加作品，或为你接下来想学的作品投票。",
     "newRequest": "新建请求",
     "boostWithPatreon": "通过 Plus 助推",
     "manageAdmin": "管理",
@@ -2294,9 +2277,11 @@
     },
     "form": {
       "heading": "请求作品",
-      "help": "动画请粘贴 AniList 或 MyAnimeList 链接，日剧请粘贴 TMDB 或 MyDramaList 链接，有声书请粘贴 Audible 或 Amazon 链接（或只填 ASIN），频道或视频请粘贴 YouTube 链接。如果已经有人请求过，你的票会加到那个请求上。",
+      "supportedLinks": "支持的链接和 ASIN",
+      "youtubeLinks": "频道或视频",
+      "help": "如果已经有人请求过，你的票会加到那个请求上。",
       "url": "链接",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "粘贴链接或 ASIN",
       "titleLabel": "标题",
       "note": "备注（可选）",
       "notePlaceholder": "哪一季、哪里有字幕等有帮助的信息。",
@@ -2375,13 +2360,13 @@
     "boost": {
       "action": "助推",
       "boosted": "已助推",
-      "already": "你已助推过这个请求。",
-      "hint": "一次助推相当于五票，且无法撤回。",
+      "already": "本月已助推，{date}起可再次助推。",
+      "hint": "每个请求每月可助推一次，每次永久增加 5 票。",
+      "exhausted": "助推次数已用完，{date}重置。",
       "patronsOnly": "仅限赞助者 — 助推等同于 5 票",
       "confirmHeading": "确认助推此请求？",
       "confirmBody": "为 {title} 使用一次助推（+5 票）？助推永久生效，无法撤回。",
       "remainingAfter": "本月将剩余 {remaining} / {total} 次助推。",
-      "nudge": "想更快看到 {title}？赞助者可以使用 +5 票助推。",
       "done": "你助推了 {title}。",
       "failed": "无法助推。你本月的次数可能已用完。",
       "unlockHeading": "通过 Plus 解锁助推",
@@ -2397,7 +2382,7 @@
     "how": {
       "title": "请求如何运作",
       "vote": "任何有账号的人都可以请求作品和投票。每人每个请求只算一票，请求已被请求的作品会把你的票加到那个请求上。",
-      "boost": "赞助者每月获得助推次数：Seed {seed} 次，Flower {flower} 次，Nadeshiko {nadeshiko} 次。一次助推相当于 {weight} 票。",
+      "boost": "Plus 会员每月可获得助推次数，Seed 为 {seed} 次，Flower 为 {flower} 次，Nadeshiko 为 {nadeshiko} 次。每个自然月（UTC）都可以为同一个请求助推一次。每次助推增加 {weight} 票，之前月份的票数会保留并累加。",
       "limits": "你最多可同时有 {free} 个开放请求（赞助者 {patron} 个），每天最多发送 {daily} 个。",
       "news": "当你投票的作品开始制作和上线时，我们会发邮件通知你。你可以在设置中关闭。"
     },
@@ -3461,16 +3446,33 @@
     "wordCount": "{count} 个词",
     "noResults": "没有结果"
   },
+  "coverageChart": {
+    "colors": "图表颜色",
+    "relative": "相对值",
+    "target": "目标",
+    "single": "单色",
+    "margin": "与 {value} 相差 3 个百分点以内时显示为琥珀色。",
+    "selectRange": "选择范围",
+    "empty": "此范围暂无覆盖率数据。",
+    "range": "{range} / 共 {total} 集",
+    "previous": "上一组",
+    "next": "下一组",
+    "episodes": "各集词汇覆盖率",
+    "chapters": "各章词汇覆盖率",
+    "videos": "各视频词汇覆盖率",
+    "mine": "我的词汇",
+    "words": "{count} 个词",
+    "estimate": "根据高频词估算",
+    "overall": "整体",
+    "average": "平均",
+    "high": "最高",
+    "low": "最低"
+  },
   "mediaEpisodes": {
     "next": "下一集",
     "seen": "已看",
     "charsPerMinute": "{count} 字/分",
     "uniqueWords": "{count} 个词",
-    "difficulty": {
-      "easy": "简单",
-      "medium": "中等",
-      "hard": "困难"
-    },
     "duration": "时长",
     "speech": "说话时长",
     "distinct": "不同词",

@@ -236,7 +236,7 @@ describe('useVocabulary', () => {
 
   test('loads and caches class counts and media comprehension stats', async () => {
     const vocab = useVocabulary();
-    fetchMock.mockResolvedValueOnce(makeOverview({ revision: 3 }));
+    fetchMock.mockResolvedValueOnce(makeOverview({ revision: 3, access: { unlimited: true } }));
     await vocab.loadOverview();
 
     fetchMock.mockResolvedValueOnce({ counts: { 0: 5, 1: 12, 2: 3, 3: 1 } });
@@ -269,6 +269,12 @@ describe('useVocabulary', () => {
     const callsAfterMedia = fetchMock.mock.calls.length;
     await vocab.loadMediaComprehension(['m1']);
     expect(fetchMock.mock.calls.length).toBe(callsAfterMedia);
+
+    vocab.overview.value = makeOverview({ revision: 3, access: { unlimited: false } });
+    fetchMock.mockResolvedValueOnce({ media: { m1: { mediaPublicId: 'm1', knownWordPct: 80, totalRated: 100 } } });
+    await vocab.loadMediaComprehension(['m1']);
+    expect(vocab.mediaComprehension.value.m1?.knownWordPct).toBe(80);
+    expect(vocab.mediaComprehension.value.m1?.i1Count).toBeUndefined();
   });
 
   test('imports cards from AnkiConnect and handles auto-refresh', async () => {

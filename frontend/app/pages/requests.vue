@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
   mdiArrowRight,
+  mdiArrowUp,
+  mdiCheck,
   mdiChevronDoubleUp,
   mdiClockOutline,
   mdiClose,
@@ -9,13 +11,12 @@ import {
   mdiFire,
   mdiHelpCircleOutline,
   mdiLayersOutline,
+  mdiLinkVariant,
   mdiLockOutline,
   mdiMagnify,
   mdiOpenInNew,
-  mdiPatreon,
+  mdiCreation,
   mdiPlus,
-  mdiThumbUp,
-  mdiThumbUpOutline,
   mdiViewColumnOutline,
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
@@ -62,7 +63,7 @@ function isActiveItem(item: ContentRequest): boolean {
 }
 /** The "how requests work" cards, in order, with their semantic icon and accent tint. */
 const HOW_ITEMS = [
-  { key: 'vote', icon: mdiThumbUpOutline, tone: 'bg-brand/15 text-brand' },
+  { key: 'vote', icon: mdiArrowUp, tone: 'bg-brand/15 text-brand' },
   { key: 'boost', icon: mdiChevronDoubleUp, tone: 'bg-amber-400/15 text-amber-300' },
   { key: 'limits', icon: mdiLayersOutline, tone: 'bg-sky-400/15 text-sky-300' },
   { key: 'news', icon: mdiEmailOutline, tone: 'bg-emerald-400/15 text-emerald-300' },
@@ -126,9 +127,10 @@ watch(search, () => scheduleSearch());
 
 const { data, error, pending, refresh } = await useAsyncData(
   'content-requests',
-  () => {
+  (_app, { signal }) => {
     if (isPersonalTab(filters.status)) {
       return $fetch<{ items: ContentRequest[]; total: number }>('/v1/requests/mine', {
+        signal,
         query: {
           scope: filters.status === 'MINE' ? 'OWN' : 'VOTED',
           sort: filters.sort,
@@ -141,6 +143,7 @@ const { data, error, pending, refresh } = await useAsyncData(
       });
     }
     return $fetch<{ items: ContentRequest[]; total: number }>('/v1/requests', {
+      signal,
       query: {
         status: filters.status,
         sort: filters.sort,
@@ -151,19 +154,12 @@ const { data, error, pending, refresh } = await useAsyncData(
       },
     });
   },
-  { watch: [filters] },
+  // SSR supplies the first list. Client navigation can show the controls while fetching.
+  { server: true, lazy: true, deep: false, watch: [filters] },
 );
 const items = computed(() => data.value?.items ?? []);
 const total = computed(() => data.value?.total ?? 0);
 const pageCount = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)));
-const hasLoadedOnce = ref(Boolean(data.value));
-watch(
-  data,
-  (value) => {
-    if (value) hasLoadedOnce.value = true;
-  },
-  { immediate: true },
-);
 
 function setStatus(status: ListStatus) {
   if (isPersonalTab(status) && !user.isLoggedIn) {
@@ -199,13 +195,17 @@ function clearSearch() {
 
 // What the signed-in reader voted for, boosted and filed; loaded in the browser only.
 const allowance = ref<Allowance | null>(null);
+const allowanceLoading = ref(true);
 const voted = computed(() => new Set(allowance.value?.votedIds ?? []));
 const boosted = computed(() => new Set(allowance.value?.boostedIds ?? []));
+// Historical boosts still count toward Voted. Only this month's boosts prevent a repeat.
+const boostedThisMonth = computed(() => new Set(allowance.value?.boostedThisMonthIds ?? allowance.value?.boostedIds ?? []));
 const own = computed(() => new Set(allowance.value?.ownIds ?? []));
 
 async function loadAllowance() {
   if (!user.isLoggedIn) {
     allowance.value = null;
+    allowanceLoading.value = false;
     return;
   }
   try {
@@ -213,10 +213,28 @@ async function loadAllowance() {
     posthog.setPersonProperties({ is_patron: Boolean(allowance.value?.isPatron) });
   } catch (caught) {
     handleApiError('requests.allowance', caught, { toastKey: false });
+  } finally {
+    allowanceLoading.value = false;
   }
 }
 
 onMounted(loadAllowance);
+
+// A tab left open over the UTC month boundary should pick up its new allowance.
+// Long months exceed the maximum delay of a single browser timer.
+watch(() => allowance.value?.boosts.resetsAt, (reset, _old, onCleanup) => {
+  if (!reset || !canBoost.value) return;
+  const deadline = Date.parse(reset);
+  if (!Number.isFinite(deadline) || deadline <= Date.now()) return;
+  let timer: ReturnType<typeof setTimeout>;
+  function schedule() {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) void loadAllowance();
+    else timer = setTimeout(schedule, Math.min(remaining, 86400000));
+  }
+  schedule();
+  onCleanup(() => clearTimeout(timer));
+});
 watch(
   () => user.isLoggedIn,
   (loggedIn) => {
@@ -239,7 +257,6 @@ const howOpen = ref(false);
 const boostTarget = ref<ContentRequest | null>(null);
 const unlockBoostTarget = ref<ContentRequest | null>(null);
 const withdrawTarget = ref<ContentRequest | null>(null);
-const boostNudgeItemId = ref<string | null>(null);
 const boostNudgeDismissed = ref(false);
 const sourceUrl = ref('');
 const title = ref('');
@@ -253,6 +270,32 @@ const busyId = ref<string | null>(null);
 function normalizedLink(raw: string): string {
   const value = raw.trim();
   return /^(B0[0-9A-Z]{8}|\d{9}[\dX])$/i.test(value) ? `https://www.audible.co.jp/pd/${value.toUpperCase()}` : value;
+}
+
+const requestSources = computed<Record<Category, string>>(() => ({
+  ANIME: 'AniList · MyAnimeList',
+  JDRAMA: 'TMDB · MyDramaList',
+  AUDIOBOOK: 'Audible · Amazon · ASIN',
+  YOUTUBE: t('requests.form.youtubeLinks'),
+}));
+
+const sourceNames: Record<string, string> = {
+  'anilist.co': 'AniList',
+  'myanimelist.net': 'MyAnimeList',
+  'themoviedb.org': 'TMDB',
+  'mydramalist.com': 'MyDramaList',
+  'youtube.com': 'YouTube',
+  'youtu.be': 'YouTube',
+  'music.youtube.com': 'YouTube Music',
+  'audible.co.jp': 'Audible',
+  'amazon.co.jp': 'Amazon',
+};
+
+function sourceName(raw: string | null | undefined) {
+  const url = httpUrl(raw);
+  if (!url) return '';
+  const host = new URL(url).hostname.replace(/^(?:www\.|m\.)/, '');
+  return sourceNames[host] ?? host;
 }
 
 /** The category a supported link (or bare ASIN) files under, or null for an unsupported or malformed link. */
@@ -289,28 +332,39 @@ interface RequestPreview {
 
 /** What the pasted link would file, read once the reader stops typing; the form still works without it. */
 const preview = ref<RequestPreview | null>(null);
-let previewTimer: ReturnType<typeof setTimeout> | undefined;
-let previewToken = 0;
+const previewPending = ref(false);
+const showPreview = computed(() => Boolean(previewPending.value || preview.value?.title || preview.value?.existing));
+watch(sourceUrl, () => {
+  formError.value = null;
+  needsTitle.value = false;
+  title.value = '';
+});
 
-watch(sourceUrl, (raw) => {
-  clearTimeout(previewTimer);
+watch([sourceUrl, formOpen], ([raw, open], _previous, onCleanup) => {
   preview.value = null;
-  const token = ++previewToken;
-  if (!formOpen.value || !categoryOf(raw)) return;
-  previewTimer = setTimeout(async () => {
+  previewPending.value = false;
+  if (!open || !categoryOf(raw)) return;
+  const controller = new AbortController();
+  previewPending.value = true;
+  const timer = setTimeout(async () => {
     try {
       const result = await $fetch<RequestPreview>('/v1/requests/preview', {
         method: 'POST',
         body: { sourceUrl: normalizedLink(raw) },
+        signal: controller.signal,
       });
-      if (token === previewToken) preview.value = result;
+      if (!controller.signal.aborted) preview.value = result;
     } catch {
-      // A failed preview leaves the plain form; the server still checks on send.
+      // The server still validates the link on submit if the preview is unavailable.
+    } finally {
+      if (!controller.signal.aborted) previewPending.value = false;
     }
-  }, 400);
+  }, 250);
+  onCleanup(() => {
+    clearTimeout(timer);
+    controller.abort();
+  });
 });
-
-onBeforeUnmount(() => clearTimeout(previewTimer));
 
 /** The title already on Nadeshiko, unless sending would only vote on its open request. */
 const existingTitle = computed(() => (preview.value?.activeRequestId ? null : (preview.value?.existing ?? null)));
@@ -396,11 +450,14 @@ async function submitRequest() {
     useToastSuccess(t(`requests.outcome.${result.outcome}`, { title: result.request.title }));
     resetForm();
     formOpen.value = false;
-    filters.status = result.request.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'ACTIVE';
+    const nextStatus = result.request.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : 'ACTIVE';
+    // A change to any of these already triggers the list watcher.
+    const willRefetch = filters.status !== nextStatus || filters.category !== null || filters.page !== 1 || !!filters.q;
+    filters.status = nextStatus;
     filters.category = null;
     filters.page = 1;
     clearSearch();
-    await Promise.all([refresh(), loadAllowance()]);
+    await Promise.all([willRefetch ? undefined : refresh(), loadAllowance()]);
   } catch (caught) {
     const status = apiErrorStatus(caught);
     if (status === 400) {
@@ -419,10 +476,11 @@ async function submitRequest() {
 }
 
 function replaceItem(updated: ContentRequest) {
-  const list = data.value?.items;
-  if (!list) return;
-  const index = list.findIndex((item) => item.id === updated.id);
-  if (index >= 0) list.splice(index, 1, updated);
+  if (!data.value) return;
+  data.value = {
+    ...data.value,
+    items: data.value.items.map(item => item.id === updated.id ? updated : item),
+  };
 }
 
 async function toggleVote(item: ContentRequest) {
@@ -463,11 +521,6 @@ async function toggleVote(item: ContentRequest) {
       ...(alreadyBoosted ? {} : { votedCount: Math.max(0, allowance.value.votedCount + delta) }),
     };
   }
-  if (!remove && !canBoost.value && !boostNudgeDismissed.value && item.status !== 'IN_PROGRESS') {
-    boostNudgeItemId.value = item.id;
-  } else if (remove && boostNudgeItemId.value === item.id) {
-    boostNudgeItemId.value = null;
-  }
 
   try {
     replaceItem(await $fetch<ContentRequest>(`/v1/requests/${item.id}/vote`, { method: remove ? 'DELETE' : 'POST' }));
@@ -484,16 +537,10 @@ async function toggleVote(item: ContentRequest) {
   } catch (caught) {
     replaceItem(previousItem);
     allowance.value = previousAllowance;
-    if (!remove && boostNudgeItemId.value === item.id) boostNudgeItemId.value = null;
     handleApiError('requests.vote', caught);
   } finally {
     busyId.value = null;
   }
-}
-
-function dismissBoostNudge() {
-  boostNudgeDismissed.value = true;
-  boostNudgeItemId.value = null;
 }
 
 function requestBoost(item: ContentRequest) {
@@ -550,6 +597,18 @@ async function confirmWithdraw() {
 }
 
 const canBoost = computed(() => Boolean(allowance.value?.isPatron && allowance.value.boosts.perMonth > 0));
+
+function boostUsed(item: ContentRequest) {
+  return boostedThisMonth.value.has(item.id) || (item.status === 'IN_PROGRESS' && boosted.value.has(item.id));
+}
+
+function boostLabel(item: ContentRequest) {
+  if (item.status === 'IN_PROGRESS') return t('requests.boost.boosted');
+  if (boostUsed(item)) return t('requests.boost.already', { date: resetDate.value });
+  if (!canBoost.value) return t('requests.boost.patronsOnly');
+  if (!allowance.value?.boosts.remaining) return t('requests.boost.exhausted', { date: resetDate.value });
+  return t('requests.boost.hint');
+}
 
 function showBoostControl(item: ContentRequest): boolean {
   if (!isActiveItem(item)) return false;
@@ -609,11 +668,23 @@ function isTouchDevice(): boolean {
 <template>
   <div class="requests-page nd-page-narrow px-4 pb-16 pt-5 text-ink md:px-0 sm:pt-7">
     <header class="border-b border-hairline">
-      <div class="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+      <div class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div class="min-w-0">
-          <h1 class="text-3xl font-extrabold tracking-tight text-ink sm:text-[2.125rem] sm:leading-tight">
-            {{ t('requests.title') }}
-          </h1>
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-3xl font-extrabold tracking-tight text-ink sm:text-[2.125rem] sm:leading-tight">
+              {{ t('requests.title') }}
+            </h1>
+            <button
+              type="button"
+              data-testid="requests-how-trigger"
+              class="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-lift hover:text-ink"
+              :title="t('requests.how.title')"
+              :aria-label="t('requests.how.title')"
+              @click="howOpen = true"
+            >
+              <UiBaseIcon :path="mdiHelpCircleOutline" w="w-5" h="h-5" size="20" />
+            </button>
+          </div>
           <p class="mt-2 max-w-3xl text-sm leading-relaxed text-ink-muted sm:text-[15px]">
             {{ t('requests.intro') }}
           </p>
@@ -639,21 +710,6 @@ function isTouchDevice(): boolean {
             <span>{{ t('requests.manageAdmin') }}</span>
           </NuxtLink>
         </div>
-      </div>
-
-      <div
-        v-if="allowance && (allowance.openLimit !== null || canBoost)"
-        data-testid="requests-allowance"
-        class="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-faint"
-      >
-        <span v-if="allowance.openLimit !== null">
-          {{ t('requests.allowance.open', { count: allowance.openCount, limit: allowance.openLimit }) }}
-        </span>
-        <span v-if="allowance.openLimit !== null && canBoost" aria-hidden="true">·</span>
-        <span v-if="canBoost" class="inline-flex items-center gap-1 text-ink-muted">
-          <UiBaseIcon :path="mdiChevronDoubleUp" w="w-3.5" h="h-3.5" size="14" class="text-amber-300" />
-          {{ t('requests.allowance.boosts', { remaining: allowance.boosts.remaining, total: allowance.boosts.perMonth, date: resetDate }) }}
-        </span>
       </div>
 
       <div class="-mb-px mt-5 flex items-center justify-between gap-2">
@@ -706,17 +762,6 @@ function isTouchDevice(): boolean {
             </span>
           </button>
         </div>
-
-        <button
-          type="button"
-          data-testid="requests-how-trigger"
-          class="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 pb-3 pt-1 text-xs font-medium text-ink-faint transition hover:text-ink"
-          :aria-label="t('requests.how.title')"
-          @click="howOpen = true"
-        >
-          <UiBaseIcon :path="mdiHelpCircleOutline" w="w-4" h="h-4" size="16" />
-          <span class="hidden sm:inline">{{ t('requests.how.title') }}</span>
-        </button>
       </div>
     </header>
 
@@ -855,7 +900,7 @@ function isTouchDevice(): boolean {
                   class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-4 text-sm font-semibold text-neutral-950 transition hover:bg-amber-400"
                   @click="unlockBoostTarget = null"
                 >
-                  <UiBaseIcon :path="mdiPatreon" w="w-4" h="h-4" size="15" />
+                  <UiBaseIcon :path="mdiCreation" w="w-4" h="h-4" size="15" />
                   <span>{{ t('requests.boostWithPatreon') }}</span>
                 </NuxtLink>
               </div>
@@ -913,8 +958,13 @@ function isTouchDevice(): boolean {
       @close="closeForm"
     >
       <template v-if="formOpen">
-        <div class="nd-modal-header shrink-0">
-          <h2 id="request-form-title" class="font-bold text-ink">{{ t('requests.form.heading') }}</h2>
+        <div class="flex shrink-0 items-start justify-between gap-3 px-5 pt-5">
+          <div>
+            <h2 id="request-form-title" class="text-xl font-bold tracking-tight text-ink">{{ t('requests.form.heading') }}</h2>
+            <p v-if="allowance && allowance.openLimit !== null" class="text-xs text-ink-muted">
+              {{ t('requests.allowance.open', { count: allowance.openCount, limit: allowance.openLimit }) }}
+            </p>
+          </div>
           <button
             type="button"
             class="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-faint transition hover:bg-lift hover:text-ink"
@@ -926,81 +976,105 @@ function isTouchDevice(): boolean {
         </div>
         <form
           data-testid="requests-form"
-          class="flex flex-col gap-4 overflow-y-auto overscroll-contain p-5"
+          class="flex min-h-0 flex-col"
           @submit.prevent="submitRequest"
         >
-          <p class="text-sm leading-relaxed text-ink-muted">{{ t('requests.form.help') }}</p>
-
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-hidden="true">
-            <span
-              v-for="category in CATEGORIES"
-              :key="category"
-              class="inline-flex items-center gap-1 transition"
-              :class="detectedCategory === category ? 'font-semibold text-brand' : 'text-ink-faint'"
+          <div class="flex flex-col gap-4 overflow-y-auto overscroll-contain px-5 pt-5 pb-4">
+            <label class="block">
+              <span class="mb-1.5 block text-sm font-semibold text-ink">
+                {{ t('requests.form.url') }}
+              </span>
+              <span class="relative block">
+                <UiBaseIcon :path="mdiLinkVariant" size="18" w="w-5" h="h-5"
+                  class="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+                <input
+                  id="request-url"
+                  :aria-describedby="showPreview ? 'request-preview' : 'request-sources'"
+                  inputmode="url" autocapitalize="off" :spellcheck="false"
+                  v-model="sourceUrl"
+                  :data-autofocus="isTouchDevice() ? undefined : ''"
+                  required
+                  maxlength="1000"
+                  class="nd-input w-full !ps-10"
+                  :placeholder="t('requests.form.urlPlaceholder')"
+                >
+              </span>
+            </label>
+            <ul v-if="!showPreview" id="request-sources"
+              class="-mt-1 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-2 text-[13px] leading-5 max-sm:gap-x-3 max-sm:text-xs"
+              :aria-label="t('requests.form.supportedLinks')">
+              <li v-for="category in CATEGORIES" :key="category" class="contents">
+                <span class="inline-flex items-center gap-2 font-medium text-ink">
+                  <UiBaseIcon :path="CATEGORY_ICONS[category]" w="w-4" h="h-4" size="15" class="text-ink-muted" />
+                  {{ t(`requests.category.${category}`) }}
+                </span>
+                <span class="text-ink-muted">{{ requestSources[category] }}</span>
+              </li>
+            </ul>
+            <div v-else id="request-preview" role="status" data-testid="request-preview"
+              class="flex min-h-20 items-center gap-3 rounded-lg border border-hairline bg-surface p-2.5">
+              <template v-if="previewPending">
+                <span class="sr-only">{{ t('common.loading') }}</span>
+                <div class="h-[60px] w-10 shrink-0 rounded bg-lift motion-safe:animate-pulse" />
+                <div class="h-4 w-2/3 rounded bg-lift motion-safe:animate-pulse" />
+              </template>
+              <template v-else-if="preview">
+                <RequestCover v-if="preview.coverUrl" :category="preview.category" :cover-url="preview.coverUrl"
+                  compact :lazy="false" class="h-[60px] w-10 rounded" />
+                <div class="min-w-0">
+                  <p class="line-clamp-2 break-words text-sm font-semibold text-ink">{{ preview.title || preview.existing?.media.name }}</p>
+                  <p class="mt-1 text-xs text-ink-muted">{{ t(`requests.category.${preview.category}`) }} &middot; {{ sourceName(normalizedLink(sourceUrl)) }}</p>
+                </div>
+              </template>
+            </div>
+            <p v-if="preview?.activeRequestId" class="-mt-2 text-sm text-ink-muted">{{ t('requests.form.help') }}</p>
+            <UiCallout
+              v-if="existingTitle"
+              :variant="existingTitle.complete ? 'tip' : 'info'"
+              :title="t(existingTitle.complete ? 'requests.form.alreadyComplete' : 'requests.form.alreadyHere')"
+              data-testid="requests-existing"
             >
-              <UiBaseIcon :path="CATEGORY_ICONS[category]" w="w-3.5" h="h-3.5" size="13" />
-              {{ t(`requests.category.${category}`) }}
-            </span>
+              <p>{{ existingCount }}</p>
+              <template #actions>
+                <NuxtLink
+                  :to="localePath(`/media/${existingTitle.media.slug}`)"
+                  class="shrink-0 font-semibold text-white underline hover:text-white/80"
+                >
+                  {{ t('requests.searchIt') }}
+                </NuxtLink>
+              </template>
+            </UiCallout>
+            <label v-if="needsTitle" class="block">
+              <span class="mb-1.5 block text-sm font-semibold text-ink">{{ t('requests.form.titleLabel') }}</span>
+              <input v-model="title" maxlength="180" class="nd-input w-full" data-testid="requests-title">
+            </label>
+            <label v-if="!existingTitle?.complete" class="block">
+              <span class="mb-1.5 block text-sm font-semibold text-ink">
+                {{ t(existingTitle ? 'requests.form.noteMissing' : 'requests.form.note') }}
+              </span>
+              <textarea
+                v-model="note"
+                data-testid="requests-note"
+                maxlength="1000"
+                rows="3"
+                :required="!!existingTitle"
+                class="nd-input block w-full resize-y"
+                :placeholder="t(existingTitle ? 'requests.form.noteMissingPlaceholder' : 'requests.form.notePlaceholder')"
+              />
+            </label>
+            <UiCallout
+              v-if="formError"
+              variant="danger"
+              role="alert"
+              data-testid="requests-form-error"
+            >
+              {{ formError }}
+            </UiCallout>
           </div>
-
-          <label class="block">
-            <span class="mb-1.5 block text-sm font-semibold text-ink">{{ t('requests.form.url') }}</span>
-            <input
-              id="request-url"
-              v-model="sourceUrl"
-              :data-autofocus="isTouchDevice() ? undefined : ''"
-              required
-              maxlength="1000"
-              class="nd-input w-full"
-              :placeholder="t('requests.form.urlPlaceholder')"
-            >
-          </label>
-          <UiCallout
-            v-if="existingTitle"
-            :variant="existingTitle.complete ? 'tip' : 'info'"
-            :title="t(existingTitle.complete ? 'requests.form.alreadyComplete' : 'requests.form.alreadyHere')"
-            data-testid="requests-existing"
-          >
-            <p>{{ existingCount }}</p>
-            <template #actions>
-              <NuxtLink
-                :to="localePath(`/media/${existingTitle.media.slug}`)"
-                class="shrink-0 font-semibold text-white underline hover:text-white/80"
-              >
-                {{ t('requests.searchIt') }}
-              </NuxtLink>
-            </template>
-          </UiCallout>
-          <label v-if="needsTitle" class="block">
-            <span class="mb-1.5 block text-sm font-semibold text-ink">{{ t('requests.form.titleLabel') }}</span>
-            <input v-model="title" maxlength="180" class="nd-input w-full" data-testid="requests-title">
-          </label>
-          <label v-if="!existingTitle?.complete" class="block">
-            <span class="mb-1.5 block text-sm font-semibold text-ink">
-              {{ t(existingTitle ? 'requests.form.noteMissing' : 'requests.form.note') }}
-            </span>
-            <textarea
-              v-model="note"
-              data-testid="requests-note"
-              maxlength="1000"
-              rows="3"
-              :required="!!existingTitle"
-              class="nd-input w-full resize-y"
-              :placeholder="t(existingTitle ? 'requests.form.noteMissingPlaceholder' : 'requests.form.notePlaceholder')"
-            />
-          </label>
-          <UiCallout
-            v-if="formError"
-            variant="danger"
-            role="alert"
-            data-testid="requests-form-error"
-          >
-            {{ formError }}
-          </UiCallout>
-          <div class="flex justify-end gap-2 pt-1">
+          <div class="flex shrink-0 justify-end gap-2 px-5 pb-5 pt-1">
             <button type="button" class="nd-btn" @click="closeForm">{{ t('requests.form.cancel') }}</button>
             <button type="submit" class="nd-btn-accent" :disabled="submitting || !!existingTitle?.complete">
-              {{ t('requests.form.submit') }}
+              {{ t(submitting ? 'common.loading' : preview?.activeRequestId ? 'requests.vote' : 'requests.form.submit') }}
             </button>
           </div>
         </form>
@@ -1009,14 +1083,14 @@ function isTouchDevice(): boolean {
 
     <section class="pt-4" :aria-label="t('requests.title')">
       <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <fieldset class="flex flex-wrap items-center gap-1 border-0 p-0">
+        <fieldset class="flex min-w-0 items-center [justify-content:safe_center] gap-0.5 overflow-x-auto border-0 p-0 sm:gap-1 sm:flex-wrap">
           <legend class="sr-only">{{ t('requests.categoryLabel') }}</legend>
           <button
             type="button"
-            class="inline-flex h-8 items-center rounded-md px-2.5 text-xs font-medium transition-colors"
+            class="inline-flex h-8 shrink-0 items-center justify-center rounded-md px-1.5 text-xs sm:px-2.5 font-semibold transition-colors"
             :class="
               filters.category === null
-                ? 'bg-lift-strong text-ink'
+                ? 'bg-brand/15 text-brand'
                 : 'text-ink-muted hover:bg-lift hover:text-ink'
             "
             :aria-pressed="filters.category === null"
@@ -1028,17 +1102,17 @@ function isTouchDevice(): boolean {
             v-for="category in CATEGORIES"
             :key="category"
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors"
+            class="inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs sm:px-2.5 font-semibold transition-colors"
             :class="
               filters.category === category
-                ? 'bg-lift-strong text-ink'
+                ? 'bg-brand/15 text-brand'
                 : 'text-ink-muted hover:bg-lift hover:text-ink'
             "
             :aria-pressed="filters.category === category"
             :data-testid="`requests-category-${category}`"
             @click="setCategory(category)"
           >
-            <UiBaseIcon :path="CATEGORY_ICONS[category]" w="w-3.5" h="h-3.5" size="14" />
+            <UiBaseIcon display="hidden sm:inline-flex" :path="CATEGORY_ICONS[category]" w="w-3.5" h="h-3.5" size="14" />
             <span>{{ t(`requests.category.${category}`) }}</span>
           </button>
         </fieldset>
@@ -1067,7 +1141,7 @@ function isTouchDevice(): boolean {
             </button>
           </fieldset>
 
-          <label class="relative block w-full sm:w-64 lg:w-52 xl:w-64">
+          <label class="relative block w-full sm:flex-1 lg:w-64 xl:w-80">
             <span class="sr-only">{{ t('requests.searchLabel') }}</span>
             <UiBaseIcon
               :path="mdiMagnify"
@@ -1121,24 +1195,82 @@ function isTouchDevice(): boolean {
         </button>
       </fieldset>
 
+      <div v-if="user.isLoggedIn && allowanceLoading && !allowance && filters.status === 'ACTIVE'"
+        class="mt-4 h-[58px] rounded-lg bg-surface motion-safe:animate-pulse" aria-hidden="true" />
       <div
-        class="min-h-[26rem] transition-opacity duration-150"
-        :class="pending && hasLoadedOnce ? 'opacity-65' : 'opacity-100'"
+        v-else-if="canBoost && allowance"
+        data-testid="requests-allowance"
+        class="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg border border-hairline bg-surface px-4 py-3"
       >
+        <div class="flex items-center gap-2 text-[13px] font-medium text-ink tabular-nums">
+          <UiBaseIcon :path="mdiChevronDoubleUp" size="20" class="shrink-0 text-amber-500" />
+          <span>{{ t('requests.allowance.boosts', { remaining: allowance.boosts.remaining, total: allowance.boosts.perMonth, date: resetDate }) }}</span>
+        </div>
+        <meter
+          class="sr-only"
+          :aria-label="t('support.limits.boosts')"
+          :value="allowance.boosts.remaining"
+          :max="allowance.boosts.perMonth"
+          min="0"
+        />
+        <div
+          aria-hidden="true"
+          class="flex flex-[1_1_12rem] gap-1.5 sm:ms-auto sm:max-w-xs"
+        >
+          <span
+            v-for="n in allowance.boosts.perMonth" :key="n"
+            class="h-2 flex-1 rounded-full transition-colors"
+            :class="n <= allowance.boosts.remaining ? 'bg-amber-400' : 'bg-lift-strong'"
+          />
+        </div>
+      </div>
+      <div
+        v-else-if="filters.status === 'ACTIVE' && !boostNudgeDismissed && (!user.isLoggedIn || allowance?.isPatron === false)"
+        data-testid="requests-boost-nudge"
+        class="mt-4 flex items-center gap-3 rounded-lg bg-[color-mix(in_srgb,var(--plus-tone)_8%,transparent)] px-3.5 py-2.5"
+        style="--plus-tone: #a07ae0"
+      >
+        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+          <div class="min-w-0 flex-[1_1_17rem]">
+            <p class="text-[13px] font-semibold leading-5 text-ink">{{ t('requests.boost.unlockHeading') }}</p>
+            <p class="text-xs leading-[18px] text-ink-muted">{{ t('support.shared.descriptions.boosts') }}</p>
+          </div>
+          <NuxtLink
+            :to="localePath('/plus')"
+            class="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md bg-[color-mix(in_srgb,var(--plus-tone)_18%,transparent)] px-3 py-1.5 text-xs font-semibold text-[color-mix(in_srgb,var(--plus-tone)_45%,var(--ink))] transition-colors hover:bg-[color-mix(in_srgb,var(--plus-tone)_28%,transparent)]"
+          >
+            <UiBaseIcon :path="mdiCreation" size="16" w="w-4" h="h-4" />
+            {{ t('searchFilters.grammarComboSeePatreon') }}
+          </NuxtLink>
+        </div>
+        <button
+          type="button" data-testid="requests-boost-nudge-dismiss"
+          class="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted hover:bg-lift hover:text-ink max-sm:self-start"
+          :aria-label="t('common.close')" @click="boostNudgeDismissed = true"
+        >
+          <UiBaseIcon :path="mdiClose" size="16" />
+        </button>
+      </div>
+
+      <div
+        class="relative min-h-[26rem]"
+        :aria-busy="pending"
+      >
+        <div v-if="pending && data" class="absolute -top-2 inset-x-0 h-0.5 rounded-full bg-brand/50 motion-safe:animate-pulse" />
         <UiCallout v-if="error" variant="danger" role="alert" class="mt-5">
           {{ t('requests.loadError') }}
         </UiCallout>
 
-        <div v-else-if="pending && !hasLoadedOnce" class="mt-4 overflow-hidden rounded-xl border border-hairline bg-surface divide-y divide-hairline">
+        <div v-else-if="!data" class="mt-4 overflow-hidden rounded-xl border border-hairline bg-surface divide-y divide-hairline">
           <div v-for="n in 5" :key="n" class="flex items-center gap-3.5 px-4 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
             <div class="hidden h-5 w-7 rounded bg-lift sm:block" />
-            <div class="h-[4.25rem] w-14 shrink-0 rounded-lg bg-lift sm:h-[5.25rem] sm:w-[4.25rem]" />
+            <div class="aspect-[2/3] w-14 shrink-0 rounded-lg bg-lift sm:w-[76px]" />
             <div class="flex flex-1 flex-col gap-2">
               <div class="h-3 w-24 rounded bg-lift" />
               <div class="h-4 w-2/3 rounded bg-lift" />
               <div class="h-3 w-1/3 rounded bg-lift" />
             </div>
-            <div class="h-14 w-14 shrink-0 rounded-xl bg-lift" />
+            <div class="size-11 shrink-0 rounded-xl bg-lift sm:size-14" />
           </div>
         </div>
 
@@ -1172,13 +1304,13 @@ function isTouchDevice(): boolean {
           :data-testid="`request-${item.id}`"
           class="group transition-colors hover:bg-surface-hover/55"
         >
-          <div class="flex items-center gap-3 px-3.5 py-3.5 sm:gap-4 sm:px-5 sm:py-4">
+          <div class="flex min-h-[124px] items-start gap-3 px-3.5 py-3.5 sm:min-h-[146px] sm:gap-4 sm:px-5 sm:py-4">
           <div
             v-if="rankOf(index)"
-            class="hidden w-8 shrink-0 text-center tabular-nums sm:block"
+            class="hidden h-[114px] w-8 shrink-0 items-center justify-center tabular-nums sm:flex"
             aria-hidden="true"
           >
-            <span class="text-sm font-black" :class="rankTone(rankOf(index))">
+            <span class="text-lg font-black" :class="rankTone(rankOf(index))">
               <span class="text-[11px] font-bold opacity-55">#</span>{{ rankOf(index) }}
             </span>
           </div>
@@ -1194,7 +1326,7 @@ function isTouchDevice(): boolean {
               :category="item.category"
               :cover-url="item.coverUrl"
               hover-zoom
-              class="h-[4.25rem] w-14 rounded-lg sm:h-[5.25rem] sm:w-[4.25rem]"
+              class="aspect-[2/3] w-14 rounded-lg sm:w-[76px]"
             />
           </NuxtLink>
           <a
@@ -1210,18 +1342,37 @@ function isTouchDevice(): boolean {
               :category="item.category"
               :cover-url="item.coverUrl"
               hover-zoom
-              class="h-[4.25rem] w-14 rounded-lg sm:h-[5.25rem] sm:w-[4.25rem]"
+              class="aspect-[2/3] w-14 rounded-lg sm:w-[76px]"
             />
           </a>
           <RequestCover
             v-else
             :category="item.category"
             :cover-url="item.coverUrl"
-            class="h-[4.25rem] w-14 rounded-lg sm:h-[5.25rem] sm:w-[4.25rem]"
+            class="aspect-[2/3] w-14 rounded-lg sm:w-[76px]"
           />
 
-          <div class="flex min-w-0 flex-1 flex-col gap-1">
-            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs">
+          <div class="flex min-w-0 flex-1 flex-col gap-1.5 sm:pt-2">
+            <h2 class="line-clamp-2 text-base font-bold leading-snug text-ink sm:text-lg" :title="item.title">
+              <NuxtLink
+                v-if="item.media"
+                :to="localePath(`/media/${item.media.slug}`)"
+                class="transition-colors hover:text-brand hover:underline"
+              >
+                {{ item.title }}
+              </NuxtLink>
+              <a
+                v-else-if="httpUrl(item.sourceUrl)"
+                :href="httpUrl(item.sourceUrl) ?? undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="transition-colors hover:text-brand hover:underline"
+              >
+                {{ item.title }}
+              </a>
+              <template v-else>{{ item.title }}</template>
+            </h2>
+            <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink-muted sm:text-[13px]">
               <span
                 v-if="rankOf(index)"
                 class="font-black tabular-nums sm:hidden"
@@ -1229,10 +1380,14 @@ function isTouchDevice(): boolean {
               >
                 #{{ rankOf(index) }}
               </span>
-              <span class="inline-flex items-center gap-1 text-[11px] font-medium uppercase tracking-wider text-ink-faint">
+              <span class="inline-flex items-center gap-1 font-medium">
                 <UiBaseIcon :path="CATEGORY_ICONS[item.category]" w="w-3.5" h="h-3.5" size="13" />
                 {{ t(`requests.category.${item.category}`) }}
               </span>
+              <template v-if="rowDate(item)">
+                <span aria-hidden="true">&middot;</span>
+                <time :datetime="rowDate(item)?.iso">{{ rowDate(item)?.label }}</time>
+              </template>
               <template v-if="item.status !== 'OPEN' || isPersonalTab(filters.status)">
                 <span class="text-ink-faint/50" aria-hidden="true">·</span>
                 <span class="font-semibold" :class="statusTextClass(item.status)">
@@ -1254,26 +1409,6 @@ function isTouchDevice(): boolean {
               </template>
             </div>
 
-            <h2 class="line-clamp-2 text-[15px] font-bold leading-snug text-ink sm:text-base" :title="item.title">
-              <NuxtLink
-                v-if="item.media"
-                :to="localePath(`/media/${item.media.slug}`)"
-                class="transition-colors hover:text-brand hover:underline"
-              >
-                {{ item.title }}
-              </NuxtLink>
-              <a
-                v-else-if="httpUrl(item.sourceUrl)"
-                :href="httpUrl(item.sourceUrl) ?? undefined"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="transition-colors hover:text-brand hover:underline"
-              >
-                {{ item.title }}
-              </a>
-              <template v-else>{{ item.title }}</template>
-            </h2>
-
             <p v-if="item.note" class="line-clamp-2 text-[13px] leading-relaxed text-ink-muted">
               {{ item.note }}
             </p>
@@ -1282,48 +1417,43 @@ function isTouchDevice(): boolean {
             </p>
 
             <div
-              v-if="item.boostCount || rowDate(item)"
+              v-if="item.boostCount || httpUrl(item.sourceUrl)"
               class="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs text-ink-faint tabular-nums"
             >
               <span v-if="item.boostCount" class="inline-flex items-center gap-0.5 font-semibold text-amber-300/90">
                 <UiBaseIcon :path="mdiChevronDoubleUp" w="w-3.5" h="h-3.5" size="13" />
                 {{ t('requests.boosts', { count: item.boostCount }) }}
               </span>
-              <template v-if="rowDate(item)">
-                <span v-if="item.boostCount" aria-hidden="true">·</span>
-                <time :datetime="rowDate(item)?.iso">{{ rowDate(item)?.label }}</time>
-              </template>
+              <a
+                v-if="httpUrl(item.sourceUrl)"
+                :href="httpUrl(item.sourceUrl) ?? undefined"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex min-w-0 items-center gap-1 text-ink-muted transition hover:text-brand hover:underline"
+                :title="t('requests.viewSource')"
+              >
+                <UiBaseIcon :path="mdiOpenInNew" w="w-3.5" h="h-3.5" size="14" />
+                <span class="truncate">{{ sourceName(item.sourceUrl) }}</span>
+              </a>
             </div>
           </div>
 
-          <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div class="request-actions flex shrink-0 flex-col-reverse items-center gap-2 sm:h-[114px] sm:flex-row">
             <NuxtLink
               v-if="item.media"
               :to="localePath(`/media/${item.media.slug}`)"
-              class="inline-flex size-11 items-center justify-center rounded-xl border border-brand/35 bg-brand/10 text-brand transition hover:border-brand/55 hover:bg-brand/15 sm:size-[52px]"
+              class="request-action border-brand/35 bg-brand/10 text-brand transition hover:border-brand/55 hover:bg-brand/15"
               :title="item.status === 'RELEASED' ? t('requests.searchIt') : t('requests.onNadeshiko')"
             >
               <span class="sr-only">{{ item.status === 'RELEASED' ? t('requests.searchIt') : t('requests.onNadeshiko') }}</span>
               <UiBaseIcon :path="mdiArrowRight" w="w-[18px]" h="h-[18px]" size="18" />
             </NuxtLink>
 
-            <a
-              v-if="httpUrl(item.sourceUrl)"
-              :href="httpUrl(item.sourceUrl) ?? undefined"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex size-11 items-center justify-center rounded-xl border border-hairline bg-background/60 text-ink-muted transition hover:border-line-hover hover:bg-surface-hover hover:text-ink sm:size-[52px]"
-              :title="t('requests.viewSource')"
-            >
-              <span class="sr-only">{{ t('requests.viewSource') }}</span>
-              <UiBaseIcon :path="mdiOpenInNew" w="w-[18px]" h="h-[18px]" size="18" />
-            </a>
-
             <button
               v-if="isActiveItem(item) && canWithdraw(item)"
               type="button"
               :data-testid="`request-withdraw-${item.id}`"
-              class="inline-flex size-11 items-center justify-center rounded-xl border border-hairline bg-background/60 text-ink-muted transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50 sm:size-[52px]"
+              class="request-action border-hairline bg-background/60 text-ink-muted transition hover:border-red-400/40 hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50"
               :disabled="busyId === item.id"
               :title="t('requests.withdraw')"
               @click="requestWithdraw(item)"
@@ -1336,37 +1466,33 @@ function isTouchDevice(): boolean {
               v-if="showBoostControl(item)"
               type="button"
               :data-testid="`request-boost-${item.id}`"
-              class="relative inline-flex size-11 items-center justify-center rounded-xl border transition sm:size-[52px]"
-              :class="
-                boosted.has(item.id)
-                  ? 'border-amber-400/45 bg-amber-400/15 text-amber-300'
-                  : !canBoost
-                    ? 'border-hairline bg-background/40 text-ink-faint opacity-75 hover:border-amber-400/45 hover:bg-amber-400/10 hover:text-amber-300 hover:opacity-100'
-                    : 'border-hairline bg-background/60 text-ink-muted hover:border-amber-400/45 hover:bg-amber-400/10 hover:text-amber-300 disabled:cursor-not-allowed disabled:opacity-50'
-              "
-              :disabled="canBoost && (busyId === item.id || boosted.has(item.id) || (allowance?.boosts.remaining ?? 0) === 0)"
-              :title="!canBoost ? t('requests.boost.patronsOnly') : boosted.has(item.id) ? t('requests.boost.already') : t('requests.boost.hint')"
+              class="relative request-action flex-col transition"
+              :class="boostUsed(item)
+                ? 'border-amber-400 bg-amber-400 text-neutral-950'
+                : canBoost && !allowance?.boosts.remaining
+                  ? 'border-hairline text-ink-faint opacity-60'
+                  : 'border-hairline bg-background/60 text-amber-500 hover:border-amber-400/45 hover:bg-amber-400/10'"
+              :disabled="boostUsed(item) || (canBoost && (busyId === item.id || !allowance?.boosts.remaining))"
+              :title="boostLabel(item)"
+              :aria-label="boostLabel(item)"
               @click="requestBoost(item)"
             >
-              <span class="sr-only">
-                {{ !canBoost ? t('requests.boost.patronsOnly') : boosted.has(item.id) ? t('requests.boost.boosted') : t('requests.boost.action') }}
-              </span>
-              <UiBaseIcon :path="mdiChevronDoubleUp" w="w-5" h="h-5" size="20" />
-              <UiBaseIcon
-                v-if="!canBoost"
-                :path="mdiLockOutline"
-                w="w-3"
-                h="h-3"
-                size="11"
-                class="absolute bottom-1.5 right-1.5 opacity-80"
-              />
+              <template v-if="boostUsed(item)">
+                <UiBaseIcon :path="mdiCheck" w="w-5" h="h-5" size="20" />
+                <span class="text-xs font-extrabold leading-none">+{{ REQUEST_BOOST_WEIGHT }}</span>
+              </template>
+              <template v-else>
+                <UiBaseIcon :path="mdiChevronDoubleUp" w="w-5" h="h-5" size="20" />
+                <UiBaseIcon v-if="!canBoost" :path="mdiLockOutline" w="w-3" h="h-3" size="11"
+                  class="absolute bottom-1.5 right-1.5 opacity-80" />
+              </template>
             </button>
 
             <button
               v-if="isActiveItem(item)"
               type="button"
               :data-testid="`request-vote-${item.id}`"
-              class="flex h-11 min-w-[2.75rem] flex-col items-center justify-center gap-0.5 rounded-xl border px-2 tabular-nums transition sm:h-[52px] sm:min-w-[3.25rem] sm:gap-1 sm:px-2.5"
+              class="request-action flex-col gap-0.5 tabular-nums transition motion-safe:active:scale-95"
               :class="
                 voted.has(item.id)
                   ? 'border-transparent bg-brand-solid text-on-accent shadow-sm'
@@ -1377,49 +1503,20 @@ function isTouchDevice(): boolean {
               :title="scoreBreakdown(item)"
               @click="toggleVote(item)"
             >
-              <UiBaseIcon :path="voted.has(item.id) ? mdiThumbUp : mdiThumbUpOutline" w="w-4" h="h-4" size="16" />
-              <span class="text-sm font-extrabold leading-none">{{ item.score }}</span>
+              <UiBaseIcon :path="mdiArrowUp" w="w-5" h="h-5" size="20" />
+              <span class="text-base font-extrabold leading-none">{{ item.score }}</span>
             </button>
 
             <div
               v-else
-              class="flex h-11 min-w-[2.75rem] flex-col items-center justify-center gap-0.5 rounded-xl border border-hairline/70 bg-background/30 px-2 text-ink-faint tabular-nums sm:h-[52px] sm:min-w-[3.25rem] sm:gap-1 sm:px-2.5"
+              class="request-action flex-col gap-0.5 border-hairline bg-background/30 text-ink-faint tabular-nums"
               :aria-label="t('requests.votes', { count: item.score })"
               :title="scoreBreakdown(item)"
             >
-              <UiBaseIcon :path="mdiThumbUpOutline" w="w-4" h="h-4" size="15" class="opacity-65" />
+              <UiBaseIcon :path="mdiArrowUp" w="w-4" h="h-4" size="15" class="opacity-65" />
               <span class="text-sm font-bold leading-none">{{ item.score }}</span>
             </div>
           </div>
-          </div>
-
-          <div
-            v-if="!canBoost && !boostNudgeDismissed && boostNudgeItemId === item.id && voted.has(item.id)"
-            data-testid="requests-boost-nudge"
-            class="flex flex-wrap items-center justify-between gap-2 border-t border-amber-400/15 bg-amber-400/[0.06] px-4 py-2 text-xs sm:px-5"
-          >
-            <span class="inline-flex items-center gap-1.5 text-amber-200/90">
-              <UiBaseIcon :path="mdiChevronDoubleUp" w="w-3.5" h="h-3.5" size="14" class="shrink-0 text-amber-400" />
-              <span>{{ t('requests.boost.nudge', { title: item.title }) }}</span>
-            </span>
-            <div class="ms-auto flex items-center gap-2">
-              <NuxtLink
-                :to="localePath('/plus')"
-                class="inline-flex items-center gap-1 font-semibold text-amber-300 transition hover:text-amber-200"
-              >
-                <UiBaseIcon :path="mdiPatreon" w="w-3.5" h="h-3.5" size="13" class="text-[#FF424D]" />
-                <span>{{ t('requests.boostWithPatreon') }}</span>
-              </NuxtLink>
-              <button
-                type="button"
-                data-testid="requests-boost-nudge-dismiss"
-                class="inline-flex size-6 items-center justify-center rounded text-ink-faint transition hover:bg-lift hover:text-ink"
-                :aria-label="t('common.close')"
-                @click="dismissBoostNudge"
-              >
-                <UiBaseIcon :path="mdiClose" w="w-3.5" h="h-3.5" size="14" />
-              </button>
-            </div>
           </div>
         </li>
       </ol>
@@ -1441,3 +1538,23 @@ function isTouchDevice(): boolean {
     </section>
   </div>
 </template>
+
+<style scoped>
+.request-action {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-width: 1px;
+  border-radius: 0.75rem;
+}
+
+@media (min-width: 40rem) {
+  .request-action {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+}
+</style>

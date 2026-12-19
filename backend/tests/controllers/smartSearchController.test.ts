@@ -438,6 +438,7 @@ describe('smartSearchController', () => {
       ]),
     );
 
+    const access = vi.spyOn(quotaSvc, 'resolveUserSmartSearchAccess').mockResolvedValue({ unlimited: true });
     const mediaRes = makeRes();
     await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), mediaRes.res);
     expect(mediaRes.state.statusCode).toBe(200);
@@ -445,10 +446,19 @@ describe('smartSearchController', () => {
       20,
     );
 
-    // Second call hits cache
+    // A downgrade must apply even when the cached entry contains the full breakdown.
+    access.mockResolvedValueOnce({ unlimited: false });
     const mediaCached = makeRes();
     await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), mediaCached.res);
     expect(statsSpy).toHaveBeenCalledTimes(1);
+    const free = (mediaCached.state.body as { media: Record<string, unknown> }).media['media-abc'];
+    expect(free).toMatchObject({ knownWordPct: 85, uniqueWordPct: 62.5, totalRated: 100 });
+    for (const key of ['i0Count', 'i1Count', 'i2Count', 'knownSentencePct', 'i1SentencePct', 'i2SentencePct']) {
+      expect(free).not.toHaveProperty(key);
+    }
+    const restored = makeRes();
+    await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), restored.res);
+    expect(restored.state.body).toEqual(mediaRes.state.body);
   });
 
   it('serves per-episode comprehension for one title, cached per revision', async () => {
@@ -532,7 +542,7 @@ describe('smartSearchController', () => {
       vocabStub.packedIgnored,
     );
 
-    // Cache hit for a free reader keeps totals + episode 1 unlocked and masks episode 2's i+N counts.
+    // Cache hit for a free reader omits title totals, keeps episode 1 unlocked and masks episode 2's i+N counts.
     vi.spyOn(quotaSvc, 'resolveUserSmartSearchAccess').mockResolvedValueOnce({ unlimited: false });
     const cached = makeRes();
     await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'media-eps' } }), cached.res);
@@ -559,7 +569,6 @@ describe('smartSearchController', () => {
           uniqueKnown: 300,
         },
       },
-      totals: { totalRated: 136, i0Count: 70, i1Count: 27, i2Count: 14 },
       revision: 7,
     });
   });
@@ -578,7 +587,6 @@ describe('smartSearchController', () => {
     await getMediaEpisodeComprehension(makeReq({ body: { mediaPublicId: 'nope' } }), unknown.res);
     expect(unknown.state.body).toEqual({
       episodes: {},
-      totals: { totalRated: 0, i0Count: 0, i1Count: 0, i2Count: 0 },
       revision: 8,
     });
 

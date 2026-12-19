@@ -301,12 +301,6 @@ export function formatDuration(ms: number): string {
   return minutes >= 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
 }
 
-/** A title's difficulty from its episodes' mean 5k-word estimate, with the backend's per-episode cut-offs. */
-export function titleDifficulty(figures: readonly EpisodeStats[]): EpisodeStats['difficulty'] {
-  const mean = figures.reduce((sum, entry) => sum + entry.estimates.k5000, 0) / Math.max(1, figures.length);
-  return mean >= 90 ? 'easy' : mean >= 82 ? 'medium' : 'hard';
-}
-
 /** What the episodes page hands its episode page. */
 export interface EpisodePrepContext {
   media: Media;

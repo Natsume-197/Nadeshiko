@@ -48,6 +48,21 @@ const {
 if (userStore().isLoggedIn) await loadVocabOverview();
 
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
+const grammarCatalog = useSearchGrammarCatalog();
+// Preload the grammar catalog during SSR whenever the URL carries a grammar filter so
+// Japanese names in `?grammar=` resolve to backend slugs before fetching and chips never flash romaji.
+if (routeFilters.value.grammar.length > 0 || routeFilters.value.grammarExclude.length > 0) {
+  await grammarCatalog.load();
+}
+const resolvedGrammar = computed(() => routeFilters.value.grammar.map((value) => grammarCatalog.toSearchSlug(value)));
+const resolvedGrammarExclude = computed(() =>
+  routeFilters.value.grammarExclude.map((value) => grammarCatalog.toSearchSlug(value)),
+);
+const resolvedGrammarWords = computed(() =>
+  Object.fromEntries(
+    Object.entries(routeFilters.value.grammarWords).map(([key, word]) => [grammarCatalog.toSearchSlug(key), word]),
+  ),
+);
 const mediaQueryParam = computed(() => routeFilters.value.mediaPublicId);
 // Cache keys retain the raw spelling, even when it parses to the same number.
 const episodeQueryParam = computed(() => getStringQueryValue(route.query.episode ?? route.query.episodeId));
@@ -87,8 +102,8 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: routeFilters.value.randomSeed,
   segmentPublicId: routeFilters.value.segmentPublicId,
   matchMode: routeFilters.value.matchMode,
-  ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar, grammarWords: routeFilters.value.grammarWords } : {}),
-  ...(routeFilters.value.grammarExclude.length > 0 ? { grammarExclude: routeFilters.value.grammarExclude } : {}),
+  ...(resolvedGrammar.value.length > 0 ? { grammar: resolvedGrammar.value, grammarWords: resolvedGrammarWords.value } : {}),
+  ...(resolvedGrammarExclude.value.length > 0 ? { grammarExclude: resolvedGrammarExclude.value } : {}),
   ...(routeFilters.value.length ? { segmentLengthChars: routeFilters.value.length } : {}),
   collectionId: null,
   contentRating: contentRating.value,
@@ -146,9 +161,9 @@ const sentenceCacheKey = computed(() => {
     episodeQueryParam.value,
     route.query.sort,
     routeFilters.value.matchMode,
-    routeFilters.value.grammar.join(','),
-    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
-    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
+    resolvedGrammar.value.join(','),
+    resolvedGrammarExclude.value.length > 0 ? `-${resolvedGrammarExclude.value.join(',')}` : '',
+    Object.keys(resolvedGrammarWords.value).length ? `grammarWords:${JSON.stringify(resolvedGrammarWords.value)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
     comprehensionCacheTag.value,
@@ -165,9 +180,9 @@ const statsCacheKey = computed(() => {
     mediaQueryParam.value,
     episodeQueryParam.value,
     routeFilters.value.matchMode,
-    routeFilters.value.grammar.join(','),
-    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
-    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
+    resolvedGrammar.value.join(','),
+    resolvedGrammarExclude.value.length > 0 ? `-${resolvedGrammarExclude.value.join(',')}` : '',
+    Object.keys(resolvedGrammarWords.value).length ? `grammarWords:${JSON.stringify(resolvedGrammarWords.value)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]

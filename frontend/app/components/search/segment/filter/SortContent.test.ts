@@ -138,23 +138,11 @@ describe('picking an ordinary sort', () => {
   });
 });
 
-describe('picking a difficulty sort', () => {
-  test.each([
-    ['sortdifficulty_asc', 'difficulty_asc'],
-    ['sortdifficulty_desc', 'difficulty_desc'],
-  ])('%s writes %s to the URL', async (key, sort) => {
-    const wrapper = render();
-
-    await pick(wrapper, key);
-
-    expect(setQuery).toHaveBeenCalledWith({ sort, seed: null });
-  });
-
-  test('names it on the button, from the same key as the menu item', () => {
-    route.query = { sort: 'difficulty_desc' };
-
-    expect(activeLabel(render()).text()).toContain('sortdifficulty_desc');
-  });
+test('retired difficulty orders are absent even on older links', () => {
+  route.query = { sort: 'difficulty_desc' };
+  const wrapper = render();
+  expect(activeLabel(wrapper).exists()).toBe(false);
+  expect(wrapper.text()).not.toContain('sortdifficulty');
 });
 
 describe('picking random', () => {

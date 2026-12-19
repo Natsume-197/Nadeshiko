@@ -498,7 +498,10 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
     return;
   }
 
-  const vocab = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
+  const [access, vocab] = await Promise.all([
+    resolveUserSmartSearchAccess(user),
+    getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0),
+  ]);
   const result: Record<string, MediaCompEntry> = {};
   const missingPublicIds: string[] = [];
 
@@ -557,7 +560,38 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
     }
   }
 
-  res.json({ media: result, revision: vocab.revision });
+  // Check access after the cache lookup. Membership can change without a vocabulary revision.
+  const media = isSmartSearchFilterAllowed(access)
+    ? result
+    : Object.fromEntries(Object.entries(result).map(([id, entry]) => [id, coverageOnly(entry)]));
+  res.json({ media, revision: vocab.revision });
+}
+
+function coverageOnly(entry: MediaCompEntry) {
+  const {
+    mediaPublicId,
+    knownWordPct,
+    uniqueWordPct,
+    totalRated,
+    wordCount,
+    uniqueWordCount,
+    uniqueKnownCount,
+    characterCount,
+    avgSentenceLength,
+    avgDifficulty,
+  } = entry;
+  return {
+    mediaPublicId,
+    knownWordPct,
+    uniqueWordPct,
+    totalRated,
+    wordCount,
+    uniqueWordCount,
+    uniqueKnownCount,
+    characterCount,
+    avgSentenceLength,
+    avgDifficulty,
+  };
 }
 
 interface EpisodeComprehensionTotals {
@@ -579,13 +613,13 @@ type EpisodeComprehensionPayload =
 const EMPTY_EPISODE_TOTALS: EpisodeComprehensionTotals = { totalRated: 0, i0Count: 0, i1Count: 0, i2Count: 0 };
 
 /**
- * Whole-title totals and the first rated episode stay free so readers can check title fit and try i+N on episode 1.
+ * Only Plus receives whole-title totals. The first rated episode remains a free sample.
  * Later episodes keep `knownWordPct` and word counts for the episode table while redacting i+N counts until Plus.
  */
 function buildEpisodeComprehensionPayload(
   episodes: Record<string, EpisodeComprehensionStats>,
   unlimited: boolean,
-): { episodes: Record<string, EpisodeComprehensionPayload>; totals: EpisodeComprehensionTotals } {
+): { episodes: Record<string, EpisodeComprehensionPayload>; totals?: EpisodeComprehensionTotals } {
   const totals: EpisodeComprehensionTotals = { totalRated: 0, i0Count: 0, i1Count: 0, i2Count: 0 };
   let firstRatedKey: string | null = null;
   let firstRatedNum = Number.POSITIVE_INFINITY;
@@ -612,14 +646,14 @@ function buildEpisodeComprehensionPayload(
       masked[key] = { ...rest, i0Count: null, i1Count: null, i2Count: null, locked: true };
     }
   }
-  return { episodes: masked, totals };
+  return { episodes: masked };
 }
 
 const episodeCompCache = new Map<string, { value: Record<string, EpisodeComprehensionStats>; expiresAt: number }>();
 
 /**
  * Per-episode comprehension for one title (`% known words`, i+0 / i+1 / i+2 counts), keyed by episode number, plus
- * whole-title totals. Cached unmasked per `(user, revision, title)` and filtered against Plus access on every read.
+ * whole-title totals for Plus. Cached unmasked per `(user, revision, title)` and filtered against Plus access on every read.
  */
 export async function getMediaEpisodeComprehension(req: Request, res: Response): Promise<void> {
   const user = req.user;
@@ -650,7 +684,7 @@ export async function getMediaEpisodeComprehension(req: Request, res: Response):
     .where('m.publicId = :pid', { pid: publicId })
     .getOne();
   if (!media) {
-    res.json({ episodes: {}, totals: EMPTY_EPISODE_TOTALS, revision: vocab.revision });
+    res.json({ episodes: {}, ...(unlimited ? { totals: EMPTY_EPISODE_TOTALS } : {}), revision: vocab.revision });
     return;
   }
 

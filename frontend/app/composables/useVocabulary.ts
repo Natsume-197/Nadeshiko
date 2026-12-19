@@ -107,13 +107,13 @@ export interface MediaComprehensionStats {
   /** Percentage (0..100, 1 decimal) of distinct countable words in this title that the reader knows. */
   uniqueWordPct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+0 (100% known). */
-  knownSentencePct: number;
+  knownSentencePct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+1. */
-  i1SentencePct: number;
+  i1SentencePct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+2. */
   i2SentencePct?: number;
-  i0Count: number;
-  i1Count: number;
+  i0Count?: number;
+  i1Count?: number;
   i2Count?: number;
   totalRated: number;
   wordCount?: number;
@@ -124,7 +124,7 @@ export interface MediaComprehensionStats {
   avgDifficulty?: number | null;
 }
 
-/** Whole-title i+N sentence totals (always returned even when later episodes are Plus-gated). */
+/** Whole-title i+N sentence totals (Plus only). */
 export interface SentenceComprehensionTotals {
   totalRated: number;
   i0Count: number;
@@ -1051,7 +1051,11 @@ export function useVocabulary() {
       mediaComprehension.value = {};
       mediaComprehensionRev.value = rev;
     }
-    const missing = [...new Set(mediaPublicIds)].filter((id) => id && !mediaComprehension.value[id]);
+    const unlimited = isSmartSearchFilterAllowed(overview.value.access);
+    const missing = [...new Set(mediaPublicIds)].filter((id) => {
+      const cached = mediaComprehension.value[id];
+      return id && (!cached || (cached.i0Count !== undefined) !== unlimited);
+    });
     if (missing.length === 0) return;
 
     // Fetch in batches of 60 so large catalog pages stay snappy.

@@ -77,4 +77,43 @@ describe('useSearchGrammarCatalog', () => {
     expect(catalog.points.value).toEqual([]);
     expect(catalog.loaded.value).toBe(true);
   });
+
+  test('translates between Japanese URL names and backend searchSlugs, and avoids flashing romaji while loading', async () => {
+    fetchMock.mockResolvedValue({
+      points: [
+        {
+          slug: 'te-iru-progressive',
+          searchSlug: 'te-iru',
+          name: 'ている-進行',
+          pattern: '〜ている ①',
+          meaning: 'be doing',
+          level: 'N5',
+          sentences: 100,
+        },
+        {
+          slug: 'te-wa-ikenai',
+          searchSlug: 'te-wa-ikenai',
+          name: 'てはいけない',
+          pattern: '〜てはいけない',
+          meaning: 'must not',
+          level: 'N5',
+          sentences: 80,
+        },
+      ],
+    });
+    const catalog = useSearchGrammarCatalog();
+
+    // Before load: Japanese stays Japanese, legacy romaji slug does not flash raw romaji.
+    expect(catalog.labelFor('てはいけない')).toBe('てはいけない');
+    expect(catalog.labelFor('te-wa-ikenai')).toBe('…');
+
+    await catalog.load();
+
+    expect(catalog.toSearchSlug('ている-進行')).toBe('te-iru');
+    expect(catalog.toSearchSlug('te-iru')).toBe('te-iru');
+    expect(catalog.toUrlName('te-iru')).toBe('ている-進行');
+    expect(catalog.toUrlName('te-wa-ikenai')).toBe('てはいけない');
+    expect(catalog.labelFor('te-wa-ikenai')).toBe('〜てはいけない');
+    expect(catalog.labelFor('てはいけない')).toBe('〜てはいけない');
+  });
 });

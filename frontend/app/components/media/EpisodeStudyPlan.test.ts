@@ -51,6 +51,17 @@ test('never claims gains for an unavailable word', () => {
   const rows = episodePlan(list, new Map([[3, 'known']]), full);
   expect(rows.map((r) => r.readable)).toEqual([2, null]);
 });
+test('guests see the Plus example and can sign in without fetching personal stats', async () => {
+  vi.stubGlobal('userStore', () => ({ userId: null, isLoggedIn: false }));
+  const wrapper = show();
+  await flushPromises();
+  expect(wrapper.text()).toContain('support.shared.example');
+  expect(wrapper.get('[data-testid="episode-plan-plus"]').text()).toContain('episodePlan.upgrade');
+  await wrapper.get('[data-testid="episode-plan-login"]').trigger('click');
+  expect(wrapper.emitted('login')).toHaveLength(1);
+  expect(fetchImpact).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
 test('locked episode shows preview with Plus CTA and no controls', async () => {
   fetchImpact.mockResolvedValue({ locked: true });
   const wrapper = show();

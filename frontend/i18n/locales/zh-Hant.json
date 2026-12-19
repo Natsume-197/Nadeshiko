@@ -288,36 +288,19 @@
       "sentences": "句子數",
       "uniqueWords": "不重複詞數",
       "charsUnit": "字",
-      "difficulty": "難度",
-      "i1Sentences": "僅1個生詞",
       "characterCount": "字數",
       "wordCount": "詞數",
       "avgSentence": "平均句長",
-      "i0Sentences": "全部已知",
       "openSentences": "瀏覽例句",
       "viewMore": "閱讀更多",
       "viewLess": "收起",
-      "i0Tooltip": "所有詞彙都已認識的句子 (i+0)",
-      "i1Tooltip": "只有1個生詞的句子——最適合挖句學習 (i+1)",
       "vocabularyCoverage": "詞彙覆蓋率",
       "allWords": "所有詞",
-      "sentenceBreakdown": "句子分佈",
       "coverageTooltip": "此作品中你已掌握詞彙的比例。",
       "breakdownTooltip": "按生詞數量（0個、1個、2個或3個以上）統計的參與評估句子比例（僅計入含可統計詞典詞的句子）。",
-      "i2Sentences": "2個生詞",
-      "i2Tooltip": "包含2個生詞的句子 (i+2)",
-      "i3PlusSentences": "3個以上生詞",
-      "ratedSentences": "{count} 句參與統計",
       "perEpisode": "每集 {count}",
       "perChapter": "每章 {count}",
       "perVideo": "每部影片 {count}"
-    },
-    "difficulty": {
-      "beginner": "入門",
-      "easy": "簡單",
-      "intermediate": "中等",
-      "hard": "困難",
-      "expert": "高階"
     }
   },
   "searchSettingsModal": {
@@ -2166,7 +2149,7 @@
         "planning": "只是想看的作品不會出現在搜尋結果中。",
         "sync": "你在 AniList 或 MyAnimeList 的進度每天同步到 Nadeshiko。",
         "lists": "用你的 AniList 自訂清單縮小任何搜尋。",
-        "boosts": "每次助推算作 5 票，你想要的作品會更快上線。",
+        "boosts": "每月都可以為同一個請求助推一次。每次增加 5 票，票數逐月累加。",
         "alerts": "關注任意數量的單字，有新例句時第一時間知道。",
         "grammar": "在一次搜尋中組合多個文法點，或排除其中一個。每個人每天都可以試用一次組合。",
         "themes": "自選顏色，或從預設主題開始。"
@@ -2217,8 +2200,8 @@
         "a": "不行。Ko-fi 和 GitHub Sponsors 僅供捐款。會員權益與更高額度僅透過 Patreon 連結提供。"
       },
       "boostRollover": {
-        "q": "未使用的請求加速次數會累積到下個月嗎？",
-        "a": "不會。每月的請求加速次數會在每月 1 日（UTC）重設。"
+        "q": "助推次數可以留到下個月嗎？",
+        "a": "每月 1 日（UTC）額度重設時，未使用的助推次數會失效。已助推的票數會保留。例如，1 月和 2 月各為同一部動畫助推一次，累計增加 10 票。"
       }
     },
     "currentTierBadge": "目前方案",
@@ -2283,7 +2266,7 @@
     "seoTitle": "請求動畫、日劇、有聲書和 YouTube | Nadeshiko",
     "seoDescription": "請求你想在 Nadeshiko 上看到的動畫、日劇、有聲書和 YouTube 頻道，並為接下來的內容投票。",
     "title": "請求",
-    "intro": "請求你想用來學習的動畫、日劇、有聲書和 YouTube 頻道，並為別人的請求投票。最受期待的作品優先。",
+    "intro": "申請新增作品，或為你接下來想學的作品投票。",
     "newRequest": "新增請求",
     "boostWithPatreon": "透過 Plus 助推",
     "manageAdmin": "管理",
@@ -2294,9 +2277,11 @@
     },
     "form": {
       "heading": "請求作品",
-      "help": "動畫請貼上 AniList 或 MyAnimeList 連結，日劇請貼上 TMDB 或 MyDramaList 連結，有聲書請貼上 Audible 或 Amazon 連結（或只填 ASIN），頻道或影片請貼上 YouTube 連結。如果已經有人請求過，你的票會加到那個請求上。",
+      "supportedLinks": "支援的連結和 ASIN",
+      "youtubeLinks": "頻道或影片",
+      "help": "如果已經有人請求過，你的票會加到那個請求上。",
       "url": "連結",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "貼上連結或 ASIN",
       "titleLabel": "標題",
       "note": "備註（選填）",
       "notePlaceholder": "哪一季、哪裡有字幕等有幫助的資訊。",
@@ -2375,13 +2360,13 @@
     "boost": {
       "action": "助推",
       "boosted": "已助推",
-      "already": "你已助推過這個請求。",
-      "hint": "一次助推相當於五票，且無法撤回。",
+      "already": "本月已助推，{date}起可再次助推。",
+      "hint": "每個請求每月可助推一次，每次永久增加 5 票。",
+      "exhausted": "助推次數已用完，{date}重設。",
       "patronsOnly": "僅限贊助者 — 助推等同於 5 票",
       "confirmHeading": "確認助推此請求？",
       "confirmBody": "為 {title} 使用一次助推（+5 票）？助推永久生效，無法撤回。",
       "remainingAfter": "本月將剩餘 {remaining} / {total} 次助推。",
-      "nudge": "想更快看到 {title}？贊助者可以使用 +5 票助推。",
       "done": "你助推了 {title}。",
       "failed": "無法助推。你本月的次數可能已用完。",
       "unlockHeading": "透過 Plus 解鎖助推",
@@ -2397,7 +2382,7 @@
     "how": {
       "title": "請求如何運作",
       "vote": "任何有帳號的人都可以請求作品和投票。每人每個請求只算一票，請求已被請求的作品會把你的票加到那個請求上。",
-      "boost": "贊助者每月獲得助推次數：Seed {seed} 次，Flower {flower} 次，Nadeshiko {nadeshiko} 次。一次助推相當於 {weight} 票。",
+      "boost": "Plus 會員每月可獲得助推次數，Seed 為 {seed} 次，Flower 為 {flower} 次，Nadeshiko 為 {nadeshiko} 次。每個月（以 UTC 為準）都可以為同一個請求助推一次。每次助推增加 {weight} 票，之前月份的票數會保留並累加。",
       "limits": "你最多可同時有 {free} 個開放請求（贊助者 {patron} 個），每天最多送出 {daily} 個。",
       "news": "當你投票的作品開始製作和上線時，我們會寄信通知你。你可以在設定中關閉。"
     },
@@ -3461,16 +3446,33 @@
     "wordCount": "{count} 個詞",
     "noResults": "沒有結果"
   },
+  "coverageChart": {
+    "colors": "圖表顏色",
+    "relative": "相對值",
+    "target": "目標",
+    "single": "單色",
+    "margin": "與 {value} 相差 3 個百分點以內時顯示為琥珀色。",
+    "selectRange": "選擇範圍",
+    "empty": "此範圍暫無涵蓋率資料。",
+    "range": "{range} / 共 {total} 集",
+    "previous": "上一組",
+    "next": "下一組",
+    "episodes": "各集詞彙涵蓋率",
+    "chapters": "各章詞彙涵蓋率",
+    "videos": "各影片詞彙涵蓋率",
+    "mine": "我的詞彙",
+    "words": "{count} 個詞",
+    "estimate": "根據高頻詞估算",
+    "overall": "整體",
+    "average": "平均",
+    "high": "最高",
+    "low": "最低"
+  },
   "mediaEpisodes": {
     "next": "下一集",
     "seen": "已看",
     "charsPerMinute": "{count} 字/分",
     "uniqueWords": "{count} 個詞",
-    "difficulty": {
-      "easy": "簡單",
-      "medium": "中等",
-      "hard": "困難"
-    },
     "duration": "時長",
     "speech": "說話時長",
     "distinct": "不同詞",

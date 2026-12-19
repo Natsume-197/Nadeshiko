@@ -264,6 +264,11 @@ export function getStringQueryValue(
   return String(first);
 }
 
+// Older shared links may still carry the retired difficulty orders.
+export function searchSort(value: string | null): string | null {
+  return value === 'difficulty_asc' || value === 'difficulty_desc' ? null : value;
+}
+
 /** Shared filter syntax only; callers own category validation, defaults, and accepted keys. */
 export function readSearchRouteFilters(query: Record<string, Parameters<typeof getStringQueryValue>[0]>) {
   const episode = getStringQueryValue(query.episode ?? query.episodeId);
@@ -275,7 +280,7 @@ export function readSearchRouteFilters(query: Record<string, Parameters<typeof g
     mediaPublicId: getStringQueryValue(query.media ?? query.mediaId),
     // Episodes keep decimals; only seeds are restricted to non-negative integers.
     episode: Number.isNaN(parsedEpisode) ? null : parsedEpisode,
-    sort: getStringQueryValue(query.sort),
+    sort: searchSort(getStringQueryValue(query.sort)),
     randomSeed: Number.isInteger(parsedSeed) && parsedSeed >= 0 ? parsedSeed : null,
     segmentPublicId: getStringQueryValue(query.uuid),
     matchMode: readMatchMode(query.match),
@@ -315,9 +320,11 @@ export function serializeGrammarWords(words: Record<string, string>): string[] |
 /** Maximum number of grammar points combined with AND semantics in one search. */
 export const MAX_GRAMMAR_FILTERS = 5;
 
-const GRAMMAR_SLUG_RE = /^[a-z0-9-]+$/;
+const GRAMMAR_ASCII_SLUG_RE = /^[a-z0-9-]+$/i;
+/** Valid grammar URL token: legacy ASCII slug (`te-mo-ii`) or Japanese name (`てもいい`, `ている-進行`). */
+const GRAMMAR_PARAM_RE = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}a-zA-Z0-9ー〜～々-]+$/u;
 
-/** Parse `?grammar=slug1,slug2` (or repeated `?grammar=`) into unique valid slugs, capped at `MAX_GRAMMAR_FILTERS`. */
+/** Parse `?grammar=value1,value2` (or repeated `?grammar=`) into unique valid values, capped at `MAX_GRAMMAR_FILTERS`. */
 export function parseGrammarParam(value: Parameters<typeof getStringQueryValue>[0]): string[] {
   if (!value) return [];
   const rawList = Array.isArray(value) ? value : [value];
@@ -327,10 +334,12 @@ export function parseGrammarParam(value: Parameters<typeof getStringQueryValue>[
   for (const entry of rawList) {
     if (!entry) continue;
     for (const piece of String(entry).split(',')) {
-      const slug = piece.trim().toLowerCase();
-      if (!slug || !GRAMMAR_SLUG_RE.test(slug) || seen.has(slug)) continue;
-      seen.add(slug);
-      out.push(slug);
+      const trimmed = piece.trim().normalize('NFC');
+      if (!trimmed || !GRAMMAR_PARAM_RE.test(trimmed)) continue;
+      const normalized = GRAMMAR_ASCII_SLUG_RE.test(trimmed) ? trimmed.toLowerCase() : trimmed;
+      if (seen.has(normalized)) continue;
+      seen.add(normalized);
+      out.push(normalized);
       if (out.length >= MAX_GRAMMAR_FILTERS) return out;
     }
   }

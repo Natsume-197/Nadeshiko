@@ -125,12 +125,19 @@ const matchMode = ref<'CONTAINS' | null>(null);
 const grammar = ref<string[]>([]);
 const grammarExclude = ref<string[]>([]);
 const grammarWords = ref<Record<string, string>>({});
+const resolvedGrammar = computed(() => grammar.value.map((value) => grammarCatalog.toSearchSlug(value)));
+const resolvedGrammarExclude = computed(() => grammarExclude.value.map((value) => grammarCatalog.toSearchSlug(value)));
+const resolvedGrammarWords = computed(() =>
+  Object.fromEntries(
+    Object.entries(grammarWords.value).map(([key, word]) => [grammarCatalog.toSearchSlug(key), word]),
+  ),
+);
 /** Any grammar filter, required or ruled out: either one makes a search without a word a real search. */
 const hasGrammarFilter = computed(() => grammar.value.length > 0 || grammarExclude.value.length > 0);
 const grammarAccess = useGrammarAccess();
 /** What the backend said about the grammar filter in the URL: today's free search, or dropped because limited. */
 const grammarAccessOutcome = computed(() =>
-  grammarAccess.outcomeFor(activeGrammarComboKey(grammar.value, grammarExclude.value)),
+  grammarAccess.outcomeFor(activeGrammarComboKey(resolvedGrammar.value, resolvedGrammarExclude.value)),
 );
 const isGrammarAccessLimited = computed(
   () => grammarAccessOutcome.value === 'limited-sign-in' || grammarAccessOutcome.value === 'limited-patreon',
@@ -500,8 +507,8 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: randomSeed.value,
   segmentPublicId: uuid.value,
   matchMode: matchMode.value,
-  ...(grammar.value.length > 0 ? { grammar: grammar.value, grammarWords: grammarWords.value } : {}),
-  ...(grammarExclude.value.length > 0 ? { grammarExclude: grammarExclude.value } : {}),
+  ...(resolvedGrammar.value.length > 0 ? { grammar: resolvedGrammar.value, grammarWords: resolvedGrammarWords.value } : {}),
+  ...(resolvedGrammarExclude.value.length > 0 ? { grammarExclude: resolvedGrammarExclude.value } : {}),
   ...(lengthFilter.value ? { segmentLengthChars: lengthFilter.value } : {}),
   collectionId: props.collectionId ?? null,
   contentRating: contentRating.value,
@@ -637,6 +644,9 @@ watch(
 
 const loadStats = async () => {
   isStatsLoading.value = true;
+  if (hasGrammarFilter.value && !grammarCatalog.loaded.value) {
+    await grammarCatalog.load();
+  }
   const outcome = await fetchStats(searchScope.value);
 
   if (outcome.status === 'stale') {
@@ -707,8 +717,8 @@ const trackSearch = (response: SearchResponse) => {
     episode_number: episode.value,
     results_count: resultsCount,
     match_mode: matchMode.value === 'CONTAINS' ? 'contains' : 'word',
-    ...(grammar.value.length > 0 ? { grammar_points: grammar.value } : {}),
-    ...(grammarExclude.value.length > 0 ? { grammar_points_excluded: grammarExclude.value } : {}),
+    ...(resolvedGrammar.value.length > 0 ? { grammar_points: resolvedGrammar.value } : {}),
+    ...(resolvedGrammarExclude.value.length > 0 ? { grammar_points_excluded: resolvedGrammarExclude.value } : {}),
     sort: sort.value ?? 'default',
     // Properties, not events: how much the anime tracker shapes searches costs nothing extra in PostHog.
     tracker_filter: trackerFilterMode.value.startsWith('custom:') ? 'custom-list' : trackerFilterMode.value,
@@ -724,10 +734,12 @@ const trackSearch = (response: SearchResponse) => {
   const searched = parseSearchState(
     query.value,
     matchMode.value,
-    grammar.value,
-    grammarExclude.value,
+    resolvedGrammar.value.map((slug) => grammarCatalog.toUrlName(slug)),
+    resolvedGrammarExclude.value.map((slug) => grammarCatalog.toUrlName(slug)),
     lengthFilter.value,
-    grammarWords.value,
+    Object.fromEntries(
+      Object.entries(resolvedGrammarWords.value).map(([slug, word]) => [grammarCatalog.toUrlName(slug), word]),
+    ),
   );
   const rememberedSearch = searchStateToText(searched.plain, searched.tokens);
   if (rememberedSearch) {
@@ -792,6 +804,10 @@ const loadSentences = async ({ append, keepResults = false }: { append: boolean;
   }
 
   isLoading.value = true;
+
+  if (hasGrammarFilter.value && !grammarCatalog.loaded.value) {
+    await grammarCatalog.load();
+  }
 
   const requestCursor = append ? cursor.value : null;
   const outcome = await fetchSentences(searchScope.value, { cursor: requestCursor });
@@ -969,7 +985,10 @@ const toggleContainsMatch = () => {
 };
 
 const removeGrammarFilter = (slug: string, excluded = false) => {
-  const next = (excluded ? grammarExclude : grammar).value.filter((item) => item !== slug);
+  const targetSlug = grammarCatalog.toSearchSlug(slug);
+  const next = (excluded ? resolvedGrammarExclude : resolvedGrammar).value
+    .filter((item) => item !== targetSlug)
+    .map((item) => grammarCatalog.toUrlName(item));
   setQuery({ [excluded ? 'grammarExclude' : 'grammar']: serializeGrammarParam(next) }, { scroll: true });
 };
 

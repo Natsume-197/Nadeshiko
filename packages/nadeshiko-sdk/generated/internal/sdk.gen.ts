@@ -146,7 +146,7 @@ export const voteContentRequest = <ThrowOnError extends boolean = false>(options
  * Boost a request (patrons)
  *
  * Spends one of this month's boosts on an active request. A boost counts as five votes, is permanent and can be
- * given once per request. Patrons get boosts each calendar month (UTC) by Patreon tier.
+ * given once per account and request per UTC calendar month. Boosts from different months accumulate. Patrons get boosts each calendar month (UTC) by Patreon tier.
  *
  */
 export const boostContentRequest = <ThrowOnError extends boolean = false>(options: Options<BoostContentRequestData, ThrowOnError>): RequestResult<BoostContentRequestResponses, BoostContentRequestErrors, ThrowOnError> => (options.client ?? client).post<BoostContentRequestResponses, BoostContentRequestErrors, ThrowOnError>({

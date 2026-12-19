@@ -91,6 +91,11 @@ vi.stubGlobal('useSearchGrammarCatalog', () => ({
   loading: ref(false),
   failed: ref(false),
   bySlug: ref(new Map()),
+  byName: ref(new Map()),
+  find: () => undefined,
+  toSearchSlug: (value: string) => value,
+  toUrlName: (value: string) => value,
+  labelFor: (value: string) => value,
   load: vi.fn(),
 }));
 vi.stubGlobal('useSignupNudge', () => ({

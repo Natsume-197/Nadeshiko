@@ -90,12 +90,12 @@ const searchExamples = computed<{ label: string; examples: SearchExample[] }[]>(
     examples: [
       {
         key: 'te-iru',
-        to: { path: localePath('/search'), query: { grammar: 'te-iru', grammarWord: 'te-iru:食べる' } },
+        to: { path: localePath('/search'), query: { grammar: 'ている-進行', grammarWord: 'ている-進行:食べる' } },
         tokens: [{ op: 'grammar', text: '食べる + 〜ている', lang: 'ja' }],
       },
       {
         key: 'nagara-tai',
-        to: { path: localePath('/search'), query: { grammar: 'nagara,tai' } },
+        to: { path: localePath('/search'), query: { grammar: 'ながら,たい' } },
         tokens: [
           { op: 'grammar', text: '〜ながら', lang: 'ja' },
           { op: 'grammar', text: '〜たい', lang: 'ja' },
