@@ -5,6 +5,7 @@ import { apiErrorFields, handleApiError } from '~/utils/apiError';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { guessWordValue } from '~/utils/ankiVocabField';
 import { markSmartSearchUsed } from '~/utils/featureNudges';
+import { isPageLeaving, isUnansweredRequest } from '~/utils/pageLeave';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -176,36 +177,6 @@ class AnkiImportFailedError extends Error {
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
   if (!import.meta.client) return;
   usePostHog()?.capture(event, properties);
-}
-
-/**
- * Set while the page is being left. Leaving cancels the requests in flight, which then fail with "Failed to fetch"
- * even though the server already took them: a background Anki refresh caught that way was applied all the same.
- */
-let pageLeaving = false;
-let pageLeaveHooked = false;
-
-function hookPageLeave(): void {
-  if (pageLeaveHooked || typeof window === 'undefined') return;
-  pageLeaveHooked = true;
-  window.addEventListener('beforeunload', () => {
-    pageLeaving = true;
-    // The page may stay after all (a cancelled navigation, a download link).
-    setTimeout(() => {
-      pageLeaving = false;
-    }, 5_000);
-  });
-  window.addEventListener('pagehide', () => {
-    pageLeaving = true;
-  });
-  window.addEventListener('pageshow', () => {
-    pageLeaving = false;
-  });
-}
-
-/** For tests. */
-export function setPageLeavingForTest(value: boolean): void {
-  pageLeaving = value;
 }
 
 /**
@@ -691,7 +662,6 @@ export function useVocabulary() {
     let noteCount = 0;
     let chunkCount = 0;
     let failedChunk: number | null = null;
-    if (silent) hookPageLeave();
     if (!silent) {
       working.value = true;
       ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
@@ -945,8 +915,7 @@ export function useVocabulary() {
       return { matched: outcome.matched, ambiguous: outcome.ambiguous, unmatched: outcome.unmatched };
     } catch (error) {
       // A background refresh cut off by leaving the page got no answer, not an error; the next visit refreshes again.
-      const gotResponse = typeof (error as { status?: unknown } | null)?.status === 'number';
-      if (silent && pageLeaving && !gotResponse && !(error instanceof AnkiImportFailedError)) return null;
+      if (silent && isPageLeaving() && isUnansweredRequest(error)) return null;
       // Silent (background) refreshes report too, so a sync that breaks for readers who never open the page shows up.
       captureVocabEvent('vocabulary_import_failed', {
         source: 'anki',
