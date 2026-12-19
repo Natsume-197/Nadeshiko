@@ -499,8 +499,7 @@ export class SegmentDocument {
       extraFilters.length === 0 && shouldDiversify(request, filters, hasQuery)
         ? decodeVarietyCursor(request.cursor, sortLength)
         : 'keyset';
-    const searchAfter =
-      varietyCursor === 'keyset' ? decodeKeysetCursor(request.cursor, isSortValues) : undefined;
+    const searchAfter = varietyCursor === 'keyset' ? decodeKeysetCursor(request.cursor, isSortValues) : undefined;
 
     if (searchAfter && searchAfter.length > 0) {
       const sortArray = Array.isArray(sort) ? sort : [sort];
