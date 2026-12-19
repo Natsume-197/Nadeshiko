@@ -1,7 +1,7 @@
 import { BaseEntity as TypeOrmBaseEntity, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 import type { FindOptionsWhere, SelectQueryBuilder } from 'typeorm';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
-import { decodeKeysetCursor, encodeKeysetCursor } from '@lib/cursor';
+import { decodeKeysetCursor, encodeKeysetCursor, isAnyCursor } from '@lib/cursor';
 
 type ConcreteEntity = (new () => BaseEntity) & typeof BaseEntity;
 
@@ -58,7 +58,7 @@ export abstract class BaseEntity extends TypeOrmBaseEntity {
   ) {
     const orderBy = params.orderBy ?? { column: 'id', direction: 'DESC' as const };
     const useTiebreaker = orderBy.column !== 'id';
-    const decoded = decodeKeysetCursor<unknown>(params.cursor);
+    const decoded = decodeKeysetCursor(params.cursor, isAnyCursor);
     if (decoded !== undefined) {
       const id = useTiebreaker && Array.isArray(decoded) && decoded.length === 2 ? decoded[1] : decoded;
       // Every entity using this paginator has a PostgreSQL int primary key.

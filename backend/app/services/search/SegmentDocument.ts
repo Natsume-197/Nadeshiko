@@ -5,7 +5,7 @@ import { Media, SegmentStatus } from '@app/models';
 import { InvalidRequestError } from '@app/errors';
 import { logger } from '@config/log';
 import { Cache, createCacheNamespace } from '@lib/cache';
-import { decodeKeysetCursor } from '@lib/cursor';
+import { decodeKeysetCursor, isSortValues } from '@lib/cursor';
 import { excludedSearchLanguages } from '@lib/searchLanguages';
 import type {
   SearchResponseOutput,
@@ -499,8 +499,7 @@ export class SegmentDocument {
       extraFilters.length === 0 && shouldDiversify(request, filters, hasQuery)
         ? decodeVarietyCursor(request.cursor, sortLength)
         : 'keyset';
-    const searchAfter =
-      varietyCursor === 'keyset' ? decodeKeysetCursor<estypes.FieldValue[]>(request.cursor) : undefined;
+    const searchAfter = varietyCursor === 'keyset' ? decodeKeysetCursor(request.cursor, isSortValues) : undefined;
 
     if (searchAfter && searchAfter.length > 0) {
       const sortArray = Array.isArray(sort) ? sort : [sort];

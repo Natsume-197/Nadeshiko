@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { client } from '@config/elasticsearch';
 import { InvalidRequestError } from '@app/errors';
-import { decodeKeysetCursor, encodeKeysetCursor } from '@lib/cursor';
+import { decodeKeysetCursor, encodeKeysetCursor, isSortValues } from '@lib/cursor';
 import { CategoryType, WordFrequency } from '@app/models';
 import type { SlimToken } from '@app/models/Segment';
 import { resetDifficultyLookup } from '@app/services/search/segmentDocument/difficultyLookup';
@@ -326,7 +326,7 @@ describe.skipIf(!esAvailable)('SegmentDocument (integration)', () => {
         const request = { query: { search: '猫', exactMatch: false }, sort: { mode: 'DIFFICULTY_ASC' as const } };
 
         const first = await SegmentDocument.search({ ...request, take: 6 });
-        const values = decodeKeysetCursor<unknown[]>(first.pagination.cursor ?? undefined) ?? [];
+        const values = decodeKeysetCursor(first.pagination.cursor ?? undefined, isSortValues) ?? [];
         const rest = await SegmentDocument.search({ ...request, take: 5, cursor: first.pagination.cursor as string });
 
         expect(first.segments.at(-1)?.textJa.content).toBe('猫がいる');
@@ -482,7 +482,7 @@ describe.skipIf(!esAvailable)('SegmentDocument (integration)', () => {
         const result = await searchCat({ take: 3, cursor: encodeKeysetCursor([1e9, 0, 0, 0, 0]) });
         expect(result.segments.map((s) => s.mediaPublicId)).toEqual([a, a, a]);
         // And it hands back a plain keyset cursor, so the rest of that scroll stays in the old order too.
-        expect(decodeKeysetCursor(result.pagination.cursor ?? undefined)).toHaveLength(5);
+        expect(decodeKeysetCursor(result.pagination.cursor ?? undefined, isSortValues)).toHaveLength(5);
       });
     });
 
