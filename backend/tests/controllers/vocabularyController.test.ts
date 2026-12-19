@@ -715,6 +715,43 @@ describe('vocabularyController', () => {
     expect(wkErr.state.statusCode).toBe(502);
     errFetch.mockRestore();
   });
+
+  it('keeps the JPDB list when one of the user\'s decks fails to load', async () => {
+    const replace = vi.spyOn(repoSvc, 'replaceSourceVocabulary').mockResolvedValue(mergedStub);
+    vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
+    vi.spyOn(AppDataSource, 'query').mockResolvedValue([]);
+    const deckStatus = new Map<unknown, number>([
+      ['blacklist', 404],
+      ['never-forget', 200],
+      [1, 200],
+      [2, 502],
+    ]);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const reply = (status: number, body: unknown) =>
+        ({ ok: status < 400, status, json: async () => body }) as unknown as globalThis.Response;
+      if (url.includes('list-user-decks')) return reply(200, { decks: [[1], [2]] });
+      if (url.includes('deck/list-vocabulary')) {
+        const { id } = JSON.parse(String(init?.body)) as { id: unknown };
+        return reply(deckStatus.get(id) ?? 500, { vocabulary: [[100, 1]] });
+      }
+      if (url.includes('lookup-vocabulary')) return reply(200, { vocabulary_info: [['猫', 'ねこ', ['known']]] });
+      return reply(500, {});
+    });
+
+    const failed = makeRes();
+    await importJpdbVocabulary(makeReq({ body: { apiKey: 'jpdb-key' } }), failed.res);
+    expect(failed.state.statusCode).toBe(502);
+    expect(replace).not.toHaveBeenCalled();
+
+    // An empty built-in deck answers 404; that alone does not stop the import.
+    deckStatus.set(2, 200);
+    const ok = makeRes();
+    await importJpdbVocabulary(makeReq({ body: { apiKey: 'jpdb-key' } }), ok.res);
+    expect(ok.state.statusCode).toBe(200);
+    expect(replace).toHaveBeenCalledOnce();
+    fetchSpy.mockRestore();
+  });
 });
 
 describe('getVocabularyWordStates', () => {
