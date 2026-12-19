@@ -2043,6 +2043,9 @@
   },
   "featureNudge": {
     "importResult": {
+      "catalog": "Kembali ke katalog",
+      "media": "Lihat pemahamanku untuk judul ini",
+      "episode": "Kembali ke episode {n}",
       "search": "Cari kalimat dengan satu kata baru (i+1)"
     },
     "importAnki": {

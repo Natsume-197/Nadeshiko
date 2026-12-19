@@ -151,7 +151,7 @@ function selectShow(option: 'learn' | 'all') {
     if (!user.isLoggedIn) {
       openLoginModal('episode_prep');
     } else {
-      void navigateTo(localePath('/tools/vocabulary'));
+      void navigateTo(localePath('/tools/vocabulary?from=media'));
     }
     return;
   }

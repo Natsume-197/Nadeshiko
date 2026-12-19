@@ -653,7 +653,7 @@ export function useVocabulary() {
     wordField: string;
     readingField?: string;
     matureIntervalDays: number;
-    discoverySource?: 'anki_export_nudge';
+    discoverySource?: 'anki_export_nudge' | 'catalog' | 'media' | 'episode';
     silent?: boolean;
     incremental?: boolean;
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {

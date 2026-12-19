@@ -2043,6 +2043,9 @@
   },
   "featureNudge": {
     "importResult": {
+      "catalog": "Voltar ao catálogo",
+      "media": "Ver minha compreensão deste título",
+      "episode": "Voltar ao episódio {n}",
       "search": "Buscar frases com uma palavra nova (i+1)"
     },
     "importAnki": {

@@ -26,6 +26,7 @@ import {
 } from '@mdi/js';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { SMART_SEARCH_NUDGE_KEY, readFeatureNudge, smartSearchAlreadyUsed } from '~/utils/featureNudges';
+import { mediaSetupReturn } from '~/utils/ankiSearchReturn';
 import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
@@ -70,6 +71,7 @@ type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' 
 
 const route = useRoute();
 const router = useRouter();
+const returnMedia = ref<ReturnType<typeof mediaSetupReturn>>(null);
 function tabFor(value:unknown): MainTab {
   return value === 'preferences' || value === 'sets' || value === 'sources' ? value : 'words';
 }
@@ -79,7 +81,7 @@ watch(() => route.query.tab, (tab) => {
 });
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
-const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean } | null>(null);
+const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean; setupDone?: boolean } | null>(null);
 
 // Modals
 const showAddModal = ref(false);
@@ -162,6 +164,23 @@ const LEVEL_PRESETS = [
   { key: 'advanced', rank: 6000, setSlug: null },
 ] as const;
 
+async function showImportedWords() {
+  activeImport.value = null;
+  if (activeTab.value === 'words') void loadMyWords();
+  else {
+    activeTab.value = 'words';
+    // Let the tab watcher clear the previous banner before setting the new summary.
+    await nextTick();
+  }
+}
+
+function backToMedia() {
+  const target = returnMedia.value;
+  if (!target) return;
+  usePostHog()?.capture('vocabulary_import_return_clicked', { source: target.source });
+  void navigateTo(target.path);
+}
+
 async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
   banner.value = null;
   bootstrapSlider.value = preset.rank;
@@ -170,10 +189,8 @@ async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
     const ws = wordSets.value.find((w) => w.slug === preset.setSlug);
     if (ws && ws.subscriptionState !== 'known') await subscribeWordSet(ws.id, 'known');
   }
-  activeImport.value = null;
-  activeTab.value = 'words';
-  void loadMyWords();
-  banner.value = { kind: 'ok', text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
+  await showImportedWords();
+  banner.value = { kind: 'ok', setupDone: true, text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
 }
 
 async function applyCustomSlider() {
@@ -182,6 +199,7 @@ async function applyCustomSlider() {
   void loadMyWords();
   banner.value = {
     kind: 'ok',
+    setupDone: bootstrapSlider.value > 0,
     text:
       bootstrapSlider.value > 0
         ? t('vocabulary.presets.applied', { n: formatNumber(bootstrapSlider.value) })
@@ -196,10 +214,8 @@ async function onJitenUpload(event: Event) {
   banner.value = null;
   const res = await importJitenFile(file);
   if (res) {
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
-    banner.value = { kind: 'ok', text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
+    await showImportedWords();
+    banner.value = { kind: 'ok', setupDone: res.matched > 0, text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
   }
   input.value = '';
 }
@@ -226,11 +242,10 @@ async function runTextImport() {
     replace: textImportReplace.value,
   });
   if (res) {
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords();
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryText', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -259,11 +274,10 @@ async function runJpdbImport() {
   if (res) {
     jpdbApiKey.value = '';
     jpdbReviewsFile.value = null;
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords();
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryJpdb', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -287,11 +301,10 @@ async function runWaniKaniImport() {
   });
   if (res) {
     wanikaniApiKey.value = '';
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords();
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryWaniKani', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -500,7 +513,7 @@ async function runAnkiImport() {
   banner.value = null;
   ankiLowMatch.value = null;
   const res = await importFromAnkiConnect({
-    discoverySource: returnSearch.value ? 'anki_export_nudge' : undefined,
+    discoverySource: returnSearch.value ? 'anki_export_nudge' : returnMedia.value?.source,
     serverAddress: ankiServer.value,
     decksQuery: buildAnkiQuery(),
     wordField: ankiWordField.value,
@@ -514,20 +527,13 @@ async function runAnkiImport() {
       ankiLowMatch.value = lowMatch;
       return;
     }
-    if (res.matched > 0) {
-      activeImport.value = null;
-      if (activeTab.value === 'words') void loadMyWords();
-      else {
-        activeTab.value = 'words';
-        // The tab watcher clears the previous banner and reloads the word list.
-        await nextTick();
-      }
-    }
+    if (res.matched > 0) await showImportedWords();
     banner.value =
       res.matched === 0 && res.ambiguous === 0 && res.unmatched === 0
         ? { kind: 'err', text: t('vocabulary.ankiDetect.noCardsFound') }
         : {
             kind: 'ok',
+            setupDone: res.matched > 0,
             offerSearch: res.matched > 0 && !smartSearchAlreadyUsed(authIntentStorage(), overview.value?.quota)
               && !readFeatureNudge(authIntentStorage(), SMART_SEARCH_NUDGE_KEY)?.stopped,
             text: t('vocabulary.importSummaryAnki', {
@@ -689,7 +695,7 @@ async function activateRecommendedBaseSets() {
   for (const ws of missingRecommendedSets.value) {
     await subscribeWordSet(ws.id, 'known');
   }
-  banner.value = { kind: 'ok', text: t('vocabulary.recommendedSets.applied') };
+  banner.value = { kind: 'ok', setupDone: true, text: t('vocabulary.recommendedSets.applied') };
 }
 
 type WordSetGroupKey = 'all' | 'jlpt' | 'frequency' | 'categories';
@@ -1123,6 +1129,7 @@ function confirmReset() {
 }
 
 onMounted(async () => {
+  if (route.query.from === 'media') returnMedia.value = mediaSetupReturn(router.options.history.state.back);
   const data = await loadOverview(true);
   if (!data?.enabled) {
     await navigateTo(localePath('/user/settings'), { replace: true });
@@ -1342,7 +1349,14 @@ onMounted(async () => {
         @dismiss="banner = null"
       >
         <span class="block">{{ banner.text }}</span>
-        <button v-if="banner.offerSearch" type="button" data-testid="try-imported-vocabulary"
+        <button v-if="returnMedia && banner.setupDone && hasProfile" type="button" data-testid="return-to-media"
+          class="mt-2 nd-btn nd-btn-sm max-w-full !h-auto whitespace-normal text-start text-ink" @click="backToMedia">
+          {{ returnMedia.source === 'episode'
+            ? t('featureNudge.importResult.episode', { n: returnMedia.episode })
+            : returnMedia.source === 'media' ? t('featureNudge.importResult.media') : t('featureNudge.importResult.catalog') }}
+          <UiBaseIcon :path="mdiArrowRight" :size="15" />
+        </button>
+        <button v-else-if="banner.offerSearch && !returnMedia" type="button" data-testid="try-imported-vocabulary"
           class="mt-2 nd-btn nd-btn-sm" @click="tryImportedVocabulary">
           {{ t('featureNudge.importResult.search') }}
           <UiBaseIcon :path="mdiArrowRight" :size="15" />

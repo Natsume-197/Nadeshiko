@@ -24,7 +24,8 @@ vi.stubGlobal('ankiStore', () => ({
 const route = { query: {} as Record<string, string>, hash: '' };
 const replace = vi.fn();
 vi.stubGlobal('useRoute', () => route);
-vi.stubGlobal('useRouter', () => ({ replace }));
+const historyState = { back: '' };
+vi.stubGlobal('useRouter', () => ({ replace, options: { history: { state: historyState } } }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
@@ -136,6 +137,7 @@ function mountPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   route.query = {};
+  historyState.back = '';
   loading.value = false;
   working.value = false;
   ankiProgress.value = null;
@@ -234,12 +236,11 @@ describe('studio/vocabulary.vue', () => {
     expect(loadOverview).toHaveBeenCalled();
     expect(wrapper.text()).toContain('accountSettings.tabs.vocabulary');
 
-    const presetBtn = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5Title'));
-    if (presetBtn) {
-      await presetBtn.trigger('click');
-      await flushPromises();
-      expect(setBootstrapRank).toHaveBeenCalledWith(800);
-    }
+    const presetBtn = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5.title'));
+    expect(presetBtn).toBeDefined();
+    await presetBtn?.trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenCalledWith(800);
   });
 
   test('renders My Words, Word Sets, and Sources tabs with loaded data', async () => {
@@ -377,6 +378,79 @@ test('an explicit export suggestion previews the matching profile and waits for 
     expect(navigateTo).toHaveBeenCalledWith(target);
     wrapper.unmount();
   } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test.each([
+  ['/es/media?category=anime&page=2', 'catalog'],
+  ['/ja/media/frieren?sort=shortest#study-plan', 'media'],
+  ['/pt-BR/media/frieren/episodes/7?sort=frequency#study-plan', 'episode'],
+])('returns to %s only on request, without using a search', async (back, source) => {
+  route.query = { from: 'media' };
+  historyState.back = back;
+  hasProfile.value = false;
+  setBootstrapRank.mockImplementationOnce(async () => {
+    hasProfile.value = true;
+  });
+  const wrapper = mountPage();
+  await flushPromises();
+  const preset = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5.title'));
+  expect(preset).toBeDefined();
+  await preset?.trigger('click');
+  await flushPromises();
+  expect(navigateTo).not.toHaveBeenCalled();
+  const action = wrapper.get('[data-testid="return-to-media"]');
+  expect(action.text()).toContain('featureNudge.importResult.' + source);
+  expect(wrapper.find('[data-testid="try-imported-vocabulary"]').exists()).toBe(false);
+  await action.trigger('click');
+  expect(navigateTo).toHaveBeenCalledWith(back);
+  expect(setComprehensionFilter).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+test.each([0, 124])('episode setup with %i matched Anki words never starts an i+1 search', async (matched) => {
+  route.query = { from: 'media' };
+  historyState.back = '/es/media/frieren/episodes/7#study-plan';
+  hasProfile.value = false;
+  importFromAnkiConnect.mockImplementationOnce(async () => {
+    hasProfile.value = matched > 0;
+    return { matched, unmatched: 0, ambiguous: 0 };
+  });
+  const original = globalThis.fetch;
+  const replies: Record<string, unknown> = {
+    deckNames: ['Mining'],
+    modelNames: ['Lapis'],
+    getDeckStats: {},
+    findCards: [1],
+    cardsInfo: [],
+  };
+  globalThis.fetch = vi.fn(async (_url, init) => ({
+    json: async () => ({ result: replies[JSON.parse(init.body).action], error: null }),
+  })) as unknown as typeof fetch;
+  const wrapper = mountPage();
+  try {
+    await flushPromises();
+    const click = async (key: string) => {
+      const button = wrapper.findAll('button').find((b) => b.text().includes(key));
+      expect(button).toBeDefined();
+      await button?.trigger('click');
+      await flushPromises();
+    };
+    await click('vocabulary.onboarding.connectAnki');
+    await click('vocabulary.imports.syncAnki');
+    expect(importFromAnkiConnect).toHaveBeenCalledWith(expect.objectContaining({ discoverySource: 'episode' }));
+    expect(wrapper.find('[data-testid="try-imported-vocabulary"]').exists()).toBe(false);
+    const action = wrapper.find('[data-testid="return-to-media"]');
+    expect(action.exists()).toBe(matched > 0);
+    expect(navigateTo).not.toHaveBeenCalled();
+    if (matched) {
+      await action.trigger('click');
+      expect(navigateTo).toHaveBeenCalledWith(historyState.back);
+    }
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
     globalThis.fetch = original;
   }
 });

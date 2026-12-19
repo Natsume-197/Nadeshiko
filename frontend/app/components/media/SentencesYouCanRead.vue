@@ -102,7 +102,7 @@ const bucketItems = computed(() => [
         <NuxtLink
           v-else-if="!profile"
           class="nd-btn nd-btn-sm text-ink"
-          :to="localePath('/tools/vocabulary')"
+          :to="localePath('/tools/vocabulary?from=media')"
         >
           {{ t('episodePlan.setup') }}
         </NuxtLink>

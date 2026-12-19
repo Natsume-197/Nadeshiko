@@ -2043,6 +2043,9 @@
   },
   "featureNudge": {
     "importResult": {
+      "catalog": "返回作品目录",
+      "media": "查看我对这部作品的理解程度",
+      "episode": "返回第 {n} 集",
       "search": "查找只有一个生词的例句 (i+1)"
     },
     "importAnki": {

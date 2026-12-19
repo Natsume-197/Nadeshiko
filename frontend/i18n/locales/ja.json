@@ -2043,6 +2043,9 @@
   },
   "featureNudge": {
     "importResult": {
+      "catalog": "作品一覧に戻る",
+      "media": "この作品の理解度を見る",
+      "episode": "第{n}話に戻る",
       "search": "知らない単語が1つの例文を探す（i+1）"
     },
     "importAnki": {

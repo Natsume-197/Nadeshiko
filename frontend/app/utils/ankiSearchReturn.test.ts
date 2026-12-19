@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { ankiSearchReturn } from './ankiSearchReturn';
+import { ankiSearchReturn, mediaSetupReturn } from './ankiSearchReturn';
 
 test.each(['/es/search/%E7%8C%AB', '/media/frieren/sentences', '/pt-BR/search', '/search'])(
   'preserves the current scope on %s',
@@ -20,3 +20,16 @@ test.each(['/user/settings', '//elsewhere/search', '/tools/vocabulary', '/collec
     expect(ankiSearchReturn({ path, fullPath: path }, '/es/search')).toBe('/es/search');
   },
 );
+
+test.each([
+  null,
+  undefined,
+  '//example.org/media/a',
+  'https://example.org/media/a',
+  '/tools/vocabulary',
+  '/media/a/sentences',
+  '/media/..',
+  '/search',
+])('ignores unrelated history entries: %s', (entry) => {
+  expect(mediaSetupReturn(entry)).toBeNull();
+});
