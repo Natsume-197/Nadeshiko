@@ -115,7 +115,7 @@ function showing(wrapper: { text: () => string }) {
 }
 
 function nextButton(wrapper: { get: (s: string) => { trigger: (e: string) => Promise<void> } }) {
-  return wrapper.get('[aria-label="Next page"]');
+  return wrapper.get('[aria-label="common.nextPage"]');
 }
 
 beforeEach(() => {

@@ -147,7 +147,10 @@
     "toggleNavigation": "Abrir ou fechar menu de navegação",
     "translationUnavailable": "Esta página ainda não está disponível em português. A versão em inglês é exibida abaixo.",
     "justNow": "Agora mesmo",
-    "skipToContent": "Ir para o conteúdo"
+    "skipToContent": "Ir para o conteúdo",
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "coverAlt": "Capa de {name}"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko: busque frases em japonês de animes, doramas e vídeos do YouTube",
@@ -301,7 +304,8 @@
       "perEpisode": "{count} por episódio",
       "perChapter": "{count} por capítulo",
       "perVideo": "{count} por vídeo"
-    }
+    },
+    "categoriesNav": "Categorias de mídia"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Busca exata",

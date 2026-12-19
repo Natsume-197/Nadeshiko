@@ -147,7 +147,10 @@
     "toggleNavigation": "メニューを開く・閉じる",
     "translationUnavailable": "このページはまだお使いの言語に翻訳されていないため、英語版を表示しています。",
     "justNow": "たった今",
-    "skipToContent": "本文へスキップ"
+    "skipToContent": "本文へスキップ",
+    "previousPage": "前のページ",
+    "nextPage": "次のページ",
+    "coverAlt": "{name}のカバー画像"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko：アニメ・ドラマ・YouTubeの日本語例文を検索",
@@ -301,7 +304,8 @@
       "perEpisode": "1話あたり{count}",
       "perChapter": "1章あたり{count}",
       "perVideo": "1本あたり{count}"
-    }
+    },
+    "categoriesNav": "メディアのカテゴリー"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "完全一致検索",

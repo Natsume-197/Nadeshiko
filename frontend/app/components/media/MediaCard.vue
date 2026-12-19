@@ -191,14 +191,14 @@ function hasFooterLinks(mediaInfo: Media): boolean {
           <img
             v-if="mediaInfo.category === 'AUDIOBOOK'"
             :src="mediaInfo.coverUrl"
-            :alt="`Cover image for ${mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa || 'media'}`"
+            :alt="$t('common.coverAlt', { name: mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa })"
             loading="lazy"
             class="absolute inset-0 size-full object-cover"
           />
           <MediaCover
             v-else
             :media="mediaInfo"
-            :alt="`Cover image for ${mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa || 'media'}`"
+            :alt="$t('common.coverAlt', { name: mediaName(mediaInfo) || mediaInfo.nameEn || mediaInfo.nameRomaji || mediaInfo.nameJa })"
           />
         </NuxtLink>
         <div

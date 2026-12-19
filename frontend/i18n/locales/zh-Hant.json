@@ -147,7 +147,10 @@
     "toggleNavigation": "展開或收起導覽",
     "translationUnavailable": "此頁面暫未提供中文版本，目前顯示英文內容。",
     "justNow": "剛剛",
-    "skipToContent": "跳至正文"
+    "skipToContent": "跳至正文",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
+    "coverAlt": "{name}的封面"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko：搜尋動畫、日劇和 YouTube 中的日語例句",
@@ -301,7 +304,8 @@
       "perEpisode": "每集 {count}",
       "perChapter": "每章 {count}",
       "perVideo": "每部影片 {count}"
-    }
+    },
+    "categoriesNav": "媒體分類"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "精確符合",

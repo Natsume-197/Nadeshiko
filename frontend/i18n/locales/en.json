@@ -147,7 +147,10 @@
     "toggleNavigation": "Toggle navigation",
     "translationUnavailable": "This page is not available in your language yet, so the English version is shown.",
     "justNow": "Just now",
-    "skipToContent": "Skip to content"
+    "skipToContent": "Skip to content",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "coverAlt": "Cover of {name}"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko: Search Japanese sentences from anime, J-drama and YouTube",
@@ -301,7 +304,8 @@
       "perEpisode": "{count} per episode",
       "perChapter": "{count} per chapter",
       "perVideo": "{count} per video"
-    }
+    },
+    "categoriesNav": "Media categories"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Exact match",
