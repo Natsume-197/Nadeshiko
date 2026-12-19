@@ -1,5 +1,5 @@
 import type { Request } from 'express';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 import { ApiKeyKind, AuthType, User, UserRoleType } from '@app/models';
 import { resolveOptionalSessionUserId } from '@app/middleware/authentication';
 import { bindAdminTierPreviewUser } from '@app/services/admin/tierPreview';
@@ -89,31 +89,38 @@ export async function readGrammarUsage(ds: DataSource, user: Pick<User, 'id' | '
   return { day, unlimited, limit: DAILY_FREE_GRAMMAR_COMBOS, combos: rows.map((row) => row.combo_key) };
 }
 
+/** Advisory-lock namespace for one reader's grammar trials. */
+const GRAMMAR_TRIAL_LOCK = 52_017;
+
 /**
  * Spend (or reuse) one of today's free combinations: true when `comboKey` was already claimed today or fits within
- * `DAILY_FREE_GRAMMAR_COMBOS`, and false once today's allowance is spent on other combinations.
+ * `DAILY_FREE_GRAMMAR_COMBOS`, and false once today's allowance is spent on other combinations. Claims for one reader
+ * run one at a time, so a claim made at the same moment as another sees its row and the count holds.
  */
 export async function claimGrammarComboTrial(
-  ds: DataSource,
+  db: DataSource | EntityManager,
   userId: number,
   comboKey: string,
   now: Date = new Date(),
 ): Promise<boolean> {
-  const rows: Array<{ granted: boolean }> = await ds.query(
-    `WITH existing AS (
-       SELECT 1 FROM "GrammarComboTrial"
-       WHERE user_id = $1 AND usage_date = $2::date AND combo_key = $3
-     ),
-     inserted AS (
-       INSERT INTO "GrammarComboTrial" (user_id, usage_date, combo_key)
-       SELECT $1, $2::date, $3
-       WHERE NOT EXISTS (SELECT 1 FROM existing)
-         AND (SELECT COUNT(*) FROM "GrammarComboTrial" WHERE user_id = $1 AND usage_date = $2::date) < $4
-       ON CONFLICT (user_id, usage_date, combo_key) DO NOTHING
-       RETURNING 1
-     )
-     SELECT EXISTS (SELECT 1 FROM existing) OR EXISTS (SELECT 1 FROM inserted) AS granted`,
-    [userId, now.toISOString().slice(0, 10), comboKey, DAILY_FREE_GRAMMAR_COMBOS],
-  );
-  return Boolean(rows[0]?.granted);
+  return db.transaction(async (manager) => {
+    await manager.query('SELECT pg_advisory_xact_lock($1, $2)', [GRAMMAR_TRIAL_LOCK, userId]);
+    const rows: Array<{ granted: boolean }> = await manager.query(
+      `WITH existing AS (
+         SELECT 1 FROM "GrammarComboTrial"
+         WHERE user_id = $1 AND usage_date = $2::date AND combo_key = $3
+       ),
+       inserted AS (
+         INSERT INTO "GrammarComboTrial" (user_id, usage_date, combo_key)
+         SELECT $1, $2::date, $3
+         WHERE NOT EXISTS (SELECT 1 FROM existing)
+           AND (SELECT COUNT(*) FROM "GrammarComboTrial" WHERE user_id = $1 AND usage_date = $2::date) < $4
+         ON CONFLICT (user_id, usage_date, combo_key) DO NOTHING
+         RETURNING 1
+       )
+       SELECT EXISTS (SELECT 1 FROM existing) OR EXISTS (SELECT 1 FROM inserted) AS granted`,
+      [userId, now.toISOString().slice(0, 10), comboKey, DAILY_FREE_GRAMMAR_COMBOS],
+    );
+    return Boolean(rows[0]?.granted);
+  });
 }
