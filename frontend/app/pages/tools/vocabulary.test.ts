@@ -529,7 +529,10 @@ describe('personalize a search', () => {
       ?.trigger('click');
     await flushPromises();
     expect(navigateTo).not.toHaveBeenCalled();
-    await wrapper.get('[data-testid="try-search-setup"]').trigger('click');
+    const action = wrapper.get('[data-testid="try-search-setup"]');
+    expect(action.classes().includes('nd-btn-accent')).toBe(remaining > 0);
+    expect(wrapper.find('header .nd-btn-accent').exists()).toBe(remaining === 0);
+    await action.trigger('click');
     expect(navigateTo).toHaveBeenCalledWith(historyState.back);
     expect(setComprehensionFilter).toHaveBeenCalledTimes(remaining ? 1 : 0);
     wrapper.unmount();

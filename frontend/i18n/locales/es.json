@@ -3099,22 +3099,22 @@
     "presets": {
       "title": "¿Cuánto japonés sabes aproximadamente?",
       "desc": "Elige un nivel de partida en un clic; luego puedes afinarlo con Word Sets, Anki o marcas manuales.",
-      "applied": "¡Guardado! Top {n} palabras como base inicial.",
+      "applied": "Tu vocabulario inicial incluye las {n} palabras más frecuentes.",
       "n5": {
         "title": "Principiante · JLPT N5",
-        "desc": "Vocabulario básico diario y JLPT N5."
+        "desc": "Reconozco saludos y palabras básicas."
       },
       "n4": {
         "title": "Elemental · JLPT N4",
-        "desc": "Mazo inicial (~1.500 palabras) + JLPT N4."
+        "desc": "Entiendo frases cortas sobre mi rutina."
       },
       "n3": {
         "title": "Intermedio · JLPT N3",
-        "desc": "Cómodo con slice-of-life (~3.500 palabras) + JLPT N3."
+        "desc": "Sigo conversaciones cotidianas."
       },
       "advanced": {
         "title": "Intermedio-alto / Avanzado",
-        "desc": "Las 6.000 palabras más comunes del corpus."
+        "desc": "Entiendo diálogos sobre temas variados."
       }
     },
     "ankiDetect": {

@@ -102,6 +102,9 @@ watch(() => route.query.tab, (tab) => {
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
 const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean; setupDone?: boolean } | null>(null);
+const highlightSearchReturn = computed(
+  () => fromSearch && hasProfile.value && banner.value?.setupDone && banner.value.kind === 'ok' && overview.value?.quota?.remaining !== 0,
+);
 
 // Modals
 const showAddModal = ref(false);
@@ -1231,7 +1234,7 @@ onMounted(async () => {
         </button>
         <button
           type="button"
-          class="nd-btn-accent"
+          :class="highlightSearchReturn ? 'nd-btn' : 'nd-btn-accent'"
           @click="
             addModalTab = 'lookup';
             showAddModal = true;
@@ -1435,11 +1438,12 @@ onMounted(async () => {
     <template v-else>
       <!-- Status banner -->
       <div v-if="banner?.setupDone && banner.kind === 'ok'" role="status" data-testid="vocabulary-setup-success"
-        class="mb-4 flex items-start gap-3 rounded-lg border border-hairline bg-card-background px-4 py-3">
+        class="mb-4 flex items-start gap-3 rounded-lg border border-hairline bg-card-background px-4 py-3"
+        :class="{ 'sm:items-center': highlightSearchReturn }">
         <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15" style="color: light-dark(#2e7d63,#52b788)">
           <UiBaseIcon :path="mdiCheck" :size="15" w="w-4" h="h-4" />
         </span>
-        <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 text-sm">
+        <div class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-5 text-sm" :class="highlightSearchReturn ? 'items-center gap-y-3' : 'items-baseline gap-y-1.5'">
           <span class="text-ink">{{ banner.text }}</span>
           <button v-if="returnMedia && hasProfile" type="button" data-testid="return-to-media"
             class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="backToMedia">
@@ -1449,7 +1453,8 @@ onMounted(async () => {
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
           </button>
           <button v-else-if="fromSearch && hasProfile" type="button" data-testid="try-search-setup"
-            class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="tryImportedVocabulary">
+            :class="highlightSearchReturn ? 'nd-btn-accent h-auto min-h-9 w-full sm:w-auto' : 'inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline'"
+            @click="tryImportedVocabulary">
             {{ overview?.quota?.remaining === 0 ? t('searchSetup.back') : t('searchSetup.try') }}
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" />
           </button>
@@ -2497,7 +2502,7 @@ onMounted(async () => {
                   }}
                 </AdminUiBadge>
               </div>
-              <p class="mt-0.5 text-xs text-ink-muted truncate">
+              <p class="mt-0.5 break-words text-xs text-ink-muted">
                 {{ activeImport === 'anki' ? t('vocabulary.imports.readOnly') : activeImportTile.desc }}
               </p>
             </div>

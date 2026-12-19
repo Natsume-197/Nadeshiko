@@ -3102,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
