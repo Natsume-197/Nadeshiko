@@ -350,6 +350,15 @@ export default defineNuxtConfig({
         );
       }
     },
+    // @nuxtjs/sitemap overwrites nitro.routeRules['/sitemap.xml'] with a 307 redirect during module setup.
+    // Re-apply the permanent 301 redirect after modules have finished configuring Nitro.
+    'nitro:config'(nitroConfig) {
+      nitroConfig.routeRules = nitroConfig.routeRules || {};
+      nitroConfig.routeRules['/sitemap.xml'] = {
+        redirect: { to: '/sitemap_index.xml', statusCode: 301 },
+        prerender: false,
+      };
+    },
   },
   // Set the publisher logo on the module-owned #identity node; a page-level Organization creates a separate
   // #organization node that WebSite/WebPage/Article references do not use.

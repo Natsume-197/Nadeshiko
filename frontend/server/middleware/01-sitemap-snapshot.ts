@@ -4,7 +4,6 @@ import {
   defineEventHandler,
   getHeader,
   getRequestURL,
-  sendRedirect,
   sendStream,
   setHeader,
   setResponseStatus,
@@ -16,12 +15,6 @@ export default defineEventHandler(async (event) => {
   const dir = String(useRuntimeConfig(event).sitemapSnapshotDir || '');
   if (!dir || env.NADESHIKO_SITEMAP_GENERATOR) return;
   const path = getRequestURL(event).pathname;
-  if (path === '/sitemap.xml') {
-    if (event.method !== 'GET' && event.method !== 'HEAD')
-      throw createError({ statusCode: 405, statusMessage: 'Method not allowed' });
-    setHeader(event, 'Cache-Control', 'public, max-age=86400, s-maxage=604800');
-    return sendRedirect(event, '/sitemap_index.xml', 301);
-  }
   if (path.startsWith('/api/__sitemap__/'))
     throw createError({ statusCode: 404, statusMessage: 'Sitemap source unavailable' });
   const file = sitemapSnapshotFile(path);
