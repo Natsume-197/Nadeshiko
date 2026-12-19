@@ -369,7 +369,7 @@ describe('useVocabulary', () => {
       'vocabulary_import_completed',
       expect.objectContaining({ source: 'anki', matched: 2, note_count: 2, chunk_total: 1, silent: false }),
     );
-    expect(afterVocabImport).toHaveBeenCalledWith(2);
+    expect(afterVocabImport).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledWith(
       '/v1/user/vocabulary/import/anki',
       expect.objectContaining({

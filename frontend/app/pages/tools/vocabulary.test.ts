@@ -3,7 +3,10 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
 
-const requested = ref(false);
+const requested = ref('');
+const navigateTo = vi.fn();
+const setComprehensionFilter = vi.fn();
+vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('useState', (key: string, init: () => unknown) =>
   key === 'anki-import-requested' ? requested : ref(init()),
 );
@@ -64,6 +67,7 @@ vi.mock('~/composables/useVocabulary', () => ({
     loading,
     working,
     ankiProgress,
+    setComprehensionFilter,
     hasProfile,
     loadOverview,
     loadWordSets,
@@ -332,7 +336,9 @@ test('opens the add words dialog from Studio and consumes the action', async () 
 
 test('an explicit export suggestion previews the matching profile and waits for confirmation', async () => {
   route.query = { from: 'anki_export_nudge', tab: 'sources' };
-  requested.value = true;
+  const target = '/es/media/frieren/sentences?episode=4&sort=asc';
+  requested.value = target;
+  importFromAnkiConnect.mockResolvedValueOnce({ matched: 120, unmatched: 0, ambiguous: 0 });
   overview.value = makeOverview({ ankiConfig: null });
   loadOverview.mockResolvedValue(overview.value);
   const responses: Record<string, unknown> = {
@@ -353,7 +359,7 @@ test('an explicit export suggestion previews the matching profile and waits for 
     await flushPromises();
     expect(fetchAnki.mock.calls[0]?.[0]).toBe('http://localhost:8877');
     expect(importFromAnkiConnect).not.toHaveBeenCalled();
-    expect(requested.value).toBe(false);
+    expect(requested.value).toBe('');
     const sync = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.imports.syncAnki'));
     await sync?.trigger('click');
     expect(importFromAnkiConnect).toHaveBeenCalledWith(
@@ -363,6 +369,12 @@ test('an explicit export suggestion previews the matching profile and waits for 
         readingField: 'Kana',
       }),
     );
+    await flushPromises();
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="try-imported-vocabulary"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(navigateTo).toHaveBeenCalledWith(target);
     wrapper.unmount();
   } finally {
     globalThis.fetch = original;

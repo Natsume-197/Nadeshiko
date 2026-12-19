@@ -653,6 +653,7 @@ export function useVocabulary() {
     wordField: string;
     readingField?: string;
     matureIntervalDays: number;
+    discoverySource?: 'anki_export_nudge';
     silent?: boolean;
     incremental?: boolean;
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
@@ -895,6 +896,7 @@ export function useVocabulary() {
       captureVocabEvent('vocabulary_import_completed', {
         source: 'anki',
         matched: outcome.matched,
+        discovery_source: params.discoverySource ?? null,
         unmatched: outcome.unmatched + outcome.ambiguous,
         silent,
         incremental,
@@ -904,14 +906,6 @@ export function useVocabulary() {
         server_duration_ms: outcome.durationMs,
       });
       await (silent ? loadOverview(true) : Promise.all([loadOverview(true), loadUnmatched()]));
-      // A background refresh is not an import the reader just finished.
-      if (!silent && outcome.matched > 0) {
-        try {
-          useFeatureNudges().afterVocabImport(outcome.matched);
-        } catch {
-          // Discovery is optional.
-        }
-      }
       return { matched: outcome.matched, ambiguous: outcome.ambiguous, unmatched: outcome.unmatched };
     } catch (error) {
       // A background refresh cut off by leaving the page got no answer, not an error; the next visit refreshes again.

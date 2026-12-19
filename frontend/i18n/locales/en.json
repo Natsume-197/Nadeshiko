@@ -2042,6 +2042,9 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "search": "Find sentences with one new word (i+1)"
+    },
     "importAnki": {
       "title": "Find sentences at your level",
       "message": "Use your Anki vocabulary to find sentences with just one new word.",

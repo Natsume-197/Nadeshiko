@@ -1,5 +1,6 @@
 import { mdiBookCheckOutline, mdiHeartPulse } from '@mdi/js';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { ankiSearchReturn } from '~/utils/ankiSearchReturn';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { isMobileBrowser } from '~/utils/ankiAddress';
 import {
@@ -25,12 +26,10 @@ import { canRaiseNudge, recordGlobalNudge, sessionIntentStorage } from '~/utils/
 import { openNudgePanels, raiseNudgePanel } from './useNudgePanel';
 
 /**
- * One contextual suggestion after a successful Anki export, or Smart Search after a manual import.
- * Both wait out the success toast, then ask only when their own caps and the shared budget agree.
+ * Wait out the export toast, then offer one suggestion within the shared budget.
  */
 
 let cardHealthTimer: ReturnType<typeof setTimeout> | undefined;
-let smartSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function guarded(step: () => void) {
   if (!import.meta.client) return;
@@ -92,7 +91,10 @@ export function useFeatureNudges() {
         guarded(() => {
           stopFeatureNudge(storage, key, Date.now());
           track('clicked');
-          useState('anki-import-requested', () => false).value = true;
+          useState('anki-import-requested', () => '').value = ankiSearchReturn(
+            useRouter().currentRoute.value,
+            localePath('/search'),
+          );
           void navigateTo({
             path: localePath('/tools/vocabulary'),
             query: { tab: 'sources', from: 'anki_export_nudge' },
@@ -194,7 +196,9 @@ export function useFeatureNudges() {
           usePostHog()?.capture('smart_search_nudge_clicked', { ask_number: askNumber });
           // i+1 is the sentence with one new word, which is what the copy just promised.
           useVocabulary().setComprehensionFilter(1, 'exact');
-          void navigateTo(localePath('/search'));
+          const current = useRouter().currentRoute.value;
+          const target = ankiSearchReturn(current, localePath('/search'));
+          if (target !== current.fullPath) void navigateTo(target);
         });
       },
       onDismiss: () => {
@@ -219,23 +223,6 @@ export function useFeatureNudges() {
         cardHealthTimer = setTimeout(() => {
           cardHealthTimer = undefined;
           nuxtApp.runWithContext(() => guarded(suggestAfterExport));
-        }, NUDGE_AFTER_SUCCESS_MS);
-      });
-    },
-
-    /**
-     * Call after a user-started Anki vocabulary import that matched at least one word.
-     * Silent background refreshes are not an import the reader just finished.
-     */
-    afterVocabImport(matched: number) {
-      guarded(() => {
-        if (!userStore().isLoggedIn || matched <= 0) return;
-        if (!authIntentStorage()) return;
-        if (smartSearchTimer) clearTimeout(smartSearchTimer);
-        const nuxtApp = useNuxtApp();
-        smartSearchTimer = setTimeout(() => {
-          smartSearchTimer = undefined;
-          nuxtApp.runWithContext(() => guarded(() => showSmartSearch(matched)));
         }, NUDGE_AFTER_SUCCESS_MS);
       });
     },

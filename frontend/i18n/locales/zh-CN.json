@@ -2042,6 +2042,9 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "search": "查找只有一个生词的例句 (i+1)"
+    },
     "importAnki": {
       "title": "找到适合你水平的例句",
       "message": "用你的 Anki 词汇表查找只有一个生词的例句。",

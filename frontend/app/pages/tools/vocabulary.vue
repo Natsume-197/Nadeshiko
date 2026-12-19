@@ -24,6 +24,8 @@ import {
   mdiTuneVariant,
   mdiUnfoldMoreHorizontal,
 } from '@mdi/js';
+import { authIntentStorage } from '~/utils/authAnalytics';
+import { SMART_SEARCH_NUDGE_KEY, readFeatureNudge, smartSearchAlreadyUsed } from '~/utils/featureNudges';
 import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
@@ -43,6 +45,7 @@ const {
   loading,
   working,
   ankiProgress,
+  setComprehensionFilter,
   hasProfile,
   loadOverview,
   loadWordSets,
@@ -76,7 +79,7 @@ watch(() => route.query.tab, (tab) => {
 });
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
-const banner = ref<{ kind: 'ok' | 'err'; text: string } | null>(null);
+const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean } | null>(null);
 
 // Modals
 const showAddModal = ref(false);
@@ -298,7 +301,15 @@ async function runWaniKaniImport() {
 }
 
 // Guided AnkiConnect state
-const requestedFromExport = useState('anki-import-requested', () => false);
+const requestedFromExport = useState('anki-import-requested', () => '');
+const returnSearch = ref('');
+function tryImportedVocabulary() {
+  if (!banner.value?.offerSearch) return;
+  banner.value.offerSearch = false;
+  usePostHog()?.capture('vocabulary_import_search_clicked', { source: returnSearch.value ? 'anki_export_nudge' : 'vocabulary' });
+  setComprehensionFilter(1, 'exact');
+  void navigateTo(returnSearch.value || localePath('/search'));
+}
 const exportProfile = ref<AnkiProfile | null>(null);
 const ankiServer = ref('http://127.0.0.1:8765');
 const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline'>('idle');
@@ -489,6 +500,7 @@ async function runAnkiImport() {
   banner.value = null;
   ankiLowMatch.value = null;
   const res = await importFromAnkiConnect({
+    discoverySource: returnSearch.value ? 'anki_export_nudge' : undefined,
     serverAddress: ankiServer.value,
     decksQuery: buildAnkiQuery(),
     wordField: ankiWordField.value,
@@ -504,14 +516,20 @@ async function runAnkiImport() {
     }
     if (res.matched > 0) {
       activeImport.value = null;
-      activeTab.value = 'words';
-      void loadMyWords();
+      if (activeTab.value === 'words') void loadMyWords();
+      else {
+        activeTab.value = 'words';
+        // The tab watcher clears the previous banner and reloads the word list.
+        await nextTick();
+      }
     }
     banner.value =
       res.matched === 0 && res.ambiguous === 0 && res.unmatched === 0
         ? { kind: 'err', text: t('vocabulary.ankiDetect.noCardsFound') }
         : {
             kind: 'ok',
+            offerSearch: res.matched > 0 && !smartSearchAlreadyUsed(authIntentStorage(), overview.value?.quota)
+              && !readFeatureNudge(authIntentStorage(), SMART_SEARCH_NUDGE_KEY)?.stopped,
             text: t('vocabulary.importSummaryAnki', {
               matched: formatNumber(res.matched),
               ambiguous: formatNumber(res.ambiguous),
@@ -1112,7 +1130,8 @@ onMounted(async () => {
   }
   handleStudioAction();
   if (requestedFromExport.value && route.query.from === 'anki_export_nudge') {
-    requestedFromExport.value = false;
+    returnSearch.value = requestedFromExport.value;
+    requestedFromExport.value = '';
     if (!data.ankiConfig) {
       exportProfile.value = ankiStore().activeProfile;
       ankiServer.value = exportProfile.value?.serverAddress || ankiServer.value;
@@ -1322,7 +1341,12 @@ onMounted(async () => {
         class="mb-4"
         @dismiss="banner = null"
       >
-        <span class="block truncate">{{ banner.text }}</span>
+        <span class="block">{{ banner.text }}</span>
+        <button v-if="banner.offerSearch" type="button" data-testid="try-imported-vocabulary"
+          class="mt-2 nd-btn nd-btn-sm" @click="tryImportedVocabulary">
+          {{ t('featureNudge.importResult.search') }}
+          <UiBaseIcon :path="mdiArrowRight" :size="15" />
+        </button>
       </UiCallout>
 
       <nav

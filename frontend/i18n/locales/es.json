@@ -2042,6 +2042,9 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "search": "Buscar frases con una palabra nueva (i+1)"
+    },
     "importAnki": {
       "title": "Encuentra frases de tu nivel",
       "message": "Usa tu vocabulario de Anki para encontrar frases con una sola palabra nueva.",
