@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Anki import complete · Words matched: {n}",
+      "catalog": "Back to the catalog",
+      "media": "View my coverage for {title}",
+      "episode": "{title} · Episode {n}",
+      "search": "Find sentences with one new word (i+1)"
+    },
+    "importAnki": {
+      "title": "Find sentences at your level",
+      "message": "Use your Anki vocabulary to find sentences with just one new word.",
+      "action": "Import from Anki"
+    },
     "dismiss": "Not now",
     "cardHealth": {
       "title": "Cards you keep forgetting?",
@@ -3090,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3388,11 +3400,29 @@
     "levels": "JLPT levels",
     "pages": "Pages"
   },
+  "searchSetup": {
+    "name": "Smart Search",
+    "description": "Find sentences tailored to the words you already know.",
+    "action": "Personalize my search",
+    "heading": "Personalize your search",
+    "intro": "Tell Nadeshiko which Japanese words you know.",
+    "level": "Start with your Japanese level",
+    "levelDesc": "Choose your approximate level. You can refine your vocabulary as you go.",
+    "chooseLevel": "Choose my level",
+    "import": "Import your vocabulary",
+    "importDesc": "Bring your words from Anki, JPDB, WaniKani, Jiten or a vocabulary file.",
+    "chooseSource": "Choose a source",
+    "saved": "You can return to your search with the same filters.",
+    "back": "Back to search",
+    "try": "Try i+1 in my search",
+    "known": "No new words",
+    "one": "One new word",
+    "several": "{n} new words"
+  },
   "comprehensionFilter": {
     "title": "Sentences at your level",
     "all": "All",
     "manage": "Manage vocabulary",
-    "off": "Off",
     "locked": "Locked",
     "knownSummary": "{count} known",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",
@@ -3406,8 +3436,10 @@
       "support": "Get Plus",
       "supportOnPatreon": "Get Plus"
     },
-    "freeRemaining": "{count} free today",
-    "freePerDay": "{count} free a day",
+    "remainingShort": "{count} left",
+    "freeRemaining": "1 search left | {count} searches left",
+    "dailyLimit": "Daily limit",
+    "dailyQuota": "Smart Search · {remaining} of {limit} searches left today",
     "busy": "Busy right now: showing all results"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "Sentences you can read",
     "sample": "Free sample",
     "upgrade": "Explore Plus",
-    "method": "See how your comprehension grows as you learn more words.",
+    "viewI1": "View {count} i+1 sentence | View {count} i+1 sentences",
+    "practiceI1": "Practice {count} i+1 sentence | Practice {count} i+1 sentences",
+    "levelHelp": "What does i+N mean?",
     "guess": "See how many of this episode's sentences you can already understand.",
     "setup": "Add my vocabulary",
     "unlockedBadge": "+{count} sentences",

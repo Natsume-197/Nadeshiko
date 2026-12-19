@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "从 Anki 导入的单词数：{n}",
+      "catalog": "返回作品目录",
+      "media": "查看我对《{title}》的理解程度",
+      "episode": "《{title}》第 {n} 集",
+      "search": "查找只有一个生词的例句 (i+1)"
+    },
+    "importAnki": {
+      "title": "找到适合你水平的例句",
+      "message": "用你的 Anki 词汇表查找只有一个生词的例句。",
+      "action": "从 Anki 导入"
+    },
     "dismiss": "暂时不用",
     "cardHealth": {
       "title": "有总是记不住的卡片吗？",
@@ -3090,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3388,11 +3400,29 @@
     "levels": "JLPT 级别",
     "pages": "页码"
   },
+  "searchSetup": {
+    "name": "智能搜索",
+    "description": "根据你已掌握的词汇查找例句。",
+    "action": "自定义搜索",
+    "heading": "自定义搜索",
+    "intro": "告诉 Nadeshiko 你已经掌握了哪些日语单词。",
+    "level": "从日语水平开始",
+    "levelDesc": "选择大致水平，之后可以随时调整词汇。",
+    "chooseLevel": "选择我的水平",
+    "import": "导入词汇",
+    "importDesc": "从 Anki、JPDB、WaniKani、Jiten 或词汇文件导入。",
+    "chooseSource": "选择来源",
+    "saved": "返回搜索时会保留原来的筛选条件。",
+    "back": "返回搜索",
+    "try": "在原搜索中试用 i+1",
+    "known": "没有生词",
+    "one": "一个生词",
+    "several": "{n} 个生词"
+  },
   "comprehensionFilter": {
     "title": "适合你水平的句子",
     "all": "全部",
     "manage": "管理词汇",
-    "off": "关闭",
     "locked": "已锁定",
     "knownSummary": "已知 {count}",
     "bannerExact": "正在显示恰好有 {n} 个未知词的句子。其他未知词以蓝色标出；名字、助词和助动词不计入。",
@@ -3406,8 +3436,10 @@
       "support": "获取 Plus",
       "supportOnPatreon": "获取 Plus"
     },
-    "freeRemaining": "今天还剩 {count} 次",
-    "freePerDay": "每天免费 {count} 次",
+    "remainingShort": "剩余 {count} 次",
+    "freeRemaining": "剩余 {count} 次搜索",
+    "dailyLimit": "已达每日上限",
+    "dailyQuota": "智能搜索 · 今日剩余 {remaining} 次，共 {limit} 次",
     "busy": "当前繁忙：显示全部结果"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "能看懂的句子",
     "sample": "免费体验",
     "upgrade": "了解 Plus",
-    "method": "看看随着学习的词汇增加，你的理解度如何提升。",
+    "viewI1": "查看 {count} 个 i+1 句子",
+    "practiceI1": "练习 {count} 个 i+1 句子",
+    "levelHelp": "i+N 是什么意思？",
     "guess": "看看这一集里有多少句子你已经能听懂。",
     "setup": "添加词汇",
     "unlockedBadge": "+{count} 句",

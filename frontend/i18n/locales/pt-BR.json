@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Anki · Palavras importadas: {n}",
+      "catalog": "Voltar ao catálogo",
+      "media": "Ver minha compreensão de {title}",
+      "episode": "{title} · Episódio {n}",
+      "search": "Buscar frases com uma palavra nova (i+1)"
+    },
+    "importAnki": {
+      "title": "Encontre frases do seu nível",
+      "message": "Use seu vocabulário do Anki para encontrar frases com apenas uma palavra nova.",
+      "action": "Importar do Anki"
+    },
     "dismiss": "Agora não",
     "cardHealth": {
       "title": "Tem cartas que você vive esquecendo?",
@@ -3090,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3388,11 +3400,29 @@
     "levels": "Níveis JLPT",
     "pages": "Páginas"
   },
+  "searchSetup": {
+    "name": "Busca inteligente",
+    "description": "Encontre frases adaptadas às palavras que você já conhece.",
+    "action": "Personalizar minha busca",
+    "heading": "Personalize sua busca",
+    "intro": "Informe quais palavras em japonês você conhece.",
+    "level": "Comece pelo seu nível de japonês",
+    "levelDesc": "Escolha seu nível aproximado. Você pode ajustar o vocabulário depois.",
+    "chooseLevel": "Escolher meu nível",
+    "import": "Importe seu vocabulário",
+    "importDesc": "Use palavras do Anki, JPDB, WaniKani, Jiten ou de um arquivo de vocabulário.",
+    "chooseSource": "Escolher uma fonte",
+    "saved": "Você pode voltar à busca com os mesmos filtros.",
+    "back": "Voltar à busca",
+    "try": "Testar i+1 na minha busca",
+    "known": "Nenhuma palavra nova",
+    "one": "Uma palavra nova",
+    "several": "{n} palavras novas"
+  },
   "comprehensionFilter": {
     "title": "Frases no seu nível",
     "all": "Todas",
     "manage": "Gerenciar vocabulário",
-    "off": "Desligado",
     "locked": "Bloqueado",
     "knownSummary": "{count} conhecidas",
     "bannerExact": "Mostrando frases com exatamente {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
@@ -3406,8 +3436,10 @@
       "support": "Assine o Plus",
       "supportOnPatreon": "Assine o Plus"
     },
-    "freeRemaining": "{count} grátis hoje",
-    "freePerDay": "{count} grátis por dia",
+    "remainingShort": "1 restante | {count} restantes",
+    "freeRemaining": "1 busca restante | {count} buscas restantes",
+    "dailyLimit": "Limite diário",
+    "dailyQuota": "Busca inteligente · {remaining} de {limit} buscas disponíveis hoje",
     "busy": "Ocupado agora: mostrando todos os resultados"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "Frases que você entende",
     "sample": "Amostra grátis",
     "upgrade": "Conheça o Plus",
-    "method": "Veja como sua compreensão cresce à medida que você aprende mais palavras.",
+    "viewI1": "Ver {count} frase i+1 | Ver {count} frases i+1",
+    "practiceI1": "Praticar {count} frase i+1 | Praticar {count} frases i+1",
+    "levelHelp": "O que significa i+N?",
     "guess": "Veja quantas frases deste episódio você já consegue entender.",
     "setup": "Adicionar vocabulário",
     "unlockedBadge": "+{count} frases",

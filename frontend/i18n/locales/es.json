@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Anki · Palabras importadas: {n}",
+      "catalog": "Volver al catálogo",
+      "media": "Ver mi comprensión de {title}",
+      "episode": "{title} · Episodio {n}",
+      "search": "Buscar frases con una palabra nueva (i+1)"
+    },
+    "importAnki": {
+      "title": "Encuentra frases de tu nivel",
+      "message": "Usa tu vocabulario de Anki para encontrar frases con una sola palabra nueva.",
+      "action": "Importar desde Anki"
+    },
     "dismiss": "Ahora no",
     "cardHealth": {
       "title": "¿Tienes tarjetas que se te olvidan?",
@@ -3087,22 +3099,22 @@
     "presets": {
       "title": "¿Cuánto japonés sabes aproximadamente?",
       "desc": "Elige un nivel de partida en un clic; luego puedes afinarlo con Word Sets, Anki o marcas manuales.",
-      "applied": "¡Guardado! Top {n} palabras como base inicial.",
+      "applied": "Tu vocabulario inicial incluye las {n} palabras más frecuentes.",
       "n5": {
         "title": "Principiante · JLPT N5",
-        "desc": "Vocabulario básico diario y JLPT N5."
+        "desc": "Reconozco saludos y palabras básicas."
       },
       "n4": {
         "title": "Elemental · JLPT N4",
-        "desc": "Mazo inicial (~1.500 palabras) + JLPT N4."
+        "desc": "Entiendo frases cortas sobre mi rutina."
       },
       "n3": {
         "title": "Intermedio · JLPT N3",
-        "desc": "Cómodo con slice-of-life (~3.500 palabras) + JLPT N3."
+        "desc": "Sigo conversaciones cotidianas."
       },
       "advanced": {
         "title": "Intermedio-alto / Avanzado",
-        "desc": "Las 6.000 palabras más comunes del corpus."
+        "desc": "Entiendo diálogos sobre temas variados."
       }
     },
     "ankiDetect": {
@@ -3227,7 +3239,7 @@
     },
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
-    "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar.",
+    "importSummaryAnki": "Anki · {matched} coincidencias · {ambiguous} por revisar · {unmatched} sin coincidencia",
     "importAnkiFailed": "La sincronización con Anki no pudo terminar. Tu vocabulario no cambió; inténtalo de nuevo.",
     "importAnkiTooLarge": "Demasiadas notas para una sincronización con Anki (máximo 100.000). Acota la búsqueda de mazos.",
     "tabs": {
@@ -3388,11 +3400,29 @@
     "levels": "Niveles JLPT",
     "pages": "Páginas"
   },
+  "searchSetup": {
+    "name": "Búsqueda inteligente",
+    "description": "Encuentra frases adaptadas a las palabras que ya conoces.",
+    "action": "Personalizar mi búsqueda",
+    "heading": "Personaliza tu búsqueda",
+    "intro": "Indica qué palabras de japonés conoces.",
+    "level": "Empieza con tu nivel de japonés",
+    "levelDesc": "Elige tu nivel aproximado. Puedes ajustar tu vocabulario más adelante.",
+    "chooseLevel": "Elegir mi nivel",
+    "import": "Importa tu vocabulario",
+    "importDesc": "Usa tus palabras de Anki, JPDB, WaniKani, Jiten o un archivo de vocabulario.",
+    "chooseSource": "Elegir una fuente",
+    "saved": "Podrás volver a tu búsqueda con los mismos filtros.",
+    "back": "Volver a la búsqueda",
+    "try": "Probar i+1 en mi búsqueda",
+    "known": "Ninguna palabra nueva",
+    "one": "Una palabra nueva",
+    "several": "{n} palabras nuevas"
+  },
   "comprehensionFilter": {
     "title": "Frases a tu nivel",
     "all": "Todas",
     "manage": "Gestionar vocabulario",
-    "off": "Desactivado",
     "locked": "Bloqueado",
     "knownSummary": "{count} conocidas",
     "bannerExact": "Mostrando frases con exactamente {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
@@ -3406,8 +3436,10 @@
       "support": "Consigue Plus",
       "supportOnPatreon": "Consigue Plus"
     },
-    "freeRemaining": "{count} gratis hoy",
-    "freePerDay": "{count} gratis al día",
+    "remainingShort": "1 restante | {count} restantes",
+    "freeRemaining": "1 búsqueda restante | {count} búsquedas restantes",
+    "dailyLimit": "Límite diario",
+    "dailyQuota": "Búsqueda inteligente · {remaining} de {limit} búsquedas disponibles hoy",
     "busy": "Mucha carga: se muestran todos los resultados"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "Frases que puedes entender",
     "sample": "Muestra gratuita",
     "upgrade": "Ver Nadeshiko Plus",
-    "method": "Mira cómo crece tu comprensión a medida que aprendes más palabras.",
+    "viewI1": "Ver {count} frase i+1 | Ver {count} frases i+1",
+    "practiceI1": "Practicar {count} frase i+1 | Practicar {count} frases i+1",
+    "levelHelp": "¿Qué significa i+N?",
     "guess": "Mira cuántas frases de este episodio ya puedes entender.",
     "setup": "Añadir mi vocabulario",
     "unlockedBadge": "+{count} frases",

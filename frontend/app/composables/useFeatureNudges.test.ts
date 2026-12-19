@@ -11,6 +11,9 @@ const capture = vi.fn();
 const navigateTo = vi.fn();
 const setComprehensionFilter = vi.fn();
 const overview = ref<{
+  enabled?: boolean;
+  frequencyBootstrapRank?: number | null;
+  counts?: { known: number; learning: number; new: number; activeWordSets: number };
   access: { unlimited: boolean };
   quota: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
 } | null>(null);
@@ -25,6 +28,8 @@ vi.mock('./useNudgePanel', () => ({
 }));
 
 vi.stubGlobal('userStore', () => user);
+const currentRoute = ref({ path: '/tools/vocabulary', fullPath: '/tools/vocabulary' });
+vi.stubGlobal('useRouter', () => ({ currentRoute }));
 vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('navigateTo', (...args: unknown[]) => navigateTo(...args));
 vi.stubGlobal('useLocalePath', () => (path: string) => `/en${path}`);
@@ -74,6 +79,58 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
+});
+
+describe('Contextual discovery', () => {
+  beforeEach(() => {
+    Object.assign(overview.value!, {
+      enabled: true,
+      frequencyBootstrapRank: null,
+      counts: { known: 0, learning: 0, new: 3, activeWordSets: 0 },
+    });
+  });
+  test('unreviewed exports alone offer import, and dismissing ends it', () => {
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.importAnki.title');
+    panel()?.onDismiss();
+    sessionStorage.clear();
+    vi.advanceTimersByTime(21 * 86400000);
+    exportCard();
+    expect(raiseNudgePanel).toHaveBeenCalledTimes(1);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+  test('keeps the return route in memory and opens the existing import flow once', () => {
+    const state = ref('');
+    vi.stubGlobal('useState', () => state);
+    currentRoute.value = { path: '/es/search/test', fullPath: '/es/search/test?media=abc' };
+    exportCard();
+    exportCard();
+    exportCard();
+    panel()?.onAction();
+    expect(state.value).toBe('/es/search/test?media=abc');
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/en/tools/vocabulary',
+      query: { tab: 'sources', from: 'anki_export_nudge' },
+    });
+    currentRoute.value = { path: '/tools/vocabulary', fullPath: '/tools/vocabulary' };
+  });
+  test('offers Smart Search instead when the reader knows words', () => {
+    overview.value!.counts!.known = 300;
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.smartSearch.title');
+    expect(raiseNudgePanel).toHaveBeenCalledTimes(1);
+  });
+  test('keeps Card Health for existing Smart Search users', () => {
+    localStorage.setItem('nd-ss-used', '1');
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.cardHealth.title');
+  });
 });
 
 describe('Card Health after an Anki export', () => {
@@ -176,10 +233,16 @@ describe('Card Health after an Anki export', () => {
   });
 });
 
-describe('Smart Search after an Anki vocabulary import', () => {
-  function importWords(matched = 4) {
-    useFeatureNudges().afterVocabImport(matched);
-    vi.advanceTimersByTime(NUDGE_AFTER_SUCCESS_MS);
+describe('Smart Search after exporting with a vocabulary profile', () => {
+  function offerSearch() {
+    Object.assign(overview.value!, {
+      enabled: true,
+      frequencyBootstrapRank: null,
+      counts: { known: 12, learning: 0, activeWordSets: 0 },
+    });
+    exportCard();
+    exportCard();
+    exportCard();
   }
 
   test('offers i+1 and quotes the account quota, not a hardcoded 10', () => {
@@ -188,7 +251,7 @@ describe('Smart Search after an Anki vocabulary import', () => {
       quota: { used: 0, remaining: 12, limit: 12, resetAtUtc: '' },
     };
 
-    importWords();
+    offerSearch();
 
     expect(panel()?.title).toBe('featureNudge.smartSearch.title');
     expect(panel()?.message).toContain('"count":12');
@@ -196,7 +259,7 @@ describe('Smart Search after an Anki vocabulary import', () => {
   });
 
   test('opens search with i+1 on', () => {
-    importWords();
+    offerSearch();
     panel()?.onAction();
 
     expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
@@ -205,28 +268,22 @@ describe('Smart Search after an Anki vocabulary import', () => {
   });
 
   test('Not now is recorded and ends it', () => {
-    importWords();
+    offerSearch();
     panel()?.onDismiss();
     expect(capture).toHaveBeenCalledWith('smart_search_nudge_dismissed', { ask_number: 1 });
 
     raiseNudgePanel.mockClear();
     sessionStorage.clear();
     vi.setSystemTime(new Date(NOW.getTime() + 20 * 24 * 60 * 60 * 1000));
-    importWords();
+    offerSearch();
     expect(raiseNudgePanel).not.toHaveBeenCalled();
   });
 
-  test('skips an empty import, a reader who already searched, and unlimited accounts', () => {
-    importWords(0);
-    expect(raiseNudgePanel).not.toHaveBeenCalled();
-
-    localStorage.setItem('nd-ss-used', '1');
-    importWords();
-    expect(raiseNudgePanel).not.toHaveBeenCalled();
-
-    localStorage.clear();
-    overview.value = { access: { unlimited: true }, quota: null };
-    importWords();
-    expect(raiseNudgePanel).not.toHaveBeenCalled();
+  test('keeps an active search in place when applying the filter', () => {
+    currentRoute.value = { path: '/search/cat', fullPath: '/search/cat?episode=2' };
+    offerSearch();
+    panel()?.onAction();
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 });

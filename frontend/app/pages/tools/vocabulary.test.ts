@@ -3,13 +3,33 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
 
+const requested = ref('');
+const titleContext = ref<{ path: string; title: string } | null>(null);
+const navigateTo = vi.fn();
+const setComprehensionFilter = vi.fn();
+vi.stubGlobal('navigateTo', navigateTo);
+vi.stubGlobal('useState', (key: string, init: () => unknown) =>
+  key === 'anki-import-requested' ? requested : key === 'vocabulary-title-context' ? titleContext : ref(init()),
+);
+vi.stubGlobal('ankiStore', () => ({
+  activeProfile: {
+    deck: 'Mining',
+    model: 'Lapis',
+    serverAddress: 'http://localhost:8877',
+    fields: [
+      { key: 'Term', value: '{word}' },
+      { key: 'Kana', value: '{word-reading}' },
+    ],
+  },
+}));
 const route = { query: {} as Record<string, string>, hash: '' };
 const replace = vi.fn();
 vi.stubGlobal('useRoute', () => route);
-vi.stubGlobal('useRouter', () => ({ replace }));
+const historyState = { back: '' };
+vi.stubGlobal('useRouter', () => ({ replace, options: { history: { state: historyState } } }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
-vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
+vi.stubGlobal('useI18n', () => ({ t: (k: string, values?: { title?: string }) => k + (values?.title ?? '') }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
@@ -49,6 +69,7 @@ vi.mock('~/composables/useVocabulary', () => ({
     loading,
     working,
     ankiProgress,
+    setComprehensionFilter,
     hasProfile,
     loadOverview,
     loadWordSets,
@@ -102,6 +123,7 @@ function mountPage() {
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
+        UiCallout: { template: '<div><slot /></div>' },
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
@@ -116,6 +138,7 @@ function mountPage() {
 beforeEach(() => {
   vi.clearAllMocks();
   route.query = {};
+  historyState.back = '';
   loading.value = false;
   working.value = false;
   ankiProgress.value = null;
@@ -214,12 +237,11 @@ describe('studio/vocabulary.vue', () => {
     expect(loadOverview).toHaveBeenCalled();
     expect(wrapper.text()).toContain('accountSettings.tabs.vocabulary');
 
-    const presetBtn = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5Title'));
-    if (presetBtn) {
-      await presetBtn.trigger('click');
-      await flushPromises();
-      expect(setBootstrapRank).toHaveBeenCalledWith(800);
-    }
+    const presetBtn = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5.title'));
+    expect(presetBtn).toBeDefined();
+    await presetBtn?.trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenCalledWith(800);
   });
 
   test('renders My Words, Word Sets, and Sources tabs with loaded data', async () => {
@@ -312,4 +334,207 @@ test('opens the add words dialog from Studio and consumes the action', async () 
   expect(page.text()).toContain('vocabulary.addModal.title');
   expect(replace).toHaveBeenCalledWith({ query: { add: undefined }, hash: '' });
   page.unmount();
+});
+
+test('an explicit export suggestion previews the matching profile and waits for confirmation', async () => {
+  route.query = { from: 'anki_export_nudge', tab: 'sources' };
+  const target = '/es/media/frieren/sentences?episode=4&sort=asc';
+  requested.value = target;
+  importFromAnkiConnect.mockResolvedValueOnce({ matched: 120, unmatched: 0, ambiguous: 0 });
+  overview.value = makeOverview({ ankiConfig: null });
+  loadOverview.mockResolvedValue(overview.value);
+  const responses: Record<string, unknown> = {
+    deckNames: ['Other', 'Mining'],
+    modelNames: ['Lapis'],
+    getDeckStats: {},
+    modelFieldNames: ['Expression', 'Term', 'Reading', 'Kana'],
+    findCards: [1],
+    cardsInfo: [],
+  };
+  const fetchAnki = vi.fn(async (_url: string, { body }: { body: string }) => ({
+    json: async () => ({ result: responses[JSON.parse(body).action], error: null }),
+  }));
+  const original = globalThis.fetch;
+  globalThis.fetch = fetchAnki as unknown as typeof fetch;
+  try {
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(fetchAnki.mock.calls[0]?.[0]).toBe('http://localhost:8877');
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    expect(requested.value).toBe('');
+    const sync = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.imports.syncAnki'));
+    await sync?.trigger('click');
+    expect(importFromAnkiConnect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decksQuery: expect.stringContaining('deck:"Mining" note:"Lapis"'),
+        wordField: 'Term',
+        readingField: 'Kana',
+      }),
+    );
+    await flushPromises();
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="try-imported-vocabulary"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(navigateTo).toHaveBeenCalledWith(target);
+    wrapper.unmount();
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test.each([
+  ['/es/media?category=anime&page=2', 'catalog'],
+  ['/ja/media/frieren?sort=shortest#study-plan', 'media'],
+  ['/pt-BR/media/frieren/episodes/7?sort=frequency#study-plan', 'episode'],
+])('returns to %s only on request, without using a search', async (back, source) => {
+  route.query = { from: 'media' };
+  historyState.back = back;
+  titleContext.value = { path: back, title: 'Sousou no Frieren' };
+  hasProfile.value = false;
+  setBootstrapRank.mockImplementationOnce(async () => {
+    hasProfile.value = true;
+  });
+  const wrapper = mountPage();
+  await flushPromises();
+  const preset = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5.title'));
+  expect(preset).toBeDefined();
+  await preset?.trigger('click');
+  await flushPromises();
+  expect(navigateTo).not.toHaveBeenCalled();
+  const action = wrapper.get('[data-testid="return-to-media"]');
+  expect(action.text()).toContain('featureNudge.importResult.' + source);
+  if (source !== 'catalog') expect(action.text()).toContain('Sousou no Frieren');
+  expect(titleContext.value).toBeNull();
+  expect(wrapper.find('[data-testid="try-imported-vocabulary"]').exists()).toBe(false);
+  await action.trigger('click');
+  expect(navigateTo).toHaveBeenCalledWith(back);
+  expect(setComprehensionFilter).not.toHaveBeenCalled();
+  wrapper.unmount();
+});
+
+test.each([0, 124])('episode setup with %i matched Anki words never starts an i+1 search', async (matched) => {
+  route.query = { from: 'media' };
+  historyState.back = '/es/media/frieren/episodes/7#study-plan';
+  titleContext.value = { path: '/es/media/unrelated', title: 'Unrelated' };
+  hasProfile.value = false;
+  importFromAnkiConnect.mockImplementationOnce(async () => {
+    hasProfile.value = matched > 0;
+    return { matched, unmatched: 0, ambiguous: 0 };
+  });
+  const original = globalThis.fetch;
+  const replies: Record<string, unknown> = {
+    deckNames: ['Mining'],
+    modelNames: ['Lapis'],
+    getDeckStats: {},
+    findCards: [1],
+    cardsInfo: [],
+  };
+  globalThis.fetch = vi.fn(async (_url, init) => ({
+    json: async () => ({ result: replies[JSON.parse(init.body).action], error: null }),
+  })) as unknown as typeof fetch;
+  const wrapper = mountPage();
+  try {
+    await flushPromises();
+    const click = async (key: string) => {
+      const button = wrapper.findAll('button').find((b) => b.text().includes(key));
+      expect(button).toBeDefined();
+      await button?.trigger('click');
+      await flushPromises();
+    };
+    await click('vocabulary.onboarding.connectAnki');
+    await click('vocabulary.imports.syncAnki');
+    expect(importFromAnkiConnect).toHaveBeenCalledWith(expect.objectContaining({ discoverySource: 'episode' }));
+    expect(wrapper.find('[data-testid="try-imported-vocabulary"]').exists()).toBe(false);
+    const action = wrapper.find('[data-testid="return-to-media"]');
+    expect(action.exists()).toBe(matched > 0);
+    expect(navigateTo).not.toHaveBeenCalled();
+    if (matched) {
+      expect(action.text()).toContain('frieren');
+      expect(action.text()).not.toContain('Unrelated');
+      await action.trigger('click');
+      expect(navigateTo).toHaveBeenCalledWith(historyState.back);
+    }
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+  } finally {
+    wrapper.unmount();
+    globalThis.fetch = original;
+  }
+});
+
+describe('personalize a search', () => {
+  beforeEach(() => {
+    route.query = { from: 'smart_search' };
+    historyState.back = '/es/search/%E4%BB%8A%E6%97%A5?media=abc&episode=3&sort=asc';
+    hasProfile.value = false;
+    overview.value = makeOverview({ ankiConfig: null, sources: [], frequencyBootstrapRank: null });
+    loadOverview.mockResolvedValue(overview.value);
+  });
+
+  test('chooses a level without starting an import or spending a search', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="search-personalization"]').text()).toContain('今日');
+    expect(wrapper.find('[data-testid="setup-level"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="setup-import"]').exists()).toBe(true);
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="setup-level"]').trigger('click');
+    const target = historyState.back;
+    historyState.back = '/unrelated';
+    setBootstrapRank.mockImplementationOnce(async () => {
+      overview.value.frequencyBootstrapRank = 800;
+      hasProfile.value = true;
+    });
+    await wrapper.get('[data-testid="setup-n5"]').trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenCalledWith(800);
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="try-search-setup"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(navigateTo).toHaveBeenCalledWith(target);
+    wrapper.unmount();
+  });
+
+  test('stays on the picker if saving the level failed', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('[data-testid="setup-level"]').trigger('click');
+    await wrapper.get('[data-testid="setup-n5"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="setup-n5"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="try-search-setup"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test.each([0, 8])('imports a list and respects the remaining quota (%i)', async (remaining) => {
+    overview.value.quota = { remaining };
+    historyState.back = '/ja/media/frieren/sentences?episode=7';
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('[data-testid="setup-import"]').trigger('click');
+    for (const key of ['anki', 'jpdb', 'wanikani', 'jiten', 'text']) {
+      expect(wrapper.find(`[data-testid="setup-source-${key}"]`).exists()).toBe(true);
+    }
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="setup-source-text"]').trigger('click');
+    await wrapper.get('textarea').setValue('猫');
+    importTextList.mockImplementationOnce(async () => {
+      hasProfile.value = true;
+      return { matched: 1, ambiguous: 0, unmatched: 0 };
+    });
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('vocabulary.imports.importTextButton'))
+      ?.trigger('click');
+    await flushPromises();
+    expect(navigateTo).not.toHaveBeenCalled();
+    const action = wrapper.get('[data-testid="try-search-setup"]');
+    expect(action.classes().includes('nd-btn-accent')).toBe(remaining > 0);
+    expect(wrapper.find('header .nd-btn-accent').exists()).toBe(remaining === 0);
+    await action.trigger('click');
+    expect(navigateTo).toHaveBeenCalledWith(historyState.back);
+    expect(setComprehensionFilter).toHaveBeenCalledTimes(remaining ? 1 : 0);
+    wrapper.unmount();
+  });
 });

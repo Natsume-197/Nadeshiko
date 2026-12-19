@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Ankiから取り込んだ単語数：{n}",
+      "catalog": "作品一覧に戻る",
+      "media": "『{title}』の理解度を見る",
+      "episode": "『{title}』第{n}話",
+      "search": "知らない単語が1つの例文を探す（i+1）"
+    },
+    "importAnki": {
+      "title": "自分のレベルに合う例文を探す",
+      "message": "Ankiの語彙を使って、知らない単語が1つだけの例文を探せます。",
+      "action": "Ankiから取り込む"
+    },
     "dismiss": "今はしない",
     "cardHealth": {
       "title": "忘れがちなカードはありますか？",
@@ -3090,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3388,11 +3400,29 @@
     "levels": "JLPTレベル",
     "pages": "ページ"
   },
+  "searchSetup": {
+    "name": "スマート検索",
+    "description": "知っている単語に合わせて例文を探せます。",
+    "action": "検索を自分に合わせる",
+    "heading": "検索を自分に合わせる",
+    "intro": "知っている日本語の単語を登録しましょう。",
+    "level": "日本語のレベルから始める",
+    "levelDesc": "おおよそのレベルを選びます。語彙は後で調整できます。",
+    "chooseLevel": "レベルを選ぶ",
+    "import": "語彙を取り込む",
+    "importDesc": "Anki、JPDB、WaniKani、Jiten、または単語リストのファイルを使えます。",
+    "chooseSource": "取り込み元を選ぶ",
+    "saved": "同じ絞り込み条件で検索に戻れます。",
+    "back": "検索に戻る",
+    "try": "元の検索で i+1 を試す",
+    "known": "知らない単語なし",
+    "one": "知らない単語が1つ",
+    "several": "知らない単語が{n}個"
+  },
   "comprehensionFilter": {
     "title": "自分のレベルに合った文",
     "all": "すべて",
     "manage": "語彙を管理",
-    "off": "オフ",
     "locked": "ロック中",
     "knownSummary": "既知 {count}",
     "bannerExact": "未知の単語がちょうど {n} 個の文を表示しています。ほかの未知語は青で強調されます。名前・助詞・助動詞は数えません。",
@@ -3406,8 +3436,10 @@
       "support": "Plusにする",
       "supportOnPatreon": "Plusにする"
     },
-    "freeRemaining": "本日あと{count}回",
-    "freePerDay": "1日{count}回無料",
+    "remainingShort": "残り{count}回",
+    "freeRemaining": "残り{count}回",
+    "dailyLimit": "本日の上限",
+    "dailyQuota": "スマート検索 · 本日は{limit}回のうち残り{remaining}回",
     "busy": "混雑中のため、すべての結果を表示しています"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "理解できる文",
     "sample": "無料体験",
     "upgrade": "Plus について",
-    "method": "語彙を学ぶにつれて、どれくらい理解できるか確認できます。",
+    "viewI1": "i+1の文を{count}件見る",
+    "practiceI1": "i+1の文を{count}件練習する",
+    "levelHelp": "i+Nとは？",
     "guess": "このエピソードの文を今どれくらい理解できるか確認できます。",
     "setup": "語彙を登録",
     "unlockedBadge": "+{count}文",

@@ -61,7 +61,7 @@ const user = userStore();
 
 function openCoverageSetup() {
   if (!user.isLoggedIn) return useLoginModal().openLoginModal('smart_search');
-  void router.push(localePath('/tools/vocabulary?tab=sources'));
+  void router.push(localePath('/tools/vocabulary?tab=sources&from=media'));
 }
 
 const mediaToEdit = ref<Media | null>(null);

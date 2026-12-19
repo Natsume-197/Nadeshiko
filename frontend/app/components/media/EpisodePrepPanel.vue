@@ -13,6 +13,7 @@ import {
 } from '@mdi/js';
 import type { EpisodeStats } from '~~/server/api/media/episode-stats/[publicId].get';
 import type { EpisodePlanSelection } from '~/components/media/EpisodeStudyPlan.vue';
+import { rememberVocabularyTitle } from '~/utils/ankiSearchReturn';
 import { useVocabulary } from '~/composables/useVocabulary';
 import type { SdkSearchResponse, SearchResponse } from '~/types/search';
 import type { EpisodeImpact } from '~/utils/episodePlan';
@@ -151,7 +152,8 @@ function selectShow(option: 'learn' | 'all') {
     if (!user.isLoggedIn) {
       openLoginModal('episode_prep');
     } else {
-      void navigateTo(localePath('/tools/vocabulary'));
+      rememberVocabularyTitle(props.title);
+      void navigateTo(localePath('/tools/vocabulary?from=media'));
     }
     return;
   }
@@ -607,6 +609,7 @@ watch(
     </section>
 
     <MediaEpisodeStudyPlan
+      :title="title"
       v-if="!locked || sheetRevealed"
       :key="user.userId ?? 'guest'"
       :list="list"

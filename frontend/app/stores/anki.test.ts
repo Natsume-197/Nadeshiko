@@ -54,6 +54,7 @@ vi.mock('~/utils/media', async (importOriginal) => ({
 }));
 
 vi.stubGlobal('useNadeshikoSdk', () => sdk);
+vi.stubGlobal('useVocabulary', () => ({ overview: { value: {} }, hasProfile: { value: true } }));
 vi.stubGlobal('usePostHog', () => posthog);
 vi.stubGlobal('useNuxtApp', () => ({
   $i18n: { locale: { value: 'en' }, t: (key: string) => key },
@@ -1210,7 +1211,23 @@ describe('addResultToAnki: choosing what to write to', () => {
 
     expect(posthog.capture).toHaveBeenCalledWith(
       'anki_export_completed',
-      expect.objectContaining({ export_method: 'word_card' }),
+      expect.objectContaining({ export_method: 'word_card', smart_search_level: null, has_vocabulary_profile: true }),
+    );
+    expect(posthog.capture).not.toHaveBeenCalledWith('smart_search_anki_export_completed', expect.anything());
+  });
+
+  test('a sentence export retains its actual i+0 result origin exactly once', async () => {
+    queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk(null));
+    const store = withProfile(
+      makeProfile({ fields: [{ key: 'S', value: '{sentence-jp}' }], openBrowserOnExport: false } as never),
+    );
+    await store.addSentenceToAnki(asResult({ ...sentence, smartSearchOrigin: { level: 0, mode: 'exact' } }), 77);
+    expect(posthog.capture.mock.calls.filter(([name]) => name === 'smart_search_anki_export_completed')).toEqual([
+      ['smart_search_anki_export_completed', { level: 0, mode: 'exact', export_method: 'search_by_id' }],
+    ]);
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'anki_export_completed',
+      expect.objectContaining({ smart_search_level: 0, smart_search_mode: 'exact' }),
     );
   });
 

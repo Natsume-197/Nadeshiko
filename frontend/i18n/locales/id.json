@@ -2042,6 +2042,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Anki · Kata yang diimpor: {n}",
+      "catalog": "Kembali ke katalog",
+      "media": "Lihat pemahamanku untuk {title}",
+      "episode": "{title} · Episode {n}",
+      "search": "Cari kalimat dengan satu kata baru (i+1)"
+    },
+    "importAnki": {
+      "title": "Temukan kalimat sesuai kemampuanmu",
+      "message": "Gunakan kosakata Anki untuk mencari kalimat dengan satu kata baru saja.",
+      "action": "Impor dari Anki"
+    },
     "dismiss": "Nanti saja",
     "cardHealth": {
       "title": "Ada kartu yang terus terlupa?",
@@ -3090,19 +3102,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3388,11 +3400,29 @@
     "levels": "Level JLPT",
     "pages": "Halaman"
   },
+  "searchSetup": {
+    "name": "Pencarian cerdas",
+    "description": "Temukan kalimat yang sesuai dengan kosakata yang sudah kamu kuasai.",
+    "action": "Sesuaikan pencarianku",
+    "heading": "Sesuaikan pencarianmu",
+    "intro": "Beri tahu Nadeshiko kata bahasa Jepang yang sudah kamu kenal.",
+    "level": "Mulai dari tingkat bahasa Jepangmu",
+    "levelDesc": "Pilih perkiraan tingkatmu. Kamu bisa menyesuaikan kosakatamu nanti.",
+    "chooseLevel": "Pilih tingkatku",
+    "import": "Impor kosakata",
+    "importDesc": "Gunakan kata dari Anki, JPDB, WaniKani, Jiten, atau berkas kosakata.",
+    "chooseSource": "Pilih sumber",
+    "saved": "Kamu bisa kembali ke pencarian dengan filter yang sama.",
+    "back": "Kembali ke pencarian",
+    "try": "Coba i+1 di pencarianku",
+    "known": "Tanpa kata baru",
+    "one": "Satu kata baru",
+    "several": "{n} kata baru"
+  },
   "comprehensionFilter": {
     "title": "Kalimat sesuai levelmu",
     "all": "Semua",
     "manage": "Kelola kosakata",
-    "off": "Mati",
     "locked": "Terkunci",
     "knownSummary": "{count} diketahui",
     "bannerExact": "Menampilkan kalimat dengan tepat {n} kata yang belum diketahui. Kata lain yang belum diketahui disorot biru; nama, partikel, dan kata bantu tidak dihitung.",
@@ -3406,8 +3436,10 @@
       "support": "Dapatkan Plus",
       "supportOnPatreon": "Dapatkan Plus"
     },
-    "freeRemaining": "{count} gratis hari ini",
-    "freePerDay": "{count} gratis per hari",
+    "remainingShort": "Sisa {count}",
+    "freeRemaining": "Sisa {count} pencarian",
+    "dailyLimit": "Batas harian",
+    "dailyQuota": "Pencarian pintar · Tersisa {remaining} dari {limit} pencarian hari ini",
     "busy": "Sedang sibuk: menampilkan semua hasil"
   },
   "polls": {
@@ -3784,7 +3816,9 @@
     "title": "Kalimat yang bisa dipahami",
     "sample": "Contoh gratis",
     "upgrade": "Lihat Plus",
-    "method": "Lihat bagaimana pemahamanmu meningkat saat mempelajari lebih banyak kata.",
+    "viewI1": "Lihat {count} kalimat i+1",
+    "practiceI1": "Latih {count} kalimat i+1",
+    "levelHelp": "Apa arti i+N?",
     "guess": "Lihat berapa banyak kalimat di episode ini yang sudah bisa kamu pahami.",
     "setup": "Tambahkan kosakata",
     "unlockedBadge": "+{count} kalimat",

@@ -740,6 +740,9 @@ export const ankiStore = defineStore('anki', {
       // Resolved before the first `await`, and shared with every failure branch
       // below so they all carry the same dimensions as the success event.
       const posthog = usePostHog();
+      const origin = sentence.smartSearchOrigin;
+      const vocab = useVocabulary();
+      const hasVocabularyProfile = vocab.overview.value ? vocab.hasProfile.value : null;
       const exportMethod = method ?? (id ? 'search_by_id' : 'last_card');
 
       // Count ordinary early-return failures too, so attempted exports are not missing from the
@@ -1213,7 +1216,11 @@ export const ankiStore = defineStore('anki', {
           });
         }
 
+        if (origin) posthog?.capture('smart_search_anki_export_completed', { ...origin, export_method: exportMethod });
         posthog?.capture('anki_export_completed', {
+          smart_search_level: origin?.level ?? null,
+          smart_search_mode: origin?.mode ?? null,
+          has_vocabulary_profile: hasVocabularyProfile,
           media_name: mediaName(sentence.media),
           media_id: sentence.media.publicId,
           media_category: sentence.media.category ?? null,
@@ -1233,7 +1240,7 @@ export const ankiStore = defineStore('anki', {
         if (!options.quiet) useToastSuccess($i18n.t('anki.toast.cardAdded'));
         // After the toast, not instead of it. A throw here must not report the export as failed.
         try {
-          useFeatureNudges().afterAnkiExport();
+          if (!options.quiet) useFeatureNudges().afterAnkiExport();
         } catch {
           // Discovery is optional.
         }
