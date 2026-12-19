@@ -94,7 +94,7 @@ const markedTokens = computed(() => {
   });
 });
 
-const { isEnabled: vocabEnabled, markWord, sessionOverrides, level: comprehensionLevel } = useVocabulary();
+const { isEnabled: vocabEnabled, markWord, sessionOverrides } = useVocabulary();
 const unknownTokenSet = computed<Set<number>>(() => {
   const comp = props.result?.segment.comprehension;
   if (Array.isArray(comp?.unknownTokens)) {
@@ -874,9 +874,6 @@ const viewMinedNote = () => {
  */
 function recordMinedWord(exported: boolean) {
   if (!exported) return;
-  if (comprehensionLevel.value !== null) {
-    posthog.capture('smart_search_anki_export_completed', { level: comprehensionLevel.value });
-  }
   if (!vocabEnabled.value) return;
   const wid = currentJmdictWordId.value;
   if (wid) void markWord(wid, 'new', 'anki-export', { onlyIfUnknown: true });

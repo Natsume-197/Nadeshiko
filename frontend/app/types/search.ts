@@ -39,6 +39,8 @@ export type ClipWindow = { startMs: number; endMs: number };
 export type SearchResult = {
   media: Media;
   segment: AnnotatedSegment;
+  /** Provenance of this result, independent of later filter changes and unrelated episode exports. */
+  smartSearchOrigin?: { level: 0 | 1 | 2 | 3; mode: 'exact' | 'at_most' };
   /** Client-side audio concatenation blob, set by useSegmentConcatenation. */
   blobAudio: Blob | null;
   blobAudioUrl: string | null;

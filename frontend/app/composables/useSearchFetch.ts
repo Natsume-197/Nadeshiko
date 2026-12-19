@@ -483,10 +483,10 @@ export function createSearchFetcher(
           });
           if (stale()) return { status: 'stale' };
           const resolved = resolveSearchResponse(compRes);
+          const busy = (compRes.smartSearch as { busy?: boolean } | undefined)?.busy === true;
           if (scope.comprehension && import.meta.client) {
             // The server was too busy to filter and sent unfiltered results; say so instead of passing them off as i+N.
-            useState<boolean>('smart-search-busy', () => false).value =
-              (compRes.smartSearch as { busy?: boolean } | undefined)?.busy === true;
+            useState<boolean>('smart-search-busy', () => false).value = busy;
           }
           const remaining = compRes.smartSearch?.quota?.remaining;
           // Client only, like the rest of the reader's state below: past an await a server render has no Nuxt context.
@@ -506,7 +506,8 @@ export function createSearchFetcher(
               };
             }
           }
-          if (scope.comprehension && import.meta.client) {
+          if (scope.comprehension && import.meta.client && !busy) {
+            for (const result of resolved.results) result.smartSearchOrigin = { ...scope.comprehension };
             // A completed i+N search is enough to skip the discovery nudge later.
             markSmartSearchUsed(authIntentStorage());
             const level = scope.comprehension.level;
