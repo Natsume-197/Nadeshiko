@@ -523,7 +523,7 @@ const selectPlaybackRate = (rate: number) => {
                         class="flex items-center gap-2.5 min-w-0 -my-1 -ml-1 p-1 rounded-md text-left hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] transition-colors"
                         :title="t('player.controls.showSentence')" @click="showCurrentSentence">
                         <img :src="getAnimeImage(currentResult)"
-                            :alt="`Cover art for ${mediaName(currentResult.media)}`"
+                            :alt="$t('common.coverAlt', { name: mediaName(currentResult.media) })"
                             class="w-[45px] h-[45px] shrink-0 object-cover rounded-md bg-surface-hover" />
                         <span class="flex-grow min-w-0">
                             <span lang="ja" data-testid="player-sentence" class="block font-bold text-[17.3px] leading-snug truncate pr-2" v-html="segmentTextHtml(currentResult.segment.textJa)">

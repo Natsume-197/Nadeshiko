@@ -336,7 +336,7 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
       <img
         v-if="imageUrl"
         :src="imageUrl"
-        :alt="`Cover art for ${mediaName(currentResult.media)}`"
+        :alt="t('common.coverAlt', { name: mediaName(currentResult.media) })"
         class="block max-h-[34vh] w-auto max-w-full rounded-lg border border-hairline object-contain"
       />
 

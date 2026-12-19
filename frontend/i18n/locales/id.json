@@ -147,7 +147,10 @@
     "toggleNavigation": "Buka atau tutup menu navigasi",
     "translationUnavailable": "Halaman ini belum tersedia dalam bahasa Indonesia. Versi bahasa Inggris ditampilkan untuk sementara.",
     "justNow": "Baru saja",
-    "skipToContent": "Langsung ke konten"
+    "skipToContent": "Langsung ke konten",
+    "previousPage": "Halaman sebelumnya",
+    "nextPage": "Halaman berikutnya",
+    "coverAlt": "Sampul {name}"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko: Cari kalimat bahasa Jepang dari anime, drama Jepang, dan YouTube",
@@ -301,7 +304,8 @@
       "perEpisode": "{count} per episode",
       "perChapter": "{count} per bab",
       "perVideo": "{count} per video"
-    }
+    },
+    "categoriesNav": "Kategori media"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Kecocokan persis",

@@ -733,7 +733,7 @@ watch(
 
       <nav
         v-if="!myListOnly"
-        aria-label="Media categories"
+        :aria-label="$t('mediaBrowse.categoriesNav')"
         data-testid="media-category-links"
         class="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-white/35"
       >

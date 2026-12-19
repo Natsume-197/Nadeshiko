@@ -147,7 +147,10 @@
     "toggleNavigation": "Abrir o cerrar el menú",
     "translationUnavailable": "Esta página aún no está disponible en tu idioma, por lo que se muestra la versión en inglés.",
     "justNow": "Ahora mismo",
-    "skipToContent": "Saltar al contenido"
+    "skipToContent": "Saltar al contenido",
+    "previousPage": "Página anterior",
+    "nextPage": "Página siguiente",
+    "coverAlt": "Portada de {name}"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko: Frases en japonés de anime, series y YouTube",
@@ -301,7 +304,8 @@
       "perEpisode": "{count} por episodio",
       "perChapter": "{count} por capítulo",
       "perVideo": "{count} por vídeo"
-    }
+    },
+    "categoriesNav": "Categorías de contenido"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Búsqueda exacta",
