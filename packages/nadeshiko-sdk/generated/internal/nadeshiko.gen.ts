@@ -4,7 +4,7 @@ import { createClient as createApiClient, createConfig, type Client } from './cl
 import type { Auth } from './core/auth.gen';
 import type { ClientOptions } from './types.gen';
 import type * as Types from './types.gen';
-import { search, getSearchStats, searchWords, searchMedia, getStatsOverview, listMedia, getSegment, getSegmentContext, getMedia, listEpisodes, getEpisode, getMe, createUserApiKey, listExcludedMedia, addExcludedMedia, removeExcludedMedia, listFavoriteMedia, addFavoriteMedia, removeFavoriteMedia, listFamiliarMedia, listUserActivity, getUserActivityHeatmap, getUserActivityStats, listCollections, createCollection, getCollection, deleteCollection, addSegmentToCollection, searchCollectionSegments, removeSegmentFromCollection, listContentRequests, createContentRequest, getContentRequestAllowance, previewContentRequest, listMyContentRequests, withdrawContentRequest, voteContentRequest, unvoteContentRequest, boostContentRequest, listPolls, votePoll, listNotifications, getUnreadNotificationCount, markNotificationsRead, listWordWatches, setWordWatch, checkWordWatch, updateWordWatch, deleteWordWatch, identifyDictionaryWord, reverseDictionaryLookup, getDictionaryKanjiIndex, getDictionaryKanji, getDictionaryKanjiCustom, getDictionaryVocabulary, getGrammarIndex, getGrammarSearchable, getGrammarLesson, getCoveredWords, triggerCoveredWordsUpdate, createMedia, updateSegment, listSegmentRevisions, restoreSegmentRevision, updateMedia, deleteMedia, createEpisode, updateEpisode, deleteEpisode, listSegments, createSegment, createSegmentsBatch, moderateEpisodeSegments, getPatreonConnection, startPatreonLink, unlinkPatreon, completePatreonLink, getTrackerConnection, startTrackerLink, unlinkTracker, completeTrackerLink, syncTrackerConnection, updateTrackerSettings, listUserDictionaries, updateUserDictionaries, deleteUserDictionary, reserveUserDictionaryUpload, completeUserDictionaryUpload, clearFamiliarMedia, forgetFamiliarMedia, createUserReport, getUserPreferences, updateUserPreferences, trackUserActivity, deleteUserActivity, deleteUserActivityByDate, deleteUserActivityById, exportUserData, createFeedback, getFeedbackFormToken, unsubscribeFromEmail, getEmailPreferencesByToken, updateEmailPreferencesByToken, updateCollection, updateCollectionSegment, getCollectionStats, getAdminOverview, listAdminReports, batchUpdateAdminReports, bulkUpdateAdminReports, bulkDeleteAdminReports, updateAdminReport, deleteAdminReport, listAdminAuditLog, getAdminApiUsage, getAdminDictionaries, listAdminFeedback, updateAdminFeedback, getAnnouncement, updateAnnouncement, getAdminUsersWithProviders, listTiers, getAdminUser, deleteAdminUser, getAdminUserQuota, updateAdminUserQuota, updateAdminUserRole, revokeAdminUserSessions, listAdminContentRequests, updateAdminContentRequest, mergeAdminContentRequest, listAdminPolls, createAdminPoll, updateAdminPoll, deleteAdminPoll, getAdminPatreonOverview, refreshAllAdminPatreonConnections, unlinkAdminPatreonConnection, refreshAdminPatreonConnection, listAdminEmails, getAdminEmail, resendAdminEmail, listAdminEmailSuppressions, liftAdminEmailSuppression, listAdminNotificationSettings, updateAdminNotificationSetting, previewAdminEmailTemplate, listAdminNotificationBroadcasts, sendAdminNotificationBroadcast, listAdminEmailBroadcasts, createAdminEmailBroadcast, estimateAdminEmailBroadcast, uploadAdminEmailAsset, updateAdminEmailBroadcast, deleteAdminEmailBroadcast, testAdminEmailBroadcast, sendAdminEmailBroadcast, cancelAdminEmailBroadcast, getSession, getSessionPost, signOut, socialSignIn, signInWithMagicLink, signInWithEmailOtp, listUserSessions, authRevokeSession, authRevokeSessions, authRevokeOtherSessions, deleteUser, changeEmail, authApiKeyCreate, authApiKeyList, authApiKeyUpdate, banUser, unbanUser, impersonateUser, authAdminStopImpersonating, type Options } from './sdk.gen';
+import { search, getSearchStats, searchWords, searchMedia, getStatsOverview, listMedia, getSegment, getSegmentContext, getMedia, listEpisodes, getEpisode, getMe, createUserApiKey, listExcludedMedia, addExcludedMedia, removeExcludedMedia, listFavoriteMedia, addFavoriteMedia, removeFavoriteMedia, listFamiliarMedia, listUserActivity, getUserActivityHeatmap, getUserActivityStats, listCollections, createCollection, getCollection, deleteCollection, addSegmentToCollection, searchCollectionSegments, removeSegmentFromCollection, listContentRequests, createContentRequest, getContentRequestAllowance, previewContentRequest, listMyContentRequests, withdrawContentRequest, voteContentRequest, unvoteContentRequest, boostContentRequest, listPolls, votePoll, listNotifications, getUnreadNotificationCount, markNotificationsRead, listWordWatches, setWordWatch, checkWordWatch, updateWordWatch, deleteWordWatch, identifyDictionaryWord, reverseDictionaryLookup, getDictionaryKanjiIndex, getDictionaryKanji, getDictionaryKanjiCustom, getDictionaryVocabulary, getGrammarIndex, getGrammarSearchable, getGrammarLesson, getCoveredWords, triggerCoveredWordsUpdate, createMedia, updateSegment, listSegmentRevisions, restoreSegmentRevision, updateMedia, deleteMedia, createEpisode, updateEpisode, deleteEpisode, getEpisodeStats, getEpisodeWords, listSegments, createSegment, createSegmentsBatch, moderateEpisodeSegments, getPatreonConnection, startPatreonLink, unlinkPatreon, completePatreonLink, getTrackerConnection, startTrackerLink, unlinkTracker, completeTrackerLink, syncTrackerConnection, updateTrackerSettings, listUserDictionaries, updateUserDictionaries, deleteUserDictionary, reserveUserDictionaryUpload, completeUserDictionaryUpload, clearFamiliarMedia, forgetFamiliarMedia, createUserReport, getGrammarUsage, getUserPreferences, updateUserPreferences, trackUserActivity, deleteUserActivity, deleteUserActivityByDate, deleteUserActivityById, exportUserData, createFeedback, getFeedbackFormToken, unsubscribeFromEmail, getEmailPreferencesByToken, updateEmailPreferencesByToken, updateCollection, updateCollectionSegment, getCollectionStats, getAdminOverview, listAdminReports, batchUpdateAdminReports, bulkUpdateAdminReports, bulkDeleteAdminReports, updateAdminReport, deleteAdminReport, listAdminAuditLog, getAdminApiUsage, getAdminDictionaries, listAdminFeedback, updateAdminFeedback, getAnnouncement, updateAnnouncement, getAdminUsersWithProviders, listTiers, getAdminUser, deleteAdminUser, getAdminUserQuota, updateAdminUserQuota, updateAdminUserRole, revokeAdminUserSessions, listAdminContentRequests, updateAdminContentRequest, mergeAdminContentRequest, listAdminPolls, createAdminPoll, updateAdminPoll, deleteAdminPoll, getAdminPatreonOverview, refreshAllAdminPatreonConnections, unlinkAdminPatreonConnection, refreshAdminPatreonConnection, listAdminEmails, getAdminEmail, resendAdminEmail, listAdminEmailSuppressions, liftAdminEmailSuppression, listAdminNotificationSettings, updateAdminNotificationSetting, previewAdminEmailTemplate, listAdminNotificationBroadcasts, sendAdminNotificationBroadcast, listAdminEmailBroadcasts, createAdminEmailBroadcast, estimateAdminEmailBroadcast, uploadAdminEmailAsset, updateAdminEmailBroadcast, deleteAdminEmailBroadcast, testAdminEmailBroadcast, sendAdminEmailBroadcast, cancelAdminEmailBroadcast, getSession, getSessionPost, signOut, socialSignIn, signInWithMagicLink, signInWithEmailOtp, listUserSessions, authRevokeSession, authRevokeSessions, authRevokeOtherSessions, deleteUser, changeEmail, authApiKeyCreate, authApiKeyList, authApiKeyUpdate, banUser, unbanUser, impersonateUser, authAdminStopImpersonating, type Options } from './sdk.gen';
 import { withRetry, type RetryOptions } from './retry';
 import { NadeshikoError, buildNadeshikoError, isProblemDetails, type NadeshikoErrorCode, type RateLimitReason } from './errors';
 import { flatPaginate } from './paginate';
@@ -352,6 +352,15 @@ export type NadeshikoClient = {
       (params: Types.DeleteEpisodeData['path'] & { throwOnError: false }): Promise<{ data: Types.DeleteEpisodeResponse; response: Response; request: Request } | { error: Types.DeleteEpisodeErrors; response: Response; request: Request }>;
       (params: Types.DeleteEpisodeData['path']): Promise<Types.DeleteEpisodeResponse>;
     };
+    getEpisodeStats: {
+      (id: string): Promise<Types.GetEpisodeStatsResponse>;
+      (params: Types.GetEpisodeStatsData['path'] & { throwOnError: false }): Promise<{ data: Types.GetEpisodeStatsResponse; response: Response; request: Request } | { error: Types.GetEpisodeStatsErrors; response: Response; request: Request }>;
+      (params: Types.GetEpisodeStatsData['path']): Promise<Types.GetEpisodeStatsResponse>;
+    };
+    getEpisodeWords: {
+      (params: Types.GetEpisodeWordsData['path'] & NonNullable<Types.GetEpisodeWordsData['query']> & { throwOnError: false }): Promise<{ data: Types.GetEpisodeWordsResponse; response: Response; request: Request } | { error: Types.GetEpisodeWordsErrors; response: Response; request: Request }>;
+      (params: Types.GetEpisodeWordsData['path'] & NonNullable<Types.GetEpisodeWordsData['query']>): Promise<Types.GetEpisodeWordsResponse>;
+    };
     listSegments: {
       (params: Types.ListSegmentsData['path'] & NonNullable<Types.ListSegmentsData['query']> & { throwOnError: false }): Promise<{ data: Types.ListSegmentsResponse; response: Response; request: Request } | { error: Types.ListSegmentsErrors; response: Response; request: Request }>;
       (params: Types.ListSegmentsData['path'] & NonNullable<Types.ListSegmentsData['query']>): Promise<Types.ListSegmentsResponse>;
@@ -443,6 +452,10 @@ export type NadeshikoClient = {
     createUserReport: {
       (params: NonNullable<Types.CreateUserReportData['body']> & { throwOnError: false }): Promise<{ data: Types.CreateUserReportResponse; response: Response; request: Request } | { error: Types.CreateUserReportErrors; response: Response; request: Request }>;
       (params: NonNullable<Types.CreateUserReportData['body']>): Promise<Types.CreateUserReportResponse>;
+    };
+    getGrammarUsage: {
+      (params: { throwOnError: false }): Promise<{ data: Types.GetGrammarUsageResponse; response: Response; request: Request } | { error: Types.GetGrammarUsageErrors; response: Response; request: Request }>;
+      (): Promise<Types.GetGrammarUsageResponse>;
     };
     getUserPreferences: {
       (params: { throwOnError: false }): Promise<{ data: Types.GetUserPreferencesResponse; response: Response; request: Request } | { error: Types.GetUserPreferencesErrors; response: Response; request: Request }>;
@@ -1456,6 +1469,22 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     return tOE === false ? p : p.then((r: any) => r.data);
   };
 
+  const _getEpisodeStats = (paramsOrId?: any) => {
+    if (typeof paramsOrId === 'string') {
+      return getEpisodeStats({ throwOnError: true, path: { mediaPublicId: paramsOrId }, client: clientInstance } as any).then((r: any) => r.data);
+    }
+    const params = paramsOrId;
+    const { throwOnError: tOE, mediaPublicId } = params ?? {};
+    const p = getEpisodeStats({ path: { mediaPublicId }, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _getEpisodeWords = (params?: any) => {
+    const { throwOnError: tOE, mediaPublicId, episodeNumber, ...query } = params ?? {};
+    const p = getEpisodeWords({ path: { mediaPublicId, episodeNumber }, ...(Object.keys(query).length > 0 ? { query } : {}), client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
   const _listSegments = (params?: any) => {
     const { throwOnError: tOE, mediaPublicId, episodeNumber, ...query } = params ?? {};
     const p = listSegments({ path: { mediaPublicId, episodeNumber }, ...(Object.keys(query).length > 0 ? { query } : {}), client: clientInstance, throwOnError: tOE === false ? false : true } as any);
@@ -1605,6 +1634,12 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
   const _createUserReport = (params?: any) => {
     const { throwOnError: tOE, ...body } = params ?? {};
     const p = createUserReport({ body, client: clientInstance, throwOnError: tOE === false ? false : true } as any);
+    return tOE === false ? p : p.then((r: any) => r.data);
+  };
+
+  const _getGrammarUsage = (params?: any) => {
+    const tOE = params?.throwOnError;
+    const p = getGrammarUsage({ client: clientInstance, throwOnError: tOE === false ? false : true } as any);
     return tOE === false ? p : p.then((r: any) => r.data);
   };
 
@@ -2302,6 +2337,8 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     createEpisode: _createEpisode,
     updateEpisode: _updateEpisode,
     deleteEpisode: _deleteEpisode,
+    getEpisodeStats: _getEpisodeStats,
+    getEpisodeWords: _getEpisodeWords,
     listSegments: _listSegments,
     createSegment: _createSegment,
     createSegmentsBatch: _createSegmentsBatch,
@@ -2324,6 +2361,7 @@ export function createNadeshikoClient(config: NadeshikoConfig): NadeshikoClient 
     clearFamiliarMedia: _clearFamiliarMedia,
     forgetFamiliarMedia: _forgetFamiliarMedia,
     createUserReport: _createUserReport,
+    getGrammarUsage: _getGrammarUsage,
     getUserPreferences: _getUserPreferences,
     updateUserPreferences: _updateUserPreferences,
     trackUserActivity: _trackUserActivity,
