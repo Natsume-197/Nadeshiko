@@ -9,7 +9,8 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ATTRIBUTE = /(?<![:\w-])(alt|aria-label|title|placeholder)="([^"]*)"|:(alt|aria-label|title|placeholder)="`([^`]*)`"/g;
+const ATTRIBUTE =
+  /(?<![:\w-])(alt|aria-label|title|placeholder)="([^"]*)"|:(alt|aria-label|title|placeholder)="`([^`]*)`"/g;
 const ENGLISH = /^[A-Za-z][a-z]*(?:[ '-][A-Za-z]+)+/;
 
 /**
