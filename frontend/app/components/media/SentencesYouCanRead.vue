@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiCreation } from '@mdi/js';
+import { mdiArrowRight, mdiCreation, mdiInformationOutline } from '@mdi/js';
 import { estimateSentenceBuckets, type SentenceBuckets } from '~/utils/episodePlan';
 import { OPERATOR_HUES } from '~/utils/searchPopover';
 import { rememberVocabularyTitle } from '~/utils/ankiSearchReturn';
@@ -14,6 +14,7 @@ const props = defineProps<{
   pending?: boolean;
   failed?: boolean;
   titleOverview?: boolean;
+  canPractice: boolean;
 }>();
 const emit = defineEmits<{
   login: [];
@@ -22,6 +23,9 @@ const emit = defineEmits<{
 }>();
 const localePath = useLocalePath();
 const { t } = useI18n();
+const { formatNumber } = useFormat();
+const helpId = useId();
+const helpOpen = ref(false);
 const report = computed(() => props.report);
 const isLockedPreview = computed(() => !report.value);
 const hasSentences = computed(() => Boolean(report.value?.totalRated));
@@ -29,6 +33,10 @@ const liveReadable = computed(() => {
   if (!report.value) return 0;
   return Math.min(report.value.totalRated, report.value.readable + (props.unlocked ?? 0));
 });
+
+// Use the exact count, including words just marked known, never the rounded chart or a preview.
+const liveI1 = computed(() => Math.max(0, (report.value?.buckets?.i1 ?? 0) - (props.unlocked ?? 0)));
+const showPractice = computed(() => props.canPractice && hasSentences.value && liveI1.value > 0);
 
 const exampleBuckets = { i0: 38, i1: 24, i2: 18, i3Plus: 20 };
 
@@ -39,10 +47,9 @@ const activeBuckets = computed(() => {
     if (b) {
       const shift = Math.min(b.i1, props.unlocked ?? 0);
       const i0 = Math.min(total, b.i0 + shift);
-      const i1 = Math.max(0, b.i1 - shift);
       return {
         i0: (i0 / total) * 100,
-        i1: (i1 / total) * 100,
+        i1: (liveI1.value / total) * 100,
         i2: (b.i2 / total) * 100,
         i3Plus: (b.i3Plus / total) * 100,
       };
@@ -70,7 +77,7 @@ const bucketItems = computed(() => [
     :style="{ '--op': OPERATOR_HUES.grammar }"
     class="mt-4 scroll-mt-20 rounded-lg border border-hairline bg-card-background p-4 sm:p-5"
   >
-    <div class="flex flex-wrap items-start justify-between gap-3">
+    <div class="flex flex-wrap justify-between gap-3" :class="report ? 'items-center' : 'items-start'">
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-base font-semibold text-ink">{{ t('episodePlan.title') }}</h2>
@@ -85,8 +92,8 @@ const bucketItems = computed(() => [
             <span>Plus</span>
           </span>
         </div>
-        <p v-if="!pending && !failed" class="mt-1 text-sm text-ink-muted">
-          {{ t(report ? 'episodePlan.method' : titleOverview ? 'mediaBrowse.stats.breakdownTooltip' : 'episodePlan.guess') }}
+        <p v-if="!report && !pending && !failed" class="mt-1 text-sm text-ink-muted">
+          {{ t(titleOverview ? 'mediaBrowse.stats.breakdownTooltip' : 'episodePlan.guess') }}
         </p>
       </div>
 
@@ -199,7 +206,36 @@ const bucketItems = computed(() => [
           </template>
         </div>
       </div>
-      <p class="mt-1.5 text-xs text-ink-muted">{{ t('episodePlan.inExplain') }}</p>
+      <div v-if="showPractice" class="mt-1.5 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          data-testid="practice-i1"
+          class="inline-flex min-h-8 items-center gap-1.5 text-start text-sm font-semibold text-brand hover:underline"
+          @click="emit('openLevel', 1)"
+        >
+          {{ t(titleOverview ? 'episodePlan.viewI1' : 'episodePlan.practiceI1', { count: formatNumber(liveI1) }, liveI1) }}
+          <UiBaseIcon :path="mdiArrowRight" size="16" w="w-4" h="h-4" class="shrink-0" />
+        </button>
+        <div class="relative shrink-0">
+          <button
+            type="button"
+            class="inline-flex size-8 items-center justify-center rounded text-ink-muted hover:text-ink"
+            :aria-label="t('episodePlan.levelHelp')"
+            :aria-expanded="helpOpen"
+            :aria-controls="helpId"
+            @click="helpOpen = !helpOpen"
+            @blur="helpOpen = false"
+            @keydown.esc="helpOpen = false"
+          >
+            <UiBaseIcon :path="mdiInformationOutline" size="16" />
+          </button>
+          <p v-show="helpOpen" :id="helpId" role="status"
+            class="absolute bottom-full end-0 z-10 mb-1 w-56 rounded-lg border border-hairline bg-surface p-3 text-xs text-ink shadow-lg">
+            {{ t('episodePlan.inExplain') }}
+          </p>
+        </div>
+      </div>
+      <p v-else class="mt-1.5 text-xs text-ink-muted">{{ t('episodePlan.inExplain') }}</p>
     </div>
   </section>
 </template>

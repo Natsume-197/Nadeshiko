@@ -7,8 +7,9 @@ import { episodePlan } from '~/utils/episodePlan';
 import EpisodeStudyPlan from './EpisodeStudyPlan.vue';
 
 const fetchImpact = vi.fn();
+const overview = ref({ revision: 1, access: { unlimited: false }, quota: { remaining: 1 } });
 vi.mock('~/composables/useVocabulary', () => ({
-  useVocabulary: () => ({ isEnabled: ref(true), hasProfile: ref(true), overview: ref({ revision: 1 }) }),
+  useVocabulary: () => ({ isEnabled: ref(true), hasProfile: ref(true), overview }),
 }));
 const list = {
   episode: 1,
@@ -31,9 +32,14 @@ const full = {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  overview.value = { revision: 1, access: { unlimited: false }, quota: { remaining: 1 } };
+  vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
   vi.stubGlobal('userStore', () => ({ userId: 'me', isLoggedIn: true }));
   vi.stubGlobal('useLocalePath', () => (p: string) => p);
-  vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('es') }));
+  vi.stubGlobal('useI18n', () => ({
+    t: (k: string, args?: { count: string }) => (args ? k + ':' + args.count : k),
+    locale: ref('es'),
+  }));
   vi.stubGlobal('$fetch', fetchImpact);
 });
 const show = (extraProps: Record<string, unknown> = {}) =>
@@ -68,6 +74,7 @@ test('locked episode shows preview with Plus CTA and no controls', async () => {
   await flushPromises();
   expect(wrapper.text()).toContain('episodePlan.upgrade');
   expect(wrapper.find('input').exists()).toBe(false);
+  expect(wrapper.find('[data-testid="practice-i1"]').exists()).toBe(false);
   const emitted = wrapper.emitted('plan')?.at(-1)?.[0] as { hasImpact: boolean } | undefined;
   expect(emitted?.hasImpact).toBe(false);
   wrapper.unmount();
@@ -106,5 +113,30 @@ test('optimistically raises i+0 when a word is marked known and emits openLevel 
   await wrapper.setProps({ states: new Map([[3, 'known']]) });
   expect(wrapper.get('output').text()).toContain('(4/8)');
   expect(wrapper.get('output').text()).toContain('50%');
+  wrapper.unmount();
+});
+
+test('sample practice reuses level 1, tracks remaining quota and keeps Plus visible', async () => {
+  fetchImpact.mockResolvedValue({ ...full, isSample: true });
+  const wrapper = show();
+  await flushPromises();
+  const action = '[data-testid="practice-i1"]';
+  expect(wrapper.get(action).text()).toContain('episodePlan.practiceI1:3');
+  await wrapper.get(action).trigger('click');
+  expect(wrapper.emitted('openLevel')).toEqual([[1]]);
+  const help = wrapper.get('button[aria-expanded]');
+  await help.trigger('click');
+  expect(help.attributes('aria-expanded')).toBe('true');
+  await help.trigger('keydown', { key: 'Escape' });
+  expect(help.attributes('aria-expanded')).toBe('false');
+  overview.value.quota.remaining = 0;
+  await flushPromises();
+  expect(wrapper.find(action).exists()).toBe(false);
+  expect(wrapper.find('[data-testid="episode-plan-plus"]').exists()).toBe(true);
+  overview.value.access.unlimited = true;
+  await flushPromises();
+  expect(wrapper.find(action).exists()).toBe(true);
+  await wrapper.setProps({ states: new Map([[3, 'known']]) });
+  expect(wrapper.find(action).exists()).toBe(false);
   wrapper.unmount();
 });

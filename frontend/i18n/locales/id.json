@@ -3416,7 +3416,8 @@
     "back": "Kembali ke pencarian",
     "try": "Coba i+1 di pencarianku",
     "known": "Tanpa kata baru",
-    "one": "Satu kata baru",
+    "one": "1 kata baru",
+    "sentences": "{count} kalimat",
     "several": "{n} kata baru"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "Kalimat yang bisa dipahami",
     "sample": "Contoh gratis",
     "upgrade": "Lihat Plus",
-    "method": "Lihat bagaimana pemahamanmu meningkat saat mempelajari lebih banyak kata.",
+    "viewI1": "Lihat {count} kalimat i+1",
+    "practiceI1": "Latih {count} kalimat i+1",
+    "levelHelp": "Apa arti i+N?",
     "guess": "Lihat berapa banyak kalimat di episode ini yang sudah bisa kamu pahami.",
     "setup": "Tambahkan kosakata",
     "unlockedBadge": "+{count} kalimat",

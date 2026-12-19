@@ -3416,7 +3416,8 @@
     "back": "Back to search",
     "try": "Try i+1 in my search",
     "known": "No new words",
-    "one": "One new word",
+    "one": "1 new word",
+    "sentences": "{count} sentence | {count} sentences",
     "several": "{n} new words"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "Sentences you can read",
     "sample": "Free sample",
     "upgrade": "Explore Plus",
-    "method": "See how your comprehension grows as you learn more words.",
+    "viewI1": "View {count} i+1 sentence | View {count} i+1 sentences",
+    "practiceI1": "Practice {count} i+1 sentence | Practice {count} i+1 sentences",
+    "levelHelp": "What does i+N mean?",
     "guess": "See how many of this episode's sentences you can already understand.",
     "setup": "Add my vocabulary",
     "unlockedBadge": "+{count} sentences",

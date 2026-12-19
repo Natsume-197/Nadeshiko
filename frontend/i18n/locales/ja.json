@@ -3417,6 +3417,7 @@
     "try": "元の検索で i+1 を試す",
     "known": "知らない単語なし",
     "one": "知らない単語が1つ",
+    "sentences": "{count}文",
     "several": "知らない単語が{n}個"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "理解できる文",
     "sample": "無料体験",
     "upgrade": "Plus について",
-    "method": "語彙を学ぶにつれて、どれくらい理解できるか確認できます。",
+    "viewI1": "i+1の文を{count}件見る",
+    "practiceI1": "i+1の文を{count}件練習する",
+    "levelHelp": "i+Nとは？",
     "guess": "このエピソードの文を今どれくらい理解できるか確認できます。",
     "setup": "語彙を登録",
     "unlockedBadge": "+{count}文",

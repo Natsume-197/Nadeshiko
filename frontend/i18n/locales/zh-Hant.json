@@ -3416,7 +3416,8 @@
     "back": "返回搜尋",
     "try": "在原搜尋中試用 i+1",
     "known": "沒有生詞",
-    "one": "一個生詞",
+    "one": "1 個生詞",
+    "sentences": "{count} 個句子",
     "several": "{n} 個生詞"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "能看懂的句子",
     "sample": "免費體驗",
     "upgrade": "了解 Plus",
-    "method": "看看隨著學習的詞彙增加，你的理解度如何提升。",
+    "viewI1": "查看 {count} 個 i+1 句子",
+    "practiceI1": "練習 {count} 個 i+1 句子",
+    "levelHelp": "i+N 是什麼意思？",
     "guess": "看看這一集裡有多少句子你已經能聽懂。",
     "setup": "新增詞彙",
     "unlockedBadge": "+{count} 句",

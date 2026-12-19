@@ -18,6 +18,8 @@ const {
   isEnabled,
   level,
   classCounts,
+  classCountsLoading,
+  mode,
   paywallPrompt,
   setComprehensionFilter,
   loadOverview,
@@ -105,6 +107,11 @@ const upsellLevel = ref<ComprehensionLevel | null>(null);
 function isEmpty(lvl: ComprehensionLevel): boolean {
   return showCounts.value && classCounts.value?.[lvl] === 0 && level.value !== lvl;
 }
+
+const selectedCount = computed(() => {
+  if (!showCounts.value || classCountsLoading.value || level.value === null || mode.value !== 'exact') return;
+  return classCounts.value?.[level.value];
+});
 
 function levelHint(lvl: ComprehensionLevel) {
   if (lvl === 0) return t('searchSetup.known');
@@ -268,7 +275,12 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           </button>
         </fieldset>
 
-        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">{{ levelHint(level) }}</p>
+        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">
+          <template v-if="selectedCount !== undefined">
+            <strong class="font-semibold text-ink">{{ t('searchSetup.sentences', { count: formatNumber(selectedCount) }, selectedCount) }}</strong> ·
+          </template>
+          {{ levelHint(level) }}
+        </p>
         <div
           v-if="upsellLevel !== null"
           data-testid="smart-search-upsell"

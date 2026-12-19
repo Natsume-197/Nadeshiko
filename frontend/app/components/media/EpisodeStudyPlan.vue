@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Media, Segment } from '@brigadasos/nadeshiko-sdk';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import SentencesYouCanRead from './SentencesYouCanRead.vue';
 import { useVocabulary } from '~/composables/useVocabulary';
 import { type EpisodeImpact, episodePlan } from '~/utils/episodePlan';
@@ -154,6 +155,7 @@ onBeforeUnmount(() => {
   <SentencesYouCanRead
     :media-title="title"
     :report="report"
+    :can-practice="isSmartSearchFilterAllowed(overview?.access, 1) || (overview?.quota?.remaining ?? 0) > 0"
     :signed-in="user.isLoggedIn"
     :profile="profile"
     :base="base"

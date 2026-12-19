@@ -364,6 +364,11 @@ describe('sentence breakdown card details', () => {
       for (const [level, pct] of ['2%', '13%', '16%', '69%'].entries()) {
         expect(panel.get(`[data-testid="episode-plan-level-${level}"]`).text()).toContain(pct);
       }
+      const view = panel.get('[data-testid="practice-i1"]');
+      expect(view.text()).toContain('episodePlan.viewI1:717');
+      await view.trigger('click');
+      expect(push).toHaveBeenCalledWith('/media/a/sentences');
+      push.mockClear();
       await panel.get('[data-testid="episode-plan-level-3"]').trigger('click');
       expect(push).toHaveBeenCalledWith('/media/a/sentences');
       // A downgrade hides even cached figures, regardless of remaining free searches.
@@ -374,6 +379,7 @@ describe('sentence breakdown card details', () => {
       expect(panel.get('[data-testid="episode-plan-plus"]').attributes('data-to')).toBe('/plus');
       expect(panel.text()).toContain('Plus');
       expect(panel.text()).toContain('support.shared.example');
+      expect(panel.find('[data-testid="practice-i1"]').exists()).toBe(false);
       expect(panel.find('output').exists()).toBe(false);
       expect(panel.find('[data-testid="episode-plan-level-0"]').exists()).toBe(false);
       expect(panel.find('[aria-hidden="true"]').exists()).toBe(true);

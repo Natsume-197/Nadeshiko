@@ -3416,7 +3416,8 @@
     "back": "Volver a la búsqueda",
     "try": "Probar i+1 en mi búsqueda",
     "known": "Ninguna palabra nueva",
-    "one": "Una palabra nueva",
+    "one": "1 palabra nueva",
+    "sentences": "{count} frase | {count} frases",
     "several": "{n} palabras nuevas"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "Frases que puedes entender",
     "sample": "Muestra gratuita",
     "upgrade": "Ver Nadeshiko Plus",
-    "method": "Mira cómo crece tu comprensión a medida que aprendes más palabras.",
+    "viewI1": "Ver {count} frase i+1 | Ver {count} frases i+1",
+    "practiceI1": "Practicar {count} frase i+1 | Practicar {count} frases i+1",
+    "levelHelp": "¿Qué significa i+N?",
     "guess": "Mira cuántas frases de este episodio ya puedes entender.",
     "setup": "Añadir mi vocabulario",
     "unlockedBadge": "+{count} frases",

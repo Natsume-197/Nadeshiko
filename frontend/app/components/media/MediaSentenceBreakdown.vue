@@ -40,6 +40,7 @@ async function openLevel(level: ComprehensionLevel) {
   <SentencesYouCanRead
     :media-title="title"
     title-overview
+    can-practice
     :signed-in="user.isLoggedIn"
     :profile="profile"
     :report="report"

@@ -3416,7 +3416,8 @@
     "back": "Voltar à busca",
     "try": "Testar i+1 na minha busca",
     "known": "Nenhuma palavra nova",
-    "one": "Uma palavra nova",
+    "one": "1 palavra nova",
+    "sentences": "{count} frase | {count} frases",
     "several": "{n} palavras novas"
   },
   "comprehensionFilter": {
@@ -3815,7 +3816,9 @@
     "title": "Frases que você entende",
     "sample": "Amostra grátis",
     "upgrade": "Conheça o Plus",
-    "method": "Veja como sua compreensão cresce à medida que você aprende mais palavras.",
+    "viewI1": "Ver {count} frase i+1 | Ver {count} frases i+1",
+    "practiceI1": "Praticar {count} frase i+1 | Praticar {count} frases i+1",
+    "levelHelp": "O que significa i+N?",
     "guess": "Veja quantas frases deste episódio você já consegue entender.",
     "setup": "Adicionar vocabulário",
     "unlockedBadge": "+{count} frases",
