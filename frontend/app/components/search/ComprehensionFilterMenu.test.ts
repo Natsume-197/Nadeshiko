@@ -192,9 +192,11 @@ describe('ComprehensionFilterMenu', () => {
     const wrapper = mountMenu();
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="smart-search-free-remaining"]').text()).toContain(
-      'comprehensionFilter.freeRemaining',
-    );
+    const badge = wrapper.get('[data-testid="smart-search-free-remaining"]');
+    const short = badge.get('[aria-hidden="true"]');
+    expect(short.text()).toContain('comprehensionFilter.remainingShort');
+    expect(short.attributes('title')).toContain('comprehensionFilter.freeRemaining');
+    expect(badge.get('.sr-only').text()).toBe(short.attributes('title'));
     await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
     expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
     expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);

@@ -3436,6 +3436,7 @@
       "support": "Assine o Plus",
       "supportOnPatreon": "Assine o Plus"
     },
+    "remainingShort": "1 restante | {count} restantes",
     "freeRemaining": "1 busca restante | {count} buscas restantes",
     "dailyLimit": "Limite diário",
     "dailyQuota": "Busca inteligente · {remaining} de {limit} buscas disponíveis hoje",

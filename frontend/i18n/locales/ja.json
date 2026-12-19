@@ -3436,6 +3436,7 @@
       "support": "Plusにする",
       "supportOnPatreon": "Plusにする"
     },
+    "remainingShort": "残り{count}回",
     "freeRemaining": "残り{count}回",
     "dailyLimit": "本日の上限",
     "dailyQuota": "スマート検索 · 本日は{limit}回のうち残り{remaining}回",

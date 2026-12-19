@@ -181,7 +181,13 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
             class="max-w-[5.25rem] rounded bg-[color-mix(in_srgb,var(--op)_16%,transparent)] px-1.5 py-0.5 text-center text-xs font-semibold leading-3 tabular-nums text-[color-mix(in_srgb,var(--op)_45%,var(--ink))] break-words text-balance"
             :style="{ '--op': OPERATOR_HUES.grammar }"
           >
-            {{ quota.remaining === 0 ? t('comprehensionFilter.dailyLimit') : t('comprehensionFilter.freeRemaining', { count: quota.remaining }, quota.remaining) }}
+            <template v-if="quota.remaining === 0">{{ t('comprehensionFilter.dailyLimit') }}</template>
+            <template v-else>
+              <span aria-hidden="true" :title="t('comprehensionFilter.freeRemaining', { count: quota.remaining }, quota.remaining)">
+                {{ t('comprehensionFilter.remainingShort', { count: quota.remaining }, quota.remaining) }}
+              </span>
+              <span class="sr-only">{{ t('comprehensionFilter.freeRemaining', { count: quota.remaining }, quota.remaining) }}</span>
+            </template>
           </span>
         </div>
         <NuxtLink

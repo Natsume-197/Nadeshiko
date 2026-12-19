@@ -3436,6 +3436,7 @@
       "support": "获取 Plus",
       "supportOnPatreon": "获取 Plus"
     },
+    "remainingShort": "剩余 {count} 次",
     "freeRemaining": "剩余 {count} 次搜索",
     "dailyLimit": "已达每日上限",
     "dailyQuota": "智能搜索 · 今日剩余 {remaining} 次，共 {limit} 次",

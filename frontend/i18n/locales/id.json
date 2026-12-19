@@ -3436,6 +3436,7 @@
       "support": "Dapatkan Plus",
       "supportOnPatreon": "Dapatkan Plus"
     },
+    "remainingShort": "Sisa {count}",
     "freeRemaining": "Sisa {count} pencarian",
     "dailyLimit": "Batas harian",
     "dailyQuota": "Pencarian pintar · Tersisa {remaining} dari {limit} pencarian hari ini",
