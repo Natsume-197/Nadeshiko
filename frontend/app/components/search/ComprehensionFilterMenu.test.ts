@@ -124,7 +124,10 @@ describe('ComprehensionFilterMenu', () => {
     level.value = 1;
     await flushPromises();
     expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('aria-pressed')).toBe('true');
-    expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('title')).toBe('comprehensionFilter.off');
+    const selected = wrapper.get('[data-testid="comprehension-level-1"]');
+    expect(selected.attributes('title')).toBe('searchSetup.one');
+    expect(selected.attributes('aria-label')).toContain('searchSetup.one');
+    expect(wrapper.text()).not.toContain('searchSetup.one');
     await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
     expect(setComprehensionFilter).toHaveBeenLastCalledWith(null, 'exact');
   });

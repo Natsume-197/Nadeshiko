@@ -233,7 +233,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
             :data-testid="`comprehension-level-${lvl}`"
             :aria-pressed="level === lvl"
             :aria-label="levelAria(lvl)"
-            :title="level === lvl ? t('comprehensionFilter.off') : levelHint(lvl)"
+            :title="levelHint(lvl)"
             :disabled="isEmpty(lvl)"
             class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
             :class="[
@@ -268,7 +268,6 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           </button>
         </fieldset>
 
-        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">{{ levelHint(level) }}</p>
         <div
           v-if="upsellLevel !== null"
           data-testid="smart-search-upsell"

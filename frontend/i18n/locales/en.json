@@ -3423,7 +3423,6 @@
     "title": "Sentences at your level",
     "all": "All",
     "manage": "Manage vocabulary",
-    "off": "Off",
     "locked": "Locked",
     "knownSummary": "{count} known",
     "bannerExact": "Showing sentences with exactly {n} unknown word(s). Other unknown words are highlighted in blue; names, particles & auxiliaries are not counted.",

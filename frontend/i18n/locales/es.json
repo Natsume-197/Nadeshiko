@@ -3423,7 +3423,6 @@
     "title": "Frases a tu nivel",
     "all": "Todas",
     "manage": "Gestionar vocabulario",
-    "off": "Desactivado",
     "locked": "Bloqueado",
     "knownSummary": "{count} conocidas",
     "bannerExact": "Mostrando frases con exactamente {n} palabra(s) desconocida(s). Las demás palabras desconocidas van en azul; no se cuentan nombres, partículas ni auxiliares.",
