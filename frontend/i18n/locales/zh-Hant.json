@@ -3400,6 +3400,25 @@
     "levels": "JLPT 級別",
     "pages": "頁碼"
   },
+  "searchSetup": {
+    "name": "智慧搜尋",
+    "description": "根據你已掌握的詞彙尋找例句。",
+    "action": "自訂搜尋",
+    "heading": "自訂搜尋",
+    "intro": "告訴 Nadeshiko 你已經掌握哪些日語單字。",
+    "level": "從日語程度開始",
+    "levelDesc": "選擇大致程度，之後可以隨時調整詞彙。",
+    "chooseLevel": "選擇我的程度",
+    "import": "匯入詞彙",
+    "importDesc": "從 Anki、JPDB、WaniKani、Jiten 或詞彙檔案匯入。",
+    "chooseSource": "選擇來源",
+    "saved": "返回搜尋時會保留原來的篩選條件。",
+    "back": "返回搜尋",
+    "try": "在原搜尋中試用 i+1",
+    "known": "沒有生詞",
+    "one": "一個生詞",
+    "several": "{n} 個生詞"
+  },
   "comprehensionFilter": {
     "title": "適合你程度的句子",
     "all": "全部",

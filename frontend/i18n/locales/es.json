@@ -3400,6 +3400,25 @@
     "levels": "Niveles JLPT",
     "pages": "Páginas"
   },
+  "searchSetup": {
+    "name": "Búsqueda inteligente",
+    "description": "Encuentra frases adaptadas a las palabras que ya conoces.",
+    "action": "Personalizar mi búsqueda",
+    "heading": "Personaliza tu búsqueda",
+    "intro": "Indica qué palabras de japonés conoces.",
+    "level": "Empieza con tu nivel de japonés",
+    "levelDesc": "Elige tu nivel aproximado. Puedes ajustar tu vocabulario más adelante.",
+    "chooseLevel": "Elegir mi nivel",
+    "import": "Importa tu vocabulario",
+    "importDesc": "Usa tus palabras de Anki, JPDB, WaniKani, Jiten o un archivo de vocabulario.",
+    "chooseSource": "Elegir una fuente",
+    "saved": "Podrás volver a tu búsqueda con los mismos filtros.",
+    "back": "Volver a la búsqueda",
+    "try": "Probar i+1 en mi búsqueda",
+    "known": "Ninguna palabra nueva",
+    "one": "Una palabra nueva",
+    "several": "{n} palabras nuevas"
+  },
   "comprehensionFilter": {
     "title": "Frases a tu nivel",
     "all": "Todas",

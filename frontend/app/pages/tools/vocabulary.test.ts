@@ -461,3 +461,77 @@ test.each([0, 124])('episode setup with %i matched Anki words never starts an i+
     globalThis.fetch = original;
   }
 });
+
+describe('personalize a search', () => {
+  beforeEach(() => {
+    route.query = { from: 'smart_search' };
+    historyState.back = '/es/search/%E4%BB%8A%E6%97%A5?media=abc&episode=3&sort=asc';
+    hasProfile.value = false;
+    overview.value = makeOverview({ ankiConfig: null, sources: [], frequencyBootstrapRank: null });
+    loadOverview.mockResolvedValue(overview.value);
+  });
+
+  test('chooses a level without starting an import or spending a search', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(wrapper.get('[data-testid="search-personalization"]').text()).toContain('今日');
+    expect(wrapper.find('[data-testid="setup-level"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="setup-import"]').exists()).toBe(true);
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="setup-level"]').trigger('click');
+    const target = historyState.back;
+    historyState.back = '/unrelated';
+    setBootstrapRank.mockImplementationOnce(async () => {
+      overview.value.frequencyBootstrapRank = 800;
+      hasProfile.value = true;
+    });
+    await wrapper.get('[data-testid="setup-n5"]').trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenCalledWith(800);
+    expect(navigateTo).not.toHaveBeenCalled();
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="try-search-setup"]').trigger('click');
+    expect(setComprehensionFilter).toHaveBeenCalledWith(1, 'exact');
+    expect(navigateTo).toHaveBeenCalledWith(target);
+    wrapper.unmount();
+  });
+
+  test('stays on the picker if saving the level failed', async () => {
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('[data-testid="setup-level"]').trigger('click');
+    await wrapper.get('[data-testid="setup-n5"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.find('[data-testid="setup-n5"]').exists()).toBe(true);
+    expect(wrapper.find('[data-testid="try-search-setup"]').exists()).toBe(false);
+    wrapper.unmount();
+  });
+
+  test.each([0, 8])('imports a list and respects the remaining quota (%i)', async (remaining) => {
+    overview.value.quota = { remaining };
+    historyState.back = '/ja/media/frieren/sentences?episode=7';
+    const wrapper = mountPage();
+    await flushPromises();
+    await wrapper.get('[data-testid="setup-import"]').trigger('click');
+    for (const key of ['anki', 'jpdb', 'wanikani', 'jiten', 'text']) {
+      expect(wrapper.find(`[data-testid="setup-source-${key}"]`).exists()).toBe(true);
+    }
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="setup-source-text"]').trigger('click');
+    await wrapper.get('textarea').setValue('猫');
+    importTextList.mockImplementationOnce(async () => {
+      hasProfile.value = true;
+      return { matched: 1, ambiguous: 0, unmatched: 0 };
+    });
+    await wrapper
+      .findAll('button')
+      .find((b) => b.text().includes('vocabulary.imports.importTextButton'))
+      ?.trigger('click');
+    await flushPromises();
+    expect(navigateTo).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="try-search-setup"]').trigger('click');
+    expect(navigateTo).toHaveBeenCalledWith(historyState.back);
+    expect(setComprehensionFilter).toHaveBeenCalledTimes(remaining ? 1 : 0);
+    wrapper.unmount();
+  });
+});

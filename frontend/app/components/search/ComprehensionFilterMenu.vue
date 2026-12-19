@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiHeart, mdiLock } from '@mdi/js';
+import { mdiArrowRight, mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiHeart, mdiLock } from '@mdi/js';
 import {
   FREE_DAILY_SMART_SEARCH_LIMIT,
   isSmartSearchFilterAllowed,
@@ -43,6 +43,23 @@ onMounted(() => {
 const LEVELS: readonly ComprehensionLevel[] = [0, 1, 2, 3];
 
 const showMenu = computed(() => (isEnabled.value && overview.value) || !user.isLoggedIn);
+// New, unreviewed cards alone say nothing about which words the reader knows.
+const needsSetup = computed(() => {
+  if (level.value !== null) return false;
+  if (!user.isLoggedIn) return true;
+  const profile = overview.value;
+  if (!profile || !isEnabled.value) return false;
+  const { known, learning, ignored, activeWordSets } = profile.counts;
+  return !known && !learning && !ignored && !activeWordSets && !profile.frequencyBootstrapRank && !profile.ankiConfig;
+});
+
+function personalize() {
+  usePostHog()?.capture('smart_search_setup_clicked', { signed_in: user.isLoggedIn });
+  if (!user.isLoggedIn) return openLoginModal('smart_search');
+  emit('selected');
+  void navigateTo({ path: localePath('/tools/vocabulary'), query: { from: 'smart_search' } });
+}
+
 const showCounts = computed(() => Boolean(overview.value && classCounts.value));
 
 /** Patrons and admins are unlimited. A signed-in reader is locked only after today's samples are gone. */
@@ -89,11 +106,17 @@ function isEmpty(lvl: ComprehensionLevel): boolean {
   return showCounts.value && classCounts.value?.[lvl] === 0 && level.value !== lvl;
 }
 
+function levelHint(lvl: ComprehensionLevel) {
+  if (lvl === 0) return t('searchSetup.known');
+  if (lvl === 1) return t('searchSetup.one');
+  return t('searchSetup.several', { n: lvl });
+}
+
 function levelAria(lvl: ComprehensionLevel): string {
   const count = classCounts.value?.[lvl];
   const countText = count === undefined ? '' : `, ${formatCount(count)}`;
   const locked = isLocked(lvl) ? `, ${t('comprehensionFilter.locked')}` : '';
-  return `i+${lvl}${countText}${locked}`;
+  return `i+${lvl}, ${levelHint(lvl)}${countText}${locked}`;
 }
 
 function selectLevel(lvl: ComprehensionLevel | null) {
@@ -141,7 +164,23 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
        is a sibling, not a block inside the card. -->
   <div class="contents">
     <div
-      v-if="showMenu"
+      v-if="needsSetup"
+      data-testid="smart-search-setup"
+      class="w-full rounded-lg border border-hairline bg-button-primary-main px-4 py-3 text-sm"
+    >
+      <h3 class="flex items-center gap-2.5 font-semibold text-ink">
+        <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
+        {{ t('searchSetup.name') }}
+      </h3>
+      <p class="mt-1 text-balance leading-5 text-ink-muted">{{ t('searchSetup.description') }}</p>
+      <button type="button" class="mt-2 inline-flex items-center gap-1.5 text-start font-semibold text-brand hover:underline"
+        @click="personalize">
+        {{ t('searchSetup.action') }}
+        <UiBaseIcon :path="mdiArrowRight" size="16" w="w-4" h="h-4" />
+      </button>
+    </div>
+    <div
+      v-else-if="showMenu"
       data-testid="comprehension-filter"
       class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
     >
@@ -194,7 +233,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
             :data-testid="`comprehension-level-${lvl}`"
             :aria-pressed="level === lvl"
             :aria-label="levelAria(lvl)"
-            :title="level === lvl ? t('comprehensionFilter.off') : undefined"
+            :title="level === lvl ? t('comprehensionFilter.off') : levelHint(lvl)"
             :disabled="isEmpty(lvl)"
             class="relative flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-0.5 py-1 transition-colors motion-reduce:transition-none"
             :class="[
@@ -229,6 +268,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           </button>
         </fieldset>
 
+        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">{{ levelHint(level) }}</p>
         <div
           v-if="upsellLevel !== null"
           data-testid="smart-search-upsell"

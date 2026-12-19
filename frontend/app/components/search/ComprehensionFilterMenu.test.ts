@@ -8,6 +8,8 @@ const loadOverview = vi.fn();
 const setComprehensionFilter = vi.fn();
 const openLoginModal = vi.fn();
 const capture = vi.fn();
+const navigateTo = vi.fn();
+vi.stubGlobal('navigateTo', navigateTo);
 const isLoggedIn = ref(true);
 
 const overview = ref<any>(null);
@@ -79,6 +81,33 @@ beforeEach(() => {
 });
 
 describe('ComprehensionFilterMenu', () => {
+  test('offers setup to a reader with only new cards without changing the search', async () => {
+    overview.value.counts = { known: 0, learning: 0, ignored: 0, new: 12 };
+    const wrapper = mountMenu();
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Anki');
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+    expect(navigateTo).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="smart-search-setup"] button').trigger('click');
+    expect(navigateTo).toHaveBeenCalledWith({ path: '/tools/vocabulary', query: { from: 'smart_search' } });
+    expect(setComprehensionFilter).not.toHaveBeenCalled();
+    expect(wrapper.emitted('selected')).toHaveLength(1);
+    overview.value.frequencyBootstrapRank = 800;
+    await flushPromises();
+    expect(wrapper.find('[data-testid="smart-search-setup"]').exists()).toBe(false);
+    expect(wrapper.get('[data-testid="comprehension-level-1"]').attributes('title')).toBe('searchSetup.one');
+  });
+
+  test('does not flash setup during loading or take away an active filter', async () => {
+    overview.value = null;
+    const wrapper = mountMenu();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="smart-search-setup"]').exists()).toBe(false);
+    overview.value = { counts: { known: 0 }, access: { unlimited: true } };
+    level.value = 1;
+    await flushPromises();
+    expect(wrapper.find('[data-testid="comprehension-level-all"]').exists()).toBe(true);
+  });
   test('renders i+0..i+3 with formatted counts, selects a level and turns it off on a second press', async () => {
     const wrapper = mountMenu();
     await flushPromises();
@@ -232,9 +261,10 @@ describe('ComprehensionFilterMenu', () => {
     const wrapper = mountMenu();
     await flushPromises();
 
-    expect(wrapper.get('[data-testid="smart-search-free-badge"]').text()).toContain('comprehensionFilter.freePerDay');
-    expect(wrapper.find('[data-testid="comprehension-level-lock"]').exists()).toBe(false);
-    await wrapper.get('[data-testid="comprehension-level-1"]').trigger('click');
+    expect(wrapper.text()).toContain('searchSetup.description');
+    expect(openLoginModal).not.toHaveBeenCalled();
+    await wrapper.get('[data-testid="smart-search-setup"] button').trigger('click');
+    expect(navigateTo).not.toHaveBeenCalled();
     expect(openLoginModal).toHaveBeenCalledWith('smart_search');
     expect(setComprehensionFilter).not.toHaveBeenCalled();
     expect(wrapper.find('[data-testid="smart-search-paywall"]').exists()).toBe(false);
@@ -249,7 +279,7 @@ describe('ComprehensionFilterMenu', () => {
 
     const paywall = wrapper.get('[data-testid="smart-search-paywall"]');
     expect(
-      wrapper.get('[data-testid="comprehension-filter"]').find('[data-testid="smart-search-paywall"]').exists(),
+      wrapper.find('[data-testid="comprehension-filter"]').find('[data-testid="smart-search-paywall"]').exists(),
     ).toBe(false);
     await paywall.get('[data-testid="smart-search-paywall-dismiss"]').trigger('click');
 

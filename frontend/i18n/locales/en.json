@@ -3400,6 +3400,25 @@
     "levels": "JLPT levels",
     "pages": "Pages"
   },
+  "searchSetup": {
+    "name": "Smart Search",
+    "description": "Find sentences tailored to the words you already know.",
+    "action": "Personalize my search",
+    "heading": "Personalize your search",
+    "intro": "Tell Nadeshiko which Japanese words you know.",
+    "level": "Start with your Japanese level",
+    "levelDesc": "Choose your approximate level. You can refine your vocabulary as you go.",
+    "chooseLevel": "Choose my level",
+    "import": "Import your vocabulary",
+    "importDesc": "Bring your words from Anki, JPDB, WaniKani, Jiten or a vocabulary file.",
+    "chooseSource": "Choose a source",
+    "saved": "You can return to your search with the same filters.",
+    "back": "Back to search",
+    "try": "Try i+1 in my search",
+    "known": "No new words",
+    "one": "One new word",
+    "several": "{n} new words"
+  },
   "comprehensionFilter": {
     "title": "Sentences at your level",
     "all": "All",

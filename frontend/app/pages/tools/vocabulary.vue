@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import {
   mdiAlertCircleOutline,
+  mdiArrowLeft,
   mdiArrowRight,
+  mdiSchoolOutline,
+  mdiTrayArrowDown,
   mdiBookOpenPageVariantOutline,
   mdiChartBar,
   mdiCheck,
@@ -26,7 +29,8 @@ import {
 } from '@mdi/js';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { SMART_SEARCH_NUDGE_KEY, readFeatureNudge, smartSearchAlreadyUsed } from '~/utils/featureNudges';
-import { mediaSetupReturn, vocabularyTitleContext } from '~/utils/ankiSearchReturn';
+import { decodeSearchQuery } from '~/utils/routes';
+import { ankiSearchReturn, mediaSetupReturn, vocabularyTitleContext } from '~/utils/ankiSearchReturn';
 import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
@@ -71,6 +75,22 @@ type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' 
 
 const route = useRoute();
 const router = useRouter();
+const fromSearch = route.query.from === 'smart_search';
+const setupStep = ref<'choose' | 'level' | 'import'>('choose');
+const setupComplete = ref(false);
+const searchOrigin = ref(localePath('/search'));
+const searchTerm = computed(() => {
+  const url = new URL(searchOrigin.value, 'https://nadeshiko.co');
+  const term = url.pathname.match(/\/search\/([^/]+)\/?$/)?.[1];
+  return term ? decodeSearchQuery(term) : url.searchParams.get('query') ?? '';
+});
+const showSearchSetup = computed(() => fromSearch && !setupComplete.value && activeTab.value === 'words');
+function chooseSetup(step: 'level' | 'import') {
+  banner.value = null;
+  setupStep.value = step;
+  usePostHog()?.capture('smart_search_setup_path_selected', { path: step });
+}
+
 const returnMedia = ref<ReturnType<typeof mediaSetupReturn>>(null);
 function tabFor(value:unknown): MainTab {
   return value === 'preferences' || value === 'sets' || value === 'sources' ? value : 'words';
@@ -164,8 +184,12 @@ const LEVEL_PRESETS = [
   { key: 'advanced', rank: 6000, setSlug: null },
 ] as const;
 
-async function showImportedWords() {
+async function showImportedWords(matched = 1) {
   activeImport.value = null;
+  if (fromSearch) {
+    setupComplete.value = matched > 0 && hasProfile.value;
+    if (!setupComplete.value) return;
+  }
   if (activeTab.value === 'words') void loadMyWords();
   else {
     activeTab.value = 'words';
@@ -185,6 +209,7 @@ async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
   banner.value = null;
   bootstrapSlider.value = preset.rank;
   await setBootstrapRank(preset.rank);
+  if (fromSearch && overview.value?.frequencyBootstrapRank !== preset.rank) return;
   if (preset.setSlug) {
     const ws = wordSets.value.find((w) => w.slug === preset.setSlug);
     if (ws && ws.subscriptionState !== 'known') await subscribeWordSet(ws.id, 'known');
@@ -214,7 +239,7 @@ async function onJitenUpload(event: Event) {
   banner.value = null;
   const res = await importJitenFile(file);
   if (res) {
-    await showImportedWords();
+    await showImportedWords(res.matched);
     banner.value = { kind: 'ok', setupDone: res.matched > 0, text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
   }
   input.value = '';
@@ -242,7 +267,7 @@ async function runTextImport() {
     replace: textImportReplace.value,
   });
   if (res) {
-    await showImportedWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
       setupDone: res.matched > 0,
@@ -274,7 +299,7 @@ async function runJpdbImport() {
   if (res) {
     jpdbApiKey.value = '';
     jpdbReviewsFile.value = null;
-    await showImportedWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
       setupDone: res.matched > 0,
@@ -301,7 +326,7 @@ async function runWaniKaniImport() {
   });
   if (res) {
     wanikaniApiKey.value = '';
-    await showImportedWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
       setupDone: res.matched > 0,
@@ -317,6 +342,13 @@ async function runWaniKaniImport() {
 const requestedFromExport = useState('anki-import-requested', () => '');
 const returnSearch = ref('');
 function tryImportedVocabulary() {
+  if (fromSearch) {
+    if (!banner.value?.setupDone || !hasProfile.value) return;
+    usePostHog()?.capture('vocabulary_import_search_clicked', { source: 'smart_search', path: setupStep.value });
+    if (overview.value?.quota?.remaining !== 0) setComprehensionFilter(1, 'exact');
+    void navigateTo(searchOrigin.value);
+    return;
+  }
   if (!banner.value?.offerSearch) return;
   banner.value.offerSearch = false;
   usePostHog()?.capture('vocabulary_import_search_clicked', { source: returnSearch.value ? 'anki_export_nudge' : 'vocabulary' });
@@ -513,7 +545,7 @@ async function runAnkiImport() {
   banner.value = null;
   ankiLowMatch.value = null;
   const res = await importFromAnkiConnect({
-    discoverySource: returnSearch.value ? 'anki_export_nudge' : returnMedia.value?.source,
+    discoverySource: fromSearch ? 'smart_search' : returnSearch.value ? 'anki_export_nudge' : returnMedia.value?.source,
     serverAddress: ankiServer.value,
     decksQuery: buildAnkiQuery(),
     wordField: ankiWordField.value,
@@ -527,7 +559,7 @@ async function runAnkiImport() {
       ankiLowMatch.value = lowMatch;
       return;
     }
-    if (res.matched > 0) await showImportedWords();
+    if (fromSearch || res.matched > 0) await showImportedWords(res.matched);
     banner.value =
       res.matched === 0 && res.ambiguous === 0 && res.unmatched === 0
         ? { kind: 'err', text: t('vocabulary.ankiDetect.noCardsFound') }
@@ -580,7 +612,7 @@ async function quickSyncAnki() {
 function openImportSource(source: Exclude<ImportSource, null>) {
   banner.value = null;
   showAddModal.value = false;
-  activeTab.value = 'sources';
+  if (!showSearchSetup.value) activeTab.value = 'sources';
   activeImport.value = source;
   if (source === 'anki' && ankiStatus.value === 'idle') {
     void detectAnki();
@@ -1131,6 +1163,12 @@ function confirmReset() {
 }
 
 onMounted(async () => {
+  if (fromSearch) {
+    const previous = router.options.history.state.back;
+    if (typeof previous === 'string') {
+      searchOrigin.value = ankiSearchReturn({ path: previous.split(/[?#]/)[0] ?? '', fullPath: previous }, localePath('/search'));
+    }
+  }
   if (route.query.from === 'media') {
     const context = vocabularyTitleContext();
     returnMedia.value = mediaSetupReturn(router.options.history.state.back, context.value);
@@ -1172,7 +1210,7 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- PAGE HEADER (Title + Global Export / Add words actions)      -->
     <!-- ============================================================ -->
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <header v-if="!showSearchSetup" class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
         {{ pageTitle }} <span class="nd-beta ms-1">Beta</span>
       </h1>
@@ -1208,7 +1246,57 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- FIRST-TIME ONBOARDING (when 0 words & no import panel open)  -->
     <!-- ============================================================ -->
-    <template v-if="showOnboarding">
+    <section v-if="showSearchSetup" class="mx-auto max-w-3xl" data-testid="search-personalization">
+      <NuxtLink v-if="setupStep === 'choose'" :to="searchOrigin" class="mb-6 inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
+        <UiBaseIcon :path="mdiArrowLeft" size="16" />{{ t('searchSetup.back') }}
+        <bdi v-if="searchTerm" class="max-w-48 truncate font-medium text-ink">{{ searchTerm }}</bdi>
+      </NuxtLink>
+      <button v-else type="button" class="mb-6 inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink" @click="setupStep = 'choose'; banner = null">
+        <UiBaseIcon :path="mdiArrowLeft" size="16" />{{ t('searchSetup.heading') }}
+      </button>
+      <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">{{ setupStep === 'choose' ? t('searchSetup.heading') : setupStep === 'level' ? t('searchSetup.level') : t('searchSetup.import') }}</h1>
+      <p v-if="banner" role="status" class="mt-3 text-sm text-ink-muted">{{ banner.text }}</p>
+      <template v-if="setupStep === 'choose'">
+        <p class="mt-1 text-sm text-ink-muted">{{ t('searchSetup.intro') }}</p>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+          <button v-for="option in (['level','import'] as const)" :key="option" :data-testid="`setup-${option}`"
+            type="button" class="flex flex-col items-start rounded-lg border border-hairline bg-card-background p-5 text-start hover:bg-surface-hover"
+            @click="chooseSetup(option)">
+            <span class="mb-4 grid size-10 place-items-center rounded-lg border border-hairline bg-surface-lift text-ink">
+              <UiBaseIcon :path="option === 'level' ? mdiSchoolOutline : mdiTrayArrowDown" size="22" />
+            </span>
+            <span class="text-base font-semibold text-ink">{{ option === 'level' ? t('searchSetup.level') : t('searchSetup.import') }}</span>
+            <span class="mt-1 mb-5 flex-1 text-sm text-ink-muted">{{ option === 'level' ? t('searchSetup.levelDesc') : t('searchSetup.importDesc') }}</span>
+            <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+              {{ option === 'level' ? t('searchSetup.chooseLevel') : t('searchSetup.chooseSource') }}
+              <UiBaseIcon :path="mdiArrowRight" size="16" />
+            </span>
+          </button>
+        </div>
+        <p class="mt-4 text-sm text-ink-muted">{{ t('searchSetup.saved') }}</p>
+      </template>
+      <div v-else-if="setupStep === 'level'" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <button v-for="preset in LEVEL_PRESETS" :key="preset.key" type="button" :disabled="working || loading"
+          :data-testid="`setup-${preset.key}`" class="rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover disabled:opacity-50"
+          @click="applyPreset(preset)">
+          <span class="flex items-center justify-between gap-2 font-semibold text-ink">
+            {{ t(`vocabulary.presets.${preset.key}.title`) }}
+            <span class="text-xs font-normal text-ink-muted">~{{ formatNumber(preset.rank) }}</span>
+          </span>
+          <span class="mt-1 block text-sm text-ink-muted">{{ t(`vocabulary.presets.${preset.key}.desc`) }}</span>
+        </button>
+      </div>
+      <div v-else class="mt-5 grid gap-3">
+        <button v-for="tile in importTiles.filter(item => item.key !== 'frequency')" :key="tile.key"
+          type="button" :data-testid="`setup-source-${tile.key}`" class="flex items-center gap-3 rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover"
+          @click="openImportSource(tile.key)">
+          <UiBaseIcon :path="tile.icon" size="19" />
+          <span class="flex-1 text-sm font-semibold text-ink">{{ tile.title }}</span>
+          <UiBaseIcon :path="mdiArrowRight" size="16" />
+        </button>
+      </div>
+    </section>
+    <template v-else-if="showOnboarding">
       <section class="mb-6">
         <p class="text-pretty text-sm sm:text-[15px] text-ink-muted leading-relaxed max-w-2xl">
           {{ t('vocabulary.onboarding.subtitle') }}
@@ -1360,7 +1448,12 @@ onMounted(async () => {
               : returnMedia.source === 'media' ? t('featureNudge.importResult.media', { title: returnMedia.title }) : t('featureNudge.importResult.catalog') }}</span>
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
           </button>
-          <button v-else-if="banner.offerSearch && !returnMedia" type="button" data-testid="try-imported-vocabulary"
+          <button v-else-if="fromSearch && hasProfile" type="button" data-testid="try-search-setup"
+            class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="tryImportedVocabulary">
+            {{ overview?.quota?.remaining === 0 ? t('searchSetup.back') : t('searchSetup.try') }}
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" />
+          </button>
+          <button v-else-if="banner.offerSearch && !returnMedia && !fromSearch" type="button" data-testid="try-imported-vocabulary"
             class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="tryImportedVocabulary">
             {{ t('featureNudge.importResult.search') }}
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />

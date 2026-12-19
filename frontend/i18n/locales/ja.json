@@ -3400,6 +3400,25 @@
     "levels": "JLPTレベル",
     "pages": "ページ"
   },
+  "searchSetup": {
+    "name": "スマート検索",
+    "description": "知っている単語に合わせて例文を探せます。",
+    "action": "検索を自分に合わせる",
+    "heading": "検索を自分に合わせる",
+    "intro": "知っている日本語の単語を登録しましょう。",
+    "level": "日本語のレベルから始める",
+    "levelDesc": "おおよそのレベルを選びます。語彙は後で調整できます。",
+    "chooseLevel": "レベルを選ぶ",
+    "import": "語彙を取り込む",
+    "importDesc": "Anki、JPDB、WaniKani、Jiten、または単語リストのファイルを使えます。",
+    "chooseSource": "取り込み元を選ぶ",
+    "saved": "同じ絞り込み条件で検索に戻れます。",
+    "back": "検索に戻る",
+    "try": "元の検索で i+1 を試す",
+    "known": "知らない単語なし",
+    "one": "知らない単語が1つ",
+    "several": "知らない単語が{n}個"
+  },
   "comprehensionFilter": {
     "title": "自分のレベルに合った文",
     "all": "すべて",
