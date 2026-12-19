@@ -3436,8 +3436,9 @@
       "support": "取得 Plus",
       "supportOnPatreon": "取得 Plus"
     },
-    "freeRemaining": "今天還剩 {count} 次",
-    "freePerDay": "每天免費 {count} 次",
+    "freeRemaining": "剩餘 {count} 次搜尋",
+    "dailyLimit": "已達每日上限",
+    "dailyQuota": "智慧搜尋 · 今日剩餘 {remaining} 次，共 {limit} 次",
     "busy": "目前繁忙：顯示全部結果"
   },
   "polls": {

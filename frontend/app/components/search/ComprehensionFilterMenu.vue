@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { mdiArrowRight, mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiHeart, mdiLock } from '@mdi/js';
-import {
-  FREE_DAILY_SMART_SEARCH_LIMIT,
-  isSmartSearchFilterAllowed,
-} from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { OPERATOR_HUES } from '~/utils/searchPopover';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
-import { LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
+import { freeSmartSearchQuota, LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
 import { SUPPORT_TIERS } from '~/utils/supportTiers';
 
 const { t } = useI18n();
@@ -69,16 +67,12 @@ function isLocked(lvl: ComprehensionLevel): boolean {
   return overview.value.quota?.remaining === 0;
 }
 
-const showFreeRemaining = computed(
-  () =>
-    Boolean(overview.value) &&
-    !isSmartSearchFilterAllowed(overview.value?.access) &&
-    typeof overview.value?.quota?.remaining === 'number',
-);
-
-const freeRemainingCount = computed(() => overview.value?.quota?.remaining ?? 0);
-/** The last few samples of the day: the badge turns to the brand colour. */
-const isRunningLow = computed(() => showFreeRemaining.value && freeRemainingCount.value <= LOW_FREE_SMART_SEARCHES);
+const quota = computed(() => freeSmartSearchQuota(overview.value));
+const manageTitle = computed(() => {
+  const known = t('comprehensionFilter.knownSummary', { count: formatNumber(overview.value?.counts.known) });
+  const title = `${t('comprehensionFilter.manage')} · ${known}`;
+  return quota.value ? `${title} · ${t('comprehensionFilter.dailyQuota', quota.value)}` : title;
+});
 
 /** The tier cards, not the top of the page: a reader at the paywall already knows the feature. */
 const supportersTiersPath = computed(() => `${localePath('/plus')}#support`);
@@ -90,13 +84,6 @@ function lockedMatches(lvl: number | null | undefined): string {
   if (!count) return '';
   return t('comprehensionFilter.paywall.matches', { count: formatCount(count), n: lvl }, count);
 }
-
-/** What a non-patron has left, in the card's top corner. Patrons and admins see no badge. */
-const freeBadge = computed(() => {
-  if (showFreeRemaining.value) return t('comprehensionFilter.freeRemaining', { count: freeRemainingCount.value });
-  if (!user.isLoggedIn) return t('comprehensionFilter.freePerDay', { count: FREE_DAILY_SMART_SEARCH_LIMIT });
-  return '';
-});
 
 /** The locked level whose upsell shows under the levels, in this card only. */
 const upsellLevel = ref<ComprehensionLevel | null>(null);
@@ -189,18 +176,21 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
           <span class="min-w-0 flex-1 break-words text-balance">{{ t('comprehensionFilter.title') }}</span>
           <span
-            v-if="freeBadge"
-            :data-testid="showFreeRemaining ? 'smart-search-free-remaining' : 'smart-search-free-badge'"
-            class="shrink-0 rounded border px-1.5 py-0.5 text-xs font-semibold leading-none tabular-nums"
-            :class="isRunningLow ? 'border-brand/40 bg-brand/15 text-brand' : 'border-hairline bg-lift-strong text-ink-muted'"
+            v-if="quota && quota.remaining <= LOW_FREE_SMART_SEARCHES"
+            data-testid="smart-search-free-remaining"
+            class="max-w-[5.25rem] break-words text-balance text-end text-xs font-semibold leading-3 tabular-nums"
+            :style="{ '--op': OPERATOR_HUES.grammar }"
+            :class="quota.remaining === 0
+              ? 'rounded bg-[color-mix(in_srgb,var(--op)_16%,transparent)] px-1.5 py-0.5 text-[color-mix(in_srgb,var(--op)_45%,var(--ink))]'
+              : 'text-brand'"
           >
-            {{ freeBadge }}
+            {{ quota.remaining === 0 ? t('comprehensionFilter.dailyLimit') : t('comprehensionFilter.freeRemaining', { count: quota.remaining }, quota.remaining) }}
           </span>
         </div>
         <NuxtLink
           v-if="overview"
           :to="localePath('/tools/vocabulary')"
-          :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: formatNumber(overview.counts.known) })}`"
+          :title="manageTitle"
           :aria-label="t('comprehensionFilter.manage')"
           class="flex shrink-0 items-center border-l border-hairline px-3 max-[360px]:px-2 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"
         >
@@ -313,11 +303,11 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       </button>
       <!-- Why the filter did not apply, what it would have shown, then the price. -->
       <span
-        v-if="showFreeRemaining && freeRemainingCount === 0"
+        v-if="quota?.remaining === 0"
         data-testid="smart-search-paywall-used"
         class="inline-block rounded border border-brand/40 bg-brand/15 px-1.5 py-0.5 text-xs font-semibold leading-none text-brand tabular-nums"
       >
-        {{ t('comprehensionFilter.freeRemaining', { count: 0 }) }}
+        {{ t('comprehensionFilter.dailyLimit') }}
       </span>
       <p
         v-if="lockedMatches(paywallPrompt?.level)"

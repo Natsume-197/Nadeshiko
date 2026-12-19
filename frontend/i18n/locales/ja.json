@@ -3436,8 +3436,9 @@
       "support": "Plusにする",
       "supportOnPatreon": "Plusにする"
     },
-    "freeRemaining": "本日あと{count}回",
-    "freePerDay": "1日{count}回無料",
+    "freeRemaining": "残り{count}回",
+    "dailyLimit": "本日の上限",
+    "dailyQuota": "スマート検索 · 本日は{limit}回のうち残り{remaining}回",
     "busy": "混雑中のため、すべての結果を表示しています"
   },
   "polls": {

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import PlusLimitPanel from '~/components/common/PlusLimitPanel.vue';
 import { useVocabulary } from '~/composables/useVocabulary';
 import { authIntentStorage } from '~/utils/authAnalytics';
@@ -11,25 +10,15 @@ import {
   smartSearchDailyLimit,
 } from '~/utils/featureNudges';
 import { sessionIntentStorage } from '~/utils/nudgeBudget';
-import { LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
+import { freeSmartSearchQuota, LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
 import { SUPPORT_TIERS } from '~/utils/supportTiers';
-
-/**
- * Above the results of an i+N search, for a reader on the free daily samples: how many are left today, and,
- * once today's are gone, the inline Plus panel. The filter card shows the same count, but on a phone it sits
- * in a closed drawer.
- */
 
 const { t } = useI18n();
 const { formatUsdWhole } = useFormat();
 const localePath = useLocalePath();
 const { overview } = useVocabulary();
 
-const remaining = computed(() => {
-  if (!overview.value || isSmartSearchFilterAllowed(overview.value.access)) return null;
-  const left = overview.value.quota?.remaining;
-  return typeof left === 'number' ? left : null;
-});
+const remaining = computed(() => freeSmartSearchQuota(overview.value)?.remaining ?? null);
 const limitHidden = ref(false);
 const resetAt = computed(() => overview.value?.quota?.resetAtUtc ?? '');
 const showLimitPanel = computed(
@@ -78,22 +67,14 @@ function onLimitShown() {
     @action="trackCta"
   />
   <NuxtLink
-    v-else-if="remaining !== null"
+    v-else-if="remaining !== null && remaining <= LOW_FREE_SMART_SEARCHES"
     :to="`${localePath('/plus')}#support`"
     data-testid="smart-search-quota"
-    class="mb-3 flex items-center justify-between gap-3 rounded-lg border px-3.5 py-2 text-xs transition-colors"
-    :class="
-      remaining <= LOW_FREE_SMART_SEARCHES
-        ? 'border-brand/40 bg-brand/10 hover:bg-brand/15'
-        : 'border-hairline bg-button-primary-main hover:bg-surface-hover'
-    "
+    class="mb-3 flex items-center justify-between gap-3 rounded-lg border border-brand/40 bg-brand/10 px-3.5 py-2 text-xs transition-colors hover:bg-brand/15"
     @click="trackCta"
   >
-    <span
-      class="font-semibold tabular-nums"
-      :class="remaining <= LOW_FREE_SMART_SEARCHES ? 'text-brand' : 'text-ink'"
-    >
-      {{ t('comprehensionFilter.freeRemaining', { count: remaining }) }}
+    <span class="font-semibold tabular-nums text-brand">
+      {{ remaining === 0 ? t('comprehensionFilter.dailyLimit') : t('comprehensionFilter.freeRemaining', { count: remaining }, remaining) }}
     </span>
     <span class="text-ink-muted">
       <span class="font-semibold text-ink">{{ t('comprehensionFilter.paywall.title') }}</span>

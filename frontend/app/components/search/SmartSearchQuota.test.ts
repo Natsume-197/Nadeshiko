@@ -29,16 +29,23 @@ beforeEach(() => {
 });
 
 describe('Smart search quota notice', () => {
-  test('tells a free reader how many searches are left and links to the tiers with the price', async () => {
+  test.each([10, 7, 4])('keeps the results clear with %i searches remaining', (remaining) => {
+    overview.value.quota.remaining = remaining;
+    expect(render().find('[data-testid="smart-search-quota"]').exists()).toBe(false);
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  test('shows the count and links to the tiers for the last three searches', async () => {
+    overview.value.quota.remaining = 3;
     const notice = render().get('[data-testid="smart-search-quota"]');
 
     expect(notice.attributes('href')).toBe('/plus#support');
-    expect(notice.text()).toContain('comprehensionFilter.freeRemaining {"count":7}');
+    expect(notice.text()).toContain('comprehensionFilter.freeRemaining {"count":3}');
     expect(notice.text()).toContain('comprehensionFilter.paywall.price {"price":"$5"}');
-    expect(notice.classes()).not.toContain('border-brand/40');
+    expect(notice.classes()).toContain('border-brand/40');
 
     await notice.trigger('click');
-    expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'results', remaining: 7 });
+    expect(capture).toHaveBeenCalledWith('smart_search_paywall_cta_clicked', { source: 'results', remaining: 3 });
     expect(capture).not.toHaveBeenCalledWith('plus_cta_shown', expect.anything());
     expect(capture).not.toHaveBeenCalledWith('smart_search_paywall_shown', expect.anything());
   });

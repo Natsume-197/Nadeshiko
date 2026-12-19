@@ -176,9 +176,18 @@ describe('ComprehensionFilterMenu', () => {
     },
   );
 
-  test('shows how many free i+N searches remain and still runs the filter', async () => {
+  test.each([10, 7, 4])('keeps %i searches in settings only', async (remaining) => {
     overview.value.access.unlimited = false;
-    overview.value.quota = { used: 6, remaining: 4, limit: 10, resetAtUtc: '2026-12-09T00:00:00.000Z' };
+    overview.value.quota = { remaining, limit: 10 };
+    const wrapper = mountMenu();
+    await flushPromises();
+    expect(wrapper.find('[data-testid="smart-search-free-remaining"]').exists()).toBe(false);
+    expect(wrapper.get('a').attributes('title')).toContain('comprehensionFilter.dailyQuota');
+  });
+
+  test.each([3, 2, 1])('shows the final %i searches and still runs the filter', async (remaining) => {
+    overview.value.access.unlimited = false;
+    overview.value.quota = { used: 10 - remaining, remaining, limit: 10, resetAtUtc: '2026-12-09T00:00:00.000Z' };
 
     const wrapper = mountMenu();
     await flushPromises();
@@ -202,6 +211,9 @@ describe('ComprehensionFilterMenu', () => {
       const wrapper = mountMenu();
       await flushPromises();
 
+      expect(wrapper.get('[data-testid="smart-search-free-remaining"]').text()).toContain(
+        'comprehensionFilter.dailyLimit',
+      );
       const levelButton = wrapper.get('[data-testid="comprehension-level-1"]');
       expect(levelButton.attributes('aria-label')).toContain('comprehensionFilter.locked');
       expect(levelButton.find('[data-testid="comprehension-level-lock"]').exists()).toBe(true);

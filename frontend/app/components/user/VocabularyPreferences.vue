@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { freeSmartSearchQuota } from '~/utils/smartSearchQuota';
 import { useVocabulary } from '~/composables/useVocabulary';
 
 const { t } = useI18n();
 const { overview, loading, working, loadOverview, setDerivationGroup } = useVocabulary();
+const quota = computed(() => freeSmartSearchQuota(overview.value));
 const requested = ref(false);
 onMounted(async () => {
   await loadOverview();
@@ -16,6 +18,9 @@ const sections = computed(() => [true, false].map(recommended => ({
 </script>
 
 <template>
+  <p v-if="quota" class="nd-settings-row-desc mb-4" data-testid="smart-search-daily-quota">
+    {{ t('comprehensionFilter.dailyQuota', quota) }}
+  </p>
   <section class="nd-settings-section" data-testid="derivation-groups">
     <h2 class="nd-settings-section-label">{{ t('vocabulary.derivations.title') }}</h2>
     <p class="nd-settings-row-desc mb-4 max-w-prose">{{ t('vocabulary.derivations.intro') }}</p>

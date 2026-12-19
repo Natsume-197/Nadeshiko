@@ -3436,8 +3436,9 @@
       "support": "Dapatkan Plus",
       "supportOnPatreon": "Dapatkan Plus"
     },
-    "freeRemaining": "{count} gratis hari ini",
-    "freePerDay": "{count} gratis per hari",
+    "freeRemaining": "Sisa {count} pencarian",
+    "dailyLimit": "Batas harian",
+    "dailyQuota": "Pencarian pintar · Tersisa {remaining} dari {limit} pencarian hari ini",
     "busy": "Sedang sibuk: menampilkan semua hasil"
   },
   "polls": {

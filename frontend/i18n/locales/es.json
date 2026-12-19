@@ -3436,8 +3436,9 @@
       "support": "Consigue Plus",
       "supportOnPatreon": "Consigue Plus"
     },
-    "freeRemaining": "{count} gratis hoy",
-    "freePerDay": "{count} gratis al día",
+    "freeRemaining": "{count} búsqueda restante | {count} búsquedas restantes",
+    "dailyLimit": "Límite diario",
+    "dailyQuota": "Búsqueda inteligente · {remaining} de {limit} búsquedas disponibles hoy",
     "busy": "Mucha carga: se muestran todos los resultados"
   },
   "polls": {
