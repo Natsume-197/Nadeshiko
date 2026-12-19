@@ -1,4 +1,5 @@
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DataSource, type DataSourceOptions } from 'typeorm';
 import type { Request } from 'express';
 import { ApiKeyKind, AuthType, User } from '@app/models';
 import { UserRoleType } from '@app/models/User';
@@ -109,29 +110,45 @@ describe('claimGrammarComboTrial', () => {
     expect(await claimGrammarComboTrial(TestDataSource, other.id, 'a,g|', day)).toBe(true);
   });
 
-  // Search and stats ask for the same new combination at once. The first claim is still uncommitted when the second
-  // one starts; the second used to see no row, lose the insert to the first and answer false.
-  it('grants a combination another request is claiming at the same moment', async () => {
-    const userId = core.users.regular.id;
-    const first = TestDataSource.createQueryRunner();
-    await first.connect();
-    await first.startTransaction();
-    try {
-      expect(await claimGrammarComboTrial(first.manager, userId, 'a,b|', day)).toBe(true);
-      const second = claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day);
-      await new Promise((resolve) => setTimeout(resolve, 200));
-      await first.commitTransaction();
-      expect(await second).toBe(true);
-    } finally {
-      if (first.isTransactionActive) await first.rollbackTransaction();
-      await first.release();
-    }
-  });
+  // Each test shares one connection inside a rolled-back transaction, so claims made at the same moment need a pool
+  // of their own. They write to a day nothing else uses and delete it afterwards.
+  describe('made at the same moment', () => {
+    const raceDay = new Date('2031-01-07T10:00:00Z');
+    let pool: DataSource;
+    beforeAll(async () => {
+      pool = await new DataSource({ ...TestDataSource.options, extra: { max: 8 } } as DataSourceOptions).initialize();
+    });
+    afterEach(async () => {
+      await pool.query('DELETE FROM "GrammarComboTrial" WHERE usage_date = $1::date', ['2031-01-07']);
+    });
+    afterAll(async () => {
+      await pool.destroy();
+    });
 
-  it('grants five of six new combinations claimed at once', async () => {
-    const userId = core.users.regular.id;
-    const keys = ['a,b|', 'a,c|', 'a,d|', 'a,e|', 'a,f|', 'a,g|'];
-    const granted = await Promise.all(keys.map((key) => claimGrammarComboTrial(TestDataSource, userId, key, day)));
-    expect(granted.filter(Boolean)).toHaveLength(5);
+    // Search and stats ask for the same new combination at once. The first claim is still uncommitted when the
+    // second one starts; the second used to see no row, lose the insert to the first and answer false.
+    it('grants a combination another request is claiming', async () => {
+      const userId = core.users.regular.id;
+      const first = pool.createQueryRunner();
+      await first.connect();
+      await first.startTransaction();
+      try {
+        expect(await claimGrammarComboTrial(first.manager, userId, 'a,b|', raceDay)).toBe(true);
+        const second = claimGrammarComboTrial(pool, userId, 'a,b|', raceDay);
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        await first.commitTransaction();
+        expect(await second).toBe(true);
+      } finally {
+        if (first.isTransactionActive) await first.rollbackTransaction();
+        await first.release();
+      }
+    });
+
+    it('grants five of six new combinations', async () => {
+      const userId = core.users.regular.id;
+      const keys = ['a,b|', 'a,c|', 'a,d|', 'a,e|', 'a,f|', 'a,g|'];
+      const granted = await Promise.all(keys.map((key) => claimGrammarComboTrial(pool, userId, key, raceDay)));
+      expect(granted.filter(Boolean)).toHaveLength(5);
+    });
   });
 });
