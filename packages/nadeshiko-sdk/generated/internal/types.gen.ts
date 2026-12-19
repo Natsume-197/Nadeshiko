@@ -806,6 +806,14 @@ export type Segment = {
          */
         highlight: string;
         /**
+         * Japanese search matches for grammar-filtered results. Half-open UTF-16 offsets in content. Word and grammar ranges can overlap.
+         */
+        matchSpans?: Array<{
+            b: number;
+            e: number;
+            kind: 'word' | 'grammar';
+        }>;
+        /**
          * Morphological tokens for interactive display. Populated only for segments with available POS analysis.
          */
         tokens: Array<Token>;
@@ -1224,7 +1232,7 @@ export type SearchMediaRequest = {
 };
 
 /**
- * Slim media item returned by autocomplete (names + cover only)
+ * Slim media item returned by autocomplete with cover and release details
  */
 export type MediaSummary = {
     /**
@@ -1252,6 +1260,18 @@ export type MediaSummary = {
      */
     coverUrl: string;
     category: Category;
+    /**
+     * Release year
+     */
+    seasonYear?: number;
+    /**
+     * Format of the title, such as TV or MOVIE
+     */
+    airingFormat?: string;
+    /**
+     * Number of available episodes, chapters or videos
+     */
+    episodeCount?: number;
 };
 
 export type MediaAutocompleteResponse = {
@@ -1810,6 +1830,15 @@ export type MediaListResponse = {
     media: Array<Media>;
     pagination: CursorPagination;
     stats: MediaGlobalStats;
+    /**
+     * Available filter values for the selected category
+     */
+    filters?: {
+        genres: Array<string>;
+        years: Array<number>;
+        seasons: Array<string>;
+        formats: Array<string>;
+    };
 };
 
 /**
@@ -6021,6 +6050,22 @@ export type ListMediaData = {
          */
         category?: 'ANIME' | 'JDRAMA' | 'YOUTUBE' | 'AUDIOBOOK';
         /**
+         * Exact genre name
+         */
+        genre?: string;
+        /**
+         * Release year
+         */
+        year?: number;
+        /**
+         * Airing season
+         */
+        season?: string;
+        /**
+         * Airing format
+         */
+        format?: string;
+        /**
          * Search term to match against media names (English, Japanese, romaji)
          */
         query?: string;
@@ -6800,6 +6845,190 @@ export type UpdateEpisodeResponses = {
 };
 
 export type UpdateEpisodeResponse = UpdateEpisodeResponses[keyof UpdateEpisodeResponses];
+
+export type GetEpisodeStatsData = {
+    body?: never;
+    path: {
+        /**
+         * Media public ID
+         */
+        mediaPublicId: string;
+    };
+    query?: never;
+    url: '/v1/media/{mediaPublicId}/episode-stats';
+};
+
+export type GetEpisodeStatsErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Service Unavailable. The server is already running as many requests of this kind as it can and refused this one rather than queue it. Nothing about the caller was counted -- this is not a rate limit -- so there is no budget to stay inside; wait the number of seconds in the `Retry-After` header and send the same request again.
+     */
+    503: Error503;
+};
+
+export type GetEpisodeStatsError = GetEpisodeStatsErrors[keyof GetEpisodeStatsErrors];
+
+export type GetEpisodeStatsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        episodes: Array<{
+            episode: number;
+            segments: number;
+            /**
+             * End of the last segment.
+             */
+            durationMs: number;
+            /**
+             * Time the segments last, so roughly how long people speak.
+             */
+            speechMs: number;
+            /**
+             * Word occurrences, each word once per segment.
+             */
+            words: number;
+            uniqueWords: number;
+            /**
+             * Japanese characters per minute of speech.
+             */
+            charsPerMinute: number;
+            averageSegmentChars: number;
+            /**
+             * Word coverage (percent) of a reader who knows our N most frequent words.
+             */
+            estimates: {
+                k1000: number;
+                k3000: number;
+                k5000: number;
+                k10000: number;
+            };
+            difficulty: 'easy' | 'medium' | 'hard';
+            /**
+             * Image of a safe segment past the opening.
+             */
+            thumbnailUrl: string;
+        }>;
+    };
+};
+
+export type GetEpisodeStatsResponse = GetEpisodeStatsResponses[keyof GetEpisodeStatsResponses];
+
+export type GetEpisodeWordsData = {
+    body?: never;
+    path: {
+        /**
+         * Media public ID
+         */
+        mediaPublicId: string;
+        /**
+         * Episode number (0 for movies/specials)
+         */
+        episodeNumber: number;
+    };
+    query?: {
+        /**
+         * Language of the meanings; English where there is none in it.
+         */
+        locale?: 'en' | 'es';
+    };
+    url: '/v1/media/{mediaPublicId}/episodes/{episodeNumber}/words';
+};
+
+export type GetEpisodeWordsErrors = {
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Not Found
+     */
+    404: Error404;
+    /**
+     * Service Unavailable. The server is already running as many requests of this kind as it can and refused this one rather than queue it. Nothing about the caller was counted -- this is not a rate limit -- so there is no budget to stay inside; wait the number of seconds in the `Retry-After` header and send the same request again.
+     */
+    503: Error503;
+};
+
+export type GetEpisodeWordsError = GetEpisodeWordsErrors[keyof GetEpisodeWordsErrors];
+
+export type GetEpisodeWordsResponses = {
+    /**
+     * OK
+     */
+    200: {
+        episode: number;
+        segments: number;
+        durationMs: number;
+        words: Array<{
+            /**
+             * Dictionary word id, the id the reader's vocabulary uses.
+             */
+            id: number;
+            headword: string;
+            reading: string;
+            furigana: Array<{
+                text: string;
+                ruby?: string;
+            }>;
+            gloss: string;
+            /**
+             * Rank in our corpus, 1 being the most frequent word.
+             */
+            frequency: number;
+            /**
+             * A person's or place's name.
+             */
+            name: boolean;
+            /**
+             * Written in kana only.
+             */
+            kana: boolean;
+            /**
+             * Segments of the episode that say it.
+             */
+            count: number;
+            /**
+             * Start (ms) of each of those segments, in order.
+             */
+            times: Array<number>;
+            /**
+             * Public ids of up to three segments that show it best, in order.
+             */
+            segments: Array<string>;
+            firstEpisode: number;
+            jlpt?: number;
+            /**
+             * Dictionary part-of-speech tags across senses.
+             */
+            pos?: Array<string>;
+            /**
+             * Episodes of the title that say it.
+             */
+            seriesEpisodes: number;
+        }>;
+        /**
+         * Non-symbol parser units including grammatical words and repetitions. Null for incomplete parsing.
+         */
+        tokenCount?: number;
+        /**
+         * Words the dictionary no longer lists; they still count in coverage.
+         */
+        unlisted: Array<{
+            id: number;
+            count: number;
+        }>;
+    };
+};
+
+export type GetEpisodeWordsResponse = GetEpisodeWordsResponses[keyof GetEpisodeWordsResponses];
 
 export type ListSegmentsData = {
     body?: never;
@@ -8207,6 +8436,40 @@ export type CreateUserReportResponses = {
 };
 
 export type CreateUserReportResponse = CreateUserReportResponses[keyof CreateUserReportResponses];
+
+export type GetGrammarUsageData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/user/grammar-usage';
+};
+
+export type GetGrammarUsageErrors = {
+    /**
+     * Unauthorized
+     */
+    401: Error401;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+};
+
+export type GetGrammarUsageError = GetGrammarUsageErrors[keyof GetGrammarUsageErrors];
+
+export type GetGrammarUsageResponses = {
+    /**
+     * Current account's grammar filters reusable today (UTC)
+     */
+    200: {
+        day: string;
+        unlimited: boolean;
+        limit: number;
+        combos: Array<string>;
+    };
+};
+
+export type GetGrammarUsageResponse = GetGrammarUsageResponses[keyof GetGrammarUsageResponses];
 
 export type GetUserPreferencesData = {
     body?: never;
