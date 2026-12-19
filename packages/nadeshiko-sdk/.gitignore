@@ -1,1 +1,4 @@
 # Nothing is built here; the publishable artifact is produced by nadeshiko-sdk-ts.
+
+# Error logs @hey-api/openapi-ts writes next to its config when generation fails
+openapi-ts-error-*.log
