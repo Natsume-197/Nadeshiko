@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MediaSummary } from '@brigadasos/nadeshiko-sdk';
-import { isWordQuery, toHiragana } from '#shared/utils/wordEntry';
+import { isWordQuery, toHiragana, toKatakana } from '#shared/utils/wordEntry';
 import { buildMediaPath, buildScopedSearchPath, buildWordSearchPath } from '~/utils/routes';
 import { resolveWordsResponse } from '~/utils/resolvers';
 import { reportError } from '~/utils/reportError';
@@ -39,10 +39,6 @@ interface TitleSuggestion {
 
 const words = ref<WordSuggestion[]>([]);
 const title = ref<TitleSuggestion | null>(null);
-
-function toKatakana(text: string): string {
-  return text.replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0x60));
-}
 
 /** Spellings worth checking: the entry's, then the query in the other kana script. */
 function candidateWords(query: string, alternates: readonly string[]): string[] {

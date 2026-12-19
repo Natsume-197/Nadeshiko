@@ -33,7 +33,8 @@ vi.stubGlobal('useFeatureNudges', () => ({ afterVocabImport }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 
-import { setPageLeavingForTest, useVocabulary, type VocabularyOverview } from './useVocabulary';
+import { setPageLeavingForTest } from '~/utils/pageLeave';
+import { useVocabulary, type VocabularyOverview } from './useVocabulary';
 
 function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOverview {
   return {

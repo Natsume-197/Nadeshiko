@@ -1,5 +1,6 @@
 import { posthog, isAnalyticsEnabled } from '~/utils/posthogClient';
 import { getPagePath } from '~/utils/pagePath';
+import { isPageLeaving, isUnansweredRequest } from '~/utils/pageLeave';
 
 function toError(value: unknown): Error {
   if (value instanceof Error) return value;
@@ -40,6 +41,11 @@ export function reportError(name: string, error: unknown, attributes?: Record<st
   // only about builds where no SDK is coming at all.
   if (!import.meta.client || !isAnalyticsEnabled()) {
     console.error(`[${name}]`, error);
+    return;
+  }
+
+  if (isPageLeaving() && isUnansweredRequest(error)) {
+    reportEvent('request_cut_off_by_page_leave', { source: name });
     return;
   }
 

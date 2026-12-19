@@ -38,6 +38,7 @@ import { POSITION } from 'vue-toastification';
 import { CARD_HEALTH_RESCUE_WORD_BATCH_SIZE, isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { openExampleCache, type ExampleCache, type ExampleSample } from '~/utils/cardHealthCache';
 import { clearLocalHealth } from '~/utils/cardHealthReset';
+import CommonImageZoom from '~/components/common/ImageZoom.vue';
 import { type ClearTarget, type ResetMarker, healthSync, originalCardKey, restoreRescues, rescueEvents, type HealthReport } from '~/utils/cardHealthSync';
 import { FALLBACK_LEECH_THRESHOLD, frequentLapses, readLeechThreshold } from '~/utils/leechThreshold';
 import { requestRescueQuota, type RescueQuota } from '~/utils/cardRescueQuota';
@@ -2859,12 +2860,7 @@ onBeforeUnmount(() => {
     </template>
 
     <!-- A bottom sheet on phones (drag the handle or header down to close), a centred dialog from 640px. -->
-    <CommonBaseModal data-testid="old-image-zoom" :open="!!zoomedOldImage" z-index-class="z-100"
-      overlay-class="items-center justify-center bg-fixed-black/80" panel-class="flex items-center justify-center max-w-[90%] max-h-[90%]"
-      :label="t('searchpage.main.labels.zoomedImage')" @close="zoomedOldImage = null">
-      <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: Escape and the backdrop close it too -->
-      <img v-if="zoomedOldImage" :src="zoomedOldImage" alt="" class="max-h-full max-w-full cursor-zoom-out object-contain" @click="zoomedOldImage = null" />
-    </CommonBaseModal>
+    <CommonImageZoom data-testid="old-image-zoom" :src="zoomedOldImage" @close="zoomedOldImage = null" />
     <CommonBaseModal :open="drawerOpen" :label="t('cardHealth.replaceExample')"
       :transition="isPhone ? 'nd-sheet' : 'nd-modal'"
       overlay-class="items-center justify-center bg-fixed-scrim/70 sm:p-4"

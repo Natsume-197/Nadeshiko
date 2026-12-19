@@ -18,6 +18,7 @@ import type { SearchResult } from '~/types/search';
 import { escapeCorpusText, segmentTextHtml } from '~/utils/safeHighlight';
 import { usePlayerLabels } from '~/composables/usePlayerLabels';
 import PlayerSeekIcon from './SeekIcon.vue';
+import PlayerSeekLine from './SeekLine.vue';
 import PlayerVolumeSlider from './VolumeSlider.vue';
 
 /**
@@ -183,13 +184,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
 });
-
-const onProgressClick = (event: MouseEvent) => {
-  const target = event.currentTarget as HTMLElement | null;
-  if (!target) return;
-  const rect = target.getBoundingClientRect();
-  emit('seekTo', (event.clientX - rect.left) / rect.width);
-};
 
 /**
  * The reader's turn, drawn as a ring filling round the play button for the length of the gap: the
@@ -420,14 +414,7 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
          has to be learnt twice. -->
     <footer class="safe-pb mx-auto w-full max-w-3xl shrink-0 px-4 pb-4 md:px-8 md:pb-8">
       <div class="relative rounded-lg border border-hairline bg-button-primary-main shadow-xl shadow-black/20">
-        <div class="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-[inherit]">
-          <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: preserve pointer-only seeking -->
-          <div class="group pointer-events-auto absolute inset-x-0 top-0 h-2 cursor-pointer" @click="onProgressClick">
-            <div class="h-0.5 bg-[var(--line-subtle)] transition-all group-hover:h-1.5">
-              <div class="h-full bg-brand-solid transition-all ease-linear" :style="{ width: `${props.progress}%` }" />
-            </div>
-          </div>
-        </div>
+        <PlayerSeekLine :progress="props.progress" @seek="(fraction) => emit('seekTo', fraction)" />
 
         <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 pb-3 pt-4">
           <div aria-hidden="true" />

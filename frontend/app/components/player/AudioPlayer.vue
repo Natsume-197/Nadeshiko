@@ -19,6 +19,7 @@ import { PLAYBACK_RATES, resolveClipWindow, usePlayerStore } from '~/stores/play
 import { splitLocalePrefix } from '~/utils/routes';
 import { usePlayerBarHeight } from '~/composables/usePlayerAnchor';
 import PlayerSeekIcon from './SeekIcon.vue';
+import PlayerSeekLine from './SeekLine.vue';
 import PlayerListeningMode from './ListeningMode.vue';
 import PlayerVolumeSlider from './VolumeSlider.vue';
 import { usePlayerLabels } from '~/composables/usePlayerLabels';
@@ -323,17 +324,6 @@ const seekToPercent = (percent: number) => {
   updateProgress();
 };
 
-const onProgressClick = (event: MouseEvent) => {
-  const target = event.currentTarget as HTMLElement;
-  if (!target) return;
-
-  const rect = target.getBoundingClientRect();
-  const clickX = event.clientX - rect.left;
-  const percent = clickX / rect.width;
-
-  seekToPercent(percent);
-};
-
 watch(
   currentAudio,
   (newAudio, oldAudio) => {
@@ -520,19 +510,7 @@ const selectPlaybackRate = (rate: number) => {
             <div v-if="!isImmersive" ref="barRef" data-testid="player-bar"
                 class="fixed inset-x-0 bottom-0 player-surface z-70 text-ink border-t safe-pb"
                 >
-                <!-- Clipped by a layer the card's own shape rather than `overflow-hidden` on the
-                     card: the speed menu opens upward out of the card and would be cut off. A
-                     `rounded-t` on the line itself does not work -- on an element 2px tall the
-                     browser scales the radius down to nothing and the corners poke out. -->
-                <div class="absolute inset-0 z-10 rounded-[inherit] overflow-hidden pointer-events-none">
-                    <!-- Taller than the line so it is easy to hit; the line grows on hover. -->
-                    <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: preserve pointer-only seeking -->
-                    <div class="pointer-events-auto absolute inset-x-0 top-0 h-2 group cursor-pointer" @click="onProgressClick">
-                        <div class="h-0.5 group-hover:h-1.5 bg-[var(--line-subtle)] transition-all">
-                            <div class="bg-brand-solid h-full transition-all ease-linear" :style="{ width: `${progress}%` }"></div>
-                        </div>
-                    </div>
-                </div>
+                <PlayerSeekLine :progress="progress" @seek="seekToPercent" />
                 <!-- What plays here is a line, not a song, so there is no centred transport: the sentence
                      has the left to itself, and every control sits in one block on the right, in three
                      groups -- playing and moving between sentences (the 1s steps on the outside, past previous and next), the
