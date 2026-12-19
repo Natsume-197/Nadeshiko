@@ -303,6 +303,10 @@ export const listMediaQuerySchema = z.object({
     take: z.coerce.number().min(1).max(40).optional().default(20),
     cursor: z.string().optional(),
     category: z.enum(['ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']).optional(),
+    genre: z.string().optional(),
+    year: z.coerce.number().min(1).max(9999).optional(),
+    season: z.string().optional(),
+    format: z.string().optional(),
     query: z.string().optional(),
   });
 export type ListMediaQueryOutput = z.output<typeof listMediaQuerySchema>;
@@ -324,6 +328,9 @@ export const listEpisodesQuerySchema = z.object({
     cursor: z.string().optional(),
   });
 export type ListEpisodesQueryOutput = z.output<typeof listEpisodesQuerySchema>;
+
+export const getEpisodeWordsQuerySchema = z.object({ locale: z.enum(['en', 'es']).optional().default('en') });
+export type GetEpisodeWordsQueryOutput = z.output<typeof getEpisodeWordsQuerySchema>;
 
 export const listSegmentsQuerySchema = z.object({
     take: z.coerce.number().min(1).max(100).optional().default(50),
