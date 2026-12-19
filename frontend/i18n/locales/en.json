@@ -3416,8 +3416,7 @@
     "back": "Back to search",
     "try": "Try i+1 in my search",
     "known": "No new words",
-    "one": "1 new word",
-    "sentences": "{count} sentence | {count} sentences",
+    "one": "One new word",
     "several": "{n} new words"
   },
   "comprehensionFilter": {

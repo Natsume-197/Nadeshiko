@@ -3417,7 +3417,6 @@
     "try": "元の検索で i+1 を試す",
     "known": "知らない単語なし",
     "one": "知らない単語が1つ",
-    "sentences": "{count}文",
     "several": "知らない単語が{n}個"
   },
   "comprehensionFilter": {

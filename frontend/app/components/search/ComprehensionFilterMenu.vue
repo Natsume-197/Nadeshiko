@@ -18,8 +18,6 @@ const {
   isEnabled,
   level,
   classCounts,
-  classCountsLoading,
-  mode,
   paywallPrompt,
   setComprehensionFilter,
   loadOverview,
@@ -108,11 +106,6 @@ function isEmpty(lvl: ComprehensionLevel): boolean {
   return showCounts.value && classCounts.value?.[lvl] === 0 && level.value !== lvl;
 }
 
-const selectedCount = computed(() => {
-  if (!showCounts.value || classCountsLoading.value || level.value === null || mode.value !== 'exact') return;
-  return classCounts.value?.[level.value];
-});
-
 function levelHint(lvl: ComprehensionLevel) {
   if (lvl === 0) return t('searchSetup.known');
   if (lvl === 1) return t('searchSetup.one');
@@ -192,9 +185,9 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
     >
       <div class="flex items-stretch">
-        <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink">
+        <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink max-[360px]:gap-1 max-[360px]:px-2">
           <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
-          <span class="min-w-0 flex-1 truncate">{{ t('comprehensionFilter.title') }}</span>
+          <span class="min-w-0 flex-1 break-words text-balance">{{ t('comprehensionFilter.title') }}</span>
           <span
             v-if="freeBadge"
             :data-testid="showFreeRemaining ? 'smart-search-free-remaining' : 'smart-search-free-badge'"
@@ -209,7 +202,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           :to="localePath('/tools/vocabulary')"
           :title="`${t('comprehensionFilter.manage')} · ${t('comprehensionFilter.knownSummary', { count: formatNumber(overview.counts.known) })}`"
           :aria-label="t('comprehensionFilter.manage')"
-          class="flex shrink-0 items-center border-l border-hairline px-3 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"
+          class="flex shrink-0 items-center border-l border-hairline px-3 max-[360px]:px-2 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"
         >
           <UiBaseIcon :path="mdiCogOutline" size="18" />
         </NuxtLink>
@@ -275,12 +268,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
           </button>
         </fieldset>
 
-        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">
-          <template v-if="selectedCount !== undefined">
-            <strong class="font-semibold text-ink">{{ t('searchSetup.sentences', { count: formatNumber(selectedCount) }, selectedCount) }}</strong> ·
-          </template>
-          {{ levelHint(level) }}
-        </p>
+        <p v-if="level !== null && upsellLevel === null" class="text-xs text-ink-muted">{{ levelHint(level) }}</p>
         <div
           v-if="upsellLevel !== null"
           data-testid="smart-search-upsell"

@@ -24,8 +24,6 @@ vi.mock('~/composables/useVocabulary', () => ({
     isEnabled,
     level,
     classCounts,
-    classCountsLoading: ref(false),
-    mode: ref('exact'),
     paywallPrompt,
     setComprehensionFilter,
     loadOverview,
@@ -110,22 +108,6 @@ describe('ComprehensionFilterMenu', () => {
     await flushPromises();
     expect(wrapper.find('[data-testid="comprehension-level-all"]').exists()).toBe(true);
   });
-  test('shows the exact selected count including zero, and falls back to the hint without counts', async () => {
-    level.value = 2;
-    const wrapper = mountMenu();
-    await flushPromises();
-    expect(wrapper.get('strong').text()).toContain('1200');
-    level.value = 0;
-    classCounts.value = { 0: 0, 1: 1, 2: 2, 3: 3 };
-    await flushPromises();
-    expect(wrapper.get('strong').text()).toContain('count":"0"');
-    classCounts.value = null;
-    await flushPromises();
-    expect(wrapper.find('strong').exists()).toBe(false);
-    expect(wrapper.text()).toContain('searchSetup.known');
-    wrapper.unmount();
-  });
-
   test('renders i+0..i+3 with formatted counts, selects a level and turns it off on a second press', async () => {
     const wrapper = mountMenu();
     await flushPromises();

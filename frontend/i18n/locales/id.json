@@ -3416,8 +3416,7 @@
     "back": "Kembali ke pencarian",
     "try": "Coba i+1 di pencarianku",
     "known": "Tanpa kata baru",
-    "one": "1 kata baru",
-    "sentences": "{count} kalimat",
+    "one": "Satu kata baru",
     "several": "{n} kata baru"
   },
   "comprehensionFilter": {

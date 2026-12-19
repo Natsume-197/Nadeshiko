@@ -3416,8 +3416,7 @@
     "back": "返回搜索",
     "try": "在原搜索中试用 i+1",
     "known": "没有生词",
-    "one": "1 个生词",
-    "sentences": "{count} 个句子",
+    "one": "一个生词",
     "several": "{n} 个生词"
   },
   "comprehensionFilter": {
