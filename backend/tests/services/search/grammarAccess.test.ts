@@ -108,4 +108,30 @@ describe('claimGrammarComboTrial', () => {
     );
     expect(await claimGrammarComboTrial(TestDataSource, other.id, 'a,g|', day)).toBe(true);
   });
+
+  // Search and stats ask for the same new combination at once. The first claim is still uncommitted when the second
+  // one starts; the second used to see no row, lose the insert to the first and answer false.
+  it('grants a combination another request is claiming at the same moment', async () => {
+    const userId = core.users.regular.id;
+    const first = TestDataSource.createQueryRunner();
+    await first.connect();
+    await first.startTransaction();
+    try {
+      expect(await claimGrammarComboTrial(first.manager, userId, 'a,b|', day)).toBe(true);
+      const second = claimGrammarComboTrial(TestDataSource, userId, 'a,b|', day);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await first.commitTransaction();
+      expect(await second).toBe(true);
+    } finally {
+      if (first.isTransactionActive) await first.rollbackTransaction();
+      await first.release();
+    }
+  });
+
+  it('grants five of six new combinations claimed at once', async () => {
+    const userId = core.users.regular.id;
+    const keys = ['a,b|', 'a,c|', 'a,d|', 'a,e|', 'a,f|', 'a,g|'];
+    const granted = await Promise.all(keys.map((key) => claimGrammarComboTrial(TestDataSource, userId, key, day)));
+    expect(granted.filter(Boolean)).toHaveLength(5);
+  });
 });
