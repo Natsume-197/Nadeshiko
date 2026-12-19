@@ -2042,6 +2042,11 @@
     }
   },
   "featureNudge": {
+    "importAnki": {
+      "title": "Find sentences at your level",
+      "message": "Use your Anki vocabulary to find sentences with just one new word.",
+      "action": "Import from Anki"
+    },
     "dismiss": "Not now",
     "cardHealth": {
       "title": "Cards you keep forgetting?",

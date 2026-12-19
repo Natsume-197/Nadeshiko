@@ -2042,6 +2042,11 @@
     }
   },
   "featureNudge": {
+    "importAnki": {
+      "title": "Temukan kalimat sesuai kemampuanmu",
+      "message": "Gunakan kosakata Anki untuk mencari kalimat dengan satu kata baru saja.",
+      "action": "Impor dari Anki"
+    },
     "dismiss": "Nanti saja",
     "cardHealth": {
       "title": "Ada kartu yang terus terlupa?",

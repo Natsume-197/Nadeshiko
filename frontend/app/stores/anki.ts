@@ -1240,7 +1240,7 @@ export const ankiStore = defineStore('anki', {
         if (!options.quiet) useToastSuccess($i18n.t('anki.toast.cardAdded'));
         // After the toast, not instead of it. A throw here must not report the export as failed.
         try {
-          useFeatureNudges().afterAnkiExport();
+          if (!options.quiet) useFeatureNudges().afterAnkiExport();
         } catch {
           // Discovery is optional.
         }

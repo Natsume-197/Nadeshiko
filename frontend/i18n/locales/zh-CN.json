@@ -2042,6 +2042,11 @@
     }
   },
   "featureNudge": {
+    "importAnki": {
+      "title": "找到适合你水平的例句",
+      "message": "用你的 Anki 词汇表查找只有一个生词的例句。",
+      "action": "从 Anki 导入"
+    },
     "dismiss": "暂时不用",
     "cardHealth": {
       "title": "有总是记不住的卡片吗？",

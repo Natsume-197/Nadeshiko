@@ -3,6 +3,21 @@ import { mount, flushPromises } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
 
+const requested = ref(false);
+vi.stubGlobal('useState', (key: string, init: () => unknown) =>
+  key === 'anki-import-requested' ? requested : ref(init()),
+);
+vi.stubGlobal('ankiStore', () => ({
+  activeProfile: {
+    deck: 'Mining',
+    model: 'Lapis',
+    serverAddress: 'http://localhost:8877',
+    fields: [
+      { key: 'Term', value: '{word}' },
+      { key: 'Kana', value: '{word-reading}' },
+    ],
+  },
+}));
 const route = { query: {} as Record<string, string>, hash: '' };
 const replace = vi.fn();
 vi.stubGlobal('useRoute', () => route);
@@ -102,6 +117,7 @@ function mountPage() {
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
+        UiCallout: { template: '<div><slot /></div>' },
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
@@ -312,4 +328,43 @@ test('opens the add words dialog from Studio and consumes the action', async () 
   expect(page.text()).toContain('vocabulary.addModal.title');
   expect(replace).toHaveBeenCalledWith({ query: { add: undefined }, hash: '' });
   page.unmount();
+});
+
+test('an explicit export suggestion previews the matching profile and waits for confirmation', async () => {
+  route.query = { from: 'anki_export_nudge', tab: 'sources' };
+  requested.value = true;
+  overview.value = makeOverview({ ankiConfig: null });
+  loadOverview.mockResolvedValue(overview.value);
+  const responses: Record<string, unknown> = {
+    deckNames: ['Other', 'Mining'],
+    modelNames: ['Lapis'],
+    getDeckStats: {},
+    modelFieldNames: ['Expression', 'Term', 'Reading', 'Kana'],
+    findCards: [1],
+    cardsInfo: [],
+  };
+  const fetchAnki = vi.fn(async (_url: string, { body }: { body: string }) => ({
+    json: async () => ({ result: responses[JSON.parse(body).action], error: null }),
+  }));
+  const original = globalThis.fetch;
+  globalThis.fetch = fetchAnki as unknown as typeof fetch;
+  try {
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(fetchAnki.mock.calls[0]?.[0]).toBe('http://localhost:8877');
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    expect(requested.value).toBe(false);
+    const sync = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.imports.syncAnki'));
+    await sync?.trigger('click');
+    expect(importFromAnkiConnect).toHaveBeenCalledWith(
+      expect.objectContaining({
+        decksQuery: expect.stringContaining('deck:"Mining" note:"Lapis"'),
+        wordField: 'Term',
+        readingField: 'Kana',
+      }),
+    );
+    wrapper.unmount();
+  } finally {
+    globalThis.fetch = original;
+  }
 });

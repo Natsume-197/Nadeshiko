@@ -2042,6 +2042,11 @@
     }
   },
   "featureNudge": {
+    "importAnki": {
+      "title": "自分のレベルに合う例文を探す",
+      "message": "Ankiの語彙を使って、知らない単語が1つだけの例文を探せます。",
+      "action": "Ankiから取り込む"
+    },
     "dismiss": "今はしない",
     "cardHealth": {
       "title": "忘れがちなカードはありますか？",

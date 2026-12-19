@@ -24,6 +24,7 @@ import {
   mdiTuneVariant,
   mdiUnfoldMoreHorizontal,
 } from '@mdi/js';
+import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
@@ -297,6 +298,8 @@ async function runWaniKaniImport() {
 }
 
 // Guided AnkiConnect state
+const requestedFromExport = useState('anki-import-requested', () => false);
+const exportProfile = ref<AnkiProfile | null>(null);
 const ankiServer = ref('http://127.0.0.1:8765');
 const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline'>('idle');
 const ankiDecks = ref<Array<{ name: string; count: number }>>([]);
@@ -433,6 +436,16 @@ async function detectAnki() {
     ankiDecks.value = sorted.length > 0 ? sorted : deckNames.map((name) => ({ name, count: 0 }));
     ankiModels.value = models;
     ankiStatus.value = 'connected';
+    const profile = exportProfile.value;
+    exportProfile.value = null;
+    if (profile?.deck && ankiDecks.value.some(d => d.name === profile.deck)) {
+      selectedDecks.value = [profile.deck];
+    }
+    if (profile?.model && models.includes(profile.model)) {
+      selectedModel.value = profile.model;
+      await loadModelFields(profile.model, profile);
+      return;
+    }
     selectedModel.value = '';
     if (selectedDecks.value.length === 0 && ankiDecks.value.length > 0) {
       selectedDecks.value = [ankiDecks.value[0]!.name];
@@ -443,7 +456,7 @@ async function detectAnki() {
   }
 }
 
-async function loadModelFields(modelName: string) {
+async function loadModelFields(modelName: string, profile?: AnkiProfile) {
   if (!modelName) {
     await previewSelectedDeck();
     return;
@@ -462,6 +475,10 @@ async function loadModelFields(modelName: string) {
         PREFERRED_WORD_FIELDS,
       ) || 'Expression';
     ankiReadingField.value = PREFERRED_READING_FIELDS.find((f) => fields.includes(f)) ?? '';
+    const word = profile?.fields.find(f => ['{word}', '{word-dictionary}'].includes(f.value))?.key ?? profile?.key;
+    const reading = profile?.fields.find(f => /^\{word-reading(-hiragana|-katakana)?\}$/.test(f.value))?.key;
+    if (word && fields.includes(word)) ankiWordField.value = word;
+    if (reading && fields.includes(reading)) ankiReadingField.value = reading;
   } catch {
     ankiFields.value = [];
   }
@@ -1094,6 +1111,14 @@ onMounted(async () => {
     return;
   }
   handleStudioAction();
+  if (requestedFromExport.value && route.query.from === 'anki_export_nudge') {
+    requestedFromExport.value = false;
+    if (!data.ankiConfig) {
+      exportProfile.value = ankiStore().activeProfile;
+      ankiServer.value = exportProfile.value?.serverAddress || ankiServer.value;
+      openImportSource('anki');
+    }
+  }
   await Promise.all([loadWordSets(), loadUnmatched()]);
   if (data) {
     bootstrapSlider.value = data.frequencyBootstrapRank ?? 0;
@@ -2476,7 +2501,7 @@ onMounted(async () => {
                 </span>
               </div>
 
-              <details class="rounded-lg border border-line-subtle px-3.5 py-2.5 text-xs text-ink-muted">
+              <details :open="Boolean(selectedModel)" class="rounded-lg border border-line-subtle px-3.5 py-2.5 text-xs text-ink-muted">
                 <summary class="cursor-pointer font-medium hover:text-ink">
                   {{ t('vocabulary.ankiDetect.advanced') }}
                 </summary>

@@ -11,6 +11,9 @@ const capture = vi.fn();
 const navigateTo = vi.fn();
 const setComprehensionFilter = vi.fn();
 const overview = ref<{
+  enabled?: boolean;
+  frequencyBootstrapRank?: number | null;
+  counts?: { known: number; learning: number; new: number; activeWordSets: number };
   access: { unlimited: boolean };
   quota: { used: number; remaining: number; limit: number; resetAtUtc: string } | null;
 } | null>(null);
@@ -74,6 +77,43 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
+});
+
+describe('Contextual discovery', () => {
+  beforeEach(() => {
+    Object.assign(overview.value!, {
+      enabled: true,
+      frequencyBootstrapRank: null,
+      counts: { known: 0, learning: 0, new: 3, activeWordSets: 0 },
+    });
+  });
+  test('unreviewed exports alone offer import, and dismissing ends it', () => {
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.importAnki.title');
+    panel()?.onDismiss();
+    sessionStorage.clear();
+    vi.advanceTimersByTime(21 * 86400000);
+    exportCard();
+    expect(raiseNudgePanel).toHaveBeenCalledTimes(1);
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+  test('offers Smart Search instead when the reader knows words', () => {
+    overview.value!.counts!.known = 300;
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.smartSearch.title');
+    expect(raiseNudgePanel).toHaveBeenCalledTimes(1);
+  });
+  test('keeps Card Health for existing Smart Search users', () => {
+    localStorage.setItem('nd-ss-used', '1');
+    exportCard();
+    exportCard();
+    exportCard();
+    expect(panel()?.title).toBe('featureNudge.cardHealth.title');
+  });
 });
 
 describe('Card Health after an Anki export', () => {

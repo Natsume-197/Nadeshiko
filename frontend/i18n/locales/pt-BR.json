@@ -2042,6 +2042,11 @@
     }
   },
   "featureNudge": {
+    "importAnki": {
+      "title": "Encontre frases do seu nível",
+      "message": "Use seu vocabulário do Anki para encontrar frases com apenas uma palavra nova.",
+      "action": "Importar do Anki"
+    },
     "dismiss": "Agora não",
     "cardHealth": {
       "title": "Tem cartas que você vive esquecendo?",
