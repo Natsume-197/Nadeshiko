@@ -4,6 +4,7 @@
  * and the numbers behind it are in `docs/search-difficulty.md`. */
 
 import type { SlimToken } from '@app/models/Segment';
+import { toHiragana } from '@app/services/parser/combine/kana';
 
 /** Ranks from the frequency list, lowest rank kept per key. `word` is keyed by the spelling; `form` by the kana form,
  * used only for a kana-written token. */
@@ -64,10 +65,6 @@ const POTENTIAL_TO_PLAIN: Readonly<Record<string, string>> = {
 };
 /** Lemmas the parser gets wrong (なった → なた, あった → あた) or spells the UniDic way (感ずる for 感じる). */
 const LEMMA_ALIASES: Readonly<Record<string, string>> = { あた: 'ある', なた: 'なる', 感ずる: '感じる' };
-
-function toHiragana(text: string): string {
-  return text.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
-}
 
 function stripBidi<T extends DifficultyToken>(token: T): T {
   return { ...token, s: token.s.replace(BIDI_MARKS, ''), d: token.d.replace(BIDI_MARKS, '') };

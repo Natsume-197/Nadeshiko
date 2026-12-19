@@ -7,7 +7,7 @@
   "scripts": {
     "build": "nuxt build",
     "dev": "nuxt dev | pino-pretty",
-    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive && npm run lint:env && npm run lint:fake-timers && npm run lint:api-errors && npm run lint:smart-search-access && npm run lint:smart-search-quota && npm run lint:smart-search-locales && npm run lint:locale-copies && npm run lint:header-scope && npm run lint:sentence-guard && npm run lint:crawl-guard-route",
+    "lint": "npm run lint:i18n && npm run lint:auto-imports && npm run lint:account-limits && npm run lint:keep-alive && npm run lint:env && npm run lint:fake-timers && npm run lint:api-errors && npm run lint:smart-search-access && npm run lint:smart-search-quota && npm run lint:smart-search-locales && npm run lint:locale-copies && npm run lint:header-scope && npm run lint:sentence-guard && npm run lint:crawl-guard-route && npm run lint:kana-helpers",
     "lint:account-limits": "node ../scripts/check-account-limits.mjs",
     "lint:keep-alive": "node ../scripts/check-server-keepalive.mjs",
     "lint:env": "node ../scripts/check-env-access.mjs",
@@ -18,6 +18,7 @@
     "lint:header-scope": "node ../scripts/check-header-scope.mjs",
     "lint:sentence-guard": "node ../scripts/check-sentence-guard.mjs",
     "lint:crawl-guard-route": "node ../scripts/check-crawl-guard-route.mjs",
+    "lint:kana-helpers": "node ../scripts/check-kana-helpers.mjs",
     "lint:smart-search-quota": "node ../scripts/check-smart-search-quota.mjs",
     "lint:smart-search-access": "node ../scripts/check-smart-search-access.mjs",
     "typecheck": "vue-tsc --noEmit",
