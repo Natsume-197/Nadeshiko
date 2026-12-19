@@ -3,7 +3,7 @@ import { Episode, Media, Segment } from '@app/models';
 import { DuplicateKeyError } from '@app/errors';
 import { enqueueSegmentEsDeletes } from './mediaController';
 import { toEpisodeDTO, toEpisodeListDTO } from './mappers/episodeMapper';
-import { encodeKeysetCursor, decodeKeysetCursor } from '@lib/cursor';
+import { encodeKeysetCursor, decodeKeysetCursor, isKeysetInteger } from '@lib/cursor';
 import { Cache } from '@lib/cache';
 import { MEDIA_INFO_CACHE } from '@app/models/Media';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
@@ -21,7 +21,7 @@ export const listEpisodes: ListEpisodes = async ({ params, query }, respond) => 
   const media = await Media.findOneOrFail({ where: { publicId: params.mediaPublicId } });
 
   const take = query.take;
-  const afterEpisodeNumber = decodeKeysetCursor<number>(query.cursor);
+  const afterEpisodeNumber = decodeKeysetCursor(query.cursor, isKeysetInteger);
 
   const qb = Episode.createQueryBuilder('episode')
     .where('episode.mediaId = :mediaId', { mediaId: media.id })
