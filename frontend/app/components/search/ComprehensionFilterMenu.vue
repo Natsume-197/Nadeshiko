@@ -172,17 +172,14 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
       class="w-full rounded-lg border border-hairline bg-button-primary-main text-sm"
     >
       <div class="flex items-stretch">
-        <div class="flex min-w-0 flex-1 items-center gap-2.5 py-2.5 pl-4 pr-2 font-semibold text-ink max-[360px]:gap-1 max-[360px]:px-2">
+        <div class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 py-2 pl-4 pr-2 font-semibold text-ink max-[360px]:gap-1 max-[360px]:px-2">
           <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
           <span class="min-w-0 flex-1 break-words text-balance">{{ t('comprehensionFilter.title') }}</span>
           <span
             v-if="quota && quota.remaining <= LOW_FREE_SMART_SEARCHES"
             data-testid="smart-search-free-remaining"
-            class="max-w-[5.25rem] break-words text-balance text-end text-xs font-semibold leading-3 tabular-nums"
+            class="max-w-[5.25rem] rounded bg-[color-mix(in_srgb,var(--op)_16%,transparent)] px-1.5 py-0.5 text-center text-xs font-semibold leading-3 tabular-nums text-[color-mix(in_srgb,var(--op)_45%,var(--ink))] break-words text-balance"
             :style="{ '--op': OPERATOR_HUES.grammar }"
-            :class="quota.remaining === 0
-              ? 'rounded bg-[color-mix(in_srgb,var(--op)_16%,transparent)] px-1.5 py-0.5 text-[color-mix(in_srgb,var(--op)_45%,var(--ink))]'
-              : 'text-brand'"
           >
             {{ quota.remaining === 0 ? t('comprehensionFilter.dailyLimit') : t('comprehensionFilter.freeRemaining', { count: quota.remaining }, quota.remaining) }}
           </span>
