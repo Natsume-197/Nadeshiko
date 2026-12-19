@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "Anki · Palabras importadas: {n}",
       "catalog": "Volver al catálogo",
-      "media": "Ver mi comprensión del título",
-      "episode": "Volver al episodio {n}",
+      "media": "Ver mi comprensión de {title}",
+      "episode": "{title} · Episodio {n}",
       "search": "Buscar frases con una palabra nueva (i+1)"
     },
     "importAnki": {
@@ -3238,7 +3239,7 @@
     },
     "confirmReset": "¿Eliminar todos tus datos de vocabulario en Nadeshiko? Esta acción no se puede deshacer.",
     "importSummaryJiten": "Se importaron {matched} palabras desde Jiten.",
-    "importSummaryAnki": "Import de Anki listo: {matched} emparejadas · {ambiguous} por elegir · {unmatched} sin emparejar.",
+    "importSummaryAnki": "Anki · {matched} coincidencias · {ambiguous} por revisar · {unmatched} sin coincidencia",
     "importAnkiFailed": "La sincronización con Anki no pudo terminar. Tu vocabulario no cambió; inténtalo de nuevo.",
     "importAnkiTooLarge": "Demasiadas notas para una sincronización con Anki (máximo 100.000). Acota la búsqueda de mazos.",
     "tabs": {

@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "Ankiから取り込んだ単語数：{n}",
       "catalog": "作品一覧に戻る",
-      "media": "この作品の理解度を見る",
-      "episode": "第{n}話に戻る",
+      "media": "『{title}』の理解度を見る",
+      "episode": "『{title}』第{n}話",
       "search": "知らない単語が1つの例文を探す（i+1）"
     },
     "importAnki": {

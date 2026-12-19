@@ -14,6 +14,7 @@ export interface EpisodePlanSelection {
 const props = defineProps<{
   list: EpisodeWordList;
   media: Media;
+  title?: string;
   states: Map<number, WordStatus>;
   base: number;
   ready: boolean;
@@ -151,6 +152,7 @@ onBeforeUnmount(() => {
 
 <template>
   <SentencesYouCanRead
+    :media-title="title"
     :report="report"
     :signed-in="user.isLoggedIn"
     :profile="profile"

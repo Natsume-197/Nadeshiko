@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "Anki · Palavras importadas: {n}",
       "catalog": "Voltar ao catálogo",
-      "media": "Ver minha compreensão deste título",
-      "episode": "Voltar ao episódio {n}",
+      "media": "Ver minha compreensão de {title}",
+      "episode": "{title} · Episódio {n}",
       "search": "Buscar frases com uma palavra nova (i+1)"
     },
     "importAnki": {

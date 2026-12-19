@@ -4,11 +4,12 @@ import { describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
 
 const requested = ref('');
+const titleContext = ref<{ path: string; title: string } | null>(null);
 const navigateTo = vi.fn();
 const setComprehensionFilter = vi.fn();
 vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('useState', (key: string, init: () => unknown) =>
-  key === 'anki-import-requested' ? requested : ref(init()),
+  key === 'anki-import-requested' ? requested : key === 'vocabulary-title-context' ? titleContext : ref(init()),
 );
 vi.stubGlobal('ankiStore', () => ({
   activeProfile: {
@@ -28,7 +29,7 @@ const historyState = { back: '' };
 vi.stubGlobal('useRouter', () => ({ replace, options: { history: { state: historyState } } }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
-vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
+vi.stubGlobal('useI18n', () => ({ t: (k: string, values?: { title?: string }) => k + (values?.title ?? '') }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
@@ -389,6 +390,7 @@ test.each([
 ])('returns to %s only on request, without using a search', async (back, source) => {
   route.query = { from: 'media' };
   historyState.back = back;
+  titleContext.value = { path: back, title: 'Sousou no Frieren' };
   hasProfile.value = false;
   setBootstrapRank.mockImplementationOnce(async () => {
     hasProfile.value = true;
@@ -402,6 +404,8 @@ test.each([
   expect(navigateTo).not.toHaveBeenCalled();
   const action = wrapper.get('[data-testid="return-to-media"]');
   expect(action.text()).toContain('featureNudge.importResult.' + source);
+  if (source !== 'catalog') expect(action.text()).toContain('Sousou no Frieren');
+  expect(titleContext.value).toBeNull();
   expect(wrapper.find('[data-testid="try-imported-vocabulary"]').exists()).toBe(false);
   await action.trigger('click');
   expect(navigateTo).toHaveBeenCalledWith(back);
@@ -412,6 +416,7 @@ test.each([
 test.each([0, 124])('episode setup with %i matched Anki words never starts an i+1 search', async (matched) => {
   route.query = { from: 'media' };
   historyState.back = '/es/media/frieren/episodes/7#study-plan';
+  titleContext.value = { path: '/es/media/unrelated', title: 'Unrelated' };
   hasProfile.value = false;
   importFromAnkiConnect.mockImplementationOnce(async () => {
     hasProfile.value = matched > 0;
@@ -445,6 +450,8 @@ test.each([0, 124])('episode setup with %i matched Anki words never starts an i+
     expect(action.exists()).toBe(matched > 0);
     expect(navigateTo).not.toHaveBeenCalled();
     if (matched) {
+      expect(action.text()).toContain('frieren');
+      expect(action.text()).not.toContain('Unrelated');
       await action.trigger('click');
       expect(navigateTo).toHaveBeenCalledWith(historyState.back);
     }

@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "從 Anki 匯入的單字數：{n}",
       "catalog": "返回作品目錄",
-      "media": "查看我對這部作品的理解程度",
-      "episode": "返回第 {n} 集",
+      "media": "查看我對《{title}》的理解程度",
+      "episode": "《{title}》第 {n} 集",
       "search": "尋找只有一個生詞的例句 (i+1)"
     },
     "importAnki": {

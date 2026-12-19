@@ -26,7 +26,7 @@ import {
 } from '@mdi/js';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { SMART_SEARCH_NUDGE_KEY, readFeatureNudge, smartSearchAlreadyUsed } from '~/utils/featureNudges';
-import { mediaSetupReturn } from '~/utils/ankiSearchReturn';
+import { mediaSetupReturn, vocabularyTitleContext } from '~/utils/ankiSearchReturn';
 import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
@@ -536,11 +536,13 @@ async function runAnkiImport() {
             setupDone: res.matched > 0,
             offerSearch: res.matched > 0 && !smartSearchAlreadyUsed(authIntentStorage(), overview.value?.quota)
               && !readFeatureNudge(authIntentStorage(), SMART_SEARCH_NUDGE_KEY)?.stopped,
-            text: t('vocabulary.importSummaryAnki', {
-              matched: formatNumber(res.matched),
-              ambiguous: formatNumber(res.ambiguous),
-              unmatched: formatNumber(res.unmatched),
-            }),
+            text: res.matched > 0 && !res.ambiguous && !res.unmatched
+              ? t('featureNudge.importResult.matched', { n: formatNumber(res.matched) })
+              : t('vocabulary.importSummaryAnki', {
+                  matched: formatNumber(res.matched),
+                  ambiguous: formatNumber(res.ambiguous),
+                  unmatched: formatNumber(res.unmatched),
+                }),
           };
   }
 }
@@ -1129,7 +1131,11 @@ function confirmReset() {
 }
 
 onMounted(async () => {
-  if (route.query.from === 'media') returnMedia.value = mediaSetupReturn(router.options.history.state.back);
+  if (route.query.from === 'media') {
+    const context = vocabularyTitleContext();
+    returnMedia.value = mediaSetupReturn(router.options.history.state.back, context.value);
+    context.value = null;
+  }
   const data = await loadOverview(true);
   if (!data?.enabled) {
     await navigateTo(localePath('/user/settings'), { replace: true });
@@ -1340,8 +1346,33 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <template v-else>
       <!-- Status banner -->
+      <div v-if="banner?.setupDone && banner.kind === 'ok'" role="status" data-testid="vocabulary-setup-success"
+        class="mb-4 flex items-start gap-3 rounded-lg border border-hairline bg-card-background px-4 py-3">
+        <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15" style="color: light-dark(#2e7d63,#52b788)">
+          <UiBaseIcon :path="mdiCheck" :size="15" w="w-4" h="h-4" />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-5 gap-y-1.5 text-sm">
+          <span class="text-ink">{{ banner.text }}</span>
+          <button v-if="returnMedia && hasProfile" type="button" data-testid="return-to-media"
+            class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="backToMedia">
+            <span class="min-w-0 [overflow-wrap:anywhere]">{{ returnMedia.source === 'episode'
+              ? t('featureNudge.importResult.episode', { n: returnMedia.episode, title: returnMedia.title })
+              : returnMedia.source === 'media' ? t('featureNudge.importResult.media', { title: returnMedia.title }) : t('featureNudge.importResult.catalog') }}</span>
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
+          </button>
+          <button v-else-if="banner.offerSearch && !returnMedia" type="button" data-testid="try-imported-vocabulary"
+            class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="tryImportedVocabulary">
+            {{ t('featureNudge.importResult.search') }}
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
+          </button>
+        </div>
+        <button type="button" class="-m-1 rounded p-1 text-ink-muted hover:bg-control-hover hover:text-ink"
+          :aria-label="t('common.close')" @click="banner = null">
+          <UiBaseIcon :path="mdiClose" :size="16" w="w-5" h="h-5" />
+        </button>
+      </div>
       <UiCallout
-        v-if="banner"
+        v-else-if="banner"
         :variant="banner.kind === 'ok' ? 'tip' : 'danger'"
         dismissible
         :dismiss-label="t('common.close')"
@@ -1349,18 +1380,6 @@ onMounted(async () => {
         @dismiss="banner = null"
       >
         <span class="block">{{ banner.text }}</span>
-        <button v-if="returnMedia && banner.setupDone && hasProfile" type="button" data-testid="return-to-media"
-          class="mt-2 nd-btn nd-btn-sm max-w-full !h-auto whitespace-normal text-start text-ink" @click="backToMedia">
-          {{ returnMedia.source === 'episode'
-            ? t('featureNudge.importResult.episode', { n: returnMedia.episode })
-            : returnMedia.source === 'media' ? t('featureNudge.importResult.media') : t('featureNudge.importResult.catalog') }}
-          <UiBaseIcon :path="mdiArrowRight" :size="15" />
-        </button>
-        <button v-else-if="banner.offerSearch && !returnMedia" type="button" data-testid="try-imported-vocabulary"
-          class="mt-2 nd-btn nd-btn-sm" @click="tryImportedVocabulary">
-          {{ t('featureNudge.importResult.search') }}
-          <UiBaseIcon :path="mdiArrowRight" :size="15" />
-        </button>
       </UiCallout>
 
       <nav

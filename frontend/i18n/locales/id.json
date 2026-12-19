@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "Anki · Kata yang diimpor: {n}",
       "catalog": "Kembali ke katalog",
-      "media": "Lihat pemahamanku untuk judul ini",
-      "episode": "Kembali ke episode {n}",
+      "media": "Lihat pemahamanku untuk {title}",
+      "episode": "{title} · Episode {n}",
       "search": "Cari kalimat dengan satu kata baru (i+1)"
     },
     "importAnki": {

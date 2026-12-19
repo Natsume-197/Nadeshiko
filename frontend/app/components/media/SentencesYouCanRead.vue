@@ -2,9 +2,11 @@
 import { mdiCreation } from '@mdi/js';
 import { estimateSentenceBuckets, type SentenceBuckets } from '~/utils/episodePlan';
 import { OPERATOR_HUES } from '~/utils/searchPopover';
+import { rememberVocabularyTitle } from '~/utils/ankiSearchReturn';
 
 const props = defineProps<{
   report: { totalRated: number; readable: number; buckets?: SentenceBuckets; isSample?: boolean } | null;
+  mediaTitle?: string;
   signedIn: boolean;
   profile: boolean;
   base?: number;
@@ -54,10 +56,10 @@ const activeBuckets = computed(() => {
 const pctInt = (v: number) => Math.round(v) + '%';
 
 const bucketItems = computed(() => [
-  { level: 0 as const, label: 'i+0', pct: activeBuckets.value.i0, color: 'light-dark(#2e7d63,#52b788)', neutral: false },
-  { level: 1 as const, label: 'i+1', pct: activeBuckets.value.i1, color: 'light-dark(#527988,#6ea0b5)', neutral: false },
-  { level: 2 as const, label: 'i+2', pct: activeBuckets.value.i2, color: 'light-dark(#8b97a8,#5e6b7c)', neutral: false },
-  { level: 3 as const, label: 'i+3+', pct: activeBuckets.value.i3Plus, color: '', neutral: true },
+  { level: 0 as const, label: 'i+0', pct: activeBuckets.value.i0, color: 'light-dark(#2e7d63,#52b788)' },
+  { level: 1 as const, label: 'i+1', pct: activeBuckets.value.i1, color: 'light-dark(#527988,#6ea0b5)' },
+  { level: 2 as const, label: 'i+2', pct: activeBuckets.value.i2, color: 'light-dark(#7a899d,#7889a0)' },
+  { level: 3 as const, label: 'i+3+', pct: activeBuckets.value.i3Plus, color: 'light-dark(#9c8eaf,#a18cb3)' },
 ]);
 </script>
 
@@ -103,6 +105,7 @@ const bucketItems = computed(() => [
           v-else-if="!profile"
           class="nd-btn nd-btn-sm text-ink"
           :to="localePath('/tools/vocabulary?from=media')"
+          @click="rememberVocabularyTitle(mediaTitle)"
         >
           {{ t('episodePlan.setup') }}
         </NuxtLink>
@@ -116,10 +119,10 @@ const bucketItems = computed(() => [
         </NuxtLink>
       </div>
 
-      <div v-else-if="report && !pending && !failed" class="flex shrink-0 items-center gap-3">
-        <output v-if="hasSentences" class="flex items-baseline gap-1.5 text-sm font-semibold tabular-nums">
+      <div v-else-if="report && !pending && !failed" class="flex min-w-0 flex-wrap items-center gap-3">
+        <output v-if="hasSentences" class="flex items-baseline gap-2 text-2xl font-semibold tabular-nums">
           <span style="color:light-dark(#2e7d63,#52b788)">{{ pctInt(activeBuckets.i0) }}</span>
-          <span class="text-xs font-normal text-ink-faint">({{ liveReadable }}/{{ report.totalRated }})</span>
+          <span class="text-sm font-normal text-ink-muted">({{ liveReadable }}/{{ report.totalRated }})</span>
         </output>
         <NuxtLink
           v-if="report.isSample"
@@ -139,76 +142,64 @@ const bucketItems = computed(() => [
       <button type="button" class="nd-btn" @click="emit('reload')">{{ t('episodePrep.retry') }}</button>
     </p>
 
-    <!-- Pure 4-segment i+0 / i+1 / i+2 / i+3+ bar (muted example when locked, live & clickable when unlocked) -->
-    <div
-      v-else
-      class="mt-4"
-      :data-testid="titleOverview && report ? 'media-card-breakdown' : undefined"
-      :class="isLockedPreview ? 'opacity-55' : ''"
-      :aria-hidden="isLockedPreview || undefined"
-    >
-      <p v-if="isLockedPreview" class="mb-1 text-xs font-medium text-ink">{{ t('support.shared.example') }}</p>
-      <div
-        class="flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-control-hover"
-        role="img"
-        :aria-label="bucketItems.map((b) => `${b.label} ${pctInt(b.pct)}`).join(', ')"
-      >
-        <template v-for="item in bucketItems" :key="item.level">
-          <button
-            v-if="report && item.pct > 0"
-            type="button"
-            :data-testid="`episode-plan-level-${item.level}-bar`"
-            class="h-full cursor-pointer transition-[width,filter] duration-300 hover:brightness-115"
-            :class="item.neutral ? 'bg-control-hover' : ''"
-            :style="{ width: `${item.pct}%`, ...(item.color ? { background: item.color } : {}) }"
-            :aria-label="`${item.label} ${pctInt(item.pct)}`"
-            @click="emit('openLevel', item.level)"
-          />
-          <div
-            v-else
-            class="h-full transition-[width] duration-300"
-            :class="item.neutral ? 'bg-control-hover' : ''"
-            :style="{ width: `${item.pct}%`, ...(item.color ? { background: item.color } : {}) }"
-          />
-        </template>
-      </div>
+    <div v-else :data-testid="titleOverview && report ? 'media-card-breakdown' : undefined">
+      <div class="mt-3" :aria-hidden="isLockedPreview || undefined" :class="{ 'opacity-70': isLockedPreview }">
+        <p v-if="isLockedPreview" class="mb-1.5 text-xs font-medium text-ink">{{ t('support.shared.example') }}</p>
+        <fieldset
+          class="flex h-4 min-w-0 w-full gap-0.5 overflow-hidden rounded-md"
+          :aria-label="bucketItems.map((b) => `${b.label} ${pctInt(b.pct)}`).join(', ')"
+        >
+          <template v-for="item in bucketItems" :key="item.level">
+            <button
+              v-if="report && item.pct > 0"
+              type="button"
+              :data-testid="`episode-plan-level-${item.level}-bar`"
+              class="h-full cursor-pointer transition-[width,filter] duration-300 hover:brightness-115"
+              :style="{ width: `${item.pct}%`, background: item.color }"
+              :aria-label="`${item.label} ${pctInt(item.pct)}`"
+              @click="emit('openLevel', item.level)"
+            />
+            <div
+              v-else
+              class="h-full transition-[width] duration-300"
+              :style="{ width: `${item.pct}%`, background: item.color }"
+            />
+          </template>
+        </fieldset>
 
-      <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs tabular-nums">
-        <template v-for="item in bucketItems" :key="item.level">
-          <button
-            v-if="report && item.pct > 0"
-            type="button"
-            :data-testid="`episode-plan-level-${item.level}`"
-            class="inline-flex cursor-pointer items-center gap-1.5 transition-opacity hover:underline"
-            :class="item.neutral ? 'text-ink-muted hover:text-ink' : 'font-medium text-ink'"
-            @click="emit('openLevel', item.level)"
-          >
+        <div class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums sm:grid-cols-4">
+          <template v-for="item in bucketItems" :key="item.level">
+            <button
+              v-if="report && item.pct > 0"
+              type="button"
+              :data-testid="`episode-plan-level-${item.level}`"
+              class="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded hover:bg-surface-lift font-medium text-ink"
+              @click="emit('openLevel', item.level)"
+            >
+              <span
+                class="size-2 rounded-full"
+                :style="{ background: item.color }"
+                aria-hidden="true"
+              />
+              <span>{{ item.label }}</span>
+              <span class="text-ink-muted">{{ pctInt(item.pct) }}</span>
+            </button>
             <span
-              class="size-2 rounded-full"
-              :class="item.neutral ? 'bg-control-hover ring-1 ring-hairline' : ''"
-              :style="item.color ? { background: item.color } : undefined"
-              aria-hidden="true"
-            />
-            <span>{{ item.label }}</span>
-            <span :class="item.neutral ? 'text-ink-faint' : 'text-ink-muted'">{{ pctInt(item.pct) }}</span>
-          </button>
-          <span
-            v-else
-            class="inline-flex items-center gap-1.5"
-            :class="item.neutral ? 'text-ink-muted' : 'font-medium text-ink'"
-          >
-            <span
-              class="size-2 rounded-full"
-              :class="item.neutral ? 'bg-control-hover ring-1 ring-hairline' : ''"
-              :style="item.color ? { background: item.color } : undefined"
-              aria-hidden="true"
-            />
-            <span>{{ item.label }}</span>
-            <span :class="item.neutral ? 'text-ink-faint' : 'text-ink-muted'">{{ pctInt(item.pct) }}</span>
-          </span>
-        </template>
+              v-else
+              class="inline-flex min-h-8 items-center gap-2 font-medium text-ink"
+            >
+              <span
+                class="size-2 rounded-full"
+                :style="{ background: item.color }"
+                aria-hidden="true"
+              />
+              <span>{{ item.label }}</span>
+              <span class="text-ink-muted">{{ pctInt(item.pct) }}</span>
+            </span>
+          </template>
+        </div>
       </div>
-      <p class="mt-1.5 text-xs text-ink-faint">{{ t('episodePlan.inExplain') }}</p>
+      <p class="mt-1.5 text-xs text-ink-muted">{{ t('episodePlan.inExplain') }}</p>
     </div>
   </section>
 </template>

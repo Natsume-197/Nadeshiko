@@ -2043,9 +2043,10 @@
   },
   "featureNudge": {
     "importResult": {
+      "matched": "Anki import complete · Words matched: {n}",
       "catalog": "Back to the catalog",
-      "media": "View my coverage for this title",
-      "episode": "Back to episode {n}",
+      "media": "View my coverage for {title}",
+      "episode": "{title} · Episode {n}",
       "search": "Find sentences with one new word (i+1)"
     },
     "importAnki": {

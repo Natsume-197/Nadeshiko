@@ -6,7 +6,7 @@ import { type ComprehensionLevel, useVocabulary } from '~/composables/useVocabul
 import { mediaSentencesPath } from '~/utils/routes';
 import SentencesYouCanRead from './SentencesYouCanRead.vue';
 
-const props = defineProps<{ media: Media }>();
+const props = defineProps<{ media: Media; title?: string }>();
 const user = userStore();
 const router = useRouter();
 const localePath = useLocalePath();
@@ -38,6 +38,7 @@ async function openLevel(level: ComprehensionLevel) {
 
 <template>
   <SentencesYouCanRead
+    :media-title="title"
     title-overview
     :signed-in="user.isLoggedIn"
     :profile="profile"

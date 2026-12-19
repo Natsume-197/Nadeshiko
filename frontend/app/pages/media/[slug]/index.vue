@@ -285,7 +285,7 @@ useSchemaOrg(
 <template>
   <div class="nd-page-studio min-h-dvh px-4 pb-8 pt-5 md:px-0 sm:pt-7">
     <MediaCard data-testid="media-episodes-sheet" :media-info="cardMedia" :summary="totals" overview />
-    <MediaSentenceBreakdown :media="cardMedia" />
+    <MediaSentenceBreakdown :media="cardMedia" :title="title" />
     <EpisodeCoverageChart
       :key="publicId"
       :episodes="allEpisodes"
