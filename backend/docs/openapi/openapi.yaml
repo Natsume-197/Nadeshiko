@@ -192,6 +192,10 @@ paths:
     $ref: "./paths/media/v1_media_mediaId_episodes.yaml"
   "/v1/media/{mediaPublicId}/episodes/{episodeNumber}":
     $ref: "./paths/media/v1_media_mediaId_episodes_episodeNumber.yaml"
+  "/v1/media/{mediaPublicId}/episode-stats":
+    $ref: "./paths/media/v1_media_mediaId_episode_stats.yaml"
+  "/v1/media/{mediaPublicId}/episodes/{episodeNumber}/words":
+    $ref: "./paths/media/v1_media_mediaId_episodes_episodeNumber_words.yaml"
 
   # Segment endpoints (nested under episodes)
   "/v1/media/{mediaPublicId}/episodes/{episodeNumber}/segments":
@@ -240,6 +244,8 @@ paths:
     $ref: "./paths/user/v1_user_familiar_media_mediaPublicId.yaml"
   "/v1/user/reports":
     $ref: "./paths/user/v1_user_reports.yaml"
+  "/v1/user/grammar-usage":
+    $ref: "./paths/user/v1_user_grammar_usage.yaml"
   "/v1/user/preferences":
     $ref: "./paths/user/v1_user_preferences.yaml"
   "/v1/user/activity":

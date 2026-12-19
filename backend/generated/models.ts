@@ -938,6 +938,12 @@ export type t_MediaGlobalStats = {
 };
 
 export type t_MediaListResponse = {
+  filters?: {
+    formats: string[];
+    genres: string[];
+    seasons: string[];
+    years: number[];
+  };
   media: t_Media[];
   pagination: t_CursorPagination;
   stats: t_MediaGlobalStats;
@@ -954,12 +960,15 @@ export type t_MediaSearchStats = {
 };
 
 export type t_MediaSummary = {
+  airingFormat?: string;
   category: t_Category;
   coverUrl: string;
+  episodeCount?: number;
   nameEn: string;
   nameJa: string;
   nameRomaji: string;
   publicId: string;
+  seasonYear?: number;
   slug: string;
 };
 
@@ -1234,6 +1243,11 @@ export type t_Segment = {
   textJa: {
     content: string;
     highlight: string | null;
+    matchSpans?: {
+      b: number;
+      e: number;
+      kind: 'word' | 'grammar';
+    }[];
     tokens: t_Token[] | null;
   };
   urls: {
@@ -1930,6 +1944,19 @@ export type t_GetEpisodeParamSchema = {
   mediaPublicId: string;
 };
 
+export type t_GetEpisodeStatsParamSchema = {
+  mediaPublicId: string;
+};
+
+export type t_GetEpisodeWordsParamSchema = {
+  episodeNumber: number;
+  mediaPublicId: string;
+};
+
+export type t_GetEpisodeWordsQuerySchema = {
+  locale?: 'en' | 'es';
+};
+
 export type t_GetGrammarIndexQuerySchema = {
   level?: 'N5' | 'N4' | 'N3' | 'N2' | 'N1' | 'NON_JLPT';
 };
@@ -2063,8 +2090,12 @@ export type t_ListEpisodesQuerySchema = {
 export type t_ListMediaQuerySchema = {
   category?: 'ANIME' | 'JDRAMA' | 'YOUTUBE' | 'AUDIOBOOK';
   cursor?: string;
+  format?: string;
+  genre?: string;
   query?: string;
+  season?: string;
   take?: number;
+  year?: number;
 };
 
 export type t_ListMyContentRequestsQuerySchema = {

@@ -22,6 +22,7 @@ import {
 } from '@app/middleware/rateLimit';
 import { createInFlightLimit } from '@app/middleware/inFlightLimit';
 import { loginCodeBinding } from '@app/middleware/loginCodeBinding';
+import { attachAdminTierPreviewContext } from '@app/services/admin/tierPreview';
 import { APP_ENVIRONMENT, getAppEnvironment } from '@config/environment';
 import { config } from '@config/config';
 import { search, getSearchStats, searchWords } from '@app/controllers/searchController';
@@ -34,7 +35,9 @@ import {
   reverseDictionaryLookup,
 } from '@app/controllers/dictionaryController';
 import { getGrammarIndex, getGrammarLesson, getGrammarSearchable } from '@app/controllers/grammarController';
+import { getEpisodeStats, getEpisodeWords } from '@app/controllers/episodePrepController';
 import { getAdminOverview } from '@app/controllers/adminDashboardController';
+import { getAdminTierPreview, setAdminTierPreview } from '@app/controllers/adminTierPreviewController';
 import { listAdminFeedback, updateAdminFeedback } from '@app/controllers/adminFeedbackController';
 import { getAdminApiUsage, getAdminDictionaries, listAdminAuditLog } from '@app/controllers/adminInsightsController';
 import {
@@ -145,6 +148,7 @@ import {
 } from '@app/controllers/activityController';
 import {
   getMe,
+  getGrammarUsage,
   listExcludedMedia,
   addExcludedMedia,
   removeExcludedMedia,
@@ -186,6 +190,7 @@ import {
   exportUserVocabulary,
   getVocabularyOverview,
   getVocabularyWordStates,
+  lookupVocabularyWordStates,
   getWordSetWords,
   importAnkiChunk,
   getAnkiImport,
@@ -216,6 +221,7 @@ import {
   getComprehensionCounts,
   getMediaComprehension,
   getMediaEpisodeComprehension,
+  getMediaEpisodeImpact,
   searchWithComprehension,
 } from '@app/controllers/smartSearchController';
 import { requireSessionAuth } from '@app/middleware/authentication';
@@ -382,6 +388,8 @@ const SearchRoutes = createSearchRouter({
 });
 
 const MediaRoutes = createMediaRouter({
+  getEpisodeStats,
+  getEpisodeWords,
   listMedia,
   createMedia,
   getMedia,
@@ -525,6 +533,7 @@ const NotificationsRoutes = createNotificationsRouter({
 
 const UserRoutes = createUserRouter({
   getMe,
+  getGrammarUsage,
   createUserApiKey,
   getPatreonConnection,
   startPatreonLink,
@@ -722,6 +731,13 @@ router.get(
   setRouteTemplate('/v1/user/vocabulary/states'),
   requireSessionAuth,
   getVocabularyWordStates,
+);
+router.post(
+  '/v1/user/vocabulary/states/lookup',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/states/lookup'),
+  requireSessionAuth,
+  lookupVocabularyWordStates,
 );
 router.put(
   '/v1/user/vocabulary/marks/:wordId',
@@ -921,6 +937,14 @@ router.post(
   searchInFlightLimit,
   getMediaEpisodeComprehension,
 );
+router.post(
+  '/v1/search/comprehension/media/episode-impact',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media/episode-impact'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  getMediaEpisodeImpact,
+);
 
 // Async coverage scan endpoints (admin-only) so full 100k-word rescans never hit reverse-proxy 504 timeouts.
 router.post(
@@ -938,6 +962,24 @@ router.get(
   requireSessionAuth,
   enforceSessionAdmin,
   getCoveredWordsUpdateStatus,
+);
+
+// Browser-scoped admin tier preview (simulate free or another tier without altering accounts or admin access).
+router.get(
+  '/v1/admin/tier-preview',
+  noCache,
+  setRouteTemplate('/v1/admin/tier-preview'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  getAdminTierPreview,
+);
+router.post(
+  '/v1/admin/tier-preview',
+  noCache,
+  setRouteTemplate('/v1/admin/tier-preview'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  setAdminTierPreview,
 );
 
 export function mountRoutes(app: Application): Application {
@@ -965,6 +1007,7 @@ export function mountRoutes(app: Application): Application {
   );
   app.all('/v1/auth', noCache, setRouteTemplate('/v1/auth'), invalidateAuthCachesAfterMutation, toNodeHandler(auth));
   app.all('/v1/auth/*splat', noCache, setAuthRoute, invalidateAuthCachesAfterMutation, toNodeHandler(auth));
+  app.use(attachAdminTierPreviewContext);
   app.use('/', router);
   return app;
 }
