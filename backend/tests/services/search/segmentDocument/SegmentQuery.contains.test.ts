@@ -24,7 +24,7 @@ function containsClause(term: string) {
     analyzeWildcard: boolean,
   ) => ({
     query_string: {
-      query: `"${term}"`,
+      query: `"${term.replace(/[\\:/~^[\]{}]/g, '\\$&')}"`,
       analyze_wildcard: analyzeWildcard,
       allow_leading_wildcard: false,
       fuzzy_transpositions: false,
