@@ -24,7 +24,8 @@ function containsClause(term: string) {
     analyzeWildcard: boolean,
   ) => ({
     query_string: {
-      query: `"${term}"`,
+      // A backslash in the reader's text is searched for, not read as an escape.
+      query: `"${term.replace(/\\/g, '\\\\')}"`,
       analyze_wildcard: analyzeWildcard,
       allow_leading_wildcard: false,
       fuzzy_transpositions: false,
