@@ -3436,7 +3436,7 @@
       "support": "Get Plus",
       "supportOnPatreon": "Get Plus"
     },
-    "freeRemaining": "{count} search left | {count} searches left",
+    "freeRemaining": "1 search left | {count} searches left",
     "dailyLimit": "Daily limit",
     "dailyQuota": "Smart Search · {remaining} of {limit} searches left today",
     "busy": "Busy right now: showing all results"
