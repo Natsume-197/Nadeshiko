@@ -59,14 +59,35 @@ export function encodeKeysetCursor<TCursor>(cursor: TCursor): string {
   return encodeCursorPayload({ kind: 'keyset', cursor } satisfies KeysetCursorPayload<TCursor>);
 }
 
-export function decodeKeysetCursor<TCursor>(cursor?: string | null): TCursor | undefined {
+/** The client can send any JSON back as a cursor, so the caller says what it must be. */
+export function decodeKeysetCursor<TCursor>(
+  cursor: string | null | undefined,
+  isCursor: (value: unknown) => value is TCursor,
+): TCursor | undefined {
   if (!cursor) {
     return undefined;
   }
 
-  const payload = decodeCursorPayload<KeysetCursorPayload<TCursor>>(cursor);
-  if (payload?.kind !== 'keyset' || !Object.hasOwn(payload, 'cursor')) {
+  const payload = decodeCursorPayload<KeysetCursorPayload<unknown>>(cursor);
+  if (payload?.kind !== 'keyset' || !Object.hasOwn(payload, 'cursor') || !isCursor(payload.cursor)) {
     throw new InvalidRequestError('Invalid keyset cursor');
   }
   return payload.cursor;
+}
+
+export function isKeysetInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value);
+}
+
+/** Elasticsearch `search_after` values. */
+export function isSortValues(value: unknown): value is (string | number | boolean | null)[] {
+  return (
+    Array.isArray(value) &&
+    value.every((item) => item === null || ['string', 'number', 'boolean'].includes(typeof item))
+  );
+}
+
+/** For a caller that validates the decoded value itself. */
+export function isAnyCursor(_value: unknown): _value is unknown {
+  return true;
 }
