@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { toKatakana } from '~/utils/ankiWord';
+import { toKatakana } from '#shared/utils/wordEntry';
 import type { SearchResult } from '~/types/search';
 import type { SlimToken } from '~/utils/tokenEnrichment';
 import { buildWordSearchPath } from '~/utils/routes';
