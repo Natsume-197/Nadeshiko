@@ -411,19 +411,6 @@ jobs:
         with:
           ref: ${{ env.RELEASE_SHA }}
 
-      - name: Capture assets from the currently deployed revision
-        id: old-assets
-        run: |
-          set -euo pipefail
-          html=$(curl --fail --silent --show-error --location https://stg.nadeshiko.co/en)
-          assets=$(grep -oE '/_nuxt/[^" ]+\.(js|css)' <<<"$html" | sort -u | head -20)
-          test -n "$assets" || { echo "::error::No deployed Nuxt assets found before release"; exit 1; }
-          {
-            echo 'assets<<NUXT_ASSETS'
-            echo "$assets"
-            echo 'NUXT_ASSETS'
-          } >> "$GITHUB_OUTPUT"
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
@@ -436,6 +423,24 @@ jobs:
           tailscale-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
+
+      - name: Route staging web checks through the private Kamal origin
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: bash scripts/staging-web-origin.sh
+
+      - name: Capture assets from the currently deployed revision
+        id: old-assets
+        run: |
+          set -euo pipefail
+          html=$(curl --fail --silent --show-error --max-redirs 0 --location https://stg.nadeshiko.co/en)
+          assets=$(grep -oE '/_nuxt/[^" ]+\.(js|css)' <<<"$html" | sort -u | head -20)
+          test -n "$assets" || { echo "::error::No deployed Nuxt assets found before release"; exit 1; }
+          {
+            echo 'assets<<NUXT_ASSETS'
+            echo "$assets"
+            echo 'NUXT_ASSETS'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy frontend to stg
         env:
@@ -460,7 +465,7 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r asset; do
-            test -z "$asset" || curl --fail --silent --show-error --output /dev/null "https://stg.nadeshiko.co${asset}"
+            test -z "$asset" || curl --fail --silent --show-error --location --max-redirs 0 --output /dev/null "https://stg.nadeshiko.co${asset}"
           done <<<"$OLD_ASSETS"
 
   e2e:
@@ -468,6 +473,7 @@ jobs:
     if: always() && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') && (needs.deploy-frontend.result == 'success' || needs.deploy-frontend.result == 'skipped') && (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
     runs-on: ubuntu-latest
     environment: staging
+    # The browser uses the private web origin. The direct API stays public.
     # This reaches the staging API, whose Postgres process is shared with prod.
     # Keep it to the serial infrastructure smoke suite; application behaviour
     # belongs in the isolated component and API checks above.
@@ -489,6 +495,11 @@ jobs:
           tailscale-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
+
+      - name: Route staging web checks through the private Kamal origin
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: bash scripts/staging-web-origin.sh
 
       - name: Prepare disposable E2E accounts
         id: accounts
@@ -518,18 +529,6 @@ jobs:
           test -n "${E2E_RATE_LIMIT_BYPASS_SECRET}" || { echo "::error::RATE_LIMIT_BYPASS_SECRET is required for staging E2E"; exit 1; }
           echo "::add-mask::${E2E_RATE_LIMIT_BYPASS_SECRET}"
           echo "E2E_RATE_LIMIT_BYPASS_SECRET=${E2E_RATE_LIMIT_BYPASS_SECRET}" >> "$GITHUB_ENV"
-
-          # Sent as X-Nadeshiko-CI so Cloudflare's skip rule exempts the run from
-          # the JS challenge and edge rate limit, which cover stg.nadeshiko.co
-          # since 2026-11-07 (a distributed crawler moved there from prod).
-          # Playwright cannot solve a challenge. Same value as
-          # /nadeshiko/prod/CI_BYPASS_SECRET and the Terraform copy in
-          # nadeshiko-infra; the staging role can only read /nadeshiko/staging/*.
-          #
-          E2E_CI_BYPASS_SECRET=$(aws ssm get-parameter --name "/nadeshiko/staging/CI_BYPASS_SECRET" --with-decryption --query 'Parameter.Value' --output text 2>/dev/null || echo "")
-          test -n "${E2E_CI_BYPASS_SECRET}" || { echo "::error::CI_BYPASS_SECRET is required for staging E2E"; exit 1; }
-          echo "::add-mask::${E2E_CI_BYPASS_SECRET}"
-          echo "E2E_CI_BYPASS_SECRET=${E2E_CI_BYPASS_SECRET}" >> "$GITHUB_ENV"
 
       # The same cached install the checks use (it pins NODE_VERSION once; a
       # second setup-node pinning a literal '22' once silently won here). The

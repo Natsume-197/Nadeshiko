@@ -55,6 +55,15 @@ frontend_build = production_jobs.fetch("build-frontend").fetch("steps").find { |
 assert!(frontend_build.fetch("with").fetch("build-args").lines.map(&:strip).include?("NITRO_PRESET=node_cluster"), "the GitHub production image build must enable clustering; Kamal builder args do not reach it")
 assert!(production_workflow.include?('node verify-runtime.mjs'), "production must verify its serving workers before warming and purging the cache")
 assert!(frontend_dockerfile.include?("COPY frontend/scripts/verify-runtime.mjs"), "the frontend image must contain its runtime verification script")
+staging_jobs = YAML.safe_load(staging_workflow).fetch("jobs")
+%w[deploy-frontend e2e].each do |job|
+  steps = staging_jobs.fetch(job).fetch("steps")
+  ssh = steps.index { |step| step["uses"] == "./.github/actions/kamal-deploy-setup" }
+  route = steps.index { |step| step["run"] == "bash scripts/staging-web-origin.sh" }
+  probe = steps.index { |step| step["run"].to_s.include?("https://stg.nadeshiko.co") || step["run"].to_s.include?("bash scripts/run-e2e.sh staging") }
+  assert!(ssh && route && probe && ssh < route && route < probe, "#{job} must connect to the private staging origin before web checks")
+end
+assert!(!production_workflow.include?("staging-web-origin.sh"), "production smoke must exercise the public edge")
 assert!(staging_workflow.include?("E2E_EXPECTED_SHA: ${{ env.RELEASE_SHA }}"), "staging E2E must verify the dispatched SHA")
 assert!(staging_workflow.include?("E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}"), "staging E2E accounts must be scoped to one workflow attempt")
 assert!(staging_workflow.match?(/cleanup-e2e:\n\s+needs: e2e\n\s+if: \$\{\{ always\(\)/), "staging E2E account cleanup must be a separate job that runs after failures and timeouts")
