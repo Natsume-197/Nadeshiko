@@ -716,7 +716,7 @@ describe('vocabularyController', () => {
     errFetch.mockRestore();
   });
 
-  it('keeps the JPDB list when one of the user\'s decks fails to load', async () => {
+  it("keeps the JPDB list when one of the user's decks fails to load", async () => {
     const replace = vi.spyOn(repoSvc, 'replaceSourceVocabulary').mockResolvedValue(mergedStub);
     vi.spyOn(wordAttributionLookup, 'loadWordAttributionLookup').mockResolvedValue(EMPTY_WORD_ATTRIBUTION_LOOKUP);
     vi.spyOn(AppDataSource, 'query').mockResolvedValue([]);
