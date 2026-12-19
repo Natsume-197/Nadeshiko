@@ -5,7 +5,7 @@ import { notify } from '@app/services/notifications/notify';
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { Cache, createCacheNamespace } from '@lib/cache';
-import { decodeKeysetCursor, encodeKeysetCursor } from '@lib/cursor';
+import { decodeKeysetCursor, encodeKeysetCursor, isKeysetInteger } from '@lib/cursor';
 import type { GetStatsOverview, GetCoveredWords, TriggerCoveredWordsUpdate } from 'generated/routes/stats';
 
 /** Each cache namespace is a fresh `Symbol`; export this one so tests and invalidation target the same namespace. */
@@ -97,7 +97,7 @@ export const getCoveredWords: GetCoveredWords = async ({ query }, respond) => {
   const minRank = Number(query.minRank ?? 0);
   const { filter, cursor, take } = query;
 
-  const decodedRank = decodeKeysetCursor<number>(cursor) ?? 0;
+  const decodedRank = decodeKeysetCursor(cursor, isKeysetInteger) ?? 0;
   const startRank = Math.max(decodedRank, minRank);
 
   const conditions = ['rank <= $1', 'rank > $2'];
