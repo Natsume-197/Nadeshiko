@@ -173,7 +173,7 @@ describe('media_similarity dataset', () => {
 describe('episode_figures dataset', () => {
   const figures = dataset('episode_figures');
 
-  it('is stale while a title has no current figures, naming how many, and fresh once every title has them', async () => {
+  it('is stale while a title lacks current figures, naming how many, and fresh once all have them', async () => {
     await TestDataSource.query('DELETE FROM "MediaEpisodeFigures"');
     await Media.create({
       nameJa: '図',
