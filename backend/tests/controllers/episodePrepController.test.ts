@@ -130,11 +130,13 @@ describe('GET /v1/media/{mediaPublicId}/episode-stats', () => {
   it('reads stored figures without a search slot', async () => {
     fromInternalProxy = true;
     await request(app).get(`/v1/media/${media.publicId}/episode-stats`);
-    vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValueOnce({ busy: true });
+    const run = vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValue({ busy: true });
 
     const res = await request(app).get(`/v1/media/${media.publicId}/episode-stats`);
+    run.mockRestore();
 
     expect(res.status).toBe(200);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it('serves figures built against another frequency list, and asks for them to be rebuilt', async () => {
