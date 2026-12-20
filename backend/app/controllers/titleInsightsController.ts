@@ -5,7 +5,7 @@ import { Media } from '@app/models/Media';
 import { AccessDeniedError, NotFoundError, ServiceOverloadedError } from '@app/errors';
 import { isInternalProxyRequest } from '@lib/internalProxy';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
-import { titleInsights, episodeMinutes } from '@app/services/media/titleInsights';
+import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights } from '@app/services/media/titleInsights';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 import { resolveUserSmartSearchAccess } from '@app/services/vocabulary/quota';
 
@@ -24,17 +24,22 @@ async function sendFigures(
       res.sendStatus(400);
       return;
     }
-    const timeline = await smartSearchSemaphore.run(
-      () => episodeMinutes(media.id, Number(episode), known, ignored),
-      2000,
+    const number = Number(episode);
+    res.json(
+      await episodeMinutes(media.id, number, known, ignored, () =>
+        withSearchSlot(() => loadEpisodeTimeline(media.id, number)),
+      ),
     );
-    if (timeline.busy) throw new ServiceOverloadedError();
-    res.json(timeline.value);
     return;
   }
-  const slot = await smartSearchSemaphore.run(() => titleInsights(media.id, known, ignored), 2000);
+  res.json(await titleInsights(media.id, known, ignored, () => withSearchSlot(() => loadTitleCorpus(media.id))));
+}
+
+/** Only a miss queries Elasticsearch, so only a miss waits for one of the slots it shares with Smart Search. */
+async function withSearchSlot<T>(load: () => Promise<T>): Promise<T> {
+  const slot = await smartSearchSemaphore.run(load, 2000);
   if (slot.busy) throw new ServiceOverloadedError();
-  res.json(slot.value);
+  return slot.value;
 }
 
 export async function referenceInsights(req: Request, res: Response) {
