@@ -68,10 +68,11 @@ describe('DERIVED_DATA', () => {
   });
 
   it('lists only source paths that exist, so a rename cannot hide a needed version bump', () => {
-    const missing = DERIVED_DATA.flatMap((entry) => ('sources' in entry ? (entry.sources ?? []) : [])).filter(
-      (source) => !existsSync(`${backendRoot}${source}`),
-    );
-    expect(missing).toEqual([]);
+    const sources: string[] = [];
+    for (const entry of DERIVED_DATA) {
+      if (!('external' in entry)) sources.push(...(entry.sources ?? []));
+    }
+    expect(sources.filter((source) => !existsSync(`${backendRoot}${source}`))).toEqual([]);
   });
 
   it('rebuilds with npm scripts the backend defines and files that exist', async () => {

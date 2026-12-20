@@ -19,7 +19,7 @@ afterEach(() => {
 });
 
 async function saveTitle(slug: string, over: Partial<Media>) {
-  return Media.save({
+  return Media.create({
     nameJa: `${slug}-ja`,
     nameRomaji: `${slug} romaji`,
     nameEn: `${slug} en`,
@@ -38,7 +38,7 @@ async function saveTitle(slug: string, over: Partial<Media>) {
     segmentCount: 10,
     episodeCount: 12,
     ...over,
-  });
+  }).save();
 }
 
 async function seedTitles() {

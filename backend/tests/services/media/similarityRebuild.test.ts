@@ -35,7 +35,7 @@ interface Titles {
 }
 
 async function saveTitle(slug: string, over: Partial<Media>): Promise<Media> {
-  return Media.save({
+  return Media.create({
     nameJa: `${slug}-ja`,
     nameRomaji: slug,
     nameEn: slug,
@@ -53,7 +53,7 @@ async function saveTitle(slug: string, over: Partial<Media>): Promise<Media> {
     storageBasePath: `media/${slug}`,
     segmentCount: 10,
     ...over,
-  });
+  }).save();
 }
 
 /** Two drama titles from one studio, one unrelated mecha title, and one title with no sentences yet. */
@@ -247,11 +247,8 @@ describe('rebuildMediaSimilarity', () => {
 
     expect(summary.vocabTitlesLoaded).toBe(2);
     const { searches } = msearch.mock.calls[0]![0] as { searches: Array<{ query?: { term: { mediaId: number } } }> };
-    expect(searches.filter((entry) => entry.query).map((entry) => entry.query!.term.mediaId)).toEqual([
-      letters.id,
-      strings.id,
-      robots.id,
-    ]);
+    const askedFor = searches.filter((entry) => entry.query).map((entry) => entry.query!.term.mediaId);
+    expect(askedFor).toEqual([letters.id, strings.id, robots.id]);
   });
 
   it('carries on without the vocabulary signal when the index is down', async () => {

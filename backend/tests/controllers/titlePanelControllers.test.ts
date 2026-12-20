@@ -20,15 +20,12 @@ vi.mock('@lib/internalProxy', async (importOriginal) => ({
   isInternalProxyRequest: () => fromInternalProxy,
 }));
 
-const { grammarCounts, getSimilarMedia, titleInsights, episodeMinutes, loadTitleCorpus, loadEpisodeTimeline } =
-  vi.hoisted(() => ({
-    grammarCounts: vi.fn(),
-    getSimilarMedia: vi.fn(),
-    titleInsights: vi.fn(),
-    episodeMinutes: vi.fn(),
-    loadTitleCorpus: vi.fn(),
-    loadEpisodeTimeline: vi.fn(),
-  }));
+const { grammarCounts, getSimilarMedia } = vi.hoisted(() => ({ grammarCounts: vi.fn(), getSimilarMedia: vi.fn() }));
+const { titleInsights, episodeMinutes } = vi.hoisted(() => ({ titleInsights: vi.fn(), episodeMinutes: vi.fn() }));
+const { loadTitleCorpus, loadEpisodeTimeline } = vi.hoisted(() => ({
+  loadTitleCorpus: vi.fn(),
+  loadEpisodeTimeline: vi.fn(),
+}));
 vi.mock('@app/services/media/grammarCounts', () => ({ grammarCounts }));
 vi.mock('@app/services/media/similarity/query', () => ({ getSimilarMedia }));
 vi.mock('@app/services/media/titleInsights', async (importOriginal) => ({
@@ -115,7 +112,7 @@ function fakeRequest(publicId: string, extra: Partial<Request> = {}): Request {
 }
 
 async function saveTitle(slug: string) {
-  return Media.save({
+  return Media.create({
     nameJa: `${slug}-ja`,
     nameRomaji: slug,
     nameEn: slug,
@@ -131,7 +128,7 @@ async function saveTitle(slug: string) {
     seasonName: 'WINTER',
     seasonYear: 2024,
     storageBasePath: `media/${slug}`,
-  });
+  }).save();
 }
 
 async function saveSentence(mediaId: number, episode: number, text: string, status = SegmentStatus.ACTIVE) {
@@ -303,10 +300,8 @@ describe('personalInsights', () => {
     resolveUserSmartSearchAccess.mockResolvedValue({ unlimited: true });
     getCachedUserVocabulary.mockResolvedValue({ knownSet: new Set(), ignoredIds: [] });
 
-    await personalInsights(
-      fakeRequest(title.publicId, { user: { id: 4243 } as User }),
-      fakeResponse() as unknown as Response,
-    );
+    const req = fakeRequest(title.publicId, { user: { id: 4243 } as User });
+    await personalInsights(req, fakeResponse() as unknown as Response);
 
     expect(getCachedUserVocabulary).toHaveBeenCalledWith(AppDataSource, 4243, 0);
   });

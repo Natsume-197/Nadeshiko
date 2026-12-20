@@ -20,7 +20,7 @@ async function saveTitle(
   link: { source: ExternalSourceType; externalId: string },
   over: Partial<Media> = {},
 ): Promise<Media> {
-  const media = await Media.save({
+  const media = await Media.create({
     nameJa: `${slug}-ja`,
     nameRomaji: slug,
     nameEn: slug,
@@ -37,10 +37,13 @@ async function saveTitle(
     seasonYear: 2024,
     storageBasePath: `media/${slug}`,
     ...over,
-  });
+  }).save();
   await MediaExternalId.save({ mediaId: media.id, ...link });
   return media;
 }
+
+const anilist = (externalId: string) => ({ source: ExternalSourceType.ANILIST, externalId });
+const audible = (externalId: string) => ({ source: ExternalSourceType.ASIN, externalId });
 
 async function reload(media: Media) {
   return Media.findOneOrFail({ where: { id: media.id } });
@@ -95,25 +98,20 @@ function stubCatalogues() {
 
 describe('hasMissingTags', () => {
   it('is false when every linked title already has tags and AniList figures', async () => {
-    await saveTitle(
-      'complete-title',
-      { source: ExternalSourceType.ANILIST, externalId: '104' },
-      { tags: ['Music'], anilistScore: 80 },
-    );
-    const book = { source: ExternalSourceType.ASIN, externalId: 'B0COMPLETE' };
-    await saveTitle('complete-book', book, { tags: ['Fantasy'] });
+    await saveTitle('complete-title', anilist('104'), { tags: ['Music'], anilistScore: 80 });
+    await saveTitle('complete-book', audible('B0COMPLETE'), { tags: ['Fantasy'] });
 
     expect(await hasMissingTags(TestDataSource)).toBe(false);
   });
 
   it('is true for an AniList title missing its score, even with tags', async () => {
-    await saveTitle('scoreless', { source: ExternalSourceType.ANILIST, externalId: '102' }, { tags: ['Music'] });
+    await saveTitle('scoreless', anilist('102'), { tags: ['Music'] });
 
     expect(await hasMissingTags(TestDataSource)).toBe(true);
   });
 
   it('is true for a book without tags', async () => {
-    await saveTitle('untagged-book', { source: ExternalSourceType.ASIN, externalId: 'B0FOUND01' });
+    await saveTitle('untagged-book', audible('B0FOUND01'));
 
     expect(await hasMissingTags(TestDataSource)).toBe(true);
   });
@@ -130,14 +128,12 @@ describe('fillMissingTags', () => {
   it('fills spoiler-free AniList tags and figures, and Audnexus genres for books', async () => {
     spies.push(vi.spyOn(logger, 'warn').mockImplementation(() => undefined));
     const fetchMock = stubCatalogues();
-    const anime = await saveTitle('quiet-anime', { source: ExternalSourceType.ANILIST, externalId: '101' });
-    const scoreless = await saveTitle('scoreless', { source: ExternalSourceType.ANILIST, externalId: '102' }, {
-      tags: ['Music'],
-    });
-    const unknown = await saveTitle('unknown-anime', { source: ExternalSourceType.ANILIST, externalId: '103' });
-    const malformed = await saveTitle('malformed-id', { source: ExternalSourceType.ANILIST, externalId: 'abc' });
-    const book = await saveTitle('found-book', { source: ExternalSourceType.ASIN, externalId: 'B0FOUND01' });
-    const offline = await saveTitle('offline-book', { source: ExternalSourceType.ASIN, externalId: 'B0DOWN001' });
+    const anime = await saveTitle('quiet-anime', anilist('101'));
+    const scoreless = await saveTitle('scoreless', anilist('102'), { tags: ['Music'] });
+    const unknown = await saveTitle('unknown-anime', anilist('103'));
+    const malformed = await saveTitle('malformed-id', anilist('abc'));
+    const book = await saveTitle('found-book', audible('B0FOUND01'));
+    const offline = await saveTitle('offline-book', audible('B0DOWN001'));
 
     const result = await fillMissingTags(TestDataSource);
 
@@ -161,7 +157,7 @@ describe('fillMissingTags', () => {
 
   it('reports what it found on a dry run without writing it', async () => {
     stubCatalogues();
-    const anime = await saveTitle('quiet-anime', { source: ExternalSourceType.ANILIST, externalId: '101' });
+    const anime = await saveTitle('quiet-anime', anilist('101'));
 
     expect(await fillMissingTags(TestDataSource, { dryRun: true })).toEqual({ checked: 1, filled: 1 });
     expect(await reload(anime)).toMatchObject({ tags: [], anilistScore: null });
@@ -170,13 +166,11 @@ describe('fillMissingTags', () => {
   it('leaves titles untouched when AniList is unreachable', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
     spies.push(warn);
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => {
-        throw new Error('getaddrinfo ENOTFOUND graphql.anilist.co');
-      }),
-    );
-    const anime = await saveTitle('quiet-anime', { source: ExternalSourceType.ANILIST, externalId: '101' });
+    const offline = vi.fn(async () => {
+      throw new Error('getaddrinfo ENOTFOUND graphql.anilist.co');
+    });
+    vi.stubGlobal('fetch', offline);
+    const anime = await saveTitle('quiet-anime', anilist('101'));
 
     expect(await fillMissingTags(TestDataSource)).toEqual({ checked: 1, filled: 0 });
     expect(await reload(anime)).toMatchObject({ tags: [], anilistScore: null });

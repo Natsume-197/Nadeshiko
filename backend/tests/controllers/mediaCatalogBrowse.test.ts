@@ -15,7 +15,7 @@ beforeEach(() => {
 });
 
 async function saveTitle(slug: string, over: Partial<Media>) {
-  return Media.save({
+  return Media.create({
     nameJa: `${slug}-ja`,
     nameRomaji: slug,
     nameEn: slug,
@@ -31,7 +31,7 @@ async function saveTitle(slug: string, over: Partial<Media>) {
     seasonName: 'WINTER',
     storageBasePath: `media/${slug}`,
     ...over,
-  });
+  }).save();
 }
 
 /**
