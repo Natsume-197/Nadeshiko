@@ -1061,6 +1061,44 @@ export function useVocabulary() {
     }
   }
 
+  /**
+   * Stores one title's comprehension fetched during the server render, stamped with the current overview revision
+   * and Plus access, so loadMediaComprehension / loadEpisodeComprehension treat it as fresh after hydration instead
+   * of clearing it and asking again.
+   */
+  function seedTitleComprehension(
+    mediaPublicId: string,
+    seed: {
+      media: MediaComprehensionStats | null;
+      episodes: Record<string, EpisodeComprehensionStats> | null;
+      totals: SentenceComprehensionTotals | null;
+    },
+  ): void {
+    const current = overview.value;
+    if (!current) return;
+    const rev = current.revision;
+    const unlimited = isSmartSearchFilterAllowed(current.access);
+    if (seed.media) {
+      if (mediaComprehensionRev.value !== rev) {
+        mediaComprehension.value = {};
+        mediaComprehensionRev.value = rev;
+      }
+      mediaComprehension.value = { ...mediaComprehension.value, [mediaPublicId]: seed.media };
+    }
+    if (seed.episodes) {
+      if (episodeComprehensionRev.value !== rev || episodeComprehensionUnlimited.value !== unlimited) {
+        episodeComprehension.value = {};
+        episodeComprehensionTotals.value = {};
+        episodeComprehensionRev.value = rev;
+        episodeComprehensionUnlimited.value = unlimited;
+      }
+      episodeComprehension.value = { ...episodeComprehension.value, [mediaPublicId]: seed.episodes };
+      if (seed.totals) {
+        episodeComprehensionTotals.value = { ...episodeComprehensionTotals.value, [mediaPublicId]: seed.totals };
+      }
+    }
+  }
+
   async function saveAlias(raw: string, wordId: number | null): Promise<void> {
     working.value = true;
     try {
@@ -1156,6 +1194,7 @@ export function useVocabulary() {
     loadUnmatched,
     loadClassCounts,
     loadMediaComprehension,
+    seedTitleComprehension,
     setBootstrapRank,
     setDerivationGroup,
     markWord,

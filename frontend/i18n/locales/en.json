@@ -1893,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}: {meaning} · JLPT {level} grammar"
+    },
+    "mediaOverview": {
+      "title": "{title}: Japanese difficulty & speech speed",
+      "statsTitle": "{title}: Japanese difficulty & vocabulary stats",
+      "description": "{title} in Japanese: {facts}. Browse every sentence with audio and translations.",
+      "difficulty": "difficulty {value}",
+      "speed": "speech speed {value}/10"
     }
   },
   "statsPage": {

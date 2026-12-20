@@ -1893,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}: {meaning} · Tata bahasa JLPT {level}"
+    },
+    "mediaOverview": {
+      "title": "{title}: tingkat kesulitan bahasa Jepang dan kecepatan bicara",
+      "statsTitle": "{title}: tingkat kesulitan bahasa Jepang dan statistik kosakata",
+      "description": "{title} dalam bahasa Jepang: {facts}. Jelajahi setiap kalimat dengan audio dan terjemahan.",
+      "difficulty": "kesulitan {value}",
+      "speed": "kecepatan bicara {value}/10"
     }
   },
   "statsPage": {

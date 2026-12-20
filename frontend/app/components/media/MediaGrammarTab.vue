@@ -5,7 +5,7 @@ import { grammarComboKey, useGrammarAccess } from '~/composables/useGrammarAcces
 import { useSearchGrammarCatalog } from '~/composables/useSearchGrammarCatalog';
 import { filterGrammarCatalog, OPERATOR_HUES } from '~/utils/searchPopover';
 import type { SearchableGrammarLevel, SearchableGrammarPoint } from '~/utils/grammar';
-import type { MediaGrammarCounts } from '~~/server/api/media/grammar/[publicId].get';
+import { useMediaGrammarCounts } from '~/composables/useMediaGrammarCounts';
 
 const props = defineProps<{ publicId: string }>();
 const { t } = useI18n();
@@ -21,10 +21,7 @@ const preferred = useLocalStorage<SearchableGrammarLevel | 'all'>('media-grammar
 });
 const term = ref('');
 
-const { data, error, refresh } = useFetch<MediaGrammarCounts>(`/api/media/grammar/${props.publicId}`, {
-  server: false,
-  lazy: true,
-});
+const { data, error, refresh } = useMediaGrammarCounts(() => props.publicId);
 onMounted(() => {
   void catalog.load();
 });

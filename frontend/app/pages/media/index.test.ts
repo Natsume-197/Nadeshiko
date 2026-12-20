@@ -62,14 +62,18 @@ vi.stubGlobal('useHiddenCategories', () => ({
   isCategoryHidden: (c: string) => hiddenCategoryNames.value.includes(c),
   hiddenCategories: hiddenCategoryNames,
 }));
-vi.stubGlobal('useAsyncData', async (_k: string, handler: () => Promise<unknown>) => {
+// Like Nuxt's, the result is both awaitable and usable straight away, for the calls the page does not await.
+vi.stubGlobal('useAsyncData', (_k: unknown, handler: () => Promise<unknown>) => {
   const data = ref<unknown>(null);
   const pending = ref(false);
   const refresh = async () => {
     data.value = await handler();
   };
-  await refresh();
-  return { data, pending, refresh, error: ref(null) };
+  const result = { data, pending, refresh, error: ref(null) };
+  return Object.assign(
+    refresh().then(() => result),
+    result,
+  );
 });
 
 import { useCursorPagination } from '~/composables/useCursorPagination';
@@ -635,7 +639,12 @@ test('the overview reuses the card with chapter figures and a direct link to sen
   vi.stubGlobal('usePrepOpenSource', () => vi.fn());
   vi.stubGlobal('useHead', vi.fn());
   vi.stubGlobal('userStore', () => ({ isLoggedIn: false }));
-  vi.stubGlobal('useTrackerSync', () => ({ isConnected: trackerConnected, titleStatus: () => null }));
+  vi.stubGlobal('useTrackerSync', () => ({
+    state: ref(null),
+    isConnected: trackerConnected,
+    titleStatus: () => null,
+    load: vi.fn(async () => null),
+  }));
   vi.stubGlobal('$fetch', async (url: string) => {
     if (url.includes('/episodes/'))
       return [
@@ -705,4 +714,72 @@ test('the overview reuses the card with chapter figures and a direct link to sen
   expect(card.text()).not.toContain('mediaEpisodes.charsPerMinute:342');
   expect(card.text()).not.toContain('episodePrep.understand');
   expect(card.get('[data-testid="media-overview-sentences"]').attributes('href')).toBe('/media/book/sentences');
+});
+
+test("the overview draws the reader's tracker progress and grammar counts before the full tracker list loads", async () => {
+  route.params = { slug: 'frieren' };
+  vi.stubGlobal('usePrepOpenSource', () => vi.fn());
+  vi.stubGlobal('useHead', vi.fn());
+  vi.stubGlobal('userStore', () => ({ isLoggedIn: true, userId: 7 }));
+  const trackerState = {
+    configuredProviders: ['anilist'],
+    canUsePatronPerks: false,
+    connection: { effectiveSettings: { spoilerGuardEnabled: false, hidePlanToWatch: false } },
+    coverage: null,
+    customLists: [],
+    customListCount: 0,
+    entries: [{ mediaPublicId: 'frieren', status: 'WATCHING', progress: 1 }],
+    missingAnime: [],
+  };
+  // The full list stays unloaded: the page must draw from the per-title status it asked for during setup.
+  const load = vi.fn(async () => trackerState);
+  vi.stubGlobal('useTrackerSync', () => ({
+    state: ref(null),
+    isConnected: trackerConnected,
+    titleStatus: () => null,
+    load,
+  }));
+  const grammarUrls: string[] = [];
+  vi.stubGlobal('$fetch', async (url: string) => {
+    if (url.includes('/episodes/'))
+      return [
+        { episodeNumber: 1, lengthSeconds: 1500 },
+        { episodeNumber: 2, lengthSeconds: 1500 },
+      ];
+    if (url.includes('/episode-stats/')) return [];
+    if (url.includes('/media/grammar/')) {
+      grammarUrls.push(url);
+      return {
+        sentences: 10,
+        counts: [
+          { slug: 'wa', count: 5 },
+          { slug: 'ga', count: 3 },
+          { slug: 'no', count: 0 },
+        ],
+      };
+    }
+    if (url.includes('/v1/user/vocabulary')) return null;
+    return title('frieren', { segmentCount: 10, episodeCount: 2 });
+  });
+  const wrapper = mount(
+    defineComponent({ components: { MediaOverview }, template: '<Suspense><MediaOverview /></Suspense>' }),
+    {
+      global: {
+        mocks: { $t: (key: string) => key },
+        stubs: {
+          NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+          UiSelectMenu: true,
+          UiBaseIcon: true,
+        },
+      },
+    },
+  );
+  mounted.push(wrapper);
+  await flushPromises();
+  expect(wrapper.get('[data-testid="media-tab-grammar"]').text()).toContain('2');
+  await wrapper.get('[data-testid="media-tab-episodes"]').trigger('click');
+  const rows = wrapper.findAll('[data-testid="media-episodes-row"]');
+  expect(rows[1]?.find('[data-testid="media-episodes-next"]').exists()).toBe(true);
+  expect(rows[0]?.find('[data-testid="media-episodes-next"]').exists()).toBe(false);
+  expect(grammarUrls).toEqual(['/api/media/grammar/frieren']);
 });

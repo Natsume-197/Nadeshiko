@@ -1893,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}：{meaning}｜JLPT {level}の文法"
+    },
+    "mediaOverview": {
+      "title": "{title}：日本語の難易度と話すスピード",
+      "statsTitle": "{title}：日本語の難易度と語彙の統計",
+      "description": "{title}の日本語：{facts}。すべての文を音声と翻訳付きで確認できます。",
+      "difficulty": "難易度 {value}",
+      "speed": "話すスピード {value}/10"
     }
   },
   "statsPage": {
