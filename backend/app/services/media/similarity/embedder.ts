@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const EMBEDDING_MODEL = 'Xenova/multilingual-e5-small';
+/** The model's vector size, fixed in the vector index mapping (`vectorStore.ts`). */
+export const EMBEDDING_DIMS = 384;
 /** Texts per model call. Each call allocates activations for the whole batch at up to 512 tokens, so a small batch
  * keeps the peak inside the 768 MB the staging container allows (16 was killed there). */
 export const EMBEDDING_BATCH_SIZE = 4;

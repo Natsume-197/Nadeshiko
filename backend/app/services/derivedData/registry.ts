@@ -6,6 +6,8 @@ import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadP
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
 import { hasMissingTags } from '@app/services/media/tags';
+import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
+import { logger } from '@config/log';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
 
 /**
@@ -204,12 +206,30 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     commands: () => [npm('media:tags')],
   },
   {
-    // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab + studio + co-occurrence).
+    // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab +
+    // studio + co-occurrence). The vectors live in Elasticsearch (`<index>_media_vectors`); only changed titles are embedded.
+    // Between releases the `jobs` role rebuilds when a title is added, reindexed, edited or deleted.
     name: 'media_similarity',
-    version: 2,
+    version: 3,
     dependsOn: ['title_stats', 'media_synopsis', 'media_tags'],
     sources: ['app/services/media/similarity'],
     hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "MediaSimilarity"'),
+    async isStale({ ds, es, index }) {
+      let pending: PendingVectorChanges;
+      try {
+        pending = await pendingVectorChanges(ds, es, index);
+      } catch (error) {
+        // An unreachable or forbidden vector index cannot say; the rebuild itself falls back to structured scoring.
+        logger.warn({ err: error }, 'Could not read the title vector index; not judging media_similarity stale');
+        return null;
+      }
+      const reasons = [
+        pending.missing && `${pending.missing} title(s) without a vector`,
+        pending.stale && `${pending.stale} title(s) whose text changed`,
+        pending.orphaned && `${pending.orphaned} vector(s) of removed titles`,
+      ].filter(Boolean);
+      return reasons.length > 0 ? reasons.join(', ') : null;
+    },
     commands: () => [npm('media:similar')],
   },
 ];

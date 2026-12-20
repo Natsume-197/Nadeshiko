@@ -51,6 +51,7 @@
     "media:synopses": "node --env-file-if-exists=.env --import tsx bin/fillSynopses.ts",
     "media:tags": "node --env-file-if-exists=.env --import tsx bin/fillTags.ts",
     "media:similar": "node --env-file-if-exists=.env --import tsx bin/buildMediaSimilarity.ts",
+    "media:similar-worker": "node --env-file-if-exists=.env --import tsx bin/similarityWorker.ts",
     "dictionary:setup": "node --env-file-if-exists=.env --import tsx bin/setupDictionary.ts",
     "dictionary:frequency": "node --max-old-space-size=700 --env-file-if-exists=.env --import tsx bin/computeFrequency.ts",
     "dictionary:gloss-terms": "node --env-file-if-exists=.env --import tsx bin/buildGlossTerms.ts",

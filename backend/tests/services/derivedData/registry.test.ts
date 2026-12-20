@@ -5,6 +5,8 @@ import type { Client } from '@elastic/elasticsearch';
 import { DERIVED_DATA, type DerivedDataContext, databaseStamps, indexStamps } from '@app/services/derivedData/registry';
 import type { BuildReason, DerivedDataset, RegistryEntry } from '@app/services/derivedData/sync';
 import { validateRegistry } from '@app/services/derivedData/sync';
+import { CategoryType, Media } from '@app/models/Media';
+import { SegmentStorage } from '@app/models/Segment';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 
 const importGrammar = vi.hoisted(() => vi.fn());
@@ -129,6 +131,41 @@ describe('DERIVED_DATA', () => {
     const similarity = dataset('media_similarity');
     await TestDataSource.query('DELETE FROM "MediaSimilarity"');
     expect(await similarity.hasData!(context())).toBe(false);
+  });
+});
+
+describe('media_similarity dataset', () => {
+  const similarity = dataset('media_similarity');
+
+  it('is stale while a titled work has no vector, naming how many', async () => {
+    await TestDataSource.query('UPDATE "Media" SET num_segments = 0');
+    await Media.create({
+      nameJa: 'ベクトル',
+      nameRomaji: 'vector-less',
+      nameEn: 'vector-less',
+      slug: 'vector-less',
+      airingFormat: 'TV',
+      airingStatus: 'FINISHED',
+      genres: ['Drama'],
+      storage: SegmentStorage.R2,
+      startDate: '2024-01-01',
+      category: CategoryType.ANIME,
+      version: '1.0',
+      hashSalt: 'salt-vector-less',
+      seasonName: 'WINTER',
+      seasonYear: 2024,
+      storageBasePath: 'media/vector-less',
+      segmentCount: 10,
+    }).save();
+    const es = fakeEs({ search: vi.fn(async () => ({ hits: { hits: [] } })) });
+
+    expect(await similarity.isStale!(context(es))).toBe('1 title(s) without a vector');
+  });
+
+  it('does not judge when the vector index cannot be read', async () => {
+    const es = fakeEs({ search: vi.fn(async () => Promise.reject(unavailable)) });
+
+    expect(await similarity.isStale!(context(es))).toBeNull();
   });
 });
 

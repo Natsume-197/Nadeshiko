@@ -9,6 +9,7 @@ import { logger } from '@config/log';
 import { Cache } from '@lib/cache';
 import { In } from 'typeorm';
 import type { EsSyncJobData } from './esSyncQueue';
+import { requestSimilarityRebuild } from './mediaSimilarityQueue';
 import { ES_SYNC_CREATE_QUEUE, ES_SYNC_DELETE_QUEUE, ES_SYNC_UPDATE_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
 
@@ -81,7 +82,10 @@ async function handleBulkIndex(jobs: Job<EsSyncJobData>[], operation: 'CREATE' |
     const result = await SegmentIndexer.bulkIndex(segments);
     if (result.succeeded > 0) {
       invalidateSearchStats();
-      for (const mediaId of new Set(segments.map((segment) => segment.mediaId))) forgetTitleFigures(mediaId);
+      const mediaIds = new Set(segments.map((segment) => segment.mediaId));
+      for (const mediaId of mediaIds) forgetTitleFigures(mediaId);
+      // A title's first sentences make it eligible for similar titles, and new sentences change its vocabulary.
+      await requestSimilarityRebuild('reindex', mediaIds);
     }
 
     for (const err of result.errors) {

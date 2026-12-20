@@ -99,7 +99,14 @@ export async function setupElasticsearchUser(
     await adminClient.security.putRole({
       name: roleName,
       cluster: ['monitor'],
-      indices: [{ names: [indexName, `${indexName}_v*`], privileges: ['all'], allow_restricted_indices: false }],
+      // `_media_vectors`: title embeddings for similar titles (`app/services/media/similarity/vectorStore.ts`).
+      indices: [
+        {
+          names: [indexName, `${indexName}_v*`, `${indexName}_media_vectors`],
+          privileges: ['all'],
+          allow_restricted_indices: false,
+        },
+      ],
     });
 
     if (userExists && !recreateIfExists) {

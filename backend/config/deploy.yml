@@ -35,5 +35,5 @@ logging:
     max-file: 5
 
 aliases:
-  console: app exec -i bash
+  console: app exec -i -r web bash
   logs: app logs -f
