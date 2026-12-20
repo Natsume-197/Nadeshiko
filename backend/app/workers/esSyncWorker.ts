@@ -1,6 +1,7 @@
 import { PgBoss, Job } from 'pg-boss';
 import { Segment } from '@app/models';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
+import { forgetTitleFigures } from '@app/services/media/titleInsights';
 import { SegmentIndexer } from '@app/services/search/segmentDocument/SegmentIndexer';
 import { tagSegments } from '@app/services/grammar/store';
 import { AppDataSource } from '@config/database';
@@ -78,7 +79,10 @@ async function handleBulkIndex(jobs: Job<EsSyncJobData>[], operation: 'CREATE' |
     }
 
     const result = await SegmentIndexer.bulkIndex(segments);
-    if (result.succeeded > 0) invalidateSearchStats();
+    if (result.succeeded > 0) {
+      invalidateSearchStats();
+      for (const mediaId of new Set(segments.map((segment) => segment.mediaId))) forgetTitleFigures(mediaId);
+    }
 
     for (const err of result.errors) {
       logger.warn({ operation, segmentId: err.segmentId, error: err.error }, 'Bulk operation failed for segment');
@@ -100,7 +104,11 @@ async function handleBulkDelete(jobs: Job<EsSyncJobData>[]): Promise<void> {
 
   try {
     const result = await SegmentIndexer.bulkDelete(segmentIds);
-    if (result.succeeded > 0) invalidateSearchStats();
+    // The rows are gone, so their titles are unknown here: forget every title's chart figures.
+    if (result.succeeded > 0) {
+      invalidateSearchStats();
+      forgetTitleFigures();
+    }
 
     for (const err of result.errors) {
       logger.warn({ segmentId: err.segmentId, error: err.error }, 'Bulk DELETE failed for segment');

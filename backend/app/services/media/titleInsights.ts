@@ -1,9 +1,16 @@
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { AppDataSource } from '@config/database';
 import { computeEpisodeImpact, type EpisodeSentenceInput } from './episodeImpact';
+import { TitleFigureCache } from './titleFigureCache';
 
 // Only the greedy projection needs to retain sentences. Keep the full title for all episode figures.
 const MAX_PROJECTION_ROWS = 10000;
+
+// Every ES write reaches the index through the sync worker in this process, which forgets the title it touched. The
+// TTL only bounds staleness after an out-of-process reindex, as for the search stats.
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const titleCache = new TitleFigureCache<TitleCorpus>(64 * 1024 * 1024, CACHE_TTL_MS, (corpus) => corpus.bytes);
+const timelineCache = new TitleFigureCache<EpisodeTimeline>(16 * 1024 * 1024, CACHE_TTL_MS, (t) => t.bytes);
 
 export interface InsightRow {
   episode: number;
@@ -13,6 +20,29 @@ export interface InsightRow {
   one: number;
   more: number;
   wpm: number | null;
+}
+
+interface CorpusEpisode {
+  episode: number;
+  fresh: number;
+  repeated: number;
+  wpm: number | null;
+  difficulty: number | null;
+  peak: number | null;
+}
+
+/** The figures of a title that are the same for every reader, plus its sentences' distinct word ids. */
+export interface TitleCorpus {
+  coverage: { words: number; pct: number }[];
+  goals: { target: number; words: number }[];
+  difficulty: { mean: number | null; bands: number[]; lexical: boolean };
+  episodes: CorpusEpisode[];
+  /** Index into `episodes` of each sentence with any word ids. */
+  sentenceEpisodes: Uint32Array;
+  /** Sentence `i` owns `ids[offsets[i]..offsets[i + 1]]`, distinct and in first-occurrence order. */
+  offsets: Uint32Array;
+  ids: Int32Array;
+  bytes: number;
 }
 
 // Use the same rarity + grammar score as the sentence difficulty sort.
@@ -34,30 +64,26 @@ class Difficulty {
   }
 }
 
-export class TitleInsights {
+export class TitleCorpusBuilder {
   private difficulty = new Difficulty();
   private byEpisode = new Map<number, Difficulty>();
   private lexical = new Difficulty();
   private lexicalEpisodes = new Map<number, Difficulty>();
   private words = 0;
   private counts = new Uint32Array(20001);
-  private rows = new Map<number, InsightRow>();
+  private rows = new Map<number, { index: number; episode: number; fresh: number; repeated: number }>();
   private first = new Set<number>();
   private seen = new Set<number>();
-  private sample: EpisodeSentenceInput[] = [];
-  private rated = 0;
-  private seed = 17;
+  private sentenceEpisodes: number[] = [];
+  private offsets: number[] = [0];
+  private ids: number[] = [];
 
-  constructor(
-    private known: ReadonlySet<number>,
-    private ignored: ReadonlySet<number>,
-    private ranks: ReadonlyMap<number, number> = new Map(),
-  ) {}
+  constructor(private ranks: ReadonlyMap<number, number> = new Map()) {}
 
   add(episode: number, ids: number[], score?: number) {
     let row = this.rows.get(episode);
     if (!row) {
-      row = { episode, fresh: 0, repeated: 0, understood: 0, one: 0, more: 0, wpm: null };
+      row = { index: this.rows.size, episode, fresh: 0, repeated: 0 };
       this.rows.set(episode, row);
       this.seen.clear();
     }
@@ -78,8 +104,7 @@ export class TitleInsights {
       this.lexicalEpisodes.set(episode, stats);
       this.lexical.add(value);
     }
-    let count = 0;
-    let missing = 0;
+    if (!ids.length) return;
     for (const id of new Set(ids)) {
       const rank = this.ranks.get(id);
       this.words++;
@@ -91,30 +116,13 @@ export class TitleInsights {
           row.fresh++;
         } else row.repeated++;
       }
-      if (this.ignored.has(id)) continue;
-      count++;
-      if (!this.known.has(id)) missing++;
+      this.ids.push(id);
     }
-    if (!count) return;
-    if (!missing) row.understood++;
-    else if (missing === 1) row.one++;
-    else row.more++;
-    // Deterministic reservoir across all episodes rather than just the first 10k sentences.
-    this.rated++;
-    let slot = this.rated - 1;
-    if (slot >= MAX_PROJECTION_ROWS) {
-      this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
-      slot = Math.floor((this.seed / 4294967296) * this.rated);
-    }
-    if (slot < MAX_PROJECTION_ROWS) this.sample[slot] = { publicId: '', wordIds: ids };
+    this.sentenceEpisodes.push(row.index);
+    this.offsets.push(this.ids.length);
   }
 
-  result(speeds: Map<number, number>) {
-    const { projection, totalRated } = computeEpisodeImpact(this.sample, this.known, this.ignored, {
-      learnNextLimit: 0,
-      maxSteps: Number.POSITIVE_INFINITY,
-      projectionTargets: [75, 80, 85, 90, 95],
-    });
+  build(speeds: Map<number, number>): TitleCorpus {
     const coverage: { words: number; pct: number }[] = [];
     const goals: { target: number; words: number }[] = [];
     let covered = 0;
@@ -131,31 +139,98 @@ export class TitleInsights {
       }
     const lexical = this.difficulty.count === 0;
     const difficulty = lexical ? this.lexical : this.difficulty;
+    const episodes = Array.from(this.rows.values(), ({ episode, fresh, repeated }) => {
+      const stats = (lexical ? this.lexicalEpisodes : this.byEpisode).get(episode);
+      return {
+        episode,
+        fresh,
+        repeated,
+        wpm: speeds.get(episode) ?? null,
+        difficulty: stats?.mean ?? null,
+        peak: stats ? Math.round((100 * stats.peak) / 4030) : null,
+      };
+    });
+    const sentenceEpisodes = Uint32Array.from(this.sentenceEpisodes);
+    const offsets = Uint32Array.from(this.offsets);
+    const ids = Int32Array.from(this.ids);
     return {
       coverage,
       goals,
       difficulty: { mean: difficulty.mean, bands: difficulty.bands, lexical },
-      episodes: Array.from(this.rows.values(), (row) => {
-        const stats = (lexical ? this.lexicalEpisodes : this.byEpisode).get(row.episode);
-        return {
-          ...row,
-          wpm: speeds.get(row.episode) ?? null,
-          difficulty: stats?.mean ?? null,
-          peak: stats ? Math.round((100 * stats.peak) / 4030) : null,
-        };
-      }),
-      sampleSize: totalRated,
-      sampled: this.rated > totalRated,
-      curve: projection.map(({ words, greedy, byFrequency }) => ({ words, readable: greedy, byFrequency })),
+      episodes,
+      sentenceEpisodes,
+      offsets,
+      ids,
+      bytes: sentenceEpisodes.byteLength + offsets.byteLength + ids.byteLength + 200 * (episodes.length + 20),
     };
   }
 }
 
-export async function titleInsights(mediaId: number, known: ReadonlySet<number>, ignored: ReadonlySet<number>) {
+/** One reader's figures: the counts per episode and the projection sample are the only parts that use their
+ * vocabulary. */
+export function readerInsights(corpus: TitleCorpus, known: ReadonlySet<number>, ignored: ReadonlySet<number>) {
+  const { sentenceEpisodes, offsets, ids } = corpus;
+  const understood = new Uint32Array(corpus.episodes.length);
+  const one = new Uint32Array(corpus.episodes.length);
+  const more = new Uint32Array(corpus.episodes.length);
+  const sample: EpisodeSentenceInput[] = [];
+  let rated = 0;
+  let seed = 17;
+  for (let s = 0; s < sentenceEpisodes.length; s++) {
+    const from = offsets[s] ?? 0;
+    const to = offsets[s + 1] ?? from;
+    let count = 0;
+    let missing = 0;
+    for (let i = from; i < to; i++) {
+      const id = ids[i] ?? 0;
+      if (ignored.has(id)) continue;
+      count++;
+      if (!known.has(id)) missing++;
+    }
+    if (!count) continue;
+    const episode = sentenceEpisodes[s] ?? 0;
+    const tally = !missing ? understood : missing === 1 ? one : more;
+    tally[episode] = (tally[episode] ?? 0) + 1;
+    // Deterministic reservoir across all episodes rather than just the first 10k sentences.
+    rated++;
+    let slot = rated - 1;
+    if (slot >= MAX_PROJECTION_ROWS) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      slot = Math.floor((seed / 4294967296) * rated);
+    }
+    if (slot < MAX_PROJECTION_ROWS) sample[slot] = { publicId: '', wordIds: ids.subarray(from, to) };
+  }
+  const { projection, totalRated } = computeEpisodeImpact(sample, known, ignored, {
+    learnNextLimit: 0,
+    maxSteps: Number.POSITIVE_INFINITY,
+    projectionTargets: [75, 80, 85, 90, 95],
+  });
+  return {
+    coverage: corpus.coverage,
+    goals: corpus.goals,
+    difficulty: corpus.difficulty,
+    episodes: corpus.episodes.map((row, i): InsightRow & { difficulty: number | null; peak: number | null } => ({
+      episode: row.episode,
+      fresh: row.fresh,
+      repeated: row.repeated,
+      understood: understood[i] ?? 0,
+      one: one[i] ?? 0,
+      more: more[i] ?? 0,
+      wpm: row.wpm,
+      difficulty: row.difficulty,
+      peak: row.peak,
+    })),
+    sampleSize: totalRated,
+    sampled: rated > totalRated,
+    curve: projection.map(({ words, greedy, byFrequency }) => ({ words, readable: greedy, byFrequency })),
+  };
+}
+
+export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
   const ranks: { word_id: number; rank: number }[] = await AppDataSource.query(
     'SELECT word_id, rank FROM dict.frequency WHERE rank <= 20000',
   );
-  const title = new TitleInsights(known, ignored, new Map(ranks.map((r) => [Number(r.word_id), Number(r.rank)])));
+  const title = new TitleCorpusBuilder(new Map(ranks.map((r) => [Number(r.word_id), Number(r.rank)])));
   // Sorting puts each episode in one contiguous run, including across scroll boundaries.
   const pages = client.helpers.scrollSearch({
     index: INDEX_NAME,
@@ -189,7 +264,57 @@ export async function titleInsights(mediaId: number, known: ReadonlySet<number>,
      AND tokens IS NOT NULL AND end_time_ms > start_time_ms GROUP BY episode`,
     [mediaId],
   );
-  return title.result(new Map(speeds.map((row) => [row.episode, row.wpm])));
+  return title.build(new Map(speeds.map((row) => [row.episode, row.wpm])));
+}
+
+/** A title's figures for one reader. `load` builds the shared part on a miss, and concurrent misses share it. */
+export async function titleInsights(
+  mediaId: number,
+  known: ReadonlySet<number>,
+  ignored: ReadonlySet<number>,
+  load: () => Promise<TitleCorpus> = () => loadTitleCorpus(mediaId),
+) {
+  return readerInsights(await titleCache.get(mediaId, 'title', load), known, ignored);
+}
+
+/** One episode's sentences that have word ids, from its start, in time order. */
+export interface EpisodeTimeline {
+  minutes: Int32Array;
+  clips: string[];
+  /** Sentence `i` owns `ids[offsets[i]..offsets[i + 1]]`, distinct and in first-occurrence order. */
+  offsets: Uint32Array;
+  ids: Int32Array;
+  bytes: number;
+}
+
+export class EpisodeTimelineBuilder {
+  private minutes: number[] = [];
+  private clips: string[] = [];
+  private offsets: number[] = [0];
+  private ids: number[] = [];
+  private clipBytes = 0;
+
+  add(ms: number, id: string, ids: number[]) {
+    if (!ids.length || ms < 0) return;
+    for (const word of new Set(ids)) this.ids.push(word);
+    this.minutes.push(Math.floor(ms / 60000));
+    this.clips.push(id);
+    this.clipBytes += 2 * id.length + 40;
+    this.offsets.push(this.ids.length);
+  }
+
+  build(): EpisodeTimeline {
+    const minutes = Int32Array.from(this.minutes);
+    const offsets = Uint32Array.from(this.offsets);
+    const ids = Int32Array.from(this.ids);
+    return {
+      minutes,
+      clips: this.clips,
+      offsets,
+      ids,
+      bytes: minutes.byteLength + offsets.byteLength + ids.byteLength + this.clipBytes + 200,
+    };
+  }
 }
 
 interface Minute {
@@ -197,31 +322,32 @@ interface Minute {
   counts: number[];
   clips: string[];
 }
-export function addMinute(
-  minutes: Map<number, Minute>,
-  ms: number,
-  id: string,
-  ids: number[],
-  known: ReadonlySet<number>,
-  ignored: ReadonlySet<number>,
-) {
-  const words = [...new Set(ids)].filter((w) => !ignored.has(w));
-  if (!words.length || ms < 0) return;
-  const minute = Math.floor(ms / 60000);
-  const row = minutes.get(minute) ?? { minute, counts: [0, 0, 0], clips: [] as string[] };
-  const level = Math.min(2, words.filter((w) => !known.has(w)).length);
-  row.counts[level] = (row.counts[level] ?? 0) + 1;
-  row.clips.push(id);
-  minutes.set(minute, row);
+
+export function readerTimeline(timeline: EpisodeTimeline, known: ReadonlySet<number>, ignored: ReadonlySet<number>) {
+  const minutes = new Map<number, Minute>();
+  const { offsets, ids } = timeline;
+  for (let s = 0; s < timeline.clips.length; s++) {
+    let words = 0;
+    let unknown = 0;
+    for (let i = offsets[s] ?? 0; i < (offsets[s + 1] ?? 0); i++) {
+      const id = ids[i] ?? 0;
+      if (ignored.has(id)) continue;
+      words++;
+      if (!known.has(id)) unknown++;
+    }
+    if (!words) continue;
+    const minute = timeline.minutes[s] ?? 0;
+    const row = minutes.get(minute) ?? { minute, counts: [0, 0, 0], clips: [] as string[] };
+    const level = Math.min(2, unknown);
+    row.counts[level] = (row.counts[level] ?? 0) + 1;
+    row.clips.push(timeline.clips[s] ?? '');
+    minutes.set(minute, row);
+  }
+  return { minutes: [...minutes.values()] };
 }
 
-export async function episodeMinutes(
-  mediaId: number,
-  episode: number,
-  known: ReadonlySet<number>,
-  ignored: ReadonlySet<number>,
-) {
-  const minutes = new Map<number, Minute>();
+export async function loadEpisodeTimeline(mediaId: number, episode: number): Promise<EpisodeTimeline> {
+  const timeline = new EpisodeTimelineBuilder();
   const pages = client.helpers.scrollSearch({
     index: INDEX_NAME,
     size: 2000,
@@ -243,8 +369,25 @@ export async function episodeMinutes(
     }
     for (const hit of page.body.hits.hits) {
       const f = hit.fields as { startTimeMs: [number]; publicId: [string]; wordIds?: number[] };
-      addMinute(minutes, f.startTimeMs[0], f.publicId[0], f.wordIds ?? [], known, ignored);
+      timeline.add(f.startTimeMs[0], f.publicId[0], f.wordIds ?? []);
     }
   }
-  return { minutes: [...minutes.values()] };
+  return timeline.build();
+}
+
+/** One episode's minute-by-minute figures for one reader, sharing the episode's sentences across readers. */
+export async function episodeMinutes(
+  mediaId: number,
+  episode: number,
+  known: ReadonlySet<number>,
+  ignored: ReadonlySet<number>,
+  load: () => Promise<EpisodeTimeline> = () => loadEpisodeTimeline(mediaId, episode),
+) {
+  return readerTimeline(await timelineCache.get(mediaId, `episode:${episode}`, load), known, ignored);
+}
+
+/** Drop the cached figures of one title after its sentences changed in the index, or of every title. */
+export function forgetTitleFigures(mediaId?: number): void {
+  titleCache.invalidate(mediaId);
+  timelineCache.invalidate(mediaId);
 }

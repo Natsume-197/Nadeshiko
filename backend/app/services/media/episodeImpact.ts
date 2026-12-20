@@ -2,7 +2,7 @@ import { client, INDEX_NAME } from '@config/elasticsearch';
 
 export interface EpisodeSentenceInput {
   publicId: string;
-  wordIds: readonly number[];
+  wordIds: readonly number[] | Int32Array;
 }
 
 export interface SentenceBuckets {
