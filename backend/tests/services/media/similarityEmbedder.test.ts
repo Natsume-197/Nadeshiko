@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { EMBEDDING_MODEL, buildEmbeddingText, embedBatch } from '@app/services/media/similarity/embedder';
+import {
+  EMBEDDING_BATCH_SIZE,
+  EMBEDDING_MODEL,
+  buildEmbeddingText,
+  embedBatch,
+} from '@app/services/media/similarity/embedder';
 
 const { pipeline, extractor, env } = vi.hoisted(() => {
   const extractor = vi.fn();
@@ -21,7 +26,7 @@ describe('embedBatch', () => {
     expect(pipeline).not.toHaveBeenCalled();
   });
 
-  it('loads the quantized model once, prefixes every text for symmetric search, and splits batches of 16', async () => {
+  it('loads the quantized model once, prefixes every text for symmetric search, and splits small batches', async () => {
     answerWithPositions();
     const texts = Array.from({ length: 17 }, (_, i) => `title ${i}`);
 
@@ -32,18 +37,22 @@ describe('embedBatch', () => {
     expect(pipeline).toHaveBeenCalledWith(
       'feature-extraction',
       EMBEDDING_MODEL,
-      expect.objectContaining({ dtype: 'q8', session_options: expect.objectContaining({ interOpNumThreads: 1 }) }),
+      expect.objectContaining({
+        dtype: 'q8',
+        session_options: expect.objectContaining({ intraOpNumThreads: 1, enableCpuMemArena: false }),
+      }),
     );
     expect(env.cacheDir).toMatch(/nadeshiko-hf-models$/);
 
-    expect(extractor.mock.calls.map(([batch]) => batch.length)).toEqual([16, 1, 1]);
+    expect(EMBEDDING_BATCH_SIZE).toBe(4);
+    expect(extractor.mock.calls.map(([batch]) => batch.length)).toEqual([4, 4, 4, 4, 1, 1]);
     expect(extractor.mock.calls[0]![0][0]).toBe('query: title 0');
     expect(extractor.mock.calls[0]![1]).toEqual({ pooling: 'mean', normalize: true });
 
     expect(vectors).toHaveLength(17);
     expect(Array.from(vectors[0]!)).toEqual([0, 'query: title 0'.length]);
-    expect(Array.from(vectors[15]!)).toEqual([15, 'query: title 15'.length]);
-    // The 17th text starts a second batch, so it is first in that batch.
+    expect(Array.from(vectors[15]!)).toEqual([3, 'query: title 15'.length]);
+    // The 17th text starts the fifth batch, so it is first in that batch.
     expect(Array.from(vectors[16]!)).toEqual([0, 'query: title 16'.length]);
   });
 });

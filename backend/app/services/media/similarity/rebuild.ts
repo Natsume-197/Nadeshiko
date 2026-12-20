@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { logger } from '@config/log';
-import { EMBEDDING_MODEL, buildEmbeddingText, embedBatch, hashEmbeddingInput } from './embedder';
+import { EMBEDDING_BATCH_SIZE, EMBEDDING_MODEL, buildEmbeddingText, embedBatch, hashEmbeddingInput } from './embedder';
 import { type MediaWork, buildIdf, cosineDot, normalizeGenre, normalizeStudio, rankSimilarWorks } from './scorer';
 
 interface MediaRow {
@@ -185,24 +185,28 @@ export async function rebuildMediaSimilarity(
 
     if (toCompute.length > 0) {
       try {
-        const vectors = await embedBatch(toCompute.map((item) => item.text));
-        for (let i = 0; i < toCompute.length; i++) {
-          const item = toCompute[i];
-          const vec = vectors[i];
-          if (!item || !vec || vec.length === 0) continue;
-          embeddings.set(item.mediaId, vec);
-          embeddingsComputed++;
-          if (!options.dryRun) {
-            await ds.query(
-              `INSERT INTO "MediaEmbedding" (media_id, model, input_hash, embedding, updated_at)
-               VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
-               ON CONFLICT (media_id) DO UPDATE
-                 SET model = excluded.model,
-                     input_hash = excluded.input_hash,
-                     embedding = excluded.embedding,
-                     updated_at = CURRENT_TIMESTAMP`,
-              [item.mediaId, EMBEDDING_MODEL, item.hash, Array.from(vec)],
-            );
+        // Store each batch as soon as it is embedded: a run that stops partway leaves those vectors for the next run.
+        for (let start = 0; start < toCompute.length; start += EMBEDDING_BATCH_SIZE) {
+          const batch = toCompute.slice(start, start + EMBEDDING_BATCH_SIZE);
+          const vectors = await embedBatch(batch.map((item) => item.text));
+          for (let i = 0; i < batch.length; i++) {
+            const item = batch[i];
+            const vec = vectors[i];
+            if (!item || !vec || vec.length === 0) continue;
+            embeddings.set(item.mediaId, vec);
+            embeddingsComputed++;
+            if (!options.dryRun) {
+              await ds.query(
+                `INSERT INTO "MediaEmbedding" (media_id, model, input_hash, embedding, updated_at)
+                 VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
+                 ON CONFLICT (media_id) DO UPDATE
+                   SET model = excluded.model,
+                       input_hash = excluded.input_hash,
+                       embedding = excluded.embedding,
+                       updated_at = CURRENT_TIMESTAMP`,
+                [item.mediaId, EMBEDDING_MODEL, item.hash, Array.from(vec)],
+              );
+            }
           }
         }
       } catch (error) {

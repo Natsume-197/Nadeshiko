@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const EMBEDDING_MODEL = 'Xenova/multilingual-e5-small';
-const BATCH_SIZE = 16;
+/** Texts per model call. Each call allocates activations for the whole batch at up to 512 tokens, so a small batch
+ * keeps the peak inside the 768 MB the staging container allows (16 was killed there). */
+export const EMBEDDING_BATCH_SIZE = 4;
 const MAX_DESCRIPTION_CHARS = 700;
 
 export interface EmbeddingTextInput {
@@ -50,11 +52,6 @@ type Extractor = (
 
 let extractorPromise: Promise<Extractor> | null = null;
 
-function computeOnnxThreads(): number {
-  const cpus = Math.max(1, os.cpus().length);
-  return Math.max(1, Math.min(cpus - 2, 4));
-}
-
 async function loadExtractor(): Promise<Extractor> {
   if (!extractorPromise) {
     extractorPromise = (async () => {
@@ -62,9 +59,13 @@ async function loadExtractor(): Promise<Extractor> {
       env.cacheDir = path.join(os.tmpdir(), 'nadeshiko-hf-models');
       const pipe = await pipeline('feature-extraction', EMBEDDING_MODEL, {
         dtype: 'q8',
+        // One thread and no memory arena: the arena keeps the largest batch's buffers for the life of the process,
+        // and every extra thread adds its own scratch space. The containers get half a CPU anyway.
         session_options: {
-          intraOpNumThreads: computeOnnxThreads(),
+          intraOpNumThreads: 1,
           interOpNumThreads: 1,
+          enableCpuMemArena: false,
+          enableMemPattern: false,
         },
       });
       return pipe as unknown as Extractor;
@@ -77,8 +78,8 @@ export async function embedBatch(texts: string[]): Promise<Float32Array[]> {
   if (texts.length === 0) return [];
   const extractor = await loadExtractor();
   const out: Float32Array[] = [];
-  for (let i = 0; i < texts.length; i += BATCH_SIZE) {
-    const batch = texts.slice(i, i + BATCH_SIZE).map(toEmbeddingInput);
+  for (let i = 0; i < texts.length; i += EMBEDDING_BATCH_SIZE) {
+    const batch = texts.slice(i, i + EMBEDDING_BATCH_SIZE).map(toEmbeddingInput);
     const result = await extractor(batch, { pooling: 'mean', normalize: true });
     const dim = result.dims[1] ?? 0;
     for (let j = 0; j < batch.length; j++) {
