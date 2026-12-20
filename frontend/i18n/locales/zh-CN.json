@@ -272,7 +272,37 @@
       "SPRING": "春季",
       "SUMMER": "夏季",
       "FALL": "秋季",
-      "MOVIE": "电影"
+      "MOVIE": "电影",
+      "tag": "标签",
+      "studio": "制作公司",
+      "difficulty": "难度",
+      "length": "长度",
+      "sort": "排序方式",
+      "minCoverage": "最低覆盖率",
+      "difficultyOptions": {
+        "EASY": "简单",
+        "MEDIUM": "中等",
+        "HARD": "困难"
+      },
+      "lengthOptions": {
+        "SHORT": "较短 (≤ 12)",
+        "MEDIUM": "中等 (13–26)",
+        "LONG": "较长 (27+)"
+      },
+      "sortOptions": {
+        "default": "默认",
+        "RECENT": "最新",
+        "EASIEST": "由易到难",
+        "HARDEST": "由难到易",
+        "SHORTEST": "由短到长",
+        "LONGEST": "由长到短",
+        "MOST_SENTENCES": "句子最多",
+        "COVERAGE": "我的覆盖率"
+      },
+      "listOptions": {
+        "all": "列表中的全部",
+        "notInList": "不在我的列表中"
+      }
     },
     "nextPage": "下一页",
     "showHiddenMedia": "显示已隐藏的作品",
@@ -283,27 +313,19 @@
     "emptySearch": "没有与“{query}”匹配的作品。",
     "requestHint": "缺少你想找的动画、日剧、有声书或 YouTube 频道？去请求页面提交吧。",
     "requestCta": "请求作品",
-    "sortByCoverage": "按覆盖率排序",
     "myList": "我的列表",
     "coverageHookTitle": "查看每部作品的词汇覆盖率——导入 Anki、Jiten 或选择你的水平。",
     "coverageHookCta": "设置词汇表",
     "stats": {
       "sentences": "句子数",
       "uniqueWords": "不重复词数",
-      "charsUnit": "字",
       "characterCount": "字数",
       "wordCount": "词数",
       "avgSentence": "平均句长",
       "openSentences": "浏览例句",
       "viewMore": "阅读更多",
       "viewLess": "收起",
-      "vocabularyCoverage": "词汇覆盖率",
-      "allWords": "所有词",
-      "coverageTooltip": "此作品中你已掌握词汇的比例。",
-      "breakdownTooltip": "按生词数量（0个、1个、2个或3个以上）统计的参与评估句子比例（仅计入含可统计词典词的句子）。",
-      "perEpisode": "每集 {count}",
-      "perChapter": "每章 {count}",
-      "perVideo": "每个视频 {count}"
+      "breakdownTooltip": "以你当前的词汇量可以理解这部作品中的多少句子。"
     },
     "categoriesNav": "媒体分类"
   },
@@ -3482,6 +3504,91 @@
     "wordCount": "{count} 个词",
     "noResults": "没有结果"
   },
+  "titleCard": {
+    "unique": "不重复词覆盖率",
+    "grammar": "语法点",
+    "more": "更多选项",
+    "details": "详情",
+    "hideFromSearch": "在例句搜索中隐藏",
+    "showInSearch": "在例句搜索中显示",
+    "hiddenInSearch": "已在搜索中隐藏",
+    "speedTooltip": "{cpm} 字/分钟 · 与同类别其他{category}作品相比（1 = 最慢，10 = 最快）",
+    "difficultyTooltip": "{level} · 基于词汇稀有度、N2/N1语法与句长（1 = 最简单，10 = 最难）"
+  },
+  "mediaGrammar": {
+    "method": "每个 JLPT 语法点在同一句中只计一次。选择等级可筛选语法点。",
+    "title": "语法分析",
+    "tagged": "{n} 个句子包含已识别的语法",
+    "distribution": "按出现频率统计的 JLPT 等级分布",
+    "unique": "语法点总数",
+    "frequent": "高频语法点 · 句子数",
+    "find": "搜索语法点",
+    "all": "查看全部（{n}）",
+    "less": "收起",
+    "plusHint": "使用 Plus 按语法点筛选例句"
+  },
+  "mediaInsights": {
+    "stats": "统计",
+    "progress": "进度",
+    "back": "返回 {title}",
+    "estimated": "预计覆盖率",
+    "perEpisode": "各集覆盖率",
+    "perChapter": "各章覆盖率",
+    "perVideo": "各视频覆盖率",
+    "rankedTitle": "按词汇量查看覆盖率",
+    "distributionTitle": "难度分布",
+    "wordMode": "单词",
+    "time": "时间",
+    "today": "今天",
+    "target": "目标",
+    "daily": "词/天",
+    "custom": "自定义",
+    "validRate": "请输入正整数。",
+    "unreached": "目标超出预测范围。",
+    "forecast": "约 {days}达到 {pct}%",
+    "reached": "已达到 {pct}%",
+    "daysAxis": "天数",
+    "ranked": "按词汇量",
+    "history": "我的进度",
+    "device": "此浏览器的访问记录",
+    "words": "{n} 个高频词",
+    "difficulty": "难度",
+    "difficultyTitle": "句子难度",
+    "lexical": "按词频估算的难度",
+    "distribution": "分布",
+    "average": "平均",
+    "peak": "峰值",
+    "mean": "作品平均值",
+    "band0": "非常简单",
+    "band1": "简单",
+    "band2": "中等",
+    "band3": "困难",
+    "band4": "非常困难",
+    "unlock": "按解锁句子数",
+    "frequency": "按词频",
+    "minutes": "按分钟",
+    "clip": "查看句子",
+    "sentences": "句子",
+    "metric": "图表",
+    "coverage": "覆盖率",
+    "understanding": "理解度",
+    "reuse": "词汇",
+    "potential": "学习潜力",
+    "pace": "语速",
+    "understandingTitle": "每集能读懂的句子",
+    "reuseTitle": "新词和重复词汇",
+    "potentialTitle": "学习更多词汇后的理解度",
+    "paceTitle": "对话速度",
+    "fresh": "首次出现",
+    "again": "本作已出现",
+    "wpm": "每分钟对话词数",
+    "reference": "估算 · 1,000 个常用词",
+    "added": "+{n} 个词",
+    "sample": "抽样 {n} 句",
+    "open": "查看详情",
+    "empty": "此范围暂无数据。",
+    "personalizePlus": "使用你的词汇 · Plus"
+  },
   "coverageChart": {
     "colors": "图表颜色",
     "relative": "相对值",
@@ -3502,7 +3609,9 @@
     "overall": "整体",
     "average": "平均",
     "high": "最高",
-    "low": "最低"
+    "low": "最低",
+    "subtitlePersonal": "每集的理解度变化，提前发现较难的集数。",
+    "subtitleEstimate": "按此词汇量估算的每集理解度，提前发现较难的集数。"
   },
   "mediaEpisodes": {
     "next": "下一集",
@@ -3515,17 +3624,14 @@
     "averageSentence": "平均句长",
     "speed": "语速",
     "difficultyLabel": "难度",
-    "episode": "集",
     "chars": "{count} 字",
     "sort": {
       "number": "按集数",
-      "easiest": "最简单",
-      "hardest": "最难",
       "shortest": "最短"
     },
     "coverage": "覆盖率",
     "unique": "不重复词",
-    "sentences": "句子"
+    "overviewTab": "概览"
   },
   "myKanji": {
     "sync": "同步复习",
@@ -3816,13 +3922,14 @@
     "title": "能看懂的句子",
     "sample": "免费体验",
     "upgrade": "了解 Plus",
-    "viewI1": "查看 {count} 个 i+1 句子",
     "practiceI1": "练习 {count} 个 i+1 句子",
     "levelHelp": "i+N 是什么意思？",
     "guess": "看看这一集里有多少句子你已经能听懂。",
     "setup": "添加词汇",
     "unlockedBadge": "+{count} 句",
-    "inExplain": "i+N 表示句子中你还不认识的词的数量。"
+    "inExplain": "i+N 表示句子中你还不认识的词的数量。",
+    "bucket0": "现在能懂 (i+0)",
+    "reachable": "学会 i+1 就能懂"
   },
   "episodePrep": {
     "understand": "你能理解",
@@ -3909,5 +4016,8 @@
     "noteScope": "适用于 Smart Search、分集 i+N 统计、Card Health、API 配额、语法组合、自定义词典、主题、单词提醒和请求加速。",
     "noteBrowserOnly": "仅保存在当前浏览器的 HttpOnly Cookie 中 12 小时，不会修改数据库中的账号，也不会影响其他用户。",
     "openSite": "打开目录"
+  },
+  "mediaSimilar": {
+    "title": "相似作品"
   }
 }

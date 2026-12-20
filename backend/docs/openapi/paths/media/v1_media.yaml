@@ -36,6 +36,34 @@ get:
       description: Exact genre name
       schema:
         type: string
+    - name: tag
+      in: query
+      description: Exact descriptive tag name
+      schema:
+        type: string
+    - name: studio
+      in: query
+      description: Exact studio name
+      schema:
+        type: string
+    - name: difficulty
+      in: query
+      description: Relative difficulty tier based on average sentence difficulty
+      schema:
+        type: string
+        enum: [EASY, MEDIUM, HARD]
+    - name: length
+      in: query
+      description: Episode or chapter length bucket
+      schema:
+        type: string
+        enum: [SHORT, MEDIUM, LONG]
+    - name: sort
+      in: query
+      description: Sort order for catalog browsing
+      schema:
+        type: string
+        enum: [RECENT, EASIEST, HARDEST, SHORTEST, LONGEST, MOST_SENTENCES]
     - name: year
       in: query
       description: Release year

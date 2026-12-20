@@ -60,6 +60,9 @@ export class Media extends BaseEntity {
   @Column({ type: 'text', array: true })
   genres!: string[];
 
+  @Column({ type: 'text', array: true, default: () => "'{}'" })
+  tags!: string[];
+
   @Column({ name: 'storage', type: 'enum', enum: SegmentStorage, default: SegmentStorage.R2 })
   storage!: SegmentStorage;
 
@@ -109,6 +112,24 @@ export class Media extends BaseEntity {
 
   @Column({ name: 'avg_difficulty', type: 'int', nullable: true })
   avgDifficulty?: number | null;
+
+  @Column({ name: 'difficulty_score', type: 'real', nullable: true })
+  difficultyScore?: number | null;
+
+  @Column({ name: 'anilist_score', type: 'int', nullable: true })
+  anilistScore?: number | null;
+
+  @Column({ name: 'anilist_popularity', type: 'int', nullable: true })
+  anilistPopularity?: number | null;
+
+  @Column({ name: 'chars_per_minute', type: 'int', nullable: true })
+  charsPerMinute?: number | null;
+
+  @Column({ name: 'speech_speed', type: 'int', nullable: true })
+  speechSpeed?: number | null;
+
+  @Column({ name: 'duration_ms', type: 'bigint', nullable: true })
+  durationMs?: number | null;
 
   @Column({ name: 'dialogue_duration_ms', type: 'bigint', default: 0 })
   dialogueDurationMs!: number;
@@ -204,12 +225,22 @@ export class Media extends BaseEntity {
 
   static async getBrowseFilters(category?: CategoryType) {
     return Cache.getOrCompute(MEDIA_INFO_CACHE, `filters:${category ?? 'all'}`, MEDIA_INFO_TTL_MS, async () => {
-      const qb = Media.createQueryBuilder('m').select(['m.genres', 'm.seasonYear', 'm.seasonName', 'm.airingFormat']);
+      const qb = Media.createQueryBuilder('m').select([
+        'm.genres',
+        'm.tags',
+        'm.studio',
+        'm.seasonYear',
+        'm.seasonName',
+        'm.airingFormat',
+      ]);
       if (category) qb.where({ category });
       const rows = await qb.getMany();
-      const distinct = (values: string[]) => [...new Set(values.filter((v) => v && v !== 'NONE'))].sort();
+      const distinct = (values: Array<string | null | undefined>) =>
+        [...new Set(values.filter((v): v is string => Boolean(v) && v !== 'NONE'))].sort();
       return {
         genres: distinct(rows.flatMap((m) => m.genres)),
+        tags: distinct(rows.flatMap((m) => m.tags ?? [])),
+        studios: distinct(rows.map((m) => m.studio)),
         years: [...new Set(rows.map((m) => m.seasonYear).filter((year) => year > 0))].sort((a, b) => b - a),
         seasons: distinct(rows.map((m) => m.seasonName)),
         formats: distinct(rows.map((m) => m.airingFormat)),

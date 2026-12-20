@@ -9,7 +9,15 @@ export function normalizeExpressPath(pathname: string): string {
 }
 
 const matchesServerOnlyRoute = createPublicRouteMatcher(
-  serverOnlyRoutes.map((route) => ({ ...route, path: normalizeExpressPath(route.path) })),
+  [
+    ...serverOnlyRoutes,
+    { method: 'GET', path: '/v1/media/{publicId}/reference-insights' },
+    { method: 'GET', path: '/v1/media/{publicId}/grammar-insights' },
+    { method: 'GET', path: '/v1/media/{publicId}/similar' },
+  ].map((route) => ({
+    ...route,
+    path: normalizeExpressPath(route.path),
+  })),
 );
 
 export function isServerOnlyProxyRoute(method: string, pathname: string): boolean {

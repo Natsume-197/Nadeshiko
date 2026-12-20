@@ -15,9 +15,17 @@ properties:
   filters:
     type: object
     description: Available filter values for the selected category
-    required: [genres, years, seasons, formats]
+    required: [genres, tags, studios, years, seasons, formats]
     properties:
       genres:
+        type: array
+        items:
+          type: string
+      tags:
+        type: array
+        items:
+          type: string
+      studios:
         type: array
         items:
           type: string

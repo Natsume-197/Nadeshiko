@@ -59,13 +59,13 @@ function show() {
     },
   });
 }
-test('guests see estimates in episode order, a weighted reference and an unweighted mean', async () => {
+test('guests see estimates in episode order with rounded mean and links', async () => {
   const wrapper = show();
   expect(wrapper.get('h2').text()).toBe('coverageChart.chapters');
   expect(wrapper.get('button').text()).toBe('k5000 4');
-  expect(wrapper.text()).toContain('coverageChart.estimate');
-  expect(wrapper.text()).toContain('78.3%');
-  expect(wrapper.text()).toContain('77.5%');
+  expect(wrapper.text()).toContain('78%');
+  expect(wrapper.find('[data-testid="chart-settings"]').exists()).toBe(false);
+  expect(wrapper.find('[data-testid="coverage-legend"]').exists()).toBe(false);
   const links = wrapper.findAll('a[aria-label]');
   expect(links.map((a) => a.attributes('href'))).toEqual(['/episodes/1', '/episodes/2']);
   await links[1]!.trigger('focus');
@@ -81,8 +81,7 @@ test('personal coverage follows the profile and has an optional distinct-word li
   const wrapper = show();
   await wrapper.setProps({ personal: true, category: 'ANIME' });
   expect(wrapper.get('button').text()).toBe('mine 5');
-  expect(wrapper.text()).toContain('71.7%');
-  expect(wrapper.text()).not.toContain('coverageChart.estimate');
+  expect(wrapper.text()).toContain('72%');
   await wrapper.get('input').setValue(true);
   expect(wrapper.find('path.text-sky-500').exists()).toBe(true);
   await wrapper.setProps({ personal: false });
@@ -157,47 +156,25 @@ test('a block with no measurements shows a message and allows returning to the d
   expect(wrapper.findAll('a[aria-label]')).toHaveLength(25);
 });
 
-test('relative, target and single colors apply to both charts and persist across visits', async () => {
+test('uses a smooth sage-to-amber gradient across main and trend charts', async () => {
   const wrapper = show();
   await wrapper.setProps({ episodes: series(50) });
   const main = wrapper.get('path[stroke-width="2.5"]');
   const mini = wrapper.get('[data-testid="coverage-trend"] path');
-  const stops = () => wrapper.findAll('linearGradient[id$="-line"] stop').map((s) => s.attributes('stop-color'));
-  await wrapper.get('[data-testid="chart-settings"]').trigger('click');
-  expect(wrapper.get<HTMLInputElement>('input[value="relative"]').element.checked).toBe(true);
   expect(main.attributes('stroke')).toContain('url(#');
   expect(mini.attributes('stroke')).toBe(main.attributes('stroke'));
-  expect(stops()).toEqual(['#10b981', '#f5ad32', '#f5ad32', '#f87171']);
-  const scale = wrapper.get('linearGradient[id$="-line"]').attributes('y1');
-  await wrapper.get('[data-testid="coverage-next"]').trigger('click');
-  expect(wrapper.get('linearGradient[id$="-line"]').attributes('y1')).toBe(scale);
-  await wrapper.get('input[value="single"]').setValue(true);
-  expect(main.attributes('stroke')).toBe('#10b981');
-  expect(mini.attributes('stroke')).toBe('#10b981');
-  await wrapper.get('input[value="target"]').setValue(true);
-  expect(stops()).toEqual(['#10b981', '#f5ad32', '#f87171']);
-  expect(mini.attributes('stroke')).toBe(main.attributes('stroke'));
-  await wrapper.get('input[type="range"]').setValue('84');
-  expect(wrapper.text()).toContain('84%');
+  const stops = wrapper.findAll('linearGradient[id$="-line"] stop').map((s) => s.attributes('stop-color'));
+  expect(stops).toEqual(['#52b788', '#e5a13e', '#e06c50']);
   wrapper.unmount();
-  const restored = show();
-  await restored.get('[data-testid="chart-settings"]').trigger('click');
-  expect(restored.get<HTMLInputElement>('input[type="range"]').element.value).toBe('84');
-  restored.unmount();
 });
 
-test('legend follows the title, selected vocabulary and target without showing impossible ranges', async () => {
+test('compact coverage has one statistics link and uses the same reference as sentence insights', async () => {
   const wrapper = show();
-  const labels = () => wrapper.findAll('[data-testid="coverage-legend"] li').map((item) => item.text());
-  expect(labels()).toEqual(['< 75.3%', '75.3% – < 81.3%', '≥ 81.3%']);
-  await wrapper.get('button').trigger('click');
-  expect(labels()).toEqual(['< 27%', '27% – < 33%', '≥ 33%']);
-  await wrapper.get('[data-testid="chart-settings"]').trigger('click');
-  await wrapper.get('input[value="target"]').setValue(true);
-  expect(labels()).toEqual(['< 85%', '85% – < 90%', '≥ 90%']);
-  await wrapper.get('input[type="range"]').setValue('4');
-  expect(labels()).toEqual(['0% – < 4%', '≥ 4%']);
-  await wrapper.get('input[value="single"]').setValue(true);
-  expect(wrapper.find('[data-testid="coverage-legend"]').exists()).toBe(false);
+  await wrapper.setProps({ compact: true, statsPath: '/media/book/stats' });
+  expect(wrapper.get('[data-testid=media-statistics]').attributes('href')).toBe('/media/book/stats');
+  expect(wrapper.get('a[aria-label]').attributes('aria-label')).toContain('30%');
+  expect(wrapper.find('[data-testid=chart-settings]').exists()).toBe(false);
+  await wrapper.setProps({ personal: true });
+  expect(wrapper.get('a[aria-label]').attributes('aria-label')).toContain('71%');
   wrapper.unmount();
 });

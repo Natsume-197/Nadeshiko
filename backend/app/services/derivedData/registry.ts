@@ -5,6 +5,7 @@ import { isElasticsearchNotFound } from '@lib/elasticsearchErrors';
 import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadPoints';
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
+import { hasMissingTags } from '@app/services/media/tags';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
 
 /**
@@ -179,9 +180,9 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
         : [npm('es:reindex', '--allow-prod-destructive')],
   },
   {
-    // Each title's words, characters, sentence length and difficulty on "Media", read from the index.
+    // Each title's words, characters, sentence length, composite difficulty (1-10), speaking speed (1-10) and duration.
     name: 'title_stats',
-    version: 1,
+    version: 4,
     dependsOn: ['segment_index'],
     sources: ['scripts/backfill-media-stats.ts'],
     hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "Media" WHERE word_count IS NOT NULL'),
@@ -195,6 +196,21 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     name: 'media_synopsis',
     isStale: async ({ ds }) => ((await hasMissingSynopses(ds)) ? 'titles without a synopsis' : null),
     commands: () => [npm('media:synopses')],
+  },
+  {
+    // Spoiler-free descriptive tags from AniList (rank >= 60) and Audnexus.
+    name: 'media_tags',
+    isStale: async ({ ds }) => ((await hasMissingTags(ds)) ? 'titles without tags' : null),
+    commands: () => [npm('media:tags')],
+  },
+  {
+    // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab + studio + co-occurrence).
+    name: 'media_similarity',
+    version: 2,
+    dependsOn: ['title_stats', 'media_synopsis', 'media_tags'],
+    sources: ['app/services/media/similarity'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "MediaSimilarity"'),
+    commands: () => [npm('media:similar')],
   },
 ];
 

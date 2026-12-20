@@ -26,6 +26,15 @@ export function useMediaLabels() {
 
   function optionLabel(key: string, value: string) {
     if (key === 'category') return categoryLabel(value);
+    if (key === 'difficulty' && ['EASY', 'MEDIUM', 'HARD'].includes(value)) {
+      return t(`mediaBrowse.filters.difficultyOptions.${value}`);
+    }
+    if (key === 'length' && ['SHORT', 'MEDIUM', 'LONG'].includes(value)) {
+      return t(`mediaBrowse.filters.lengthOptions.${value}`);
+    }
+    if (key === 'sort') {
+      return t(`mediaBrowse.filters.sortOptions.${value || 'default'}`);
+    }
     if (
       (key === 'season' && ['WINTER', 'SPRING', 'SUMMER', 'FALL'].includes(value)) ||
       (key === 'format' && value === 'MOVIE')

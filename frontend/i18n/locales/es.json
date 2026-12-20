@@ -272,7 +272,37 @@
       "SPRING": "Primavera",
       "SUMMER": "Verano",
       "FALL": "Otoño",
-      "MOVIE": "Película"
+      "MOVIE": "Película",
+      "tag": "Etiqueta",
+      "studio": "Estudio",
+      "difficulty": "Dificultad",
+      "length": "Duración",
+      "sort": "Ordenar por",
+      "minCoverage": "Cobertura mín.",
+      "difficultyOptions": {
+        "EASY": "Fácil",
+        "MEDIUM": "Media",
+        "HARD": "Difícil"
+      },
+      "lengthOptions": {
+        "SHORT": "Corto (≤ 12)",
+        "MEDIUM": "Medio (13–26)",
+        "LONG": "Largo (27+)"
+      },
+      "sortOptions": {
+        "default": "Predeterminado",
+        "RECENT": "Más recientes",
+        "EASIEST": "Más fácil primero",
+        "HARDEST": "Más difícil primero",
+        "SHORTEST": "Más corto primero",
+        "LONGEST": "Más largo primero",
+        "MOST_SENTENCES": "Más frases",
+        "COVERAGE": "Mi cobertura"
+      },
+      "listOptions": {
+        "all": "Todos en mi lista",
+        "notInList": "No están en mi lista"
+      }
     },
     "nextPage": "Página siguiente",
     "showHiddenMedia": "Mostrar títulos ocultos",
@@ -283,27 +313,19 @@
     "emptySearch": "Ningún título coincide con \"{query}\".",
     "requestHint": "¿Falta un anime, drama, audiolibro o canal de YouTube? Pídelo en la sección de pedidos.",
     "requestCta": "Pedir un título",
-    "sortByCoverage": "Mi cobertura",
     "myList": "Mi lista",
     "coverageHookTitle": "Mira cuánto entiendes de cada obra: importa Anki, Jiten o elige tu nivel.",
     "coverageHookCta": "Configurar vocabulario",
     "stats": {
       "sentences": "Frases",
       "uniqueWords": "Palabras únicas",
-      "charsUnit": "car.",
       "characterCount": "Caracteres",
       "wordCount": "Palabras",
       "avgSentence": "Frase media",
       "openSentences": "Explorar frases",
       "viewMore": "Leer más",
       "viewLess": "Leer menos",
-      "vocabularyCoverage": "Cobertura de vocabulario",
-      "allWords": "Todas las palabras",
-      "coverageTooltip": "Porcentaje de palabras de esta obra que ya conoces.",
-      "breakdownTooltip": "Distribución de frases evaluadas (con palabras contables de diccionario) según cuántas palabras nuevas tienen (0, 1, 2 o 3+).",
-      "perEpisode": "{count} por episodio",
-      "perChapter": "{count} por capítulo",
-      "perVideo": "{count} por vídeo"
+      "breakdownTooltip": "Cuántas frases de esta obra puedes entender con tu vocabulario actual."
     },
     "categoriesNav": "Categorías de contenido"
   },
@@ -3482,6 +3504,91 @@
     "wordCount": "{count} palabras",
     "noResults": "Sin resultados"
   },
+  "titleCard": {
+    "unique": "Cobertura única",
+    "grammar": "Estructuras",
+    "more": "Más opciones",
+    "details": "Detalles",
+    "hideFromSearch": "Ocultar en búsquedas de frases",
+    "showInSearch": "Mostrar en búsquedas de frases",
+    "hiddenInSearch": "Oculto en búsquedas",
+    "speedTooltip": "{cpm} car./min · comparado con otros títulos de {category} (1 = más lento, 10 = más rápido)",
+    "difficultyTooltip": "{level} · según rareza de vocabulario, gramática N2/N1 y longitud de frases (1 = más fácil, 10 = más difícil)"
+  },
+  "mediaGrammar": {
+    "method": "Cada estructura JLPT se cuenta una vez por frase. Elige un nivel para filtrar.",
+    "title": "Gramática de la obra",
+    "tagged": "{n} frases con gramática identificada",
+    "distribution": "Distribución por frecuencia JLPT",
+    "unique": "Estructuras únicas",
+    "frequent": "Más frecuentes · número de frases",
+    "find": "Buscar una estructura",
+    "all": "Ver todas ({n})",
+    "less": "Mostrar menos",
+    "plusHint": "Filtra frases por punto de gramática con Plus"
+  },
+  "mediaInsights": {
+    "stats": "Estadísticas",
+    "progress": "Progreso",
+    "back": "Volver a {title}",
+    "estimated": "Cobertura est.",
+    "perEpisode": "Cobertura por episodio",
+    "perChapter": "Cobertura por capítulo",
+    "perVideo": "Cobertura por vídeo",
+    "rankedTitle": "Cobertura por vocabulario",
+    "distributionTitle": "Distribución de dificultad",
+    "wordMode": "Palabras",
+    "time": "Tiempo",
+    "today": "Hoy",
+    "target": "Objetivo",
+    "daily": "palabras/día",
+    "custom": "Otro",
+    "validRate": "Introduce un número entero mayor que cero.",
+    "unreached": "El objetivo queda fuera de la proyección.",
+    "forecast": "≈ {days} para el {pct} %",
+    "reached": "Ya alcanzas el {pct} %",
+    "daysAxis": "Días",
+    "ranked": "Por vocabulario",
+    "history": "Mi evolución",
+    "device": "Visitas en este navegador",
+    "words": "{n} palabras frecuentes",
+    "difficulty": "Dificultad",
+    "difficultyTitle": "Dificultad de las frases",
+    "lexical": "Dificultad estimada por frecuencia",
+    "distribution": "Distribución",
+    "average": "Media",
+    "peak": "Pico",
+    "mean": "Media del título",
+    "band0": "Muy fácil",
+    "band1": "Fácil",
+    "band2": "Intermedia",
+    "band3": "Difícil",
+    "band4": "Muy difícil",
+    "unlock": "Por frases desbloqueadas",
+    "frequency": "Por frecuencia",
+    "minutes": "Por minuto",
+    "clip": "Ver frase",
+    "sentences": "Frases",
+    "metric": "Gráfica",
+    "coverage": "Cobertura",
+    "understanding": "Comprensión",
+    "reuse": "Vocabulario",
+    "potential": "Progreso potencial",
+    "pace": "Velocidad",
+    "understandingTitle": "Frases que puedes leer por episodio",
+    "reuseTitle": "Vocabulario nuevo y reutilizado",
+    "potentialTitle": "Comprensión al aprender más palabras",
+    "paceTitle": "Velocidad del diálogo",
+    "fresh": "Primera aparición",
+    "again": "Ya vistas en el título",
+    "wpm": "Palabras por minuto de diálogo",
+    "reference": "Estimación · 1.000 palabras frecuentes",
+    "added": "+{n} palabras",
+    "sample": "Muestra de {n} frases",
+    "open": "Ver detalles",
+    "empty": "Sin datos para este rango.",
+    "personalizePlus": "Tu vocabulario · Plus"
+  },
   "coverageChart": {
     "colors": "Colores de la gráfica",
     "relative": "Relativo",
@@ -3502,7 +3609,9 @@
     "overall": "Global",
     "average": "Promedio",
     "high": "Máxima",
-    "low": "Mínima"
+    "low": "Mínima",
+    "subtitlePersonal": "Cuánto entiendes en cada episodio. Detecta los más difíciles antes de verlos.",
+    "subtitleEstimate": "Comprensión estimada por episodio según este vocabulario. Detecta los más difíciles antes de verlos."
   },
   "mediaEpisodes": {
     "next": "Siguiente",
@@ -3515,17 +3624,14 @@
     "averageSentence": "Frase media",
     "speed": "Velocidad",
     "difficultyLabel": "Dificultad",
-    "episode": "Episodio",
     "chars": "{count} car.",
     "sort": {
       "number": "Por número",
-      "easiest": "Más fáciles",
-      "hardest": "Más difíciles",
       "shortest": "Más cortos"
     },
     "coverage": "Cobertura",
     "unique": "Únicas",
-    "sentences": "Frases"
+    "overviewTab": "General"
   },
   "myKanji": {
     "sync": "Sincronizar repasos",
@@ -3816,13 +3922,14 @@
     "title": "Frases que puedes entender",
     "sample": "Muestra gratuita",
     "upgrade": "Ver Nadeshiko Plus",
-    "viewI1": "Ver {count} frase i+1 | Ver {count} frases i+1",
     "practiceI1": "Practicar {count} frase i+1 | Practicar {count} frases i+1",
     "levelHelp": "¿Qué significa i+N?",
     "guess": "Mira cuántas frases de este episodio ya puedes entender.",
     "setup": "Añadir mi vocabulario",
     "unlockedBadge": "+{count} frases",
-    "inExplain": "i+N es la cantidad de palabras que aún no conoces en una frase."
+    "inExplain": "i+N es la cantidad de palabras que aún no conoces en una frase.",
+    "bucket0": "Entiendes ahora (i+0)",
+    "reachable": "si aprendes las de i+1"
   },
   "episodePrep": {
     "understand": "Entiendes",
@@ -3909,5 +4016,8 @@
     "noteScope": "Afecta a Smart Search, desglose i+N por episodio, Card Health, cuota de API, combinaciones de gramática, diccionarios personalizados, temas, alertas de palabras y boosts de solicitudes.",
     "noteBrowserOnly": "Se guarda en una cookie HttpOnly solo en este navegador durante 12 horas; no modifica tu cuenta en la base de datos ni afecta a otros usuarios.",
     "openSite": "Ir al catálogo"
+  },
+  "mediaSimilar": {
+    "title": "Títulos similares"
   }
 }

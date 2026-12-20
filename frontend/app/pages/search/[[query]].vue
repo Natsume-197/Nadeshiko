@@ -358,6 +358,8 @@ if (initialSentenceOutcome.value?.status === 'forbidden' || initialStatsOutcome.
 // Word searches keep their scoped URL; ?uuid= belongs to search-redirect.ts.
 const browsedMediaSlug = computed(() => {
   if (!mediaQueryParam.value || searchQuery.value || route.query.uuid) return null;
+  // A grammar-only search still has a query. The title browser cannot represent these filters.
+  if (resolvedGrammar.value.length || resolvedGrammarExclude.value.length) return null;
   const fromStats = initialStatsData.value?.media?.find((s) => s.mediaPublicId === mediaQueryParam.value)?.slug;
   return fromStats ?? initialSentenceData.value?.results?.[0]?.media?.slug ?? null;
 });

@@ -937,6 +937,10 @@ export type Media = {
      */
     genres: Array<string>;
     /**
+     * Spoiler-free descriptive tags associated with the media (e.g. from AniList or Audnexus)
+     */
+    tags?: Array<string>;
+    /**
      * Full URL to the cover image
      */
     coverUrl: string;
@@ -989,6 +993,30 @@ export type Media = {
      * Average estimated difficulty score across active segments
      */
     avgDifficulty?: number;
+    /**
+     * Composite title-level difficulty on a 1.0-10.0 scale combining vocabulary tail, N2/N1 grammar density, sentence length, and lexical richness
+     */
+    difficultyScore?: number;
+    /**
+     * AniList average user score (0-100) when available
+     */
+    anilistScore?: number;
+    /**
+     * AniList popularity count (users with this title on their list) when available
+     */
+    anilistPopularity?: number;
+    /**
+     * Average Japanese characters spoken per minute of dialogue
+     */
+    charsPerMinute?: number;
+    /**
+     * Relative speaking speed on a 1-10 scale compared against other titles in the same category
+     */
+    speechSpeed?: number;
+    /**
+     * Total runtime duration in milliseconds across all episodes/chapters when available
+     */
+    durationMs?: number;
     /**
      * Animation studio that produced the media
      */
@@ -1835,6 +1863,8 @@ export type MediaListResponse = {
      */
     filters?: {
         genres: Array<string>;
+        tags: Array<string>;
+        studios: Array<string>;
         years: Array<number>;
         seasons: Array<string>;
         formats: Array<string>;
@@ -6057,6 +6087,26 @@ export type ListMediaData = {
          * Exact genre name
          */
         genre?: string;
+        /**
+         * Exact descriptive tag name
+         */
+        tag?: string;
+        /**
+         * Exact studio name
+         */
+        studio?: string;
+        /**
+         * Relative difficulty tier based on average sentence difficulty
+         */
+        difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
+        /**
+         * Episode or chapter length bucket
+         */
+        length?: 'SHORT' | 'MEDIUM' | 'LONG';
+        /**
+         * Sort order for catalog browsing
+         */
+        sort?: 'RECENT' | 'EASIEST' | 'HARDEST' | 'SHORTEST' | 'LONGEST' | 'MOST_SENTENCES';
         /**
          * Release year
          */

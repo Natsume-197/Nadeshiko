@@ -272,7 +272,37 @@
       "SPRING": "Spring",
       "SUMMER": "Summer",
       "FALL": "Fall",
-      "MOVIE": "Movie"
+      "MOVIE": "Movie",
+      "tag": "Tag",
+      "studio": "Studio",
+      "difficulty": "Difficulty",
+      "length": "Length",
+      "sort": "Sort by",
+      "minCoverage": "Min coverage",
+      "difficultyOptions": {
+        "EASY": "Easy",
+        "MEDIUM": "Medium",
+        "HARD": "Hard"
+      },
+      "lengthOptions": {
+        "SHORT": "Short (≤ 12)",
+        "MEDIUM": "Medium (13–26)",
+        "LONG": "Long (27+)"
+      },
+      "sortOptions": {
+        "default": "Default",
+        "RECENT": "Newest",
+        "EASIEST": "Easiest first",
+        "HARDEST": "Hardest first",
+        "SHORTEST": "Shortest first",
+        "LONGEST": "Longest first",
+        "MOST_SENTENCES": "Most sentences",
+        "COVERAGE": "My coverage"
+      },
+      "listOptions": {
+        "all": "All in my list",
+        "notInList": "Not in my list"
+      }
     },
     "nextPage": "Next page",
     "showHiddenMedia": "Show hidden media",
@@ -283,27 +313,19 @@
     "emptySearch": "No titles match \"{query}\".",
     "requestHint": "Missing an anime, drama, audiobook or YouTube channel? Ask for it on the requests board.",
     "requestCta": "Request a title",
-    "sortByCoverage": "My coverage",
     "myList": "My list",
     "coverageHookTitle": "See how much of each title you understand — import Anki, Jiten, or pick your level.",
     "coverageHookCta": "Set up vocabulary",
     "stats": {
       "sentences": "Sentences",
       "uniqueWords": "Unique words",
-      "charsUnit": "chars",
       "characterCount": "Characters",
       "wordCount": "Words",
       "avgSentence": "Avg. sentence",
       "openSentences": "Explore sentences",
       "viewMore": "Read more",
       "viewLess": "Read less",
-      "vocabularyCoverage": "Vocabulary coverage",
-      "allWords": "All words",
-      "coverageTooltip": "Share of words in this title that are in your known vocabulary.",
-      "breakdownTooltip": "Breakdown of rated sentences (those with countable dictionary words) by unknown words (0, 1, 2, or 3+).",
-      "perEpisode": "{count} per episode",
-      "perChapter": "{count} per chapter",
-      "perVideo": "{count} per video"
+      "breakdownTooltip": "How many sentences in this title you can understand with your current vocabulary."
     },
     "categoriesNav": "Media categories"
   },
@@ -3482,6 +3504,91 @@
     "wordCount": "{count} words",
     "noResults": "No results"
   },
+  "titleCard": {
+    "unique": "Unique coverage",
+    "grammar": "Grammar points",
+    "more": "More options",
+    "details": "Details",
+    "hideFromSearch": "Hide from sentence search",
+    "showInSearch": "Show in sentence search",
+    "hiddenInSearch": "Hidden from search",
+    "speedTooltip": "{cpm} chars/min · relative to other {category} titles (1 = slowest, 10 = fastest)",
+    "difficultyTooltip": "{level} · based on vocabulary rarity, N2/N1 grammar, and sentence length (1 = easiest, 10 = hardest)"
+  },
+  "mediaGrammar": {
+    "method": "Each JLPT grammar point counts once per sentence. Select a level to filter.",
+    "title": "Grammar insights",
+    "tagged": "{n} sentences with grammar matches",
+    "distribution": "JLPT distribution by frequency",
+    "unique": "Unique grammar points",
+    "frequent": "Most frequent · sentence count",
+    "find": "Find a grammar point",
+    "all": "View all ({n})",
+    "less": "Show less",
+    "plusHint": "Filter sentences by grammar point with Plus"
+  },
+  "mediaInsights": {
+    "stats": "Statistics",
+    "progress": "Progress",
+    "back": "Back to {title}",
+    "estimated": "Est. coverage",
+    "perEpisode": "Coverage by episode",
+    "perChapter": "Coverage by chapter",
+    "perVideo": "Coverage by video",
+    "rankedTitle": "Coverage by vocabulary size",
+    "distributionTitle": "Difficulty distribution",
+    "wordMode": "Words",
+    "time": "Time",
+    "today": "Today",
+    "target": "Goal",
+    "daily": "words/day",
+    "custom": "Custom",
+    "validRate": "Enter a positive whole number.",
+    "unreached": "This goal is beyond the projection.",
+    "forecast": "{pct}% in about {days}",
+    "reached": "Already at {pct}% or higher",
+    "daysAxis": "Days",
+    "ranked": "By vocabulary",
+    "history": "My progress",
+    "device": "Visits in this browser",
+    "words": "{n} frequent words",
+    "difficulty": "Difficulty",
+    "difficultyTitle": "Sentence difficulty",
+    "lexical": "Estimated difficulty by word frequency",
+    "distribution": "Distribution",
+    "average": "Average",
+    "peak": "Peak",
+    "mean": "Title average",
+    "band0": "Very easy",
+    "band1": "Easy",
+    "band2": "Intermediate",
+    "band3": "Hard",
+    "band4": "Very hard",
+    "unlock": "By sentences unlocked",
+    "frequency": "By frequency",
+    "minutes": "By minute",
+    "clip": "View sentence",
+    "sentences": "Sentences",
+    "metric": "Chart",
+    "coverage": "Coverage",
+    "understanding": "Comprehension",
+    "reuse": "Vocabulary",
+    "potential": "Learning potential",
+    "pace": "Pace",
+    "understandingTitle": "Sentences you can read by episode",
+    "reuseTitle": "New and recurring vocabulary",
+    "potentialTitle": "Comprehension as you learn more words",
+    "paceTitle": "Dialogue speed",
+    "fresh": "First appearance",
+    "again": "Seen earlier in this title",
+    "wpm": "Words per minute of dialogue",
+    "reference": "Estimate · 1,000 frequent words",
+    "added": "+{n} words",
+    "sample": "Sample of {n} sentences",
+    "open": "View details",
+    "empty": "No data for this range.",
+    "personalizePlus": "Your vocab · Plus"
+  },
   "coverageChart": {
     "colors": "Chart colors",
     "relative": "Relative",
@@ -3502,7 +3609,9 @@
     "overall": "Overall",
     "average": "Average",
     "high": "Highest",
-    "low": "Lowest"
+    "low": "Lowest",
+    "subtitlePersonal": "How much you understand in each episode. Spot tougher episodes ahead.",
+    "subtitleEstimate": "Estimated understanding per episode at this vocab size. Spot tougher episodes ahead."
   },
   "mediaEpisodes": {
     "next": "Next",
@@ -3515,17 +3624,14 @@
     "averageSentence": "Avg. sentence",
     "speed": "Speed",
     "difficultyLabel": "Difficulty",
-    "episode": "Episode",
     "chars": "{count} chars",
     "sort": {
       "number": "By number",
-      "easiest": "Easiest",
-      "hardest": "Hardest",
       "shortest": "Shortest"
     },
     "coverage": "Coverage",
     "unique": "Unique",
-    "sentences": "Sentences"
+    "overviewTab": "Overview"
   },
   "myKanji": {
     "sync": "Sync reviews",
@@ -3816,13 +3922,14 @@
     "title": "Sentences you can read",
     "sample": "Free sample",
     "upgrade": "Explore Plus",
-    "viewI1": "View {count} i+1 sentence | View {count} i+1 sentences",
     "practiceI1": "Practice {count} i+1 sentence | Practice {count} i+1 sentences",
     "levelHelp": "What does i+N mean?",
     "guess": "See how many of this episode's sentences you can already understand.",
     "setup": "Add my vocabulary",
     "unlockedBadge": "+{count} sentences",
-    "inExplain": "i+N is the number of words in a sentence you don't know yet."
+    "inExplain": "i+N is the number of words in a sentence you don't know yet.",
+    "bucket0": "Understand now (i+0)",
+    "reachable": "if you learn i+1"
   },
   "episodePrep": {
     "understand": "You understand",
@@ -3909,5 +4016,8 @@
     "noteScope": "Applies to Smart Search, episode i+N breakdown, Card Health, API quota, grammar combinations, custom dictionaries, themes, word alerts, and request boosts.",
     "noteBrowserOnly": "Stored in an HttpOnly cookie in this browser for 12 hours; it does not modify your database account or affect anyone else.",
     "openSite": "Open catalog"
+  },
+  "mediaSimilar": {
+    "title": "Similar titles"
   }
 }

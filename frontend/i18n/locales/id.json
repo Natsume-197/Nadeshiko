@@ -272,7 +272,37 @@
       "SPRING": "Musim semi",
       "SUMMER": "Musim panas",
       "FALL": "Musim gugur",
-      "MOVIE": "Film"
+      "MOVIE": "Film",
+      "tag": "Tag",
+      "studio": "Studio",
+      "difficulty": "Kesulitan",
+      "length": "Panjang",
+      "sort": "Urutkan",
+      "minCoverage": "Cakupan min.",
+      "difficultyOptions": {
+        "EASY": "Mudah",
+        "MEDIUM": "Sedang",
+        "HARD": "Sulit"
+      },
+      "lengthOptions": {
+        "SHORT": "Pendek (≤ 12)",
+        "MEDIUM": "Sedang (13–26)",
+        "LONG": "Panjang (27+)"
+      },
+      "sortOptions": {
+        "default": "Bawaan",
+        "RECENT": "Terbaru",
+        "EASIEST": "Termudah dulu",
+        "HARDEST": "Tersulit dulu",
+        "SHORTEST": "Terpendek dulu",
+        "LONGEST": "Terpanjang dulu",
+        "MOST_SENTENCES": "Kalimat terbanyak",
+        "COVERAGE": "Cakupan saya"
+      },
+      "listOptions": {
+        "all": "Semua di daftar saya",
+        "notInList": "Tidak ada di daftar saya"
+      }
     },
     "nextPage": "Halaman berikutnya",
     "showHiddenMedia": "Tampilkan judul tersembunyi",
@@ -283,27 +313,19 @@
     "emptySearch": "Tidak ada judul yang cocok dengan \"{query}\".",
     "requestHint": "Tidak menemukan anime, drama, buku audio, atau kanal YouTube? Minta di halaman permintaan.",
     "requestCta": "Minta judul",
-    "sortByCoverage": "Cakupan saya",
     "myList": "Daftar saya",
     "coverageHookTitle": "Lihat seberapa banyak tiap judul yang kamu pahami — impor Anki, Jiten, atau pilih levelmu.",
     "coverageHookCta": "Atur kosakata",
     "stats": {
       "sentences": "Kalimat",
       "uniqueWords": "Kata unik",
-      "charsUnit": "kar.",
       "characterCount": "Karakter",
       "wordCount": "Kata",
       "avgSentence": "Rata-rata kalimat",
       "openSentences": "Jelajahi kalimat",
       "viewMore": "Baca selengkapnya",
       "viewLess": "Lebih sedikit",
-      "vocabularyCoverage": "Cakupan kosakata",
-      "allWords": "Semua kata",
-      "coverageTooltip": "Persentase kata dalam judul ini yang sudah kamu ketahui.",
-      "breakdownTooltip": "Rincian kalimat yang dinilai (yang memiliki kata kamus terhitung) berdasarkan jumlah kata baru (0, 1, 2, atau 3+).",
-      "perEpisode": "{count} per episode",
-      "perChapter": "{count} per bab",
-      "perVideo": "{count} per video"
+      "breakdownTooltip": "Berapa banyak kalimat dalam judul ini yang bisa kamu pahami dengan kosakatamu saat ini."
     },
     "categoriesNav": "Kategori media"
   },
@@ -3482,6 +3504,91 @@
     "wordCount": "{count} kata",
     "noResults": "Tidak ada hasil"
   },
+  "titleCard": {
+    "unique": "Cakupan kata unik",
+    "grammar": "Pola tata bahasa",
+    "more": "Opsi lainnya",
+    "details": "Detail",
+    "hideFromSearch": "Sembunyikan dari pencarian kalimat",
+    "showInSearch": "Tampilkan di pencarian kalimat",
+    "hiddenInSearch": "Disembunyikan dari pencarian",
+    "speedTooltip": "{cpm} kar./mnt · dibandingkan dengan judul {category} lainnya (1 = paling lambat, 10 = paling cepat)",
+    "difficultyTooltip": "{level} · berdasarkan kelangkaan kosakata, tata bahasa N2/N1, dan panjang kalimat (1 = termudah, 10 = tersulit)"
+  },
+  "mediaGrammar": {
+    "method": "Setiap pola JLPT dihitung sekali per kalimat. Pilih tingkat untuk menyaring.",
+    "title": "Analisis tata bahasa",
+    "tagged": "{n} kalimat dengan pola tata bahasa",
+    "distribution": "Distribusi frekuensi menurut JLPT",
+    "unique": "Pola unik",
+    "frequent": "Pola teratas · jumlah kalimat",
+    "find": "Cari pola tata bahasa",
+    "all": "Lihat semua ({n})",
+    "less": "Tampilkan lebih sedikit",
+    "plusHint": "Filter kalimat berdasarkan tata bahasa dengan Plus"
+  },
+  "mediaInsights": {
+    "stats": "Statistik",
+    "progress": "Kemajuan",
+    "back": "Kembali ke {title}",
+    "estimated": "Est. cakupan",
+    "perEpisode": "Cakupan per episode",
+    "perChapter": "Cakupan per bab",
+    "perVideo": "Cakupan per video",
+    "rankedTitle": "Cakupan menurut kosakata",
+    "distributionTitle": "Distribusi kesulitan",
+    "wordMode": "Kata",
+    "time": "Waktu",
+    "today": "Hari ini",
+    "target": "Target",
+    "daily": "kata/hari",
+    "custom": "Lainnya",
+    "validRate": "Masukkan bilangan bulat positif.",
+    "unreached": "Target di luar rentang proyeksi.",
+    "forecast": "{pct}% dalam sekitar {days}",
+    "reached": "Sudah mencapai {pct}%",
+    "daysAxis": "Hari",
+    "ranked": "Menurut kosakata",
+    "history": "Kemajuan saya",
+    "device": "Kunjungan di browser ini",
+    "words": "{n} kata umum",
+    "difficulty": "Kesulitan",
+    "difficultyTitle": "Kesulitan kalimat",
+    "lexical": "Estimasi kesulitan berdasarkan frekuensi kata",
+    "distribution": "Distribusi",
+    "average": "Rata-rata",
+    "peak": "Puncak",
+    "mean": "Rata-rata judul",
+    "band0": "Sangat mudah",
+    "band1": "Mudah",
+    "band2": "Menengah",
+    "band3": "Sulit",
+    "band4": "Sangat sulit",
+    "unlock": "Menurut kalimat yang dipahami",
+    "frequency": "Menurut frekuensi",
+    "minutes": "Per menit",
+    "clip": "Lihat kalimat",
+    "sentences": "Kalimat",
+    "metric": "Grafik",
+    "coverage": "Cakupan",
+    "understanding": "Pemahaman",
+    "reuse": "Kosakata",
+    "potential": "Potensi belajar",
+    "pace": "Kecepatan",
+    "understandingTitle": "Kalimat yang bisa dibaca per episode",
+    "reuseTitle": "Kosakata baru dan berulang",
+    "potentialTitle": "Pemahaman setelah belajar lebih banyak kata",
+    "paceTitle": "Kecepatan dialog",
+    "fresh": "Kemunculan pertama",
+    "again": "Sudah muncul dalam judul ini",
+    "wpm": "Kata per menit dialog",
+    "reference": "Perkiraan · 1.000 kata umum",
+    "added": "+{n} kata",
+    "sample": "Sampel {n} kalimat",
+    "open": "Lihat detail",
+    "empty": "Tidak ada data untuk rentang ini.",
+    "personalizePlus": "Kosakatamu · Plus"
+  },
   "coverageChart": {
     "colors": "Warna grafik",
     "relative": "Relatif",
@@ -3502,7 +3609,9 @@
     "overall": "Keseluruhan",
     "average": "Rata-rata",
     "high": "Tertinggi",
-    "low": "Terendah"
+    "low": "Terendah",
+    "subtitlePersonal": "Seberapa banyak kamu paham tiap episode. Kenali episode tersulit lebih awal.",
+    "subtitleEstimate": "Perkiraan pemahaman tiap episode pada kosakata ini. Kenali episode tersulit lebih awal."
   },
   "mediaEpisodes": {
     "next": "Berikutnya",
@@ -3515,17 +3624,14 @@
     "averageSentence": "Rata-rata kalimat",
     "speed": "Kecepatan",
     "difficultyLabel": "Kesulitan",
-    "episode": "Episode",
     "chars": "{count} kar.",
     "sort": {
       "number": "Menurut nomor",
-      "easiest": "Termudah",
-      "hardest": "Tersulit",
       "shortest": "Terpendek"
     },
     "coverage": "Cakupan",
     "unique": "Unik",
-    "sentences": "Kalimat"
+    "overviewTab": "Ringkasan"
   },
   "myKanji": {
     "sync": "Sinkronkan ulasan",
@@ -3816,13 +3922,14 @@
     "title": "Kalimat yang bisa dipahami",
     "sample": "Contoh gratis",
     "upgrade": "Lihat Plus",
-    "viewI1": "Lihat {count} kalimat i+1",
     "practiceI1": "Latih {count} kalimat i+1",
     "levelHelp": "Apa arti i+N?",
     "guess": "Lihat berapa banyak kalimat di episode ini yang sudah bisa kamu pahami.",
     "setup": "Tambahkan kosakata",
     "unlockedBadge": "+{count} kalimat",
-    "inExplain": "i+N adalah jumlah kata dalam kalimat yang belum kamu ketahui."
+    "inExplain": "i+N adalah jumlah kata dalam kalimat yang belum kamu ketahui.",
+    "bucket0": "Paham sekarang (i+0)",
+    "reachable": "jika belajar semua i+1"
   },
   "episodePrep": {
     "understand": "Kamu paham",
@@ -3909,5 +4016,8 @@
     "noteScope": "Berlaku untuk Smart Search, rincian i+N per episode, Card Health, kuota API, kombinasi tata bahasa, kamus kustom, tema, peringatan kata, dan boost permintaan.",
     "noteBrowserOnly": "Disimpan dalam cookie HttpOnly di browser ini selama 12 jam; tidak mengubah akun di database atau memengaruhi pengguna lain.",
     "openSite": "Buka katalog"
+  },
+  "mediaSimilar": {
+    "title": "Judul serupa"
   }
 }

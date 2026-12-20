@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import MinuteChart from './MinuteChart.vue';
+import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import type { Media, Segment } from '@brigadasos/nadeshiko-sdk';
 import {
   mdiCheckCircle,
@@ -73,7 +75,8 @@ const { formatNumber } = useFormat();
 const user = userStore();
 const { openLoginModal } = useLoginModal();
 const { openEpisodeLevel } = useEpisodePractice();
-const { isEnabled: vocabEnabled, hasProfile, markWord } = useVocabulary();
+const showMinutes=ref(false);
+const { overview: vocabulary, isEnabled: vocabEnabled, hasProfile, markWord } = useVocabulary();
 
 const states = ref<ReaderStates | null>(
   props.initialStates
@@ -627,7 +630,13 @@ watch(
       @open-level="practiceLevel"
     />
 
-    <section v-if="list.durationMs > 0 && (show === 'all' ? list.words.length > 0 : pool.length > 0)" class="mt-4 rounded-lg border border-hairline bg-card-background p-4 sm:p-5">
+    <section v-if="list.durationMs > 0 && list.words.length" class="mt-4 min-w-0 rounded-lg border border-hairline bg-card-background p-4 sm:p-5">
+      <div class="mb-3 flex flex-wrap gap-4 border-b border-hairline">
+        <button v-for="mode in ['reuse','understanding']" :key="mode" type="button" :data-testid="'timeline-'+mode" :aria-pressed="showMinutes===(mode==='understanding')" class="-mb-px border-b-2 pb-2 text-sm font-semibold" :class="showMinutes===(mode==='understanding')?'border-brand text-ink':'border-transparent text-ink-muted hover:text-ink'" @click="showMinutes=mode==='understanding'">{{t('mediaInsights.'+mode)}}</button>
+      </div>
+      <MinuteChart v-if="showMinutes" :episode="list.episode" :public-id="media.publicId" :duration="list.durationMs"
+        :profile-key="user.isLoggedIn && vocabEnabled && hasProfile && isSmartSearchFilterAllowed(vocabulary?.access) ? user.userId+':'+vocabulary?.revision : undefined"/>
+      <template v-else-if="show==='all'||pool.length">
       <div class="mb-3.5">
         <h2 class="text-base font-semibold text-ink">
           {{ show === 'learn' && usesProfile ? $t('episodePrep.whereSaid') : $t('episodePrep.whereSaidAll') }}
@@ -709,6 +718,8 @@ watch(
           </div>
         </div>
       </div>
+      </template>
+      <p v-else class="text-sm text-ink-muted">{{t('mediaInsights.empty')}}</p>
     </section>
 
     <div

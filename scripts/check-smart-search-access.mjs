@@ -25,7 +25,8 @@ const CALL_SITES = [
   'frontend/app/components/search/ComprehensionFilterMenu.vue',
   'frontend/app/components/media/MediaHeader.vue',
   'frontend/app/components/media/MediaSentenceBreakdown.vue',
-  'frontend/app/pages/media/[slug]/index.vue',
+  'frontend/app/components/media/TitleOverview.vue',
+  'frontend/app/components/media/EpisodePrepPanel.vue',
   'backend/app/services/vocabulary/quota.ts',
 ];
 

@@ -31,8 +31,17 @@ vi.stubGlobal('defineItemList', (v: unknown) => v);
 vi.stubGlobal('useQuerySync', () => ({ setQuery: vi.fn() }));
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
 const trackerConnected = ref(false);
-vi.stubGlobal('useTrackerSync', () => ({ isConnected: trackerConnected, load: vi.fn() }));
+const trackerState = ref<{
+  connection: { provider: 'ANILIST' | 'MAL' } | null;
+  canUsePatronPerks: boolean;
+  customLists: string[];
+  entries: Array<{ mediaPublicId: string; status: string; progress: number; customLists: string[] }>;
+} | null>(null);
+vi.stubGlobal('useTrackerSync', () => ({ state: trackerState, isConnected: trackerConnected, load: vi.fn() }));
 // The directly imported userStore uses real Pinia defaults; global stubs cannot replace it.
+const toggleFavorite = vi.fn().mockResolvedValue(true);
+const toggleHideMedia = vi.fn().mockResolvedValue(true);
+vi.stubGlobal('useFavoriteMedia', () => ({ isFavorite: () => false, atCap: ref(false), toggleFavorite }));
 vi.stubGlobal('useMediaName', () => ({
   mediaName: (m: Record<string, string>) => m.nameEn ?? '',
   secondaryMediaNames: () => '',
@@ -46,6 +55,7 @@ vi.stubGlobal('useMediaDisplayName', () => ({
 vi.stubGlobal('useHiddenMedia', () => ({
   hiddenMediaIds,
   isMediaHidden: (id: string) => hiddenMediaIds.value.includes(id),
+  toggleHideMedia,
 }));
 vi.stubGlobal('useHiddenCategories', () => ({
   hasHiddenCategories,
@@ -148,10 +158,7 @@ describe('reading the page’s state out of the URL', () => {
   test('removing a filter resets pagination while retaining the other filters', async () => {
     route.query = { category: 'ANIME', year: '2022', cursor: 'next' };
     const wrapper = await render();
-    await wrapper
-      .findAll('button')
-      .find((button) => button.text() === '2022')!
-      .trigger('click');
+    await wrapper.get('button[aria-label="2022"]').trigger('click');
     const next = push.mock.calls.at(-1)?.[0].query;
     expect(next.category).toBe('ANIME');
     expect(next.year).toBeUndefined();
@@ -209,11 +216,12 @@ describe('reading the page’s state out of the URL', () => {
 });
 
 describe('what a reader has hidden', () => {
-  test('a hidden title is dropped from the grid', async () => {
+  test('a title hidden from sentence search stays visible in /media with a badge', async () => {
     hiddenMediaIds.value = ['b'];
     const wrapper = await render([title('a'), title('b')]);
 
-    expect(cardTitles(wrapper)).toEqual(['a']);
+    expect(cardTitles(wrapper)).toEqual(['a', 'b']);
+    expect(wrapper.findAll('[data-testid="media-card-hidden-badge"]')).toHaveLength(1);
   });
 
   test('a hidden CATEGORY is dropped too', async () => {
@@ -236,14 +244,13 @@ describe('what a reader has hidden', () => {
     expect(cardTitles(wrapper)).toEqual(['tube']);
   });
 
-  test('a hidden TITLE stays hidden even inside its own category', async () => {
-    // The category override is about categories; it must not resurrect a title
-    // the reader hid one by one.
+  test('a title hidden from sentence search also stays visible inside its own category', async () => {
     hiddenMediaIds.value = ['tube'];
     route.query = { category: 'YOUTUBE' };
     const wrapper = await render([title('tube', { category: 'YOUTUBE' })]);
 
-    expect(cardTitles(wrapper)).toEqual([]);
+    expect(cardTitles(wrapper)).toEqual(['tube']);
+    expect(wrapper.find('[data-testid="media-card-hidden-badge"]').exists()).toBe(true);
   });
 
   test('nothing hidden means nothing is filtered', async () => {
@@ -256,7 +263,15 @@ describe('what a reader has hidden', () => {
 describe('my list', () => {
   afterEach(() => {
     trackerConnected.value = false;
+    trackerState.value = null;
   });
+
+  async function pickMyListOption(wrapper: ReturnType<typeof mount>, option: string) {
+    await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
+    await wrapper.get('[data-testid="media-filter-field-myList"]').trigger('click');
+    await wrapper.get(`[data-testid="media-filter-option-${option}"]`).trigger('click');
+    await flushPromises();
+  }
 
   test('keeps the category picked', async () => {
     trackerConnected.value = true;
@@ -267,15 +282,15 @@ describe('my list', () => {
     );
     const wrapper = await render([title('a')]);
 
-    await wrapper.find('[data-testid="media-my-list-button"]').trigger('click');
-    await flushPromises();
+    await pickMyListOption(wrapper, 'ALL');
 
     expect(cardTitles(wrapper)).toEqual(['mine']);
   });
 
   test('is only offered with a linked tracker', async () => {
     const wrapper = await render([title('a')]);
-    expect(wrapper.find('[data-testid="media-my-list-button"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
+    expect(wrapper.find('[data-testid="media-filter-field-myList"]').exists()).toBe(false);
   });
 
   test("shows the reader's whole list instead of the catalog page, without paging", async () => {
@@ -284,18 +299,39 @@ describe('my list', () => {
     vi.stubGlobal('$fetch', fetchMock);
     const wrapper = await render([title('a'), title('b')], 'CUR');
 
-    await wrapper.find('[data-testid="media-my-list-button"]').trigger('click');
-    await flushPromises();
+    await pickMyListOption(wrapper, 'ALL');
 
     expect(fetchMock).toHaveBeenCalledWith('/v1/user/connections/tracker/media');
     expect(cardTitles(wrapper)).toEqual(['mine', 'tube']);
     expect(wrapper.findAll('a').some((a) => a.attributes('data-to')?.includes('CUR'))).toBe(false);
   });
+
+  test('filters by watch status and not-in-list inside the My list subcategory', async () => {
+    trackerConnected.value = true;
+    trackerState.value = {
+      connection: { provider: 'ANILIST' },
+      canUsePatronPerks: false,
+      customLists: [],
+      entries: [
+        { mediaPublicId: 'watching-one', status: 'WATCHING', progress: 3, customLists: [] },
+        { mediaPublicId: 'done-one', status: 'COMPLETED', progress: 12, customLists: [] },
+      ],
+    };
+    vi.stubGlobal('$fetch', vi.fn().mockResolvedValue({ media: [title('watching-one'), title('done-one')] }));
+    const wrapper = await render([title('watching-one'), title('done-one'), title('fresh-one')]);
+
+    await pickMyListOption(wrapper, 'WATCHING');
+    expect(cardTitles(wrapper)).toEqual(['watching-one']);
+
+    await pickMyListOption(wrapper, 'NOT_IN_LIST');
+    expect(cardTitles(wrapper)).toEqual(['fresh-one']);
+  });
 });
 
 describe('paging', () => {
   test('offers a next page only when there is a cursor', async () => {
-    expect((await render([title('a')], null)).html()).not.toContain('cursor');
+    const wrapper = await render([title('a')], null);
+    expect(wrapper.findAll('a').some((a) => a.attributes('data-to')?.includes('cursor'))).toBe(false);
   });
 
   test('and carries the current filters into it without non-canonical view params', async () => {
@@ -348,25 +384,31 @@ describe('sentence breakdown card details', () => {
     };
 
     try {
-      const titles = [title('a', { segmentCount: 5848 })];
+      const titles = [
+        title('a', { segmentCount: 5848, nameEn: 'Hinamatsuri', nameRomaji: 'HINAMATSURI', nameJa: 'ヒナまつり' }),
+      ];
       const catalog = await render(titles);
       expect(catalog.find('[data-testid="media-card-breakdown"]').exists()).toBe(false);
       expect(catalog.find('[data-testid="episode-plan-plus"]').exists()).toBe(false);
       expect(catalog.get('[data-testid="media-card-coverage"]').text()).toContain('15.6%');
       const wrapper = await render(titles, null, true);
       const panel = wrapper.get('[data-testid="media-sentence-breakdown"]');
+      expect(panel.find('[data-testid="media-card-coverage"]').exists()).toBe(false);
+      expect(wrapper.get('article').get('[data-testid="media-card-coverage"]').text()).toContain('19.2%');
+      expect(wrapper.get('article').text()).not.toContain('HINAMATSURI');
+      expect(wrapper.get('article').text()).toContain('ヒナまつり');
       expect(panel.element.previousElementSibling).toBe(wrapper.get('article').element);
       expect(panel.find('[data-testid="media-card-breakdown"]').exists()).toBe(true);
       expect(wrapper.find('[data-testid="episode-plan-plus"]').exists()).toBe(false);
 
       expect(panel.text()).toContain('episodePlan.title');
-      expect(panel.get('output').text()).toContain('(129/5530)');
+      expect(panel.get('output').text()).toContain('2%');
+      expect(panel.get('output').text()).toContain('15%');
+      expect(panel.get('[data-testid="episode-plan-level-0"]').text()).toContain('(129)');
       for (const [level, pct] of ['2%', '13%', '16%', '69%'].entries()) {
         expect(panel.get(`[data-testid="episode-plan-level-${level}"]`).text()).toContain(pct);
       }
-      const view = panel.get('[data-testid="practice-i1"]');
-      expect(view.text()).toContain('episodePlan.viewI1:717');
-      await view.trigger('click');
+      await panel.get('[data-testid="episode-plan-level-1"]').trigger('click');
       expect(push).toHaveBeenCalledWith('/media/a/sentences');
       push.mockClear();
       await panel.get('[data-testid="episode-plan-level-3"]').trigger('click');
@@ -402,24 +444,20 @@ describe('sentence breakdown card details', () => {
   });
 });
 
-describe('the episode page', () => {
-  test('is linked from a series card', async () => {
+describe('the title details link', () => {
+  test('is linked from a catalog card alongside sentences and vocabulary', async () => {
     const wrapper = await render([title('death-note', { episodeCount: 37 })]);
-    const links = wrapper.findAll('[data-testid^="media-card-episodes-"]');
-    expect(links).toHaveLength(1);
-    expect(links[0]?.element.parentElement).toBe(
-      wrapper.get('[data-testid="media-overview-sentences"]').element.parentElement,
-    );
-    expect(wrapper.get('[data-testid="media-overview-sentences"]').attributes('data-to')).toBe(
-      '/media/death-note/sentences',
-    );
-    // Episodes are listed on the title overview; /media/<slug>/episodes redirects there.
-    expect(links[0]!.attributes('data-to')).toBe('/media/death-note');
+    const details = wrapper.get('[data-testid="media-card-details-button"]');
+    const sentences = wrapper.get('[data-testid="media-overview-sentences"]');
+    expect(details.element.parentElement).toBe(sentences.element.parentElement);
+    expect(details.attributes('data-to')).toBe('/media/death-note');
+    expect(sentences.attributes('data-to')).toBe('/media/death-note/sentences');
+    expect(wrapper.find('a[data-to="/media/death-note/stats?tab=grammar"]').exists()).toBe(false);
   });
 
-  test('is not offered for a film', async () => {
+  test('is also offered for a film', async () => {
     const wrapper = await render([title('your-name', { airingFormat: 'MOVIE', episodeCount: 1 })]);
-    expect(wrapper.findAll('[data-testid^="media-card-episodes-"]')).toHaveLength(0);
+    expect(wrapper.get('[data-testid="media-card-details-button"]').attributes('data-to')).toBe('/media/your-name');
   });
 });
 
@@ -432,46 +470,65 @@ describe('list card details', () => {
     expect(covers.at(1)?.classes()).toContain('aspect-[2/3]');
   });
 
-  test('groups volume and playback figures into two rows of three on the catalog card', async () => {
-    let enter: (() => void) | undefined;
-    const previous = globalThis.IntersectionObserver;
+  test('renders DB and AniList figures immediately without lazy summary fetches', async () => {
     const previousFetch = globalThis.$fetch;
-    vi.stubGlobal(
-      'IntersectionObserver',
-      class {
-        constructor(callback: (entries: { isIntersecting: boolean }[]) => void) {
-          enter = () => callback([{ isIntersecting: true }]);
-        }
-        observe() {}
-        disconnect() {}
-      },
-    );
-    const fetch = vi.fn().mockResolvedValue({ episodeCount: 9, durationMs: 25080000, speed: 342, difficulty: 'hard' });
+    const fetch = vi.fn();
     vi.stubGlobal('$fetch', fetch);
     try {
       const wrapper = await render([
-        title('book', { category: 'AUDIOBOOK', episodeCount: 9, wordCount: 28291, characterCount: 122713 }),
+        title('frieren', {
+          category: 'ANIME',
+          segmentCount: 5400,
+          episodeCount: 28,
+          wordCount: 28291,
+          uniqueWordCount: 4100,
+          characterCount: 122713,
+          avgDifficulty: 2950,
+          difficultyScore: 5.9,
+          anilistScore: 91,
+          anilistPopularity: 312000,
+          charsPerMinute: 318,
+          speechSpeed: 4,
+          durationMs: 36000000,
+          studio: 'Madhouse',
+          genres: ['Fantasy'],
+          tags: ['Elves'],
+        }),
       ]);
-      expect(fetch).not.toHaveBeenCalled();
-      enter?.();
-      await flushPromises();
-      expect(fetch).toHaveBeenCalledWith('/api/media/summary/book');
+      const card = wrapper.get('article');
+      expect(card.classes()).toContain('title-sheet');
+      expect(card.find('[aria-pressed]').exists()).toBe(false);
+      expect(card.text()).not.toContain('★ 91%');
+      expect(card.text()).not.toContain('312000');
+      const speed = card.get('[data-testid="media-card-speed"]');
+      expect(speed.text()).toContain('4/10');
+      expect(speed.get('[role="tooltip"]').text()).toContain('318');
+      const difficulty = card.get('[data-testid="media-card-difficulty"]');
+      expect(difficulty.text()).toContain('5.9/10');
+      expect(difficulty.get('[role="tooltip"]').text()).toContain('mediaInsights.band2');
       const summary = wrapper.get('[data-testid="media-card-info"]');
       const rows = summary.findAll('dl');
-      expect(rows.map((row) => row.findAll('dt').length)).toEqual([3, 3]);
+      expect(rows).toHaveLength(3);
       expect(rows[0]?.text()).toContain('mediaBrowse.stats.sentences');
-      expect(rows[1]?.text()).toContain('mediaEpisodes.speed');
-      expect(summary.text()).toContain('animeList.chapters');
-      expect(summary.text()).toContain('6 h 58 min');
-      expect(summary.text()).toContain('mediaEpisodes.charsPerMinute:342');
-      expect(summary.find('[data-testid="media-card-difficulty"]').exists()).toBe(false);
+      expect(rows[0]?.text()).toContain('mediaBrowse.stats.wordCount');
+      expect(rows[0]?.text()).toContain('mediaBrowse.stats.uniqueWords');
+      expect(rows[1]?.text()).toContain('mediaBrowse.stats.characterCount');
+      expect(rows[1]?.text()).toContain('animeList.episodes');
+      expect(rows[1]?.text()).toContain('28');
+      expect(rows[1]?.text()).toContain('mediaBrowse.stats.avgSentence');
+      expect(rows[2]?.text()).toContain('mediaEpisodes.speed');
+      expect(rows[2]?.text()).toContain('mediaEpisodes.difficultyLabel');
+      expect(rows[2]?.text()).toContain('10 h');
+      expect(card.find('a[data-to*="Madhouse"]').exists()).toBe(true);
+      expect(card.find('a[data-to*="Fantasy"]').exists()).toBe(true);
+      expect(card.find('a[data-to*="Elves"]').exists()).toBe(true);
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/api/media/summary/'));
     } finally {
-      vi.stubGlobal('IntersectionObserver', previous);
       vi.stubGlobal('$fetch', previousFetch);
     }
   });
 
-  test('only offers to expand a synopsis that overflows two lines', async () => {
+  test('only offers to expand a synopsis that overflows three lines', async () => {
     const previous = globalThis.ResizeObserver;
     let resize: (() => void) | undefined;
     vi.stubGlobal(
@@ -496,57 +553,24 @@ describe('list card details', () => {
       expect(toggle.attributes('aria-controls')).toBe(synopsis.attributes('id'));
       await toggle.trigger('click');
       expect(toggle.attributes('aria-expanded')).toBe('true');
-      expect(synopsis.classes()).not.toContain('line-clamp-2');
+      expect(synopsis.classes()).not.toContain('line-clamp-3');
       await toggle.trigger('click');
-      expect(synopsis.classes()).toContain('line-clamp-2');
+      expect(synopsis.classes()).toContain('line-clamp-3');
     } finally {
       vi.stubGlobal('ResizeObserver', previous);
     }
   });
 
-  test('secondary figures appear on hover, focus or tap and dismiss on Escape or blur', async () => {
+  test('figures the title lacks are left out on the catalog card, not shown as a dash', async () => {
     const wrapper = await render([
-      title('book', { segmentCount: 10, characterCount: 210, wordCount: 50, uniqueWordCount: 30 }),
+      title('bare', { episodeCount: 0 }),
+      title('full', { wordCount: 3190, characterCount: 14438 }),
     ]);
-    const words = wrapper.get('[data-testid="media-card-words"]');
-    const tip = words.get('[role="tooltip"]');
-    const button = words.get('button');
-    expect(button.attributes('aria-describedby')).toBe(tip.attributes('id'));
-    expect(tip.text()).toContain('30');
-    expect(tip.element.hasAttribute('hidden')).toBe(true);
-    await button.trigger('pointerenter');
-    expect(tip.element.hasAttribute('hidden')).toBe(false);
-    await button.trigger('pointerleave');
-    expect(tip.element.hasAttribute('hidden')).toBe(true);
-    await button.trigger('focus');
-    expect(tip.element.hasAttribute('hidden')).toBe(false);
-    await button.trigger('keydown', { key: 'Escape' });
-    expect(tip.element.hasAttribute('hidden')).toBe(true);
-    await button.trigger('click');
-    expect(tip.element.hasAttribute('hidden')).toBe(false);
-    await button.trigger('blur');
-    expect(tip.element.hasAttribute('hidden')).toBe(true);
-  });
-
-  test('characters per part, named by the kind of part', async () => {
-    const wrapper = await render([
-      title('book', { category: 'AUDIOBOOK', episodeCount: 9, characterCount: 122713 }),
-      title('film', { episodeCount: 1, characterCount: 14438 }),
-    ]);
-    const perPart = wrapper.findAll('[data-testid="media-card-chars-per-part"]');
-
-    expect(perPart).toHaveLength(1);
-    expect(perPart.at(0)?.text()).toBe('mediaBrowse.stats.perChapter:13600');
-  });
-
-  test('figures the title lacks are left out, not shown as a dash', async () => {
-    const wrapper = await render([title('bare'), title('full', { wordCount: 3190, characterCount: 14438 })]);
     const strips = wrapper.findAll('[data-testid="media-card-info"]');
 
-    expect(strips.at(0)?.find('[data-testid="media-card-words"]').exists()).toBe(false);
-    expect(strips.at(0)?.findAll('dt')).toHaveLength(2);
+    expect(strips.at(0)?.findAll('dt')).toHaveLength(1);
     expect(strips.at(0)?.text()).not.toContain('—');
-    expect(strips.at(1)?.find('[data-testid="media-card-words"]').text()).toContain('3190');
+    expect(strips.at(1)?.text()).toContain('3190');
     expect(strips.at(1)?.findAll('dt')).toHaveLength(4);
   });
 
@@ -567,6 +591,7 @@ describe('list card details', () => {
       expect(wrapper.text()).not.toContain('mediaBrowse.difficulty');
       const figures = wrapper.get('[data-testid="media-list-item"]').text();
       for (const value of ['500', '123', '2100', '21']) expect(figures).toContain(value);
+      await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
       expect(wrapper.find('[data-testid="media-coverage-hook"]').exists()).toBe(true);
       expect(wrapper.find('[data-testid="media-card-breakdown"]').exists()).toBe(false);
       expect(wrapper.find('[data-testid="media-card-coverage"]').exists()).toBe(false);
@@ -576,8 +601,29 @@ describe('list card details', () => {
     }
   });
 
-  test('signed out, offers vocabulary once in the toolbar', async () => {
+  test('three-dots menu offers favorite and hide actions instead of stats', async () => {
+    const { overview } = useVocabulary();
+    userStore().isLoggedIn = true;
+    overview.value = { enabled: true, counts: { known: 0 }, frequencyBootstrapRank: null } as VocabularyOverview;
+    try {
+      const wrapper = await render([title('frieren')]);
+      const menu = wrapper.get('[data-testid="media-card-more-menu"]');
+      expect(menu.text()).not.toContain('mediaInsights.stats');
+      expect(menu.find('[data-testid="media-card-favorite-action"]').exists()).toBe(true);
+      expect(menu.find('[data-testid="media-card-hide-action"]').exists()).toBe(true);
+      await menu.get('[data-testid="media-card-favorite-action"]').trigger('click');
+      expect(toggleFavorite).toHaveBeenCalledWith(expect.objectContaining({ publicId: 'frieren' }));
+      await menu.get('[data-testid="media-card-hide-action"]').trigger('click');
+      expect(toggleHideMedia).toHaveBeenCalledWith(expect.objectContaining({ publicId: 'frieren' }));
+    } finally {
+      userStore().isLoggedIn = false;
+      overview.value = null;
+    }
+  });
+
+  test('signed out, offers vocabulary once inside the filters panel', async () => {
     const wrapper = await render();
+    await wrapper.get('[data-testid="media-more-filters-button"]').trigger('click');
 
     expect(wrapper.findAll('[data-testid="media-coverage-hook"]')).toHaveLength(1);
     expect(wrapper.findAll('[data-testid="media-card-coverage-setup"]')).toHaveLength(0);
@@ -598,9 +644,18 @@ test('the overview reuses the card with chapter figures and a direct link to sen
       ];
     if (url.includes('/episode-stats/'))
       return [
-        { episode: 1, words: 40, charsPerMinute: 342, estimates: { k5000: 80 } },
-        { episode: 2, words: 50, charsPerMinute: 342, estimates: { k5000: 85 } },
+        { episode: 1, words: 40, charsPerMinute: 342, estimates: { k1000: 60, k5000: 80 } },
+        { episode: 2, words: 50, charsPerMinute: 342, estimates: { k1000: 65, k5000: 85 } },
       ];
+    if (url.includes('/media/grammar/'))
+      return {
+        sentences: 10,
+        uniqueKanji: 456,
+        counts: [
+          { slug: 'wa', count: 5 },
+          { slug: 'ga', count: 3 },
+        ],
+      };
     return title('book', { category: 'AUDIOBOOK', segmentCount: 10, characterCount: 500, episodeCount: 2 });
   });
   const wrapper = mount(
@@ -619,29 +674,35 @@ test('the overview reuses the card with chapter figures and a direct link to sen
   mounted.push(wrapper);
   await flushPromises();
   const card = wrapper.get('[data-testid="media-episodes-sheet"]');
-  expect(
-    card
-      .get('[data-testid="media-card-info"]')
-      .findAll('dl')
-      .map((row) => row.findAll('dt').length),
-  ).toEqual([3, 3]);
-  expect(wrapper.text()).not.toContain('mediaEpisodes.difficultyLabel');
+  expect(card.get('[data-testid="media-card-info"]').text()).toContain('mediaBrowse.stats.sentences');
+  expect(card.findAll('dl')).toHaveLength(3);
+  expect(card.text()).toContain('animeList.chapters');
+  expect(card.text()).not.toContain('titleCard.grammar');
+  expect(wrapper.find('[data-testid="media-grammar"]').exists()).toBe(false);
+  expect(card.find('a[href="/media/book/stats?tab=vocabulary"]').exists()).toBe(true);
+  expect(card.find('a[href="/media/book/stats?tab=grammar"]').exists()).toBe(false);
   const preview = wrapper.get('[data-testid="media-sentence-breakdown"]');
-  expect(preview.element.previousElementSibling).toBe(card.element);
   const chart = wrapper.get('[data-testid="episode-coverage"]');
   expect(chart.element.previousElementSibling).toBe(preview.element);
-  expect(chart.get('a').attributes('href')).toBe('/media/book/episodes/1');
-  expect(preview.text()).toContain('support.shared.example');
-  expect(preview.get('[data-testid="episode-plan-plus"]').attributes('href')).toBe('/plus');
-  expect(preview.find('output').exists()).toBe(false);
-  await preview.get('[data-testid="episode-plan-login"]').trigger('click');
+  expect(chart.find('[data-testid="media-statistics"]').exists()).toBe(false);
+  expect(wrapper.find('[data-testid="media-tab-grammar"]').exists()).toBe(true);
+  expect(chart.get('a[aria-label]').attributes('href')).toBe('/media/book/episodes/1');
+  expect(wrapper.find('[data-testid="media-episodes-pct"]').exists()).toBe(false);
+  await wrapper.get('[data-testid="media-tab-episodes"]').trigger('click');
+  expect(wrapper.get('[data-testid="media-episodes-pct"]').text()).toBe('60%');
+  await wrapper.get('[data-testid="media-tab-overview"]').trigger('click');
+  expect(wrapper.get('[data-testid="episode-coverage"]').find('[data-testid="coverage-legend"]').exists()).toBe(false);
+  expect(wrapper.get('[data-testid="episode-coverage"]').find('[data-testid="chart-settings"]').exists()).toBe(false);
+  const previewAfter = wrapper.get('[data-testid="media-sentence-breakdown"]');
+  expect(previewAfter.text()).toContain('support.shared.example');
+  expect(previewAfter.get('[data-testid="episode-plan-plus"]').attributes('href')).toBe('/plus');
+  expect(previewAfter.find('output').exists()).toBe(false);
+  await previewAfter.get('[data-testid="episode-plan-login"]').trigger('click');
   expect(openLoginModal).toHaveBeenCalledWith('episode_prep');
   expect(card.get('h1').text()).toBe('book');
-  expect(card.get('[data-testid="media-card-words"]').text()).toContain('90');
-  expect(card.get('[data-testid="media-card-characters"]').text()).toContain('500');
-  expect(card.text()).toContain('animeList.chapters');
-  expect(card.text()).toContain('1 h 0 min');
-  expect(card.text()).toContain('mediaEpisodes.charsPerMinute:342');
+  expect(card.find('[data-testid="media-card-words"]').exists()).toBe(false);
+  expect(card.find('[data-testid="media-card-characters"]').exists()).toBe(false);
+  expect(card.text()).not.toContain('mediaEpisodes.charsPerMinute:342');
   expect(card.text()).not.toContain('episodePrep.understand');
   expect(card.get('[data-testid="media-overview-sentences"]').attributes('href')).toBe('/media/book/sentences');
 });

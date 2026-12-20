@@ -1,16 +1,13 @@
 <script setup lang="ts">
 import {
+  mdiBookCheckOutline,
   mdiGrid,
   mdiMagnify,
-  mdiChevronDown,
   mdiClose,
   mdiFormatListBulletedSquare,
   mdiPencilOutline,
-  mdiEyeOff,
   mdiPlus,
-  mdiBookCheckOutline,
   mdiSortDescending,
-  mdiPlaylistCheck,
 } from '@mdi/js';
 import { useTimeoutFn } from '@vueuse/core';
 import type { Category, Media } from '@brigadasos/nadeshiko-sdk';
@@ -21,7 +18,9 @@ import { DEFAULT_OG_IMAGE_PATH } from '~/utils/metaTags';
 import { reportError } from '~/utils/reportError';
 import { mediaBrowsePath, mediaEpisodesPath } from '~/utils/routes';
 import MediaCard from '~/components/media/MediaCard.vue';
+import MediaFilterBuilder, { type FilterFieldDef } from '~/components/media/MediaFilterBuilder.vue';
 import { useMediaLabels } from '~/composables/useMediaLabels';
+import { trackerIconPath } from '~/utils/trackerIcons';
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -55,7 +54,6 @@ useSchemaOrg([
 
 const { scrollToTop } = useQuerySync();
 const { mediaName } = useMediaName();
-const { hiddenMediaIds } = useHiddenMedia();
 const { isCategoryHidden, hasHiddenCategories } = useHiddenCategories();
 const user = userStore();
 
@@ -100,24 +98,51 @@ const filterCategory = computed(() => normalizeCategory(route.query.category));
 // Changing search/category drops the opaque cursor and starts again at page one.
 const pageCursor = computed(() => (typeof route.query.cursor === 'string' ? route.query.cursor : undefined));
 
-const filterKeys = ['category', 'genre', 'year', 'season', 'format'] as const;
+const filterKeys = ['category', 'genre', 'tag', 'studio', 'difficulty', 'length', 'year', 'season', 'format', 'sort'] as const;
 type FilterKey = (typeof filterKeys)[number];
 type MediaBrowseParams = Partial<Record<FilterKey | 'view' | 'query', string>>;
 
-const filters = computed(() => ({
-  category: filterCategory.value,
-  genre: normalizeQuery(route.query.genre),
-  year: /^[1-9]\d{0,3}$/.test(normalizeQuery(route.query.year)) ? String(route.query.year) : '',
-  season: normalizeQuery(route.query.season),
-  format: normalizeQuery(route.query.format),
-}));
+const allowedDifficulties = new Set(['EASY', 'MEDIUM', 'HARD']);
+const allowedLengths = new Set(['SHORT', 'MEDIUM', 'LONG']);
+const allowedSorts = new Set(['RECENT', 'EASIEST', 'HARDEST', 'SHORTEST', 'LONGEST', 'MOST_SENTENCES', 'COVERAGE']);
+const MIN_COVERAGE_OPTIONS = [0, 70, 80, 90, 95] as const;
+
+const filters = computed(() => {
+  const rawDifficulty = normalizeQuery(route.query.difficulty);
+  const rawLength = normalizeQuery(route.query.length);
+  const rawSort = normalizeQuery(route.query.sort);
+  return {
+    category: filterCategory.value,
+    genre: normalizeQuery(route.query.genre),
+    tag: normalizeQuery(route.query.tag),
+    studio: normalizeQuery(route.query.studio),
+    difficulty: allowedDifficulties.has(rawDifficulty) ? rawDifficulty : '',
+    length: allowedLengths.has(rawLength) ? rawLength : '',
+    year: /^[1-9]\d{0,3}$/.test(normalizeQuery(route.query.year)) ? String(route.query.year) : '',
+    season: normalizeQuery(route.query.season),
+    format: normalizeQuery(route.query.format),
+    sort: allowedSorts.has(rawSort) ? rawSort : '',
+  };
+});
 
 const apiFilters = computed(() => ({
   category: filters.value.category || undefined,
   genre: filters.value.genre || undefined,
+  tag: filters.value.tag || undefined,
+  studio: filters.value.studio || undefined,
+  difficulty: (filters.value.difficulty || undefined) as 'EASY' | 'MEDIUM' | 'HARD' | undefined,
+  length: (filters.value.length || undefined) as 'SHORT' | 'MEDIUM' | 'LONG' | undefined,
   year: Number(filters.value.year) || undefined,
   season: filters.value.season || undefined,
   format: filters.value.format || undefined,
+  sort: (filters.value.sort && filters.value.sort !== 'COVERAGE' ? filters.value.sort : undefined) as
+    | 'RECENT'
+    | 'EASIEST'
+    | 'HARDEST'
+    | 'SHORTEST'
+    | 'LONGEST'
+    | 'MOST_SENTENCES'
+    | undefined,
 }));
 
 const buildQueryParams = (params: MediaBrowseParams = {}) => {
@@ -130,9 +155,14 @@ const buildQueryParams = (params: MediaBrowseParams = {}) => {
     query: nextQuery || undefined,
     category: nextCategory || undefined,
     genre: (params.genre ?? filters.value.genre) || undefined,
+    tag: (params.tag ?? filters.value.tag) || undefined,
+    studio: (params.studio ?? filters.value.studio) || undefined,
+    difficulty: (params.difficulty ?? filters.value.difficulty) || undefined,
+    length: (params.length ?? filters.value.length) || undefined,
     year: (params.year ?? filters.value.year) || undefined,
     season: (params.season ?? filters.value.season) || undefined,
     format: (params.format ?? filters.value.format) || undefined,
+    sort: (params.sort ?? filters.value.sort) || undefined,
   };
 };
 
@@ -273,37 +303,85 @@ watch(initialResponse, () => {
 });
 
 const showHidden = ref(false);
-const sortByCoverage = ref(false);
+const minCoverage = ref<number>(0);
+const sortByCoverage = computed({
+  get: () => filters.value.sort === 'COVERAGE',
+  set: (value: boolean) => changeFilter('sort', value ? 'COVERAGE' : ''),
+});
 
 // My list: the catalog titles on the reader's AniList / MAL list, fetched whole (the catalog itself is paginated).
-const { isConnected: trackerConnected, load: loadTracker } = useTrackerSync();
-const myListOnly = ref(false);
+const { state: trackerState, isConnected: trackerConnected, load: loadTracker } = useTrackerSync();
+const trackerProvider = computed(() => trackerState?.value?.connection?.provider ?? 'ANILIST');
+const trackerEntriesById = computed(
+  () => new Map((trackerState?.value?.entries ?? []).map((entry) => [entry.mediaPublicId, entry])),
+);
+const TRACKER_STATUSES = ['WATCHING', 'COMPLETED', 'PLANNING', 'PAUSED', 'DROPPED'] as const;
+const myListFilter = ref<string>('');
+const myListOnly = computed(() => Boolean(myListFilter.value && myListFilter.value !== 'NOT_IN_LIST'));
 const myListMedia = ref<Media[] | null>(null);
 const myListLoading = ref(false);
 
-async function toggleMyList() {
-  myListOnly.value = !myListOnly.value;
-  usePostHog()?.capture('media_my_list_toggled', { on: myListOnly.value });
-  if (!myListOnly.value || myListMedia.value !== null) return;
+async function setMyListFilter(value: string) {
+  myListFilter.value = value;
+  usePostHog()?.capture('media_my_list_toggled', { on: Boolean(value), mode: value || 'off' });
+  if (!value || value === 'NOT_IN_LIST' || myListMedia.value !== null) return;
   myListLoading.value = true;
   try {
     const res = await $fetch<{ media: Media[] }>('/v1/user/connections/tracker/media');
     myListMedia.value = res.media;
   } catch (fetchError) {
-    myListOnly.value = false;
+    myListFilter.value = '';
     handleApiError('media:my-list-failed', fetchError);
   } finally {
     myListLoading.value = false;
   }
 }
 
-/** My list narrowed like the catalog: by the category picked and the name typed. */
+function myListOptionLabel(value: string): string {
+  if (!value) return '';
+  if (value === 'ALL') return t('mediaBrowse.filters.listOptions.all');
+  if (value === 'NOT_IN_LIST') return t('mediaBrowse.filters.listOptions.notInList');
+  if (value.startsWith('custom:')) return value.slice('custom:'.length);
+  return t(`trackerTitle.status.${value}`);
+}
+
+/** My list narrowed like the catalog: by status/custom list, category, filters, and search query. */
 const myListFiltered = computed(() => {
   const term = searchQuery.value.trim().toLowerCase();
+  const mode = myListFilter.value;
+  const entries = trackerEntriesById.value;
   return (myListMedia.value ?? []).filter((m) => {
+    if (mode && mode !== 'ALL') {
+      const entry = entries.get(m.publicId);
+      if (mode.startsWith('custom:')) {
+        if (!entry?.customLists.includes(mode.slice('custom:'.length))) return false;
+      } else if (entry?.status !== mode) {
+        return false;
+      }
+    }
     if (filterCategory.value && m.category !== filterCategory.value) return false;
-    const { genre, year, season, format } = apiFilters.value;
+    const { genre, tag, studio, difficulty, length, year, season, format } = apiFilters.value;
     if (genre && !m.genres?.includes(genre)) return false;
+    if (tag && !m.tags?.includes(tag)) return false;
+    if (studio && m.studio !== studio) return false;
+    if (difficulty === 'EASY') {
+      const ok = m.difficultyScore != null ? m.difficultyScore < 4.5 : m.avgDifficulty != null && m.avgDifficulty < 3000;
+      if (!ok) return false;
+    }
+    if (difficulty === 'MEDIUM') {
+      const ok =
+        m.difficultyScore != null
+          ? m.difficultyScore >= 4.5 && m.difficultyScore < 6.8
+          : m.avgDifficulty != null && m.avgDifficulty >= 3000 && m.avgDifficulty < 3085;
+      if (!ok) return false;
+    }
+    if (difficulty === 'HARD') {
+      const ok = m.difficultyScore != null ? m.difficultyScore >= 6.8 : m.avgDifficulty != null && m.avgDifficulty >= 3085;
+      if (!ok) return false;
+    }
+    if (length === 'SHORT' && (m.episodeCount <= 0 || m.episodeCount > 12)) return false;
+    if (length === 'MEDIUM' && (m.episodeCount < 13 || m.episodeCount > 26)) return false;
+    if (length === 'LONG' && m.episodeCount < 27) return false;
     if (year && m.seasonYear !== year) return false;
     if (season && m.seasonName !== season) return false;
     if (format && m.airingFormat !== format) return false;
@@ -314,15 +392,23 @@ const myListFiltered = computed(() => {
 const filteredMedia = computed(() => {
   let list = myListOnly.value ? myListFiltered.value : media.value;
 
-  if (!showHidden.value) {
-    const hidden = new Set(hiddenMediaIds.value);
+  if (myListFilter.value === 'NOT_IN_LIST') {
+    const entries = trackerEntriesById.value;
+    list = list.filter((m) => !entries.has(m.publicId));
+  }
+
+  if (!showHidden.value && hasHiddenCategories.value && !filterCategory.value) {
     // An explicitly requested category overrides category hiding, as on search.
-    const dropsCategories = hasHiddenCategories.value && !filterCategory.value;
-    if (hidden.size > 0 || dropsCategories) {
-      list = list.filter(
-        (m) => !hidden.has(m.publicId) && !(dropsCategories && m.category && isCategoryHidden(m.category)),
-      );
-    }
+    // Individually hidden titles only hide sentences from search, never from the /media catalog.
+    list = list.filter((m) => !(m.category && isCategoryHidden(m.category)));
+  }
+
+  if (minCoverage.value > 0 && vocabEnabled.value && vocabHasProfile.value) {
+    const comp = mediaComprehension.value;
+    list = list.filter((m) => {
+      const stats = comp[m.publicId];
+      return stats && stats.totalRated > 0 && stats.knownWordPct >= minCoverage.value;
+    });
   }
 
   if (sortByCoverage.value && vocabEnabled.value && vocabHasProfile.value) {
@@ -339,8 +425,7 @@ const filteredMedia = computed(() => {
   return list;
 });
 
-const hasHiddenMedia = computed(() => hiddenMediaIds.value.length > 0);
-const hasHiddenContent = computed(() => hasHiddenMedia.value || hasHiddenCategories.value);
+const hasHiddenContent = computed(() => hasHiddenCategories.value);
 
 const loading = computed(() => pending.value);
 const query = ref(searchQuery.value);
@@ -413,27 +498,169 @@ const filterOptions = computed(() => {
   return {
     category: [...allowedFilterTypes],
     genre: options?.genres ?? [],
+    tag: options?.tags ?? [],
+    studio: options?.studios ?? [],
+    difficulty: ['EASY', 'MEDIUM', 'HARD'],
+    length: ['SHORT', 'MEDIUM', 'LONG'],
     year: options?.years.map(String) ?? [],
     season: ['WINTER', 'SPRING', 'SUMMER', 'FALL'].filter((s) => options?.seasons.includes(s)),
     format: options?.formats ?? [],
+    sort: [
+      'RECENT',
+      'EASIEST',
+      'HARDEST',
+      'SHORTEST',
+      'LONGEST',
+      'MOST_SENTENCES',
+      ...(vocabEnabled.value && vocabHasProfile.value ? ['COVERAGE'] : []),
+    ],
   };
 });
-const activeFilters = computed(() => filterKeys.filter((key) => filters.value[key]));
+const activeFilters = computed(() => filterKeys.filter((key) => key !== 'sort' && filters.value[key]));
+type PanelFilterKey = 'genre' | 'tag' | 'studio' | 'difficulty' | 'length' | 'year' | 'season' | 'format';
+const panelFilterKeys = computed<readonly PanelFilterKey[]>(() => {
+  if (filterCategory.value === 'YOUTUBE' || filterCategory.value === 'AUDIOBOOK') {
+    return ['genre', 'tag', 'difficulty', 'length', 'year'];
+  }
+  return ['genre', 'tag', 'studio', 'difficulty', 'length', 'year', 'season', 'format'];
+});
+
+const filterBuilder = ref<InstanceType<typeof MediaFilterBuilder> | null>(null);
+
+const filterBuilderFields = computed<FilterFieldDef[]>(() => {
+  const fields: FilterFieldDef[] = [
+    {
+      key: 'category',
+      label: t('mediaBrowse.filters.category'),
+      value: filters.value.category,
+      valueLabel: filters.value.category ? optionLabel('category', filters.value.category) : '',
+      options: categoryLinks.value.filter((cat) => cat.key).map((cat) => ({ value: cat.key, label: cat.label })),
+    },
+    ...panelFilterKeys.value.map((key) => {
+      const values = [...filterOptions.value[key]];
+      const current = filters.value[key];
+      if (current && !values.includes(current)) values.unshift(current);
+      return {
+        key,
+        label: t(`mediaBrowse.filters.${key}`),
+        value: current,
+        valueLabel: current ? optionLabel(key, current) : '',
+        options: values.map((value) => ({ value, label: optionLabel(key, value) })),
+      };
+    }),
+  ];
+
+  if (trackerConnected.value) {
+    const entries = trackerState?.value?.entries ?? [];
+    const countsByStatus = new Map<string, number>();
+    for (const entry of entries) {
+      countsByStatus.set(entry.status, (countsByStatus.get(entry.status) ?? 0) + 1);
+    }
+    const listOptions = [
+      {
+        value: 'ALL',
+        label: t('mediaBrowse.filters.listOptions.all'),
+        meta: entries.length > 0 ? String(entries.length) : undefined,
+      },
+      ...TRACKER_STATUSES.map((status) => {
+        const count = countsByStatus.get(status) ?? 0;
+        return {
+          value: status,
+          label: t(`trackerTitle.status.${status}`),
+          meta: count > 0 ? String(count) : undefined,
+        };
+      }),
+      {
+        value: 'NOT_IN_LIST',
+        label: t('mediaBrowse.filters.listOptions.notInList'),
+      },
+      ...(trackerState?.value?.canUsePatronPerks
+        ? (trackerState.value.customLists ?? []).map((name) => ({
+            value: `custom:${name}`,
+            label: name,
+          }))
+        : []),
+    ];
+
+    fields.push({
+      key: 'myList',
+      label: t('mediaBrowse.myList'),
+      icon: trackerIconPath(trackerProvider.value),
+      section: 'personal',
+      value: myListFilter.value,
+      valueLabel: myListOptionLabel(myListFilter.value),
+      options: listOptions,
+    });
+  }
+
+  if (vocabEnabled.value && vocabHasProfile.value) {
+    fields.push({
+      key: 'minCoverage',
+      label: t('mediaBrowse.filters.minCoverage'),
+      icon: mdiBookCheckOutline,
+      section: 'personal',
+      value: minCoverage.value ? String(minCoverage.value) : '',
+      valueLabel: minCoverage.value ? `≥ ${minCoverage.value}%` : '',
+      options: MIN_COVERAGE_OPTIONS.filter((pct) => pct > 0).map((pct) => ({
+        value: String(pct),
+        label: `≥ ${pct}%`,
+      })),
+    });
+  }
+
+  return fields;
+});
+
+function handleBuilderSet(key: string, value: string) {
+  if (key === 'myList') {
+    void setMyListFilter(value);
+    return;
+  }
+  if (key === 'minCoverage') {
+    minCoverage.value = Number(value) || 0;
+    return;
+  }
+  changeFilter(key as FilterKey, value);
+}
+
+const sortSelectOptions = computed(() => {
+  const values = [...filterOptions.value.sort];
+  const current = filters.value.sort;
+  if (current && !values.includes(current)) values.unshift(current);
+  return [
+    { value: '', label: t('mediaBrowse.filters.sortOptions.default') },
+    ...values.map((value) => ({ value, label: optionLabel('sort', value) })),
+  ];
+});
 
 function changeFilter(key: FilterKey, value: string) {
   cancelUrlUpdate();
   const params: MediaBrowseParams = { [key]: value, query: query.value.trim() };
-  // Switching categories can invalidate a format or season specific to the previous catalog.
+  // Switching categories can invalidate a format, season, studio or tag specific to the previous catalog.
   if (key === 'category' && value) {
-    Object.assign(params, { genre: '', year: '', season: '', format: '' });
+    Object.assign(params, { genre: '', tag: '', studio: '', year: '', season: '', format: '' });
   }
   updateUrl(params);
 }
 
 function clearFilters() {
   cancelUrlUpdate();
+  minCoverage.value = 0;
+  myListFilter.value = '';
   if (!searchQuery.value) query.value = '';
-  updateUrl({ category: '', genre: '', year: '', season: '', format: '', query: '' });
+  updateUrl({
+    category: '',
+    genre: '',
+    tag: '',
+    studio: '',
+    difficulty: '',
+    length: '',
+    year: '',
+    season: '',
+    format: '',
+    sort: '',
+    query: '',
+  });
 }
 
 const trackMediaSelected = (mediaInfo: Media, viewMode: string) => {
@@ -480,97 +707,148 @@ watch(
           {{ $t('animeList.fullListTitle') }}
         </h1>
       </div>
-      <div class="catalog-filters mb-5 mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4">
-        <label class="min-w-0">
-          <span class="mb-2 block text-sm font-semibold text-ink">{{ t('mediaBrowse.filters.search') }}</span>
-          <span class="relative flex items-center">
-            <UiBaseIcon :path="mdiMagnify" class="pointer-events-none absolute left-3 text-ink-muted" size="19" />
-            <input v-model="query" type="search" data-testid="media-search-input"
-              class="catalog-field pl-9 pr-2 md:pl-10 md:pr-3" :placeholder="t('mediaBrowse.filters.placeholder')" />
+
+      <div class="mb-4 mt-3 space-y-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="relative flex min-w-[13rem] flex-1 items-center">
+            <span class="sr-only">{{ t('mediaBrowse.filters.search') }}</span>
+            <UiBaseIcon :path="mdiMagnify" class="pointer-events-none absolute left-3 text-ink-muted" size="17" />
+            <input
+              v-model="query"
+              type="search"
+              data-testid="media-search-input"
+              class="nd-input !h-9 !pl-9 !pr-3 focus:!border-open focus-visible:!border-open"
+              :placeholder="t('mediaBrowse.filters.placeholder')"
+            />
+          </label>
+
+          <MediaFilterBuilder
+            ref="filterBuilder"
+            :fields="filterBuilderFields"
+            :has-hidden-content="hasHiddenContent"
+            :show-hidden="showHidden"
+            :show-coverage-hook="!user.isLoggedIn || (vocabEnabled && !vocabHasProfile)"
+            @set="handleBuilderSet"
+            @clear-all="clearFilters"
+            @toggle-hidden="showHidden = !showHidden"
+            @open-coverage-setup="openCoverageSetup"
+          />
+
+          <UiSelectMenu
+            :model-value="filters.sort"
+            :options="sortSelectOptions"
+            :label="t('mediaBrowse.filters.sort')"
+            :icon="mdiSortDescending"
+            align="end"
+            test-id="media-sort-dropdown"
+            @update:model-value="changeFilter('sort', $event)"
+          />
+
+          <div class="inline-flex h-9 shrink-0 items-center gap-0.5 rounded-lg border border-hairline bg-surface-lift p-0.5">
+            <button
+              v-for="view in (['grid', 'list'] as const)"
+              :key="view"
+              type="button"
+              :data-testid="`${view}-view-button`"
+              :aria-label="t(`mediaBrowse.filters.${view}`)"
+              :aria-pressed="currentView === view"
+              class="flex size-8 items-center justify-center rounded-md transition-colors"
+              :class="currentView === view ? 'bg-card-background text-brand shadow-sm' : 'text-ink-muted hover:text-ink'"
+              @click="view === 'grid' ? setGridView() : setListView()"
+            >
+              <UiBaseIcon :path="view === 'grid' ? mdiGrid : mdiFormatListBulletedSquare" size="18" />
+            </button>
+          </div>
+        </div>
+
+        <div
+          v-if="activeFilters.length || searchQuery || myListFilter || minCoverage > 0 || showHidden"
+          class="flex flex-wrap items-center gap-1.5"
+        >
+          <span
+            v-for="key in activeFilters"
+            :key="key"
+            class="inline-flex h-7 max-w-full items-center overflow-hidden rounded-md border border-hairline bg-card-background text-xs"
+          >
+            <button
+              type="button"
+              class="inline-flex h-full items-center gap-1 px-2 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="filterBuilder?.openMenu(key)"
+            >
+              <span>{{ t(`mediaBrowse.filters.${key}`) }}</span>
+              <span class="font-semibold text-ink">{{ optionLabel(key, filters[key]) }}</span>
+            </button>
+            <button
+              type="button"
+              :aria-label="optionLabel(key, filters[key])"
+              class="inline-flex h-full items-center border-s border-hairline px-1.5 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="changeFilter(key, '')"
+            >
+              <UiBaseIcon :path="mdiClose" size="13" w="w-3.5" h="h-3.5" />
+            </button>
           </span>
-        </label>
-        <label v-for="key in filterKeys" :key="key" class="min-w-0">
-          <span class="mb-2 block text-sm font-semibold text-ink">{{ t(`mediaBrowse.filters.${key}`) }}</span>
-          <span class="relative flex items-center">
-            <select :value="filters[key]" :data-testid="`media-${key}-dropdown`"
-              :disabled="!filterOptions[key].length && !filters[key]"
-              class="catalog-field appearance-none truncate pl-3 pr-9 disabled:opacity-50"
-              :class="{ selected: filters[key] }"
-              @change="changeFilter(key, ($event.target as HTMLSelectElement).value)">
-              <option value="">{{ key === 'category' ? t('searchContainer.categoryAll') : t('mediaBrowse.filters.any') }}</option>
-              <option v-if="filters[key] && !filterOptions[key].includes(filters[key])" :value="filters[key]" selected>
-                {{ optionLabel(key, filters[key]) }}
-              </option>
-              <option v-for="value in filterOptions[key]" :key="value" :value="value" :selected="filters[key] === value">{{ optionLabel(key, value) }}</option>
-            </select>
-            <UiBaseIcon :path="mdiChevronDown" class="pointer-events-none absolute right-2 text-ink-muted" size="19" />
+
+          <span
+            v-if="minCoverage > 0"
+            class="inline-flex h-7 items-center overflow-hidden rounded-md border border-hairline bg-card-background text-xs"
+          >
+            <button
+              type="button"
+              class="inline-flex h-full items-center gap-1 px-2 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="filterBuilder?.openMenu('minCoverage')"
+            >
+              <span>{{ t('mediaBrowse.filters.minCoverage') }}</span>
+              <span class="font-semibold text-ink">≥ {{ minCoverage }}%</span>
+            </button>
+            <button
+              type="button"
+              class="inline-flex h-full items-center border-s border-hairline px-1.5 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="minCoverage = 0"
+            >
+              <UiBaseIcon :path="mdiClose" size="13" w="w-3.5" h="h-3.5" />
+            </button>
           </span>
-        </label>
-      </div>
-      <div class="mb-5 flex flex-wrap items-center gap-2">
-        <button v-for="key in activeFilters" :key="key" type="button" @click="changeFilter(key, '')"
-          class="inline-flex max-w-full items-center gap-1 rounded-md bg-brand/15 px-2.5 py-1 text-sm font-semibold text-brand hover:bg-brand/25">
-          <span class="truncate">{{ optionLabel(key, filters[key]) }}</span>
-          <UiBaseIcon :path="mdiClose" size="15" w="w-4" h="h-4" />
-        </button>
-        <button v-if="activeFilters.length || searchQuery" type="button" class="px-2 text-sm text-ink-muted hover:text-ink"
-          @click="clearFilters">{{ t('mediaBrowse.filters.clear') }}</button>
-        <button v-if="hasHiddenContent" type="button" class="inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink"
-          :aria-pressed="showHidden" @click="showHidden = !showHidden">
-          <UiBaseIcon :path="mdiEyeOff" size="16" />
-          {{ showHidden ? t('mediaBrowse.hideHiddenMedia') : t('mediaBrowse.showHiddenMedia') }}
-        </button>
-        <button
-          v-if="!user.isLoggedIn || (vocabEnabled && !vocabHasProfile)"
-          data-testid="media-coverage-hook"
-          type="button"
-          @click="openCoverageSetup"
-          :title="t('mediaBrowse.coverageHookTitle')"
-          class="inline-flex items-center gap-1.5 text-sm text-ink-muted transition-colors hover:text-ink"
-        >
-          <UiBaseIcon :path="mdiBookCheckOutline" size="16" />
-          {{ t('mediaBrowse.coverageHookCta') }}
-        </button>
-        <button
-          v-if="vocabEnabled && vocabHasProfile"
-          type="button"
-          data-testid="media-sort-coverage-button"
-          class="ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors"
-          :class="
-            sortByCoverage
-              ? 'border-brand/70 bg-brand/10 text-brand'
-              : 'border-hairline bg-button-primary-main text-ink-muted hover:bg-button-primary-hover hover:text-ink'
-          "
-          :aria-pressed="sortByCoverage"
-          @click="sortByCoverage = !sortByCoverage"
-        >
-          <UiBaseIcon :path="mdiSortDescending" w="w-4" h="h-4" size="16" />
-          <span>{{ t('mediaBrowse.sortByCoverage') }}</span>
-        </button>
-        <button
-          v-if="trackerConnected"
-          type="button"
-          data-testid="media-my-list-button"
-          class="ml-2 inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors"
-          :class="
-            myListOnly
-              ? 'border-brand/70 bg-brand/10 text-brand'
-              : 'border-hairline bg-button-primary-main text-ink-muted hover:bg-button-primary-hover hover:text-ink'
-          "
-          :aria-pressed="myListOnly"
-          :aria-busy="myListLoading"
-          @click="toggleMyList"
-        >
-          <UiBaseIcon :path="mdiPlaylistCheck" w="w-4" h="h-4" size="16" />
-          <span>{{ t('mediaBrowse.myList') }}</span>
-        </button>
-        <div class="ml-auto flex gap-1 rounded-lg bg-surface-lift p-1">
-          <button v-for="view in (['grid', 'list'] as const)" :key="view" type="button"
-            :data-testid="`${view}-view-button`" :aria-label="t(`mediaBrowse.filters.${view}`)"
-            :aria-pressed="currentView === view" class="flex size-8 items-center justify-center rounded-md"
-            :class="currentView === view ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:text-ink'"
-            @click="view === 'grid' ? setGridView() : setListView()">
-            <UiBaseIcon :path="view === 'grid' ? mdiGrid : mdiFormatListBulletedSquare" size="20" />
+
+          <span
+            v-if="myListFilter"
+            class="inline-flex h-7 items-center overflow-hidden rounded-md border border-hairline bg-card-background text-xs"
+          >
+            <button
+              type="button"
+              class="inline-flex h-full items-center gap-1 px-2 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="filterBuilder?.openMenu('myList')"
+            >
+              <UiBaseIcon :path="trackerIconPath(trackerProvider)" size="13" w="w-3.5" h="h-3.5" />
+              <span>{{ t('mediaBrowse.myList') }}</span>
+              <span class="font-semibold text-ink">{{ myListOptionLabel(myListFilter) }}</span>
+            </button>
+            <button
+              type="button"
+              :aria-label="myListOptionLabel(myListFilter)"
+              class="inline-flex h-full items-center border-s border-hairline px-1.5 text-ink-muted hover:bg-control-hover hover:text-ink"
+              @click="setMyListFilter('')"
+            >
+              <UiBaseIcon :path="mdiClose" size="13" w="w-3.5" h="h-3.5" />
+            </button>
+          </span>
+
+          <button
+            v-if="showHidden"
+            type="button"
+            class="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-card-background px-2 text-xs font-medium text-ink hover:bg-control-hover"
+            @click="showHidden = false"
+          >
+            <span>{{ t('mediaBrowse.showHiddenMedia') }}</span>
+            <UiBaseIcon :path="mdiClose" size="13" w="w-3.5" h="h-3.5" />
+          </button>
+
+          <button
+            v-if="activeFilters.length || searchQuery || myListFilter || minCoverage > 0"
+            type="button"
+            class="px-1.5 text-xs text-ink-muted hover:text-ink"
+            @click="clearFilters"
+          >
+            {{ t('mediaBrowse.filters.clear') }}
           </button>
         </div>
       </div>
@@ -735,13 +1013,12 @@ watch(
         v-if="!myListOnly"
         :aria-label="$t('mediaBrowse.categoriesNav')"
         data-testid="media-category-links"
-        class="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 text-xs text-white/35"
+        class="sr-only"
       >
         <NuxtLink
           v-for="cat in categoryLinks"
           :key="cat.key || 'all'"
           :to="cat.to"
-          :class="filterCategory === cat.key ? 'text-white/70 underline' : 'hover:text-white/60 transition-colors'"
         >
           {{ cat.label }}
         </NuxtLink>
@@ -756,32 +1033,3 @@ watch(
       />
     </div>
 </template>
-
-<style scoped>
-@media (min-width: 1100px) {
-  .catalog-filters {
-    grid-template-columns: minmax(0, 1.65fr) repeat(2, minmax(0, 1.1fr)) minmax(0, .85fr) repeat(2, minmax(0, 1fr));
-  }
-}
-
-.catalog-field {
-  @apply h-11 w-full min-w-0 rounded-lg border border-hairline bg-surface-lift text-sm text-ink-muted shadow-sm transition-colors;
-}
-
-.catalog-field:focus-visible {
-  @apply border-brand outline-none ring-2 ring-brand/25;
-}
-
-.catalog-field.selected, input.catalog-field {
-  @apply text-ink;
-}
-
-select.catalog-field {
-  cursor: pointer;
-  color-scheme: dark;
-}
-
-.catalog-field:hover:not(:disabled) {
-  @apply border-brand/50;
-}
-</style>

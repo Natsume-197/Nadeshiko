@@ -346,6 +346,15 @@ describe('primed search error outcomes', () => {
     expect(container.props('initialStatsOutcome')).toEqual({ status: 'error', failure: { kind: 'unavailable' } });
   });
 
+  test('keeps title-scoped grammar searches on the filtered search page', async () => {
+    await render(
+      { results: [{ segment: { publicId: 's1' }, media: { publicId: 'm1', nameEn: 'Bocchi', slug: 'bocchi' } }] },
+      '/en/search',
+      { media: 'm1', grammar: 'te-iru' },
+    );
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
   test('redirects a primed access denial from page setup', async () => {
     await render(null, '/en/search/cat', {}, { status: 'forbidden' });
     expect(navigateTo).toHaveBeenCalledWith('/en/', { redirectCode: 302 });
