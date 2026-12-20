@@ -172,8 +172,9 @@ async function embedChangedTitles(
   if (dryRun) {
     return { vectors, neighbors: nearestInMemory(vectors, NEAREST_BY_MEANING), computed, reused, removed: 0 };
   }
-  // Also refreshes the index, so the vectors stored above are searchable.
   const removed = await removeVectorsExcept(es, index, eligible);
+  // Make the vectors stored above searchable. A delete-by-query that removed nothing does not refresh the index.
+  await es.indices.refresh({ index });
   const neighbors = await nearestNeighbors(es, index, vectors, eligible, NEAREST_BY_MEANING);
   return { vectors, neighbors, computed, reused, removed };
 }

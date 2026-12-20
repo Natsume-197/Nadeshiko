@@ -310,7 +310,7 @@ with no stamp is adopted as current. With everything current it changes nothing.
 
 The backend has two Kamal roles on the same host: `web` (the API, behind
 kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
-with its own memory limit (1 GB staging, 2 GB production). A crash or an
+with its own memory limit (1 GB staging, 1.25 GB production). A crash or an
 out-of-memory kill there never touches the API.
 
 - **What runs there:** release `data:sync` (one-off containers, `-r jobs`) and
@@ -332,10 +332,10 @@ out-of-memory kill there never touches the API.
   API ranks it by genres, tags and studio. If the vector index cannot be reached,
   the rebuild ranks without the embedding signal.
 - **Search role:** the app's Elasticsearch role must include
-  `<index>_media_vectors`. A new environment gets it from setup; an existing one
-  needs its role updated once with admin credentials:
-  `backend/scripts/remote-db.sh staging prepare` and
-  `backend/scripts/remote-db.sh prod prepare --allow-prod`.
+  `<index>_media_vectors`. A new environment gets it from setup. Each release's
+  data-sync job runs `backend/scripts/grant-es-vector-index.sh <index>` before
+  `data:sync`, which adds it to any role that grants the alias but not yet the
+  vector index, as `elastic` inside the Elasticsearch container.
 
 ## Privileged service API keys
 

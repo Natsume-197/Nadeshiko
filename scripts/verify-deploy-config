@@ -78,7 +78,11 @@ assert!(staging_workflow.include?("bash scripts/run-e2e.sh staging"), "staging C
 # With a `web` and a `jobs` role on one host, `kamal app exec` without `-r` runs the command once per role.
 [[staging_workflow, "staging"], [production_workflow, "production"]].each do |workflow, name|
   assert!(workflow.match?(/kamal app exec -d \w+ -r jobs --version "\$RELEASE_SHA" 'npm run data:sync'/), "#{name} data:sync must run on the jobs role")
+  grant = workflow.index("backend/scripts/grant-es-vector-index.sh")
+  assert!(grant && grant < workflow.index("'npm run data:sync'"), "#{name} must grant the title vector index before data:sync")
 end
+assert!(staging_workflow.include?("grant-es-vector-index.sh nadedb_dev"), "staging must grant its own vector index")
+assert!(production_workflow.include?("grant-es-vector-index.sh nadedb_prod"), "production must grant its own vector index")
 backend_execs = staging_workflow.scan(/kamal app exec -d staging[^\n]*/) +
   production_workflow.scan(/kamal app exec -d prod[^\n]*(?:backfill-media-stats|data:sync)[^\n]*/)
 backend_execs.each do |line|

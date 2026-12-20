@@ -23,9 +23,10 @@ servers:
     options:
       add-host: host.docker.internal:host-gateway
       init: true
-      # A full reindex or a first embedding of every title; the idle worker stays far below.
-      memory: 2g
-      memory-swap: 2560m
+      # A full reindex or a first embedding of every title; the idle worker stays far below. The host has 8 GB, which
+      # the other containers' limits already exceed on paper, so keep this the smallest that fits a rebuild.
+      memory: 1280m
+      memory-swap: 1792m
 
 # The custom dictionary cache (task 48), kept across deploys.
 volumes:
