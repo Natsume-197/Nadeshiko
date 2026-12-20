@@ -4,7 +4,7 @@ import TitleStatistics from './TitleStatistics.vue';
 import MediaGrammarTab from './MediaGrammarTab.vue';
 import MediaInsightPlot from './MediaInsightPlot.vue';
 import { useTitleInsights } from './titleInsights';
-import type { MediaGrammarCounts } from '~~/server/api/media/grammar/[publicId].get';
+import { useMediaGrammarCounts } from '~/composables/useMediaGrammarCounts';
 import EpisodeCoverageChart from '~/components/media/EpisodeCoverageChart.vue';
 import MediaCard from '~/components/media/MediaCard.vue';
 import MediaSentenceBreakdown from '~/components/media/MediaSentenceBreakdown.vue';
@@ -15,13 +15,16 @@ import {
   type EpisodeComprehensionStats,
   type MediaComprehensionStats,
   type SentenceComprehensionTotals,
+  type VocabularyOverview,
   useVocabulary,
 } from '~/composables/useVocabulary';
+import { type TrackerState, trackerTitleStatus } from '~/utils/trackerFilter';
 import { apiErrorStatus, isMissing } from '~/utils/apiError';
 import { mediaSummary } from '#shared/utils/mediaSummary';
 import MediaEpisodeList from './MediaEpisodeList.vue';
 import SimilarMedia from './SimilarMedia.vue';
-import { buildDefaultMetaTags } from '~/utils/metaTags';
+import { buildTitleOverviewMetaTags } from '~/utils/metaTags';
+import { mediaDifficultyBand } from '~/utils/mediaDifficulty';
 import { episodeLabel } from '~/utils/media';
 import { buildMediaPath, buildMediaSentencesPath, mediaEpisodePrepPath } from '~/utils/routes';
 
@@ -34,24 +37,24 @@ type SortKey = 'number' | 'coverage' | 'unique' | 'sentences' | 'shortest' | 'wo
 const SORT_KEYS: readonly SortKey[] = ['number', 'coverage', 'unique', 'sentences', 'shortest', 'words', 'distinct'];
 
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { formatNumber } = useFormat();
 const route = useRoute();
 const localePath = useLocalePath();
 const { mediaName } = useMediaName();
 const user = userStore();
 const requestFetch = import.meta.server ? useRequestFetch() : $fetch;
-const { titleStatus, load: loadTracker } = useTrackerSync();
+const { state: trackerState, titleStatus, load: loadTracker } = useTrackerSync();
 const {
   overview: vocabOverview,
   isEnabled: vocabEnabled,
   hasProfile: vocabHasProfile,
   mediaComprehension,
   episodeComprehension,
-  episodeComprehensionTotals,
   loadOverview,
   loadMediaComprehension,
   loadEpisodeComprehension,
+  seedTitleComprehension,
 } = useVocabulary();
 
 const slug = computed(() => String(route.params.slug));
@@ -69,6 +72,20 @@ if (
   );
 }
 
+// The reader's own data does not depend on the title, so the server render asks for it alongside the slug lookup
+// instead of after it. Each personal request gives up after a short wait on the server; whatever is missing then
+// loads in the browser after mount, as it did before.
+const PERSONAL_SSR_TIMEOUT_MS = 2500;
+const personalTimeout = import.meta.server ? PERSONAL_SSR_TIMEOUT_MS : undefined;
+const signedInRender = import.meta.server && user.isLoggedIn;
+const earlyOverview =
+  signedInRender && !vocabOverview.value
+    ? requestFetch<VocabularyOverview>('/v1/user/vocabulary', { timeout: PERSONAL_SSR_TIMEOUT_MS }).catch(() => null)
+    : null;
+const earlyTracker = signedInRender
+  ? requestFetch<TrackerState>('/v1/user/connections/tracker', { timeout: PERSONAL_SSR_TIMEOUT_MS }).catch(() => null)
+  : null;
+
 // Same key as the sentences and episode pages, so moving between them reuses the lookup.
 const { data: media } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
@@ -84,7 +101,7 @@ if (!media.value) {
 }
 const current = media as Ref<Media>;
 
-const [{ data: rows }, { data: stats }, { data: personal }] = await Promise.all([
+const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }] = await Promise.all([
   useAsyncData<MediaEpisodeRow[]>(
     () => `media-episodes-${media.value?.publicId ?? ''}`,
     () => $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
@@ -96,76 +113,63 @@ const [{ data: rows }, { data: stats }, { data: personal }] = await Promise.all(
     () => $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
     { default: () => [] },
   ),
-  // Preload personal vocabulary overview + title/per-episode coverage during SSR so logged-in readers get 0 ms first paint.
-  useAsyncData(
+  // The reader's vocabulary overview and this title's coverage, stored straight into the shared vocabulary state
+  // (stamped with its revision) so hydration keeps it instead of asking again.
+  useAsyncData<boolean>(
     () => `media-overview-personal-${current.value.publicId}-${user.userId ?? 'guest'}`,
     async () => {
-      if (!user.isLoggedIn) return { ov: null, mediaComp: null, episodes: null, totals: null };
+      if (!user.isLoggedIn) return false;
       try {
-        const ov = vocabOverview.value ?? (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary'));
-        if (!ov) return { ov: null, mediaComp: null, episodes: null, totals: null };
-        const hasProf =
-          ov.enabled &&
-          (ov.counts.known > 0 ||
-            ov.counts.learning > 0 ||
-            ov.counts.ignored > 0 ||
-            ov.frequencyBootstrapRank !== null);
-        if (!hasProf) return { ov, mediaComp: null, episodes: null, totals: null };
-        const cachedEp = episodeComprehension.value[current.value.publicId] ?? null;
-        const cachedTotals = episodeComprehensionTotals.value[current.value.publicId] ?? null;
-        const cachedMedia = mediaComprehension.value[current.value.publicId] ?? null;
+        const ov = vocabOverview.value ?? (earlyOverview ? await earlyOverview : await loadOverview());
+        if (!ov) return false;
+        if (!vocabOverview.value) vocabOverview.value = ov;
+        if (!ov.enabled || !vocabHasProfile.value) return true;
+        const id = current.value.publicId;
+        const needEpisodes = !episodeComprehension.value[id];
+        const needMedia = !mediaComprehension.value[id];
         const [epRes, mediaRes] = await Promise.all([
-          cachedEp
-            ? Promise.resolve({ episodes: cachedEp, totals: cachedTotals ?? undefined })
-            : requestFetch<{
+          needEpisodes
+            ? requestFetch<{
                 episodes: Record<string, EpisodeComprehensionStats>;
                 totals?: SentenceComprehensionTotals;
               }>('/v1/search/comprehension/media/episodes', {
                 method: 'POST',
-                body: { mediaPublicId: current.value.publicId },
-              }).catch(() => null),
-          cachedMedia
-            ? Promise.resolve({ media: { [current.value.publicId]: cachedMedia } })
-            : requestFetch<{ media: Record<string, MediaComprehensionStats> }>('/v1/search/comprehension/media', {
+                body: { mediaPublicId: id },
+                timeout: personalTimeout,
+              }).catch(() => null)
+            : null,
+          needMedia
+            ? requestFetch<{ media: Record<string, MediaComprehensionStats> }>('/v1/search/comprehension/media', {
                 method: 'POST',
-                body: { mediaPublicIds: [current.value.publicId] },
-              }).catch(() => null),
+                body: { mediaPublicIds: [id] },
+                timeout: personalTimeout,
+              }).catch(() => null)
+            : null,
         ]);
-        return {
-          ov,
-          mediaComp: mediaRes?.media?.[current.value.publicId] ?? null,
+        seedTitleComprehension(id, {
+          media: mediaRes?.media?.[id] ?? null,
           episodes: epRes?.episodes ?? null,
           totals: epRes?.totals ?? null,
-        };
+        });
+        return true;
       } catch {
-        return { ov: null, mediaComp: null, episodes: null, totals: null };
+        return false;
       }
     },
-    { default: () => ({ ov: null, mediaComp: null, episodes: null, totals: null }) },
+    { default: () => false },
+  ),
+  // Where the reader's tracker stands on this title, so progress, the next episode and the spoiler guard are drawn on
+  // first paint. Only this title's status goes into the payload; the full tracker list still loads after mount.
+  useAsyncData<ReturnType<typeof trackerTitleStatus>>(
+    () => `media-tracker-status-${current.value.publicId}-${user.userId ?? 'guest'}`,
+    async () => {
+      if (!user.isLoggedIn) return null;
+      const state = import.meta.server ? await earlyTracker : await loadTracker();
+      return trackerTitleStatus(state ?? null, current.value.publicId);
+    },
+    { default: () => null },
   ),
 ]);
-
-if (personal.value?.ov && !vocabOverview.value) {
-  vocabOverview.value = personal.value.ov;
-}
-if (personal.value?.mediaComp && !mediaComprehension.value[current.value.publicId]) {
-  mediaComprehension.value = {
-    ...mediaComprehension.value,
-    [current.value.publicId]: personal.value.mediaComp,
-  };
-}
-if (personal.value?.episodes && !episodeComprehension.value[current.value.publicId]) {
-  episodeComprehension.value = {
-    ...episodeComprehension.value,
-    [current.value.publicId]: personal.value.episodes,
-  };
-}
-if (personal.value?.totals && !episodeComprehensionTotals.value[current.value.publicId]) {
-  episodeComprehensionTotals.value = {
-    ...episodeComprehensionTotals.value,
-    [current.value.publicId]: personal.value.totals,
-  };
-}
 
 const publicId = computed(() => current.value.publicId);
 const title = computed(() => mediaName(current.value));
@@ -182,7 +186,8 @@ const showCoverage = computed(() => vocabEnabled.value && vocabHasProfile.value)
 const coverage = computed(() => episodeComprehension.value[publicId.value] ?? null);
 const statsByEpisode = computed(() => new Map((stats.value ?? []).map((entry) => [entry.episode, entry])));
 
-const status = computed(() => titleStatus(publicId.value));
+// The tracker's full list replaces the server-rendered status once it has loaded in the browser.
+const status = computed(() => (trackerState.value ? titleStatus(publicId.value) : ssrTitleStatus.value));
 const progress = computed(() => status.value?.progress ?? 0);
 const nextEpisode = computed(() => {
   const entry = status.value;
@@ -298,27 +303,16 @@ const sortOptions = computed(() => {
   }));
 });
 
-const titleFigures = ref<{ id: string; grammar: number; kanji?: number }>();
-if (import.meta.client) {
-  watch(
-    publicId,
-    (id) => {
-      void $fetch<MediaGrammarCounts>(`/api/media/grammar/${id}`)
-        .then((data) => {
-          if (!data || !Array.isArray(data.counts)) return;
-          titleFigures.value = {
-            id,
-            grammar: data.counts.filter((entry) => entry.count > 0).length,
-            kanji: data.uniqueKanji,
-          };
-        })
-        .catch(() => {
-          /* Grammar and kanji counts are optional enrichments on the title sheet. */
-        });
-    },
-    { immediate: true },
-  );
-}
+const { data: grammarCounts } = useMediaGrammarCounts(() => publicId.value);
+const titleFigures = computed(() => {
+  const data = grammarCounts.value;
+  if (!data || !Array.isArray(data.counts)) return undefined;
+  return {
+    id: publicId.value,
+    grammar: data.counts.filter((entry) => entry.count > 0).length,
+    kanji: data.uniqueKanji,
+  };
+});
 // Apply the episode difficulty bands to the word-weighted 5k reference coverage.
 const difficultyBand = computed(() => {
   let words = 0;
@@ -369,14 +363,17 @@ const episodeChartRanges = computed(() =>
 const visibleChartEpisodes = computed(() =>
   orderedEpisodes.value.slice(chartStart.value, chartStart.value + chartBlockSize),
 );
-const insightsSource = useTitleInsights({
-  get publicId() {
-    return publicId.value;
-  },
-  get profileKey() {
-    return profileKey.value;
-  },
-});
+// /stats draws its plots from TitleStatistics' own source; a second one here would send the same request twice.
+const insightsSource = props.statistics
+  ? undefined
+  : useTitleInsights({
+      get publicId() {
+        return publicId.value;
+      },
+      get profileKey() {
+        return profileKey.value;
+      },
+    });
 watch(publicId, () => {
   chartStart.value = 0;
 });
@@ -405,11 +402,24 @@ if (import.meta.client) {
   );
 }
 
+const metaDecimal = computed(() => new Intl.NumberFormat(locale.value, { maximumFractionDigits: 1 }));
+// Built from the media row and the episode figures loaded above, so the difficulty and speed are in the SSR head.
 useHead(
   computed(() =>
-    buildDefaultMetaTags(
-      `${title.value} · ${t(props.statistics ? 'mediaInsights.stats' : unitKey.value)}`,
-      `${title.value}: ${t(unitKey.value)} · ${formatNumber(current.value.segmentCount)} ${t('animeList.sentenceCount')}`,
+    buildTitleOverviewMetaTags(
+      {
+        title: title.value,
+        statistics: Boolean(props.statistics),
+        unitLabel: t(unitKey.value),
+        episodeCount: current.value.episodeCount ?? 0,
+        sentenceCount: current.value.segmentCount ?? 0,
+        difficultyScore: current.value.difficultyScore,
+        difficultyBand: mediaDifficultyBand(current.value) ?? difficultyBand.value,
+        speechSpeed: current.value.speechSpeed,
+      },
+      t,
+      formatNumber,
+      (value) => metaDecimal.value.format(value),
     ),
   ),
 );

@@ -1893,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}: {meaning} · Gramática do JLPT {level}"
+    },
+    "mediaOverview": {
+      "title": "{title}: dificuldade do japonês e velocidade da fala",
+      "statsTitle": "{title}: dificuldade do japonês e estatísticas de vocabulário",
+      "description": "{title} em japonês: {facts}. Veja cada frase com áudio e traduções.",
+      "difficulty": "dificuldade {value}",
+      "speed": "velocidade da fala {value}/10"
     }
   },
   "statsPage": {

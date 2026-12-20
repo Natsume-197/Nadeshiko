@@ -84,6 +84,42 @@ describe('useVocabulary', () => {
     expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
   });
 
+  test("keeps a title's server-rendered comprehension instead of asking again after hydration", async () => {
+    const vocab = useVocabulary();
+    vocab.overview.value = makeOverview({ revision: 7 });
+    vocab.seedTitleComprehension('m1', {
+      media: { knownWordPct: 81 } as never,
+      episodes: { '1': { knownWordPct: 80 } } as never,
+      totals: { i0: 3 } as never,
+    });
+
+    // The overview page's client watch calls both loaders on hydration.
+    await vocab.loadEpisodeComprehension('m1');
+    await vocab.loadMediaComprehension(['m1']);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vocab.episodeComprehension.value.m1).toEqual({ '1': { knownWordPct: 80 } });
+    expect(vocab.episodeComprehensionTotals.value.m1).toEqual({ i0: 3 });
+    expect(vocab.mediaComprehension.value.m1).toEqual({ knownWordPct: 81 });
+
+    // A new revision still drops the seeded figures and asks again.
+    vocab.overview.value = makeOverview({ revision: 8 });
+    fetchMock.mockResolvedValueOnce({ episodes: { '1': { knownWordPct: 90 } } });
+    await vocab.loadEpisodeComprehension('m1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(vocab.episodeComprehension.value.m1).toEqual({ '1': { knownWordPct: 90 } });
+  });
+
+  test('seeds nothing without an overview or without figures', () => {
+    const vocab = useVocabulary();
+    vocab.seedTitleComprehension('m1', { media: { knownWordPct: 1 } as never, episodes: null, totals: null });
+    expect(vocab.mediaComprehension.value).toEqual({});
+    vocab.overview.value = makeOverview();
+    vocab.seedTitleComprehension('m1', { media: null, episodes: null, totals: null });
+    expect(vocab.mediaComprehension.value).toEqual({});
+    expect(vocab.episodeComprehension.value).toEqual({});
+  });
+
   test('answers every component that asks for the overview while it loads with one request', async () => {
     const ov = makeOverview();
     let finish!: (value: VocabularyOverview) => void;

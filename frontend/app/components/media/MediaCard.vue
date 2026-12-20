@@ -3,6 +3,7 @@ import { uniqueCoverage } from './uniqueCoverage';
 import { onClickOutside, useResizeObserver } from '@vueuse/core';
 import type { MediaSummaryFigures } from '#shared/utils/mediaSummary';
 import { formatDuration } from '~/utils/episodePrep';
+import { mediaDifficultyBand } from '~/utils/mediaDifficulty';
 import type { Media } from '@brigadasos/nadeshiko-sdk';
 import {
   mdiBookOpenOutline,
@@ -222,19 +223,7 @@ const titleFigures = computed<FigureRow[][]>(() => {
   return [col1, col2, col3].filter((col) => col.length > 0);
 });
 
-const difficultyBand = computed<1 | 2 | 3 | undefined>(() => {
-  const score = props.mediaInfo.difficultyScore;
-  if (score != null) {
-    if (score < 4.5) return 1;
-    if (score >= 6.8) return 3;
-    return 2;
-  }
-  const d = props.mediaInfo.avgDifficulty;
-  if (d == null) return undefined;
-  if (d < 3000) return 1;
-  if (d >= 3085) return 3;
-  return 2;
-});
+const difficultyBand = computed(() => mediaDifficultyBand(props.mediaInfo));
 
 const difficultyTooltip = computed(() => {
   const band = difficultyBand.value;

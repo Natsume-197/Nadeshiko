@@ -1893,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}：{meaning}｜JLPT {level} 语法"
+    },
+    "mediaOverview": {
+      "title": "{title}：日语难度与语速",
+      "statsTitle": "{title}：日语难度与词汇统计",
+      "description": "{title}的日语：{facts}。逐句浏览，附音频和翻译。",
+      "difficulty": "难度 {value}",
+      "speed": "语速 {value}/10"
     }
   },
   "statsPage": {

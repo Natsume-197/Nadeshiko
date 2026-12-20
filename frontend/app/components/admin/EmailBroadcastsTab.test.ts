@@ -344,9 +344,8 @@ describe('EmailBroadcastsTab', () => {
       value: { items: [{ type: 'image/png', getAsFile: () => goodFile }] },
     });
     textarea.element.dispatchEvent(pasteEvent);
-    await flush();
-    await vi.runAllTimersAsync();
-    await flush();
-    expect(uploadAdminEmailAsset).toHaveBeenCalled();
+    // happy-dom's FileReader finishes on the window's own timers, which the fake timers do not drive, so the upload
+    // starts after a real delay that grows on a busy runner. Wait for it instead of assuming a fixed number of ticks.
+    await vi.waitFor(() => expect(uploadAdminEmailAsset).toHaveBeenCalled());
   });
 });

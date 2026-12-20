@@ -27,28 +27,28 @@ const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const { mediaName } = useMediaName();
 
-const items = ref<SimilarMediaItem[]>([]);
-
-async function load(publicId: string) {
-  if (!publicId) {
-    items.value = [];
-    return;
-  }
-  try {
-    const res = await $fetch<{ items: SimilarMediaItem[] }>(`/api/media/similar/${encodeURIComponent(publicId)}`);
-    items.value = res?.items ?? [];
-  } catch {
-    items.value = [];
-  }
-}
-
-watch(
-  () => props.publicId,
-  (id) => {
-    void load(id);
+// Loaded during SSR so the links between titles are in the HTML crawlers read. A slow or failed lookup is cut short
+// and leaves the section out of the HTML; the browser then asks once more after mount.
+const { data, refresh } = useAsyncData<SimilarMediaItem[] | null>(
+  () => `media-similar-${props.publicId}`,
+  async () => {
+    if (!props.publicId) return [];
+    try {
+      const res = await $fetch<{ items: SimilarMediaItem[] }>(
+        `/api/media/similar/${encodeURIComponent(props.publicId)}`,
+        { timeout: 3000 },
+      );
+      return res?.items ?? [];
+    } catch {
+      return null;
+    }
   },
-  { immediate: true },
+  { default: () => [] },
 );
+const items = computed(() => data.value ?? []);
+onMounted(() => {
+  if (data.value === null) void refresh();
+});
 </script>
 
 <template>
