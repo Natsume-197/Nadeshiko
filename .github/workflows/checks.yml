@@ -316,7 +316,7 @@ jobs:
 
       - name: Merge reports and check coverage
         working-directory: backend
-        run: npx vitest run --merge-reports=.vitest-reports --coverage --coverage.reporter=text-summary --coverage.reporter=text
+        run: npx vitest run --merge-reports=.vitest-reports --coverage
 
   # Building the deployable container validates a different boundary than the
   # Node test suite, but it does not depend on Postgres or Elasticsearch. Keep
