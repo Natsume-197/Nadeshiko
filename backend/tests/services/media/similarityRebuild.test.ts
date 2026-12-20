@@ -177,6 +177,34 @@ describe('rebuildMediaSimilarity', () => {
     ]);
   });
 
+  it('keeps the vectors of finished batches when the model fails partway, and resumes from them', async () => {
+    const { letters, strings, robots } = await seedTitles();
+    const extra = [
+      await saveTitle('quiet-garden', { genres: ['Drama'], description: 'A gardener tends a quiet shrine.' }),
+      await saveTitle('night-train', { genres: ['Drama'], description: 'A night train crosses the country.' }),
+    ];
+    const ids = [letters.id, strings.id, robots.id, ...extra.map((title) => title.id)];
+    embedByTheme();
+    embedBatch.mockImplementationOnce(async (texts: string[]) => texts.map(() => Float32Array.from([1, 0, 0])));
+    embedBatch.mockRejectedValueOnce(new Error('killed'));
+
+    const interrupted = await rebuildMediaSimilarity(TestDataSource, { skipVocab: true });
+
+    expect(interrupted).toMatchObject({ embeddingsUsed: false, embeddingsComputed: 0 });
+    expect(embedBatch.mock.calls.map(([texts]) => texts.length)).toEqual([4, 1]);
+    const kept = await TestDataSource.query<Array<{ count: number }>>(
+      'SELECT COUNT(*)::int AS count FROM "MediaEmbedding" WHERE media_id = ANY($1)',
+      [ids],
+    );
+    expect(kept).toEqual([{ count: 4 }]);
+
+    embedBatch.mockClear();
+    const resumed = await rebuildMediaSimilarity(TestDataSource, { skipVocab: true });
+
+    expect(resumed).toMatchObject({ embeddingsReused: 4, embeddingsComputed: 1, embeddingsUsed: true });
+    expect(embedBatch).toHaveBeenCalledTimes(1);
+  });
+
   it('ranks by studio when there is nothing else to go on', async () => {
     const { letters, strings, robots } = await seedTitles();
 

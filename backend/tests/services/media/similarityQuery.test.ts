@@ -6,15 +6,18 @@ import { SegmentStorage } from '@app/models/Segment';
 import { getSimilarMedia } from '@app/services/media/similarity/query';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 
-const rebuildMediaSimilarity = vi.hoisted(() => vi.fn());
-vi.mock('@app/services/media/similarity/rebuild', () => ({ rebuildMediaSimilarity }));
+const embedBatch = vi.hoisted(() => vi.fn());
+vi.mock('@app/services/media/similarity/embedder', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/media/similarity/embedder')>()),
+  embedBatch,
+}));
 
 setupTestSuite();
 
 const spies: Array<{ mockRestore: () => void }> = [];
 
 afterEach(() => {
-  rebuildMediaSimilarity.mockReset();
+  embedBatch.mockReset();
   while (spies.length > 0) spies.pop()?.mockRestore();
 });
 
@@ -59,38 +62,29 @@ async function storePair(seed: number, candidate: number, score: number, reason:
 }
 
 describe('getSimilarMedia', () => {
-  // Runs first: the background rebuild has a cooldown that lasts for the rest of the file.
-  it('answers from the catalogue right away and starts one rebuild when nothing has been computed yet', async () => {
+  it('answers from the catalogue right away when nothing has been computed yet', async () => {
     await TestDataSource.query('DELETE FROM "MediaSimilarity"');
     const { letters, strings } = await seedTitles();
-    rebuildMediaSimilarity.mockResolvedValue(undefined);
 
     const items = await getSimilarMedia(TestDataSource, letters.id);
 
     expect(items.map((item) => [item.slug, item.reason])).toEqual([[strings.slug, 'same_studio']]);
     expect(items[0]!.score).toBeGreaterThan(0);
-    expect(rebuildMediaSimilarity).toHaveBeenCalledTimes(1);
-
-    await getSimilarMedia(TestDataSource, letters.id);
-    expect(rebuildMediaSimilarity).toHaveBeenCalledTimes(1);
   });
 
-  it('logs a failed background rebuild instead of failing the request', async () => {
+  it('never loads the embedding model while answering a request', async () => {
     await TestDataSource.query('DELETE FROM "MediaSimilarity"');
-    const { letters } = await seedTitles();
-    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
-    spies.push(warn);
-    // Step past the cooldown the previous test started.
-    const later = Date.now() + 11 * 60 * 1000;
-    spies.push(vi.spyOn(Date, 'now').mockReturnValue(later));
-    rebuildMediaSimilarity.mockRejectedValue(new Error('out of memory'));
+    const { letters, strings } = await seedTitles();
 
-    const items = await getSimilarMedia(TestDataSource, letters.id);
+    await getSimilarMedia(TestDataSource, letters.id);
+    await getSimilarMedia(TestDataSource, strings.id);
 
-    expect(items).toHaveLength(1);
-    expect(rebuildMediaSimilarity).toHaveBeenCalledTimes(1);
-    const logged = expect.objectContaining({ err: expect.any(Error) });
-    await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(logged, 'Background media similarity rebuild failed'));
+    // Loading it beside the web server ran staging out of memory; only data:sync builds the stored pairs.
+    expect(embedBatch).not.toHaveBeenCalled();
+    const stored = await TestDataSource.query<Array<{ count: number }>>(
+      'SELECT COUNT(*)::int AS count FROM "MediaSimilarity"',
+    );
+    expect(stored).toEqual([{ count: 0 }]);
   });
 
   it('returns the stored neighbours in rank order with what the card needs', async () => {
@@ -119,7 +113,6 @@ describe('getSimilarMedia', () => {
     });
     expect(items[0]!.score).toBeCloseTo(0.8, 5);
     expect(items[1]).toMatchObject({ publicId: robots.publicId, reason: 'shared_genres' });
-    expect(rebuildMediaSimilarity).not.toHaveBeenCalled();
   });
 
   it('keeps the limit between 1 and 24', async () => {
@@ -142,7 +135,7 @@ describe('getSimilarMedia', () => {
     expect(items.map((item) => item.publicId)).toEqual([strings.publicId]);
   });
 
-  it('computes in memory, without a rebuild, for a title the last rebuild did not cover', async () => {
+  it('computes in memory for a title the last rebuild did not cover', async () => {
     const { letters, strings, robots } = await seedTitles();
     await storePair(letters.id, strings.id, 0.8, 'similar_content', 1);
 
@@ -151,7 +144,6 @@ describe('getSimilarMedia', () => {
     ]);
     // Nothing in the catalogue shares a genre or studio with the mecha title.
     expect(await getSimilarMedia(TestDataSource, robots.id)).toEqual([]);
-    expect(rebuildMediaSimilarity).not.toHaveBeenCalled();
   });
 
   it('returns nothing for a title that has no sentences', async () => {
@@ -174,6 +166,5 @@ describe('getSimilarMedia', () => {
     const items = await getSimilarMedia(ds, letters.id);
 
     expect(items).toEqual([expect.objectContaining({ publicId: strings.publicId, reason: 'same_studio' })]);
-    expect(rebuildMediaSimilarity).not.toHaveBeenCalled();
   });
 });

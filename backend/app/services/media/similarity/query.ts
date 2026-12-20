@@ -4,7 +4,6 @@ import { getMediaCoverUrl } from '@lib/utils/storage';
 import type { CategoryType } from '@app/models/Media';
 import type { SegmentStorage } from '@app/models/Segment';
 import { type MediaWork, type SimilarityReason, buildIdf, normalizeGenre, normalizeStudio, similarity } from './scorer';
-import { rebuildMediaSimilarity } from './rebuild';
 
 export interface SimilarMediaItem {
   publicId: string;
@@ -46,10 +45,6 @@ interface SimilarMediaRow {
   reason?: SimilarityReason;
 }
 
-let backgroundRebuild: Promise<void> | null = null;
-let lastRebuildAttemptMs = 0;
-const REBUILD_COOLDOWN_MS = 10 * 60 * 1000;
-
 function toSimilarItem(row: SimilarMediaRow, score: number, reason: SimilarityReason): SimilarMediaItem {
   return {
     publicId: row.public_id,
@@ -72,20 +67,6 @@ function toSimilarItem(row: SimilarMediaRow, score: number, reason: SimilarityRe
     score,
     reason,
   };
-}
-
-function triggerBackgroundRebuild(ds: DataSource) {
-  const now = Date.now();
-  if (backgroundRebuild || now - lastRebuildAttemptMs < REBUILD_COOLDOWN_MS) return;
-  lastRebuildAttemptMs = now;
-  backgroundRebuild = rebuildMediaSimilarity(ds)
-    .then(() => undefined)
-    .catch((err) => {
-      logger.warn({ err }, 'Background media similarity rebuild failed');
-    })
-    .finally(() => {
-      backgroundRebuild = null;
-    });
 }
 
 async function computeFallbackSimilar(ds: DataSource, seedMediaId: number, limit: number): Promise<SimilarMediaItem[]> {
@@ -146,14 +127,8 @@ export async function getSimilarMedia(ds: DataSource, seedMediaId: number, limit
       return rows.map((row) => toSimilarItem(row, Number(row.score ?? 0), row.reason ?? 'similar_content'));
     }
 
-    // Table exists but has no rows for this title yet: kick off an automatic rebuild if empty,
-    // and return an immediate structured fallback so the UI is never blank.
-    const [anyRow] = await ds.query<Array<{ found: boolean }>>(
-      'SELECT EXISTS (SELECT 1 FROM "MediaSimilarity") AS found',
-    );
-    if (!anyRow?.found) {
-      triggerBackgroundRebuild(ds);
-    }
+    // No pairs for this title yet: rank it in memory from genres, tags and studio. Only `data:sync` builds the
+    // stored pairs; a request never loads the embedding model, which does not fit beside the web server.
     return computeFallbackSimilar(ds, seedMediaId, safeLimit);
   } catch (err) {
     // Before migration runs (e.g. fresh local dev), degrade cleanly to in-memory structured similarity.
