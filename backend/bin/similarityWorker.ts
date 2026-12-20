@@ -1,10 +1,16 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
+import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
 
 /**
- * The `jobs` role's process (`config/deploy.<env>.yml`): works the similar-titles queue, which the web fills when a
- * title is added, reindexed, edited or deleted. It does nothing between jobs. Each job runs `npm run media:similar` in
- * a child process (`app/services/media/similarity/worker.ts`), inside this container's own memory limit.
+ * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works two queues:
+ *
+ * - similar titles, which the web fills when a title is added, reindexed, edited or deleted. Each job runs
+ *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
+ *   own memory limit;
+ * - stored episode figures (`app/services/media/episodeFigures.ts`), which the web fills when a title's sentences are
+ *   indexed or a stored row is out of date, plus a nightly pass over every title. Each job is Elasticsearch
+ *   aggregations, run in this process.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -12,11 +18,12 @@ import { createServer } from 'node:http';
  */
 const startedAt = new Date().toISOString();
 let lastJob: { at: string; outcome: 'rebuilt' | 'failed' } | null = null;
+let lastFiguresJob: { at: string; outcome: 'refreshed' | 'failed' } | null = null;
 
 const server = createServer((req, res) => {
   if (req.url === '/up') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob }));
+    res.end(JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob, lastFiguresJob }));
     return;
   }
   res.writeHead(404).end();
@@ -32,6 +39,9 @@ const { runSimilarityJob } = await import('@app/services/media/similarity/worker
 const { MEDIA_SIMILARITY_QUEUE } = await import('@app/workers/queueNames');
 const { MEDIA_SIMILARITY_QUEUE_OPTIONS } = await import('@app/workers/mediaSimilarityQueue');
 const { portableCommand } = await import('./lib/portableSpawn');
+const { refreshAllEpisodeFigures, refreshEpisodeFigures } = await import('@app/services/media/episodeFigures');
+const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
+const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
 
 let child: ReturnType<typeof spawn> | null = null;
 
@@ -74,7 +84,25 @@ await boss.work(MEDIA_SIMILARITY_QUEUE, { batchSize: 1 }, async ([job]) => {
     throw error;
   }
 });
-logger.info('similar-titles worker waiting for jobs');
+await boss.createQueue(MEDIA_EPISODE_FIGURES_QUEUE, EPISODE_FIGURES_QUEUE_OPTIONS);
+await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize: 1 }, async ([job]) => {
+  const data = job?.data;
+  if (!data) return;
+  try {
+    if (data.all) {
+      const result = await refreshAllEpisodeFigures(AppDataSource);
+      logger.info({ jobId: job?.id, reason: data.reason, ...result }, 'episode figures refreshed for every title');
+    } else if (data.mediaId !== undefined) {
+      await refreshEpisodeFigures(AppDataSource, data.mediaId);
+      logger.info({ jobId: job?.id, reason: data.reason, mediaId: data.mediaId }, 'episode figures refreshed');
+    }
+    lastFiguresJob = { at: new Date().toISOString(), outcome: 'refreshed' };
+  } catch (error) {
+    lastFiguresJob = { at: new Date().toISOString(), outcome: 'failed' };
+    throw error;
+  }
+});
+logger.info('jobs worker waiting for similar-titles and episode figures jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, 'similar-titles worker stopping');
