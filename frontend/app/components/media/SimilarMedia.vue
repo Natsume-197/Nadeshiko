@@ -1,24 +1,6 @@
 <script setup lang="ts">
-import type { Category } from '@brigadasos/nadeshiko-sdk';
 import { buildMediaPath } from '~/utils/routes';
-
-interface SimilarMediaItem {
-  publicId: string;
-  slug: string;
-  nameJa: string;
-  nameRomaji: string;
-  nameEn: string;
-  category: Category;
-  airingFormat: string;
-  seasonYear: number | null;
-  segmentCount: number;
-  episodeCount: number;
-  studio: string | null;
-  genres: string[];
-  coverUrl: string;
-  score: number;
-  reason: string;
-}
+import { useSimilarMedia } from '~/composables/useSimilarMedia';
 
 const props = defineProps<{ publicId: string }>();
 
@@ -27,24 +9,9 @@ const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const { mediaName } = useMediaName();
 
-// Loaded during SSR so the links between titles are in the HTML crawlers read. A slow or failed lookup is cut short
-// and leaves the section out of the HTML; the browser then asks once more after mount.
-const { data, refresh } = useAsyncData<SimilarMediaItem[] | null>(
-  () => `media-similar-${props.publicId}`,
-  async () => {
-    if (!props.publicId) return [];
-    try {
-      const res = await $fetch<{ items: SimilarMediaItem[] }>(
-        `/api/media/similar/${encodeURIComponent(props.publicId)}`,
-        { timeout: 3000 },
-      );
-      return res?.items ?? [];
-    } catch {
-      return null;
-    }
-  },
-  { default: () => [] },
-);
+// Loaded during SSR so the links between titles are in the HTML crawlers read. The title overview starts the same
+// lookup alongside its own, so this usually finds it already loaded.
+const { data, refresh } = useSimilarMedia(() => props.publicId);
 const items = computed(() => data.value ?? []);
 onMounted(() => {
   if (data.value === null) void refresh();
