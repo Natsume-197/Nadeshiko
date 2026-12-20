@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import type { Request, Response } from 'express';
 import { AppDataSource } from '@config/database';
 import { AccessDeniedError, NotFoundError, ServiceOverloadedError } from '@app/errors';
+import { Episode } from '@app/models/Episode';
 import { CategoryType, Media } from '@app/models/Media';
 import { ContentRating, Segment, SegmentStatus, SegmentStorage } from '@app/models/Segment';
 import type { User } from '@app/models/User';
@@ -131,6 +132,12 @@ async function saveTitle(slug: string) {
   }).save();
 }
 
+async function saveEpisodes(mediaId: number, count: number) {
+  for (let episodeNumber = 1; episodeNumber <= count; episodeNumber++) {
+    await Episode.create({ mediaId, episodeNumber, segmentCount: 0 }).save();
+  }
+}
+
 async function saveSentence(mediaId: number, episode: number, text: string, status = SegmentStatus.ACTIVE) {
   segmentCounter += 1;
   return Segment.save({
@@ -175,10 +182,12 @@ describe('mediaGrammar', () => {
 
   it('adds the number of distinct kanji across the active sentences of every episode', async () => {
     const title = await saveTitle('grammar-kanji');
+    await saveEpisodes(title.id, 2);
     await saveSentence(title.id, 1, '猫が好き');
     await saveSentence(title.id, 2, '猫と犬');
     await saveSentence(title.id, 2, '鳥', SegmentStatus.DELETED);
     const other = await saveTitle('grammar-other');
+    await saveEpisodes(other.id, 1);
     await saveSentence(other.id, 1, '馬');
     grammarCounts.mockResolvedValue({ sentences: 2, counts: [{ slug: 'ga', count: 1 }] });
     const res = fakeResponse();
