@@ -18,6 +18,7 @@ import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_JOB_HEARTBEAT_SECONDS } fro
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
+import { MEDIA_SIMILARITY_QUEUE_OPTIONS } from '@app/workers/mediaSimilarityQueue';
 import {
   ALL_QUEUES,
   ACTIVITY_RETENTION_QUEUE,
@@ -42,6 +43,7 @@ import {
   EMAIL_BROADCAST_QUEUE,
   VOCABULARY_ANKI_IMPORT_QUEUE,
   VOCABULARY_ANKI_IMPORT_DLQ,
+  MEDIA_SIMILARITY_QUEUE,
 } from '@app/workers/queueNames';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -302,6 +304,8 @@ export const workersInitializer: RuntimeInitializer = {
           retentionSeconds: 86400,
         },
       },
+      // Sent here, worked only by the `jobs` role (`bin/similarityWorker.ts`), never by this process.
+      { name: MEDIA_SIMILARITY_QUEUE, options: MEDIA_SIMILARITY_QUEUE_OPTIONS },
     ];
 
     // `createQueue` leaves existing queues unchanged, so update each one to keep the stored options in sync.

@@ -13,6 +13,20 @@ servers:
       memory-swap: 2g
       # Repeated from deploy.yml, which this block replaces -- see the note there.
       init: true
+  # Rebuilds out of the API's way, with their own memory limit: `data:sync` (the release's data-sync job runs it here
+  # with `-r jobs`) and the similar-titles queue the API fills when a title is added, reindexed, edited or deleted
+  # (bin/similarityWorker.ts). Idle between jobs. With two roles every `kamal app exec` names one: `-r web` or `-r jobs`.
+  jobs:
+    hosts:
+      - nadeshiko
+    cmd: node --import tsx bin/similarityWorker.ts
+    options:
+      add-host: host.docker.internal:host-gateway
+      init: true
+      # A full reindex or a first embedding of every title; the idle worker stays far below. The host has 8 GB, which
+      # the other containers' limits already exceed on paper, so keep this the smallest that fits a rebuild.
+      memory: 1280m
+      memory-swap: 1792m
 
 # The custom dictionary cache (task 48), kept across deploys.
 volumes:

@@ -33,6 +33,11 @@ assert!(Array(frontend_prod.dig("servers", "web", "options", "add-host")).includ
 assert!(Array(frontend_staging.dig("servers", "web", "options", "add-host")).include?("api-stg.nadeshiko.co:host-gateway"), "staging frontend must route the API through the stable host gateway")
 assert!(Array(discord_prod.dig("servers", "web", "options", "add-host")).include?("api.nadeshiko.co:host-gateway"), "production Discord must route the API through the stable host gateway")
 assert!(backend_staging.dig("proxy", "host") == "api-stg.nadeshiko.co", "staging API host must remain isolated")
+[[backend_prod, "production"], [backend_staging, "staging"]].each do |backend, name|
+  jobs = backend.dig("servers", "jobs") || {}
+  assert!(jobs.dig("options", "memory"), "#{name} backend jobs role must set its own memory limit")
+  assert!(jobs["cmd"].to_s.include?("bin/similarityWorker.ts"), "#{name} backend jobs role must run the similar-titles worker")
+end
 assert!(frontend_prod.dig("proxy", "host") == "nadeshiko.co", "production frontend host must be nadeshiko.co")
 assert!(frontend_staging.dig("proxy", "host") == "stg.nadeshiko.co", "staging frontend host must be stg.nadeshiko.co")
 assert!(frontend_prod.dig("env", "clear", "NUXT_PUBLIC_ENVIRONMENT") == "production", "production frontend environment must be production")
@@ -70,6 +75,19 @@ assert!(staging_workflow.match?(/cleanup-e2e:\n\s+needs: e2e\n\s+if: \$\{\{ alwa
 assert!(staging_workflow.include?('"env E2E_RUN_ID=${E2E_RUN_ID} npm run db:prepare"'), "staging account preparation must pass E2E_RUN_ID through docker exec")
 assert!(staging_workflow.include?('"env E2E_RUN_ID=${E2E_RUN_ID} npm run db:cleanup-e2e"'), "staging account cleanup must pass E2E_RUN_ID through docker exec")
 assert!(staging_workflow.include?("bash scripts/run-e2e.sh staging"), "staging CI must use the shared E2E entry point")
+# With a `web` and a `jobs` role on one host, `kamal app exec` without `-r` runs the command once per role.
+[[staging_workflow, "staging"], [production_workflow, "production"]].each do |workflow, name|
+  assert!(workflow.match?(/kamal app exec -d \w+ -r jobs --version "\$RELEASE_SHA" 'npm run data:sync'/), "#{name} data:sync must run on the jobs role")
+  grant = workflow.index("backend/scripts/grant-es-vector-index.sh")
+  assert!(grant && grant < workflow.index("'npm run data:sync'"), "#{name} must grant the title vector index before data:sync")
+end
+assert!(staging_workflow.include?("grant-es-vector-index.sh nadedb_dev"), "staging must grant its own vector index")
+assert!(production_workflow.include?("grant-es-vector-index.sh nadedb_prod"), "production must grant its own vector index")
+backend_execs = staging_workflow.scan(/kamal app exec -d staging[^\n]*/) +
+  production_workflow.scan(/kamal app exec -d prod[^\n]*(?:backfill-media-stats|data:sync)[^\n]*/)
+backend_execs.each do |line|
+  assert!(line.match?(/ -r (web|jobs) /), "backend `kamal app exec` must name a role: #{line}")
+end
 assert!(production_workflow.include?("bash scripts/run-e2e.sh prod"), "production CI must use the shared E2E entry point")
 assert!(!staging_workflow.include?("repository_dispatch"), "staging must start only from a push or workflow_dispatch")
 assert!(!production_workflow.include?("repository_dispatch"), "production must start only from a push or workflow_dispatch; a dispatch would skip the Discord release")

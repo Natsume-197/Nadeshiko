@@ -345,11 +345,12 @@ jobs:
           test "$(jq -r '.elasticsearch' <<<"$health")" = up
 
           cd backend
-          kamal app exec -d staging --reuse 'npm run db:verify'
+          kamal app exec -d staging -r web --reuse 'npm run db:verify'
 
   # Rebuilds the derived datasets this release left out of date (backend/app/services/derivedData/registry.ts);
-  # usually a no-op. A one-off container of the new image (no --reuse), so a long rebuild never shares the API's
-  # memory, and one data sync at a time across staging and production, which share the host.
+  # usually a no-op. A one-off container of the new image (no --reuse) on the `jobs` role, so a long rebuild gets that
+  # role's memory limit rather than the API's, and one data sync at a time across staging and production, which share
+  # the host.
   data-sync:
     needs: deploy-backend
     runs-on: ubuntu-latest
@@ -376,6 +377,11 @@ jobs:
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
 
+      # Before data:sync and the jobs role's similar-titles worker write to it. Idempotent; the Elasticsearch admin
+      # password stays inside the Elasticsearch container.
+      - name: Grant the app's search role the title vector index
+        run: bash backend/scripts/grant-es-vector-index.sh nadedb_dev
+
       - name: Rebuild out-of-date derived data
         env:
           # A new container pulls the image, so Kamal logs in to GHCR with this.
@@ -383,7 +389,7 @@ jobs:
         run: |
           set -euo pipefail
           cd backend
-          kamal app exec -d staging --version "$RELEASE_SHA" 'npm run data:sync'
+          kamal app exec -d staging -r jobs --version "$RELEASE_SHA" 'npm run data:sync'
 
   deploy-frontend:
     # Deliberately not ordered after deploy-backend: staging is for feedback, so
@@ -510,7 +516,7 @@ jobs:
         # Kamal passes this command directly to `docker exec`, which does not
         # understand shell-style leading assignments. Use `env` as the actual
         # executable so the run-scoped account namespace reaches Node.
-        run: kamal app exec -d staging --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:prepare"
+        run: kamal app exec -d staging -r web --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:prepare"
 
       - name: Fetch E2E secrets from AWS SSM
         run: |
@@ -614,7 +620,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: kamal app exec -d staging --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:cleanup-e2e"
+        run: kamal app exec -d staging -r web --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:cleanup-e2e"
 
   dispatch-sdk-python:
     needs: [changes, checks]

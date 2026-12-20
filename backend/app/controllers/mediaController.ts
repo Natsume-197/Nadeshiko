@@ -25,6 +25,7 @@ import { Cache } from '@lib/cache';
 import { cursorMatchesKind, decodeOffsetCursor, encodeOffsetCursor } from '@lib/cursor';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { sendBulkEsSyncJobs } from '@app/workers/esSyncQueue';
+import { requestSimilarityRebuild } from '@app/workers/mediaSimilarityQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
 import { fillCatalogStats } from '@app/services/media/catalogStats';
@@ -265,6 +266,8 @@ export const updateMedia: UpdateMedia = async ({ params, body }, respond) => {
 
   Cache.invalidate(MEDIA_INFO_CACHE);
   Cache.invalidate(SegmentDocument.SEARCH_STATS_CACHE);
+  // Names, genres, tags, studio and synopsis are what a title is embedded from.
+  await requestSimilarityRebuild('title-updated', [media.id]);
 
   return respond.with200().body(toMediaDTO(updated));
 };
@@ -281,6 +284,8 @@ export const deleteMedia: DeleteMedia = async ({ params }, respond) => {
   await Media.deleteOrFail({ where: { id: media.id } });
 
   await enqueueSegmentEsDeletes(segmentIds);
+  // Its pairs went with the row; the rebuild drops its vector and re-ranks the titles that listed it.
+  await requestSimilarityRebuild('title-deleted', [media.id]);
 
   Cache.invalidate(MEDIA_INFO_CACHE);
   Cache.invalidate(SegmentDocument.SEARCH_STATS_CACHE);

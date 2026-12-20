@@ -297,11 +297,12 @@ jobs:
         run: |
           set -euo pipefail
           cd backend
-          kamal app exec -d prod --reuse "node --import tsx scripts/backfill-media-stats.ts --write"
+          kamal app exec -d prod -r web --reuse "node --import tsx scripts/backfill-media-stats.ts --write"
 
   # Rebuilds the derived datasets this release left out of date (backend/app/services/derivedData/registry.ts);
-  # usually a no-op. A one-off container of the new image (no --reuse), so a long rebuild never shares the API's
-  # memory, and one data sync at a time across staging and production, which share the host.
+  # usually a no-op. A one-off container of the new image (no --reuse) on the `jobs` role, so a long rebuild gets that
+  # role's memory limit rather than the API's, and one data sync at a time across staging and production, which share
+  # the host.
   data-sync:
     needs: release-backend
     runs-on: ubuntu-latest
@@ -328,6 +329,11 @@ jobs:
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
 
+      # Before data:sync and the jobs role's similar-titles worker write to it. Idempotent; the Elasticsearch admin
+      # password stays inside the Elasticsearch container.
+      - name: Grant the app's search role the title vector index
+        run: bash backend/scripts/grant-es-vector-index.sh nadedb_prod
+
       - name: Rebuild out-of-date derived data
         env:
           # A new container pulls the image, so Kamal logs in to GHCR with this.
@@ -335,7 +341,7 @@ jobs:
         run: |
           set -euo pipefail
           cd backend
-          kamal app exec -d prod --version "$RELEASE_SHA" 'npm run data:sync'
+          kamal app exec -d prod -r jobs --version "$RELEASE_SHA" 'npm run data:sync'
 
   release-frontend:
     needs: [release-backend, build-frontend]

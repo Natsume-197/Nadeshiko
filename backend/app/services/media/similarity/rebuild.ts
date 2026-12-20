@@ -1,10 +1,20 @@
+import type { Client } from '@elastic/elasticsearch';
 import type { DataSource } from 'typeorm';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { logger } from '@config/log';
 import { EMBEDDING_BATCH_SIZE, EMBEDDING_MODEL, buildEmbeddingText, embedBatch, hashEmbeddingInput } from './embedder';
 import { type MediaWork, buildIdf, cosineDot, normalizeGenre, normalizeStudio, rankSimilarWorks } from './scorer';
+import {
+  ensureVectorIndex,
+  loadVectorStamps,
+  loadVectors,
+  mediaVectorIndex,
+  nearestNeighbors,
+  removeVectorsExcept,
+  storeVectors,
+} from './vectorStore';
 
-interface MediaRow {
+export interface MediaRow {
   id: number;
   public_id: string;
   category: string;
@@ -18,17 +28,13 @@ interface MediaRow {
   avg_difficulty: number | null;
 }
 
-interface EmbeddingRow {
-  media_id: number;
-  model: string;
-  input_hash: string;
-  embedding: number[];
-}
-
 export interface RebuildSimilarityOptions {
   dryRun?: boolean;
   skipEmbeddings?: boolean;
   skipVocab?: boolean;
+  /** Where the vectors live; the app's client and search alias unless a caller passes its own. */
+  es?: Client;
+  searchIndex?: string;
 }
 
 export interface RebuildSimilaritySummary {
@@ -36,8 +42,141 @@ export interface RebuildSimilaritySummary {
   embeddingsComputed: number;
   embeddingsReused: number;
   embeddingsUsed: boolean;
+  vectorsRemoved: number;
   vocabTitlesLoaded: number;
   pairsWritten: number;
+}
+
+/** How many nearest titles by meaning each title asks the vector index for. Well past the 12 pairs kept, so a title
+ * farther away than that would not have made the list on meaning anyway. */
+export const NEAREST_BY_MEANING = 50;
+
+const ELIGIBLE_TITLES_SQL = `SELECT id, public_id, category, english_name, romaji_name, japanese_name,
+          genres, tags, studio, description, avg_difficulty
+     FROM "Media"
+    WHERE num_segments > 0
+    ORDER BY id ASC`;
+
+export interface EmbeddingInput {
+  mediaId: number;
+  text: string;
+  hash: string;
+}
+
+/** The text each title is embedded from and its hash: a title is re-embedded only when this hash changes. */
+export function embeddingInputs(rows: readonly MediaRow[]): EmbeddingInput[] {
+  return rows.flatMap((row) => {
+    const text = buildEmbeddingText({
+      nameEn: row.english_name,
+      nameRomaji: row.romaji_name,
+      nameJa: row.japanese_name,
+      category: row.category,
+      genres: row.genres,
+      tags: row.tags,
+      studio: row.studio,
+      description: row.description,
+    });
+    return text ? [{ mediaId: row.id, text, hash: hashEmbeddingInput(text) }] : [];
+  });
+}
+
+export interface PendingVectorChanges {
+  /** Titles with sentences and text but no vector. */
+  missing: number;
+  /** Titles whose text or model changed since their vector was made. */
+  stale: number;
+  /** Vectors of titles that are gone or have no sentences any more. */
+  orphaned: number;
+}
+
+/** What a rebuild would have to embed or delete; reads the vector index's stamps, never loads the model. */
+export async function pendingVectorChanges(
+  ds: DataSource,
+  es: Client = client,
+  searchIndex: string = INDEX_NAME,
+): Promise<PendingVectorChanges> {
+  const rows = await ds.query<MediaRow[]>(ELIGIBLE_TITLES_SQL);
+  const stamps = await loadVectorStamps(es, mediaVectorIndex(searchIndex));
+  let missing = 0;
+  let stale = 0;
+  for (const input of embeddingInputs(rows)) {
+    const stamp = stamps.get(input.mediaId);
+    if (!stamp) missing++;
+    else if (stamp.inputHash !== input.hash || stamp.model !== EMBEDDING_MODEL) stale++;
+  }
+  const eligible = new Set(rows.map((row) => row.id));
+  const orphaned = [...stamps.keys()].filter((mediaId) => !eligible.has(mediaId)).length;
+  return { missing, stale, orphaned };
+}
+
+/** Exact nearest titles by cosine, for a dry run, which stores no vectors to query. */
+function nearestInMemory(vectors: ReadonlyMap<number, Float32Array>, k: number): Map<number, Map<number, number>> {
+  const result = new Map<number, Map<number, number>>();
+  for (const [seedId, seed] of vectors) {
+    const scored: Array<[number, number]> = [];
+    for (const [otherId, other] of vectors) {
+      if (otherId !== seedId) scored.push([otherId, cosineDot(seed, other)]);
+    }
+    scored.sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+    result.set(seedId, new Map(scored.slice(0, k)));
+  }
+  return result;
+}
+
+interface EmbeddingOutcome {
+  vectors: Map<number, Float32Array>;
+  neighbors: Map<number, Map<number, number>>;
+  computed: number;
+  reused: number;
+  removed: number;
+}
+
+/**
+ * Embed only the titles whose text changed (or that have no vector), store each batch as it finishes so an
+ * interrupted run resumes, drop the vectors of titles that left, then ask the index for each title's nearest titles.
+ */
+async function embedChangedTitles(
+  rows: readonly MediaRow[],
+  es: Client,
+  index: string,
+  dryRun: boolean,
+): Promise<EmbeddingOutcome> {
+  if (!dryRun) await ensureVectorIndex(es, index);
+  const stored = await loadVectors(es, index);
+  const vectors = new Map<number, Float32Array>();
+  const toCompute: EmbeddingInput[] = [];
+  for (const input of embeddingInputs(rows)) {
+    const cached = stored.get(input.mediaId);
+    if (cached && cached.inputHash === input.hash && cached.model === EMBEDDING_MODEL) {
+      vectors.set(input.mediaId, cached.embedding);
+    } else {
+      toCompute.push(input);
+    }
+  }
+  const reused = vectors.size;
+
+  let computed = 0;
+  for (let start = 0; start < toCompute.length; start += EMBEDDING_BATCH_SIZE) {
+    const batch = toCompute.slice(start, start + EMBEDDING_BATCH_SIZE);
+    const embedded = await embedBatch(batch.map((item) => item.text));
+    const finished = batch.flatMap((item, i) => {
+      const embedding = embedded[i];
+      return embedding && embedding.length > 0 ? [{ mediaId: item.mediaId, inputHash: item.hash, embedding }] : [];
+    });
+    if (!dryRun) await storeVectors(es, index, finished);
+    for (const item of finished) vectors.set(item.mediaId, item.embedding);
+    computed += finished.length;
+  }
+
+  const eligible = rows.map((row) => row.id);
+  if (dryRun) {
+    return { vectors, neighbors: nearestInMemory(vectors, NEAREST_BY_MEANING), computed, reused, removed: 0 };
+  }
+  const removed = await removeVectorsExcept(es, index, eligible);
+  // Make the vectors stored above searchable. A delete-by-query that removed nothing does not refresh the index.
+  await es.indices.refresh({ index });
+  const neighbors = await nearestNeighbors(es, index, vectors, eligible, NEAREST_BY_MEANING);
+  return { vectors, neighbors, computed, reused, removed };
 }
 
 const VOCAB_TERMS_PER_MEDIA = 250;
@@ -94,13 +233,9 @@ export async function rebuildMediaSimilarity(
   ds: DataSource,
   options: RebuildSimilarityOptions = {},
 ): Promise<RebuildSimilaritySummary> {
-  const mediaRows = await ds.query<MediaRow[]>(
-    `SELECT id, public_id, category, english_name, romaji_name, japanese_name,
-            genres, tags, studio, description, avg_difficulty
-       FROM "Media"
-      WHERE num_segments > 0
-      ORDER BY id ASC`,
-  );
+  const es = options.es ?? client;
+  const searchIndex = options.searchIndex ?? INDEX_NAME;
+  const mediaRows = await ds.query<MediaRow[]>(ELIGIBLE_TITLES_SQL);
 
   if (mediaRows.length === 0) {
     return {
@@ -108,6 +243,7 @@ export async function rebuildMediaSimilarity(
       embeddingsComputed: 0,
       embeddingsReused: 0,
       embeddingsUsed: false,
+      vectorsRemoved: 0,
       vocabTitlesLoaded: 0,
       pairsWritten: 0,
     };
@@ -147,78 +283,26 @@ export async function rebuildMediaSimilarity(
     if (mediaId !== undefined) addEngagement(mediaId, row.user_id);
   }
 
-  // Load or compute embeddings (cached by input_hash + model).
-  const embeddings = new Map<number, Float32Array>();
+  let embeddings = new Map<number, Float32Array>();
+  let neighbors = new Map<number, Map<number, number>>();
   let embeddingsComputed = 0;
   let embeddingsReused = 0;
-  let embeddingsUsed = false;
+  let vectorsRemoved = 0;
 
   if (!options.skipEmbeddings) {
-    const existingRows = await ds.query<EmbeddingRow[]>(
-      `SELECT media_id, model, input_hash, embedding FROM "MediaEmbedding" WHERE model = $1`,
-      [EMBEDDING_MODEL],
-    );
-    const existing = new Map(existingRows.map((row) => [row.media_id, row]));
-
-    const toCompute: Array<{ mediaId: number; text: string; hash: string }> = [];
-    for (const row of mediaRows) {
-      const text = buildEmbeddingText({
-        nameEn: row.english_name,
-        nameRomaji: row.romaji_name,
-        nameJa: row.japanese_name,
-        category: row.category,
-        genres: row.genres,
-        tags: row.tags,
-        studio: row.studio,
-        description: row.description,
-      });
-      if (!text) continue;
-      const hash = hashEmbeddingInput(text);
-      const cached = existing.get(row.id);
-      if (cached && cached.input_hash === hash && cached.embedding.length > 0) {
-        embeddings.set(row.id, Float32Array.from(cached.embedding));
-        embeddingsReused++;
-      } else {
-        toCompute.push({ mediaId: row.id, text, hash });
-      }
+    try {
+      const outcome = await embedChangedTitles(mediaRows, es, mediaVectorIndex(searchIndex), Boolean(options.dryRun));
+      embeddings = outcome.vectors;
+      neighbors = outcome.neighbors;
+      embeddingsComputed = outcome.computed;
+      embeddingsReused = outcome.reused;
+      vectorsRemoved = outcome.removed;
+    } catch (error) {
+      // Vectors stored before the failure stay, so the next run resumes from them.
+      logger.warn({ err: error }, 'Media similarity embeddings unavailable; falling back to structured-only scoring');
     }
-
-    if (toCompute.length > 0) {
-      try {
-        // Store each batch as soon as it is embedded: a run that stops partway leaves those vectors for the next run.
-        for (let start = 0; start < toCompute.length; start += EMBEDDING_BATCH_SIZE) {
-          const batch = toCompute.slice(start, start + EMBEDDING_BATCH_SIZE);
-          const vectors = await embedBatch(batch.map((item) => item.text));
-          for (let i = 0; i < batch.length; i++) {
-            const item = batch[i];
-            const vec = vectors[i];
-            if (!item || !vec || vec.length === 0) continue;
-            embeddings.set(item.mediaId, vec);
-            embeddingsComputed++;
-            if (!options.dryRun) {
-              await ds.query(
-                `INSERT INTO "MediaEmbedding" (media_id, model, input_hash, embedding, updated_at)
-                 VALUES ($1, $2, $3, $4, CURRENT_TIMESTAMP)
-                 ON CONFLICT (media_id) DO UPDATE
-                   SET model = excluded.model,
-                       input_hash = excluded.input_hash,
-                       embedding = excluded.embedding,
-                       updated_at = CURRENT_TIMESTAMP`,
-                [item.mediaId, EMBEDDING_MODEL, item.hash, Array.from(vec)],
-              );
-            }
-          }
-        }
-      } catch (error) {
-        logger.warn({ err: error }, 'Media similarity embeddings unavailable; falling back to structured-only scoring');
-        embeddings.clear();
-        embeddingsComputed = 0;
-        embeddingsReused = 0;
-      }
-    }
-
-    embeddingsUsed = embeddings.size > 0;
   }
+  const embeddingsUsed = embeddings.size > 0;
 
   const works: MediaWork[] = mediaRows.map((row) => ({
     id: row.id,
@@ -236,10 +320,9 @@ export async function rebuildMediaSimilarity(
     idf,
     embeddingCos: embeddingsUsed
       ? (aId, bId) => {
-          const va = embeddings.get(aId);
-          const vb = embeddings.get(bId);
-          if (!va || !vb) return null;
-          return cosineDot(va, vb);
+          if (!embeddings.has(aId) || !embeddings.has(bId)) return null;
+          // Outside each other's nearest titles by meaning: the meaning signal counts as no resemblance.
+          return neighbors.get(aId)?.get(bId) ?? neighbors.get(bId)?.get(aId) ?? 0;
         }
       : null,
   });
@@ -279,6 +362,7 @@ export async function rebuildMediaSimilarity(
       embeddingsComputed,
       embeddingsReused,
       embeddingsUsed,
+      vectorsRemoved,
       vocabTitlesLoaded: vocabByMediaId.size,
       pairsWritten: rowsToInsert.length,
       dryRun: Boolean(options.dryRun),
@@ -291,6 +375,7 @@ export async function rebuildMediaSimilarity(
     embeddingsComputed,
     embeddingsReused,
     embeddingsUsed,
+    vectorsRemoved,
     vocabTitlesLoaded: vocabByMediaId.size,
     pairsWritten: rowsToInsert.length,
   };

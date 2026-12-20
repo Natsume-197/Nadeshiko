@@ -5,6 +5,7 @@ import { AppDataSource } from '@config/database';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { logger } from '@config/log';
 import { segmentParser } from '@app/services/parser';
+import { DATA_SYNC_LOCK_KEY as LOCK_KEY } from '@app/services/derivedData/lock';
 import { DERIVED_DATA, databaseStamps } from '@app/services/derivedData/registry';
 import { type Action, syncDerivedData } from '@app/services/derivedData/sync';
 import { portableCommand } from './lib/portableSpawn';
@@ -21,9 +22,6 @@ import { runWithDatabase } from './lib/runWithDatabase';
  */
 const { values } = parseArgs({ options: { 'dry-run': { type: 'boolean', default: false } } });
 const dryRun = values['dry-run'] ?? false;
-
-/** Same key for every environment; each environment has its own database. */
-const LOCK_KEY = "hashtext('nadeshiko:data-sync')";
 
 function runCommand([command, ...args]: string[]): Promise<void> {
   if (!command) return Promise.resolve();

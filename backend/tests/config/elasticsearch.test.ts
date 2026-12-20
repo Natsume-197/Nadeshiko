@@ -146,7 +146,7 @@ describe('setupElasticsearchUser', () => {
     await setupUser({ configValues });
 
     const roleArgs = mockPutRole.mock.calls[0]?.[0];
-    expect(roleArgs.indices[0].names).toEqual([INDEX_NAME, `${INDEX_NAME}_v*`]);
+    expect(roleArgs.indices[0].names).toEqual([INDEX_NAME, `${INDEX_NAME}_v*`, `${INDEX_NAME}_media_vectors`]);
   });
 
   it('recreates role/user and ignores delete 404s when recreateIfExists is true', async () => {
