@@ -133,10 +133,11 @@ describe('GET /v1/media/{mediaPublicId}/episode-stats', () => {
     const run = vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValue({ busy: true });
 
     const res = await request(app).get(`/v1/media/${media.publicId}/episode-stats`);
+    const slotsAsked = run.mock.calls.length;
     run.mockRestore();
 
     expect(res.status).toBe(200);
-    expect(run).not.toHaveBeenCalled();
+    expect(slotsAsked).toBe(0);
   });
 
   it('serves figures built against another frequency list, and asks for them to be rebuilt', async () => {
