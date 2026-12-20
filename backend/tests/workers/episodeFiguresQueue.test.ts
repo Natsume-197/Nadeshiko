@@ -38,10 +38,7 @@ describe('requestEpisodeFiguresRefresh', () => {
   });
 
   it('logs and carries on with the other titles when the queue cannot take one', async () => {
-    const sendDebounced = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('db down'))
-      .mockResolvedValueOnce('job-2');
+    const sendDebounced = vi.fn().mockRejectedValueOnce(new Error('db down')).mockResolvedValueOnce('job-2');
     setBossInstance({ sendDebounced } as never);
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
 
