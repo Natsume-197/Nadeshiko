@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "出现时通知我",
       "notifyOn": "已设提醒",
-      "follow": "关注",
+      "follow": "新例句提醒",
       "following": "已关注",
       "commonWarning": "{count} 条句子：每周会很多。",
       "limit": "已达提醒上限。",
       "alreadyThere": "这个单词已有句子。",
       "busy": "繁忙，请稍后再试。",
-      "error": "无法保存。"
+      "error": "无法保存。",
+      "popoverTitle": "新例句提醒",
+      "popoverDescription": "当 Nadeshiko 新增包含「{word}」的例句时通知你。",
+      "popoverActive": "有包含「{word}」的新例句时会通知你。",
+      "enable": "开启提醒",
+      "disable": "关闭提醒"
     }
   },
   "patreonCallback": {

@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "Beri tahu saya saat muncul",
       "notifyOn": "Peringatan aktif",
-      "follow": "Ikuti",
+      "follow": "Beri tahu kalimat baru",
       "following": "Mengikuti",
       "commonWarning": "{count} kalimat: akan banyak.",
       "limit": "Batas peringatan tercapai.",
       "alreadyThere": "Kata ini sudah punya kalimat.",
       "busy": "Sibuk. Coba lagi nanti.",
-      "error": "Gagal menyimpan."
+      "error": "Gagal menyimpan.",
+      "popoverTitle": "Peringatan kalimat baru",
+      "popoverDescription": "Dapatkan notifikasi saat kalimat baru dengan “{word}” ditambahkan ke Nadeshiko.",
+      "popoverActive": "Anda akan diberi tahu saat kalimat baru dengan “{word}” masuk.",
+      "enable": "Aktifkan peringatan",
+      "disable": "Matikan peringatan"
     }
   },
   "patreonCallback": {

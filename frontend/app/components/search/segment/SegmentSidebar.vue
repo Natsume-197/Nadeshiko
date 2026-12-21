@@ -39,14 +39,18 @@ const props = withDefaults(
      * that page ignores.
      */
     filterable?: boolean;
+    /** True while title stats are loading after initial render. */
+    statsLoading?: boolean;
   }>(),
-  { filterable: true },
+  { filterable: true, statsLoading: false },
 );
 
-/** Gate on media stats, not results cleared during fetches, so the drawer stays available while loading.
- * Scroll-to-top remains independent of filter availability.
+/** Gate on media stats (or pending stats load), not results cleared during fetches, so the drawer stays available
+ * immediately on render and while loading. Scroll-to-top remains independent of filter availability.
  */
-const showFilterDrawer = computed(() => props.filterable && (props.searchData?.media?.length ?? 0) > 0);
+const showFilterDrawer = computed(
+  () => props.filterable && ((props.searchData?.media?.length ?? 0) > 0 || props.statsLoading),
+);
 
 // A drawer left open when its own contents go away -- a new search that matched
 // no titles -- would otherwise spring back open the moment some arrived again.
@@ -146,6 +150,7 @@ onUnmounted(() => {
           :searchData="searchData"
           :categorySelected="categorySelected"
           :activeMediaId="activeMediaId"
+          :loading="statsLoading && !(searchData?.media?.length)"
           @applied="isFilterDrawerOpen = false"
           @preserving-drawer="skipFilterDrawerEnter = true">
           <template #before>

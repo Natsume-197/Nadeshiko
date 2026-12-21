@@ -97,6 +97,12 @@ describe('whether the drawer is offered', () => {
 
     expect(drawerToggle() !== null).toBe(false);
   });
+
+  test('yes while title stats are still loading after initial render', () => {
+    render({ searchData: { media: [] }, statsLoading: true });
+
+    expect(drawerToggle()).not.toBeNull();
+  });
 });
 
 describe('opening and closing it', () => {

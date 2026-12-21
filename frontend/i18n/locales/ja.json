@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "登場したら知らせる",
       "notifyOn": "アラート設定済み",
-      "follow": "フォロー",
+      "follow": "新しい例文を通知",
       "following": "フォロー中",
       "commonWarning": "{count} 件：毎週たくさん届きます。",
       "limit": "アラートの上限です。",
       "alreadyThere": "この単語にはすでに文があります。",
       "busy": "混雑中です。後でお試しください。",
-      "error": "保存できませんでした。"
+      "error": "保存できませんでした。",
+      "popoverTitle": "新しい例文のアラート",
+      "popoverDescription": "「{word}」を含む新しい例文が追加されたらお知らせします。",
+      "popoverActive": "「{word}」の新しい例文が追加されると通知が届きます。",
+      "enable": "アラートをオンにする",
+      "disable": "アラートをオフにする"
     }
   },
   "patreonCallback": {

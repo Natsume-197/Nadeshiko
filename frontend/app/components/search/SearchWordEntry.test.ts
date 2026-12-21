@@ -110,13 +110,7 @@ describe('the word entry above a word search', () => {
     });
 
     const chips = wrapper.findAll('[data-testid="word-entry-other"]');
-    // Each chip's word, with its reading over it when it has kanji.
-    expect(chips.map((chip) => chip.find('.word-entry__choice-word').element.firstChild?.textContent)).toEqual([
-      '橋',
-      '箸',
-      '端',
-    ]);
-    expect(chips[1]?.find('rt').text()).toBe('はし');
+    expect(chips.map((chip) => chip.find('.word-entry__choice-word').text())).toEqual(['橋', '箸', '端']);
     expect(chips[0]?.attributes('aria-pressed')).toBe('true');
     expect(chips[1]?.findComponent(RouterLinkStub).props('to')).toBe(`/search/${encodeURIComponent('箸')}`);
     expect(render().find('[data-testid="word-entry-others"]').exists()).toBe(false);
@@ -370,9 +364,9 @@ describe("the word entry with a reader's own dictionaries", () => {
     expect(wrapper.find('[data-testid="word-entry-more"]').text()).toContain('wordEntry.fewerSenses');
   });
 
-  test('shows the dictionary header even when JMdict answers alone', () => {
+  test('omits the collapsible dictionary header when only one dictionary answers', () => {
     const wrapper = render();
-    expect(wrapper.find('.word-entry__dict-name').text()).toBe('JMdict');
+    expect(wrapper.find('.word-entry__dict-name').exists()).toBe(false);
   });
 
   test("keeps JMdict's English meaning in a homograph chip", () => {

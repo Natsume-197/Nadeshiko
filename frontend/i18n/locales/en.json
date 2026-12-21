@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "Notify me when it appears",
       "notifyOn": "Alert set",
-      "follow": "Follow",
+      "follow": "Notify me of new sentences",
       "following": "Following",
       "commonWarning": "{count} sentences: expect a lot.",
       "limit": "Alert limit reached.",
       "alreadyThere": "This word already has sentences.",
       "busy": "Busy. Try again soon.",
-      "error": "Couldn’t save."
+      "error": "Couldn’t save.",
+      "popoverTitle": "New sentence alerts",
+      "popoverDescription": "Get notified when new sentences with “{word}” are added to Nadeshiko.",
+      "popoverActive": "You’ll be notified when new sentences with “{word}” arrive.",
+      "enable": "Notify me",
+      "disable": "Turn off alert"
     }
   },
   "patreonCallback": {

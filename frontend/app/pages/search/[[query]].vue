@@ -198,10 +198,6 @@ const sdk = useNadeshikoSdk();
 // only the category breakdown in the meta description is lost. Any crawler replacement
 // should use bounded category buckets, not restore the full aggregation.
 const rendersForCrawler = useRequestTraffic() === 'bot';
-// Across the whole corpus those figures are the slowest part of a search, and the page does not need them to draw:
-// the sentences carry the totals, and the sidebar asks for them itself once mounted. Only a search scoped to one
-// title loads them up front, because its redirect and description read that title's figures.
-const statsBeforeRender = Boolean(mediaQueryParam.value);
 
 // Reuse familiar-media rankings across queries, but scope the cache to the account
 // so switching users without a reload cannot reuse the previous reader's ranking.
@@ -238,8 +234,7 @@ const [
     watch: [],
   }),
   useAsyncData(statsCacheKey.value, () => fetchStatsData(), {
-    server: statsBeforeRender && !rendersForCrawler,
-    immediate: statsBeforeRender,
+    server: !rendersForCrawler,
     lazy: false,
     watch: [],
   }),
