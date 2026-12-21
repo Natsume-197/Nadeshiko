@@ -909,6 +909,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
       <footer
         v-if="!isCollapsed && (formItems.length > 0 || parts.length > 0 || dictionaryLinks.length > 0 || entryOpen)"
         class="word-entry__footer"
+        :class="{ 'has-open-pill': overflows && !entryOpen }"
       >
         <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
           <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
@@ -1007,7 +1008,13 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry-wrap {
   min-width: 0;
   max-width: 100%;
-  margin: 4px 16px 22px;
+  margin: 4px 12px 18px;
+}
+
+@media (min-width: 640px) {
+  .word-entry-wrap {
+    margin: 4px 16px 22px;
+  }
 }
 
 @media (min-width: 768px) {
@@ -1123,8 +1130,8 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0 6px;
+  gap: 6px 8px;
+  padding: 8px 0 6px;
 }
 
 .word-entry__header.is-collapsed {
@@ -1136,7 +1143,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   display: inline-flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 10px;
+  gap: 4px 8px;
   min-width: 0;
 }
 
@@ -1145,7 +1152,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   flex-shrink: 0;
 }
 
@@ -1155,7 +1162,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   max-width: 100%;
   overflow-x: auto;
 }
@@ -1167,7 +1174,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px 8px;
 }
 
 .word-entry__collapsed-gloss {
@@ -1186,6 +1193,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   .word-entry__pitch-line {
     order: 2;
     flex: 0 1 auto;
+    gap: 4px 10px;
   }
 
   .word-entry__collapsed-gloss {
@@ -1198,11 +1206,14 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
+    gap: 8px 12px;
+    padding: 10px 0 6px;
   }
 
   .word-entry__title {
     grid-column: 1;
     grid-row: 1;
+    gap: 4px 10px;
   }
 
   .word-entry__pitch-line {
@@ -1218,12 +1229,14 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   .word-entry__meta {
     grid-column: 1 / 4;
     grid-row: 2;
+    gap: 6px 10px;
   }
 
   .word-entry__header-actions {
     grid-column: 4;
     grid-row: 1 / 3;
     align-self: center;
+    gap: 6px;
   }
 
   .word-entry__inflection,
@@ -1233,10 +1246,17 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__actions-sep {
+  display: none;
   width: 1px;
   height: 20px;
   margin: 0 2px;
   background: var(--line);
+}
+
+@media (min-width: 640px) {
+  .word-entry__actions-sep {
+    display: block;
+  }
 }
 
 @media (min-width: 768px) {
@@ -1253,8 +1273,8 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 8px;
@@ -1262,6 +1282,13 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   color: var(--ink-faint);
   cursor: pointer;
   transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+@media (min-width: 640px) {
+  .word-entry__icon-btn {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 .word-entry__icon-btn:hover,
@@ -1288,6 +1315,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   right: 0;
   z-index: 40;
   width: 248px;
+  max-width: calc(100vw - 24px);
   padding: 8px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -1402,8 +1430,14 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry__body {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 15rem;
+  max-height: 13rem;
   overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .word-entry__body {
+    max-height: 15rem;
+  }
 }
 
 .word-entry__body.is-open {
@@ -1445,25 +1479,21 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__close {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  align-self: flex-end;
+  align-self: center;
   margin-left: auto;
   padding: 2px 0;
   border: 0;
   background: transparent;
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--ink-muted);
   cursor: pointer;
   transition: color 0.12s ease;
-}
-
-@media (min-width: 640px) {
-  .word-entry__close {
-    align-self: center;
-  }
 }
 
 .word-entry__close:hover,
@@ -1482,52 +1512,77 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__kanji-aside {
-  padding: 0 0 14px;
+  padding: 10px 0 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
   background: transparent;
 }
 
-@media (min-width: 768px) {
+@media (min-width: 900px) {
   .word-entry__content.has-kanji {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 248px;
+    grid-template-columns: minmax(0, 1fr) 236px;
     align-items: start;
-    gap: 0 28px;
+    gap: 0 24px;
   }
 
   .word-entry__kanji-aside {
     padding: 10px 0 14px;
+    border-top: 0;
+  }
+}
+
+@media (min-width: 1200px) {
+  .word-entry__content.has-kanji {
+    grid-template-columns: minmax(0, 1fr) 248px;
+    gap: 0 28px;
   }
 }
 
 .word-entry__footer {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 0 14px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 12px;
   border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.word-entry__footer::-webkit-scrollbar {
+  display: none;
+}
+
+.word-entry__footer.has-open-pill {
+  padding-top: 20px;
 }
 
 @media (min-width: 640px) {
   .word-entry__footer {
-    flex-direction: row;
     flex-wrap: wrap;
-    align-items: center;
     gap: 10px 24px;
-  }
-}
-
-@media (min-width: 768px) {
-  .word-entry__footer {
     padding: 10px 0 14px;
+    overflow-x: visible;
+  }
+
+  .word-entry__footer.has-open-pill {
+    padding-top: 20px;
   }
 }
 
 .word-entry__word {
-  font-size: 30px;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.1;
   letter-spacing: -0.02em;
   color: rgb(var(--c-white));
+}
+
+@media (min-width: 640px) {
+  .word-entry__word {
+    font-size: 30px;
+  }
 }
 
 .word-entry__word rt {
@@ -1729,13 +1784,21 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
 .word-entry__sense {
   display: grid;
-  grid-template-columns: 20px 1fr;
+  grid-template-columns: 16px 1fr;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
+}
+
+@media (min-width: 640px) {
+  .word-entry__sense {
+    grid-template-columns: 20px 1fr;
+    gap: 8px;
+    font-size: 16px;
+  }
 }
 
 .word-entry__sense + .word-entry__sense {
@@ -1863,9 +1926,15 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__example-ja {
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.55;
   color: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+
+@media (min-width: 640px) {
+  .word-entry__example-ja {
+    font-size: 15px;
+  }
 }
 
 .word-entry__example-hit {
@@ -1878,9 +1947,15 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__example-en {
-  font-size: 13.5px;
+  font-size: 12.5px;
   line-height: 1.45;
   color: var(--ink-muted);
+}
+
+@media (min-width: 640px) {
+  .word-entry__example-en {
+    font-size: 13.5px;
+  }
 }
 
 .word-entry__more {
@@ -1925,16 +2000,28 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   min-width: 0;
 }
 
-/* Footer bar groups (Also written | Parts): inline label + chips on one sleek row */
+/* Footer bar groups (Also written | Parts | Look up in): horizontal strip on mobile, wrapping row on >= 640px */
 .word-entry__footer-group {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 6px 8px;
   min-width: 0;
 }
 
+.word-entry__footer-group + .word-entry__footer-group {
+  padding-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
 @media (min-width: 640px) {
+  .word-entry__footer-group {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
   .word-entry__footer-group + .word-entry__footer-group {
     padding-left: 20px;
     border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
@@ -1944,28 +2031,49 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry__label {
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   color: var(--ink-faint);
 }
 
 .word-entry__row {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
-}
-
-.word-entry__forms-list {
-  display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
 }
 
+@media (min-width: 640px) {
+  .word-entry__row {
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+}
+
+.word-entry__forms-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 640px) {
+  .word-entry__forms-list {
+    flex-wrap: wrap;
+  }
+}
+
 .word-entry__forms-list.has-shares {
   flex-direction: row;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 14px;
+}
+
+@media (min-width: 640px) {
+  .word-entry__forms-list.has-shares {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
 }
 
 .word-entry__form {
@@ -2029,28 +2137,59 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
 }
 
-/* Kanji breakdown in right column: borderless rows that highlight softly on hover */
+/* Kanji breakdown: horizontal scrollable chips on < 900px, borderless vertical rows in right column on >= 900px */
 .word-entry__kanji-list {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+
+.word-entry__kanji-list::-webkit-scrollbar {
+  display: none;
 }
 
 .word-entry__kanji-row {
   position: relative;
+  flex: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  margin: 0 -8px;
-  padding: 6px 8px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  transition: background-color 0.12s ease;
+  max-width: 190px;
+  margin: 0;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 2.5%, transparent);
+  scroll-snap-align: start;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+@media (min-width: 900px) {
+  .word-entry__kanji-list {
+    flex-direction: column;
+    gap: 2px;
+    overflow-x: visible;
+    scroll-snap-type: none;
+  }
+
+  .word-entry__kanji-row {
+    flex: initial;
+    gap: 10px;
+    max-width: none;
+    margin: 0 -8px;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 9px;
+    background: transparent;
+  }
 }
 
 .word-entry__kanji-row:hover,
