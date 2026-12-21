@@ -42,7 +42,7 @@ export function glossSummary(glosses: Array<{ text: string }> | null): string | 
 /** The spelling, reading, furigana, meaning and rank query shared by the JLPT lists and the episode word lists.
  * `wordsCte` selects the `word_id`s to describe; `$2` is the sense language. Names keep their kana-only spellings. */
 function summarySql(wordsCte: string, orderBy: string, episode = false): string {
-  return `WITH picked AS (${wordsCte}), words AS (
+  return `WITH picked AS (${wordsCte}), words AS MATERIALIZED (
        SELECT p.word_id, w.source,
               (SELECT f.text FROM dict.form f WHERE f.word_id = p.word_id AND NOT f.kana AND f.active
                 ORDER BY f.common DESC, f.idx LIMIT 1) AS kanji_form,
@@ -50,7 +50,7 @@ function summarySql(wordsCte: string, orderBy: string, episode = false): string 
                        WHERE s.word_id = p.word_id AND s.lang = 'eng' AND s.idx = 0 AND 'uk' = ANY (s.misc)) AS usually_kana
          FROM picked p
          JOIN dict.word w ON w.id = p.word_id AND w.active
-     ), spelled AS (
+     ), spelled AS MATERIALIZED (
        SELECT x.word_id, x.source, x.kanji_form, x.usually_kana,
               (SELECT k.text FROM dict.form k
                 WHERE k.word_id = x.word_id AND k.kana AND k.active
@@ -59,7 +59,7 @@ function summarySql(wordsCte: string, orderBy: string, episode = false): string 
                           OR x.kanji_form = ANY (k.applies_to_kanji)) DESC,
                          k.common DESC, k.idx LIMIT 1) AS kana
          FROM words x
-     ), shown AS (
+     ), shown AS MATERIALIZED (
        SELECT s.word_id, s.source, s.kana,
               CASE WHEN s.kanji_form IS NULL OR s.usually_kana THEN s.kana ELSE s.kanji_form END AS headword,
               (s.kanji_form IS NOT NULL AND NOT s.usually_kana) AS has_kanji
