@@ -52,6 +52,11 @@ vi.mock('@app/workers/mediaSimilarityQueue', () => ({
   requestSimilarityRebuild: (...a: unknown[]) => requestSimilarityRebuild(...a),
 }));
 
+const requestEpisodeFiguresRefresh = vi.fn();
+vi.mock('@app/workers/episodeFiguresQueue', () => ({
+  requestEpisodeFiguresRefresh: (...a: unknown[]) => requestEpisodeFiguresRefresh(...a),
+}));
+
 // The instrumentation wrapper has its own tests; here it must pass the handler
 // through, or every assertion below would pass against a handler never run.
 vi.mock('@app/workers/workerInstrumentation', () => ({
@@ -147,6 +152,7 @@ describe.each([
     bulkIndex.mockResolvedValueOnce({ succeeded: 3, failed: 0, errors: [] });
     await run(queue, [1, 2, 3]);
     expect(requestSimilarityRebuild).toHaveBeenCalledWith('reindex', new Set([7, 9]));
+    expect(requestEpisodeFiguresRefresh).toHaveBeenCalledWith('reindex', new Set([7, 9]));
   });
 
   it('still indexes the batch when grammar tagging fails', async () => {

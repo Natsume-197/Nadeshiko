@@ -306,7 +306,7 @@ with no stamp is adopted as current. With everything current it changes nothing.
   apart).
 - **See what it would do:** `npm run data:sync -- --dry-run`.
 
-## The `jobs` role and similar titles
+## The `jobs` role: similar titles and episode figures
 
 The backend has two Kamal roles on the same host: `web` (the API, behind
 kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
@@ -318,7 +318,8 @@ out-of-memory kill there never touches the API.
   `media-similarity` pg-boss queue, which the API fills when a title is edited
   or deleted, or when the ES sync worker indexes a title's sentences (one job per
   ten minutes covers a whole upload). Each job runs `npm run media:similar` in a
-  child process and does nothing in between. It answers `/up` for the image's
+  child process and does nothing in between. The same process also works the
+  `media-episode-figures` queue (see below). It answers `/up` for the image's
   Docker healthcheck only.
 - **Every `kamal app exec` names a role.** Without `-r`, Kamal runs the command
   once per role on the host. Use `-r web` for commands against the API's
@@ -331,6 +332,16 @@ out-of-memory kill there never touches the API.
   `MediaSimilarity`, which is all the API reads. With no pairs for a title the
   API ranks it by genres, tags and studio. If the vector index cannot be reached,
   the rebuild ranks without the embedding signal.
+- **Episode figures:** every episode's figures on the title page (speech
+  time, words, coverage estimates, difficulty, thumbnail) are stored per title
+  in `MediaEpisodeFigures`, which is all a visit reads. A title with none is
+  built on its first visit and stored. The ES sync worker asks for a title's
+  refresh after indexing its sentences (one job per title per ten minutes), a
+  visit that finds figures built against another frequency list asks for one
+  too, and the web schedules a pass over every title at 08:00 UTC, which also
+  catches sentences removed one at a time. `data:sync` fills titles with none
+  (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
+  every title).
 - **Search role:** the app's Elasticsearch role must include
   `<index>_media_vectors`. A new environment gets it from setup. Each release's
   data-sync job runs `backend/scripts/grant-es-vector-index.sh <index>` before

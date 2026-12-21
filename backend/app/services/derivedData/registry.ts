@@ -6,6 +6,7 @@ import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadP
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
 import { hasMissingTags } from '@app/services/media/tags';
+import { pendingEpisodeFigures } from '@app/services/media/episodeFigures';
 import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
 import { logger } from '@config/log';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
@@ -204,6 +205,18 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     name: 'media_tags',
     isStale: async ({ ds }) => ((await hasMissingTags(ds)) ? 'titles without tags' : null),
     commands: () => [npm('media:tags')],
+  },
+  {
+    // Every episode's figures per title (speech time, words, coverage estimates, difficulty, thumbnail), stored so the
+    // title page reads them instead of aggregating on each visit. Between releases the `jobs` role refreshes a title
+    // after its sentences are indexed, and every title nightly.
+    name: 'episode_figures',
+    dependsOn: ['segment_index', 'word_frequency'],
+    async isStale({ ds }) {
+      const pending = await pendingEpisodeFigures(ds);
+      return pending.length > 0 ? `${pending.length} title(s) without current episode figures` : null;
+    },
+    commands: () => [npm('media:episode-figures')],
   },
   {
     // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab +
