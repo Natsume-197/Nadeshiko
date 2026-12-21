@@ -13,7 +13,6 @@ const props = defineProps<{
   episodes: Episode[];
   personal: boolean;
   profileKey?: string;
-  titleCoverage?: number;
   embedded?: boolean;
 }>();
 const { t } = useI18n();
@@ -84,18 +83,17 @@ const episodePlots = ['understanding', 'reuse'] as const;
     </div>
 
     <div v-else class="space-y-4">
-      <section class="min-w-0 rounded-xl border border-hairline bg-card-background p-4 sm:p-5">
+      <section v-if="!isSeries" class="min-w-0 rounded-xl border border-hairline bg-card-background p-4 sm:p-5">
         <MediaInsightPlot
           :source="source"
           :public-id="media.publicId"
           :profile-key="profileKey"
-          :mine="titleCoverage"
-          metric="ranked"
+          metric="distribution"
           :episodes="visible"
         />
       </section>
 
-      <template v-if="isSeries">
+      <template v-else>
         <div v-if="ranges.length > 1" class="flex justify-end">
           <UiSelectMenu
             v-model="start"
@@ -116,7 +114,6 @@ const episodePlots = ['understanding', 'reuse'] as const;
               :source="source"
               :public-id="media.publicId"
               :profile-key="profileKey"
-              :mine="titleCoverage"
               :metric="metric"
               :episodes="visible"
             />

@@ -2,17 +2,15 @@
 import { mdiCreation } from '@mdi/js';
 import { useMediaQuery } from '@vueuse/core';
 import { useTitleInsights } from './titleInsights';
-import CoverageLine from './CoverageLine.vue';
 import { OPERATOR_HUES } from '~/utils/searchPopover';
 import type { TitleInsights } from '~~/server/api/media/insights/[publicId].get';
 
-type Metric = 'ranked' | 'difficulty' | 'distribution' | 'understanding' | 'reuse' | 'potential' | 'pace';
+type Metric = 'difficulty' | 'distribution' | 'understanding' | 'reuse' | 'potential' | 'pace';
 const props = defineProps<{
   source?: ReturnType<typeof useTitleInsights>;
   metric: Metric;
   publicId: string;
   profileKey?: string;
-  mine?: number;
   hideLink?: boolean;
   episodes: { number: number; label: string; prepPath: string }[];
 }>();
@@ -37,7 +35,6 @@ const labels = computed(
       potential: [t('mediaInsights.unlock'), t('mediaInsights.frequency')],
       difficulty: [t('mediaInsights.average'), t('mediaInsights.peak')],
       distribution: [],
-      ranked: [],
     })[props.metric],
 );
 const colors = computed(
@@ -49,7 +46,6 @@ const colors = computed(
       potential: ['light-dark(#2e7d63,#52b788)', 'light-dark(#7a6899,#b399d1)'],
       difficulty: ['light-dark(#527988,#6ea0b5)', 'light-dark(#ad6920,#e7ad64)'],
       distribution: ['#52b788', '#7bb6a4', '#6ea0b5', '#e7ad64', '#e58484'],
-      ranked: [],
     })[props.metric],
 );
 const isCurve = computed(() => props.metric === 'potential');
@@ -201,10 +197,6 @@ function choose(i: number) {
       <button type="button" class="nd-btn nd-btn-sm" @click="retry++">{{ t('episodePrep.retry') }}</button>
     </div>
     <div v-else-if="!data" role="status" class="grid h-44 place-items-center">{{ t('common.loading') }}</div>
-    <div v-else-if="metric === 'ranked'">
-      <h2 class="text-sm font-semibold tracking-tight text-ink sm:text-[0.9375rem]">{{ t('mediaInsights.rankedTitle') }}</h2>
-      <CoverageLine :data="data" :mine="mine" />
-    </div>
     <div v-else-if="metric === 'distribution' && bandCount" class="space-y-3.5">
       <h2 class="text-sm font-semibold tracking-tight text-ink sm:text-[0.9375rem]">
         {{ t('mediaInsights.distributionTitle') }}

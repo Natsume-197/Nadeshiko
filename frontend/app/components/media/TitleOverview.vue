@@ -457,7 +457,6 @@ useSchemaOrg(
       :episodes="allEpisodes"
       :profile-key="profileKey"
       :personal="showCoverage"
-      :title-coverage="titleCoverage"
       :unit-key="unitKey"
     />
     <template v-else>
@@ -525,16 +524,6 @@ useSchemaOrg(
           :personal="showCoverage"
           :title-coverage="titleCoverage"
         />
-        <section class="mt-3.5 min-w-0 rounded-xl border border-hairline bg-card-background p-4 sm:p-5">
-          <MediaInsightPlot
-            :source="insightsSource"
-            :public-id="publicId"
-            :profile-key="profileKey"
-            :mine="titleCoverage"
-            metric="ranked"
-            :episodes="orderedEpisodes"
-          />
-        </section>
 
         <SimilarMedia :public-id="publicId" />
       </template>
@@ -557,7 +546,6 @@ useSchemaOrg(
                 :source="insightsSource"
                 :public-id="publicId"
                 :profile-key="profileKey"
-                :mine="titleCoverage"
                 hide-link
                 metric="understanding"
                 :episodes="visibleChartEpisodes"
@@ -568,7 +556,6 @@ useSchemaOrg(
                 :source="insightsSource"
                 :public-id="publicId"
                 :profile-key="profileKey"
-                :mine="titleCoverage"
                 hide-link
                 metric="reuse"
                 :episodes="visibleChartEpisodes"
