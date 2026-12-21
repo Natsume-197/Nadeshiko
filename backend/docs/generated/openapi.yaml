@@ -10871,6 +10871,21 @@ components:
                             type: string
                           reading:
                             type: string
+                    examples:
+                      type: array
+                      description: Short example sentences for this sense (from JMdict/Tatoeba).
+                      items:
+                        type: object
+                        required:
+                          - ja
+                          - en
+                        properties:
+                          ja:
+                            type: string
+                          en:
+                            type: string
+                          text:
+                            type: string
     DictionaryKanjiWordRef:
       type: object
       description: A word from Nadeshiko's own dictionary, as the kanji view links it.

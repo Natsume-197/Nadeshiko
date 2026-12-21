@@ -1455,6 +1455,14 @@ export type DictionaryCandidate = {
                 text: string;
                 reading?: string;
             }>;
+            /**
+             * Short example sentences for this sense (from JMdict/Tatoeba).
+             */
+            examples?: Array<{
+                ja: string;
+                en: string;
+                text?: string;
+            }>;
         }>;
     }>;
 };

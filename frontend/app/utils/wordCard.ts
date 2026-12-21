@@ -36,6 +36,12 @@ export interface DictionaryTag {
   label: string;
 }
 
+export interface CardExample {
+  ja: string;
+  en: string;
+  text?: string;
+}
+
 export interface DictionarySense {
   position?: number;
   /** Which TIER the dictionary put this sense at: 0 a group, 1 a sense, 2 a
@@ -50,6 +56,7 @@ export interface DictionarySense {
   notes?: string[];
   seeAlso?: CardXref[];
   antonyms?: CardXref[];
+  examples?: CardExample[];
 }
 
 export interface DictionaryEntry {
@@ -367,6 +374,8 @@ export interface CardSense {
   seeAlso?: CardXref[];
   /** JMdict antonyms for this sense. */
   antonyms?: CardXref[];
+  /** JMdict/Tatoeba example sentences for this sense. */
+  examples?: CardExample[];
   /** Which dictionary wrote this sense. Worth carrying since a reader with custom
    *  dictionaries can have several on one card, in their own order: a
    *  monolingual definition and a JMdict gloss sitting in one numbered list with
@@ -500,6 +509,7 @@ export function cardSenses(word: DictionaryWord | null, wanted: GlossPreference,
       notes: (sense.notes ?? []).filter((note) => note.trim().length > 0),
       seeAlso: sense.seeAlso ?? [],
       antonyms: sense.antonyms ?? [],
+      examples: sense.examples ?? [],
       dictionary,
       dictionarySlug: slug,
       // Placeholders: the numbers depend on the whole run of senses a dictionary

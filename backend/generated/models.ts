@@ -552,6 +552,11 @@ export type t_DictionaryCandidate = {
         structuredContent?: unknown;
         text: string;
       }[];
+      examples?: {
+        en: string;
+        ja: string;
+        text?: string;
+      }[];
       notes?: string[];
       position: number;
       seeAlso?: {

@@ -427,6 +427,64 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 const hoveredKanji = ref<string | null>(null);
+
+/** Common Japanese verb/adjective inflection endings attached to a kanji stem (e.g. 走 + った, 食 + べました). */
+const INFLECTION_TAIL =
+  '(?:[ぁ-ゖ]{0,3}?(?:ませんでした|なかった|られない|させられる|させる|られる|ました|ません|ている|ていた|てある|ておく|ない|ます|った|って|んだ|んで|いた|いて|した|して|かった|くない|くて|よう|おう|たい|れる|せる|ず|た|だ|て|で|ば|ろ|よ|く|い))';
+
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** Split an example's Japanese text so occurrences of the current word — including inflected verb/adjective forms
+ *  like 走った or 食べました — are highlighted cleanly without HTML injection. */
+function highlightExampleJa(sentence: string, targetText?: string): Array<{ text: string; hit: boolean }> {
+  const candidates = [
+    targetText,
+    shown.value.headword,
+    ...(shown.value.forms ?? []).map((f) => f.text),
+    reading.value,
+  ]
+    .filter((v): v is string => Boolean(v?.trim()))
+    .sort((a, b) => b.length - a.length);
+
+  for (const needle of candidates) {
+    const idx = sentence.indexOf(needle);
+    if (idx === -1) continue;
+    const parts: Array<{ text: string; hit: boolean }> = [];
+    let cursor = 0;
+    let pos = idx;
+    while (pos !== -1) {
+      if (pos > cursor) parts.push({ text: sentence.slice(cursor, pos), hit: false });
+      parts.push({ text: sentence.slice(pos, pos + needle.length), hit: true });
+      cursor = pos + needle.length;
+      pos = sentence.indexOf(needle, cursor);
+    }
+    if (cursor < sentence.length) parts.push({ text: sentence.slice(cursor), hit: false });
+    return parts;
+  }
+
+  // Inflected verb/adjective fallback: match the leading kanji stem plus its trailing kana inflection
+  // (e.g. 走る → 走った, 食べる → 食べました) without swallowing following particles or clauses.
+  const stemMatch = shown.value.headword.match(/^([\u3400-\u9fff\u3005]+)[ぁ-ゖ]+$/);
+  if (stemMatch?.[1]) {
+    const pattern = new RegExp(`${escapeRegex(stemMatch[1])}${INFLECTION_TAIL}`, 'g');
+    const parts: Array<{ text: string; hit: boolean }> = [];
+    let cursor = 0;
+    for (const match of sentence.matchAll(pattern)) {
+      const start = match.index ?? 0;
+      if (start > cursor) parts.push({ text: sentence.slice(cursor, start), hit: false });
+      parts.push({ text: match[0], hit: true });
+      cursor = start + match[0].length;
+    }
+    if (parts.length > 0) {
+      if (cursor < sentence.length) parts.push({ text: sentence.slice(cursor), hit: false });
+      return parts;
+    }
+  }
+
+  return [{ text: sentence, hit: false }];
+}
 </script>
 
 <template>
@@ -649,13 +707,13 @@ const hoveredKanji = ref<string | null>(null);
         </ul>
       </div>
 
-      <div
-        v-if="!isCollapsed"
-        ref="bodyEl"
-        class="word-entry__body"
-        :class="{ 'is-open': entryOpen, 'is-overflowing': overflows }"
-        data-testid="word-entry-body"
-      >
+      <div v-if="!isCollapsed" class="word-entry__body-wrap">
+        <div
+          ref="bodyEl"
+          class="word-entry__body"
+          :class="{ 'is-open': entryOpen, 'is-overflowing': overflows }"
+          data-testid="word-entry-body"
+        >
         <div
           class="word-entry__content"
           :class="{ 'has-kanji': kanji.length > 0, 'has-many-kanji': kanji.length >= 4 }"
@@ -748,6 +806,21 @@ const hoveredKanji = ref<string | null>(null);
                         </NuxtLink>
                       </template>
                     </span>
+                    <ul v-if="sense.examples?.length" class="word-entry__examples" data-testid="word-entry-examples">
+                      <li
+                        v-for="(example, exIdx) in sense.examples.slice(0, 1)"
+                        :key="exIdx"
+                        class="word-entry__example"
+                      >
+                        <span class="word-entry__example-ja" lang="ja">
+                          <template v-for="(part, pIdx) in highlightExampleJa(example.ja, example.text)" :key="pIdx">
+                            <mark v-if="part.hit" class="word-entry__example-hit">{{ part.text }}</mark>
+                            <template v-else>{{ part.text }}</template>
+                          </template>
+                        </span>
+                        <span class="word-entry__example-en">{{ example.en }}</span>
+                      </li>
+                    </ul>
                   </div>
                 </li>
               </ol>
@@ -818,104 +891,105 @@ const hoveredKanji = ref<string | null>(null);
           </div>
         </aside>
         </div>
+        </div>
 
-        <footer
-          v-if="formItems.length > 0 || parts.length > 0 || dictionaryLinks.length > 0 || entryOpen"
-          class="word-entry__footer"
+        <button
+          v-if="overflows && !entryOpen"
+          type="button"
+          class="word-entry__open"
+          aria-expanded="false"
+          data-testid="word-entry-open"
+          @click="toggleEntryOpen"
         >
-          <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
-            <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
-            <div class="word-entry__row word-entry__forms-list" :class="{ 'has-shares': hasFormShares }">
-              <template v-for="item in formItems" :key="item.text">
-                <span
-                  v-if="item.isCurrent"
-                  class="word-entry__form is-current"
-                  :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
-                  lang="ja"
-                  data-testid="word-entry-form"
-                >
-                  <span class="word-entry__form-head">
-                    <span>{{ item.text }}</span>
-                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                      formatFormShare(item.share)
-                    }}</span>
-                  </span>
-                </span>
-                <NuxtLink
-                  v-else
-                  :to="wordPath(item.text)"
-                  class="word-entry__form"
-                  :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
-                  lang="ja"
-                  data-testid="word-entry-form"
-                >
-                  <span class="word-entry__form-head">
-                    <span>{{ item.text }}</span>
-                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                      formatFormShare(item.share)
-                    }}</span>
-                  </span>
-                </NuxtLink>
-              </template>
-            </div>
-          </div>
-
-          <div v-if="parts.length > 0" class="word-entry__footer-group word-entry__parts">
-            <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
-            <div class="word-entry__row">
-              <NuxtLink
-                v-for="part in parts"
-                :key="part.id || part.lemma"
-                :to="wordPath(part.lemma)"
-                class="word-entry__part"
-                lang="ja"
-                data-testid="word-entry-part"
-              >{{ part.text }}</NuxtLink>
-            </div>
-          </div>
-
-          <div v-if="dictionaryLinks.length > 0" class="word-entry__footer-group word-entry__lookup">
-            <span class="word-entry__label">{{ $t('tokenTooltip.lookupIn') }}</span>
-            <div class="word-entry__row">
-              <a
-                v-for="(link, index) in dictionaryLinks"
-                :key="link.id"
-                :href="link.href"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="word-entry__part"
-                data-testid="word-entry-lookup"
-                @click="reportDictionaryClick(link.id, index)"
-              >{{ link.label }}</a>
-            </div>
-          </div>
-
-          <!-- Once open, the way back is a quiet link at the end of the footer row, not a button of its own. -->
-          <button
-            v-if="entryOpen"
-            type="button"
-            class="word-entry__close"
-            aria-expanded="true"
-            data-testid="word-entry-open"
-            @click="toggleEntryOpen"
-          >
-            {{ $t('wordEntry.fewerSenses') }}
-            <span aria-hidden="true">▴</span>
-          </button>
-        </footer>
+          {{ $t('wordEntry.showMore') }}
+          <span aria-hidden="true">▾</span>
+        </button>
       </div>
 
-      <button
-        v-if="!isCollapsed && overflows && !entryOpen"
-        type="button"
-        class="word-entry__open"
-        aria-expanded="false"
-        data-testid="word-entry-open"
-        @click="toggleEntryOpen"
+      <footer
+        v-if="!isCollapsed && (formItems.length > 0 || parts.length > 0 || dictionaryLinks.length > 0 || entryOpen)"
+        class="word-entry__footer"
       >
-        {{ $t('wordEntry.showMore') }}
-        <span aria-hidden="true">▾</span>
-      </button>
+        <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
+          <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
+          <div class="word-entry__row word-entry__forms-list" :class="{ 'has-shares': hasFormShares }">
+            <template v-for="item in formItems" :key="item.text">
+              <span
+                v-if="item.isCurrent"
+                class="word-entry__form is-current"
+                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                lang="ja"
+                data-testid="word-entry-form"
+              >
+                <span class="word-entry__form-head">
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </span>
+              </span>
+              <NuxtLink
+                v-else
+                :to="wordPath(item.text)"
+                class="word-entry__form"
+                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                lang="ja"
+                data-testid="word-entry-form"
+              >
+                <span class="word-entry__form-head">
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </span>
+              </NuxtLink>
+            </template>
+          </div>
+        </div>
+
+        <div v-if="parts.length > 0" class="word-entry__footer-group word-entry__parts">
+          <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
+          <div class="word-entry__row">
+            <NuxtLink
+              v-for="part in parts"
+              :key="part.id || part.lemma"
+              :to="wordPath(part.lemma)"
+              class="word-entry__part"
+              lang="ja"
+              data-testid="word-entry-part"
+            >{{ part.text }}</NuxtLink>
+          </div>
+        </div>
+
+        <div v-if="dictionaryLinks.length > 0" class="word-entry__footer-group word-entry__lookup">
+          <span class="word-entry__label">{{ $t('tokenTooltip.lookupIn') }}</span>
+          <div class="word-entry__row">
+            <a
+              v-for="(link, index) in dictionaryLinks"
+              :key="link.id"
+              :href="link.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="word-entry__part"
+              data-testid="word-entry-lookup"
+              @click="reportDictionaryClick(link.id, index)"
+            >{{ link.label }}</a>
+          </div>
+        </div>
+
+        <!-- Once open, the way back is a quiet link at the end of the footer row, not a button of its own. -->
+        <button
+          v-if="entryOpen"
+          type="button"
+          class="word-entry__close"
+          aria-expanded="true"
+          data-testid="word-entry-open"
+          @click="toggleEntryOpen"
+        >
+          {{ $t('wordEntry.fewerSenses') }}
+          <span aria-hidden="true">▴</span>
+        </button>
+      </footer>
 
       <ModalConjugations
         v-if="conjugations"
@@ -1309,36 +1383,31 @@ const hoveredKanji = ref<string | null>(null);
   flex-direction: column;
 }
 
-/* Never taller than a sentence card: the chips and the header keep their height, the body takes what is left and
-   fades out at the card's edge. The section itself does not clip, so the settings menu still drops below it.
-   On a phone the header stacks (word, pitch, chips) and the card is one column, so the cap is taller there; without
-   it the entry filled the whole first screen and no sentence showed until the reader scrolled. */
-.word-entry {
-  max-height: 22rem;
-}
-
-@media (min-width: 650px) {
-  .word-entry {
-    max-height: var(--segment-card-height);
-  }
-}
-
-.word-entry:has(.word-entry__body.is-open) {
-  max-height: none;
-}
-
+/* Cap only the scrolling content body so header, homograph chips and the permanent footer never steal height
+   from the definitions themselves. */
 .word-entry__choices,
-.word-entry__header {
+.word-entry__header,
+.word-entry__footer {
   flex: none;
+}
+
+.word-entry__body-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .word-entry__body {
   flex: 1 1 auto;
   min-height: 0;
+  max-height: 15rem;
   overflow: hidden;
 }
 
 .word-entry__body.is-open {
+  max-height: none;
   overflow: visible;
 }
 
@@ -1662,10 +1731,10 @@ const hoveredKanji = ref<string | null>(null);
   display: grid;
   grid-template-columns: 20px 1fr;
   align-items: baseline;
-  gap: 7px;
+  gap: 8px;
   margin: 0;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 16px;
+  line-height: 1.5;
   color: var(--ink);
 }
 
@@ -1778,6 +1847,40 @@ const hoveredKanji = ref<string | null>(null);
 
 .word-entry__xref-reading {
   color: var(--ink-faint);
+}
+
+.word-entry__examples {
+  margin: 6px 0 0;
+  padding: 3px 0 3px 12px;
+  border-left: 2px solid color-mix(in srgb, var(--line) 85%, transparent);
+  list-style: none;
+}
+
+.word-entry__example {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.word-entry__example-ja {
+  font-size: 15px;
+  line-height: 1.55;
+  color: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+
+.word-entry__example-hit {
+  background: transparent;
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent-soft) 75%, transparent);
+  text-underline-offset: 3px;
+}
+
+.word-entry__example-en {
+  font-size: 13.5px;
+  line-height: 1.45;
+  color: var(--ink-muted);
 }
 
 .word-entry__more {

@@ -30,7 +30,7 @@ interface Release {
 
 /** What to refresh: the stored source name, its upstream repository, and how to find its asset. */
 const SOURCES = [
-  { name: 'jmdict', repo: 'scriptin/jmdict-simplified', asset: /^jmdict-all-.*\.json\.tgz$/ },
+  { name: 'jmdict', repo: 'scriptin/jmdict-simplified', asset: /^jmdict-examples-eng-.*\.json\.tgz$/ },
   { name: 'jmnedict', repo: 'scriptin/jmdict-simplified', asset: /^jmnedict-all-.*\.json\.tgz$/ },
   { name: 'jmdict-furigana', repo: 'Doublevil/JmdictFurigana', asset: /^JmdictFurigana\.json\.tar\.gz$/ },
   { name: 'jmnedict-furigana', repo: 'Doublevil/JmdictFurigana', asset: /^JmnedictFurigana\.json\.tar\.gz$/ },

@@ -43,7 +43,15 @@ async function render(props: Record<string, unknown>) {
     props: { query: '憧憬', mode: 'FIRST', ...props },
     global: {
       mocks: { $t: (key: string) => key },
-      stubs: { NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' }, UiBaseIcon: true },
+      stubs: {
+        CommonBaseModal: {
+          props: ['open'],
+          emits: ['close'],
+          template: '<div v-if="open" data-testid="word-watch-modal"><slot /></div>',
+        },
+        NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
+        UiBaseIcon: true,
+      },
     },
   });
   mounted.push(wrapper);
@@ -107,7 +115,7 @@ describe('WordWatchButton', () => {
     expect(toastError).toHaveBeenCalledWith('notifications.watch.limit');
   });
 
-  test('opens an explanatory popover before following and warns on a very common word', async () => {
+  test('opens an explanatory modal before following and warns on a very common word', async () => {
     sdk.setWordWatch.mockResolvedValue({
       watch: watch({ mode: 'NEW_SENTENCES' }),
       outcome: 'created',
@@ -115,17 +123,15 @@ describe('WordWatchButton', () => {
       commonWord: true,
     });
     const wrapper = await render({ mode: 'NEW_SENTENCES' });
-    expect(wrapper.find('[data-testid="word-watch-popover"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="word-watch-modal"]').exists()).toBe(false);
 
     await wrapper.get('[data-testid="word-watch-button"]').trigger('click');
     expect(sdk.setWordWatch).not.toHaveBeenCalled();
-    expect(wrapper.get('[data-testid="word-watch-popover"]').text()).toContain(
-      'notifications.watch.popoverDescription',
-    );
+    expect(wrapper.get('[data-testid="word-watch-modal"]').text()).toContain('notifications.watch.popoverDescription');
 
     await wrapper.get('[data-testid="word-watch-action"]').trigger('click');
     await flushPromises();
     expect(sdk.setWordWatch).toHaveBeenCalledWith({ query: '憧憬', mode: 'NEW_SENTENCES', matchMode: 'WORD' });
-    expect(wrapper.get('[data-testid="word-watch-popover"]').text()).toContain('notifications.watch.commonWarning');
+    expect(wrapper.get('[data-testid="word-watch-modal"]').text()).toContain('notifications.watch.commonWarning');
   });
 });

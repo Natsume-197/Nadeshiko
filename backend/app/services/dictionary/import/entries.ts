@@ -19,6 +19,13 @@ export interface FormInput {
   appliesToKanji: string[];
 }
 
+export interface ExampleInput {
+  ja: string;
+  en: string;
+  /** Surface/form named by JMdict `<ex_text>` when present. */
+  text?: string;
+}
+
 export interface SenseInput {
   lang: KeptLanguage;
   pos: string[];
@@ -31,6 +38,7 @@ export interface SenseInput {
   related: Xref[];
   antonym: Xref[];
   glosses: Array<{ text: string; type: string | null }>;
+  examples?: ExampleInput[];
 }
 
 export interface ImportEntry {
@@ -64,6 +72,32 @@ function splitByLanguage<T extends { lang: string }>(glosses: T[]): Map<KeptLang
   return byLang;
 }
 
+/** Keep up to two Tatoeba example sentences per sense from `jmdict-examples-eng`. */
+const MAX_EXAMPLES_PER_SENSE = 2;
+
+type RawExample = {
+  text?: string;
+  sentences?: Array<{ lang?: string; text?: string }>;
+};
+
+function examplesOf(raw: unknown): ExampleInput[] {
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const out: ExampleInput[] = [];
+  const seen = new Set<string>();
+  for (const item of raw as RawExample[]) {
+    const sentences = item?.sentences;
+    if (!Array.isArray(sentences)) continue;
+    const ja = sentences.find((s) => s?.lang === 'jpn')?.text?.trim() ?? '';
+    const en = sentences.find((s) => s?.lang === 'eng')?.text?.trim() ?? '';
+    const text = typeof item?.text === 'string' ? item.text.trim() : '';
+    if (!ja || !en || seen.has(ja)) continue;
+    seen.add(ja);
+    out.push(text ? { ja, en, text } : { ja, en });
+    if (out.length >= MAX_EXAMPLES_PER_SENSE) break;
+  }
+  return out;
+}
+
 export function fromJmdict(word: JMdictWord): ImportEntry {
   const forms: FormInput[] = [
     ...word.kanji.map((k) => ({ text: k.text, kana: false, common: k.common, tags: k.tags, appliesToKanji: [] })),
@@ -78,6 +112,7 @@ export function fromJmdict(word: JMdictWord): ImportEntry {
 
   const senses: SenseInput[] = [];
   for (const sense of word.sense) {
+    const examples = examplesOf((sense as { examples?: unknown }).examples);
     for (const [lang, glosses] of splitByLanguage(sense.gloss)) {
       senses.push({
         lang,
@@ -91,6 +126,7 @@ export function fromJmdict(word: JMdictWord): ImportEntry {
         related: sense.related,
         antonym: sense.antonym,
         glosses: glosses.map((g) => ({ text: g.text, type: g.type })),
+        examples,
       });
     }
   }
@@ -126,6 +162,7 @@ export function fromJmnedict(word: JMnedictWord): ImportEntry {
         related: translation.related,
         antonym: [],
         glosses: glosses.map((g) => ({ text: g.text, type: null })),
+        examples: [],
       });
     }
   }

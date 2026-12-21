@@ -91,6 +91,15 @@ describe('refreshDictionary', () => {
             info: [],
             languageSource: [],
             gloss: [{ lang: 'eng', gender: null, type: null, text: 'blue' }],
+            examples: [
+              {
+                text: '青',
+                sentences: [
+                  { lang: 'jpn', text: '青い空。' },
+                  { lang: 'eng', text: 'A blue sky.' },
+                ],
+              },
+            ],
           },
         ],
       },
@@ -114,7 +123,7 @@ describe('refreshDictionary', () => {
   const furigana = JSON.stringify([{ text: '青', reading: 'あお', furigana: [{ ruby: '青', rt: 'あお' }] }]);
 
   const files: Record<string, Buffer> = {
-    'jmdict-all-3.6.2+20261109.json.tgz': tar([{ name: 'jmdict-all-3.6.2.json', body: jmdict }]),
+    'jmdict-examples-eng-3.6.2+20261109.json.tgz': tar([{ name: 'jmdict-examples-eng-3.6.2.json', body: jmdict }]),
     'jmnedict-all-3.6.2+20261109.json.tgz': tar([{ name: 'jmnedict-all-3.6.2.json', body: jmnedict }]),
     'JmdictFurigana.json.tar.gz': tar([{ name: 'JmdictFurigana.json', body: `﻿${furigana}` }]),
     'JmnedictFurigana.json.tar.gz': tar([{ name: 'JmnedictFurigana.json', body: '[]' }]),
@@ -131,7 +140,7 @@ describe('refreshDictionary', () => {
       if (url.includes('scriptin/jmdict-simplified/releases/latest')) {
         return Response.json(
           release('3.6.2+20261109', [
-            'jmdict-all-3.6.2+20261109.json.tgz',
+            'jmdict-examples-eng-3.6.2+20261109.json.tgz',
             'jmnedict-all-3.6.2+20261109.json.tgz',
             'kanjidic2-all-3.6.2+20261109.json.tgz',
             'kradfile-3.6.2+20261109.json.tgz',

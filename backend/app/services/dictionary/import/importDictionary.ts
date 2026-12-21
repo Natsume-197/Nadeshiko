@@ -125,6 +125,7 @@ async function writeBatch(runner: QueryRunner, batch: ImportEntry[], report: Imp
         related: sense.related,
         antonym: sense.antonym,
         glosses: sense.glosses,
+        examples: sense.examples ?? [],
       });
     });
     report.senses += entry.senses.length;
@@ -164,13 +165,13 @@ async function writeBatch(runner: QueryRunner, batch: ImportEntry[], report: Imp
   if (senseRows.length > 0) {
     await runner.query(
       `INSERT INTO dict.sense (word_id, idx, lang, pos, misc, field, dialect, info, applies_to_kanji, applies_to_kana,
-                               related, antonym, glosses)
+                               related, antonym, glosses, examples)
        SELECT word_id, idx, lang, pos, misc, field, dialect, info, applies_to_kanji, applies_to_kana,
-              related, antonym, glosses
+              related, antonym, glosses, examples
          FROM jsonb_to_recordset($1::jsonb)
            AS x(word_id int, idx smallint, lang char(3), pos text[], misc text[], field text[], dialect text[],
                 info text[], applies_to_kanji text[], applies_to_kana text[], related jsonb, antonym jsonb,
-                glosses jsonb)`,
+                glosses jsonb, examples jsonb)`,
       [JSON.stringify(senseRows)],
     );
   }

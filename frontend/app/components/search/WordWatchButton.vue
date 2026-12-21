@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import { onClickOutside, onKeyStroke } from '@vueuse/core';
-import { mdiBellOutline, mdiBellRing, mdiBellPlusOutline } from '@mdi/js';
+import { mdiBellOutline, mdiBellPlusOutline, mdiBellRing, mdiClose } from '@mdi/js';
 import { useWordWatches, wordWatchErrorKey, type WordWatch, type WordWatchMatchMode, type WordWatchMode } from '~/composables/useWordWatches';
 import { apiErrorStatus } from '~/utils/apiError';
 
 /**
  * The word-alert button on a search (task 52). `FIRST` is the full-width card on an empty search ("Notify me when it
- * appears"); `NEW_SENTENCES` is the bell icon in the word entry that opens a short popover explaining what the alert
- * does before enabling or turning it off. Signed out, enabling opens sign-in.
+ * appears"); `NEW_SENTENCES` is the bell icon in the word entry that opens a modal explaining what the alert does
+ * before enabling or turning it off. Signed out, enabling opens sign-in.
  */
 const props = withDefaults(
   defineProps<{
@@ -27,16 +26,8 @@ const watches = useWordWatches();
 const current = ref<WordWatch | null>(null);
 const busy = ref(false);
 const open = ref(false);
-const root = ref<HTMLElement | null>(null);
 /** Set after following a word the API calls very common: how many sentences it already has, for the warning line. */
 const commonCount = ref<number | null>(null);
-
-onClickOutside(root, () => {
-  open.value = false;
-});
-onKeyStroke('Escape', () => {
-  open.value = false;
-});
 
 const isOn = computed(() => current.value?.status === 'ACTIVE' && current.value.mode === props.mode);
 
@@ -111,7 +102,7 @@ const label = computed(() => {
     </button>
   </div>
 
-  <span v-else ref="root" class="word-watch-chip-wrap">
+  <span v-else class="word-watch-chip-wrap">
     <button
       type="button"
       class="word-watch-chip"
@@ -121,48 +112,88 @@ const label = computed(() => {
       :aria-label="label"
       :title="label"
       data-testid="word-watch-button"
-      @click.stop="open = !open"
+      @click.stop="open = true"
     >
       <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" :size="16" w="w-[16px]" h="h-[16px]" aria-hidden="true" />
       <span class="sr-only">{{ label }}</span>
     </button>
 
-    <div
-      v-if="open"
-      class="word-watch-popover"
-      role="dialog"
-      :aria-label="$t('notifications.watch.popoverTitle')"
-      data-testid="word-watch-popover"
+    <CommonBaseModal
+      :open="open"
+      z-index-class="z-70"
+      overlay-class="items-end justify-center sm:items-center bg-fixed-scrim/60"
+      panel-class="w-full max-w-md flex flex-col bg-background border border-hairline shadow-sm rounded-t-xl sm:rounded-xl"
+      labelledby="nd-word-watch-modal-title"
+      data-testid="word-watch-modal"
+      @close="open = false"
     >
-      <div class="word-watch-popover__title">{{ $t('notifications.watch.popoverTitle') }}</div>
-      <p class="word-watch-popover__desc">
-        {{
-          isOn
-            ? $t('notifications.watch.popoverActive', { word: query })
-            : $t('notifications.watch.popoverDescription', { word: query })
-        }}
-      </p>
-      <p v-if="commonCount" class="word-watch-common" role="status">
-        {{ $t('notifications.watch.commonWarning', { word: query, count: formatNumber(commonCount) }) }}
-      </p>
-      <button
-        type="button"
-        class="word-watch-popover__action"
-        :class="{ 'is-active': isOn }"
-        :disabled="busy"
-        data-testid="word-watch-action"
-        @click.stop="toggle"
-      >
-        <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" :size="15" w="w-[15px]" h="h-[15px]" aria-hidden="true" />
-        <span>{{ isOn ? $t('notifications.watch.disable') : $t('notifications.watch.enable') }}</span>
-      </button>
-    </div>
+      <div class="nd-modal-header">
+        <h2 id="nd-word-watch-modal-title" class="inline-flex items-center gap-1.5 font-bold text-ink">
+          <UiBaseIcon
+            :path="isOn ? mdiBellRing : mdiBellOutline"
+            w="w-4"
+            h="h-4"
+            :size="18"
+            class="text-brand"
+            aria-hidden="true"
+          />
+          <span>{{ $t('notifications.watch.popoverTitle') }}</span>
+        </h2>
+        <button
+          type="button"
+          class="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-faint transition hover:bg-lift hover:text-ink"
+          :aria-label="$t('common.close')"
+          @click="open = false"
+        >
+          <UiBaseIcon :path="mdiClose" :size="18" aria-hidden="true" />
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-4 p-5">
+        <p class="text-sm leading-relaxed text-ink-muted">
+          {{
+            isOn
+              ? $t('notifications.watch.popoverActive', { word: query })
+              : $t('notifications.watch.popoverDescription', { word: query })
+          }}
+        </p>
+
+        <p
+          v-if="commonCount"
+          class="rounded-lg border border-brand/25 bg-brand/10 px-3.5 py-2.5 text-xs leading-relaxed text-ink"
+          role="status"
+        >
+          {{ $t('notifications.watch.commonWarning', { word: query, count: formatNumber(commonCount) }) }}
+        </p>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" class="nd-btn" @click="open = false">
+            {{ commonCount ? $t('common.close') : $t('common.cancel') }}
+          </button>
+
+          <button
+            type="button"
+            class="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-semibold transition disabled:pointer-events-none disabled:opacity-50"
+            :class="
+              isOn
+                ? 'border border-hairline bg-transparent text-ink hover:bg-lift'
+                : 'bg-brand text-fixed-white hover:bg-brand-hover'
+            "
+            :disabled="busy"
+            data-testid="word-watch-action"
+            @click="toggle"
+          >
+            <UiBaseIcon :path="isOn ? mdiBellRing : mdiBellOutline" w="w-4" h="h-4" :size="16" aria-hidden="true" />
+            <span>{{ isOn ? $t('notifications.watch.disable') : $t('notifications.watch.enable') }}</span>
+          </button>
+        </div>
+      </div>
+    </CommonBaseModal>
   </span>
 </template>
 
 <style scoped>
 .word-watch-chip-wrap {
-  position: relative;
   display: inline-flex;
   align-items: center;
 }
@@ -191,81 +222,6 @@ const label = computed(() => {
 }
 
 .word-watch-chip.is-on {
-  color: var(--accent-soft);
-}
-
-.word-watch-popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 40;
-  width: 248px;
-  padding: 10px 12px 12px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
-}
-
-.word-watch-popover__title {
-  padding-bottom: 8px;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
-  margin-bottom: 8px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--ink-faint);
-}
-
-.word-watch-popover__desc {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--ink-muted);
-}
-
-.word-watch-popover__action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  width: 100%;
-  margin-top: 10px;
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: rgb(var(--c-brand));
-  color: rgb(var(--c-white));
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-
-.word-watch-popover__action:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-
-.word-watch-popover__action:hover:not(:disabled) {
-  background: rgb(var(--c-brand-hover));
-}
-
-.word-watch-popover__action.is-active {
-  border-color: var(--line);
-  background: transparent;
-  color: var(--ink);
-}
-
-.word-watch-popover__action.is-active:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.word-watch-common {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.4;
   color: var(--accent-soft);
 }
 </style>

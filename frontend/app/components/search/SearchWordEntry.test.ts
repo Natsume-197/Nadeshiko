@@ -243,6 +243,55 @@ describe('the word entry above a word search', () => {
     expect(wrapper.findAll('.word-entry__sense')).toHaveLength(8);
   });
 
+  test('renders a JMdict example sentence under its sense when present', () => {
+    const withExample: DictionaryWord = {
+      ...TABERU,
+      entries: [
+        {
+          dictionary: 'jmdict',
+          dictionaryName: 'JMdict',
+          senses: [
+            {
+              ...sense('to eat', null, 'v1'),
+              examples: [
+                { ja: '朝ごはんを食べる。', en: 'I eat breakfast.' },
+                { ja: 'パンを食べる。', en: 'I eat bread.' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const wrapper = render(withExample);
+    const items = wrapper.findAll('[data-testid="word-entry-examples"] li');
+    expect(items).toHaveLength(1);
+    expect(items[0]?.text()).toContain('朝ごはんを食べる。');
+    expect(items[0]?.find('mark.word-entry__example-hit').text()).toBe('食べる');
+    expect(items[0]?.text()).toContain('I eat breakfast.');
+
+    // Inflected verb in the example sentence highlights the full conjugated form, not only the bare kanji stem.
+    const inflected: DictionaryWord = {
+      ...TABERU,
+      headword: '走る',
+      reading: 'ハシル',
+      forms: [{ text: '走る', script: 'kanji', common: true }],
+      entries: [
+        {
+          dictionary: 'jmdict',
+          dictionaryName: 'JMdict',
+          senses: [
+            {
+              ...sense('to run', null, 'v5r'),
+              examples: [{ ja: '我々は、駅までずっと走った。', en: 'We ran all the way to the station.' }],
+            },
+          ],
+        },
+      ],
+    };
+    const inflectedWrapper = render(inflected);
+    expect(inflectedWrapper.find('mark.word-entry__example-hit').text()).toBe('走った');
+  });
+
   test('other spellings and the kanji link to their own pages, and no credit line', () => {
     const links = render()
       .findAllComponents(RouterLinkStub)
