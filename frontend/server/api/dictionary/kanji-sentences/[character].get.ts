@@ -1,5 +1,6 @@
 import { createError, getRouterParam, type H3Event, setResponseHeader } from 'h3';
 import { stableCacheKey } from '~~/server/utils/cacheKey';
+import { buildInternalBackendHeaders, internalBackendUrl } from '~~/server/utils/internalBackend';
 import { logger } from '~~/server/utils/logger';
 import {
   DICTIONARY_CACHE_SECONDS,
@@ -16,6 +17,24 @@ import {
 /** How many sentences the page shows. */
 const KANJI_SENTENCES = 8;
 
+/** Long enough for the backend to build a kanji nobody stored yet; past it the page searches as before. */
+const STORED_TIMEOUT_MS = 10_000;
+
+/** The backend's stored answer (`KanjiStoredSentences`): the same search, run ahead by the `jobs` role, so a visit
+ *  reads a row instead of searching the corpus. Null when it is missing or the backend is unreachable. */
+async function storedSentences(kanji: string) {
+  try {
+    const config = useRuntimeConfig();
+    return await $fetch<Record<string, unknown> & { totals: { sentences: number; titles: number } | null }>(
+      internalBackendUrl(config, `/v1/dictionary/kanji/${encodeURIComponent(kanji)}/sentences`),
+      { headers: buildInternalBackendHeaders(config), timeout: STORED_TIMEOUT_MS },
+    );
+  } catch (error: unknown) {
+    logger.warn({ kanji, err: error }, 'Stored kanji sentences unavailable; searching instead');
+    return null;
+  }
+}
+
 function character(event: H3Event): string | null {
   const value = getRouterParam(event, 'character');
   return value && [...value].length === 1 ? value : null;
@@ -24,6 +43,12 @@ function character(event: H3Event): string | null {
 const handler = defineEventHandler(async (event) => {
   const kanji = character(event);
   if (!kanji) throw createError({ statusCode: 400, statusMessage: 'One kanji is required' });
+
+  const stored = await storedSentences(kanji);
+  if (stored) {
+    setResponseHeader(event, 'cache-control', `public, max-age=${DICTIONARY_CACHE_SECONDS}`);
+    return stored;
+  }
 
   const sdk = useServerSdk(event);
   const query = { search: kanji, matchMode: 'CONTAINS' as const };

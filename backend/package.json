@@ -54,6 +54,7 @@
     "media:similar-worker": "node --env-file-if-exists=.env --import tsx bin/similarityWorker.ts",
     "media:episode-figures": "node --env-file-if-exists=.env --import tsx bin/buildEpisodeFigures.ts",
     "media:title-figures": "node --env-file-if-exists=.env --import tsx bin/buildTitleFigures.ts",
+    "dictionary:kanji-sentences": "node --env-file-if-exists=.env --import tsx bin/buildKanjiSentences.ts",
     "dictionary:setup": "node --env-file-if-exists=.env --import tsx bin/setupDictionary.ts",
     "dictionary:frequency": "node --max-old-space-size=700 --env-file-if-exists=.env --import tsx bin/computeFrequency.ts",
     "dictionary:gloss-terms": "node --env-file-if-exists=.env --import tsx bin/buildGlossTerms.ts",

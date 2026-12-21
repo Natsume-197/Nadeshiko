@@ -8,6 +8,8 @@ describe('isServerOnlyProxyRoute', () => {
     ['HEAD', '/v1/media/id/REFERENCE-INSIGHTS/'],
     ['GET', '/v1/media/id/grammar-insights'],
     ['HEAD', '/v1/media/id/GRAMMAR-INSIGHTS/'],
+    ['GET', '/v1/dictionary/kanji/%E9%A3%9F/sentences'],
+    ['HEAD', '/v1/dictionary/kanji/%E9%A3%9F/SENTENCES/'],
     ['GET', identify],
     ['get', `${identify}/`],
     ['HEAD', `${identify}//`],

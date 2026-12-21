@@ -352,7 +352,14 @@ out-of-memory kill there never touches the API.
   rebuild. Episode rows are first built on the visit that opens the episode.
   `data:sync` fills the title-wide rows (`title_figures`,
   `npm run media:title-figures`; `-- --all` rebuilds every title). Personal
-  figures (a signed-in reader's own coverage) are still computed per request.
+  figures (a signed-in reader's own coverage) are counted per request from the
+  title's sentences held in memory.
+- **Kanji page sentences:** a kanji page's 8 example sentences and its sentence
+  and title counts are stored in `KanjiStoredSentences`
+  (`app/services/dictionary/kanjiSentences.ts`). The nightly pass rebuilds every
+  jōyō and JLPT kanji and every other kanji already stored; a kanji with no row
+  is built on its first visit. `npm run dictionary:kanji-sentences` fills the
+  table sooner (about 2,200 kanji, one at a time).
 - **Search role:** the app's Elasticsearch role must include
   `<index>_media_vectors`. A new environment gets it from setup. Each release's
   data-sync job runs `backend/scripts/grant-es-vector-index.sh <index>` before
