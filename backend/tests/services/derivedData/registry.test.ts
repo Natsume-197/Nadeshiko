@@ -204,6 +204,35 @@ describe('episode_figures dataset', () => {
   });
 });
 
+describe('title_figures dataset', () => {
+  const figures = dataset('title_figures');
+
+  it('is stale while a title lacks its stored figures, naming how many', async () => {
+    await TestDataSource.query('DELETE FROM "MediaStoredFigures"');
+    await Media.create({
+      nameJa: '図表',
+      nameRomaji: 'stored-figure-less',
+      nameEn: 'stored-figure-less',
+      slug: 'stored-figure-less',
+      airingFormat: 'TV',
+      airingStatus: 'FINISHED',
+      genres: ['Drama'],
+      storage: SegmentStorage.R2,
+      startDate: '2024-01-01',
+      category: CategoryType.ANIME,
+      version: '1.0',
+      hashSalt: 'salt-stored-figure-less',
+      seasonName: 'WINTER',
+      seasonYear: 2024,
+      storageBasePath: 'media/stored-figure-less',
+      segmentCount: 10,
+    }).save();
+    const [{ count }] = await TestDataSource.query<Array<{ count: string }>>('SELECT count(*) FROM "Media"');
+
+    expect(await figures.isStale!(context())).toBe(`${count} title(s) without current stored figures`);
+  });
+});
+
 describe('grammar dataset', () => {
   const grammar = dataset('grammar');
 

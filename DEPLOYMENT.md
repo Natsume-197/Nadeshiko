@@ -306,7 +306,7 @@ with no stamp is adopted as current. With everything current it changes nothing.
   apart).
 - **See what it would do:** `npm run data:sync -- --dry-run`.
 
-## The `jobs` role: similar titles and episode figures
+## The `jobs` role: similar titles and stored title figures
 
 The backend has two Kamal roles on the same host: `web` (the API, behind
 kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
@@ -342,6 +342,17 @@ out-of-memory kill there never touches the API.
   catches sentences removed one at a time. `data:sync` fills titles with none
   (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
   every title).
+- **Other stored figures:** a title's grammar counts and distinct kanji, its
+  vocabulary charts for the reference reader (the anonymous insights), and, per
+  episode someone opened, its minute chart and its word list (per language),
+  are stored in `MediaStoredFigures` (`app/services/media/storedFigures.ts`).
+  They follow the episode figures: the same queue job rebuilds a title's
+  title-wide rows and every episode row it already has, the nightly pass covers
+  every title, and a visit serves an out-of-date row while asking for a
+  rebuild. Episode rows are first built on the visit that opens the episode.
+  `data:sync` fills the title-wide rows (`title_figures`,
+  `npm run media:title-figures`; `-- --all` rebuilds every title). Personal
+  figures (a signed-in reader's own coverage) are still computed per request.
 - **Search role:** the app's Elasticsearch role must include
   `<index>_media_vectors`. A new environment gets it from setup. Each release's
   data-sync job runs `backend/scripts/grant-es-vector-index.sh <index>` before

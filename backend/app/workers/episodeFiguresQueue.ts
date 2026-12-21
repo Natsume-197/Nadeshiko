@@ -15,7 +15,8 @@ export const EPISODE_FIGURES_QUEUE_OPTIONS = {
   retryDelay: 300,
   retryBackoff: true,
   retryDelayMax: 3600,
-  expireInSeconds: 3600,
+  // The nightly pass covers every title's episode figures and stored figures in one job.
+  expireInSeconds: 4 * 3600,
   retentionSeconds: 86400,
 };
 
@@ -26,7 +27,7 @@ export const EPISODE_FIGURES_DEBOUNCE_SECONDS = 600;
 export const EPISODE_FIGURES_NIGHTLY_CRON = '0 8 * * *';
 
 /**
- * Ask the `jobs` role to rebuild these titles' stored episode figures. Never throws: a lost request leaves the stored
+ * Ask the `jobs` role to rebuild these titles' stored episode figures and other stored figures (`storedFigures.ts`). Never throws: a lost request leaves the stored
  * figures as they were until the nightly pass.
  */
 export async function requestEpisodeFiguresRefresh(

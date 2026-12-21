@@ -1,0 +1,245 @@
+import type { DataSource } from 'typeorm';
+import { logger } from '@config/log';
+import { countTitleKanji } from './countTitleKanji';
+import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
+import { grammarCounts } from './grammarCounts';
+import { episodeMinutes, titleInsights } from './titleInsights';
+
+/**
+ * A title's figures that are the same for every visitor, stored in `MediaStoredFigures` so a visit reads them instead
+ * of querying Elasticsearch. Like the episode figures (`episodeFigures.ts`):
+ *
+ * - `data:sync` fills the title-wide figures of titles that have none or out-of-date ones (`title_figures`);
+ * - the `jobs` role rebuilds a title's rows after its sentences are indexed, and every title nightly;
+ * - a visit that finds an out-of-date row serves it and asks for a rebuild; a visit that finds none builds it once
+ *   and stores it. Per-episode rows only exist for episodes someone opened, so they are only ever built that way.
+ */
+
+/** The figures stored per title (`part` is empty) or per episode (`part` names the episode, and the language). */
+export interface StoredFigureKind<T> {
+  kind: string;
+  /** Bump when `build` changes what it answers, so every stored row is built again. */
+  version: number;
+  /** What else the figures are built from; a row built against another key is out of date. */
+  inputs: (ds: DataSource) => Promise<string>;
+  /** The figures, or null when there is nothing to show (no such episode, or an incomplete answer). */
+  build: (ds: DataSource, mediaId: number, part: string) => Promise<T | null>;
+}
+
+export interface GrammarFigures {
+  sentences: number;
+  counts: { slug: string; count: number }[];
+  uniqueKanji: number;
+}
+
+/** Stamps of other datasets change rarely; a short memo keeps a visit to one query. */
+const STAMP_TTL_MS = 5 * 60 * 1000;
+const stamps = new Map<string, { at: number; value: string }>();
+
+async function stamp(ds: DataSource, name: string, sql: string): Promise<string> {
+  const memo = stamps.get(name);
+  if (memo && Date.now() - memo.at < STAMP_TTL_MS) return memo.value;
+  const [row]: Array<{ at: Date | null }> = await ds.query(sql);
+  const value = row?.at ? String(new Date(row.at).getTime()) : 'none';
+  stamps.set(name, { at: Date.now(), value });
+  return value;
+}
+
+const grammarStamp = (ds: DataSource) =>
+  stamp(ds, 'grammar', `SELECT built_at AS at FROM "DerivedData" WHERE name = 'grammar'`);
+const dictionaryStamp = (ds: DataSource) => stamp(ds, 'dictionary', 'SELECT max(imported_at) AS at FROM dict.source');
+const frequencyKey = async (ds: DataSource) => (await topWordIds(ds)).key;
+
+/** The reference reader of the anonymous figures: someone who knows the 1,000 most frequent words. */
+async function referenceWords(ds: DataSource): Promise<Set<number>> {
+  const rows: { word_id: number }[] = await ds.query('SELECT word_id FROM dict.frequency WHERE rank <= 1000');
+  return new Set(rows.map((row) => Number(row.word_id)));
+}
+
+function episodeOf(part: string): number {
+  const episode = Number(part.split(':')[0]);
+  if (!Number.isInteger(episode) || episode < 0) throw new Error(`Not an episode part: ${part}`);
+  return episode;
+}
+
+/** Grammar points per title and its distinct kanji: the title card and the Grammar tab. */
+export const GRAMMAR_FIGURES: StoredFigureKind<GrammarFigures> = {
+  kind: 'grammar',
+  version: 1,
+  inputs: grammarStamp,
+  async build(ds, mediaId) {
+    const counts = await grammarCounts(mediaId);
+    if (!counts) return null;
+    // Keep text on the server. Batch by episode to bound each string and deduplicate across episodes.
+    const rows = await ds.query<{ text: string }[]>(
+      `SELECT string_agg(content, '') AS text FROM "Segment"
+        WHERE media_id = $1 AND status = 'ACTIVE' GROUP BY episode`,
+      [mediaId],
+    );
+    return { ...counts, uniqueKanji: countTitleKanji(rows) };
+  },
+};
+
+/** The title's vocabulary charts for the reference reader. */
+export const REFERENCE_INSIGHTS: StoredFigureKind<Awaited<ReturnType<typeof titleInsights>>> = {
+  kind: 'reference-insights',
+  version: 1,
+  inputs: frequencyKey,
+  build: async (ds, mediaId) => titleInsights(mediaId, await referenceWords(ds), new Set()),
+};
+
+/** One episode's minute-by-minute chart for the reference reader (`part` is the episode). */
+export const REFERENCE_MINUTES: StoredFigureKind<Awaited<ReturnType<typeof episodeMinutes>>> = {
+  kind: 'reference-minutes',
+  version: 1,
+  inputs: frequencyKey,
+  build: async (ds, mediaId, part) => episodeMinutes(mediaId, episodeOf(part), await referenceWords(ds), new Set()),
+};
+
+/** One episode's words for its preparation page (`part` is `<episode>:<locale>`). */
+export const EPISODE_WORDS: StoredFigureKind<EpisodeWords> = {
+  kind: 'episode-words',
+  version: 1,
+  inputs: async (ds) => `${await frequencyKey(ds)}:${await dictionaryStamp(ds)}`,
+  build(ds, mediaId, part) {
+    const locale = part.split(':')[1] === 'es' ? 'es' : 'en';
+    return episodeWords(ds, mediaId, episodeOf(part), locale);
+  },
+};
+
+export const episodePart = (episode: number) => `${episode}`;
+export const episodeWordsPart = (episode: number, locale: 'en' | 'es') => `${episode}:${locale}`;
+
+/** Built for every title, by `data:sync` and the nightly pass. */
+const TITLE_KINDS: readonly StoredFigureKind<unknown>[] = [GRAMMAR_FIGURES, REFERENCE_INSIGHTS];
+/** Built when an episode is first opened, then kept up to date with the title. */
+const EPISODE_KINDS: readonly StoredFigureKind<unknown>[] = [REFERENCE_MINUTES, EPISODE_WORDS];
+
+async function keyOf<T>(ds: DataSource, def: StoredFigureKind<T>): Promise<string> {
+  return `v${def.version}:${await def.inputs(ds)}`;
+}
+
+export async function readStoredFigures<T>(
+  ds: DataSource,
+  def: StoredFigureKind<T>,
+  mediaId: number,
+  part = '',
+): Promise<{ data: T; current: boolean } | null> {
+  const [row]: Array<{ data: T; figures_key: string }> = await ds.query(
+    'SELECT data, figures_key FROM "MediaStoredFigures" WHERE media_id = $1 AND kind = $2 AND part = $3',
+    [mediaId, def.kind, part],
+  );
+  if (!row) return null;
+  return { data: row.data, current: row.figures_key === (await keyOf(ds, def)) };
+}
+
+/** Build one row and store it; a row with nothing to show is removed. A title deleted meanwhile is skipped. */
+export async function storeFigures<T>(
+  ds: DataSource,
+  def: StoredFigureKind<T>,
+  mediaId: number,
+  part = '',
+): Promise<T | null> {
+  const key = await keyOf(ds, def);
+  const data = await def.build(ds, mediaId, part);
+  if (data === null) {
+    await ds.query('DELETE FROM "MediaStoredFigures" WHERE media_id = $1 AND kind = $2 AND part = $3', [
+      mediaId,
+      def.kind,
+      part,
+    ]);
+    return null;
+  }
+  await ds.query(
+    `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key, computed_at)
+     SELECT $1, $2, $3, $4::jsonb, $5, now() WHERE EXISTS (SELECT 1 FROM "Media" WHERE id = $1)
+     ON CONFLICT (media_id, kind, part) DO UPDATE
+       SET data = excluded.data, figures_key = excluded.figures_key, computed_at = excluded.computed_at`,
+    [mediaId, def.kind, part, JSON.stringify(data), key],
+  );
+  return data;
+}
+
+/**
+ * Rebuild a title's stored figures: the title-wide ones, and every episode row someone already opened. A row that
+ * fails is logged and left as it was; the count of failures is returned.
+ */
+export async function refreshStoredFigures(ds: DataSource, mediaId: number): Promise<{ failed: number }> {
+  const rows: Array<{ kind: string; part: string }> = await ds.query(
+    'SELECT kind, part FROM "MediaStoredFigures" WHERE media_id = $1 AND part <> \'\'',
+    [mediaId],
+  );
+  const work: Array<[StoredFigureKind<unknown>, string]> = [
+    ...TITLE_KINDS.map((def): [StoredFigureKind<unknown>, string] => [def, '']),
+    ...rows.flatMap((row): Array<[StoredFigureKind<unknown>, string]> => {
+      const def = EPISODE_KINDS.find((candidate) => candidate.kind === row.kind);
+      return def ? [[def, row.part]] : [];
+    }),
+  ];
+  let failed = 0;
+  for (const [def, part] of work) {
+    try {
+      await storeFigures(ds, def, mediaId, part);
+    } catch (error) {
+      failed++;
+      logger.warn({ err: error, mediaId, kind: def.kind, part }, 'Could not refresh stored figures');
+    }
+  }
+  return { failed };
+}
+
+/** Titles missing a current title-wide row of any kind. */
+export async function pendingStoredFigures(ds: DataSource): Promise<number[]> {
+  const pending = new Set<number>();
+  for (const def of TITLE_KINDS) {
+    const rows: Array<{ id: number }> = await ds.query(
+      `SELECT m.id FROM "Media" m
+       LEFT JOIN "MediaStoredFigures" f ON f.media_id = m.id AND f.kind = $1 AND f.part = ''
+       WHERE f.media_id IS NULL OR f.figures_key <> $2`,
+      [def.kind, await keyOf(ds, def)],
+    );
+    for (const row of rows) pending.add(Number(row.id));
+  }
+  return [...pending].sort((a, b) => a - b);
+}
+
+/** Pause between titles in a full pass, so it never holds Elasticsearch away from searches for long. */
+const PASS_PAUSE_MS = 200;
+
+/** Refresh every title, or only the pending ones, one at a time; returns the count of titles with a failed row. */
+export async function refreshAllStoredFigures(
+  ds: DataSource,
+  { onlyPending = false, pauseMs = PASS_PAUSE_MS }: { onlyPending?: boolean; pauseMs?: number } = {},
+): Promise<{ refreshed: number; failed: number }> {
+  const ids = onlyPending
+    ? await pendingStoredFigures(ds)
+    : ((await ds.query('SELECT id FROM "Media" ORDER BY id')) as Array<{ id: number }>).map((row) => Number(row.id));
+  let refreshed = 0;
+  let failed = 0;
+  for (const [index, mediaId] of ids.entries()) {
+    if (index > 0 && pauseMs > 0) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    const result = await refreshStoredFigures(ds, mediaId);
+    if (result.failed > 0) failed++;
+    else refreshed++;
+  }
+  return { refreshed, failed };
+}
+
+/**
+ * What a visit answers: the stored row, with a rebuild asked for when it is out of date, or else the row built now
+ * (inside `run`, which holds a search slot) and stored.
+ */
+export async function servedFigures<T>(
+  ds: DataSource,
+  def: StoredFigureKind<T>,
+  mediaId: number,
+  part: string,
+  { onStale, run }: { onStale: (mediaId: number) => Promise<void>; run: <R>(fn: () => Promise<R>) => Promise<R> },
+): Promise<T | null> {
+  const stored = await readStoredFigures(ds, def, mediaId, part);
+  if (stored) {
+    if (!stored.current) await onStale(mediaId);
+    return stored.data;
+  }
+  return run(() => storeFigures(ds, def, mediaId, part));
+}

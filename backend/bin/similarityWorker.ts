@@ -8,9 +8,9 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
  * - similar titles, which the web fills when a title is added, reindexed, edited or deleted. Each job runs
  *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
  *   own memory limit;
- * - stored episode figures (`app/services/media/episodeFigures.ts`), which the web fills when a title's sentences are
- *   indexed or a stored row is out of date, plus a nightly pass over every title. Each job is Elasticsearch
- *   aggregations, run in this process.
+ * - a title's stored figures (`app/services/media/episodeFigures.ts` and `storedFigures.ts`), which the web fills
+ *   when a title's sentences are indexed or a stored row is out of date, plus a nightly pass over every title. Each
+ *   job is Elasticsearch queries, run in this process.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -40,6 +40,7 @@ const { MEDIA_SIMILARITY_QUEUE } = await import('@app/workers/queueNames');
 const { MEDIA_SIMILARITY_QUEUE_OPTIONS } = await import('@app/workers/mediaSimilarityQueue');
 const { portableCommand } = await import('./lib/portableSpawn');
 const { refreshAllEpisodeFigures, refreshEpisodeFigures } = await import('@app/services/media/episodeFigures');
+const { refreshAllStoredFigures, refreshStoredFigures } = await import('@app/services/media/storedFigures');
 const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
 const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
 
@@ -90,11 +91,14 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
   if (!data) return;
   try {
     if (data.all) {
-      const result = await refreshAllEpisodeFigures(AppDataSource);
-      logger.info({ jobId: job?.id, reason: data.reason, ...result }, 'episode figures refreshed for every title');
+      const episodes = await refreshAllEpisodeFigures(AppDataSource);
+      const stored = await refreshAllStoredFigures(AppDataSource);
+      logger.info({ jobId: job?.id, reason: data.reason, episodes, stored }, 'title figures refreshed for every title');
     } else if (data.mediaId !== undefined) {
       await refreshEpisodeFigures(AppDataSource, data.mediaId);
-      logger.info({ jobId: job?.id, reason: data.reason, mediaId: data.mediaId }, 'episode figures refreshed');
+      const { failed } = await refreshStoredFigures(AppDataSource, data.mediaId);
+      if (failed > 0) throw new Error(`${failed} stored figure(s) of title ${data.mediaId} could not be refreshed`);
+      logger.info({ jobId: job?.id, reason: data.reason, mediaId: data.mediaId }, 'title figures refreshed');
     }
     lastFiguresJob = { at: new Date().toISOString(), outcome: 'refreshed' };
   } catch (error) {
@@ -102,7 +106,7 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
     throw error;
   }
 });
-logger.info('jobs worker waiting for similar-titles and episode figures jobs');
+logger.info('jobs worker waiting for similar-titles and title figures jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, 'similar-titles worker stopping');
