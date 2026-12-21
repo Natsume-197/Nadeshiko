@@ -23,6 +23,7 @@ import {
   warmSentence,
   type WordLookup,
 } from '~/utils/wordLookup';
+import { watchVisibleSentence } from '~/utils/visibleSentences';
 import { buildKanjiPath } from '~/utils/routes';
 import { isMobileBrowser } from '~/utils/ankiAddress';
 import { useKanjiView } from '~/composables/useKanjiView';
@@ -471,6 +472,20 @@ watch(
   { immediate: import.meta.client },
 );
 
+/** Every word of this sentence is asked about while it is on screen, under the same rule as the predictions above. */
+let stopWatching: (() => void) | undefined;
+onMounted(() => {
+  if (!rootRef.value) return;
+  stopWatching = watchVisibleSentence(rootRef.value, {
+    refs: () =>
+      props.result && !props.disablePrefetch
+        ? enrichedTokens.value.filter(isAskable).map((token) => token.lookupRef)
+        : [],
+    locale: () => glossLanguages.value.labels,
+  });
+});
+onBeforeUnmount(() => stopWatching?.());
+
 function onTokenPress(token: EnrichedToken, event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0) return;
   onTokenHoverEnd();
@@ -748,6 +763,11 @@ const { furiganaMode } = useHiraganaVisibility();
 const { presets, isDictionaryEnabled } = useDictionaryLinks();
 
 const { playingUrl, playHeadword, stopHeadword } = useHeadwordAudio();
+const cardKanji = computed(() => (word.value ? kanjiChips.value.map((chip) => chip.character) : []));
+const { warmLink, cancelWarmLink } = useCardLinkWarmup(
+  () => glossLanguages.value.labels,
+  () => cardKanji.value,
+);
 
 /** Track dictionary picks by key, not sense index: gloss-language changes can drop and renumber senses. Clear
  * picks whenever the word changes so one word's selection cannot trim another word's exported definition.
@@ -1128,6 +1148,10 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
           :aria-label="kanjiShown ?? headword"
           tabindex="-1"
           @click.stop
+          @pointerover="warmLink"
+          @pointerdown="warmLink"
+          @pointerout="cancelWarmLink"
+          @pointercancel="cancelWarmLink"
         >
           <div class="token-tooltip__head">
             <!-- The headword searches Nadeshiko for the word, in place: the reader
@@ -1358,6 +1382,9 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                 type="button"
                 class="token-tooltip__part"
                 lang="ja"
+                :data-warm-word="part.lemma"
+                :data-warm-surface="part.text"
+                :data-warm-reading="part.reading"
                 @click="showPart(part)"
               >{{ part.text }}</button>
             </div>
@@ -1507,6 +1534,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                 type="button"
                 lang="ja"
                 class="token-tooltip__kanji-link"
+                :data-warm-kanji="chip.character"
                 :title="$t('tokenTooltip.kanjiOpen', { kanji: chip.character })"
                 :aria-label="$t('tokenTooltip.kanjiOpen', { kanji: chip.character })"
                 @click="openKanji(chip.character, 'chip', index)"

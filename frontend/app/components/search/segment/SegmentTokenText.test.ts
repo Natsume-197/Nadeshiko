@@ -14,6 +14,7 @@ vi.mock('~/utils/wordLookup', () => ({
   // No custom dictionaries: the kanji view asks nothing for the reader's own part.
   warmSentence: vi.fn(),
   predictingWord: () => false,
+  mayPredict: () => true,
   prefetchSentence: (...args: unknown[]) => prefetchSentence(...args),
   readerStack: () => '',
 }));
@@ -97,6 +98,7 @@ import { useCardTrail } from '~/composables/useCardTrail';
 import { useCandidateChips } from '~/composables/useCandidateChips';
 import { useWordCardContent } from '~/composables/useWordCardContent';
 import { useWordLookup } from '~/composables/useWordLookup';
+import { useCardLinkWarmup } from '~/composables/useCardLinkWarmup';
 vi.stubGlobal('useCardPlacement', useCardPlacement);
 vi.stubGlobal('useHeadwordAudio', useHeadwordAudio);
 vi.stubGlobal('useDictionarySelection', useDictionarySelection);
@@ -104,6 +106,7 @@ vi.stubGlobal('useCardTrail', useCardTrail);
 vi.stubGlobal('useCandidateChips', useCandidateChips);
 vi.stubGlobal('useWordCardContent', useWordCardContent);
 vi.stubGlobal('useWordLookup', useWordLookup);
+vi.stubGlobal('useCardLinkWarmup', useCardLinkWarmup);
 
 import * as wordCard from '~/utils/wordCard';
 import * as wordPopup from '~/utils/wordPopup';
@@ -699,6 +702,68 @@ describe('the kanji the headword is written with', () => {
 
     expect(head()).toBe('日本');
     expect(document.querySelector('.kanji-view')).toBeNull();
+  });
+});
+
+describe('links inside the card', () => {
+  const link = (selector: string) => document.querySelector<HTMLElement>(selector)!;
+  const point = (el: Element, type: string, pointerType: string) =>
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType }));
+
+  test('a kanji or a part the reader is reaching for is asked about before the click', async () => {
+    const parts = [
+      { id: 'a', lemma: '食べる', text: '食べ', reading: 'タベ' },
+      { id: 'b', lemma: '物', text: '物', reading: 'モノ' },
+    ];
+    peekWord.mockReturnValue({ candidates: [candidate('食べ物', 'noun', { parts })] });
+    await clickableTokens(render([token('食べ物')]))[0]!.trigger('click');
+    vi.useFakeTimers();
+    try {
+      point(link('.token-tooltip__kanji-link'), 'pointerover', 'mouse');
+      await vi.advanceTimersByTimeAsync(30);
+      point(link('.token-tooltip__kanji-link'), 'pointerout', 'mouse');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(fetchKanji).not.toHaveBeenCalled();
+      point(link('.token-tooltip__kanji-link'), 'pointerover', 'mouse');
+      await vi.advanceTimersByTimeAsync(70);
+      expect(fetchKanji).toHaveBeenCalledWith('食', 'en');
+
+      point(link('.token-tooltip__part'), 'pointerdown', 'touch');
+      await vi.advanceTimersByTimeAsync(40);
+      const warmed = fetchWord.mock.lastCall;
+      expect(warmed).toEqual([{ lemma: '食べる', surface: '食べ', reading: 'タベ', pos: '' }, 'en']);
+      // The click asks for exactly what was warmed.
+      peekWord.mockReturnValue(undefined);
+      link('.token-tooltip__part').click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchWord.mock.lastCall).toEqual(warmed);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('the kanji of an open card on a touch screen', () => {
+  test('are asked about once the card has been read for a moment, and not on a screen with a mouse', async () => {
+    vi.useFakeTimers();
+    const hover = vi.spyOn(window, 'matchMedia');
+    try {
+      peekWord.mockReturnValue({ candidates: [candidate('食堂')] });
+      fetchKanji.mockResolvedValue({ card: null, reason: 'missing' });
+      for (const touch of [false, true]) {
+        hover.mockReturnValue({ matches: touch } as MediaQueryList);
+        const word = clickableTokens(render([token('食堂')]))[0]!;
+        await word.trigger('click');
+        await vi.advanceTimersByTimeAsync(200);
+        expect(fetchKanji).not.toHaveBeenCalled();
+        await vi.advanceTimersByTimeAsync(300);
+        expect(fetchKanji.mock.calls.map(([character]) => character)).toEqual(touch ? ['食', '堂'] : []);
+        await word.trigger('click');
+      }
+    } finally {
+      hover.mockRestore();
+      vi.useRealTimers();
+    }
   });
 });
 
