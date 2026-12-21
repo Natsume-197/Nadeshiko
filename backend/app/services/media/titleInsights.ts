@@ -42,6 +42,14 @@ export interface TitleCorpus {
   /** Sentence `i` owns `ids[offsets[i]..offsets[i + 1]]`, distinct and in first-occurrence order. */
   offsets: Uint32Array;
   ids: Int32Array;
+  /** Over every sentence, with or without word ids: the title's volume figures, the same for every reader. */
+  volume: {
+    sentences: number;
+    characterSum: number;
+    characterSentences: number;
+    difficultySum: number;
+    difficultySentences: number;
+  };
   bytes: number;
 }
 
@@ -77,10 +85,20 @@ export class TitleCorpusBuilder {
   private sentenceEpisodes: number[] = [];
   private offsets: number[] = [0];
   private ids: number[] = [];
+  private volume = { sentences: 0, characterSum: 0, characterSentences: 0, difficultySum: 0, difficultySentences: 0 };
 
   constructor(private ranks: ReadonlyMap<number, number> = new Map()) {}
 
-  add(episode: number, ids: number[], score?: number) {
+  add(episode: number, ids: number[], score?: number, characters?: number) {
+    this.volume.sentences++;
+    if (characters !== undefined) {
+      this.volume.characterSum += characters;
+      this.volume.characterSentences++;
+    }
+    if (score !== undefined) {
+      this.volume.difficultySum += score;
+      this.volume.difficultySentences++;
+    }
     let row = this.rows.get(episode);
     if (!row) {
       row = { index: this.rows.size, episode, fresh: 0, repeated: 0 };
@@ -161,6 +179,7 @@ export class TitleCorpusBuilder {
       sentenceEpisodes,
       offsets,
       ids,
+      volume: { ...this.volume },
       bytes: sentenceEpisodes.byteLength + offsets.byteLength + ids.byteLength + 200 * (episodes.length + 20),
     };
   }
@@ -237,7 +256,7 @@ export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
     size: 2000,
     scroll: '30s',
     _source: false,
-    docvalue_fields: ['episode', 'wordIds', 'difficulty'],
+    docvalue_fields: ['episode', 'wordIds', 'difficulty', 'characterCount'],
     sort: [{ episode: 'asc' }, { startTimeMs: 'asc' }, { publicId: 'asc' }],
     query: {
       bool: {
@@ -252,8 +271,13 @@ export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
       throw new Error('Incomplete episode figures');
     }
     for (const hit of page.body.hits.hits) {
-      const fields = hit.fields as { episode: number[]; wordIds?: number[]; difficulty?: number[] };
-      title.add(Number(fields.episode[0]), fields.wordIds ?? [], fields.difficulty?.[0]);
+      const fields = hit.fields as {
+        episode: number[];
+        wordIds?: number[];
+        difficulty?: number[];
+        characterCount?: number[];
+      };
+      title.add(Number(fields.episode[0]), fields.wordIds ?? [], fields.difficulty?.[0], fields.characterCount?.[0]);
     }
   }
   // Unlike indexed vocabulary ids, spoken tokens include repetitions. Exclude unparsed lines from both sums.
@@ -267,6 +291,12 @@ export async function loadTitleCorpus(mediaId: number): Promise<TitleCorpus> {
   return title.build(new Map(speeds.map((row) => [row.episode, row.wpm])));
 }
 
+/** A title's figures that are the same for every reader, from the per-process cache; `load` builds them on a miss,
+ * and concurrent misses share it. */
+export function titleCorpus(mediaId: number, load: () => Promise<TitleCorpus> = () => loadTitleCorpus(mediaId)) {
+  return titleCache.get(mediaId, 'title', load);
+}
+
 /** A title's figures for one reader. `load` builds the shared part on a miss, and concurrent misses share it. */
 export async function titleInsights(
   mediaId: number,
@@ -274,7 +304,7 @@ export async function titleInsights(
   ignored: ReadonlySet<number>,
   load: () => Promise<TitleCorpus> = () => loadTitleCorpus(mediaId),
 ) {
-  return readerInsights(await titleCache.get(mediaId, 'title', load), known, ignored);
+  return readerInsights(await titleCorpus(mediaId, load), known, ignored);
 }
 
 /** One episode's sentences that have word ids, from its start, in time order. */
@@ -386,8 +416,50 @@ export async function episodeMinutes(
   return readerTimeline(await timelineCache.get(mediaId, `episode:${episode}`, load), known, ignored);
 }
 
+/**
+ * A reader's answers, serialized, keyed by reader, vocabulary revision, title and part. Saving a word bumps the
+ * reader's revision, so their next visit misses here and is counted again from the title's shared part in memory; the
+ * old answer is never served again and ages out. Bounded by bytes; dropped with the title's shared part.
+ */
+const PERSONAL_BUDGET_BYTES = 32 * 1024 * 1024;
+const PERSONAL_TTL_MS = 30 * 60 * 1000;
+const personalCache = new Map<string, { mediaId: number; body: string; expiresAt: number }>();
+let personalBytes = 0;
+
+function dropPersonal(key: string): void {
+  const entry = personalCache.get(key);
+  if (!entry) return;
+  personalCache.delete(key);
+  personalBytes -= entry.body.length;
+}
+
+export async function personalFigures(
+  who: { userId: number; revision: number; mediaId: number; episode?: number },
+  compute: () => Promise<unknown>,
+): Promise<string> {
+  const key = `${who.userId}:${who.revision}:${who.mediaId}:${who.episode ?? 'title'}`;
+  const hit = personalCache.get(key);
+  if (hit && hit.expiresAt > Date.now()) {
+    personalCache.delete(key);
+    personalCache.set(key, hit);
+    return hit.body;
+  }
+  dropPersonal(key);
+  const body = JSON.stringify(await compute());
+  if (body.length <= PERSONAL_BUDGET_BYTES / 8) {
+    personalCache.set(key, { mediaId: who.mediaId, body, expiresAt: Date.now() + PERSONAL_TTL_MS });
+    personalBytes += body.length;
+    for (const oldest of personalCache.keys()) {
+      if (personalBytes <= PERSONAL_BUDGET_BYTES) break;
+      dropPersonal(oldest);
+    }
+  }
+  return body;
+}
+
 /** Drop the cached figures of one title after its sentences changed in the index, or of every title. */
 export function forgetTitleFigures(mediaId?: number): void {
   titleCache.invalidate(mediaId);
   timelineCache.invalidate(mediaId);
+  for (const [key, entry] of personalCache) if (mediaId === undefined || entry.mediaId === mediaId) dropPersonal(key);
 }

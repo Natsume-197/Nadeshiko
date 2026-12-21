@@ -11,6 +11,8 @@ import {
   loadEpisodeSentenceProfiles,
 } from '@app/services/media/episodeImpact';
 import { type EpisodeComprehensionStats, SegmentDocument } from '@app/services/search/SegmentDocument';
+import { loadTitleCorpus, titleCorpus, type TitleCorpus } from '@app/services/media/titleInsights';
+import { episodeComprehension, mediaComprehension } from '@app/services/media/titleComprehension';
 import {
   buildComprehensionFilterClause,
   smartSearchSemaphore,
@@ -455,6 +457,25 @@ interface MediaCompEntry {
   avgDifficulty: number | null;
 }
 
+/** A title's sentences in memory (`titleCorpus`), shared by every reader; a miss loads them inside a search slot.
+ * Null when every slot stays busy. */
+async function corpusOf(mediaId: number): Promise<TitleCorpus | null> {
+  let busy = false;
+  try {
+    return await titleCorpus(mediaId, async () => {
+      const slot = await smartSearchSemaphore.run(() => loadTitleCorpus(mediaId), 2000);
+      if (slot.busy) {
+        busy = true;
+        throw new Error('Smart Search busy');
+      }
+      return slot.value;
+    });
+  } catch (error) {
+    if (busy) return null;
+    throw error;
+  }
+}
+
 /** Per-user, per-title comprehension LRU cache (invalidated automatically when `vocabularyRevision` bumps). */
 const MEDIA_COMP_CACHE_MAX = 2_000;
 const MEDIA_COMP_CACHE_TTL_MS = 10 * 60 * 1000;
@@ -521,22 +542,37 @@ export async function getMediaComprehension(req: Request, res: Response): Promis
     for (const m of mediaRows) idToPublic.set(m.id, m.publicId);
 
     if (idToPublic.size > 0) {
-      const slot = await smartSearchSemaphore.run(() =>
-        SegmentDocument.mediaComprehensionStats(
-          [...idToPublic.keys()],
-          vocab.knownIds,
-          vocab.ignoredIds,
-          vocab.packedKnown,
-          vocab.packedIgnored,
-        ),
-      );
-      if (slot.busy) {
-        res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
-        return;
+      // One title (its own page) is counted from its sentences in memory, shared by every reader, so a new vocabulary
+      // revision costs no Elasticsearch query. A page of the catalogue still asks the index once for all its titles.
+      const [onlyId] = idToPublic.keys();
+      let computed: Map<number, NonNullable<ReturnType<typeof mediaComprehension>>>;
+      if (idToPublic.size === 1 && onlyId !== undefined) {
+        const corpus = await corpusOf(onlyId);
+        if (!corpus) {
+          res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
+          return;
+        }
+        const stats = mediaComprehension(corpus, vocab.knownSet, vocab.ignoredSet);
+        computed = new Map(stats ? [[onlyId, stats]] : []);
+      } else {
+        const slot = await smartSearchSemaphore.run(() =>
+          SegmentDocument.mediaComprehensionStats(
+            [...idToPublic.keys()],
+            vocab.knownIds,
+            vocab.ignoredIds,
+            vocab.packedKnown,
+            vocab.packedIgnored,
+          ),
+        );
+        if (slot.busy) {
+          res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
+          return;
+        }
+        computed = slot.value;
       }
 
       for (const [mid, pid] of idToPublic.entries()) {
-        const stats = slot.value.get(mid) ?? {
+        const stats = computed.get(mid) ?? {
           knownWordPct: 0,
           uniqueWordPct: 0,
           knownSentencePct: 0,
@@ -688,22 +724,18 @@ export async function getMediaEpisodeComprehension(req: Request, res: Response):
     return;
   }
 
-  const slot = await smartSearchSemaphore.run(() =>
-    SegmentDocument.mediaEpisodeComprehensionStats(
-      media.id,
-      vocab.knownIds,
-      vocab.ignoredIds,
-      vocab.packedKnown,
-      vocab.packedIgnored,
-    ),
-  );
-  if (slot.busy) {
+  // Counted from the title's sentences in memory, shared by every reader: a new vocabulary revision costs no
+  // Elasticsearch query, only this reader's pass over them.
+  const corpus = await corpusOf(media.id);
+  if (!corpus) {
     res.status(503).json({ code: 'SMART_SEARCH_BUSY', detail: 'Smart Search is busy; try again shortly.' });
     return;
   }
 
   const episodes: Record<string, EpisodeComprehensionStats> = {};
-  for (const [episode, stats] of slot.value.entries()) episodes[String(episode)] = stats;
+  for (const [episode, stats] of episodeComprehension(corpus, vocab.knownSet, vocab.ignoredSet).entries()) {
+    episodes[String(episode)] = stats;
+  }
 
   episodeCompCache.delete(cacheKey);
   episodeCompCache.set(cacheKey, { value: episodes, expiresAt: Date.now() + MEDIA_COMP_CACHE_TTL_MS });
@@ -774,6 +806,6 @@ export async function getMediaEpisodeImpact(req: Request, res: Response): Promis
     return;
   }
 
-  const impact = computeEpisodeImpact(slot.value, vocab.knownSet, new Set(vocab.ignoredIds));
+  const impact = computeEpisodeImpact(slot.value, vocab.knownSet, vocab.ignoredSet);
   res.json({ locked: false, isSample, ...impact, revision: vocab.revision });
 }
