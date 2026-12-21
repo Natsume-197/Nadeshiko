@@ -1,6 +1,7 @@
 import { mediaGrammar } from '@app/controllers/mediaGrammarController';
 import { mediaSimilar } from '@app/controllers/mediaSimilarityController';
 import { referenceInsights, personalInsights } from '@app/controllers/titleInsightsController';
+import { kanjiPageSentences } from '@app/controllers/kanjiSentencesController';
 import express, {
   type Application,
   type NextFunction,
@@ -966,6 +967,12 @@ router.get(
   setRouteTemplate('/v1/media/:publicId/reference-insights'),
   searchInFlightLimit,
   referenceInsights,
+);
+router.get(
+  '/v1/dictionary/kanji/:character/sentences',
+  setRouteTemplate('/v1/dictionary/kanji/:character/sentences'),
+  searchInFlightLimit,
+  kanjiPageSentences,
 );
 router.post(
   '/v1/search/comprehension/media/:publicId/insights',

@@ -27,11 +27,17 @@ vi.stubGlobal('defineCachedEventHandler', (fn: unknown, options: { getKey: (even
   return fn;
 });
 vi.stubGlobal('useServerSdk', () => ({ search, getSearchStats }));
+// The backend's stored answer: unreachable unless a test says otherwise, so the other tests search as before.
+const { fetchStored } = vi.hoisted(() => ({ fetchStored: vi.fn() }));
+vi.stubGlobal('$fetch', fetchStored);
+vi.stubGlobal('useRuntimeConfig', () => ({ backendInternalUrl: 'http://backend:5000', internalProxySecret: 'secret' }));
 
 const handler = (await import('./[character].get')).default as unknown as (event: FakeEvent) => Promise<unknown>;
 const event = (character: string): FakeEvent => ({ params: { character }, headers: {} });
 
 beforeEach(() => {
+  fetchStored.mockReset();
+  fetchStored.mockRejectedValue(new Error('backend unreachable'));
   search.mockReset();
   getSearchStats.mockReset();
   getSearchStats.mockResolvedValue({ media: [], categories: [] });
@@ -88,6 +94,29 @@ describe('the kanji page sentences', () => {
 
     await expect(handler(request)).rejects.toMatchObject({ statusCode: 503 });
     expect(request.headers['cache-control']).toBe('no-store');
+  });
+
+  test('answers what the backend stored, without searching', async () => {
+    const stored = { segments: [{ uuid: 's1' }], includes: { media: {} }, totals: { sentences: 9, titles: 2 } };
+    fetchStored.mockResolvedValue(stored);
+    const request = event('食');
+
+    expect(await handler(request)).toEqual(stored);
+    expect(String(fetchStored.mock.calls[0]?.[0])).toContain(
+      `/v1/dictionary/kanji/${encodeURIComponent('食')}/sentences`,
+    );
+    expect(search).not.toHaveBeenCalled();
+    expect(getSearchStats).not.toHaveBeenCalled();
+    expect(request.headers['cache-control']).toBe('public, max-age=86400');
+  });
+
+  test('searches as before when the stored answer is missing', async () => {
+    search.mockResolvedValue({ segments: [], includes: { media: {} } });
+
+    await handler(event('食'));
+
+    expect(fetchStored).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenCalledTimes(1);
   });
 
   test('takes one kanji only, and keys the cache by it', async () => {
