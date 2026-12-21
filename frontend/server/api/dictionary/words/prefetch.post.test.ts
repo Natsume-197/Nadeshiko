@@ -61,7 +61,7 @@ describe('sentence prefetch', () => {
     expect(stack).toHaveBeenCalledOnce();
   });
 
-  it('answers a whole screen of words in one request, two lookups at a time', async () => {
+  it('answers a whole screen of words in one request, one lookup at a time', async () => {
     let running = 0;
     let most = 0;
     identify.mockImplementation(async () => {
@@ -73,7 +73,7 @@ describe('sentence prefetch', () => {
     const { answers } = await run(Array.from({ length: 48 }, (_, i) => word(`w${i}`)));
     expect(answers).toHaveLength(48);
     expect(answers).not.toContain(null);
-    expect(most).toBe(2);
+    expect(most).toBe(1);
   });
 
   it('ends the answers at the first word it had no room or no time for', async () => {
@@ -87,7 +87,7 @@ describe('sentence prefetch', () => {
       now.mockReturnValue(1000);
       return { candidates: [cat] };
     });
-    expect((await run(Array.from('猫犬山海', word))).answers).toHaveLength(2);
+    expect((await run(Array.from('猫犬山海', word))).answers).toHaveLength(1);
     now.mockRestore();
   });
 
@@ -111,14 +111,21 @@ describe('sentence prefetch', () => {
     expect(identify).not.toHaveBeenCalled();
   });
 
-  it('limits simultaneous lookups and declines overload instead of queuing clicks behind it', async () => {
+  it('declines a second batch instead of adding lookups while one runs, and accepts the next', async () => {
     const gate = Promise.withResolvers<{ candidates: (typeof cat)[] }>();
-    identify.mockReturnValue(gate.promise);
-    const jobs = Array.from({ length: 3 }, () => run(Array.from('猫犬海', word)));
-    await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(6));
+    identify.mockReturnValueOnce(gate.promise);
+    const first = run(Array.from('猫犬海', word));
+    await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
     expect((await run([word('木')])).answers).toEqual([]);
+    expect(identify).toHaveBeenCalledTimes(1);
     gate.resolve({ candidates: [cat] });
-    await Promise.all(jobs);
-    expect(identify).toHaveBeenCalledTimes(9);
+    expect((await first).answers).toHaveLength(3);
+    expect((await run([word('木')])).answers).toHaveLength(1);
+  });
+
+  it('makes room for the next batch after one fails', async () => {
+    stack.mockRejectedValueOnce(new Error('no session'));
+    await expect(run([word('猫')])).rejects.toThrow('no session');
+    expect((await run([word('猫')])).answers).toHaveLength(1);
   });
 });

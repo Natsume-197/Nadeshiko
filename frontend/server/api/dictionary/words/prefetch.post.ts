@@ -31,9 +31,12 @@ const batch = z
   })
   .strict();
 
-// Cap speculative work independently of ordinary clicks. No queue across readers.
-let active = 0;
-const MAX_BATCHES = 3;
+/**
+ * One batch per server process, one word at a time. A lookup runs up to nine queries at once and the backend has 15
+ * connections for everything, so a few lookups together would leave clicks and pages waiting for one. A batch that finds
+ * another running gets no answers: its words are looked up when they are opened. No queue across readers.
+ */
+let active = false;
 const MAX_BYTES = 512 * 1024;
 /** A full batch of words at their length limits, in UTF-8. */
 const MAX_BODY_BYTES = 64 * 1024;
@@ -61,9 +64,9 @@ export default defineEventHandler(async (event) => {
   });
   const parsed = batch.safeParse(await readBody(event));
   if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Invalid word batch' });
-  if (active >= MAX_BATCHES) return { answers: [] };
+  if (active) return { answers: [] };
 
-  active++;
+  active = true;
   try {
     const { words, locale } = parsed.data;
     const stack = await customDictionaryStack(event);
@@ -89,23 +92,21 @@ export default defineEventHandler(async (event) => {
       }
     };
 
-    // At most two upstream calls per batch at a time.
-    for (let i = 0; i < words.length; i += 2) {
+    for (const word of words) {
       if (Date.now() >= deadline || event.node.res.destroyed) break;
-      for (const answer of await Promise.all(words.slice(i, i + 2).map(predict))) {
-        const bytes = answer ? Buffer.byteLength(JSON.stringify(answer)) : 0;
-        // Never truncate a dictionary: an answer no response could carry is left to the click.
-        if (bytes > MAX_BYTES) {
-          answers.push(null);
-          continue;
-        }
-        if (bytes > remaining) return { answers };
-        remaining -= bytes;
-        answers.push(answer);
+      const answer = await predict(word);
+      const bytes = answer ? Buffer.byteLength(JSON.stringify(answer)) : 0;
+      // Never truncate a dictionary: an answer no response could carry is left to the click.
+      if (bytes > MAX_BYTES) {
+        answers.push(null);
+        continue;
       }
+      if (bytes > remaining) break;
+      remaining -= bytes;
+      answers.push(answer);
     }
     return { answers };
   } finally {
-    active--;
+    active = false;
   }
 });
