@@ -18,6 +18,8 @@ import { ANKI_IMPORT_JOB_EXPIRE_SECONDS, ANKI_IMPORT_JOB_HEARTBEAT_SECONDS } fro
 import { closeAllArtifactHandles } from '@app/services/dictionary/custom/sqlitePool';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
+import { MEDIA_SIMILARITY_QUEUE_OPTIONS } from '@app/workers/mediaSimilarityQueue';
+import { EPISODE_FIGURES_NIGHTLY_CRON, EPISODE_FIGURES_QUEUE_OPTIONS } from '@app/workers/episodeFiguresQueue';
 import {
   ALL_QUEUES,
   ACTIVITY_RETENTION_QUEUE,
@@ -42,6 +44,8 @@ import {
   EMAIL_BROADCAST_QUEUE,
   VOCABULARY_ANKI_IMPORT_QUEUE,
   VOCABULARY_ANKI_IMPORT_DLQ,
+  MEDIA_SIMILARITY_QUEUE,
+  MEDIA_EPISODE_FIGURES_QUEUE,
 } from '@app/workers/queueNames';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -302,6 +306,10 @@ export const workersInitializer: RuntimeInitializer = {
           retentionSeconds: 86400,
         },
       },
+      // Sent here, worked only by the `jobs` role (`bin/similarityWorker.ts`), never by this process.
+      { name: MEDIA_SIMILARITY_QUEUE, options: MEDIA_SIMILARITY_QUEUE_OPTIONS },
+      // Likewise worked only by the `jobs` role.
+      { name: MEDIA_EPISODE_FIGURES_QUEUE, options: EPISODE_FIGURES_QUEUE_OPTIONS },
     ];
 
     // `createQueue` leaves existing queues unchanged, so update each one to keep the stored options in sync.
@@ -333,6 +341,9 @@ export const workersInitializer: RuntimeInitializer = {
     // after the daily sweep has run.
     await boss.schedule(WORD_WATCH_FIRST_QUEUE, '30 5 * * *', {});
     await boss.schedule(WORD_WATCH_DIGEST_QUEUE, '15 6 * * 1', {});
+    // Every title's stored episode figures, after the dictionary refresh and out of search's busy hours. Worked by the
+    // `jobs` role.
+    await boss.schedule(MEDIA_EPISODE_FIGURES_QUEUE, EPISODE_FIGURES_NIGHTLY_CRON, { reason: 'nightly', all: true });
     logger.info('PgBoss initialized, queues created, cron scheduled');
 
     setBossInstance(boss);

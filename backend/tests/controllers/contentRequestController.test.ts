@@ -497,7 +497,7 @@ describe('boosts', () => {
     expect(res.status).toBe(403);
   });
 
-  it('spends the monthly allowance of the patron tier, once per request', async () => {
+  it('spends the monthly allowance of the patron tier, once per request each UTC month', async () => {
     mockFetch({});
     const patron = await makeUser('patron');
     await makePatron(patron, '28118736');
@@ -533,6 +533,19 @@ describe('boosts', () => {
 
     // Last month's boosts do not count against this month.
     await ContentRequestBoost.query(`UPDATE "ContentRequestBoost" SET "created_at" = now() - interval '40 days'`);
+    const renewed = await request(app).get('/v1/requests/me');
+    expect(renewed.body.boostedIds.sort()).toEqual(ids.slice(0, 2).sort());
+    expect(renewed.body.boostedThisMonthIds).toEqual([]);
+    expect(renewed.body.boosts.remaining).toBe(2);
+
+    const repeat = await request(app).post(`/v1/requests/${ids[0]}/boost`);
+    expect(repeat.status).toBe(200);
+    expect(repeat.body).toMatchObject({ voteCount: 1, boostCount: 2, score: 11 });
+    expect((await request(app).post(`/v1/requests/${ids[0]}/boost`)).status).toBe(409);
+    const after = await request(app).get('/v1/requests/me');
+    expect(after.body.boostedIds.sort()).toEqual(ids.slice(0, 2).sort());
+    expect(after.body.boostedThisMonthIds).toEqual([ids[0]]);
+    expect(after.body.boosts.remaining).toBe(1);
     expect((await request(app).post(`/v1/requests/${ids[2]}/boost`)).status).toBe(200);
 
     // Requests already in progress cannot receive new boosts.

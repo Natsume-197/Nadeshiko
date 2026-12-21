@@ -42,6 +42,21 @@ vi.mock('@lib/cache', async (importOriginal) => {
 const { SEARCH_STATS_CACHE } = vi.hoisted(() => ({ SEARCH_STATS_CACHE: Symbol('searchStats') }));
 vi.mock('@app/services/search/SegmentDocument', () => ({ SegmentDocument: { SEARCH_STATS_CACHE } }));
 
+const forgetTitleFigures = vi.fn();
+vi.mock('@app/services/media/titleInsights', () => ({
+  forgetTitleFigures: (...a: unknown[]) => forgetTitleFigures(...a),
+}));
+
+const requestSimilarityRebuild = vi.fn();
+vi.mock('@app/workers/mediaSimilarityQueue', () => ({
+  requestSimilarityRebuild: (...a: unknown[]) => requestSimilarityRebuild(...a),
+}));
+
+const requestEpisodeFiguresRefresh = vi.fn();
+vi.mock('@app/workers/episodeFiguresQueue', () => ({
+  requestEpisodeFiguresRefresh: (...a: unknown[]) => requestEpisodeFiguresRefresh(...a),
+}));
+
 // The instrumentation wrapper has its own tests; here it must pass the handler
 // through, or every assertion below would pass against a handler never run.
 vi.mock('@app/workers/workerInstrumentation', () => ({
@@ -119,6 +134,25 @@ describe.each([
 
     expect(tagSegments).toHaveBeenCalledWith(expect.anything(), segments);
     expect(order).toEqual(['tag', 'index']);
+  });
+
+  it('asks for a similar-titles rebuild for the titles it indexed, and only when something was indexed', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    segmentFind.mockResolvedValue([
+      { id: 1, mediaId: 7 },
+      { id: 2, mediaId: 7 },
+      { id: 3, mediaId: 9 },
+    ]);
+    bulkIndex.mockResolvedValueOnce({ succeeded: 0, failed: 0, errors: [] });
+
+    await run(queue, [1, 2, 3]);
+    expect(requestSimilarityRebuild).not.toHaveBeenCalled();
+
+    bulkIndex.mockResolvedValueOnce({ succeeded: 3, failed: 0, errors: [] });
+    await run(queue, [1, 2, 3]);
+    expect(requestSimilarityRebuild).toHaveBeenCalledWith('reindex', new Set([7, 9]));
+    expect(requestEpisodeFiguresRefresh).toHaveBeenCalledWith('reindex', new Set([7, 9]));
   });
 
   it('still indexes the batch when grammar tagging fails', async () => {
@@ -337,5 +371,44 @@ describe('the search stats cache', () => {
     await run(ES_SYNC_DELETE_QUEUE, [1]);
 
     expect(cacheInvalidate).not.toHaveBeenCalled();
+  });
+});
+
+describe('the title chart figures', () => {
+  it('are forgotten for each title whose sentences landed in the index', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    segmentFind.mockResolvedValue([
+      { id: 1, mediaId: 7 },
+      { id: 2, mediaId: 7 },
+      { id: 3, mediaId: 9 },
+    ]);
+    bulkIndex.mockResolvedValue({ succeeded: 3, failed: 0, errors: [] });
+
+    await run(ES_SYNC_UPDATE_QUEUE, [1, 2, 3]);
+
+    expect(forgetTitleFigures.mock.calls).toEqual([[7], [9]]);
+  });
+
+  it('are forgotten for every title after a delete, whose rows no longer say which title', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    bulkDelete.mockResolvedValue({ succeeded: 1, failed: 0, errors: [] });
+
+    await run(ES_SYNC_DELETE_QUEUE, [1]);
+
+    expect(forgetTitleFigures.mock.calls).toEqual([[]]);
+  });
+
+  it('are kept when nothing changed in the index', async () => {
+    const { boss, run } = fakeBoss();
+    await registerEsSyncWorkers(boss);
+    segmentFind.mockResolvedValue([]);
+
+    await run(ES_SYNC_CREATE_QUEUE, [1]);
+    bulkDelete.mockResolvedValue({ succeeded: 0, failed: 0, errors: [] });
+    await run(ES_SYNC_DELETE_QUEUE, [1]);
+
+    expect(forgetTitleFigures).not.toHaveBeenCalled();
   });
 });

@@ -33,7 +33,7 @@ const isPlayerBarVisible = computed(() => showPlayer.value && !!currentResult.va
       v-if="!isImmersive"
       type="button"
       data-testid="feedback-fab"
-      class="nd-fab nd-fab--quiet hidden sm:flex"
+      class="nd-fab hidden sm:flex"
       :aria-label="t('feedback.open')"
       :title="t('feedback.open')"
       aria-haspopup="dialog"

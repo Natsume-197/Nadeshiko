@@ -133,24 +133,10 @@ export async function kanjiGrid(req: Request, res: Response) {
   const filtered = Boolean(filter.source);
   // A valid daily grid only needs spellings for the review timeline.
   const replayOnly = !filtered && !!state.grid;
-  const words =
+  const [words, history, sources, index] = await Promise.all([
     !replayOnly || filter.archive.some((card) => card.changes.length)
-      ? await loadGridWords(db, user.id, profile, { ...filter, replayOnly })
-      : [];
-  const grid = (!filtered && state.grid) || classify(words);
-  if (!state.grid && !filtered) {
-    await db.transaction(async (manager) => {
-      await manager.query('SELECT pg_advisory_xact_lock(74701,$1)', [user.id]);
-      await manager.query(
-        `INSERT INTO "StudioDaily"(user_id,profile,kind,day,metrics)
-       SELECT u.id,$2,'kanji',$3::date,$4::jsonb ${from}
-       WHERE u.id=$1 AND ${token}=$5
-       ON CONFLICT(user_id,profile,kind,day) DO UPDATE SET metrics=excluded.metrics`,
-        [...args, state.day, JSON.stringify({ token: state.token, grid }), state.token],
-      );
-    });
-  }
-  const [history, sources, index] = await Promise.all([
+      ? loadGridWords(db, user.id, profile, { ...filter, replayOnly })
+      : [],
     filtered
       ? Promise.resolve<GridDay[]>([])
       : db.query<GridDay[]>(
@@ -169,6 +155,19 @@ export async function kanjiGrid(req: Request, res: Response) {
     ),
     catalog(db),
   ]);
+  const grid = (!filtered && state.grid) || classify(words);
+  if (!state.grid && !filtered) {
+    await db.transaction(async (manager) => {
+      await manager.query('SELECT pg_advisory_xact_lock(74701,$1)', [user.id]);
+      await manager.query(
+        `INSERT INTO "StudioDaily"(user_id,profile,kind,day,metrics)
+       SELECT u.id,$2,'kanji',$3::date,$4::jsonb ${from}
+       WHERE u.id=$1 AND ${token}=$5
+       ON CONFLICT(user_id,profile,kind,day) DO UPDATE SET metrics=excluded.metrics`,
+        [...args, state.day, JSON.stringify({ token: state.token, grid }), state.token],
+      );
+    });
+  }
   const notes = [...new Set((sources.find((s) => s.source === 'anki')?.notes ?? []).map(Number).filter((n) => n > 0))];
   const replay = !filter.source || filter.source === 'anki' ? replayWords(words) : [];
   res.json({

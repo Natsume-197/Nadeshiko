@@ -5,6 +5,11 @@ import { isElasticsearchNotFound } from '@lib/elasticsearchErrors';
 import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadPoints';
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
+import { hasMissingTags } from '@app/services/media/tags';
+import { pendingEpisodeFigures } from '@app/services/media/episodeFigures';
+import { pendingStoredFigures } from '@app/services/media/storedFigures';
+import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
+import { logger } from '@config/log';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
 
 /**
@@ -179,9 +184,9 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
         : [npm('es:reindex', '--allow-prod-destructive')],
   },
   {
-    // Each title's words, characters, sentence length and difficulty on "Media", read from the index.
+    // Each title's words, characters, sentence length, composite difficulty (1-10), speaking speed (1-10) and duration.
     name: 'title_stats',
-    version: 1,
+    version: 4,
     dependsOn: ['segment_index'],
     sources: ['scripts/backfill-media-stats.ts'],
     hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "Media" WHERE word_count IS NOT NULL'),
@@ -195,6 +200,62 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     name: 'media_synopsis',
     isStale: async ({ ds }) => ((await hasMissingSynopses(ds)) ? 'titles without a synopsis' : null),
     commands: () => [npm('media:synopses')],
+  },
+  {
+    // Spoiler-free descriptive tags from AniList (rank >= 60) and Audnexus.
+    name: 'media_tags',
+    isStale: async ({ ds }) => ((await hasMissingTags(ds)) ? 'titles without tags' : null),
+    commands: () => [npm('media:tags')],
+  },
+  {
+    // Every episode's figures per title (speech time, words, coverage estimates, difficulty, thumbnail), stored so the
+    // title page reads them instead of aggregating on each visit. Between releases the `jobs` role refreshes a title
+    // after its sentences are indexed, and every title nightly.
+    name: 'episode_figures',
+    dependsOn: ['segment_index', 'word_frequency'],
+    async isStale({ ds }) {
+      const pending = await pendingEpisodeFigures(ds);
+      return pending.length > 0 ? `${pending.length} title(s) without current episode figures` : null;
+    },
+    commands: () => [npm('media:episode-figures')],
+  },
+  {
+    // Each title's grammar counts and reference vocabulary charts, stored so a visit reads them instead of querying
+    // Elasticsearch (`app/services/media/storedFigures.ts`). Refreshed between releases like the episode figures.
+    name: 'title_figures',
+    dependsOn: ['segment_index', 'word_frequency', 'grammar'],
+    async isStale({ ds }) {
+      const pending = await pendingStoredFigures(ds);
+      return pending.length > 0 ? `${pending.length} title(s) without current stored figures` : null;
+    },
+    commands: () => [npm('media:title-figures')],
+  },
+  {
+    // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab +
+    // studio + co-occurrence). The vectors live in Elasticsearch (`<index>_media_vectors`); only changed titles are embedded.
+    // Between releases the `jobs` role rebuilds when a title is added, reindexed, edited or deleted.
+    name: 'media_similarity',
+    version: 3,
+    dependsOn: ['title_stats', 'media_synopsis', 'media_tags'],
+    sources: ['app/services/media/similarity'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "MediaSimilarity"'),
+    async isStale({ ds, es, index }) {
+      let pending: PendingVectorChanges;
+      try {
+        pending = await pendingVectorChanges(ds, es, index);
+      } catch (error) {
+        // An unreachable or forbidden vector index cannot say; the rebuild itself falls back to structured scoring.
+        logger.warn({ err: error }, 'Could not read the title vector index; not judging media_similarity stale');
+        return null;
+      }
+      const reasons = [
+        pending.missing && `${pending.missing} title(s) without a vector`,
+        pending.stale && `${pending.stale} title(s) whose text changed`,
+        pending.orphaned && `${pending.orphaned} vector(s) of removed titles`,
+      ].filter(Boolean);
+      return reasons.length > 0 ? reasons.join(', ') : null;
+    },
+    commands: () => [npm('media:similar')],
   },
 ];
 

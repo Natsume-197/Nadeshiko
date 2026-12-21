@@ -13,10 +13,23 @@ vi.mock('~/components/studio/KanjiDetail.vue', () => ({
 test('progress annotates the dictionary in place only for signed-in readers', async () => {
   const route = reactive({ path: '/en/kanji', query: { q: '食' } as Record<string, string>, hash: '' });
   const user = reactive({ isLoggedIn: false, userId: null as string | null });
-  const fetchGrid = vi.fn().mockResolvedValue({
-    days: [{ day: '2026-12-03', grid: { familiar: '食', weak: '', learning: '', struggling: '' } }],
+  const grid = {
+    days: [
+      { day: '2026-12-02', grid: { familiar: '', weak: '食', learning: '', struggling: '' } },
+      { day: '2026-12-03', grid: { familiar: '食', weak: '', learning: '', struggling: '' } },
+    ],
     index: [{ character: '食', jlpt: 5, grade: 2, rank: 1 }],
-  });
+  };
+  let resolveGrid!: (value: typeof grid) => void;
+  const fetchGrid = vi
+    .fn()
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveGrid = resolve;
+        }),
+    )
+    .mockResolvedValue({ ...grid, notes: [123], sources: ['anki'] });
   const t = (key: string) => key;
   vi.stubGlobal('useRoute', () => route);
   vi.stubGlobal('useRouter', () => ({ push: (to: typeof route) => Object.assign(route, to) }));
@@ -35,7 +48,7 @@ test('progress annotates the dictionary in place only for signed-in readers', as
     groups: [{ id: 'n5', count: 1 }],
     kanji: [{ character: '食', reading: 'ショク', meaning: 'food', jlpt: 5 }],
   };
-  const index = ref<typeof dictionary | undefined>(dictionary);
+  const index = ref<typeof dictionary | undefined>();
   vi.stubGlobal('useAsyncData', async () => ({ data: index, error: ref(null) }));
   vi.stubGlobal('$fetch', fetchGrid);
   const page = mount(
@@ -59,6 +72,11 @@ test('progress annotates the dictionary in place only for signed-in readers', as
   );
   try {
     await flushPromises();
+    expect(page.get('[role="status"]').text()).toContain('common.loading');
+    expect(page.find('.kanji-index__bar').exists()).toBe(true);
+    index.value = dictionary;
+    await flushPromises();
+    expect(page.find('[role="status"]').exists()).toBe(false);
     await page.get('[data-testid="kanji-progress"]').trigger('click');
     expect(route.query).toEqual({ q: '食', view: 'progress' });
     expect(page.text()).toContain('kanjiIndex.signIn');
@@ -66,6 +84,14 @@ test('progress annotates the dictionary in place only for signed-in readers', as
     user.userId = '10';
     user.isLoggedIn = true;
     await flushPromises();
+    expect(page.get('[role="status"]').text()).toContain('common.loading');
+    expect(page.text()).not.toContain('0 / 1');
+    resolveGrid(grid);
+    await flushPromises();
+    expect(page.text()).not.toContain('myKanji.sync');
+    expect(page.text()).not.toContain('myKanji.estimate');
+    expect(page.find('input[type="range"]').exists()).toBe(false);
+    expect(page.find('time').exists()).toBe(false);
     expect(page.get('[data-mastery="familiar"]').text()).toContain('food');
     await page.get('.kanji-index__status').trigger('click');
     expect(page.get('aside').text()).toBe('食');
@@ -86,6 +112,13 @@ test('progress annotates the dictionary in place only for signed-in readers', as
     user.isLoggedIn = true;
     route.query = { view: 'progress' };
     await flushPromises();
+    expect(page.text()).not.toContain('myKanji.sync');
+    expect(fetchGrid).toHaveBeenLastCalledWith(
+      '/v1/user/vocabulary/kanji',
+      expect.objectContaining({
+        query: { profile: 'a', source: '', deck: '' },
+      }),
+    );
     expect(page.get('h1').text()).toBe('myKanji.title');
     expect(page.get('.group-box .tiles button').text()).toBe('食');
     index.value = dictionary;

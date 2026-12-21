@@ -5,6 +5,7 @@
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { createGunzip } from 'node:zlib';
+import { toHiragana } from '@app/services/parser/combine/kana';
 import { AppDataSource } from '@config/database';
 
 const JITEN_URL = 'https://api.jiten.moe/api/frequency-list/download?mediaType=anime&downloadType=csv';
@@ -75,10 +76,6 @@ async function downloadHeadwords(url: string): Promise<Set<string>> {
     if (match?.[2]) headwords.add(match[2]);
   }
   return headwords;
-}
-
-function toHiragana(text: string): string {
-  return text.replace(/[ァ-ヶ]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60));
 }
 
 /** A word that is a proper name and nothing else: in JMnedict, not in JMdict. 桜 or 光 are both, so they stay words.

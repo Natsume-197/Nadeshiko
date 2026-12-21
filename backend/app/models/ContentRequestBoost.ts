@@ -1,9 +1,9 @@
-import { BaseEntity, Column, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
+import { BaseEntity, Entity, Index, JoinColumn, ManyToOne, PrimaryColumn } from 'typeorm';
 import type { ContentRequest } from './ContentRequest';
 import type { User } from './User';
 
 /**
- * A patron's boost: worth several votes, permanent, and at most one per account and request. Patrons get a monthly
+ * A patron's boost: worth several votes, permanent, and at most one per account and request per UTC month. Patrons get a monthly
  * allowance by Patreon tier (`Tier.monthlyRequestBoosts`), counted from these rows by calendar month (UTC).
  */
 @Entity('ContentRequestBoost')
@@ -16,7 +16,7 @@ export class ContentRequestBoost extends BaseEntity {
   @PrimaryColumn({ name: 'user_id', type: 'int' })
   userId!: number;
 
-  @Column({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
+  @PrimaryColumn({ name: 'created_at', type: 'timestamptz', default: () => 'now()' })
   createdAt!: Date;
 
   @ManyToOne('ContentRequest', { onDelete: 'CASCADE' })

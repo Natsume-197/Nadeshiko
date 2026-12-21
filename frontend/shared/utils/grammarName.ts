@@ -17,6 +17,11 @@ export const GRAMMAR_NAME_OVERRIDES: Readonly<Record<string, string>> = {
   'de-means': 'で-手段',
   'no-question': 'の-疑問',
   'no-possessive': 'の-所有',
+  'kansai-ya': 'や-関西弁',
+  potential: 'れる-可能',
+  passive: 'れる-受身',
+  'sou-da-looks': 'そうだ-様態',
+  'sou-da-hearsay': 'そうだ-伝聞',
 };
 
 /** The level pages share the address space with the lessons (`/grammar/n4`), so no lesson may take these names. */
@@ -27,8 +32,8 @@ export function grammarName(slug: string, pattern: string): string {
   if (override) return override;
   return pattern
     .normalize('NFC')
-    .split('・')[0]!
     .replace(/[(（][^)）]*[)）]/g, '')
+    .split(/[・/／]/)[0]!
     .replace(/[①-⑳]/g, '')
     .replace(/[?？]/g, '')
     .replace(/^[〜～\s]+/, '')

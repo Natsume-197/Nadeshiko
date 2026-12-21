@@ -23,7 +23,7 @@ const canNext = computed(() => (props.total != null ? props.page * props.pageSiz
         type="button"
         class="nd-btn !h-7 !px-1.5"
         :disabled="page <= 1"
-        aria-label="Previous page"
+        :aria-label="$t('common.previousPage')"
         @click="emit('update:page', page - 1)"
       >
         <UiBaseIcon :path="mdiChevronLeft" :size="16" w="w-4" h="h-4" />
@@ -32,7 +32,7 @@ const canNext = computed(() => (props.total != null ? props.page * props.pageSiz
         type="button"
         class="nd-btn !h-7 !px-1.5"
         :disabled="!canNext"
-        aria-label="Next page"
+        :aria-label="$t('common.nextPage')"
         @click="emit('update:page', page + 1)"
       >
         <UiBaseIcon :path="mdiChevronRight" :size="16" w="w-4" h="h-4" />

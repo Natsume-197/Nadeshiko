@@ -873,13 +873,18 @@ export type t_IncludeExpansion = 'media';
 export type t_Media = {
   airingFormat: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL' | 'YOUTUBE' | 'AUDIOBOOK';
   airingStatus: 'FINISHED' | 'RELEASING' | 'NOT_YET_RELEASED' | 'CANCELLED';
+  anilistPopularity?: number | null;
+  anilistScore?: number | null;
   avgDifficulty?: number | null;
   avgSentenceLength?: number | null;
   bannerUrl: string;
   category: t_Category;
   characterCount?: number | null;
+  charsPerMinute?: number | null;
   coverUrl: string;
   description?: string | null;
+  difficultyScore?: number | null;
+  durationMs?: number | null;
   endDate: string | null;
   episodeCount: number;
   externalIds: t_ExternalId;
@@ -892,8 +897,10 @@ export type t_Media = {
   seasonYear: number;
   segmentCount: number;
   slug: string;
+  speechSpeed?: number | null;
   startDate: string;
   studio: string | null;
+  tags?: string[];
   uniqueWordCount?: number | null;
   updatedAt?: string | null;
   wordCount?: number | null;
@@ -942,6 +949,8 @@ export type t_MediaListResponse = {
     formats: string[];
     genres: string[];
     seasons: string[];
+    studios: string[];
+    tags: string[];
     years: number[];
   };
   media: t_Media[];
@@ -2090,10 +2099,15 @@ export type t_ListEpisodesQuerySchema = {
 export type t_ListMediaQuerySchema = {
   category?: 'ANIME' | 'JDRAMA' | 'YOUTUBE' | 'AUDIOBOOK';
   cursor?: string;
+  difficulty?: 'EASY' | 'MEDIUM' | 'HARD';
   format?: string;
   genre?: string;
+  length?: 'SHORT' | 'MEDIUM' | 'LONG';
   query?: string;
   season?: string;
+  sort?: 'RECENT' | 'EASIEST' | 'HARDEST' | 'SHORTEST' | 'LONGEST' | 'MOST_SENTENCES';
+  studio?: string;
+  tag?: string;
   take?: number;
   year?: number;
 };

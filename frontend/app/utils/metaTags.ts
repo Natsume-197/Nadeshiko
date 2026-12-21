@@ -182,3 +182,52 @@ export function buildSentenceMetaTags(
 
   return { title, meta };
 }
+
+type TitleOverviewMetaInput = {
+  title: string;
+  /** The /stats page rather than the title's overview. */
+  statistics: boolean;
+  /** Localized episodes / chapters / videos label. */
+  unitLabel: string;
+  episodeCount: number;
+  sentenceCount: number;
+  difficultyScore?: number | null;
+  difficultyBand?: 1 | 2 | 3;
+  speechSpeed?: number | null;
+};
+
+/**
+ * Title overview and /stats metadata. Difficulty and speech speed lead because they are what readers search for
+ * ("<title> Japanese difficulty"); a title without either keeps the plain "<title> · <unit>" headline rather than
+ * promising figures the page does not show.
+ */
+export function buildTitleOverviewMetaTags(
+  input: TitleOverviewMetaInput,
+  t: (key: string, params?: Record<string, string | number>) => string,
+  formatNumber: (value: number) => string,
+  formatDecimal: (value: number) => string,
+): MetaTags {
+  const { title, statistics, unitLabel } = input;
+  const difficulty =
+    input.difficultyScore != null
+      ? `${formatDecimal(input.difficultyScore)}/10${input.difficultyBand ? ` (${t(`mediaInsights.band${input.difficultyBand}`)})` : ''}`
+      : input.difficultyBand
+        ? t(`mediaInsights.band${input.difficultyBand}`)
+        : null;
+  const speed = input.speechSpeed != null ? formatNumber(input.speechSpeed) : null;
+
+  const facts: string[] = [];
+  if (difficulty) facts.push(t('seo.mediaOverview.difficulty', { value: difficulty }));
+  if (speed) facts.push(t('seo.mediaOverview.speed', { value: speed }));
+  facts.push(`${formatNumber(input.sentenceCount)} ${t('animeList.sentenceCount')}`);
+  if (input.episodeCount > 0) facts.push(`${formatNumber(input.episodeCount)} ${unitLabel}`);
+
+  const graded = difficulty != null || speed != null;
+  const headline = graded
+    ? t(statistics ? 'seo.mediaOverview.statsTitle' : 'seo.mediaOverview.title', { title })
+    : `${title} · ${statistics ? t('mediaInsights.stats') : unitLabel}`;
+  return buildDefaultMetaTags(
+    pageTitle(headline),
+    t('seo.mediaOverview.description', { title, facts: facts.join(' · ') }),
+  );
+}

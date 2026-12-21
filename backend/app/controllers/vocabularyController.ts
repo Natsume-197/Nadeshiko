@@ -1118,7 +1118,10 @@ async function fetchJpdbItemsFromApi(apiKey: string): Promise<AnkiNoteItem[]> {
       throw Object.assign(new Error('Invalid JPDB API key.'), { statusCode: 400 });
     }
     if (!resp.ok) {
-      throw Object.assign(new Error(`JPDB API error (${resp.status}).`), { statusCode: 502 });
+      throw Object.assign(new Error(`JPDB API error (${resp.status}).`), {
+        statusCode: 502,
+        upstreamStatus: resp.status,
+      });
     }
     return (await resp.json()) as T;
   };
@@ -1144,8 +1147,10 @@ async function fetchJpdbItemsFromApi(apiKey: string): Promise<AnkiNoteItem[]> {
         pairs.push([pair[0], pair[1]]);
       }
     } catch (err) {
-      // Built-in special decks may return 404 on empty accounts; rethrow auth errors.
-      if ((err as { statusCode?: number }).statusCode === 400) throw err;
+      // A built-in deck may answer 404 on an account that never used it. Any other failure would replace the
+      // user's JPDB words with a partial list, so the import stops instead.
+      if (typeof id === 'string' && (err as { upstreamStatus?: number }).upstreamStatus === 404) continue;
+      throw err;
     }
   }
 

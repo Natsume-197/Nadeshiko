@@ -264,6 +264,7 @@ paths:
                   - boosts
                   - votedIds
                   - boostedIds
+                  - boostedThisMonthIds
                   - ownIds
                 properties:
                   isPatron:
@@ -308,6 +309,12 @@ paths:
                     items:
                       type: string
                       format: uuid
+                  boostedThisMonthIds:
+                    type: array
+                    items:
+                      type: string
+                      format: uuid
+                    description: Active requests boosted by this reader in the current UTC calendar month.
                   ownIds:
                     type: array
                     items:
@@ -633,7 +640,7 @@ paths:
       summary: Boost a request (patrons)
       description: |
         Spends one of this month's boosts on an active request. A boost counts as five votes, is permanent and can be
-        given once per request. Patrons get boosts each calendar month (UTC) by Patreon tier.
+        given once per account and request per UTC calendar month. Boosts from different months accumulate. Patrons get boosts each calendar month (UTC) by Patreon tier.
       security:
         - SessionCookie: []
       parameters:
@@ -2275,6 +2282,46 @@ paths:
           description: Exact genre name
           schema:
             type: string
+        - name: tag
+          in: query
+          description: Exact descriptive tag name
+          schema:
+            type: string
+        - name: studio
+          in: query
+          description: Exact studio name
+          schema:
+            type: string
+        - name: difficulty
+          in: query
+          description: Relative difficulty tier based on average sentence difficulty
+          schema:
+            type: string
+            enum:
+              - EASY
+              - MEDIUM
+              - HARD
+        - name: length
+          in: query
+          description: Episode or chapter length bucket
+          schema:
+            type: string
+            enum:
+              - SHORT
+              - MEDIUM
+              - LONG
+        - name: sort
+          in: query
+          description: Sort order for catalog browsing
+          schema:
+            type: string
+            enum:
+              - RECENT
+              - EASIEST
+              - HARDEST
+              - SHORTEST
+              - LONGEST
+              - MOST_SENTENCES
         - name: year
           in: query
           description: Release year
@@ -10007,6 +10054,16 @@ components:
             - Drama
             - Romance
             - Slice of Life
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: Spoiler-free descriptive tags associated with the media (e.g. from AniList or Audnexus)
+          example:
+            - Band
+            - Cute Girls Doing Cute Things
+            - Female Protagonist
         coverUrl:
           type: string
           format: uri
@@ -10079,6 +10136,45 @@ components:
           nullable: true
           description: Average estimated difficulty score across active segments
           example: 1850
+        difficultyScore:
+          type: number
+          nullable: true
+          minimum: 1
+          maximum: 10
+          description: Composite title-level difficulty on a 1.0-10.0 scale combining vocabulary tail, N2/N1 grammar density, sentence length, and lexical richness
+          example: 6.4
+        anilistScore:
+          type: integer
+          nullable: true
+          minimum: 0
+          maximum: 100
+          description: AniList average user score (0-100) when available
+          example: 86
+        anilistPopularity:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: AniList popularity count (users with this title on their list) when available
+          example: 142350
+        charsPerMinute:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Average Japanese characters spoken per minute of dialogue
+          example: 342
+        speechSpeed:
+          type: integer
+          nullable: true
+          minimum: 1
+          maximum: 10
+          description: Relative speaking speed on a 1-10 scale compared against other titles in the same category
+          example: 6
+        durationMs:
+          type: integer
+          nullable: true
+          minimum: 0
+          description: Total runtime duration in milliseconds across all episodes/chapters when available
+          example: 34560000
         studio:
           type: string
           nullable: true
@@ -11496,11 +11592,21 @@ components:
           description: Available filter values for the selected category
           required:
             - genres
+            - tags
+            - studios
             - years
             - seasons
             - formats
           properties:
             genres:
+              type: array
+              items:
+                type: string
+            tags:
+              type: array
+              items:
+                type: string
+            studios:
               type: array
               items:
                 type: string

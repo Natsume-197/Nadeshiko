@@ -345,11 +345,12 @@ jobs:
           test "$(jq -r '.elasticsearch' <<<"$health")" = up
 
           cd backend
-          kamal app exec -d staging --reuse 'npm run db:verify'
+          kamal app exec -d staging -r web --reuse 'npm run db:verify'
 
   # Rebuilds the derived datasets this release left out of date (backend/app/services/derivedData/registry.ts);
-  # usually a no-op. A one-off container of the new image (no --reuse), so a long rebuild never shares the API's
-  # memory, and one data sync at a time across staging and production, which share the host.
+  # usually a no-op. A one-off container of the new image (no --reuse) on the `jobs` role, so a long rebuild gets that
+  # role's memory limit rather than the API's, and one data sync at a time across staging and production, which share
+  # the host.
   data-sync:
     needs: deploy-backend
     runs-on: ubuntu-latest
@@ -376,6 +377,11 @@ jobs:
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
 
+      # Before data:sync and the jobs role's similar-titles worker write to it. Idempotent; the Elasticsearch admin
+      # password stays inside the Elasticsearch container.
+      - name: Grant the app's search role the title vector index
+        run: bash backend/scripts/grant-es-vector-index.sh nadedb_dev
+
       - name: Rebuild out-of-date derived data
         env:
           # A new container pulls the image, so Kamal logs in to GHCR with this.
@@ -383,7 +389,7 @@ jobs:
         run: |
           set -euo pipefail
           cd backend
-          kamal app exec -d staging --version "$RELEASE_SHA" 'npm run data:sync'
+          kamal app exec -d staging -r jobs --version "$RELEASE_SHA" 'npm run data:sync'
 
   deploy-frontend:
     # Deliberately not ordered after deploy-backend: staging is for feedback, so
@@ -411,19 +417,6 @@ jobs:
         with:
           ref: ${{ env.RELEASE_SHA }}
 
-      - name: Capture assets from the currently deployed revision
-        id: old-assets
-        run: |
-          set -euo pipefail
-          html=$(curl --fail --silent --show-error --location https://stg.nadeshiko.co/en)
-          assets=$(grep -oE '/_nuxt/[^" ]+\.(js|css)' <<<"$html" | sort -u | head -20)
-          test -n "$assets" || { echo "::error::No deployed Nuxt assets found before release"; exit 1; }
-          {
-            echo 'assets<<NUXT_ASSETS'
-            echo "$assets"
-            echo 'NUXT_ASSETS'
-          } >> "$GITHUB_OUTPUT"
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6
         with:
@@ -436,6 +429,24 @@ jobs:
           tailscale-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
+
+      - name: Route staging web checks through the private Kamal origin
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: bash scripts/staging-web-origin.sh
+
+      - name: Capture assets from the currently deployed revision
+        id: old-assets
+        run: |
+          set -euo pipefail
+          html=$(curl --fail --silent --show-error --max-redirs 0 --location https://stg.nadeshiko.co/en)
+          assets=$(grep -oE '/_nuxt/[^" ]+\.(js|css)' <<<"$html" | sort -u | head -20)
+          test -n "$assets" || { echo "::error::No deployed Nuxt assets found before release"; exit 1; }
+          {
+            echo 'assets<<NUXT_ASSETS'
+            echo "$assets"
+            echo 'NUXT_ASSETS'
+          } >> "$GITHUB_OUTPUT"
 
       - name: Deploy frontend to stg
         env:
@@ -460,7 +471,7 @@ jobs:
         run: |
           set -euo pipefail
           while IFS= read -r asset; do
-            test -z "$asset" || curl --fail --silent --show-error --output /dev/null "https://stg.nadeshiko.co${asset}"
+            test -z "$asset" || curl --fail --silent --show-error --location --max-redirs 0 --output /dev/null "https://stg.nadeshiko.co${asset}"
           done <<<"$OLD_ASSETS"
 
   e2e:
@@ -468,6 +479,7 @@ jobs:
     if: always() && (needs.deploy-backend.result == 'success' || needs.deploy-backend.result == 'skipped') && (needs.deploy-frontend.result == 'success' || needs.deploy-frontend.result == 'skipped') && (needs.deploy-backend.result == 'success' || needs.deploy-frontend.result == 'success')
     runs-on: ubuntu-latest
     environment: staging
+    # The browser uses the private web origin. The direct API stays public.
     # This reaches the staging API, whose Postgres process is shared with prod.
     # Keep it to the serial infrastructure smoke suite; application behaviour
     # belongs in the isolated component and API checks above.
@@ -490,6 +502,11 @@ jobs:
           tailscale-audience: ${{ secrets.TS_AUDIENCE }}
           ssh-private-key: ${{ secrets.NADESHIKO_CI_SSH_KEY }}
 
+      - name: Route staging web checks through the private Kamal origin
+        env:
+          RUNNER_KIND: ${{ runner.environment }}
+        run: bash scripts/staging-web-origin.sh
+
       - name: Prepare disposable E2E accounts
         id: accounts
         working-directory: backend
@@ -499,7 +516,7 @@ jobs:
         # Kamal passes this command directly to `docker exec`, which does not
         # understand shell-style leading assignments. Use `env` as the actual
         # executable so the run-scoped account namespace reaches Node.
-        run: kamal app exec -d staging --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:prepare"
+        run: kamal app exec -d staging -r web --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:prepare"
 
       - name: Fetch E2E secrets from AWS SSM
         run: |
@@ -518,18 +535,6 @@ jobs:
           test -n "${E2E_RATE_LIMIT_BYPASS_SECRET}" || { echo "::error::RATE_LIMIT_BYPASS_SECRET is required for staging E2E"; exit 1; }
           echo "::add-mask::${E2E_RATE_LIMIT_BYPASS_SECRET}"
           echo "E2E_RATE_LIMIT_BYPASS_SECRET=${E2E_RATE_LIMIT_BYPASS_SECRET}" >> "$GITHUB_ENV"
-
-          # Sent as X-Nadeshiko-CI so Cloudflare's skip rule exempts the run from
-          # the JS challenge and edge rate limit, which cover stg.nadeshiko.co
-          # since 2026-11-07 (a distributed crawler moved there from prod).
-          # Playwright cannot solve a challenge. Same value as
-          # /nadeshiko/prod/CI_BYPASS_SECRET and the Terraform copy in
-          # nadeshiko-infra; the staging role can only read /nadeshiko/staging/*.
-          #
-          E2E_CI_BYPASS_SECRET=$(aws ssm get-parameter --name "/nadeshiko/staging/CI_BYPASS_SECRET" --with-decryption --query 'Parameter.Value' --output text 2>/dev/null || echo "")
-          test -n "${E2E_CI_BYPASS_SECRET}" || { echo "::error::CI_BYPASS_SECRET is required for staging E2E"; exit 1; }
-          echo "::add-mask::${E2E_CI_BYPASS_SECRET}"
-          echo "E2E_CI_BYPASS_SECRET=${E2E_CI_BYPASS_SECRET}" >> "$GITHUB_ENV"
 
       # The same cached install the checks use (it pins NODE_VERSION once; a
       # second setup-node pinning a literal '22' once silently won here). The
@@ -615,7 +620,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           E2E_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
-        run: kamal app exec -d staging --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:cleanup-e2e"
+        run: kamal app exec -d staging -r web --reuse "env E2E_RUN_ID=${E2E_RUN_ID} npm run db:cleanup-e2e"
 
   dispatch-sdk-python:
     needs: [changes, checks]

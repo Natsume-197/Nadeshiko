@@ -25,20 +25,91 @@ import { Cache } from '@lib/cache';
 import { cursorMatchesKind, decodeOffsetCursor, encodeOffsetCursor } from '@lib/cursor';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { sendBulkEsSyncJobs } from '@app/workers/esSyncQueue';
+import { requestSimilarityRebuild } from '@app/workers/mediaSimilarityQueue';
 import { InvalidRequestError } from '@app/errors';
 import { slugify, pickSlugSource, FALLBACK_SLUG } from '@lib/utils/slug';
+import { fillCatalogStats } from '@app/services/media/catalogStats';
 import { findSynopsis } from '@app/services/media/synopsis';
+
+const DIFFICULTY_EASY_MAX = 3000;
+const DIFFICULTY_HARD_MIN = 3085;
+const DIFFICULTY_SCORE_EASY_MAX = 4.5;
+const DIFFICULTY_SCORE_HARD_MIN = 6.8;
 
 function applyCatalogFilters(qb: SelectQueryBuilder<Media>, query: ListMediaQueryOutput) {
   if (query.category) qb.andWhere({ category: query.category as CategoryType });
   if (query.genre) qb.andWhere(':genre = ANY(media.genres)', { genre: query.genre });
+  if (query.tag) qb.andWhere(':tag = ANY(media.tags)', { tag: query.tag });
+  if (query.studio) qb.andWhere('media.studio = :studio', { studio: query.studio });
+  if (query.difficulty === 'EASY') {
+    qb.andWhere(
+      '((media.difficulty_score IS NOT NULL AND media.difficulty_score < :scoreEasyMax) OR (media.difficulty_score IS NULL AND media.avg_difficulty IS NOT NULL AND media.avg_difficulty < :easyMax))',
+      { scoreEasyMax: DIFFICULTY_SCORE_EASY_MAX, easyMax: DIFFICULTY_EASY_MAX },
+    );
+  } else if (query.difficulty === 'MEDIUM') {
+    qb.andWhere(
+      '((media.difficulty_score >= :scoreEasyMax AND media.difficulty_score < :scoreHardMin) OR (media.difficulty_score IS NULL AND media.avg_difficulty >= :easyMax AND media.avg_difficulty < :hardMin))',
+      {
+        scoreEasyMax: DIFFICULTY_SCORE_EASY_MAX,
+        scoreHardMin: DIFFICULTY_SCORE_HARD_MIN,
+        easyMax: DIFFICULTY_EASY_MAX,
+        hardMin: DIFFICULTY_HARD_MIN,
+      },
+    );
+  } else if (query.difficulty === 'HARD') {
+    qb.andWhere(
+      '(media.difficulty_score >= :scoreHardMin OR (media.difficulty_score IS NULL AND media.avg_difficulty >= :hardMin))',
+      { scoreHardMin: DIFFICULTY_SCORE_HARD_MIN, hardMin: DIFFICULTY_HARD_MIN },
+    );
+  }
+  if (query.length === 'SHORT') {
+    qb.andWhere('media.episode_count > 0 AND media.episode_count <= 12');
+  } else if (query.length === 'MEDIUM') {
+    qb.andWhere('media.episode_count >= 13 AND media.episode_count <= 26');
+  } else if (query.length === 'LONG') {
+    qb.andWhere('media.episode_count >= 27');
+  }
   if (query.year) qb.andWhere({ seasonYear: query.year });
   if (query.season) qb.andWhere({ seasonName: query.season });
   if (query.format) qb.andWhere({ airingFormat: query.format });
 }
 
+function applyCatalogSort(qb: SelectQueryBuilder<Media>, sort: ListMediaQueryOutput['sort']) {
+  switch (sort) {
+    case 'RECENT':
+      qb.orderBy('media.season_year', 'DESC', 'NULLS LAST').addOrderBy('media.id', 'DESC');
+      break;
+    case 'EASIEST':
+      qb.orderBy('media.difficulty_score', 'ASC', 'NULLS LAST')
+        .addOrderBy('media.avg_difficulty', 'ASC', 'NULLS LAST')
+        .addOrderBy('media.id', 'ASC');
+      break;
+    case 'HARDEST':
+      qb.orderBy('media.difficulty_score', 'DESC', 'NULLS LAST')
+        .addOrderBy('media.avg_difficulty', 'DESC', 'NULLS LAST')
+        .addOrderBy('media.id', 'ASC');
+      break;
+    case 'SHORTEST':
+      qb.orderBy('media.character_count', 'ASC', 'NULLS LAST')
+        .addOrderBy('media.num_segments', 'ASC')
+        .addOrderBy('media.id', 'ASC');
+      break;
+    case 'LONGEST':
+      qb.orderBy('media.character_count', 'DESC', 'NULLS LAST')
+        .addOrderBy('media.num_segments', 'DESC')
+        .addOrderBy('media.id', 'ASC');
+      break;
+    case 'MOST_SENTENCES':
+      qb.orderBy('media.num_segments', 'DESC').addOrderBy('media.id', 'ASC');
+      break;
+    default:
+      qb.orderBy('media.id', 'DESC');
+      break;
+  }
+}
+
 export const listMedia: ListMedia = async ({ query }, respond) => {
-  if (query.query) {
+  if (query.query || query.sort) {
     return listMediaRanked(query, respond);
   }
 
@@ -59,6 +130,7 @@ export const listMedia: ListMedia = async ({ query }, respond) => {
     Media.getGlobalStats(),
   ]);
 
+  await fillCatalogStats(mediaList);
   return respond.with200().body({
     media: toMediaListDTO(mediaList),
     filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
@@ -106,7 +178,11 @@ async function listMediaRanked(query: ListMediaQueryOutput, respond: ListMediaRe
 
   const qb = Media.createQueryBuilder('media').leftJoinAndSelect('media.externalIds', 'externalIds');
 
-  applyMediaNameSearch(qb, normalizedQuery);
+  if (normalizedQuery) {
+    applyMediaNameSearch(qb, normalizedQuery);
+  } else {
+    applyCatalogSort(qb, query.sort);
+  }
   qb.skip(skip).take(take + 1);
 
   applyCatalogFilters(qb, query);
@@ -115,6 +191,7 @@ async function listMediaRanked(query: ListMediaQueryOutput, respond: ListMediaRe
   const hasMore = rows.length > take;
   const mediaList = hasMore ? rows.slice(0, take) : rows;
 
+  await fillCatalogStats(mediaList);
   return respond.with200().body({
     media: toMediaListDTO(mediaList),
     filters: await Media.getBrowseFilters(query.category as CategoryType | undefined),
@@ -155,6 +232,7 @@ export const getMedia: GetMedia = async ({ params }, respond) => {
     relations: Media.buildRelations({ includeEpisodes: false }),
   });
 
+  await fillCatalogStats([media]);
   return respond.with200().body(toMediaDTO(media));
 };
 
@@ -188,6 +266,8 @@ export const updateMedia: UpdateMedia = async ({ params, body }, respond) => {
 
   Cache.invalidate(MEDIA_INFO_CACHE);
   Cache.invalidate(SegmentDocument.SEARCH_STATS_CACHE);
+  // Names, genres, tags, studio and synopsis are what a title is embedded from.
+  await requestSimilarityRebuild('title-updated', [media.id]);
 
   return respond.with200().body(toMediaDTO(updated));
 };
@@ -204,6 +284,8 @@ export const deleteMedia: DeleteMedia = async ({ params }, respond) => {
   await Media.deleteOrFail({ where: { id: media.id } });
 
   await enqueueSegmentEsDeletes(segmentIds);
+  // Its pairs went with the row; the rebuild drops its vector and re-ranks the titles that listed it.
+  await requestSimilarityRebuild('title-deleted', [media.id]);
 
   Cache.invalidate(MEDIA_INFO_CACHE);
   Cache.invalidate(SegmentDocument.SEARCH_STATS_CACHE);

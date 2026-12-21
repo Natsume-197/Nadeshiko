@@ -10,6 +10,10 @@ export function toHiragana(text: string): string {
   return text.replace(/[ァ-ヶ]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0x60));
 }
 
+export function toKatakana(text: string): string {
+  return text.replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0x60));
+}
+
 interface EntryCandidate {
   headword: string;
   name?: boolean;

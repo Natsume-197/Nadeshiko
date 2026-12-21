@@ -84,14 +84,31 @@ vi.stubGlobal('useSearchRecents', () => ({
   clear,
   narrow,
 }));
-vi.stubGlobal('useSearchGrammarCatalog', () => ({
-  points: grammarPoints,
-  loaded: ref(true),
-  loading: ref(false),
-  failed: ref(false),
-  bySlug: computed(() => new Map(grammarPoints.value.map((p) => [p.slug, p]))),
-  load: loadGrammar,
-}));
+vi.stubGlobal('useSearchGrammarCatalog', () => {
+  const bySlug = computed(() => {
+    const map = new Map<string, (typeof grammarPoints.value)[number]>();
+    for (const p of grammarPoints.value) {
+      map.set(p.slug, p);
+      if (!map.has(p.searchSlug)) map.set(p.searchSlug, p);
+    }
+    return map;
+  });
+  const byName = computed(() => new Map(grammarPoints.value.map((p) => [p.name, p])));
+  const find = (value: string) => bySlug.value.get(value) ?? byName.value.get(value);
+  return {
+    points: grammarPoints,
+    loaded: ref(true),
+    loading: ref(false),
+    failed: ref(false),
+    bySlug,
+    byName,
+    find,
+    toSearchSlug: (value: string) => find(value)?.searchSlug ?? value,
+    toUrlName: (value: string) => find(value)?.name ?? value,
+    labelFor: (value: string) => find(value)?.pattern ?? value,
+    load: loadGrammar,
+  };
+});
 
 import { useEnterSubmit } from '~/composables/useEnterSubmit';
 // The real one: Enter here has to survive an IME confirming a conversion, which
@@ -295,7 +312,7 @@ describe('word and title suggestions', () => {
     expect(navigateTo).not.toHaveBeenCalled();
     await input(wrapper).trigger('keydown', { key: 'Enter' });
     await flush();
-    expect(lastTarget()?.query).toMatchObject({ grammar: 'te-mo-ii', len: '5-20' });
+    expect(lastTarget()?.query).toMatchObject({ grammar: 'てもいい', len: '5-20' });
   });
 
   test('counts the visible limit once per opening across typing and separates the inline CTA', async () => {
@@ -657,7 +674,7 @@ describe('typed operators', () => {
 
     expect(lastTarget()).toEqual({
       path: `/search/${encodeURIComponent('食べる -車')}`,
-      query: { grammar: 'te-mo-ii' },
+      query: { grammar: 'てもいい' },
     });
   });
 
@@ -755,7 +772,7 @@ describe('typed operators', () => {
     expect(navigateTo).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
     await flush();
-    expect(lastTarget()).toEqual({ path: '/search', query: { grammar: 'te-mo-ii' } });
+    expect(lastTarget()).toEqual({ path: '/search', query: { grammar: 'てもいい' } });
   });
 
   test('a key the IME is still composing is left alone', async () => {
@@ -848,7 +865,7 @@ describe('typing, copying and pasting a search', () => {
     const clipboardData = clipboard();
     await input(wrapper).trigger('copy', { clipboardData });
 
-    expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '食べる grammar:te-mo-ii');
+    expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '食べる grammar:てもいい');
   });
 
   test('copying part of the words is left to the input', async () => {
@@ -1078,7 +1095,7 @@ describe('ruling a grammar point out', () => {
     await wrapper.get('[data-grammar="kara-because"]').trigger('click');
     await flush();
 
-    expect(lastTarget()).toEqual({ path: '/search', query: { grammarExclude: 'kara-because' } });
+    expect(lastTarget()).toEqual({ path: '/search', query: { grammarExclude: 'から' } });
     expect(wrapper.get('[data-testid="search-chip-not-grammar"]').attributes('data-value')).toBe('kara-because');
   });
 
@@ -1161,7 +1178,7 @@ describe('recent searches keep their chips', () => {
 
     expect(lastTarget()).toEqual({
       path: `/search/${encodeURIComponent('食べる "て いる"')}`,
-      query: { grammar: 'te-mo-ii' },
+      query: { grammar: 'てもいい' },
     });
     expect(wrapper.get('[data-testid="search-chip-exact"]').attributes('data-value')).toBe('て いる');
   });
@@ -1366,7 +1383,7 @@ describe('combining grammar points: a patron feature, with one free try a day', 
 
     await wrapper.get('[data-testid="search-grammar-apply"]').trigger('click');
     await flush();
-    expect(lastTarget()?.query).toEqual({ grammar: 'te-mo-ii,kara-because' });
+    expect(lastTarget()?.query).toEqual({ grammar: 'てもいい,から' });
   });
 
   test('once today\u2019s free allowance is spent, a new combination is locked', async () => {
@@ -1412,6 +1429,6 @@ test('applies and restores a word inside the grammar chip while keeping the gene
   await flush();
   expect(lastTarget()).toEqual({
     path: '/search/%E7%8C%AB',
-    query: { grammar: 'te-mo-ii', grammarWord: ['te-mo-ii:歩く'] },
+    query: { grammar: 'てもいい', grammarWord: ['てもいい:歩く'] },
   });
 });

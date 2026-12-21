@@ -21,6 +21,10 @@ export const EMAIL_BROADCAST_QUEUE = 'email-broadcast';
 export const VOCABULARY_ANKI_IMPORT_QUEUE = 'vocabulary-anki-import';
 /** Dead letter queue of VOCABULARY_ANKI_IMPORT_QUEUE: imports whose job died without settling them. */
 export const VOCABULARY_ANKI_IMPORT_DLQ = 'vocabulary-anki-import-dlq';
+/** Similar-title rebuilds. The web only sends to it; the `jobs` role works it (`bin/similarityWorker.ts`). */
+export const MEDIA_SIMILARITY_QUEUE = 'media-similarity';
+/** Stored episode and title figures. The web sends to it and schedules the nightly pass; the `jobs` role works it. */
+export const MEDIA_EPISODE_FIGURES_QUEUE = 'media-episode-figures';
 
 const ES_SYNC_QUEUES = [ES_SYNC_CREATE_QUEUE, ES_SYNC_UPDATE_QUEUE, ES_SYNC_DELETE_QUEUE] as const;
 
@@ -47,6 +51,8 @@ export const ALL_QUEUES = [
   EMAIL_BROADCAST_QUEUE,
   VOCABULARY_ANKI_IMPORT_QUEUE,
   VOCABULARY_ANKI_IMPORT_DLQ,
+  MEDIA_SIMILARITY_QUEUE,
+  MEDIA_EPISODE_FIGURES_QUEUE,
 ] as const;
 
 export type EsSyncQueueName = (typeof ES_SYNC_QUEUES)[number];

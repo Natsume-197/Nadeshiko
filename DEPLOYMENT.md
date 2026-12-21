@@ -292,10 +292,11 @@ parsed by an older parser, grammar points whose rule changed). Existing data
 with no stamp is adopted as current. With everything current it changes nothing.
 
 - **Who runs it:** the `data-sync` job of `[Stg] Release` and `[Prod] Release`,
-  after the backend deploy, in a one-off container of the new image (its own
-  memory limit, not the API's), one at a time across both environments. Local
-  setup runs it last. A failure fails the release run and keeps the old stamp, so
-  the next run retries.
+  after the backend deploy, in a one-off container of the new image on the
+  `jobs` role (`kamal app exec -r jobs`), so it gets that role's memory limit
+  rather than the API's, one at a time across both environments. Local setup runs
+  it last. A failure fails the release run and keeps the old stamp, so the next
+  run retries.
 - **Changing a builder:** bump its `version`. The pre-push hook
   (`scripts/check-derived-versions.mjs`) warns when a dataset's `sources` changed
   and its version did not. A new index field older documents need (as i+N needed
@@ -304,6 +305,59 @@ with no stamp is adopted as current. With everything current it changes nothing.
   keeps its stamp in its own `_meta` (Postgres and Elasticsearch can be restored
   apart).
 - **See what it would do:** `npm run data:sync -- --dry-run`.
+
+## The `jobs` role: similar titles and stored title figures
+
+The backend has two Kamal roles on the same host: `web` (the API, behind
+kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
+with its own memory limit (1 GB staging, 1.25 GB production). A crash or an
+out-of-memory kill there never touches the API.
+
+- **What runs there:** release `data:sync` (one-off containers, `-r jobs`) and
+  `bin/similarityWorker.ts`, the role's own process. That process waits on the
+  `media-similarity` pg-boss queue, which the API fills when a title is edited
+  or deleted, or when the ES sync worker indexes a title's sentences (one job per
+  ten minutes covers a whole upload). Each job runs `npm run media:similar` in a
+  child process and does nothing in between. The same process also works the
+  `media-episode-figures` queue (see below). It answers `/up` for the image's
+  Docker healthcheck only.
+- **Every `kamal app exec` names a role.** Without `-r`, Kamal runs the command
+  once per role on the host. Use `-r web` for commands against the API's
+  container (`--reuse`) and `-r jobs` for long rebuilds.
+- **Similar titles:** title embeddings live in Elasticsearch, in
+  `<ELASTICSEARCH_INDEX>_media_vectors` (`dense_vector`, kNN), one document per
+  title with the hash of the text it was embedded from. A rebuild embeds only
+  titles whose text changed, deletes the vectors of removed titles, asks the
+  index for each title's nearest titles and writes the ranked pairs to
+  `MediaSimilarity`, which is all the API reads. With no pairs for a title the
+  API ranks it by genres, tags and studio. If the vector index cannot be reached,
+  the rebuild ranks without the embedding signal.
+- **Episode figures:** every episode's figures on the title page (speech
+  time, words, coverage estimates, difficulty, thumbnail) are stored per title
+  in `MediaEpisodeFigures`, which is all a visit reads. A title with none is
+  built on its first visit and stored. The ES sync worker asks for a title's
+  refresh after indexing its sentences (one job per title per ten minutes), a
+  visit that finds figures built against another frequency list asks for one
+  too, and the web schedules a pass over every title at 08:00 UTC, which also
+  catches sentences removed one at a time. `data:sync` fills titles with none
+  (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
+  every title).
+- **Other stored figures:** a title's grammar counts and distinct kanji, its
+  vocabulary charts for the reference reader (the anonymous insights), and, per
+  episode someone opened, its minute chart and its word list (per language),
+  are stored in `MediaStoredFigures` (`app/services/media/storedFigures.ts`).
+  They follow the episode figures: the same queue job rebuilds a title's
+  title-wide rows and every episode row it already has, the nightly pass covers
+  every title, and a visit serves an out-of-date row while asking for a
+  rebuild. Episode rows are first built on the visit that opens the episode.
+  `data:sync` fills the title-wide rows (`title_figures`,
+  `npm run media:title-figures`; `-- --all` rebuilds every title). Personal
+  figures (a signed-in reader's own coverage) are still computed per request.
+- **Search role:** the app's Elasticsearch role must include
+  `<index>_media_vectors`. A new environment gets it from setup. Each release's
+  data-sync job runs `backend/scripts/grant-es-vector-index.sh <index>` before
+  `data:sync`, which adds it to any role that grants the alias but not yet the
+  vector index, as `elastic` inside the Elasticsearch container.
 
 ## Privileged service API keys
 
@@ -386,8 +440,8 @@ local `npm run es:*` scripts read your `.env` and would target your dev index:
 
 ```bash
 cd backend
-kamal app exec -d prod --reuse 'node --import tsx bin/es.ts status'
-kamal app exec -d prod --reuse 'node --import tsx bin/es.ts reindex --allow-prod-destructive'
+kamal app exec -d prod -r web --reuse 'node --import tsx bin/es.ts status'
+kamal app exec -d prod -r web --reuse 'node --import tsx bin/es.ts reindex --allow-prod-destructive'
 ```
 
 `--allow-prod-destructive` is required by `bin/destructiveGuard.ts` for every
@@ -597,7 +651,7 @@ availability; the runbook below remains the procedure for a real restore.
    `"elasticsearch":"down"`-or-stale until this finishes:
 
    ```bash
-   kamal app exec -d prod --reuse 'node --import tsx bin/es.ts reindex --allow-prod-destructive'
+   kamal app exec -d prod -r web --reuse 'node --import tsx bin/es.ts reindex --allow-prod-destructive'
    ```
 
 The nightly workflow rehearses the database portion into a disposable scratch

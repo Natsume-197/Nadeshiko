@@ -2,7 +2,7 @@ import { client, INDEX_NAME } from '@config/elasticsearch';
 
 export interface EpisodeSentenceInput {
   publicId: string;
-  wordIds: readonly number[];
+  wordIds: readonly number[] | Int32Array;
 }
 
 export interface SentenceBuckets {
@@ -61,7 +61,7 @@ export function computeEpisodeImpact(
   sentences: readonly EpisodeSentenceInput[],
   knownIds: ReadonlySet<number>,
   ignoredIds: ReadonlySet<number>,
-  options: { maxSteps?: number; learnNextLimit?: number } = {},
+  options: { maxSteps?: number; learnNextLimit?: number; projectionTargets?: readonly number[] } = {},
 ): EpisodeImpactResult {
   const maxSteps = options.maxSteps ?? 200;
   const learnNextLimit = options.learnNextLimit ?? 50;
@@ -121,7 +121,26 @@ export function computeEpisodeImpact(
   const remaining = new Int32Array(pendingWords.length);
   for (let i = 0; i < pendingWords.length; i++) remaining[i] = pendingWords[i]!.length;
 
-  const unlocks = new Map<number, number>(initialUnlocks);
+  // Leaves are in frequency order, with lower word ids first on ties. Each internal
+  // node stores the winning leaf index. Updating only the path to the root keeps
+  // a full-title projection O((words + sentences) log words).
+  const freqOrder = [...allUnknown].sort((a, b) => (occurrences.get(b) ?? 0) - (occurrences.get(a) ?? 0) || a - b);
+  const position = new Map(freqOrder.map((id, i) => [id, i]));
+  const size = freqOrder.length;
+  const scores = Int32Array.from(freqOrder, (id) => initialUnlocks.get(id) ?? 0);
+  const winners = new Int32Array(2 * size);
+  function update(node: number) {
+    const left = winners[node * 2] ?? 0;
+    const right = winners[node * 2 + 1] ?? 0;
+    const difference = (scores[left] ?? 0) - (scores[right] ?? 0);
+    winners[node] = difference === 0 ? Math.min(left, right) : difference > 0 ? left : right;
+  }
+  for (let i = 0; i < size; i++) winners[size + i] = i;
+  for (let i = size - 1; i > 0; i--) update(i);
+  function setScore(i: number, value: number) {
+    scores[i] = value;
+    for (let node = (size + i) >> 1; node > 0; node >>= 1) update(node);
+  }
   const learned = new Set<number>();
   const greedyCurve: number[] = [initialReadable];
   const learnNext: EpisodeImpactStep[] = [];
@@ -131,25 +150,10 @@ export function computeEpisodeImpact(
   let curI3Plus = initialI3Plus;
 
   for (let step = 0; step < stepCap; step++) {
-    let bestWord = -1;
-    let bestUnlocks = -1;
-    let bestOcc = -1;
-    for (const wordId of allUnknown) {
-      if (learned.has(wordId)) continue;
-      const u = unlocks.get(wordId) ?? 0;
-      const o = occurrences.get(wordId) ?? 0;
-      if (
-        u > bestUnlocks ||
-        (u === bestUnlocks && o > bestOcc) ||
-        (u === bestUnlocks && o === bestOcc && (bestWord === -1 || wordId < bestWord))
-      ) {
-        bestWord = wordId;
-        bestUnlocks = u;
-        bestOcc = o;
-      }
-    }
-    if (bestWord === -1) break;
-
+    const best = winners[1] ?? 0;
+    const bestWord = freqOrder[best];
+    if (bestWord === undefined) break;
+    setScore(best, -1);
     learned.add(bestWord);
     let unlockedNow = 0;
     let sampleSegmentId: string | null = null;
@@ -172,7 +176,8 @@ export function computeEpisodeImpact(
         // Find the single remaining unknown word in this sentence and credit its pending unlock.
         for (const other of pendingWords[sIdx]!) {
           if (!learned.has(other)) {
-            unlocks.set(other, (unlocks.get(other) ?? 0) + 1);
+            const index = position.get(other);
+            if (index !== undefined) setScore(index, (scores[index] ?? 0) + 1);
             break;
           }
         }
@@ -197,7 +202,6 @@ export function computeEpisodeImpact(
   }
 
   // ── Frequency-order baseline curve ─────────────────────────────────────────────────────────────────────────────
-  const freqOrder = [...allUnknown].sort((a, b) => (occurrences.get(b) ?? 0) - (occurrences.get(a) ?? 0) || a - b);
   const freqRemaining = new Int32Array(pendingWords.length);
   for (let i = 0; i < pendingWords.length; i++) freqRemaining[i] = pendingWords[i]!.length;
   const freqCurve: number[] = [initialReadable];
@@ -214,7 +218,16 @@ export function computeEpisodeImpact(
 
   // ── Projection checkpoints ─────────────────────────────────────────────────────────────────────────────────────
   const projection: EpisodeImpactProjectionPoint[] = [];
-  for (const cp of PROJECTION_CHECKPOINTS) {
+  const checkpoints = new Set<number>(PROJECTION_CHECKPOINTS);
+  // Include exact first crossings. Intermediate points keep the response bounded
+  // regardless of how many distinct words there are in the title.
+  for (const target of options.projectionTargets ?? []) {
+    const crossing = greedyCurve.findIndex((count) => count * 100 >= target * totalRated);
+    if (crossing < 0) continue;
+    checkpoints.add(crossing);
+    for (let i = 225; i < crossing; i += Math.max(25, Math.ceil(crossing / 32))) checkpoints.add(i);
+  }
+  for (const cp of [...checkpoints].sort((a, b) => a - b)) {
     if (cp > stepCap) break;
     projection.push({
       words: cp,

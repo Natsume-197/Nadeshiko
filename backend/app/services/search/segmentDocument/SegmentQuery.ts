@@ -34,6 +34,15 @@ export function resolveMatchMode(query: { exactMatch?: boolean; matchMode?: Matc
   return query?.exactMatch ? 'EXACT' : 'WORD';
 }
 
+/**
+ * Field names (`grammarPoints:x`), regexes, fuzzy and proximity (`~`), boosts and ranges reach fields and query types
+ * the search does not offer, so they stay literal. Phrases, AND/OR/NOT, +/- and wildcards keep working. The backslash
+ * is escaped too, so a reader's own `\:` cannot undo the escape.
+ */
+function escapeReservedSyntax(query: string): string {
+  return query.replace(/[\\:/~^[\]{}]/g, '\\$&');
+}
+
 /** One Japanese term with a leading `*` (`*憬*`, `*憬`), the way readers spell "contains". */
 const LEADING_WILDCARD_TERM = /^\*+[^\s*?"]*[぀-ヿ㐀-鿿][^\s*?"]*\**$/;
 
@@ -555,7 +564,7 @@ export class SegmentQuery {
 
     return {
       query_string: {
-        query,
+        query: escapeReservedSyntax(query),
         analyze_wildcard: analyzeWildcard,
         allow_leading_wildcard: false,
         fuzzy_transpositions: false,

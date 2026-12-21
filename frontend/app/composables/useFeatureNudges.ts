@@ -1,9 +1,12 @@
 import { mdiBookCheckOutline, mdiHeartPulse } from '@mdi/js';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { ankiSearchReturn } from '~/utils/ankiSearchReturn';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { isMobileBrowser } from '~/utils/ankiAddress';
 import {
   CARD_HEALTH_NUDGE_KEY,
+  CARD_HEALTH_NUDGE_MIN_EXPORTS,
+  canShowFeatureNudge,
   NUDGE_AFTER_SUCCESS_MS,
   SMART_SEARCH_NUDGE_KEY,
   hasVisitedCardHealth,
@@ -23,12 +26,10 @@ import { canRaiseNudge, recordGlobalNudge, sessionIntentStorage } from '~/utils/
 import { openNudgePanels, raiseNudgePanel } from './useNudgePanel';
 
 /**
- * Card Health after a successful Anki export, and Smart Search after an Anki vocabulary import.
- * Both wait out the success toast, then ask only when their own caps and the shared budget agree.
+ * Wait out the export toast, then offer one suggestion within the shared budget.
  */
 
 let cardHealthTimer: ReturnType<typeof setTimeout> | undefined;
-let smartSearchTimer: ReturnType<typeof setTimeout> | undefined;
 
 function guarded(step: () => void) {
   if (!import.meta.client) return;
@@ -47,6 +48,63 @@ export function useFeatureNudges() {
       openPanels: openNudgePanels.value,
       storage: authIntentStorage(),
       session: sessionIntentStorage(),
+    });
+  }
+
+  function suggestAfterExport() {
+    const storage = authIntentStorage();
+    const now = Date.now();
+    const exportCount = readExportCount(storage);
+    if (
+      exportCount < CARD_HEALTH_NUDGE_MIN_EXPORTS ||
+      !budgetOpen(now) ||
+      !userStore().isLoggedIn ||
+      isMobileBrowser(navigator.userAgent)
+    )
+      return;
+    const overview = useVocabulary().overview.value;
+    if (!overview) return;
+    if (!overview.enabled || smartSearchAlreadyUsed(storage, overview.quota)) return showCardHealth();
+    // Mining itself adds unreviewed words. Those alone cannot personalize an i+1 search.
+    const { known, learning, activeWordSets } = overview.counts;
+    if (known || learning || activeWordSets || overview.frequencyBootstrapRank !== null || overview.ankiConfig) {
+      if (isSmartSearchFilterAllowed(overview.access)) return showCardHealth();
+      return showSmartSearch(known + learning + activeWordSets + (overview.frequencyBootstrapRank ?? 0));
+    }
+
+    const key = 'nd-anki-vocab-nudge';
+    if (!canShowFeatureNudge(readFeatureNudge(storage, key), now)) return;
+    const ask = recordFeatureNudgeShown(storage, key, now);
+    recordGlobalNudge(storage, sessionIntentStorage(), now);
+    const { $i18n } = useNuxtApp();
+    const localePath = useLocalePath();
+    const track = (action: 'shown' | 'clicked' | 'dismissed') =>
+      usePostHog()?.capture(`anki_vocabulary_nudge_${action}`, { export_count: exportCount, ask_number: ask });
+    track('shown');
+    raiseNudgePanel({
+      iconPath: mdiBookCheckOutline,
+      title: $i18n.t('featureNudge.importAnki.title'),
+      message: $i18n.t('featureNudge.importAnki.message'),
+      actionLabel: $i18n.t('featureNudge.importAnki.action'),
+      dismissLabel: $i18n.t('featureNudge.dismiss'),
+      onAction: () =>
+        guarded(() => {
+          stopFeatureNudge(storage, key, Date.now());
+          track('clicked');
+          useState('anki-import-requested', () => '').value = ankiSearchReturn(
+            useRouter().currentRoute.value,
+            localePath('/search'),
+          );
+          void navigateTo({
+            path: localePath('/tools/vocabulary'),
+            query: { tab: 'sources', from: 'anki_export_nudge' },
+          });
+        }),
+      onDismiss: () =>
+        guarded(() => {
+          stopFeatureNudge(storage, key, Date.now());
+          track('dismissed');
+        }),
     });
   }
 
@@ -138,7 +196,9 @@ export function useFeatureNudges() {
           usePostHog()?.capture('smart_search_nudge_clicked', { ask_number: askNumber });
           // i+1 is the sentence with one new word, which is what the copy just promised.
           useVocabulary().setComprehensionFilter(1, 'exact');
-          void navigateTo(localePath('/search'));
+          const current = useRouter().currentRoute.value;
+          const target = ankiSearchReturn(current, localePath('/search'));
+          if (target !== current.fullPath) void navigateTo(target);
         });
       },
       onDismiss: () => {
@@ -162,24 +222,7 @@ export function useFeatureNudges() {
         const nuxtApp = useNuxtApp();
         cardHealthTimer = setTimeout(() => {
           cardHealthTimer = undefined;
-          nuxtApp.runWithContext(() => guarded(showCardHealth));
-        }, NUDGE_AFTER_SUCCESS_MS);
-      });
-    },
-
-    /**
-     * Call after a user-started Anki vocabulary import that matched at least one word.
-     * Silent background refreshes are not an import the reader just finished.
-     */
-    afterVocabImport(matched: number) {
-      guarded(() => {
-        if (!userStore().isLoggedIn || matched <= 0) return;
-        if (!authIntentStorage()) return;
-        if (smartSearchTimer) clearTimeout(smartSearchTimer);
-        const nuxtApp = useNuxtApp();
-        smartSearchTimer = setTimeout(() => {
-          smartSearchTimer = undefined;
-          nuxtApp.runWithContext(() => guarded(() => showSmartSearch(matched)));
+          nuxtApp.runWithContext(() => guarded(suggestAfterExport));
         }, NUDGE_AFTER_SUCCESS_MS);
       });
     },

@@ -1,4 +1,4 @@
-import { toHiragana } from '#shared/utils/wordEntry';
+import { toHiragana, toKatakana } from '#shared/utils/wordEntry';
 import { furiganaNotation, type EnrichedToken, type FuriganaSegment } from '~/utils/tokenEnrichment';
 import {
   type CardSense,
@@ -448,10 +448,6 @@ export function minedWord(
   if (form === 'surface' && token?.displaySurface) return withKanaReadings(asSurface(mined, token));
   if (form === 'kana') return withKanaReadings(asKana(mined));
   return withKanaReadings(mined);
-}
-
-export function toKatakana(text: string): string {
-  return text.replace(/[ぁ-ゖ]/g, (char) => String.fromCharCode(char.charCodeAt(0) + 0x60));
 }
 
 /**

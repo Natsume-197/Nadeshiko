@@ -45,9 +45,24 @@ const {
 // The first page's request and cache key depend on the reader's profile (the i+N underlines). Read it before asking,
 // on the server too, so the page is fetched once, already annotated, instead of plain and then again once the
 // profile arrives after mount. Kept in state after the first load: later searches do not wait for it.
-if (userStore().isLoggedIn) await loadVocabOverview();
-
+// Preload the grammar catalog during SSR whenever the URL carries a grammar filter so
+// Japanese names in `?grammar=` resolve to backend slugs before fetching and chips never flash romaji.
+// Neither depends on the other, so both are asked at once.
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
+const grammarCatalog = useSearchGrammarCatalog();
+await Promise.all([
+  userStore().isLoggedIn ? loadVocabOverview() : null,
+  routeFilters.value.grammar.length > 0 || routeFilters.value.grammarExclude.length > 0 ? grammarCatalog.load() : null,
+]);
+const resolvedGrammar = computed(() => routeFilters.value.grammar.map((value) => grammarCatalog.toSearchSlug(value)));
+const resolvedGrammarExclude = computed(() =>
+  routeFilters.value.grammarExclude.map((value) => grammarCatalog.toSearchSlug(value)),
+);
+const resolvedGrammarWords = computed(() =>
+  Object.fromEntries(
+    Object.entries(routeFilters.value.grammarWords).map(([key, word]) => [grammarCatalog.toSearchSlug(key), word]),
+  ),
+);
 const mediaQueryParam = computed(() => routeFilters.value.mediaPublicId);
 // Cache keys retain the raw spelling, even when it parses to the same number.
 const episodeQueryParam = computed(() => getStringQueryValue(route.query.episode ?? route.query.episodeId));
@@ -87,8 +102,8 @@ const searchScope = computed<SearchScope>(() => ({
   randomSeed: routeFilters.value.randomSeed,
   segmentPublicId: routeFilters.value.segmentPublicId,
   matchMode: routeFilters.value.matchMode,
-  ...(routeFilters.value.grammar.length > 0 ? { grammar: routeFilters.value.grammar, grammarWords: routeFilters.value.grammarWords } : {}),
-  ...(routeFilters.value.grammarExclude.length > 0 ? { grammarExclude: routeFilters.value.grammarExclude } : {}),
+  ...(resolvedGrammar.value.length > 0 ? { grammar: resolvedGrammar.value, grammarWords: resolvedGrammarWords.value } : {}),
+  ...(resolvedGrammarExclude.value.length > 0 ? { grammarExclude: resolvedGrammarExclude.value } : {}),
   ...(routeFilters.value.length ? { segmentLengthChars: routeFilters.value.length } : {}),
   collectionId: null,
   contentRating: contentRating.value,
@@ -146,9 +161,9 @@ const sentenceCacheKey = computed(() => {
     episodeQueryParam.value,
     route.query.sort,
     routeFilters.value.matchMode,
-    routeFilters.value.grammar.join(','),
-    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
-    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
+    resolvedGrammar.value.join(','),
+    resolvedGrammarExclude.value.length > 0 ? `-${resolvedGrammarExclude.value.join(',')}` : '',
+    Object.keys(resolvedGrammarWords.value).length ? `grammarWords:${JSON.stringify(resolvedGrammarWords.value)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
     comprehensionCacheTag.value,
@@ -165,9 +180,9 @@ const statsCacheKey = computed(() => {
     mediaQueryParam.value,
     episodeQueryParam.value,
     routeFilters.value.matchMode,
-    routeFilters.value.grammar.join(','),
-    routeFilters.value.grammarExclude.length > 0 ? `-${routeFilters.value.grammarExclude.join(',')}` : '',
-    Object.keys(routeFilters.value.grammarWords).length ? `grammarWords:${JSON.stringify(routeFilters.value.grammarWords)}` : '',
+    resolvedGrammar.value.join(','),
+    resolvedGrammarExclude.value.length > 0 ? `-${resolvedGrammarExclude.value.join(',')}` : '',
+    Object.keys(resolvedGrammarWords.value).length ? `grammarWords:${JSON.stringify(resolvedGrammarWords.value)}` : '',
     routeFilters.value.length ? `len:${route.query.len}` : '',
     trackerCacheTag.value,
   ]
@@ -183,6 +198,10 @@ const sdk = useNadeshikoSdk();
 // only the category breakdown in the meta description is lost. Any crawler replacement
 // should use bounded category buckets, not restore the full aggregation.
 const rendersForCrawler = useRequestTraffic() === 'bot';
+// Across the whole corpus those figures are the slowest part of a search, and the page does not need them to draw:
+// the sentences carry the totals, and the sidebar asks for them itself once mounted. Only a search scoped to one
+// title loads them up front, because its redirect and description read that title's figures.
+const statsBeforeRender = Boolean(mediaQueryParam.value);
 
 // Reuse familiar-media rankings across queries, but scope the cache to the account
 // so switching users without a reload cannot reuse the previous reader's ranking.
@@ -219,7 +238,8 @@ const [
     watch: [],
   }),
   useAsyncData(statsCacheKey.value, () => fetchStatsData(), {
-    server: !rendersForCrawler,
+    server: statsBeforeRender && !rendersForCrawler,
+    immediate: statsBeforeRender,
     lazy: false,
     watch: [],
   }),
@@ -343,6 +363,8 @@ if (initialSentenceOutcome.value?.status === 'forbidden' || initialStatsOutcome.
 // Word searches keep their scoped URL; ?uuid= belongs to search-redirect.ts.
 const browsedMediaSlug = computed(() => {
   if (!mediaQueryParam.value || searchQuery.value || route.query.uuid) return null;
+  // A grammar-only search still has a query. The title browser cannot represent these filters.
+  if (resolvedGrammar.value.length || resolvedGrammarExclude.value.length) return null;
   const fromStats = initialStatsData.value?.media?.find((s) => s.mediaPublicId === mediaQueryParam.value)?.slug;
   return fromStats ?? initialSentenceData.value?.results?.[0]?.media?.slug ?? null;
 });

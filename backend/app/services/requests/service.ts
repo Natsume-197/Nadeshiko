@@ -379,7 +379,7 @@ export async function removeVote(userId: number, publicId: string): Promise<Cont
   return loadRequest({ id: request.id });
 }
 
-/** Spend one of this month's boosts on a request: permanent, once per request. */
+/** Spend one of this month's boosts on a request: permanent, once per request per UTC month. */
 export async function boostRequest(user: Pick<User, 'id' | 'role'>, publicId: string): Promise<ContentRequest> {
   const request = await activeRequest(publicId);
   if (request.status === ContentRequestStatus.IN_PROGRESS) {
@@ -390,19 +390,18 @@ export async function boostRequest(user: Pick<User, 'id' | 'role'>, publicId: st
 
   await ContentRequest.getRepository().manager.transaction(async (manager) => {
     await lockAccount(manager, user.id);
-    if (await manager.existsBy(ContentRequestBoost, { requestId: request.id, userId: user.id })) {
-      throw new DuplicateKeyError('You have already boosted this request.');
+    const now = new Date();
+    const thisMonth = { userId: user.id, createdAt: MoreThanOrEqual(monthStart(now)) };
+    if (await manager.existsBy(ContentRequestBoost, { ...thisMonth, requestId: request.id })) {
+      throw new DuplicateKeyError('You have already boosted this request this month.');
     }
-    const used = await manager.countBy(ContentRequestBoost, {
-      userId: user.id,
-      createdAt: MoreThanOrEqual(monthStart()),
-    });
+    const used = await manager.countBy(ContentRequestBoost, thisMonth);
     if (used >= boosts) {
       throw new AccessDeniedError(
         boosts === 0 ? 'Your Patreon tier has no boosts.' : 'You have used all your boosts this month.',
       );
     }
-    await manager.insert(ContentRequestBoost, { requestId: request.id, userId: user.id });
+    await manager.insert(ContentRequestBoost, { requestId: request.id, userId: user.id, createdAt: now });
     await recount(manager, request.id);
   });
   return loadRequest({ id: request.id });
@@ -496,7 +495,7 @@ export async function updateRequestAsAdmin(publicId: string, patch: AdminRequest
 }
 
 /**
- * Merge a duplicate into the request it duplicates: its voters and boosters move over (no one counts twice), and the
+ * Merge a duplicate into the request it duplicates: its voters and boosters move over (one vote and one boost per UTC month per user), and the
  * duplicate is declined with a pointer to the other.
  */
 export async function mergeRequests(duplicatePublicId: string, intoPublicId: string): Promise<ContentRequest> {

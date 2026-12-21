@@ -28,6 +28,18 @@ if (!Number.isInteger(number.value)) {
   throw createError({ statusCode: 404, statusMessage: 'Episode Not Found' });
 }
 
+// The reader's own figures are an enrichment: on the server each request gives up after a short wait, and the prep
+// panel asks for whatever is missing after mount. The overview does not depend on the title, so it starts alongside
+// the slug lookup.
+const PERSONAL_SSR_TIMEOUT_MS = 1000;
+const personalTimeout = import.meta.server ? PERSONAL_SSR_TIMEOUT_MS : undefined;
+const earlyOverview =
+  import.meta.server && user.isLoggedIn && !vocabOverview.value
+    ? requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary', { timeout: PERSONAL_SSR_TIMEOUT_MS }).catch(
+        () => null,
+      )
+    : null;
+
 const { data: media } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
   () =>
@@ -42,7 +54,11 @@ if (!media.value) {
 }
 const current = media as Ref<Media>;
 
-const [{ data: rows }, { data: stats }] = await Promise.all([
+const dictionaryLocale = computed(() => (locale.value.startsWith('es') ? 'es' : 'en'));
+
+// The word list only needs the title's id and the episode number, so it loads together with the episode list and
+// figures instead of after them. An episode number the title does not have still ends in the 404 below.
+const [{ data: rows }, { data: stats }, { data: list, error, refresh }] = await Promise.all([
   useAsyncData<MediaEpisodeRow[]>(
     () => `media-episodes-${current.value.publicId}`,
     () => $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
@@ -52,6 +68,18 @@ const [{ data: rows }, { data: stats }] = await Promise.all([
     () => `media-episode-stats-${current.value.publicId}`,
     () => $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
     { default: () => [] },
+  ),
+  useAsyncData<EpisodeWordList | null>(
+    () => `episode-words-${current.value.publicId}-${number.value}-${dictionaryLocale.value}`,
+    () =>
+      $fetch<EpisodeWordList>(`/api/media/episode-words/${current.value.publicId}/${number.value}`, {
+        query: { locale: dictionaryLocale.value },
+      }).catch((failure) => {
+        if (isMissing(apiErrorStatus(failure))) return null;
+        throw failure;
+      }),
+    // The list is read, never edited: no deep proxies over hundreds of words.
+    { watch: [number, dictionaryLocale], deep: false },
   ),
 ]);
 
@@ -104,20 +132,6 @@ if (index.value < 0) {
   throw createError({ statusCode: 404, statusMessage: 'Episode Not Found' });
 }
 const entry = computed(() => episodes.value[index.value]);
-const dictionaryLocale = computed(() => (locale.value.startsWith('es') ? 'es' : 'en'));
-
-const { data: list, error, refresh } = await useAsyncData<EpisodeWordList | null>(
-  () => `episode-words-${publicId.value}-${number.value}-${dictionaryLocale.value}`,
-  () =>
-    $fetch<EpisodeWordList>(`/api/media/episode-words/${publicId.value}/${number.value}`, {
-      query: { locale: dictionaryLocale.value },
-    }).catch((failure) => {
-      if (isMissing(apiErrorStatus(failure))) return null;
-      throw failure;
-    }),
-  // The list is read, never edited: no deep proxies over hundreds of words.
-  { watch: [number, dictionaryLocale], deep: false },
-);
 
 // Preload personal word states and sentence impact during SSR/navigation so logged-in readers never see a guest flash.
 const { data: personalEpisode } = await useAsyncData(
@@ -125,7 +139,11 @@ const { data: personalEpisode } = await useAsyncData(
   async () => {
     if (!user.isLoggedIn || !list.value) return { ov: null, states: null, impact: null };
     try {
-      const ov = vocabOverview.value ?? (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary'));
+      const ov =
+        vocabOverview.value ??
+        (earlyOverview
+          ? await earlyOverview
+          : await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary', { timeout: personalTimeout }));
       if (!ov) return { ov: null, states: null, impact: null };
       const hasProf =
         ov.enabled &&
@@ -140,11 +158,13 @@ const { data: personalEpisode } = await useAsyncData(
           ? requestFetch<{ known: number[]; ignored: number[]; learning: number[] }>('/v1/user/vocabulary/states/lookup', {
               method: 'POST',
               body: { ids },
+              timeout: personalTimeout,
             }).catch(() => null)
           : Promise.resolve(null),
         requestFetch<EpisodeImpact>('/v1/search/comprehension/media/episode-impact', {
           method: 'POST',
           body: { mediaPublicId: publicId.value, episode: number.value },
+          timeout: personalTimeout,
         }).catch(() => null),
       ]);
       return {

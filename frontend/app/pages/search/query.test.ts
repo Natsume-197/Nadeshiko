@@ -79,6 +79,19 @@ vi.stubGlobal('useDefaultSearchCategory', () => ({
   defaultCategorySlug: ref('all'),
   isDefaultCategoryHidden: ref(false),
 }));
+vi.stubGlobal('useSearchGrammarCatalog', () => ({
+  points: ref([]),
+  loaded: ref(true),
+  loading: ref(false),
+  failed: ref(false),
+  bySlug: ref(new Map()),
+  byName: ref(new Map()),
+  find: () => undefined,
+  toSearchSlug: (value: string) => value,
+  toUrlName: (value: string) => value,
+  labelFor: (value: string) => value,
+  load: vi.fn(),
+}));
 const defaultTrackerSync = () => ({
   filterMode: ref('all'),
   searchFilters: ref({ include: [], exclude: [], emptyIncludeMatch: false }),
@@ -331,6 +344,15 @@ describe('primed search error outcomes', () => {
     const container = wrapper.findComponent({ name: 'SearchContainer' });
     expect(container.props('initialSentenceOutcome').status).toBe('ok');
     expect(container.props('initialStatsOutcome')).toEqual({ status: 'error', failure: { kind: 'unavailable' } });
+  });
+
+  test('keeps title-scoped grammar searches on the filtered search page', async () => {
+    await render(
+      { results: [{ segment: { publicId: 's1' }, media: { publicId: 'm1', nameEn: 'Bocchi', slug: 'bocchi' } }] },
+      '/en/search',
+      { media: 'm1', grammar: 'te-iru' },
+    );
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 
   test('redirects a primed access denial from page setup', async () => {

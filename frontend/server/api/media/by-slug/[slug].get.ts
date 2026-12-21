@@ -39,8 +39,9 @@ const handler = defineEventHandler(async (event) => {
 // title (and its stale count) after it was re-uploaded, so every search on its page failed. New titles still use
 // the slug index miss path rather than waiting for expiry (server/utils/mediaSlugIndex.ts).
 export default defineCachedEventHandler(handler, {
-  name: 'media-by-slug',
+  name: 'media-by-slug-v2',
   swr: true,
   maxAge: 300,
+  shouldBypassCache: () => import.meta.dev,
   getKey: (event) => stableCacheKey(getRouterParam(event, 'slug') ?? ''),
 });

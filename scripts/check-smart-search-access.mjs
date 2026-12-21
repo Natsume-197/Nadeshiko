@@ -24,7 +24,9 @@ const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CALL_SITES = [
   'frontend/app/components/search/ComprehensionFilterMenu.vue',
   'frontend/app/components/media/MediaHeader.vue',
-  'frontend/app/pages/media/index.vue',
+  'frontend/app/components/media/MediaSentenceBreakdown.vue',
+  'frontend/app/components/media/TitleOverview.vue',
+  'frontend/app/components/media/EpisodePrepPanel.vue',
   'backend/app/services/vocabulary/quota.ts',
 ];
 
@@ -33,7 +35,8 @@ const TIER_BLIND = [
   'backend/app/services/vocabulary/quota.ts',
   'backend/app/controllers/smartSearchController.ts',
   'backend/app/controllers/vocabularyController.ts',
-  ...CALL_SITES.slice(0, 3),
+  'frontend/app/pages/media/index.vue',
+  ...CALL_SITES.filter((path) => path.startsWith('frontend/')),
 ];
 
 const SERVER_GATES = [

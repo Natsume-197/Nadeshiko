@@ -1,3 +1,6 @@
+import { mediaGrammar } from '@app/controllers/mediaGrammarController';
+import { mediaSimilar } from '@app/controllers/mediaSimilarityController';
+import { referenceInsights, personalInsights } from '@app/controllers/titleInsightsController';
 import express, {
   type Application,
   type NextFunction,
@@ -944,6 +947,33 @@ router.post(
   requireSessionAuth,
   searchInFlightLimit,
   getMediaEpisodeImpact,
+);
+
+router.get(
+  '/v1/media/:publicId/grammar-insights',
+  setRouteTemplate('/v1/media/:publicId/grammar-insights'),
+  searchInFlightLimit,
+  mediaGrammar,
+);
+router.get(
+  '/v1/media/:publicId/similar',
+  setRouteTemplate('/v1/media/:publicId/similar'),
+  searchInFlightLimit,
+  mediaSimilar,
+);
+router.get(
+  '/v1/media/:publicId/reference-insights',
+  setRouteTemplate('/v1/media/:publicId/reference-insights'),
+  searchInFlightLimit,
+  referenceInsights,
+);
+router.post(
+  '/v1/search/comprehension/media/:publicId/insights',
+  noCache,
+  setRouteTemplate('/v1/search/comprehension/media/:publicId/insights'),
+  requireSessionAuth,
+  searchInFlightLimit,
+  personalInsights,
 );
 
 // Async coverage scan endpoints (admin-only) so full 100k-word rescans never hit reverse-proxy 504 timeouts.

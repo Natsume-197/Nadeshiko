@@ -147,7 +147,10 @@
     "toggleNavigation": "展開或收起導覽",
     "translationUnavailable": "此頁面暫未提供中文版本，目前顯示英文內容。",
     "justNow": "剛剛",
-    "skipToContent": "跳至正文"
+    "skipToContent": "跳至正文",
+    "previousPage": "上一頁",
+    "nextPage": "下一頁",
+    "coverAlt": "{name}的封面"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko：搜尋動畫、日劇和 YouTube 中的日語例句",
@@ -269,7 +272,37 @@
       "SPRING": "春季",
       "SUMMER": "夏季",
       "FALL": "秋季",
-      "MOVIE": "電影"
+      "MOVIE": "電影",
+      "tag": "標籤",
+      "studio": "製作公司",
+      "difficulty": "難度",
+      "length": "長度",
+      "sort": "排序方式",
+      "minCoverage": "最低覆蓋率",
+      "difficultyOptions": {
+        "EASY": "簡單",
+        "MEDIUM": "中等",
+        "HARD": "困難"
+      },
+      "lengthOptions": {
+        "SHORT": "較短 (≤ 12)",
+        "MEDIUM": "中等 (13–26)",
+        "LONG": "較長 (27+)"
+      },
+      "sortOptions": {
+        "default": "預設",
+        "RECENT": "最新",
+        "EASIEST": "由易到難",
+        "HARDEST": "由難到易",
+        "SHORTEST": "由短到長",
+        "LONGEST": "由長到短",
+        "MOST_SENTENCES": "句子最多",
+        "COVERAGE": "我的覆蓋率"
+      },
+      "listOptions": {
+        "all": "清單中的全部",
+        "notInList": "不在我的清單中"
+      }
     },
     "nextPage": "下一頁",
     "showHiddenMedia": "顯示已隱藏的作品",
@@ -280,45 +313,21 @@
     "emptySearch": "沒有與「{query}」相符的作品。",
     "requestHint": "缺少你想找的動畫、日劇、有聲書或 YouTube 頻道？到請求頁面提出吧。",
     "requestCta": "請求作品",
-    "sortByCoverage": "按覆蓋率排序",
     "myList": "我的清單",
     "coverageHookTitle": "查看每部作品的詞彙覆蓋率——匯入 Anki、Jiten 或選擇你的程度。",
     "coverageHookCta": "設定詞彙表",
     "stats": {
       "sentences": "句子數",
       "uniqueWords": "不重複詞數",
-      "charsUnit": "字",
-      "difficulty": "難度",
-      "i1Sentences": "僅1個生詞",
       "characterCount": "字數",
       "wordCount": "詞數",
       "avgSentence": "平均句長",
-      "i0Sentences": "全部已知",
       "openSentences": "瀏覽例句",
       "viewMore": "閱讀更多",
       "viewLess": "收起",
-      "i0Tooltip": "所有詞彙都已認識的句子 (i+0)",
-      "i1Tooltip": "只有1個生詞的句子——最適合挖句學習 (i+1)",
-      "vocabularyCoverage": "詞彙覆蓋率",
-      "allWords": "所有詞",
-      "sentenceBreakdown": "句子分佈",
-      "coverageTooltip": "此作品中你已掌握詞彙的比例。",
-      "breakdownTooltip": "按生詞數量（0個、1個、2個或3個以上）統計的參與評估句子比例（僅計入含可統計詞典詞的句子）。",
-      "i2Sentences": "2個生詞",
-      "i2Tooltip": "包含2個生詞的句子 (i+2)",
-      "i3PlusSentences": "3個以上生詞",
-      "ratedSentences": "{count} 句參與統計",
-      "perEpisode": "每集 {count}",
-      "perChapter": "每章 {count}",
-      "perVideo": "每部影片 {count}"
+      "breakdownTooltip": "以你目前的詞彙量可以理解這部作品中的多少句子。"
     },
-    "difficulty": {
-      "beginner": "入門",
-      "easy": "簡單",
-      "intermediate": "中等",
-      "hard": "困難",
-      "expert": "高階"
-    }
+    "categoriesNav": "媒體分類"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "精確符合",
@@ -1884,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}：{meaning}｜JLPT {level} 文法"
+    },
+    "mediaOverview": {
+      "title": "{title}：日語難度與語速",
+      "statsTitle": "{title}：日語難度與詞彙統計",
+      "description": "{title}的日語：{facts}。逐句瀏覽，附音訊和翻譯。",
+      "difficulty": "難度 {value}",
+      "speed": "語速 {value}/10"
     }
   },
   "statsPage": {
@@ -2055,6 +2071,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "從 Anki 匯入的單字數：{n}",
+      "catalog": "返回作品目錄",
+      "media": "查看我對《{title}》的理解程度",
+      "episode": "《{title}》第 {n} 集",
+      "search": "尋找只有一個生詞的例句 (i+1)"
+    },
+    "importAnki": {
+      "title": "找到適合你程度的例句",
+      "message": "用你的 Anki 詞彙表尋找只有一個生詞的例句。",
+      "action": "從 Anki 匯入"
+    },
     "dismiss": "暫時不用",
     "cardHealth": {
       "title": "有總是記不住的卡片嗎？",
@@ -2166,7 +2194,7 @@
         "planning": "只是想看的作品不會出現在搜尋結果中。",
         "sync": "你在 AniList 或 MyAnimeList 的進度每天同步到 Nadeshiko。",
         "lists": "用你的 AniList 自訂清單縮小任何搜尋。",
-        "boosts": "每次助推算作 5 票，你想要的作品會更快上線。",
+        "boosts": "每月都可以為同一個請求助推一次。每次增加 5 票，票數逐月累加。",
         "alerts": "關注任意數量的單字，有新例句時第一時間知道。",
         "grammar": "在一次搜尋中組合多個文法點，或排除其中一個。每個人每天都可以試用一次組合。",
         "themes": "自選顏色，或從預設主題開始。"
@@ -2217,8 +2245,8 @@
         "a": "不行。Ko-fi 和 GitHub Sponsors 僅供捐款。會員權益與更高額度僅透過 Patreon 連結提供。"
       },
       "boostRollover": {
-        "q": "未使用的請求加速次數會累積到下個月嗎？",
-        "a": "不會。每月的請求加速次數會在每月 1 日（UTC）重設。"
+        "q": "助推次數可以留到下個月嗎？",
+        "a": "每月 1 日（UTC）額度重設時，未使用的助推次數會失效。已助推的票數會保留。例如，1 月和 2 月各為同一部動畫助推一次，累計增加 10 票。"
       }
     },
     "currentTierBadge": "目前方案",
@@ -2283,7 +2311,7 @@
     "seoTitle": "請求動畫、日劇、有聲書和 YouTube | Nadeshiko",
     "seoDescription": "請求你想在 Nadeshiko 上看到的動畫、日劇、有聲書和 YouTube 頻道，並為接下來的內容投票。",
     "title": "請求",
-    "intro": "請求你想用來學習的動畫、日劇、有聲書和 YouTube 頻道，並為別人的請求投票。最受期待的作品優先。",
+    "intro": "申請新增作品，或為你接下來想學的作品投票。",
     "newRequest": "新增請求",
     "boostWithPatreon": "透過 Plus 助推",
     "manageAdmin": "管理",
@@ -2294,9 +2322,11 @@
     },
     "form": {
       "heading": "請求作品",
-      "help": "動畫請貼上 AniList 或 MyAnimeList 連結，日劇請貼上 TMDB 或 MyDramaList 連結，有聲書請貼上 Audible 或 Amazon 連結（或只填 ASIN），頻道或影片請貼上 YouTube 連結。如果已經有人請求過，你的票會加到那個請求上。",
+      "supportedLinks": "支援的連結和 ASIN",
+      "youtubeLinks": "頻道或影片",
+      "help": "如果已經有人請求過，你的票會加到那個請求上。",
       "url": "連結",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "貼上連結或 ASIN",
       "titleLabel": "標題",
       "note": "備註（選填）",
       "notePlaceholder": "哪一季、哪裡有字幕等有幫助的資訊。",
@@ -2375,13 +2405,13 @@
     "boost": {
       "action": "助推",
       "boosted": "已助推",
-      "already": "你已助推過這個請求。",
-      "hint": "一次助推相當於五票，且無法撤回。",
+      "already": "本月已助推，{date}起可再次助推。",
+      "hint": "每個請求每月可助推一次，每次永久增加 5 票。",
+      "exhausted": "助推次數已用完，{date}重設。",
       "patronsOnly": "僅限贊助者 — 助推等同於 5 票",
       "confirmHeading": "確認助推此請求？",
       "confirmBody": "為 {title} 使用一次助推（+5 票）？助推永久生效，無法撤回。",
       "remainingAfter": "本月將剩餘 {remaining} / {total} 次助推。",
-      "nudge": "想更快看到 {title}？贊助者可以使用 +5 票助推。",
       "done": "你助推了 {title}。",
       "failed": "無法助推。你本月的次數可能已用完。",
       "unlockHeading": "透過 Plus 解鎖助推",
@@ -2397,7 +2427,7 @@
     "how": {
       "title": "請求如何運作",
       "vote": "任何有帳號的人都可以請求作品和投票。每人每個請求只算一票，請求已被請求的作品會把你的票加到那個請求上。",
-      "boost": "贊助者每月獲得助推次數：Seed {seed} 次，Flower {flower} 次，Nadeshiko {nadeshiko} 次。一次助推相當於 {weight} 票。",
+      "boost": "Plus 會員每月可獲得助推次數，Seed 為 {seed} 次，Flower 為 {flower} 次，Nadeshiko 為 {nadeshiko} 次。每個月（以 UTC 為準）都可以為同一個請求助推一次。每次助推增加 {weight} 票，之前月份的票數會保留並累加。",
       "limits": "你最多可同時有 {free} 個開放請求（贊助者 {patron} 個），每天最多送出 {daily} 個。",
       "news": "當你投票的作品開始製作和上線時，我們會寄信通知你。你可以在設定中關閉。"
     },
@@ -3101,19 +3131,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3399,11 +3429,29 @@
     "levels": "JLPT 級別",
     "pages": "頁碼"
   },
+  "searchSetup": {
+    "name": "智慧搜尋",
+    "description": "根據你已掌握的詞彙尋找例句。",
+    "action": "自訂搜尋",
+    "heading": "自訂搜尋",
+    "intro": "告訴 Nadeshiko 你已經掌握哪些日語單字。",
+    "level": "從日語程度開始",
+    "levelDesc": "選擇大致程度，之後可以隨時調整詞彙。",
+    "chooseLevel": "選擇我的程度",
+    "import": "匯入詞彙",
+    "importDesc": "從 Anki、JPDB、WaniKani、Jiten 或詞彙檔案匯入。",
+    "chooseSource": "選擇來源",
+    "saved": "返回搜尋時會保留原來的篩選條件。",
+    "back": "返回搜尋",
+    "try": "在原搜尋中試用 i+1",
+    "known": "沒有生詞",
+    "one": "一個生詞",
+    "several": "{n} 個生詞"
+  },
   "comprehensionFilter": {
     "title": "適合你程度的句子",
     "all": "全部",
     "manage": "管理詞彙",
-    "off": "關閉",
     "locked": "已鎖定",
     "knownSummary": "已知 {count}",
     "bannerExact": "正在顯示恰好有 {n} 個未知詞的句子。其他未知詞以藍色標出；名字、助詞和助動詞不計入。",
@@ -3417,8 +3465,10 @@
       "support": "取得 Plus",
       "supportOnPatreon": "取得 Plus"
     },
-    "freeRemaining": "今天還剩 {count} 次",
-    "freePerDay": "每天免費 {count} 次",
+    "remainingShort": "剩餘 {count} 次",
+    "freeRemaining": "剩餘 {count} 次搜尋",
+    "dailyLimit": "已達每日上限",
+    "dailyQuota": "智慧搜尋 · 今日剩餘 {remaining} 次，共 {limit} 次",
     "busy": "目前繁忙：顯示全部結果"
   },
   "polls": {
@@ -3461,33 +3511,134 @@
     "wordCount": "{count} 個詞",
     "noResults": "沒有結果"
   },
+  "titleCard": {
+    "unique": "不重複詞彙涵蓋率",
+    "grammar": "文法項目",
+    "more": "更多選項",
+    "details": "詳情",
+    "hideFromSearch": "在例句搜尋中隱藏",
+    "showInSearch": "在例句搜尋中顯示",
+    "hiddenInSearch": "已在搜尋中隱藏",
+    "speedTooltip": "{cpm} 字/分鐘 · 與同類別其他{category}作品相比（1 = 最慢，10 = 最快）",
+    "difficultyTooltip": "{level} · 基於詞彙稀有度、N2/N1文法與句長（1 = 最簡單，10 = 最難）"
+  },
+  "mediaGrammar": {
+    "method": "每個 JLPT 文法項目在同一句中只計一次。選擇等級即可篩選。",
+    "title": "文法分析",
+    "tagged": "{n} 個句子包含已辨識的文法",
+    "distribution": "依出現頻率統計的 JLPT 等級分布",
+    "unique": "文法項目總數",
+    "frequent": "常見文法 · 句子數",
+    "find": "搜尋文法",
+    "all": "查看全部（{n}）",
+    "less": "收合",
+    "plusHint": "使用 Plus 依文法點篩選例句"
+  },
+  "mediaInsights": {
+    "stats": "統計",
+    "progress": "進度",
+    "back": "返回 {title}",
+    "estimated": "預估涵蓋率",
+    "perEpisode": "各集涵蓋率",
+    "perChapter": "各章涵蓋率",
+    "perVideo": "各影片涵蓋率",
+    "rankedTitle": "依詞彙量查看涵蓋率",
+    "distributionTitle": "難度分佈",
+    "wordMode": "單字",
+    "time": "時間",
+    "today": "今天",
+    "target": "目標",
+    "daily": "詞/天",
+    "custom": "自訂",
+    "validRate": "請輸入正整數。",
+    "unreached": "目標超出預測範圍。",
+    "forecast": "約 {days}達到 {pct}%",
+    "reached": "已達到 {pct}%",
+    "daysAxis": "天數",
+    "ranked": "按詞彙量",
+    "history": "我的進度",
+    "device": "此瀏覽器的瀏覽紀錄",
+    "words": "{n} 個高頻詞",
+    "difficulty": "難度",
+    "difficultyTitle": "句子難度",
+    "lexical": "按詞頻估算的難度",
+    "distribution": "分佈",
+    "average": "平均",
+    "peak": "峰值",
+    "mean": "作品平均值",
+    "band0": "非常簡單",
+    "band1": "簡單",
+    "band2": "中等",
+    "band3": "困難",
+    "band4": "非常困難",
+    "unlock": "按解鎖句子數",
+    "frequency": "按詞頻",
+    "minutes": "按分鐘",
+    "clip": "查看句子",
+    "sentences": "句子",
+    "metric": "圖表",
+    "coverage": "涵蓋率",
+    "understanding": "理解度",
+    "reuse": "詞彙",
+    "potential": "學習潛力",
+    "pace": "語速",
+    "understandingTitle": "每集能讀懂的句子",
+    "reuseTitle": "新詞和重複詞彙",
+    "potentialTitle": "學習更多詞彙後的理解度",
+    "paceTitle": "對話速度",
+    "fresh": "首次出現",
+    "again": "本作已出現",
+    "wpm": "每分鐘對話詞數",
+    "reference": "估算 · 1,000 個常用詞",
+    "added": "+{n} 個詞",
+    "sample": "抽樣 {n} 句",
+    "open": "查看詳情",
+    "empty": "此範圍暫無資料。",
+    "personalizePlus": "使用你的詞彙 · Plus"
+  },
+  "coverageChart": {
+    "colors": "圖表顏色",
+    "relative": "相對值",
+    "target": "目標",
+    "single": "單色",
+    "margin": "與 {value} 相差 3 個百分點以內時顯示為琥珀色。",
+    "selectRange": "選擇範圍",
+    "empty": "此範圍暫無涵蓋率資料。",
+    "range": "{range} / 共 {total} 集",
+    "previous": "上一組",
+    "next": "下一組",
+    "episodes": "各集詞彙涵蓋率",
+    "chapters": "各章詞彙涵蓋率",
+    "videos": "各影片詞彙涵蓋率",
+    "mine": "我的詞彙",
+    "words": "{count} 個詞",
+    "estimate": "根據高頻詞估算",
+    "overall": "整體",
+    "average": "平均",
+    "high": "最高",
+    "low": "最低",
+    "subtitlePersonal": "每集的理解度變化，提前發現較難的集數。",
+    "subtitleEstimate": "依此詞彙量估算的每集理解度，提前發現較難的集數。"
+  },
   "mediaEpisodes": {
     "next": "下一集",
     "seen": "已看",
     "charsPerMinute": "{count} 字/分",
     "uniqueWords": "{count} 個詞",
-    "difficulty": {
-      "easy": "簡單",
-      "medium": "中等",
-      "hard": "困難"
-    },
     "duration": "時長",
     "speech": "說話時長",
     "distinct": "不同詞",
     "averageSentence": "平均句長",
     "speed": "語速",
     "difficultyLabel": "難度",
-    "episode": "集",
     "chars": "{count} 字",
     "sort": {
       "number": "依集數",
-      "easiest": "最簡單",
-      "hardest": "最難",
       "shortest": "最短"
     },
     "coverage": "覆蓋率",
     "unique": "不重複詞",
-    "sentences": "句子"
+    "overviewTab": "概覽"
   },
   "myKanji": {
     "sync": "同步複習",
@@ -3778,11 +3929,14 @@
     "title": "能看懂的句子",
     "sample": "免費體驗",
     "upgrade": "了解 Plus",
-    "method": "看看隨著學習的詞彙增加，你的理解度如何提升。",
+    "practiceI1": "練習 {count} 個 i+1 句子",
+    "levelHelp": "i+N 是什麼意思？",
     "guess": "看看這一集裡有多少句子你已經能聽懂。",
     "setup": "新增詞彙",
     "unlockedBadge": "+{count} 句",
-    "inExplain": "i+N 表示句子中你還不認識的詞的數量。"
+    "inExplain": "i+N 表示句子中你還不認識的詞的數量。",
+    "bucket0": "現在能懂 (i+0)",
+    "reachable": "學會 i+1 就能懂"
   },
   "episodePrep": {
     "understand": "你能理解",
@@ -3869,5 +4023,8 @@
     "noteScope": "適用於 Smart Search、分集 i+N 統計、Card Health、API 配額、文法組合、自訂詞典、主題、單字提醒與請求加速。",
     "noteBrowserOnly": "僅儲存在目前瀏覽器的 HttpOnly Cookie 中 12 小時，不會修改資料庫中的帳號，也不會影響其他使用者。",
     "openSite": "開啟目錄"
+  },
+  "mediaSimilar": {
+    "title": "相似作品"
   }
 }

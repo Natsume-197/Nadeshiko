@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import {
   mdiAlertCircleOutline,
+  mdiArrowLeft,
   mdiArrowRight,
+  mdiSchoolOutline,
+  mdiTrayArrowDown,
   mdiBookOpenPageVariantOutline,
   mdiChartBar,
   mdiCheck,
@@ -24,6 +27,11 @@ import {
   mdiTuneVariant,
   mdiUnfoldMoreHorizontal,
 } from '@mdi/js';
+import { authIntentStorage } from '~/utils/authAnalytics';
+import { SMART_SEARCH_NUDGE_KEY, readFeatureNudge, smartSearchAlreadyUsed } from '~/utils/featureNudges';
+import { decodeSearchQuery } from '~/utils/routes';
+import { ankiSearchReturn, mediaSetupReturn, vocabularyTitleContext } from '~/utils/ankiSearchReturn';
+import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
@@ -42,6 +50,7 @@ const {
   loading,
   working,
   ankiProgress,
+  setComprehensionFilter,
   hasProfile,
   loadOverview,
   loadWordSets,
@@ -66,6 +75,23 @@ type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' 
 
 const route = useRoute();
 const router = useRouter();
+const fromSearch = route.query.from === 'smart_search';
+const setupStep = ref<'choose' | 'level' | 'import'>('choose');
+const setupComplete = ref(false);
+const searchOrigin = ref(localePath('/search'));
+const searchTerm = computed(() => {
+  const url = new URL(searchOrigin.value, 'https://nadeshiko.co');
+  const term = url.pathname.match(/\/search\/([^/]+)\/?$/)?.[1];
+  return term ? decodeSearchQuery(term) : url.searchParams.get('query') ?? '';
+});
+const showSearchSetup = computed(() => fromSearch && !setupComplete.value && activeTab.value === 'words');
+function chooseSetup(step: 'level' | 'import') {
+  banner.value = null;
+  setupStep.value = step;
+  usePostHog()?.capture('smart_search_setup_path_selected', { path: step });
+}
+
+const returnMedia = ref<ReturnType<typeof mediaSetupReturn>>(null);
 function tabFor(value:unknown): MainTab {
   return value === 'preferences' || value === 'sets' || value === 'sources' ? value : 'words';
 }
@@ -75,7 +101,10 @@ watch(() => route.query.tab, (tab) => {
 });
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
-const banner = ref<{ kind: 'ok' | 'err'; text: string } | null>(null);
+const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean; setupDone?: boolean } | null>(null);
+const highlightSearchReturn = computed(
+  () => fromSearch && hasProfile.value && banner.value?.setupDone && banner.value.kind === 'ok' && overview.value?.quota?.remaining !== 0,
+);
 
 // Modals
 const showAddModal = ref(false);
@@ -158,18 +187,38 @@ const LEVEL_PRESETS = [
   { key: 'advanced', rank: 6000, setSlug: null },
 ] as const;
 
+async function showImportedWords(matched = 1) {
+  activeImport.value = null;
+  if (fromSearch) {
+    setupComplete.value = matched > 0 && hasProfile.value;
+    if (!setupComplete.value) return;
+  }
+  if (activeTab.value === 'words') void loadMyWords();
+  else {
+    activeTab.value = 'words';
+    // Let the tab watcher clear the previous banner before setting the new summary.
+    await nextTick();
+  }
+}
+
+function backToMedia() {
+  const target = returnMedia.value;
+  if (!target) return;
+  usePostHog()?.capture('vocabulary_import_return_clicked', { source: target.source });
+  void navigateTo(target.path);
+}
+
 async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
   banner.value = null;
   bootstrapSlider.value = preset.rank;
   await setBootstrapRank(preset.rank);
+  if (fromSearch && overview.value?.frequencyBootstrapRank !== preset.rank) return;
   if (preset.setSlug) {
     const ws = wordSets.value.find((w) => w.slug === preset.setSlug);
     if (ws && ws.subscriptionState !== 'known') await subscribeWordSet(ws.id, 'known');
   }
-  activeImport.value = null;
-  activeTab.value = 'words';
-  void loadMyWords();
-  banner.value = { kind: 'ok', text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
+  await showImportedWords();
+  banner.value = { kind: 'ok', setupDone: true, text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
 }
 
 async function applyCustomSlider() {
@@ -178,6 +227,7 @@ async function applyCustomSlider() {
   void loadMyWords();
   banner.value = {
     kind: 'ok',
+    setupDone: bootstrapSlider.value > 0,
     text:
       bootstrapSlider.value > 0
         ? t('vocabulary.presets.applied', { n: formatNumber(bootstrapSlider.value) })
@@ -192,10 +242,8 @@ async function onJitenUpload(event: Event) {
   banner.value = null;
   const res = await importJitenFile(file);
   if (res) {
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
-    banner.value = { kind: 'ok', text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
+    await showImportedWords(res.matched);
+    banner.value = { kind: 'ok', setupDone: res.matched > 0, text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
   }
   input.value = '';
 }
@@ -222,11 +270,10 @@ async function runTextImport() {
     replace: textImportReplace.value,
   });
   if (res) {
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryText', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -255,11 +302,10 @@ async function runJpdbImport() {
   if (res) {
     jpdbApiKey.value = '';
     jpdbReviewsFile.value = null;
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryJpdb', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -283,11 +329,10 @@ async function runWaniKaniImport() {
   });
   if (res) {
     wanikaniApiKey.value = '';
-    activeImport.value = null;
-    activeTab.value = 'words';
-    void loadMyWords();
+    await showImportedWords(res.matched);
     banner.value = {
       kind: 'ok',
+      setupDone: res.matched > 0,
       text: t('vocabulary.importSummaryWaniKani', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -297,6 +342,23 @@ async function runWaniKaniImport() {
 }
 
 // Guided AnkiConnect state
+const requestedFromExport = useState('anki-import-requested', () => '');
+const returnSearch = ref('');
+function tryImportedVocabulary() {
+  if (fromSearch) {
+    if (!banner.value?.setupDone || !hasProfile.value) return;
+    usePostHog()?.capture('vocabulary_import_search_clicked', { source: 'smart_search', path: setupStep.value });
+    if (overview.value?.quota?.remaining !== 0) setComprehensionFilter(1, 'exact');
+    void navigateTo(searchOrigin.value);
+    return;
+  }
+  if (!banner.value?.offerSearch) return;
+  banner.value.offerSearch = false;
+  usePostHog()?.capture('vocabulary_import_search_clicked', { source: returnSearch.value ? 'anki_export_nudge' : 'vocabulary' });
+  setComprehensionFilter(1, 'exact');
+  void navigateTo(returnSearch.value || localePath('/search'));
+}
+const exportProfile = ref<AnkiProfile | null>(null);
 const ankiServer = ref('http://127.0.0.1:8765');
 const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline'>('idle');
 const ankiDecks = ref<Array<{ name: string; count: number }>>([]);
@@ -433,6 +495,16 @@ async function detectAnki() {
     ankiDecks.value = sorted.length > 0 ? sorted : deckNames.map((name) => ({ name, count: 0 }));
     ankiModels.value = models;
     ankiStatus.value = 'connected';
+    const profile = exportProfile.value;
+    exportProfile.value = null;
+    if (profile?.deck && ankiDecks.value.some(d => d.name === profile.deck)) {
+      selectedDecks.value = [profile.deck];
+    }
+    if (profile?.model && models.includes(profile.model)) {
+      selectedModel.value = profile.model;
+      await loadModelFields(profile.model, profile);
+      return;
+    }
     selectedModel.value = '';
     if (selectedDecks.value.length === 0 && ankiDecks.value.length > 0) {
       selectedDecks.value = [ankiDecks.value[0]!.name];
@@ -443,7 +515,7 @@ async function detectAnki() {
   }
 }
 
-async function loadModelFields(modelName: string) {
+async function loadModelFields(modelName: string, profile?: AnkiProfile) {
   if (!modelName) {
     await previewSelectedDeck();
     return;
@@ -462,6 +534,10 @@ async function loadModelFields(modelName: string) {
         PREFERRED_WORD_FIELDS,
       ) || 'Expression';
     ankiReadingField.value = PREFERRED_READING_FIELDS.find((f) => fields.includes(f)) ?? '';
+    const word = profile?.fields.find(f => ['{word}', '{word-dictionary}'].includes(f.value))?.key ?? profile?.key;
+    const reading = profile?.fields.find(f => /^\{word-reading(-hiragana|-katakana)?\}$/.test(f.value))?.key;
+    if (word && fields.includes(word)) ankiWordField.value = word;
+    if (reading && fields.includes(reading)) ankiReadingField.value = reading;
   } catch {
     ankiFields.value = [];
   }
@@ -472,6 +548,7 @@ async function runAnkiImport() {
   banner.value = null;
   ankiLowMatch.value = null;
   const res = await importFromAnkiConnect({
+    discoverySource: fromSearch ? 'smart_search' : returnSearch.value ? 'anki_export_nudge' : returnMedia.value?.source,
     serverAddress: ankiServer.value,
     decksQuery: buildAnkiQuery(),
     wordField: ankiWordField.value,
@@ -485,21 +562,22 @@ async function runAnkiImport() {
       ankiLowMatch.value = lowMatch;
       return;
     }
-    if (res.matched > 0) {
-      activeImport.value = null;
-      activeTab.value = 'words';
-      void loadMyWords();
-    }
+    if (fromSearch || res.matched > 0) await showImportedWords(res.matched);
     banner.value =
       res.matched === 0 && res.ambiguous === 0 && res.unmatched === 0
         ? { kind: 'err', text: t('vocabulary.ankiDetect.noCardsFound') }
         : {
             kind: 'ok',
-            text: t('vocabulary.importSummaryAnki', {
-              matched: formatNumber(res.matched),
-              ambiguous: formatNumber(res.ambiguous),
-              unmatched: formatNumber(res.unmatched),
-            }),
+            setupDone: res.matched > 0,
+            offerSearch: res.matched > 0 && !smartSearchAlreadyUsed(authIntentStorage(), overview.value?.quota)
+              && !readFeatureNudge(authIntentStorage(), SMART_SEARCH_NUDGE_KEY)?.stopped,
+            text: res.matched > 0 && !res.ambiguous && !res.unmatched
+              ? t('featureNudge.importResult.matched', { n: formatNumber(res.matched) })
+              : t('vocabulary.importSummaryAnki', {
+                  matched: formatNumber(res.matched),
+                  ambiguous: formatNumber(res.ambiguous),
+                  unmatched: formatNumber(res.unmatched),
+                }),
           };
   }
 }
@@ -537,7 +615,7 @@ async function quickSyncAnki() {
 function openImportSource(source: Exclude<ImportSource, null>) {
   banner.value = null;
   showAddModal.value = false;
-  activeTab.value = 'sources';
+  if (!showSearchSetup.value) activeTab.value = 'sources';
   activeImport.value = source;
   if (source === 'anki' && ankiStatus.value === 'idle') {
     void detectAnki();
@@ -654,7 +732,7 @@ async function activateRecommendedBaseSets() {
   for (const ws of missingRecommendedSets.value) {
     await subscribeWordSet(ws.id, 'known');
   }
-  banner.value = { kind: 'ok', text: t('vocabulary.recommendedSets.applied') };
+  banner.value = { kind: 'ok', setupDone: true, text: t('vocabulary.recommendedSets.applied') };
 }
 
 type WordSetGroupKey = 'all' | 'jlpt' | 'frequency' | 'categories';
@@ -1088,12 +1166,32 @@ function confirmReset() {
 }
 
 onMounted(async () => {
+  if (fromSearch) {
+    const previous = router.options.history.state.back;
+    if (typeof previous === 'string') {
+      searchOrigin.value = ankiSearchReturn({ path: previous.split(/[?#]/)[0] ?? '', fullPath: previous }, localePath('/search'));
+    }
+  }
+  if (route.query.from === 'media') {
+    const context = vocabularyTitleContext();
+    returnMedia.value = mediaSetupReturn(router.options.history.state.back, context.value);
+    context.value = null;
+  }
   const data = await loadOverview(true);
   if (!data?.enabled) {
     await navigateTo(localePath('/user/settings'), { replace: true });
     return;
   }
   handleStudioAction();
+  if (requestedFromExport.value && route.query.from === 'anki_export_nudge') {
+    returnSearch.value = requestedFromExport.value;
+    requestedFromExport.value = '';
+    if (!data.ankiConfig) {
+      exportProfile.value = ankiStore().activeProfile;
+      ankiServer.value = exportProfile.value?.serverAddress || ankiServer.value;
+      openImportSource('anki');
+    }
+  }
   await Promise.all([loadWordSets(), loadUnmatched()]);
   if (data) {
     bootstrapSlider.value = data.frequencyBootstrapRank ?? 0;
@@ -1115,7 +1213,7 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- PAGE HEADER (Title + Global Export / Add words actions)      -->
     <!-- ============================================================ -->
-    <header class="mb-6 flex flex-wrap items-center justify-between gap-3">
+    <header v-if="!showSearchSetup" class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
         {{ pageTitle }} <span class="nd-beta ms-1">Beta</span>
       </h1>
@@ -1136,7 +1234,7 @@ onMounted(async () => {
         </button>
         <button
           type="button"
-          class="nd-btn-accent"
+          :class="highlightSearchReturn ? 'nd-btn' : 'nd-btn-accent'"
           @click="
             addModalTab = 'lookup';
             showAddModal = true;
@@ -1151,7 +1249,57 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- FIRST-TIME ONBOARDING (when 0 words & no import panel open)  -->
     <!-- ============================================================ -->
-    <template v-if="showOnboarding">
+    <section v-if="showSearchSetup" class="mx-auto max-w-3xl" data-testid="search-personalization">
+      <NuxtLink v-if="setupStep === 'choose'" :to="searchOrigin" class="mb-6 inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink">
+        <UiBaseIcon :path="mdiArrowLeft" size="16" />{{ t('searchSetup.back') }}
+        <bdi v-if="searchTerm" class="max-w-48 truncate font-medium text-ink">{{ searchTerm }}</bdi>
+      </NuxtLink>
+      <button v-else type="button" class="mb-6 inline-flex items-center gap-2 text-sm text-ink-muted hover:text-ink" @click="setupStep = 'choose'; banner = null">
+        <UiBaseIcon :path="mdiArrowLeft" size="16" />{{ t('searchSetup.heading') }}
+      </button>
+      <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">{{ setupStep === 'choose' ? t('searchSetup.heading') : setupStep === 'level' ? t('searchSetup.level') : t('searchSetup.import') }}</h1>
+      <p v-if="banner" role="status" class="mt-3 text-sm text-ink-muted">{{ banner.text }}</p>
+      <template v-if="setupStep === 'choose'">
+        <p class="mt-1 text-sm text-ink-muted">{{ t('searchSetup.intro') }}</p>
+        <div class="mt-6 grid gap-4 sm:grid-cols-2">
+          <button v-for="option in (['level','import'] as const)" :key="option" :data-testid="`setup-${option}`"
+            type="button" class="flex flex-col items-start rounded-lg border border-hairline bg-card-background p-5 text-start hover:bg-surface-hover"
+            @click="chooseSetup(option)">
+            <span class="mb-4 grid size-10 place-items-center rounded-lg border border-hairline bg-surface-lift text-ink">
+              <UiBaseIcon :path="option === 'level' ? mdiSchoolOutline : mdiTrayArrowDown" size="22" />
+            </span>
+            <span class="text-base font-semibold text-ink">{{ option === 'level' ? t('searchSetup.level') : t('searchSetup.import') }}</span>
+            <span class="mt-1 mb-5 flex-1 text-sm text-ink-muted">{{ option === 'level' ? t('searchSetup.levelDesc') : t('searchSetup.importDesc') }}</span>
+            <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-brand">
+              {{ option === 'level' ? t('searchSetup.chooseLevel') : t('searchSetup.chooseSource') }}
+              <UiBaseIcon :path="mdiArrowRight" size="16" />
+            </span>
+          </button>
+        </div>
+        <p class="mt-4 text-sm text-ink-muted">{{ t('searchSetup.saved') }}</p>
+      </template>
+      <div v-else-if="setupStep === 'level'" class="mt-5 grid gap-3 sm:grid-cols-2">
+        <button v-for="preset in LEVEL_PRESETS" :key="preset.key" type="button" :disabled="working || loading"
+          :data-testid="`setup-${preset.key}`" class="rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover disabled:opacity-50"
+          @click="applyPreset(preset)">
+          <span class="flex items-center justify-between gap-2 font-semibold text-ink">
+            {{ t(`vocabulary.presets.${preset.key}.title`) }}
+            <span class="text-xs font-normal text-ink-muted">~{{ formatNumber(preset.rank) }}</span>
+          </span>
+          <span class="mt-1 block text-sm text-ink-muted">{{ t(`vocabulary.presets.${preset.key}.desc`) }}</span>
+        </button>
+      </div>
+      <div v-else class="mt-5 grid gap-3">
+        <button v-for="tile in importTiles.filter(item => item.key !== 'frequency')" :key="tile.key"
+          type="button" :data-testid="`setup-source-${tile.key}`" class="flex items-center gap-3 rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover"
+          @click="openImportSource(tile.key)">
+          <UiBaseIcon :path="tile.icon" size="19" />
+          <span class="flex-1 text-sm font-semibold text-ink">{{ tile.title }}</span>
+          <UiBaseIcon :path="mdiArrowRight" size="16" />
+        </button>
+      </div>
+    </section>
+    <template v-else-if="showOnboarding">
       <section class="mb-6">
         <p class="text-pretty text-sm sm:text-[15px] text-ink-muted leading-relaxed max-w-2xl">
           {{ t('vocabulary.onboarding.subtitle') }}
@@ -1289,15 +1437,47 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <template v-else>
       <!-- Status banner -->
+      <div v-if="banner?.setupDone && banner.kind === 'ok'" role="status" data-testid="vocabulary-setup-success"
+        class="mb-4 flex items-start gap-3 rounded-lg border border-hairline bg-card-background px-4 py-3"
+        :class="{ 'sm:items-center': highlightSearchReturn }">
+        <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15" style="color: light-dark(#2e7d63,#52b788)">
+          <UiBaseIcon :path="mdiCheck" :size="15" w="w-4" h="h-4" />
+        </span>
+        <div class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-5 text-sm" :class="highlightSearchReturn ? 'items-center gap-y-3' : 'items-baseline gap-y-1.5'">
+          <span class="text-ink">{{ banner.text }}</span>
+          <button v-if="returnMedia && hasProfile" type="button" data-testid="return-to-media"
+            class="inline-flex min-w-0 max-w-full items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="backToMedia">
+            <span class="min-w-0 [overflow-wrap:anywhere]">{{ returnMedia.source === 'episode'
+              ? t('featureNudge.importResult.episode', { n: returnMedia.episode, title: returnMedia.title })
+              : returnMedia.source === 'media' ? t('featureNudge.importResult.media', { title: returnMedia.title }) : t('featureNudge.importResult.catalog') }}</span>
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
+          </button>
+          <button v-else-if="fromSearch && hasProfile" type="button" data-testid="try-search-setup"
+            :class="highlightSearchReturn ? 'nd-btn-accent h-auto min-h-9 w-full sm:w-auto' : 'inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline'"
+            @click="tryImportedVocabulary">
+            {{ overview?.quota?.remaining === 0 ? t('searchSetup.back') : t('searchSetup.try') }}
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" />
+          </button>
+          <button v-else-if="banner.offerSearch && !returnMedia && !fromSearch" type="button" data-testid="try-imported-vocabulary"
+            class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline" @click="tryImportedVocabulary">
+            {{ t('featureNudge.importResult.search') }}
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
+          </button>
+        </div>
+        <button type="button" class="-m-1 rounded p-1 text-ink-muted hover:bg-control-hover hover:text-ink"
+          :aria-label="t('common.close')" @click="banner = null">
+          <UiBaseIcon :path="mdiClose" :size="16" w="w-5" h="h-5" />
+        </button>
+      </div>
       <UiCallout
-        v-if="banner"
+        v-else-if="banner"
         :variant="banner.kind === 'ok' ? 'tip' : 'danger'"
         dismissible
         :dismiss-label="t('common.close')"
         class="mb-4"
         @dismiss="banner = null"
       >
-        <span class="block truncate">{{ banner.text }}</span>
+        <span class="block">{{ banner.text }}</span>
       </UiCallout>
 
       <nav
@@ -2322,7 +2502,7 @@ onMounted(async () => {
                   }}
                 </AdminUiBadge>
               </div>
-              <p class="mt-0.5 text-xs text-ink-muted truncate">
+              <p class="mt-0.5 break-words text-xs text-ink-muted">
                 {{ activeImport === 'anki' ? t('vocabulary.imports.readOnly') : activeImportTile.desc }}
               </p>
             </div>
@@ -2476,7 +2656,7 @@ onMounted(async () => {
                 </span>
               </div>
 
-              <details class="rounded-lg border border-line-subtle px-3.5 py-2.5 text-xs text-ink-muted">
+              <details :open="Boolean(selectedModel)" class="rounded-lg border border-line-subtle px-3.5 py-2.5 text-xs text-ink-muted">
                 <summary class="cursor-pointer font-medium hover:text-ink">
                   {{ t('vocabulary.ankiDetect.advanced') }}
                 </summary>

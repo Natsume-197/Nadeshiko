@@ -5,6 +5,9 @@ describe('isServerOnlyProxyRoute', () => {
   const identify = '/v1/dictionary/identify';
 
   it.each([
+    ['HEAD', '/v1/media/id/REFERENCE-INSIGHTS/'],
+    ['GET', '/v1/media/id/grammar-insights'],
+    ['HEAD', '/v1/media/id/GRAMMAR-INSIGHTS/'],
     ['GET', identify],
     ['get', `${identify}/`],
     ['HEAD', `${identify}//`],

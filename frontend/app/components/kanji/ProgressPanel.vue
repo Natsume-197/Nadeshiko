@@ -1,13 +1,12 @@
 <script setup lang="ts">
-import {mdiPaletteOutline,mdiSync,mdiChevronDown,mdiDownloadOutline,mdiPlay,mdiPause,mdiInformationOutline,mdiMagnify} from '@mdi/js';
+import {mdiPaletteOutline,mdiChevronDown,mdiDownloadOutline,mdiMagnify} from '@mdi/js';
 import type {Media} from '@brigadasos/nadeshiko-sdk';
 import {levels,type GridResponse,type KanjiLevel} from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import {colors,decode,groupsFor,modes,type Mode,type KanjiGroup} from '~/utils/kanjiGrid';
 import KanjiDetail from '~/components/studio/KanjiDetail.vue';
 import {ankiStore} from '~/stores/anki';
 
-import {collectReviews,withReplay} from '~/utils/kanjiReview';
-import {encode} from '~/utils/cardHealthSync';
+import {withReplay} from '~/utils/kanjiReview';
 import type {Format} from '~/utils/kanjiExport';
 import type {KanjiIndexGrouping} from '~/utils/routes';
 import {useToastSuccess,useToastError} from '~/utils/toast';
@@ -18,7 +17,7 @@ const props = defineProps<{
   grouping?: KanjiIndexGrouping;
 }>();
 
-const {t,locale}=useI18n();
+const {t}=useI18n();
 const localePath=useLocalePath();
 const {formatNumber}=useFormat();
 const account=userStore();
@@ -30,9 +29,7 @@ const filter=ref<KanjiLevel>();
 const query=ref('');
 const selected=ref('');
 const response=shallowRef<GridResponse>();
-const dayIndex=ref(0);
 const openGroups=ref(new Set<string>());
-const playing=ref(false);
 const loading=ref(true);
 const failed=ref(false);
 const titles=shallowRef<Media[]>([]);
@@ -43,7 +40,7 @@ const mediaBusy=ref(false);
 const mediaError=ref(false);
 const source=ref('');
 const deck=ref('');
-const dialog=ref<'sync'|'appearance'|'export'>();
+const dialog=ref<'appearance'|'export'>();
 const defaults=()=>({size:40,colors:{...colors}});
 const style=ref(defaults());
 const draft=ref(defaults());
@@ -76,7 +73,7 @@ async function loadLists(){
 function cancel(){
  task?.abort();task=undefined;work.value=undefined;dialog.value=undefined;
 }
-async function run(kind:'sync'|'appearance'|'export',format:Format='png'){
+async function run(kind:'appearance'|'export',format:Format='png'){
  if(work.value!=null)return;
  const controller=new AbortController();
  task=controller;
@@ -91,39 +88,26 @@ async function run(kind:'sync'|'appearance'|'export',format:Format='png'){
      const {exportKanji}=await import('~/utils/kanjiExport');
      signal.throwIfAborted();
      await exportKanji(format,visible.value,current.value,days.value,style.value.colors,legend.value,signal,update);
-   }else if(kind==='appearance'){
+   }else{
      await $fetch('/v1/user/vocabulary/kanji',{method:'POST',body:{...payload,kind,value:draft.value},signal,retry:0});
      if(!signal.aborted)style.value=draft.value;
-   }else{
-     const notes=response.value?.notes??[];
-     const token=response.value?.token;
-     const archive=await collectReviews(notes,(action,params)=>{
-       signal.throwIfAborted();
-       return anki.executeAction(action,params,{silent:true,signal});
-     },n=>update(Math.floor(n/notes.length*95)));
-     const packed=await encode(archive);
-     signal.throwIfAborted();
-     await $fetch('/v1/user/vocabulary/kanji',{method:'POST',body:{...payload,token,kind:'anki',...packed},signal,retry:0});
-     if(!signal.aborted)await load();
    }
    if(!signal.aborted){
      if(kind!=='export')useToastSuccess(t('myKanji.saved'));
      dialog.value=undefined;
    }
  }catch{
-   if(!signal.aborted)useToastError(t(kind==='sync'?'myKanji.syncError':'myKanji.failed'));
+   if(!signal.aborted)useToastError(t('myKanji.failed'));
  }finally{if(task===controller){work.value=undefined;task=undefined;}}
 }
-function open(kind:'sync'|'appearance'|'export'){
- pause();
+function open(kind:'appearance'|'export'){
  draft.value={size:style.value.size,colors:{...style.value.colors}};
  dialog.value=kind;
 }
 
 const days=computed(()=>withReplay(response.value));
-const current=computed(()=>days.value[dayIndex.value]);
+const current=computed(()=>response.value?.days.at(-1));
 const states=computed(()=>decode(current.value?.grid));
-const dateLabel=computed(()=>current.value?new Date(current.value.day).toLocaleDateString(locale.value,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}):'');
 const legend=computed(()=>Object.fromEntries(levels.map(k=>[k,t(`myKanji.${k}`)])) as Record<KanjiLevel,string>);
 const options=computed(()=>({jlpt:'JLPT',joyo:'Jōyō',grade:t('kanjiIndex.byGrade'),frequency:t('myKanji.frequency'),wk:'WaniKani',rtk:'RTK',klc:'KLC',jpdb:'JPDB',kanken:t('kanjiIndex.byKanken'),strokes:t('kanjiIndex.byStrokes'),media:t('myKanji.media')}));
 const extraKanji=computed(()=>{
@@ -163,11 +147,10 @@ const annotations = computed(() => {
 });
 const summary = computed(() => {
  const first = visible.value[0];
- if (!props.selection || !first) return;
+ if (!response.value || !props.selection || !first) return;
  return { total: first.total, familiar: first.familiar, color: style.value.colors.familiar };
 });
 function inspect(glyph: string) {
- pause();
  selected.value = glyph;
 }
 const tileSize = computed(() => style.value.size);
@@ -179,7 +162,6 @@ watch(() => props.selection, (selection, previous) => {
  selected.value = '';
  if (!!selection !== !!previous) {
    filter.value = undefined;
-   pause();
  }
 });
 const expanded=(key:string)=>!!query.value||!!filter.value||openGroups.value.has(key);
@@ -190,21 +172,10 @@ function toggle(key:string){
 }
 watch(groups,list=>{openGroups.value=new Set(list.slice(0,mode.value==='jlpt'?3:1).map(group=>group.label));});
 let request:AbortController|undefined;
-let timer:ReturnType<typeof setInterval>|undefined;
 let debounce:ReturnType<typeof setTimeout>|undefined;
 let mediaGeneration=0;
-function pause(){clearInterval(timer);playing.value=false;}
-function play(){
- if(playing.value)return pause();
- if(dayIndex.value===days.value.length-1)dayIndex.value=0;
- playing.value=true;
- timer=setInterval(()=>{
-   dayIndex.value++;
-   if(dayIndex.value>=days.value.length-1)pause();
- },Math.max(120,Math.min(900,18000/days.value.length)));
-}
 async function load(){
- pause();selected.value='';response.value=undefined;
+ selected.value='';response.value=undefined;
  request?.abort();
  const controller=new AbortController();
  request=controller;
@@ -214,7 +185,6 @@ async function load(){
    if(controller.signal.aborted)return;
    response.value=result;
    style.value=result.appearance??defaults();
-   dayIndex.value=days.value.length-1;
  }catch{if(!controller.signal.aborted)failed.value=true;}
  finally{if(!controller.signal.aborted)loading.value=false;}
 }
@@ -242,13 +212,13 @@ watch(mediaQuery,()=>{
 });
 watch(mode,value=>{
  void loadLists();
- filter.value=undefined;query.value='';pause();clearTimeout(debounce);
+ filter.value=undefined;query.value='';clearTimeout(debounce);
  if(value==='media'&&!media.value)void findTitles();
 });
 watch([source,deck],load);
 watch([()=>account.userId,()=>anki.activeProfile?.id],()=>{cancel();if(source.value||deck.value){source.value='';deck.value='';}else void load();});
 onMounted(load);
-onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTimeout(debounce);});
+onBeforeUnmount(()=>{cancel();request?.abort();mediaGeneration++;clearTimeout(debounce);});
 </script>
 
 <template>
@@ -260,7 +230,6 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
         <select v-if="anki.profiles.length>1" class="nd-select max-w-40" :value="anki.activeProfile?.id" :aria-label="t('accountSettings.anki.profile')" @change="anki.setActiveProfileId(($event.target as HTMLSelectElement).value)">
           <option v-for="profile in anki.profiles" :key="profile.id" :value="profile.id">{{profile.name}}</option>
         </select>
-        <button type="button" class="nd-btn" :disabled="!response" @click="open('sync')"><UiBaseIcon :path="mdiSync" size="17"/>Anki</button>
         <button type="button" class="nd-btn" :disabled="!response" :title="t('myKanji.appearance')" :aria-label="t('myKanji.appearance')" @click="open('appearance')"><UiBaseIcon :path="mdiPaletteOutline" size="18"/></button>
         <button type="button" class="nd-btn" :disabled="!current||!visible.length" :title="t('myKanji.export')" :aria-label="t('myKanji.export')" @click="open('export')"><UiBaseIcon :path="mdiDownloadOutline" size="18"/><span class="hidden lg:inline">{{t('myKanji.export')}}</span></button>
       </div>
@@ -286,7 +255,18 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
       <slot name="search" />
     </div>
     <slot name="levels" />
-    <p v-if="loading||(!selection&&listPending)" class="mt-8 text-ink-muted">{{t('common.loading')}}</p>
+    <div v-if="loading||(!selection&&listPending)" role="status" class="my-4 motion-safe:animate-pulse">
+      <span class="sr-only">{{t('common.loading')}}</span>
+      <div class="mb-4 flex flex-wrap gap-2" aria-hidden="true">
+        <span v-for="key in levels" :key="key" class="h-8 w-24 rounded-lg bg-surface-lift" />
+      </div>
+      <div v-if="!selection" class="group-box" aria-hidden="true">
+        <div class="m-4 h-4 w-28 rounded bg-surface-lift" />
+        <div class="tiles" :style="{'--size':style.size+'px'}">
+          <span v-for="n in 80" :key="n" class="aspect-square rounded-lg bg-surface-lift" />
+        </div>
+      </div>
+    </div>
     <button type="button" v-else-if="failed||(!selection&&listFailed)" class="nd-btn mt-6" @click="!selection&&listFailed?loadLists():load()">{{t('searchErrors.retry')}}</button>
     <template v-else>
       <div v-if="!selection&&mode==='media'" class="mt-5">
@@ -312,21 +292,11 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
           <button type="button" v-for="key in levels" :key="key" class="pill" :style="{'--tone':style.colors[key]}" :aria-pressed="filter===key" @click="filter=filter===key?undefined:key">
             <i class="size-2 rounded-full" :style="{background:style.colors[key]}"/>{{legend[key]}}<b>{{formatNumber(counts[key])}}</b>
           </button>
-          <details class="basis-full sm:basis-auto">
-            <summary class="flex cursor-pointer list-none items-center gap-1 p-1 text-xs text-ink-muted"><UiBaseIcon :path="mdiInformationOutline" size="17"/>{{t('myKanji.estimate')}}</summary>
-            <p class="mt-1 max-w-prose rounded-xl border border-subtle bg-surface p-4 text-sm shadow-xl">{{t('myKanji.hint')}}</p>
-          </details>
-        </div>
-        <div v-if="days.length>1" class="mb-5 flex flex-wrap items-center gap-2">
-          <button type="button" class="nd-btn !size-9 !p-0" :aria-label="playing?t('myKanji.pause'):t('myKanji.play')" @click="play"><UiBaseIcon :path="playing?mdiPause:mdiPlay" size="18"/></button>
-          <input v-model.number="dayIndex" type="range" min="0" :max="days.length-1" class="min-w-12 flex-1 accent-emerald-500" :aria-label="t('myKanji.play')" :aria-valuetext="dateLabel" @input="pause"/>
-          <span v-if="current?.reconstructed" class="text-xs text-ink-muted">{{t('myKanji.replay')}}</span>
-          <time class="text-sm tabular-nums">{{dateLabel}}</time>
         </div>
         <UiCallout v-if="!states.size" variant="tip" class="mb-4">
           <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
           <template #actions>
-            <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/tools/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
+            <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/tools/vocabulary?tab=sources')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
           </template>
         </UiCallout>
         <p v-if="!visible.length&&(!selection||selection.glyphs.length)" class="py-5 text-sm text-ink-muted">{{t('myKanji.empty')}}</p>
@@ -353,11 +323,6 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
           {{legend[key]}}<input v-model="draft.colors[key]" type="color" class="ms-auto h-8 w-10 cursor-pointer"/>
         </label>
       </template>
-      <template v-if="dialog==='sync'">
-        <p class="text-sm text-ink-muted">{{t('myKanji.consent')}}</p>
-        <NuxtLink v-if="!response?.notes?.length || !anki.activeProfile" class="nd-btn mt-4" :to="localePath('/tools/vocabulary')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
-        <p v-if="response?.synced" class="mt-4 text-sm">{{t('connections.tracker.lastSynced',{date:new Date(response.synced).toLocaleString(locale)})}} · {{response.fsrs?'FSRS':t('myKanji.interval')}}</p>
-      </template>
       <div v-if="dialog==='export'" class="grid grid-cols-2 gap-2">
         <button type="button" v-for="type in formats" :key="type" class="nd-btn" :disabled="work!=null || (type==='webm' && (days.length<2||!videoSupported))" @click="run('export',type)">{{type==='webm'?'WebM':type.toUpperCase()}}</button>
         <small v-if="days.length<2||!videoSupported" class="col-span-2 text-ink-muted">{{t('myKanji.videoHint')}}</small>
@@ -366,7 +331,7 @@ onBeforeUnmount(()=>{cancel();pause();request?.abort();mediaGeneration++;clearTi
       <footer class="mt-6 flex flex-wrap justify-end gap-2">
         <button type="button" v-if="dialog==='appearance'" class="nd-btn me-auto" @click="draft=defaults()">{{t('myKanji.restore')}}</button>
         <button type="button" class="nd-btn" @click="cancel">{{t('common.cancel')}}</button>
-        <button type="button" v-if="dialog==='appearance'||(dialog==='sync' && response?.notes?.length && anki.activeProfile)" class="nd-btn" :disabled="work!=null" @click="run(dialog)">{{dialog==='sync'?t('myKanji.sync'):t('accountSettings.anki.modal.save')}}</button>
+        <button type="button" v-if="dialog==='appearance'" class="nd-btn" :disabled="work!=null" @click="run('appearance')">{{t('accountSettings.anki.modal.save')}}</button>
       </footer>
     </CommonBaseModal>
     <KanjiDetail :profile="anki.activeProfile?.id??''" :deck="deck" :source="source" :palette="style.colors" v-if="selected" :key="selected" :glyph="selected" :level="level(selected)" :media="!selection&&mode==='media'?media?.publicId:undefined" @close="selected=''"/>

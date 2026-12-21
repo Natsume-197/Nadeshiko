@@ -147,7 +147,10 @@
     "toggleNavigation": "Abrir ou fechar menu de navegação",
     "translationUnavailable": "Esta página ainda não está disponível em português. A versão em inglês é exibida abaixo.",
     "justNow": "Agora mesmo",
-    "skipToContent": "Ir para o conteúdo"
+    "skipToContent": "Ir para o conteúdo",
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "coverAlt": "Capa de {name}"
   },
   "appMeta": {
     "defaultTitle": "Nadeshiko: busque frases em japonês de animes, doramas e vídeos do YouTube",
@@ -269,7 +272,37 @@
       "SPRING": "Primavera",
       "SUMMER": "Verão",
       "FALL": "Outono",
-      "MOVIE": "Filme"
+      "MOVIE": "Filme",
+      "tag": "Tag",
+      "studio": "Estúdio",
+      "difficulty": "Dificuldade",
+      "length": "Duração",
+      "sort": "Ordenar por",
+      "minCoverage": "Cobertura mín.",
+      "difficultyOptions": {
+        "EASY": "Fácil",
+        "MEDIUM": "Média",
+        "HARD": "Difícil"
+      },
+      "lengthOptions": {
+        "SHORT": "Curto (≤ 12)",
+        "MEDIUM": "Médio (13–26)",
+        "LONG": "Longo (27+)"
+      },
+      "sortOptions": {
+        "default": "Padrão",
+        "RECENT": "Mais recentes",
+        "EASIEST": "Mais fácil primeiro",
+        "HARDEST": "Mais difícil primeiro",
+        "SHORTEST": "Mais curto primeiro",
+        "LONGEST": "Mais longo primeiro",
+        "MOST_SENTENCES": "Mais frases",
+        "COVERAGE": "Minha cobertura"
+      },
+      "listOptions": {
+        "all": "Todos na minha lista",
+        "notInList": "Fora da minha lista"
+      }
     },
     "nextPage": "Próxima página",
     "showHiddenMedia": "Mostrar títulos ocultos",
@@ -280,45 +313,21 @@
     "emptySearch": "Nenhum título corresponde a \"{query}\".",
     "requestHint": "Falta algum anime, dorama, audiolivro ou canal do YouTube? Peça na página de pedidos.",
     "requestCta": "Pedir um título",
-    "sortByCoverage": "Minha cobertura",
     "myList": "Minha lista",
     "coverageHookTitle": "Veja quanto você entende de cada obra — importe do Anki, Jiten ou escolha seu nível.",
     "coverageHookCta": "Configurar vocabulário",
     "stats": {
       "sentences": "Frases",
       "uniqueWords": "Palavras únicas",
-      "charsUnit": "car.",
-      "difficulty": "Dificuldade",
-      "i1Sentences": "1 palavra nova",
       "characterCount": "Caracteres",
       "wordCount": "Palavras",
       "avgSentence": "Frase média",
-      "i0Sentences": "100% conhecidas",
       "openSentences": "Explorar frases",
       "viewMore": "Ler mais",
       "viewLess": "Ler menos",
-      "i0Tooltip": "Frases onde você já conhece todas as palavras (i+0)",
-      "i1Tooltip": "Frases com apenas 1 palavra desconhecida — ideais para minerar (i+1)",
-      "vocabularyCoverage": "Cobertura de vocabulário",
-      "allWords": "Todas as palavras",
-      "sentenceBreakdown": "Divisão de frases",
-      "coverageTooltip": "Porcentagem de palavras desta obra que você já conhece.",
-      "breakdownTooltip": "Distribuição das frases avaliadas (com palavras contáveis de dicionário) por quantidade de palavras novas (0, 1, 2 ou 3+).",
-      "i2Sentences": "2 palavras novas",
-      "i2Tooltip": "Frases com 2 palavras desconhecidas (i+2)",
-      "i3PlusSentences": "3+ palavras novas",
-      "ratedSentences": "{count} avaliadas",
-      "perEpisode": "{count} por episódio",
-      "perChapter": "{count} por capítulo",
-      "perVideo": "{count} por vídeo"
+      "breakdownTooltip": "Quantas frases desta obra você consegue entender com seu vocabulário atual."
     },
-    "difficulty": {
-      "beginner": "Iniciante",
-      "easy": "Fácil",
-      "intermediate": "Intermediário",
-      "hard": "Difícil",
-      "expert": "Avançado"
-    }
+    "categoriesNav": "Categorias de mídia"
   },
   "searchSettingsModal": {
     "exactMatchTitle": "Busca exata",
@@ -1884,6 +1893,13 @@
     },
     "grammarLesson": {
       "title": "{pattern}: {meaning} · Gramática do JLPT {level}"
+    },
+    "mediaOverview": {
+      "title": "{title}: dificuldade do japonês e velocidade da fala",
+      "statsTitle": "{title}: dificuldade do japonês e estatísticas de vocabulário",
+      "description": "{title} em japonês: {facts}. Veja cada frase com áudio e traduções.",
+      "difficulty": "dificuldade {value}",
+      "speed": "velocidade da fala {value}/10"
     }
   },
   "statsPage": {
@@ -2055,6 +2071,18 @@
     }
   },
   "featureNudge": {
+    "importResult": {
+      "matched": "Anki · Palavras importadas: {n}",
+      "catalog": "Voltar ao catálogo",
+      "media": "Ver minha compreensão de {title}",
+      "episode": "{title} · Episódio {n}",
+      "search": "Buscar frases com uma palavra nova (i+1)"
+    },
+    "importAnki": {
+      "title": "Encontre frases do seu nível",
+      "message": "Use seu vocabulário do Anki para encontrar frases com apenas uma palavra nova.",
+      "action": "Importar do Anki"
+    },
     "dismiss": "Agora não",
     "cardHealth": {
       "title": "Tem cartas que você vive esquecendo?",
@@ -2166,7 +2194,7 @@
         "planning": "Títulos que você só planeja assistir ficam fora das suas buscas.",
         "sync": "Seu progresso do AniList ou MyAnimeList chega ao Nadeshiko todo dia.",
         "lists": "Limite qualquer busca a uma das suas listas personalizadas do AniList.",
-        "boosts": "Cada boost vale 5 votos, então os títulos que você quer chegam antes.",
+        "boosts": "Você pode dar um boost no mesmo pedido uma vez por mês. Cada boost soma 5 votos que se acumulam mês a mês.",
         "alerts": "Siga quantas palavras quiser e saiba quando chegarem frases novas com elas.",
         "grammar": "Combine vários pontos de gramática em uma busca ou deixe um de fora. Todos podem testar uma combinação por dia.",
         "themes": "Escolha suas próprias cores ou comece de um tema pronto."
@@ -2217,8 +2245,8 @@
         "a": "Não. Ko-fi e GitHub Sponsors são apenas para doações. Os benefícios de assinatura e limites maiores são vinculados apenas pelo Patreon."
       },
       "boostRollover": {
-        "q": "Os impulsos de pedidos não usados acumulam para o mês seguinte?",
-        "a": "Não. Seus impulsos mensais são reiniciados no dia 1º de cada mês (UTC)."
+        "q": "Os boosts se acumulam de um mês para o outro?",
+        "a": "Os boosts não usados expiram quando seu saldo é renovado no dia 1º de cada mês (UTC). Os votos já dados continuam valendo. Se você der um boost no mesmo anime em janeiro e outro em fevereiro, terá somado 10 votos ao todo."
       }
     },
     "currentTierBadge": "Seu nível atual",
@@ -2283,7 +2311,7 @@
     "seoTitle": "Peça animes, doramas, audiolivros e YouTube | Nadeshiko",
     "seoDescription": "Peça os animes, doramas japoneses, audiolivros e canais do YouTube que você quer no Nadeshiko e vote no que vem a seguir.",
     "title": "Pedidos",
-    "intro": "Peça os animes, doramas, audiolivros e canais do YouTube com os quais você quer estudar e vote nos que outras pessoas pediram. Os mais pedidos vêm primeiro.",
+    "intro": "Peça um título ou vote no que você quer estudar a seguir.",
     "newRequest": "Novo pedido",
     "boostWithPatreon": "Dê boost com o Plus",
     "manageAdmin": "Gerenciar",
@@ -2294,9 +2322,11 @@
     },
     "form": {
       "heading": "Peça um título",
-      "help": "Cole um link do AniList ou MyAnimeList para anime, do TMDB ou MyDramaList para doramas, da Audible ou Amazon (ou só o ASIN) para audiolivros, ou do YouTube para um canal ou vídeo. Se já foi pedido, seu voto é somado a ele.",
+      "supportedLinks": "Links e códigos ASIN aceitos",
+      "youtubeLinks": "Canal ou vídeo",
+      "help": "Se já foi pedido, seu voto é somado a ele.",
       "url": "Link",
-      "urlPlaceholder": "https://anilist.co/anime/…",
+      "urlPlaceholder": "Cole um link ou ASIN",
       "titleLabel": "Título",
       "note": "Observação (opcional)",
       "notePlaceholder": "Qual temporada, onde há legendas, o que ajudar.",
@@ -2375,13 +2405,13 @@
     "boost": {
       "action": "Boost",
       "boosted": "Com boost",
-      "already": "Você deu boost neste pedido.",
-      "hint": "Um boost vale cinco votos e não pode ser desfeito.",
+      "already": "Você já deu um boost neste mês. Pode repetir em {date}.",
+      "hint": "Um boost por pedido por mês. Cada boost soma 5 votos permanentes.",
+      "exhausted": "Seus boosts acabaram. Renovação em {date}.",
       "patronsOnly": "Apenas para patrons — o boost vale 5 votos",
       "confirmHeading": "Dar boost neste pedido?",
       "confirmBody": "Dar um boost (+5 votos) em {title}? Os boosts são permanentes e não podem ser desfeitos.",
       "remainingAfter": "Restarão {remaining} de {total} boosts este mês.",
-      "nudge": "Quer {title} mais rápido? Patrons podem impulsionar um título com +5 votos.",
       "done": "Você deu boost em {title}.",
       "failed": "Não foi possível dar esse boost. Talvez não reste nenhum este mês.",
       "unlockHeading": "Desbloqueie boosts com o Plus",
@@ -2397,7 +2427,7 @@
     "how": {
       "title": "Como os pedidos funcionam",
       "vote": "Qualquer pessoa com conta pode pedir títulos e votar. Cada voto conta uma vez, e pedir um título já pedido soma seu voto a ele.",
-      "boost": "Patrons ganham boosts todo mês: {seed} no Seed, {flower} no Flower e {nadeshiko} no Nadeshiko. Um boost vale {weight} votos.",
+      "boost": "Com o Plus, você recebe {seed} boosts por mês no Seed, {flower} no Flower e {nadeshiko} no Nadeshiko. Você pode dar um boost no mesmo pedido uma vez por mês (UTC). Cada boost soma {weight} votos e os votos dos meses anteriores continuam valendo.",
       "limits": "Você pode ter {free} pedidos abertos ao mesmo tempo ({patron} para patrons) e enviar até {daily} por dia.",
       "news": "Avisamos por email quando um título em que você votou começa a ser preparado e quando é publicado. Você pode desativar isso nas configurações."
     },
@@ -3101,19 +3131,19 @@
       "applied": "Saved! Top {n} words marked as your starting baseline.",
       "n5": {
         "title": "Beginner · JLPT N5",
-        "desc": "Basic everyday words and JLPT N5."
+        "desc": "I recognize greetings and basic words."
       },
       "n4": {
         "title": "Elementary · JLPT N4",
-        "desc": "Core beginner deck (~1,500 words) + JLPT N4."
+        "desc": "I understand short sentences about daily routines."
       },
       "n3": {
         "title": "Intermediate · JLPT N3",
-        "desc": "Comfortable with slice-of-life (~3,500 words) + JLPT N3."
+        "desc": "I can follow everyday conversations."
       },
       "advanced": {
         "title": "Upper-intermediate / Advanced",
-        "desc": "Top 6,000 words in our corpus."
+        "desc": "I understand dialogue on a wide range of topics."
       }
     },
     "ankiDetect": {
@@ -3399,11 +3429,29 @@
     "levels": "Níveis JLPT",
     "pages": "Páginas"
   },
+  "searchSetup": {
+    "name": "Busca inteligente",
+    "description": "Encontre frases adaptadas às palavras que você já conhece.",
+    "action": "Personalizar minha busca",
+    "heading": "Personalize sua busca",
+    "intro": "Informe quais palavras em japonês você conhece.",
+    "level": "Comece pelo seu nível de japonês",
+    "levelDesc": "Escolha seu nível aproximado. Você pode ajustar o vocabulário depois.",
+    "chooseLevel": "Escolher meu nível",
+    "import": "Importe seu vocabulário",
+    "importDesc": "Use palavras do Anki, JPDB, WaniKani, Jiten ou de um arquivo de vocabulário.",
+    "chooseSource": "Escolher uma fonte",
+    "saved": "Você pode voltar à busca com os mesmos filtros.",
+    "back": "Voltar à busca",
+    "try": "Testar i+1 na minha busca",
+    "known": "Nenhuma palavra nova",
+    "one": "Uma palavra nova",
+    "several": "{n} palavras novas"
+  },
   "comprehensionFilter": {
     "title": "Frases no seu nível",
     "all": "Todas",
     "manage": "Gerenciar vocabulário",
-    "off": "Desligado",
     "locked": "Bloqueado",
     "knownSummary": "{count} conhecidas",
     "bannerExact": "Mostrando frases com exatamente {n} palavra(s) desconhecida(s). As outras palavras desconhecidas ficam em azul; nomes, partículas e auxiliares não entram na conta.",
@@ -3417,8 +3465,10 @@
       "support": "Assine o Plus",
       "supportOnPatreon": "Assine o Plus"
     },
-    "freeRemaining": "{count} grátis hoje",
-    "freePerDay": "{count} grátis por dia",
+    "remainingShort": "1 restante | {count} restantes",
+    "freeRemaining": "1 busca restante | {count} buscas restantes",
+    "dailyLimit": "Limite diário",
+    "dailyQuota": "Busca inteligente · {remaining} de {limit} buscas disponíveis hoje",
     "busy": "Ocupado agora: mostrando todos os resultados"
   },
   "polls": {
@@ -3461,33 +3511,134 @@
     "wordCount": "{count} palavras",
     "noResults": "Nenhum resultado"
   },
+  "titleCard": {
+    "unique": "Cobertura única",
+    "grammar": "Estruturas",
+    "more": "Mais opções",
+    "details": "Detalhes",
+    "hideFromSearch": "Ocultar da busca de frases",
+    "showInSearch": "Mostrar na busca de frases",
+    "hiddenInSearch": "Oculto na busca",
+    "speedTooltip": "{cpm} car./min · comparado a outros títulos de {category} (1 = mais lento, 10 = mais rápido)",
+    "difficultyTooltip": "{level} · com base na raridade do vocabulário, gramática N2/N1 e tamanho das frases (1 = mais fácil, 10 = mais difícil)"
+  },
+  "mediaGrammar": {
+    "method": "Cada estrutura do JLPT conta uma vez por frase. Selecione um nível para filtrar.",
+    "title": "Gramática da obra",
+    "tagged": "{n} frases com estruturas identificadas",
+    "distribution": "Frequência por nível do JLPT",
+    "unique": "Estruturas únicas",
+    "frequent": "Mais frequentes · número de frases",
+    "find": "Buscar estrutura",
+    "all": "Ver todas ({n})",
+    "less": "Mostrar menos",
+    "plusHint": "Filtre frases por ponto gramatical com o Plus"
+  },
+  "mediaInsights": {
+    "stats": "Estatísticas",
+    "progress": "Progresso",
+    "back": "Voltar para {title}",
+    "estimated": "Cobertura est.",
+    "perEpisode": "Cobertura por episódio",
+    "perChapter": "Cobertura por capítulo",
+    "perVideo": "Cobertura por vídeo",
+    "rankedTitle": "Cobertura por vocabulário",
+    "distributionTitle": "Distribuição de dificuldade",
+    "wordMode": "Palavras",
+    "time": "Tempo",
+    "today": "Hoje",
+    "target": "Meta",
+    "daily": "palavras/dia",
+    "custom": "Outro",
+    "validRate": "Insira um número inteiro positivo.",
+    "unreached": "A meta está fora da projeção.",
+    "forecast": "{pct}% em cerca de {days}",
+    "reached": "Você já atingiu {pct}%",
+    "daysAxis": "Dias",
+    "ranked": "Por vocabulário",
+    "history": "Minha evolução",
+    "device": "Visitas neste navegador",
+    "words": "{n} palavras frequentes",
+    "difficulty": "Dificuldade",
+    "difficultyTitle": "Dificuldade das frases",
+    "lexical": "Dificuldade estimada pela frequência",
+    "distribution": "Distribuição",
+    "average": "Média",
+    "peak": "Pico",
+    "mean": "Média da obra",
+    "band0": "Muito fácil",
+    "band1": "Fácil",
+    "band2": "Intermediária",
+    "band3": "Difícil",
+    "band4": "Muito difícil",
+    "unlock": "Por frases desbloqueadas",
+    "frequency": "Por frequência",
+    "minutes": "Por minuto",
+    "clip": "Ver frase",
+    "sentences": "Frases",
+    "metric": "Gráfico",
+    "coverage": "Cobertura",
+    "understanding": "Compreensão",
+    "reuse": "Vocabulário",
+    "potential": "Potencial",
+    "pace": "Velocidade",
+    "understandingTitle": "Frases que você consegue ler por episódio",
+    "reuseTitle": "Vocabulário novo e recorrente",
+    "potentialTitle": "Compreensão ao aprender mais palavras",
+    "paceTitle": "Velocidade do diálogo",
+    "fresh": "Primeira aparição",
+    "again": "Já vistas neste título",
+    "wpm": "Palavras por minuto de diálogo",
+    "reference": "Estimativa · 1.000 palavras frequentes",
+    "added": "+{n} palavras",
+    "sample": "Amostra de {n} frases",
+    "open": "Ver detalhes",
+    "empty": "Não há dados neste intervalo.",
+    "personalizePlus": "Seu vocabulário · Plus"
+  },
+  "coverageChart": {
+    "colors": "Cores do gráfico",
+    "relative": "Relativo",
+    "target": "Meta",
+    "single": "Cor única",
+    "margin": "O âmbar indica uma margem de 3 pontos percentuais em relação a {value}.",
+    "selectRange": "Selecionar intervalo",
+    "empty": "Sem dados de cobertura para este intervalo.",
+    "range": "{range} de {total}",
+    "previous": "Intervalo anterior",
+    "next": "Próximo intervalo",
+    "episodes": "Cobertura de vocabulário por episódio",
+    "chapters": "Cobertura de vocabulário por capítulo",
+    "videos": "Cobertura de vocabulário por vídeo",
+    "mine": "Meu vocabulário",
+    "words": "{count} palavras",
+    "estimate": "Estimativa baseada nas palavras mais frequentes",
+    "overall": "Geral",
+    "average": "Média",
+    "high": "Maior",
+    "low": "Menor",
+    "subtitlePersonal": "Quanto você entende em cada episódio. Identifique os mais difíceis antes de assistir.",
+    "subtitleEstimate": "Compreensão estimada por episódio neste vocabulário. Identifique os mais difíceis antes de assistir."
+  },
   "mediaEpisodes": {
     "next": "Próximo",
     "seen": "Assistido",
     "charsPerMinute": "{count} car./min",
     "uniqueWords": "{count} palavra | {count} palavras",
-    "difficulty": {
-      "easy": "Fácil",
-      "medium": "Média",
-      "hard": "Difícil"
-    },
     "duration": "Duração",
     "speech": "Falado",
     "distinct": "Distintas",
     "averageSentence": "Frase média",
     "speed": "Velocidade",
     "difficultyLabel": "Dificuldade",
-    "episode": "Episódio",
     "chars": "{count} car.",
     "sort": {
       "number": "Por número",
-      "easiest": "Mais fáceis",
-      "hardest": "Mais difíceis",
       "shortest": "Mais curtos"
     },
     "coverage": "Cobertura",
     "unique": "Únicas",
-    "sentences": "Frases"
+    "overviewTab": "Geral"
   },
   "myKanji": {
     "sync": "Sincronizar revisões",
@@ -3778,11 +3929,14 @@
     "title": "Frases que você entende",
     "sample": "Amostra grátis",
     "upgrade": "Conheça o Plus",
-    "method": "Veja como sua compreensão cresce à medida que você aprende mais palavras.",
+    "practiceI1": "Praticar {count} frase i+1 | Praticar {count} frases i+1",
+    "levelHelp": "O que significa i+N?",
     "guess": "Veja quantas frases deste episódio você já consegue entender.",
     "setup": "Adicionar vocabulário",
     "unlockedBadge": "+{count} frases",
-    "inExplain": "i+N é o número de palavras em uma frase que você ainda não conhece."
+    "inExplain": "i+N é o número de palavras em uma frase que você ainda não conhece.",
+    "bucket0": "Entende agora (i+0)",
+    "reachable": "se aprender as de i+1"
   },
   "episodePrep": {
     "understand": "Você entende",
@@ -3869,5 +4023,8 @@
     "noteScope": "Aplica-se a Smart Search, detalhamento i+N por episódio, Card Health, cota de API, combinações de gramática, dicionários personalizados, temas, alertas de palavras e boosts de pedidos.",
     "noteBrowserOnly": "Salvo em um cookie HttpOnly apenas neste navegador por 12 horas; não altera sua conta no banco de dados nem afeta outros usuários.",
     "openSite": "Abrir catálogo"
+  },
+  "mediaSimilar": {
+    "title": "Títulos semelhantes"
   }
 }

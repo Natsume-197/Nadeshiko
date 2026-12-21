@@ -5,6 +5,7 @@ import { apiErrorFields, handleApiError } from '~/utils/apiError';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { guessWordValue } from '~/utils/ankiVocabField';
 import { markSmartSearchUsed } from '~/utils/featureNudges';
+import { isPageLeaving, isUnansweredRequest } from '~/utils/pageLeave';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -107,13 +108,13 @@ export interface MediaComprehensionStats {
   /** Percentage (0..100, 1 decimal) of distinct countable words in this title that the reader knows. */
   uniqueWordPct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+0 (100% known). */
-  knownSentencePct: number;
+  knownSentencePct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+1. */
-  i1SentencePct: number;
+  i1SentencePct?: number;
   /** Percentage (0..100) of rated sentences in this title that are i+2. */
   i2SentencePct?: number;
-  i0Count: number;
-  i1Count: number;
+  i0Count?: number;
+  i1Count?: number;
   i2Count?: number;
   totalRated: number;
   wordCount?: number;
@@ -124,7 +125,7 @@ export interface MediaComprehensionStats {
   avgDifficulty?: number | null;
 }
 
-/** Whole-title i+N sentence totals (always returned even when later episodes are Plus-gated). */
+/** Whole-title i+N sentence totals (Plus only). */
 export interface SentenceComprehensionTotals {
   totalRated: number;
   i0Count: number;
@@ -176,36 +177,6 @@ class AnkiImportFailedError extends Error {
 function captureVocabEvent(event: string, properties: Record<string, unknown> = {}): void {
   if (!import.meta.client) return;
   usePostHog()?.capture(event, properties);
-}
-
-/**
- * Set while the page is being left. Leaving cancels the requests in flight, which then fail with "Failed to fetch"
- * even though the server already took them: a background Anki refresh caught that way was applied all the same.
- */
-let pageLeaving = false;
-let pageLeaveHooked = false;
-
-function hookPageLeave(): void {
-  if (pageLeaveHooked || typeof window === 'undefined') return;
-  pageLeaveHooked = true;
-  window.addEventListener('beforeunload', () => {
-    pageLeaving = true;
-    // The page may stay after all (a cancelled navigation, a download link).
-    setTimeout(() => {
-      pageLeaving = false;
-    }, 5_000);
-  });
-  window.addEventListener('pagehide', () => {
-    pageLeaving = true;
-  });
-  window.addEventListener('pageshow', () => {
-    pageLeaving = false;
-  });
-}
-
-/** For tests. */
-export function setPageLeavingForTest(value: boolean): void {
-  pageLeaving = value;
 }
 
 /**
@@ -682,6 +653,7 @@ export function useVocabulary() {
     wordField: string;
     readingField?: string;
     matureIntervalDays: number;
+    discoverySource?: 'smart_search' | 'anki_export_nudge' | 'catalog' | 'media' | 'episode';
     silent?: boolean;
     incremental?: boolean;
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
@@ -691,7 +663,6 @@ export function useVocabulary() {
     let noteCount = 0;
     let chunkCount = 0;
     let failedChunk: number | null = null;
-    if (silent) hookPageLeave();
     if (!silent) {
       working.value = true;
       ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
@@ -925,6 +896,7 @@ export function useVocabulary() {
       captureVocabEvent('vocabulary_import_completed', {
         source: 'anki',
         matched: outcome.matched,
+        discovery_source: params.discoverySource ?? null,
         unmatched: outcome.unmatched + outcome.ambiguous,
         silent,
         incremental,
@@ -934,19 +906,10 @@ export function useVocabulary() {
         server_duration_ms: outcome.durationMs,
       });
       await (silent ? loadOverview(true) : Promise.all([loadOverview(true), loadUnmatched()]));
-      // A background refresh is not an import the reader just finished.
-      if (!silent && outcome.matched > 0) {
-        try {
-          useFeatureNudges().afterVocabImport(outcome.matched);
-        } catch {
-          // Discovery is optional.
-        }
-      }
       return { matched: outcome.matched, ambiguous: outcome.ambiguous, unmatched: outcome.unmatched };
     } catch (error) {
       // A background refresh cut off by leaving the page got no answer, not an error; the next visit refreshes again.
-      const gotResponse = typeof (error as { status?: unknown } | null)?.status === 'number';
-      if (silent && pageLeaving && !gotResponse && !(error instanceof AnkiImportFailedError)) return null;
+      if (silent && isPageLeaving() && isUnansweredRequest(error)) return null;
       // Silent (background) refreshes report too, so a sync that breaks for readers who never open the page shows up.
       captureVocabEvent('vocabulary_import_failed', {
         source: 'anki',
@@ -1051,7 +1014,11 @@ export function useVocabulary() {
       mediaComprehension.value = {};
       mediaComprehensionRev.value = rev;
     }
-    const missing = [...new Set(mediaPublicIds)].filter((id) => id && !mediaComprehension.value[id]);
+    const unlimited = isSmartSearchFilterAllowed(overview.value.access);
+    const missing = [...new Set(mediaPublicIds)].filter((id) => {
+      const cached = mediaComprehension.value[id];
+      return id && (!cached || (cached.i0Count !== undefined) !== unlimited);
+    });
     if (missing.length === 0) return;
 
     // Fetch in batches of 60 so large catalog pages stay snappy.
@@ -1091,6 +1058,44 @@ export function useVocabulary() {
       }
     } catch {
       // Non-fatal: the episode list renders without numbers.
+    }
+  }
+
+  /**
+   * Stores one title's comprehension fetched during the server render, stamped with the current overview revision
+   * and Plus access, so loadMediaComprehension / loadEpisodeComprehension treat it as fresh after hydration instead
+   * of clearing it and asking again.
+   */
+  function seedTitleComprehension(
+    mediaPublicId: string,
+    seed: {
+      media: MediaComprehensionStats | null;
+      episodes: Record<string, EpisodeComprehensionStats> | null;
+      totals: SentenceComprehensionTotals | null;
+    },
+  ): void {
+    const current = overview.value;
+    if (!current) return;
+    const rev = current.revision;
+    const unlimited = isSmartSearchFilterAllowed(current.access);
+    if (seed.media) {
+      if (mediaComprehensionRev.value !== rev) {
+        mediaComprehension.value = {};
+        mediaComprehensionRev.value = rev;
+      }
+      mediaComprehension.value = { ...mediaComprehension.value, [mediaPublicId]: seed.media };
+    }
+    if (seed.episodes) {
+      if (episodeComprehensionRev.value !== rev || episodeComprehensionUnlimited.value !== unlimited) {
+        episodeComprehension.value = {};
+        episodeComprehensionTotals.value = {};
+        episodeComprehensionRev.value = rev;
+        episodeComprehensionUnlimited.value = unlimited;
+      }
+      episodeComprehension.value = { ...episodeComprehension.value, [mediaPublicId]: seed.episodes };
+      if (seed.totals) {
+        episodeComprehensionTotals.value = { ...episodeComprehensionTotals.value, [mediaPublicId]: seed.totals };
+      }
     }
   }
 
@@ -1189,6 +1194,7 @@ export function useVocabulary() {
     loadUnmatched,
     loadClassCounts,
     loadMediaComprehension,
+    seedTitleComprehension,
     setBootstrapRank,
     setDerivationGroup,
     markWord,

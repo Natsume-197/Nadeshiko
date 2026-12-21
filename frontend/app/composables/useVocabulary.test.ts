@@ -33,7 +33,8 @@ vi.stubGlobal('useFeatureNudges', () => ({ afterVocabImport }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 
-import { setPageLeavingForTest, useVocabulary, type VocabularyOverview } from './useVocabulary';
+import { setPageLeavingForTest } from '~/utils/pageLeave';
+import { useVocabulary, type VocabularyOverview } from './useVocabulary';
 
 function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOverview {
   return {
@@ -81,6 +82,42 @@ describe('useVocabulary', () => {
     finish({ states: { 42: { state: 'unknown', manual: false } } });
     await pending;
     expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
+  });
+
+  test("keeps a title's server-rendered comprehension instead of asking again after hydration", async () => {
+    const vocab = useVocabulary();
+    vocab.overview.value = makeOverview({ revision: 7 });
+    vocab.seedTitleComprehension('m1', {
+      media: { knownWordPct: 81 } as never,
+      episodes: { '1': { knownWordPct: 80 } } as never,
+      totals: { i0: 3 } as never,
+    });
+
+    // The overview page's client watch calls both loaders on hydration.
+    await vocab.loadEpisodeComprehension('m1');
+    await vocab.loadMediaComprehension(['m1']);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(vocab.episodeComprehension.value.m1).toEqual({ '1': { knownWordPct: 80 } });
+    expect(vocab.episodeComprehensionTotals.value.m1).toEqual({ i0: 3 });
+    expect(vocab.mediaComprehension.value.m1).toEqual({ knownWordPct: 81 });
+
+    // A new revision still drops the seeded figures and asks again.
+    vocab.overview.value = makeOverview({ revision: 8 });
+    fetchMock.mockResolvedValueOnce({ episodes: { '1': { knownWordPct: 90 } } });
+    await vocab.loadEpisodeComprehension('m1');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(vocab.episodeComprehension.value.m1).toEqual({ '1': { knownWordPct: 90 } });
+  });
+
+  test('seeds nothing without an overview or without figures', () => {
+    const vocab = useVocabulary();
+    vocab.seedTitleComprehension('m1', { media: { knownWordPct: 1 } as never, episodes: null, totals: null });
+    expect(vocab.mediaComprehension.value).toEqual({});
+    vocab.overview.value = makeOverview();
+    vocab.seedTitleComprehension('m1', { media: null, episodes: null, totals: null });
+    expect(vocab.mediaComprehension.value).toEqual({});
+    expect(vocab.episodeComprehension.value).toEqual({});
   });
 
   test('answers every component that asks for the overview while it loads with one request', async () => {
@@ -236,7 +273,7 @@ describe('useVocabulary', () => {
 
   test('loads and caches class counts and media comprehension stats', async () => {
     const vocab = useVocabulary();
-    fetchMock.mockResolvedValueOnce(makeOverview({ revision: 3 }));
+    fetchMock.mockResolvedValueOnce(makeOverview({ revision: 3, access: { unlimited: true } }));
     await vocab.loadOverview();
 
     fetchMock.mockResolvedValueOnce({ counts: { 0: 5, 1: 12, 2: 3, 3: 1 } });
@@ -269,6 +306,12 @@ describe('useVocabulary', () => {
     const callsAfterMedia = fetchMock.mock.calls.length;
     await vocab.loadMediaComprehension(['m1']);
     expect(fetchMock.mock.calls.length).toBe(callsAfterMedia);
+
+    vocab.overview.value = makeOverview({ revision: 3, access: { unlimited: false } });
+    fetchMock.mockResolvedValueOnce({ media: { m1: { mediaPublicId: 'm1', knownWordPct: 80, totalRated: 100 } } });
+    await vocab.loadMediaComprehension(['m1']);
+    expect(vocab.mediaComprehension.value.m1?.knownWordPct).toBe(80);
+    expect(vocab.mediaComprehension.value.m1?.i1Count).toBeUndefined();
   });
 
   test('imports cards from AnkiConnect and handles auto-refresh', async () => {
@@ -362,7 +405,7 @@ describe('useVocabulary', () => {
       'vocabulary_import_completed',
       expect.objectContaining({ source: 'anki', matched: 2, note_count: 2, chunk_total: 1, silent: false }),
     );
-    expect(afterVocabImport).toHaveBeenCalledWith(2);
+    expect(afterVocabImport).not.toHaveBeenCalled();
     expect(fetchMock).toHaveBeenCalledWith(
       '/v1/user/vocabulary/import/anki',
       expect.objectContaining({

@@ -16,6 +16,7 @@ import {
 import { matchRuns } from '~/utils/tokenEnrichment';
 import { escapeCorpusText, segmentTextHtml } from '~/utils/safeHighlight';
 import { episodeLabel } from '~/utils/media';
+import CommonImageZoom from '~/components/common/ImageZoom.vue';
 
 type Props = {
   searchData: SearchResponse | null;
@@ -384,25 +385,7 @@ watch(playingVideoId, (id) => {
 
     <SearchModalContext v-if="!hideContextButton" :sentence="selectedResult" @close="selectedResult = null" />
 
-    <CommonBaseModal
-      data-testid="image-zoom-overlay"
-      :open="!!zoomedImageUrl"
-      z-index-class="z-100"
-      overlay-class="items-center justify-center bg-fixed-black/80"
-      panel-class="flex items-center justify-center max-w-[90%] max-h-[90%]"
-      :label="$t('searchpage.main.labels.zoomedImage')"
-      @close="zoomedImageUrl = null"
-    >
-      <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: Escape and the backdrop close it too -->
-      <img
-        v-if="zoomedImageUrl"
-        data-testid="zoomed-image"
-        :src="zoomedImageUrl"
-        alt=""
-        class="max-w-full max-h-full object-contain cursor-zoom-out"
-        @click="zoomedImageUrl = null"
-      />
-    </CommonBaseModal>
+    <CommonImageZoom data-testid="image-zoom-overlay" :src="zoomedImageUrl" @close="zoomedImageUrl = null" />
 
     <SearchModalAnkiNotes :sentence="searchNoteResult"
       :onClick="(result: SearchResult, id: number) => ankiStore().addSentenceToAnki(result, id)"

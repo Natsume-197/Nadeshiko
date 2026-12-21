@@ -59,7 +59,7 @@ echo "Creating role: ${ROLE_NAME} (access to ${INDEX_NAME})"
 printf '%s' "{
         \"indices\": [
             {
-                \"names\": [\"${INDEX_NAME}\", \"${INDEX_NAME}_v*\"],
+                \"names\": [\"${INDEX_NAME}\", \"${INDEX_NAME}_v*\", \"${INDEX_NAME}_media_vectors\"],
                 \"privileges\": [\"all\"],
                 \"allow_restricted_indices\": false
             }

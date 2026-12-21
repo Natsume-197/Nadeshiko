@@ -475,12 +475,18 @@ describe('buildKanjiPath', () => {
 describe('grammar URL parameter helpers', () => {
   it('parses comma-separated and repeated values, deduplicates, drops invalid slugs, and caps at 5', () => {
     expect(parseGrammarParam('te-mo-ii, kara-because, TE-MO-II, bad_slug!')).toEqual(['te-mo-ii', 'kara-because']);
+    expect(parseGrammarParam('てもいい, ている-進行, や-関西弁, てもいい, bad_slug!')).toEqual([
+      'てもいい',
+      'ている-進行',
+      'や-関西弁',
+    ]);
     expect(parseGrammarParam(['a', 'b,c', 'd', 'e', 'f'])).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(parseGrammarParam(undefined)).toEqual([]);
   });
 
-  it('serializes unique slugs or returns null when empty', () => {
+  it('serializes unique slugs or Japanese names, or returns null when empty', () => {
     expect(serializeGrammarParam(['te-mo-ii', 'kara-because', 'te-mo-ii'])).toBe('te-mo-ii,kara-because');
+    expect(serializeGrammarParam(['てもいい', 'ている-進行', 'てもいい'])).toBe('てもいい,ている-進行');
     expect(serializeGrammarParam([])).toBeNull();
   });
 

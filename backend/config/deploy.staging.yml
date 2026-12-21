@@ -11,6 +11,20 @@ servers:
       memory-swap: 1g
        # Bound deploy and E2E load: staging shares the host and production database/search accessories.
       cpus: "0.5"
+  # Rebuilds out of the API's way, with their own memory limit: `data:sync` (the release's data-sync job runs it here
+  # with `-r jobs`) and the similar-titles queue the API fills when a title is added, reindexed, edited or deleted
+  # (bin/similarityWorker.ts). Idle between jobs. With two roles every `kamal app exec` names one: `-r web` or `-r jobs`.
+  jobs:
+    hosts:
+      - nadeshiko
+    cmd: node --import tsx bin/similarityWorker.ts
+    options:
+      add-host: host.docker.internal:host-gateway
+      init: true
+      # The embedding model was killed at 768m beside a full title rebuild; a rebuild's peak, not the idle worker.
+      memory: 1g
+      memory-swap: 1536m
+      cpus: "0.5"
 
 # The custom dictionary cache (task 48), kept across deploys.
 volumes:
