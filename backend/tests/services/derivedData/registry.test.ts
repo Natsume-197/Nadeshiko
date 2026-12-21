@@ -8,6 +8,7 @@ import { validateRegistry } from '@app/services/derivedData/sync';
 import { CategoryType, Media } from '@app/models/Media';
 import { SegmentStorage } from '@app/models/Segment';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
+import { episodeFiguresKey } from '@app/services/media/episodeFigures';
 
 const importGrammar = vi.hoisted(() => vi.fn());
 vi.mock('@app/services/grammar/store', async (importOriginal) => ({
@@ -166,6 +167,40 @@ describe('media_similarity dataset', () => {
     const es = fakeEs({ search: vi.fn(async () => Promise.reject(unavailable)) });
 
     expect(await similarity.isStale!(context(es))).toBeNull();
+  });
+});
+
+describe('episode_figures dataset', () => {
+  const figures = dataset('episode_figures');
+
+  it('is stale while a title lacks current figures, naming how many, and fresh once all have them', async () => {
+    await TestDataSource.query('DELETE FROM "MediaEpisodeFigures"');
+    await Media.create({
+      nameJa: '図',
+      nameRomaji: 'figure-less',
+      nameEn: 'figure-less',
+      slug: 'figure-less',
+      airingFormat: 'TV',
+      airingStatus: 'FINISHED',
+      genres: ['Drama'],
+      storage: SegmentStorage.R2,
+      startDate: '2024-01-01',
+      category: CategoryType.ANIME,
+      version: '1.0',
+      hashSalt: 'salt-figure-less',
+      seasonName: 'WINTER',
+      seasonYear: 2024,
+      storageBasePath: 'media/figure-less',
+      segmentCount: 10,
+    }).save();
+    const [{ count }] = await TestDataSource.query<Array<{ count: string }>>('SELECT count(*) FROM "Media"');
+    expect(await figures.isStale!(context())).toBe(`${count} title(s) without current episode figures`);
+
+    await TestDataSource.query(
+      `INSERT INTO "MediaEpisodeFigures" (media_id, episodes, figures_key) SELECT id, '[]'::jsonb, $1 FROM "Media"`,
+      [await episodeFiguresKey(TestDataSource)],
+    );
+    expect(await figures.isStale!(context())).toBeNull();
   });
 });
 

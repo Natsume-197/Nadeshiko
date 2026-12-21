@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { estypes } from '@elastic/elasticsearch';
 import type { DataSource } from 'typeorm';
 import { client, INDEX_NAME } from '@config/elasticsearch';
@@ -98,7 +99,14 @@ export function difficultyOf(estimatePct: number): EpisodeDifficulty {
 }
 
 const TOP_WORDS_TTL_MS = 60 * 60 * 1000;
-let topWords: { at: number; byLevel: Map<EstimateLevel, number[]>; packed: PackedWordIdSet[] } | null = null;
+interface TopWords {
+  at: number;
+  byLevel: Map<EstimateLevel, number[]>;
+  packed: PackedWordIdSet[];
+  /** Changes when the frequency list does, so figures stored against an older list can be told apart. */
+  key: string;
+}
+let topWords: TopWords | null = null;
 
 /**
  * One pass over an episode's segments for every estimate level at once: [word occurrences, known at 1k, 3k, 5k, 10k].
@@ -160,9 +168,7 @@ export function levelEstimateAgg(packed: readonly PackedWordIdSet[]): estypes.Ag
 }
 
 /** Our corpus's most frequent word ids per estimate level, sorted, refreshed hourly. */
-async function topWordIds(
-  dataSource: DataSource,
-): Promise<{ byLevel: Map<EstimateLevel, number[]>; packed: PackedWordIdSet[] }> {
+export async function topWordIds(dataSource: DataSource): Promise<Omit<TopWords, 'at'>> {
   if (topWords && Date.now() - topWords.at < TOP_WORDS_TTL_MS) return topWords;
   const max = ESTIMATE_LEVELS[ESTIMATE_LEVELS.length - 1];
   const rows: Array<{ word_id: number; rank: number }> = await dataSource.query(
@@ -180,7 +186,10 @@ async function topWordIds(
     );
   }
   const packed = ESTIMATE_LEVELS.map((level) => packWordIdSet(byLevel.get(level) ?? []));
-  topWords = { at: Date.now(), byLevel, packed };
+  const key = createHash('md5')
+    .update(ESTIMATE_LEVELS.map((level) => (byLevel.get(level) ?? []).join(',')).join('|'))
+    .digest('hex');
+  topWords = { at: Date.now(), byLevel, packed, key };
   return topWords;
 }
 

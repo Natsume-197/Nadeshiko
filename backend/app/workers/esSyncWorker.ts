@@ -10,6 +10,7 @@ import { Cache } from '@lib/cache';
 import { In } from 'typeorm';
 import type { EsSyncJobData } from './esSyncQueue';
 import { requestSimilarityRebuild } from './mediaSimilarityQueue';
+import { requestEpisodeFiguresRefresh } from './episodeFiguresQueue';
 import { ES_SYNC_CREATE_QUEUE, ES_SYNC_DELETE_QUEUE, ES_SYNC_UPDATE_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
 
@@ -86,6 +87,7 @@ async function handleBulkIndex(jobs: Job<EsSyncJobData>[], operation: 'CREATE' |
       for (const mediaId of mediaIds) forgetTitleFigures(mediaId);
       // A title's first sentences make it eligible for similar titles, and new sentences change its vocabulary.
       await requestSimilarityRebuild('reindex', mediaIds);
+      await requestEpisodeFiguresRefresh('reindex', mediaIds);
     }
 
     for (const err of result.errors) {

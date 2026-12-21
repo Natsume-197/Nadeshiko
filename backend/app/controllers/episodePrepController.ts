@@ -2,7 +2,9 @@ import type { GetEpisodeStats, GetEpisodeWords } from 'generated/routes/media';
 import { AppDataSource } from '@config/database';
 import { AccessDeniedError, NotFoundError, ServiceOverloadedError } from '@app/errors';
 import { Media } from '@app/models/Media';
-import { episodeOverviews, episodeWords } from '@app/services/media/episodePrep';
+import { episodeWords } from '@app/services/media/episodePrep';
+import { readEpisodeFigures, refreshEpisodeFigures } from '@app/services/media/episodeFigures';
+import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import { isInternalProxyRequest } from '@lib/internalProxy';
 
@@ -25,11 +27,17 @@ async function inSlot<T>(fn: () => Promise<T>): Promise<T> {
   return slot.value;
 }
 
-/** Figures for every episode of a title, for the episodes page. */
+/** Figures for every episode of a title, for the title page. Read from what is stored; out-of-date figures are still
+ * served while the `jobs` role rebuilds them, and a title with none is built once here and stored. */
 export const getEpisodeStats: GetEpisodeStats = async ({ params }, respond, req) => {
   if (!isInternalProxyRequest(req)) throw new AccessDeniedError(SERVER_ONLY);
   const mediaId = await mediaIdOf(params.mediaPublicId);
-  const episodes = await inSlot(() => episodeOverviews(AppDataSource, mediaId));
+  const stored = await readEpisodeFigures(AppDataSource, mediaId);
+  if (stored) {
+    if (!stored.current) await requestEpisodeFiguresRefresh('stale', [mediaId]);
+    return respond.with200().body({ episodes: stored.episodes });
+  }
+  const episodes = await inSlot(() => refreshEpisodeFigures(AppDataSource, mediaId));
   return respond.with200().body({ episodes });
 };
 
