@@ -7,6 +7,7 @@ import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
 import { hasMissingTags } from '@app/services/media/tags';
 import { pendingEpisodeFigures } from '@app/services/media/episodeFigures';
+import { pendingStoredFigures } from '@app/services/media/storedFigures';
 import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
 import { logger } from '@config/log';
 import type { RegistryEntry, Stamp, StampStore } from './sync';
@@ -217,6 +218,17 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
       return pending.length > 0 ? `${pending.length} title(s) without current episode figures` : null;
     },
     commands: () => [npm('media:episode-figures')],
+  },
+  {
+    // Each title's grammar counts and reference vocabulary charts, stored so a visit reads them instead of querying
+    // Elasticsearch (`app/services/media/storedFigures.ts`). Refreshed between releases like the episode figures.
+    name: 'title_figures',
+    dependsOn: ['segment_index', 'word_frequency', 'grammar'],
+    async isStale({ ds }) {
+      const pending = await pendingStoredFigures(ds);
+      return pending.length > 0 ? `${pending.length} title(s) without current stored figures` : null;
+    },
+    commands: () => [npm('media:title-figures')],
   },
   {
     // Precomputed similar-media pairs (Nanahoshi-style multilingual embeddings + IDF genres/tags + script vocab +

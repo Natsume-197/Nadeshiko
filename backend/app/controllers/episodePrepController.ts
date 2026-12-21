@@ -2,7 +2,7 @@ import type { GetEpisodeStats, GetEpisodeWords } from 'generated/routes/media';
 import { AppDataSource } from '@config/database';
 import { AccessDeniedError, NotFoundError, ServiceOverloadedError } from '@app/errors';
 import { Media } from '@app/models/Media';
-import { episodeWords } from '@app/services/media/episodePrep';
+import { EPISODE_WORDS, episodeWordsPart, servedFigures } from '@app/services/media/storedFigures';
 import { readEpisodeFigures, refreshEpisodeFigures } from '@app/services/media/episodeFigures';
 import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
@@ -41,11 +41,16 @@ export const getEpisodeStats: GetEpisodeStats = async ({ params }, respond, req)
   return respond.with200().body({ episodes });
 };
 
-/** One episode's words with where they are said, for its preparation panel. */
+/** One episode's words with where they are said, for its preparation panel. Read from what is stored; the first
+ * visit to an episode builds them and stores them, and the `jobs` role keeps them up to date with the title. */
 export const getEpisodeWords: GetEpisodeWords = async ({ params, query }, respond, req) => {
   if (!isInternalProxyRequest(req)) throw new AccessDeniedError(SERVER_ONLY);
   const mediaId = await mediaIdOf(params.mediaPublicId);
-  const words = await inSlot(() => episodeWords(AppDataSource, mediaId, params.episodeNumber, query.locale ?? 'en'));
+  const part = episodeWordsPart(params.episodeNumber, query.locale ?? 'en');
+  const words = await servedFigures(AppDataSource, EPISODE_WORDS, mediaId, part, {
+    onStale: (id) => requestEpisodeFiguresRefresh('stale', [id]),
+    run: inSlot,
+  });
   if (!words) throw new NotFoundError(`No episode ${params.episodeNumber} of ${params.mediaPublicId}`);
   return respond.with200().body(words);
 };

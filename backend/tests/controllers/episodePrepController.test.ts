@@ -190,4 +190,50 @@ describe('GET /v1/media/{mediaPublicId}/episodes/{episodeNumber}/words', () => {
     const res = await request(app).get(`/v1/media/${media.publicId}/episodes/9/words`);
     expect(res.status).toBe(404);
   });
+
+  it('builds an episode’s words once per language, then reads them from what it stored', async () => {
+    fromInternalProxy = true;
+    const first = await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`).query({ locale: 'es' });
+    const again = await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`).query({ locale: 'es' });
+    const other = await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`).query({ locale: 'en' });
+
+    expect([first.status, again.status, other.status]).toEqual([200, 200, 200]);
+    expect(again.body).toEqual(WORDS);
+    expect(episodeWords.mock.calls.map((call) => call.slice(2))).toEqual([
+      [1, 'es'],
+      [1, 'en'],
+    ]);
+    expect(requestEpisodeFiguresRefresh).not.toHaveBeenCalled();
+  });
+
+  it('reads stored words without a search slot', async () => {
+    fromInternalProxy = true;
+    await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`);
+    // An earlier test may already have spied on it; count only the calls this request makes.
+    const run = vi.spyOn(smartSearchSemaphore, 'run').mockResolvedValue({ busy: true });
+    run.mockClear();
+
+    const res = await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`);
+    const slotsAsked = run.mock.calls.length;
+    run.mockRestore();
+
+    expect(res.status).toBe(200);
+    expect(slotsAsked).toBe(0);
+  });
+
+  it('serves words built against another frequency list or dictionary, and asks for them to be rebuilt', async () => {
+    fromInternalProxy = true;
+    await TestDataSource.query(
+      `INSERT INTO "MediaStoredFigures" (media_id, kind, part, data, figures_key)
+       VALUES ($1, 'episode-words', '1:en', $2::jsonb, 'v0:old')`,
+      [media.id, JSON.stringify(WORDS)],
+    );
+
+    const res = await request(app).get(`/v1/media/${media.publicId}/episodes/1/words`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(WORDS);
+    expect(episodeWords).not.toHaveBeenCalled();
+    expect(requestEpisodeFiguresRefresh).toHaveBeenCalledWith('stale', [media.id]);
+  });
 });

@@ -23,7 +23,7 @@ export const VOCABULARY_ANKI_IMPORT_QUEUE = 'vocabulary-anki-import';
 export const VOCABULARY_ANKI_IMPORT_DLQ = 'vocabulary-anki-import-dlq';
 /** Similar-title rebuilds. The web only sends to it; the `jobs` role works it (`bin/similarityWorker.ts`). */
 export const MEDIA_SIMILARITY_QUEUE = 'media-similarity';
-/** Stored episode figures. The web sends to it and schedules the nightly pass; the `jobs` role works it. */
+/** Stored episode and title figures. The web sends to it and schedules the nightly pass; the `jobs` role works it. */
 export const MEDIA_EPISODE_FIGURES_QUEUE = 'media-episode-figures';
 
 const ES_SYNC_QUEUES = [ES_SYNC_CREATE_QUEUE, ES_SYNC_UPDATE_QUEUE, ES_SYNC_DELETE_QUEUE] as const;
