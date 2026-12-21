@@ -62,6 +62,7 @@ function resetReaderCache(): void {
   prediction?.controller.abort();
   prediction = undefined;
   predictedSentences.clear();
+  askedWords.clear();
   pausePredictionsUntil = 0;
   resolved.clear();
   inFlight.clear();
@@ -187,73 +188,120 @@ const speculative = new WeakSet<WordLookup>();
 let pausePredictionsUntil = 0;
 const predictedSentences = new Map<string, number>();
 const FUNCTION_POS = new Set(['prt', 'aux', 'det', 'conj', 'pref', 'suf']);
+/** Words per prediction request; the route refuses more. */
+const PREDICTION_WORDS = 8;
+/** Words the visible-sentence prediction already asked about, so one with no entry is not asked again. */
+const askedWords = new Map<string, true>();
+const ASKED_LIMIT = 2000;
 
 export function predictingWord(ref: WordRef, locale: string): boolean {
   return prediction?.keys.has(cacheKey(ref, locale, readerStack())) ?? false;
 }
 
-export async function prefetchSentence(refs: WordRef[], locale: string, signal: AbortSignal, limit = 8): Promise<void> {
-  if (prediction || signal.aborted || !refs.length || Date.now() < pausePredictionsUntil) return;
+/** Prediction requests a minute, one under the route's limit: going over it pauses them all. */
+const PREDICTIONS_PER_MINUTE = 14;
+let predictionTimes: number[] = [];
+
+/** Whether something nobody has clicked may cost this reader a request now. */
+export function mayPredict(): boolean {
+  predictionTimes = predictionTimes.filter((at) => Date.now() - at < 60_000);
+  if (predictionTimes.length >= PREDICTIONS_PER_MINUTE) return false;
+  if (Date.now() < pausePredictionsUntil || document.hidden || navigator.onLine === false) return false;
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } })
     .connection;
-  if (
-    document.hidden ||
-    navigator.onLine === false ||
-    connection?.saveData ||
-    connection?.effectiveType?.includes('2g')
-  )
-    return;
+  return !connection?.saveData && !connection?.effectiveType?.includes('2g');
+}
 
+/** Within the length limits the prediction route accepts: one word over them would refuse the whole batch. */
+const fitsPrediction = (ref: WordRef) =>
+  ref.lemma.length <= 100 && ref.surface.length <= 100 && ref.reading.length <= 200 && ref.pos.length <= 16;
+
+/** Ask about `words` in one request and keep the answers. False when the server had none to give. */
+async function predictWords(words: Array<[string, WordRef]>, locale: string, signal?: AbortSignal): Promise<boolean> {
   const stack = readerStack();
-  const distinct = new Map<string, WordRef>();
-  for (const ref of refs) {
-    if (
-      FUNCTION_POS.has(ref.pos) ||
-      ref.lemma.length > 100 ||
-      ref.surface.length > 100 ||
-      ref.reading.length > 200 ||
-      ref.pos.length > 16
-    )
-      continue;
-    distinct.set(cacheKey(ref, locale, stack), ref);
-  }
-  const sentence = JSON.stringify([...distinct.keys()].slice(0, 24));
-  if ((predictedSentences.get(sentence) ?? 0) > Date.now()) return;
-  const missing = [...distinct]
-    .filter(([key]) => !resolved.has(key) && !inFlight.has(key))
-    .slice(0, Math.min(8, limit));
-  if (!missing.length) return;
   const controller = new AbortController();
   const abort = () => controller.abort();
-  signal.addEventListener('abort', abort, { once: true });
-  prediction = { controller, keys: new Set(missing.map(([key]) => key)) };
+  signal?.addEventListener('abort', abort, { once: true });
+  prediction = { controller, keys: new Set(words.map(([key]) => key)) };
   const active = generation;
-  lruRemember(predictedSentences, sentence, Date.now() + 30_000, 64);
+  predictionTimes.push(Date.now());
   try {
     const { answers } = await $fetch<{
       answers: ((WordLookup & { stackFingerprint?: string; pending?: boolean }) | null)[];
     }>('/api/dictionary/words/prefetch', {
       method: 'POST',
-      body: { locale, words: missing.map(([, ref]) => ref) },
+      body: { locale, words: words.map(([, ref]) => ref) },
       signal: controller.signal,
       timeout: 2500,
       retry: 0,
     });
-    if (controller.signal.aborted || generation !== active) return;
-    for (const [i, [key]] of missing.entries()) {
+    if (controller.signal.aborted || generation !== active) return false;
+    for (const [i, [key]] of words.entries()) {
       const answer = answers[i];
       if (!answer?.candidates?.length || answer.pending || (answer.stackFingerprint ?? '') !== stack) continue;
       if (inFlight.has(key) || resolved.has(key)) continue;
       const lookup = remember(key, { candidates: answer.candidates, nameOnly: answer.nameOnly === true });
       speculative.add(lookup);
     }
+    return answers.length > 0;
   } catch (error) {
     // Leave rate-limit headroom for deliberate clicks.
     if (active === generation && apiErrorStatus(error) === 429) pausePredictionsUntil = Date.now() + 60_000;
+    return false;
   } finally {
-    signal.removeEventListener('abort', abort);
+    signal?.removeEventListener('abort', abort);
     if (prediction?.controller === controller) prediction = undefined;
   }
+}
+
+export async function prefetchSentence(
+  refs: WordRef[],
+  locale: string,
+  signal: AbortSignal,
+  limit = PREDICTION_WORDS,
+): Promise<void> {
+  if (prediction || signal.aborted || !refs.length || !mayPredict()) return;
+
+  const stack = readerStack();
+  const distinct = new Map<string, WordRef>();
+  for (const ref of refs) {
+    if (!FUNCTION_POS.has(ref.pos) && fitsPrediction(ref)) distinct.set(cacheKey(ref, locale, stack), ref);
+  }
+  const sentence = JSON.stringify([...distinct.keys()].slice(0, 24));
+  if ((predictedSentences.get(sentence) ?? 0) > Date.now()) return;
+  const missing = [...distinct]
+    .filter(([key]) => !resolved.has(key) && !inFlight.has(key))
+    .slice(0, Math.min(PREDICTION_WORDS, limit));
+  if (!missing.length) return;
+  lruRemember(predictedSentences, sentence, Date.now() + 30_000, 64);
+  await predictWords(missing, locale, signal);
+}
+
+/**
+ * Ask about the next words on screen this tab has no answer for, content words before particles. `sent`: a request
+ * went out and more may be missing; `done`: nothing is missing; `busy`: another prediction is on its way; `stopped`:
+ * predictions are off for now (offline, data saver, rate limit, or the server is full).
+ */
+export async function prefetchVisibleWords(
+  refs: WordRef[],
+  locale: string,
+): Promise<'sent' | 'done' | 'busy' | 'stopped'> {
+  const stack = readerStack();
+  const missing = new Map<string, WordRef>();
+  for (const ref of refs) {
+    const key = cacheKey(ref, locale, stack);
+    if (fitsPrediction(ref) && !resolved.has(key) && !inFlight.has(key) && !askedWords.has(key)) missing.set(key, ref);
+  }
+  if (!missing.size) return 'done';
+  if (prediction) return 'busy';
+  if (!mayPredict()) return 'stopped';
+
+  const isFunction = ([, ref]: [string, WordRef]) => FUNCTION_POS.has(ref.pos);
+  const all = [...missing];
+  const words = [...all.filter((word) => !isFunction(word)), ...all.filter(isFunction)].slice(0, PREDICTION_WORDS);
+  if (!(await predictWords(words, locale))) return 'stopped';
+  for (const [key] of words) lruRemember(askedWords, key, true, ASKED_LIMIT);
+  return 'sent';
 }
 
 // Expose cache identity and capacity for boundary tests without duplicating the configured limit.

@@ -337,4 +337,43 @@ describe('sentence predictions', () => {
     await predict([ref('猫')]);
     expect(await mod.fetchWord(ref('猫'), 'en')).toEqual(answer('en'));
   });
+
+  it('goes through the words on screen in batches, particles last, asking about each one once', async () => {
+    const particle = { ...ref('は'), pos: 'prt' };
+    const refs = [particle, ...Array.from('花山空水金土火鳥', ref), ref('犬')];
+    fetchMock.mockImplementation(async (_url: string, opts: { body: { words: WordRef[] } }) => ({
+      // 鳥 has no entry: it must not be asked about again.
+      answers: opts.body.words.map((word) => (word.lemma === '鳥' ? null : answer('en'))),
+    }));
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('done');
+    const asked = fetchMock.mock.calls.map((call) => call[1].body.words.map((word: WordRef) => word.lemma).join(''));
+    expect(asked).toEqual(['花山空水金土火鳥', '犬は']);
+    expect(mod.peekWord(particle, 'en')).toEqual(answer('en'));
+  });
+  it('says when words on screen cannot be predicted now, and asks again later', async () => {
+    const gate = Promise.withResolvers<unknown>();
+    fetchMock.mockReturnValueOnce(gate.promise);
+    const batch = predict([ref('猫')]);
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('busy');
+    gate.resolve({ answers: [answer('en')] });
+    await batch;
+    vi.stubGlobal('document', { hidden: true });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    vi.stubGlobal('document', { hidden: false });
+    // A full server answers with nothing.
+    fetchMock.mockResolvedValueOnce({ answers: [] });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    fetchMock.mockResolvedValueOnce({ answers: [answer('en')] });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('sent');
+  });
+
+  it('stays under the route limit whoever asks, so a busy minute never pauses predictions', async () => {
+    fetchMock.mockResolvedValue({ answers: [answer('en')] });
+    for (let i = 0; i < 20; i++) await predict([ref(`word-${i}`)]);
+    expect(fetchMock).toHaveBeenCalledTimes(14);
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    expect(await mod.fetchWord(ref('猫'), 'en')).toMatchObject({ reason: 'missing' });
+  });
 });
