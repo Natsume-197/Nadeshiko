@@ -7,6 +7,8 @@ import { smartSearchSemaphore } from '@app/services/search/segmentDocument/compr
 import { tokenAttributionCacheKey } from '@app/services/search/segmentDocument/wordAttribution';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as repoSvc from '@app/services/vocabulary/repository';
+import * as titleInsightsSvc from '@app/services/media/titleInsights';
+import * as titleComprehensionSvc from '@app/services/media/titleComprehension';
 import * as quotaSvc from '@app/services/vocabulary/quota';
 import * as searchFilters from '@app/controllers/searchFilters';
 import * as searchMapper from '@app/controllers/mappers/searchMapper';
@@ -413,30 +415,27 @@ describe('smartSearchController', () => {
       getMany: vi.fn().mockResolvedValue([{ id: 50, publicId: 'media-abc' }]),
     };
     vi.spyOn(Media, 'createQueryBuilder').mockReturnValueOnce(qb as never);
-    const statsSpy = vi.spyOn(SegmentDocument, 'mediaComprehensionStats').mockResolvedValueOnce(
-      new Map([
-        [
-          50,
-          {
-            knownWordPct: 85,
-            uniqueWordPct: 62.5,
-            knownSentencePct: 70,
-            i1SentencePct: 20,
-            i2SentencePct: 5,
-            i0Count: 70,
-            i1Count: 20,
-            i2Count: 5,
-            totalRated: 100,
-            wordCount: 400,
-            uniqueWordCount: 160,
-            uniqueKnownCount: 100,
-            characterCount: 1500,
-            avgSentenceLength: 15,
-            avgDifficulty: 1800,
-          },
-        ],
-      ]),
-    );
+    // One title is counted from its sentences in memory, not by an Elasticsearch script.
+    const esSpy = vi.spyOn(SegmentDocument, 'mediaComprehensionStats');
+    const corpus = { fake: 'corpus of 50' } as never;
+    const corpusSpy = vi.spyOn(titleInsightsSvc, 'titleCorpus').mockResolvedValue(corpus);
+    const statsSpy = vi.spyOn(titleComprehensionSvc, 'mediaComprehension').mockReturnValueOnce({
+      knownWordPct: 85,
+      uniqueWordPct: 62.5,
+      knownSentencePct: 70,
+      i1SentencePct: 20,
+      i2SentencePct: 5,
+      i0Count: 70,
+      i1Count: 20,
+      i2Count: 5,
+      totalRated: 100,
+      wordCount: 400,
+      uniqueWordCount: 160,
+      uniqueKnownCount: 100,
+      characterCount: 1500,
+      avgSentenceLength: 15,
+      avgDifficulty: 1800,
+    });
 
     const access = vi.spyOn(quotaSvc, 'resolveUserSmartSearchAccess').mockResolvedValue({ unlimited: true });
     const mediaRes = makeRes();
@@ -451,6 +450,9 @@ describe('smartSearchController', () => {
     const mediaCached = makeRes();
     await getMediaComprehension(makeReq({ body: { mediaPublicIds: ['media-abc'] } }), mediaCached.res);
     expect(statsSpy).toHaveBeenCalledTimes(1);
+    expect(statsSpy).toHaveBeenCalledWith(corpus, vocabStub.knownSet, vocabStub.ignoredSet);
+    expect(corpusSpy.mock.calls[0]?.[0]).toBe(50);
+    expect(esSpy).not.toHaveBeenCalled();
     const free = (mediaCached.state.body as { media: Record<string, unknown> }).media['media-abc'];
     expect(free).toMatchObject({ knownWordPct: 85, uniqueWordPct: 62.5, totalRated: 100 });
     for (const key of ['i0Count', 'i1Count', 'i2Count', 'knownSentencePct', 'i1SentencePct', 'i2SentencePct']) {
@@ -478,7 +480,10 @@ describe('smartSearchController', () => {
       getOne: vi.fn().mockResolvedValue({ id: 51, publicId: 'media-eps' }),
     };
     vi.spyOn(Media, 'createQueryBuilder').mockReturnValue(qb as never);
-    const statsSpy = vi.spyOn(SegmentDocument, 'mediaEpisodeComprehensionStats').mockResolvedValueOnce(
+    const esSpy = vi.spyOn(SegmentDocument, 'mediaEpisodeComprehensionStats');
+    const corpus = { fake: 'corpus of 51' } as never;
+    vi.spyOn(titleInsightsSvc, 'titleCorpus').mockResolvedValue(corpus);
+    const statsSpy = vi.spyOn(titleComprehensionSvc, 'episodeComprehension').mockReturnValueOnce(
       new Map([
         [
           1,
@@ -534,13 +539,8 @@ describe('smartSearchController', () => {
       totals: { totalRated: 136, i0Count: 70, i1Count: 27, i2Count: 14 },
       revision: 7,
     });
-    expect(statsSpy).toHaveBeenCalledWith(
-      51,
-      vocabStub.knownIds,
-      vocabStub.ignoredIds,
-      vocabStub.packedKnown,
-      vocabStub.packedIgnored,
-    );
+    expect(statsSpy).toHaveBeenCalledWith(corpus, vocabStub.knownSet, vocabStub.ignoredSet);
+    expect(esSpy).not.toHaveBeenCalled();
 
     // Cache hit for a free reader omits title totals, keeps episode 1 unlocked and masks episode 2's i+N counts.
     vi.spyOn(quotaSvc, 'resolveUserSmartSearchAccess').mockResolvedValueOnce({ unlimited: false });

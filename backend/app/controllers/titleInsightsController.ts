@@ -5,7 +5,13 @@ import { Media } from '@app/models/Media';
 import { AccessDeniedError, NotFoundError, ServiceOverloadedError } from '@app/errors';
 import { isInternalProxyRequest } from '@lib/internalProxy';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
-import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights } from '@app/services/media/titleInsights';
+import {
+  episodeMinutes,
+  loadEpisodeTimeline,
+  loadTitleCorpus,
+  personalFigures,
+  titleInsights,
+} from '@app/services/media/titleInsights';
 import { episodePart, REFERENCE_INSIGHTS, REFERENCE_MINUTES, servedFigures } from '@app/services/media/storedFigures';
 import { requestEpisodeFiguresRefresh } from '@app/workers/episodeFiguresQueue';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
@@ -25,28 +31,20 @@ function episodeOf(req: Request): number | undefined | 'invalid' {
   return Number(episode);
 }
 
-async function sendFigures(
-  req: Request,
-  res: Response,
-  publicId: string,
+/** One reader's figures for a title, or for one episode's minutes. Only a miss of the title's shared part queries
+ * Elasticsearch. */
+async function figuresFor(
+  mediaId: number,
+  episode: number | undefined,
   known: ReadonlySet<number>,
   ignored: ReadonlySet<number>,
 ) {
-  const mediaId = await mediaIdOf(publicId);
-  const episode = episodeOf(req);
-  if (episode === 'invalid') {
-    res.sendStatus(400);
-    return;
-  }
   if (episode !== undefined) {
-    res.json(
-      await episodeMinutes(mediaId, episode, known, ignored, () =>
-        withSearchSlot(() => loadEpisodeTimeline(mediaId, episode)),
-      ),
+    return episodeMinutes(mediaId, episode, known, ignored, () =>
+      withSearchSlot(() => loadEpisodeTimeline(mediaId, episode)),
     );
-    return;
   }
-  res.json(await titleInsights(mediaId, known, ignored, () => withSearchSlot(() => loadTitleCorpus(mediaId))));
+  return titleInsights(mediaId, known, ignored, () => withSearchSlot(() => loadTitleCorpus(mediaId)));
 }
 
 /** Only a miss queries Elasticsearch, so only a miss waits for one of the slots it shares with Smart Search. */
@@ -80,6 +78,15 @@ export async function personalInsights(req: Request, res: Response) {
   const user = req.user;
   if (!user || !isSmartSearchFilterAllowed(await resolveUserSmartSearchAccess(user)))
     throw new AccessDeniedError('Title comprehension unavailable');
+  const mediaId = await mediaIdOf(String(req.params.publicId));
+  const episode = episodeOf(req);
+  if (episode === 'invalid') {
+    res.sendStatus(400);
+    return;
+  }
   const vocabulary = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
-  await sendFigures(req, res, String(req.params.publicId), vocabulary.knownSet, new Set(vocabulary.ignoredIds));
+  const body = await personalFigures({ userId: user.id, revision: vocabulary.revision, mediaId, episode }, () =>
+    figuresFor(mediaId, episode, vocabulary.knownSet, vocabulary.ignoredSet),
+  );
+  res.type('application/json').send(body);
 }

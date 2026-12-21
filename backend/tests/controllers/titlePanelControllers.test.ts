@@ -9,6 +9,7 @@ import type { User } from '@app/models/User';
 import { mediaGrammar } from '@app/controllers/mediaGrammarController';
 import { mediaSimilar } from '@app/controllers/mediaSimilarityController';
 import { personalInsights, referenceInsights } from '@app/controllers/titleInsightsController';
+import { forgetTitleFigures } from '@app/services/media/titleInsights';
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { setupTestSuite } from '../helpers/setup';
@@ -67,6 +68,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   fromInternalProxy = true;
+  forgetTitleFigures();
   for (const mock of [
     grammarCounts,
     getSimilarMedia,
@@ -100,7 +102,9 @@ afterEach(() => {
 });
 
 function fakeResponse() {
-  return { json: vi.fn(), sendStatus: vi.fn() };
+  const res = { json: vi.fn(), sendStatus: vi.fn(), send: vi.fn(), type: vi.fn() };
+  res.type.mockReturnValue(res);
+  return res;
 }
 
 /** Run a handler with a response nobody reads, for the cases that end in an error. */
@@ -294,20 +298,59 @@ describe('personalInsights', () => {
   it('scores the title against the reader’s own known and ignored words', async () => {
     const title = await saveTitle('personal-title');
     resolveUserSmartSearchAccess.mockResolvedValue({ unlimited: true });
-    getCachedUserVocabulary.mockResolvedValue({ knownSet: new Set([11, 12]), ignoredIds: [13] });
+    getCachedUserVocabulary.mockResolvedValue({ revision: 7, knownSet: new Set([11, 12]), ignoredSet: new Set([13]) });
     const res = fakeResponse();
 
     await personalInsights(fakeRequest(title.publicId, { user: reader }), res as unknown as Response);
 
     expect(getCachedUserVocabulary).toHaveBeenCalledWith(AppDataSource, 4242, 7);
     const figures = { mediaId: title.id, known: [11, 12], ignored: [13], corpus: 'title corpus' };
-    expect(res.json).toHaveBeenCalledWith(figures);
+    expect(res.type).toHaveBeenCalledWith('application/json');
+    expect(res.send).toHaveBeenCalledWith(JSON.stringify(figures));
+  });
+
+  it('keeps a reader’s answer until their vocabulary changes, and counts only that reader again', async () => {
+    const title = await saveTitle('personal-revision');
+    resolveUserSmartSearchAccess.mockResolvedValue({ unlimited: true });
+    getCachedUserVocabulary.mockResolvedValue({ revision: 7, knownSet: new Set([11]), ignoredSet: new Set() });
+    const other = { id: 5151, vocabularyRevision: 2 } as User;
+    const ask = async (user: User) => {
+      const res = fakeResponse();
+      await personalInsights(fakeRequest(title.publicId, { user }), res as unknown as Response);
+      return JSON.parse(res.send.mock.calls[0]?.[0] as string) as { known: number[] };
+    };
+
+    await ask(reader);
+    await ask(reader);
+    expect(titleInsights).toHaveBeenCalledTimes(1);
+
+    // Saving a word bumps the revision: the next visit misses and is counted with the new known words.
+    getCachedUserVocabulary.mockResolvedValue({ revision: 8, knownSet: new Set([11, 14]), ignoredSet: new Set() });
+    expect((await ask({ ...reader, vocabularyRevision: 8 } as User)).known).toEqual([11, 14]);
+    expect(titleInsights).toHaveBeenCalledTimes(2);
+
+    // Another reader never gets the first reader's answer.
+    getCachedUserVocabulary.mockResolvedValue({ revision: 2, knownSet: new Set([99]), ignoredSet: new Set() });
+    expect((await ask(other)).known).toEqual([99]);
+    expect(titleInsights).toHaveBeenCalledTimes(3);
+  });
+
+  it('answers 400 for an episode that is not a number', async () => {
+    const title = await saveTitle('personal-bad-episode');
+    resolveUserSmartSearchAccess.mockResolvedValue({ unlimited: true });
+    const res = fakeResponse();
+
+    const req = fakeRequest(title.publicId, { user: reader, query: { episode: 'two' } });
+    await personalInsights(req, res as unknown as Response);
+
+    expect(res.sendStatus).toHaveBeenCalledWith(400);
+    expect(getCachedUserVocabulary).not.toHaveBeenCalled();
   });
 
   it('reads the first vocabulary revision for a reader who has never saved a word', async () => {
     const title = await saveTitle('personal-new-reader');
     resolveUserSmartSearchAccess.mockResolvedValue({ unlimited: true });
-    getCachedUserVocabulary.mockResolvedValue({ knownSet: new Set(), ignoredIds: [] });
+    getCachedUserVocabulary.mockResolvedValue({ revision: 0, knownSet: new Set(), ignoredSet: new Set() });
 
     const req = fakeRequest(title.publicId, { user: { id: 4243 } as User });
     await personalInsights(req, fakeResponse() as unknown as Response);
