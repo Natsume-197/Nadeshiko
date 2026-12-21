@@ -54,11 +54,41 @@ describe('sentence prefetch', () => {
       .mockRejectedValueOnce(new Error('offline'))
       .mockResolvedValueOnce({ ...ok, stackFingerprint: 'old' })
       .mockResolvedValueOnce(ok)
-      .mockResolvedValueOnce({ ...ok, candidates: [{ ...cat, headword: '猫'.repeat(50000) }] });
+      .mockResolvedValueOnce({ ...ok, candidates: [{ ...cat, headword: '猫'.repeat(200_000) }] });
     const result = await run(Array.from('猫犬山海川', word));
     expect(identify).toHaveBeenCalledWith({ ...word('猫'), locale: 'es' }, { readerCookie: 'reader' });
     expect(result.answers).toEqual([null, null, null, { ...ok, nameOnly: false }, null]);
     expect(stack).toHaveBeenCalledOnce();
+  });
+
+  it('answers a whole screen of words in one request, two lookups at a time', async () => {
+    let running = 0;
+    let most = 0;
+    identify.mockImplementation(async () => {
+      most = Math.max(most, ++running);
+      await Promise.resolve();
+      running--;
+      return { candidates: [cat] };
+    });
+    const { answers } = await run(Array.from({ length: 48 }, (_, i) => word(`w${i}`)));
+    expect(answers).toHaveLength(48);
+    expect(answers).not.toContain(null);
+    expect(most).toBe(2);
+  });
+
+  it('ends the answers at the first word it had no room or no time for', async () => {
+    const big = { candidates: [{ ...cat, headword: '猫'.repeat(60_000) }] };
+    identify.mockResolvedValue(big);
+    expect((await run(Array.from('猫犬山海', word))).answers).toHaveLength(2);
+
+    identify.mockResolvedValue({ candidates: [cat] });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    identify.mockImplementationOnce(async () => {
+      now.mockReturnValue(1000);
+      return { candidates: [cat] };
+    });
+    expect((await run(Array.from('猫犬山海', word))).answers).toHaveLength(2);
+    now.mockRestore();
   });
 
   it('does no work after disconnect or without a required reader session', async () => {
@@ -71,7 +101,7 @@ describe('sentence prefetch', () => {
   it('rejects invalid or excessive batches before requesting the dictionary', async () => {
     for (const words of [
       [],
-      Array(9).fill(word('猫')),
+      Array(49).fill(word('猫')),
       [word('')],
       [word('猫'.repeat(101))],
       [{ ...word('猫'), pos: 'x'.repeat(17) }],

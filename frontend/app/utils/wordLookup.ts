@@ -3,6 +3,7 @@ import { apiErrorStatus } from '~/utils/apiError';
 import { lruRecall, lruRemember } from '~/utils/lruMap';
 import type { DictionaryCandidate } from '~/utils/wordCard';
 import type { WordRef } from '~/utils/tokenEnrichment';
+import { WORDS_PER_PREDICTION } from '#shared/utils/wordPrediction';
 
 /**
  * Share lookups across component instances. Cache in-flight promises to deduplicate simultaneous hovers and
@@ -188,8 +189,8 @@ const speculative = new WeakSet<WordLookup>();
 let pausePredictionsUntil = 0;
 const predictedSentences = new Map<string, number>();
 const FUNCTION_POS = new Set(['prt', 'aux', 'det', 'conj', 'pref', 'suf']);
-/** Words per prediction request; the route refuses more. */
-const PREDICTION_WORDS = 8;
+/** Words asked about ahead for one sentence that is playing, hovered or opened. */
+const SENTENCE_WORDS = 8;
 /** Words the visible-sentence prediction already asked about, so one with no entry is not asked again. */
 const askedWords = new Map<string, true>();
 const ASKED_LIMIT = 2000;
@@ -216,8 +217,8 @@ export function mayPredict(): boolean {
 const fitsPrediction = (ref: WordRef) =>
   ref.lemma.length <= 100 && ref.surface.length <= 100 && ref.reading.length <= 200 && ref.pos.length <= 16;
 
-/** Ask about `words` in one request and keep the answers. False when the server had none to give. */
-async function predictWords(words: Array<[string, WordRef]>, locale: string, signal?: AbortSignal): Promise<boolean> {
+/** Ask about `words` in one request and keep the answers. Returns how many of them, from the first, the server got to. */
+async function predictWords(words: Array<[string, WordRef]>, locale: string, signal?: AbortSignal): Promise<number> {
   const stack = readerStack();
   const controller = new AbortController();
   const abort = () => controller.abort();
@@ -235,7 +236,7 @@ async function predictWords(words: Array<[string, WordRef]>, locale: string, sig
       timeout: 2500,
       retry: 0,
     });
-    if (controller.signal.aborted || generation !== active) return false;
+    if (controller.signal.aborted || generation !== active) return 0;
     for (const [i, [key]] of words.entries()) {
       const answer = answers[i];
       if (!answer?.candidates?.length || answer.pending || (answer.stackFingerprint ?? '') !== stack) continue;
@@ -243,11 +244,11 @@ async function predictWords(words: Array<[string, WordRef]>, locale: string, sig
       const lookup = remember(key, { candidates: answer.candidates, nameOnly: answer.nameOnly === true });
       speculative.add(lookup);
     }
-    return answers.length > 0;
+    return answers.length;
   } catch (error) {
     // Leave rate-limit headroom for deliberate clicks.
     if (active === generation && apiErrorStatus(error) === 429) pausePredictionsUntil = Date.now() + 60_000;
-    return false;
+    return 0;
   } finally {
     signal?.removeEventListener('abort', abort);
     if (prediction?.controller === controller) prediction = undefined;
@@ -258,7 +259,7 @@ export async function prefetchSentence(
   refs: WordRef[],
   locale: string,
   signal: AbortSignal,
-  limit = PREDICTION_WORDS,
+  limit = SENTENCE_WORDS,
 ): Promise<void> {
   if (prediction || signal.aborted || !refs.length || !mayPredict()) return;
 
@@ -269,38 +270,44 @@ export async function prefetchSentence(
   }
   const sentence = JSON.stringify([...distinct.keys()].slice(0, 24));
   if ((predictedSentences.get(sentence) ?? 0) > Date.now()) return;
-  const missing = [...distinct]
-    .filter(([key]) => !resolved.has(key) && !inFlight.has(key))
-    .slice(0, Math.min(PREDICTION_WORDS, limit));
+  const missing = [...distinct].filter(([key]) => !resolved.has(key) && !inFlight.has(key)).slice(0, limit);
   if (!missing.length) return;
   lruRemember(predictedSentences, sentence, Date.now() + 30_000, 64);
   await predictWords(missing, locale, signal);
 }
 
 /**
- * Ask about the next words on screen this tab has no answer for, content words before particles. `sent`: a request
- * went out and more may be missing; `done`: nothing is missing; `busy`: another prediction is on its way; `stopped`:
- * predictions are off for now (offline, data saver, rate limit, or the server is full).
+ * Ask about the words of `refs` this tab has no answer for, content words before particles. The request goes out only
+ * for them, but the room they leave in it is filled from `further`, in its order. `sent`: a request went out and more
+ * may be missing; `done`: nothing is missing; `busy`: another prediction is on its way; `stopped`: predictions are off
+ * for now (offline, data saver, rate limit, or the server is full).
  */
 export async function prefetchVisibleWords(
   refs: WordRef[],
   locale: string,
+  further: () => WordRef[] = () => [],
 ): Promise<'sent' | 'done' | 'busy' | 'stopped'> {
   const stack = readerStack();
-  const missing = new Map<string, WordRef>();
-  for (const ref of refs) {
-    const key = cacheKey(ref, locale, stack);
-    if (fitsPrediction(ref) && !resolved.has(key) && !inFlight.has(key) && !askedWords.has(key)) missing.set(key, ref);
-  }
-  if (!missing.size) return 'done';
+  const words = new Map<string, WordRef>();
+  const add = (candidates: WordRef[]) => {
+    const isFunction = (ref: WordRef) => FUNCTION_POS.has(ref.pos);
+    for (const ref of [...candidates.filter((ref) => !isFunction(ref)), ...candidates.filter(isFunction)]) {
+      if (words.size >= WORDS_PER_PREDICTION) return;
+      const key = cacheKey(ref, locale, stack);
+      if (fitsPrediction(ref) && !resolved.has(key) && !inFlight.has(key) && !askedWords.has(key)) words.set(key, ref);
+    }
+  };
+  add(refs);
+  if (!words.size) return 'done';
   if (prediction) return 'busy';
   if (!mayPredict()) return 'stopped';
+  add(further());
 
-  const isFunction = ([, ref]: [string, WordRef]) => FUNCTION_POS.has(ref.pos);
-  const all = [...missing];
-  const words = [...all.filter((word) => !isFunction(word)), ...all.filter(isFunction)].slice(0, PREDICTION_WORDS);
-  if (!(await predictWords(words, locale))) return 'stopped';
-  for (const [key] of words) lruRemember(askedWords, key, true, ASKED_LIMIT);
+  const batch = [...words];
+  const asked = await predictWords(batch, locale);
+  if (!asked) return 'stopped';
+  // The server ran out of time or space for the words past its last answer: they go in the next request.
+  for (const [key] of batch.slice(0, asked)) lruRemember(askedWords, key, true, ASKED_LIMIT);
   return 'sent';
 }
 
