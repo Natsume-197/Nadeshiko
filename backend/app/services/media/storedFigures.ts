@@ -3,7 +3,7 @@ import { logger } from '@config/log';
 import { countTitleKanji } from './countTitleKanji';
 import { episodeWords, topWordIds, type EpisodeWords } from './episodePrep';
 import { grammarCounts } from './grammarCounts';
-import { episodeMinutes, titleInsights } from './titleInsights';
+import { episodeMinutes, loadEpisodeTimeline, loadTitleCorpus, titleInsights } from './titleInsights';
 
 /**
  * A title's figures that are the same for every visitor, stored in `MediaStoredFigures` so a visit reads them instead
@@ -85,7 +85,8 @@ export const REFERENCE_INSIGHTS: StoredFigureKind<Awaited<ReturnType<typeof titl
   kind: 'reference-insights',
   version: 1,
   inputs: frequencyKey,
-  build: async (ds, mediaId) => titleInsights(mediaId, await referenceWords(ds), new Set()),
+  build: async (ds, mediaId) =>
+    titleInsights(mediaId, await referenceWords(ds), new Set(), () => loadTitleCorpus(mediaId)),
 };
 
 /** One episode's minute-by-minute chart for the reference reader (`part` is the episode). */
@@ -93,7 +94,12 @@ export const REFERENCE_MINUTES: StoredFigureKind<Awaited<ReturnType<typeof episo
   kind: 'reference-minutes',
   version: 1,
   inputs: frequencyKey,
-  build: async (ds, mediaId, part) => episodeMinutes(mediaId, episodeOf(part), await referenceWords(ds), new Set()),
+  async build(ds, mediaId, part) {
+    const episode = episodeOf(part);
+    return episodeMinutes(mediaId, episode, await referenceWords(ds), new Set(), () =>
+      loadEpisodeTimeline(mediaId, episode),
+    );
+  },
 };
 
 /** One episode's words for its preparation page (`part` is `<episode>:<locale>`). */

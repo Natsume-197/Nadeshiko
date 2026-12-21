@@ -86,7 +86,7 @@ describe('stored title figures', () => {
 
     await storeFigures(TestDataSource, REFERENCE_INSIGHTS, media.id);
 
-    expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set());
+    expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set(), expect.any(Function));
     expect((await readStoredFigures(TestDataSource, REFERENCE_INSIGHTS, media.id))?.data).toEqual(INSIGHTS);
   });
 
@@ -96,7 +96,7 @@ describe('stored title figures', () => {
     await storeFigures(TestDataSource, REFERENCE_MINUTES, media.id, '3');
     await storeFigures(TestDataSource, EPISODE_WORDS, media.id, episodeWordsPart(2, 'es'));
 
-    expect(episodeMinutes).toHaveBeenCalledWith(media.id, 3, expect.any(Set), new Set());
+    expect(episodeMinutes).toHaveBeenCalledWith(media.id, 3, expect.any(Set), new Set(), expect.any(Function));
     expect(episodeWords).toHaveBeenCalledWith(TestDataSource, media.id, 2, 'es');
     expect((await readStoredFigures(TestDataSource, EPISODE_WORDS, media.id, '2:es'))?.data).toEqual(WORDS);
     expect(await readStoredFigures(TestDataSource, EPISODE_WORDS, media.id, '2:en')).toBeNull();
@@ -142,7 +142,7 @@ describe('stored title figures', () => {
     expect(await refreshStoredFigures(TestDataSource, media.id)).toEqual({ failed: 0 });
 
     expect(grammarCounts).toHaveBeenCalledWith(media.id);
-    expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set());
+    expect(titleInsights).toHaveBeenCalledWith(media.id, expect.any(Set), new Set(), expect.any(Function));
     expect(episodeWords).toHaveBeenCalledTimes(1);
     expect(episodeWords).toHaveBeenCalledWith(TestDataSource, media.id, 2, 'en');
     expect(episodeMinutes).not.toHaveBeenCalled();
