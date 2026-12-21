@@ -48,7 +48,10 @@ test('no title, no request', async () => {
 
 test('an empty answer is an empty list', async () => {
   stubAsyncData();
-  vi.stubGlobal('$fetch', vi.fn(async () => null));
+  vi.stubGlobal(
+    '$fetch',
+    vi.fn(async () => null),
+  );
 
   await expect(useSimilarMedia(() => 'seed-1')).resolves.toEqual([]);
 });
