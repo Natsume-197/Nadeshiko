@@ -222,11 +222,15 @@ const {
     const list = raw?.media ?? [];
 
     // Fetch personal comprehension during SSR as well so logged-in readers get 0 ms first paint with zero layout shift.
+    // On the server each personal request gives up after a short wait; the browser asks again after mount.
+    const personalTimeout = import.meta.server ? 1000 : undefined;
     let ssrOverview: typeof vocabOverview.value = null;
     let ssrMediaComp: Record<string, (typeof mediaComprehension.value)[string]> | null = null;
     if (requestFetch && user.isLoggedIn && list.length > 0) {
       try {
-        const ov = vocabOverview.value ?? (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary'));
+        const ov =
+          vocabOverview.value ??
+          (await requestFetch<typeof vocabOverview.value>('/v1/user/vocabulary', { timeout: personalTimeout }));
         if (ov) {
           ssrOverview = ov;
           const hasProf =
@@ -241,6 +245,7 @@ const {
               {
                 method: 'POST',
                 body: { mediaPublicIds: list.map((m) => m.publicId) },
+                timeout: personalTimeout,
               },
             );
             ssrMediaComp = compRes?.media ?? null;

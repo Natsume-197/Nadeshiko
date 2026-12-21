@@ -87,9 +87,10 @@ if (error.value) {
 if (!card.value) throw createError({ statusCode: 404, statusMessage: 'Kanji Not Found' });
 
 // How many sentences each reading's example words have, so each reading tab can say how common it is in the corpus.
-// One batch search for every word; the tabs work without it.
+// One batch search for every word; the tabs work without it, so it loads in the browser after the page is up
+// instead of holding the server render.
 const readingWords = [...new Set(card.value.readings.flatMap((entry) => entry.examples.map((example) => example.headword)))];
-const { data: wordCounts } = await useAsyncData(
+const { data: wordCounts } = useAsyncData(
   () => `kanji-word-counts-${character.value}`,
   async (): Promise<Record<string, number> | null> => {
     if (readingWords.length === 0) return null;
@@ -102,7 +103,7 @@ const { data: wordCounts } = await useAsyncData(
       return null;
     }
   },
-  { server: true, lazy: false },
+  { server: false, lazy: true },
 );
 
 const allSentences = computed(() => sentenceData.value?.sentences ?? null);

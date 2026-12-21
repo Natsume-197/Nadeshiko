@@ -5,6 +5,7 @@ import MediaGrammarTab from './MediaGrammarTab.vue';
 import MediaInsightPlot from './MediaInsightPlot.vue';
 import { useTitleInsights } from './titleInsights';
 import { useMediaGrammarCounts } from '~/composables/useMediaGrammarCounts';
+import { useSimilarMedia } from '~/composables/useSimilarMedia';
 import EpisodeCoverageChart from '~/components/media/EpisodeCoverageChart.vue';
 import MediaCard from '~/components/media/MediaCard.vue';
 import MediaSentenceBreakdown from '~/components/media/MediaSentenceBreakdown.vue';
@@ -75,7 +76,7 @@ if (
 // The reader's own data does not depend on the title, so the server render asks for it alongside the slug lookup
 // instead of after it. Each personal request gives up after a short wait on the server; whatever is missing then
 // loads in the browser after mount, as it did before.
-const PERSONAL_SSR_TIMEOUT_MS = 2500;
+const PERSONAL_SSR_TIMEOUT_MS = 1000;
 const personalTimeout = import.meta.server ? PERSONAL_SSR_TIMEOUT_MS : undefined;
 const signedInRender = import.meta.server && user.isLoggedIn;
 const earlyOverview =
@@ -101,7 +102,11 @@ if (!media.value) {
 }
 const current = media as Ref<Media>;
 
-const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }] = await Promise.all([
+// The grammar figures and the similar titles only need the title's id, so they start together with the episode
+// figures instead of after them. The statistics view shows neither, and the similar titles only appear on the
+// overview tab, so those views skip the lookups.
+const showsSimilar = !props.statistics && route.query.tab !== 'episodes' && route.query.tab !== 'grammar';
+const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }, grammarLookup] = await Promise.all([
   useAsyncData<MediaEpisodeRow[]>(
     () => `media-episodes-${media.value?.publicId ?? ''}`,
     () => $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
@@ -169,7 +174,10 @@ const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }] = await Prom
     },
     { default: () => null },
   ),
+  props.statistics ? null : useMediaGrammarCounts(() => current.value.publicId),
+  showsSimilar ? useSimilarMedia(() => current.value.publicId) : null,
 ]);
+const grammarCounts = grammarLookup?.data ?? ref(null);
 
 const publicId = computed(() => current.value.publicId);
 const title = computed(() => mediaName(current.value));
@@ -303,7 +311,6 @@ const sortOptions = computed(() => {
   }));
 });
 
-const { data: grammarCounts } = useMediaGrammarCounts(() => publicId.value);
 const titleFigures = computed(() => {
   const data = grammarCounts.value;
   if (!data || !Array.isArray(data.counts)) return undefined;

@@ -45,15 +45,15 @@ const {
 // The first page's request and cache key depend on the reader's profile (the i+N underlines). Read it before asking,
 // on the server too, so the page is fetched once, already annotated, instead of plain and then again once the
 // profile arrives after mount. Kept in state after the first load: later searches do not wait for it.
-if (userStore().isLoggedIn) await loadVocabOverview();
-
-const routeFilters = computed(() => readSearchRouteFilters(route.query));
-const grammarCatalog = useSearchGrammarCatalog();
 // Preload the grammar catalog during SSR whenever the URL carries a grammar filter so
 // Japanese names in `?grammar=` resolve to backend slugs before fetching and chips never flash romaji.
-if (routeFilters.value.grammar.length > 0 || routeFilters.value.grammarExclude.length > 0) {
-  await grammarCatalog.load();
-}
+// Neither depends on the other, so both are asked at once.
+const routeFilters = computed(() => readSearchRouteFilters(route.query));
+const grammarCatalog = useSearchGrammarCatalog();
+await Promise.all([
+  userStore().isLoggedIn ? loadVocabOverview() : null,
+  routeFilters.value.grammar.length > 0 || routeFilters.value.grammarExclude.length > 0 ? grammarCatalog.load() : null,
+]);
 const resolvedGrammar = computed(() => routeFilters.value.grammar.map((value) => grammarCatalog.toSearchSlug(value)));
 const resolvedGrammarExclude = computed(() =>
   routeFilters.value.grammarExclude.map((value) => grammarCatalog.toSearchSlug(value)),
@@ -198,6 +198,10 @@ const sdk = useNadeshikoSdk();
 // only the category breakdown in the meta description is lost. Any crawler replacement
 // should use bounded category buckets, not restore the full aggregation.
 const rendersForCrawler = useRequestTraffic() === 'bot';
+// Across the whole corpus those figures are the slowest part of a search, and the page does not need them to draw:
+// the sentences carry the totals, and the sidebar asks for them itself once mounted. Only a search scoped to one
+// title loads them up front, because its redirect and description read that title's figures.
+const statsBeforeRender = Boolean(mediaQueryParam.value);
 
 // Reuse familiar-media rankings across queries, but scope the cache to the account
 // so switching users without a reload cannot reuse the previous reader's ranking.
@@ -234,7 +238,8 @@ const [
     watch: [],
   }),
   useAsyncData(statsCacheKey.value, () => fetchStatsData(), {
-    server: !rendersForCrawler,
+    server: statsBeforeRender && !rendersForCrawler,
+    immediate: statsBeforeRender,
     lazy: false,
     watch: [],
   }),

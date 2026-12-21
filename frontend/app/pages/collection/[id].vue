@@ -24,11 +24,40 @@ const scope = computed<SearchScope>(() => ({
   hiddenCategories: [],
 }));
 
-const { data: initialSentenceOutcome } = await useAsyncData(
-  `collection-sentence-outcomes-${collectionId.value}`,
-  () => fetchSentences(scope.value),
-  { server: true, lazy: false, watch: [] },
-);
+// The sentences, the figures and the name are three independent lookups, so they are asked at once.
+const [
+  { data: initialSentenceOutcome },
+  { data: initialStatsOutcome },
+  { data: collectionDetails },
+] = await Promise.all([
+  useAsyncData(`collection-sentence-outcomes-${collectionId.value}`, () => fetchSentences(scope.value), {
+    server: true,
+    lazy: false,
+    watch: [],
+  }),
+  useAsyncData(`collection-stats-outcomes-${collectionId.value}`, () => fetchStats(scope.value), {
+    server: true,
+    lazy: false,
+    watch: [],
+  }),
+  useAsyncData(
+    `collection-details-${collectionId.value}`,
+    async () => {
+      const sdk = useNadeshikoSdk();
+      const result = await sdk.getCollection({
+        collectionPublicId: collectionId.value,
+        throwOnError: false,
+      });
+      if ('error' in result) {
+        // The sentence fetch already handles refusals via the same loadReadableCollection
+        // guard. Redirects must run in setup, not inside this fetcher.
+        return null;
+      }
+      return { name: result.data.name };
+    },
+    { server: true, lazy: false },
+  ),
+]);
 
 if (initialSentenceOutcome.value?.status === 'forbidden') {
   await navigateTo(localePath('/'), { redirectCode: 302, replace: true });
@@ -42,34 +71,9 @@ if (initialSentenceOutcome.value?.status === 'forbidden') {
       statusMessage: statusCode === 404 ? 'Collection Not Found' : 'Failed to load collection',
     });
   }
-}
-
-const { data: initialStatsOutcome } = await useAsyncData(
-  `collection-stats-outcomes-${collectionId.value}`,
-  () => fetchStats(scope.value),
-  { server: true, lazy: false, watch: [] },
-);
-if (initialStatsOutcome.value?.status === 'forbidden') {
+} else if (initialStatsOutcome.value?.status === 'forbidden') {
   await navigateTo(localePath('/'), { redirectCode: 302, replace: true });
 }
-
-const { data: collectionDetails } = await useAsyncData(
-  `collection-details-${collectionId.value}`,
-  async () => {
-    const sdk = useNadeshikoSdk();
-    const result = await sdk.getCollection({
-      collectionPublicId: collectionId.value,
-      throwOnError: false,
-    });
-    if ('error' in result) {
-      // The sentence fetch already handles refusals via the same loadReadableCollection
-      // guard. Redirects must run in setup, not inside this fetcher.
-      return null;
-    }
-    return { name: result.data.name };
-  },
-  { server: true, lazy: false },
-);
 
 const requestOrigin = useRequestURL().origin;
 
