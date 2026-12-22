@@ -3,7 +3,7 @@ import type { ServerTimingEntry, ServerTimingStep } from '#shared/utils/serverTi
 
 /** Run `run` and add how long it took to the request's timings (`context.serverTiming`). */
 export async function timeInto<T>(
-  context: { serverTiming?: ServerTimingEntry[] },
+  context: object,
   name: ServerTimingStep,
   run: () => Promise<T>,
 ): Promise<T> {
@@ -11,9 +11,10 @@ export async function timeInto<T>(
   try {
     return await run();
   } finally {
-    const entries = context.serverTiming ?? [];
+    const timed = context as { serverTiming?: ServerTimingEntry[] };
+    const entries = timed.serverTiming ?? [];
     entries.push({ name, dur: performance.now() - start });
-    context.serverTiming = entries;
+    timed.serverTiming = entries;
   }
 }
 
