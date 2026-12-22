@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Media } from '@brigadasos/nadeshiko-sdk';
+import { serverTimed } from '~/utils/serverTimed';
 import type { MediaEpisodeRow } from '~~/server/api/media/episodes/[publicId].get';
 import type { EpisodeStats } from '~~/server/api/media/episode-stats/[publicId].get';
 import { useVocabulary } from '~/composables/useVocabulary';
@@ -42,11 +43,13 @@ const earlyOverview =
 
 const { data: media } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
-  () =>
-    $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch((failure) => {
-      if (isMissing(apiErrorStatus(failure))) return null;
-      throw failure;
-    }),
+  (nuxtApp) =>
+    serverTimed(nuxtApp, 'media', () =>
+      $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch((failure) => {
+        if (isMissing(apiErrorStatus(failure))) return null;
+        throw failure;
+      }),
+    ),
   { watch: [slug] },
 );
 if (!media.value) {
@@ -61,23 +64,31 @@ const dictionaryLocale = computed(() => (locale.value.startsWith('es') ? 'es' : 
 const [{ data: rows }, { data: stats }, { data: list, error, refresh }] = await Promise.all([
   useAsyncData<MediaEpisodeRow[]>(
     () => `media-episodes-${current.value.publicId}`,
-    () => $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'episodes', () =>
+        $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
+      ),
     { default: () => [] },
   ),
   useAsyncData<EpisodeStats[]>(
     () => `media-episode-stats-${current.value.publicId}`,
-    () => $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'episode-stats', () =>
+        $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
+      ),
     { default: () => [] },
   ),
   useAsyncData<EpisodeWordList | null>(
     () => `episode-words-${current.value.publicId}-${number.value}-${dictionaryLocale.value}`,
-    () =>
-      $fetch<EpisodeWordList>(`/api/media/episode-words/${current.value.publicId}/${number.value}`, {
-        query: { locale: dictionaryLocale.value },
-      }).catch((failure) => {
-        if (isMissing(apiErrorStatus(failure))) return null;
-        throw failure;
-      }),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'episode-words', () =>
+        $fetch<EpisodeWordList>(`/api/media/episode-words/${current.value.publicId}/${number.value}`, {
+          query: { locale: dictionaryLocale.value },
+        }).catch((failure) => {
+          if (isMissing(apiErrorStatus(failure))) return null;
+          throw failure;
+        }),
+      ),
     // The list is read, never edited: no deep proxies over hundreds of words.
     { watch: [number, dictionaryLocale], deep: false },
   ),
@@ -136,7 +147,8 @@ const entry = computed(() => episodes.value[index.value]);
 // Preload personal word states and sentence impact during SSR/navigation so logged-in readers never see a guest flash.
 const { data: personalEpisode } = await useAsyncData(
   () => `episode-personal-${publicId.value}-${number.value}-${user.userId ?? 'guest'}`,
-  async () => {
+  (nuxtApp) =>
+    serverTimed(nuxtApp, 'personal', async () => {
     if (!user.isLoggedIn || !list.value) return { ov: null, states: null, impact: null };
     try {
       const ov =
@@ -175,7 +187,7 @@ const { data: personalEpisode } = await useAsyncData(
     } catch {
       return { ov: null, states: null, impact: null };
     }
-  },
+  }),
   { watch: [number], default: () => ({ ov: null, states: null, impact: null }) },
 );
 
