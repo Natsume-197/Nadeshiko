@@ -16,7 +16,6 @@ import { inflectionLine as joinInflection } from '~/utils/inflectionLabels';
 import { kanjiReadingsInWord } from '~/utils/kanjiReading';
 import { buildKanjiPath, buildWordSearchPath } from '~/utils/routes';
 import { posthog } from '~/utils/posthogClient';
-import { isLikelyTallEntry } from '~/utils/wordEntryHeight';
 import { useWordEntryPreferences } from '~/composables/useWordEntryPreferences';
 import type { DictionaryId } from '~/composables/useDictionaryLinks';
 import ModalConjugations from '~/components/search/modal/ModalConjugations.vue';
@@ -273,32 +272,16 @@ watch(
 /**
  * The entry is never taller than a sentence card (`--segment-card-height`): it introduces the sentences, it must
  * not push them down. What does not fit fades out at the card's height until the reader opens the whole entry.
- * The server guesses whether the entry overflows (`isLikelyTallEntry`), so little moves on hydration; it is measured
- * here.
+ * The server renders the capped height, so nothing moves on hydration; only whether it overflows is measured here.
  */
 const entryOpen = ref(false);
 const overflows = ref(false);
-/** The side column fits under the cap whole, so only the definitions beside it need to fade. */
-const asideFits = ref(false);
-const asideEl = ref<HTMLElement | null>(null);
 const bodyEl = ref<HTMLElement | null>(null);
 let bodyObserver: ResizeObserver | null = null;
 
-/** The height up to which an entry shows whole. An overflowing one is cut shorter, so its own height does not tell. */
-function wholeCap(body: HTMLElement): number {
-  const rem = Number.parseFloat(getComputedStyle(body).getPropertyValue('--whole-cap'));
-  if (Number.isNaN(rem)) return body.clientHeight;
-  return rem * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-}
-
 function measureOverflow() {
   const body = bodyEl.value;
-  overflows.value = !entryOpen.value && body !== null && body.scrollHeight > wholeCap(body) + 1;
-  const aside = asideEl.value;
-  asideFits.value =
-    body !== null &&
-    aside !== null &&
-    aside.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 1;
+  overflows.value = !entryOpen.value && body !== null && body.scrollHeight > body.clientHeight + 1;
 }
 
 watch(bodyEl, (body, previous) => {
@@ -345,21 +328,9 @@ function reportDictionaryClick(dictionary: DictionaryId, position: number) {
   });
 }
 
-const entryEl = ref<HTMLElement | null>(null);
-/** Whether the entry ends in "Show more" / "Show less" instead of its plain closing line. */
-const hasToggle = computed(() => !isCollapsed.value && (overflows.value || entryOpen.value));
-
-async function toggleEntryOpen() {
+function toggleEntryOpen() {
   entryOpen.value = !entryOpen.value;
   posthog.capture('word_entry_interacted', { action: entryOpen.value ? 'entry_opened' : 'entry_closed' });
-  if (entryOpen.value) return;
-
-  // Closing a long entry from its end would leave the reader among the results: go back to the word.
-  await nextTick();
-  const entry = entryEl.value;
-  if (!entry) return;
-  const margin = Number.parseFloat(getComputedStyle(entry).scrollMarginTop) || 0;
-  if (entry.getBoundingClientRect().top < margin) entry.scrollIntoView?.({ block: 'start' });
 }
 
 function toggleCollapsed() {
@@ -421,19 +392,15 @@ const formItems = computed(() => {
       text,
       isCurrent: text === shown.value.headword,
       frequency: meta?.frequency,
-      // Once the word has shares, a spelling without one never came up: that is 0%, not unknown.
-      share: meta?.share ?? (hasFormShares.value ? 0 : undefined),
+      share: meta?.share,
     };
   });
 });
 const formatFormShare = (share?: number): string => {
-  if (typeof share !== 'number') return '';
-  if (share <= 0) return '0%';
+  if (typeof share !== 'number' || share <= 0) return '';
   const pct = Math.round(share * 100);
   return pct < 1 ? '<1%' : `${pct}%`;
 };
-/** The spellings, most used first; the ones that never came up keep the dictionary's order at the end. */
-const rankedForms = computed(() => [...formItems.value].sort((a, b) => (b.share ?? 0) - (a.share ?? 0)));
 const parts = computed(() => (shown.value.parts ?? []).filter((part) => part.lemma));
 const kanji = computed(() => kanjiIn(shown.value.headword));
 /** Two readings per kanji, the one this word uses among them and marked (彼女: ヒ · かの). */
@@ -477,11 +444,6 @@ function posChipTone(code?: string): 'verb' | 'noun' | 'adj' | 'other' {
 }
 
 const hoveredKanji = ref<string | null>(null);
-
-/** What closes the definitions: the word's spellings and its parts. */
-const hasReference = computed(() => formItems.value.length > 0 || parts.value.length > 0);
-/** The side column: the word's kanji and the outside dictionaries. */
-const hasAside = computed(() => kanji.value.length > 0 || dictionaryLinks.value.length > 0);
 
 /** Common Japanese verb/adjective inflection endings attached to a kanji stem (e.g. 走 + った, 食 + べました). */
 const INFLECTION_TAIL =
@@ -540,23 +502,11 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
   return [{ text: sentence, hit: false }];
 }
-
-overflows.value = isLikelyTallEntry({
-  groups: dictionaryGroups.value.map((group) => ({ senses: visibleSensesFor(group), canExpand: group.canExpand })),
-  hasReference: hasReference.value,
-  kanjiCount: kanji.value.length,
-});
 </script>
 
 <template>
   <div class="word-entry-wrap">
-    <section
-      ref="entryEl"
-      class="word-entry"
-      :class="{ 'has-toggle': hasToggle }"
-      :aria-label="$t('wordEntry.label')"
-      data-testid="word-entry"
-    >
+    <section class="word-entry" :aria-label="$t('wordEntry.label')" data-testid="word-entry">
       <!-- Homographs: the search can be several words (はし: 端, 橋, 箸). Each opens in the entry below, in place. -->
       <fieldset v-if="choices.length > 1" ref="choicesEl" class="word-entry__choices" data-testid="word-entry-others">
         <legend class="sr-only">{{ $t('wordEntry.others') }}</legend>
@@ -666,6 +616,7 @@ overflows.value = isLikelyTallEntry({
         <div class="word-entry__header-actions">
           <SearchWordStateControl v-if="stateWordId" :word-id="stateWordId" where="word-entry" size="entry" />
           <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
+          <span v-if="stateWordId || watchQuery" class="word-entry__actions-sep" aria-hidden="true" />
 
           <button
             v-if="conjugations"
@@ -777,12 +728,12 @@ overflows.value = isLikelyTallEntry({
         <div
           ref="bodyEl"
           class="word-entry__body"
-          :class="{ 'is-open': entryOpen, 'is-overflowing': overflows, 'is-aside-whole': asideFits }"
+          :class="{ 'is-open': entryOpen, 'is-overflowing': overflows }"
           data-testid="word-entry-body"
         >
         <div
           class="word-entry__content"
-          :class="{ 'has-aside': hasAside, 'has-many-kanji': kanji.length >= 4 }"
+          :class="{ 'has-kanji': kanji.length > 0, 'has-many-kanji': kanji.length >= 4 }"
         >
         <div class="word-entry__main">
           <div
@@ -914,60 +865,14 @@ overflows.value = isLikelyTallEntry({
           <NuxtLink v-if="!isPrimary" :to="wordPath(shown.headword)" class="word-entry__search" data-testid="word-entry-search">
             {{ $t('tokenTooltip.moreSentences') }} →
           </NuxtLink>
-
-          <div v-if="hasReference" class="word-entry__reference">
-            <div v-if="formItems.length > 0" class="word-entry__section word-entry__forms">
-              <span class="word-entry__chip">{{ $t('wordEntry.forms') }}</span>
-              <ul class="word-entry__forms-list">
-                <li v-for="item in rankedForms" :key="item.text" data-testid="word-entry-form-row">
-                  <span
-                    v-if="item.isCurrent"
-                    class="word-entry__form is-current"
-                    :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
-                    data-testid="word-entry-form"
-                  >
-                    <span lang="ja">{{ item.text }}</span>
-                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                      formatFormShare(item.share)
-                    }}</span>
-                  </span>
-                  <NuxtLink
-                    v-else
-                    :to="wordPath(item.text)"
-                    class="word-entry__form"
-                    :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
-                    data-testid="word-entry-form"
-                  >
-                    <span lang="ja">{{ item.text }}</span>
-                    <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
-                      formatFormShare(item.share)
-                    }}</span>
-                  </NuxtLink>
-                </li>
-              </ul>
-            </div>
-
-            <div v-if="parts.length > 0" class="word-entry__section word-entry__parts">
-              <span class="word-entry__chip word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
-              <div class="word-entry__row">
-                <NuxtLink
-                  v-for="part in parts"
-                  :key="part.id || part.lemma"
-                  :to="wordPath(part.lemma)"
-                  class="word-entry__part"
-                  lang="ja"
-                  data-testid="word-entry-part"
-                >{{ part.text }}</NuxtLink>
-              </div>
-            </div>
-          </div>
         </div>
 
-        <aside v-if="hasAside" ref="asideEl" class="word-entry__kanji-aside">
-          <div v-if="kanji.length > 0" class="word-entry__section word-entry__kanji">
+        <aside v-if="kanji.length > 0" class="word-entry__kanji-aside">
+          <div class="word-entry__section word-entry__kanji">
             <span class="word-entry__label">{{ $t('kanjiIndex.title') }}</span>
             <ul
               class="word-entry__kanji-list"
+              :class="{ 'is-compact': kanji.length >= 4 }"
             >
               <li
                 v-for="character in kanji"
@@ -1005,42 +910,108 @@ overflows.value = isLikelyTallEntry({
               </li>
             </ul>
           </div>
-
-          <div v-if="dictionaryLinks.length > 0" class="word-entry__section word-entry__lookup">
-            <span class="word-entry__label">{{ $t('tokenTooltip.lookupIn') }}</span>
-            <div class="word-entry__row">
-              <a
-                v-for="(link, index) in dictionaryLinks"
-                :key="link.id"
-                :href="link.href"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="word-entry__lookup-link"
-                data-testid="word-entry-lookup"
-                @click="reportDictionaryClick(link.id, index)"
-              >{{ link.label }}</a>
-            </div>
-          </div>
         </aside>
         </div>
         </div>
 
-        <!-- One control for both ways, set in the line that closes the entry. -->
         <button
-          v-if="hasToggle"
+          v-if="overflows && !entryOpen"
           type="button"
-          class="word-entry__toggle"
-          :class="{ 'is-open': entryOpen }"
-          :aria-expanded="entryOpen"
+          class="word-entry__open"
+          aria-expanded="false"
           data-testid="word-entry-open"
           @click="toggleEntryOpen"
         >
-          {{ entryOpen ? $t('wordEntry.showLess') : $t('wordEntry.showMore') }}
-          <svg class="word-entry__toggle-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-            <path :d="entryOpen ? mdiChevronUp : mdiChevronDown" />
-          </svg>
+          {{ $t('wordEntry.showMore') }}
+          <span aria-hidden="true">▾</span>
         </button>
       </div>
+
+      <footer
+        v-if="!isCollapsed && (formItems.length > 0 || parts.length > 0 || dictionaryLinks.length > 0 || entryOpen)"
+        class="word-entry__footer"
+        :class="{ 'has-open-pill': overflows && !entryOpen }"
+      >
+        <div v-if="formItems.length > 0" class="word-entry__footer-group word-entry__forms">
+          <span class="word-entry__label word-entry__forms-label">{{ $t('wordEntry.forms') }}</span>
+          <div class="word-entry__row word-entry__forms-list" :class="{ 'has-shares': hasFormShares }">
+            <template v-for="item in formItems" :key="item.text">
+              <span
+                v-if="item.isCurrent"
+                class="word-entry__form is-current"
+                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                lang="ja"
+                data-testid="word-entry-form"
+              >
+                <span class="word-entry__form-head">
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </span>
+              </span>
+              <NuxtLink
+                v-else
+                :to="wordPath(item.text)"
+                class="word-entry__form"
+                :title="typeof item.frequency === 'number' ? `#${formatNumber(item.frequency)}` : undefined"
+                lang="ja"
+                data-testid="word-entry-form"
+              >
+                <span class="word-entry__form-head">
+                  <span>{{ item.text }}</span>
+                  <span v-if="formatFormShare(item.share)" class="word-entry__form-share">{{
+                    formatFormShare(item.share)
+                  }}</span>
+                </span>
+              </NuxtLink>
+            </template>
+          </div>
+        </div>
+
+        <div v-if="parts.length > 0" class="word-entry__footer-group word-entry__parts">
+          <span class="word-entry__label word-entry__parts-label">{{ $t('tokenTooltip.parts') }}</span>
+          <div class="word-entry__row">
+            <NuxtLink
+              v-for="part in parts"
+              :key="part.id || part.lemma"
+              :to="wordPath(part.lemma)"
+              class="word-entry__part"
+              lang="ja"
+              data-testid="word-entry-part"
+            >{{ part.text }}</NuxtLink>
+          </div>
+        </div>
+
+        <div v-if="dictionaryLinks.length > 0" class="word-entry__footer-group word-entry__lookup">
+          <span class="word-entry__label">{{ $t('tokenTooltip.lookupIn') }}</span>
+          <div class="word-entry__row">
+            <a
+              v-for="(link, index) in dictionaryLinks"
+              :key="link.id"
+              :href="link.href"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="word-entry__part"
+              data-testid="word-entry-lookup"
+              @click="reportDictionaryClick(link.id, index)"
+            >{{ link.label }}</a>
+          </div>
+        </div>
+
+        <!-- Once open, the way back is a quiet link at the end of the footer row, not a button of its own. -->
+        <button
+          v-if="entryOpen"
+          type="button"
+          class="word-entry__close"
+          aria-expanded="true"
+          data-testid="word-entry-open"
+          @click="toggleEntryOpen"
+        >
+          {{ $t('wordEntry.fewerSenses') }}
+          <span aria-hidden="true">▴</span>
+        </button>
+      </footer>
 
       <ModalConjugations
         v-if="conjugations"
@@ -1084,11 +1055,6 @@ overflows.value = isLikelyTallEntry({
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   border-radius: 0;
   color: var(--ink);
-  scroll-margin-top: calc(var(--search-controls-height, 0px) + 12px);
-}
-
-.word-entry.has-toggle {
-  border-bottom: 0;
 }
 
 /* Homograph / reverse-search switcher: single horizontal row of hairline chip buttons. */
@@ -1186,7 +1152,7 @@ overflows.value = isLikelyTallEntry({
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  padding: 8px 0 4px;
+  padding: 8px 0 6px;
 }
 
 .word-entry__header.is-collapsed {
@@ -1207,14 +1173,8 @@ overflows.value = isLikelyTallEntry({
   margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   flex-shrink: 0;
-}
-
-/* Furigana makes the word's box taller than its characters: centre the buttons on the characters. */
-.word-entry__title:has(rt) ~ .word-entry__header-actions {
-  position: relative;
-  top: 5px;
 }
 
 .word-entry__pitch-line {
@@ -1262,13 +1222,13 @@ overflows.value = isLikelyTallEntry({
     flex: 1 1 0%;
   }
 
-  /* Word and pitch on row 1, tags cleanly underneath on row 2; actions on the word's own row, at the right. */
+  /* Word and pitch on row 1, tags cleanly underneath on row 2; actions span both rows on the right. */
   .word-entry__header {
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 7px 12px;
-    padding: 8px 0 4px;
+    gap: 8px 12px;
+    padding: 10px 0 6px;
   }
 
   .word-entry__title {
@@ -1295,7 +1255,7 @@ overflows.value = isLikelyTallEntry({
 
   .word-entry__header-actions {
     grid-column: 4;
-    grid-row: 1;
+    grid-row: 1 / 3;
     align-self: center;
     gap: 6px;
   }
@@ -1306,51 +1266,62 @@ overflows.value = isLikelyTallEntry({
   }
 }
 
+.word-entry__actions-sep {
+  display: none;
+  width: 1px;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--line);
+}
+
+@media (min-width: 640px) {
+  .word-entry__actions-sep {
+    display: block;
+  }
+}
+
 @media (min-width: 768px) {
+  .word-entry__header {
+    padding: 10px 0 6px;
+  }
+
   .word-entry__header.is-collapsed {
     padding-bottom: 12px;
   }
 }
 
-/* Soft filled squares, like the buttons of the sentence cards below. */
-.word-entry__icon-btn,
-.word-entry__header-actions :deep(.word-watch-chip) {
+.word-entry__icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
-  color: var(--ink-muted);
+  background: transparent;
+  color: var(--ink-faint);
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
-.word-entry__header-actions :deep(.word-watch-chip.is-on) {
-  color: var(--accent-soft);
+@media (min-width: 640px) {
+  .word-entry__icon-btn {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 .word-entry__icon-btn:hover,
 .word-entry__icon-btn:focus-visible,
-.word-entry__icon-btn.is-open,
-.word-entry__header-actions :deep(.word-watch-chip:not(.is-on):hover),
-.word-entry__header-actions :deep(.word-watch-chip:not(.is-on):focus-visible),
-.word-entry__header-actions :deep(.word-watch-chip:not(.is-on).is-open) {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+.word-entry__icon-btn.is-open {
+  background: var(--surface-lift);
   color: var(--ink);
 }
 
-.word-entry__header-actions :deep(.word-watch-chip.is-on:hover) {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
-}
-
-.word-entry__icon-svg,
-.word-entry__header-actions :deep(.word-watch-chip svg) {
-  width: 18px;
-  height: 18px;
+.word-entry__icon-svg {
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
 }
 
@@ -1455,16 +1426,17 @@ overflows.value = isLikelyTallEntry({
   background: color-mix(in srgb, var(--accent-soft) 12%, transparent);
 }
 
-/* Body: definitions left, closed by the spellings and parts; Kanji and outside dictionaries right */
+/* Body: definitions left + Kanji right, then a sleek horizontal footer bar for Also written & Parts */
 .word-entry__body {
   display: flex;
   flex-direction: column;
 }
 
-/* Cap only the scrolling content body so header and homograph chips never steal height from the
-   definitions themselves. */
+/* Cap only the scrolling content body so header, homograph chips and the permanent footer never steal height
+   from the definitions themselves. */
 .word-entry__choices,
-.word-entry__header {
+.word-entry__header,
+.word-entry__footer {
   flex: none;
 }
 
@@ -1479,26 +1451,13 @@ overflows.value = isLikelyTallEntry({
 .word-entry__body {
   flex: 1 1 auto;
   min-height: 0;
-  /* On a phone, taller than the cut entry by what "Show more" takes: nothing moves when it appears. */
-  --whole-cap: 12.75rem;
-
-  max-height: var(--whole-cap);
+  max-height: 13rem;
   overflow: hidden;
 }
 
-/* An entry a little past the cap stays whole: hiding a line or two would save no more than "Show more" takes. */
-.word-entry__body.is-overflowing {
-  max-height: 11rem;
-}
-
 @media (min-width: 640px) {
-  /* Four kanji and their links, the tallest side column a word usually has, still fit whole. */
   .word-entry__body {
-    --whole-cap: 16.75rem;
-  }
-
-  .word-entry__body.is-overflowing {
-    max-height: 13.5rem;
+    max-height: 15rem;
   }
 }
 
@@ -1508,72 +1467,59 @@ overflows.value = isLikelyTallEntry({
 }
 
 .word-entry__body.is-overflowing {
-  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 2.75rem), transparent);
-  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.75rem), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
 }
 
-@media (min-width: 900px) {
-  .word-entry__body.is-overflowing.is-aside-whole {
-    --aside-mask: linear-gradient(to left, #000 236px, transparent 236px);
-    -webkit-mask-image: var(--aside-mask), linear-gradient(to bottom, #000 calc(100% - 2.75rem), transparent);
-    mask-image: var(--aside-mask), linear-gradient(to bottom, #000 calc(100% - 2.75rem), transparent);
-  }
-}
-
-@media (min-width: 1200px) {
-  .word-entry__body.is-overflowing.is-aside-whole {
-    --aside-mask: linear-gradient(to left, #000 248px, transparent 248px);
-  }
-}
-
-/* "Show more" and "Show less", set in the line that closes the entry; the whole row is the target. */
-.word-entry__toggle {
-  flex: none;
-  display: flex;
+/* Opens the whole entry, centred on the bottom hairline while it is capped. */
+.word-entry__open {
+  position: absolute;
+  bottom: -13px;
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  display: inline-flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
-  padding: 0 0 10px;
+  gap: 5px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--background);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.word-entry__open:hover,
+.word-entry__open:focus-visible {
+  background: var(--surface-hover);
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.word-entry__close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: center;
+  margin-left: auto;
+  padding: 2px 0;
   border: 0;
   background: transparent;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
-  line-height: 18px;
   white-space: nowrap;
   color: var(--ink-muted);
   cursor: pointer;
   transition: color 0.12s ease;
 }
 
-.word-entry__toggle.is-open {
-  margin-top: 6px;
-}
-
-.word-entry__toggle::before,
-.word-entry__toggle::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: color-mix(in srgb, var(--line) 75%, transparent);
-}
-
-.word-entry__toggle::before {
-  margin-right: 10px;
-}
-
-.word-entry__toggle::after {
-  margin-left: 10px;
-}
-
-.word-entry__toggle:hover,
-.word-entry__toggle:focus-visible {
+.word-entry__close:hover,
+.word-entry__close:focus-visible {
   color: var(--ink);
-}
-
-.word-entry__toggle-icon {
-  flex: none;
-  width: 16px;
-  height: 16px;
 }
 
 .word-entry__content {
@@ -1587,13 +1533,13 @@ overflows.value = isLikelyTallEntry({
 }
 
 .word-entry__kanji-aside {
-  padding: 8px 0 14px;
+  padding: 10px 0 12px;
   border-top: 1px solid color-mix(in srgb, var(--line) 45%, transparent);
   background: transparent;
 }
 
 @media (min-width: 900px) {
-  .word-entry__content.has-aside {
+  .word-entry__content.has-kanji {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 236px;
     align-items: start;
@@ -1607,9 +1553,42 @@ overflows.value = isLikelyTallEntry({
 }
 
 @media (min-width: 1200px) {
-  .word-entry__content.has-aside {
+  .word-entry__content.has-kanji {
     grid-template-columns: minmax(0, 1fr) 248px;
     gap: 0 28px;
+  }
+}
+
+.word-entry__footer {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0 12px;
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.word-entry__footer::-webkit-scrollbar {
+  display: none;
+}
+
+.word-entry__footer.has-open-pill {
+  padding-top: 20px;
+}
+
+@media (min-width: 640px) {
+  .word-entry__footer {
+    flex-wrap: wrap;
+    gap: 10px 24px;
+    padding: 10px 0 14px;
+    overflow-x: visible;
+  }
+
+  .word-entry__footer.has-open-pill {
+    padding-top: 20px;
   }
 }
 
@@ -1623,7 +1602,7 @@ overflows.value = isLikelyTallEntry({
 
 @media (min-width: 640px) {
   .word-entry__word {
-    font-size: 26px;
+    font-size: 30px;
   }
 }
 
@@ -1664,11 +1643,11 @@ overflows.value = isLikelyTallEntry({
 .word-entry__badge {
   display: inline-flex;
   align-items: center;
-  height: 22px;
-  padding: 0 7px;
+  height: 24px;
+  padding: 0 8px;
   border: 1px solid transparent;
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
@@ -1844,7 +1823,7 @@ overflows.value = isLikelyTallEntry({
 }
 
 .word-entry__sense + .word-entry__sense {
-  margin-top: 13px;
+  margin-top: 8px;
 }
 
 .word-entry__sense.is-indent-1 {
@@ -1904,7 +1883,7 @@ overflows.value = isLikelyTallEntry({
   border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
   border-radius: 5px;
   background: color-mix(in srgb, var(--ink) 4%, transparent);
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
@@ -1955,8 +1934,8 @@ overflows.value = isLikelyTallEntry({
 }
 
 .word-entry__examples {
-  margin: 5px 0 0;
-  padding: 1px 0 1px 12px;
+  margin: 6px 0 0;
+  padding: 3px 0 3px 12px;
   border-left: 2px solid color-mix(in srgb, var(--line) 85%, transparent);
   list-style: none;
 }
@@ -1964,13 +1943,19 @@ overflows.value = isLikelyTallEntry({
 .word-entry__example {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .word-entry__example-ja {
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 14px;
+  line-height: 1.55;
   color: color-mix(in srgb, var(--ink) 88%, transparent);
+}
+
+@media (min-width: 640px) {
+  .word-entry__example-ja {
+    font-size: 15px;
+  }
 }
 
 /* The same mark as a match in the sentence cards (SegmentTokenText.vue, `.token--match`). */
@@ -1982,18 +1967,14 @@ overflows.value = isLikelyTallEntry({
 }
 
 .word-entry__example-en {
-  font-size: 13.5px;
-  line-height: 1.4;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--ink-muted);
 }
 
 @media (min-width: 640px) {
-  .word-entry__example-ja {
-    font-size: 16px;
-  }
-
   .word-entry__example-en {
-    font-size: 14px;
+    font-size: 13.5px;
   }
 }
 
@@ -2039,8 +2020,36 @@ overflows.value = isLikelyTallEntry({
   min-width: 0;
 }
 
+/* Footer bar groups (Also written | Parts | Look up in): horizontal strip on mobile, wrapping row on >= 640px */
+.word-entry__footer-group {
+  flex: none;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+}
+
+.word-entry__footer-group + .word-entry__footer-group {
+  padding-left: 12px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+}
+
+@media (min-width: 640px) {
+  .word-entry__footer-group {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+  }
+
+  .word-entry__footer-group + .word-entry__footer-group {
+    padding-left: 20px;
+    border-left: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  }
+}
+
 .word-entry__label {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
   color: var(--ink-faint);
@@ -2048,7 +2057,7 @@ overflows.value = isLikelyTallEntry({
 
 .word-entry__row {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
 }
@@ -2060,100 +2069,92 @@ overflows.value = isLikelyTallEntry({
   }
 }
 
-/* The spellings and parts close the definitions as one more sense would: each a chip over a line in the definition's
-   own type. */
-.word-entry__reference {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 36px;
-  margin-top: 16px;
-  padding-left: 22px;
-  font-size: 15px;
-}
-
-@media (min-width: 640px) {
-  .word-entry__reference {
-    padding-left: 28px;
-    font-size: 16px;
-  }
-}
-
-.word-entry__reference .word-entry__section {
-  align-items: flex-start;
-  gap: 4px;
-}
-
-.word-entry__reference .word-entry__row,
 .word-entry__forms-list {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.word-entry__form,
-.word-entry__part {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--ink);
-  transition: color 0.12s ease;
-}
-
-a.word-entry__form:hover,
-a.word-entry__form:focus-visible,
-.word-entry__part:hover,
-.word-entry__part:focus-visible {
-  color: var(--accent-soft);
-}
-
-.word-entry__lookup {
-  align-items: flex-start;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
 }
 
-.word-entry__kanji + .word-entry__lookup {
-  margin-top: 12px;
-}
-
-/* Four kanji nearly fill the capped column, so the label shares the line with its links there. */
-@media (min-width: 900px) {
-  .has-many-kanji .word-entry__kanji + .word-entry__lookup {
-    flex-direction: row;
-    align-items: baseline;
-    gap: 10px;
-    margin-top: 6px;
+@media (min-width: 640px) {
+  .word-entry__forms-list {
+    flex-wrap: wrap;
   }
 }
 
-.word-entry__lookup-link {
-  padding: 1px 9px;
-  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
-  border-radius: 7px;
-  background: color-mix(in srgb, var(--ink) 4%, transparent);
+.word-entry__forms-list.has-shares {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+@media (min-width: 640px) {
+  .word-entry__forms-list.has-shares {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+}
+
+.word-entry__form {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 4px;
   font-size: 13px;
-  line-height: 1.6;
-  white-space: nowrap;
   color: var(--ink-muted);
   transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
 
-.word-entry__lookup-link:hover,
-.word-entry__lookup-link:focus-visible {
-  border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
-  background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
+.word-entry__form:hover {
   color: var(--accent-soft);
 }
 
+.word-entry__forms-list:not(.has-shares) .word-entry__form {
+  padding: 2px 9px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+}
+
+.word-entry__forms-list:not(.has-shares) .word-entry__form:hover {
+  border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
+}
+
+.word-entry__form-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.word-entry__form.is-current {
+  color: rgb(var(--c-white));
+  font-weight: 600;
+}
+
 .word-entry__form-share {
-  font-size: 13px;
+  font-size: 0.75rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   color: var(--ink-faint);
+}
+
+.word-entry__part {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  background: color-mix(in srgb, var(--ink) 4%, transparent);
+  color: var(--ink-muted);
+  font-size: 13px;
+  transition: color 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+
+.word-entry__part:hover {
+  color: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 8%, transparent);
 }
 
 /* Kanji breakdown: horizontal scrollable chips on < 900px, borderless vertical rows in right column on >= 900px */
@@ -2194,9 +2195,7 @@ a.word-entry__form:focus-visible,
 @media (min-width: 900px) {
   .word-entry__kanji-list {
     flex-direction: column;
-    gap: 0;
-    /* The first row's own padding: its box starts where the first spelling's does. */
-    margin-top: -6px;
+    gap: 2px;
     overflow-x: visible;
     scroll-snap-type: none;
   }
@@ -2206,7 +2205,7 @@ a.word-entry__form:focus-visible,
     gap: 10px;
     max-width: none;
     margin: 0 -8px;
-    padding: 5px 8px;
+    padding: 6px 8px;
     border: 0;
     border-radius: 9px;
     background: transparent;
@@ -2218,17 +2217,21 @@ a.word-entry__form:focus-visible,
   background: var(--surface-hover);
 }
 
+.word-entry__kanji-list.is-compact .word-entry__kanji-row {
+  padding: 5px 8px;
+}
+
 .word-entry__kanji-link {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   flex-shrink: 0;
   border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   border-radius: 8px;
   background: color-mix(in srgb, var(--ink) 3.5%, transparent);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 600;
   line-height: 1;
   color: var(--ink);
@@ -2250,11 +2253,17 @@ a.word-entry__form:focus-visible,
   color: var(--accent-soft);
 }
 
+.word-entry__kanji-list.is-compact .word-entry__kanji-link {
+  width: 30px;
+  height: 30px;
+  font-size: 17px;
+}
+
 .word-entry__kanji-meta {
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-start;
-  gap: 0;
+  gap: 2px;
   min-width: 0;
   flex: 1 1 auto;
 }
@@ -2274,7 +2283,7 @@ a.word-entry__form:focus-visible,
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 13px;
+  font-size: 0.75rem;
   line-height: 1.3;
   color: var(--ink-faint);
   white-space: nowrap;
@@ -2290,5 +2299,70 @@ a.word-entry__form:focus-visible,
   align-items: center;
   gap: 6px;
   max-width: 100%;
+}
+
+/* Below the two columns, the kanji wrap into as many as fit instead of sliding out of view. */
+@media (max-width: 899px) {
+  .word-entry__kanji-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+    overflow-x: visible;
+  }
+
+  .word-entry__kanji-row {
+    max-width: none;
+  }
+
+  .word-entry__kanji-meaning {
+    white-space: normal;
+  }
+}
+
+/* On a phone the footer is one row per kind, its labels in a column, so nothing hides past the edge. */
+@media (max-width: 639px) {
+  .word-entry__body:not(.is-open) {
+    max-height: 11.5rem;
+  }
+
+  .word-entry__footer {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 8px 12px;
+    align-items: baseline;
+    overflow-x: visible;
+  }
+
+  .word-entry__footer-group {
+    display: contents;
+  }
+
+  .word-entry__footer .word-entry__row {
+    flex-wrap: wrap;
+  }
+
+  .word-entry__close {
+    grid-column: 1 / -1;
+    justify-self: center;
+    min-height: 36px;
+    margin: 0;
+    padding: 0 16px;
+  }
+
+  /* Sizes a finger can hit. */
+  .word-entry__icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .word-entry__more {
+    min-height: 36px;
+    margin-top: 4px;
+  }
+
+  .word-entry__open::before {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
 }
 </style>
