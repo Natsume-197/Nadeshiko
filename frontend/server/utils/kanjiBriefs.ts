@@ -9,7 +9,10 @@ import { logger } from '~~/server/utils/logger';
 export interface KanjiBrief {
   reading: string | null;
   meaning: string | null;
+  /** The two shown by default: the first on and the first kun. */
   readings?: string[];
+  /** Every reading, to find the one a word uses. */
+  allReadings?: string[];
   meanings?: string[];
   jlpt?: number | null;
 }
@@ -41,6 +44,7 @@ async function load(): Promise<Map<string, KanjiBrief>> {
         reading: entry.reading ?? null,
         meaning: entry.meaning ?? null,
         readings: pickBriefReadings(entry.readings, entry.reading ?? null),
+        allReadings: entry.readings?.length ? entry.readings : entry.reading ? [entry.reading] : [],
         meanings: entry.meanings?.length ? entry.meanings.slice(0, 2) : entry.meaning ? [entry.meaning] : [],
         jlpt: entry.jlpt ?? null,
       },
@@ -86,6 +90,7 @@ async function fetchMissingBrief(character: string): Promise<KanjiBrief | null> 
             reading: readings[0] ?? null,
             meaning: meanings[0] ?? null,
             readings,
+            allReadings: (card.readings ?? []).flatMap((r) => (r.reading ? [r.reading] : [])),
             meanings,
             jlpt: card.jlpt ?? null,
           }

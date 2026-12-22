@@ -1362,8 +1362,9 @@
     "allSenses": "Ver os {count} significados",
     "fewerSenses": "Ver menos",
     "showMore": "Mostrar mais",
+    "showLess": "Mostrar menos",
     "others": "Também pode ser",
-    "forms": "Também se escreve",
+    "forms": "Formas",
     "seeAlso": "Veja também:",
     "antonym": "Antônimo:",
     "settings": {

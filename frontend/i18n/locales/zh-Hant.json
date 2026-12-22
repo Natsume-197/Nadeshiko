@@ -1362,8 +1362,9 @@
     "allSenses": "顯示全部 {count} 個釋義",
     "fewerSenses": "收起",
     "showMore": "顯示更多",
+    "showLess": "收起",
     "others": "也可能是",
-    "forms": "其他寫法",
+    "forms": "寫法",
     "seeAlso": "另見：",
     "antonym": "反義詞：",
     "settings": {

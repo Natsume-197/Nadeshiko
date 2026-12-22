@@ -143,12 +143,12 @@ function choose(next: VocabStateName | null) {
   height: 32px;
   border: 0;
   border-radius: 8px;
-  background: transparent;
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
 }
 .word-state__btn.size-entry:hover,
 .word-state__btn.size-entry:focus-visible,
 .word-state__btn.size-entry[aria-expanded='true'] {
-  background: var(--surface-lift);
+  background: color-mix(in srgb, var(--ink) 12%, transparent);
 }
 /* The word card's corner: bare 16px icons, as the note actions beside it. */
 .word-state__btn.size-card {

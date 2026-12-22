@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { mount, RouterLinkStub } from '@vue/test-utils';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import { resetWordEntryPreferencesForTest } from '~/composables/useWordEntryPreferences';
 import { DICTIONARY_PRESETS } from '~/composables/useDictionaryLinks';
 
@@ -235,6 +235,27 @@ describe('the word entry above a word search', () => {
     expect(render().find('[data-testid="word-entry-kanji"]').text()).toBe('食');
   });
 
+  test('marks the reading each kanji has in the word, shown even when it is not a default one', () => {
+    const wrapper = mount(SearchWordEntry, {
+      props: {
+        entry: {
+          ...TABERU,
+          headword: '彼女',
+          reading: 'かのじょ',
+          furigana: [{ text: '彼女', ruby: 'かのじょ' }],
+        },
+        kanjiInfo: {
+          彼: { reading: 'ヒ', meaning: 'he', readings: ['ヒ', 'かれ'], allReadings: ['ヒ', 'かれ', 'かの'] },
+          女: { reading: 'ジョ', meaning: 'woman', readings: ['ジョ', 'おんな'], allReadings: ['ジョ', 'おんな'] },
+        },
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink: RouterLinkStub } },
+    });
+    const readings = wrapper.findAll('.word-entry__kanji-reading');
+    expect(readings.map((reading) => reading.text().replace(/\s+/g, ' '))).toEqual(['ヒ · かの', 'ジョ · おんな']);
+    expect(readings.map((reading) => reading.find('strong').text())).toEqual(['かの', 'ジョ']);
+  });
+
   test('three senses, then all of them on request', async () => {
     const wrapper = render();
     expect(wrapper.findAll('.word-entry__sense')).toHaveLength(3);
@@ -413,6 +434,37 @@ describe("the word entry with a reader's own dictionaries", () => {
     expect(wrapper.find('[data-testid="word-entry-more"]').text()).toContain('wordEntry.fewerSenses');
   });
 
+  test('opens and closes a capped entry with one control, and closing goes back to the word', async () => {
+    const scrollHeight = vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+    const clientHeight = vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(270);
+    const wrapper = render();
+    await nextTick();
+    await nextTick();
+    const toggle = () => wrapper.findAll('[data-testid="word-entry-open"]');
+    expect(toggle()).toHaveLength(1);
+    expect(toggle()[0]?.text()).toBe('wordEntry.showMore');
+    expect(toggle()[0]?.attributes('aria-expanded')).toBe('false');
+
+    await toggle()[0]?.trigger('click');
+    expect(toggle()).toHaveLength(1);
+    expect(toggle()[0]?.text()).toBe('wordEntry.showLess');
+    expect(toggle()[0]?.attributes('aria-expanded')).toBe('true');
+
+    // The reader is past the word when they close it.
+    const entry = wrapper.get('[data-testid="word-entry"]').element as HTMLElement;
+    const scrollIntoView = vi.fn();
+    entry.scrollIntoView = scrollIntoView;
+    vi.spyOn(entry, 'getBoundingClientRect').mockReturnValue({ top: -400 } as DOMRect);
+    await toggle()[0]?.trigger('click');
+    await nextTick();
+    await nextTick();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' });
+    expect(toggle()[0]?.text()).toBe('wordEntry.showMore');
+
+    scrollHeight.mockRestore();
+    clientHeight.mockRestore();
+  });
+
   test('omits the collapsible dictionary header when only one dictionary answers', () => {
     const wrapper = render();
     expect(wrapper.find('.word-entry__dict-name').exists()).toBe(false);
@@ -465,13 +517,29 @@ describe('definition box settings popover', () => {
     });
 
     const formLinks = wrapper.findAll('[data-testid="word-entry-form"]');
-    expect(formLinks.map((a) => a.text())).toEqual(['食べる92%', 'たべる8%', '喰べる<1%']);
+    const rows = wrapper.findAll('[data-testid="word-entry-form-row"]').map((row) => row.text());
+    expect(rows).toEqual(['食べる92%', 'たべる8%', '喰べる<1%']);
     expect(formLinks[0]?.classes()).toContain('is-current');
     expect(formLinks[0]?.attributes('title')).toBe('#120');
     expect(formLinks[1]?.attributes('title')).toBe('#1,450');
     expect(formLinks[2]?.attributes('title')).toBe('#19,000');
     // The share is a number only, no bar under it.
     expect(wrapper.find('.word-entry__form-bar').exists()).toBe(false);
+  });
+
+  test('lists spellings most used first, and those that never came up last at 0%', () => {
+    const wrapper = render({
+      ...TABERU,
+      forms: [
+        { text: '食べる', script: 'kanji', common: true, frequency: 900, share: 0.2 },
+        { text: 'たべる', script: 'kana', common: true, frequency: 120, share: 0.8 },
+        { text: '喰べる', script: 'kanji', common: false },
+        { text: '食る', script: 'kanji', common: false },
+      ],
+    });
+
+    const rows = wrapper.findAll('[data-testid="word-entry-form-row"]').map((row) => row.text());
+    expect(rows).toEqual(['たべる80%', '食べる20%', '喰べる0%', '食る0%']);
   });
 
   test('links the word to the dictionaries the reader turned on, in settings order', () => {

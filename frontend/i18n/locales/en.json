@@ -1362,8 +1362,9 @@
     "allSenses": "Show all {count} meanings",
     "fewerSenses": "Show fewer",
     "showMore": "Show more",
+    "showLess": "Show less",
     "others": "Also could be",
-    "forms": "Also written",
+    "forms": "Forms",
     "seeAlso": "See also:",
     "antonym": "Antonym:",
     "settings": {
