@@ -16,6 +16,7 @@ import { inflectionLine as joinInflection } from '~/utils/inflectionLabels';
 import { kanjiReadingsInWord } from '~/utils/kanjiReading';
 import { buildKanjiPath, buildWordSearchPath } from '~/utils/routes';
 import { posthog } from '~/utils/posthogClient';
+import { isLikelyTallEntry } from '~/utils/wordEntryHeight';
 import { useWordEntryPreferences } from '~/composables/useWordEntryPreferences';
 import type { DictionaryId } from '~/composables/useDictionaryLinks';
 import ModalConjugations from '~/components/search/modal/ModalConjugations.vue';
@@ -272,7 +273,8 @@ watch(
 /**
  * The entry is never taller than a sentence card (`--segment-card-height`): it introduces the sentences, it must
  * not push them down. What does not fit fades out at the card's height until the reader opens the whole entry.
- * The server renders the capped height, so nothing moves on hydration; only whether it overflows is measured here.
+ * The server guesses whether the entry overflows (`isLikelyTallEntry`), so little moves on hydration; it is measured
+ * here.
  */
 const entryOpen = ref(false);
 const overflows = ref(false);
@@ -282,9 +284,16 @@ const asideEl = ref<HTMLElement | null>(null);
 const bodyEl = ref<HTMLElement | null>(null);
 let bodyObserver: ResizeObserver | null = null;
 
+/** The height up to which an entry shows whole. An overflowing one is cut shorter, so its own height does not tell. */
+function wholeCap(body: HTMLElement): number {
+  const rem = Number.parseFloat(getComputedStyle(body).getPropertyValue('--whole-cap'));
+  if (Number.isNaN(rem)) return body.clientHeight;
+  return rem * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+}
+
 function measureOverflow() {
   const body = bodyEl.value;
-  overflows.value = !entryOpen.value && body !== null && body.scrollHeight > body.clientHeight + 1;
+  overflows.value = !entryOpen.value && body !== null && body.scrollHeight > wholeCap(body) + 1;
   const aside = asideEl.value;
   asideFits.value =
     body !== null &&
@@ -531,6 +540,12 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
   return [{ text: sentence, hit: false }];
 }
+
+overflows.value = isLikelyTallEntry({
+  groups: dictionaryGroups.value.map((group) => ({ senses: visibleSensesFor(group), canExpand: group.canExpand })),
+  hasReference: hasReference.value,
+  kanjiCount: kanji.value.length,
+});
 </script>
 
 <template>
@@ -1464,22 +1479,26 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry__body {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 14rem;
+  /* On a phone, taller than the cut entry by what "Show more" takes: nothing moves when it appears. */
+  --whole-cap: 12.75rem;
+
+  max-height: var(--whole-cap);
   overflow: hidden;
 }
 
 /* An entry a little past the cap stays whole: hiding a line or two would save no more than "Show more" takes. */
 .word-entry__body.is-overflowing {
-  max-height: 12rem;
+  max-height: 11rem;
 }
 
 @media (min-width: 640px) {
+  /* Four kanji and their links, the tallest side column a word usually has, still fit whole. */
   .word-entry__body {
-    max-height: 18rem;
+    --whole-cap: 16.75rem;
   }
 
   .word-entry__body.is-overflowing {
-    max-height: 15.75rem;
+    max-height: 13.5rem;
   }
 }
 
