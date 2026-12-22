@@ -32,9 +32,9 @@ describe('wordAttributionLookup', () => {
 
   /** Answers the snapshot's queries from `dict`, honouring the id range each one asks for. */
   function serveDictionary(dict: { version: string; words: FakeWord[] }) {
-    return async (sql: string, params: number[] = []): Promise<unknown[]> => {
+    return async (sql: string, params?: unknown): Promise<unknown[]> => {
       if (sql.includes('FROM dict.source')) return [{ version: dict.version }];
-      const [after = 0, bound = 0] = params;
+      const [after = 0, bound = 0] = (params ?? []) as number[];
       if (sql.includes('LIMIT $2')) {
         return dict.words
           .filter((w) => w.id > after)
@@ -93,7 +93,7 @@ describe('wordAttributionLookup', () => {
     const words = Array.from({ length: 10_001 }, (_, i) => ({ id: 1000 + i * 3, kanji: `漢${i}`, kana: 'おなじ' }));
     const serve = serveDictionary({ version: 'v1', words });
     let largest = 0;
-    vi.spyOn(AppDataSource, 'query').mockImplementation(async (sql: string, params?: number[]) => {
+    vi.spyOn(AppDataSource, 'query').mockImplementation(async (sql: string, params?: unknown) => {
       const rows = await serve(sql, params);
       largest = Math.max(largest, rows.length);
       return rows;
@@ -137,7 +137,7 @@ describe('wordAttributionLookup', () => {
     const reloadGate = new Promise<void>((resolve) => {
       releaseReload = resolve;
     });
-    querySpy.mockImplementation(async (sql: string, params?: number[]) => {
+    querySpy.mockImplementation(async (sql: string, params?: unknown) => {
       await reloadGate;
       return serve(sql, params);
     });
