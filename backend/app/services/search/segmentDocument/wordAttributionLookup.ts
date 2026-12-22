@@ -1,9 +1,12 @@
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { lookupKeys } from '@app/services/dictionary/import/entries';
+import { dictionaryVersion } from '@app/services/dictionary/version';
 import {
+  addCompactRows,
   attributeToken,
   buildCompactWordAttributionLookup,
+  createWordAttributionLookup,
   EMPTY_WORD_ATTRIBUTION_LOOKUP,
   isCountableToken,
   tokenAttributionCacheKey,
@@ -17,10 +20,15 @@ import {
 
 /** JMdict updates weekly; 24 hours bounds stale data during continuous indexing. */
 const MAX_TTL_MS = 24 * 60 * 60 * 1000;
+/**
+ * Words read per step of a snapshot load. All of JMdict's rows at once hold several times the memory of the snapshot
+ * built from them and block the event loop for seconds: a reload in the web process ran it out of heap.
+ */
+const LOAD_BATCH_WORDS = 5_000;
 /** Bounded LRU for live Smart Search token attribution (~4–6 MB max), used while the full snapshot is not loaded. */
 const MAX_TOKEN_LRU_SIZE = 50_000;
 
-let cached: { lookup: WordAttributionLookup; loadedAt: number } | null = null;
+let cached: { lookup: WordAttributionLookup; version: string; checkedAt: number } | null = null;
 let pending: Promise<WordAttributionLookup> | null = null;
 
 const tokenLru = new Map<string, number | null>();
@@ -50,56 +58,85 @@ function setTokenLru(key: string, value: number | null): void {
   tokenLru.set(key, value);
 }
 
+/** Reads every active JMdict word, a slice of ids at a time, so only one slice of rows is in memory at once. */
+async function readSnapshot(): Promise<WordAttributionLookup> {
+  const lookup = createWordAttributionLookup();
+  let after = 0;
+  for (;;) {
+    const words: CompactWordRow[] = await AppDataSource.query(
+      `SELECT w.id, w.common, j.level AS jlpt, f.per_million
+         FROM dict.word w
+         LEFT JOIN dict.jlpt j ON j.word_id = w.id
+         LEFT JOIN dict.frequency f ON f.word_id = w.id
+        WHERE w.source = 'jmdict' AND w.active = true AND w.id > $1
+        ORDER BY w.id
+        LIMIT $2`,
+      [after, LOAD_BATCH_WORDS],
+    );
+    const last = words.at(-1)?.id;
+    if (last === undefined) break;
+
+    const [forms, senses, keys] = await Promise.all([
+      AppDataSource.query(
+        `SELECT f.word_id, f.text, f.kana, f.common, f.tags, f.active
+           FROM dict.form f
+           JOIN dict.word w ON w.id = f.word_id
+          WHERE w.source = 'jmdict' AND w.active = true AND f.word_id > $1 AND f.word_id <= $2
+          ORDER BY f.word_id, f.idx`,
+        [after, last],
+      ) as Promise<CompactFormRow[]>,
+      AppDataSource.query(
+        `SELECT s.word_id, s.pos, s.misc
+           FROM dict.sense s
+           JOIN dict.word w ON w.id = s.word_id
+          WHERE w.source = 'jmdict' AND w.active = true AND s.lang = 'eng' AND s.word_id > $1 AND s.word_id <= $2
+          ORDER BY s.word_id, s.idx`,
+        [after, last],
+      ) as Promise<CompactSenseRow[]>,
+      AppDataSource.query(
+        `SELECT l.key, l.word_id
+           FROM dict.lookup l
+           JOIN dict.word w ON w.id = l.word_id
+          WHERE w.source = 'jmdict' AND w.active = true AND l.word_id > $1 AND l.word_id <= $2
+          ORDER BY l.word_id, l.form_idx`,
+        [after, last],
+      ) as Promise<LookupRow[]>,
+    ]);
+    addCompactRows(lookup, words, forms, senses, keys);
+
+    if (words.length < LOAD_BATCH_WORDS) break;
+    after = last;
+  }
+  return lookup;
+}
+
 async function loadFullSnapshot(): Promise<WordAttributionLookup> {
   try {
     if (!AppDataSource.isInitialized) {
       return EMPTY_WORD_ATTRIBUTION_LOOKUP;
     }
 
-    const [wordsRes, formsRes, sensesRes, lookupRes] = await Promise.all([
-      AppDataSource.query(
-        `SELECT w.id, w.common, j.level AS jlpt, f.per_million
-           FROM dict.word w
-           LEFT JOIN dict.jlpt j ON j.word_id = w.id
-           LEFT JOIN dict.frequency f ON f.word_id = w.id
-          WHERE w.source = 'jmdict' AND w.active = true`,
-      ) as Promise<CompactWordRow[]>,
-      AppDataSource.query(
-        `SELECT f.word_id, f.text, f.kana, f.common, f.tags, f.active
-           FROM dict.form f
-           JOIN dict.word w ON w.id = f.word_id
-          WHERE w.source = 'jmdict' AND w.active = true
-          ORDER BY f.word_id, f.idx`,
-      ) as Promise<CompactFormRow[]>,
-      AppDataSource.query(
-        `SELECT s.word_id, s.pos, s.misc
-           FROM dict.sense s
-           JOIN dict.word w ON w.id = s.word_id
-          WHERE w.source = 'jmdict' AND w.active = true AND s.lang = 'eng'
-          ORDER BY s.word_id, s.idx`,
-      ) as Promise<CompactSenseRow[]>,
-      AppDataSource.query(
-        `SELECT l.key, l.word_id
-           FROM dict.lookup l
-           JOIN dict.word w ON w.id = l.word_id
-          WHERE w.source = 'jmdict' AND w.active = true`,
-      ) as Promise<LookupRow[]>,
-    ]);
+    // Read before the rows: an import that lands during the load is picked up at the next check.
+    const version = await dictionaryVersion(AppDataSource);
+    if (cached && cached.version === version) {
+      cached.checkedAt = Date.now();
+      return cached.lookup;
+    }
 
-    if (wordsRes.length === 0) {
+    const lookup = await readSnapshot();
+    if (lookup.words.size === 0) {
       // A background refresh that reads an empty dictionary keeps the snapshot already loaded.
       if (cached && cached.lookup.words.size > 0) {
         logger.warn('dict.word is empty; keeping the previous JMdict attribution snapshot');
-        cached = { lookup: cached.lookup, loadedAt: Date.now() };
+        cached.checkedAt = Date.now();
         return cached.lookup;
       }
       logger.warn('dict.word is empty; segments are indexed without wordIds');
-      cached = { lookup: EMPTY_WORD_ATTRIBUTION_LOOKUP, loadedAt: Date.now() };
+      cached = { lookup: EMPTY_WORD_ATTRIBUTION_LOOKUP, version, checkedAt: Date.now() };
       return EMPTY_WORD_ATTRIBUTION_LOOKUP;
     }
 
-    const lookup = buildCompactWordAttributionLookup(wordsRes, formsRes, sensesRes, lookupRes);
-    cached = { lookup, loadedAt: Date.now() };
+    cached = { lookup, version, checkedAt: Date.now() };
     return lookup;
   } catch (error) {
     // Indexing must not fail over wordIds. Keep previous snapshot if available; otherwise index without wordIds.
@@ -117,12 +154,13 @@ async function loadFullSnapshot(): Promise<WordAttributionLookup> {
 /**
  * Shared compact JMdict attribution snapshot for bulk operations (`SegmentIndexer`, Anki import).
  * Kept resident for the life of the process (preloaded at boot), so an Anki import never waits for it to reload.
- * Every 24 hours it is refreshed in the background: callers keep getting the current snapshot until the new one is
- * ready, and a failed reload keeps the current one.
+ * Every 24 hours the first caller has it checked in the background, and it is read again only if the dictionary
+ * changed: callers keep getting the current snapshot until the new one is ready, and a failed reload keeps the
+ * current one.
  */
 export function loadWordAttributionLookup(): Promise<WordAttributionLookup> {
   if (cached) {
-    if (Date.now() - cached.loadedAt >= MAX_TTL_MS && !pending) {
+    if (Date.now() - cached.checkedAt >= MAX_TTL_MS && !pending) {
       pending = loadFullSnapshot();
     }
     return Promise.resolve(cached.lookup);
