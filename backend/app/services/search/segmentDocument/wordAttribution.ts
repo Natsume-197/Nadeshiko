@@ -250,19 +250,29 @@ export function buildWordAttributionLookup(
   return { words: wordMap, nameIds, lookup: lookupMap, cache: new Map() };
 }
 
+/** A lookup under construction: `addCompactRows` fills it, one slice of words at a time. */
+export interface MutableWordAttributionLookup extends WordAttributionLookup {
+  readonly words: Map<number, AttributionWord>;
+  readonly nameIds: Set<number>;
+  readonly lookup: Map<string, number | number[]>;
+}
+
+export function createWordAttributionLookup(): MutableWordAttributionLookup {
+  return { words: new Map(), nameIds: new Set(), lookup: new Map(), cache: new Map() };
+}
+
 /**
- * Builds a compact `WordAttributionLookup` directly from SQL rows without materializing intermediate
- * `StoredWord`/`StoredForm`/`StoredSense` objects. Assumes `formsRes` and `sensesRes` are ordered by `(word_id, idx)`
- * and pre-filtered to active JMdict words.
+ * Adds a slice of words to `target` directly from SQL rows, without materializing intermediate
+ * `StoredWord`/`StoredForm`/`StoredSense` objects. The slice holds every row of its words. Assumes `formsRes` and
+ * `sensesRes` are ordered by `(word_id, idx)` and pre-filtered to active JMdict words.
  */
-export function buildCompactWordAttributionLookup(
+export function addCompactRows(
+  target: MutableWordAttributionLookup,
   wordsRes: readonly CompactWordRow[],
   formsRes: readonly CompactFormRow[],
   sensesRes: readonly CompactSenseRow[],
   lookupRes: readonly LookupRow[],
-): WordAttributionLookup {
-  if (wordsRes.length === 0) return EMPTY_WORD_ATTRIBUTION_LOOKUP;
-
+): void {
   const formTextsByWord = new Map<number, string[]>();
   const formFlagsByWord = new Map<number, number[]>();
   const hasKanjiSet = new Set<number>();
@@ -301,16 +311,13 @@ export function buildCompactWordAttributionLookup(
     }
   }
 
-  const wordMap = new Map<number, AttributionWord>();
-  const nameIds = new Set<number>();
-
   for (const r of wordsRes) {
     let flags = senseFlagsByWord.get(r.id) ?? 0;
     if (hasKanjiSet.has(r.id)) flags |= WORD_FLAG_HAS_KANJI_FORMS;
     const wordIsName = nameCandidateByWord.get(r.id) === true;
     if (wordIsName) {
       flags |= WORD_FLAG_IS_NAME;
-      nameIds.add(r.id);
+      target.nameIds.add(r.id);
     }
 
     const texts = formTextsByWord.get(r.id) ?? [];
@@ -318,7 +325,7 @@ export function buildCompactWordAttributionLookup(
     const formFlags = rawFlags ? Uint8Array.from(rawFlags) : new Uint8Array(0);
     const perMillion = r.per_million === null ? null : Number(r.per_million);
 
-    wordMap.set(r.id, {
+    target.words.set(r.id, {
       id: r.id,
       baseScore: computeBaseScore(r.common, r.jlpt, perMillion, wordIsName, true),
       perMillion: perMillion ?? 0,
@@ -328,13 +335,23 @@ export function buildCompactWordAttributionLookup(
     });
   }
 
-  const lookupMap = new Map<string, number | number[]>();
   for (const row of lookupRes) {
-    if (!wordMap.has(row.word_id)) continue;
-    addLookupRow(lookupMap, row.key, row.word_id);
+    if (!target.words.has(row.word_id)) continue;
+    addLookupRow(target.lookup, row.key, row.word_id);
   }
+}
 
-  return { words: wordMap, nameIds, lookup: lookupMap, cache: new Map() };
+/** Builds a compact `WordAttributionLookup` from the rows of a small set of words (see {@link addCompactRows}). */
+export function buildCompactWordAttributionLookup(
+  wordsRes: readonly CompactWordRow[],
+  formsRes: readonly CompactFormRow[],
+  sensesRes: readonly CompactSenseRow[],
+  lookupRes: readonly LookupRow[],
+): WordAttributionLookup {
+  if (wordsRes.length === 0) return EMPTY_WORD_ATTRIBUTION_LOOKUP;
+  const lookup = createWordAttributionLookup();
+  addCompactRows(lookup, wordsRes, formsRes, sensesRes, lookupRes);
+  return lookup;
 }
 
 /** Scores a compact `AttributionWord` identically to `scoreWord(storedWord, query)` in `identify.ts`. */

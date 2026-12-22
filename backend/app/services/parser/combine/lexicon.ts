@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { dictionaryVersion } from '@app/services/dictionary/version';
 import { PINNED_WORD_IDS } from './data/pins';
 import { toHiragana } from './kana';
 
@@ -189,7 +190,10 @@ const LEXICON_TTL_MS = 24 * 60 * 60 * 1000;
 interface LoadedLexicon {
   /** The lexicon being served. */
   current: Promise<Lexicon>;
+  /** When it was read, or last found up to date. */
   loadedAt: number;
+  /** The dictionary version it was read from. */
+  version?: string;
   /** A reload under way; `current` keeps serving until it lands. */
   reloading?: Promise<Lexicon>;
   stale?: boolean;
@@ -199,19 +203,24 @@ const loaded = new WeakMap<DataSource, LoadedLexicon>();
 
 /**
  * Every spelling of an active JMdict word (`dict.lookup` holds each form and its hiragana), with the POS classes of
- * the word's senses. About 600k keys, read once per data source and re-read after a dictionary import or a day, in
- * the background: parsing keeps the previous copy until the new one is ready.
+ * the word's senses. About 600k keys, read once per data source and re-read in the background after a dictionary
+ * import; once a day it also checks whether another process changed the dictionary, since re-reading it blocks this
+ * one for seconds. Parsing keeps the previous copy until the new one is ready.
  */
 export function loadLexicon(dataSource: DataSource): Promise<Lexicon> {
   const entry = loaded.get(dataSource);
   if (!entry) {
-    const current = readLexicon(dataSource);
-    loaded.set(dataSource, { current, loadedAt: Date.now() });
+    const current = dictionaryVersion(dataSource).then((version) => {
+      fresh.version = version;
+      return readLexicon(dataSource);
+    });
+    const fresh: LoadedLexicon = { current, loadedAt: Date.now() };
+    loaded.set(dataSource, fresh);
     current.catch(() => loaded.delete(dataSource));
     return current;
   }
   if (!entry.reloading && (entry.stale || Date.now() - entry.loadedAt > LEXICON_TTL_MS)) {
-    const reloading = readLexicon(dataSource);
+    const reloading = reloadLexicon(dataSource, entry);
     entry.reloading = reloading;
     reloading.then(
       () => {
@@ -227,6 +236,14 @@ export function loadLexicon(dataSource: DataSource): Promise<Lexicon> {
     );
   }
   return entry.current;
+}
+
+async function reloadLexicon(dataSource: DataSource, entry: LoadedLexicon): Promise<Lexicon> {
+  const version = await dictionaryVersion(dataSource);
+  if (!entry.stale && version === entry.version) return entry.current;
+  const lexicon = await readLexicon(dataSource);
+  entry.version = version;
+  return lexicon;
 }
 
 /** Re-read the lexicon on next use, after an import changed `dict.*`. */
