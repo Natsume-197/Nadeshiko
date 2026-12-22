@@ -2,6 +2,7 @@ import { onTTFB, type Metric } from 'web-vitals';
 import { getPagePath } from '~/utils/pagePath';
 import { isAnalyticsEnabled, posthog } from '~/utils/posthogClient';
 import { holdTtfb, isWebVitalsSampledLoad } from '~/utils/webVitalsBudget';
+import { serverTimingProperties } from '#shared/utils/serverTiming';
 
 /**
  * Report TTFB beside PostHog's autocaptured vitals using its property names. Use plain `web-vitals`:
@@ -31,6 +32,21 @@ function deviceType(): string {
   if (/iPad|Tablet|PlayBook|Silk/.test(ua)) return 'tablet';
   if (/Mobi|Android|iPhone|iPod/.test(ua)) return 'mobile';
   return 'desktop';
+}
+
+/**
+ * Where the wait went on this load: before the request left (redirects, DNS, connection), the server's answer, and
+ * the steps the server render reported in `Server-Timing` (`server/plugins/07-server-timing.ts`). A page a cache
+ * answered keeps the timings of the render it stored, so `nav_server_ms` tells a cached answer from a fresh one.
+ */
+function navigationBreakdown(): Record<string, number> {
+  const [navigation] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (!navigation) return {};
+  return {
+    nav_before_request_ms: Math.round(navigation.requestStart - navigation.startTime),
+    nav_server_ms: Math.round(navigation.responseStart - navigation.requestStart),
+    ...serverTimingProperties(navigation.serverTiming ?? []),
+  };
 }
 
 function automated(): boolean {
@@ -71,6 +87,7 @@ export default defineNuxtPlugin({
           client_browser_name: browserName(),
           client_device_type: deviceType(),
           client_connection_effective_type: connection?.effectiveType,
+          ...navigationBreakdown(),
         },
         (properties) => posthog.capture('$web_vitals', properties),
       );

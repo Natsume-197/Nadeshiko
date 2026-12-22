@@ -236,3 +236,41 @@ describe('a build with no analytics', () => {
     expect(capture).not.toHaveBeenCalled();
   });
 });
+
+describe('where the wait went', () => {
+  test('splits the wait before the request from the server’s answer, and keeps the reported render steps', async () => {
+    const navigation = {
+      startTime: 0,
+      requestStart: 120.4,
+      responseStart: 2320.6,
+      serverTiming: [
+        { name: 'ssr', duration: 2150.2 },
+        { name: 'episode-stats', duration: 1830.7 },
+        { name: 'cfRequestDuration', duration: 2200 },
+      ],
+    };
+    const entries = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([navigation] as never);
+
+    await report();
+
+    expect(sent()).toMatchObject({
+      nav_before_request_ms: 120,
+      nav_server_ms: 2200,
+      server_timing_ssr: 2150,
+      server_timing_episode_stats: 1831,
+    });
+    // Only the render's own steps: a proxy's entries would make the properties unbounded.
+    expect(sent()).not.toHaveProperty('server_timing_cfRequestDuration');
+    entries.mockRestore();
+  });
+
+  test('sends the reading without a breakdown when the browser has no navigation entry', async () => {
+    const entries = vi.spyOn(performance, 'getEntriesByType').mockReturnValue([]);
+
+    await report();
+
+    expect(sent()?.$web_vitals_TTFB_value).toBe(812.4);
+    expect(sent()).not.toHaveProperty('nav_server_ms');
+    entries.mockRestore();
+  });
+});
