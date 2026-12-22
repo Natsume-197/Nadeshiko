@@ -1451,13 +1451,17 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry__body {
   flex: 1 1 auto;
   min-height: 0;
-  max-height: 13rem;
+  /* Taller, until it is measured, by what the footer gives the "Show more" pill: the two cancel out, so the
+     sentences below do not move when the page hydrates. */
+  --cap: 11.5rem;
+
+  max-height: calc(var(--cap) + 10px);
   overflow: hidden;
 }
 
 @media (min-width: 640px) {
   .word-entry__body {
-    max-height: 15rem;
+    --cap: 15rem;
   }
 }
 
@@ -1467,6 +1471,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 .word-entry__body.is-overflowing {
+  max-height: var(--cap);
   -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 3.5rem), transparent);
 }
@@ -2320,10 +2325,6 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
 /* On a phone the footer is one row per kind, its labels in a column, so nothing hides past the edge. */
 @media (max-width: 639px) {
-  .word-entry__body:not(.is-open) {
-    max-height: 11.5rem;
-  }
-
   .word-entry__footer {
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
