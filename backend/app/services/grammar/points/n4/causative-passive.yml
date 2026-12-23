@@ -17,10 +17,14 @@ rule:
       not:
         anyOf:
         # Non-past させられない is the potential "cannot make someone do".
-        # Past させられなかった stays: 食べさせられなかった.
+        # Past 食べさせられなかった stays. Past する-verbs and する-nouns
+        # (成立させられなかった, 満足させられなかった) stay out: those are potential.
         - label: negative
           not:
             label: past
+            pt: verb
+            not:
+              lemma: [する, 為る]
         - label: n-slang
   - seq:
     - labelSeq:
@@ -34,4 +38,7 @@ rule:
         - label: negative
           not:
             label: past
+            pt: verb
+            not:
+              lemma: [する, 為る]
         - label: n-slang

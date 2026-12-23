@@ -182,6 +182,25 @@ describe('matchRule', () => {
       ),
     ).toHaveLength(2);
   });
+
+  it('requires inClause within a clause and resets across sentence boundaries', () => {
+    const cued = rule([{ seq: [{ s: 'ものだ' }], inClause: { s: 'よく' } }]);
+    expect(
+      matchRule(toks(['よく', 'よく', 'adv'], ['来た', '来る', 'verb'], ['ものだ', 'ものだ', 'noun']), cued),
+    ).toHaveLength(1);
+    expect(matchRule(toks(['来た', '来る', 'verb'], ['ものだ', 'ものだ', 'noun']), cued)).toHaveLength(0);
+    expect(
+      matchRule(
+        toks(
+          ['よく', 'よく', 'adv'],
+          ['来た', '来る', 'verb'],
+          ['。', '。', '', 'symbol'],
+          ['ものだ', 'ものだ', 'noun'],
+        ),
+        cued,
+      ),
+    ).toHaveLength(0);
+  });
 });
 
 describe('audit precision & recall regressions', () => {

@@ -192,6 +192,12 @@ export function parseGrammarPoint(source: string, file: string): GrammarPoint {
   if (!Array.isArray(patterns) || patterns.length === 0) fail(where, 'rule.patterns is empty');
   for (const p of patterns as Pattern[]) {
     if (!Array.isArray(p.seq) || p.seq.length === 0) fail(where, 'a pattern has no seq');
+    for (const key of ['inClause', 'notInClause'] as const) {
+      const test = p[key];
+      if (test !== undefined && (test === null || typeof test !== 'object' || Array.isArray(test))) {
+        fail(where, `${key} must be a token test`);
+      }
+    }
   }
   const examples = ((raw.examples as string | undefined) ?? 'auto') as GrammarPoint['examples'];
   if (examples !== 'auto' && examples !== 'pinned') fail(where, 'examples must be auto or pinned');

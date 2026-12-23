@@ -15,6 +15,14 @@ rule:
       pt: aux
   - seq:
     - label: past
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+    after:
+      s: [な, なあ, なぁ, なー, ぜ]
+  - seq:
+    - label: past
       lemma: [いる, ある, 居る, 有る]
       pt: [verb, noun]
     - d: もの
@@ -29,7 +37,6 @@ rule:
       pt: aux
     after:
       lemma: [ない, 無い]
-  # No topic は: よくこの答えに行きついたものだ, 一匹狼が変わったものだ.
   - seq:
     - label: past
       pt: [verb, noun]
@@ -37,12 +44,28 @@ rule:
     - d: [だ, です]
       pt: aux
     notInClause:
-      s: は
+      s: [は, が]
       pt: prt
-  # Topic は is fine for reminiscence (若い頃は苦労したものだ) unless もの
-  # identifies a demonstrative (これは凛がくれたものです, この遺書は…).
+  # Reminiscence or surprise elsewhere in the clause: 若い頃は苦労したものだ, よくも言えたものだ.
+  # 子どもの頃 is not a cue: 子どもの頃から持っていたものだ is literal もの.
   - seq:
     - label: past
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+    inClause:
+      anyOf:
+      - s: [頃, ころ, 昔, よく, よくも, よくぞ, よくもまあ, なんと, 何と, 随分, ずいぶん, 随分と, ずいぶんと, たびたび, しょっちゅう]
+      - d: [頃, ころ, 昔, よく, よくも, よくぞ, 随分, ずいぶん, 何と, なんと, 若い頃, 当時]
+    notInClause:
+      s: [これ, それ, あれ, こちら, こっち, この, その, こいつ, そいつ]
+    notAfter:
+      s: [そう, そうだ, そうです, と]
+  # Verbs of thought and feeling: 俺も最初はそう思ったものだ, 嫌われては落ち込んだものだ.
+  - seq:
+    - label: past
+      lemma: [思う, 考える, 悩む, 落ち込む, 苦労する, 憧れる]
       pt: [verb, noun]
     - d: もの
     - d: [だ, です]
