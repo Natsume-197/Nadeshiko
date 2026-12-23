@@ -10,3 +10,6 @@ rule:
   - seq:
     - d: わ
       pt: prt
+    before:
+      not:
+        kind: symbol

@@ -12,8 +12,20 @@ rule:
       pt: exp
     before:
       anyOf:
-      - { pt: [verb, adj], not: { label: negative (〜ん) } }
-      - s: [な, である]
+      - pt:
+        - verb
+        - adj
+        not:
+          anyOf:
+          - label: negative (〜ん)
+          - lemma:
+            - 見まがう
+            - まばゆい
+            - 眩い
+            - 清々しい
+      - s:
+        - な
+        - である
   - seq:
     - d: ばかり
       pt: prt
@@ -21,5 +33,17 @@ rule:
       pt: prt
     before:
       anyOf:
-      - { pt: [verb, adj], not: { label: negative (〜ん) } }
-      - s: [な, である]
+      - pt:
+        - verb
+        - adj
+        not:
+          anyOf:
+          - label: negative (〜ん)
+          - lemma:
+            - 見まがう
+            - まばゆい
+            - 眩い
+            - 清々しい
+      - s:
+        - な
+        - である

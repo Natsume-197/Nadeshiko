@@ -12,5 +12,71 @@ rule:
       pt: adj
       not:
         anyOf:
-        - s: [マジさ, からさ, 大丈夫さ]
-        - sRe: "ないさ$"
+        - s:
+          - マジさ
+          - からさ
+          - 大丈夫さ
+        - sRe: ないさ$
+        - suffix: さ
+        - sRe: (いい|良い|よい|ない|しい|たい|無い|悪い)さ$|さそう
+  - seq:
+    - label: nominalization (〜さ)
+      pt: adj
+      not:
+        anyOf:
+        - s:
+          - マジさ
+          - からさ
+          - 大丈夫さ
+        - sRe: ないさ$
+      suffix: さ
+    after:
+      anyOf:
+      - pt:
+        - prt
+        - aux
+        - exp
+      - s: ゆえ
+      - label: nominalization (〜さ)
+    notAfter:
+      s:
+      - って
+      - よ
+      - ね
+      - な
+      - さ
+      - なあ
+      - わ
+  - seq:
+    - label: nominalization (〜さ)
+      pt: adj
+      not:
+        anyOf:
+        - s:
+          - マジさ
+          - からさ
+          - 大丈夫さ
+        - sRe: ないさ$
+      suffix: さ
+    before:
+      anyOf:
+      - s:
+        - の
+        - ような
+        - みたいな
+        - な
+      - pt: det
+      - pt:
+        - verb
+        - adj
+        not:
+          label:
+          - adverbial
+          - te-form
+          - continuative
+          - representative
+    notEarlierPair:
+    - pt:
+      - verb
+      - adj
+    - s: の

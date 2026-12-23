@@ -12,3 +12,12 @@ rule:
       pt: prt
     - s: つき
       lemma: つく
+    notBefore:
+      s:
+      - 縄
+      - お縄
+      - そば
+      - 側
+      - 傍
+    notAfter:
+      lemma: やがる

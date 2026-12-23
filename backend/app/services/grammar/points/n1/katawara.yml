@@ -12,9 +12,29 @@ rule:
       - かたわら
       - 傍ら
     before:
-      anyOf:
-      - pt: verb
-      - s: の
-        pt: prt
+      pt: verb
     notAfter:
+      s:
+      - の
+      - に
+      - には
+  - seq:
+    - d:
+      - かたわら
+      - 傍ら
+    before:
       s: の
+      pt: prt
+    notAfter:
+      s:
+      - の
+      - に
+      - には
+      - で
+      - では
+      - から
+      - へ
+      - を
+    notEarlierPair:
+    - pt: pron
+    - s: の

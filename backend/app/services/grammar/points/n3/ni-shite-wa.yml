@@ -10,6 +10,18 @@ rule:
   - seq:
     - d: にしては
       pt: exp
+    notBefore:
+      s:
+      - 前
+      - 絶対
+      - 野放し
+    notAfter:
+      lemma:
+      - いける
+      - なる
+      - おける
+      - いけない
+      - ならない
   - seq:
     - s: に
       pt: prt
@@ -17,3 +29,15 @@ rule:
       lemma: する
     - s: は
       pt: prt
+    notBefore:
+      s:
+      - 前
+      - 絶対
+      - 野放し
+    notAfter:
+      lemma:
+      - いける
+      - なる
+      - おける
+      - いけない
+      - ならない

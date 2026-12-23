@@ -12,6 +12,10 @@ rule:
       - といえば
       - と言えば
       - って言えば
+    notAfter:
+      lemma:
+      - いい
+      - 良い
   - seq:
     - s:
       - と
@@ -21,3 +25,9 @@ rule:
       - いう
       - 言う
       label: provisional (〜ば)
+      not:
+        sRe: (なけれ|なきゃ|ねば)
+    notAfter:
+      lemma:
+      - いい
+      - 良い

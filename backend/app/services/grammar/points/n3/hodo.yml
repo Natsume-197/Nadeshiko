@@ -14,3 +14,7 @@ rule:
       pt:
       - prt
       - noun
+    notAfter:
+      lemma:
+      - 遠い
+      - 近い

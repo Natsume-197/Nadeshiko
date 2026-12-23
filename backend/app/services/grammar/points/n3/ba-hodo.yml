@@ -9,7 +9,47 @@ rule:
   patterns:
   - seq:
     - label: provisional (〜ば)
-    - gap: 4
+      pt: verb
+    - pt: verb
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: adj
+    - pt: adj
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: noun
+    - pt: noun
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: exp
+    - pt:
+      - verb
+      - exp
+      - noun
     - d:
       - ほど
       - 程

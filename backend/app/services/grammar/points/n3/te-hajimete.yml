@@ -9,6 +9,10 @@ rule:
   patterns:
   - seq:
     - label: te-form
+      not:
+        pt: adj
     - d:
       - 初めて
       - はじめて
+    notAfter:
+      s: の

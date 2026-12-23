@@ -17,3 +17,15 @@ rule:
       pt:
       - verb
       - adj
+    notBefore:
+      anyOf:
+      - sRe: (って|いう)$
+      - lemma:
+        - できる
+        - 出来る
+    notAfter:
+      anyOf:
+      - sRe: ^[?？]
+      - s:
+        - の
+        - も

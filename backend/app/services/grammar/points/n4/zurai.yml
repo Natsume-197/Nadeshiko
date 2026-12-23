@@ -18,6 +18,8 @@ rule:
       pt:
       - suf
       - adj
+      not:
+        sRe: ^辛そう
   - seq:
     - sRe: .+(づらい|づらく|づらかっ)
       pt:

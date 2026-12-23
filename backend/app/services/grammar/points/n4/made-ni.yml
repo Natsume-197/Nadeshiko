@@ -12,8 +12,52 @@ rule:
       pt: prt
     - s: に
       pt: prt
+    notBefore:
+      anyOf:
+      - pt:
+        - adj
+        - noun
+        sRe: .な$
+      - lemma:
+        - 恐ろしい
+        - 怖い
+        - 哀しい
+        - 悲しい
+        - 痛い
+      - s:
+        - それほど
+        - あれほど
+        - これほど
+        - ここ
+        - そこ
+        - あそこ
+      - lemma:
+        - 至る
+        - 到る
   - seq:
     - d: までに
       pt:
       - prt
       - exp
+    notBefore:
+      anyOf:
+      - pt:
+        - adj
+        - noun
+        sRe: .な$
+      - lemma:
+        - 恐ろしい
+        - 怖い
+        - 哀しい
+        - 悲しい
+        - 痛い
+      - s:
+        - それほど
+        - あれほど
+        - これほど
+        - ここ
+        - そこ
+        - あそこ
+      - lemma:
+        - 至る
+        - 到る

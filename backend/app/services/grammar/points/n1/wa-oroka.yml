@@ -10,6 +10,17 @@ rule:
   - seq:
     - s: は
       pt: prt
-    - d:
-      - おろか
-      - 愚か
+    - d: おろか
+  - seq:
+    - s: は
+      pt: prt
+    - d: 愚か
+      not:
+        sRe: (な|さ|しい)$
+    notAfter:
+      pt:
+      - aux
+      - prt
+      not:
+        s:
+        - も

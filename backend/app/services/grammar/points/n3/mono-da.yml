@@ -16,8 +16,15 @@ rule:
       - adj
       not:
         anyOf:
-        - label: [past, te-form]
-        - lemma: [基づく, よる, 関する, 準ずる]
+        - label:
+          - past
+          - te-form
+        - lemma:
+          - 基づく
+          - よる
+          - 関する
+          - 準ずる
+          - 紛う
     - d:
       - もの
       - もん
@@ -29,14 +36,52 @@ rule:
         s:
         - なら
         - ならば
+        - な
   - seq:
     - pt:
       - verb
       - adj
       not:
         anyOf:
-        - label: [past, te-form]
-        - lemma: [基づく, よる, 関する, 準ずる]
+        - label:
+          - past
+          - te-form
+        - lemma:
+          - 基づく
+          - よる
+          - 関する
+          - 準ずる
+          - 紛う
+    - d:
+      - もの
+      - もん
+    - s: な
+      d: だ
+      pt: aux
+    after:
+      s:
+      - の
+      - ん
+      - のか
+      - のだ
+      - んだ
+      - のです
+      - んです
+  - seq:
+    - pt:
+      - verb
+      - adj
+      not:
+        anyOf:
+        - label:
+          - past
+          - te-form
+        - lemma:
+          - 基づく
+          - よる
+          - 関する
+          - 準ずる
+          - 紛う
     - s:
       - ものだ
       - もんだ

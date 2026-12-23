@@ -10,11 +10,4 @@ rule:
   - seq:
     - s: に
       pt: prt
-    - lemma:
-      - かぎる
-      - 限る
-      not:
-        label:
-        - te-form
-        - negative
-        - negative (〜ず)
+    - sRe: ^(限る|限ります|かぎる|かぎります)

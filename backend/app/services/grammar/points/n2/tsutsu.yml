@@ -10,3 +10,12 @@ rule:
   - seq:
     - d: つつ
       pt: prt
+    before:
+      pt:
+      - verb
+      - aux
+      - noun
+      - exp
+      - adj
+    notBefore:
+      s: いつ

@@ -10,3 +10,9 @@ rule:
   - seq:
     - label: conditional (〜たら)
     - d: 最後
+    notAfter:
+      s:
+      - の
+      - に
+      - は
+      - まで

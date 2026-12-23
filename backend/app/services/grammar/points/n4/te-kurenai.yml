@@ -13,3 +13,25 @@ rule:
       - having someone do (〜てもらう)
       anyOf:
       - label: negative
+      not:
+        anyOf:
+        - labelSeq:
+          - done for me (〜てくれる)
+          - negative
+          not:
+            anyOf:
+            - labelSeq:
+              - negative
+              - done for me (〜てくれる)
+            - labelSeq:
+              - negative
+              - polite
+              - done for me (〜てくれる)
+            - sRe: (くれん|くれへん|くれない|くれません)
+        - labelSeq:
+          - negative
+          - having someone do (〜てもらう)
+        - labelSeq:
+          - negative
+          - polite
+          - having someone do (〜てもらう)

@@ -6,6 +6,9 @@ pattern: 〜させられる・〜される
 meaning: be made to, be forced to
 lesson: false
 rule:
+  # Non-past させられない is the potential "cannot make someone do".
+  # Past 食べさせられなかった stays. Past する-verbs and する-nouns
+  # (成立させられなかった, 満足させられなかった) stay out: those are potential.
   patterns:
   - seq:
     - labelSeq:
@@ -16,16 +19,69 @@ rule:
       - noun
       not:
         anyOf:
-        # Non-past させられない is the potential "cannot make someone do".
-        # Past 食べさせられなかった stays. Past する-verbs and する-nouns
-        # (成立させられなかった, 満足させられなかった) stay out: those are potential.
         - label: negative
           not:
             label: past
             pt: verb
             not:
-              lemma: [する, 為る]
+              lemma:
+              - する
+              - 為る
         - label: n-slang
+        - lemma:
+          - 済む
+          - 済ませる
+          - 終わる
+          - 間に合う
+          - 咲く
+          - 飛ばす
+          - 動く
+          - 楽しむ
+          - ある
+        - lemma:
+          - 満足
+          - 満足する
+          - 納得
+          - 納得する
+          - 爆発
+          - 爆発する
+          - 停止
+          - 停止する
+          - 加速
+          - 加速する
+          - 絶命
+          - 絶命する
+          - 完成
+          - 完成する
+          - 再開
+          - 再開する
+          - 崩落
+          - 崩落する
+          - 復活
+          - 復活する
+          - 成立
+          - 成立する
+          - 起動
+          - 起動する
+          - 作動
+          - 作動する
+          not:
+            label: past
+    notBefore:
+      s:
+      - 満足
+      - 納得
+      - 爆発
+      - 停止
+      - 加速
+      - 絶命
+      - 完成
+      - 再開
+      - 崩落
+      - 復活
+      - 成立
+      - 起動
+      - 作動
   - seq:
     - labelSeq:
       - passive
@@ -40,5 +96,61 @@ rule:
             label: past
             pt: verb
             not:
-              lemma: [する, 為る]
+              lemma:
+              - する
+              - 為る
         - label: n-slang
+        - lemma:
+          - 済む
+          - 済ませる
+          - 終わる
+          - 間に合う
+          - 咲く
+          - 飛ばす
+          - 動く
+          - 楽しむ
+          - ある
+        - lemma:
+          - 満足
+          - 満足する
+          - 納得
+          - 納得する
+          - 爆発
+          - 爆発する
+          - 停止
+          - 停止する
+          - 加速
+          - 加速する
+          - 絶命
+          - 絶命する
+          - 完成
+          - 完成する
+          - 再開
+          - 再開する
+          - 崩落
+          - 崩落する
+          - 復活
+          - 復活する
+          - 成立
+          - 成立する
+          - 起動
+          - 起動する
+          - 作動
+          - 作動する
+          not:
+            label: past
+    notBefore:
+      s:
+      - 満足
+      - 納得
+      - 爆発
+      - 停止
+      - 加速
+      - 絶命
+      - 完成
+      - 再開
+      - 崩落
+      - 復活
+      - 成立
+      - 起動
+      - 作動

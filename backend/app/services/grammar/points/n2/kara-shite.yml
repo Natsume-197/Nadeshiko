@@ -12,8 +12,20 @@ rule:
       - からして
       - であるからして
       pt: exp
+    notAfter:
+      lemma:
+      - ほしい
+      - 欲しい
   - seq:
     - s: から
       pt: prt
     - s: して
       lemma: する
+    notBefore:
+      s:
+      - を
+      - だ
+    notAfter:
+      lemma:
+      - ほしい
+      - 欲しい
