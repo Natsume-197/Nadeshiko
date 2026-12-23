@@ -82,8 +82,6 @@ test('switches from the mean and peak to a title-wide breakdown and coverage', a
   expect(wrapper.text()).toContain('90');
   await wrapper.setProps({ metric: 'distribution' });
   expect(wrapper.text()).toContain('50%');
-  await wrapper.setProps({ metric: 'ranked' });
-  expect(wrapper.get('[role=status]').text()).toContain('60%');
   await wrapper.setProps({ metric: 'potential' });
   expect(wrapper.get('[role=status]').text()).toContain('50%');
   wrapper.unmount();

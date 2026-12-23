@@ -9,8 +9,9 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
  *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
  *   own memory limit;
  * - a title's stored figures (`app/services/media/episodeFigures.ts` and `storedFigures.ts`), which the web fills
- *   when a title's sentences are indexed or a stored row is out of date, plus a nightly pass over every title. Each
- *   job is Elasticsearch queries, run in this process.
+ *   when a title's sentences are indexed or a stored row is out of date, plus a nightly pass over every title that
+ *   also rebuilds every kanji page's sentences (`app/services/dictionary/kanjiSentences.ts`). Each job is
+ *   Elasticsearch queries, run in this process.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -41,6 +42,7 @@ const { MEDIA_SIMILARITY_QUEUE_OPTIONS } = await import('@app/workers/mediaSimil
 const { portableCommand } = await import('./lib/portableSpawn');
 const { refreshAllEpisodeFigures, refreshEpisodeFigures } = await import('@app/services/media/episodeFigures');
 const { refreshAllStoredFigures, refreshStoredFigures } = await import('@app/services/media/storedFigures');
+const { refreshAllKanjiSentences } = await import('@app/services/dictionary/kanjiSentences');
 const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
 const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
 
@@ -93,7 +95,11 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
     if (data.all) {
       const episodes = await refreshAllEpisodeFigures(AppDataSource);
       const stored = await refreshAllStoredFigures(AppDataSource);
-      logger.info({ jobId: job?.id, reason: data.reason, episodes, stored }, 'title figures refreshed for every title');
+      const kanji = await refreshAllKanjiSentences(AppDataSource);
+      logger.info(
+        { jobId: job?.id, reason: data.reason, episodes, stored, kanji },
+        'title figures and kanji page sentences refreshed',
+      );
     } else if (data.mediaId !== undefined) {
       await refreshEpisodeFigures(AppDataSource, data.mediaId);
       const { failed } = await refreshStoredFigures(AppDataSource, data.mediaId);

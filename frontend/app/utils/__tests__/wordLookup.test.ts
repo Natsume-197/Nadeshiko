@@ -337,4 +337,67 @@ describe('sentence predictions', () => {
     await predict([ref('猫')]);
     expect(await mod.fetchWord(ref('猫'), 'en')).toEqual(answer('en'));
   });
+
+  it('asks about a whole screen in one request, particles last, and about each word once', async () => {
+    const particle = { ...ref('は'), pos: 'prt' };
+    const screen = Array.from({ length: 47 }, (_, i) => ref(`w${i}`));
+    const refs = [particle, ...screen, ref('鳥'), ref('犬')];
+    fetchMock.mockImplementation(async (_url: string, opts: { body: { words: WordRef[] } }) => ({
+      // 鳥 has no entry: it must not be asked about again.
+      answers: opts.body.words.map((word) => (word.lemma === '鳥' ? null : answer('en'))),
+    }));
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('done');
+    const asked = fetchMock.mock.calls.map((call) => call[1].body.words.map((word: WordRef) => word.lemma));
+    expect(asked).toEqual([
+      [...screen.map((word) => word.lemma), '鳥'],
+      ['犬', 'は'],
+    ]);
+    expect(mod.peekWord(particle, 'en')).toEqual(answer('en'));
+  });
+  it('fills the room left in a request with the words further down, and never asks for those alone', async () => {
+    fetchMock.mockImplementation(async (_url: string, opts: { body: { words: WordRef[] } }) => ({
+      answers: opts.body.words.map(() => answer('en')),
+    }));
+    const further = Array.from({ length: 60 }, (_, i) => ref(`w${i}`));
+    expect(await mod.prefetchVisibleWords([ref('猫')], 'en', () => further)).toBe('sent');
+    const asked = fetchMock.mock.calls[0]?.[1].body.words;
+    expect(asked).toEqual([ref('猫'), ...further.slice(0, 47)]);
+    expect(await mod.prefetchVisibleWords(further.slice(0, 40), 'en', () => further)).toBe('done');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+  it('asks again about the words the server did not get to', async () => {
+    fetchMock.mockResolvedValueOnce({ answers: [answer('en'), null] });
+    fetchMock.mockResolvedValueOnce({ answers: [answer('en')] });
+    const refs = Array.from('花山空', ref);
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('sent');
+    expect(fetchMock.mock.calls[1]?.[1].body.words).toEqual([ref('空')]);
+    expect(await mod.prefetchVisibleWords(refs, 'en')).toBe('done');
+  });
+  it('says when words on screen cannot be predicted now, and asks again later', async () => {
+    const gate = Promise.withResolvers<unknown>();
+    fetchMock.mockReturnValueOnce(gate.promise);
+    const batch = predict([ref('猫')]);
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('busy');
+    gate.resolve({ answers: [answer('en')] });
+    await batch;
+    vi.stubGlobal('document', { hidden: true });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    vi.stubGlobal('document', { hidden: false });
+    // A full server answers with nothing.
+    fetchMock.mockResolvedValueOnce({ answers: [] });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    fetchMock.mockResolvedValueOnce({ answers: [answer('en')] });
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('sent');
+  });
+
+  it('stays under the route limit whoever asks, so a busy minute never pauses predictions', async () => {
+    fetchMock.mockResolvedValue({ answers: [answer('en')] });
+    for (let i = 0; i < 20; i++) await predict([ref(`word-${i}`)]);
+    expect(fetchMock).toHaveBeenCalledTimes(14);
+    expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
+    expect(await mod.fetchWord(ref('猫'), 'en')).toMatchObject({ reason: 'missing' });
+  });
 });

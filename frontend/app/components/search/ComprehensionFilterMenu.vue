@@ -159,8 +159,9 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
         <UiBaseIcon :path="mdiBookCheckOutline" size="18" class="shrink-0" />
         {{ t('searchSetup.name') }}
       </h3>
-      <p class="mt-1 text-balance leading-5 text-ink-muted">{{ t('searchSetup.description') }}</p>
-      <button type="button" class="mt-2 inline-flex items-center gap-1.5 text-start font-semibold text-brand hover:underline"
+      <!-- Indented to the title: the 24px icon box plus its 10px gap. -->
+      <p class="mt-0.5 ps-[2.125rem] text-pretty leading-5 text-ink-muted">{{ t('searchSetup.description') }}</p>
+      <button type="button" class="mt-3 flex min-h-9 w-full items-center justify-center gap-1.5 rounded-md bg-brand/15 px-3 py-1.5 font-semibold text-brand transition-colors hover:bg-brand/25 motion-reduce:transition-none"
         @click="personalize">
         {{ t('searchSetup.action') }}
         <UiBaseIcon :path="mdiArrowRight" size="16" w="w-4" h="h-4" />

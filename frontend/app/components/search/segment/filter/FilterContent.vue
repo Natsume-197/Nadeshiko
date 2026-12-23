@@ -53,6 +53,8 @@ const props = defineProps<{
    * the very page that is scoped to one title.
    */
   activeMediaId?: string | null;
+  /** True while the title stats are still being fetched after initial render. */
+  loading?: boolean;
 }>();
 // Raised only for an episode pick: that is the final narrowing action, so the
 // mobile drawer gets out of the way and reveals the results. Title picks stay
@@ -342,6 +344,18 @@ const applyPendingFocus = () => {
         </div>
 
         <div :key="level" v-else>
+            <div
+                v-if="loading && filteredMedia.length === 0"
+                role="status"
+                aria-busy="true"
+                data-testid="media-filter-loading"
+                class="divide-y divide-line-subtle px-5 py-1 animate-pulse">
+                <div v-for="i in 6" :key="i" class="flex items-center justify-between gap-3 py-3">
+                    <div class="h-3.5 rounded bg-surface-lift" :style="{ width: `${55 + ((i * 17) % 30)}%` }" />
+                    <div class="h-4 w-8 shrink-0 rounded bg-surface-lift" />
+                </div>
+                <span class="sr-only">{{ $t('segmentSidebar.loading') }}</span>
+            </div>
             <SearchSegmentFilterRow
                 v-for="item in filteredMedia"
                 :key="item.mediaPublicId"

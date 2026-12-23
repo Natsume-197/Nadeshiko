@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Media } from '@brigadasos/nadeshiko-sdk';
+import { serverTimed } from '~/utils/serverTimed';
 import { stripEpisodeHits, stripUnreadTokenFields, type SearchScope } from '~/composables/useSearchFetch';
 import { useVocabulary } from '~/composables/useVocabulary';
 import { buildDefaultMetaTags, buildMediaMetaTags } from '~/utils/metaTags';
@@ -49,14 +50,16 @@ const episodeNumberParam = computed(() => routeFilters.value.episode);
 
 const { data: media, error: mediaError } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
-  () =>
-    $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch(
-      (fetchError: { statusCode?: number; status?: number }) => {
-        // Treat malformed/missing slugs (400/404) as absent; propagate lookup failures.
-        if (isMissing(apiErrorStatus(fetchError))) return null;
-        reportError('media:slug-resolve-failed', fetchError, { 'media.slug': slug.value });
-        throw fetchError;
-      },
+  (nuxtApp) =>
+    serverTimed(nuxtApp, 'media', () =>
+      $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch(
+        (fetchError: { statusCode?: number; status?: number }) => {
+          // Treat malformed/missing slugs (400/404) as absent; propagate lookup failures.
+          if (isMissing(apiErrorStatus(fetchError))) return null;
+          reportError('media:slug-resolve-failed', fetchError, { 'media.slug': slug.value });
+          throw fetchError;
+        },
+      ),
     ),
   { watch: [slug] },
 );
@@ -127,8 +130,8 @@ const [
   useAsyncData(
     () =>
       `media-sentence-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}${comprehensionCacheSuffix.value}`,
-    async () => {
-      const outcome = await fetchSentences(searchScope.value);
+    async (nuxtApp) => {
+      const outcome = await serverTimed(nuxtApp, 'sentences', () => fetchSentences(searchScope.value));
       // Strip unread fields before serializing the hydration payload.
       return outcome.status === 'ok' ? { ...outcome, data: stripUnreadTokenFields(outcome.data) } : outcome;
     },
@@ -136,8 +139,8 @@ const [
   ),
   useAsyncData(
     () => `media-stats-outcomes-${slug.value}-${episodeNumberParam.value ?? 'all'}${trackerCacheSuffix.value}`,
-    async () => {
-      const outcome = await fetchStats(searchScope.value);
+    async (nuxtApp) => {
+      const outcome = await serverTimed(nuxtApp, 'sentence-stats', () => fetchStats(searchScope.value));
       // fetchStats reports failures while it still has the response status.
       if (outcome.status !== 'ok') return outcome;
       // Keep episode counts only for this title; its drawer and meta description need them.

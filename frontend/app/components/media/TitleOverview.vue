@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { serverTimed } from '~/utils/serverTimed';
 import TitleStatistics from './TitleStatistics.vue';
 import MediaGrammarTab from './MediaGrammarTab.vue';
 import MediaInsightPlot from './MediaInsightPlot.vue';
@@ -90,11 +91,13 @@ const earlyTracker = signedInRender
 // Same key as the sentences and episode pages, so moving between them reuses the lookup.
 const { data: media } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
-  () =>
-    $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch((error) => {
-      if (isMissing(apiErrorStatus(error))) return null;
-      throw error;
-    }),
+  (nuxtApp) =>
+    serverTimed(nuxtApp, 'media', () =>
+      $fetch<Media>(`/api/media/by-slug/${encodeURIComponent(slug.value)}`).catch((error) => {
+        if (isMissing(apiErrorStatus(error))) return null;
+        throw error;
+      }),
+    ),
   { watch: [slug] },
 );
 if (!media.value) {
@@ -109,20 +112,27 @@ const showsSimilar = !props.statistics && route.query.tab !== 'episodes' && rout
 const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }, grammarLookup] = await Promise.all([
   useAsyncData<MediaEpisodeRow[]>(
     () => `media-episodes-${media.value?.publicId ?? ''}`,
-    () => $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'episodes', () =>
+        $fetch<MediaEpisodeRow[]>(`/api/media/episodes/${current.value.publicId}`),
+      ),
     { default: () => [] },
   ),
   // The figures are an enrichment: the list draws without them.
   useAsyncData<EpisodeStats[]>(
     () => `media-episode-stats-${media.value?.publicId ?? ''}`,
-    () => $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'episode-stats', () =>
+        $fetch<EpisodeStats[]>(`/api/media/episode-stats/${current.value.publicId}`).catch(() => []),
+      ),
     { default: () => [] },
   ),
   // The reader's vocabulary overview and this title's coverage, stored straight into the shared vocabulary state
   // (stamped with its revision) so hydration keeps it instead of asking again.
   useAsyncData<boolean>(
     () => `media-overview-personal-${current.value.publicId}-${user.userId ?? 'guest'}`,
-    async () => {
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'personal', async () => {
       if (!user.isLoggedIn) return false;
       try {
         const ov = vocabOverview.value ?? (earlyOverview ? await earlyOverview : await loadOverview());
@@ -160,18 +170,19 @@ const [{ data: rows }, { data: stats }, , { data: ssrTitleStatus }, grammarLooku
       } catch {
         return false;
       }
-    },
+      }),
     { default: () => false },
   ),
   // Where the reader's tracker stands on this title, so progress, the next episode and the spoiler guard are drawn on
   // first paint. Only this title's status goes into the payload; the full tracker list still loads after mount.
   useAsyncData<ReturnType<typeof trackerTitleStatus>>(
     () => `media-tracker-status-${current.value.publicId}-${user.userId ?? 'guest'}`,
-    async () => {
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'tracker', async () => {
       if (!user.isLoggedIn) return null;
       const state = import.meta.server ? await earlyTracker : await loadTracker();
       return trackerTitleStatus(state ?? null, current.value.publicId);
-    },
+      }),
     { default: () => null },
   ),
   props.statistics ? null : useMediaGrammarCounts(() => current.value.publicId),
@@ -457,7 +468,6 @@ useSchemaOrg(
       :episodes="allEpisodes"
       :profile-key="profileKey"
       :personal="showCoverage"
-      :title-coverage="titleCoverage"
       :unit-key="unitKey"
     />
     <template v-else>
@@ -525,16 +535,6 @@ useSchemaOrg(
           :personal="showCoverage"
           :title-coverage="titleCoverage"
         />
-        <section class="mt-3.5 min-w-0 rounded-xl border border-hairline bg-card-background p-4 sm:p-5">
-          <MediaInsightPlot
-            :source="insightsSource"
-            :public-id="publicId"
-            :profile-key="profileKey"
-            :mine="titleCoverage"
-            metric="ranked"
-            :episodes="orderedEpisodes"
-          />
-        </section>
 
         <SimilarMedia :public-id="publicId" />
       </template>
@@ -557,7 +557,6 @@ useSchemaOrg(
                 :source="insightsSource"
                 :public-id="publicId"
                 :profile-key="profileKey"
-                :mine="titleCoverage"
                 hide-link
                 metric="understanding"
                 :episodes="visibleChartEpisodes"
@@ -568,7 +567,6 @@ useSchemaOrg(
                 :source="insightsSource"
                 :public-id="publicId"
                 :profile-key="profileKey"
-                :mine="titleCoverage"
                 hide-link
                 metric="reuse"
                 :episodes="visibleChartEpisodes"

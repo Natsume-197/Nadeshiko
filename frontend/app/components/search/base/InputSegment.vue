@@ -1298,94 +1298,28 @@ const showBatchModal = ref(false);
     <div
       ref="searchBarRef"
       :class="{ 'z-[41]': showMenu }"
-      class="relative flex space-x-3 rounded-lg shadow-gray-100 dark:border-neutral-500"
+      class="relative flex min-w-0 space-x-3 rounded-lg shadow-gray-100 dark:border-neutral-500"
     >
-      <div class="relative flex-[1_0_0%] self-start">
+      <div class="relative min-w-0 flex-[1_0_0%] self-start">
         <label for="sentence-search-input" class="block text-sm text-ink font-medium"><span
             class="sr-only">{{ $t('searchSuggestions.placeholder') }}</span></label>
         <!--
-          Unified search box: active filter chips sit beside the real native `<input>` so the IME is never disturbed,
-          and the box gives up its bottom corners while the command menu unfurls beneath it.
+          Unified search box: on >= md, active filter chips sit beside the native `<input>` inside one bordered box
+          (via `md:contents`). On < md, the bordered input stays a fixed 1-row 50px bar and active chips sit in a
+          compact horizontal scrollable strip right below it so the search bar never grows vertically.
         -->
         <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: clicking box padding focuses the native input -->
         <div
-          :class="[showMenu ? 'rounded-b-none' : '', barAccentClass, hasActiveChips ? 'pr-3' : 'pr-36']"
+          :class="[showMenu ? 'md:rounded-b-none' : '', barAccentClass]"
           @copy="onBarCopy"
-          class="flex min-h-[50px] w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-input-background py-1.5 pl-3 text-base text-ink transition-[border-radius,border-color] duration-200 ease-out focus-within:border-open motion-reduce:transition-none md:pr-24"
+          class="flex w-full cursor-text flex-col text-base text-ink transition-[border-radius,border-color] duration-200 ease-out md:min-h-[50px] md:flex-row md:flex-wrap md:items-center md:gap-1.5 md:rounded-lg md:border md:border-hairline md:bg-input-background md:py-1.5 md:pl-3 md:pr-24 md:focus-within:border-open motion-reduce:transition-none"
           @click="inputRef?.focus()"
         >
-          <!-- Every applied filter is one `key: value` block, its key in the colour of the menu's pill for it. -->
-          <template
-            v-for="(token, index) in tokens"
-            :key="`${token.negated ? '-' : ''}${token.kind}\u0000${token.value}`"
+          <div
+            :class="[showMenu ? 'max-md:rounded-b-none' : '', barAccentClass]"
+            class="relative flex min-h-[50px] w-full items-center rounded-lg border border-hairline bg-input-background py-1.5 pl-3 pr-36 transition-[border-radius,border-color] duration-200 ease-out focus-within:border-open motion-reduce:transition-none md:contents"
           >
-            <!-- Discord-style inline edit: the grammar chip itself expands to accept the optional word, zero duplication. -->
-            <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: inner input owns focus; wrapper only stops click bubbling to the search bar -->
-            <span
-              v-if="typingGrammarWord && editingGrammarSlug === token.value && token.kind === 'grammar' && !token.negated"
-              data-testid="grammar-word-inline-pill"
-              class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-md bg-lift-strong py-0.5 pl-2 pr-1 text-sm leading-6 ring-1 ring-[color-mix(in_srgb,var(--op)_55%,transparent)]"
-              :style="{ '--op': OPERATOR_HUES.grammar }"
-              @click.stop
-            >
-              <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">{{ chipTitle(token) }}:</span>
-              <span class="shrink-0 text-ink" lang="ja">{{ tokenLabel({ ...token, word: undefined }) }}</span>
-              <span class="shrink-0 text-ink-faint">+</span>
-              <span class="relative inline-grid items-center">
-                <span
-                  aria-hidden="true"
-                  class="invisible col-start-1 row-start-1 whitespace-pre px-0.5 text-base sm:text-sm"
-                  lang="ja"
-                >{{ token.word || t('searchFilters.grammarWordPlaceholder') }}</span>
-                <GrammarWordInput
-                  :id="`grammar-word-${token.value}`"
-                  :model-value="token.word ?? ''"
-                  size="1"
-                  maxlength="100"
-                  enterkeyhint="search"
-                  autocapitalize="none"
-                  autocorrect="off"
-                  data-testid="search-grammar-word"
-                  :data-slug="token.value"
-                  :data-word-slug="token.value"
-                  :aria-label="`${t('searchFilters.grammarWordLabel')} (${t('searchFilters.grammarWordOptional')})`"
-                  :aria-invalid="/\s/u.test(token.word ?? '') || undefined"
-                  :placeholder="t('searchFilters.grammarWordPlaceholder')"
-                  class="col-start-1 row-start-1 w-full min-w-[1ch] [field-sizing:content] bg-transparent px-0.5 text-base text-ink placeholder:text-ink-muted/65 focus:outline-none sm:text-sm"
-                  @update:model-value="updateGrammarWord(token.value, $event)"
-                  @apply="!/\s/u.test(token.word ?? '') && applyGrammarSelection()"
-                  @exit="stopEditingGrammar"
-                />
-              </span>
-              <button
-                type="button"
-                data-testid="grammar-word-pill-clear"
-                class="inline-flex size-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
-                :aria-label="t('searchFilters.grammarBack')"
-                @click="updateGrammarWord(token.value, ''); typingGrammarWord = false; focusAtEnd()"
-              >
-                <UiBaseIcon :path="mdiClose" w="w-3.5" h="h-3.5" size="14" />
-              </button>
-            </span>
-            <SearchFilterChip
-              v-else
-              :kind="token.kind"
-              :negated="token.negated"
-              :filter-title="chipTitle(token)"
-              :label="tokenLabel(token)"
-              :remove-label="removeFilterLabel(token)"
-              :edit-label="editFilterLabel(token)"
-              :locked="isTokenLocked(token)"
-              :locked-label="t('searchFilters.grammarChipLocked')"
-              :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
-              :data-value="token.value"
-              @remove="removeToken(index)"
-              @edit="editToken(index)"
-            />
-          </template>
-
-          <span class="flex min-w-[7rem] flex-1 items-center self-stretch"
-            :class="{ 'max-md:basis-full max-md:pr-[8.25rem]': hasActiveChips }">
+          <span class="flex min-w-[7rem] flex-1 items-center self-stretch md:order-2">
           <!-- The words typed before the key being typed; Backspace through the value and the key reaches them. -->
           <span
             v-if="pendingKey?.before"
@@ -1454,140 +1388,218 @@ const showBatchModal = ref(false);
           </span>
           </span>
           </span>
+
+          <div class="absolute inset-y-0 end-2 flex items-center md:gap-x-2 pointer-events-none">
+            <button
+              v-if="hasAnyContent"
+              type="button"
+              data-testid="search-clear"
+              :aria-label="$t('common.clearSearch')"
+              :title="$t('common.clearSearch')"
+              class="pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
+              @click.stop="clearAll">
+              <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
+            </button>
+            <button
+              type="button"
+              data-testid="search-filters-toggle"
+              :aria-label="filterButtonLabel"
+              :title="filterButtonLabel"
+              :aria-expanded="filtersVisible"
+              :aria-controls="filtersVisible ? SEARCH_COMMAND_LISTBOX_ID : undefined"
+              class="relative pointer-events-auto inline-flex cursor-pointer items-center justify-center rounded-md p-1.5 transition-colors hover:bg-control motion-reduce:transition-none"
+              :class="filtersVisible || activeFilterCount ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:text-ink'"
+              @mousedown.prevent
+              @click.stop="toggleFilters">
+              <UiBaseIcon :path="mdiTuneVariant" w="w-5" h="h-5" size="20" />
+              <span v-if="activeFilterCount" aria-hidden="true" data-testid="search-filter-count"
+                class="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-button-accent-main px-1 text-[11px] font-bold leading-none text-on-accent">
+                {{ activeFilterCount }}
+              </span>
+            </button>
+            <!--
+              Normal search, below `md` only, where the full-size search button is
+              gone. The keyboard's Go key still submits, but it is only there while
+              the keyboard is up: a reader who pasted a query, took one off the
+              history, or simply put the keyboard away had nothing left to press.
+              Inboard of simultaneous search, so the two keep the order they have
+              above `md` and that button does not move from where it already sits.
+            -->
+            <button
+              type="button"
+              data-testid="search-inline"
+              :aria-label="$t('common.search')"
+              :title="$t('common.search')"
+              class="md:hidden pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
+              @click.stop="submitFromSearchButton">
+              <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" size="20" />
+            </button>
+            <!--
+              Simultaneous search, below `md` only. Its standalone button went with
+              the search button when the pair was dropped for the keyboard's Go
+              key, and it took the feature with it: Go replaces "search", but
+              nothing replaced "search several at once", so on a phone there was no
+              way in at all. It lands in this strip because the strip is already
+              here and already reserved for by the box's padding -- and outboard
+              of the clear button, so it keeps one position whether or not there is
+              a query to clear.
+            -->
+            <button
+              type="button"
+              data-testid="search-batch-inline"
+              :aria-label="$t('batchSearch.title')"
+              :title="$t('batchSearch.title')"
+              class="md:hidden pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
+              @click.stop="showBatchModal = true">
+              <UiBaseIcon :path="mdiTextSearch" w="w-5" h="h-5" size="20" />
+            </button>
+          </div>
+
+          <!--
+            The menu unrolls out of the bar's bottom edge, top first, its content still: a clip that opens downwards, so
+            nothing is laid out again per frame. The side and bottom insets leave room for its shadow.
+          -->
+          <Transition
+            enter-active-class="transition-[clip-path,opacity] duration-[130ms] ease-out motion-reduce:transition-none"
+            enter-from-class="opacity-70 motion-reduce:opacity-100 [clip-path:inset(0_-3rem_100%_-3rem)]"
+            enter-to-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
+            leave-active-class="transition-[clip-path] duration-100 ease-[cubic-bezier(0.4,0,1,1)] motion-reduce:transition-none"
+            leave-from-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
+            leave-to-class="[clip-path:inset(0_-3rem_100%_-3rem)]"
+          >
+            <SearchCommandMenu
+              v-if="showMenu"
+              :mode="menuMode"
+              :suggestions="suggestions"
+              :term="suggestionTerm"
+              @suggestion-visible="noteSuggestion"
+              @select-suggestion="chooseSuggestion"
+              @limit-visible="trackLimitShown"
+              @limit-cta="trackLimitCta"
+              @locked-point="trackLockedPoint('picker', 'click')"
+              :filter-options="filterOptions"
+              :recents="recentItems"
+              :recent-rows="recentRows"
+              :show-recents-section="showRecentsSection"
+              :grammar-points="filteredGrammarPoints"
+              :grammar-loading="grammarCatalog.loading.value"
+              :grammar-failed="grammarCatalog.failed.value"
+              :selected-grammar-slugs="pickedGrammarSlugs"
+              :grammar-word-tokens="grammarWordTokens"
+              :editing-grammar-slug="editingGrammarSlug"
+              :typing-grammar-word="typingGrammarWord"
+              :grammar-word-suggestion="grammarWordSuggestion"
+              @start-grammar-word="startTypingGrammarWord"
+              @update-grammar-word="updateGrammarWord"
+              @apply-grammar="applyGrammarSelection"
+              :grammar-negated="pickingExcluded"
+              @toggle-grammar-negated="toggleGrammarNegated"
+              :grammar-quota="grammarAccess.quota.value"
+              :grammar-combo-gate="grammarComboGate"
+              :locked-grammar-slugs="[...lockedGrammarSlugs]"
+              @sign-in="openLoginModal('grammar_combo')"
+              :value-hint="valueHint"
+              :length-options="lengthOptions"
+              :selected-length="selectedLength"
+              @pick-length="pickLength"
+              :active-option-id="activeOptionId"
+              :recents-loading="recents.loading.value"
+              :recents-clearing="recents.clearing.value"
+              :show-see-all="user.isLoggedIn"
+              :accented="isWindowFocused"
+              @select-filter="handleSelectFilter"
+              @select-recent="runRecent"
+              @forget-recent="forgetRecent"
+              @clear-recents="clearRecents"
+              @toggle-grammar="toggleGrammarPoint"
+              @exit-grammar="exitGrammarSubmenu"
+              @clear-grammar="clearCurrentGrammar"
+              @apply-value="applyTypedValue"
+              @activate="activeOptionId = $event"
+              @deactivate="activeOptionId = null"
+            />
+          </Transition>
+          </div>
+
+          <!-- Active filter chips: compact horizontal strip below the bar on < md; inline before the input on >= md. -->
+          <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: chip buttons handle interaction; wrapper stops click bubbling to the search bar -->
+          <div
+            v-if="tokens.length > 0"
+            class="mt-2 flex flex-nowrap items-center gap-1.5 overflow-x-auto pr-3 [mask-image:linear-gradient(to_right,#000_calc(100%-16px),transparent)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:contents"
+            @click.stop
+          >
+            <template
+              v-for="(token, index) in tokens"
+              :key="`${token.negated ? '-' : ''}${token.kind}\u0000${token.value}`"
+            >
+              <!-- Discord-style inline edit: the grammar chip itself expands to accept the optional word, zero duplication. -->
+              <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: inner input owns focus; wrapper only stops click bubbling to the search bar -->
+              <span
+                v-if="typingGrammarWord && editingGrammarSlug === token.value && token.kind === 'grammar' && !token.negated"
+                data-testid="grammar-word-inline-pill"
+                class="inline-flex max-w-full shrink-0 items-center gap-1 rounded-md bg-lift-strong py-0.5 pl-2 pr-1 text-sm leading-6 ring-1 ring-[color-mix(in_srgb,var(--op)_55%,transparent)] md:order-1"
+                :style="{ '--op': OPERATOR_HUES.grammar }"
+                @click.stop
+              >
+                <span class="shrink-0 font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">{{ chipTitle(token) }}:</span>
+                <span class="shrink-0 text-ink" lang="ja">{{ tokenLabel({ ...token, word: undefined }) }}</span>
+                <span class="shrink-0 text-ink-faint">+</span>
+                <span class="relative inline-grid items-center">
+                  <span
+                    aria-hidden="true"
+                    class="invisible col-start-1 row-start-1 whitespace-pre px-0.5 text-base sm:text-sm"
+                    lang="ja"
+                  >{{ token.word || t('searchFilters.grammarWordPlaceholder') }}</span>
+                  <GrammarWordInput
+                    :id="`grammar-word-${token.value}`"
+                    :model-value="token.word ?? ''"
+                    size="1"
+                    maxlength="100"
+                    enterkeyhint="search"
+                    autocapitalize="none"
+                    autocorrect="off"
+                    data-testid="search-grammar-word"
+                    :data-slug="token.value"
+                    :data-word-slug="token.value"
+                    :aria-label="`${t('searchFilters.grammarWordLabel')} (${t('searchFilters.grammarWordOptional')})`"
+                    :aria-invalid="/\s/u.test(token.word ?? '') || undefined"
+                    :placeholder="t('searchFilters.grammarWordPlaceholder')"
+                    class="col-start-1 row-start-1 w-full min-w-[1ch] [field-sizing:content] bg-transparent px-0.5 text-base text-ink placeholder:text-ink-muted/65 focus:outline-none sm:text-sm"
+                    @update:model-value="updateGrammarWord(token.value, $event)"
+                    @apply="!/\s/u.test(token.word ?? '') && applyGrammarSelection()"
+                    @exit="stopEditingGrammar"
+                  />
+                </span>
+                <button
+                  type="button"
+                  data-testid="grammar-word-pill-clear"
+                  class="inline-flex size-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink"
+                  :aria-label="t('searchFilters.grammarBack')"
+                  @click="updateGrammarWord(token.value, ''); typingGrammarWord = false; focusAtEnd()"
+                >
+                  <UiBaseIcon :path="mdiClose" w="w-3.5" h="h-3.5" size="14" />
+                </button>
+              </span>
+              <SearchFilterChip
+                v-else
+                class="md:order-1"
+                :kind="token.kind"
+                :negated="token.negated"
+                :filter-title="chipTitle(token)"
+                :label="tokenLabel(token)"
+                :remove-label="removeFilterLabel(token)"
+                :edit-label="editFilterLabel(token)"
+                :locked="isTokenLocked(token)"
+                :locked-label="t('searchFilters.grammarChipLocked')"
+                :data-testid="`search-chip-${token.negated ? 'not-' : ''}${token.kind}`"
+                :data-value="token.value"
+                @remove="removeToken(index)"
+                @edit="editToken(index)"
+              />
+            </template>
+          </div>
         </div>
         <span class="sr-only" role="status" aria-live="polite" data-testid="search-chip-announcement">{{ announcement }}</span>
-
-        <!--
-          The menu unrolls out of the bar's bottom edge, top first, its content still: a clip that opens downwards, so
-          nothing is laid out again per frame. The side and bottom insets leave room for its shadow.
-        -->
-        <Transition
-          enter-active-class="transition-[clip-path,opacity] duration-[130ms] ease-out motion-reduce:transition-none"
-          enter-from-class="opacity-70 motion-reduce:opacity-100 [clip-path:inset(0_-3rem_100%_-3rem)]"
-          enter-to-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
-          leave-active-class="transition-[clip-path] duration-100 ease-[cubic-bezier(0.4,0,1,1)] motion-reduce:transition-none"
-          leave-from-class="[clip-path:inset(0_-3rem_-3rem_-3rem)]"
-          leave-to-class="[clip-path:inset(0_-3rem_100%_-3rem)]"
-        >
-          <SearchCommandMenu
-            v-if="showMenu"
-            :mode="menuMode"
-            :suggestions="suggestions"
-            :term="suggestionTerm"
-            @suggestion-visible="noteSuggestion"
-            @select-suggestion="chooseSuggestion"
-            @limit-visible="trackLimitShown"
-            @limit-cta="trackLimitCta"
-            @locked-point="trackLockedPoint('picker', 'click')"
-            :filter-options="filterOptions"
-            :recents="recentItems"
-            :recent-rows="recentRows"
-            :show-recents-section="showRecentsSection"
-            :grammar-points="filteredGrammarPoints"
-            :grammar-loading="grammarCatalog.loading.value"
-            :grammar-failed="grammarCatalog.failed.value"
-            :selected-grammar-slugs="pickedGrammarSlugs"
-            :grammar-word-tokens="grammarWordTokens"
-            :editing-grammar-slug="editingGrammarSlug"
-            :typing-grammar-word="typingGrammarWord"
-            :grammar-word-suggestion="grammarWordSuggestion"
-            @start-grammar-word="startTypingGrammarWord"
-            @update-grammar-word="updateGrammarWord"
-            @apply-grammar="applyGrammarSelection"
-            :grammar-negated="pickingExcluded"
-            @toggle-grammar-negated="toggleGrammarNegated"
-            :grammar-quota="grammarAccess.quota.value"
-            :grammar-combo-gate="grammarComboGate"
-            :locked-grammar-slugs="[...lockedGrammarSlugs]"
-            @sign-in="openLoginModal('grammar_combo')"
-            :value-hint="valueHint"
-            :length-options="lengthOptions"
-            :selected-length="selectedLength"
-            @pick-length="pickLength"
-            :active-option-id="activeOptionId"
-            :recents-loading="recents.loading.value"
-            :recents-clearing="recents.clearing.value"
-            :show-see-all="user.isLoggedIn"
-            :accented="isWindowFocused"
-            @select-filter="handleSelectFilter"
-            @select-recent="runRecent"
-            @forget-recent="forgetRecent"
-            @clear-recents="clearRecents"
-            @toggle-grammar="toggleGrammarPoint"
-            @exit-grammar="exitGrammarSubmenu"
-            @clear-grammar="clearCurrentGrammar"
-            @apply-value="applyTypedValue"
-            @activate="activeOptionId = $event"
-            @deactivate="activeOptionId = null"
-          />
-        </Transition>
-
-        <div class="absolute end-2 flex items-center md:gap-x-2 pointer-events-none"
-          :class="hasActiveChips ? 'bottom-2 md:inset-y-0' : 'inset-y-0'">
-          <button
-            v-if="hasAnyContent"
-            type="button"
-            data-testid="search-clear"
-            :aria-label="$t('common.clearSearch')"
-            :title="$t('common.clearSearch')"
-            class="pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
-            @click="clearAll">
-            <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
-          </button>
-          <button
-            type="button"
-            data-testid="search-filters-toggle"
-            :aria-label="filterButtonLabel"
-            :title="filterButtonLabel"
-            :aria-expanded="filtersVisible"
-            :aria-controls="filtersVisible ? SEARCH_COMMAND_LISTBOX_ID : undefined"
-            class="relative pointer-events-auto inline-flex cursor-pointer items-center justify-center rounded-md p-1.5 transition-colors hover:bg-control motion-reduce:transition-none"
-            :class="filtersVisible || activeFilterCount ? 'bg-brand/15 text-brand' : 'text-ink-muted hover:text-ink'"
-            @mousedown.prevent
-            @click="toggleFilters">
-            <UiBaseIcon :path="mdiTuneVariant" w="w-5" h="h-5" size="20" />
-            <span v-if="activeFilterCount" aria-hidden="true" data-testid="search-filter-count"
-              class="absolute -right-1 -top-1 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-button-accent-main px-1 text-[11px] font-bold leading-none text-on-accent">
-              {{ activeFilterCount }}
-            </span>
-          </button>
-          <!--
-            Normal search, below `md` only, where the full-size search button is
-            gone. The keyboard's Go key still submits, but it is only there while
-            the keyboard is up: a reader who pasted a query, took one off the
-            history, or simply put the keyboard away had nothing left to press.
-            Inboard of simultaneous search, so the two keep the order they have
-            above `md` and that button does not move from where it already sits.
-          -->
-          <button
-            type="button"
-            data-testid="search-inline"
-            :aria-label="$t('common.search')"
-            :title="$t('common.search')"
-            class="md:hidden pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
-            @click="submitFromSearchButton">
-            <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" size="20" />
-          </button>
-          <!--
-            Simultaneous search, below `md` only. Its standalone button went with
-            the search button when the pair was dropped for the keyboard's Go
-            key, and it took the feature with it: Go replaces "search", but
-            nothing replaced "search several at once", so on a phone there was no
-            way in at all. It lands in this strip because the strip is already
-            here and already reserved for by the box's padding -- and outboard
-            of the clear button, so it keeps one position whether or not there is
-            a query to clear.
-          -->
-          <button
-            type="button"
-            data-testid="search-batch-inline"
-            :aria-label="$t('batchSearch.title')"
-            :title="$t('batchSearch.title')"
-            class="md:hidden pointer-events-auto cursor-pointer inline-flex justify-center items-center rounded-md p-1.5 text-ink-faint hover:text-ink hover:bg-control transition-colors motion-reduce:transition-none"
-            @click="showBatchModal = true">
-            <UiBaseIcon :path="mdiTextSearch" w="w-5" h="h-5" size="20" />
-          </button>
-        </div>
 
       </div>
       <!--

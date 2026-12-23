@@ -48,7 +48,8 @@ test('shares one request across statistics plots, hides episode plots for single
   });
   await flushPromises();
   expect(wrapper.get('[data-testid=stats-back]').attributes('href')).toBe('/media/example');
-  expect(wrapper.find('[data-testid=insight-ranked]').exists()).toBe(true);
+  expect(wrapper.find('[data-testid=insight-ranked]').exists()).toBe(false);
+  expect(wrapper.find('[data-testid=insight-distribution]').exists()).toBe(true);
   expect(wrapper.find('[data-testid=insight-understanding]').exists()).toBe(false);
   expect(wrapper.find('[data-testid=insight-reuse]').exists()).toBe(false);
   expect(fetch).toHaveBeenCalledTimes(1);

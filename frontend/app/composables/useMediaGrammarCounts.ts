@@ -1,3 +1,4 @@
+import { serverTimed } from '~/utils/serverTimed';
 import type { MediaGrammarCounts } from '~~/server/api/media/grammar/[publicId].get';
 
 /**
@@ -8,7 +9,10 @@ import type { MediaGrammarCounts } from '~~/server/api/media/grammar/[publicId].
 export function useMediaGrammarCounts(publicId: () => string) {
   return useAsyncData<MediaGrammarCounts | null>(
     () => `media-grammar-${publicId()}`,
-    () => $fetch<MediaGrammarCounts>(`/api/media/grammar/${publicId()}`, { timeout: 3000 }),
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'grammar', () =>
+        $fetch<MediaGrammarCounts>(`/api/media/grammar/${publicId()}`, { timeout: 3000 }),
+      ),
     { default: () => null },
   );
 }

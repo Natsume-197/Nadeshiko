@@ -1,3 +1,4 @@
+import { serverTimed } from '~/utils/serverTimed';
 import type { Category } from '@brigadasos/nadeshiko-sdk';
 
 export interface SimilarMediaItem {
@@ -26,18 +27,19 @@ export interface SimilarMediaItem {
 export function useSimilarMedia(publicId: () => string) {
   return useAsyncData<SimilarMediaItem[] | null>(
     () => `media-similar-${publicId()}`,
-    async () => {
-      const id = publicId();
-      if (!id) return [];
-      try {
-        const res = await $fetch<{ items: SimilarMediaItem[] }>(`/api/media/similar/${encodeURIComponent(id)}`, {
-          timeout: 3000,
-        });
-        return res?.items ?? [];
-      } catch {
-        return null;
-      }
-    },
+    (nuxtApp) =>
+      serverTimed(nuxtApp, 'similar', async () => {
+        const id = publicId();
+        if (!id) return [];
+        try {
+          const res = await $fetch<{ items: SimilarMediaItem[] }>(`/api/media/similar/${encodeURIComponent(id)}`, {
+            timeout: 3000,
+          });
+          return res?.items ?? [];
+        } catch {
+          return null;
+        }
+      }),
     { default: () => [] },
   );
 }

@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "Avise-me quando aparecer",
       "notifyOn": "Alerta ativo",
-      "follow": "Seguir",
+      "follow": "Avisar sobre novas frases",
       "following": "Seguindo",
       "commonWarning": "{count} frases: virão muitas.",
       "limit": "Limite de alertas atingido.",
       "alreadyThere": "Esta palavra já tem frases.",
       "busy": "Ocupado. Tente depois.",
-      "error": "Não foi possível salvar."
+      "error": "Não foi possível salvar.",
+      "popoverTitle": "Alertas de novas frases",
+      "popoverDescription": "Receba um aviso quando novas frases com “{word}” forem adicionadas ao Nadeshiko.",
+      "popoverActive": "Você será avisado quando chegarem novas frases com “{word}”.",
+      "enable": "Ativar alerta",
+      "disable": "Desativar alerta"
     }
   },
   "patreonCallback": {
@@ -3542,7 +3547,6 @@
     "perEpisode": "Cobertura por episódio",
     "perChapter": "Cobertura por capítulo",
     "perVideo": "Cobertura por vídeo",
-    "rankedTitle": "Cobertura por vocabulário",
     "distributionTitle": "Distribuição de dificuldade",
     "wordMode": "Palavras",
     "time": "Tempo",
@@ -3555,7 +3559,6 @@
     "forecast": "{pct}% em cerca de {days}",
     "reached": "Você já atingiu {pct}%",
     "daysAxis": "Dias",
-    "ranked": "Por vocabulário",
     "history": "Minha evolução",
     "device": "Visitas neste navegador",
     "words": "{n} palavras frequentes",

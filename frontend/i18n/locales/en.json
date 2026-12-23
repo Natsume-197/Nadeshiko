@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "Notify me when it appears",
       "notifyOn": "Alert set",
-      "follow": "Follow",
+      "follow": "Notify me of new sentences",
       "following": "Following",
       "commonWarning": "{count} sentences: expect a lot.",
       "limit": "Alert limit reached.",
       "alreadyThere": "This word already has sentences.",
       "busy": "Busy. Try again soon.",
-      "error": "Couldn’t save."
+      "error": "Couldn’t save.",
+      "popoverTitle": "New sentence alerts",
+      "popoverDescription": "Get notified when new sentences with “{word}” are added to Nadeshiko.",
+      "popoverActive": "You’ll be notified when new sentences with “{word}” arrive.",
+      "enable": "Notify me",
+      "disable": "Turn off alert"
     }
   },
   "patreonCallback": {
@@ -3542,7 +3547,6 @@
     "perEpisode": "Coverage by episode",
     "perChapter": "Coverage by chapter",
     "perVideo": "Coverage by video",
-    "rankedTitle": "Coverage by vocabulary size",
     "distributionTitle": "Difficulty distribution",
     "wordMode": "Words",
     "time": "Time",
@@ -3555,7 +3559,6 @@
     "forecast": "{pct}% in about {days}",
     "reached": "Already at {pct}% or higher",
     "daysAxis": "Days",
-    "ranked": "By vocabulary",
     "history": "My progress",
     "device": "Visits in this browser",
     "words": "{n} frequent words",

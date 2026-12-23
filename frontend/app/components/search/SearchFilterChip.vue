@@ -31,7 +31,7 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
 
 <template>
   <span
-    class="group/chip inline-flex max-w-[min(100%,20rem)] shrink-0 items-center rounded-md bg-[color-mix(in_srgb,var(--op)_12%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--op)_25%,transparent)] text-sm leading-6 transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))]"
+    class="group/chip inline-flex max-w-[min(100%,18rem)] shrink-0 items-center rounded-md bg-[color-mix(in_srgb,var(--op)_12%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--op)_25%,transparent)] text-xs leading-5 transition-colors hover:bg-[color-mix(in_srgb,var(--op)_18%,var(--lift-strong))] sm:max-w-[min(100%,20rem)] sm:text-sm sm:leading-6"
     :style="{ '--op': OPERATOR_HUES[props.negated ? 'exclude' : props.kind] }"
     :data-operator="props.kind"
     :data-negated="props.negated || undefined"
@@ -41,7 +41,7 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
     <button
       type="button"
       data-testid="search-chip-edit"
-      class="inline-flex min-w-0 touch-manipulation select-none items-center gap-1 rounded-l-md py-1 pl-2 pr-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--op)] sm:py-0.5"
+      class="inline-flex min-w-0 touch-manipulation select-none items-center gap-1 rounded-l-md py-0.5 pl-1.5 pr-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[color:var(--op)] sm:pl-2"
       :aria-label="props.locked && props.lockedLabel ? `${props.editLabel}. ${props.lockedLabel}` : props.editLabel"
       :title="props.locked && props.lockedLabel ? props.lockedLabel : props.editLabel"
       @click.stop="emit('edit')"
@@ -55,7 +55,7 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
         class="shrink-0 text-ink-faint"
         data-testid="search-chip-lock"
       />
-      <span class="shrink-0 text-[13px] font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))]">
+      <span class="shrink-0 text-xs font-semibold text-[color-mix(in_srgb,var(--op)_70%,var(--ink))] sm:text-[13px]">
         {{ props.filterTitle }}{{ props.label ? ':' : '' }}
       </span>
       <span
@@ -70,12 +70,12 @@ const emit = defineEmits<{ remove: []; edit: [] }>();
     <button
       type="button"
       data-testid="search-chip-remove"
-      class="mr-0.5 inline-flex size-7 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink active:bg-surface-hover sm:mr-1 sm:h-5 sm:w-5"
+      class="mr-0.5 inline-flex size-5 shrink-0 touch-manipulation select-none items-center justify-center rounded text-ink-faint transition-colors hover:bg-surface-hover hover:text-ink active:bg-surface-hover sm:mr-1"
       :aria-label="props.removeLabel"
       :title="props.removeLabel"
       @click.stop="emit('remove')"
     >
-      <UiBaseIcon :path="mdiClose" w="size-4 sm:w-3.5 sm:h-3.5" h="h-4 sm:h-3.5" size="14" />
+      <UiBaseIcon :path="mdiClose" w="size-3.5" h="h-3.5" size="14" />
     </button>
   </span>
 </template>

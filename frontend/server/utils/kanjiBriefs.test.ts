@@ -28,8 +28,15 @@ describe('kanji briefs for the word entry', () => {
     fetchMock.mockResolvedValue(LIST);
 
     expect(await kanjiBriefs(['商売', '売商'])).toEqual({
-      商: { reading: 'ショウ', meaning: 'make a deal', readings: ['ショウ'], meanings: ['make a deal'], jlpt: 3 },
-      売: { reading: 'バイ', meaning: 'sell', readings: ['バイ'], meanings: ['sell'], jlpt: 4 },
+      商: {
+        reading: 'ショウ',
+        meaning: 'make a deal',
+        readings: ['ショウ'],
+        allReadings: ['ショウ'],
+        meanings: ['make a deal'],
+        jlpt: 3,
+      },
+      売: { reading: 'バイ', meaning: 'sell', readings: ['バイ'], allReadings: ['バイ'], meanings: ['sell'], jlpt: 4 },
     });
     await kanjiBriefs(['売る']);
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -53,6 +60,7 @@ describe('kanji briefs for the word entry', () => {
         reading: 'チ',
         meaning: 'mountain spirits',
         readings: ['チ', 'すだま'],
+        allReadings: ['チ', 'すだま'],
         meanings: ['mountain spirits'],
         jlpt: null,
       },

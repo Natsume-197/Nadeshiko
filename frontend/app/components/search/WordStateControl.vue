@@ -3,7 +3,6 @@ import { onClickOutside, onKeyStroke } from '@vueuse/core';
 import {
   mdiCheck,
   mdiCheckCircle,
-  mdiChevronDown,
   mdiCheckCircleOutline,
   mdiEyeOff,
   mdiSeedOutline,
@@ -89,12 +88,7 @@ function choose(next: VocabStateName | null) {
       data-testid="word-state-button"
       @click.stop="open = !open"
     >
-      <template v-if="size === 'entry'">
-        <span class="word-state__dot" aria-hidden="true" />
-        <span>{{ buttonLabel }}</span>
-        <svg class="word-state__chevron" viewBox="0 0 24 24" aria-hidden="true"><path :d="mdiChevronDown" fill="currentColor" /></svg>
-      </template>
-      <svg v-else class="word-state__icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[state ?? 'unknown']" fill="currentColor" /></svg>
+      <svg class="word-state__icon" viewBox="0 0 24 24" aria-hidden="true"><path :d="ICONS[state ?? 'unknown']" fill="currentColor" /></svg>
     </button>
     <span v-if="open" class="word-state__menu" role="menu" data-testid="word-state-menu">
       <button
@@ -143,34 +137,18 @@ function choose(next: VocabStateName | null) {
   color: var(--tint);
   transition: background-color 0.12s ease, border-color 0.12s ease;
 }
-/* The definition box's header: a labelled button, the state as a dot, so it reads as an action and not a tag. */
+/* The definition box's header: same bare icon as the word card, sized to the 32px action buttons beside it. */
 .word-state__btn.size-entry {
-  gap: 7px;
+  width: 32px;
   height: 32px;
-  padding: 0 10px 0 12px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 8px;
   background: transparent;
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
 }
 .word-state__btn.size-entry:hover,
 .word-state__btn.size-entry:focus-visible,
 .word-state__btn.size-entry[aria-expanded='true'] {
-  background: var(--surface-hover);
-}
-.word-state__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--tint);
-}
-.word-state__chevron {
-  width: 16px;
-  height: 16px;
-  color: var(--ink-faint);
+  background: var(--surface-lift);
 }
 /* The word card's corner: bare 16px icons, as the note actions beside it. */
 .word-state__btn.size-card {

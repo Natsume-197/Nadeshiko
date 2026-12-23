@@ -447,3 +447,13 @@ describe('picking an episode', () => {
     expect(setQuery).toHaveBeenCalledWith({ episode: null }, { scroll: true });
   });
 });
+
+describe('title list loading state', () => {
+  test('shows a loading skeleton while stats are pending and clears it once titles arrive', () => {
+    const loadingWrapper = render([], { loading: true });
+    expect(loadingWrapper.find('[data-testid="media-filter-loading"]').exists()).toBe(true);
+
+    const loadedWrapper = render([media('Bocchi')], { loading: false });
+    expect(loadedWrapper.find('[data-testid="media-filter-loading"]').exists()).toBe(false);
+  });
+});

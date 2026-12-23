@@ -132,8 +132,8 @@ const mounted: { unmount: () => void }[] = [];
 
 /** Renders the sidebar's filter list, which is where `searchData.media` shows. */
 const FilterStub = {
-  props: ['searchData'],
-  template: `<div><span v-for="m in (searchData?.media ?? [])" :key="m.mediaPublicId"
+  props: ['searchData', 'loading'],
+  template: `<div :data-loading="loading ? 'true' : 'false'"><slot name="before" /><span v-for="m in (searchData?.media ?? [])" :key="m.mediaPublicId"
     class="fm">{{ m.mediaPublicId }}</span>
     <span v-for="c in (searchData?.categories ?? [])" :key="c.category" class="fc">{{ c.category }}:{{ c.count }}</span></div>`,
 };
@@ -733,5 +733,45 @@ describe('what a search leaves behind', () => {
 
     const searched = capture.mock.calls.find(([event]) => event === 'sentence_searched');
     expect(searched?.[1]).toMatchObject({ filter_keys: ['exact'], filter_keys_menu: ['exact'] });
+  });
+});
+
+describe('deferred stats on initial render', () => {
+  test('keeps the right sidebar rendered with a loading state and does not flash the hidden-results notice before stats arrive', async () => {
+    hiddenMediaIds.value = ['hidden-1'];
+    let resolveStats!: (value: unknown) => void;
+    fetchStats.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveStats = resolve;
+        }),
+    );
+
+    const wrapper = render({
+      sentenceData: { results: [{ segment: { publicId: 'a' } }], pagination: { cursor: null, hasMore: false } },
+      initialStatsOutcome: null,
+    });
+    await nextTick();
+
+    // Right sidebar filter panel (and its `#before` controls) is mounted immediately while stats load.
+    const filterContent = wrapper.find('[data-loading="true"]');
+    expect(filterContent.exists()).toBe(true);
+    expect(wrapper.find('search-segment-filter-sort-content-stub').exists()).toBe(true);
+
+    // Only the deferred stats load runs — no bogus hidden-results probe or flashing info banner while stats are pending.
+    expect(fetchStats).toHaveBeenCalledTimes(1);
+    expect(wrapper.find('[data-testid="hidden-notice"]').exists()).toBe(false);
+
+    resolveStats({
+      status: 'ok',
+      data: {
+        media: [{ mediaPublicId: 'm1', matchCount: 2 }],
+        categories: [{ category: 'ANIME', count: 2 }],
+      },
+    });
+    await flushPromises();
+
+    expect(wrapper.find('[data-loading="true"]').exists()).toBe(false);
+    expect(fetchStats).toHaveBeenCalledTimes(1);
   });
 });

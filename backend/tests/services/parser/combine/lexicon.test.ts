@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { InMemoryLexicon, loadLexicon } from '@app/services/parser/combine';
 import { invalidateLexicon } from '@app/services/parser/combine/lexicon';
@@ -115,8 +115,8 @@ describe('loadLexicon', () => {
     const dataSource = { query } as unknown as DataSource;
     const lexicon = await loadLexicon(dataSource);
     expect(await loadLexicon(dataSource)).toBe(lexicon);
-    expect(query).toHaveBeenCalledTimes(5);
-    expect(query.mock.calls[0]?.[0]).toContain("w.source = 'jmdict' AND w.active");
+    expect(query).toHaveBeenCalledTimes(6);
+    expect(query.mock.calls.some(([sql]) => String(sql).includes("w.source = 'jmdict' AND w.active"))).toBe(true);
     expect(lexicon.hasClass('手に入る', 'exp')).toBe(true);
     expect(lexicon.has('うさぎ')).toBe(true);
     expect(lexicon.has('何')).toBe(true);
@@ -157,6 +157,39 @@ describe('invalidateLexicon', () => {
     // The call that notices the invalidation still gets the old copy, and starts the re-read.
     expect(await loadLexicon(dataSource)).toBe(first);
     await vi.waitFor(async () => expect((await loadLexicon(dataSource)).has('新しい')).toBe(true));
-    expect(query).toHaveBeenCalledTimes(10);
+    expect(query).toHaveBeenCalledTimes(12);
+  });
+});
+
+describe('daily check', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('reads the dictionary again after a day only when it changed', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const day = 24 * 60 * 60 * 1000 + 1;
+    let version = 'v1';
+    const query = vi.fn(async (sql: string) => {
+      if (sql.includes('dict.source')) return [{ version }];
+      if (/json_agg|dict\.collocation|dict\.frequency|'uk'/.test(sql)) return [];
+      return [{ key: version === 'v1' ? '古い' : '新しい', pos: ['n'] }];
+    });
+    const dataSource = { query } as unknown as DataSource;
+    const first = await loadLexicon(dataSource);
+    expect(query).toHaveBeenCalledTimes(6);
+
+    vi.setSystemTime(Date.now() + day);
+    expect(await loadLexicon(dataSource)).toBe(first);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(await loadLexicon(dataSource)).toBe(first);
+    // Only the version was asked for.
+    expect(query).toHaveBeenCalledTimes(7);
+
+    version = 'v2';
+    vi.setSystemTime(Date.now() + day);
+    expect(await loadLexicon(dataSource)).toBe(first);
+    await vi.waitFor(async () => expect((await loadLexicon(dataSource)).has('新しい')).toBe(true));
+    expect(query).toHaveBeenCalledTimes(13);
   });
 });

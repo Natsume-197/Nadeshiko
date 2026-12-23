@@ -110,13 +110,7 @@ describe('the word entry above a word search', () => {
     });
 
     const chips = wrapper.findAll('[data-testid="word-entry-other"]');
-    // Each chip's word, with its reading over it when it has kanji.
-    expect(chips.map((chip) => chip.find('.word-entry__choice-word').element.firstChild?.textContent)).toEqual([
-      '橋',
-      '箸',
-      '端',
-    ]);
-    expect(chips[1]?.find('rt').text()).toBe('はし');
+    expect(chips.map((chip) => chip.find('.word-entry__choice-word').text())).toEqual(['橋', '箸', '端']);
     expect(chips[0]?.attributes('aria-pressed')).toBe('true');
     expect(chips[1]?.findComponent(RouterLinkStub).props('to')).toBe(`/search/${encodeURIComponent('箸')}`);
     expect(render().find('[data-testid="word-entry-others"]').exists()).toBe(false);
@@ -241,12 +235,82 @@ describe('the word entry above a word search', () => {
     expect(render().find('[data-testid="word-entry-kanji"]').text()).toBe('食');
   });
 
+  test('marks the reading each kanji has in the word, shown even when it is not a default one', () => {
+    const wrapper = mount(SearchWordEntry, {
+      props: {
+        entry: {
+          ...TABERU,
+          headword: '彼女',
+          reading: 'かのじょ',
+          furigana: [{ text: '彼女', ruby: 'かのじょ' }],
+        },
+        kanjiInfo: {
+          彼: { reading: 'ヒ', meaning: 'he', readings: ['ヒ', 'かれ'], allReadings: ['ヒ', 'かれ', 'かの'] },
+          女: { reading: 'ジョ', meaning: 'woman', readings: ['ジョ', 'おんな'], allReadings: ['ジョ', 'おんな'] },
+        },
+      },
+      global: { mocks: { $t: (key: string) => key }, stubs: { NuxtLink: RouterLinkStub } },
+    });
+    const readings = wrapper.findAll('.word-entry__kanji-reading');
+    expect(readings.map((reading) => reading.text().replace(/\s+/g, ' '))).toEqual(['ヒ · かの', 'ジョ · おんな']);
+    expect(readings.map((reading) => reading.find('strong').text())).toEqual(['かの', 'ジョ']);
+  });
+
   test('three senses, then all of them on request', async () => {
     const wrapper = render();
     expect(wrapper.findAll('.word-entry__sense')).toHaveLength(3);
 
     await wrapper.find('.word-entry__more').trigger('click');
     expect(wrapper.findAll('.word-entry__sense')).toHaveLength(8);
+  });
+
+  test('renders a JMdict example sentence under its sense when present', () => {
+    const withExample: DictionaryWord = {
+      ...TABERU,
+      entries: [
+        {
+          dictionary: 'jmdict',
+          dictionaryName: 'JMdict',
+          senses: [
+            {
+              ...sense('to eat', null, 'v1'),
+              examples: [
+                { ja: '朝ごはんを食べる。', en: 'I eat breakfast.' },
+                { ja: 'パンを食べる。', en: 'I eat bread.' },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const wrapper = render(withExample);
+    const items = wrapper.findAll('[data-testid="word-entry-examples"] li');
+    expect(items).toHaveLength(1);
+    expect(items[0]?.text()).toContain('朝ごはんを食べる。');
+    expect(items[0]?.find('mark.word-entry__example-hit').text()).toBe('食べる');
+    expect(items[0]?.text()).toContain('I eat breakfast.');
+
+    // Inflected verb in the example sentence highlights the full conjugated form, not only the bare kanji stem.
+    const inflected: DictionaryWord = {
+      ...TABERU,
+      headword: '走る',
+      reading: 'ハシル',
+      forms: [{ text: '走る', script: 'kanji', common: true }],
+      entries: [
+        {
+          dictionary: 'jmdict',
+          dictionaryName: 'JMdict',
+          senses: [
+            {
+              ...sense('to run', null, 'v5r'),
+              examples: [{ ja: '我々は、駅までずっと走った。', en: 'We ran all the way to the station.' }],
+            },
+          ],
+        },
+      ],
+    };
+    const inflectedWrapper = render(inflected);
+    expect(inflectedWrapper.find('mark.word-entry__example-hit').text()).toBe('走った');
   });
 
   test('other spellings and the kanji link to their own pages, and no credit line', () => {
@@ -370,9 +434,9 @@ describe("the word entry with a reader's own dictionaries", () => {
     expect(wrapper.find('[data-testid="word-entry-more"]').text()).toContain('wordEntry.fewerSenses');
   });
 
-  test('shows the dictionary header even when JMdict answers alone', () => {
+  test('omits the collapsible dictionary header when only one dictionary answers', () => {
     const wrapper = render();
-    expect(wrapper.find('.word-entry__dict-name').text()).toBe('JMdict');
+    expect(wrapper.find('.word-entry__dict-name').exists()).toBe(false);
   });
 
   test("keeps JMdict's English meaning in a homograph chip", () => {

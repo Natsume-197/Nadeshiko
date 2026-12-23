@@ -105,6 +105,7 @@ export interface StoredSense {
   related?: StoredXref[] | null;
   antonym?: StoredXref[] | null;
   glosses: Array<{ text: string; type: string | null }>;
+  examples?: Array<{ ja: string; en: string; text?: string }> | null;
 }
 
 export interface StoredWord {
@@ -254,6 +255,17 @@ function sensesOf(word: StoredWord, tags: Record<string, string>) {
     const notes = sense.info.filter((note) => note.trim());
     const seeAlso = xrefsOf(sense.related);
     const antonyms = xrefsOf(sense.antonym);
+    const examples = Array.isArray(sense.examples)
+      ? sense.examples
+          .filter((ex): ex is { ja: string; en: string; text?: string } =>
+            Boolean(ex && typeof ex.ja === 'string' && ex.ja.trim() && typeof ex.en === 'string' && ex.en.trim()),
+          )
+          .map((ex) =>
+            typeof ex.text === 'string' && ex.text.trim()
+              ? { ja: ex.ja, en: ex.en, text: ex.text }
+              : { ja: ex.ja, en: ex.en },
+          )
+      : [];
     return {
       position,
       definitions: sense.glosses.map((gloss) => ({ lang: 'en' as const, text: gloss.text })),
@@ -266,6 +278,7 @@ function sensesOf(word: StoredWord, tags: Record<string, string>) {
       ...(notes.length > 0 ? { notes } : {}),
       ...(seeAlso.length > 0 ? { seeAlso } : {}),
       ...(antonyms.length > 0 ? { antonyms } : {}),
+      ...(examples.length > 0 ? { examples } : {}),
     };
   });
 }
@@ -410,7 +423,7 @@ export async function loadWordsById(dataSource: DataSource, wordIds: number[]): 
       [wordIds],
     ) as Promise<Array<StoredForm & { word_id: number }>>,
     dataSource.query(
-      `SELECT word_id, idx, lang, pos, misc, field, dialect, info, applies_to_kanji, applies_to_kana, related, antonym, glosses
+      `SELECT word_id, idx, lang, pos, misc, field, dialect, info, applies_to_kanji, applies_to_kana, related, antonym, glosses, examples
          FROM dict.sense WHERE word_id = ANY($1::int[]) ORDER BY word_id, idx`,
       [wordIds],
     ) as Promise<Array<StoredSense & { word_id: number }>>,

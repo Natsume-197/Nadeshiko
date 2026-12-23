@@ -2835,13 +2835,18 @@
     "watch": {
       "notify": "出現時通知我",
       "notifyOn": "已設提醒",
-      "follow": "關注",
+      "follow": "新例句提醒",
       "following": "已關注",
       "commonWarning": "{count} 則句子：每週會很多。",
       "limit": "已達提醒上限。",
       "alreadyThere": "這個單字已有句子。",
       "busy": "忙碌中，請稍後再試。",
-      "error": "無法儲存。"
+      "error": "無法儲存。",
+      "popoverTitle": "新例句提醒",
+      "popoverDescription": "當 Nadeshiko 新增包含「{word}」的例句時通知你。",
+      "popoverActive": "有包含「{word}」的新例句時會通知你。",
+      "enable": "開啟提醒",
+      "disable": "關閉提醒"
     }
   },
   "patreonCallback": {
@@ -3542,7 +3547,6 @@
     "perEpisode": "各集涵蓋率",
     "perChapter": "各章涵蓋率",
     "perVideo": "各影片涵蓋率",
-    "rankedTitle": "依詞彙量查看涵蓋率",
     "distributionTitle": "難度分佈",
     "wordMode": "單字",
     "time": "時間",
@@ -3555,7 +3559,6 @@
     "forecast": "約 {days}達到 {pct}%",
     "reached": "已達到 {pct}%",
     "daysAxis": "天數",
-    "ranked": "按詞彙量",
     "history": "我的進度",
     "device": "此瀏覽器的瀏覽紀錄",
     "words": "{n} 個高頻詞",

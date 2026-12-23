@@ -110,7 +110,9 @@ const sentenceFailure = ref<SearchFailure | null>(
 const statsFailure = ref<SearchFailure | null>(
   props.initialStatsOutcome?.status === 'error' ? props.initialStatsOutcome.failure : null,
 );
-const isStatsLoading = ref(false);
+const isStatsLoading = ref(
+  !isSentencePath(route.path) && (props.initialStatsOutcome == null || props.initialStatsOutcome.status === 'stale'),
+);
 const sentenceFailureMessages = computed(() => SEARCH_FAILURE_MESSAGES[sentenceFailure.value?.kind ?? 'unavailable']);
 const statsFailureMessages = computed(() => SEARCH_FAILURE_MESSAGES[statsFailure.value?.kind ?? 'unavailable']);
 
@@ -544,7 +546,10 @@ const hiddenEmptyCheckKey = computed(() => {
     !media.value &&
     !revealHidden.value &&
     !isLoading.value &&
+    !isStatsLoading.value &&
     !statsFailure.value &&
+    statsData.value !== null &&
+    searchData.value.results.length === 0 &&
     searchData.value.categories.length === 0 &&
     (hiddenMediaIds.value.length > 0 ||
       hiddenCategories.value.length > 0 ||
@@ -1098,6 +1103,7 @@ watch(
       return;
     }
     if (!outcome || outcome.status === 'stale') return;
+    isStatsLoading.value = false;
     statsData.value = outcome.status === 'ok' ? outcome.data : null;
     statsFailure.value = outcome.status === 'error' ? outcome.failure : null;
   },
@@ -1140,7 +1146,7 @@ watch(playerBarHeight, () => {
 useEventListener(window, 'scroll', syncSidebarHeight, { passive: true });
 useEventListener(window, 'resize', syncSidebarHeight);
 watch(
-  () => searchData.value?.media?.length,
+  () => [searchData.value?.media?.length, isStatsLoading.value],
   () => nextTick(syncSidebarHeight),
 );
 
@@ -1258,7 +1264,7 @@ onBeforeRouteUpdate(async (to, from) => {
 </script>
 
 <template>
-    <SearchSegmentSidebar :searchData="searchData" :categorySelected="category" :activeMediaId="media" :filterable="!isSingleSentenceView" />
+    <SearchSegmentSidebar :searchData="searchData" :categorySelected="category" :activeMediaId="media" :filterable="!isSingleSentenceView" :stats-loading="isStatsLoading" />
     <div v-if="isViewingHiddenMedia" class="flex-1 mx-auto">
         <section class="w-full py-10 px-4">
             <div class="flex flex-col items-center max-w-lg mx-auto text-center">
@@ -1531,12 +1537,16 @@ onBeforeRouteUpdate(async (to, from) => {
                     </p>
                 </div>
             </div>
-            <div v-if="!isSingleSentenceView && (searchData?.media?.length > 0 || isLoading)" class="2xl:ml-6 2xl:min-w-[20rem] 2xl:max-w-[20rem] 3xl:min-w-[20rem] 3xl:max-w-[22rem] yomitan-ignore">
+            <div v-if="!isSingleSentenceView && (searchData?.media?.length > 0 || isStatsLoading || isLoading)" class="hidden 2xl:block 2xl:shrink-0 2xl:ml-6 2xl:w-[20rem] 2xl:min-w-[20rem] 2xl:max-w-[20rem] 3xl:w-[22rem] 3xl:min-w-[22rem] 3xl:max-w-[22rem] yomitan-ignore">
                 <!-- A cap rather than a fixed height (see `syncSidebarHeight`):
                      a short media list shrinks to its rows, and only a long one
-                     grows to the remaining viewport and scrolls inside. -->
+                     grows to the remaining viewport and scrolls inside.
+                     Keep the sidebar shell and `#before` controls (sort, tracker,
+                     Smart Search) rendered while `stats` is still loading after
+                     mount so the right column never pops in late or shifts the
+                     sentence cards. -->
                 <div
-                  v-if="searchData?.media?.length > 0"
+                  v-if="searchData?.media?.length > 0 || isStatsLoading"
                   ref="sidebarRef"
                   class="w-full hidden 2xl:grid 2xl:grid-rows-[minmax(0,1fr)] 2xl:sticky 2xl:top-[var(--search-controls-height)] 2xl:max-h-[calc(100dvh-var(--search-controls-height)-var(--search-panel-gap))] 2xl:overflow-hidden"
                   :style="sidebarMaxHeight ? { maxHeight: sidebarMaxHeight } : undefined"
@@ -1544,7 +1554,12 @@ onBeforeRouteUpdate(async (to, from) => {
                     <!-- Titles and episodes are one panel: the filter drills from a
                          title into its episodes rather than stacking two lists.
                          Sort sits above that card as its own button. -->
-                    <SearchSegmentFilterContent :searchData="searchData" :categorySelected="category" :activeMediaId="media">
+                    <SearchSegmentFilterContent
+                      :searchData="searchData"
+                      :categorySelected="category"
+                      :activeMediaId="media"
+                      :loading="isStatsLoading && !searchData?.media?.length"
+                    >
                       <template #before>
                         <SearchSegmentFilterSortContent />
                         <SearchTrackerFilterMenu />
@@ -1553,7 +1568,7 @@ onBeforeRouteUpdate(async (to, from) => {
                     </SearchSegmentFilterContent>
                 </div>
                 <div v-else-if="isLoading && !searchData?.results?.length || !searchData">
-                    <div class="pl-4 mx-auto hidden 2xl:block min-w-[340px]">
+                    <div class="pl-4 mx-auto hidden 2xl:block w-full">
                         <div role="status" class="hidden w-10/12 2xl:flex flex-col py-6 animate-pulse">
                             <div class="h-2 bg-surface-lift rounded-full max-w-[460px] mb-2.5"></div>
                             <div class="h-2 bg-surface-lift rounded-full max-w-[300px] mb-2.5"></div>

@@ -213,3 +213,13 @@ properties:
                   properties:
                     text: { type: string }
                     reading: { type: string }
+              examples:
+                type: array
+                description: Short example sentences for this sense (from JMdict/Tatoeba).
+                items:
+                  type: object
+                  required: [ja, en]
+                  properties:
+                    ja: { type: string }
+                    en: { type: string }
+                    text: { type: string }

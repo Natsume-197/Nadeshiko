@@ -315,6 +315,8 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
                     type="button"
                     class="kanji-view__example"
                     :aria-label="example.reading ? `${example.headword} (${example.reading})` : example.headword"
+                    :data-warm-word="example.headword"
+                    :data-warm-reading="example.reading"
                     @click="emit('open-word', example)"
                   ><template v-if="example.furigana.length > 0"><template v-for="(seg, si) in example.furigana" :key="si"><ruby v-if="seg.ruby"><MarkedKanji :text="seg.text" :kanji="kanji" /><rt>{{ seg.ruby }}</rt></ruby><MarkedKanji v-else :text="seg.text" :kanji="kanji" /></template></template><MarkedKanji v-else :text="example.headword" :kanji="kanji" /></button>
                 </template>
@@ -408,6 +410,8 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
             type="button"
             class="kanji-view__word"
             data-testid="kanji-word"
+            :data-warm-word="word.headword"
+            :data-warm-reading="word.reading"
             @click="emit('open-word', word)"
           >
             <span class="kanji-view__word-text" lang="ja"><MarkedKanji :text="word.headword" :kanji="kanji" /></span>
@@ -436,6 +440,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
                 class="kanji-view__glyph is-link"
                 lang="ja"
                 :aria-label="$t('tokenTooltip.kanjiOpen', { kanji: card.radical.character })"
+                :data-warm-kanji="card.radical.character"
                 @click="emit('open-kanji', card.radical.character)"
               >{{ card.radical.glyph }}</button>
               <span v-else class="kanji-view__glyph" lang="ja">{{ card.radical.glyph }}</span>
@@ -451,6 +456,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
                   type="button"
                   class="kanji-view__part"
                   :aria-label="$t('tokenTooltip.kanjiOpen', { kanji: part.character })"
+                  :data-warm-kanji="part.character"
                   @click="emit('open-kanji', part.character)"
                 ><span class="kanji-view__glyph" lang="ja">{{ part.character }}</span><span v-if="part.meaning" class="kanji-view__note">{{ part.meaning }}</span></button>
                 <span v-else class="kanji-view__part is-static"><span class="kanji-view__glyph" lang="ja">{{ part.character }}</span><span v-if="part.meaning" class="kanji-view__note">{{ part.meaning }}</span></span>
@@ -479,6 +485,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
                 lang="ja"
                 :title="relatedTitle(other)"
                 :aria-label="$t('tokenTooltip.kanjiOpen', { kanji: other.character })"
+                :data-warm-kanji="other.character"
                 @click="emit('open-kanji', other.character)"
               >{{ other.character }}</button>
               <button
@@ -500,6 +507,7 @@ const relatedTitle = (kanji: { reading: string | null; meaning: string | null })
                     type="button"
                     class="kanji-view__tile kanji-view__related-kanji"
                     :aria-label="$t('tokenTooltip.kanjiOpen', { kanji: other.character })"
+                    :data-warm-kanji="other.character"
                     @click="emit('open-kanji', other.character)"
                   >
                     <span class="kanji-view__tile-kanji" lang="ja">{{ other.character }}</span>
