@@ -1,0 +1,55 @@
+slug: teiru-baai-janai
+level: N3
+unit: 1
+order: 18
+pattern: 〜ている場合じゃない
+meaning: this is no time to be doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - anyOf:
+      - label: progressive
+      - d:
+        - いる
+        - ある
+        pt: verb
+    - d:
+      - 場合
+      - ばあい
+    - anyOf:
+      - sRe: ^(じゃない|じゃねえ|じゃねぇ|ではない|ぢゃない|やない|じゃなかった|ではなかった)
+      - s:
+        - か
+        - かい
+        pt: prt
+  - seq:
+    - anyOf:
+      - label: progressive
+      - d:
+        - いる
+        - ある
+        pt: verb
+    - d:
+      - 場合
+      - ばあい
+    - s:
+      - じゃ
+      - では
+    - anyOf:
+      - sRe: ^(ない|ねえ|ねぇ|なーい|なかった|ありま|ねー)
+      - s: ね
+        pt: intj
+  - seq:
+    - anyOf:
+      - label: progressive
+      - d:
+        - いる
+        - ある
+        pt: verb
+    - d:
+      - 場合
+      - ばあい
+    - sRe: ^(じゃ|では)
+    notAfter:
+      sRe: .

@@ -1,0 +1,29 @@
+slug: te-sumimasen
+level: N4
+unit: 7
+order: 22
+pattern: 〜てすみません・〜てごめん
+meaning: sorry for doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: te-form
+    - sRe: ^(すみません|すいません|すまない|すまん|すまねえ|すまぬ|ごめんなさい|ごめん)
+  - seq:
+    - s: で
+      anyOf:
+      - pt:
+        - prt
+        - aux
+      - d: だ
+    - sRe: ^(すみません|すいません|すまない|すまん|すまねえ|すまぬ|ごめんなさい|ごめん)
+    before:
+      anyOf:
+      - pt:
+        - noun
+        - pron
+      - s:
+        - ばっかり
+        - ばかり
+        - だけ

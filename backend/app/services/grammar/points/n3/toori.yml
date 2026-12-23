@@ -1,0 +1,74 @@
+slug: toori
+level: N3
+unit: 5
+order: 19
+pattern: 〜とおり(に)
+meaning: exactly as, in the way that
+lesson: false
+notes: そのとおり and おっしゃるとおり count as this point. A few street 通り still match when 通り follows a verb or の.
+rule:
+  patterns:
+  - seq:
+    - s:
+      - とおり
+      - どおり
+      - どおりー
+      pt: noun
+    before:
+      anyOf:
+      - pt:
+        - verb
+        - noun
+      - s: の
+        pt: prt
+      - label:
+        - continuative
+        - past
+  - seq:
+    - s: 通り
+      pt: noun
+    before:
+      anyOf:
+      - pt: verb
+      - s: の
+        pt: prt
+  - seq:
+    - sRe: (とおり|どおり|通り)ー?$
+      not:
+        anyOf:
+        - s:
+          - とおり
+          - どおり
+          - 通り
+          - どおりー
+        - sRe: (通り道|通り魔|通り雨|大通り|人通り|裏通り|目通り|お通り|素通り|通りすがり|通り抜|通り過|一通|ひと通|二通|三通|何通)
+        - d:
+          - 一通り
+          - ひととおり
+          - ひと通り
+        - s: この通り
+  - seq:
+    - s: 通り
+      pt: noun
+    before:
+      pt: noun
+      not:
+        anyOf:
+        - sRe: ^[ァ-ヶー・]+$
+        - s: 番
+  - seq:
+    - s: どお
+    - s: り
+    before:
+      pt:
+      - noun
+      - verb
+  - seq:
+    - s: この通り
+    notAfter:
+      s:
+      - も
+      - を
+      - へ
+      - から
+      - まで

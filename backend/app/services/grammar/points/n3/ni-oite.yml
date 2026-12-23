@@ -1,0 +1,24 @@
+slug: ni-oite
+level: N3
+unit: 5
+order: 20
+pattern: 〜において・〜における
+meaning: in, at, regarding
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: ^(において|における|に於いて|に於ける)
+  - seq:
+    - s: に
+      pt: prt
+    - d: おく
+      s:
+      - おいて
+      - おける
+      - 於いて
+      - 於ける
+    before:
+      pt:
+      - noun
+      - pron

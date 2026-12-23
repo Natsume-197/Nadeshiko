@@ -1,0 +1,13 @@
+slug: ta-totan
+level: N3
+unit: 1
+order: 17
+pattern: 〜たとたん
+meaning: the moment that, just as
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: ^(とたん|途端)
+    before:
+      label: past

@@ -5,6 +5,7 @@ order: 12
 pattern: 〜場合は
 meaning: in the case of, in the event that
 lesson: false
+notes: 〜ている場合じゃない, そんな場合じゃない and 場合かよ are "this is no time / not the situation", not "in the case of".
 rule:
   patterns:
   - seq:
@@ -19,3 +20,14 @@ rule:
       - prt
       - exp
       optional: true
+    notAfter:
+      anyOf:
+      - sRe: ^(じゃない|じゃねえ|じゃねぇ|じゃねー|じゃなか|じゃなきゃ|ではない|ではありま|ではなか|ぢゃない)
+      - s:
+        - じゃ
+        - では
+        - ぢゃ
+      - s:
+        - か
+        - かい
+        pt: prt
