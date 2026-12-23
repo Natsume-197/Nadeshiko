@@ -26,6 +26,12 @@ rule:
         - s: [いけない, 言う, いう, 話す, 謝る, やる]
     - d: ことがある
       pt: exp
+      # 〜ことがあれば / ことがあったら is the existential "if there is something".
+      not:
+        label: [provisional (〜ば), conditional (〜たら)]
+    # なければならない / なきゃいけない ことがある: existential "there is something one must do".
+    notBefore:
+      sRe: "(なければ|なきゃ|なくては|なくちゃ)$"
   - seq:
     - pt: verb
       not:
@@ -38,8 +44,14 @@ rule:
     - s: が
       pt: prt
     - lemma: ある
+      not:
+        label: [provisional (〜ば), conditional (〜たら)]
+    notBefore:
+      sRe: "(なければ|なきゃ|なくては|なくちゃ)$"
   - seq:
     - { pt: verb, not: { label: [past, desiderative, te-form, continuative] } }
     - d: [こと, 事]
     - { s: も, pt: prt }
     - lemma: ある
+      not:
+        label: [provisional (〜ば), conditional (〜たら)]

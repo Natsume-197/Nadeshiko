@@ -272,3 +272,285 @@ describe('grammar precision', () => {
     expect(matches(slug, negative)).toBe(false);
   });
 });
+
+// Round 6 precision changes. Tokens are copied from prod sentences (reading included, which the
+// potential rule reads). Each row: the use the point teaches, and the lookalike the change removes.
+type Spec = [string, string?, string?, string?, string[]?, string?];
+function rt(...specs: Spec[]): SlimToken[] {
+  return specs.map(([s, d = s, pt = 'noun', kind = 'word', labels, r = '']) => ({
+    s,
+    d,
+    r,
+    b: 0,
+    e: s.length,
+    p: '',
+    pt,
+    kind,
+    ...(labels && { inflection: { labels, base: d } }),
+  }));
+}
+const V = 'verb';
+const N = 'noun';
+const P = 'prt';
+const X = 'exp';
+const INF = 'inflected';
+
+const round6: [string, SlimToken[], SlimToken[]][] = [
+  // potential: progressive 〜られている is passive; 〜ていられる / 〜てられる stay potential.
+  [
+    'potential',
+    rt(['笑っていられる', '笑う', V, INF, ['potential / passive', 'progressive'], 'ワラッテイラレル']),
+    rt(['進められている', '進める', V, INF, ['potential / passive', 'progressive'], 'ススメラレテイル']),
+  ],
+  [
+    'potential',
+    rt(['やってられる', 'やる', V, INF, ['potential / passive', 'progressive'], 'ヤッテラレル'], ['か', 'か', P]),
+    rt(['捨てられている', '捨てる', V, INF, ['potential / passive', 'progressive'], 'ステラレテイル']),
+  ],
+  // causative-passive: negative させられない is the potential of the causative.
+  [
+    'causative-passive',
+    rt(['食べさせられた', '食べる', V, INF, ['past', 'passive', 'causative'], 'タベサセラレタ']),
+    rt([
+      'ヤケドさせられない',
+      'ヤケド',
+      N,
+      INF,
+      ['negative', 'potential / passive', 'causative'],
+      'ヤケドサセラレナイ',
+    ]),
+  ],
+  // demo: stammered でもでも.
+  [
+    'demo',
+    rt(['何か', '何か', N], ['冷たい', '冷たい', 'adj'], ['物'], ['でも', 'でも', X]),
+    rt(['でも', 'でも', X], ['でも', 'でも', X]),
+  ],
+  // kansai-ya: やろ is だろう, not the copula や.
+  [
+    'kansai-ya',
+    rt(['ええ', 'ええ', 'adj'], ['やで', 'や', 'aux', 'function']),
+    rt(['分かる', '分かる', V], ['やろ', 'や', 'aux', 'function', ['volitional'], 'ヤロ']),
+  ],
+  // n-slang: dictionary form + explanatory ん, and the name くくるさん.
+  [
+    'n-slang',
+    rt(['分からん', '分かる', V, INF, ['negative (〜ん)'], 'ワカラン']),
+    rt(['必ず', '必ず', 'adv'], ['勝つん', '勝つ', V, INF, ['negative (〜ん)'], 'カツン'], ['だろ']),
+  ],
+  [
+    'n-slang',
+    rt(['許さん', '許す', V, INF, ['negative (〜ん)'], 'ユルサン']),
+    rt(['くくるさん', 'くくる', V, INF, ['negative (〜ん)'], 'ククルサン'], ['に', 'に', P]),
+  ],
+  // naito: quotative と before 決める / ばかりに / も限らない.
+  [
+    'naito',
+    rt(['急いで', '急ぐ', V, INF, ['te-form']], ['出ない', '出る', V, INF, ['negative']], ['と', 'と', P]),
+    rt(
+      ['引退', '引退', N],
+      ['を', 'を', P],
+      ['しない', 'する', V, INF, ['negative']],
+      ['と', 'と', P],
+      ['決めた', '決める', V, INF, ['past']],
+    ),
+  ],
+  [
+    'naito',
+    rt(['早く', '早い', 'adj'], ['しない', 'する', V, INF, ['negative']], ['と', 'と', P]),
+    rt(['止まんない', '止まる', V, INF, ['negative', 'n-slang']], ['と', 'と', P], ['ばかりに', 'ばかりに', X]),
+  ],
+  [
+    'naito',
+    rt(['行かない', '行く', V, INF, ['negative']], ['と', 'と', P]),
+    rt(
+      ['来ない', '来る', V, INF, ['negative']],
+      ['と', 'と', P],
+      ['も', 'も', P],
+      ['限らない', '限る', V, INF, ['negative']],
+    ),
+  ],
+  // nakute: Kansai あかんで.
+  [
+    'nakute',
+    rt(['慣れなくて', '慣れる', V, INF, ['te-form', 'negative'], 'ナレナクテ']),
+    rt(['あかんで', 'あく', V, INF, ['te-form', 'negative (〜ん)'], 'アカンデ']),
+  ],
+  // neba-naranai: cat-speech にゃ; dialect 思わにゃ stays.
+  [
+    'neba-naranai',
+    rt(['思わにゃ', '思う', V, INF, ['negative conditional (〜ねば)'], 'オモワニャ']),
+    rt(['金'], ['ないにゃ', 'ない', 'adj', INF, ['negative conditional (〜ねば)'], 'ナイニャ']),
+  ],
+  // nu-classical: character speech だぬ / 柔いぬ.
+  [
+    'nu-classical',
+    rt(['見せぬ', '見せる', V, INF, ['negative (〜ぬ)'], 'ミセヌ']),
+    rt(['だぬ', 'だ', 'aux', 'function', ['negative (〜ぬ)'], 'ダヌ']),
+  ],
+  // passive: どうかされたのですか.
+  [
+    'passive',
+    rt(['先生'], ['に', 'に', P], ['呼ばれた', '呼ぶ', V, INF, ['past', 'passive'], 'ヨバレタ']),
+    rt(
+      ['どう', 'どう', 'adv'],
+      ['か', 'か', P],
+      ['された', 'する', V, INF, ['past', 'passive'], 'サレタ'],
+      ['の', 'の', P],
+    ),
+  ],
+  // sou-da-hearsay: かないそう is かなう + そう (looks like).
+  [
+    'sou-da-hearsay',
+    rt(['あった', 'ある', V, INF, ['past']], ['そう', 'そう', 'aux'], ['だ', 'だ', 'aux']),
+    rt(
+      ['早く', '早い', 'adj'],
+      ['かないそう', 'かなう', V, INF, ['looks like (〜そう)'], 'カナイソウ'],
+      ['だ', 'だ', 'aux'],
+    ),
+  ],
+  // sou-da-looks: くそー mis-tagged.
+  [
+    'sou-da-looks',
+    rt(['寝られそう', '寝る', V, INF, ['looks like (〜そう)'], 'ネラレソウ'], ['だ', 'だ', 'aux']),
+    rt(['くそー', 'くる', V, INF, ['looks like (〜そう)'], 'クソー']),
+  ],
+  // ta-mono-da: literal 〜たものだ with が in the clause; もの after いた / あった stays.
+  [
+    'ta-mono-da',
+    rt(['あった', 'ある', V, INF, ['past']], ['もの'], ['だ', 'だ', 'aux'], ['な', 'な', 'aux']),
+    rt(
+      ['この', 'この', 'det'],
+      ['遺書'],
+      ['は', 'は', P],
+      ['あんた', 'あんた', 'pron'],
+      ['が', 'が', P],
+      ['書いた', '書く', V, INF, ['past']],
+      ['もの'],
+      ['だ', 'だ', 'aux'],
+    ),
+  ],
+  // ta-tokoro-da: place 所; ところだから recovered.
+  [
+    'ta-tokoro-da',
+    rt(['着いた', '着く', V, INF, ['past']], ['ところ'], ['だから', 'だから', X]),
+    rt(['生まれ育った', '生まれ育つ', V, INF, ['past']], ['所', '所', N]),
+  ],
+  // te-miru: 〜にしてみれば.
+  [
+    'te-miru',
+    rt(['やってみる', 'やる', V, INF, ['attempt (〜てみる)'], 'ヤッテミル']),
+    rt(
+      ['私', '私', 'pron'],
+      ['に', 'に', P],
+      ['してみれば', 'する', V, INF, ['provisional (〜ば)', 'attempt (〜てみる)'], 'シテミレバ'],
+    ),
+  ],
+  // te-miseru: repeated 見せて 見せて.
+  [
+    'te-miseru',
+    rt(
+      ['生き延びて', '生き延びる', V, INF, ['te-form'], 'イキノビテ'],
+      ['みせます', 'みせる', V, INF, ['polite'], 'ミセマス'],
+    ),
+    rt(['見せて', '見せる', V, INF, ['te-form'], 'ミセテ'], ['見せて', '見せる', V, INF, ['te-form'], 'ミセテ']),
+  ],
+  // to-shitara: ひょっとしたら.
+  [
+    'to-shitara',
+    rt(['だ', 'だ', 'aux'], ['としたら', 'としたら', X]),
+    rt(['ひょうっ', 'ひょうっ', 'adv'], ['としたら', 'としたら', X]),
+  ],
+  // to-shite: だったとしても is ni-shitemo, noun + としても stays.
+  [
+    'to-shite',
+    rt(['先生'], ['としても', 'としても', X]),
+    rt(['そう', 'そう', 'adv'], ['だった', 'だった', X], ['としても', 'としても', X]),
+  ],
+  // ni-shitemo: past verb / だった + としても recovered.
+  [
+    'ni-shitemo',
+    rt(['対戦した', '対戦', N, INF, ['past']], ['としても', 'としても', X]),
+    rt(['先生'], ['としても', 'としても', X]),
+  ],
+  // tokoro-de: past left untagged before ところで.
+  [
+    'tokoro-de',
+    rt(['ところで', 'ところで', 'conj']),
+    rt(['まとまった', 'まとまった', undefined, 'word'], ['ところで', 'ところで', 'conj']),
+  ],
+  // volitional: 〜たろ = だろう, 〜よー / 〜もー; やったろやないか stays.
+  [
+    'volitional',
+    rt(['行こう', '行く', V, INF, ['volitional'], 'イコウ']),
+    rt(['言ったろ', '言う', V, INF, ['volitional', 'past'], 'イッタロ']),
+  ],
+  [
+    'volitional',
+    rt(['行こう', '行く', V, INF, ['volitional'], 'イコウ']),
+    rt(['待ってよー', '待つ', V, INF, ['volitional', 'progressive'], 'マッテヨー']),
+  ],
+  [
+    'volitional',
+    rt(
+      ['やったろ', 'やる', V, INF, ['volitional', 'past'], 'ヤッタロ'],
+      ['や', 'や', P],
+      ['ない', 'ない', 'adj'],
+      ['か', 'か', P],
+    ),
+    rt(['所在'], ['もー', 'も', P, 'function', ['volitional'], 'モー']),
+  ],
+  // wake-da: というわけにはいかない recovered; discourse というわけで stays out.
+  [
+    'wake-da',
+    rt(['元どおり'], ['というわけ', 'というわけ', X], ['には', 'には', X], ['いかない', 'いく', V, INF, ['negative']]),
+    rt(['というわけ', 'というわけ', X], ['で', 'だ', 'aux']),
+  ],
+  // you-da: よう tagged as adjective + だ; さようでございます excluded.
+  [
+    'you-da',
+    rt(['気付いた', '気付く', V, INF, ['past']], ['よう', 'よう', 'adj'], ['だ', 'だ', 'aux'], ['な', 'な', P]),
+    rt(['さよう', 'さよう', 'adj'], ['で', 'だ', 'aux']),
+  ],
+  // koto-ga-aru-sometimes: existential ことがあれば / なければならないことがある.
+  [
+    'koto-ga-aru-sometimes',
+    rt(['遅れる', '遅れる', V], ['ことがある', 'ことがある', X]),
+    rt(['できる', 'できる', V], ['ことがあれば', 'ことがある', X, 'expression', ['provisional (〜ば)']]),
+  ],
+  [
+    'koto-ga-aru-sometimes',
+    rt(['勝つ', '勝つ', V], ['こと'], ['も', 'も', P], ['ある', 'ある', V]),
+    rt(
+      ['なければ', 'ない', 'adj', INF, ['provisional (〜ば)']],
+      ['ならない', 'なる', V, INF, ['negative']],
+      ['ことが', 'こと', N],
+      ['ある', 'ある', V],
+    ),
+  ],
+  // koto-wa-nai: quotative ってことはない.
+  [
+    'koto-wa-nai',
+    rt(['急ぐ', '急ぐ', V], ['ことはない', 'ことはない', X]),
+    rt(['いけない', 'いける', V, INF, ['negative']], ['って', 'って', P], ['ことはない', 'ことはない', X]),
+  ],
+  // mono-ka: only the joined ものか / もんか token.
+  [
+    'mono-ka',
+    rt(['消費できる', '消費', N, INF, ['potential']], ['ものか', 'ものか', X]),
+    rt(['大切な', '大切', 'adj'], ['もの'], ['か', 'か', P]),
+  ],
+  // mono-nara: noun-modifying 〜てるものなら.
+  [
+    'mono-nara',
+    rt(['できる', 'できる', V], ['もの'], ['なら', 'だ', 'aux']),
+    rt(['入ってる', '入る', V, INF, ['progressive']], ['もの'], ['なら', 'だ', 'aux']),
+  ],
+];
+
+describe('grammar precision round 6', () => {
+  it.each(round6)('%s distinguishes lookalikes (#%#)', (slug, positive, negative) => {
+    expect(matches(slug, positive)).toBe(true);
+    expect(matches(slug, negative)).toBe(false);
+  });
+});

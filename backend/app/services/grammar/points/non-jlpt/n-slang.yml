@@ -11,4 +11,8 @@ rule:
     - label: negative (〜ん)
       pt: verb
       not:
-        sRe: "るん$"
+        anyOf:
+        # Dictionary form + explanatory ん: 勝つんだろ, 撃つんやったら, こなすんが.
+        - sRe: "[うくぐすつぬぶむる]ん$"
+        # The name くくるさん is tagged as negative ん.
+        - s: くくるさん

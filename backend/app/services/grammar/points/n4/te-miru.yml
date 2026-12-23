@@ -12,6 +12,9 @@ rule:
       pt:
       - verb
       - noun
+      # 〜にしてみれば ("from the point of view of"): 私にしてみれば.
+      not:
+        sRe: "^してみ(れば|りゃ)$"
   - seq:
     - label: te-form
       pt:

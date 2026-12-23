@@ -46,6 +46,12 @@ rule:
             - lemma:
               - おる
               - 居る
+        # 〜られている / 〜られてる (progressive) is the passive: 捨てられている, 求められてる.
+        # 〜ていられる / 〜でいられる and the contracted 〜てられる (見てられなくて, やってられるか) are potential.
+        - label: progressive
+          rRe: "ラレ"
+          not:
+            rRe: "(イラレ|(テ|デ)ラレ(?!テ))"
     notBefore:
       s: に
       pt: prt

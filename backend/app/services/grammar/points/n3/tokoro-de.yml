@@ -12,4 +12,8 @@ rule:
       pt:
       - conj
       - exp
-    notBefore: { pt: [verb, adj, noun, prt, det, pron, aux, adv] }
+    notBefore:
+      anyOf:
+      - { pt: [verb, adj, noun, prt, det, pron, aux, adv] }
+      # Past forms the parser left untagged (まとまったところで).
+      - { sRe: "[ただ]$" }

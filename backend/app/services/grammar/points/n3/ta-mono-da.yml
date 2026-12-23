@@ -9,13 +9,40 @@ rule:
   patterns:
   - seq:
     - label: past
-      pt:
-      - verb
-      - noun
-    - d:
-      - もの
-      - もん
-    - d:
-      - だ
-      - です
+      pt: [verb, noun]
+    - d: もん
+    - d: [だ, です]
       pt: aux
+  - seq:
+    - label: past
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+    after:
+      s: [な, なあ, なぁ, なー, ぜ]
+  - seq:
+    - label: past
+      lemma: [いる, ある, 居る, 有る]
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+  - seq:
+    - label: past
+      pt: [verb, noun]
+    - d: もの
+    - s: で
+      d: だ
+      pt: aux
+    after:
+      lemma: [ない, 無い]
+  - seq:
+    - label: past
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+    notInClause:
+      s: [は, が]
+      pt: prt

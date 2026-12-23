@@ -7,14 +7,10 @@ meaning: as if!, definitely not!
 lesson: false
 rule:
   patterns:
+  # Only the joined expression token ものか / もんか. Split もの + か is もの followed by the question か,
+  # usually across a closing quote the matcher does not see (わたしの大切なもの」か).
   - seq:
-    - d:
-      - もの
-      - もん
-    - s: か
-      pt: prt
-    before:
-      pt:
-      - verb
-      - adj
-      - aux
+    - s:
+      - ものか
+      - もんか
+      pt: exp

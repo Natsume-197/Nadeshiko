@@ -9,3 +9,7 @@ rule:
   patterns:
   - seq:
     - label: negative conditional (〜ねば)
+      # Cat-speech / sentence-final にゃ after a plain form or past (違うにゃ, 来るにゃ, ないにゃ,
+      # なくなったにゃ). Dialect 〜にゃ = 〜ねば follows the あ-row stem (思わにゃ, 追い出されにゃ) and stays.
+      not:
+        sRe: "[いるうくぐすつぬふぶむただん]にゃ$"

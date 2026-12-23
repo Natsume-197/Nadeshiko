@@ -13,4 +13,20 @@ rule:
       - verb
       - noun
       not:
-        label: polite
+        anyOf:
+        - label: polite
+        # 〜たろ / 〜だろ = だろう, not the volitional. Causative 〜させたろか (言わせたろか) is volitional.
+        - label: past
+          not:
+            label: causative
+        # 頑張るよー, 帰るよー: sentence-final よ with a long vowel.
+        - sRe: "([てで]|[るうくぐすつぬぶむいく])よー$"
+        # 所在もー, 涙もー: particle も with a long vowel.
+        - sRe: "もー$"
+  # やったろやないか: volitional 〜たろ followed by やないか.
+  - seq:
+    - label: [volitional, past]
+      pt: [verb, noun]
+      sRe: "たろ$"
+    - s: や
+    - s: ない

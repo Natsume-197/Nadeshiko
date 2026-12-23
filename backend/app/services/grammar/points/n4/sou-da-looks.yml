@@ -16,6 +16,8 @@ rule:
         anyOf:
         - sRe: "(た|だ|ない)そう$"
         - s: [あらそう, かわいそう, 可哀想, 可哀相]
+        # くそー ("damn") is mis-tagged as 来る + そう.
+        - sRe: "^くそ"
   - seq:
     - pt: verb
       label: continuative

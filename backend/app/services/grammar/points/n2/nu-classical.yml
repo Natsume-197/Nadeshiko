@@ -9,7 +9,14 @@ rule:
   patterns:
   - seq:
     - label: negative (〜ぬ)
+      # A verb or auxiliary ending in ぬ. Keeps out a bare ぬ, character speech (だぬ, 柔いぬ)
+      # and mis-tagged な / なた / なっつう.
+      pt: [verb, aux, exp]
+      sRe: ".+ぬ$"
+      not:
+        s: だぬ
   - seq:
-    - d: ぬ
+    - s: ぬ
+      d: ぬ
       pt: aux
     before: { pt: [verb, aux], not: { label: continuative } }

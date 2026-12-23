@@ -9,15 +9,16 @@ rule:
   patterns:
   - seq:
     - { label: past, pt: verb, not: { s: [いった, 言った] } }
-    - d: [ところ, 所]
+    - d: [ところ]
     # The copula can be omitted in speech (今帰ってきたところ).
     notAfter: &nonFinal
       not:
         anyOf:
         - s: [だ, です, だった, でした, よ, ね]
+        - s: [だから, だが, なら, なので, だけど, ですけど]
         - kind: symbol
   - seq:
     - { label: past, pt: verb, s: [いった, 言った] }
-    - d: [ところ, 所]
+    - d: [ところ]
     notBefore: { s: と, pt: prt }
     notAfter: *nonFinal

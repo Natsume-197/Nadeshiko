@@ -9,6 +9,11 @@ rule:
   patterns:
   - seq:
     - label: te-form
+      not:
+        s: [見せて, みせて]
     - lemma:
       - みせる
       - 見せる
+    # 見せて 見せて ("show me, show me!") repeats the request 見せて; it is not 〜てみせる.
+    notAfter:
+      s: [見せて, みせて]

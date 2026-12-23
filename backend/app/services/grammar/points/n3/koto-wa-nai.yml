@@ -13,7 +13,11 @@ rule:
       - ことはありません
       pt: exp
     notBefore:
-      anyOf: [{ label: [past, negative] }, { sRe: "ない$" }]
+      anyOf:
+      - { label: [past, negative] }
+      - { sRe: "ない$" }
+      # Quotative って + ことはない ("it's not that ..."): いけないってことはない.
+      - { s: って, pt: prt }
   - seq:
     - d:
       - こと

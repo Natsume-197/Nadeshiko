@@ -19,6 +19,10 @@ rule:
       - noun
       not:
         label: causative
+    # どうかされたのですか ("is something wrong?") is the polite どうかした, not a passive.
+    notEarlierPair:
+    - s: どう
+    - s: か
   - seq:
     - label: potential / passive
       pt:
