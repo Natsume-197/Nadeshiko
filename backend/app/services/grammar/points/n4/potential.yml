@@ -51,7 +51,10 @@ rule:
         - label: progressive
           rRe: "ラレ"
           not:
-            rRe: "(イラレ|(テ|デ)ラレ(?!テ))"
+            anyOf:
+            - rRe: "(イラレ|(テ|デ)ラレ(?!テ))"
+            - rRe: "(テ|デ)ラレテ(ナイ|ナカッ|ナク)"
+            - lemma: [出る, 隠れる, 感じる, 応える]
     notBefore:
       s: に
       pt: prt

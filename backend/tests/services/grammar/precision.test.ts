@@ -957,3 +957,118 @@ describe('grammar precision recoveries', () => {
     expect(matches(slug, negative)).toBe(false);
   });
 });
+
+// Production-shaped tokens for the later filter fixes. せぬ of a する-verb is one
+// noun token; というわけ, でもない and には are single exp tokens.
+const laterFixes: [string, SlimToken[], SlimToken[]][] = [
+  [
+    'nu-classical',
+    rt(['手加減せぬ', '手加減', N, INF, ['negative (〜ぬ)'], 'テカゲンセヌ'], ['ぞ', 'ぞ', P, 'function']),
+    rt(['だぬ', 'だ', 'aux', 'function', ['negative (〜ぬ)'], 'ダヌ']),
+  ],
+  [
+    'nu-classical',
+    rt(['口外せぬ', '口外', N, INF, ['negative (〜ぬ)'], 'コウガイセヌ'], ['ように', 'ように', X, 'expression']),
+    rt(['柔いぬ', '柔い', 'adj', 'word', ['negative (〜ぬ)'], 'ヤワイヌ']),
+  ],
+  [
+    'nu-classical',
+    rt(
+      ['この'],
+      ['世'],
+      ['に', 'に', P, 'function'],
+      ['存在せぬ', '存在', N, INF, ['negative (〜ぬ)'], 'ソンザイセヌ'],
+    ),
+    rt(['だぬ', 'だ', 'aux', 'function', ['negative (〜ぬ)'], 'ダヌ']),
+  ],
+  [
+    'mono-nara',
+    rt(
+      ['起きていよう', '起きる', V, INF, ['progressive', 'volitional'], 'オキテイヨウ'],
+      ['もの'],
+      ['なら', 'だ', 'aux', 'function'],
+    ),
+    rt(['入ってる', '入る', V, INF, ['progressive']], ['もの'], ['なら', 'だ', 'aux', 'function']),
+  ],
+  [
+    'koto-ga-aru-sometimes',
+    rt(['進む', '進む', V], ['こと'], ['も', 'も', P, 'function'], ['あれば', 'ある', V, INF, ['provisional (〜ば)']]),
+    rt(['できる', 'できる', V], ['ことがあれば', 'ことがある', X, 'expression', ['provisional (〜ば)']]),
+  ],
+  [
+    'potential',
+    rt(['出られてない', '出る', V, INF, ['potential / passive', 'progressive'], 'デラレテナイ']),
+    rt(['捨てられている', '捨てる', V, INF, ['potential / passive', 'progressive'], 'ステラレテイル']),
+  ],
+  [
+    'potential',
+    rt(['隠れられてない', '隠れる', V, INF, ['potential / passive', 'progressive'], 'カクレラレテナイ']),
+    rt(['求められてる', '求める', V, INF, ['potential / passive', 'progressive'], 'モトメラレテル']),
+  ],
+  [
+    'mono-ka',
+    rt(['冗談'], ['な', 'だ', 'aux', 'function'], ['もん'], ['か', 'か', P, 'function']),
+    rt(['説明した', '説明', N, INF, ['past']], ['ものか', 'ものか', X, 'expression']),
+  ],
+  [
+    'mono-ka',
+    rt(['冗談'], ['な', 'だ', 'aux', 'function'], ['もの'], ['か', 'か', P, 'function']),
+    rt(
+      ['バリア'],
+      ['みたい', 'みたい', 'aux', 'function'],
+      ['な', 'だ', 'aux', 'function'],
+      ['もん'],
+      ['か', 'か', P, 'function'],
+    ),
+  ],
+  [
+    'mono-ka',
+    rt(['冗談'], ['な', 'だ', 'aux', 'function'], ['もの'], ['か', 'か', P, 'function']),
+    rt(
+      ['甲子園'],
+      ['みてぇ', 'みたい', 'aux', 'function'],
+      ['な', 'だ', 'aux', 'function'],
+      ['もん'],
+      ['か', 'か', P, 'function'],
+    ),
+  ],
+  [
+    'wake-de-wa-nai',
+    rt(
+      ['忙しい', '忙しい', 'adj'],
+      ['というわけ', 'というわけ', X, 'expression'],
+      ['でもない', 'でもない', X, 'expression'],
+    ),
+    rt(['わけ'], ['だ', 'だ', 'aux', 'function']),
+  ],
+  [
+    'wake-de-wa-nai',
+    rt(['くれた', 'くれる', V, INF, ['past']], ['わけ'], ['でも', 'でも', X, 'expression'], ['ない', 'ない', 'adj']),
+    rt(['というわけ', 'というわけ', X, 'expression'], ['で', 'だ', 'aux', 'function']),
+  ],
+  [
+    'wake-de-wa-nai',
+    rt(
+      ['健康体'],
+      ['というわけ', 'というわけ', X, 'expression'],
+      ['でもありません', 'でもありません', X, 'expression'],
+    ),
+    rt(['わけ'], ['だ', 'だ', 'aux', 'function']),
+  ],
+  [
+    'wake-ni-wa-ikanai',
+    rt(
+      ['というわけ', 'というわけ', X, 'expression'],
+      ['には', 'には', X, 'expression'],
+      ['いかない', 'いく', V, INF, ['negative']],
+    ),
+    rt(['わけ'], ['には', 'には', X, 'expression'], ['いく', 'いく', V]),
+  ],
+];
+
+describe('grammar precision later fixes', () => {
+  it.each(laterFixes)('%s distinguishes lookalikes (#%#)', (slug, positive, negative) => {
+    expect(matches(slug, positive)).toBe(true);
+    expect(matches(slug, negative)).toBe(false);
+  });
+});

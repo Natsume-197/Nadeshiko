@@ -53,5 +53,3 @@ rule:
     - d: [こと, 事]
     - { s: も, pt: prt }
     - lemma: ある
-      not:
-        label: [provisional (〜ば), conditional (〜たら)]

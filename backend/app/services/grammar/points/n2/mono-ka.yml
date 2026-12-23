@@ -14,3 +14,15 @@ rule:
       - ものか
       - もんか
       pt: exp
+    # なんと説明したものか is "how should I", not "as if!".
+    notBefore: { label: past }
+  - seq:
+    - s: な
+      pt: aux
+    - d: [もの, もん]
+    - s: か
+      pt: prt
+    notBefore:
+      s: [みたい, みてえ, みてぇ, よう, ような]
+    notAfter:
+      s: ["?", "？", と]
