@@ -500,10 +500,20 @@ const round6: [string, SlimToken[], SlimToken[]][] = [
     ),
     rt(['所在'], ['もー', 'も', P, 'function', ['volitional'], 'モー']),
   ],
-  // wake-da: というわけにはいかない recovered; discourse というわけで stays out.
+  // wake-da: plain というわけだ / というわけです stay; というわけには / というわけでも / というわけで stay out.
   [
     'wake-da',
+    rt(['というわけ', 'というわけ', X], ['だ', 'だ', 'aux']),
     rt(['元どおり'], ['というわけ', 'というわけ', X], ['には', 'には', X], ['いかない', 'いく', V, INF, ['negative']]),
+  ],
+  [
+    'wake-da',
+    rt(['というわけ', 'というわけ', X], ['です', 'です', 'aux']),
+    rt(['忙しい', '忙しい', 'adj'], ['というわけ', 'というわけ', X], ['でもない', 'でもない', X]),
+  ],
+  [
+    'wake-da',
+    rt(['というわけ', 'というわけ', X], ['だ', 'だ', 'aux']),
     rt(['というわけ', 'というわけ', X], ['で', 'だ', 'aux']),
   ],
   // you-da: よう tagged as adjective + だ; さようでございます excluded.
@@ -1063,6 +1073,16 @@ const laterFixes: [string, SlimToken[], SlimToken[]][] = [
       ['いかない', 'いく', V, INF, ['negative']],
     ),
     rt(['わけ'], ['には', 'には', X, 'expression'], ['いく', 'いく', V]),
+  ],
+  [
+    'wake-ni-wa-ikanai',
+    rt(
+      ['元どおり'],
+      ['というわけ', 'というわけ', X, 'expression'],
+      ['には', 'には', X, 'expression'],
+      ['いかない', 'いく', V, INF, ['negative']],
+    ),
+    rt(['というわけ', 'というわけ', X, 'expression'], ['だ', 'だ', 'aux', 'function']),
   ],
 ];
 

@@ -18,4 +18,4 @@ rule:
   # Explanatory わけで is valid, but というわけで is a discourse connector.
   - seq:
     - { d: というわけ, pt: exp }
-    notAfter: { sRe: "^(じゃ|では|で$)" }
+    notAfter: { sRe: "^(じゃ|では|でも|には|で$)" }
