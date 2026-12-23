@@ -12,9 +12,23 @@ rule:
       pt:
       - verb
       - noun
-      # 〜にしてみれば ("from the point of view of"): 私にしてみれば.
       not:
         sRe: "^してみ(れば|りゃ)$"
+  # してみれば is "try and see" (お願いしてみれば, 試合をしてみれば).
+  # After に it is "from X's point of view" (俺にしてみれば). Sentence-initial
+  # してみれば is discourse, not てみる. Noun + に + してみれば cannot be split
+  # reliably (ツインテールにしてみれば vs 俺にしてみれば), so every に is left out.
+  - seq:
+    - label: attempt (〜てみる)
+      sRe: "^してみ(れば|りゃ)$"
+      pt:
+      - verb
+      - noun
+    before:
+      sRe: "."
+    notBefore:
+      s: に
+      pt: prt
   - seq:
     - label: te-form
       pt:

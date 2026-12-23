@@ -24,7 +24,9 @@ rule:
       not:
         kind: inflected
     notBefore: { s: ちゃん }
-  # Noun + としても is "even as" (王族としても). After だった / であった / a verb it is "even if" (ni-shitemo).
+  # Noun + としても is "even as" (王族としても, あなたとしても). After だった /
+  # であった / a verb it is "even if" (ni-shitemo). Inflected nouns such as
+  # 対戦したとしても stay with ni-shitemo.
   - seq:
     - d: としても
       pt: exp
@@ -36,5 +38,6 @@ rule:
       not:
         anyOf:
         - kind: inflected
-        - sRe: "[ただるうくぐすつぬぶむ]$"
+        # とぼけようとしても is concessive よう + としても, not "even as".
+        - sRe: "よう$"
     notBefore: { s: ちゃん }

@@ -15,14 +15,6 @@ rule:
       pt: aux
   - seq:
     - label: past
-      pt: [verb, noun]
-    - d: もの
-    - d: [だ, です]
-      pt: aux
-    after:
-      s: [な, なあ, なぁ, なー, ぜ]
-  - seq:
-    - label: past
       lemma: [いる, ある, 居る, 有る]
       pt: [verb, noun]
     - d: もの
@@ -37,6 +29,7 @@ rule:
       pt: aux
     after:
       lemma: [ない, 無い]
+  # No topic は: よくこの答えに行きついたものだ, 一匹狼が変わったものだ.
   - seq:
     - label: past
       pt: [verb, noun]
@@ -44,5 +37,15 @@ rule:
     - d: [だ, です]
       pt: aux
     notInClause:
-      s: [は, が]
+      s: は
       pt: prt
+  # Topic は is fine for reminiscence (若い頃は苦労したものだ) unless もの
+  # identifies a demonstrative (これは凛がくれたものです, この遺書は…).
+  - seq:
+    - label: past
+      pt: [verb, noun]
+    - d: もの
+    - d: [だ, です]
+      pt: aux
+    notInClause:
+      s: [これ, それ, あれ, こちら, こっち, この, その, こいつ, そいつ]

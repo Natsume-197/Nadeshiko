@@ -16,9 +16,12 @@ rule:
       - noun
       not:
         anyOf:
-        - label:
-          - negative
-          - n-slang
+        # Non-past させられない is the potential "cannot make someone do".
+        # Past させられなかった stays: 食べさせられなかった.
+        - label: negative
+          not:
+            label: past
+        - label: n-slang
   - seq:
     - labelSeq:
       - passive
@@ -28,6 +31,7 @@ rule:
       - noun
       not:
         anyOf:
-        - label:
-          - negative
-          - n-slang
+        - label: negative
+          not:
+            label: past
+        - label: n-slang

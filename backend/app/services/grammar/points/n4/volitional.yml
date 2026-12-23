@@ -19,8 +19,9 @@ rule:
         - label: past
           not:
             label: causative
-        # 頑張るよー, 帰るよー: sentence-final よ with a long vowel.
-        - sRe: "([てで]|[るうくぐすつぬぶむいく])よー$"
+        # 頑張るよー, 帰るよー, 買うよー: dictionary form + よー. True volitionals
+        # end in おう / こう / … / よう, so 行こうよー and しようよー stay.
+        - sRe: "([てで]|[るくぐすつぬぶむいく]|[^おこごそとのぼもろよ]う)よー$"
         # 所在もー, 涙もー: particle も with a long vowel.
         - sRe: "もー$"
   # やったろやないか: volitional 〜たろ followed by やないか.
