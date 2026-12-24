@@ -53,6 +53,8 @@ const cases: [string, SlimToken[], SlimToken[]][] = [
   ],
   ['ppanashi', [token('開けっ放し')], [verb('打ちっ放し', '打ちっ放し')]],
   ['gachi', [adj('ありがち')], [token('う', 'intj'), adj('がち')]],
+  ['gachi', [token('病気がちな', 'adj', '病気がち')], [token('がちょう')]],
+  ['gachi', [adj('ありがち')], [token('がちゃん', 'adv')]],
   ['ta-totan', [verb('変えた', '変える', 'past'), token('途端')], [token('その'), token('途端')]],
   ['kawari-ni', [token('代わり'), prt('に'), verb('行く')], [token('代わり'), prt('を'), verb('頼む', '頼む')]],
   [
@@ -81,6 +83,11 @@ const cases: [string, SlimToken[], SlimToken[]][] = [
     'baai-wa',
     [token('場合'), prt('に')],
     [token('そんな', 'det'), token('場合'), token('じゃなかった', 'exp', 'じゃない', 'past')],
+  ],
+  [
+    'baai-wa',
+    [token('その', 'det'), token('場合'), exp('では'), token('どう', 'adv')],
+    [verb('泣いてる', '泣く', 'progressive'), token('場合'), exp('では'), adj('ない')],
   ],
   [
     'baai-wa',

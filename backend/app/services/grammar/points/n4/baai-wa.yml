@@ -31,3 +31,14 @@ rule:
         - か
         - かい
         pt: prt
+  # その場合ではどうする is "in that case". Only では + a negative is "no time for".
+  - seq:
+    - d:
+      - 場合
+      - ばあい
+    - s: では
+    after:
+      not:
+        anyOf:
+        - kind: symbol
+        - sRe: ^(ない|ねえ|ねぇ|なーい|なかった|なく|なさ|ありま|ねー)
