@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { BASIC_GRAMMAR } from '@brigadasos/nadeshiko-shared/grammarPanel';
-import { mdiMagnify } from '@mdi/js';
+import { mdiLockOutline, mdiMagnify } from '@mdi/js';
 import { useGrammarAccess, grammarComboKey } from '~/composables/useGrammarAccess';
 import { useSearchFilterUsage } from '~/composables/useSearchFilterUsage';
 import { searchScopeQuery } from '~/utils/routes';
@@ -24,7 +24,9 @@ const access = useGrammarAccess();
 const filterUsage = useSearchFilterUsage();
 const user = userStore();
 const posthog = usePostHog();
+const { scrollBehavior } = useMotionPreference();
 
+const panel = ref<HTMLElement | null>(null);
 const points = ref<SentenceGrammarPoint[] | null>(null);
 const failed = ref(false);
 const showBasics = ref(false);
@@ -51,6 +53,9 @@ async function load() {
       point_count: points.value.length,
       basic_count: basicCount.value,
     });
+    // On a phone the card's buttons are often at the bottom of the screen, and the list would open below it.
+    await nextTick();
+    panel.value?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   } catch {
     failed.value = true;
   }
@@ -62,6 +67,13 @@ onMounted(() => {
 });
 
 const gateOf = (point: SentenceGrammarPoint) => access.gateFor(grammarComboKey([point.slug], []));
+
+/** Today's free searches are gone: said before the tap, not by the Plus page it leads to. */
+const isLocked = (point: SentenceGrammarPoint) => gateOf(point) === 'locked-patreon';
+const hint = computed(() => {
+  if (!user.isLoggedIn) return t('sentenceGrammar.hintSignIn');
+  return listed.value.some(isLocked) ? t('searchFilters.grammarComboLockedPatreon') : t('sentenceGrammar.hint');
+});
 
 // The scope the reader is in follows, as it does when a word of the sentence is searched.
 const target = (point: SentenceGrammarPoint) => ({
@@ -97,9 +109,10 @@ const levelLabel = (point: SentenceGrammarPoint) =>
 
 <template>
   <section
+    ref="panel"
     data-testid="segment-grammar"
     :aria-label="t('sentenceGrammar.title')"
-    class="mb-3 rounded-lg border border-hairline bg-card-background py-1.5 text-sm"
+    class="mb-3 scroll-mb-24 scroll-mt-20 rounded-lg border border-hairline bg-card-background py-1.5 text-sm"
     @keydown.enter.stop
   >
     <p v-if="failed" role="status" class="px-3 py-1.5 text-ink-muted">
@@ -112,7 +125,7 @@ const levelLabel = (point: SentenceGrammarPoint) =>
     <p v-else-if="!points.length" role="status" class="px-3 py-1.5 text-ink-muted">{{ t('sentenceGrammar.none') }}</p>
     <template v-else>
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 px-3 pb-1 pt-0.5 text-xs text-ink-muted">
-        <p>{{ t(user.isLoggedIn ? 'sentenceGrammar.hint' : 'sentenceGrammar.hintSignIn') }}</p>
+        <p>{{ hint }}</p>
         <p v-if="access.quota.value" data-testid="segment-grammar-quota" class="tabular-nums">
           {{ t('searchFilters.grammarRemaining', access.quota.value) }}
         </p>
@@ -124,7 +137,7 @@ const levelLabel = (point: SentenceGrammarPoint) =>
               :href="href ?? undefined"
               :data-grammar="point.slug"
               :title="point.meaning"
-              class="segment-grammar-point flex flex-wrap items-baseline gap-x-2.5 px-3 py-2 transition-colors hover:bg-control-hover sm:flex-nowrap sm:py-1.5"
+              class="segment-grammar-point grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-2.5 px-3 py-2 transition-colors hover:bg-control-hover sm:flex sm:py-1.5"
               @click="pick($event, point)"
               @mouseenter="pointedAt = point.slug"
               @mouseleave="pointedAt = null"
@@ -132,16 +145,24 @@ const levelLabel = (point: SentenceGrammarPoint) =>
               @blur="pointedAt = null"
             >
               <span lang="ja" class="text-base font-semibold text-ink">{{ point.pattern }}</span>
-              <span lang="en" class="order-last w-full min-w-0 text-ink-muted sm:order-none sm:w-auto sm:flex-1 sm:truncate">
+              <span lang="en" class="col-span-2 row-start-2 min-w-0 text-ink-muted sm:flex-1 sm:truncate">
                 {{ point.meaning }}
               </span>
-              <span
-                class="nd-level ms-auto shrink-0 text-xs font-semibold text-[color-mix(in_srgb,var(--level)_75%,var(--ink))]"
-                :data-level="point.level.toLowerCase()"
-              >
-                {{ levelLabel(point) }}
+              <span class="flex items-center gap-x-2.5">
+                <span
+                  class="nd-level text-xs font-semibold text-[color-mix(in_srgb,var(--level)_75%,var(--ink))]"
+                  :data-level="point.level.toLowerCase()"
+                >
+                  {{ levelLabel(point) }}
+                </span>
+                <UiBaseIcon
+                  :path="isLocked(point) ? mdiLockOutline : mdiMagnify"
+                  size="16"
+                  w="w-4"
+                  h="h-4"
+                  class="text-ink-faint"
+                />
               </span>
-              <UiBaseIcon :path="mdiMagnify" size="16" w="w-4" h="h-4" class="shrink-0 self-center text-ink-faint" />
             </a>
           </NuxtLink>
         </li>
