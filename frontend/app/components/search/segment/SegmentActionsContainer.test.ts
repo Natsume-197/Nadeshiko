@@ -82,6 +82,9 @@ vi.mock('@/stores/auth', async (importOriginal) => {
   };
 });
 
+const { loadSentenceGrammar } = vi.hoisted(() => ({ loadSentenceGrammar: vi.fn() }));
+vi.mock('~/utils/sentenceGrammar', () => ({ loadSentenceGrammar }));
+
 import SegmentActionsContainer from './SegmentActionsContainer.vue';
 
 /** A profile good enough to export with. */
@@ -361,5 +364,33 @@ describe('Add button quick action', () => {
     expect(wrapper.find('[data-testid="expand-both-action"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="expand-next-action"]').exists()).toBe(false);
     expect(wrapper.find('[data-testid="report-segment-action"]').exists()).toBe(true);
+  });
+});
+
+describe('the grammar button', () => {
+  const button = '[data-testid="toggle-grammar"]';
+
+  test('is offered only where there is a panel to open', () => {
+    expect(render().find(button).exists()).toBe(false);
+
+    const closed = render(false, { grammarPanelId: 'panel-1', grammarOpen: false }).get(button);
+    expect(closed.attributes('aria-expanded')).toBe('false');
+    expect(closed.attributes('aria-controls')).toBeUndefined();
+
+    const opened = render(false, { grammarPanelId: 'panel-1', grammarOpen: true }).get(button);
+    expect(opened.attributes('aria-expanded')).toBe('true');
+    expect(opened.attributes('aria-controls')).toBe('panel-1');
+  });
+
+  test('asks for the sentence’s grammar on the way to it, never before, and survives a failure', async () => {
+    loadSentenceGrammar.mockRejectedValue(new Error('down'));
+    const wrapper = render(false, { grammarPanelId: 'panel-1' });
+    expect(loadSentenceGrammar).not.toHaveBeenCalled();
+
+    await wrapper.get(button).trigger('pointerenter');
+    expect(loadSentenceGrammar).toHaveBeenCalledWith('s1');
+
+    await wrapper.get(button).trigger('click');
+    expect(wrapper.emitted('toggle-grammar')).toHaveLength(1);
   });
 });

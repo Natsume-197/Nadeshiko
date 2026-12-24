@@ -229,6 +229,17 @@ describe('which tokens a reader can press', () => {
     ).toBe('食べている');
   });
 
+  test('marks an opened grammar point without dropping what the search found', async () => {
+    const wrapper = render([token('勇気'), token('を'), token('出して')]);
+    await wrapper.setProps({ highlight: '<em>勇気</em>を出して', grammarSpans: [{ b: 4, e: 6 }] });
+    expect(wrapper.get('.nd-grammar-hit').text()).toBe('して');
+    expect(wrapper.get('.token--match').text()).toBe('勇気');
+
+    await wrapper.setProps({ grammarSpans: undefined });
+    expect(wrapper.find('.nd-grammar-hit').exists()).toBe(false);
+    expect(wrapper.get('.token--match').text()).toBe('勇気');
+  });
+
   test('shows the search match and unfamiliar vocabulary together', async () => {
     const wrapper = render([token('勇気'), token('を'), token('出して')], {
       segment: { comprehension: { unknownTokens: [{ idx: 2, wordId: 42, word: '出す' }] } },

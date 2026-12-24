@@ -24,6 +24,7 @@ import {
   mdiFlagOutline,
   mdiFormatListBulletedSquare,
   mdiCogOutline,
+  mdiFormatListText,
 } from '@mdi/js';
 
 import { ankiStore } from '@/stores/anki';
@@ -31,6 +32,7 @@ import { userStore } from '@/stores/auth';
 import type { CollectionOption } from '~/composables/useCollectionOptions';
 import type { SearchResult } from '~/types/search';
 import { firstNonBlank } from '~/utils/strings';
+import { loadSentenceGrammar } from '~/utils/sentenceGrammar';
 import { tokensToAnkiFurigana, type SlimToken } from '~/utils/tokenEnrichment';
 import { useToastSuccess } from '~/utils/toast';
 
@@ -67,6 +69,9 @@ type Props = {
    * with no way back to the sentence they searched for.
    */
   isExpanded?: boolean;
+  /** Id of the panel that lists the sentence's grammar. Without one there is nowhere to open it, and no button. */
+  grammarPanelId?: string;
+  grammarOpen?: boolean;
 };
 
 const props = defineProps<Props>();
@@ -170,7 +175,13 @@ const emit = defineEmits([
   'revert-concat',
   'open-edit-modal',
   'open-report-modal',
+  'toggle-grammar',
 ]);
+
+/** Ask on the way to the button, so the list is there when it opens. The panel is the one to say it failed. */
+const warmGrammar = () => {
+  loadSentenceGrammar(props.content.segment.publicId).catch(() => {});
+};
 
 const concatSentence = (direction: 'forward' | 'backward' | 'both') => {
   emit('concat-sentence', props.content, direction);
@@ -554,6 +565,23 @@ const sharedMediaName = computed(() =>
     @click="getSharingURL({ segmentPublicId: content.segment.publicId, mediaPublicId: content.media.publicId, mediaName: sharedMediaName, japaneseText: content.segment.textJa.content })"
   >
     <UiBaseIcon :path="mdiShareVariantOutline" />
+  </UiButtonPrimaryAction>
+
+  <!-- Named at every width, unlike its neighbours: an icon alone does not say grammar. -->
+  <UiButtonPrimaryAction
+    v-if="grammarPanelId"
+    segment-hover-border
+    data-testid="toggle-grammar"
+    class="mr-2 my-1 text-xs py-2.5 px-3"
+    :aria-expanded="grammarOpen"
+    :aria-controls="grammarOpen ? grammarPanelId : undefined"
+    @pointerenter="warmGrammar"
+    @focus="warmGrammar"
+    @keydown.enter.stop
+    @click="emit('toggle-grammar', content)"
+  >
+    <UiBaseIcon :path="mdiFormatListText" />
+    <span>{{ $t('searchFilters.grammarTitle') }}</span>
   </UiButtonPrimaryAction>
 
   <SearchDropdownContainer data-testid="more-dropdown" class="mr-2 my-1" dropdownId="nd-dropdown-with-header"

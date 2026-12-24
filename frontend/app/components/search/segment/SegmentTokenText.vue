@@ -67,6 +67,8 @@ type Props = {
   result?: SearchResult;
   /** Token indices to mark as unknown when rendering local sentences without a SearchResult. */
   unknownTokenIndices?: number[];
+  /** Grammar to mark on top of what the search matched. */
+  grammarSpans?: readonly { b: number; e: number }[];
 };
 
 const props = defineProps<Props>();
@@ -82,8 +84,9 @@ const emit = defineEmits<{
 const matches = computed(() => props.result?.segment?.textJa?.matchSpans);
 const enrichedTokens = computed(() => enrichTokens(props.tokens, matches.value?.length ? undefined : props.highlight));
 const markedTokens = computed(() => {
-  const spans = matches.value;
-  if (!spans?.length) return null;
+  const grammar = (props.grammarSpans ?? []).map((span) => ({ ...span, kind: 'grammar' as const }));
+  const spans = [...(matches.value ?? []), ...grammar];
+  if (!spans.length) return null;
   return enrichedTokens.value.map(token => {
     let offset = token.b;
     const parts = furiganaMode.value === 'hidden' ? [{ text: token.displaySurface, reading: '' }] : token.furigana;

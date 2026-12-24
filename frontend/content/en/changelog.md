@@ -9,6 +9,12 @@ What's new in Nadeshiko, newest first. The version in the footer is the release 
 
 We only list what you can see. Work behind a lab or a feature flag stays off this page until it is on for everyone, and dependency bumps, refactors and CI never appear at all. For the commit-level history, see the [releases on GitHub](https://github.com/Natsume-197/Nadeshiko/releases).
 
+## Unreleased
+
+### Highlights
+
+- **Sentence**: every sentence has a Grammar button that lists the grammar it uses, with what each point means and its JLPT level, and marks where it is in the sentence. Pick one to find more sentences with it. Particles and basic endings stay behind a second button.
+
 ## 3.1.0 (2026-12-16)
 
 Search can follow a grammar point, a sentence can be picked for the one word you do not know yet, and a card you keep failing can get a new sentence. My Vocabulary is what the last two read from. The longer walkthrough is the [3.1.0 post](/blog/nadeshiko-v3-1-0).

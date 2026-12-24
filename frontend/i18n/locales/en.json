@@ -1819,6 +1819,7 @@
     "actions": "Actions",
     "openAnki": "Add to Anki",
     "openContext": "Open context",
+    "toggleGrammar": "Show the sentence's grammar",
     "hint": "Shortcuts are disabled while typing in the search bar. Press ? to toggle this panel."
   },
   "seo": {
@@ -3526,6 +3527,14 @@
     "hiddenInSearch": "Hidden from search",
     "speedTooltip": "{cpm} chars/min · relative to other {category} titles (1 = slowest, 10 = fastest)",
     "difficultyTooltip": "{level} · based on vocabulary rarity, N2/N1 grammar, and sentence length (1 = easiest, 10 = hardest)"
+  },
+  "sentenceGrammar": {
+    "title": "Grammar in this sentence",
+    "hint": "Pick a point to find more sentences with it.",
+    "hintSignIn": "Sign in to find more sentences with a point: 5 free searches a day.",
+    "basics": "Show the basics too ({n})",
+    "none": "We didn't recognize any grammar point in this sentence.",
+    "unavailable": "This sentence's grammar couldn't be loaded."
   },
   "mediaGrammar": {
     "method": "Each JLPT grammar point counts once per sentence. Select a level to filter.",

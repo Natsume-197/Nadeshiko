@@ -1819,6 +1819,7 @@
     "actions": "Acciones",
     "openAnki": "Añadir a Anki",
     "openContext": "Abrir contexto",
+    "toggleGrammar": "Mostrar la gramática de la frase",
     "hint": "Los atajos se desactivan mientras escribes en la barra de búsqueda. Presiona ? para mostrar u ocultar este panel."
   },
   "seo": {
@@ -3526,6 +3527,14 @@
     "hiddenInSearch": "Oculto en búsquedas",
     "speedTooltip": "{cpm} car./min · comparado con otros títulos de {category} (1 = más lento, 10 = más rápido)",
     "difficultyTooltip": "{level} · según rareza de vocabulario, gramática N2/N1 y longitud de frases (1 = más fácil, 10 = más difícil)"
+  },
+  "sentenceGrammar": {
+    "title": "Gramática de esta frase",
+    "hint": "Elige un punto para encontrar más frases con él.",
+    "hintSignIn": "Inicia sesión para encontrar más frases con un punto: 5 búsquedas gratis al día.",
+    "basics": "Mostrar también lo básico ({n})",
+    "none": "No reconocimos ningún punto de gramática en esta frase.",
+    "unavailable": "No se pudo cargar la gramática de esta frase."
   },
   "mediaGrammar": {
     "method": "Cada estructura JLPT se cuenta una vez por frase. Elige un nivel para filtrar.",
