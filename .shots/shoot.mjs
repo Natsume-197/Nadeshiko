@@ -8,7 +8,7 @@ const browser = await chromium.launch({ channel: 'chrome' });
 const ONLY = process.env.ONLY_ROWS;
 const DEVICES = ONLY ? {} : {
   celular: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
-  computador: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5 },
+  computador: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1.5 },
 };
 const scene = (n) => `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${(n * 47) % 360} 45% 62%)"/><stop offset="1" stop-color="hsl(${(n * 47 + 60) % 360} 45% 32%)"/></linearGradient></defs><rect width="640" height="360" fill="url(#g)"/><circle cx="480" cy="110" r="46" fill="#fff" opacity=".35"/><path d="M0 300 L180 190 L300 270 L430 170 L640 290 V360 H0Z" fill="#000" opacity=".25"/></svg>`;
 async function open(device, session, path = '/es/search?query=%E6%99%82') {
@@ -62,7 +62,7 @@ for (const device of Object.keys(DEVICES)) {
   });
 }
 await step('filas', async () => {
-  for (const width of [360, 390, 430, 768, 1024, 1249, 1280, 1366, 1440, 1536, 1920]) {
+  for (const width of [1024, 1280, 1359, 1360, 1366, 1440]) {
     const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'es-ES' });
     const page = await context.newPage();
     await page.route('https://cdn.nadeshiko.co/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: scene(1) }));

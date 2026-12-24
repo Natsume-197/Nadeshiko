@@ -45,25 +45,6 @@ jobs:
           (cd frontend && node .output/server/index.mjs) > .shots/out/web.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null 'http://localhost:4173/es/search?query=%E6%99%82' && break; sleep 1; done
           node .shots/shoot.mjs | tee .shots/out/shoot.log
-      - name: Same page on main, to compare the browser's warnings
-        env:
-          NUXT_PUBLIC_ENVIRONMENT: local
-          NUXT_BACKEND_INTERNAL_URL: http://localhost:5000
-          NUXT_NADESHIKO_API_KEY: sample
-          NUXT_INTERNAL_PROXY_SECRET: sample
-          NODE_OPTIONS: --max-old-space-size=8192
-          HOST: 127.0.0.1
-          PORT: '4174'
-        run: |
-          git fetch -q --depth=1 origin main
-          git checkout -q FETCH_HEAD -- frontend packages
-          git rm -q -r --cached --ignore-unmatch frontend/server/api/grammar/sentence || true
-          rm -rf frontend/server/api/grammar/sentence frontend/server/utils/sentenceGrammar.ts frontend/app/utils/sentenceGrammar.ts frontend/app/components/search/segment/SegmentGrammar.vue
-          (cd frontend && npx nuxt build > /tmp/base-build.log 2>&1; tail -3 /tmp/base-build.log)
-          node .shots/server.mjs > /dev/null 2>&1 &
-          (cd frontend && node .output/server/index.mjs) > /dev/null 2>&1 &
-          for i in $(seq 60); do curl -sf -o /dev/null 'http://localhost:4174/es/search?query=%E6%99%82' && break; sleep 1; done
-          node .shots/warnings.mjs | tee .shots/out/main-warnings.log
       - name: Keep the pictures on their own throwaway branch
         if: always()
         run: |
