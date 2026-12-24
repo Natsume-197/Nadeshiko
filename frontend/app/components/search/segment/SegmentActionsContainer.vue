@@ -573,6 +573,7 @@ const sharedMediaName = computed(() =>
     segment-hover-border
     data-testid="toggle-grammar"
     class="mr-2 my-1 text-xs py-2.5 px-3"
+    :class="{ '!text-ink dark:!bg-button-primary-hover': grammarOpen }"
     :aria-expanded="grammarOpen"
     :aria-controls="grammarOpen ? grammarPanelId : undefined"
     @pointerenter="warmGrammar"

@@ -36,6 +36,9 @@ vi.stubGlobal('userStore', () => user);
 vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('$fetch', usage);
+vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: () => 'auto' }));
+const scrollIntoView = vi.fn();
+HTMLElement.prototype.scrollIntoView = scrollIntoView;
 
 import SegmentGrammar from './SegmentGrammar.vue';
 import { useSearchFilterUsage } from '~/composables/useSearchFilterUsage';
@@ -91,7 +94,7 @@ beforeEach(() => {
   query.value = {};
   user.isLoggedIn = true;
   user.userId = 'u1';
-  for (const mock of [capture, navigateTo, openLoginModal, usage, loadSentenceGrammar]) mock.mockReset();
+  for (const mock of [capture, navigateTo, openLoginModal, usage, loadSentenceGrammar, scrollIntoView]) mock.mockReset();
   usage.mockResolvedValue({ day: today(), combos: ['tai|'], limit: 5, unlimited: false });
 });
 
@@ -133,6 +136,11 @@ describe('what it lists', () => {
     await flushPromises();
     expect(listed(failed)).toEqual(['te-shimau']);
   });
+});
+
+test('brings the whole list into view once it is there', async () => {
+  await open([SHIMAU]);
+  expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({ behavior: 'auto', block: 'nearest' });
 });
 
 describe('what it marks in the sentence', () => {
@@ -206,6 +214,7 @@ describe('picking a point', () => {
     const combos = ['a|', 'b|', 'c|', 'd|', 'e|'];
     usage.mockResolvedValue({ day: today(), combos, limit: 5, unlimited: false });
     const spent = await open([SHIMAU]);
+    expect(spent.text()).toContain('searchFilters.grammarComboLockedPatreon');
     await spent.get('[data-grammar="te-shimau"]').trigger('click');
     await flushPromises();
 

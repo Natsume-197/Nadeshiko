@@ -3,7 +3,7 @@ level: N4
 unit: 1
 order: 21
 pattern: 〜ないで
-meaning: without doing, instead of doing
+meaning: "without doing, instead of doing; don't! (at the end)"
 lesson: false
 rule:
   patterns:
