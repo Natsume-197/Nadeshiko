@@ -112,7 +112,7 @@ const levelLabel = (point: SentenceGrammarPoint) =>
     ref="panel"
     data-testid="segment-grammar"
     :aria-label="t('sentenceGrammar.title')"
-    class="mb-3 scroll-mb-24 scroll-mt-20 rounded-lg border border-hairline bg-card-background py-1.5 text-sm"
+    class="mb-3 scroll-mb-4 scroll-mt-20 rounded-lg border border-hairline bg-card-background py-1.5 text-sm"
     @keydown.enter.stop
   >
     <p v-if="failed" role="status" class="px-3 py-1.5 text-ink-muted">
