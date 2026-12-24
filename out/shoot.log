@@ -1,0 +1,158 @@
+CONSOLE celular Hydration completed but contains mismatches.
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+shot celular-1-boton http://localhost:4173/es/search/%E6%99%82
+shot celular-2-panel-abierto http://localhost:4173/es/search/%E6%99%82
+shot celular-3-basicos http://localhost:4173/es/search/%E6%99%82
+shot celular-6-sin-cuenta http://localhost:4173/es/search/%E6%99%82
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular Hydration completed but contains mismatches.
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [familiar-media:fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4c
+CONSOLE celular [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+shot celular-4-punto-elegido http://localhost:4173/es/search/%E6%99%82
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+CONSOLE celular [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+shot celular-5-resultados http://localhost:4173/es/search?grammar=%E3%81%A6%E3%81%97%E3%81%BE%E3%81%86
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular Hydration completed but contains mismatches.
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE celular [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+CONSOLE celular [familiar-media:fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4c
+CONSOLE celular [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+shot celular-7-sin-busquedas http://localhost:4173/es/search/%E6%99%82
+CONSOLE celular Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE celular [support:quota-fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4ca
+shot celular-8-sin-busquedas-al-elegir http://localhost:4173/es/plus
+CONSOLE computador Hydration completed but contains mismatches.
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+shot computador-1-boton http://localhost:4173/es/search/%E6%99%82
+shot computador-2-panel-abierto http://localhost:4173/es/search/%E6%99%82
+shot computador-3-basicos http://localhost:4173/es/search/%E6%99%82
+shot computador-6-sin-cuenta http://localhost:4173/es/search/%E6%99%82
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador Hydration completed but contains mismatches.
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+CONSOLE computador [familiar-media:fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4c
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+shot computador-4-punto-elegido http://localhost:4173/es/search/%E6%99%82
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+CONSOLE computador [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+shot computador-5-resultados http://localhost:4173/es/search?grammar=%E3%81%A6%E3%81%97%E3%81%BE%E3%81%86
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador Hydration completed but contains mismatches.
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [vocabulary.loadOverview] FetchError: [GET] "/v1/user/vocabulary": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at async B (h
+CONSOLE computador [trackerConnection.load] FetchError: [GET] "/v1/user/connections/tracker": 404 Not Found
+    at async o (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:7:98191)
+    at as
+CONSOLE computador [search:track-activity-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4
+CONSOLE computador [familiar-media:fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4c
+shot computador-7-sin-busquedas http://localhost:4173/es/search/%E6%99%82
+CONSOLE computador Failed to load resource: the server responded with a status of 404 (Not Found)
+CONSOLE computador [support:quota-fetch-failed] NadeshikoError: nope
+    at lw (http://localhost:4173/_nuxt/d1b036cb-3e48-4caf-a5ff-91b3008a2d61/Cz5Wg2Z5.js:15:35335)
+    at http://localhost:4173/_nuxt/d1b036cb-3e48-4ca
+shot computador-8-sin-busquedas-al-elegir http://localhost:4173/es/plus
+ROWS 1024 {"bar":476,"with":[2,566],"iconOnly":[2,502],"without":[1,444]}
+ROWS 1280 {"bar":707,"with":[1,566],"iconOnly":[1,502],"without":[1,444]}
+ROWS 1359 {"bar":778,"with":[1,566],"iconOnly":[1,502],"without":[1,444]}
+ROWS 1360 {"bar":779,"with":[1,772],"iconOnly":[1,709],"without":[1,651]}
+ROWS 1366 {"bar":784,"with":[1,772],"iconOnly":[1,709],"without":[1,651]}
+ROWS 1440 {"bar":851,"with":[1,772],"iconOnly":[1,709],"without":[1,651]}
