@@ -5,7 +5,8 @@ const OUT = new URL('./out/', import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const BASE = 'http://localhost:4173';
 const browser = await chromium.launch({ channel: 'chrome' });
-const DEVICES = {
+const ONLY = process.env.ONLY_ROWS;
+const DEVICES = ONLY ? {} : {
   celular: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   computador: { viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1.5 },
 };
@@ -60,4 +61,27 @@ for (const device of Object.keys(DEVICES)) {
     await shot(page, `${device}-8-sin-busquedas-al-elegir`);
   });
 }
+await step('filas', async () => {
+  for (const width of [360, 390, 430, 768, 1024, 1249, 1280, 1366, 1440, 1536, 1920]) {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, locale: 'es-ES' });
+    const page = await context.newPage();
+    await page.route('https://cdn.nadeshiko.co/**', (r) => r.fulfill({ contentType: 'image/svg+xml', body: scene(1) }));
+    await page.goto(BASE + '/es/search?query=%E6%99%82', { waitUntil: 'load' });
+    await page.waitForTimeout(2500);
+    console.log('ROWS', width, JSON.stringify(await page.evaluate(() => {
+      const b = document.querySelector('[data-testid=toggle-grammar]');
+      const bar = b.parentElement;
+      const kids = () => [...bar.children].filter((c) => c.offsetParent && c.getBoundingClientRect().width);
+      const rows = () => new Set(kids().map((c) => Math.round((c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2) / 20))).size;
+      const used = () => Math.round(kids().reduce((n, c) => n + c.getBoundingClientRect().width + 8, 0));
+      const out = { bar: Math.round(bar.getBoundingClientRect().width), with: [rows(), used()] };
+      b.querySelector('span:last-child').style.display = 'none';
+      out.iconOnly = [rows(), used()];
+      b.style.display = 'none';
+      out.without = [rows(), used()];
+      return out;
+    })));
+    await context.close();
+  }
+});
 await browser.close();

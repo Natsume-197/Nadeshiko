@@ -20,9 +20,10 @@ http.createServer((q, s) => {
       const slug = /"grammar":\s*\["([a-z0-9-]+)"/.exec(b)?.[1];
       const access = slug && (user === 'spent' ? 'limited-patreon' : user ? 'trial' : 'limited-sign-in');
       const found = segments.filter((_, i) => !slug || access !== 'trial' || rows[i].matches.some((m) => m.slug === slug));
+      const marked = slug && access === 'trial' ? found.map((s) => ({ ...s, textJa: { ...s.textJa, matchSpans: rows[s.id - 1].matches.filter((m) => m.slug === slug).map(({ b, e }) => ({ b, e, kind: 'grammar' })) } })) : found;
       const h = access ? { 'X-Grammar-Access': access } : {};
       if (p.endsWith('stats')) return j({ media: [{ mediaPublicId: media.publicId, matchCount: found.length, episodeHits: [], ...media }], categories: [{ category: 'ANIME', count: found.length, realCount: found.length }], includes: { media: { [media.publicId]: media } } }, 200, h);
-      return j({ segments: found, includes: { media: { [media.publicId]: media } }, pagination: { hasMore: false, cursor: null, estimatedTotalHits: found.length, estimatedTotalHitsRelation: 'EXACT' } }, 200, h);
+      return j({ segments: marked, includes: { media: { [media.publicId]: media } }, pagination: { hasMore: false, cursor: null, estimatedTotalHits: found.length, estimatedTotalHitsRelation: 'EXACT' } }, 200, h);
     }
     if (p === '/v1/grammar/searchable') return j({ points: catalog });
     const m = /^\/v1\/media\/segments\/samplesent0(\d)\/grammar$/.exec(p);

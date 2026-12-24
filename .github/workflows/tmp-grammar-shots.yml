@@ -8,14 +8,23 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/setup-workspace
         with:
           node-version: '26.13.0'
       - name: Japanese fonts
-        run: fc-list :lang=ja | grep -q . || (sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk)
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk fonts-roboto
+          mkdir -p ~/.config/fontconfig && cat > ~/.config/fontconfig/fonts.conf <<'X'
+          <?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>
+          <alias binding="strong"><family>system-ui</family><prefer><family>Roboto</family><family>Noto Sans CJK JP</family></prefer></alias>
+          <alias binding="strong"><family>sans-serif</family><prefer><family>Roboto</family><family>Noto Sans CJK JP</family></prefer></alias>
+          <alias binding="strong"><family>ui-sans-serif</family><prefer><family>Roboto</family><family>Noto Sans CJK JP</family></prefer></alias>
+          </fontconfig>
+          X
+          fc-cache -f; fc-match system-ui
       - name: Build
         working-directory: frontend
         env:
@@ -36,13 +45,34 @@ jobs:
           (cd frontend && node .output/server/index.mjs) > .shots/out/web.log 2>&1 &
           for i in $(seq 60); do curl -sf -o /dev/null 'http://localhost:4173/es/search?query=%E6%99%82' && break; sleep 1; done
           node .shots/shoot.mjs | tee .shots/out/shoot.log
+      - name: Same page on main, to compare the browser's warnings
+        env:
+          NUXT_PUBLIC_ENVIRONMENT: local
+          NUXT_BACKEND_INTERNAL_URL: http://localhost:5000
+          NUXT_NADESHIKO_API_KEY: sample
+          NUXT_INTERNAL_PROXY_SECRET: sample
+          NODE_OPTIONS: --max-old-space-size=8192
+          HOST: 127.0.0.1
+          PORT: '4174'
+        run: |
+          git fetch -q --depth=1 origin main
+          git checkout -q FETCH_HEAD -- frontend packages
+          git rm -q -r --cached --ignore-unmatch frontend/server/api/grammar/sentence || true
+          rm -rf frontend/server/api/grammar/sentence frontend/server/utils/sentenceGrammar.ts frontend/app/utils/sentenceGrammar.ts frontend/app/components/search/segment/SegmentGrammar.vue
+          (cd frontend && npx nuxt build > /tmp/base-build.log 2>&1; tail -3 /tmp/base-build.log)
+          node .shots/server.mjs > /dev/null 2>&1 &
+          (cd frontend && node .output/server/index.mjs) > /dev/null 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null 'http://localhost:4174/es/search?query=%E6%99%82' && break; sleep 1; done
+          node .shots/warnings.mjs | tee .shots/out/main-warnings.log
       - name: Keep the pictures on their own throwaway branch
         if: always()
         run: |
           cp -r .shots/out /tmp/out
+          mkdir -p /tmp/a && cp -r .github/actions /tmp/a
           git checkout -q --orphan tmp/grammar-shots-out
           git rm -rqf . || true
           rm -rf .shots/out && mkdir out && cp -r /tmp/out/. out/
           git add out
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "tmp: pictures"
           git push -qf origin tmp/grammar-shots-out
+          mkdir -p .github && cp -r /tmp/a/actions .github/
