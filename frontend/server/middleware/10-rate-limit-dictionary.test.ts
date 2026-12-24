@@ -34,6 +34,13 @@ describe('the dictionary lookup rate limit', () => {
     expect(enforceIpRateLimit).toHaveBeenCalledWith(expect.anything(), { route: 'api.dictionary' });
   });
 
+  it('counts the lookups of a sentence’s grammar, and not the cached grammar catalog', async () => {
+    await visit('/api/grammar/searchable');
+    expect(enforceIpRateLimit).not.toHaveBeenCalled();
+    await visit('/api/grammar/sentence/abcdefghijkl');
+    expect(enforceIpRateLimit).toHaveBeenCalledWith(expect.anything(), { route: 'api.dictionary' });
+  });
+
   it('skips internal SSR sub-requests without a peer socket or client IP header', async () => {
     await visit('/api/dictionary/kanji/%E6%9C%AC?locale=en&related=all', null);
     expect(enforceIpRateLimit).not.toHaveBeenCalled();

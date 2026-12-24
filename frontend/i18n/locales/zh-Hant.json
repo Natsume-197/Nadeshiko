@@ -1819,6 +1819,7 @@
     "actions": "操作",
     "openAnki": "新增到 Anki",
     "openContext": "檢視上下文",
+    "toggleGrammar": "顯示句子的文法",
     "hint": "在搜尋欄中輸入時，快捷鍵不會生效。按 ? 可開啟或關閉此面板。"
   },
   "seo": {
@@ -3526,6 +3527,14 @@
     "hiddenInSearch": "已在搜尋中隱藏",
     "speedTooltip": "{cpm} 字/分鐘 · 與同類別其他{category}作品相比（1 = 最慢，10 = 最快）",
     "difficultyTooltip": "{level} · 基於詞彙稀有度、N2/N1文法與句長（1 = 最簡單，10 = 最難）"
+  },
+  "sentenceGrammar": {
+    "title": "本句的文法",
+    "hint": "選擇一個文法點，尋找更多使用它的句子。",
+    "hintSignIn": "登入後即可按文法點尋找更多句子：每天可免費搜尋 5 次。",
+    "basics": "同時顯示基礎文法（{n}）",
+    "none": "未在本句中識別到文法點。",
+    "unavailable": "無法載入本句的文法。"
   },
   "mediaGrammar": {
     "method": "每個 JLPT 文法項目在同一句中只計一次。選擇等級即可篩選。",

@@ -82,6 +82,7 @@ defineExpose({ open });
             <div class="space-y-2">
               <SearchModalShortcutRow :keys="['A']" :description="$t('shortcuts.openAnki')" />
               <SearchModalShortcutRow :keys="['C']" :description="$t('shortcuts.openContext')" />
+              <SearchModalShortcutRow :keys="['G']" :description="$t('shortcuts.toggleGrammar')" />
             </div>
           </div>
         </div>

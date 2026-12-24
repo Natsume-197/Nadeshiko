@@ -1,4 +1,4 @@
-import { mediaGrammar } from '@app/controllers/mediaGrammarController';
+import { mediaGrammar, segmentGrammar } from '@app/controllers/mediaGrammarController';
 import { mediaSimilar } from '@app/controllers/mediaSimilarityController';
 import { referenceInsights, personalInsights } from '@app/controllers/titleInsightsController';
 import { kanjiPageSentences } from '@app/controllers/kanjiSentencesController';
@@ -955,6 +955,12 @@ router.get(
   setRouteTemplate('/v1/media/:publicId/grammar-insights'),
   searchInFlightLimit,
   mediaGrammar,
+);
+router.get(
+  '/v1/media/segments/:publicId/grammar',
+  setRouteTemplate('/v1/media/segments/:publicId/grammar'),
+  searchInFlightLimit,
+  segmentGrammar,
 );
 router.get(
   '/v1/media/:publicId/similar',

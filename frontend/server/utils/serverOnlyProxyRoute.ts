@@ -13,6 +13,7 @@ const matchesServerOnlyRoute = createPublicRouteMatcher(
     ...serverOnlyRoutes,
     { method: 'GET', path: '/v1/media/{publicId}/reference-insights' },
     { method: 'GET', path: '/v1/media/{publicId}/grammar-insights' },
+    { method: 'GET', path: '/v1/media/segments/{publicId}/grammar' },
     { method: 'GET', path: '/v1/media/{publicId}/similar' },
     { method: 'GET', path: '/v1/dictionary/kanji/{character}/sentences' },
   ].map((route) => ({

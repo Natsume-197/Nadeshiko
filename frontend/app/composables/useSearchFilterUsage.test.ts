@@ -23,8 +23,19 @@ describe('useSearchFilterUsage', () => {
       filter_keys_menu: ['exact', '-grammar'],
       filter_keys_typed: ['grammar'],
       filter_keys_pasted: [],
+      filter_keys_sentence: [],
     });
     expect(useSearchFilterUsage().consume()).toEqual({});
+  });
+
+  test('tells a point picked from a sentence apart from the bar’s own', () => {
+    useSearchFilterUsage().record({ keys: ['grammar'], sources: { grammar: 'sentence' } });
+
+    expect(useSearchFilterUsage().consume()).toMatchObject({
+      filter_keys: ['grammar'],
+      filter_keys_menu: [],
+      filter_keys_sentence: ['grammar'],
+    });
   });
 
   test('a search without chips reports nothing', () => {
