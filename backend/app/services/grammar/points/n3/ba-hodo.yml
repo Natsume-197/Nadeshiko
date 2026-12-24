@@ -43,6 +43,16 @@ rule:
       - ほど
       - 程
       pt: prt
+  # 勉強すればするほど: the する-verb is one inflected noun, and the repeated する is a plain verb.
+  - seq:
+    - label: provisional (〜ば)
+      pt: noun
+    - s: する
+      pt: verb
+    - d:
+      - ほど
+      - 程
+      pt: prt
   - seq:
     - label: provisional (〜ば)
       pt: exp

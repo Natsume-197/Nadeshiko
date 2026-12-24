@@ -1738,3 +1738,25 @@ describe('grammar precision later fixes', () => {
     expect(matches(slug, negative)).toBe(false);
   });
 });
+
+// Good sentences the tightened filters still have to match, next to the look-alike each one keeps out.
+const keptMatches: [string, SlimToken[], SlimToken[]][] = [
+  [
+    'ba-hodo',
+    [token('勉強すれば', 'noun', '勉強', 'provisional (〜ば)'), verb('する'), prt('ほど')],
+    [token('勉強すれば', 'noun', '勉強', 'provisional (〜ば)'), verb('できる'), prt('ほど')],
+  ],
+  [
+    'sono-kekka',
+    [token('今回'), prt('の'), token('作戦'), symbol('、'), token('その', 'det'), token('結果')],
+    [token('今回'), prt('の'), token('結果')],
+  ],
+  ['volitional', [verb('飲もー', '飲む', 'volitional')], [token('涙もー', 'noun', '涙', 'volitional')]],
+];
+
+describe('grammar precision keeps good matches', () => {
+  it.each(keptMatches)('%s distinguishes lookalikes (#%#)', (slug, positive, negative) => {
+    expect(matches(slug, positive)).toBe(true);
+    expect(matches(slug, negative)).toBe(false);
+  });
+});

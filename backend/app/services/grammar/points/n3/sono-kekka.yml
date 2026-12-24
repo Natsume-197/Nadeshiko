@@ -6,6 +6,7 @@ pattern: その結果・〜結果
 meaning: as a result of
 lesson: false
 rule:
+  # その結果 is always the point. Only noun + の結果 needs the look-alike list, which reads the whole sentence before it.
   patterns:
   - seq:
     - d: 結果
@@ -17,9 +18,18 @@ rule:
       - prt
       optional: true
     before:
-      s:
-      - その
-      - の
+      s: その
+  - seq:
+    - d: 結果
+    - s:
+      - として
+      - に
+      pt:
+      - exp
+      - prt
+      optional: true
+    before:
+      s: の
     notEarlierPair:
     - anyOf:
       - pt: prt

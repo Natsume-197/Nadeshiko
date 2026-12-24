@@ -22,8 +22,9 @@ rule:
         # 頑張るよー, 帰るよー, 買うよー: dictionary form + よー. True volitionals
         # end in おう / こう / … / よう, so 行こうよー and しようよー stay.
         - sRe: "([てで]|[るくぐすつぬぶむいく]|[^おこごそとのぼもろよ]う)よー$"
-        # 所在もー, 涙もー: particle も with a long vowel.
+        # 所在もー, 涙もー: particle も with a long vowel. 飲もー and 休もー are verbs and stay.
         - sRe: "もー$"
+          pt: noun
   # やったろやないか: volitional 〜たろ followed by やないか.
   - seq:
     - label: [volitional, past]
