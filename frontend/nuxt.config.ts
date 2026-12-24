@@ -488,6 +488,12 @@ export default defineNuxtConfig({
         file: 'pt-BR.json',
       },
       {
+        code: 'ru',
+        language: 'ru',
+        name: 'Русский',
+        file: 'ru.json',
+      },
+      {
         code: 'ja',
         language: 'ja',
         name: '日本語',
