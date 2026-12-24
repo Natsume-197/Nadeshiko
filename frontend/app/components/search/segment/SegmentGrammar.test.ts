@@ -94,7 +94,8 @@ beforeEach(() => {
   query.value = {};
   user.isLoggedIn = true;
   user.userId = 'u1';
-  for (const mock of [capture, navigateTo, openLoginModal, usage, loadSentenceGrammar, scrollIntoView]) mock.mockReset();
+  for (const mock of [capture, navigateTo, openLoginModal, usage, loadSentenceGrammar, scrollIntoView])
+    mock.mockReset();
   usage.mockResolvedValue({ day: today(), combos: ['tai|'], limit: 5, unlimited: false });
 });
 

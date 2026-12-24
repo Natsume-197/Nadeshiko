@@ -349,7 +349,7 @@ const sharedMediaName = computed(() =>
           @click="handleQuickAdd(toggle, close)"
         >
           <UiBaseIcon :path="quickActionIcon" />
-          <span class="hidden min-[1250px]:inline">{{ $t('searchpage.main.buttons.add') }}</span>
+          <span class="hidden min-[1360px]:inline">{{ $t('searchpage.main.buttons.add') }}</span>
         </button>
         <span class="w-px self-stretch bg-hairline" aria-hidden="true" />
         <button
@@ -383,7 +383,7 @@ const sharedMediaName = computed(() =>
       <SearchDropdownMainButton v-else segment-hover-border dropdownId="nd-dropdown-with-header"
         :aria-label="$t('searchpage.main.buttons.add')" @click="openAddMenu">
         <UiBaseIcon :path="mdiFileDocumentPlusOutline" />
-        <span class="hidden min-[1250px]:inline">{{ $t('searchpage.main.buttons.add') }}</span>
+        <span class="hidden min-[1360px]:inline">{{ $t('searchpage.main.buttons.add') }}</span>
       </SearchDropdownMainButton>
     </template>
     <template #content>
@@ -495,7 +495,7 @@ const sharedMediaName = computed(() =>
       <SearchDropdownMainButton segment-hover-border dropdownId="nd-dropdown-with-header"
         :aria-label="$t('searchpage.main.buttons.download')">
         <UiBaseIcon :path="mdiTrayArrowDown" />
-        <span class="hidden min-[1250px]:inline">{{ $t('searchpage.main.buttons.download') }}</span>
+        <span class="hidden min-[1360px]:inline">{{ $t('searchpage.main.buttons.download') }}</span>
       </SearchDropdownMainButton>
     </template>
     <template #content>
@@ -526,7 +526,7 @@ const sharedMediaName = computed(() =>
       <SearchDropdownMainButton segment-hover-border dropdownId="nd-dropdown-with-header"
         :aria-label="$t('searchpage.main.buttons.copyclipboard')">
         <UiBaseIcon :path="mdiContentCopy" />
-        <span class="hidden min-[1250px]:inline">{{ $t('searchpage.main.buttons.copyclipboard') }}</span>
+        <span class="hidden min-[1360px]:inline">{{ $t('searchpage.main.buttons.copyclipboard') }}</span>
       </SearchDropdownMainButton>
     </template>
     <template #content>
@@ -553,7 +553,7 @@ const sharedMediaName = computed(() =>
   <UiButtonPrimaryAction v-if="!hideContextButton" data-testid="open-context" :aria-label="$t('searchpage.main.buttons.context')" segment-hover-border class="mr-2 text-xs py-2.5 px-3"
     @click="openContextModal">
     <UiBaseIcon :path="mdiPlusBoxOutline" />
-    <span :class="picking ? 'sr-only' : 'hidden min-[1250px]:inline'">{{ $t('searchpage.main.buttons.context') }}</span>
+    <span :class="picking ? 'sr-only' : 'hidden min-[1360px]:inline'">{{ $t('searchpage.main.buttons.context') }}</span>
   </UiButtonPrimaryAction>
 
   <UiButtonPrimaryAction
