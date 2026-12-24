@@ -1,0 +1,21 @@
+slug: ppanashi
+level: N3
+unit: 1
+order: 16
+pattern: 〜っぱなし
+meaning: left as it is, kept on doing
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - sRe: (っぱなし|っ放し)
+      not:
+        anyOf:
+        - sRe: (打ち|投げ|ぶっ)(っぱなし|っ放し)
+        - d:
+          - ぶっ放す
+          - ぶっぱなす
+          - 打ちっ放し
+          - 打ちっぱなし
+    notBefore:
+      sRe: ^(打ち|投げ|ぶっ)$

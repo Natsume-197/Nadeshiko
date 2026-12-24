@@ -1,0 +1,22 @@
+slug: gachi
+level: N3
+unit: 6
+order: 25
+pattern: 〜がち
+meaning: tends to, is apt to
+lesson: false
+notes: 'The sound effect がち、がち still matches: the matcher drops the comma between the two がち.'
+rule:
+  patterns:
+  - seq:
+    # がち ends the word or carries a copula or particle, so がちょう, がちゃん and 気がちる stay out.
+    - sRe: がち($|な|に|の|だ|で|じゃ)
+      not:
+        sRe: ^(あながち|うがち)
+    notBefore:
+      anyOf:
+      - s: う
+        pt: intj
+      - s: ち
+    notAfter:
+      sRe: ^がち

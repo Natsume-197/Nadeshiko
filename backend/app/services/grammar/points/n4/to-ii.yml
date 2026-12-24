@@ -1,0 +1,149 @@
+slug: to-ii
+level: N4
+unit: 3
+order: 13
+pattern: 〜といい
+meaning: I hope, you should
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - anyOf:
+      - pt:
+        - verb
+        - adj
+      - d: だ
+        pt: aux
+      - s:
+        - なると
+        - になると
+      not:
+        anyOf:
+        - s:
+          - だろう
+          - でしょう
+          - かろう
+        - s:
+          - 意外
+          - 案外
+    - s: と
+      pt: prt
+    - lemma:
+      - いい
+      - 良い
+      - よい
+      not:
+        label: negative
+    notInClause:
+      sRe: といい
+    notBefore:
+      s:
+      - 意外
+      - 案外
+  - seq:
+    - anyOf:
+      - pt:
+        - verb
+        - adj
+        not:
+          label:
+          - te-form
+          - past
+      - pt: noun
+        kind: inflected
+      - d: だ
+        pt: aux
+      not:
+        anyOf:
+        - s:
+          - だろう
+          - でしょう
+          - かろう
+        - s:
+          - 意外
+          - 案外
+    - s: といい
+      not:
+        sRe: ^(意外|案外)といい
+    notInClause:
+      sRe: といい
+    notBefore:
+      s:
+      - 意外
+      - 案外
+  - seq:
+    - s:
+      - なると
+      - になると
+      not:
+        anyOf:
+        - s:
+          - だろう
+          - でしょう
+          - かろう
+        - s:
+          - 意外
+          - 案外
+    - lemma:
+      - いい
+      - 良い
+      - よい
+      not:
+        label: negative
+    notInClause:
+      sRe: といい
+    notBefore:
+      s:
+      - 意外
+      - 案外
+  - seq:
+    - anyOf:
+      - pt:
+        - verb
+        - adj
+      - pt: noun
+        kind: inflected
+      - d: だ
+        pt: aux
+      not:
+        anyOf:
+        - s:
+          - だろう
+          - でしょう
+          - かろう
+        - s:
+          - 意外
+          - 案外
+    - s: と
+      pt: prt
+    - s: いい
+      d: いう
+    notInClause:
+      sRe: といい
+    notBefore:
+      s:
+      - 意外
+      - 案外
+  - seq:
+    - sRe: '[うくぐすつぬぶむる]$'
+      not:
+        anyOf:
+        - s:
+          - だろう
+          - でしょう
+          - かろう
+        - s:
+          - 意外
+          - 案外
+    - s: と
+      pt: prt
+    - s:
+      - いい
+      - よい
+      - 良い
+    notInClause:
+      sRe: といい
+    notBefore:
+      s:
+      - 意外
+      - 案外

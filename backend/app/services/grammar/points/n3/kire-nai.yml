@@ -1,0 +1,59 @@
+slug: kire-nai
+level: N3
+unit: 4
+order: 23
+pattern: 〜きれない
+meaning: cannot do fully
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - label: continuative
+      not:
+        anyOf:
+        - d:
+          - 裏切る
+          - うらぎる
+        - sRe: ^(言い|云い|いい|やり|遣り)
+    - d:
+      - きれる
+      - 切れる
+      sRe: ^(きれ|切れ)
+      anyOf:
+      - label:
+        - negative
+        - n-slang
+        - negative (〜ず)
+        - negative (〜ぬ)
+        - negative (〜ん)
+      - sRe: (ない|なかっ|ませ|なく|ん|ぬ|ず)
+  - seq:
+    - sRe: (きれ|切れ)(ない|なかった|ません|なく|ん|ぬ|ず|ねえ|ねぇ)
+      not:
+        anyOf:
+        - d:
+          - 裏切る
+          - うらぎる
+          - 切れる
+          - きれる
+          - 途切れる
+          - 見切れる
+          - 割り切れる
+        - sRe: ^(途切|裏切|割り切|吹っ切)
+        - sRe: (言い|云い|いい|やり|遣り|っても)切?れ
+        - d:
+          - 言い切る
+          - やりきる
+          - 遣り切れる
+          - 言い切れない
+          - やりきれない
+          - 遣り切れない
+          - 切っても切れない
+  - seq:
+    - sRe: (きれ|切れ)て(い)?(ない|なかった|ません)
+      not:
+        sRe: ^(言い|やり|遣り)
+  - seq:
+    - s: 死
+    - s: に
+    - sRe: ^(きれ|切れ)(ない|なかった|ません|なく|ん|ぬ|ず)

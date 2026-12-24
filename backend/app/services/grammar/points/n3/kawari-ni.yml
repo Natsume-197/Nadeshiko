@@ -1,0 +1,50 @@
+slug: kawari-ni
+level: N3
+unit: 4
+order: 22
+pattern: 〜代わりに
+meaning: instead of, in place of
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - s:
+      - 代わりに
+      - かわりに
+  - seq:
+    - d:
+      - 代わり
+      - かわり
+      pt: noun
+    - sRe: ^に
+      pt: prt
+  - seq:
+    - s: その代わり
+  - seq:
+    - s:
+      - その
+      - あの
+    - d:
+      - 代わり
+      - かわり
+      pt: noun
+    notAfter:
+      s:
+      - の
+      - を
+      - は
+      - が
+  - seq:
+    - pt:
+      - verb
+      - adj
+      not:
+        label:
+        - te-form
+        - continuative
+    - d:
+      - 代わり
+      - かわり
+      pt: noun
+    notAfter:
+      sRe: .

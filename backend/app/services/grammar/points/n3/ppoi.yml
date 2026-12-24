@@ -1,0 +1,17 @@
+slug: ppoi
+level: N3
+unit: 6
+order: 24
+pattern: 〜っぽい
+meaning: looks a bit like, somewhat
+lesson: false
+rule:
+  patterns:
+  - seq:
+    - anyOf:
+      - d: っぽい
+      - sRe: っぽ(い|く|か|さ)
+      not:
+        sRe: ^すっぽか
+    notBefore:
+      sRe: ^(これ|それ|あれ|どれ)$
