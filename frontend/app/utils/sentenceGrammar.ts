@@ -15,47 +15,6 @@ export interface SentenceGrammar {
   points: SentenceGrammarPoint[];
 }
 
-/**
- * Points nearly every sentence has: particles, the copula, demonstratives and the plain and polite endings. Listed
- * beside 〜てしまう they bury it, so a card keeps them behind a button.
- */
-export const BASIC_GRAMMAR: ReadonlySet<string> = new Set([
-  'adj-te',
-  'da',
-  'de-means',
-  'de-place',
-  'deshita-datta',
-  'desu',
-  'e-direction',
-  'ga-subject',
-  'i-adj-negative',
-  'i-adj-past',
-  'ja-nai',
-  'ka-question',
-  'kara-from',
-  'koko-soko-asoko',
-  'kono-sono-ano',
-  'kore-sore-are',
-  'made',
-  'masen',
-  'masen-deshita',
-  'mashita',
-  'masu',
-  'mo',
-  'na-adjective',
-  'nai-form',
-  'ne',
-  'ni-target',
-  'no-possessive',
-  'ta-past',
-  'te-and',
-  'to-and-with',
-  'wa-topic',
-  'wo',
-  'ya',
-  'yo',
-]);
-
 const answers = new Map<string, Promise<SentenceGrammarPoint[]>>();
 
 /**

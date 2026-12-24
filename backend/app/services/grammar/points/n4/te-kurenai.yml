@@ -3,7 +3,7 @@ level: N4
 unit: 7
 order: 8
 pattern: 〜てくれない・〜てもらえない
-meaning: won't you?, could you?
+meaning: "does not do it for me; won't you?"
 lesson: false
 rule:
   patterns:

@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { BASIC_GRAMMAR } from '@brigadasos/nadeshiko-shared/grammarPanel';
 import { mdiMagnify } from '@mdi/js';
 import { useGrammarAccess, grammarComboKey } from '~/composables/useGrammarAccess';
 import { useSearchFilterUsage } from '~/composables/useSearchFilterUsage';
 import { searchScopeQuery } from '~/utils/routes';
-import { BASIC_GRAMMAR, loadSentenceGrammar, type SentenceGrammarPoint } from '~/utils/sentenceGrammar';
+import { loadSentenceGrammar, type SentenceGrammarPoint } from '~/utils/sentenceGrammar';
 
 /**
  * The grammar one sentence uses, opened from its card: each point leads to more sentences with it. Seeing them is free
