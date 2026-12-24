@@ -1,0 +1,47 @@
+# Throwaway: pictures of the sentence grammar panel over sample data. Lives only on tmp/grammar-shots.
+name: Tmp grammar shots
+on:
+  push:
+    branches: [tmp/grammar-shots]
+permissions:
+  contents: read
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-workspace
+        with:
+          node-version: '26.13.0'
+      - name: Japanese fonts
+        run: fc-list :lang=ja | grep -q . || (sudo apt-get update -q && sudo apt-get install -y -q fonts-noto-cjk)
+      - name: Build
+        working-directory: frontend
+        env:
+          NUXT_PUBLIC_ENVIRONMENT: local
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npx nuxt prepare && npx nuxt build
+      - name: Shoot
+        env:
+          NUXT_PUBLIC_ENVIRONMENT: local
+          NUXT_BACKEND_INTERNAL_URL: http://localhost:5000
+          NUXT_NADESHIKO_API_KEY: sample
+          NUXT_INTERNAL_PROXY_SECRET: sample
+          HOST: 127.0.0.1
+          PORT: '4173'
+        run: |
+          mkdir -p .shots/out
+          node .shots/server.mjs > .shots/out/backend.log 2>&1 &
+          (cd frontend && node .output/server/index.mjs) > .shots/out/web.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null 'http://localhost:4173/es/search?query=%E6%99%82' && break; sleep 1; done
+          node .shots/shoot.mjs | tee .shots/out/shoot.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: grammar-shots
+          path: .shots/out/
+          retention-days: 3
+          include-hidden-files: true
