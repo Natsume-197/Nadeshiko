@@ -6,40 +6,171 @@ pattern: 〜ことがある (sometimes)
 meaning: sometimes, there are times when
 lesson: false
 rule:
-  patterns:
   # An explicit frequency adverb can disambiguate 話すことがある ("sometimes talk").
+  # 〜ことがあれば / ことがあったら is the existential "if there is something".
+  # なければならない / なきゃいけない ことがある: existential "there is something one must do".
+  patterns:
   - seq:
-    - { s: [言う, いう, 話す, 謝る, やる], pt: verb }
-    - d: [こと, 事]
-    - { s: が, pt: prt }
-    - lemma: ある
-    before: { s: [時々, ときどき, たまに, よく, しばしば] }
-  - seq:
-    - { s: [言う, いう, 話す, 謝る, やる], pt: verb }
-    - { d: ことがある, pt: exp }
-    before: { s: [時々, ときどき, たまに, よく, しばしば] }
-  - seq:
-    - pt: verb
-      not:
-        anyOf:
-        - label: [past, desiderative, te-form, continuative]
-        - s: [いけない, 言う, いう, 話す, 謝る, やる]
-    - d: ことがある
-      pt: exp
-  - seq:
-    - pt: verb
-      not:
-        anyOf:
-        - label: [past, desiderative, te-form, continuative]
-        - s: [いけない, 言う, いう, 話す, 謝る, やる]
+    - s:
+      - 言う
+      - いう
+      - 話す
+      - 謝る
+      - やる
+      pt: verb
     - d:
       - こと
       - 事
     - s: が
       pt: prt
     - lemma: ある
+    before:
+      s:
+      - 時々
+      - ときどき
+      - たまに
+      - よく
+      - しばしば
   - seq:
-    - { pt: verb, not: { label: [past, desiderative, te-form, continuative] } }
-    - d: [こと, 事]
-    - { s: も, pt: prt }
+    - s:
+      - 言う
+      - いう
+      - 話す
+      - 謝る
+      - やる
+      pt: verb
+    - d: ことがある
+      pt: exp
+    before:
+      s:
+      - 時々
+      - ときどき
+      - たまに
+      - よく
+      - しばしば
+  - seq:
+    - pt: verb
+      not:
+        anyOf:
+        - label:
+          - past
+          - desiderative
+          - te-form
+          - continuative
+          - preparatory (〜おく)
+        - s:
+          - いけない
+          - 言う
+          - いう
+          - 話す
+          - 謝る
+          - やる
+        - label: progressive
+          lemma:
+          - する
+          - 恐れる
+          - 思う
+          - 考える
+          - 隠す
+          - やる
+          - 知る
+          - 悩む
+          - 困る
+          - 言う
+          - いう
+          - 気になる
+        - lemma:
+          - 分かる
+          - わかる
+          - 知る
+          - できる
+          - 出来る
+          - 隠す
+          - 気づく
+          - 気付く
+          - 引っ掛かる
+          - 引っかかる
+          - 納得
+    - d: ことがある
+      pt: exp
+      not:
+        label:
+        - provisional (〜ば)
+        - conditional (〜たら)
+    notBefore:
+      sRe: (なければ|なきゃ|なくては|なくちゃ)$
+    notEarlierPair:
+    - s: 何
+    - s: を
+  - seq:
+    - pt: verb
+      not:
+        anyOf:
+        - label:
+          - past
+          - desiderative
+          - te-form
+          - continuative
+          - preparatory (〜おく)
+        - s:
+          - いけない
+          - 言う
+          - いう
+          - 話す
+          - 謝る
+          - やる
+        - label: progressive
+          lemma:
+          - する
+          - 恐れる
+          - 思う
+          - 考える
+          - 隠す
+          - やる
+          - 知る
+          - 悩む
+          - 困る
+          - 言う
+          - いう
+          - 気になる
+        - lemma:
+          - 分かる
+          - わかる
+          - 知る
+          - できる
+          - 出来る
+          - 隠す
+          - 気づく
+          - 気付く
+          - 引っ掛かる
+          - 引っかかる
+          - 納得
+    - d:
+      - こと
+      - 事
+    - s: が
+      pt: prt
+    - lemma: ある
+      not:
+        label:
+        - provisional (〜ば)
+        - conditional (〜たら)
+    notBefore:
+      sRe: (なければ|なきゃ|なくては|なくちゃ)$
+    notEarlierPair:
+    - s: 何
+    - s: を
+  - seq:
+    - pt: verb
+      not:
+        label:
+        - past
+        - desiderative
+        - te-form
+        - continuative
+    - d:
+      - こと
+      - 事
+    - s: も
+      pt: prt
     - lemma: ある

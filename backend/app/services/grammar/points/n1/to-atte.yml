@@ -12,3 +12,8 @@ rule:
       pt: prt
     - lemma: ある
       label: te-form
+    notBefore:
+      s:
+      - いろいろ
+      - 色々
+      - こう

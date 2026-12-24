@@ -16,6 +16,7 @@ rule:
     - d:
       - わけ
       - 訳
+      - というわけ
     - d: には
       pt: exp
     - lemma:

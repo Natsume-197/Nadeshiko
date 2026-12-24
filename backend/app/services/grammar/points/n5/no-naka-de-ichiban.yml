@@ -61,11 +61,39 @@ related:
     difference: "The で here marks the range (the group or place) the comparison covers."
 
 rule:
+  # クラスの中で 一番 / 世界で 一番 / この中で 誰が 一番
   patterns:
-    # クラスの中で 一番 / 世界で 一番 / この中で 誰が 一番
-    - seq:
-        - { pt: [noun, pron, suf, exp], not: { d: [何, なに, 誰, だれ] } }
-        - { s: [で, では] }
-        - { gap: 3 }
-        - { d: [一番, いちばん] }
-      notAfter: { anyOf: [{ pt: [aux, prt, conj] }, { kind: symbol }] }
+  - seq:
+    - pt:
+      - noun
+      - pron
+      - suf
+      - exp
+      not:
+        d:
+        - 何
+        - なに
+        - 誰
+        - だれ
+        - 隣
+        - その
+        - 足取り
+        - 半裸
+        - 行動
+        - そこ
+        - ここ
+        - そん
+    - s:
+      - で
+      - では
+    - gap: 3
+    - d:
+      - 一番
+      - いちばん
+    notAfter:
+      anyOf:
+      - pt:
+        - aux
+        - prt
+        - conj
+      - kind: symbol

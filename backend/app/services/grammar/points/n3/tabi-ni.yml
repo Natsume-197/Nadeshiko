@@ -13,5 +13,9 @@ rule:
       - 度
     - s: に
       pt: prt
+    notBefore:
+      sRe: '[0-9０-９一二三四五六七八九十百千]$'
   - seq:
     - d: たびに
+    notBefore:
+      sRe: '[0-9０-９一二三四五六七八九十百千]$'

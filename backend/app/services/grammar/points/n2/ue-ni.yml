@@ -11,6 +11,14 @@ rule:
     - pt:
       - verb
       - adj
+      not:
+        label:
+        - te-form
+        - provisional (〜ば)
+        - conditional (〜たら)
+        - negative (〜ず)
+        - continuative
+        - adverbial
     - d:
       - 上
       - うえ

@@ -13,6 +13,10 @@ rule:
   - seq:
     - pt: [verb, adj]
       sRe: ".(た|だ|ない)そう$"
+      # かないそうだ (potential of かなう + そう, "looks achievable") is "looks like", not hearsay.
+      # The parser also tags plain hearsay 〜たそう as "looks like", so only this surface is excluded.
+      not:
+        s: かないそう
     - d: [だ, です]
       pt: aux
   - seq:

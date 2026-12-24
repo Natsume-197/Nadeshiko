@@ -14,3 +14,5 @@ rule:
       - prt
     before:
       pt: noun
+    notBefore:
+      sRe: (とい|したる)$

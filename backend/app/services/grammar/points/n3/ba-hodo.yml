@@ -9,7 +9,57 @@ rule:
   patterns:
   - seq:
     - label: provisional (〜ば)
-    - gap: 4
+      pt: verb
+    - pt: verb
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: adj
+    - pt: adj
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: noun
+    - pt: noun
+      not:
+        label:
+        - past
+        - negative
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  # 勉強すればするほど: the する-verb is one inflected noun, and the repeated する is a plain verb.
+  - seq:
+    - label: provisional (〜ば)
+      pt: noun
+    - s: する
+      pt: verb
+    - d:
+      - ほど
+      - 程
+      pt: prt
+  - seq:
+    - label: provisional (〜ば)
+      pt: exp
+    - pt:
+      - verb
+      - exp
+      - noun
     - d:
       - ほど
       - 程

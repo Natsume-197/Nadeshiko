@@ -9,6 +9,18 @@ rule:
   patterns:
   - seq:
     - sRe: まじき
+      not:
+        s:
+        - まじ
+        - まじう
+        - まじて
+        - マジ
   - seq:
     - d: まじ
       pt: aux
+      not:
+        s:
+        - まじ
+        - まじう
+        - まじて
+        - マジ

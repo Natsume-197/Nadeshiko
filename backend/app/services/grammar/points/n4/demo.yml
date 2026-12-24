@@ -16,3 +16,5 @@ rule:
       pt:
       - noun
       - prt
+    # でもでもでも: stammered conjunction, not 〜でも.
+    notAfter: { s: でも }

@@ -12,3 +12,11 @@ rule:
       - かえって
       - 却って
       - 返って
+    notAfter:
+      anyOf:
+      - lemma:
+        - くる
+        - 来る
+      - s: って
+    notBefore:
+      s: 持って

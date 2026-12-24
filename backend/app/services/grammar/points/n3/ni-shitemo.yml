@@ -15,3 +15,5 @@ rule:
       anyOf:
       - { pt: [verb, adj], not: { anyOf: [{ label: volitional }, { sRe: "よう$" }] } }
       - { s: [だ, だった, である, であった], pt: aux }
+      - { pt: noun, kind: inflected, label: past }
+      - { s: [だった, であった], pt: exp }

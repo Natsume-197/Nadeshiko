@@ -12,3 +12,33 @@ rule:
       - やや
       - 稍
       pt: adv
+      not:
+        sRe: っ$
+    notBefore:
+      s:
+      - ぽ
+      - や
+      - やや
+    notAfter:
+      anyOf:
+      - s:
+        - や
+        - こ
+        - やや
+        - ん
+      - pt: suf
+      - sRe: ^[。！？!?]
+      - not:
+          pt:
+          - adj
+          - adv
+          - verb
+          - noun
+          - prt
+          - det
+          - exp
+          - aux
+          - suf
+          - pron
+          - conj
+          - intj

@@ -12,14 +12,54 @@ rule:
       pt:
       - verb
       - noun
+      not:
+        lemma:
+        - そろう
+        - 揃う
+        - 落ち着く
+        - 決まる
     - d: ところで
+    notBefore:
+      s: も
+    notEarlierPair:
+    - label: volitional
+    - s: と
+    notInClause:
+      s:
+      - さて
+      - ちょうど
+      - やっと
+      - ようやく
+      - よし
+      - では
+      - それでは
   - seq:
     - label: past
       pt:
       - verb
       - noun
+      not:
+        lemma:
+        - そろう
+        - 揃う
+        - 落ち着く
+        - 決まる
     - d:
       - ところ
       - 所
     - s: で
       pt: prt
+    notBefore:
+      s: も
+    notEarlierPair:
+    - label: volitional
+    - s: と
+    notInClause:
+      s:
+      - さて
+      - ちょうど
+      - やっと
+      - ようやく
+      - よし
+      - では
+      - それでは

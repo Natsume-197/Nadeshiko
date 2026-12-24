@@ -74,7 +74,10 @@ related:
     difference: "Two actions at the same time. たり is examples of things done at different times."
 
 rule:
+  # 読んだり 書いたり する
   patterns:
-    # 読んだり 書いたり する
-    - seq:
-        - { label: representative }
+  - seq:
+    - label: representative
+    notAfter:
+      s:
+      - ばったり

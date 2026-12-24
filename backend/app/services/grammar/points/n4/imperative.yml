@@ -12,3 +12,5 @@ rule:
       pt:
       - verb
       - noun
+      not:
+        s: のけ

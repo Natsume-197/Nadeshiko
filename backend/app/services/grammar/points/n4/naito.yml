@@ -13,19 +13,39 @@ rule:
     - s: と
       pt: prt
     notAfter:
-      lemma:
-      - 見える
-      - みえる
-      - 思う
-      - おもう
-      - 言う
-      - いう
-      - 聞く
-      - きく
-      - 知る
-      - しる
-      - わかる
-      - 分かる
+      anyOf:
+      - lemma:
+        - 見える
+        - みえる
+        - 思う
+        - おもう
+        - 言う
+        - いう
+        - 聞く
+        - きく
+        - 知る
+        - しる
+        - わかる
+        - 分かる
+        # Quotative と before verbs of deciding, promising or reporting: しないと決めた, しないと誓う.
+        - 決める
+        - きめる
+        - 誓う
+        - ちかう
+        - 約束する
+        - 約束
+        - 譲る
+        - ゆずる
+        - おっしゃる
+        - 思い決める
+        # Quotative と in 〜ないとばかりに.
+        - ばかりに
+        # 〜ないとされる ("is said not to").
+      - s: [ばかりに, される]
+    notAfterPair:
+    - s: も
+    # 〜ないとも限らない ("might well").
+    - lemma: [限る, かぎる]
   - seq:
     - d: でないと
       pt: exp

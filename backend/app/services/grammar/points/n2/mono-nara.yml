@@ -15,3 +15,7 @@ rule:
       d: だ
       pt: aux
     before: { anyOf: [{ pt: verb }, { label: [potential, volitional] }] }
+    notBefore:
+      anyOf:
+      - { label: [progressive, te-form], not: { label: volitional } }
+      - { lemma: [準ずる, じゅんずる] }

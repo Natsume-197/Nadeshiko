@@ -10,12 +10,19 @@ rule:
   - seq:
     - pt: verb
       not:
-        label:
-        - past
-        - te-form
+        anyOf:
+        - label:
+          - past
+          - te-form
+        - label:
+          - negative
+          - negative (〜ん)
+          - n-slang
     - s: が
       pt: prt
     - lemma:
       - いい
       - 良い
       - よい
+      not:
+        label: past

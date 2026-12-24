@@ -14,3 +14,17 @@ rule:
       - はじめ
       - 始め
       - 初め
+    notAfter:
+      anyOf:
+      - s: から
+      - lemma:
+        - おる
+        - ます
+      - pt: intj
+    notBefore:
+      s:
+      - 説明
+      - 検討
+      - 会議
+      - スケート
+      - タイム

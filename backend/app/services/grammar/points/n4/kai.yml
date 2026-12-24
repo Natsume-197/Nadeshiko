@@ -10,3 +10,5 @@ rule:
   - seq:
     - d: かい
       pt: prt
+    notAfter:
+      s: から

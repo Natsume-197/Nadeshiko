@@ -18,7 +18,24 @@ rule:
       - verb
       - noun
       not:
+        anyOf:
+        - label: causative
+        - lemma: [する, 為る]
+  # どうかされたのですか is the polite どうかした, not a passive. Other passives
+  # after どうか (どうか、どうか呪われておくれ) stay.
+  - seq:
+    - label: passive
+      lemma: [する, 為る]
+      pt:
+      - verb
+      - noun
+      not:
         label: causative
+    notBefore:
+      anyOf:
+      - s: どうか
+      - s: か
+        pt: prt
   - seq:
     - label: potential / passive
       pt:

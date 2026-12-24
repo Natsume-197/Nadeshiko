@@ -52,6 +52,8 @@ export interface Pattern {
   notAfter?: TokenTest;
   /** No other token in the same clause (bounded by sentence ends) outside the match may pass. */
   notInClause?: TokenTest;
+  /** Some other token in the same clause outside the match must pass. */
+  inClause?: TokenTest;
   /** Reject an adjacent token pair earlier in this sentence, outside the match. */
   notEarlierPair?: [TokenTest, TokenTest];
   /** Reject an adjacent pair starting immediately after the match. */
@@ -160,6 +162,7 @@ interface CompiledPattern {
   readonly after?: CompiledTest;
   readonly notAfter?: CompiledTest;
   readonly notInClause?: CompiledTest;
+  readonly inClause?: CompiledTest;
   readonly notEarlierPair?: CompiledPair;
   readonly notAfterPair?: CompiledPair;
 }
@@ -258,6 +261,7 @@ function compilePattern(pattern: Pattern): CompiledPattern {
     notEarlierPair: compilePair(pattern.notEarlierPair),
     notAfterPair: compilePair(pattern.notAfterPair),
     notInClause: pattern.notInClause ? compileTest(pattern.notInClause) : undefined,
+    inClause: pattern.inClause ? compileTest(pattern.inClause) : undefined,
   };
 }
 
@@ -531,6 +535,7 @@ function matchCompiledRule(tokens: readonly SlimToken[], rule: CompiledRule, out
       if (pattern.notEarlierPair && hasEarlierPair(tokens, i, pattern.notEarlierPair)) continue;
       if (pattern.notAfterPair && matchesPair(tokens, end, pattern.notAfterPair)) continue;
       if (pattern.notInClause && hasOtherInClause(tokens, i, end, pattern.notInClause)) continue;
+      if (pattern.inClause && !hasOtherInClause(tokens, i, end, pattern.inClause)) continue;
       out.push({ slug: rule.slug, b: first.b, e: last.e });
       coveredUntil = last.e;
       break;

@@ -13,5 +13,20 @@ rule:
     - lemma:
       - たる
       - 足る
-      - たりる
+    notBefore:
+      pt: pron
+  - seq:
+    - s: に
+      pt: prt
+    - lemma:
       - 足りる
+      - たりる
+    before:
+      anyOf:
+      - pt: verb
+      - s:
+        - 信用
+        - 信頼
+        - 尊敬
+        - 実用
+        - 満足

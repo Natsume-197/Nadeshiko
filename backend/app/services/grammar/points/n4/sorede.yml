@@ -12,7 +12,15 @@ rule:
       pt:
       - conj
       - exp
-    notAfter: { lemma: [いい, 良い, よい, 済む, すむ] }
+    notAfter:
+      anyOf:
+      - lemma:
+        - いい
+        - 良い
+        - よい
+        - 済む
+        - すむ
+      - s: 。
   - seq:
     - s: それ
       pt: pron
@@ -24,4 +32,12 @@ rule:
       - prt
       - verb
       - adj
-    notAfter: { lemma: [いい, 良い, よい, 済む, すむ] }
+    notAfter:
+      anyOf:
+      - lemma:
+        - いい
+        - 良い
+        - よい
+        - 済む
+        - すむ
+      - s: 。

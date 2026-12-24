@@ -12,3 +12,29 @@ rule:
       pt:
       - prt
       - conj
+    notAfter:
+      not:
+        kind: symbol
+    inClause:
+      label:
+      - provisional (〜ば)
+      - conditional (〜たら)
+      - te-form
+    notBefore:
+      s: の
+  - seq:
+    - d: ものを
+      pt:
+      - prt
+      - conj
+    before:
+      anyOf:
+      - lemma:
+        - 早い
+        - 済む
+        - 助かる
+      - lemma:
+        - いい
+        - 良い
+        - よい
+        label: past

@@ -10,12 +10,19 @@ rule:
   - seq:
     - pt: verb
       not:
-        label:
-        - past
-        - progressive
-        - te-form
-        - negative
-        - potential
+        anyOf:
+        - label:
+          - past
+          - progressive
+          - te-form
+          - negative
+          - potential
+        - lemma:
+          - いる
+          - ある
+          - できる
+          - 出来る
+          - 見える
     - s: ところ
     - d:
       - だ
@@ -27,3 +34,5 @@ rule:
       pt:
       - aux
       - exp
+    notBefore:
+      label: representative

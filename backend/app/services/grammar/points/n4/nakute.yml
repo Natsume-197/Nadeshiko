@@ -15,6 +15,9 @@ rule:
       - verb
       - noun
       - adj
+      # Kansai あかんで ("you mustn't") is mis-tagged as あく + ん + で.
+      not:
+        s: あかんで
     notAfter:
       s:
       - も

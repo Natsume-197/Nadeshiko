@@ -6,16 +6,267 @@ pattern: 〜たものだ
 meaning: used to (nostalgic past)
 lesson: false
 rule:
+  # Reminiscence or surprise elsewhere in the clause: 若い頃は苦労したものだ, よくも言えたものだ.
+  # 子どもの頃 is not a cue: 子どもの頃から持っていたものだ is literal もの.
+  # Verbs of thought and feeling: 俺も最初はそう思ったものだ, 嫌われては落ち込んだものだ.
   patterns:
   - seq:
     - label: past
       pt:
       - verb
       - noun
-    - d:
-      - もの
-      - もん
+      not:
+        lemma:
+        - 購入
+        - 購入する
+        - リライト
+        - リライトする
+        - 得る
+        - 取る
+        - 作る
+        - 造る
+        - 創る
+        - 作り上げる
+        - 作りあげる
+        - 使う
+        - 用いる
+        - 買う
+        - 借りる
+        - もらう
+        - 貰う
+        - 建てる
+        - 予測する
+        - 打ち直す
+        - 拾う
+        - 書く
+        - 描く
+        - 撮る
+        - 盗む
+        - 奪う
+        - 残す
+        - 受け取る
+        - 発見する
+        - 見つかる
+        - 見つける
+    - d: もん
     - d:
       - だ
       - です
       pt: aux
+      not:
+        s:
+        - で
+        - な
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d: もの
+    - d:
+      - だ
+      - です
+      pt: aux
+    after:
+      s:
+      - な
+      - なあ
+      - なぁ
+      - なー
+      - ぜ
+  - seq:
+    - label: past
+      lemma:
+      - いる
+      - ある
+      - 居る
+      - 有る
+      pt:
+      - verb
+      - noun
+    - d: もの
+    - d:
+      - だ
+      - です
+      pt: aux
+    notBefore:
+      s: に
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d: もの
+    - s: で
+      d: だ
+      pt: aux
+    after:
+      lemma:
+      - ない
+      - 無い
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+      not:
+        lemma:
+        - 購入
+        - 購入する
+        - リライト
+        - リライトする
+        - 得る
+        - 取る
+        - 作る
+        - 造る
+        - 創る
+        - 作り上げる
+        - 作りあげる
+        - 使う
+        - 用いる
+        - 買う
+        - 借りる
+        - もらう
+        - 貰う
+        - 建てる
+        - 予測する
+        - 打ち直す
+        - 拾う
+        - 書く
+        - 描く
+        - 撮る
+        - 選ぶ
+        - 盗む
+        - 奪う
+        - 残す
+        - 受け取る
+        - 発見する
+        - 見つかる
+        - 見つける
+    - d: もの
+    - d:
+      - だ
+      - です
+      pt: aux
+      not:
+        s:
+        - で
+        - な
+    notInClause:
+      s:
+      - は
+      - が
+      pt: prt
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d: もの
+    - d:
+      - だ
+      - です
+      pt: aux
+      not:
+        s: な
+    inClause:
+      anyOf:
+      - s:
+        - 頃
+        - ころ
+        - 昔
+        - よく
+        - よくも
+        - よくぞ
+        - よくもまあ
+        - なんと
+        - 何と
+        - 随分
+        - ずいぶん
+        - 随分と
+        - ずいぶんと
+        - たびたび
+        - しょっちゅう
+      - d:
+        - 頃
+        - ころ
+        - 昔
+        - よく
+        - よくも
+        - よくぞ
+        - 随分
+        - ずいぶん
+        - 何と
+        - なんと
+        - 若い頃
+        - 当時
+    notInClause:
+      s:
+      - これ
+      - それ
+      - あれ
+      - こちら
+      - こっち
+      - この
+      - その
+      - こいつ
+      - そいつ
+    notAfter:
+      s:
+      - そう
+      - そうだ
+      - そうです
+      - と
+  - seq:
+    - label: past
+      lemma:
+      - 思う
+      - 考える
+      - 悩む
+      - 落ち込む
+      - 苦労する
+      - 憧れる
+      pt:
+      - verb
+      - noun
+    - d: もの
+    - d:
+      - だ
+      - です
+      pt: aux
+      not:
+        s:
+        - で
+        - な
+    notInClause:
+      s:
+      - これ
+      - それ
+      - あれ
+      - こちら
+      - こっち
+      - この
+      - その
+      - こいつ
+      - そいつ
+  - seq:
+    - label: past
+      pt:
+      - verb
+      - noun
+    - d: もん
+    - s: な
+      d: だ
+      pt: aux
+    inClause:
+      s:
+      - 頃
+      - ころ
+      - 昔
+      - よく
+      - よくも
+      - よくぞ
+      - 随分
+      - ずいぶん
+      - しょっちゅう
+      - たびたび

@@ -14,7 +14,7 @@ rule:
       pt: prt
     before:
       pt: verb
-      sRe: "[うくすつぬぶむぐる]$"
+      sRe: '[うくすつぬぶむぐる]$'
       not:
         label:
         - te-form
@@ -26,4 +26,11 @@ rule:
         - conditional
         - continuative
     notInClause:
-      sRe: "なり$"
+      sRe: なり$
+    notAfter:
+      anyOf:
+      - lemma:
+        - する
+        - 好き
+      - s:
+        - 方

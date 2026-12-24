@@ -9,7 +9,33 @@ rule:
   patterns:
   - seq:
     - pt: verb
+      not:
+        lemma:
+        - 思う
+        - 考える
+        - 想像
+        - 予想
+        label: past
     - d: 以上
     - s: は
       pt: prt
       optional: true
+    notAfter:
+      s:
+      - に
+      - の
+  - seq:
+    - pt: verb
+      label: past
+      lemma:
+      - 思う
+      - 考える
+      - 想像
+      - 予想
+    - d: 以上
+    - s: は
+      pt: prt
+    notAfter:
+      s:
+      - に
+      - の

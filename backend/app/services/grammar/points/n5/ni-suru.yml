@@ -77,15 +77,78 @@ related:
     difference: Making an effort to do something regularly, after a verb.
 
 rule:
+  # 静かにする / これにする. Not にして = "as, in" (一夜にして, 銀貨にして二千枚), にしたって, にしてみれば.
+  # 早くする / 暗くする
   patterns:
-    # 静かにする / これにする. Not にして = "as, in" (一夜にして, 銀貨にして二千枚), にしたって, にしてみれば.
-    - seq:
-        - { anyOf: [{ pt: [noun, adj] }, { s: [これ, あれ, どれ, こっち, あっち, そっち] }], not: { d: [よう, こと, 気, 様, 一夜, 一瞬, 久しぶり, 出し抜け, 同時, 本当, 確か, 一度, 下, 前, 最後, 最初] } }
-        - { s: に, d: [に, だ] }
-        - { lemma: する, pt: verb, not: { sRe: "したって$|しても$|しては$|て(み|見)" } }
-      notBefore: { s: [お, ご] }
-      notAfter: { anyOf: [{ s: [って, たって] }, { pt: [adj, adv] }, { sRe: "^[0-9０-９一二三四五六七八九十百千万]" }, { lemma: [見る, みる, ほしい, 欲しい, もらう, 貰う] }] }
-    # 早くする / 暗くする
-    - seq:
-        - { pt: adj, outer: adverbial, sRe: "く$", not: { d: [ない, 無い] } }
-        - { lemma: する, pt: verb, not: { sRe: "^せ$" } }
+  - seq:
+    - anyOf:
+      - pt:
+        - noun
+        - adj
+      - s:
+        - これ
+        - あれ
+        - どれ
+        - こっち
+        - あっち
+        - そっち
+      not:
+        d:
+        - よう
+        - こと
+        - 気
+        - 様
+        - 一夜
+        - 一瞬
+        - 久しぶり
+        - 出し抜け
+        - 同時
+        - 本当
+        - 確か
+        - 一度
+        - 下
+        - 前
+        - 最後
+        - 最初
+    - s: に
+      d:
+      - に
+      - だ
+    - lemma: する
+      pt: verb
+      not:
+        anyOf:
+        - sRe: したって$|しても$|しては$|て(み|見)
+        - sRe: ^してやられ
+    notBefore:
+      s:
+      - お
+      - ご
+    notAfter:
+      anyOf:
+      - s:
+        - って
+        - たって
+      - pt:
+        - adj
+        - adv
+      - sRe: ^[0-9０-９一二三四五六七八九十百千万]
+      - lemma:
+        - 見る
+        - みる
+        - ほしい
+        - 欲しい
+        - もらう
+        - 貰う
+  - seq:
+    - pt: adj
+      outer: adverbial
+      sRe: く$
+      not:
+        d:
+        - ない
+        - 無い
+    - lemma: する
+      pt: verb
+      not:
+        sRe: ^せ$

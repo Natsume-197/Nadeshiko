@@ -73,3 +73,10 @@ rule:
       pt:
       - verb
       - exp
+  # よう tagged as an adjective + だ / です (気付いたようだな). さようでございます is not this point.
+  - seq:
+    - sRe: "よう$"
+      pt: adj
+      not: { sRe: "^さよう" }
+    - s: [だ, です, だった, でした, で, だが, だけど, だな, だね]
+      pt: [aux, exp]

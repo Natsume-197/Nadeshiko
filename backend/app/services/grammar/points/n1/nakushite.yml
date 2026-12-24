@@ -15,6 +15,26 @@ rule:
       - 無くしては
     before:
       pt: noun
+    notBefore:
+      s:
+      - やる気
+      - 自信
+      - 元気
+      - 全部
+      - 実際
+      - 片方
+      - もの
+      - 記憶
+      - 声
+      - 意識
+      - 食欲
+    notAfter:
+      anyOf:
+      - s:
+        - しまう
+        - ので
+        - しまった
+      - lemma: しまう
   - seq:
     - s:
       - なく
@@ -23,3 +43,23 @@ rule:
       lemma: する
     before:
       pt: noun
+    notBefore:
+      s:
+      - やる気
+      - 自信
+      - 元気
+      - 全部
+      - 実際
+      - 片方
+      - もの
+      - 記憶
+      - 声
+      - 意識
+      - 食欲
+    notAfter:
+      anyOf:
+      - s:
+        - しまう
+        - ので
+        - しまった
+      - lemma: しまう

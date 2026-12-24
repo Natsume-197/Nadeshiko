@@ -12,3 +12,9 @@ rule:
   - seq:
     - d: まい
       pt: aux
+      s: まい
+    before:
+      pt:
+      - verb
+      - aux
+      - adj
