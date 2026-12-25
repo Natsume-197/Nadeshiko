@@ -55,6 +55,8 @@ type Props = {
   tokens: SlimToken[];
   /** Local notes should only trigger dictionary requests on explicit activation. */
   disablePrefetch?: boolean;
+  /** Enable search shortcuts where the parent can navigate to the results. */
+  quickSearch?: boolean;
   playing?: boolean;
   highlight?: string;
   /**
@@ -76,7 +78,7 @@ const localePath = useLocalePath();
 
 const emit = defineEmits<{
   // `contains` asks for the "contains" search (task 43): the word inside longer words, which is what a kanji wants.
-  'token-click': [query: string, options?: { contains?: boolean }];
+  'token-click': [query: string, options?: { contains?: boolean; newTab?: boolean }];
 }>();
 
 const matches = computed(() => props.result?.segment?.textJa?.matchSpans);
@@ -489,6 +491,7 @@ onBeforeUnmount(() => stopWatching?.());
 function onTokenPress(token: EnrichedToken, event: PointerEvent) {
   if (!event.isPrimary || event.button !== 0) return;
   onTokenHoverEnd();
+  if (props.quickSearch && isAskable(token) && hasSearchModifier(event)) return;
   // A short grace period lets a scroll cancel before sending a speculative request.
   if (event.pointerType === 'touch') scheduleWarmup(token, 35);
   else void warmWord(token);
@@ -509,7 +512,36 @@ const onTokenHoverEnd = () => {
   prefetchTimer = null;
 };
 
+// On macOS Control-click is a system right-click, so use Command there.
+function hasSearchModifier(event: MouseEvent): boolean {
+  return event.metaKey || (event.ctrlKey && !/Mac/.test(navigator.platform));
+}
+
+function tryQuickSearch(token: EnrichedToken, event: MouseEvent, newTab: boolean): boolean {
+  if (
+    !props.quickSearch ||
+    !isAskable(token) ||
+    !hasSearchModifier(event) ||
+    event.button !== (newTab ? 2 : 0)
+  ) {
+    return false;
+  }
+
+  event.preventDefault();
+  event.stopPropagation();
+  onTokenHoverEnd();
+  if (newTab) {
+    emit('token-click', token.dictForm, { newTab: true });
+  } else {
+    closeAllDropdowns();
+    if (hoveredToken.value) closeTooltip();
+    emit('token-click', token.dictForm);
+  }
+  return true;
+}
+
 const onTokenEnter = (token: EnrichedToken, event: MouseEvent | KeyboardEvent) => {
+  if (event instanceof MouseEvent && tryQuickSearch(token, event, false)) return;
   // Was a `.stop` on the template binding, moved here because a modifier cannot
   // be conditional and this must not swallow a click the card is not going to
   // use: the search dropdowns close on a document click, so stopping one on
@@ -1112,6 +1144,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
         @pointercancel="onTokenHoverEnd"
         @pointerdown="onTokenPress(token, $event)"
         @click="onTokenEnter(token, $event)"
+        @contextmenu="tryQuickSearch(token, $event, true)"
         @keydown="isLookupable(token) && onTokenKeydown(token, $event)"
         @focus="scheduleWarmup(token)"
         @blur="onTokenHoverEnd"
