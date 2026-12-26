@@ -17,6 +17,7 @@ const setThemePreference = vi.fn((next: string) => {
 });
 const route = reactive({ fullPath: '/', path: '/', params: {}, query: {} });
 
+vi.stubGlobal('useRuntimeConfig', () => ({ public: { readerOrigin: '' } }));
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
 vi.stubGlobal('useRoute', () => route);
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);

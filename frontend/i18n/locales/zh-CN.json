@@ -56,7 +56,8 @@
       "polls": "投票",
       "vocabulary": "词汇",
       "mining": "Mining",
-      "dictionaries": "词典"
+      "dictionaries": "词典",
+      "reader": "图书阅读器"
     },
     "menu": {
       "content": "内容",
@@ -84,7 +85,8 @@
       "mining": "词汇档案与 Anki 设置",
       "blog": "更新动态、使用指南与版本说明",
       "about": "了解 Nadeshiko 及其工作原理",
-      "dictionaries": "自定义词典与查词链接"
+      "dictionaries": "自定义词典与查词链接",
+      "reader": "阅读自己的书，点按任意单词即可查询"
     }
   },
   "announcementBanner": {
@@ -1528,7 +1530,8 @@
     "pickDictionary": "将{dictionary}的释义加入卡片",
     "pickedDictionaries": "已选择 {count} / {total} 部词典",
     "pickSelectAll": "全选",
-    "pickDeselectAll": "取消全选"
+    "pickDeselectAll": "取消全选",
+    "sentenceFailed": "无法解析这个句子，请稍后再试。"
   },
   "searchContainer": {
     "errorMessage1": "搜索时发生错误",

@@ -185,6 +185,7 @@ export default defineNuxtConfig({
     public: {
       appVersion: frontendPackageJson.version,
       environment: env.NUXT_PUBLIC_ENVIRONMENT,
+      readerOrigin: env.NUXT_PUBLIC_READER_ORIGIN,
     },
   },
   // Restrict scanning to Vue SFCs so colocated TypeScript helpers do not become phantom components.

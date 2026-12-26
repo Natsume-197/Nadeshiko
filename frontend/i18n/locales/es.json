@@ -56,7 +56,8 @@
       "polls": "Encuestas",
       "vocabulary": "Vocabulario",
       "mining": "Mining",
-      "dictionaries": "Diccionarios"
+      "dictionaries": "Diccionarios",
+      "reader": "Lector de libros"
     },
     "menu": {
       "content": "Contenido",
@@ -84,7 +85,8 @@
       "mining": "Perfil de vocabulario y conexión con Anki",
       "blog": "Novedades, guías y notas de versión",
       "about": "Qué es Nadeshiko y cómo funciona",
-      "dictionaries": "Diccionarios propios y enlaces de búsqueda"
+      "dictionaries": "Diccionarios propios y enlaces de búsqueda",
+      "reader": "Lee tus libros y toca cualquier palabra"
     }
   },
   "announcementBanner": {
@@ -1528,7 +1530,8 @@
     "pickDictionary": "Incluir las definiciones de {dictionary} en la tarjeta",
     "pickedDictionaries": "Diccionarios seleccionados: {count} de {total}",
     "pickSelectAll": "Seleccionar todo",
-    "pickDeselectAll": "Quitar la selección"
+    "pickDeselectAll": "Quitar la selección",
+    "sentenceFailed": "No se pudo analizar la frase. Inténtalo de nuevo en un momento."
   },
   "searchContainer": {
     "errorMessage1": "Se produjo un error",

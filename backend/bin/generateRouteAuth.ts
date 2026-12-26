@@ -44,6 +44,8 @@ export const INTENTIONALLY_PUBLIC_OPERATIONS = new Set<string>([
   'getDictionaryVocabulary',
   // English → Japanese lookup (task 62), same reasons as the word lookup above.
   'reverseDictionaryLookup',
+  // The words of a sentence of a book open in the reader, same reasons as the word lookup above.
+  'parseDictionarySentence',
   // The reader's own kanji dictionaries on that view: the session is optional (an anonymous reader gets an empty
   // answer), and the route is server-only like the two above.
   'getDictionaryKanjiCustom',

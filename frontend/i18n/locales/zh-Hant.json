@@ -56,7 +56,8 @@
       "polls": "投票",
       "vocabulary": "詞彙",
       "mining": "Mining",
-      "dictionaries": "詞典"
+      "dictionaries": "詞典",
+      "reader": "圖書閱讀器"
     },
     "menu": {
       "content": "內容",
@@ -84,7 +85,8 @@
       "mining": "詞彙檔案與 Anki 設定",
       "blog": "更新動態、使用指南與版本說明",
       "about": "認識 Nadeshiko 及其運作方式",
-      "dictionaries": "自訂詞典與查詞連結"
+      "dictionaries": "自訂詞典與查詞連結",
+      "reader": "閱讀自己的書，點按任意單字即可查詢"
     }
   },
   "announcementBanner": {
@@ -1528,7 +1530,8 @@
     "pickDictionary": "將{dictionary}的釋義加入卡片",
     "pickedDictionaries": "已選擇 {count} / {total} 部詞典",
     "pickSelectAll": "全選",
-    "pickDeselectAll": "取消全選"
+    "pickDeselectAll": "取消全選",
+    "sentenceFailed": "無法解析這個句子，請稍後再試。"
   },
   "searchContainer": {
     "errorMessage1": "搜尋時發生錯誤",

@@ -17,6 +17,12 @@ vi.mock('@app/services/dictionary/identify', async (importOriginal) => ({
   identifyWord,
 }));
 
+const { parse } = vi.hoisted(() => ({ parse: vi.fn() }));
+vi.mock('@app/services/parser', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/parser')>()),
+  segmentParser: { version: 'test', parse },
+}));
+
 setupTestSuite();
 useRawQueriesAgainstTestDb();
 
@@ -104,5 +110,48 @@ describe('GET /v1/dictionary/identify', () => {
     fromInternalProxy = true;
 
     expect((await request(app).get('/v1/dictionary/identify')).status).toBe(400);
+  });
+});
+
+describe('POST /v1/dictionary/parse', () => {
+  const token = {
+    s: '食べました',
+    d: '食べる',
+    r: 'タベマシタ',
+    b: 0,
+    e: 5,
+    p: '動詞',
+    pt: 'verb',
+    kind: 'inflected',
+    posLabel: 'Verb',
+    parts: [{ s: '食べ', b: 0, e: 2 }],
+    f: [{ t: '食', r: 'た' }, { t: 'べました' }],
+    inflection: { labels: ['past', 'polite'], base: '食べる' },
+  };
+  const post = (body: object) => request(app).post('/v1/dictionary/parse').send(body);
+
+  beforeEach(() => {
+    parse.mockReset();
+    parse.mockResolvedValue([[token]]);
+  });
+
+  it('refuses anything but our own frontend server', async () => {
+    expect((await post({ sentence: '食べました' })).status).toBe(403);
+    expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('answers with every field of the words of the sentence', async () => {
+    fromInternalProxy = true;
+    const res = await post({ sentence: '食べました' });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ tokens: [token] });
+    expect(parse).toHaveBeenCalledWith(['食べました']);
+  });
+
+  it('refuses an empty sentence and one longer than a sentence', async () => {
+    fromInternalProxy = true;
+    expect((await post({ sentence: '' })).status).toBe(400);
+    expect((await post({ sentence: 'あ'.repeat(501) })).status).toBe(400);
+    expect(parse).not.toHaveBeenCalled();
   });
 });

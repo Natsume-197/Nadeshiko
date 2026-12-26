@@ -38,6 +38,7 @@ import type {
   t_IdentifyDictionaryWordQuerySchema,
   t_Media,
   t_MediaAutocompleteResponse,
+  t_ParseDictionarySentenceRequestBody,
   t_ReverseDictionaryLookupQuerySchema,
   t_SearchMediaRequest,
   t_SearchMultipleRequest,
@@ -46,8 +47,9 @@ import type {
   t_SearchResponse,
   t_SearchStatsRequest,
   t_SearchStatsResponse,
+  t_SentenceToken,
 } from '../models.ts';
-import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, GetDictionaryVocabularyQueryOutput, GetGrammarIndexQueryOutput, IdentifyDictionaryWordQueryOutput, ReverseDictionaryLookupQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
+import type { GetDictionaryKanjiIndexQueryOutput, GetDictionaryKanjiQueryOutput, GetDictionaryVocabularyQueryOutput, GetGrammarIndexQueryOutput, IdentifyDictionaryWordQueryOutput, ParseDictionarySentenceRequestBodyOutput, ReverseDictionaryLookupQueryOutput, SearchMediaRequestOutput, SearchMultipleRequestOutput, SearchRequestOutput, SearchStatsRequestOutput } from '../outputTypes.ts';
 import {
   PermissiveBoolean,
   s_DictionaryCandidate,
@@ -64,6 +66,7 @@ import {
   s_GrammarSentence,
   s_Media,
   s_MediaAutocompleteResponse,
+  s_ParseDictionarySentenceRequestBody,
   s_SearchMediaRequest,
   s_SearchMultipleRequest,
   s_SearchMultipleResponse,
@@ -71,6 +74,7 @@ import {
   s_SearchResponse,
   s_SearchStatsRequest,
   s_SearchStatsResponse,
+  s_SentenceToken,
 } from '../schemas.ts';
 
 export type SearchResponder = {
@@ -176,6 +180,24 @@ export type ReverseDictionaryLookupResponder = {
 export type ReverseDictionaryLookup = (
   params: Params<void, ReverseDictionaryLookupQueryOutput, void, void>,
   respond: ReverseDictionaryLookupResponder,
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => Promise<ExpressRuntimeResponse<unknown> | typeof SkipResponse>;
+
+export type ParseDictionarySentenceResponder = {
+  with200(): ExpressRuntimeResponse<{
+    tokens: t_SentenceToken[];
+  }>;
+  with400(): ExpressRuntimeResponse<t_Error400>;
+  with403(): ExpressRuntimeResponse<t_Error403>;
+  with429(): ExpressRuntimeResponse<t_Error429>;
+  with500(): ExpressRuntimeResponse<t_Error500>;
+} & ExpressRuntimeResponder;
+
+export type ParseDictionarySentence = (
+  params: Params<void, void, ParseDictionarySentenceRequestBodyOutput, void>,
+  respond: ParseDictionarySentenceResponder,
   req: Request,
   res: Response,
   next: NextFunction,
@@ -383,6 +405,7 @@ export type SearchImplementation = {
   searchMedia: SearchMedia;
   identifyDictionaryWord: IdentifyDictionaryWord;
   reverseDictionaryLookup: ReverseDictionaryLookup;
+  parseDictionarySentence: ParseDictionarySentence;
   getDictionaryKanjiIndex: GetDictionaryKanjiIndex;
   getDictionaryKanji: GetDictionaryKanji;
   getDictionaryKanjiCustom: GetDictionaryKanjiCustom;
@@ -753,6 +776,59 @@ export function createSearchRouter(
         .reverseDictionaryLookup(input, responder, req, res, next)
         .catch(handleImplementationError)
         .then(handleResponse(res, reverseDictionaryLookupResponseBodyValidator));
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  const parseDictionarySentenceResponseBodyValidator = responseValidationFactory(
+    [
+      ['200', z.object({ tokens: z.array(s_SentenceToken) })],
+      ['400', s_Error400],
+      ['403', s_Error403],
+      ['429', s_Error429],
+      ['500', s_Error500],
+    ],
+    undefined,
+  );
+
+  // parseDictionarySentence
+  router.post(`/v1/dictionary/parse`, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const input = {
+        params: undefined,
+        query: undefined,
+        body: parseRequestInput(s_ParseDictionarySentenceRequestBody, req.body, RequestInputType.RequestBody),
+        headers: undefined,
+      };
+
+      const responder = {
+        with200() {
+          return new ExpressRuntimeResponse<{
+            tokens: t_SentenceToken[];
+          }>(200);
+        },
+        with400() {
+          return new ExpressRuntimeResponse<t_Error400>(400);
+        },
+        with403() {
+          return new ExpressRuntimeResponse<t_Error403>(403);
+        },
+        with429() {
+          return new ExpressRuntimeResponse<t_Error429>(429);
+        },
+        with500() {
+          return new ExpressRuntimeResponse<t_Error500>(500);
+        },
+        withStatus(status: StatusCode) {
+          return new ExpressRuntimeResponse(status);
+        },
+      };
+
+      await implementation
+        .parseDictionarySentence(input, responder, req, res, next)
+        .catch(handleImplementationError)
+        .then(handleResponse(res, parseDictionarySentenceResponseBodyValidator));
     } catch (error) {
       next(error);
     }
