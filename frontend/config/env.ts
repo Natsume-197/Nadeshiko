@@ -27,6 +27,8 @@ const envSchema = z.object({
     (val) => (val === '' ? undefined : val),
     z.enum(['local', 'development', 'production']).default('production'),
   ),
+  // The reader's own web (nanahoshi-reader), such as https://reader.nadeshiko.co. Unset: no link to it and no panel.
+  NUXT_PUBLIC_READER_ORIGIN: z.string().trim().default(''),
   NUXT_BACKEND_INTERNAL_URL: z.string().trim().default(''),
   NUXT_NADESHIKO_API_KEY: z.string().trim().default(''),
   // Exempts proxied backend requests from its per-IP limiter; match INTERNAL_PROXY_SECRET.

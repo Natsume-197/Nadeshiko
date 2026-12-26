@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
+import { readerOrigin } from '#shared/utils/readerPanel';
 import { menuSections, navMenu, type NavMenuGroup } from '~/utils/navMenu';
 import {
   mdiAccountCircleOutline,
@@ -23,7 +24,8 @@ import {
 
 const store = userStore();
 const isAuth = computed(() => store.isLoggedIn);
-const groups = computed(() => navMenu(isAuth.value));
+const reader = readerOrigin(useRuntimeConfig().public.readerOrigin);
+const groups = computed(() => navMenu(isAuth.value, reader));
 const isAdmin = computed(() => store.isAdmin);
 const localePath = useLocalePath();
 const { attribute: themeAttribute, setPreference: setThemePreference } = useThemePreference();
@@ -283,7 +285,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                                 </span>
                             </button>
                             <NuxtLink v-else
-                                :to="localePath(item.to)"
+                                :to="item.external ? item.to : localePath(item.to)"
                                 class="nd-sidebar-link flex items-start gap-3 px-5 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                                 <UiBaseIcon :path="item.icon" :size="18" class="mt-0.5 shrink-0" />
                                 <span class="min-w-0">

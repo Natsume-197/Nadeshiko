@@ -23,6 +23,7 @@ import {
   signInAddressRateLimit,
   signInGlobalRateLimit,
   unsubscribeRateLimit,
+  sentenceWordsRateLimit,
 } from '@app/middleware/rateLimit';
 import { createInFlightLimit } from '@app/middleware/inFlightLimit';
 import { loginCodeBinding } from '@app/middleware/loginCodeBinding';
@@ -37,6 +38,7 @@ import {
   getDictionaryVocabulary,
   identifyDictionaryWord,
   reverseDictionaryLookup,
+  parseDictionarySentence,
 } from '@app/controllers/dictionaryController';
 import { getGrammarIndex, getGrammarLesson, getGrammarSearchable } from '@app/controllers/grammarController';
 import { getEpisodeStats, getEpisodeWords } from '@app/controllers/episodePrepController';
@@ -212,6 +214,7 @@ import {
   updateWordSetSubscription,
   upsertManualMark,
   upsertVocabularyAlias,
+  findSentenceWords,
 } from '@app/controllers/vocabularyController';
 import {
   checkCardExamples,
@@ -382,6 +385,7 @@ const SearchRoutes = createSearchRouter({
   searchMedia,
   identifyDictionaryWord,
   reverseDictionaryLookup,
+  parseDictionarySentence,
   getDictionaryKanji,
   getDictionaryKanjiIndex,
   getDictionaryKanjiCustom,
@@ -742,6 +746,14 @@ router.post(
   setRouteTemplate('/v1/user/vocabulary/states/lookup'),
   requireSessionAuth,
   lookupVocabularyWordStates,
+);
+router.post(
+  '/v1/user/vocabulary/sentences',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/sentences'),
+  requireSessionAuth,
+  sentenceWordsRateLimit,
+  findSentenceWords,
 );
 router.put(
   '/v1/user/vocabulary/marks/:wordId',

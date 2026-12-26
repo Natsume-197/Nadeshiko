@@ -763,6 +763,21 @@ export const s_SegmentRevision = z.object({
 
 export const s_SegmentStatus = z.enum(['ACTIVE', 'HIDDEN', 'DELETED']);
 
+export const s_SentenceToken = z.object({
+  s: z.string(),
+  d: z.string(),
+  r: z.string(),
+  b: z.coerce.number(),
+  e: z.coerce.number(),
+  p: z.string(),
+  kind: z.string().optional(),
+  posLabel: z.string().optional(),
+  pt: z.string().optional(),
+  parts: z.array(z.object({ s: z.string(), b: z.coerce.number(), e: z.coerce.number() })).optional(),
+  f: z.array(z.object({ t: z.string(), r: z.string().optional() })).optional(),
+  inflection: z.object({ labels: z.array(z.string()), base: z.string() }).optional(),
+});
+
 export const s_Tier = z.object({
   id: z.string(),
   displayName: z.string(),
@@ -1733,6 +1748,8 @@ export const s_UpdateWordWatchRequestBody = z.object({
   mode: z.enum(['FIRST', 'NEW_SENTENCES']).optional(),
   paused: PermissiveBoolean.optional(),
 });
+
+export const s_ParseDictionarySentenceRequestBody = z.object({ sentence: z.string().min(1).max(500) });
 
 export const s_CreateUserApiKeyRequestBody = z.object({
   name: z.string().min(1).max(100),

@@ -61,7 +61,7 @@ function groupHasDot(group: NavMenuGroup) {
             </button>
             <NuxtLink
               v-else
-              :to="localePath(item.to)"
+              :to="item.external ? item.to : localePath(item.to)"
               :data-testid="item.testId"
               class="flex items-start gap-3 rounded-lg px-3 py-2.5 transition hover:bg-surface-hover"
             >

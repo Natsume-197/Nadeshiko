@@ -108,6 +108,14 @@ describe('NavMenu', () => {
     }
   });
 
+  test('links to the reader only once it has an address', async () => {
+    const wrapper = render();
+    expect(wrapper.find('[data-testid="nav-reader"]').exists()).toBe(false);
+    await wrapper.setProps({ groups: navMenu(false, 'https://reader.example') });
+    expect(wrapper.get('[data-testid="nav-reader"]').attributes('href')).toBe('https://reader.example');
+    expect(wrapper.findAll('h3')).toHaveLength(6);
+  });
+
   test('marks the community menu and the polls link while a poll waits for a vote', async () => {
     const wrapper = render();
     expect(wrapper.findAll('.rounded-full')).toHaveLength(0);

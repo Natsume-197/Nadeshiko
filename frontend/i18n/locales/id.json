@@ -56,7 +56,8 @@
       "polls": "Polling",
       "vocabulary": "Kosakata",
       "mining": "Mining",
-      "dictionaries": "Kamus"
+      "dictionaries": "Kamus",
+      "reader": "Pembaca buku"
     },
     "menu": {
       "content": "Konten",
@@ -84,7 +85,8 @@
       "mining": "Profil kosakata dan pengaturan Anki",
       "blog": "Pembaruan, panduan, dan catatan rilis",
       "about": "Tentang Nadeshiko dan cara kerjanya",
-      "dictionaries": "Kamus kustom dan tautan pencarian"
+      "dictionaries": "Kamus kustom dan tautan pencarian",
+      "reader": "Baca bukumu sendiri dan ketuk kata mana pun"
     }
   },
   "announcementBanner": {
@@ -1528,7 +1530,8 @@
     "pickDictionary": "Sertakan definisi dari {dictionary} pada kartu",
     "pickedDictionaries": "{count} dari {total} kamus dipilih",
     "pickSelectAll": "Pilih semua",
-    "pickDeselectAll": "Batalkan semua pilihan"
+    "pickDeselectAll": "Batalkan semua pilihan",
+    "sentenceFailed": "Kalimat tidak dapat dianalisis. Coba lagi sebentar lagi."
   },
   "searchContainer": {
     "errorMessage1": "Pencarian gagal dimuat",

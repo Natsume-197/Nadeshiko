@@ -1468,6 +1468,58 @@ export type DictionaryCandidate = {
 };
 
 /**
+ * One word of a parsed sentence. Offsets count UTF-16 units, as JavaScript strings do.
+ */
+export type SentenceToken = {
+    /**
+     * As written in the sentence.
+     */
+    s: string;
+    /**
+     * Dictionary form.
+     */
+    d: string;
+    /**
+     * Reading, in katakana.
+     */
+    r: string;
+    /**
+     * Where it starts.
+     */
+    b: number;
+    /**
+     * Where it ends.
+     */
+    e: number;
+    /**
+     * UniDic part of speech.
+     */
+    p: string;
+    kind?: string;
+    posLabel?: string;
+    /**
+     * Short part of speech, for the word lookup.
+     */
+    pt?: string;
+    parts?: Array<{
+        s: string;
+        b: number;
+        e: number;
+    }>;
+    /**
+     * Ruby aligned to the word as written.
+     */
+    f?: Array<{
+        t: string;
+        r?: string;
+    }>;
+    inflection?: {
+        labels: Array<string>;
+        base: string;
+    };
+};
+
+/**
  * A word from Nadeshiko's own dictionary, as the kanji view links it.
  */
 export type DictionaryKanjiWordRef = {
@@ -5496,6 +5548,50 @@ export type ReverseDictionaryLookupResponses = {
 };
 
 export type ReverseDictionaryLookupResponse = ReverseDictionaryLookupResponses[keyof ReverseDictionaryLookupResponses];
+
+export type ParseDictionarySentenceData = {
+    body: {
+        sentence: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/dictionary/parse';
+};
+
+export type ParseDictionarySentenceErrors = {
+    /**
+     * Bad Request
+     */
+    400: Error400;
+    /**
+     * Forbidden
+     */
+    403: Error403;
+    /**
+     * Too Many Requests. The response body indicates whether the request was rejected due to per-minute rate limiting or monthly quota exhaustion.
+     */
+    429: Error429;
+    /**
+     * Internal Server Error
+     */
+    500: Error500;
+};
+
+export type ParseDictionarySentenceError = ParseDictionarySentenceErrors[keyof ParseDictionarySentenceErrors];
+
+export type ParseDictionarySentenceResponses = {
+    /**
+     * OK
+     */
+    200: {
+        /**
+         * In order; empty when the sentence has no Japanese.
+         */
+        tokens: Array<SentenceToken>;
+    };
+};
+
+export type ParseDictionarySentenceResponse = ParseDictionarySentenceResponses[keyof ParseDictionarySentenceResponses];
 
 export type GetDictionaryKanjiIndexData = {
     body?: never;

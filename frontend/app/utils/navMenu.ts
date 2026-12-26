@@ -1,5 +1,6 @@
 import {
   mdiBookCheckOutline,
+  mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
   mdiFolderMultipleOutline,
   mdiHeartPulse,
@@ -21,6 +22,8 @@ export interface NavMenuItem {
   icon: string;
   /** Localize internal routes only. */
   to: string;
+  /** `to` is another site's address. */
+  external?: boolean;
   testId: string;
   /** Marked with a dot while an open poll waits for the reader's vote. */
   pollDot?: boolean;
@@ -133,8 +136,26 @@ const tools: NavMenuGroup = {
   ],
 };
 
-export function navMenu(_signedIn = false) {
-  return [explore, tools, community];
+/** The reader's web, once it has an address. */
+function exploreWithReader(reader: string): NavMenuGroup {
+  const [content, ...others] = menuSections(explore);
+  return {
+    key: explore.key,
+    sections: [
+      {
+        ...content,
+        items: [
+          ...(content?.items ?? []),
+          { key: 'reader', icon: mdiBookOpenPageVariantOutline, to: reader, external: true, testId: 'nav-reader' },
+        ],
+      },
+      ...others,
+    ],
+  };
+}
+
+export function navMenu(_signedIn = false, reader: string | null = null) {
+  return [reader ? exploreWithReader(reader) : explore, tools, community];
 }
 
 export const NAV_MENU = navMenu();

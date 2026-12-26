@@ -41,6 +41,7 @@ const STATIC_PAGES = new Set([
   '/vocabulary',
   '/requests',
   '/polls',
+  '/reader/word',
   '/plus',
   '/stats',
   '/stats/words',

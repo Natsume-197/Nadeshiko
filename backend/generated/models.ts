@@ -1351,6 +1351,31 @@ export type t_SegmentUpdateRequest = {
   };
 };
 
+export type t_SentenceToken = {
+  b: number;
+  d: string;
+  e: number;
+  f?: {
+    r?: string;
+    t: string;
+  }[];
+  inflection?: {
+    base: string;
+    labels: string[];
+  };
+  kind?: string;
+  p: string;
+  parts?: {
+    b: number;
+    e: number;
+    s: string;
+  }[];
+  posLabel?: string;
+  pt?: string;
+  r: string;
+  s: string;
+};
+
 export type t_StatsOverview = {
   dialogueHours: number;
   lastUpdated: string | null;
@@ -2174,6 +2199,10 @@ export type t_MergeAdminContentRequestRequestBody = {
 export type t_ModerateEpisodeSegmentsParamSchema = {
   episodeNumber: number;
   mediaPublicId: string;
+};
+
+export type t_ParseDictionarySentenceRequestBody = {
+  sentence: string;
 };
 
 export type t_PreviewAdminEmailTemplateParamSchema = {

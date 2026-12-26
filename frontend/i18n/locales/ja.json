@@ -56,7 +56,8 @@
       "polls": "アンケート",
       "vocabulary": "語彙",
       "mining": "Mining",
-      "dictionaries": "辞書"
+      "dictionaries": "辞書",
+      "reader": "ブックリーダー"
     },
     "menu": {
       "content": "コンテンツ",
@@ -84,7 +85,8 @@
       "mining": "語彙プロフィールとAnki設定",
       "blog": "お知らせ・ガイド・リリースノート",
       "about": "Nadeshikoについてと仕組み",
-      "dictionaries": "カスタム辞書と外部辞書リンク"
+      "dictionaries": "カスタム辞書と外部辞書リンク",
+      "reader": "自分の本を読んで、単語をタップして調べる"
     }
   },
   "announcementBanner": {
@@ -1528,7 +1530,8 @@
     "pickDictionary": "{dictionary}の語義をカードに含める",
     "pickedDictionaries": "辞書{total}件中{count}件を選択",
     "pickSelectAll": "すべて選択",
-    "pickDeselectAll": "すべて解除"
+    "pickDeselectAll": "すべて解除",
+    "sentenceFailed": "文を解析できませんでした。しばらくしてからもう一度お試しください。"
   },
   "searchContainer": {
     "errorMessage1": "エラーが発生しました",
