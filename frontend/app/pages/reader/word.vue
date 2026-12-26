@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { SlimToken } from '~/utils/tokenEnrichment';
 import { SENTENCE_MAX, readerOrigin } from '#shared/utils/readerPanel';
+import { useReaderColors } from '~/composables/useReaderColors';
 import { buildWordSearchPath } from '~/utils/routes';
 
 /**
  * The word panel of the reader's web (`nanahoshi-reader/modules/words`), shown in its frame: it is sent the sentence
- * of a book and where it was tapped, and shows our word card.
+ * of a book and where it was tapped, and shows our word card. It also says how the words of the book are coloured.
  */
 definePageMeta({ layout: false, robots: false });
 
@@ -32,6 +33,8 @@ function tell(message: Record<string, unknown>) {
   if (origin && window.parent !== window) window.parent.postMessage(message, origin);
 }
 
+const colors = useReaderColors(tell);
+
 function readAsked(data: unknown): Asked | null {
   const { type, id, sentence, offset } = (data ?? {}) as Record<string, unknown>;
   if (type !== 'reader:sentence' || typeof id !== 'number' || typeof sentence !== 'string') return null;
@@ -39,19 +42,21 @@ function readAsked(data: unknown): Asked | null {
   return { id, sentence, offset: offset as number };
 }
 
-/** The panel takes the colour of the book's page, whatever theme the site has here. */
-function matchBook(background: unknown) {
-  if (typeof background !== 'string' || !CSS.supports('color', background)) return;
+/** The panel takes the colour of the book's page, whatever theme the site has here. Returns whether that is dark. */
+function matchBook(background: unknown): boolean {
+  const root = document.documentElement;
+  if (typeof background !== 'string' || !CSS.supports('color', background)) return root.dataset.theme !== 'light';
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const context = canvas.getContext('2d');
-  if (!context) return;
+  if (!context) return true;
   context.fillStyle = background;
   context.fillRect(0, 0, 1, 1);
   const [red = 0, green = 0, blue = 0] = context.getImageData(0, 0, 1, 1).data;
-  const root = document.documentElement;
-  root.dataset.theme = red * 0.299 + green * 0.587 + blue * 0.114 < 128 ? 'dark' : 'light';
+  const dark = red * 0.299 + green * 0.587 + blue * 0.114 < 128;
+  root.dataset.theme = dark ? 'dark' : 'light';
   root.style.setProperty('--background', background);
+  return dark;
 }
 
 async function show(request: Asked) {
@@ -79,10 +84,11 @@ async function show(request: Asked) {
 
 function onMessage(event: MessageEvent) {
   if (event.origin !== origin || event.source !== window.parent) return;
+  const dark = matchBook(event.data?.background);
   const request = readAsked(event.data);
-  if (!request) return;
-  matchBook(event.data.background);
-  void show(request);
+  if (request) void show(request);
+  else if (event.data?.type === 'reader:text') void colors.findWords(event.data.id, event.data.sentences);
+  else if (event.data?.type === 'reader:keys') void colors.paintKeys(event.data.keys, dark);
 }
 
 function onKeydown(event: KeyboardEvent) {
@@ -103,6 +109,7 @@ onMounted(() => {
   window.addEventListener('message', onMessage);
   window.addEventListener('keydown', onKeydown);
   tell({ type: 'reader:ready' });
+  void colors.offer();
 });
 onBeforeUnmount(() => {
   window.removeEventListener('message', onMessage);

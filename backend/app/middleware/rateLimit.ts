@@ -39,6 +39,7 @@ export const RATE_LIMIT_SCOPES = [
   'auth',
   'feedback',
   'unsubscribe',
+  'sentence-words',
   'sign-in-address',
   'sign-in-global',
 ] as const;
@@ -198,6 +199,17 @@ export const signInGlobalRateLimit = rateLimit({
   ),
 });
 
+/** Parsing a book for the reader (about ten requests) is the heaviest thing an account can ask for: by account, since
+ * readers behind one address must not spend each other's. */
+export const sentenceWordsRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  keyGenerator: (req: Request) => `user:${req.user?.id ?? clientKey(req)}`,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: buildHandler('sentence-words', 'Too many sentences at once. Please wait a moment.'),
+});
+
 /** Reset singleton limiter stores between tests; production has no reason to call this helper. */
 export function resetRateLimiters(): void {
   // `resetAll` is optional on the store rather than the handler, so it is not on
@@ -209,6 +221,7 @@ export function resetRateLimiters(): void {
     unsubscribeRateLimit,
     signInAddressRateLimit,
     signInGlobalRateLimit,
+    sentenceWordsRateLimit,
   ]) {
     (limiter as unknown as { resetAll?: () => void }).resetAll?.();
   }

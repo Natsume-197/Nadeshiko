@@ -25,6 +25,7 @@ import {
   setManualMarksBulk,
   setWordSetSubscription,
 } from '@app/services/vocabulary/repository';
+import { wordsOfSentences } from '@app/services/vocabulary/sentenceWords';
 import { ensureInitialWordSets, INITIAL_WORD_SET_SEEDS, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
 import {
   buildWaniKaniImportItems,
@@ -830,15 +831,45 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
   const known: number[] = [];
   const ignored: number[] = [];
   const learning: number[] = [];
+  /** Of `learning`, the ones whose card was never studied. */
+  const fresh: number[] = [];
   for (const id of ids) {
     if (vocab.ignoredSet.has(id)) ignored.push(id);
     else if (vocab.knownSet.has(id)) known.push(id);
     else {
       const state = detailed.get(id)?.state;
       if (state === VOCAB_STATE.LEARNING || state === VOCAB_STATE.NEW) learning.push(id);
+      if (state === VOCAB_STATE.NEW) fresh.push(id);
     }
   }
-  res.json({ known, ignored, learning, revision: vocab.revision });
+  res.json({ known, ignored, learning, new: fresh, revision: vocab.revision });
+}
+
+/** What the reader sends at once: a page first, then a piece of the book at a time. */
+const MAX_SENTENCES = 1_000;
+const MAX_SENTENCES_CHARS = 24_000;
+
+/**
+ * The dictionary words of the sentences of a book, for the reader to colour by the reader's vocabulary. Signed-in only and
+ * limited per account: a whole book is seconds of parsing. The text is the reader's, so it is not stored or logged.
+ */
+export async function findSentenceWords(req: Request, res: Response): Promise<void> {
+  if (!requireUserId(req, res)) return;
+  const sentences: unknown = req.body?.sentences;
+  if (
+    !Array.isArray(sentences) ||
+    sentences.length === 0 ||
+    sentences.length > MAX_SENTENCES ||
+    !sentences.every((sentence): sentence is string => typeof sentence === 'string') ||
+    sentences.reduce((chars, sentence) => chars + sentence.length, 0) > MAX_SENTENCES_CHARS
+  ) {
+    res.status(400).json({
+      code: 'INVALID_REQUEST',
+      detail: `sentences must be 1 to ${MAX_SENTENCES} strings of ${MAX_SENTENCES_CHARS} characters in all.`,
+    });
+    return;
+  }
+  res.json({ words: await wordsOfSentences(sentences) });
 }
 
 export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {

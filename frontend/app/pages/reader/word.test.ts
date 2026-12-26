@@ -24,6 +24,8 @@ for (const [name, value] of Object.entries({
   $fetch: fetcher,
 }))
   vi.stubGlobal(name, value);
+const colors = { offer: vi.fn(), findWords: vi.fn(), paintKeys: vi.fn() };
+vi.mock('~/composables/useReaderColors', () => ({ useReaderColors: () => colors }));
 import Word from './word.vue';
 
 const opened = vi.fn();
@@ -63,6 +65,18 @@ describe('the word panel of the reader', () => {
     await ask({ id: 1, sentence: '傘を忘れた', offset: 3 });
     expect(opened).toHaveBeenCalledWith('忘れた');
     expect(told).toHaveBeenCalledWith({ type: 'reader:word', id: 1, start: 2, end: 5 }, READER);
+    page.unmount();
+  });
+
+  it('hands over the text of a book and its words, only from the reader', async () => {
+    const page = open();
+    expect(colors.offer).toHaveBeenCalled();
+    await ask({ type: 'reader:text', id: 4, sentences: ['傘'] }, 'https://other.example');
+    expect(colors.findWords).not.toHaveBeenCalled();
+    await ask({ type: 'reader:text', id: 4, sentences: ['傘'] });
+    expect(colors.findWords).toHaveBeenCalledWith(4, ['傘']);
+    await ask({ type: 'reader:keys', keys: [1] });
+    expect(colors.paintKeys).toHaveBeenCalledWith([1], true);
     page.unmount();
   });
 
