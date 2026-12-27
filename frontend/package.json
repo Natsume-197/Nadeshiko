@@ -63,7 +63,7 @@
     "gray-matter": "^4.0.3",
     "js-yaml": "5.6.0",
     "marked": "^18.4.2",
-    "nanahoshi-reader-app": "file:../../nanahoshi-reader/dist/local/nanahoshi-reader-app-0.3.0-next.8.tgz",
+    "nanahoshi-reader-app": "^0.3.0",
     "nuxt-og-image": "^7.3.1",
     "nuxt-security": "^2.7.0",
     "pinia": "^4.0.3",
