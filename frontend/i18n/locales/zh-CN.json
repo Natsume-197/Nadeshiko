@@ -1358,6 +1358,13 @@
     "noResultsSupport": "没有找到想要的内容？欢迎在我们的{link}请求或投票。",
     "noResultsSupportLink": "请求页面"
   },
+  "reader": {
+    "colors": {
+      "unknown": "生词",
+      "learning": "学习中",
+      "new": "新卡片"
+    }
+  },
   "wordEntry": {
     "label": "词典条目",
     "common": "常用",

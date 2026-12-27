@@ -40,7 +40,7 @@ useHead({ htmlAttrs: { 'data-theme': () => theme.value } });
 const book = shallowRef<{ id: number; tell: (message: DictionaryMessage) => void } | null>(null);
 const wordCard = ref<InstanceType<typeof ReaderWordCard> | null>(null);
 let books = 0;
-const dictionary: OwnDictionary = (tell) => {
+const panel: OwnDictionary = (tell) => {
   const own = { id: ++books, tell };
   book.value = own;
   return {
@@ -68,7 +68,8 @@ async function start() {
     if (!place.value) return;
     reader = app.mount(place.value, {
       ...look.value,
-      dictionary,
+      // Its section in the settings of the reader is ours.
+      dictionary: { name: 'Nadeshiko', icon: '/logo-38d6e06a.webp', panel },
       navigate,
       onView: (now) => {
         view.value = now;

@@ -11,6 +11,7 @@ const vocabulary = {
 };
 const fetcher = vi.fn();
 vi.stubGlobal('useVocabulary', () => vocabulary);
+vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
 vi.stubGlobal('$fetch', fetcher);
 vi.stubGlobal('watch', watch);
 import { useReaderColors } from './useReaderColors';
@@ -47,9 +48,9 @@ describe('the colours of a book', () => {
     expect(tell).toHaveBeenCalledWith({
       type: 'reader:marks',
       marks: [
-        { color: '#5eead4', keys: [5] },
-        { color: '#f87171', keys: [3] },
-        { color: '#b9a3ff', keys: [4] },
+        { id: 'unknown', name: 'reader.colors.unknown', color: '#5eead4', keys: [5] },
+        { id: 'learning', name: 'reader.colors.learning', color: '#f87171', keys: [3] },
+        { id: 'new', name: 'reader.colors.new', color: '#b9a3ff', keys: [4] },
       ],
     });
   });
@@ -69,7 +70,7 @@ describe('the colours of a book', () => {
     await paintKeys([6], true);
     await paintKeys([6, 7], false);
     expect(fetcher.mock.calls.map(([, { body }]) => body.ids)).toEqual([[5], [5, 6], [7]]);
-    expect(tell.mock.lastCall?.[0].marks[0]).toEqual({ color: '#0f766e', keys: [5, 6, 7] });
+    expect(tell.mock.lastCall?.[0].marks[0]).toMatchObject({ color: '#0f766e', keys: [5, 6, 7] });
   });
 });
 

@@ -1358,6 +1358,13 @@
     "noResultsSupport": "Não encontrou o que procurava? Peça ou vote na nossa {link}.",
     "noResultsSupportLink": "página de pedidos"
   },
+  "reader": {
+    "colors": {
+      "unknown": "Não conhecidas",
+      "learning": "Estudando",
+      "new": "Cartões novos"
+    }
+  },
   "wordEntry": {
     "label": "Verbete do dicionário",
     "common": "Comum",

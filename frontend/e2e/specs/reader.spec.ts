@@ -64,6 +64,18 @@ test.describe('the book reader', () => {
     expect(wrong).toEqual([]);
   });
 
+  test('has a section of ours in its settings', async ({ page }) => {
+    await openBook(page);
+    await page.getByRole('button', { name: 'Show reader menu' }).click();
+    await page.getByRole('button', { name: 'Open Quick Settings' }).click();
+    const section = page.getByRole('dialog').getByRole('button', { name: 'Nadeshiko' });
+    await expect
+      .poll(() => section.locator('img').evaluate((logo: HTMLImageElement) => logo.naturalWidth))
+      .toBeGreaterThan(0);
+    await section.click();
+    await expect(page.getByRole('group', { name: 'Look words up by touching them' })).toBeVisible();
+  });
+
   test('a tapped word opens the word card of the site beside it', async ({ page }) => {
     await openBook(page);
     const { x, y } = await letter(page, '傘');

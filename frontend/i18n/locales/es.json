@@ -1358,6 +1358,13 @@
     "noResultsSupport": "¿Buscas algo que aún no tenemos? Pídelo o vótalo en nuestra {link}.",
     "noResultsSupportLink": "página de pedidos"
   },
+  "reader": {
+    "colors": {
+      "unknown": "No conocidas",
+      "learning": "Estudiando",
+      "new": "Tarjetas nuevas"
+    }
+  },
   "wordEntry": {
     "label": "Entrada del diccionario",
     "common": "Frecuente",

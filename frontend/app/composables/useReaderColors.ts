@@ -14,9 +14,11 @@ const LOOKUP_MAX = 5_000;
 
 /**
  * The colours of the words of an open book (`reader/WordCard.vue`): it finds the words of the sentences the reader
- * sends, and says how each one is painted by the vocabulary of whoever reads.
+ * sends, and says how each one is painted by the vocabulary of whoever reads. They are in the settings of the reader,
+ * where each colour can be turned off.
  */
 export function useReaderColors(tell: (message: DictionaryMessage) => void) {
+  const { t } = useI18n();
   const { loadOverview, isEnabled, hasProfile, sessionOverrides, wordStates } = useVocabulary();
   const states = new Map<number, VocabStateName>();
   /** Asked for by the reader, so the words of its book. */
@@ -51,6 +53,8 @@ export function useReaderColors(tell: (message: DictionaryMessage) => void) {
   function paint() {
     if (keys.size === 0) return;
     const marks = (Object.keys(COLORS) as Colored[]).map((state) => ({
+      id: state,
+      name: t(`reader.colors.${state}`),
       color: COLORS[state][dark ? 'dark' : 'light'],
       keys: [...keys].filter((id) => stateOf(id) === state),
     }));

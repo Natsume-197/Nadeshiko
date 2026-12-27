@@ -116,16 +116,17 @@ describe('the book reader', () => {
 
   test('gives each open book a word card of its own', async () => {
     const page = await open();
-    const { dictionary } = given();
-    if (typeof dictionary === 'string') throw new Error('It is not our card');
+    const { name, panel } = given().dictionary;
+    expect(name).toBe('Nadeshiko');
+    if (typeof panel === 'string') throw new Error('It is not our card');
     const [one, other] = [vi.fn(), vi.fn()];
-    const first = dictionary(one);
+    const first = panel(one);
     await nextTick();
     first.hear(CLOSE);
     expect(cards).toHaveBeenLastCalledWith(one, CLOSE);
 
     // The next book may open before the last one is gone.
-    const second = dictionary(other);
+    const second = panel(other);
     first.remove?.();
     await nextTick();
     second.hear(CLOSE);
