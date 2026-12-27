@@ -12,7 +12,7 @@ import {
   readWantedScenes,
 } from '@app/controllers/ankiRequest';
 import { handleCardRescueQuota } from '@app/controllers/cardHealthController';
-import { bodyOf, readId } from '@app/controllers/studyRequest';
+import { bodyOf, isPublicId, readId, textOf } from '@app/controllers/studyRequest';
 import { importAnkiChunk } from '@app/controllers/vocabularyController';
 import { loadWords } from '@app/services/anki/decks';
 import { addHistoryCards, endHistory, forgetHistory, startHistory } from '@app/services/anki/history';
@@ -20,9 +20,11 @@ import { isOnHold } from '@app/services/anki/hold';
 import { collectKey, createCode } from '@app/services/anki/linkCodes';
 import { markWords, removeLink, saveNames } from '@app/services/anki/links';
 import { claimNotes, finishNotes } from '@app/services/anki/outbox';
+import { addonProgress, addonTitles, isProgressFrom } from '@app/services/anki/progress';
 import { addAnkiReviews } from '@app/services/anki/reviews';
 import { otherScenes } from '@app/services/anki/scenes';
 import { addonState, optionsOf } from '@app/services/anki/state';
+import { MAX_PROGRESS_TITLES } from '@app/services/media/titleProgress';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import type { User } from '@app/models/User';
 import { requestStudyVocabulary } from '@app/workers/studyVocabularyQueue';
@@ -54,6 +56,18 @@ export async function endAnkiLink(req: Request, res: Response): Promise<void> {
 export async function getAddonState(req: Request, res: Response): Promise<void> {
   const { user, link } = linkOf(req);
   res.json(await addonState(AppDataSource, user, link));
+}
+
+/** `?from=pinned&titles=a,b`, or without them for who has not chosen. */
+export async function getAddonProgress(req: Request, res: Response): Promise<void> {
+  const { from, titles } = req.query;
+  if (from !== undefined && !isProgressFrom(from)) throw new InvalidRequestError('Expected where the titles come from');
+  const pins = typeof titles === 'string' ? titles.split(',').filter(isPublicId).slice(0, MAX_PROGRESS_TITLES) : [];
+  res.json(await addonProgress(AppDataSource, linkOf(req).user, { from: from ?? null, pins }));
+}
+
+export async function getAddonTitles(req: Request, res: Response): Promise<void> {
+  res.json(await addonTitles(AppDataSource, linkOf(req).user, textOf(req.query.q, 100) ?? ''));
 }
 
 export async function saveAnkiCollection(req: Request, res: Response): Promise<void> {

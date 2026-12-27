@@ -176,6 +176,50 @@ export interface AddonState {
   kept: number;
 }
 
+/** Which titles the panel under the decks shows: the ones their decks are made of, the ones they are watching, or the ones
+ * they have pinned in Anki. */
+export const PROGRESS_FROM = ['decks', 'watching', 'pinned'] as const;
+export type ProgressFrom = (typeof PROGRESS_FROM)[number];
+
+/** `GET /v1/addon/progress`: all of it is stored ahead. */
+export interface AddonProgress {
+  /** Words they know now. 0 until they have set up their vocabulary. */
+  known: number;
+  /** How many they knew since each moment, in seconds, the oldest first: a week, and what was there before it. The add-on
+   * makes the days, because each Anki has its hour for them. */
+  history: Array<[at: number, known: number]>;
+  /** The one that was used, for who has not chosen. */
+  from: ProgressFrom;
+  titles: AddonTitle[];
+  /** Some have never been counted. They will be in a moment. */
+  pending: boolean;
+  /** Where they can make a deck of a title. */
+  page: string;
+}
+
+/** Percentages. `…Up` is how much each has grown in a week, or null if it was not counted before. */
+export interface AddonTitle {
+  id: string;
+  /** In the language they have chosen on the site for the names of titles. */
+  title: string;
+  url: string;
+  cover: string;
+  /** Of the words that are said in it, and of the different ones. */
+  words: number;
+  wordsUp: number | null;
+  unique: number;
+  uniqueUp: number | null;
+  /** Of its sentences, the ones they would understand and the ones that have only one word to learn. Null for who is not a
+   * member, as on the site. */
+  sentences: number | null;
+  nearly: number | null;
+}
+
+/** `GET /v1/addon/titles?q=`: what they can pin. Without `q`, the ones of their decks and the ones they are watching. */
+export interface AddonTitles {
+  titles: Array<{ id: string; title: string }>;
+}
+
 /** Another scene for a word, ready to be shown and to be put in a note. */
 export interface AddonScene {
   id: string;

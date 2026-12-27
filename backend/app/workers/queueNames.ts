@@ -33,6 +33,8 @@ export const STUDY_IMPORT_QUEUE = 'study-import';
 export const STUDY_REMINDER_QUEUE = 'study-reminder';
 /** Fits the scheduling weights to readers' answers. Scheduled by the web, worked by the `jobs` role. */
 export const STUDY_MEMORY_QUEUE = 'study-memory';
+/** How much of their titles a reader knows. The web only sends to it; the `jobs` role works it. */
+export const TITLE_PROGRESS_QUEUE = 'title-progress';
 
 const ES_SYNC_QUEUES = [ES_SYNC_CREATE_QUEUE, ES_SYNC_UPDATE_QUEUE, ES_SYNC_DELETE_QUEUE] as const;
 
@@ -65,6 +67,7 @@ export const ALL_QUEUES = [
   STUDY_IMPORT_QUEUE,
   STUDY_REMINDER_QUEUE,
   STUDY_MEMORY_QUEUE,
+  TITLE_PROGRESS_QUEUE,
 ] as const;
 
 export type EsSyncQueueName = (typeof ES_SYNC_QUEUES)[number];

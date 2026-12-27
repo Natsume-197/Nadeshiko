@@ -8,6 +8,7 @@ import {
 import { changeStudy, type Db } from '@app/services/study/db';
 import { spokenWord } from '@app/services/study/spokenWords';
 import { syncStudyVocabulary } from '@app/services/study/vocabulary';
+import { noteKnownWords } from './history';
 import { mergeVocabularyProfile, resolveEffectiveVocabulary, resolveEffectiveVocabularyDetailed } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
@@ -57,7 +58,7 @@ export async function getCachedUserVocabulary(
   }
   if (row.covered_ids === null) {
     // Saved before derivation families existed, or the families were rebuilt since: merge again once.
-    const merged = await recomputeUserVocabulary(dataSource, userId);
+    const merged = await recomputeUserVocabulary(dataSource, userId, { isSetUp: true });
     return (
       vocabularyProfileCache.get(userId, merged.revision) ??
       vocabularyProfileCache.set(userId, merged.revision, merged.knownIds, merged.ignoredIds, merged.coveredIds)
@@ -69,11 +70,13 @@ export async function getCachedUserVocabulary(
 /**
  * Recomputes `UserVocabulary` from all per-user sources (`UserVocabularyMark`, `UserVocabularySource`,
  * `UserWordSet`, and `User.frequency_bootstrap_rank`) and bumps `User.vocabulary_revision` with compare-and-set
- * retry so concurrent writers never lose an update.
+ * retry so concurrent writers never lose an update. `isSetUp`: it changes because of something the reader has set up, and
+ * not of what they have learned (`history.ts`).
  */
 export async function recomputeUserVocabulary(
   db: DataSource | EntityManager,
   userId: number,
+  { isSetUp = false }: { isSetUp?: boolean } = {},
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   // Inside a transaction (`EntityManager`) the per-user reads and writes join it, one at a time on its single
   // connection; the shared word-set and derivation caches still load through the pool.
@@ -213,6 +216,7 @@ export async function recomputeUserVocabulary(
       ],
     );
 
+    await noteKnownWords(dataSource, userId, merged.knownCount, isSetUp);
     vocabularyProfileCache.set(userId, nextRevision, merged.knownIds, merged.ignoredIds, merged.coveredIds);
     invalidateUserCache(userId);
     return { ...merged, revision: nextRevision };
@@ -343,7 +347,7 @@ export async function setWordSetSubscription(
       [userId, setId, state],
     );
   }
-  return recomputeUserVocabulary(dataSource, userId);
+  return recomputeUserVocabulary(dataSource, userId, { isSetUp: true });
 }
 
 export async function setFrequencyBootstrap(
@@ -353,7 +357,7 @@ export async function setFrequencyBootstrap(
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   const clamped = rank === null ? null : Math.max(0, Math.min(50_000, Math.round(rank)));
   await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, clamped]);
-  return recomputeUserVocabulary(dataSource, userId);
+  return recomputeUserVocabulary(dataSource, userId, { isSetUp: true });
 }
 
 /** Saves the derivation families a reader has on (`DERIVATION_GROUPS` keys) and merges the profile again. */
@@ -363,7 +367,7 @@ export async function setDerivationGroups(
   groups: readonly string[],
 ): Promise<MergedVocabularyProfile & { revision: number }> {
   await dataSource.query(`UPDATE "User" SET derivation_groups = $2::text[] WHERE id = $1`, [userId, groups]);
-  return recomputeUserVocabulary(dataSource, userId);
+  return recomputeUserVocabulary(dataSource, userId, { isSetUp: true });
 }
 
 export async function replaceSourceVocabulary(
@@ -379,7 +383,7 @@ export async function replaceSourceVocabulary(
   suspendedCount: readonly number[] = [],
   noteIds: readonly number[] = [],
 ): Promise<MergedVocabularyProfile & { revision: number }> {
-  await dataSource.query(
+  const [stored]: Array<{ revision: number }> = await dataSource.query(
     `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states, observed_at, lapses, is_leech, card_count, suspended_count, note_ids, revision, updated_at)
      VALUES ($1, $2, $3::int[], $4::smallint[], $5::bigint[], $6::smallint[], $7::boolean[], $8::smallint[], $9::smallint[], $10::bigint[], 1, now())
      ON CONFLICT (user_id, source) DO UPDATE SET
@@ -392,10 +396,12 @@ export async function replaceSourceVocabulary(
        suspended_count = EXCLUDED.suspended_count,
        note_ids = EXCLUDED.note_ids,
        revision = "UserVocabularySource".revision + 1,
-       updated_at = now()`,
+       updated_at = now()
+     RETURNING revision`,
     [userId, source, wordIds, states, observedAt, lapses, isLeech, cardCount, suspendedCount, noteIds],
   );
-  return recomputeUserVocabulary(dataSource, userId);
+  // The first time they bring what they knew already, but with their cards of here they learn from the first one.
+  return recomputeUserVocabulary(dataSource, userId, { isSetUp: source !== 'nadeshiko' && stored?.revision === 1 });
 }
 
 export async function deleteSourceVocabulary(
@@ -414,7 +420,7 @@ export async function deleteSourceVocabulary(
       await dataSource.query(`DELETE FROM "UserVocabularyUnmatched" WHERE user_id = $1 AND source = 'anki'`, [userId]);
     }
   }
-  return recomputeUserVocabulary(dataSource, userId);
+  return recomputeUserVocabulary(dataSource, userId, { isSetUp: true });
 }
 
 async function loadUserMergeInput(dataSource: DataSource, userId: number) {

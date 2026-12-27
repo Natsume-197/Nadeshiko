@@ -717,7 +717,7 @@ export async function resetUserVocabulary(req: Request, res: Response): Promise<
     AppDataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = NULL WHERE id = $1`, [userId]),
   ]);
 
-  const merged = await recomputeUserVocabulary(AppDataSource, userId);
+  const merged = await recomputeUserVocabulary(AppDataSource, userId, { isSetUp: true });
   await AppDataSource.query(`DELETE FROM "KanjiStudy" WHERE user_id=$1`, [userId]);
   await AppDataSource.query(`DELETE FROM "StudioDaily" WHERE user_id=$1 AND (profile='' OR kind='kanji')`, [userId]);
   res.json({

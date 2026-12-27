@@ -348,6 +348,14 @@ out-of-memory kill there never touches the API.
   here, 45 minutes at most) works them out one reader at a time. It uses a native
   library of the backend's own dependencies: an image installed without optional
   packages would not have it, and the job would fail with a clear error.
+- **Progress of each reader's titles:** how much of up to 20 titles a reader
+  knows, for the panel under the decks of their Anki, is stored by day in
+  `UserTitleProgress` (`app/services/media/titleProgress.ts`). The add-on's
+  request only reads it, and asks for a count (the `title-progress` queue, one job
+  per reader per 15 minutes) when the reader's words have changed or a day has gone
+  by, so whoever does not use the add-on costs nothing. A title of 12 episodes takes
+  about 4 ms to count once its sentences are in memory, where up to 64 MB of the
+  last ones stay.
 - **Other stored figures:** a title's grammar counts and distinct kanji, its
   vocabulary charts for the reference reader (the anonymous insights), and, per
   episode someone opened, its minute chart and its word list (per language),

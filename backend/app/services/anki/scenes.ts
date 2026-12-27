@@ -31,7 +31,10 @@ export async function otherScenes(
 }
 
 /** The title as the reader has it on the site. */
-function titleOf({ nameEn, nameRomaji, nameJa }: StudyScene['media'], { mediaNameLanguage }: UserPreferences): string {
+export function titleOf(
+  { nameEn, nameRomaji, nameJa }: Pick<StudyScene['media'], 'nameEn' | 'nameRomaji' | 'nameJa'>,
+  { mediaNameLanguage }: UserPreferences,
+): string {
   const names =
     mediaNameLanguage === 'JAPANESE'
       ? [nameJa, nameEn, nameRomaji]

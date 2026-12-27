@@ -28,6 +28,7 @@ import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
 import { MEDIA_SIMILARITY_QUEUE_OPTIONS } from '@app/workers/mediaSimilarityQueue';
 import { EPISODE_FIGURES_NIGHTLY_CRON, EPISODE_FIGURES_QUEUE_OPTIONS } from '@app/workers/episodeFiguresQueue';
+import { TITLE_PROGRESS_QUEUE_OPTIONS } from '@app/workers/titleProgressQueue';
 import {
   ALL_QUEUES,
   ACTIVITY_RETENTION_QUEUE,
@@ -58,6 +59,7 @@ import {
   STUDY_MEMORY_QUEUE,
   STUDY_REMINDER_QUEUE,
   STUDY_VOCABULARY_QUEUE,
+  TITLE_PROGRESS_QUEUE,
 } from '@app/workers/queueNames';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { logger } from '@config/log';
@@ -327,6 +329,7 @@ export const workersInitializer: RuntimeInitializer = {
       { name: STUDY_REMINDER_QUEUE, options: STUDY_REMINDER_QUEUE_OPTIONS },
       // Worked only by the `jobs` role.
       { name: STUDY_MEMORY_QUEUE, options: STUDY_MEMORY_QUEUE_OPTIONS },
+      { name: TITLE_PROGRESS_QUEUE, options: TITLE_PROGRESS_QUEUE_OPTIONS },
     ];
 
     // `createQueue` leaves existing queues unchanged, so update each one to keep the stored options in sync.

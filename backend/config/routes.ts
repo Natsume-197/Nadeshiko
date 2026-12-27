@@ -307,7 +307,9 @@ import {
   endAnkiHistory,
   endAnkiLink,
   finishAnkiNotes,
+  getAddonProgress,
   getAddonState,
+  getAddonTitles,
   getAnkiScenes,
   importAnkiWords,
   saveAnkiCollection,
@@ -1147,6 +1149,8 @@ linking('post', '', ankiLinkRateLimit, startAnkiLink);
 linking('post', '/claim', claimAnkiLink);
 addon('delete', '/link', endAnkiLink);
 addon('get', '/state', getAddonState);
+addon('get', '/progress', getAddonProgress);
+addon('get', '/titles', searchInFlightLimit, getAddonTitles);
 addon('put', '/collection', saveAnkiCollection);
 addon('post', '/notes/claim', claimAnkiNotes);
 addon('post', '/notes/done', finishAnkiNotes);

@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
+import type { TitleProgressJobData } from '@app/workers/titleProgressQueue';
 
 /**
- * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works three queues:
+ * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works four queues:
  *
  * - similar titles, which the web fills when a title is added, reindexed, edited or deleted. Each job runs
  *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
@@ -13,7 +14,9 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
  *   also rebuilds every kanji page's sentences (`app/services/dictionary/kanjiSentences.ts`). Each job is
  *   Elasticsearch queries, run in this process;
  * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour. When
- *   there is anybody, one child process looks at them all: it trains with native code.
+ *   there is anybody, one child process looks at them all: it trains with native code;
+ * - how much of their titles a reader knows (`app/services/media/titleProgress.ts`), for the panel in their Anki. One
+ *   reader at a time, in this process, with the sentences of the last titles in memory (64 MB at most).
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -48,6 +51,10 @@ const { refreshAllStoredFigures, refreshStoredFigures } = await import('@app/ser
 const { refreshAllKanjiSentences } = await import('@app/services/dictionary/kanjiSentences');
 const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
 const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
+const { forgetTitleFigures } = await import('@app/services/media/titleInsights');
+const { refreshTitleProgress } = await import('@app/services/media/titleProgress');
+const { TITLE_PROGRESS_QUEUE } = await import('@app/workers/queueNames');
+const { TITLE_PROGRESS_QUEUE_OPTIONS } = await import('@app/workers/titleProgressQueue');
 const { readersToFit } = await import('@app/services/study/memoryFit');
 const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
 const { STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
@@ -104,6 +111,8 @@ await boss.createQueue(MEDIA_EPISODE_FIGURES_QUEUE, EPISODE_FIGURES_QUEUE_OPTION
 await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize: 1 }, async ([job]) => {
   const data = job?.data;
   if (!data) return;
+  // The sentences that this process has in memory for the progress of the readers.
+  forgetTitleFigures(data.all ? undefined : data.mediaId);
   try {
     if (data.all) {
       const episodes = await refreshAllEpisodeFigures(AppDataSource);
@@ -137,7 +146,11 @@ await boss.work(STUDY_MEMORY_QUEUE, { batchSize: 1 }, async () => {
     throw error;
   }
 });
-logger.info('jobs worker waiting for similar-titles, title figures and study weights jobs');
+await boss.createQueue(TITLE_PROGRESS_QUEUE, TITLE_PROGRESS_QUEUE_OPTIONS);
+await boss.work<TitleProgressJobData>(TITLE_PROGRESS_QUEUE, { batchSize: 1 }, async ([job]) => {
+  if (job) await refreshTitleProgress(AppDataSource, job.data.userId, job.data.mediaIds);
+});
+logger.info('jobs worker waiting for similar-titles, title figures, title progress and study weights jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, 'similar-titles worker stopping');
