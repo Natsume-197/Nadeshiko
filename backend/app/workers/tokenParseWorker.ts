@@ -2,6 +2,9 @@ import { PgBoss, Job } from 'pg-boss';
 import { In } from 'typeorm';
 import { Segment, SegmentStatus } from '@app/models';
 import { segmentParser } from '@app/services/parser';
+import { loadLexicon } from '@app/services/parser/combine';
+import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
+import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { sendBulkEsSyncJobs } from './esSyncQueue';
 import { sendBulkTokenParseJobs, type TokenParseJobData } from './tokenParseQueue';
@@ -30,6 +33,12 @@ export async function registerTokenParseWorker(boss: PgBoss): Promise<void> {
       await handleTokenSweep();
     }),
   );
+
+  // The parser's word list takes seconds to read, and whoever taps a word in the book reader would wait for it. After
+  // the other copy of JMdict that is read at boot: both at once need more memory.
+  void loadWordAttributionLookup()
+    .then(() => loadLexicon(AppDataSource))
+    .catch((error) => logger.warn({ err: error }, "Could not preload the parser's word list"));
 
   logger.info({ pullSize: PULL_SIZE }, 'Token parse worker registered');
 }
