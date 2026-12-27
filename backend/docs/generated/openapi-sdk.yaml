@@ -15819,12 +15819,6 @@ components:
 
         be granted by an admin; asking for one without the role is refused with
         `403`.
-
-
-        `USE_ANKI_ADDON` is only given by linking the Anki add-on. Nobody can
-        ask for
-
-        it here, and a key that carries it can do nothing else.
       enum:
         - ADD_MEDIA
         - READ_MEDIA
@@ -15839,7 +15833,6 @@ components:
         - UPDATE_COLLECTIONS
         - DELETE_COLLECTIONS
         - READ_ADMIN
-        - USE_ANKI_ADDON
       example: READ_MEDIA
     PatreonConnection:
       type: object

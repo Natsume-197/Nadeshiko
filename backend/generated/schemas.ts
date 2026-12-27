@@ -261,7 +261,6 @@ export const s_ApiKeyScope = z.enum([
   'UPDATE_COLLECTIONS',
   'DELETE_COLLECTIONS',
   'READ_ADMIN',
-  'USE_ANKI_ADDON',
 ]);
 
 export const s_Category = z.enum(['ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']);

@@ -2542,11 +2542,8 @@ export type UserMe = {
  * The corpus-write scopes (`ADD_MEDIA`, `UPDATE_MEDIA`, `REMOVE_MEDIA`) may only
  * be granted by an admin; asking for one without the role is refused with `403`.
  *
- * `USE_ANKI_ADDON` is only given by linking the Anki add-on. Nobody can ask for
- * it here, and a key that carries it can do nothing else.
- *
  */
-export type ApiKeyScope = 'ADD_MEDIA' | 'READ_MEDIA' | 'UPDATE_MEDIA' | 'REMOVE_MEDIA' | 'READ_PROFILE' | 'WRITE_PROFILE' | 'READ_ACTIVITY' | 'WRITE_ACTIVITY' | 'READ_COLLECTIONS' | 'CREATE_COLLECTIONS' | 'UPDATE_COLLECTIONS' | 'DELETE_COLLECTIONS' | 'READ_ADMIN' | 'USE_ANKI_ADDON';
+export type ApiKeyScope = 'ADD_MEDIA' | 'READ_MEDIA' | 'UPDATE_MEDIA' | 'REMOVE_MEDIA' | 'READ_PROFILE' | 'WRITE_PROFILE' | 'READ_ACTIVITY' | 'WRITE_ACTIVITY' | 'READ_COLLECTIONS' | 'CREATE_COLLECTIONS' | 'UPDATE_COLLECTIONS' | 'DELETE_COLLECTIONS' | 'READ_ADMIN';
 
 export type PatreonConnection = {
     linked: true;

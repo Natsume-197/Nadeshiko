@@ -374,8 +374,7 @@ export type t_ApiKeyScope =
   | 'CREATE_COLLECTIONS'
   | 'UPDATE_COLLECTIONS'
   | 'DELETE_COLLECTIONS'
-  | 'READ_ADMIN'
-  | 'USE_ANKI_ADDON';
+  | 'READ_ADMIN';
 
 export type t_BatchUpdateReportsRequest = {
   adminNotes?: string;
