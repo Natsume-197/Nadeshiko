@@ -11,7 +11,7 @@ const fetcher = vi.fn();
 vi.stubGlobal('$fetch', fetcher);
 vi.stubGlobal('useDropdownState', useDropdownState);
 vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
-const colors = { offer: vi.fn(), findWords: vi.fn(), paintKeys: vi.fn() };
+const colors = { offer: vi.fn(), help: vi.fn(), findWords: vi.fn(), paintKeys: vi.fn() };
 vi.mock('~/composables/useReaderColors', () => ({ useReaderColors: () => colors }));
 const settings = { sounds: ref(false), common: ref(0), change: vi.fn() };
 vi.mock('~/composables/useReaderSettings', () => ({ useReaderSettings: () => settings }));

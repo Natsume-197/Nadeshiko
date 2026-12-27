@@ -1362,7 +1362,9 @@
     "colors": {
       "unknown": "生词",
       "learning": "学习中",
-      "new": "新卡片"
+      "new": "新卡片",
+      "signIn": "登录后可为单词着色",
+      "addVocabulary": "添加你的词汇后可为单词着色"
     },
     "settings": {
       "sounds": "播放发音",

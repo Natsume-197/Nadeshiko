@@ -1362,7 +1362,9 @@
     "colors": {
       "unknown": "未知",
       "learning": "学習中",
-      "new": "新規カード"
+      "new": "新規カード",
+      "signIn": "ログインすると単語に色を付けられます",
+      "addVocabulary": "語彙を追加すると単語に色を付けられます"
     },
     "settings": {
       "sounds": "発音を再生",

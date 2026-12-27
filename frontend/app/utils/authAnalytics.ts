@@ -28,6 +28,8 @@ export const AUTH_GATES = [
   'mining',
   // Saving a word as known from an episode's prep panel.
   'episode_prep',
+  // Colouring the words of a book in the reader.
+  'reader_colors',
 ] as const;
 
 export type AuthGate = (typeof AUTH_GATES)[number];

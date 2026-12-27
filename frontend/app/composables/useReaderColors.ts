@@ -1,5 +1,6 @@
 import type { DictionaryMessage } from 'nanahoshi-reader-app';
 import type { VocabStateName } from '~/composables/useVocabulary';
+import { userStore } from '~/stores/auth';
 
 /** The states that are coloured, each with its colour over a dark and over a light page. */
 const COLORS = {
@@ -20,7 +21,10 @@ const LOOKUP_MAX = 5_000;
  */
 export function useReaderColors(tell: (message: DictionaryMessage) => void, common: Ref<number>) {
   const { t } = useI18n();
-  const { loadOverview, isEnabled, hasProfile, sessionOverrides, wordStates } = useVocabulary();
+  const user = userStore();
+  const localePath = useLocalePath();
+  const { openLoginModal } = useLoginModal();
+  const { overview, loadOverview, isEnabled, hasProfile, sessionOverrides, wordStates } = useVocabulary();
   const states = new Map<number, VocabStateName>();
   /** How common each word is, asked only when it matters. */
   const ranks = new Map<number, number>();
@@ -28,10 +32,22 @@ export function useReaderColors(tell: (message: DictionaryMessage) => void, comm
   const keys = new Set<number>();
   let dark = true;
 
-  /** Offers the colours, which need a vocabulary: without one every word would be new. */
+  /**
+   * Offers the colours, which need a vocabulary: without one every word would be new. What is missing is said in the
+   * settings of the reader.
+   */
   async function offer() {
     await loadOverview();
-    if (isEnabled.value && hasProfile.value) tell({ type: 'reader:colors', known: true });
+    if (!user.isLoggedIn) tell({ type: 'reader:colors-need', text: t('reader.colors.signIn') });
+    else if (isEnabled.value && hasProfile.value) tell({ type: 'reader:colors', known: true });
+    // Without an answer it is not known whether there is one.
+    else if (overview.value) tell({ type: 'reader:colors-need', text: t('reader.colors.addVocabulary') });
+  }
+
+  /** What the reader showed as missing was pressed. */
+  function help() {
+    if (user.isLoggedIn) void navigateTo(localePath('/tools/vocabulary'));
+    else openLoginModal('reader_colors');
   }
 
   async function findWords(id: number, sentences: string[]) {
@@ -96,11 +112,12 @@ export function useReaderColors(tell: (message: DictionaryMessage) => void, comm
     }
   }
 
+  watch([() => user.isLoggedIn, hasProfile], () => void offer());
   watch([sessionOverrides, wordStates], paint);
   watch(common, async () => {
     await askStates();
     paint();
   });
 
-  return { offer, findWords, paintKeys };
+  return { offer, help, findWords, paintKeys };
 }

@@ -40,6 +40,7 @@ function hear(message: Told) {
     if (sounds.value) card.value?.allowSound();
     void show(message);
   } else if (message.type === 'reader:close') hide();
+  else if (message.type === 'reader:colors-need') colors.help();
   else if (message.type === 'reader:setting') change(message.id, message.value);
   else if (message.type === 'reader:text') void colors.findWords(message.id, message.sentences);
   else void colors.paintKeys(message.keys, isDarkColor(message.background));
