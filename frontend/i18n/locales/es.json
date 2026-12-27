@@ -1363,6 +1363,11 @@
       "unknown": "No conocidas",
       "learning": "Estudiando",
       "new": "Tarjetas nuevas"
+    },
+    "settings": {
+      "sounds": "Reproducir su pronunciación",
+      "common": "Solo las más comunes",
+      "all": "No"
     }
   },
   "wordEntry": {

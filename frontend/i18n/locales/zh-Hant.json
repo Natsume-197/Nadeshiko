@@ -1363,6 +1363,11 @@
       "unknown": "生詞",
       "learning": "學習中",
       "new": "新卡片"
+    },
+    "settings": {
+      "sounds": "播放發音",
+      "common": "僅常用詞",
+      "all": "不限"
     }
   },
   "wordEntry": {

@@ -1363,6 +1363,11 @@
       "unknown": "未知",
       "learning": "学習中",
       "new": "新規カード"
+    },
+    "settings": {
+      "sounds": "発音を再生",
+      "common": "よく使う単語だけ",
+      "all": "オフ"
     }
   },
   "wordEntry": {

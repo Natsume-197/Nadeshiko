@@ -71,6 +71,8 @@ type Props = {
   /** Where the card goes when the words are not these but those of an open book (`reader/WordCard.vue`). The other
    *  pages of the site open in another tab then, so that the book stays where it is. */
   anchor?: CardAnchorElement | null;
+  /** A pressed word says how it sounds as soon as its entry is there. */
+  sounds?: boolean;
 };
 
 const props = defineProps<Props>();
@@ -366,7 +368,10 @@ async function loadWord(token: EnrichedToken): Promise<void> {
   const outcome = await lookUp(token.lookupRef);
   // Null means a later word superseded this one; that is not an outcome to
   // record, and the request that replaced it owns the card now.
-  if (outcome) reportCardOutcome(token, outcome.answer, outcome.fromCache);
+  if (!outcome) return;
+  reportCardOutcome(token, outcome.answer, outcome.fromCache);
+  const recorded = props.sounds && pitchPatterns.value.find(({ audioUrl }) => audioUrl);
+  if (recorded) sayHeadword(recorded.audioUrl);
   // Deliberately no re-placement here. The card has just grown from one line to
   // its full height, but where it goes was settled against its maximum size when
   // it opened, so it grows into room already reserved for it.
@@ -766,7 +771,8 @@ const POS_CLASS: Record<string, string> = {
 const { furiganaMode } = useHiraganaVisibility();
 const { presets, isDictionaryEnabled } = useDictionaryLinks();
 
-const { playingUrl, playHeadword, stopHeadword } = useHeadwordAudio();
+const { playingUrl, playHeadword, sayHeadword, stopHeadword, allowSound } = useHeadwordAudio();
+defineExpose({ allowSound });
 const cardKanji = computed(() => (word.value ? kanjiChips.value.map((chip) => chip.character) : []));
 const { warmLink, cancelWarmLink } = useCardLinkWarmup(
   () => glossLanguages.value.labels,

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { mdiPlusBox } from '@mdi/js';
@@ -307,6 +307,29 @@ describe('opening the card', () => {
     });
     await word.trigger('click');
     expect(cardEl()?.querySelector('.token-tooltip__pitch')).toBeTruthy();
+  });
+
+  test('says the word when it is asked to, with the first pitch that has a recording', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pitch = [{ downstep: 0 }, { downstep: 1, audioUrl: 'https://cdn.test/neko_1.opus' }];
+    peekWord.mockReturnValue({
+      candidates: [candidate('猫', 'noun', { reading: 'ねこ', pitch })],
+      reason: null,
+      nameOnly: false,
+    });
+    const wrapper = render([token('猫'), token('犬')]);
+    const [cat, dog] = clickableTokens(wrapper);
+    await cat!.trigger('click');
+    await flushPromises();
+    expect(play).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ sounds: true });
+    await dog!.trigger('click');
+    await flushPromises();
+    expect(play.mock.contexts.map((audio) => (audio as HTMLAudioElement).src)).toEqual([
+      'https://cdn.test/neko_1.opus',
+    ]);
+    play.mockRestore();
   });
 
   test('an uncached word is asked for', async () => {

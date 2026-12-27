@@ -2,6 +2,7 @@
 import type { DictionaryMessage, Told } from 'nanahoshi-reader-app';
 import type { CardAnchorElement } from '~/composables/useCardPlacement';
 import { useReaderColors } from '~/composables/useReaderColors';
+import { useReaderSettings } from '~/composables/useReaderSettings';
 import { handleApiError } from '~/utils/apiError';
 import { isDarkColor } from '~/utils/isDarkColor';
 import { buildWordSearchPath } from '~/utils/routes';
@@ -20,10 +21,12 @@ type Tapped = Extract<Told, { type: 'reader:sentence' }>;
 
 const localePath = useLocalePath();
 const { isTokenTooltipOpen, dismissTokenTooltips } = useDropdownState();
-const colors = useReaderColors((message) => props.tell(message));
+const { sounds, common, change } = useReaderSettings((message) => props.tell(message));
+const colors = useReaderColors((message) => props.tell(message), common);
 
 /** The words of the last sentence, for the next one that is tapped in it. */
-const sentence = shallowRef<{ text: string; tokens: SlimToken[] } | null>(null);
+const sentence = shallowRef<{ text: string; tokens: SlimToken[] }>({ text: '', tokens: [] });
+const card = ref<{ allowSound: () => void } | null>(null);
 const anchor = shallowRef<CardAnchorElement | null>(null);
 const words = ref<HTMLElement | null>(null);
 /** What was tapped last, until its card is closed. */
@@ -32,8 +35,12 @@ let asked: Tapped | null = null;
 const waiting = shallowRef<{ left: string; top: string } | null>(null);
 
 function hear(message: Told) {
-  if (message.type === 'reader:sentence') void show(message);
-  else if (message.type === 'reader:close') hide();
+  if (message.type === 'reader:sentence') {
+    // Now, because this is still the tap: the word is known later.
+    if (sounds.value) card.value?.allowSound();
+    void show(message);
+  } else if (message.type === 'reader:close') hide();
+  else if (message.type === 'reader:setting') change(message.id, message.value);
   else if (message.type === 'reader:text') void colors.findWords(message.id, message.sentences);
   else void colors.paintKeys(message.keys, isDarkColor(message.background));
 }
@@ -41,7 +48,7 @@ function hear(message: Told) {
 async function show(tapped: Tapped) {
   asked = tapped;
   try {
-    if (sentence.value?.text !== tapped.sentence) {
+    if (sentence.value.text !== tapped.sentence) {
       const letter = tapped.range?.(tapped.offset, tapped.offset + 1)?.getBoundingClientRect();
       waiting.value = letter ? { left: `${letter.left + letter.width / 2}px`, top: `${letter.bottom}px` } : null;
       const { tokens } = await $fetch('/api/dictionary/sentence', {
@@ -99,8 +106,15 @@ onBeforeUnmount(dismissTokenTooltips);
 
 <template>
   <!-- Only its card is seen. The words are the ones of the book, so no session recording may have them. -->
-  <div v-if="sentence" ref="words" class="ph-no-capture" hidden>
-    <SearchSegmentTokenText :tokens="sentence.tokens" :anchor="anchor" disable-prefetch @token-click="search" />
+  <div ref="words" class="ph-no-capture" hidden>
+    <SearchSegmentTokenText
+      ref="card"
+      :tokens="sentence.tokens"
+      :anchor="anchor"
+      :sounds="sounds"
+      disable-prefetch
+      @token-click="search"
+    />
   </div>
   <Teleport to="body">
     <div v-if="waiting" role="status" class="reader-word-waiting" :style="waiting">

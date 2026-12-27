@@ -804,10 +804,14 @@ export async function getVocabularyWordStates(req: Request, res: Response): Prom
 
 /** One episode's words at most (task 72); a feature film has about 2,500. */
 const MAX_LOOKUP_IDS = 5_000;
+const MAX_WORD_ID = 2_147_483_647;
+/** How far down the frequency list a word may be to get its rank in a lookup. */
+const MAX_LOOKUP_RANK = 10_000;
 
 /**
  * Which of these words the reader knows (covered ones included, as in coverage), ignores, or has on an Anki card
- * still being learned or not studied yet, for the episode preparation panel. Ids in none of the lists are unknown.
+ * still being learned or not studied yet, for the episode preparation panel and the book reader. Ids in none of the
+ * lists are unknown. With `ranks: true`, also the frequency rank of the ones that are common.
  */
 export async function lookupVocabularyWordStates(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
@@ -817,16 +821,17 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
     !Array.isArray(raw) ||
     raw.length === 0 ||
     raw.length > MAX_LOOKUP_IDS ||
-    raw.some((id) => !Number.isInteger(id) || (id as number) <= 0)
+    raw.some((id) => !Number.isInteger(id) || (id as number) <= 0 || (id as number) > MAX_WORD_ID)
   ) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${MAX_LOOKUP_IDS} word ids.` });
     return;
   }
   const ids = [...new Set(raw as number[])];
 
-  const [detailed, vocab] = await Promise.all([
+  const [detailed, vocab, ranks] = await Promise.all([
     loadUserDetailedVocabulary(AppDataSource, userId),
     getCachedUserVocabulary(AppDataSource, userId, req.user?.vocabularyRevision ?? 0),
+    req.body.ranks === true ? commonRanks(ids) : undefined,
   ]);
   const known: number[] = [];
   const ignored: number[] = [];
@@ -842,7 +847,15 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
       if (state === VOCAB_STATE.NEW) fresh.push(id);
     }
   }
-  res.json({ known, ignored, learning, new: fresh, revision: vocab.revision });
+  res.json({ known, ignored, learning, new: fresh, revision: vocab.revision, ranks });
+}
+
+async function commonRanks(ids: number[]): Promise<Record<number, number>> {
+  const rows: Array<{ word_id: number; rank: number }> = await AppDataSource.query(
+    `SELECT word_id, rank FROM dict.frequency WHERE word_id = ANY($1::int[]) AND rank <= $2`,
+    [ids, MAX_LOOKUP_RANK],
+  );
+  return Object.fromEntries(rows.map(({ word_id, rank }) => [word_id, rank]));
 }
 
 /** What the reader sends at once: a page first, then a piece of the book at a time. */
@@ -869,7 +882,7 @@ export async function findSentenceWords(req: Request, res: Response): Promise<vo
     });
     return;
   }
-  res.json({ words: await wordsOfSentences(sentences) });
+  res.json(await wordsOfSentences(sentences));
 }
 
 export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {

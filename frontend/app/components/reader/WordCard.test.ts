@@ -2,7 +2,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import type { Told } from 'nanahoshi-reader-app';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, ref } from 'vue';
 import { useDropdownState } from '~/composables/useDropdownState';
 
 /** The word card over an open book: what the reader is told, and what it asks for. */
@@ -13,6 +13,8 @@ vi.stubGlobal('useDropdownState', useDropdownState);
 vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
 const colors = { offer: vi.fn(), findWords: vi.fn(), paintKeys: vi.fn() };
 vi.mock('~/composables/useReaderColors', () => ({ useReaderColors: () => colors }));
+const settings = { sounds: ref(false), common: ref(0), change: vi.fn() };
+vi.mock('~/composables/useReaderSettings', () => ({ useReaderSettings: () => settings }));
 vi.mock('~/utils/isDarkColor', () => ({ isDarkColor: (color: string) => color === 'black' }));
 vi.mock('~/utils/wordOnPage', () => ({ wordOnPage: (_: unknown, word: object, tapped: number) => ({ word, tapped }) }));
 const handleApiError = vi.fn();
@@ -22,12 +24,14 @@ import WordCard from './WordCard.vue';
 const token = (s: string, b: number) => ({ s, d: s, r: s, b, e: b + s.length, p: '名詞' });
 /** The words of the site, of which only the signs have no card. */
 const opened = vi.fn();
+const allowSound = vi.fn();
 const SegmentTokenText = defineComponent({
-  props: ['tokens', 'anchor'],
+  props: ['tokens', 'anchor', 'sounds'],
   emits: ['token-click'],
   setup(props) {
     const { isTokenTooltipOpen } = useDropdownState();
     return {
+      allowSound,
       open(word: string) {
         opened(word, props.anchor);
         isTokenTooltipOpen.value = true;
@@ -57,6 +61,7 @@ const tap = (card: Card, id: number, offset: number, sentence = '傘を忘れた
 
 beforeEach(() => {
   vi.clearAllMocks();
+  settings.sounds.value = false;
   fetcher
     .mockReset()
     .mockResolvedValue({ tokens: [token('傘', 0), token('を', 1), token('忘れた', 2), token('。', 5)] });
@@ -172,6 +177,23 @@ describe('the word card over a book', () => {
     expect(colors.findWords).toHaveBeenCalledWith(4, ['傘']);
     await hear(card, { type: 'reader:keys', keys: [1], background: 'black' });
     expect(colors.paintKeys).toHaveBeenCalledWith([1], true);
+  });
+
+  it('may say the word, which an iPhone only lets if it is known within the tap', async () => {
+    const card = start();
+    await tap(card, 1, 0);
+    expect(allowSound).not.toHaveBeenCalled();
+    settings.sounds.value = true;
+    fetcher.mockReturnValueOnce(new Promise(() => {}));
+    card.vm.hear({ type: 'reader:sentence', id: 2, sentence: '雨', offset: 0 } as Told);
+    expect(allowSound).toHaveBeenCalledTimes(1);
+    await flushPromises();
+    expect(card.getComponent(SegmentTokenText).props('sounds')).toBe(true);
+  });
+
+  it('is told which of its own settings was changed', async () => {
+    await hear(start(), { type: 'reader:setting', id: 'common', value: '5000' });
+    expect(settings.change).toHaveBeenCalledWith('common', '5000');
   });
 
   it('goes with its book', async () => {

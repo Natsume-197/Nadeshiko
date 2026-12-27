@@ -1363,6 +1363,11 @@
       "unknown": "Not known",
       "learning": "Studying",
       "new": "New cards"
+    },
+    "settings": {
+      "sounds": "Play its pronunciation",
+      "common": "Only the most common",
+      "all": "No"
     }
   },
   "wordEntry": {
