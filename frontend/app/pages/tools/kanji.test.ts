@@ -19,6 +19,7 @@ test('shows the latest snapshot and filters it without making new requests', asy
       { character: '食', jlpt: 5, grade: 1, rank: 1 },
       { character: '月', jlpt: 5, grade: 1, rank: 2 },
     ],
+    sources: ['anki', 'nadeshiko'],
   });
   vi.stubGlobal('$fetch', api);
   vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('es') }));
@@ -29,6 +30,7 @@ test('shows the latest snapshot and filters it without making new requests', asy
   vi.stubGlobal('useMediaName', () => ({ mediaName: String }));
   const page = mount(Kanji, { global: { stubs: { NuxtLink: true, UiBaseIcon: true, MediaCover: true } } });
   await flushPromises();
+  expect(page.find('option[value=nadeshiko]').text()).toBe('study.title');
   expect(page.find('[data-level=familiar]').text()).toBe('食');
   expect(page.find('[data-level=weak]').exists()).toBe(false);
   await page.find('input[type=search]').setValue('食事');

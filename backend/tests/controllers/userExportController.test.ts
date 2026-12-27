@@ -1,6 +1,20 @@
+import { randomUUID } from 'node:crypto';
 import { request } from '../helpers/http';
 import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
 import { setupTestSuite, createTestApp, signInAs, TestDataSource } from '../helpers/setup';
+import {
+  DAY,
+  dayInAnki,
+  keyOf,
+  knew,
+  NOMU,
+  seedAnkiDeck,
+  seedAnkiLog,
+  seedDeck,
+  seedWords,
+  TABERU,
+} from '../helpers/studyFixtures';
 import { seedCoreFixtures, type CoreFixtures } from '../fixtures/core';
 import { loadFixtures } from '../fixtures/loader';
 
@@ -12,6 +26,10 @@ import { CollectionSegment } from '@app/models/CollectionSegment';
 import { Report, ReportSource, ReportTargetType, ReportReason } from '@app/models/Report';
 import { User } from '@app/models/User';
 import { Segment, SegmentStatus, SegmentStorage, ContentRating } from '@app/models/Segment';
+import { sendNote } from '@app/services/anki/outbox';
+import { actOnCards } from '@app/services/study/actions';
+import { saveReviews } from '@app/services/study/reviews';
+import { updateStudySettings } from '@app/services/study/settings';
 
 let segmentCounter = 0;
 async function createTestSegment(mediaId: number): Promise<Segment> {
@@ -38,6 +56,7 @@ async function createTestSegment(mediaId: number): Promise<Segment> {
 }
 
 setupTestSuite();
+useRawQueriesAgainstTestDb();
 
 const app = createTestApp();
 
@@ -80,6 +99,7 @@ describe('GET /v1/user/export', () => {
       collectionSegments: false,
       reports: false,
       mediaAffinity: false,
+      study: false,
     });
   });
 
@@ -95,6 +115,171 @@ describe('GET /v1/user/export', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.mediaAffinity).toEqual([expect.objectContaining({ mediaPublicId: 'ExportedMed1', ankiCount: 3 })]);
+  });
+
+  it('includes what the reader studies, with every answer, also of the words they took out', async () => {
+    const { kevin, david } = fixtures.users;
+    await seedWords([TABERU, NOMU]);
+    const collection = await Collection.save(
+      Collection.create({ name: 'To study', userId: kevin.id, visibility: CollectionVisibility.PRIVATE }),
+    );
+    const at = Date.now() - DAY;
+    await updateStudySettings(TestDataSource, kevin.id, { newPerDay: 5 });
+    const { deck } = await seedDeck(kevin.id, [{ kind: 'collection', collection: collection.publicId }], {
+      name: 'Saved',
+      settings: { newPerDay: 3 },
+    });
+    await saveReviews(TestDataSource, kevin.id, [knew(TABERU, at, { deckId: deck }), knew(NOMU, at)]);
+    await actOnCards(TestDataSource, kevin.id, 'remove', [keyOf(NOMU)]);
+    await saveReviews(TestDataSource, david.id, [knew(TABERU, at)]);
+
+    const res = await request(app).get('/v1/user/export');
+
+    expect(res.status).toBe(200);
+    expect(res.body.study).toMatchObject({
+      settings: { newPerDay: 5, started: true },
+      decks: [
+        {
+          name: 'Saved',
+          settings: { newPerDay: 3 },
+          sources: [{ kind: 'collection', collection: collection.publicId, active: true }],
+        },
+      ],
+      cards: [
+        {
+          key: keyOf(TABERU),
+          word: '食べる',
+          deck: 'Saved',
+          removed: false,
+          schedule: { state: 'review', reps: 1 },
+          reviews: [{ at, rating: 3, ms: 4000 }],
+        },
+        { key: keyOf(NOMU), word: '飲む', removed: true, reviews: [{ at, rating: 3 }] },
+      ],
+    });
+    expect(res.body.study.cards).toHaveLength(2);
+    expect(res.body.study.anki).toEqual({ links: [], notes: [], decks: [], answers: [] });
+  });
+
+  it('includes the Ankis of the reader, their deck, and what went to them, but never a key', async () => {
+    const { kevin, david } = fixtures.users;
+    for (const user of [kevin, david]) {
+      const [{ id }] = await TestDataSource.query(
+        `INSERT INTO "apikey" (key, "referenceId") VALUES ($1, $2) RETURNING id`,
+        [`secret-${user.id}`, String(user.id)],
+      );
+      await TestDataSource.query(
+        `INSERT INTO "AnkiLink" (user_id, key_id, about) VALUES ($1, $2, '{"anki": "26.11"}')`,
+        [user.id, id],
+      );
+    }
+    await sendNote(TestDataSource, kevin.id, randomUUID(), {
+      deck: 'Mining',
+      model: 'Lapis',
+      fields: { Word: '猫' },
+      tags: [],
+      media: [],
+      word: '猫',
+    });
+    for (const [user, card] of [
+      [kevin, 1_700_000_000_123],
+      [david, 7],
+    ] as const) {
+      const deck = await seedAnkiDeck(
+        user.id,
+        [{ word: '猫' }, { word: '犬', state: 2, days: 12, dueAt: Date.parse('2026-12-30T10:00:00Z') }],
+        {
+          history: [
+            dayInAnki(
+              20_810,
+              [
+                ['learning', 3],
+                ['young', 1],
+                ['young', 3, 4],
+                ['mature', 4, 3],
+              ],
+              { words: 8, met: 2, ms: 4_000, learned: 1, hour: 20 },
+            ),
+          ],
+        },
+      );
+      const at = Date.parse('2026-12-23T20:00:00Z');
+      await seedAnkiLog(user.id, deck, [
+        { at: at - 40 * DAY, card: 1, ease: 1, interval: -600, last: 9 },
+        { at, card: 2, ease: 4, interval: 12, last: 5 },
+      ]);
+      await TestDataSource.query(
+        `INSERT INTO "AnkiReview" (user_id, client_id, deck_id, card_id, rating, reviewed_at, duration_ms, interval)
+         VALUES ($1, $2, $3, $4, 3, '2026-12-23T10:00:00Z', 4000, 12)`,
+        [user.id, randomUUID(), deck, card],
+      );
+    }
+
+    const res = await request(app).get('/v1/user/export');
+
+    expect(res.body.study.anki).toEqual({
+      links: [expect.objectContaining({ about: { anki: '26.11' }, createdAt: expect.any(Number) })],
+      notes: [expect.objectContaining({ word: '猫', note: expect.objectContaining({ deck: 'Mining' }), doneAt: null })],
+      decks: [
+        {
+          name: 'Mining',
+          status: 'ready',
+          sentAt: expect.any(Number),
+          words: [
+            expect.objectContaining({ card: 1, word: '猫', state: 'new', dueAt: null }),
+            {
+              card: 2,
+              word: '犬',
+              reading: '犬',
+              state: 'review',
+              suspended: false,
+              dueAt: '2026-12-30T10:00:00.000Z',
+              lastReviewAt: null,
+              intervalDays: 12,
+              stability: 12,
+              difficulty: 5,
+              reps: 4,
+              lapses: 0,
+            },
+          ],
+          days: [
+            {
+              day: '2026-12-23',
+              answers: 9,
+              words: 8,
+              durationMs: 36_000,
+              begun: 2,
+              young: 5,
+              youngRemembered: 4,
+              known: 3,
+              knownRemembered: 3,
+              learned: 1,
+              buttons: [0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 4, 0, 0, 0, 0, 3],
+              durations: [4_000, 0, 20_000, 12_000],
+              hours: [[20, 9, 8]],
+            },
+          ],
+          // The last ones first.
+          history: [
+            expect.objectContaining({ at: Date.parse('2026-12-23T20:00:00Z'), card: 2, ease: 4, interval: 12 }),
+            expect.objectContaining({ card: 1, ease: 1, interval: -600, lastInterval: 9, ms: 3_000 }),
+          ],
+        },
+      ],
+      answers: [
+        {
+          card: 1_700_000_000_123,
+          rating: 3,
+          reviewedAt: '2026-12-23T10:00:00.000Z',
+          durationMs: 4000,
+          interval: 12,
+          undoneAt: null,
+          takenAt: null,
+          refused: null,
+        },
+      ],
+    });
+    expect(res.text).not.toContain('secret-');
   });
 
   it('includes activity records for the user', async () => {

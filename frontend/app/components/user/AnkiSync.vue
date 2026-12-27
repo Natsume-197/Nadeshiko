@@ -19,6 +19,7 @@ import {
   mdiVolumeHigh,
   mdiStop,
 } from '@mdi/js';
+import AnkiAddon from './AnkiAddon.vue';
 import AnkiMarkerPicker from './AnkiMarkerPicker.vue';
 import { useTimeoutFn } from '@vueuse/core';
 import type { AnkiConnectFailure, AnkiProfile } from '@/stores/anki';
@@ -72,14 +73,20 @@ const nameModalMode = ref<'create' | 'rename'>('create');
 let suppressWatchers = false;
 
 const activeProfileId = computed(() => store.activeProfile?.id ?? null);
-const canEditProfile = computed(
+/** Anki answers here, through AnkiConnect. */
+const connected = computed(
   () => isSuccess.value && !isLoading.value && store.connectReachable !== false && !store.connectFailure,
 );
+/** Without it, there is what our add-on said that their Anki has. */
+const { place: addonPlace, names, isLinked, ensure: askAddon } = useAnkiAddon();
+const canEditProfile = computed(() => connected.value || (!isLoading.value && names.value !== null));
 const needsConnection = computed(
   () => !isLoading.value && (isError.value || !!store.connectFailure || store.connectReachable === false),
 );
-watch(needsConnection, (failed) => {
-  if (failed) connectionExpanded.value = true;
+const addonAnswered = ref(false);
+watch([needsConnection, addonAnswered], ([failed, answered]) => {
+  // On a phone nothing here can be repaired, and the add-on is what they can use.
+  if (failed && answered && !isLinked.value && !(isMobile.value && addonPlace)) connectionExpanded.value = true;
 }, { immediate: true });
 watch([activeProfileId, selectedModel], () => {
   fieldSearch.value = '';
@@ -87,17 +94,21 @@ watch([activeProfileId, selectedModel], () => {
   editingKey.value = null;
 });
 
-const displayedDecks = computed(() => [...new Set([selectedDeck.value, ...deckOptions.value].filter(Boolean))]);
+const decks = computed(() => (connected.value ? deckOptions.value : (names.value?.decks ?? deckOptions.value)));
+const models = computed(() =>
+  connected.value ? modelOptions.value : (names.value?.noteTypes.map(({ name }) => name) ?? modelOptions.value),
+);
+const displayedDecks = computed(() => [...new Set([selectedDeck.value, ...decks.value].filter(Boolean))]);
 const displayedKeys = computed(() => [
   ...new Set([modelKey.value, ...fieldOptions.value.map((field) => field.key)].filter((key): key is string => !!key)),
 ]);
-const displayedModels = computed(() => [...new Set([selectedModel.value, ...modelOptions.value].filter(Boolean))]);
+const displayedModels = computed(() => [...new Set([selectedModel.value, ...models.value].filter(Boolean))]);
 const hasKeyField = computed(() => !!modelKey.value?.trim());
 const missingDeck = computed(
-  () => isSuccess.value && !!selectedDeck.value && !deckOptions.value.includes(selectedDeck.value),
+  () => (isSuccess.value || canEditProfile.value) && !!selectedDeck.value && !decks.value.includes(selectedDeck.value),
 );
 const missingModel = computed(
-  () => isSuccess.value && !!selectedModel.value && !modelOptions.value.includes(selectedModel.value),
+  () => (isSuccess.value || canEditProfile.value) && !!selectedModel.value && !models.value.includes(selectedModel.value),
 );
 
 const loadFromActiveProfile = () => {
@@ -359,14 +370,14 @@ const loadingDesign = ref(false);
 const cardIndex = ref(0);
 const showBack = ref(false);
 
-watch([previewOpen, selectedModel, activeProfileId, canEditProfile, () => store.activeProfile?.serverAddress], async (_, __, onCleanup) => {
+watch([previewOpen, selectedModel, activeProfileId, connected, () => store.activeProfile?.serverAddress], async (_, __, onCleanup) => {
   let cancelled = false;
   onCleanup(() => { cancelled = true; });
   design.value = null;
   loadingDesign.value = false;
   cardIndex.value = 0;
   showBack.value = false;
-  if (!previewOpen.value || !canEditProfile.value || !selectedModel.value || missingModel.value) return;
+  if (!previewOpen.value || !connected.value || !selectedModel.value || missingModel.value) return;
   loadingDesign.value = true;
   try {
     const actions = ['modelTemplates', 'modelStyling'].map(action => ({
@@ -542,6 +553,9 @@ async function loadUserDictionaries() {
 onMounted(async () => {
   isSafari.value = isSafariBrowser(navigator.userAgent);
   isMobile.value = isMobileBrowser(navigator.userAgent);
+  void askAddon().finally(() => {
+    addonAnswered.value = true;
+  });
   await store.migrateFromLocalStorage();
   if (store.profiles.length === 0) {
     await store.createProfile(t('accountSettings.anki.defaultProfile'));
@@ -627,7 +641,9 @@ watch(selectedModel, async (newValue, oldValue) => {
   if (suppressWatchers || !canEditProfile.value) return;
   if (newValue !== oldValue) {
     try {
-      const data = await store.getAllModelFieldNames(newValue);
+      const data =
+        (connected.value && (await store.getAllModelFieldNames(newValue))) ||
+        names.value?.noteTypes.find(({ name }) => name === newValue)?.fields;
 
       // No answer is not an empty note type. Keep field mappings and do not persist the model on lookup
       // failure; executeAction reports some failures by returning rather than throwing.
@@ -662,7 +678,7 @@ watch(selectedModel, async (newValue, oldValue) => {
 watch(selectedDeck, async (newValue) => {
   debouncedSave({ deck: newValue || undefined });
 
-  if (suppressWatchers || !canEditProfile.value || !newValue || selectedModel.value) return;
+  if (suppressWatchers || !connected.value || !newValue || selectedModel.value) return;
 
   const suggested = await store.mostCommonModelInDeck(newValue);
 
@@ -719,13 +735,13 @@ watch(canEditProfile, (editable) => {
           :aria-expanded="connectionExpanded"
           :aria-controls="`${fieldId}-connection`"
           :disabled="isLoading"
-          :title="canEditProfile ? $t('accountSettings.anki.successMessage') : $t('accountSettings.anki.syncStatus')"
+          :title="connected ? $t('accountSettings.anki.successMessage') : $t('accountSettings.anki.syncStatus')"
           @click="connectionExpanded = !connectionExpanded"
         >
           <UiBaseIcon v-if="isLoading" :path="mdiRefresh" size="15" class="animate-spin" />
-          <span v-else class="size-2 rounded-full" :class="canEditProfile ? 'bg-emerald-400' : 'bg-ink-faint'" />
+          <span v-else class="size-2 rounded-full" :class="connected ? 'bg-emerald-400' : 'bg-ink-faint'" />
           <span aria-live="polite">
-            {{ isLoading ? $t('accountSettings.anki.loading') : canEditProfile ? $t('mining.leeches.ankiOnline') : $t('mining.leeches.ankiOffline') }}
+            {{ isLoading ? $t('accountSettings.anki.loading') : connected ? $t('mining.leeches.ankiOnline') : isLinked ? 'AnkiConnect' : $t('mining.leeches.ankiOffline') }}
           </span>
           <UiBaseIcon :path="mdiChevronDown" size="16" :class="{ 'rotate-180': connectionExpanded }" />
         </button>
@@ -780,6 +796,8 @@ watch(canEditProfile, (editable) => {
 
       </div>
     </header>
+
+    <AnkiAddon />
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
       <nav class="anki-tabs nd-settings-segments flex-wrap" :aria-label="$t('accountSettings.tabs.sync')">
@@ -1087,6 +1105,7 @@ watch(canEditProfile, (editable) => {
             {{ $t('accountSettings.anki.noFieldsFound') }}
             <button type="button" class="nd-btn ms-2 !h-8" @click="fieldSearch = ''; mappedOnly = false">{{ $t('accountSettings.anki.clearSearch') }}</button>
           </div>
+          <p v-else-if="canEditProfile && !selectedModel" class="p-6 text-center text-sm text-ink-muted">{{ $t('accountSettings.anki.selectModel') }}</p>
           <div v-else class="p-6 text-center text-sm">
             <p class="font-medium text-ink">{{ $t('accountSettings.anki.noFieldsFound') }}</p>
             <p class="mt-1 text-ink-muted">{{ $t('accountSettings.anki.noFieldsMessage') }}</p>

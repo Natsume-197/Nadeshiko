@@ -1,0 +1,338 @@
+/* The card page of Anki 26.11 (webview.css and reviewer.css), https://github.com/ankitects/anki
+   Copyright: Ankitects Pty Ltd and contributors. AGPL-3.0-or-later: https://www.gnu.org/licenses/agpl-3.0.txt
+   Changed by Nadeshiko on 2026-12-22: without its scrollbars. */
+:root {
+  --fg: #020202;
+  --fg-subtle: #737373;
+  --fg-disabled: #858585;
+  --fg-faint: #afafaf;
+  --fg-link: #1d4ed8;
+  --canvas: #f5f5f5;
+  --canvas-elevated: white;
+  --canvas-inset: white;
+  --canvas-overlay: #fcfcfc;
+  --canvas-code: white;
+  --canvas-glass: rgba(255, 255, 255, 0.4);
+  --border: #c4c4c4;
+  --border-subtle: #e4e4e4;
+  --border-strong: #858585;
+  --border-focus: #3b82f6;
+  --button-bg: #fcfcfc;
+  --button-gradient-start: white;
+  --button-gradient-end: #fcfcfc;
+  --button-hover-border: #999999;
+  --button-disabled: rgba(214, 214, 214, 0.5);
+  --button-primary-bg: rgb(18.7843137255%, 41.8823529412%, 92.5490196078%);
+  --button-primary-gradient-start: #3b82f6;
+  --button-primary-gradient-end: rgb(18.7843137255%, 41.8823529412%, 92.5490196078%);
+  --button-primary-disabled: #93c5fd;
+  --scrollbar-bg: #d6d6d6;
+  --scrollbar-bg-hover: #c4c4c4;
+  --scrollbar-bg-active: #afafaf;
+  --shadow: #c4c4c4;
+  --shadow-inset: #454545;
+  --shadow-subtle: #737373;
+  --shadow-focus: #6366f1;
+  --accent-card: #60a5fa;
+  --accent-note: #22c55e;
+  --accent-danger: #ef4444;
+  --flag-1: #ef4444;
+  --flag-2: #fb923c;
+  --flag-3: #4ade80;
+  --flag-4: #3b82f6;
+  --flag-5: #e879f9;
+  --flag-6: #2dd4bf;
+  --flag-7: #a855f7;
+  --state-new: #3b82f6;
+  --state-learn: #dc2626;
+  --state-review: #16a34a;
+  --state-buried: #f59e0b;
+  --state-suspended: #facc15;
+  --state-marked: #6366f1;
+  --highlight-bg: rgba(37, 99, 235, 0.5);
+  --highlight-fg: black;
+  --selected-bg: rgba(214, 214, 214, 0.5);
+  --selected-fg: black;
+  color-scheme: light;
+}
+:root.night-mode {
+  --fg: #fcfcfc;
+  --fg-subtle: #858585;
+  --fg-disabled: #737373;
+  --fg-faint: #545454;
+  --fg-link: #bfdbfe;
+  --canvas: #2c2c2c;
+  --canvas-elevated: #363636;
+  --canvas-inset: #2c2c2c;
+  --canvas-overlay: #2c2c2c;
+  --canvas-code: #252525;
+  --canvas-glass: rgba(54, 54, 54, 0.4);
+  --border: #202020;
+  --border-subtle: #252525;
+  --border-strong: #020202;
+  --border-focus: #3b82f6;
+  --button-bg: rgb(25.1176470588%, 25.1176470588%, 25.1176470588%);
+  --button-gradient-start: rgb(29.0588235294%, 29.0588235294%, 29.0588235294%);
+  --button-gradient-end: rgb(25.1176470588%, 25.1176470588%, 25.1176470588%);
+  --button-hover-border: #141414;
+  --button-disabled: rgba(69, 69, 69, 0.5);
+  --button-primary-bg: rgb(15.0392156863%, 32.3333333333%, 81.0392156863%);
+  --button-primary-gradient-start: rgb(18.3921568627%, 40.2745098039%, 88.2745098039%);
+  --button-primary-gradient-end: rgb(15.0392156863%, 32.3333333333%, 81.0392156863%);
+  --button-primary-disabled: rgb(26.8039215686%, 51.862745098%, 92.8039215686%);
+  --scrollbar-bg: #454545;
+  --scrollbar-bg-hover: #545454;
+  --scrollbar-bg-active: #636363;
+  --shadow: #141414;
+  --shadow-inset: #202020;
+  --shadow-subtle: #363636;
+  --shadow-focus: #6366f1;
+  --accent-card: #93c5fd;
+  --accent-note: #4ade80;
+  --accent-danger: #f87171;
+  --flag-1: #f87171;
+  --flag-2: #fdba74;
+  --flag-3: #86efac;
+  --flag-4: #60a5fa;
+  --flag-5: #f0abfc;
+  --flag-6: #5eead4;
+  --flag-7: #c084fc;
+  --state-new: #93c5fd;
+  --state-learn: #f87171;
+  --state-review: #22c55e;
+  --state-buried: #92400e;
+  --state-suspended: #fef9c3;
+  --state-marked: #a855f7;
+  --highlight-bg: rgba(147, 197, 253, 0.5);
+  --highlight-fg: white;
+  --selected-bg: rgba(147, 197, 253, 0.5);
+  --selected-fg: white;
+  color-scheme: dark;
+}
+:root {
+  --font-size: 15px;
+  --border-radius: 5px;
+  --border-radius-medium: 12px;
+  --border-radius-large: 15px;
+  --transition: 180ms;
+  --transition-medium: 500ms;
+  --transition-slow: 1000ms;
+  --blur: 20px;
+}
+:root.night-mode {
+  --font-size: 15px;
+  --border-radius: 5px;
+  --border-radius-medium: 12px;
+  --border-radius-large: 15px;
+  --transition: 180ms;
+  --transition-medium: 500ms;
+  --transition-slow: 1000ms;
+  --blur: 20px;
+}
+html {
+  font-size: var(--font-size);
+}
+html body {
+  overscroll-behavior: none;
+}
+:root {
+  --focus-color: #6366f1;
+}
+button {
+  outline: none !important;
+  background: var(--button-bg);
+  border-radius: var(--border-radius);
+  border: 1px solid var(--border-subtle);
+}
+button:hover {
+  background: var(--button-gradient-start);
+  border: 1px solid var(--border);
+}
+button {
+  font-weight: 500;
+  padding: 8px 10px;
+  margin: 0 4px;
+  -webkit-appearance: none;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  border-bottom-color: var(--shadow);
+  background: var(--button-bg);
+}
+button:hover {
+  background: linear-gradient(180deg, var(--button-gradient-start) 0%, var(--button-gradient-end) 100%);
+  border: 1px solid var(--shadow);
+}
+button {
+  color: var(--fg);
+}
+button:active {
+  box-shadow: inset 0 calc(var(--buttons-size, 10px) / 15) calc(var(--buttons-size, 10px) / 5) rgba(0, 0, 0, 0.35);
+  border-color: var(--border-subtle);
+}
+button[disabled],
+button[disabled]:hover {
+  cursor: not-allowed;
+  color: var(--fg-disabled);
+  box-shadow: none !important;
+  background: var(--button-gradient-end);
+  border-bottom-color: var(--border-subtle);
+}
+.fancy button {
+  border-radius: var(--border-radius-large);
+  box-shadow:
+    0px 2px 1px -1px rgba(20, 20, 20, 0.12),
+    0px 1px 1px 0px rgba(20, 20, 20, 0.06),
+    0px 1px 3px 0px rgba(20, 20, 20, 0.04);
+}
+.fancy button:hover {
+  box-shadow:
+    0px 3px 1px -2px rgba(20, 20, 20, 0.2),
+    0px 2px 2px 0px rgba(20, 20, 20, 0.14),
+    0px 1px 5px 0px rgba(20, 20, 20, 0.12);
+  transition: box-shadow var(--transition) linear;
+}
+* {
+  box-sizing: content-box;
+}
+body {
+  color: var(--fg);
+  background: var(--canvas);
+}
+body.fancy {
+  transition: opacity var(--transition-medium) ease-out;
+}
+body {
+  margin: 2em;
+  overscroll-behavior: none;
+}
+a {
+  color: var(--fg-link);
+  text-decoration: none;
+}
+h1 {
+  margin-bottom: 0.2em;
+}
+hr {
+  background-color: #737373;
+  margin: 1em 0;
+  border: none;
+  height: 1px;
+}
+body {
+  margin: 20px;
+  overflow-wrap: break-word;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-position: top;
+  background-attachment: fixed;
+}
+body.nightMode {
+  background-color: var(--canvas);
+  color: var(--fg);
+}
+#image-occlusion-container {
+  position: relative;
+  max-height: calc(95vh - 40px);
+  margin: 0 auto;
+}
+#image-occlusion-canvas,
+#image-occlusion-container img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  max-width: unset;
+  height: 100%;
+  max-height: unset;
+}
+img {
+  max-width: 100%;
+  max-height: 95vh;
+}
+li {
+  text-align: start;
+}
+pre {
+  text-align: left;
+}
+#_flag {
+  position: fixed;
+}
+[dir="ltr"] #_flag {
+  right: 10px;
+}
+[dir="rtl"] #_flag {
+  left: 10px;
+}
+#_flag {
+  top: 0;
+  font-size: 30px;
+  -webkit-text-stroke-width: 1px;
+  -webkit-text-stroke-color: #000;
+}
+#_mark {
+  position: fixed;
+}
+[dir="ltr"] #_mark {
+  left: 10px;
+}
+[dir="rtl"] #_mark {
+  right: 10px;
+}
+#_mark {
+  top: 0;
+  font-size: 30px;
+  color: #ff0;
+  -webkit-text-stroke-width: 1px;
+  -webkit-text-stroke-color: #000;
+}
+#typeans {
+  width: 100%;
+  box-sizing: border-box;
+  line-height: 1.75;
+}
+code#typeans {
+  white-space: pre-wrap;
+  font-variant-ligatures: none;
+}
+.typeGood {
+  background: #afa;
+  color: #000;
+}
+.typeBad {
+  color: #000;
+  background: #faa;
+}
+.typeMissed {
+  color: #000;
+  background: #ccc;
+}
+button {
+  margin: 1em 0.5em;
+}
+.replay-button {
+  text-decoration: none;
+  display: inline-flex;
+  vertical-align: middle;
+  margin: 3px;
+}
+.replay-button svg {
+  width: 40px;
+  height: 40px;
+}
+.replay-button svg circle {
+  fill: #fff;
+  stroke: #414141;
+}
+.replay-button svg path {
+  fill: #414141;
+}
+.nightMode .latex {
+  filter: invert(100%);
+}
+.drawing {
+  zoom: 50%;
+}
+.nightMode img.drawing {
+  filter: invert(1) hue-rotate(180deg);
+}

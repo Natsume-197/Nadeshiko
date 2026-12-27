@@ -1,0 +1,213 @@
+import {
+  type DeckSettings,
+  type DeckSettingsPatch,
+  type NewSource,
+  type SourceOptions,
+  studyApi,
+  type StudyDeck,
+  type StudySettings,
+  type StudySettingsPatch,
+  type StudySummary,
+} from '~/utils/study';
+import { apiErrorStatus, handleApiError } from '~/utils/apiError';
+import { posthog } from '~/utils/posthogClient';
+import { deliver, StudyOutbox } from '~/utils/studyQueue';
+
+/** What the reader studies and how: the state behind the start page and its settings. */
+export function useStudy() {
+  const account = userStore();
+  const settings = useState<StudySettings | null>('nd-study-settings', () => null);
+  const summary = useState<StudySummary | null>('nd-study-summary', () => null);
+  /** Whose they are: they do not outlive a sign-out, so the next account never sees them. */
+  const owner = useState<string | null>('nd-study-owner', () => account.userId);
+  const loading = ref(false);
+  const failed = ref(false);
+  /** Answers of theirs that this device could not send yet, so the numbers do not have them. */
+  const unsent = ref(0);
+
+  watch(
+    () => account.userId,
+    (reader) => {
+      if (owner.value === reader) return;
+      owner.value = reader;
+      settings.value = null;
+      summary.value = null;
+      unsent.value = 0;
+    },
+    { immediate: true },
+  );
+
+  /** How many changes have begun, and how many are not over yet. */
+  let changes = 0;
+  let pending = 0;
+  async function load(): Promise<void> {
+    const reader = account.userId;
+    const at = changes;
+    loading.value = true;
+    failed.value = false;
+    try {
+      // A session just closed may still be sending its last answers, and a closed tab leaves them here.
+      const outbox = new StudyOutbox(Number(reader));
+      await deliver(outbox).catch(() => {});
+      if (account.userId === reader) unsent.value = outbox.size;
+      const overview = await studyApi.overview();
+      // One that came after this was asked reads it all again when it is over.
+      if (account.userId !== reader || at !== changes) return;
+      settings.value = overview.settings;
+      summary.value = overview.summary;
+    } catch (error) {
+      failed.value = account.userId === reader;
+      handleApiError('study:overview-failed', error, { toastKey: false });
+    } finally {
+      loading.value = pending > 0;
+    }
+  }
+
+  let saves = 0;
+  /** Shows the change at once; one that could not be saved goes back to what the server has. */
+  async function saveSettings(patch: StudySettingsPatch): Promise<boolean> {
+    const turn = ++saves;
+    const reader = account.userId;
+    const before = settings.value;
+    if (before) {
+      settings.value = { ...before, ...patch, options: { ...before.options, ...patch.options } } as StudySettings;
+    }
+    try {
+      const saved = (await studyApi.settings(patch, Number(reader))).settings;
+      const template = patch.options?.template;
+      if (template) posthog.capture('study_template_chosen', { template });
+      const amount = patch.options?.listening;
+      if (amount !== undefined) posthog.capture('study_listening_set', { amount });
+      // The answer to an older change does not know about the newer one.
+      if (turn === saves && account.userId === reader) settings.value = saved;
+      return true;
+    } catch (error) {
+      handleApiError('study:settings-failed', error);
+      await load();
+      return false;
+    }
+  }
+
+  let queue: Promise<unknown> = Promise.resolve();
+  /** Any change to the decks moves today's counts too, so all of it is read again. They go one after another, in the order
+   * they were made. */
+  async function change(source: string, action: () => Promise<unknown>): Promise<boolean> {
+    changes++;
+    pending++;
+    const done = queue.then(action);
+    queue = done.catch(() => {});
+    try {
+      await done;
+    } catch (error) {
+      handleApiError(source, error);
+      return false;
+    } finally {
+      pending--;
+      if (pending === 0) await load();
+    }
+    return true;
+  }
+  /** Shows a change in a deck at once. */
+  function show(id: number, changed: (deck: StudyDeck) => StudyDeck): void {
+    if (!summary.value) return;
+    const decks = summary.value.decks.map((deck) => (deck.id === id ? changed(deck) : deck));
+    summary.value = { ...summary.value, decks };
+  }
+
+  function sourcesAdded(sources: readonly NewSource[]): void {
+    for (const source of sources) {
+      const list = source.kind === 'word_set' ? source.list : null;
+      posthog.capture('study_source_added', { kind: source.kind, list, ...source.options });
+    }
+  }
+  const reader = () => Number(account.userId);
+
+  /** The number of the deck that it is now. Null when it could not be made. */
+  async function createDeck(deck: {
+    name: string;
+    sources?: NewSource[];
+    settings?: DeckSettings;
+  }): Promise<number | null> {
+    let id: number | null = null;
+    await change('study:deck-create-failed', async () => {
+      ({ id } = await studyApi.createDeck(deck, reader()));
+      posthog.capture('study_deck_created', { sources: deck.sources?.length ?? 0 });
+      sourcesAdded(deck.sources ?? []);
+    });
+    return id;
+  }
+  const addSources = (deck: number, sources: NewSource[]) =>
+    change('study:source-add-failed', async () => {
+      await studyApi.addSources(deck, sources, reader());
+      sourcesAdded(sources);
+    });
+  const renameDeck = (id: number, name: string) =>
+    change('study:deck-update-failed', () => studyApi.updateDeck(id, { name }));
+  /** A setting without a value goes back to the one of the reader. */
+  const setDeckSettings = (id: number, settings: DeckSettingsPatch) => {
+    posthog.capture('study_deck_settings_set', { ...settings });
+    show(id, (deck) => {
+      const all = Object.entries({ ...deck.settings, ...settings }).filter(([, value]) => value !== null);
+      return { ...deck, settings: Object.fromEntries(all) };
+    });
+    return change('study:deck-update-failed', () => studyApi.updateDeck(id, { settings }));
+  };
+  /** Answers with its deck of their Anki, if it had one, for it to be brought back; with `waiting` when answers that are
+   * not in Anki yet would be lost and `lose` does not accept it; and with null when it could not be deleted. */
+  async function deleteDeck(
+    id: number,
+    how: { moveTo?: number; lose?: boolean },
+  ): Promise<{ anki: string | null } | 'waiting' | null> {
+    let gone: { anki: string | null } | 'waiting' | null = null;
+    await change('study:deck-delete-failed', async () => {
+      try {
+        gone = await studyApi.deleteDeck(id, how);
+        posthog.capture('study_deck_deleted', { moved: how.moveTo !== undefined });
+      } catch (error) {
+        if (apiErrorStatus(error) !== 409) throw error;
+        gone = 'waiting';
+      }
+    });
+    return gone;
+  }
+  const restoreDeck = (id: number, anki: string | null) =>
+    change('study:deck-restore-failed', () => studyApi.restoreDeck(id, anki));
+  const removeSource = (id: number) => change('study:source-remove-failed', () => studyApi.removeSource(id));
+  const restoreSource = (id: number) => change('study:source-restore-failed', () => studyApi.restoreSource(id));
+  const setSourceActive = (id: number, active: boolean) =>
+    change('study:source-update-failed', () => studyApi.updateSource(id, { active }));
+  const setSourceOptions = (id: number, options: SourceOptions) => {
+    posthog.capture('study_source_options_set', { ...options });
+    return change('study:source-update-failed', () => studyApi.updateSource(id, { options }));
+  };
+
+  function orderSources(deck: number, ids: number[]): Promise<boolean> {
+    // They stay where the reader has let go of them.
+    show(deck, (one) => ({
+      ...one,
+      sources: ids.flatMap((id) => one.sources.find((source) => source.id === id) ?? []),
+    }));
+    return change('study:source-order-failed', () => studyApi.orderSources(deck, ids));
+  }
+
+  return {
+    settings,
+    summary,
+    loading,
+    failed,
+    unsent,
+    load,
+    saveSettings,
+    createDeck,
+    renameDeck,
+    setDeckSettings,
+    deleteDeck,
+    restoreDeck,
+    addSources,
+    removeSource,
+    restoreSource,
+    setSourceActive,
+    setSourceOptions,
+    orderSources,
+  };
+}

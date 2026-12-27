@@ -40,6 +40,19 @@ vi.mock('@app/workers/activityRetentionWorker', () => ({ registerActivityRetenti
 vi.mock('@app/workers/affinityRetentionWorker', () => ({ registerAffinityRetentionWorker: vi.fn() }));
 vi.mock('@app/workers/tokenParseWorker', () => ({ registerTokenParseWorker: vi.fn() }));
 vi.mock('@app/workers/vocabularyAnkiImportWorker', () => ({ registerVocabularyAnkiImportWorker: vi.fn() }));
+vi.mock('@app/workers/studyVocabularyQueue', () => ({
+  registerStudyVocabularyWorker: vi.fn(),
+  STUDY_VOCABULARY_QUEUE_OPTIONS: { retryLimit: 3, retryDelay: 60 },
+}));
+vi.mock('@app/workers/studyImportQueue', () => ({
+  registerStudyImportWorker: vi.fn(),
+  STUDY_IMPORT_QUEUE_OPTIONS: { retryLimit: 2, retryDelay: 15 },
+}));
+vi.mock('@app/workers/studyReminderQueue', () => ({
+  registerStudyReminderWorker: vi.fn(),
+  STUDY_REMINDER_CRON: '*/15 * * * *',
+  STUDY_REMINDER_QUEUE_OPTIONS: { retryLimit: 0, retryDelay: 0 },
+}));
 vi.mock('@app/workers/dictionaryRefreshWorker', () => ({ registerDictionaryRefreshWorker: vi.fn() }));
 vi.mock('@app/workers/recurringLinesWorker', () => ({ registerRecurringLinesWorker: vi.fn() }));
 vi.mock('@app/workers/patreonMembershipRefreshWorker', () => ({ registerPatreonMembershipRefreshWorker: vi.fn() }));

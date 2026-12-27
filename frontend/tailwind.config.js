@@ -117,13 +117,14 @@ export default {
     plugin(({ addBase, addUtilities }) => {
       const light = { ...paletteVariables('light'), ...lightTokens };
       addBase({
-        ':root': {
+        // `.theme-dark` and `.theme-light` put a part of the page in the theme they name, whatever the site shows.
+        ':root, .theme-dark': {
           ...paletteVariables('dark'),
           '--c-brand': 'var(--c-red-400)',
           '--c-brand-hover': 'var(--c-red-300)',
           '--c-brand-solid': 'var(--c-red-500)',
         },
-        ':root[data-theme="light"]': light,
+        ':root[data-theme="light"], :root .theme-light': light,
         '@media (prefers-color-scheme: light)': { ':root[data-theme="system"]': light },
         ...accentHeaderRules(':root[data-header="accent"]'),
       });

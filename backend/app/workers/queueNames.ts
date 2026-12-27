@@ -25,6 +25,14 @@ export const VOCABULARY_ANKI_IMPORT_DLQ = 'vocabulary-anki-import-dlq';
 export const MEDIA_SIMILARITY_QUEUE = 'media-similarity';
 /** Stored episode and title figures. The web sends to it and schedules the nightly pass; the `jobs` role works it. */
 export const MEDIA_EPISODE_FIGURES_QUEUE = 'media-episode-figures';
+/** Brings a reader's vocabulary up to date with their study cards (`studyVocabularyQueue.ts`). */
+export const STUDY_VOCABULARY_QUEUE = 'study-vocabulary';
+/** Finds the words of a study import, then brings its cards in (`studyImportQueue.ts`). */
+export const STUDY_IMPORT_QUEUE = 'study-import';
+/** Sends the study reminders whose hour has come (`studyReminderQueue.ts`). */
+export const STUDY_REMINDER_QUEUE = 'study-reminder';
+/** Fits the scheduling weights to readers' answers. Scheduled by the web, worked by the `jobs` role. */
+export const STUDY_MEMORY_QUEUE = 'study-memory';
 
 const ES_SYNC_QUEUES = [ES_SYNC_CREATE_QUEUE, ES_SYNC_UPDATE_QUEUE, ES_SYNC_DELETE_QUEUE] as const;
 
@@ -53,6 +61,10 @@ export const ALL_QUEUES = [
   VOCABULARY_ANKI_IMPORT_DLQ,
   MEDIA_SIMILARITY_QUEUE,
   MEDIA_EPISODE_FIGURES_QUEUE,
+  STUDY_VOCABULARY_QUEUE,
+  STUDY_IMPORT_QUEUE,
+  STUDY_REMINDER_QUEUE,
+  STUDY_MEMORY_QUEUE,
 ] as const;
 
 export type EsSyncQueueName = (typeof ES_SYNC_QUEUES)[number];

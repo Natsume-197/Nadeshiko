@@ -11,6 +11,9 @@ describe('isAccountLinkCallback', () => {
     expect(isAccountLinkCallback('/en/link/patreon/callback')).toBe(true);
     expect(isAccountLinkCallback('/es/link/patreon/callback')).toBe(true);
     expect(isAccountLinkCallback('/ja/link/patreon/callback')).toBe(true);
+    // Two letters are not every locale: these two were taken for a sign-in.
+    expect(isAccountLinkCallback('/pt-BR/link/patreon/callback')).toBe(true);
+    expect(isAccountLinkCallback('/zh-hant/link/anki')).toBe(true);
   });
 
   it('leaves a real auth callback alone', () => {

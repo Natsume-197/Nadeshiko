@@ -18,6 +18,7 @@ import {
 import { PLAYBACK_RATES, resolveClipWindow, usePlayerStore } from '~/stores/player';
 import { splitLocalePrefix } from '~/utils/routes';
 import { usePlayerBarHeight } from '~/composables/usePlayerAnchor';
+import { useSilentTrack } from '~/composables/useSilentTrack';
 import PlayerSeekIcon from './SeekIcon.vue';
 import PlayerSeekLine from './SeekLine.vue';
 import PlayerListeningMode from './ListeningMode.vue';
@@ -42,6 +43,7 @@ const {
   autoplay,
   repeat,
   isImmersive,
+  isHandsFree,
   currentAudio,
   volume,
   playbackRate,
@@ -132,14 +134,20 @@ const handleGlobalKeydown = (event: KeyboardEvent) => {
   }
 };
 
+/** Pages with something to play, and the ones that their results lead to. */
+const PLAYING_PATHS = ['/search', '/sentence', '/study/listen'];
+
 watch(
   () => route.path,
   (newPath) => {
     const { localizedPath } = splitLocalePrefix(newPath);
-    if (showPlayer.value && !localizedPath.startsWith('/search') && !localizedPath.startsWith('/sentence')) {
-      playerStore.hidePlayer();
-    }
+    if (showPlayer.value && !PLAYING_PATHS.some((path) => localizedPath.startsWith(path))) playerStore.hidePlayer();
   },
+);
+
+useSilentTrack(
+  () => isHandsFree.value && (isPlaying.value || isBuffering.value),
+  () => playerStore.pause(),
 );
 
 onMounted(() => {
@@ -148,6 +156,8 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleGlobalKeydown, true);
+  // The page that comes has no player (`layouts/review.vue`): nothing there could stop the sound.
+  playerStore.hidePlayer();
 });
 
 const waitForElement = async (selector: string, retries = 5, delay = 100) => {
@@ -260,9 +270,11 @@ const MEDIA_SESSION_ACTIONS: [MediaSessionAction, MediaSessionActionHandler][] =
 
 const setMediaSessionHandlers = (active: boolean) => {
   for (const [action, handler] of MEDIA_SESSION_ACTIONS) {
+    // An iPhone has room for one button at each side of play. From a pocket they are for the other scenes.
+    const isOffered = active && !(isHandsFree.value && action.startsWith('seek'));
     // Browsers throw on actions they do not support rather than ignoring them.
     try {
-      navigator.mediaSession.setActionHandler(action, active ? handler : null);
+      navigator.mediaSession.setActionHandler(action, isOffered ? handler : null);
     } catch {
       // Unsupported action: nothing to register.
     }
@@ -284,10 +296,13 @@ const syncMediaSession = () => {
   }
 
   const imageUrl = getAnimeImage(result);
+  const { studiedWord: word } = result;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
       title: result.segment.textJa.content,
-      artist: mediaName(result.media),
+      artist: word
+        ? [word.headword, word.reading, word.meaning].filter(Boolean).join(' · ')
+        : mediaName(result.media),
       album: 'Nadeshiko',
       artwork: imageUrl ? [{ src: imageUrl }] : [],
     });
@@ -324,6 +339,9 @@ const seekToPercent = (percent: number) => {
   updateProgress();
 };
 
+/** Grows as the clip changes, also when the next one comes in the same element. */
+const clipChanges = ref(0);
+
 watch(
   currentAudio,
   (newAudio, oldAudio) => {
@@ -338,15 +356,19 @@ watch(
       newAudio.addEventListener('pause', stopProgressAnimation);
       newAudio.addEventListener('ended', onAudioEnded);
     }
-
-    if (currentResult.value && oldAudio !== newAudio) {
-      nextTick(() => {
-        scrollMainView();
-      });
-    }
+    clipChanges.value++;
   },
-  { immediate: false },
+  // Only as it changes is there an element it was released from.
+  { flush: 'sync' },
 );
+
+watch(clipChanges, () => {
+  if (currentResult.value) {
+    nextTick(() => {
+      scrollMainView();
+    });
+  }
+});
 
 const updateProgress = () => {
   if (playerStore.currentAudio) {

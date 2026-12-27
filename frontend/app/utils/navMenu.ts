@@ -2,6 +2,7 @@ import {
   mdiBookCheckOutline,
   mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
+  mdiCardsOutline,
   mdiFolderMultipleOutline,
   mdiHeartPulse,
   mdiIdeogramCjkVariant,
@@ -93,6 +94,7 @@ const tools: NavMenuGroup = {
     {
       title: 'library',
       items: [
+        { key: 'study', beta: true, icon: mdiCardsOutline, to: '/study', testId: 'nav-study' },
         {
           key: 'myVocabulary',
           beta: true,

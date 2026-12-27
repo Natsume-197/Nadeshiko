@@ -3,6 +3,7 @@ import {
   mdiArrowRight,
   mdiBellRing,
   mdiBullhornOutline,
+  mdiCardsOutline,
   mdiCheckCircleOutline,
   mdiEmailOutline,
   mdiTextBoxSearchOutline,
@@ -66,6 +67,12 @@ const text = computed(() => {
     }
     return t('notifications.kinds.requestInProgress', { title: entry.payload.title ?? '' });
   }
+  if (entry.kind === 'study-reminder') {
+    const { cards, minutes } = entry.payload;
+    return cards
+      ? t('notifications.kinds.studyReminder', { count: cards, minutes: minutes ?? 1 }, cards)
+      : t('notifications.kinds.studyReminderSome');
+  }
   const first = words.value[0];
   if (entry.kind === 'word-available') {
     return words.value.length === 1 && first
@@ -90,6 +97,7 @@ const icon = computed(() => {
   if (props.entry.kind === 'admin-message') return mdiEmailOutline;
   if (props.entry.kind === 'report-resolved') return mdiCheckCircleOutline;
   if (props.entry.kind === 'request-update') return mdiThumbUpOutline;
+  if (props.entry.kind === 'study-reminder') return mdiCardsOutline;
   return props.entry.kind === 'word-available' ? mdiBellRing : mdiTextBoxSearchOutline;
 });
 

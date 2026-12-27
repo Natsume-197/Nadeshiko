@@ -1,3 +1,4 @@
+import { escapeHtml, markedSentence } from '@brigadasos/nadeshiko-shared/ankiFields';
 import { toHiragana, toKatakana } from '#shared/utils/wordEntry';
 import { furiganaNotation, type EnrichedToken, type FuriganaSegment } from '~/utils/tokenEnrichment';
 import {
@@ -121,10 +122,7 @@ export const ANKI_CARD_CSS = `/* Nadeshiko word fields */
 .night_mode .nd-source-link { color: #a5a5a5 !important; }
 `;
 
-/** Escape third-party dictionary text at the HTML-field boundary; Anki stores and renders fields as HTML. */
-export function escapeHtml(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
+export { escapeHtml };
 
 /** Everything a mine can write about the open word. Every field is a finished
  *  string: the store substitutes, it does not format. */
@@ -265,25 +263,9 @@ const EMPTY: MinedWord = {
   audioFilename: null,
 };
 
-/**
- * Mark the token by its offsets, not a substring search. Require `text.slice(b, e) === token.s`; rebased or
- * stale offsets that do not match return the plain escaped sentence.
- */
-export function highlightedSentence(text: string, token: EnrichedToken | null): string {
-  if (!text) return '';
-  const plain = `<div>${escapeHtml(text)}</div>`;
-  if (!token?.s) return plain;
-
-  const { b, e, s: surface } = token;
-  if (!Number.isInteger(b) || !Number.isInteger(e) || b < 0 || e > text.length || b >= e) return plain;
-  if (text.slice(b, e) !== surface) return plain;
-
-  // Use conventional `<b>` markup without forced colors so existing Anki templates style the target. Keep
-  // `.nd-target` as a customization hook.
-  const mark = `<b class="${CLASS}-target">${escapeHtml(surface)}</b>`;
-
-  return `<div>${escapeHtml(text.slice(0, b))}${mark}${escapeHtml(text.slice(e))}</div>`;
-}
+/** The sentence with its word marked, when the token says where it is. */
+export const highlightedSentence = (text: string, token: EnrichedToken | null): string =>
+  markedSentence(text, token ? [token] : []);
 
 /**
  * Separate POS and usage-qualifier classes preserve the card's distinction and allow independent note

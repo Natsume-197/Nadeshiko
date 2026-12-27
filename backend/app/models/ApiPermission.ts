@@ -29,4 +29,7 @@ export enum ApiPermission {
    * from user-creatable keys: service provisioning is the only issuer.
    */
   READ_ADMIN = 'READ_ADMIN',
+
+  /** What the Anki add-on does for its reader. Only linking an Anki gives it, and it opens nothing else. */
+  USE_ANKI_ADDON = 'USE_ANKI_ADDON',
 }

@@ -24,16 +24,12 @@ export const toUserExportDTO = (
   collections: Collection[],
   reports: Report[],
   publicIdMaps: ReportPublicIdMaps,
-  mediaAffinity: UserMediaAffinity[] = [],
-  truncated: t_UserExportResponse['truncated'] = {
-    activity: false,
-    collections: false,
-    collectionSegments: false,
-    reports: false,
-    mediaAffinity: false,
-  },
+  mediaAffinity: UserMediaAffinity[],
+  study: t_UserExportResponse['study'],
+  truncated: t_UserExportResponse['truncated'],
 ): t_UserExportResponse => ({
   truncated,
+  study,
   mediaAffinity: mediaAffinity.map((row) => ({
     mediaPublicId: row.mediaPublicId,
     periodYyyymm: row.periodYyyymm,

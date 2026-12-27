@@ -42,6 +42,10 @@ export const RATE_LIMIT_SCOPES = [
   'sentence-words',
   'sign-in-address',
   'sign-in-global',
+  'anki-link',
+  'anki-code',
+  'anki-files',
+  'study-files',
 ] as const;
 
 export type RateLimitScope = (typeof RATE_LIMIT_SCOPES)[number];
@@ -210,6 +214,43 @@ export const sentenceWordsRateLimit = rateLimit({
   handler: buildHandler('sentence-words', 'Too many sentences at once. Please wait a moment.'),
 });
 
+/** Every code that links an Anki is a row until it runs out, and nobody needs more than a few. */
+export const ankiLinkRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 20,
+  keyGenerator: clientKey,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: shouldSkip,
+  handler: buildHandler('anki-link', 'Too many linking codes from this IP. Please wait a few minutes.'),
+});
+
+/** Wrong codes of one account: another reader's must not be found by trying. Goes after authentication. */
+export const ankiCodeRateLimit = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 10,
+  keyGenerator: (req) => `user:${req.user?.id}`,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  handler: buildHandler('anki-code', 'Too many wrong codes. Please wait a few minutes.'),
+});
+
+/** The private store charges for every file it takes. */
+const filesPerDay = (scope: 'anki-files' | 'study-files', message: string) =>
+  rateLimit({
+    windowMs: 24 * 60 * 60 * 1000,
+    limit: 2_000,
+    keyGenerator: (req) => `user:${req.user?.id}`,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    handler: buildHandler(scope, message),
+  });
+/** All that a deck may have comes in a thousand requests. */
+export const ankiFilesRateLimit = filesPerDay('anki-files', 'Too many files of a deck in one day.');
+/** For the pictures and sounds of a reader's own cards. All that one may have come in some thirteen hundred. */
+export const ownFilesRateLimit = filesPerDay('study-files', 'Too many pictures and sounds in one day.');
+
 /** Reset singleton limiter stores between tests; production has no reason to call this helper. */
 export function resetRateLimiters(): void {
   // `resetAll` is optional on the store rather than the handler, so it is not on
@@ -222,6 +263,10 @@ export function resetRateLimiters(): void {
     signInAddressRateLimit,
     signInGlobalRateLimit,
     sentenceWordsRateLimit,
+    ankiLinkRateLimit,
+    ankiCodeRateLimit,
+    ankiFilesRateLimit,
+    ownFilesRateLimit,
   ]) {
     (limiter as unknown as { resetAll?: () => void }).resetAll?.();
   }

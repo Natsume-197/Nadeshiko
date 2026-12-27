@@ -3,6 +3,7 @@ import {
   mdiAccountGroupOutline,
   mdiBookOpenPageVariantOutline,
   mdiCalendarSyncOutline,
+  mdiCardsOutline,
   mdiChartBar,
   mdiCommentTextOutline,
   mdiEmailOutline,
@@ -33,6 +34,7 @@ const ADMIN_ICON_TONES: Record<string, string> = {
   emails: 'text-blue-500',
   audit: 'text-indigo-500',
   dictionaries: 'text-teal-500',
+  anki: 'text-cyan-500',
   'status-page': 'text-lime-500',
 };
 
@@ -177,6 +179,15 @@ export const ADMIN_DIRECTORY_ITEMS: readonly AdminDirectoryItem[] = [
     descriptionKey: 'adminDashboard.items.dictionariesDesc',
     icon: mdiBookOpenPageVariantOutline,
     to: '/admin/dictionaries',
+  },
+  {
+    id: 'anki',
+    category: 'system',
+    titleKey: 'adminAnki.title',
+    descriptionKey: 'adminDashboard.items.ankiDesc',
+    icon: mdiCardsOutline,
+    to: '/admin/anki',
+    badge: (o) => (o?.anki?.onHold ? { key: 'adminAnki.stopped', tone: 'danger' } : null),
   },
   {
     id: 'status-page',

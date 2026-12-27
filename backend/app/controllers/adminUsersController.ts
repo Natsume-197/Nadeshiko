@@ -14,6 +14,7 @@ import { assertUser } from '@app/middleware/authentication';
 import { invalidateApiKeyCacheForUser, invalidateUserCache } from '@app/middleware/authCacheStore';
 import { ADMIN_OVERVIEW_CACHE } from '@app/controllers/adminDashboardController';
 import { quotaState } from '@app/controllers/adminQuotaController';
+import { sweepTrashSoon } from '@app/services/anki/deck/files';
 import { gcOrphanArtifacts } from '@app/services/dictionary/custom/service';
 import { recordAdminAction } from '@app/services/admin/auditLog';
 
@@ -312,6 +313,7 @@ export const deleteAdminUser: DeleteAdminUser = async ({ params }, respond, req)
   void gcOrphanArtifacts().catch((error) =>
     logger.warn({ err: error }, 'Could not delete custom dictionaries after an admin account deletion'),
   );
+  sweepTrashSoon(db());
 
   logger.info(
     { event: 'admin.user.deleted', 'actor.id': actor.id, 'target.id': params.userId, 'target.role': target.role },

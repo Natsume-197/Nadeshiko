@@ -7,6 +7,7 @@ import {
   countUnmatchedByReason,
   mapJpdbCardState,
   matchAnkiItems,
+  matchWord,
   parseJitenExportJson,
   parseJpdbReviewsJson,
   parseTextVocabularyLines,
@@ -128,6 +129,43 @@ describe('vocabulary importers', () => {
       cleaned: '食べる',
       extractedFromSentence: true,
     });
+  });
+
+  it('takes a card in kana for the word that has no kanji, when it is said far more than the others', () => {
+    const inKana = (id: number, kana: string, perMillion: number): StoredWord => {
+      const word = makeWord(id, '', kana, ['int'], perMillion);
+      return { ...word, forms: word.forms.slice(1) };
+    };
+    const lookup = buildWordAttributionLookup(
+      [
+        makeWord(1, '灰', 'はい', ['n'], 12),
+        makeWord(2, '肺', 'はい', ['n'], 4),
+        inKana(3, 'はい', 1_760),
+        makeWord(4, '幾ら', 'いくら', ['adv'], 90),
+        inKana(5, 'いくら', 60),
+      ],
+      [
+        { key: '灰', word_id: 1 },
+        ...[1, 2, 3].map((word_id) => ({ key: 'はい', word_id })),
+        ...[4, 5].map((word_id) => ({ key: 'いくら', word_id })),
+      ],
+    );
+
+    expect(matchWord('はい', 'はい', lookup)).toEqual({ wordId: 3 });
+    expect(matchWord('灰', 'はい', lookup)).toEqual({ wordId: 1 });
+    // Not when both are said.
+    expect(matchWord('いくら', undefined, lookup)).toEqual({ wordId: 4 });
+  });
+
+  it('takes the word that is written like the card first, of several that can be', () => {
+    const attack = makeWord(1, '討つ', 'うつ', ['v5t'], 69);
+    const alsoWritten = { ...attack, forms: [attack.forms[0]!, { ...attack.forms[0]!, idx: 1, text: '撃つ' }] };
+    const lookup = buildWordAttributionLookup(
+      [alsoWritten, makeWord(2, '撃つ', 'うつ', ['v5t'], 61)],
+      [1, 2].map((word_id) => ({ key: '撃つ', word_id })),
+    );
+
+    expect(matchWord('撃つ', undefined, lookup)).toEqual({ wordId: 2 });
   });
 
   it('matches Anki cards with reading disambiguation, aliases, and classifies unmatched reasons', () => {

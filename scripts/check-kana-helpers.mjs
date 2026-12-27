@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Kana conversion has one home per runtime. 6162b9cf copied toHiragana into the difficulty sort and the
- * word-frequency seed script, and a741e164 copied toKatakana into the empty-search suggestions.
+ * Kana conversion has one home per runtime, and one in the package that both share, which can import neither.
+ * 6162b9cf copied toHiragana into the difficulty sort and the word-frequency seed script, and a741e164 copied
+ * toKatakana into the empty-search suggestions.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -13,6 +14,7 @@ const SKIP = new Set(['node_modules', 'generated', '.nuxt', '.output', 'dist', '
 const HOMES = {
   backend: 'backend/app/services/parser/combine/kana.ts',
   frontend: 'frontend/shared/utils/wordEntry.ts',
+  packages: 'packages/nadeshiko-shared/src/kana.ts',
 };
 const DEFINITION = /^[ \t]*(?:export\s+)?(?:function|const)\s+(toHiragana|toKatakana)\b/gm;
 
@@ -23,9 +25,9 @@ const DEFINITION = /^[ \t]*(?:export\s+)?(?:function|const)\s+(toHiragana|toKata
  */
 export function kanaCopies(path, source) {
   if (Object.values(HOMES).includes(path)) return [];
-  const home = path.startsWith('backend/')
-    ? `@app/services/parser/combine/kana (${HOMES.backend})`
-    : `#shared/utils/wordEntry (${HOMES.frontend})`;
+  let home = `#shared/utils/wordEntry (${HOMES.frontend})`;
+  if (path.startsWith('backend/')) home = `@app/services/parser/combine/kana (${HOMES.backend})`;
+  if (path.startsWith('packages/')) home = `./kana (${HOMES.packages})`;
   /** @type {string[]} */
   const errors = [];
   for (const match of source.matchAll(DEFINITION)) {

@@ -8,7 +8,10 @@ import { mutateUserPreferences } from '@app/controllers/preferencesController';
  * rows. */
 /** Categories represent independently meaningful mail commitments; a support ask belongs to its containing category
  * or a separate bulk system, not a new key. */
-export const EMAIL_CATEGORIES = ['recap', 'checkins', 'updates', 'requests', 'words'] as const;
+export const EMAIL_CATEGORIES = ['recap', 'checkins', 'updates', 'requests', 'words', 'study'] as const;
+
+/** Mail that goes to nobody who did not ask for it: absent means no, whatever the master says. */
+const ASKED_FOR: readonly EmailCategory[] = ['study'];
 
 export type EmailCategory = (typeof EMAIL_CATEGORIES)[number];
 
@@ -149,7 +152,8 @@ export async function setProductEmailCategory(
   }
 }
 
-/** Absent category consent follows the master switch, so an old global opt-out cannot become a new category opt-in. */
+/** Absent category consent follows the master switch, so an old global opt-out cannot become a new category opt-in.
+ * The categories in `ASKED_FOR` need a yes of their own as well. */
 export function acceptsProductEmails(
   preferences: User['preferences'] | null | undefined,
   category?: EmailCategory,
@@ -158,5 +162,5 @@ export function acceptsProductEmails(
   if (productEmails?.enabled === false) return false;
   if (!category) return true;
 
-  return productEmails?.[category] !== false;
+  return productEmails?.[category] ?? !ASKED_FOR.includes(category);
 }

@@ -75,7 +75,7 @@ export function renderCardSide(source: string, fields: Map<string, string>, back
         );
       if (['furigana', 'kanji', 'kana'].includes(filter)) {
         value = value.replace(/ ?([^\s<>[\]]+)\[([^\]]+)\]/g, (_, word, kana) =>
-          filter === 'kana' ? kana : filter === 'kanji' ? word : `<ruby>${word}<rt>${kana}</rt></ruby>`,
+          filter === 'kana' ? kana : filter === 'kanji' ? word : `<ruby><rb>${word}</rb><rt>${kana}</rt></ruby>`,
         );
       }
     }

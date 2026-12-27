@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import pino from 'pino';
+import { QueryFailedError } from 'typeorm';
 import { REDACT_PATHS } from '@brigadasos/nadeshiko-shared/logRedaction';
 import {
   buildHttpLoggerOptions,
@@ -133,6 +134,72 @@ describe('buildHttpLoggerOptions', () => {
     expect(entry.req.body.idToken).toBe('[Redacted]');
     expect(entry.req.body.state).toBe('[Redacted]');
     expect(entry.req.body.newEmail).toBe('[Redacted]');
+  });
+
+  it.each([
+    { key: '1358280:たべる:reading', note: 'private-note', meaning: 'private-meaning' },
+    {
+      from: 0,
+      cards: [
+        { word: '食べる', note: 'private-note' },
+        { word: '飲む', meaning: 'private-meaning' },
+      ],
+    },
+  ])('leaves what a reader wrote on their cards out of the log %#', (body) => {
+    const lines: string[] = [];
+    const log = pino({ redact: [...REDACT_PATHS] }, { write: (line) => lines.push(line) });
+    const req = { method: 'PATCH', url: '/v1/user/study/cards', headers: {}, rawBody: JSON.stringify(body) };
+    log.info({ req: options.serializers.req(req as any) });
+
+    expect(lines[0]).toContain('べる');
+    expect(lines[0]).not.toContain('private-');
+  });
+
+  it.each(['err', 'error'])('leaves what a failed save was given out of the log, under %s', (name) => {
+    const lines: string[] = [];
+    const serializers = { err: pino.stdSerializers.err, error: pino.stdSerializers.err };
+    const log = pino({ redact: [...REDACT_PATHS], serializers }, { write: (line) => lines.push(line) });
+    const failure = new QueryFailedError(
+      'UPDATE "StudyCard" SET meaning = $3, note = $4 WHERE user_id = $1 AND id = $2',
+      [35, '18333', 'private-meaning', 'private-note'],
+      Object.assign(new Error('canceling statement due to lock timeout'), {
+        detail: 'Failing row contains (18333, private-meaning).',
+        where: 'JSON data, line 1: private-note',
+      }),
+    );
+    log.error({ [name]: failure });
+
+    expect(lines[0]).not.toContain('private-');
+    // Enough is left to find what failed.
+    expect(JSON.parse(lines[0]!)[name]).toMatchObject({
+      type: 'QueryFailedError',
+      message: 'canceling statement due to lock timeout',
+      query: expect.stringContaining('UPDATE "StudyCard"'),
+    });
+  });
+
+  it.each([
+    [
+      'a piece of an import',
+      '/v1/user/study/imports/7/cards',
+      '{"from":0,"cards":[{"word":"食べる","reviews":[[1,3]]}]}',
+    ],
+    ['one that is not JSON', '/v1/user/study/imports/7/cards?x=1', '{"from":0,"cards":[{"word":"食べる"'],
+    ['the start of one', '/V1/user/study/imports', '{"source":"anki","settings":{"weights":"食べる"}}'],
+    ['what a linked Anki sends', '/v1/addon/reviews', '{"cards":[{"word":"食べる"}]}'],
+    ['a note for Anki', '/v1/user/anki/notes', '{"note":{"fields":{"Word":"食べる"}}}'],
+    ['a card of their deck', '/v1/addon/deck/cards', '{"deck":1,"cards":[{"front":"食べる"}]}'],
+    ['which file of it a page opens', '/internal/anki/file', '{"pass":"食べる","name":"食べる.mp3"}'],
+    ['a picture of their cards', '/v1/user/study/files', '{"reader":7,"files":[[9,0,9]]}\n食べる'],
+  ])('never logs %s', (_name, url, rawBody) => {
+    const lines: string[] = [];
+    const logger = pino({ redact: [...REDACT_PATHS] }, { write: (line) => lines.push(line) });
+    const { serializers } = buildHttpLoggerOptions(logger);
+
+    logger.child({}, { serializers }).info({ req: { method: 'POST', url, headers: {}, rawBody } as never });
+
+    expect(lines[0]).not.toContain('食べる');
+    expect(JSON.parse(lines[0] ?? '').req).toMatchObject({ method: 'POST', body: '[Redacted]' });
   });
 
   it('serializes request with requestId and parsed raw body', () => {

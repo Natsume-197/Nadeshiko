@@ -10,12 +10,14 @@ import {
   buildDormant30Email,
   buildRequestUpdateEmail,
   buildWordAlertEmail,
+  buildStudyReminderEmail,
   buildBroadcastEmail,
   type WordAlertItem,
   type DormantTitle,
   type RequestUpdateEmailInput,
   type FeedbackEmailInput,
   type BroadcastEmailInput,
+  type StudyReminderEmailInput,
 } from './emailTemplates';
 import { createLetterOpenerTransport, getPreviewUrl, LETTER_OPENER_DIR } from './letterOpener';
 import { htmlToPlainText } from './plainText';
@@ -417,6 +419,23 @@ export async function sendWordAlertEmail(input: {
   captureEmailSent({ userId: input.userId, kind: input.kind, campaign: input.campaign });
 }
 
+/** The daily study reminder, for a reader who asked for it by email (task 73). The job key does not stop a second one:
+ * the sweep that calls this does. */
+export async function sendStudyReminderEmail(
+  input: Omit<StudyReminderEmailInput, 'unsubscribeUrl'> & { userId: number; email: string },
+): Promise<void> {
+  const { userId, email, campaign } = input;
+  const { oneClick, page } = unsubscribeUrls(userId, 'study');
+  const { subject, html } = await buildStudyReminderEmail({ ...input, unsubscribeUrl: page });
+
+  await sendEmailJob(
+    { to: email, subject, html, kind: 'study-reminder', campaign, userId, unsubscribeUrl: oneClick },
+    `${campaign}-${userId}`,
+  );
+
+  captureEmailSent({ userId, kind: 'study-reminder', campaign });
+}
+
 export const TEST_EMAIL_TEMPLATES = [
   'welcome',
   'verify-new-email',
@@ -430,6 +449,7 @@ export const TEST_EMAIL_TEMPLATES = [
   'request-released',
   'word-available',
   'word-digest',
+  'study-reminder',
 ] as const;
 
 export type TestEmailTemplate = (typeof TEST_EMAIL_TEMPLATES)[number];
@@ -555,6 +575,13 @@ export async function sendTestEmail(template: TestEmailTemplate, to: string): Pr
           : []),
       ],
     }));
+  } else if (template === 'study-reminder') {
+    ({ subject, html } = await buildStudyReminderEmail({
+      username,
+      campaign: 'study-reminder-preview',
+      today: { cards: 24, minutes: 6 },
+      unsubscribeUrl: unsubscribeUrls(1, 'study').page,
+    }));
   } else {
     ({ subject, html } = await buildMagicLinkEmail(`${config.BASE_URL}/v1/auth/magic-link/verify?token=test-token`));
   }
@@ -667,6 +694,17 @@ export async function renderAdminTemplatePreview(
       ],
     });
     return { subject: overrides?.subject?.trim() || res.subject, html: res.html };
+  }
+  if (kind === 'study-reminder') {
+    return buildStudyReminderEmail(
+      {
+        username,
+        campaign: 'study-reminder-preview',
+        today: { cards: 24, minutes: 6 },
+        unsubscribeUrl: unsubscribeUrls(1, 'study').page,
+      },
+      overrides,
+    );
   }
   return buildBroadcastEmail({
     subject: overrides?.subject?.trim() || 'Preview',

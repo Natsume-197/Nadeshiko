@@ -83,7 +83,7 @@ describe('vocabulary merge rule', () => {
     expect(result.knownCount).toBe(2);
   });
 
-  it('manual mark always beats every source, word set and bootstrap', () => {
+  it('a word marked as not known is known by no source, word set or bootstrap', () => {
     const result = mergeVocabularyProfile({
       marks: [{ wordId: 100, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 10 }],
       sources: [
@@ -100,6 +100,54 @@ describe('vocabulary merge rule', () => {
 
     expect(result.knownIds).toEqual([200, 300, 400]);
     expect(result.ignoredIds).toEqual([]);
+    expect(result.learningCount).toBe(1);
+  });
+
+  it('a word the reader says they do not know is only known by the reviews made here after that', () => {
+    const { KNOWN, LEARNING, UNKNOWN, IGNORED, NEW } = VOCAB_STATE;
+    const effective = resolveEffectiveVocabulary({
+      marks: Array.from({ length: 10 }, (_, i) => ({ wordId: i + 1, state: UNKNOWN, updatedAtMs: 100 })),
+      sources: [
+        // The site tells no dates of an import but its own, which is after the mark.
+        { source: 'anki', wordIds: [1, 2, 3], states: [KNOWN, LEARNING, NEW], observedAt: [900, 900, 900] },
+        { source: 'jpdb', wordIds: [4, 5], states: [KNOWN, IGNORED], observedAt: [900, 900] },
+        { source: 'text', wordIds: [6], states: [KNOWN], observedAt: [900] },
+        { source: 'nadeshiko', wordIds: [1, 7, 8], states: [LEARNING, KNOWN, KNOWN], observedAt: [50, 200, 200] },
+      ],
+      wordSets: [
+        { setId: 1, slug: 'jlpt-n5', state: KNOWN, wordIds: [8, 9] },
+        { setId: 2, slug: 'onomatopoeia', state: IGNORED, wordIds: [9] },
+      ],
+      bootstrapWordIds: [10],
+    });
+
+    expect(Array.from({ length: 10 }, (_, i) => explainWordState(i + 1, effective)?.state)).toEqual([
+      'learning', // A card that is known in their Anki is still being studied there.
+      'learning',
+      'new',
+      'learning',
+      'unknown',
+      'unknown',
+      'known', // Our own cards count the mark in, so this one was reviewed after it.
+      'known',
+      'unknown',
+      'unknown',
+    ]);
+  });
+
+  it('a mark that only says the word is being learned gives way to how its card here goes', () => {
+    const { KNOWN, LEARNING } = VOCAB_STATE;
+    const effective = resolveEffectiveVocabulary({
+      marks: [1, 2, 3].map((wordId) => ({ wordId, state: LEARNING, updatedAtMs: 100 })),
+      sources: [
+        { source: 'nadeshiko', wordIds: [1, 2], states: [KNOWN, KNOWN], observedAt: [200, 50] },
+        { source: 'anki', wordIds: [3], states: [KNOWN], observedAt: [200] },
+      ],
+      wordSets: [],
+      bootstrapWordIds: [],
+    });
+
+    expect([1, 2, 3].map((id) => effective.get(id)?.state)).toEqual([KNOWN, LEARNING, LEARNING]);
   });
 
   it('most recent source observation wins: a fresher Anki lapse beats an older Jiten known', () => {

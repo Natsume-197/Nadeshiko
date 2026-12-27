@@ -5,7 +5,7 @@ import { posthog } from '~/utils/posthogClient';
  * Reuse one Audio element per card across pronunciation clips rather than leaking an element
  * per lookup.
  */
-export function useHeadwordAudio(source: 'word-card' | 'word-entry' = 'word-card') {
+export function useHeadwordAudio(source: 'word-card' | 'word-entry' | 'study' = 'word-card') {
   /** The clip playing right now, by URL, so that only the button that started it
    *  lights up. A word read two ways has a button per accent, and a plain boolean
    *  lit both of them over a recording of one. */
@@ -21,10 +21,10 @@ export function useHeadwordAudio(source: 'word-card' | 'word-entry' = 'word-card
     playingUrl.value = '';
   };
 
-  const playHeadword = (src: string) => {
+  const playHeadword = (src: string, speed = 1) => {
     if (!src) return;
     posthog.capture('pitch_audio_played', { source });
-    sayHeadword(src);
+    sayHeadword(src, speed);
   };
 
   function element(): HTMLAudioElement {
@@ -46,11 +46,13 @@ export function useHeadwordAudio(source: 'word-card' | 'word-entry' = 'word-card
   };
 
   /** Without anybody having pressed its button. */
-  const sayHeadword = (src: string) => {
+  const sayHeadword = (src: string, speed = 1) => {
     // Assigning `src` on an element that is already playing replaces the clip,
     // which is what re-clicking should do anyway.
     const audio = element();
-    if (audio.src !== src) audio.src = src;
+    if (audio.src !== new URL(src, window.location.href).href) audio.src = src;
+    // Another clip brings back the normal speed.
+    audio.playbackRate = speed;
     audio.currentTime = 0;
     playingUrl.value = src;
     // A clip the CDN has lost, or a browser that declines to play, must not leave

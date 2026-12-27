@@ -59,6 +59,7 @@ export function useWordMining(
 ) {
   const anki = ankiStore();
   const user = userStore();
+  const addon = useAnkiAddon();
 
   /** The note the open word is already mined into, the most recent one if there
    *  are several. Null means "asked, and there is none" or "not asked". */
@@ -87,20 +88,6 @@ export function useWordMining(
   // base configuration separate so the word popup can leave a visibly disabled
   // control that leads straight to the missing setting.
   const canMine = computed(() => canConfigureMine.value && !!profile.value?.key?.trim());
-
-  /**
-   * Report configuration problems before reachability. Untested connectReachable=null must not
-   * be called offline.
-   */
-  const mineBlockedReason = computed<'not-configured' | 'no-key' | 'offline' | null>(() => {
-    if (!canConfigureMine.value) return 'not-configured';
-    if (!profile.value?.key?.trim()) return 'no-key';
-    if (anki.connectReachable === false) return 'offline';
-    return null;
-  });
-
-  /** Whether the controls should act, as opposed to explain. */
-  const mineReady = computed(() => mineBlockedReason.value === null);
 
   /**
    * Whether this profile has any field a pick could change.
@@ -133,6 +120,26 @@ export function useWordMining(
     const keyField = configured?.fields.find((field) => field.key === key);
     return /\{word(-furigana)?\}/.test(keyField?.value ?? '');
   });
+
+  /** Anki is not here, but the reader has our add-on in it: a new note can wait for the next time it opens. */
+  const goesLater = computed(() => anki.connectReachable === false && canCreate.value && addon.isLinked.value);
+  /** A note about the word is on its way already. */
+  const isWaiting = computed(() => goesLater.value && addon.isWaiting(currentWord()));
+
+  /**
+   * Report configuration problems before reachability. Untested connectReachable=null must not
+   * be called offline.
+   */
+  const mineBlockedReason = computed<'not-configured' | 'no-key' | 'offline' | 'needs-word' | null>(() => {
+    if (!canConfigureMine.value) return 'not-configured';
+    if (!profile.value?.key?.trim()) return 'no-key';
+    if (anki.connectReachable !== false || goesLater.value) return null;
+    // Their add-on only makes notes it can find again.
+    return addon.isLinked.value ? 'needs-word' : 'offline';
+  });
+
+  /** Whether the controls should act, as opposed to explain. */
+  const mineReady = computed(() => mineBlockedReason.value === null);
 
   /**
    * @param report Whether this probe is a reader asking about a word. False for
@@ -169,6 +176,7 @@ export function useWordMining(
       if (ids === null) {
         // Trip the breaker so the rest of the page stops asking.
         ankiUnreachable = true;
+        await addon.ensure();
         return;
       }
 
@@ -255,7 +263,7 @@ export function useWordMining(
   async function mineSentence({ wordFields = true }: { wordFields?: boolean } = {}): Promise<boolean> {
     const sentence = currentResult();
     const word = currentWord();
-    if (!sentence || !word || mining.value || !canMine.value) return false;
+    if (!sentence || !word || mining.value || !canMine.value || isWaiting.value) return false;
 
     // The reader is asking for Anki by name, so give it another chance: the
     // breaker exists to stop pointless probes, not to lock the feature out for
@@ -278,7 +286,9 @@ export function useWordMining(
         if (currentWord() !== word) return false;
       }
 
-      const creating = minedNoteId.value === null && canCreate.value && probedWord === word;
+      // Without Anki nobody can say whether the word has a note; the add-on looks before it makes one.
+      const later = minedNoteId.value === null && goesLater.value;
+      const creating = later || (minedNoteId.value === null && canCreate.value && probedWord === word);
       exported = await anki.addResultToAnki(sentence, {
         noteId: minedNoteId.value ?? undefined,
         method:
@@ -292,6 +302,7 @@ export function useWordMining(
         word: currentMined() ?? undefined,
         wordFields,
         create: creating,
+        later,
       });
     } finally {
       mining.value = false;
@@ -299,7 +310,7 @@ export function useWordMining(
     // Re-probe only if the card still shows this word: a last-card export may target another
     // word's last-added note. Do not count this bookkeeping probe, which
     // would inflate the mined rate.
-    if (currentWord() === word) await probeMined({ report: false });
+    if (currentWord() === word && !goesLater.value) await probeMined({ report: false });
     return exported;
   }
 
@@ -310,6 +321,7 @@ export function useWordMining(
   return {
     minedNoteId,
     minedCardState,
+    isWaiting,
     mining,
     canConfigureMine,
     canMine,

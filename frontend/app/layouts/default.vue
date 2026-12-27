@@ -2,6 +2,13 @@
 import { usePlayerBarHeight } from '~/composables/usePlayerAnchor';
 
 const playerBarHeight = usePlayerBarHeight();
+const picking = useStudyPicking();
+const newDeck = useNewDeck();
+/** It stays once it has been open, so that it closes as it came. */
+const hasNewDeck = ref(false);
+watch(newDeck, (now) => {
+  if (now) hasNewDeck.value = true;
+});
 </script>
 
 <template>
@@ -10,6 +17,8 @@ const playerBarHeight = usePlayerBarHeight();
     <!-- Let keyboard readers skip the header controls. -->
     <a href="#nd-main" class="nd-skip-link">{{ $t('common.skipToContent') }}</a>
     <AuthModalLoginSignUp />
+    <LazyStudySentencePicker v-if="picking" />
+    <LazyStudyNewWindow v-if="hasNewDeck" />
     <LayoutImpersonationBanner />
     <LayoutTierPreviewBanner />
     <LayoutHeader />

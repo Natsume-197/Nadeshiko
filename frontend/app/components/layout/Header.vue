@@ -116,6 +116,7 @@ watch(isAuth, () => void loadOpenPolls(true));
 
                 <div class="xl:hidden flex items-center gap-2">
                     <ClientOnly>
+                        <StudyHeaderLink v-if="isAuth" />
                         <NotificationsNotificationBell v-if="isAuth" variant="mobile" />
                     </ClientOnly>
                     <button type="button"
@@ -150,6 +151,9 @@ watch(isAuth, () => void loadOpenPolls(true));
                     </NuxtLink>
                 </div>
                 <div class="gap-2 flex flex-row">
+                    <ClientOnly>
+                        <StudyHeaderLink v-if="isAuth" />
+                    </ClientOnly>
                     <!-- One row of same-size icon buttons, so the spacing between them is even. -->
                     <div class="flex items-center gap-1">
                     <!-- biome-ignore lint/a11y/useAnchorContent: aria-label names the link; Biome 2.6 misses it in Vue templates -->

@@ -1,6 +1,7 @@
 import { getRequestHeader } from 'h3';
 import type { UserPreferences } from '@brigadasos/nadeshiko-sdk';
 import type { SessionInfo, SessionUser } from '~/stores/auth';
+import { offlineAccount, patienceFor, serverIsBack, isStudyPage } from '~/utils/studyDevice';
 
 type SsrSessionPayload = {
   user?: (SessionUser & { preferences?: UserPreferences }) | null;
@@ -14,6 +15,9 @@ type SsrSessionPayload = {
 export type SsrIdentityCheck = 'none' | 'resolved' | 'failed';
 
 export const SSR_IDENTITY_CHECK_KEY = 'nd-ssr-identity-check';
+
+/** How long a study page opened from this device waits to know who is reading. */
+const OFFLINE_PATIENCE_MS = 4_000;
 
 export default defineNuxtPlugin({
   // Named so `auth-callback` can declare it as a dependency: that plugin reads
@@ -130,8 +134,29 @@ export default defineNuxtPlugin({
       const settledOnServer = ssrCheck.value === 'none' || ssrCheck.value === 'resolved';
 
       if (!store.isLoggedIn && !settledOnServer) {
-        // Do not block hydration on a retry after the backend just failed during SSR.
-        store.getBasicInfo().then(identify);
+        const ask = async () => {
+          ssrCheck.value = (await store.getBasicInfo()) ? 'resolved' : 'failed';
+          // Without an answer nobody has lost their session.
+          if (ssrCheck.value !== 'resolved') return;
+          serverIsBack();
+          identify();
+        };
+        const asked = ask();
+        window.addEventListener('online', () => void (ssrCheck.value === 'failed' && ask()));
+        // While nobody can say, the study pages go on for whoever has their cards on this device.
+        const kept = isStudyPage(window.location.pathname) ? offlineAccount() : null;
+        const goOn = () => {
+          if (kept && ssrCheck.value !== 'resolved') store.$patch({ isLoggedIn: true, ...kept });
+        };
+        if (nuxtApp.payload.serverRendered) {
+          // Do not block hydration on a retry after the backend just failed during SSR.
+          void asked.then(goOn);
+        } else {
+          // Nothing to hydrate, and where it leads depends on who is reading.
+          const enough = new Promise((resolve) => setTimeout(resolve, patienceFor(OFFLINE_PATIENCE_MS)));
+          await (kept ? Promise.race([asked, enough]) : asked);
+          goOn();
+        }
       } else {
         if (store.isLoggedIn) store.syncThemePreference();
         identify();

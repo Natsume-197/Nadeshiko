@@ -14,6 +14,8 @@ export function useMediaSearch(reportKey: string) {
 
   const query = ref('');
   const results = ref<MediaSummary[]>([]);
+  /** What `results` answer. Empty while nothing was looked for. */
+  const searched = ref('');
   const loading = ref(false);
   const failed = ref(false);
 
@@ -22,16 +24,18 @@ export function useMediaSearch(reportKey: string) {
     async (trimmedQuery: string) => {
       loading.value = true;
       failed.value = false;
+      let found: MediaSummary[] | null = null;
       try {
-        const response = await sdk.searchMedia({ query: trimmedQuery, take: SEARCH_MAX_RESULTS });
-        results.value = response.media;
+        found = (await sdk.searchMedia({ query: trimmedQuery, take: SEARCH_MAX_RESULTS })).media;
       } catch (error) {
         handleApiError(reportKey, error, { toastKey: false });
-        results.value = [];
-        failed.value = true;
-      } finally {
-        loading.value = false;
       }
+      // An answer that comes late is for something they no longer look for.
+      if (query.value.trim() !== trimmedQuery) return;
+      results.value = found ?? [];
+      failed.value = found === null;
+      searched.value = trimmedQuery;
+      loading.value = false;
     },
     DEBOUNCE_MS,
     { immediate: false },
@@ -40,7 +44,9 @@ export function useMediaSearch(reportKey: string) {
   const clear = () => {
     cancelSearch();
     results.value = [];
+    searched.value = '';
     failed.value = false;
+    loading.value = false;
   };
 
   watch(query, (value) => {
@@ -52,5 +58,5 @@ export function useMediaSearch(reportKey: string) {
     scheduleSearch(trimmed);
   });
 
-  return { query, results, loading, failed };
+  return { query, results, searched, loading, failed };
 }

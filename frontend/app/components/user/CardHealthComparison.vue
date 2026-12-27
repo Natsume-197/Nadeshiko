@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { ankiStore, rescueFields, type AnkiNoteSnapshot, type AnkiProfile } from '~/stores/anki';
+import { rescueFields } from '@brigadasos/nadeshiko-shared/ankiFields';
+import { ankiStore, type AnkiNoteSnapshot, type AnkiProfile } from '~/stores/anki';
+import { siteValues } from '~/utils/ankiNote';
 import { escapeCardText, readCardDesign, renderedDesign } from '~/utils/ankiCardPreview';
 import type { SearchResult } from '~/types/search';
 import AnkiCardFace from './AnkiCardFace.vue';
@@ -44,10 +46,10 @@ watch(() => props.snapshot.noteId, async (id, _, cleanup) => {
 
 const changes = computed(() => {
   const { segment } = props.clip;
-  const { fieldsNew } = rescueFields(source.value.fields, props.fields, props.clip, {
-    image: { result: segment.urls?.imageUrl },
-    audio: { result: segment.urls?.audioUrl ? segment.publicId + '.mp3' : null },
-  }, mediaName(props.clip.media));
+  const { fieldsNew } = rescueFields(source.value.fields, props.fields, siteValues(props.clip, mediaName(props.clip.media), {
+    image: segment.urls?.imageUrl,
+    audio: segment.urls?.audioUrl ? segment.publicId + '.mp3' : null,
+  }));
   return Object.fromEntries(Object.entries(fieldsNew).filter(([key, value]) => source.value.fields[key] !== value));
 });
 function fieldText(value = '') {

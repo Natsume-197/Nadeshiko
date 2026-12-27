@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import type { PrepWord } from './episodePrep';
-import { crc32, exportFileName, wordsCsv, wordsText, yomitanFiles, zipFiles } from './episodeExport';
+import { exportFileName, wordsCsv, wordsText, yomitanFiles, zipFiles } from './episodeExport';
+import { crc32 } from './zip';
 
 const word = (overrides: Partial<PrepWord>): PrepWord => ({
   id: 1,

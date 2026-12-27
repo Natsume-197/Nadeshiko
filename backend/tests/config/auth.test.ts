@@ -103,11 +103,12 @@ describe('resolveGrantableApiPermissions', () => {
     expect(result).toContain(ApiPermission.ADD_MEDIA);
   });
 
-  it('never lets the account key UI mint the privileged admin-read scope', async () => {
+  it('never lets the account key UI mint the scopes that only come another way', async () => {
     const findUserById = vi.fn(async () => ({ role: UserRoleType.ADMIN }) as any);
     const result = await resolveGrantableApiPermissions(42, findUserById as any);
 
     expect(result).not.toContain(ApiPermission.READ_ADMIN);
+    expect(result).not.toContain(ApiPermission.USE_ANKI_ADDON);
   });
 
   it('refuses corpus writes when the user cannot be found', async () => {

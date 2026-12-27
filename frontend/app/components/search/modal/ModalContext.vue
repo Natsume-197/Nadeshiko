@@ -66,6 +66,8 @@ watch(
       getContextSentence();
     }
   },
+  // A page that loads this dialog on demand mounts it with its sentence already set.
+  { immediate: true },
 );
 
 // The segment that opened the modal is also on the page behind it, and both

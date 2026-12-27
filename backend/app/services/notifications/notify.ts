@@ -14,6 +14,7 @@ export const NOTIFICATION_CATEGORY: Partial<Record<NotificationKind, Notificatio
   'word-digest': 'words',
   'request-update': 'requests',
   'report-resolved': 'reports',
+  'study-reminder': 'study',
 };
 
 /** Read entries are kept this long, then the nightly sweep deletes them. */

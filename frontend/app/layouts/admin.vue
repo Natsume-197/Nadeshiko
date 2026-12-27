@@ -5,6 +5,7 @@ import {
   mdiBellOutline,
   mdiBookOpenPageVariantOutline,
   mdiCalendarSyncOutline,
+  mdiCardsOutline,
   mdiChartBar,
   mdiChevronRight,
   mdiClose,
@@ -206,7 +207,7 @@ const sections = computed<RailSection[]>(() => [
     label: t('adminLayout.sections.system'),
     icon: mdiHistory,
     defaultTo: '/admin/audit',
-    matchPrefixes: ['/admin/audit', '/admin/dictionaries'],
+    matchPrefixes: ['/admin/audit', '/admin/dictionaries', '/admin/anki'],
     items: [
       {
         id: 'audit',
@@ -219,6 +220,13 @@ const sections = computed<RailSection[]>(() => [
         label: t('adminDictionaries.title'),
         to: '/admin/dictionaries',
         icon: mdiBookOpenPageVariantOutline,
+      },
+      {
+        id: 'anki',
+        label: t('adminAnki.title'),
+        to: '/admin/anki',
+        icon: mdiCardsOutline,
+        badge: (o) => (o?.anki?.onHold ? { text: t('adminAnki.stopped'), tone: 'danger' } : null),
       },
     ],
   },

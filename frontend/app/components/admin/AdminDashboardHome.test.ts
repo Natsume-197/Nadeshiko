@@ -90,6 +90,15 @@ describe('AdminDashboardHome', () => {
     expect(status.attributes('target')).toBe('_blank');
   });
 
+  test('what goes into Anki asks for attention only while it is stopped', () => {
+    const anki = () => render().get('[data-testid="admin-dir-anki"]').text();
+    expect(anki()).toBe('adminAnki.title');
+    overview.value = { ...(overview.value as AdminOverview), anki: { onHold: true } };
+    expect(anki()).toContain('adminAnki.stopped');
+    const asked = render().findAll('a[href="/en/admin/anki"]');
+    expect(asked).toHaveLength(2);
+  });
+
   test('refreshes live overview counts when clicking refresh', async () => {
     const wrapper = render();
     await wrapper.get('[data-testid="admin-refresh-overview"]').trigger('click');

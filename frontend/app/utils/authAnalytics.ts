@@ -28,6 +28,10 @@ export const AUTH_GATES = [
   'mining',
   // Saving a word as known from an episode's prep panel.
   'episode_prep',
+  // The study page, and every "Study" button.
+  'study',
+  // The page where somebody's Anki asks to be connected.
+  'anki_addon',
   // Colouring the words of a book in the reader.
   'reader_colors',
 ] as const;

@@ -11,9 +11,9 @@ import type { EmailCategory } from '@app/services/email/unsubscribe';
 
 export type RegistryKind = Exclude<EmailKind, 'unknown' | 'recap'> | NotificationKind;
 
-export type RegistryArea = 'official' | 'words' | 'community' | 'lifecycle' | 'transactional';
+export type RegistryArea = 'official' | 'words' | 'study' | 'community' | 'lifecycle' | 'transactional';
 export type RegistryTrigger = 'realtime' | 'cron' | 'admin';
-export type SiteNotificationCategory = 'words' | 'requests' | 'reports';
+export type SiteNotificationCategory = 'words' | 'requests' | 'reports' | 'study';
 
 export interface RegistryParamField {
   key: string;
@@ -198,6 +198,32 @@ export const NOTIFICATION_REGISTRY: Record<RegistryKind, RegistryEntry> = {
         max: 100,
       },
     ],
+  },
+  'study-reminder': {
+    kind: 'study-reminder',
+    label: 'Review reminder',
+    description:
+      'One notice a day at the hour the reader chose, when words wait and they have not reviewed yet. Off until they turn it on.',
+    area: 'study',
+    trigger: 'cron',
+    schedule: 'Every 15 minutes, for readers whose hour has come',
+    channels: { site: true, email: true },
+    siteCategory: 'study',
+    emailCategory: 'study',
+    emailFrom: 'noreply',
+    pinned: false,
+    groupable: true,
+    alwaysEnabled: false,
+    defaultSiteEnabled: true,
+    defaultEmailEnabled: true,
+    editableTemplate: true,
+    copyName: 'study-reminder',
+    defaultSubject: 'Your words for today',
+    allowedVariables: ['username', 'waiting'],
+    requiredVariables: [],
+    paramsSchema: emptySchema,
+    defaultParams: {},
+    paramFields: [],
   },
   'request-update': {
     kind: 'request-update',

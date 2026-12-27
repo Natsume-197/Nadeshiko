@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { matchRuns, enrichTokens, type SlimToken, type EnrichedToken } from '~/utils/tokenEnrichment';
+import {
+  matchRuns,
+  enrichTokens,
+  type EnrichedToken,
+  type MatchSpan,
+  type SlimToken,
+} from '~/utils/tokenEnrichment';
 import { tabStop, tokenKeyAction } from '~/utils/tokenNavigation';
 import {
   cardHeadword,
@@ -35,6 +41,7 @@ import {
   mdiCardTextOutline,
   mdiChevronLeft,
   mdiChevronRight,
+  mdiClockOutline,
   mdiDotsVertical,
   mdiFileDocumentPlusOutline,
   mdiImagePlusOutline,
@@ -50,7 +57,8 @@ import type { SearchResult } from '~/types/search';
 import { posthog } from '~/utils/posthogClient';
 import type { CardAnchorElement } from '~/composables/useCardPlacement';
 import { NESTED_IN_TOKEN_TOOLTIP_KEY } from '~/composables/useDropdownState';
-import { useVocabulary, type VocabStateName } from '~/composables/useVocabulary';
+import { useVocabulary } from '~/composables/useVocabulary';
+import type { WordChoice } from '~/utils/wordMenu';
 
 type Props = {
   tokens: SlimToken[];
@@ -68,6 +76,10 @@ type Props = {
   result?: SearchResult;
   /** Token indices to mark as unknown when rendering local sentences without a SearchResult. */
   unknownTokenIndices?: number[];
+  /** Readings always show, whatever the reader chose for the sentences. */
+  showReadings?: boolean;
+  /** What to mark in a sentence that has no `result`. */
+  spans?: MatchSpan[];
   /** Where the card goes when the words are not these but those of an open book (`reader/WordCard.vue`). The other
    *  pages of the site open in another tab then, so that the book stays where it is. */
   anchor?: CardAnchorElement | null;
@@ -85,7 +97,7 @@ const emit = defineEmits<{
   'token-click': [query: string, options?: { contains?: boolean }];
 }>();
 
-const matches = computed(() => props.result?.segment?.textJa?.matchSpans);
+const matches = computed(() => props.spans ?? props.result?.segment?.textJa?.matchSpans);
 const enrichedTokens = computed(() => enrichTokens(props.tokens, matches.value?.length ? undefined : props.highlight));
 const markedTokens = computed(() => {
   const spans = matches.value;
@@ -116,18 +128,17 @@ const unknownTokenSet = computed<Set<number>>(() => {
   const list = comp?.unknownTokenIndices ?? props.unknownTokenIndices;
   return Array.isArray(list) ? new Set<number>(list) : new Set<number>();
 });
-/** The word whose state the card shows: a JMdict word, outside the kanji view, while Smart Search is on. */
-const stateWordId = computed(() => (vocabEnabled.value && !kanjiShown.value ? currentJmdictWordId.value : null));
+/** The word whose state the card shows: a JMdict word, outside the kanji view. */
+const stateWordId = computed(() => (kanjiShown.value ? null : currentJmdictWordId.value));
 const currentJmdictWordId = computed<number | null>(() => {
   const w = word.value;
   if (!w || w.dictionary !== 'jmdict') return null;
   const id = Number(w.sourceId);
   return Number.isInteger(id) && id > 0 ? id : null;
 });
-function onWordStateChanged(state: VocabStateName | null) {
-  if (state === 'known' || state === 'ignored') {
-    closeTooltip();
-  }
+/** A word they know or do not want is over with. */
+function onWordChosen(choice: WordChoice) {
+  if (choice === 'know' || choice === 'ignore') closeTooltip();
 }
 
 const { closeAllDropdowns, tokenTooltipEpoch, isTokenTooltipOpen } = useDropdownState();
@@ -253,6 +264,7 @@ const minedCard = computed(() =>
 const {
   minedNoteId,
   minedCardState,
+  isWaiting,
   mining,
   canConfigureMine,
   mineBlockedReason,
@@ -290,6 +302,7 @@ const minedSurfaceCard = computed(() =>
 const {
   minedNoteId: surfaceMinedNoteId,
   minedCardState: surfaceCardState,
+  isWaiting: surfaceWaiting,
   mining: surfaceMining,
   probeMined: probeSurfaceMined,
   clearMined: clearSurfaceMined,
@@ -319,6 +332,7 @@ const minedKanaCard = computed(() =>
 const {
   minedNoteId: kanaMinedNoteId,
   minedCardState: kanaCardState,
+  isWaiting: kanaWaiting,
   mining: kanaMining,
   probeMined: probeKanaMined,
   clearMined: clearKanaMined,
@@ -768,7 +782,8 @@ const POS_CLASS: Record<string, string> = {
   助動詞: 'token--auxiliary',
 };
 
-const { furiganaMode } = useHiraganaVisibility();
+const { furiganaMode: chosenFurigana } = useHiraganaVisibility();
+const furiganaMode = computed(() => (props.showReadings ? 'show' : chosenFurigana.value));
 const { presets, isDictionaryEnabled } = useDictionaryLinks();
 
 const { playingUrl, playHeadword, sayHeadword, stopHeadword, allowSound } = useHeadwordAudio();
@@ -944,6 +959,8 @@ interface NoteForm {
   form: string;
   noteId: number | null;
   cardState: MinedCardState | null;
+  /** On its way to an Anki that is not open. */
+  waiting: boolean;
   busy: boolean;
   add: () => void;
   view: () => void;
@@ -956,6 +973,7 @@ const noteForms = computed<NoteForm[]>(() => {
       form: headword.value,
       noteId: minedNoteId.value,
       cardState: minedCardState.value,
+      waiting: isWaiting.value,
       busy: mining.value,
       add: () => void mineThisSentence(),
       view: viewMinedNote,
@@ -968,6 +986,7 @@ const noteForms = computed<NoteForm[]>(() => {
       form: kanaWord.value,
       noteId: kanaMinedNoteId.value,
       cardState: kanaCardState.value,
+      waiting: kanaWaiting.value,
       busy: kanaMining.value,
       add: () => void mineKana(),
       view: () => {
@@ -983,6 +1002,7 @@ const noteForms = computed<NoteForm[]>(() => {
       form: surfaceForm.value,
       noteId: surfaceMinedNoteId.value,
       cardState: surfaceCardState.value,
+      waiting: surfaceWaiting.value,
       busy: surfaceMining.value,
       add: () => void mineSurface(),
       view: viewSurfaceMinedNote,
@@ -999,6 +1019,11 @@ function noteIcon(f: NoteForm): string {
   return mined ? mdiPlusCircle : mdiPlusCircleOutline;
 }
 
+function noteLabel({ form, noteId, waiting }: NoteForm): string {
+  if (waiting) return t(onHold.value ? 'ankiAddon.hold.word' : 'ankiAddon.waitingWord', { form });
+  return t(noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form });
+}
+
 /** The sentence, its audio and its still, without touching the word's own
  *  fields -- for a card whose definition the reader wrote themselves. */
 const addContextOnly = () => {
@@ -1013,10 +1038,13 @@ const addContextOnly = () => {
  * every one of them is fixed there, including starting Anki, which is where the
  * server address and the add-on are explained.
  */
+const { phoneMessage, onHold } = useAnkiAddon();
 const mineBlockedMessage = computed(() => {
   switch (mineBlockedReason.value) {
     case 'offline':
-      return import.meta.client && isMobileBrowser(navigator.userAgent) ? t('anki.mobileUnreachable') : t('anki.notRunning');
+      return t(import.meta.client && isMobileBrowser(navigator.userAgent) ? phoneMessage.value : 'anki.notRunning');
+    case 'needs-word':
+      return t('ankiAddon.needsWord', { marker: '{word}' });
     case 'no-key':
       return t('anki.keyFieldRequired');
     default:
@@ -1253,10 +1281,12 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
                     class="token-tooltip__note-btn"
                     :data-testid="`word-mine-${f.key}`"
                     :disabled="f.busy"
-                    :aria-label="$t(f.noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form: f.form })"
-                    :title="$t(f.noteId === null ? 'tokenTooltip.ankiNote.add' : 'tokenTooltip.ankiNote.addTo', { form: f.form })"
+                    :aria-disabled="f.waiting || undefined"
+                    :aria-label="noteLabel(f)"
+                    :title="noteLabel(f)"
                     @click="f.add()">
                     <span v-if="f.busy" class="token-tooltip__spinner" />
+                    <svg v-else-if="f.waiting" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path :d="mdiClockOutline" fill="currentColor" /></svg>
                     <template v-else>
                       <!-- The kana form: the word's circle with か where the "+" is, drawn to the same 24-unit grid. -->
                       <svg v-if="f.key === 'kana'" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -1316,14 +1346,17 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
               </button>
             </span>
             <!-- The reader's state for the word, last in the corner's actions: an icon whose colour is the state. -->
-            <SearchWordStateControl
+            <StudyWordButton
               v-if="stateWordId"
               class="token-tooltip__state"
               :word-id="stateWordId"
+              :headword="headword"
+              :reading="headReading || headword"
+              :segment="result?.segment.publicId"
               where="word-card"
               size="card"
-              data-testid="word-card-vocab-actions"
-              @changed="onWordStateChanged"
+              :new-tab="Boolean(anchor)"
+              @chosen="onWordChosen"
             />
           </div>
 
@@ -1772,22 +1805,22 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
   background-color: rgba(94, 234, 212, 0.2);
 }
 
-:global(:root[data-theme='light']) .token.token--unknown:not(.token--match):not(.token--compound) {
+:root[data-theme='light'] .token.token--unknown:not(.token--match):not(.token--compound) {
   color: #0f766e;
   background-color: rgba(15, 118, 110, 0.1);
 }
 
-:global(:root[data-theme='light']) .token.token--unknown:not(.token--match):not(.token--compound):hover {
+:root[data-theme='light'] .token.token--unknown:not(.token--match):not(.token--compound):hover {
   background-color: rgba(15, 118, 110, 0.18);
 }
 
 @media (prefers-color-scheme: light) {
-  :global(:root[data-theme='system']) .token.token--unknown:not(.token--match):not(.token--compound) {
+  :root[data-theme='system'] .token.token--unknown:not(.token--match):not(.token--compound) {
     color: #0f766e;
     background-color: rgba(15, 118, 110, 0.1);
   }
 
-  :global(:root[data-theme='system']) .token.token--unknown:not(.token--match):not(.token--compound):hover {
+  :root[data-theme='system'] .token.token--unknown:not(.token--match):not(.token--compound):hover {
     background-color: rgba(15, 118, 110, 0.18);
   }
 }
@@ -1862,14 +1895,14 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
   margin-left: auto;
 }
 
-/* The arrows or the Anki tools already pushed the corner right. */
+/* What comes before already pushed the corner right. */
 .token-tooltip__nav ~ .token-tooltip__state,
 .token-tooltip__tools ~ .token-tooltip__state {
   margin-left: 0;
 }
 
-/* Keep the same spacing between all 24px note and state buttons. */
-.token-tooltip__tools:has(.token-tooltip__notes) ~ .token-tooltip__state {
+/* Keep the same spacing between all the 24px buttons. */
+.token-tooltip__tools:has(.token-tooltip__notes) + .token-tooltip__state {
   margin-left: -8px;
 }
 

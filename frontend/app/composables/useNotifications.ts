@@ -28,6 +28,9 @@ export type NotificationEntry = Omit<Notification, 'payload'> & {
     message?: string;
     linkUrl?: string;
     linkLabel?: string;
+    /** What waits for review today, in a reminder. Neither, after a break. */
+    cards?: number;
+    minutes?: number;
   };
 };
 
@@ -111,6 +114,7 @@ export function notificationTarget(entry: NotificationEntry): string | null {
   if (isOfficialEntry(entry)) return null;
   if (entry.kind === 'report-resolved') return null;
   if (entry.kind === 'request-update') return entry.payload.path ?? '/requests';
+  if (entry.kind === 'study-reminder') return '/study/review';
   const words = entry.payload.words ?? [];
   if (words.length === 1 && words[0]) return wordPath(words[0]);
   return null;

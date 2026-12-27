@@ -75,12 +75,13 @@ function statusLabel(alert: WordWatch): string {
 
 /**
  * Channels and email preferences: one card for everything Nadeshiko sends (the bell and product emails).
- * Absent means on for both; email categories also follow the master `productEmails.enabled` switch.
- * Sends only the key that changed, merged over stored preferences, so concurrent device edits are kept.
+ * Absent means on for both, except the review reminder by email, which has to be asked for; email categories also follow the master `productEmails.enabled` switch.
+ * Sends only the key that changed, so that a page left open does not undo what was changed elsewhere, such as from the
+ * link in an email.
  */
-const SITE_CATEGORIES = ['words', 'requests', 'reports'] as const;
+const SITE_CATEGORIES = ['study', 'words', 'requests', 'reports'] as const;
 type SiteCategory = (typeof SITE_CATEGORIES)[number];
-const NOTIFICATION_CATEGORIES = ['words', 'requests', 'recap', 'checkins', 'updates'] as const;
+const NOTIFICATION_CATEGORIES = ['study', 'words', 'requests', 'recap', 'checkins', 'updates'] as const;
 type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 
 const channels = [...new Set([...SITE_CATEGORIES, ...NOTIFICATION_CATEGORIES])].map(category => ({
@@ -96,7 +97,11 @@ function isSiteOn(category: SiteCategory): boolean {
 }
 
 function isEmailOn(category: NotificationCategory): boolean {
-  return emailMasterOn.value && store.preferences?.productEmails?.[category] !== false;
+  return emailMasterOn.value && wantsEmail(category);
+}
+
+function wantsEmail(category: NotificationCategory): boolean {
+  return store.preferences?.productEmails?.[category] ?? category !== 'study';
 }
 
 async function toggleEmailMaster() {
@@ -105,7 +110,7 @@ async function toggleEmailMaster() {
   const next = !emailMasterOn.value;
   try {
     const productEmails = { ...(store.preferences?.productEmails ?? {}), enabled: next };
-    await sdk.updateUserPreferences({ productEmails });
+    await sdk.updateUserPreferences({ productEmails: { enabled: next } });
     store.preferences = { ...(store.preferences ?? {}), productEmails };
     usePostHog()?.capture('setting_changed', { setting_name: 'productEmails', value: next });
     useToastSuccess(
@@ -145,10 +150,10 @@ async function toggleSiteChannel(category: SiteCategory) {
 async function toggleEmailCategory(category: NotificationCategory) {
   if (busy.value || !emailMasterOn.value) return;
   busy.value = true;
-  const next = !(store.preferences?.productEmails?.[category] !== false);
+  const next = !wantsEmail(category);
   try {
     const productEmails = { ...(store.preferences?.productEmails ?? {}), [category]: next };
-    await sdk.updateUserPreferences({ productEmails });
+    await sdk.updateUserPreferences({ productEmails: { [category]: next } });
     store.preferences = { ...(store.preferences ?? {}), productEmails };
     usePostHog()?.capture('setting_changed', { setting_name: `productEmails.${category}`, value: next });
     useToastSuccess(

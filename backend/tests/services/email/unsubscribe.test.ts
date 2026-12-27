@@ -99,6 +99,13 @@ describe('the finer grain', () => {
     expect(acceptsProductEmails(goneAway)).toBe(false);
   });
 
+  it('takes the study reminder only as a yes of its own, and the master still stops it', () => {
+    expect(acceptsProductEmails({}, 'study')).toBe(false);
+    expect(acceptsProductEmails({ productEmails: { enabled: true } }, 'study')).toBe(false);
+    expect(acceptsProductEmails({ productEmails: { enabled: true, study: true } }, 'study')).toBe(true);
+    expect(acceptsProductEmails({ productEmails: { enabled: false, study: true } }, 'study')).toBe(false);
+  });
+
   /** The master still answers the broad question, which the audience export asks. */
   it('answers the categoryless question from the master alone', () => {
     expect(acceptsProductEmails({ productEmails: { enabled: true, recap: false } })).toBe(true);

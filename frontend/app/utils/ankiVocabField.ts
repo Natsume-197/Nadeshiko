@@ -6,6 +6,10 @@
 
 type AnkiFields = Record<string, { value: string } | undefined>;
 
+/** The names that note types usually give to the word and to its reading. */
+export const PREFERRED_WORD_FIELDS = ['Expression', 'Word', 'Vocab', 'VocabKanji', 'TargetWord', 'Front'];
+export const PREFERRED_READING_FIELDS = ['Reading', 'ExpressionReading', 'VocabFurigana', 'ExpressionFurigana'];
+
 const HAS_JAPANESE = /[぀-ヿ㐀-鿿]/;
 const SENTENCE_MARK = /[。、！？!?…,.\s　]/;
 /** Longer than this is a phrase, not a dictionary headword. */

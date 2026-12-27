@@ -7,6 +7,7 @@ import {
   // file-plus the word card and this menu's own button already use; the
   // magnifier is the card you go and find.
   mdiCardSearchOutline,
+  mdiCardsOutline,
   mdiTrayArrowDown,
   mdiVideo,
   mdiImage,
@@ -30,6 +31,7 @@ import { ankiStore } from '@/stores/anki';
 import { userStore } from '@/stores/auth';
 import type { CollectionOption } from '~/composables/useCollectionOptions';
 import type { SearchResult } from '~/types/search';
+import { isMobileBrowser } from '~/utils/ankiAddress';
 import { firstNonBlank } from '~/utils/strings';
 import { tokensToAnkiFurigana, type SlimToken } from '~/utils/tokenEnrichment';
 import { useToastSuccess } from '~/utils/toast';
@@ -123,11 +125,13 @@ const pickerUnavailable = computed(() => ankiUnavailable.value || !hasKeyField.v
  * The picker's extra condition slots in with the other settings problem, ahead
  * of reachability for the same reason.
  */
-const ankiBlockedMessage = computed(() => (isAnkiConfigured.value ? t('anki.notRunning') : t('anki.configRequired')));
+const { phoneMessage } = useAnkiAddon();
+const awayMessage = () => t(isMobileBrowser(navigator.userAgent) ? phoneMessage.value : 'anki.notRunning');
+const ankiBlockedMessage = computed(() => (isAnkiConfigured.value ? awayMessage() : t('anki.configRequired')));
 const pickerBlockedMessage = computed(() => {
   if (!isAnkiConfigured.value) return t('anki.configRequired');
   if (!hasKeyField.value) return t('anki.keyFieldRequired');
-  return t('anki.notRunning');
+  return awayMessage();
 });
 const addingCollectionId = ref<string | null>(null);
 const showCollectionPicker = ref(false);
@@ -156,6 +160,7 @@ function openAddMenu() {
 }
 
 const { quickAction, restoreQuickAction } = useAddQuickAction();
+const { pickFrom } = useStudyWords();
 
 onMounted(() => {
   restoreLastCollection();
@@ -237,6 +242,7 @@ const openCollectionsPage = async () => {
 const isSplitAdd = computed(() => user.isLoggedIn && quickAction.value !== 'menu');
 
 const quickActionIcon = computed(() => {
+  if (quickAction.value === 'study') return mdiCardsOutline;
   if (quickAction.value === 'anki-search') return mdiCardSearchOutline;
   if (quickAction.value === 'collection-last') return mdiFormatListBulletedSquare;
   return mdiFileDocumentPlusOutline;
@@ -252,6 +258,7 @@ const quickActionDisabled = computed(() => {
 });
 
 const quickActionTooltip = computed(() => {
+  if (quickAction.value === 'study') return t('study.add.fromScene');
   if (quickAction.value === 'anki-last') {
     return ankiUnavailable.value ? ankiBlockedMessage.value : t('searchpage.main.buttons.addToAnkiLast');
   }
@@ -269,6 +276,12 @@ const quickActionTooltip = computed(() => {
 const quickActionBadge = computed(() => t('searchpage.main.quickAction.badge'));
 
 const handleQuickAdd = (toggleMenu: () => void, closeMenu: () => void) => {
+  if (quickAction.value === 'study') {
+    closeMenu();
+    pickFrom(props.content);
+    return;
+  }
+
   if (quickAction.value === 'anki-last') {
     closeMenu();
     if (ankiUnavailable.value) {
@@ -377,6 +390,13 @@ const sharedMediaName = computed(() =>
     </template>
     <template #content>
       <SearchDropdownContent :header="$t('searchpage.main.buttons.add')">
+        <SearchDropdownItem
+          data-testid="study-scene"
+          :text="$t('study.add.fromScene')"
+          :iconPath="mdiCardsOutline"
+          :badge="user.isLoggedIn && quickAction === 'study' ? quickActionBadge : null"
+          @click="pickFrom(content)"
+        />
         <ClientOnly>
           <template v-if="user.isLoggedIn">
             <SearchDropdownItem :is-disabled="ankiUnavailable" :text="$t('searchpage.main.buttons.addToAnkiLast')"

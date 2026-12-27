@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PITCH_DOT_RADIUS, PITCH_TEXT_Y, pitchDrawing } from '~/utils/pitchGraph';
 import type { PitchMora } from '~/utils/wordCard';
 
 /**
@@ -17,55 +18,25 @@ const props = withDefaults(
   { scale: 1 },
 );
 
-const HIGH_Y = 26;
-const LOW_Y = 44;
-const TEXT_Y = 11;
-const PAD = 8;
-const HEIGHT = 50;
-/** Width of a mora's column: a mora of two kana (しゃ) needs more room than one. */
-const columnWidth = (text: string) => Math.max(26, [...text].length * 15 + 8);
-
-type Kind = 'heiban' | 'atamadaka' | 'nakadaka' | 'odaka';
-const kind = computed<Kind>(() => {
-  if (props.downstep === 0) return 'heiban';
-  if (props.downstep === 1) return 'atamadaka';
-  return props.downstep >= props.morae.length ? 'odaka' : 'nakadaka';
-});
-
-const points = computed(() => {
-  let x = PAD;
-  const out: Array<{ x: number; y: number; text: string; particle: boolean }> = [];
-  for (const mora of props.morae) {
-    const width = columnWidth(mora.text);
-    out.push({ x: x + width / 2, y: mora.high ? HIGH_Y : LOW_Y, text: mora.text, particle: false });
-    x += width;
-  }
-  // The particle after the word: only a flat word keeps it high.
-  out.push({ x: x + 13, y: kind.value === 'heiban' ? HIGH_Y : LOW_Y, text: '', particle: true });
-  return out;
-});
-
-const width = computed(() => (points.value.at(-1)?.x ?? 0) + PAD);
-const path = computed(() => points.value.map((point, index) => `${index === 0 ? 'M' : 'L'}${point.x} ${point.y}`).join(' '));
-const label = computed(() => `${props.morae.map((mora) => mora.text).join('')} [${props.downstep}]`);
+const drawing = computed(() => pitchDrawing(props.morae, props.downstep));
 </script>
 
 <template>
   <svg
     class="pitch-graph"
-    :class="`is-${kind}`"
-    :width="width * scale"
-    :height="HEIGHT * scale"
-    :viewBox="`0 0 ${width} ${HEIGHT}`"
+    :class="`is-${drawing.kind}`"
+    :width="drawing.width * scale"
+    :height="drawing.height * scale"
+    :viewBox="`0 0 ${drawing.width} ${drawing.height}`"
     role="img"
-    :aria-label="label"
+    :aria-label="drawing.label"
     data-testid="pitch-graph"
   >
-    <title>{{ label }}</title>
-    <path :d="path" class="pitch-graph__line" />
-    <template v-for="(point, index) in points" :key="index">
-      <circle :cx="point.x" :cy="point.y" r="4.5" :class="point.particle ? 'pitch-graph__particle' : 'pitch-graph__dot'" />
-      <text v-if="!point.particle" :x="point.x" :y="TEXT_Y" class="pitch-graph__kana" lang="ja">{{ point.text }}</text>
+    <title>{{ drawing.label }}</title>
+    <path :d="drawing.path" class="pitch-graph__line" />
+    <template v-for="(point, index) in drawing.points" :key="index">
+      <circle :cx="point.x" :cy="point.y" :r="PITCH_DOT_RADIUS" :class="point.particle ? 'pitch-graph__particle' : 'pitch-graph__dot'" />
+      <text v-if="!point.particle" :x="point.x" :y="PITCH_TEXT_Y" class="pitch-graph__kana" lang="ja">{{ point.text }}</text>
     </template>
   </svg>
 </template>

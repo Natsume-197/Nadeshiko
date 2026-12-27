@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 
 /** Audio duration is NaN until metadata arrives. The window capture listener must leave typing, menus and
  * dialogs alone.
@@ -13,8 +13,8 @@ const playerStore = {
   isBuffering: ref(false),
   playlist: ref<unknown[]>([]),
   currentIndex: ref<number | null>(0),
-  shadowGap: ref<number | 'auto'>(0),
-  repeatTimes: ref(1),
+  practice: ref<{ gap: number | 'auto'; times: number }>({ gap: 0, times: 1 }),
+  isHandsFree: ref(false),
   timesPlayed: ref(0),
   gap: ref<{ ms: number; startedAt: number } | null>(null),
   setShadowGap: vi.fn(),
@@ -60,7 +60,7 @@ vi.mock('~/stores/player', async (importOriginal) => {
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
 vi.stubGlobal('useRoute', () => ({ path: '/search/word', params: {}, query: {} }));
 vi.stubGlobal('useMediaName', () => ({ mediaName: (m: Record<string, string>) => m?.nameEn ?? '' }));
-vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: ref('smooth'), prefersReducedMotion: ref(false) }));
+vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: () => 'smooth', prefersReducedMotion: ref(false) }));
 vi.stubGlobal('useYoutubeSegmentPlayer', () => ({
   activeSegmentId: ref(null),
   clipProgress: ref(0),
@@ -463,5 +463,111 @@ describe('the bar', () => {
     const exitEsc = press('Escape');
     expect(exitEsc.defaultPrevented).toBe(true);
     expect(playerStore.toggleImmersive).toHaveBeenCalledTimes(1);
+  });
+});
+
+test('brings the sentence that plays into view once, also one in the same element or without one', async () => {
+  const element = Object.assign(audio(10), { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  const current = shallowRef<HTMLAudioElement | null>(element);
+  playerStore.currentAudio = current as never;
+  const card = Object.assign(document.createElement('div'), { id: 's1', scrollIntoView: vi.fn() });
+  document.body.append(card);
+  render();
+
+  current.value = null;
+  current.value = element;
+  await flushPromises();
+  expect(card.scrollIntoView).toHaveBeenCalledOnce();
+
+  // YouTube has a frame of its own.
+  current.value = null;
+  await flushPromises();
+  expect(card.scrollIntoView).toHaveBeenCalledTimes(2);
+  card.remove();
+});
+
+test('closes with the layout that holds it, or nothing could stop the sound', () => {
+  render();
+  expect(playerStore.hidePlayer).not.toHaveBeenCalled();
+  mounted.pop()?.unmount();
+  expect(playerStore.hidePlayer).toHaveBeenCalledOnce();
+});
+
+describe('a list of studied words', () => {
+  const listen = () => {
+    playerStore.isHandsFree.value = true;
+    playerStore.currentResult.value = {
+      ...result(),
+      studiedWord: { key: '1:ねこ:reading', headword: '猫', reading: 'ねこ', furigana: null, meaning: 'cat' },
+    };
+  };
+  afterEach(() => {
+    playerStore.isHandsFree.value = false;
+  });
+
+  test('has the word on the lock screen, and buttons there for the other scenes', () => {
+    const offered: string[] = [];
+    const session = {
+      metadata: null,
+      playbackState: 'none',
+      setActionHandler: (action: string, handler: unknown) => handler && offered.push(action),
+    };
+    vi.stubGlobal('MediaMetadata', function (this: object, about: object) {
+      Object.assign(this, about);
+    });
+    Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: session });
+    listen();
+    render();
+
+    expect(session.metadata).toMatchObject({ title: '猫', artist: '猫 · ねこ · cat' });
+    expect(offered).toEqual(['play', 'pause', 'previoustrack', 'nexttrack', 'stop']);
+    Reflect.deleteProperty(navigator, 'mediaSession');
+  });
+
+  test('does not ask to speak in its pauses, as the shadowing of the search does', async () => {
+    playerStore.isImmersive.value = true;
+    playerStore.gap.value = { ms: 1000, startedAt: 0 };
+    const wrapper = render();
+    expect(wrapper.get('[aria-live]').text()).toBe('player.listening.yourTurn');
+
+    listen();
+    await wrapper.vm.$nextTick();
+    expect(wrapper.get('[aria-live]').text()).toBe('');
+    playerStore.gap.value = null;
+  });
+
+  test('gives the keyboard back to the button of the page that opened it', async () => {
+    const button = document.body.appendChild(document.createElement('button'));
+    button.focus();
+    listen();
+    const wrapper = render();
+    playerStore.isImmersive.value = true;
+    await wrapper.vm.$nextTick();
+    expect(document.activeElement?.closest('[data-testid="listening-mode"]')).not.toBeNull();
+
+    playerStore.isImmersive.value = false;
+    await wrapper.vm.$nextTick();
+    expect(document.activeElement).toBe(button);
+  });
+
+  test('says what the word means, behind a spoiler when that language is', async () => {
+    const mode = ref('spoiler');
+    const { useTranslationVisibility } = globalThis as Record<string, unknown>;
+    vi.stubGlobal('useTranslationVisibility', () => ({ modeFor: () => mode.value }));
+    playerStore.isImmersive.value = true;
+    listen();
+    const wrapper = render();
+    vi.stubGlobal('useTranslationVisibility', useTranslationVisibility);
+    const row = () => wrapper.get('[data-testid="listening-translation"]');
+
+    expect(row().text()).toBe('猫cat');
+    expect(row().find('.nd-translation-spoiler').exists()).toBe(true);
+    press('KeyT');
+    await wrapper.vm.$nextTick();
+    expect(row().find('.nd-translation-spoiler').exists()).toBe(false);
+
+    mode.value = 'hidden';
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find('[data-testid="listening-translation"]').exists()).toBe(false);
   });
 });

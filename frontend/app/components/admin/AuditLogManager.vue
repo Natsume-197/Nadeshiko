@@ -19,6 +19,7 @@ const ACTION_FILTERS = [
   'user.deleted',
   'patreon.unlinked',
   'feedback.',
+  'anki.',
 ] as const;
 
 const { t } = useI18n();

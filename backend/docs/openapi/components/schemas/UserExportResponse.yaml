@@ -7,6 +7,7 @@ required:
   - collections
   - reports
   - mediaAffinity
+  - study
   - truncated
 properties:
   truncated:
@@ -14,14 +15,16 @@ properties:
     description: |
       Which sections were cut short. The export is assembled and returned as a single JSON
       body, so each section has a ceiling: 50000 activity entries, 5000 reports, 1000
-      collections, 50000 collection segment references in total, and 50000 media affinity
-      rows. A `true` here means more data exists than the response carries.
+      collections, 50000 collection segment references in total, 50000 media affinity rows,
+      and 20000 study cards or the first ones with 100000 answers between them. A `true`
+      here means more data exists than the response carries.
     required:
       - activity
       - collections
       - collectionSegments
       - reports
       - mediaAffinity
+      - study
     properties:
       activity:
         type: boolean
@@ -32,6 +35,8 @@ properties:
       reports:
         type: boolean
       mediaAffinity:
+        type: boolean
+      study:
         type: boolean
   profile:
     type: object
@@ -85,3 +90,69 @@ properties:
           type: integer
         shareCount:
           type: integer
+  study:
+    type: object
+    description: |
+      The words the reader studies on the site, in the shape of the backup that the study
+      settings offer: `settings`; `decks`, with where their new words come from; `watched`,
+      the episodes they went over the words of; and `cards`, each with its word, its deck,
+      its dates, the reader's own notes and every answer it has had. Words taken out of the
+      reviews are included, marked `removed`. `anki` has the Ankis the reader linked, the
+      notes on their way there, the decks of theirs that they review on the site, each with
+      the dates of its words, what was done with it each day and the last answers it has in
+      Anki, and the answers they gave to them here. What their cards show is a copy of what
+      they have in Anki and is not repeated. The study routes serve only the site, so the
+      contents are not described field by field here.
+    required:
+      - settings
+      - decks
+      - watched
+      - cards
+      - anki
+    properties:
+      settings:
+        type: object
+        additionalProperties: true
+      decks:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      watched:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      cards:
+        type: array
+        items:
+          type: object
+          additionalProperties: true
+      anki:
+        type: object
+        required:
+          - links
+          - notes
+          - decks
+          - answers
+        properties:
+          links:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+          notes:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+          decks:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
+          answers:
+            type: array
+            items:
+              type: object
+              additionalProperties: true
