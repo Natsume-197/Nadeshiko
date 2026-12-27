@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES, type SupportedLocale } from '~/utils/i18n';
 export const RESERVED_PREFIXES = [
   '/_nuxt/',
   '/_i18n/',
+  '/_reader/',
   '/api/',
   '/v1/',
   '/__sitemap__',
@@ -40,6 +41,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'media',
   'plus',
   'privacy',
+  'reader',
   'reports',
   'requests',
   's',

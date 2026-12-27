@@ -4,11 +4,12 @@ import type { SlimToken } from '~/utils/tokenEnrichment';
 import { buildInternalBackendHeaders, internalBackendUrl } from '~~/server/utils/internalBackend';
 import { dictionaryUnavailable } from '~~/server/utils/dictionaryRoute';
 import { logger } from '~~/server/utils/logger';
-import { SENTENCE_MAX } from '#shared/utils/readerPanel';
 
-// The words of a sentence of a book, for the reader's word panel. The per-IP ceiling of `/api/dictionary/` applies
+// The words of a sentence of a book, for the word card of the reader. The per-IP ceiling of `/api/dictionary/` applies
 // (server/middleware/10-rate-limit-dictionary.ts). The text is the reader's own: never cached and never logged.
 
+/** The reader cuts at 400. */
+const SENTENCE_MAX = 500;
 /** The first sentence after a start also loads the parser's word list, which takes a few seconds. */
 const TIMEOUT_MS = 8000;
 /** The longest sentence in UTF-8, with room for the JSON around it. */

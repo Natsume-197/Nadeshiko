@@ -1,3 +1,4 @@
+import type { DictionaryMessage } from 'nanahoshi-reader-app';
 import type { VocabStateName } from '~/composables/useVocabulary';
 
 /** The states that are coloured, each with its colour over a dark and over a light page. */
@@ -12,10 +13,10 @@ type Colored = keyof typeof COLORS;
 const LOOKUP_MAX = 5_000;
 
 /**
- * The colours of the words of a book, for the reader's web (`reader/word.vue`): it finds the words of the sentences the
- * reader sends, and says how each one is painted by the vocabulary of whoever reads.
+ * The colours of the words of an open book (`reader/WordCard.vue`): it finds the words of the sentences the reader
+ * sends, and says how each one is painted by the vocabulary of whoever reads.
  */
-export function useReaderColors(tell: (message: Record<string, unknown>) => void) {
+export function useReaderColors(tell: (message: DictionaryMessage) => void) {
   const { loadOverview, isEnabled, hasProfile, sessionOverrides, wordStates } = useVocabulary();
   const states = new Map<number, VocabStateName>();
   /** Asked for by the reader, so the words of its book. */
@@ -28,8 +29,7 @@ export function useReaderColors(tell: (message: Record<string, unknown>) => void
     if (isEnabled.value && hasProfile.value) tell({ type: 'reader:colors' });
   }
 
-  async function findWords(id: unknown, sentences: unknown) {
-    if (typeof id !== 'number' || !Array.isArray(sentences)) return;
+  async function findWords(id: number, sentences: string[]) {
     try {
       const { words } = await $fetch<{ words: number[][] }>('/v1/user/vocabulary/sentences', {
         method: 'POST',
@@ -57,10 +57,9 @@ export function useReaderColors(tell: (message: Record<string, unknown>) => void
     tell({ type: 'reader:marks', marks });
   }
 
-  async function paintKeys(asked: unknown, overDark: boolean) {
-    if (!Array.isArray(asked)) return;
+  async function paintKeys(asked: number[], overDark: boolean) {
     dark = overDark;
-    for (const id of asked) if (Number.isInteger(id) && id > 0) keys.add(id);
+    for (const id of asked) keys.add(id);
     const missing = [...keys].filter((id) => !states.has(id));
     try {
       for (let from = 0; from < missing.length; from += LOOKUP_MAX) {

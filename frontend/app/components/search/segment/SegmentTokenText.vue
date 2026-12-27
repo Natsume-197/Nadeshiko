@@ -48,6 +48,7 @@ import type { SearchResult } from '~/types/search';
 // Import the queued singleton: usePostHog needs Nuxt context, which detached post-await continuations do not
 // retain.
 import { posthog } from '~/utils/posthogClient';
+import type { CardAnchorElement } from '~/composables/useCardPlacement';
 import { NESTED_IN_TOKEN_TOOLTIP_KEY } from '~/composables/useDropdownState';
 import { useVocabulary, type VocabStateName } from '~/composables/useVocabulary';
 
@@ -67,6 +68,9 @@ type Props = {
   result?: SearchResult;
   /** Token indices to mark as unknown when rendering local sentences without a SearchResult. */
   unknownTokenIndices?: number[];
+  /** Where the card goes when the words are not these but those of an open book (`reader/WordCard.vue`). The other
+   *  pages of the site open in another tab then, so that the book stays where it is. */
+  anchor?: CardAnchorElement | null;
 };
 
 const props = defineProps<Props>();
@@ -135,7 +139,7 @@ const tooltipRef = ref<HTMLElement | null>(null);
 let hoveredElement: HTMLElement | null = null;
 
 const { tooltipStyle, tooltipBelow, placeTooltip } = useCardPlacement(
-  () => hoveredElement,
+  () => props.anchor ?? hoveredElement,
   () => hoveredToken.value !== null,
 );
 
@@ -838,11 +842,17 @@ const openKanji = (character: string, from: 'chip' | 'part', position: number) =
   void showKanji(character);
 };
 
-/** The kanji's own page (`/kanji/食`), for everything the card only starts. The card closes on the way out. */
+/** The card closes on the way out. */
+const openPage = (path: string) => {
+  closeTooltip();
+  if (props.anchor) window.open(localePath(path), '_blank', 'noopener');
+  else void router.push(localePath(path));
+};
+
+/** The kanji's own page (`/kanji/食`), for everything the card only starts. */
 const openKanjiPage = (character: string) => {
   posthog.capture('kanji_page_opened', { kanji: character, from: 'word-card' });
-  closeTooltip();
-  void router.push(localePath(buildKanjiPath(character)));
+  openPage(buildKanjiPath(character));
 };
 
 /** A word from the kanji view's list, opened in the card the way a part is. */
@@ -1008,10 +1018,7 @@ const mineBlockedMessage = computed(() => {
   }
 });
 
-const openAnkiSettings = () => {
-  closeTooltip();
-  void router.push(localePath('/tools/anki'));
-};
+const openAnkiSettings = () => openPage('/tools/anki');
 
 const dictionaryLinks = computed(() => {
   const token = hoveredToken.value;

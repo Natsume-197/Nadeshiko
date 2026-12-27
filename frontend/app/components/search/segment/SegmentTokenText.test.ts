@@ -155,9 +155,9 @@ function candidate(name: string, pos = 'noun', over: Record<string, unknown> = {
 
 const mounted: { unmount: () => void }[] = [];
 
-function render(tokens: unknown[], result?: unknown) {
+function render(tokens: unknown[], result?: unknown, more: object = {}) {
   const wrapper = mount(SegmentTokenText, {
-    props: { tokens, result } as never,
+    props: { tokens, result, ...more } as never,
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
@@ -540,10 +540,10 @@ describe('the kanji the headword is written with', () => {
     containedInCount: 0,
   };
 
-  async function openOnHonto() {
+  async function openOnHonto(props?: object) {
     peekWord.mockReturnValue({ candidates: [candidate('本当')], reason: null, nameOnly: false });
     peekKanji.mockReturnValue({ card: HON });
-    const wrapper = render([token('本当')]);
+    const wrapper = render([token('本当')], undefined, props);
     await clickableTokens(wrapper)[0]!.trigger('click');
     await nextTick();
     return wrapper;
@@ -669,6 +669,24 @@ describe('the kanji the headword is written with', () => {
     more.click();
     await nextTick();
     expect(routerPush).toHaveBeenLastCalledWith(`/kanji/${encodeURIComponent('本')}`);
+  });
+
+  test('for a word of an open book the card is where that word is, and its pages open in another tab', async () => {
+    const tab = vi.spyOn(window, 'open').mockReturnValue(null);
+    routerPush.mockClear();
+    const word = { isConnected: true, getBoundingClientRect: () => new DOMRect(300, 200, 40, 24) };
+    await openOnHonto({ anchor: word });
+    expect((cardEl() as HTMLElement).style.left).toBe('320px');
+
+    chips()[0]!.click();
+    await nextTick();
+    await nextTick();
+    document.querySelector<HTMLButtonElement>('[data-testid="kanji-page"]')!.click();
+    await nextTick();
+    expect(tab).toHaveBeenCalledWith(`/kanji/${encodeURIComponent('本')}`, '_blank', 'noopener');
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(cardEl()).toBeNull();
+    tab.mockRestore();
   });
 
   test('stroke numbers come with the strokes', async () => {

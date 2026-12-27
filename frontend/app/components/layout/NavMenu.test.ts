@@ -38,10 +38,10 @@ function render(signedIn = false) {
 }
 
 describe('NavMenu', () => {
-  test.each([true, false])('marks only Card Health and Vocabulary as beta (signed in: %s)', (signedIn) => {
+  test.each([true, false])('marks only the reader, Card Health and Vocabulary as beta (signed in: %s)', (signedIn) => {
     const wrapper = render(signedIn);
-    expect(wrapper.findAll('.nd-beta')).toHaveLength(2);
-    for (const id of ['nav-tools-vocabulary', 'nav-tools-health']) {
+    expect(wrapper.findAll('.nd-beta')).toHaveLength(3);
+    for (const id of ['nav-reader', 'nav-tools-vocabulary', 'nav-tools-health']) {
       expect(wrapper.get(`[data-testid="${id}"] .nd-beta`).text()).toBe('Beta');
     }
   });
@@ -64,8 +64,8 @@ describe('NavMenu', () => {
     expect(wrapper.find('a[href="/docs/api/index.html"]').exists()).toBe(false);
     expect(wrapper.find('a[href*="discord.gg"]').exists()).toBe(false);
     const links = wrapper.findAll('.group a').map((link) => link.attributes('href'));
-    expect(links.slice(0, 2)).toEqual(['/es/media', '/es/stats']);
-    expect(links.slice(2, 4)).toEqual(['/es/kanji', '/es/learn']);
+    expect(links.slice(0, 3)).toEqual(['/es/media', '/es/stats', '/es/reader']);
+    expect(links.slice(3, 5)).toEqual(['/es/kanji', '/es/learn']);
     expect(links).not.toContain('/es/grammar');
     expect(links).not.toContain('/es/vocabulary');
     expect(links).toContain('/es/polls');
@@ -106,14 +106,6 @@ describe('NavMenu', () => {
       expect(wrapper.get('[data-testid="nav-polls"]').attributes('href')).toBe('/es/polls');
       expect(wrapper.findAll('h3')).toHaveLength(6);
     }
-  });
-
-  test('links to the reader only once it has an address', async () => {
-    const wrapper = render();
-    expect(wrapper.find('[data-testid="nav-reader"]').exists()).toBe(false);
-    await wrapper.setProps({ groups: navMenu(false, 'https://reader.example') });
-    expect(wrapper.get('[data-testid="nav-reader"]').attributes('href')).toBe('https://reader.example');
-    expect(wrapper.findAll('h3')).toHaveLength(6);
   });
 
   test('marks the community menu and the polls link while a poll waits for a vote', async () => {
