@@ -5,6 +5,7 @@ package that readers would install, and somebody uses it with a site made up her
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import subprocess
@@ -34,6 +35,8 @@ PROFILE = {
 # The one that the note has already, with the capital letters that Anki took away, and one that has lost its sound.
 HERE, GONE = SCENE | {'id': 'OLd'}, SCENE | {'id': 's0', 'sound': 'gone.mp3'}
 NOTE = {'deck': 'Mining', 'model': 'Mine', 'fields': {'Expression': '鳥'}, 'tags': ['nadeshiko'], 'media': []}
+# A PNG of one point.
+COVER = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==')
 # Another add-on, which fails when it hears that something has changed.
 BROKEN = '''
 from aqt import gui_hooks
@@ -50,7 +53,7 @@ class Site(BaseHTTPRequestHandler):
         route = f'{self.command} {self.path.removeprefix("/v1/addon")}'
         server.seen.append((route, self.headers.get('Authorization'), body))
         status, answer = server.answers(route)
-        answer = b'' if answer is None else json.dumps(answer).encode()
+        answer = answer if isinstance(answer, bytes) else b'' if answer is None else json.dumps(answer).encode()
         self.send_response(status)
         self.send_header('Content-Length', str(len(answer)))
         self.end_headers()
@@ -242,7 +245,7 @@ class DeckOnTheSite(Program):
         self.assertEqual(self.site.seen[-1], ('DELETE /link', 'Bearer nade_KEY1', None))
         # The first time, the site hears what decks there are before anything else.
         heard = [route for route, *_ in self.site.seen]
-        self.assertEqual(heard[heard.index('GET /state'):][:4], ['GET /state', 'PUT /collection', 'GET /state', 'GET /state'])
+        self.assertEqual(heard[heard.index('GET /state'):][:4], ['GET /state', 'PUT /collection', 'GET /progress', 'GET /state'])
         self.assertFalse([body for route, _, body in self.site.seen if route == 'PUT /deck' and 'blocked' in body])
         # The list of the whole deck comes after the cards of today, and again with the answer.
         self.assertLess(heard.index('PUT /deck'), heard.index('PUT /deck/list'))
@@ -260,3 +263,48 @@ class DeckOnTheSite(Program):
         self.assertEqual(kept['POST /kept/done'], {'deck': 90, 'gone': [7]})
         self.assertEqual(kept['POST /kept/files'], {'files': [[self.card.id, 0, 3]]})
         self.assertFalse((self.place / 'nadeshiko-copy').exists())
+
+
+class UnderTheDecks(Program):
+    """Its reader sees how much of a title they know, and chooses another."""
+
+    def answers(self, route: str) -> tuple[int, object]:
+        times = [seen for seen, *_ in self.site.seen].count(route)
+        title = lambda name, words: {
+            'id': name, 'title': name, 'url': 'https://nadeshiko.co/media/film', 'cover': f'{self.url}/files/cover.webp', 'words': words,
+            'wordsUp': 1.25, 'unique': 60, 'uniqueUp': None, 'sentences': None, 'nearly': None,
+        }
+        progress = {
+            'known': 1200, 'history': [[int(time.time()) - 9 * 86400, 1100], [int(time.time()) - 5, 1200]], 'from': 'decks',
+            'titles': [], 'pending': True, 'page': 'https://nadeshiko.co/study#show',
+        }
+        if route == 'GET /state':
+            return 200, {
+                'account': {'name': 'Ana'}, 'options': {'words': False, 'reviews': False}, 'words': None, 'reviews': [], 'imported': None,
+                'profiles': [], 'waiting': 0, 'onHold': False, 'minVersion': '1.0.0', 'history': None, 'decks': [], 'kept': 0,
+            }
+        if route == 'GET /progress':
+            return 200, progress if times == 1 else progress | {'titles': [title('A film', 90.5)], 'pending': False}
+        if route.startswith('GET /progress?from=pinned'):
+            pins = [title('Another film', 70)] if route.endswith('titles=t2') else []
+            return 200, progress | {'from': 'pinned', 'titles': pins, 'pending': False}
+        if route.startswith('GET /titles'):
+            return 200, {'titles': [{'id': 't2', 'title': 'Another film'}] + ([] if route.endswith('?q=ano') else [{'id': 't1', 'title': 'A film'}])}
+        if route == 'GET /files/cover.webp':
+            return 200, COVER
+        if route.startswith('POST /link'):
+            return 200, {'key': 'nade_KEY1', 'account': {'name': 'Ana'}} if 'claim' in route else self.LINK
+        return 204, None
+
+    def test_what_they_know_is_under_the_decks(self) -> None:
+        report = self.run_anki('progress')
+        self.assertIn('1,200 words you know +100 in 7 days', report['counting'])
+        self.assertIn('A film +1.3% of its words90.5% Unique words 60.0%', report['shows'])
+        self.assertEqual(report['folded'], 'Your progress 1,200 words you know +100 in 7 days')
+        self.assertEqual((report['drawn'], report['again'], report['from']), (True, True, ['decks']))
+        self.assertEqual(report['chosen'], {'progressUnfolded': True, 'progressFrom': 'pinned', 'progress': True})
+        self.assertEqual(report['opened'], ['https://nadeshiko.co/link', 'https://nadeshiko.co/media/film'])
+        # Nothing of an account stays when it goes, and its key never goes to where the pictures are.
+        self.assertEqual(report['kept'], {})
+        self.assertEqual({key for route, key, _ in self.site.seen if route == 'GET /files/cover.webp'}, {None})
+        self.assertFalse([each for each in report['uncaught'] if 'not ours' not in each])

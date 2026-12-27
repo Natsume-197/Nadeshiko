@@ -27,7 +27,7 @@ from aqt.qt import (
 from aqt.utils import askUser, disable_help_button
 
 from .account import Account
-from .choices import TOOLBAR, is_on, turn
+from .choices import PROGRESS, TOOLBAR, choose, is_on
 from .panel import DeckPanel, add_texts, write
 from .server import OURS
 from .texts import say
@@ -46,8 +46,10 @@ class Window(QDialog):
         sync: Callable[[], None],
         settings: Callable[[], None],
         panel: Callable[[QWidget], DeckPanel],
+        progress: Callable[[], None],
     ) -> None:
-        """`last()` says how it goes. `settings()` opens the page of the site."""
+        """`last()` says how it goes. `settings()` opens the page of the site. `progress()` shows the panel under the decks or takes
+        it away."""
         super().__init__(mw, Qt.WindowType.Window)
         self._account, self._last = account, last
         disable_help_button(self)
@@ -65,10 +67,12 @@ class Window(QDialog):
         self.code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.deck = panel(self)
         layout.addWidget(self.deck)
-        self.toolbar = QCheckBox(say('in_toolbar'), self)
-        self.toolbar.setChecked(is_on(TOOLBAR))
-        qconnect(self.toolbar.toggled, lambda on: (turn(TOOLBAR, on), mw.toolbar.draw()))
-        layout.addWidget(self.toolbar)
+        self.toolbar, self.progress = QCheckBox(say('in_toolbar'), self), QCheckBox(say('under_decks'), self)
+        # The second is also in the settings of the panel, which can only be opened while it is there.
+        for box, name, draw in ((self.toolbar, TOOLBAR, mw.toolbar.draw), (self.progress, PROGRESS, progress)):
+            box.setChecked(is_on(name))
+            qconnect(box.toggled, lambda on, name=name, draw=draw: (choose(name, on), draw()))
+            layout.addWidget(box)
         row = QHBoxLayout()
         layout.addLayout(row)
         self.buttons = {

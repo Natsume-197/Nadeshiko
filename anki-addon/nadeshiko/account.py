@@ -28,10 +28,21 @@ def giver(store: Store) -> str:
 
 
 class Account:
-    def __init__(self, store: Store, server: Server, agent: str, about: Mapping[str, str], linked: Callable[[], None]) -> None:
-        """`about`: what the reader will see on the site of this Anki. `linked` is called with a new key in the store."""
+    def __init__(
+        self,
+        store: Store,
+        server: Server,
+        agent: str,
+        about: Mapping[str, str],
+        linked: Callable[[], None],
+        forgotten: Callable[[], None] = lambda: None,
+    ) -> None:
+        """
+        `about`: what the reader will see on the site of this Anki. `linked` is called with a new key in the store, and
+        `forgotten` once there is none.
+        """
         self.server = server
-        self._store, self._agent, self._about, self._linked = store, agent, about, linked
+        self._store, self._agent, self._about, self._linked, self._forgotten = store, agent, about, linked, forgotten
         self._link: threading.Event | None = None
         self.code = ''
         self.problem = ''
@@ -90,6 +101,7 @@ class Account:
     def forget(self, why: str = '') -> None:
         self._store.set(key=None, account=None, server=None, page=None, last=None, deck=None)
         self.problem = why
+        self._forgotten()
 
     def _wait_for_yes(self, off: threading.Event) -> str:
         """What to tell the reader when they did not say yes."""

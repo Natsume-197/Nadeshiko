@@ -4,7 +4,12 @@
   "properties": {
     "server": { "$ref": "#/definitions/address" },
     "files": { "$ref": "#/definitions/address" },
-    "toolbar": { "type": "boolean" }
+    "toolbar": { "type": "boolean" },
+    "progress": { "type": "boolean" },
+    "progressUnfolded": { "type": "boolean" },
+    "progressFrom": { "enum": ["auto", "decks", "watching", "pinned"] },
+    "progressOrder": { "enum": ["words", "title"] },
+    "progressRows": { "enum": [3, 5, 10, 0] }
   },
   "definitions": {
     "address": {

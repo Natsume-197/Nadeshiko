@@ -1,6 +1,6 @@
 """
-What the add-on keeps for one Anki profile, in two files of its own in the profile's folder: ACCOUNT has the key and the
-scenes changed, and SENT, which can be large, what the site already has.
+What the add-on keeps for one Anki profile, in three files of its own in the profile's folder: ACCOUNT has the key and the
+scenes changed, SENT, which can be large, what the site already has, and PROGRESS what is shown under the decks.
 
 The folder follows the profile when it is renamed, and goes to the trash with it. AnkiWeb and Anki's backups only take
 the collection and its media, and an update of the add-on only replaces the add-on. Nobody deletes them with the add-on:
@@ -19,6 +19,7 @@ from aqt import mw
 
 ACCOUNT = 'nadeshiko.json'
 SENT = 'nadeshiko-sent.json'
+PROGRESS = 'nadeshiko-progress.json'
 
 
 class Store:

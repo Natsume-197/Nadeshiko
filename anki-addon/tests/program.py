@@ -1,6 +1,7 @@
 """
-The process that `test_program.py` starts: Anki, opened by somebody who connects it and does one of two things. `scenes`:
+The process that `test_program.py` starts: Anki, opened by somebody who connects it and does one of three things. `scenes`:
 takes one, undoes it, changes their mind about another, and connects it again. `deck`: reviews theirs on the site too.
+`progress`: looks at theirs under the decks, and chooses what is there.
 It imports nothing of ours, so that the add-on is the one Anki loads.
 """
 
@@ -19,7 +20,7 @@ import aqt
 from aqt import gui_hooks
 from aqt.addons import AddonsDialog, ConfigEditor
 from aqt.profiles import ProfileManager
-from aqt.qt import QApplication, QDesktopServices, QEventLoop, QMessageBox, QObject, QTimer, QUrl, pyqtSlot
+from aqt.qt import QApplication, QDesktopServices, QEventLoop, QMessageBox, QObject, Qt, QTimer, QUrl, pyqtSlot
 from aqt.sound import av_player
 
 # Before `test_program.py` gives up: where it is.
@@ -233,9 +234,56 @@ def deck_on_the_site() -> None:
     at_rest()
 
 
+def progress_under_the_decks() -> None:
+    mw = aqt.mw
+    window = connect()
+    panel = "document.getElementById('nadeshiko-progress')"
+    says = lambda: ask(mw.web, f"{panel}.innerText.replace(/\\s+/g, ' ').trim()")
+    press = lambda act: mw.web.eval(f"""{panel}.querySelector('[data-act="{act}"]').click()""")
+    report['counting'] = wait(lambda: 'Working out' in (now := says()) and now, 'the panel')
+    # It is not drawn again by Anki: what they had scrolled to stays there.
+    mw.web.eval('window.before = true')
+    window.buttons['sync'].click()
+    report['shows'] = wait(lambda: 'A film' in (now := says()) and now, 'the title')
+    wait(lambda: ask(mw.web, f"!!{panel}.querySelector('.cover').style.backgroundImage"), 'its cover')
+    report['drawn'] = ask(mw.web, 'window.before')
+    press('open:0')
+    press('fold')
+    report['folded'] = wait(lambda: 'A film' not in (now := says()) and now, 'the panel folded')
+    mw.deckBrowser.refresh()
+    wait(lambda: not ask(mw.web, 'window.before'), 'the page again')
+    report['again'] = says() == report['folded']
+    press('fold')
+    wait(lambda: 'A film' in says(), 'the panel unfolded')
+
+    opened = lambda: [each for each in QApplication.topLevelWidgets() if hasattr(each, 'rows') and each.isVisible()]
+    press('settings')
+    [settings] = wait(opened, 'its settings')
+    report['from'] = [name for name, button in settings.of.items() if button.isChecked()]
+    settings.of['pinned'].click()
+    wait(lambda: 'Pin the anime' in says(), 'the need of a title')
+    settings.search.setText('ano')
+    wait(lambda: settings.list.count() == 1, 'what was looked for')
+    settings.list.item(0).setCheckState(Qt.CheckState.Checked)
+    wait(lambda: 'Another film' in says(), 'the pinned title')
+    settings.close()
+
+    window.progress.click()
+    wait(lambda: not says(), 'the decks without the panel')
+    window.progress.click()
+    wait(lambda: 'Another film' in says(), 'the panel from the menu')
+    config = json.loads((base / 'addons21' / 'nadeshiko' / 'meta.json').read_text())['config']
+    report['chosen'] = {name: value for name, value in config.items() if name.startswith('progress')}
+    QTimer.singleShot(200, lambda: QApplication.activeModalWidget().button(QMessageBox.StandardButton.Yes).click())
+    window.buttons['disconnect'].click()
+    wait(lambda: not says(), 'the end of the link')
+    at_rest()
+    report['kept'] = json.loads((base / 'Reader' / 'nadeshiko-progress.json').read_text())
+
+
 def start() -> None:
     try:
-        {'scenes': scenes_of_a_card, 'deck': deck_on_the_site}[os.environ['READER']]()
+        {'scenes': scenes_of_a_card, 'deck': deck_on_the_site, 'progress': progress_under_the_decks}[os.environ['READER']]()
         report['trouble'] = ''
     except BaseException as error:
         report['trouble'] = repr(error)

@@ -1,5 +1,10 @@
 {
   "server": "https://api.nadeshiko.co",
   "files": "https://cdn.nadeshiko.co",
-  "toolbar": true
+  "toolbar": true,
+  "progress": true,
+  "progressUnfolded": true,
+  "progressFrom": "auto",
+  "progressOrder": "words",
+  "progressRows": 3
 }

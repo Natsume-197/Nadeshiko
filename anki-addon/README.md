@@ -11,9 +11,10 @@ minutes while it is open.
   note.
 - **Their decks can be reviewed on Nadeshiko too**, one or several, from a phone or any browser, with its own cards. The answers
   come back to Anki. See below.
+- **What they know** is under their decks: how many words, how much that grew in the last days, and how much of each anime.
 
-It needs Anki 25.09 or later, on a computer. What it does is set up on the site: decks, note type, fields. The only window
-it has (Tools → Nadeshiko) says who is connected and how it went, lists the answers that came from the site, and is where
+It needs Anki 25.09 or later, on a computer. What it does is set up on the site: decks, note type, fields. Its window
+(Tools → Nadeshiko) says who is connected and how it went, lists the answers that came from the site, and is where
 the reader chooses how it looks in Anki.
 
 "Nadeshiko", among the links at the top of Anki, before Sync, opens it too. Its dot says how it goes, and resting the
@@ -26,6 +27,26 @@ pointer on it says why:
 
 The dot is not there while reviewing. Whoever does not want the link takes it away in that window, which stays in the Tools
 menu. Anki keeps that choice with the add-on, for all the profiles of the computer.
+
+### Their progress, under the decks
+
+A panel under the list of decks shows how many words the reader knows and how many they learned on each of the last seven
+days, and then a row for each anime: how much of what is said in it they know, how much of its different words and, for
+members, how many of its sentences they understand. The lighter end of a bar is what grew in a week, and the blue one the
+sentences that have only one word to learn. A name opens its page on the site.
+
+Its arrow folds it to one line, and its gear opens what can be chosen:
+
+- **Which anime:** those of their decks on Nadeshiko, those that they are watching, or up to twenty that they pin. Until they
+  choose, it is those of their decks, or the ones they are watching if they have none.
+- **Order:** the ones they know best first, or by name.
+- **How many** are there before "See all".
+- **Whether the panel is there.** Tools → Nadeshiko has that one too, and is where it comes back from.
+
+Anki keeps those choices with the add-on, as that of the link, and the pinned ones with the account. The panel only shows. The
+site has the figures ready, the add-on asks for them at the end of each sync, and Anki never waits for them: it draws the
+last ones it has, with or without network. In the first week there are only the days that are known, and the panel says how
+many. It is not there for whoever has not told the site yet which words they know.
 
 ## The first time
 
@@ -139,6 +160,8 @@ It talks only to `api.nadeshiko.co`, and takes pictures and sounds from `cdn.nad
 | Of each note of a deck that the reader has left only on the site: all its fields, and the pictures and sounds that the site asks for, up to 10 MB each | Once, when they leave it there |
 | Of each answer that came from the site: its number in the history, or that its card is gone | On writing it |
 | The word of a card and its reading, the language of Anki, and the scenes already shown | On asking for another scene |
+| Which anime the panel under the decks shows: whose they are, or the pinned ones | At the end of each sync, and when they choose |
+| What is written to look for an anime to pin | On writing it |
 | Of each note it was given: its number in Anki, or why it could not be added | On adding it |
 
 A note without the chosen field goes with the one it has instead: one with a usual name (`Word`, `Front`…), or the one in
@@ -155,6 +178,8 @@ What it keeps is in the folder of the Anki profile, and never goes to AnkiWeb or
   only opens the add-on's own part of the API, and can be taken away on the site. "Disconnect" deletes it, and leaves the
   rest.
 - `nadeshiko-sent.json`: what the site already has, by its numbers.
+- `nadeshiko-progress.json`: what the panel under the decks shows, with small copies of the covers, and the pinned titles.
+  "Disconnect" empties it.
 - `nadeshiko-journal`: a file for each time that answers came in, with numbers and dates and no text. It is what "Take
   back" needs, so "Disconnect" leaves it, and the list still works afterwards.
 - `nadeshiko-copy`: the copy of the collection. It is only there while a deck is being sent.

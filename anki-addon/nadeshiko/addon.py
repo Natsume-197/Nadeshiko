@@ -12,6 +12,7 @@ from datetime import datetime
 from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import anki.buildinfo
 import aqt
@@ -25,6 +26,8 @@ from aqt.utils import openLink, tooltip
 from .account import Account
 from .cards import Note, look, word_of
 from .change import Changed, put_back, scene_fields, swap
+from .choices import PROGRESS as UNDER_DECKS, UNFOLDED, choose, chosen, is_on
+from .choosing import Choosing
 from .client import SiteError, fetch
 from .deck import Decks
 from .jobs import Anki, Closed, Jobs, aside, free
@@ -36,12 +39,14 @@ from .notes import receive
 from .own import bring
 from .panel import DeckNews, DeckPanel
 from .preview import Preview
+from .progress import Progress
 from .reviews import send_history, send_reviews
 from .scenes import Scenes, write
 from .server import server, when_it_changes
-from .store import ACCOUNT, SENT, of_everybody, of_profile
+from .store import ACCOUNT, PROGRESS, SENT, of_everybody, of_profile
 from .texts import Told, language, problem, say
 from .toolbar import Glance, put_in_toolbar
+from .underdecks import put_under_decks
 from .waiting import Waiting
 from .window import NAME, Window, clock, put_in_menus
 from .words import send_words
@@ -55,6 +60,8 @@ REMEMBERED = 200
 # Seconds. The first is that of a code: whoever takes longer to choose their deck waits until the next round.
 TO_CHOOSE, TO_CHANGE = 10 * 60, 5 * 60
 UNTOUCHED, BETWEEN_SYNCS = 5 * 60, 30 * 60
+COUNTING, COUNTS = 30, 4
+"""Seconds between two looks at a title that the site is counting for the first time, and how many looks."""
 
 log = mw.addonManager.get_logger(__name__)
 
@@ -65,7 +72,8 @@ class Profile:
     def __init__(self) -> None:
         self.name = mw.pm.name
         self.store, self.sent = of_profile(ACCOUNT), of_profile(SENT)
-        self.account = Account(self.store, server(), AGENT, ABOUT, linked)
+        self.progress = Progress(of_profile(PROGRESS), lambda: mw.taskman.run_on_main(draw_progress))
+        self.account = Account(self.store, server(), AGENT, ABOUT, linked, self.progress.forget)
         self.problem = ''
         self.history: float | None = None
         """How much of the whole history has gone, from 0 to 1, while it goes."""
@@ -108,6 +116,7 @@ def _round(anki: Anki, mine: Profile, key: str) -> None:
     if sent.get('link') != link:
         sent.start_over(link=link)  # nothing of this is in another account
         mine.kept, mine.heard = Kept(sent), None
+        mine.progress.forget()
     state = site.ask('GET', '/v1/addon/state')
     # Before anything else of the answer, which one day will not be what this version expects.
     if _numbers(VERSION) < _numbers(state['minVersion']):
@@ -218,6 +227,8 @@ def _round(anki: Anki, mine: Profile, key: str) -> None:
     if wanted['reviews'] and state['reviews']:
         do(lambda: send_reviews(anki, site, sent, state['reviews'], state['imported'], cards_of))
     store.set(last={'at': int(time.time()), 'new': new or 0})
+    if is_on(UNDER_DECKS):
+        look_at_progress(mine, anki.read(lambda col: col.sched.day_cutoff))
     if troubles:
         raise troubles[0]
     mine.problem, mine.heard = '', state
@@ -238,6 +249,48 @@ def failed(error: Exception) -> None:
         jobs.hold(error.wait)
         if not error.status:
             here.heard = None  # with network again, a glance does all of it, and the toolbar does not go on saying this
+
+
+def look_at_progress(mine: Profile, cutoff: int | None = None, times: int = COUNTS) -> None:
+    """What the panel under the decks shows. It is there to be looked at, so nobody is told when it does not come."""
+    try:
+        counting = mine.progress.ask(mine.account.site(), mine.fetch, chosen('progressFrom'), cutoff)
+    except SiteError as error:
+        log.info('no progress: %s', error)
+    except Exception:
+        log.exception('the progress was not understood')
+    else:
+        if counting and times:
+            again = lambda: mine.closed or not mine.account.key or see_progress(mine, times - 1)
+            mw.taskman.run_on_main(lambda: QTimer.singleShot(COUNTING * 1000, again))
+
+
+def see_progress(mine: Profile, times: int = COUNTS) -> None:
+    """From the main thread."""
+    aside(partial(look_at_progress, mine, times=times), lambda _: None, lambda error: None)
+
+
+def show_progress() -> None:
+    draw_progress()
+    if is_on(UNDER_DECKS) and here.account.key:
+        see_progress(here)  # it was not asked for while it was away
+
+
+def progress_to_show() -> Progress | None:
+    shown = here and here.name == mw.pm.name and here.account.key and is_on(UNDER_DECKS)
+    return here.progress if shown else None
+
+
+def open_title(place: int) -> None:
+    """The panel can be of a moment ago, with one more."""
+    if place < len(titles := here.progress.answer['titles']):
+        openLink(titles[place]['url'])
+
+
+def choose_progress() -> None:
+    mine = here
+    look_for = lambda text: mine.account.site().ask('GET', '/v1/addon/titles' + (f'?q={quote(text)}' if text else ''))
+    Choosing(mine.progress, look_for, draw_progress, show_progress).show()
 
 
 def how_it_goes() -> str:
@@ -356,7 +409,7 @@ def settings() -> None:
 
 def make_window() -> Window:
     panel = lambda window: DeckPanel(window, deck_news, here.journal, jobs.ring, clock)
-    return Window(here.account, how_it_goes, sync_now, settings, panel)
+    return Window(here.account, how_it_goes, sync_now, settings, panel, show_progress)
 
 
 def scene_place(card: Card) -> tuple[Mapping[str, Any], dict[str, str]] | None:
@@ -443,5 +496,12 @@ gui_hooks.profile_will_close.append(_closing)
 scenes = Scenes(lambda card: bool(scene_place(card)), another_scene, say('scene'), 'Shift+S')
 put_in_menus(make_window)
 put_in_toolbar(at_a_glance, lambda: aqt.dialogs.open(NAME))
-when_it_changes(lambda: (here.account.move(server()), mw.toolbar.draw()))
-clean_when_deleted(AGENT, lambda: [here.store, here.sent])
+draw_progress = put_under_decks(progress_to_show, {
+    'fold': lambda: (choose(UNFOLDED, not is_on(UNFOLDED)), draw_progress()),
+    'settings': choose_progress,
+    'site': lambda: openLink(here.progress.answer['page'].partition('#')[0]),
+    'pick': lambda: openLink(here.progress.answer['page']),
+    'open': open_title,
+})
+when_it_changes(lambda: (here.account.move(server()), mw.toolbar.draw(), draw_progress()))
+clean_when_deleted(AGENT, lambda: [here.store, here.sent, here.progress.store])

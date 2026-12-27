@@ -18,7 +18,7 @@ from .client import Client
 from .deck import FOLDER as COPY
 from .jobs import aside
 from .journal import FOLDER as JOURNAL
-from .store import ACCOUNT, SENT, Store, of_everybody
+from .store import ACCOUNT, PROGRESS, SENT, Store, of_everybody
 
 
 def clean_when_deleted(agent: str, open_stores: Callable[[], list[Store]]) -> None:
@@ -27,7 +27,7 @@ def clean_when_deleted(agent: str, open_stores: Callable[[], list[Store]]) -> No
     def deleting(_dialog: object, addons: list[str]) -> None:
         if mw.addonManager.addonFromModule(__name__) not in addons:
             return
-        for store in of_everybody(ACCOUNT, SENT):
+        for store in of_everybody(ACCOUNT, SENT, PROGRESS):
             if key := store.get('key'):
                 # Without network the key stays good: the reader still sees this Anki on the site, and can remove it there.
                 aside(partial(Client(giver(store), agent, key).ask, 'DELETE', '/v1/addon/link'), lambda _: None, lambda error: None)
