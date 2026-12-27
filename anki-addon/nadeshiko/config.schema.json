@@ -3,7 +3,8 @@
   "additionalProperties": false,
   "properties": {
     "server": { "$ref": "#/definitions/address" },
-    "files": { "$ref": "#/definitions/address" }
+    "files": { "$ref": "#/definitions/address" },
+    "toolbar": { "type": "boolean" }
   },
   "definitions": {
     "address": {

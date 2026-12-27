@@ -167,8 +167,25 @@ def syncs_with_ankiweb(mw) -> list[str]:
     return syncs
 
 
+def links_without_ours(mw, window):
+    """The reader takes our link away in our window, which the menu still opens, and puts it back."""
+    links = lambda: ask(mw.toolbar.web, "[...document.querySelectorAll('.hitem')].map((each) => each.id)")
+    window.toolbar.click()
+    wait(lambda: 'sync' in (now := links()) and 'nadeshiko' not in now, 'the links without ours')
+    config = json.loads((base / 'addons21' / 'nadeshiko' / 'meta.json').read_text())['config']
+    report['without'] = [sorted(config), config['toolbar']]
+    window.close()
+    next(each for each in mw.form.menuTools.actions() if each.text() == 'Nadeshiko').trigger()
+    window = wait(lambda: aqt.dialogs._dialogs['Nadeshiko'][1], 'our window from the menu')
+    report['without'].append(window.toolbar.isChecked())
+    window.toolbar.click()
+    wait(lambda: 'nadeshiko' in links() and our_link()[0], 'our link again')
+    return window
+
+
 def deck_on_the_site() -> None:
-    mw, window = aqt.mw, connect()
+    mw = aqt.mw
+    window = links_without_ours(mw, connect())
     panel = window.deck
     yes = lambda: QTimer.singleShot(200, lambda: QApplication.activeModalWidget().button(QMessageBox.StandardButton.Yes).click())
     rows = lambda: mw.col.db.scalar('select count() from revlog')

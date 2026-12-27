@@ -10,6 +10,7 @@ import aqt
 from aqt import mw
 from aqt.qt import (
     QAction,
+    QCheckBox,
     QDateTime,
     QDialog,
     QHBoxLayout,
@@ -26,6 +27,7 @@ from aqt.qt import (
 from aqt.utils import askUser, disable_help_button
 
 from .account import Account
+from .choices import TOOLBAR, is_on, turn
 from .panel import DeckPanel, add_texts, write
 from .server import OURS
 from .texts import say
@@ -63,6 +65,10 @@ class Window(QDialog):
         self.code.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.deck = panel(self)
         layout.addWidget(self.deck)
+        self.toolbar = QCheckBox(say('in_toolbar'), self)
+        self.toolbar.setChecked(is_on(TOOLBAR))
+        qconnect(self.toolbar.toggled, lambda on: (turn(TOOLBAR, on), mw.toolbar.draw()))
+        layout.addWidget(self.toolbar)
         row = QHBoxLayout()
         layout.addLayout(row)
         self.buttons = {

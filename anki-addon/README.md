@@ -12,8 +12,9 @@ minutes while it is open.
 - **Their decks can be reviewed on Nadeshiko too**, one or several, from a phone or any browser, with its own cards. The answers
   come back to Anki. See below.
 
-It needs Anki 25.09 or later, on a computer. Everything is set up on the site: decks, note type, fields. The only window it
-has (Tools → Nadeshiko) says who is connected and how it went, and lists the answers that came from the site.
+It needs Anki 25.09 or later, on a computer. What it does is set up on the site: decks, note type, fields. The only window
+it has (Tools → Nadeshiko) says who is connected and how it went, lists the answers that came from the site, and is where
+the reader chooses how it looks in Anki.
 
 "Nadeshiko", among the links at the top of Anki, before Sync, opens it too. Its dot says how it goes, and resting the
 pointer on it says why:
@@ -23,7 +24,8 @@ pointer on it says why:
 - **Red and hollow:** this Anki is not connected.
 - **Gray:** the first sync since Anki opened, or a deck that has not gone to the site yet.
 
-The dot is not there while reviewing.
+The dot is not there while reviewing. Whoever does not want the link takes it away in that window, which stays in the Tools
+menu. Anki keeps that choice with the add-on, for all the profiles of the computer.
 
 ## The first time
 

@@ -233,6 +233,7 @@ class DeckOnTheSite(Program):
             'held': 'Mining: You can review it here and on Nadeshiko.\nCore: Paused on Nadeshiko.', 'fsrs': True, 'added': 1, 'undo': 'Answers from Nadeshiko', 'list': ['1 answer'],
             'toolbar': ['decks', 'add', 'browse', 'stats', 'nadeshiko', 'sync'],
             'link': [['off', 'Connect Anki to your Nadeshiko account'], 'waits', 'ready'],
+            'without': [['files', 'server', 'toolbar'], False, False],
             # Anki's own, by itself, once nothing has changed there for a while.
             'syncs': [0, 1],
             'enabled': [False, True], 'left': 0, 'uncaught': ["ValueError('not ours')"],

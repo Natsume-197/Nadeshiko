@@ -26,6 +26,7 @@ PACKED = (
     'answers.py',
     'cards.py',
     'change.py',
+    'choices.py',
     'client.py',
     'days.py',
     'deck.py',

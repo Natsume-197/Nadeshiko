@@ -1,6 +1,7 @@
 """
 Our name among the links at the top of Anki, before the one of its sync. Its dot says how it goes, and pressing it opens
-our window. While reviewing there is no dot: nothing of ours calls for attention then.
+our window. While reviewing there is no dot: nothing of ours calls for attention then. The reader can take it away in our
+window, which stays in the Tools menu.
 
 `put_in_toolbar(look, show)`: `look()` says how it goes, from what is in memory; `show()` opens the window.
 """
@@ -15,6 +16,7 @@ from aqt import gui_hooks, mw
 from aqt.qt import QTimer, qconnect
 from aqt.toolbar import Toolbar, TopToolbar
 
+from .choices import TOOLBAR, is_on
 from .window import NAME
 
 ID = 'nadeshiko'
@@ -64,6 +66,8 @@ class _Link:
         timer.start(EVERY)
 
     def _add(self, links: list[str], toolbar: Toolbar) -> None:
+        if not is_on(TOOLBAR):
+            return
         # A window opened from inside a message of a page leaves that page waiting for its answer.
         link = toolbar.create_link(ID, NAME, lambda: QTimer.singleShot(0, self._show), id=ID)
         # Another add-on may have taken Anki's away.
