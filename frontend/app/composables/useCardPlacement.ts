@@ -1,8 +1,13 @@
 import { ref } from 'vue';
 import { placeCard } from '~/utils/cardPlacement';
 
+/** What the card hangs off: an element, or some text that is not one (`utils/wordOnPage.ts`). */
+export interface CardAnchorElement extends Pick<Element, 'isConnected' | 'getBoundingClientRect'> {
+  vertical?: boolean;
+}
+
 /** Read anchor and open state through getters because both can change while the card is open. */
-export function useCardPlacement(anchor: () => HTMLElement | null, isOpen: () => boolean) {
+export function useCardPlacement(anchor: () => CardAnchorElement | null, isOpen: () => boolean) {
   const tooltipStyle = ref<Record<string, string>>({});
   // Which side of the token the card hangs off. Decided once when it opens and
   // never revisited -- see `placeTooltip`.
@@ -15,9 +20,12 @@ export function useCardPlacement(anchor: () => HTMLElement | null, isOpen: () =>
   function placeTooltip(): void {
     const element = anchor();
     if (!element?.isConnected) return;
-    const tokenRect = element.getBoundingClientRect();
+    const { top, bottom, left, width } = element.getBoundingClientRect();
 
-    const placement = placeCard(tokenRect, { width: window.innerWidth, height: window.innerHeight });
+    const placement = placeCard(
+      { top, bottom, left, width, vertical: element.vertical },
+      { width: window.innerWidth, height: window.innerHeight },
+    );
 
     tooltipBelow.value = placement.below;
     tooltipStyle.value = {

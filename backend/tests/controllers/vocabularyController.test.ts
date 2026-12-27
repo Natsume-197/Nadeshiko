@@ -810,7 +810,25 @@ describe('lookupVocabularyWordStates', () => {
     expect(state.body).toEqual({ known: [1, 6], ignored: [2], learning: [3, 4], new: [4], revision: 9 });
   });
 
-  it.each([undefined, [], ['1'], [0], [1.5], Array.from({ length: 5001 }, (_, i) => i + 1)])(
+  it('also says how common they are, when it is asked', async () => {
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(new Map());
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({
+      revision: 9,
+      knownSet: new Set([1]),
+      ignoredSet: new Set(),
+    } as never);
+    const query = vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { word_id: 1, rank: 12 },
+      { word_id: 7, rank: 9_800 },
+    ]);
+
+    const { state, res } = makeRes();
+    await lookupVocabularyWordStates(makeReq({ body: { ids: [1, 7, 8], ranks: true } }), res);
+    expect(state.body).toMatchObject({ known: [1], ranks: { 1: 12, 7: 9_800 } });
+    expect(query.mock.calls.map(([, given]) => given)).toEqual([[[1, 7, 8], 10_000]]);
+  });
+
+  it.each([undefined, [], ['1'], [0], [1.5], [3e9], Array.from({ length: 5001 }, (_, i) => i + 1)])(
     'rejects ids %#',
     async (ids) => {
       const { state, res } = makeRes();
@@ -829,19 +847,22 @@ describe('lookupVocabularyWordStates', () => {
 describe('findSentenceWords', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('says where each dictionary word is, sentence by sentence', async () => {
-    const token = (s: string, b: number) => ({ s, d: s, r: s, b, e: b + s.length, p: '名詞', pt: 'n' });
+  it('says where each dictionary word is and how it is read, sentence by sentence', async () => {
+    const token = (s: string, b: number, r: string) => ({ s, d: s, r, b, e: b + s.length, p: '名詞', pt: 'n' });
     const parse = vi
       .spyOn(segmentParser, 'parse')
-      .mockResolvedValue([[token('傘', 0), { ...token('を', 1), pt: 'prt' }, token('駅', 2)], []] as never);
+      .mockResolvedValue([
+        [token('傘', 0, 'カサ'), { ...token('を', 1, 'ヲ'), pt: 'prt' }, token('ここ', 2, 'ココ')],
+        [],
+      ] as never);
     vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockImplementation(
       async (tokens) =>
-        new Map(tokens.map((t) => [tokenAttributionCacheKey(t), t.s === '傘' ? 11 : t.s === '駅' ? 22 : null])),
+        new Map(tokens.map((t) => [tokenAttributionCacheKey(t), t.s === '傘' ? 11 : t.s === 'ここ' ? 22 : null])),
     );
     const { res, state } = makeRes();
-    await findSentenceWords(makeReq({ body: { sentences: ['傘を駅', '。'] } }), res);
-    expect(state.body).toEqual({ words: [[0, 1, 11, 2, 3, 22], []] });
-    expect(parse).toHaveBeenCalledWith(['傘を駅', '。']);
+    await findSentenceWords(makeReq({ body: { sentences: ['傘をここ', '。'] } }), res);
+    expect(state.body).toEqual({ words: [[0, 1, 11, 2, 4, 22], []], readings: [['カサ', ''], []] });
+    expect(parse).toHaveBeenCalledWith(['傘をここ', '。']);
   });
 
   it('parses a long piece a little at a time', async () => {

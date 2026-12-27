@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import { mdiPlusBox } from '@mdi/js';
@@ -155,9 +155,9 @@ function candidate(name: string, pos = 'noun', over: Record<string, unknown> = {
 
 const mounted: { unmount: () => void }[] = [];
 
-function render(tokens: unknown[], result?: unknown) {
+function render(tokens: unknown[], result?: unknown, more: object = {}) {
   const wrapper = mount(SegmentTokenText, {
-    props: { tokens, result } as never,
+    props: { tokens, result, ...more } as never,
     global: {
       mocks: { $t: (k: string) => k },
       stubs: {
@@ -307,6 +307,29 @@ describe('opening the card', () => {
     });
     await word.trigger('click');
     expect(cardEl()?.querySelector('.token-tooltip__pitch')).toBeTruthy();
+  });
+
+  test('says the word when it is asked to, with the first pitch that has a recording', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+    const pitch = [{ downstep: 0 }, { downstep: 1, audioUrl: 'https://cdn.test/neko_1.opus' }];
+    peekWord.mockReturnValue({
+      candidates: [candidate('猫', 'noun', { reading: 'ねこ', pitch })],
+      reason: null,
+      nameOnly: false,
+    });
+    const wrapper = render([token('猫'), token('犬')]);
+    const [cat, dog] = clickableTokens(wrapper);
+    await cat!.trigger('click');
+    await flushPromises();
+    expect(play).not.toHaveBeenCalled();
+
+    await wrapper.setProps({ sounds: true });
+    await dog!.trigger('click');
+    await flushPromises();
+    expect(play.mock.contexts.map((audio) => (audio as HTMLAudioElement).src)).toEqual([
+      'https://cdn.test/neko_1.opus',
+    ]);
+    play.mockRestore();
   });
 
   test('an uncached word is asked for', async () => {
@@ -540,10 +563,10 @@ describe('the kanji the headword is written with', () => {
     containedInCount: 0,
   };
 
-  async function openOnHonto() {
+  async function openOnHonto(props?: object) {
     peekWord.mockReturnValue({ candidates: [candidate('本当')], reason: null, nameOnly: false });
     peekKanji.mockReturnValue({ card: HON });
-    const wrapper = render([token('本当')]);
+    const wrapper = render([token('本当')], undefined, props);
     await clickableTokens(wrapper)[0]!.trigger('click');
     await nextTick();
     return wrapper;
@@ -669,6 +692,24 @@ describe('the kanji the headword is written with', () => {
     more.click();
     await nextTick();
     expect(routerPush).toHaveBeenLastCalledWith(`/kanji/${encodeURIComponent('本')}`);
+  });
+
+  test('for a word of an open book the card is where that word is, and its pages open in another tab', async () => {
+    const tab = vi.spyOn(window, 'open').mockReturnValue(null);
+    routerPush.mockClear();
+    const word = { isConnected: true, getBoundingClientRect: () => new DOMRect(300, 200, 40, 24) };
+    await openOnHonto({ anchor: word });
+    expect((cardEl() as HTMLElement).style.left).toBe('320px');
+
+    chips()[0]!.click();
+    await nextTick();
+    await nextTick();
+    document.querySelector<HTMLButtonElement>('[data-testid="kanji-page"]')!.click();
+    await nextTick();
+    expect(tab).toHaveBeenCalledWith(`/kanji/${encodeURIComponent('本')}`, '_blank', 'noopener');
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(cardEl()).toBeNull();
+    tab.mockRestore();
   });
 
   test('stroke numbers come with the strokes', async () => {

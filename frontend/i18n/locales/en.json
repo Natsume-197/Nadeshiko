@@ -1358,6 +1358,18 @@
     "noResultsSupport": "Looking for something we don't have yet? Request it or vote for it on our {link}.",
     "noResultsSupportLink": "requests page"
   },
+  "reader": {
+    "colors": {
+      "unknown": "Not known",
+      "learning": "Studying",
+      "new": "New cards"
+    },
+    "settings": {
+      "sounds": "Play its pronunciation",
+      "common": "Only the most common",
+      "all": "No"
+    }
+  },
   "wordEntry": {
     "label": "Dictionary entry",
     "common": "Common",

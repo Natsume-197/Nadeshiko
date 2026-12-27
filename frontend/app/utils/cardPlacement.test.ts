@@ -104,3 +104,38 @@ describe('placeCard', () => {
     expect(topEdge).toBeGreaterThanOrEqual(BOX.margin);
   });
 });
+
+describe('placeCard beside a word of vertical text', () => {
+  const vertical = (top: number, left: number): CardAnchor => ({
+    top,
+    bottom: top + 60,
+    left,
+    width: 24,
+    vertical: true,
+  });
+
+  it('opens on the right, over what was already read, level with the word', () => {
+    expect(placeCard(vertical(100, 600), VIEWPORT)).toEqual({
+      below: true,
+      left: 624 + BOX.gap + BOX.width / 2,
+      top: 100,
+      maxHeight: BOX.ceiling,
+    });
+  });
+
+  it('opens on the left when it does not fit on the right', () => {
+    expect(placeCard(vertical(100, 1000), VIEWPORT).left).toBe(1000 - BOX.gap - BOX.width / 2);
+  });
+
+  it('grows up from the end of a word near the bottom', () => {
+    expect(placeCard(vertical(800, 600), VIEWPORT)).toMatchObject({ below: false, top: 860 });
+  });
+
+  it('goes under the word or over it when neither side has room, as on a phone', () => {
+    const phone = { width: 390, height: 844 };
+    for (const top of [100, 700])
+      expect(placeCard(vertical(top, 200), phone)).toEqual(
+        placeCard({ ...vertical(top, 200), vertical: false }, phone),
+      );
+  });
+});

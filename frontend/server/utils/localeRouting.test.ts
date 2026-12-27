@@ -3,6 +3,7 @@ import {
   RESERVED_EXACT,
   RESERVED_PREFIXES,
   getLocalePrefix,
+  isKnownLocalizedPath,
   isReservedLocalePath,
   resolveRootLocale,
 } from './localeRouting';
@@ -14,6 +15,12 @@ describe('isReservedLocalePath', () => {
 
   it('serves share images as they are, not as a page to send to a locale', () => {
     expect(isReservedLocalePath('/og/kanji/es/%E9%A3%9F.png')).toBe(true);
+  });
+
+  it('serves the files of the book reader as they are, and sends its address to a locale', () => {
+    expect(isReservedLocalePath('/_reader/1.0.0/app.js')).toBe(true);
+    expect(isReservedLocalePath('/reader')).toBe(false);
+    expect(isKnownLocalizedPath('/reader')).toBe(true);
   });
 
   it('does not reserve user-facing content paths', () => {

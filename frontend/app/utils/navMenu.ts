@@ -22,8 +22,6 @@ export interface NavMenuItem {
   icon: string;
   /** Localize internal routes only. */
   to: string;
-  /** `to` is another site's address. */
-  external?: boolean;
   testId: string;
   /** Marked with a dot while an open poll waits for the reader's vote. */
   pollDot?: boolean;
@@ -56,6 +54,7 @@ const explore: NavMenuGroup = {
       items: [
         { key: 'media', icon: mdiMovieOpenOutline, to: '/media', testId: 'nav-catalog' },
         { key: 'stats', icon: mdiChartBar, to: '/stats', testId: 'nav-stats' },
+        { key: 'reader', beta: true, icon: mdiBookOpenPageVariantOutline, to: '/reader', testId: 'nav-reader' },
       ],
     },
     {
@@ -136,26 +135,8 @@ const tools: NavMenuGroup = {
   ],
 };
 
-/** The reader's web, once it has an address. */
-function exploreWithReader(reader: string): NavMenuGroup {
-  const [content, ...others] = menuSections(explore);
-  return {
-    key: explore.key,
-    sections: [
-      {
-        ...content,
-        items: [
-          ...(content?.items ?? []),
-          { key: 'reader', icon: mdiBookOpenPageVariantOutline, to: reader, external: true, testId: 'nav-reader' },
-        ],
-      },
-      ...others,
-    ],
-  };
-}
-
-export function navMenu(_signedIn = false, reader: string | null = null) {
-  return [reader ? exploreWithReader(reader) : explore, tools, community];
+export function navMenu(_signedIn = false) {
+  return [explore, tools, community];
 }
 
 export const NAV_MENU = navMenu();

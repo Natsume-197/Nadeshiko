@@ -1358,6 +1358,18 @@
     "noResultsSupport": "Belum menemukan yang kamu cari? Minta atau pilih di {link} kami.",
     "noResultsSupportLink": "halaman permintaan"
   },
+  "reader": {
+    "colors": {
+      "unknown": "Belum dikenal",
+      "learning": "Dipelajari",
+      "new": "Kartu baru"
+    },
+    "settings": {
+      "sounds": "Putar pengucapannya",
+      "common": "Hanya yang paling umum",
+      "all": "Tidak"
+    }
+  },
   "wordEntry": {
     "label": "Entri kamus",
     "common": "Umum",

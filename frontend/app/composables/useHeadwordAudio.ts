@@ -24,27 +24,40 @@ export function useHeadwordAudio(source: 'word-card' | 'word-entry' = 'word-card
   const playHeadword = (src: string) => {
     if (!src) return;
     posthog.capture('pitch_audio_played', { source });
+    sayHeadword(src);
+  };
 
+  function element(): HTMLAudioElement {
+    if (headAudio) return headAudio;
+    headAudio = new Audio();
+    headAudio.addEventListener('ended', () => {
+      playingUrl.value = '';
+    });
+    headAudio.addEventListener('error', () => {
+      playingUrl.value = '';
+    });
+    return headAudio;
+  }
+
+  /** Within a tap, so that a word may sound by itself once it is known: an iPhone only lets an element that a tap has
+   *  touched. */
+  const allowSound = () => {
+    if (!headAudio) element().load();
+  };
+
+  /** Without anybody having pressed its button. */
+  const sayHeadword = (src: string) => {
     // Assigning `src` on an element that is already playing replaces the clip,
     // which is what re-clicking should do anyway.
-    if (!headAudio) {
-      headAudio = new Audio();
-      headAudio.addEventListener('ended', () => {
-        playingUrl.value = '';
-      });
-      headAudio.addEventListener('error', () => {
-        playingUrl.value = '';
-      });
-    }
-
-    if (headAudio.src !== src) headAudio.src = src;
-    headAudio.currentTime = 0;
+    const audio = element();
+    if (audio.src !== src) audio.src = src;
+    audio.currentTime = 0;
     playingUrl.value = src;
     // A clip the CDN has lost, or a browser that declines to play, must not leave
     // the button stuck mid-play. Only if this clip is still the one playing,
     // though: switching accents mid-clip rejects the FIRST play() with an abort,
     // and clearing on that would darken the button of the clip that just started.
-    headAudio.play().catch(() => {
+    audio.play().catch(() => {
       if (playingUrl.value === src) playingUrl.value = '';
     });
   };
@@ -54,5 +67,5 @@ export function useHeadwordAudio(source: 'word-card' | 'word-entry' = 'word-card
     headAudio = null;
   });
 
-  return { playingUrl, playHeadword, stopHeadword };
+  return { playingUrl, playHeadword, sayHeadword, stopHeadword, allowSound };
 }

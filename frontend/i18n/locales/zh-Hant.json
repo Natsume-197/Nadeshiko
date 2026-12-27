@@ -1358,6 +1358,18 @@
     "noResultsSupport": "沒有找到想要的內容？歡迎在我們的{link}請求或投票。",
     "noResultsSupportLink": "請求頁面"
   },
+  "reader": {
+    "colors": {
+      "unknown": "生詞",
+      "learning": "學習中",
+      "new": "新卡片"
+    },
+    "settings": {
+      "sounds": "播放發音",
+      "common": "僅常用詞",
+      "all": "不限"
+    }
+  },
   "wordEntry": {
     "label": "辭典條目",
     "common": "常用",
