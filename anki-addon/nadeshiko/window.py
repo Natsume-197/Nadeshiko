@@ -30,7 +30,7 @@ from .panel import DeckPanel, add_texts, write
 from .server import OURS
 from .texts import say
 
-NAME = 'Nadeshiko Sync'
+NAME = 'Nadeshiko'
 
 
 class Window(QDialog):

@@ -3157,7 +3157,7 @@
       "kept": "Pengguna tetap meninjau dan menambah catatan. Semuanya disimpan di Nadeshiko dan masuk sendiri saat kamu melanjutkannya.",
       "told": "Mereka melihat pemberitahuan singkat di dek Anki mereka, setelah selesai meninjau, dan di jendela add-on.",
       "late": "Anki yang sudah mengambil jawaban masih bisa menuliskannya, paling lama sekitar 10 menit.",
-      "before": "Yang sudah masuk tidak dibatalkan. Untuk itu ada cadangan Anki, dan Alat → Nadeshiko Sync, tempat setiap pengguna bisa membatalkan sinkronisasi.",
+      "before": "Yang sudah masuk tidak dibatalkan. Untuk itu ada cadangan Anki, dan Alat → Nadeshiko, tempat setiap pengguna bisa membatalkan sinkronisasi.",
       "connect": "AnkiConnect tidak dihentikan: yang ditambahkan seseorang dari browser ke Anki yang terbuka tetap masuk."
     },
     "saveError": "Tidak dapat diubah. Lihat keadaannya dan coba lagi.",
@@ -5177,7 +5177,7 @@
         "copy": "Salin",
         "copied": "Disalin",
         "press": "Mulai ulang Anki lalu tekan Hubungkan",
-        "pressAbout": "Jendela Nadeshiko Sync terbuka sendiri.",
+        "pressAbout": "Jendela Nadeshiko terbuka sendiri.",
         "confirm": "Pastikan itu milikmu",
         "waiting": "Menunggu Anki-mu…"
       },
@@ -5254,7 +5254,7 @@
       "code": "Di komputermu, buka Anki ({version} atau lebih baru) lalu Alat → Add-on → Dapatkan add-on. Tempel kode ini:",
       "file": "Di komputermu, unduh add-on lalu buka file-nya dengan Anki {version} atau lebih baru.",
       "download": "Unduh",
-      "connect": "Kalau Anki meminta, mulai ulang Anki. Jendela Nadeshiko Sync akan terbuka (ada juga di menu Alat): tekan Hubungkan.",
+      "connect": "Kalau Anki meminta, mulai ulang Anki. Jendela Nadeshiko akan terbuka (ada juga di menu Alat): tekan Hubungkan.",
       "confirm": "Browser akan membuka halaman berisi kode. Jika Anki menampilkan kode yang sama, tekan Hubungkan."
     },
     "keepConnect": "AnkiConnect tetap bisa dipakai: itulah yang mengubah catatan yang sudah ada di Anki dari sini.",
@@ -5313,7 +5313,7 @@
       "refused": "Tidak dihubungkan",
       "refusedAbout": "Kode itu tidak bisa dipakai lagi oleh siapa pun.",
       "gone": "Kode ini sudah tidak berlaku",
-      "goneAbout": "Setiap kode berlaku sekali selama sepuluh menit. Di Anki, buka Alat → Nadeshiko Sync lalu tekan Hubungkan untuk mendapat yang baru.",
+      "goneAbout": "Setiap kode berlaku sekali selama sepuluh menit. Di Anki, buka Alat → Nadeshiko lalu tekan Hubungkan untuk mendapat yang baru.",
       "tooMany": "Terlalu banyak kode yang tidak berlaku. Tunggu sepuluh menit, lalu coba lagi.",
       "impersonating": "Kamu tidak bisa menghubungkan Anki saat melihat akun orang lain."
     },
@@ -5321,7 +5321,7 @@
       "about": "Anki tidak terbuka di sini, tetapi ini dek dari Anki-mu di {system}. Kata-katamu masuk sendiri, sekali sehari.",
       "save": "Bawa kata dari dek ini",
       "saved": "Tersimpan. Kata-katamu datang sendiri: dalam beberapa menit kalau Anki terbuka, atau saat kamu membukanya lagi.",
-      "sync": "Anki-mu mengirim kata-katanya sendiri, sekali sehari. Untuk mengirimnya sekarang, buka Alat → Nadeshiko Sync di Anki lalu tekan Sinkronkan sekarang."
+      "sync": "Anki-mu mengirim kata-katanya sendiri, sekali sehari. Untuk mengirimnya sekarang, buka Alat → Nadeshiko di Anki lalu tekan Sinkronkan sekarang."
     }
   },
   "ankiDeck": {

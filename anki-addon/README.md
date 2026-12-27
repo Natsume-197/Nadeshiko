@@ -1,4 +1,4 @@
-# Nadeshiko Sync
+# Nadeshiko for Anki
 
 An add-on that joins somebody's Anki with their Nadeshiko account. They link it once, by comparing a code, and after that
 it works by itself: when Anki opens, after it syncs, after reviewing, when its window comes to the front, and every five
@@ -13,17 +13,17 @@ minutes while it is open.
   come back to Anki. See below.
 
 It needs Anki 25.09 or later, on a computer. Everything is set up on the site: decks, note type, fields. The only window it
-has (Tools → Nadeshiko Sync) says who is connected and how it went, and lists the answers that came from the site.
+has (Tools → Nadeshiko) says who is connected and how it went, and lists the answers that came from the site.
 
-A button under the list of decks, "Nadeshiko Sync", opens it too. Its dot says how it goes, and resting the pointer on it
-says why:
+"Nadeshiko", among the links at the top of Anki, before Sync, opens it too. Its dot says how it goes, and resting the
+pointer on it says why:
 
 - **Green:** all is up to date.
-- **Amber:** something waits. After the name goes how many answers from the site, or "!" if there is something to read.
+- **Amber:** something waits or has failed, such as answers from the site that need Anki to sync first.
 - **Red and hollow:** this Anki is not connected.
 - **Gray:** the first sync since Anki opened, or a deck that has not gone to the site yet.
 
-It is not there while reviewing.
+The dot is not there while reviewing.
 
 ## The first time
 
@@ -84,7 +84,7 @@ by itself once it is on again.
 **To take answers back:**
 
 - Just after they come in, Edit → Undo in Anki undoes the last batch.
-- Later, open Tools → Nadeshiko Sync, choose the day in the list and press "Take back". It works for the last fifty times that
+- Later, open Tools → Nadeshiko, choose the day in the list and press "Take back". It works for the last fifty times that
   answers came in, in any order. Those answers leave the history and their cards go back to what they were. A card
   answered since keeps its date, and its memory is worked out again without them. They are not offered again.
 - If AnkiWeb already has them, Anki will ask which side to keep, because AnkiWeb can't be told that an answer is gone.
@@ -193,7 +193,7 @@ MONTHS=100-160 ~/anki-26.11/bin/python -m unittest test_months
 
 ### To try it against a server of your own
 
-In Anki, Tools → Add-ons → Nadeshiko Sync → Config, set `server` to the address of its API, such as `http://localhost:5000`, and
+In Anki, Tools → Add-ons → Nadeshiko → Config, set `server` to the address of its API, such as `http://localhost:5000`, and
 `files` if its pictures and sounds come from somewhere else. `http` is only for this same computer, because the key goes
 with everything that is asked. It works at once: the Anki disconnects from the server before, which takes its key back, and
 its window says in its title which one it has now.

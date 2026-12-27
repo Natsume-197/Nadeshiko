@@ -3157,7 +3157,7 @@
       "kept": "Os usuários continuam revisando e adicionando notas. Tudo fica guardado no Nadeshiko e entra sozinho quando você retomar.",
       "told": "Eles veem um aviso tranquilo no baralho do Anki, ao terminar de revisar e na janela do complemento.",
       "late": "Um Anki que já tinha pegado respostas ainda pode terminar de gravá-las, por uns 10 minutos no máximo.",
-      "before": "O que já tinha entrado não é desfeito. Para isso existem os backups do Anki e Ferramentas → Nadeshiko Sync, onde cada usuário pode desfazer uma sincronização.",
+      "before": "O que já tinha entrado não é desfeito. Para isso existem os backups do Anki e Ferramentas → Nadeshiko, onde cada usuário pode desfazer uma sincronização.",
       "connect": "O AnkiConnect não para: o que alguém adiciona pelo navegador a um Anki aberto continua entrando."
     },
     "saveError": "Não foi possível mudar. Veja como está e tente novamente.",
@@ -5177,7 +5177,7 @@
         "copy": "Copiar",
         "copied": "Copiado",
         "press": "Reinicie o Anki e clique em Conectar",
-        "pressAbout": "A janela do Nadeshiko Sync se abre sozinha.",
+        "pressAbout": "A janela do Nadeshiko se abre sozinha.",
         "confirm": "Diga que é seu",
         "waiting": "Esperando o seu Anki…"
       },
@@ -5254,7 +5254,7 @@
       "code": "No computador, abra o Anki ({version} ou mais recente) e vá em Ferramentas → Extensões → Obter extensões. Cole este código:",
       "file": "No computador, baixe a extensão e abra o arquivo com o Anki {version} ou mais recente.",
       "download": "Baixar",
-      "connect": "Se o Anki pedir, reinicie-o. A janela do Nadeshiko Sync se abre (ela também fica no menu Ferramentas): clique em Conectar.",
+      "connect": "Se o Anki pedir, reinicie-o. A janela do Nadeshiko se abre (ela também fica no menu Ferramentas): clique em Conectar.",
       "confirm": "O navegador abre aqui uma página com um código. Se o Anki mostrar o mesmo, clique em Conectar."
     },
     "keepConnect": "Você pode manter o AnkiConnect: ele continua sendo o que muda daqui as notas que já estão no Anki.",
@@ -5313,7 +5313,7 @@
       "refused": "Não conectado",
       "refusedAbout": "Ninguém mais pode usar esse código.",
       "gone": "Este código não funciona mais",
-      "goneAbout": "Cada um funciona uma vez, por dez minutos. No Anki, abra Ferramentas → Nadeshiko Sync e clique em Conectar para ter outro.",
+      "goneAbout": "Cada um funciona uma vez, por dez minutos. No Anki, abra Ferramentas → Nadeshiko e clique em Conectar para ter outro.",
       "tooMany": "Códigos inválidos demais. Espere dez minutos e tente de novo.",
       "impersonating": "Você não pode conectar um Anki enquanto vê a conta de outra pessoa."
     },
@@ -5321,7 +5321,7 @@
       "about": "O Anki não está aberto aqui, mas estes são os baralhos do seu Anki no {system}. Suas palavras vêm sozinhas, uma vez por dia.",
       "save": "Trazer palavras destes baralhos",
       "saved": "Salvo. Suas palavras vêm sozinhas: em alguns minutos se o Anki estiver aberto, ou na próxima vez que você o abrir.",
-      "sync": "O seu Anki envia as palavras sozinho, uma vez por dia. Para enviá-las já, abra Ferramentas → Nadeshiko Sync no Anki e clique em Sincronizar agora."
+      "sync": "O seu Anki envia as palavras sozinho, uma vez por dia. Para enviá-las já, abra Ferramentas → Nadeshiko no Anki e clique em Sincronizar agora."
     }
   },
   "ankiDeck": {

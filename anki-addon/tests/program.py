@@ -63,10 +63,10 @@ def at_rest() -> None:
         wait(lambda: not any(each.name == 'nadeshiko' for each in threading.enumerate()), 'the site')
 
 
-def our_button() -> list[str] | None:
-    """The one under the list of decks: how it goes, its name, and what it says."""
-    ours = "document.getElementById('nadeshiko-sync')"
-    return ask(aqt.mw.bottomWeb, f'{ours} && [{ours}.dataset.state, {ours}.innerText.trim(), {ours}.title]')
+def our_link() -> list[str]:
+    """The one at the top of Anki: how it goes and what it says. Without a dot, only its name."""
+    ours = "document.getElementById('nadeshiko')"
+    return ask(aqt.mw.toolbar.web, f'[{ours}.dataset.state, {ours}.title]')
 
 
 def connect(from_the_menu: bool = False):
@@ -76,14 +76,15 @@ def connect(from_the_menu: bool = False):
     av_player.shutdown()
     av_player.players.clear()
     wait(lambda: mw.col and mw.web._domDone, 'the first page')
-    window = wait(lambda: aqt.dialogs._dialogs['Nadeshiko Sync'][1], 'our window')
+    window = wait(lambda: aqt.dialogs._dialogs['Nadeshiko'][1], 'our window')
     window.close()
     if from_the_menu:
-        next(each for each in mw.form.menuTools.actions() if each.text() == 'Nadeshiko Sync').trigger()
+        next(each for each in mw.form.menuTools.actions() if each.text() == 'Nadeshiko').trigger()
     else:
-        report['buttons'] = [wait(lambda: (now := our_button()) and now[0] == 'off' and now, 'our button')]
-        mw.bottomWeb.eval("document.getElementById('nadeshiko-sync').click()")
-    window = wait(lambda: aqt.dialogs._dialogs['Nadeshiko Sync'][1], 'our window again')
+        report['toolbar'] = ask(mw.toolbar.web, "[...document.querySelectorAll('.hitem')].map((each) => each.id)")
+        report['link'] = [wait(lambda: (now := our_link())[0] == 'off' and now, 'our link')]
+        mw.toolbar.web.eval("document.getElementById('nadeshiko').click()")
+    window = wait(lambda: aqt.dialogs._dialogs['Nadeshiko'][1], 'our window again')
     window.buttons['connect'].click()
     report['code'] = wait(lambda: window.code.text(), 'the code')
     report['title'] = wait(lambda: 'Ana' in window.title.text() and window.title.text(), 'the name')
@@ -95,13 +96,13 @@ def scenes_of_a_card() -> None:
     report['note'] = wait(lambda: mw.col.db.scalar("select guid from notes where guid like 'nadeshiko-%'"), 'the note')
     wait(lambda: 'Last synced' in window.text.text(), 'the end of the round')
     report['went'] = window.text.text().splitlines()[1:]
-    report['button'] = wait(lambda: (now := our_button())[0] == 'waits' and now[:2], 'the trouble in our button')
+    report['link'] = [wait(lambda: 'in this add-on' in (now := our_link())[1] and now[0], 'the trouble in our link')]
 
     mw.col.decks.select(mw.col.decks.id('Mining'))
     mw.moveToState('review')
     reviewer = mw.reviewer
     wait(lambda: reviewer.state == 'question', 'a card')
-    report['reviewing'] = our_button()
+    report['link'].append(our_link())
     note = reviewer.card.note()
     sentence = lambda: mw.col.get_note(note.id)['Sentence']
     report['before'] = sentence()
@@ -179,7 +180,7 @@ def deck_on_the_site() -> None:
     wait(lambda: comes() or 'has paused' in window.text.text(), 'the notice that nothing goes in')
     report['held'] = panel.text.text()  # with nothing for them to do
     wait(lambda: comes() or 'Sync Anki first' in panel.text.text(), 'the need of a sync')
-    report['buttons'].append(wait(lambda: 'Sync Anki first' in (now := our_button())[2] and now[:2], 'the answer in our button'))
+    report['link'].append(wait(lambda: '1 answer is waiting' in (now := our_link())[1] and now[0], 'the answer in our link'))
     at_rest()
     mw.activateWindow()
     comes()
@@ -201,13 +202,7 @@ def deck_on_the_site() -> None:
     report['left'] = rows() - before
     at_rest()
     wait(lambda: 'Last synced' in window.text.text(), 'the last round')
-    report['buttons'].append(wait(lambda: (now := our_button())[0] == 'ready' and now[:2], 'the end in our button'))
-    # Where there is no room its name goes, and it stays in the line of the others.
-    mw.resize(430, 600)
-    tops = "[...document.querySelectorAll('button')].map((each) => each.getBoundingClientRect().top)"
-    report['narrow'] = wait(lambda: not our_button()[1] and len(set(ask(mw.bottomWeb, tops))), 'the narrow window')
-    mw.resize(900, 600)
-    report['buttons'].append(wait(lambda: (now := our_button())[1] and now[:2], 'the wide window'))
+    report['link'].append(wait(lambda: (now := our_link())[0] == 'ready' and now[0], 'the end in our link'))
     mw.pm.set_sync_key(None)
 
     # A developer goes back to the real site, in Anki's window for that. The key of theirs goes back to their copy.
@@ -217,7 +212,7 @@ def deck_on_the_site() -> None:
     editor.accept()
     wait(window.buttons['connect'].isVisible, 'the end of the link')
     report['where'].append(window.windowTitle())
-    report['help'] = 'Tools → Nadeshiko Sync' in mw.addonManager.addonConfigHelp('nadeshiko')
+    report['help'] = 'Tools → Nadeshiko' in mw.addonManager.addonConfigHelp('nadeshiko')
     at_rest()
 
 

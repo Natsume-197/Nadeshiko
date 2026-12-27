@@ -3157,7 +3157,7 @@
       "kept": "Users go on reviewing and adding notes. It is all kept in Nadeshiko, and goes in by itself when you resume.",
       "told": "They see a calm notice on their Anki deck, when they finish reviewing and in the add-on’s window.",
       "late": "An Anki that had already taken some answers can still write them, for about 10 minutes at most.",
-      "before": "What had already gone in is not undone. That is what Anki’s backups are for, and Tools → Nadeshiko Sync, where each user can take a sync back.",
+      "before": "What had already gone in is not undone. That is what Anki’s backups are for, and Tools → Nadeshiko, where each user can take a sync back.",
       "connect": "AnkiConnect is not stopped: what somebody adds from their browser to an open Anki still goes in."
     },
     "saveError": "It could not be changed. Check how it is and try again.",
@@ -5177,7 +5177,7 @@
         "copy": "Copy",
         "copied": "Copied",
         "press": "Restart Anki and press Connect",
-        "pressAbout": "The Nadeshiko Sync window opens by itself.",
+        "pressAbout": "The Nadeshiko window opens by itself.",
         "confirm": "Say it is yours",
         "waiting": "Waiting for your Anki…"
       },
@@ -5254,7 +5254,7 @@
       "code": "On your computer, open Anki ({version} or later) and go to Tools → Add-ons → Get Add-ons. Paste this code:",
       "file": "On your computer, download the add-on and open the file with Anki {version} or later.",
       "download": "Download",
-      "connect": "If Anki asks for it, restart it. The Nadeshiko Sync window opens, which is also in the Tools menu: press Connect.",
+      "connect": "If Anki asks for it, restart it. The Nadeshiko window opens, which is also in the Tools menu: press Connect.",
       "confirm": "Your browser opens a page here with a code. If Anki shows the same one, press Connect."
     },
     "keepConnect": "You can keep AnkiConnect: it is still what changes notes that are already in Anki from here.",
@@ -5313,7 +5313,7 @@
       "refused": "Not connected",
       "refusedAbout": "Nobody can use that code any more.",
       "gone": "This code no longer works",
-      "goneAbout": "Each one works once, for ten minutes. In Anki, open Tools → Nadeshiko Sync and press Connect to get another.",
+      "goneAbout": "Each one works once, for ten minutes. In Anki, open Tools → Nadeshiko and press Connect to get another.",
       "tooMany": "Too many codes that don’t work. Wait ten minutes and try again.",
       "impersonating": "You can’t connect an Anki while you’re viewing somebody else’s account."
     },
@@ -5321,7 +5321,7 @@
       "about": "Anki isn’t open here, but these are the decks of your Anki on {system}. Your words come by themselves, once a day.",
       "save": "Bring words from these decks",
       "saved": "Saved. Your words come by themselves: in a few minutes if Anki is open, or the next time you open it.",
-      "sync": "Your Anki sends its words by itself, once a day. To send them now, open Tools → Nadeshiko Sync in Anki and press Sync now."
+      "sync": "Your Anki sends its words by itself, once a day. To send them now, open Tools → Nadeshiko in Anki and press Sync now."
     }
   },
   "ankiDeck": {

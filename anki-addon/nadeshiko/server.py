@@ -1,6 +1,6 @@
 """
 Which Nadeshiko this Anki talks to. For everybody it is the real one. A developer with a copy of the site puts its address
-in Anki's own window for that: Tools → Add-ons → Nadeshiko Sync → Config.
+in Anki's own window for that: Tools → Add-ons → Nadeshiko → Config.
 
 A key goes only to the server that gave it: `Account` keeps both together.
 """
