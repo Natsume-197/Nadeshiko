@@ -64,7 +64,7 @@ describe('vocabulary/repository', () => {
         return [{ vocabulary_revision: 3, frequency_bootstrap_rank: 500 }];
       }
       if (sql.includes('FROM "UserVocabularyMark"')) {
-        return [{ word_id: 200, state: 1, updated_ms: '1700000000000' }];
+        return [{ word_id: 200, state: 1, updated_ms: '1700000000000', updated_at: new Date(1_700_000_000_000) }];
       }
       if (sql.includes('FROM "UserVocabularySource"')) {
         return [{ source: 'anki', word_ids: [300], states: [1], observed_at: ['1700000000000'] }];
@@ -84,7 +84,10 @@ describe('vocabulary/repository', () => {
       }
       return [];
     });
-    const ds = { query } as unknown as DataSource;
+    const ds = {
+      query,
+      transaction: (change: (db: { query: typeof query }) => Promise<unknown>) => change({ query }),
+    } as unknown as DataSource;
 
     const merged = await recomputeUserVocabulary(ds, 7);
     expect(casAttempts).toBe(2);

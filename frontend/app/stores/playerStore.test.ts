@@ -33,7 +33,7 @@ vi.stubGlobal('useSignupNudge', () => ({ recordPlay: vi.fn() }));
 vi.stubGlobal('userStore', () => ({ isLoggedIn: false }));
 vi.stubGlobal('useNadeshikoSdk', () => ({ trackUserActivity: vi.fn().mockResolvedValue({}) }));
 
-import { isPlaylistPrefix, usePlayerStore } from './player';
+import { isPlaylistPrefix, PLAYABLE_WAIT_MS, usePlayerStore } from './player';
 
 /** A media-backed result: an ordinary audio clip. */
 function audioResult(n: number, overrides: Record<string, unknown> = {}) {
@@ -596,7 +596,7 @@ describe('play and pause', () => {
     expect(audio.play).toHaveBeenCalled();
   });
 
-  test('does NOT resume a stale element -- it rebuilds', () => {
+  test('does NOT resume a stale clip -- it loads the one there is now', () => {
     // The whole point of `isCurrentAudioStale`.
     const store = usePlayerStore();
     const audio = fakeAudio();
@@ -609,7 +609,25 @@ describe('play and pause', () => {
 
     store.play();
 
-    expect(audio.play).not.toHaveBeenCalled();
+    expect(store.currentSource).toBe('blob:expanded');
+    expect(store.currentAudio).toHaveProperty('src', 'blob:expanded');
+  });
+
+  test('starts over a clip that had ended, also in a browser that has to load it again', async () => {
+    vi.useFakeTimers();
+    const store = usePlayerStore();
+    const audio = Object.assign(fakeAudio(), { readyState: 2, ended: true, currentTime: 0.9 });
+    store.playlist = [audioResult(1)].map(asResult);
+    store.currentIndex = 0;
+    store.currentAudio = asAudio(audio);
+    store.currentSource = 'https://cdn.test/seg-1.mp3';
+
+    store.play();
+    await vi.advanceTimersByTimeAsync(PLAYABLE_WAIT_MS);
+    vi.useRealTimers();
+
+    expect(audio.play).toHaveBeenCalledTimes(2);
+    expect(audio.currentTime).toBe(0);
   });
 
   test('pause stops the element', () => {
@@ -1117,6 +1135,226 @@ describe('listening mode practice', () => {
       shadow_gap: 'auto',
       repeat_times: 2,
     });
+  });
+});
+
+describe('a hands-free list', () => {
+  /** Elements as the player builds them, from none. The clips in `broken` do not play. */
+  const built: HTMLAudioElement[] = [];
+  const broken = new Set<string>();
+  let store: ReturnType<typeof usePlayerStore>;
+
+  const clip = (n: number) => `https://cdn.test/seg-${n}.mp3`;
+  const listen = (clips = 3, start = 0) =>
+    store.setPlaylist(
+      Array.from({ length: clips }, (_, n) => asResult(audioResult(n))),
+      start,
+      'handsFree',
+    );
+  /** The clip ends and its pause goes by. */
+  const hear = async () => {
+    store.handleEnded();
+    await vi.advanceTimersByTimeAsync(1000);
+  };
+  const place = () => [store.currentResult?.segment.publicId, store.isPlaying];
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    const { Audio, fetch, navigator, window } = globalThis;
+    built.length = 0;
+    broken.clear();
+    vi.stubGlobal(
+      'Audio',
+      class extends Audio {
+        constructor() {
+          super();
+          built.push(this);
+          this.play = () => (broken.has(this.src) ? Promise.reject(new Error('broken')) : Promise.resolve());
+        }
+      },
+    );
+    // Its clips never come ahead of their turn.
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    vi.stubGlobal('navigator', { onLine: true });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.resetModules();
+    store = (await import('./player')).usePlayerStore();
+    return () => {
+      store.hidePlayer();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+      Object.assign(globalThis, { Audio, fetch, navigator, window });
+    };
+  });
+
+  test('plays every clip twice with a pause to think, from one end to the other', async () => {
+    listen(2);
+    expect(store.isImmersive).toBe(true);
+
+    store.handleEnded();
+    // As long as the clip, and never under a second.
+    expect(store.gap?.ms).toBe(1000);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect([...place(), store.timesPlayed]).toEqual(['seg-0', true, 1]);
+    await hear();
+    expect([...place(), store.timesPlayed]).toEqual(['seg-1', true, 0]);
+    await hear();
+    await hear();
+    expect(place()).toEqual(['seg-1', false]);
+  });
+
+  test('needs only the two elements that were loaded within the tap', async () => {
+    listen(6);
+    expect(built.map((audio) => audio.src)).toEqual([clip(0), clip(1)]);
+
+    const heard = [store.currentAudio?.src];
+    for (let n = 1; n < 6; n++) {
+      await hear();
+      await hear();
+      heard.push(store.currentAudio?.src);
+    }
+
+    expect(heard).toEqual([0, 1, 2, 3, 4, 5].map(clip));
+    expect(built).toHaveLength(2);
+  });
+
+  test.each([1, 2])('begins again when play is pressed at the end of %i clips', async (clips) => {
+    listen(clips, clips - 1);
+    await hear();
+    await hear();
+    expect(place()).toEqual([`seg-${clips - 1}`, false]);
+
+    store.play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...place(), store.timesPlayed]).toEqual(['seg-0', true, 0]);
+    expect(store.currentAudio?.src).toBe(clip(0));
+  });
+
+  test('is over past its last clip, also when that one still plays', async () => {
+    listen(2, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    const pause = vi.spyOn(store.currentAudio as HTMLAudioElement, 'pause');
+    store.next();
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(pause).toHaveBeenCalled();
+    expect(place()).toEqual(['seg-1', false]);
+    store.play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(place()).toEqual(['seg-0', true]);
+  });
+
+  test('goes to another clip without opening listening mode again', async () => {
+    listen(4);
+    store.toggleImmersive();
+    store.handleEnded();
+    store.playAt(2);
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect([...place(), store.isImmersive]).toEqual(['seg-2', true, false]);
+  });
+
+  test('keeps its pauses in the bar', async () => {
+    listen();
+    store.handleEnded();
+    store.toggleImmersive();
+
+    expect(store.isImmersive).toBe(false);
+    expect(store.gap?.ms).toBe(1000);
+  });
+
+  test('sends nothing for its clips', async () => {
+    listen();
+    await hear();
+    await hear();
+    store.restart();
+
+    expect(place()).toEqual(['seg-1', true]);
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  test('has settings of its own, and leaves the player as it was', () => {
+    store.shadowGap = 4;
+    store.repeatTimes = 3;
+    store.repeat = true;
+    listen();
+    expect([store.autoplay, store.repeat]).toEqual([true, false]);
+    store.setShadowGap(2);
+    store.setRepeatTimes(1);
+    expect(store.practice).toEqual({ gap: 2, times: 1 });
+
+    store.setPlaylist([asResult(audioResult(9))], 0);
+    expect([store.isImmersive, store.shadowGap, store.repeatTimes]).toEqual([false, 4, 3]);
+    expect([store.autoplay, store.repeat]).toEqual([false, true]);
+    expect(store.practice).toEqual({ gap: 0, times: 1 });
+
+    store.repeat = false;
+    listen();
+    expect(store.practice).toEqual({ gap: 2, times: 1 });
+    store.setRepeatTimes('forever');
+    store.hidePlayer();
+    expect([store.autoplay, store.repeat, store.isHandsFree]).toEqual([false, false, false]);
+  });
+
+  test('loads a clip again when it failed ahead of its turn', async () => {
+    listen();
+    const load = vi.spyOn(Object.assign(built[1] as HTMLAudioElement, { error: { code: 2 } }), 'load');
+    await hear();
+    expect(load).not.toHaveBeenCalled();
+    await hear();
+
+    expect(place()).toEqual(['seg-1', true]);
+    expect(load).toHaveBeenCalled();
+  });
+
+  test('goes past a clip that will not play', async () => {
+    broken.add(clip(1));
+    listen();
+    await hear();
+    await hear();
+
+    expect(place()).toEqual(['seg-2', true]);
+  });
+
+  test('stops at the second one in a row, rather than run through them all', async () => {
+    broken.add(clip(1)).add(clip(2));
+    listen(5);
+    await hear();
+    await hear();
+
+    expect(place()).toEqual(['seg-2', false]);
+  });
+
+  test('tries again when play is pressed after it stopped at clips that failed', async () => {
+    broken.add(clip(1)).add(clip(2));
+    listen(5);
+    await hear();
+    await hear();
+    const load = vi.spyOn(Object.assign(store.currentAudio as HTMLAudioElement, { error: { code: 4 } }), 'load');
+
+    // Still broken: it goes past it.
+    store.play();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(load).toHaveBeenCalled();
+    expect(place()).toEqual(['seg-3', true]);
+  });
+
+  test('waits in a tunnel for the connection to come back', async () => {
+    const back: Array<() => void> = [];
+    vi.stubGlobal('window', { addEventListener: (_: string, listener: () => void) => back.push(listener) });
+    listen();
+    await vi.advanceTimersByTimeAsync(0);
+    vi.stubGlobal('navigator', { onLine: false });
+    broken.add(clip(1));
+    await hear();
+    await hear();
+    expect([...place(), store.isBuffering]).toEqual(['seg-1', true, true]);
+
+    vi.stubGlobal('navigator', { onLine: true });
+    broken.clear();
+    for (const listener of back) listener();
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...place(), store.isBuffering]).toEqual(['seg-1', true, false]);
   });
 });
 

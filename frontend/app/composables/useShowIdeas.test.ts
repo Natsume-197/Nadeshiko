@@ -1,0 +1,55 @@
+import { beforeEach, expect, test, vi } from 'vitest';
+import { ref } from 'vue';
+
+const { handleApiError } = vi.hoisted(() => ({ handleApiError: vi.fn() }));
+vi.mock('~/utils/apiError', () => ({ handleApiError }));
+const listMedia = vi.fn();
+const loadMediaComprehension = vi.fn();
+const known: Record<string, { knownWordPct: number }> = {
+  a: { knownWordPct: 40 },
+  b: { knownWordPct: 72 },
+  watched: { knownWordPct: 99 },
+  tube: { knownWordPct: 95 },
+};
+vi.stubGlobal('useNadeshikoSdk', () => ({ listMedia }));
+vi.stubGlobal('useVocabulary', () => ({
+  loadOverview: async () => {},
+  loadMediaComprehension,
+  mediaComprehension: ref(known),
+}));
+vi.stubGlobal('useTrackerSync', () => ({
+  load: async () => null,
+  titleStatus: (id: string) => (id === 'watched' ? { status: 'COMPLETED' } : null),
+}));
+
+import { useShowIdeas } from './useShowIdeas';
+
+beforeEach(() => vi.clearAllMocks());
+const show = (publicId: string, category = 'ANIME') => ({ publicId, category });
+
+test('the best known go first, without the watched ones or YouTube, and the rest as they came', async () => {
+  listMedia.mockResolvedValue({
+    media: [show('c'), show('a'), show('watched'), show('tube', 'YOUTUBE'), show('b'), show('d')],
+  });
+  const { ideas, percentOf, load } = useShowIdeas();
+  expect(ideas.value).toEqual([]);
+  await load();
+  expect(loadMediaComprehension).toHaveBeenCalledWith(['c', 'a', 'watched', 'b', 'd']);
+  expect(ideas.value.map((one) => [one.publicId, percentOf(one)])).toEqual([
+    ['b', 72],
+    ['a', 40],
+    ['c', null],
+    ['d', null],
+  ]);
+});
+
+test('without a connection it says so, and it can be asked again', async () => {
+  listMedia.mockRejectedValueOnce(new Error('offline'));
+  const { ideas, failed, load } = useShowIdeas();
+  await load();
+  expect([ideas.value, failed.value]).toEqual([[], true]);
+  expect(handleApiError).toHaveBeenCalledWith('study:show-ideas-failed', expect.any(Error), { toastKey: false });
+  listMedia.mockResolvedValue({ media: [show('b')] });
+  await load();
+  expect([ideas.value.length, failed.value]).toEqual([1, false]);
+});

@@ -126,9 +126,9 @@ function hidesRecurringRepeats(filters: ResolvedFilters): boolean {
 
 /**
  * What the reader view leaves out beyond the request's filters: reported sentences and recurring repeats. Shared by
- * the search and the word-alert counts. Kept apart from the hidden-media `must_not`, whose length other code reads.
+ * the search, the word-alert counts and study cards. Kept apart from the hidden-media `must_not`, whose length other code reads.
  */
-async function readerViewExclusions(filters: ResolvedFilters): Promise<estypes.QueryDslQueryContainer[]> {
+export async function readerViewExclusions(filters: ResolvedFilters): Promise<estypes.QueryDslQueryContainer[]> {
   // Reports change the query; the result is cached, so normal requests pay only a lookup.
   const reports = await getUnhandledReports();
   return [

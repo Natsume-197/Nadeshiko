@@ -6,6 +6,7 @@ required:
   - announcement
   - emails
   - feedback
+  - anki
 properties:
   reports:
     type: object
@@ -76,3 +77,12 @@ properties:
         type: integer
         description: Feedback not yet marked handled.
         example: 2
+  anki:
+    type: object
+    required:
+      - onHold
+    properties:
+      onHold:
+        type: boolean
+        description: Whether an administrator has stopped what goes into the readers' Ankis.
+        example: false

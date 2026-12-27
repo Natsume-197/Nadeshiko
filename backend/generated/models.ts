@@ -163,6 +163,9 @@ export type t_AdminFeedback = {
 };
 
 export type t_AdminOverview = {
+  anki: {
+    onHold: boolean;
+  };
   announcement: {
     active: boolean;
   };
@@ -1020,7 +1023,14 @@ export type t_Notification = {
   createdAt: string;
   groupCount: number;
   id: string;
-  kind: 'word-available' | 'word-digest' | 'request-update' | 'report-resolved' | 'site-announcement' | 'admin-message';
+  kind:
+    | 'word-available'
+    | 'word-digest'
+    | 'request-update'
+    | 'report-resolved'
+    | 'study-reminder'
+    | 'site-announcement'
+    | 'admin-message';
   payload: Record<string, unknown>;
   pinned: boolean;
   read: boolean;
@@ -1617,12 +1627,25 @@ export type t_UserExportResponse = {
     username: string;
   };
   reports: t_Report[];
+  study: {
+    anki: {
+      answers: Record<string, unknown>[];
+      decks: Record<string, unknown>[];
+      links: Record<string, unknown>[];
+      notes: Record<string, unknown>[];
+    };
+    cards: Record<string, unknown>[];
+    decks: Record<string, unknown>[];
+    settings: Record<string, unknown>;
+    watched: Record<string, unknown>[];
+  };
   truncated: {
     activity: boolean;
     collectionSegments: boolean;
     collections: boolean;
     mediaAffinity: boolean;
     reports: boolean;
+    study: boolean;
   };
 };
 
@@ -1651,6 +1674,10 @@ export type t_UserMe = {
 };
 
 export type t_UserPreferences = {
+  ankiAddon?: {
+    reviews?: boolean;
+    words?: boolean;
+  };
   ankiProfiles?: {
     deck?: string | null;
     exportVolume?: 25 | 50 | 75 | 100;
@@ -1694,6 +1721,7 @@ export type t_UserPreferences = {
     enabled?: boolean;
     recap?: boolean;
     requests?: boolean;
+    study?: boolean;
     updates?: boolean;
     words?: boolean;
   };
@@ -1703,6 +1731,7 @@ export type t_UserPreferences = {
   siteNotifications?: {
     reports?: boolean;
     requests?: boolean;
+    study?: boolean;
     words?: boolean;
   };
   theme?: 'dark' | 'light' | 'system' | 'custom';
@@ -2410,6 +2439,7 @@ export type t_UpdateEmailPreferencesByTokenRequestBody = {
   enabled?: boolean;
   recap?: boolean;
   requests?: boolean;
+  study?: boolean;
   token: string;
   updates?: boolean;
   words?: boolean;

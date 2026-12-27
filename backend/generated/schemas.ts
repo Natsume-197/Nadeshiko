@@ -167,6 +167,7 @@ export const s_AdminOverview = z.object({
   announcement: z.object({ active: PermissiveBoolean }),
   emails: z.object({ failed: z.coerce.number(), bounced: z.coerce.number() }),
   feedback: z.object({ open: z.coerce.number() }),
+  anki: z.object({ onHold: PermissiveBoolean }),
 });
 
 export const s_AdminPatreonCampaignMember = z.object({
@@ -634,6 +635,7 @@ export const s_Notification = z.object({
     'word-digest',
     'request-update',
     'report-resolved',
+    'study-reminder',
     'site-announcement',
     'admin-message',
   ]),
@@ -1485,6 +1487,7 @@ export const s_UserPreferences = z.object({
       }),
     )
     .optional(),
+  ankiAddon: z.object({ words: PermissiveBoolean.optional(), reviews: PermissiveBoolean.optional() }).optional(),
   defaultSearchCategory: z.enum(['ALL', 'ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']).optional(),
   mediaCardDefault: z.enum(['OPEN', 'CLOSED']).optional(),
   hiddenCategories: z.array(s_Category).optional(),
@@ -1501,6 +1504,7 @@ export const s_UserPreferences = z.object({
       updates: PermissiveBoolean.optional(),
       requests: PermissiveBoolean.optional(),
       words: PermissiveBoolean.optional(),
+      study: PermissiveBoolean.optional(),
     })
     .optional(),
   siteNotifications: z
@@ -1508,6 +1512,7 @@ export const s_UserPreferences = z.object({
       words: PermissiveBoolean.optional(),
       requests: PermissiveBoolean.optional(),
       reports: PermissiveBoolean.optional(),
+      study: PermissiveBoolean.optional(),
     })
     .optional(),
   theme: z.enum(['dark', 'light', 'system', 'custom']).optional(),
@@ -1695,6 +1700,7 @@ export const s_UserExportResponse = z.object({
     collectionSegments: PermissiveBoolean,
     reports: PermissiveBoolean,
     mediaAffinity: PermissiveBoolean,
+    study: PermissiveBoolean,
   }),
   profile: z.object({
     id: z.coerce.number(),
@@ -1715,6 +1721,18 @@ export const s_UserExportResponse = z.object({
       shareCount: z.coerce.number(),
     }),
   ),
+  study: z.object({
+    settings: z.record(z.string(), z.unknown()),
+    decks: z.array(z.record(z.string(), z.unknown())),
+    watched: z.array(z.record(z.string(), z.unknown())),
+    cards: z.array(z.record(z.string(), z.unknown())),
+    anki: z.object({
+      links: z.array(z.record(z.string(), z.unknown())),
+      notes: z.array(z.record(z.string(), z.unknown())),
+      decks: z.array(z.record(z.string(), z.unknown())),
+      answers: z.array(z.record(z.string(), z.unknown())),
+    }),
+  }),
 });
 
 export const s_CreateContentRequestRequestBody = z.object({
@@ -1794,6 +1812,7 @@ export const s_UpdateEmailPreferencesByTokenRequestBody = z.object({
   updates: PermissiveBoolean.optional(),
   requests: PermissiveBoolean.optional(),
   words: PermissiveBoolean.optional(),
+  study: PermissiveBoolean.optional(),
 });
 
 export const s_UpdateAdminFeedbackRequestBody = z.object({ handled: PermissiveBoolean });

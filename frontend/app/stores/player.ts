@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import type { ClipWindow, SearchResult } from '~/types/search';
+import { bringClips, clipUrl, dropClips, whenOnline } from '~/utils/clipsAhead';
 import { trackActivity } from '~/utils/userActivity';
 import { reportError, reportEvent } from '~/utils/reportError';
 import { firstNonBlank } from '~/utils/strings';
@@ -198,21 +199,35 @@ export function whenPlayable(audio: HTMLAudioElement, timeoutMs: number = PLAYAB
 }
 
 /**
+ * Elements whose clip is over, for the next ones. An iPhone lets a sound begin on its own, seconds
+ * after the last one, only from an element that was loaded within a tap: the two that a list takes
+ * turns with are, and new ones would be refused after a pause.
+ */
+const spare: HTMLAudioElement[] = [];
+
+/**
  * Set preload=auto before src so downloading starts immediately rather than stopping at
  * metadata.
  */
 function buildAudio(source: string): HTMLAudioElement {
-  const audio = new Audio();
+  const audio = spare.pop() ?? new Audio();
   audio.preload = 'auto';
-  audio.src = source;
+  audio.src = clipUrl(source);
+  audio.load();
   return audio;
+}
+
+/** Stop the element's download and keep it for another clip. */
+function emptyAudio(audio: HTMLAudioElement) {
+  audio.src = '';
+  audio.load();
+  spare.push(audio);
 }
 
 /** Abandon the prefetched download, if there is one. */
 function dropPrefetch() {
   if (!prefetched) return;
-  prefetched.audio.src = '';
-  prefetched.audio.load();
+  emptyAudio(prefetched.audio);
   prefetched = null;
 }
 
@@ -220,8 +235,12 @@ function dropPrefetch() {
 function takeAudio(source: string): HTMLAudioElement {
   if (prefetched?.source === source) {
     const { audio } = prefetched;
-    prefetched = null;
-    return audio;
+    // It may have failed ahead of its turn, in a tunnel for example.
+    if (audio.error) dropPrefetch();
+    else {
+      prefetched = null;
+      return audio;
+    }
   }
   return buildAudio(source);
 }
@@ -248,6 +267,16 @@ export type RepeatTimes = (typeof REPEAT_TIMES)[number];
 /** The shortest `auto` gap: a 0.4s interjection still deserves a moment to answer. */
 const MIN_AUTO_GAP_MS = 1000;
 
+/** The silence after each play of a sentence, and its plays before moving on. */
+export interface Practice {
+  gap: ShadowGap;
+  times: RepeatTimes;
+}
+
+/** How long the silence after a clip of `clipMs` is, in ms. */
+export const gapAfter = (clipMs: number, gap: ShadowGap, playbackRate: number): number =>
+  gap === 'auto' ? Math.max(MIN_AUTO_GAP_MS, clipMs / playbackRate) : gap * 1000;
+
 const normalizeShadowGap = (value: unknown): ShadowGap =>
   (SHADOW_GAPS as readonly unknown[]).includes(value) ? (value as ShadowGap) : 0;
 
@@ -260,6 +289,11 @@ const normalizeRepeatTimes = (value: unknown): RepeatTimes =>
  */
 let gapTimer: ReturnType<typeof setTimeout> | null = null;
 let gapContinuation: (() => void) | null = null;
+
+/** What a hands-free list changes, as the reader had it before. */
+let modesBefore = { autoplay: false, repeat: false };
+/** Whether a hands-free list has just gone past a clip that would not play. Two in a row stop it. */
+let skippedOne = false;
 
 /**
  * Whether `playlist` is the start of `results`: the same list, or the same list with more pages
@@ -335,6 +369,13 @@ interface PlayerState {
   /** Listening mode practice settings; see `SHADOW_GAPS`. Remembered across sessions. */
   shadowGap: ShadowGap;
   repeatTimes: RepeatTimes;
+  /**
+   * A list to hear with the screen off, from one end to the other (`/study/listen`). It opens in
+   * listening mode and goes on by itself. Its page counts it once: its clips send nothing.
+   */
+  isHandsFree: boolean;
+  /** Its own practice settings, so that neither use surprises the other. Remembered across sessions. */
+  handsFree: Practice;
   /** Times the current sentence has played to the end. Reset when another sentence starts. */
   timesPlayed: number;
   /**
@@ -367,6 +408,8 @@ export const usePlayerStore = defineStore('player', {
     playbackRate: DEFAULT_PLAYBACK_RATE,
     shadowGap: 0,
     repeatTimes: 1,
+    isHandsFree: false,
+    handsFree: { gap: 'auto', times: 2 },
     timesPlayed: 0,
     gap: null,
     wantsMore: null,
@@ -378,13 +421,17 @@ export const usePlayerStore = defineStore('player', {
     ? {
         key: 'player-prefs',
         storage: piniaPluginPersistedstate.localStorage(),
-        pick: ['volume', 'playbackRate', 'shadowGap', 'repeatTimes'],
+        pick: ['volume', 'playbackRate', 'shadowGap', 'repeatTimes', 'handsFree'],
         afterHydrate: (ctx) => {
           const store = ctx.store as unknown as PlayerState;
           store.volume = clampVolume(store.volume);
           store.playbackRate = normalizePlaybackRate(store.playbackRate);
           store.shadowGap = normalizeShadowGap(store.shadowGap);
           store.repeatTimes = normalizeRepeatTimes(store.repeatTimes);
+          store.handsFree = {
+            gap: normalizeShadowGap(store.handsFree?.gap),
+            times: normalizeRepeatTimes(store.handsFree?.times),
+          };
         },
       }
     : false,
@@ -410,6 +457,12 @@ export const usePlayerStore = defineStore('player', {
       if (!result || !this.currentAudio) return false;
       return this.currentSource !== resolveAudioSource(result);
     },
+
+    /** What is in force now. Nothing in the bar. */
+    practice(state): Practice {
+      if (state.isHandsFree) return state.handsFree;
+      return state.isImmersive ? { gap: state.shadowGap, times: state.repeatTimes } : { gap: 0, times: 1 };
+    },
   },
 
   actions: {
@@ -422,7 +475,8 @@ export const usePlayerStore = defineStore('player', {
       this.setPlaylist([result], 0, 'preview');
     },
 
-    setPlaylist(results: SearchResult[], startIndex: number, mode: 'bar' | 'preview' = 'bar') {
+    setPlaylist(results: SearchResult[], startIndex: number, mode: 'bar' | 'preview' | 'handsFree' = 'bar') {
+      this.endHandsFree();
       this.playlist = results;
       this.currentIndex = startIndex;
       this.isPreview = mode === 'preview';
@@ -431,6 +485,8 @@ export const usePlayerStore = defineStore('player', {
 
       // An earlier click whose play never started still counts as a click.
       flushPendingClick();
+      if (mode === 'handsFree') return this.playHandsFree();
+      dropClips();
       const result = results[startIndex];
       if (result && import.meta.client) {
         pendingClick = {
@@ -447,17 +503,32 @@ export const usePlayerStore = defineStore('player', {
       this.playCurrent({ trigger: 'click' });
     },
 
+    playHandsFree() {
+      this.isHandsFree = true;
+      this.isImmersive = true;
+      modesBefore = { autoplay: this.autoplay, repeat: this.repeat };
+      this.autoplay = true;
+      this.repeat = false;
+      skippedOne = false;
+      const start = this.currentIndex ?? 0;
+      void bringClips([...this.playlist.slice(start), ...this.playlist.slice(0, start)].map(resolveAudioSource));
+      this.playCurrent();
+    },
+
+    endHandsFree() {
+      if (!this.isHandsFree) return;
+      this.isHandsFree = false;
+      this.$patch(modesBefore);
+    },
+
     handleEnded() {
       if (this.isPreview) return this.hidePlayer();
       this.timesPlayed++;
-      // Practice settings act only in listening mode; outside it the gap is 0 and every branch
-      // below runs straight away, as it always has.
-      const practicing = this.isImmersive;
       const replay = () => this.playCurrent({ repeat: true, trigger: 'repeat' });
 
       if (this.repeat) {
         this.afterGap(replay);
-      } else if (practicing && this.timesPlayed < this.repeatTimes) {
+      } else if (this.timesPlayed < this.practice.times) {
         this.afterGap(replay);
       } else if (this.autoplay) {
         this.afterGap(() => this.next('autoplay'));
@@ -466,23 +537,14 @@ export const usePlayerStore = defineStore('player', {
       }
     },
 
-    /** The gap to leave after the current clip, in ms. 0 outside listening mode. */
-    gapMs(): number {
-      if (!this.isImmersive || this.shadowGap === 0) return 0;
-      if (this.shadowGap !== 'auto') return this.shadowGap * 1000;
-      const result = this.currentResult;
-      if (!result) return 0;
-      const clip = resolveClipWindow(result);
-      return Math.max(MIN_AUTO_GAP_MS, (clip.endMs - clip.startMs) / this.playbackRate);
-    },
-
     /**
      * Run `step` after the shadowing gap, or now when there is none. While waiting the player still
      * counts as playing -- the session is running, and the button offers pause, which ends the gap.
      */
     afterGap(step: () => void) {
       this.cancelGap();
-      const ms = this.gapMs();
+      const clip = this.currentResult && resolveClipWindow(this.currentResult);
+      const ms = clip ? gapAfter(clip.endMs - clip.startMs, this.practice.gap, this.playbackRate) : 0;
       if (ms <= 0) {
         step();
         return;
@@ -513,7 +575,9 @@ export const usePlayerStore = defineStore('player', {
     },
 
     setShadowGap(value: ShadowGap) {
-      this.shadowGap = normalizeShadowGap(value);
+      const gap = normalizeShadowGap(value);
+      if (this.isHandsFree) this.handsFree.gap = gap;
+      else this.shadowGap = gap;
     },
 
     setRepeatTimes(value: RepeatTimes | 'forever') {
@@ -522,7 +586,9 @@ export const usePlayerStore = defineStore('player', {
         return;
       }
       this.repeat = false;
-      this.repeatTimes = normalizeRepeatTimes(value);
+      const times = normalizeRepeatTimes(value);
+      if (this.isHandsFree) this.handsFree.times = times;
+      else this.repeatTimes = times;
     },
 
     /**
@@ -546,6 +612,7 @@ export const usePlayerStore = defineStore('player', {
     trackPlay(isRepeat = false, trigger: PlayTrigger = 'resume') {
       // The click's play started, so `segment_played` reports it; nothing is left to flush.
       if (trigger === 'click') pendingClick = null;
+      if (this.isHandsFree) return;
 
       const posthog = usePostHog();
       posthog?.capture('segment_played', {
@@ -611,13 +678,22 @@ export const usePlayerStore = defineStore('player', {
 
       const started = () => {
         if (token !== playbackToken) return;
-        this.isBuffering = false;
         this.isPlaying = true;
+        this.isBuffering = false;
+        skippedOne = false;
         if (track !== 'none') this.trackPlay(track === 'repeat', trigger);
       };
 
       const failed = (error: unknown) => {
         if (token !== playbackToken) return;
+        // In a tunnel, before its clips had all come: a hands-free list goes on when there is a connection again.
+        if (this.isHandsFree && navigator.onLine === false) {
+          this.isBuffering = true;
+          void whenOnline().then(() => {
+            if (token === playbackToken) this.playCurrent({ repeat: true });
+          });
+          return;
+        }
         this.isBuffering = false;
         this.isPlaying = false;
         // A click whose clip failed is still a click.
@@ -652,6 +728,10 @@ export const usePlayerStore = defineStore('player', {
           }
           reportError('player:audio-play-failed', error, payload);
         });
+        if (this.isHandsFree && !skippedOne) {
+          skippedOne = true;
+          this.next('autoplay');
+        }
       };
 
       // Buffered already -- which, with `prefetchNext` keeping a clip ahead, is
@@ -665,7 +745,8 @@ export const usePlayerStore = defineStore('player', {
       // Pausing keeps it inaudible without muted playback reaching ended or gesture-less
       // unmuting stopping autoplay.
       this.isBuffering = true;
-      const resumeAt = audio.currentTime;
+      // One that had ended starts over.
+      const resumeAt = audio.ended ? 0 : audio.currentTime;
       // Ignore the priming play's expected AbortError without changing isPlaying. The later,
       // token-guarded attempt reports the real outcome.
       audio.play().catch(() => {});
@@ -682,10 +763,10 @@ export const usePlayerStore = defineStore('player', {
     },
 
     /**
-     * Detach the current media element: stop the download, drop the `onended`
-     * closure holding this store, and let it be collected. Blob URLs are *not*
-     * revoked here — they belong to `useSegmentConcatenation`, which still needs
-     * them for the download/revert actions.
+     * Detach the current media element: stop the download and drop the `onended`
+     * closure holding this store. Blob URLs are *not* revoked here — they belong
+     * to `useSegmentConcatenation`, which still needs them for the download/revert
+     * actions.
      */
     releaseAudio() {
       this.currentSource = null;
@@ -694,8 +775,7 @@ export const usePlayerStore = defineStore('player', {
       if (!audio) return;
       audio.pause();
       audio.onended = null;
-      audio.src = '';
-      audio.load();
+      emptyAudio(audio);
       this.currentAudio = null;
     },
 
@@ -804,6 +884,13 @@ export const usePlayerStore = defineStore('player', {
       this.prefetchNext();
     },
 
+    /** Go to another clip of the list that is on. */
+    playAt(index: number) {
+      skippedOne = false;
+      this.currentIndex = index;
+      this.playCurrent();
+    },
+
     /**
      * Prefetch only the next clip to hide buffering without wasting bandwidth on skipped
      * tracks. YouTube streams through its own player.
@@ -837,6 +924,11 @@ export const usePlayerStore = defineStore('player', {
     },
 
     play() {
+      if (this.isHandsFree) {
+        // Play is all there is to press from a pocket: at the end it begins again, and a clip that failed is loaded again.
+        if (this.wantsMore) return this.playAt(0);
+        if (this.currentAudio?.error) return this.playAt(this.currentIndex ?? 0);
+      }
       // Replaying the sentence at hand drops a step held for the next page.
       this.wantsMore = null;
       if (isYoutube(this.currentResult)) {
@@ -941,7 +1033,7 @@ export const usePlayerStore = defineStore('player', {
 
     toggleImmersive() {
       // Gaps belong to listening mode. Leaving mid-gap carries on at once, as the bar would have.
-      if (this.isImmersive && this.gap) {
+      if (this.isImmersive && this.gap && !this.isHandsFree) {
         this.isImmersive = false;
         this.skipGap();
       } else {
@@ -957,6 +1049,8 @@ export const usePlayerStore = defineStore('player', {
         this.currentIndex++;
         this.playCurrent({ trigger });
       } else {
+        // Nothing comes after the last clip of a hands-free list: past it there is only silence.
+        if (this.isHandsFree) this.pause();
         this.isPlaying = false;
         // The end of what is loaded, not necessarily of the results: hold the step for the next
         // page, which the search page loads on seeing this.
@@ -1016,6 +1110,7 @@ export const usePlayerStore = defineStore('player', {
       } else {
         return;
       }
+      if (this.isHandsFree) return;
       const posthog = usePostHog();
       posthog?.capture('segment_replayed', {
         media_id: this.currentResult?.media.publicId,
@@ -1030,6 +1125,8 @@ export const usePlayerStore = defineStore('player', {
       this.releaseAudio();
       dropPrefetch();
       useYoutubeSegmentPlayer().stop();
+      dropClips();
+      this.endHandsFree();
       this.isPreview = false;
       this.showPlayer = false;
       this.playlist = [];

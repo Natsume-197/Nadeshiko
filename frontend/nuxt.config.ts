@@ -192,6 +192,9 @@ export default defineNuxtConfig({
     public: {
       appVersion: frontendPackageJson.version,
       environment: env.NUXT_PUBLIC_ENVIRONMENT,
+      // The host that draws community card templates. Read by server/plugins/08-card-host.ts.
+      cardOrigin: env.NUXT_PUBLIC_CARD_ORIGIN,
+      ankiAddon: env.NUXT_PUBLIC_ANKI_ADDON,
       readerApp: `${READER_BASE}app.js`,
     },
   },
@@ -573,6 +576,8 @@ export default defineNuxtConfig({
       },
     }),
     ...PRIVATE_ROUTE_RULES,
+    // A browser has to see the one of each deploy at once.
+    '/study-sw.js': { headers: { 'Cache-Control': 'no-cache' } },
     '/ja/**': { robots: false },
     // Cloudflare rules own HTML edge caching. Fingerprinted static assets can be immutable.
     '/_nuxt/**': {

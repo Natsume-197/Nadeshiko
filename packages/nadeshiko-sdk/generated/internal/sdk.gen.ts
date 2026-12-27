@@ -1524,11 +1524,13 @@ export const deleteUserActivityById = <ThrowOnError extends boolean = false>(opt
  * Export all user data
  *
  * Returns a full JSON export of all user-related data for GDPR data portability.
- * Includes profile, preferences, activity history, collections, and reports.
+ * Includes profile, preferences, activity history, collections, reports, and the words
+ * the user studies with their history.
  *
  * The whole export is one JSON body, so each section is capped: 50000 activity entries,
- * 5000 reports, 1000 collections, and 50000 collection segment references. The `truncated`
- * object reports which sections, if any, hit their ceiling.
+ * 5000 reports, 1000 collections, 50000 collection segment references, and 20000 study
+ * cards or the first ones with 100000 answers between them. The `truncated` object reports
+ * which sections, if any, hit their ceiling.
  *
  */
 export const exportUserData = <ThrowOnError extends boolean = false>(options?: Options<ExportUserDataData, ThrowOnError>): RequestResult<ExportUserDataResponses, ExportUserDataErrors, ThrowOnError> => (options?.client ?? client).get<ExportUserDataResponses, ExportUserDataErrors, ThrowOnError>({

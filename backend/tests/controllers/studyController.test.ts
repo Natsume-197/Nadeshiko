@@ -1,0 +1,985 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import { applyReview } from '@brigadasos/nadeshiko-shared/study';
+import type { User } from '@app/models';
+import { seedCoreFixtures } from '../fixtures/core';
+import { request } from '../helpers/http';
+import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
+import { setupTestSuite, TestDataSource } from '../helpers/setup';
+import {
+  DAY,
+  failed,
+  KAO,
+  keyOf,
+  knew,
+  MINUTE,
+  NOMU,
+  seedEpisodes,
+  seedTitle,
+  seedWords,
+  TABERU,
+} from '../helpers/studyFixtures';
+
+const { attribute, pickScenes, requestStudyVocabulary, search } = vi.hoisted(() => ({
+  attribute: vi.fn(),
+  pickScenes: vi.fn(),
+  requestStudyVocabulary: vi.fn(),
+  search: vi.fn(),
+}));
+vi.mock('@app/services/study/scenes', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/study/scenes')>()),
+  pickScenes,
+}));
+vi.mock('@app/services/search/segmentDocument/wordAttributionLookup', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/search/segmentDocument/wordAttributionLookup')>()),
+  attributeTokensOnDemand: attribute,
+}));
+vi.mock('@app/workers/studyVocabularyQueue', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/workers/studyVocabularyQueue')>()),
+  requestStudyVocabulary,
+}));
+vi.mock('@config/elasticsearch', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@config/elasticsearch')>()),
+  client: { search },
+}));
+
+import { AppDataSource } from '@config/database';
+import { buildApplication } from '@config/application';
+import { router } from '@config/routes';
+import { AuthType } from '@app/models/ApiPermission';
+import { tokenAttributionCacheKey } from '@app/services/search/segmentDocument/wordAttribution';
+import { resetStudySourceCaches } from '@app/services/study/sources';
+import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
+
+setupTestSuite();
+useRawQueriesAgainstTestDb();
+
+let reader: User;
+let signedIn: User | null;
+
+const app = buildApplication({
+  rateLimit: false,
+  beforeRoutes: [
+    (req, _res, next) => {
+      if (signedIn) {
+        req.user = signedIn;
+        req.auth = { type: AuthType.SESSION } as never;
+      }
+      next();
+    },
+  ],
+  mountRoutes: (instance) => {
+    instance.use('/', router);
+  },
+});
+
+const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path = '', body?: unknown) =>
+  request(app)
+    [method](`/v1/user/study${path}`)
+    .send(body as object);
+
+beforeEach(async () => {
+  vi.spyOn(AppDataSource, 'transaction').mockImplementation(((run: Parameters<typeof TestDataSource.transaction>[0]) =>
+    TestDataSource.transaction(run as never)) as never);
+  pickScenes.mockReset().mockResolvedValue(new Map());
+  requestStudyVocabulary.mockReset().mockResolvedValue(undefined);
+  search.mockReset().mockResolvedValue({ aggregations: {} });
+  resetStudySourceCaches();
+  resetWordSetCache();
+  reader = (await seedCoreFixtures()).users.regular;
+  signedIn = reader;
+  await seedWords([TABERU, NOMU, KAO]);
+});
+
+describe('who can study', () => {
+  it.each([
+    ['get', ''],
+    ['post', '/session'],
+    ['post', '/ahead'],
+    ['post', '/reviews'],
+    ['post', '/undo'],
+    ['post', '/finish'],
+    ['patch', '/settings'],
+    ['post', '/decks'],
+    ['patch', '/decks/1'],
+    ['delete', '/decks/1'],
+    ['post', '/decks/1/restore'],
+    ['post', '/decks/1/sources'],
+    ['put', '/decks/1/sources'],
+    ['post', '/sources/count'],
+    ['patch', '/sources/1'],
+    ['delete', '/sources/1'],
+    ['post', '/sources/1/restore'],
+    ['post', '/watched'],
+    ['post', '/cards'],
+    ['patch', '/cards'],
+    ['post', '/cards/actions'],
+    ['post', '/scenes'],
+    ['get', '/sentence?segment=abc'],
+    ['get', '/export'],
+    ['get', '/sample'],
+    ['get', '/listen'],
+  ] as const)('%s %s needs a session', async (method, path) => {
+    signedIn = null;
+
+    expect((await call(method, path)).status).toBe(401);
+  });
+});
+
+describe('what searches the sentences', () => {
+  it.each([
+    ['get', ''],
+    ['get', '/sample'],
+    ['post', '/session'],
+    ['post', '/ahead'],
+    ['post', '/finish'],
+    ['post', '/scenes'],
+    ['get', '/sentence'],
+    ['get', '/export'],
+    ['post', '/sources/count'],
+    ['get', '/listen'],
+  ] as const)('waits its turn with every other search: %s %s', (method, path) => {
+    const layer = router.stack.find(
+      ({ route }) => route?.path === `/v1/user/study${path}` && route.stack.some((step) => step.method === method),
+    );
+
+    expect(layer?.route?.stack.some(({ handle }) => 'inFlight' in handle)).toBe(true);
+  });
+});
+
+describe('a first session', () => {
+  it('goes from an empty account to the first word learned', async () => {
+    search.mockResolvedValue({ aggregations: { words: { buckets: [{ key: TABERU.id, doc_count: 9 }] } } });
+    await TestDataSource.query(`DELETE FROM "WordSet"`);
+    await TestDataSource.query(
+      `INSERT INTO "WordSet" (slug, name, rule_json, word_ids, word_count) VALUES ('jlpt-n5', 'N5', '{}', $1::int[], 1)`,
+      [[TABERU.id]],
+    );
+
+    const empty = await call('get', '?timeZone=America/Bogota');
+    expect(empty.body).toMatchObject({ settings: { started: false }, summary: { cards: 0, decks: [] } });
+
+    expect((await call('patch', '/settings', { newPerDay: 5, timeZone: 'America/Bogota' })).status).toBe(200);
+    const made = await call('post', '/decks', { name: 'Beginner', sources: [{ kind: 'word_set', list: 'jlpt-n5' }] });
+    expect(made).toMatchObject({ status: 201, body: { id: expect.any(Number) } });
+
+    const session = await call('post', '/session', { have: [], timeZone: 'America/Bogota', locale: 'es' });
+    expect(session.status).toBe(200);
+    expect(session.body).toMatchObject({
+      cards: [{ key: keyOf(TABERU), word: { headword: '食べる' }, schedule: { state: 'new' }, deck: made.body.id }],
+      counts: { due: 0, newLeft: 1 },
+      rules: { timeZone: 'America/Bogota', retention: 0.9 },
+    });
+
+    const { deck, source } = session.body.cards[0];
+    const answer = { ...knew(TABERU, Date.now()), deck, source };
+    const saved = await call('post', '/reviews', { reviews: [answer] });
+    expect(saved.body.results).toMatchObject([{ status: 'saved', schedule: { state: 'review' } }]);
+    expect(requestStudyVocabulary).toHaveBeenCalledWith(reader.id);
+
+    const undone = await call('post', '/undo', { clientId: answer.clientId });
+    expect(undone.body.undone).toMatchObject({ key: keyOf(TABERU), schedule: { state: 'new' } });
+
+    const end = await call('post', '/finish', {});
+    expect(end.body.summary).toMatchObject({
+      today: { answers: 0 },
+      cards: 1,
+      decks: [{ id: deck, name: 'Beginner', today: { fresh: 1, learning: 0, due: 0 }, sources: [{ id: source }] }],
+    });
+  });
+});
+
+describe('a reader who starts with a Study button', () => {
+  it('has their reviews on their own clock from the first answer', async () => {
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+    const session = await call('post', '/session', { have: [], timeZone: 'Asia/Tokyo' });
+    expect(session.body).toMatchObject({
+      cards: [{ key: keyOf(TABERU) }],
+      settings: { started: true, timeZone: 'Asia/Tokyo', newPerDay: 10 },
+      rules: { timeZone: 'Asia/Tokyo' },
+    });
+
+    const saved = await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+
+    // Four in the morning in Tokyo, when the study day begins there.
+    expect(new Date(saved.body.results[0].schedule.dueAt).toISOString()).toMatch(/T19:00:00.000Z$/);
+  });
+
+  it('is still asked what to study while there is nothing to review', async () => {
+    const session = await call('post', '/session', { have: [], timeZone: 'Asia/Tokyo' });
+    expect(session.body).toMatchObject({ cards: [], settings: { started: false } });
+
+    expect((await call('get', '?timeZone=Asia/Tokyo')).body.settings).toMatchObject({ started: false });
+  });
+});
+
+describe('a reader who chooses FSRS-7', () => {
+  it('has on the page the same card as the server, answer after answer', async () => {
+    expect((await call('patch', '/settings', { options: { fsrs: 7 } })).status).toBe(200);
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+    const { body } = await call('post', '/session', { have: [], timeZone: 'America/Bogota' });
+    expect(body).toMatchObject({ settings: { weights: null, options: { fsrs: 7 } }, cards: [{ key: keyOf(TABERU) }] });
+    expect(body.rules.weights).toEqual(usualWeights(7));
+
+    const now = Date.now();
+    let onPage = body.cards[0].schedule;
+    for (const answer of [
+      knew(TABERU, now - 30 * DAY),
+      failed(TABERU, now - 20 * DAY),
+      knew(TABERU, now - 20 * DAY + 11 * MINUTE),
+      knew(TABERU, now),
+    ]) {
+      onPage = applyReview(onPage, answer.rating, answer.reviewedAt, { rules: body.rules, seed: keyOf(TABERU) });
+      const saved = await call('post', '/reviews', { reviews: [answer] });
+      expect(saved.body.results).toMatchObject([{ status: 'saved', schedule: onPage }]);
+    }
+    expect(onPage.traces).toEqual({ slow: expect.any(Number), fast: expect.any(Number) });
+  });
+});
+
+describe('a device that keeps the cards of the next days', () => {
+  it('gets them whole, each with the day it can be shown from, and what it needs to go on alone', async () => {
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }, { wordId: NOMU.id }], from: 'word' });
+    await call('patch', '/settings', { newPerDay: 1, timeZone: 'America/Bogota' });
+
+    const { status, body } = await call('post', '/ahead', { timeZone: 'America/Bogota', locale: 'es' });
+
+    expect(status).toBe(200);
+    const { today } = body;
+    const { deck } = body.cards[0];
+    expect(body).toMatchObject({
+      days: [
+        { day: today, rooms: {}, fresh: { [deck]: 1 } },
+        { day: today + 1, rooms: {}, fresh: { [deck]: 1 } },
+        { day: today + 2, rooms: {}, fresh: {} },
+      ],
+      decks: [],
+      settings: { newPerDay: 1 },
+      rules: { timeZone: 'America/Bogota', retention: 0.9 },
+      load: expect.any(Array),
+    });
+    expect(body.cards.map((card: { key: string; day: number }) => [card.key, card.day])).toEqual([
+      [keyOf(TABERU), today],
+      [keyOf(NOMU), today + 1],
+    ]);
+    expect(body.cards[0]).toMatchObject({ word: { headword: '食べる' }, schedule: { state: 'new' } });
+    expect(Math.abs(body.now - Date.now())).toBeLessThan(5000);
+  });
+});
+
+describe('a page left open while someone else signs in', () => {
+  it('cannot save, take back or finish anything in the new account', async () => {
+    const mine = knew(TABERU, Date.now());
+    await call('post', '/reviews', { reviews: [mine] });
+    const opened = reader.id + 1;
+
+    const refused = [
+      await call('post', '/reviews', { reader: opened, reviews: [knew(NOMU, Date.now())] }),
+      await call('post', '/undo', { reader: opened, clientId: mine.clientId }),
+      await call('post', '/finish', { reader: opened }),
+    ];
+
+    expect(refused.map((res) => res.status)).toEqual([403, 403, 403]);
+    const rows = await TestDataSource.query(`SELECT client_id, undone_at FROM "StudyReview" WHERE user_id = $1`, [
+      reader.id,
+    ]);
+    expect(rows).toEqual([{ client_id: mine.clientId, undone_at: null }]);
+    const profile = await TestDataSource.query(`SELECT 1 FROM "UserVocabularySource" WHERE user_id = $1`, [reader.id]);
+    expect(profile).toEqual([]);
+  });
+
+  it('cannot change what the new account studies', async () => {
+    const opened = reader.id + 1;
+    const refused = [
+      await call('patch', '/settings', { reader: opened, newPerDay: 33 }),
+      await call('post', '/decks', { reader: opened, name: 'Mine' }),
+      await call('post', '/cards', { reader: opened, words: [{ wordId: TABERU.id }], from: 'word' }),
+    ];
+
+    expect(refused.map((res) => res.status)).toEqual([403, 403, 403]);
+    const { settings, summary } = (await call('get', '')).body;
+    expect(settings.started).toBe(false);
+    expect(summary).toMatchObject({ cards: 0, decks: [] });
+  });
+
+  it('is not given the cards of the new account', async () => {
+    for (const path of ['/session', '/ahead']) {
+      expect((await call('post', path, { reader: reader.id + 1 })).status).toBe(403);
+      expect((await call('post', path, { reader: reader.id })).status).toBe(200);
+    }
+  });
+
+  it('goes on as usual when it is still the same reader', async () => {
+    const mine = knew(TABERU, Date.now());
+
+    expect((await call('post', '/reviews', { reader: reader.id, reviews: [mine] })).status).toBe(200);
+    expect((await call('post', '/undo', { reader: reader.id, clientId: mine.clientId })).status).toBe(200);
+    expect((await call('post', '/finish', { reader: reader.id })).status).toBe(200);
+    const { settings } = (await call('patch', '/settings', { reader: reader.id, newPerDay: 7 })).body;
+    expect(settings).toMatchObject({ started: true, newPerDay: 7 });
+  });
+});
+
+describe('answers', () => {
+  const valid = () => ({ ...knew(TABERU, Date.now()), segment: null });
+
+  it.each([
+    ['an id that is not one', { clientId: 'x' }],
+    ['a card that is not one', { key: 'taberu' }],
+    ['a button that does not exist', { rating: 5 }],
+    ['a date that is not one', { reviewedAt: 'today' }],
+    ['a date from another era', { reviewedAt: 0 }],
+    ['a scene that is not one', { segment: '../x' }],
+  ])('with %s are refused', async (_, wrong) => {
+    expect((await call('post', '/reviews', { reviews: [{ ...valid(), ...wrong }] })).status).toBe(400);
+  });
+
+  it('come in batches of up to 100', async () => {
+    const reviews = Array.from({ length: 101 }, valid);
+
+    expect((await call('post', '/reviews', { reviews })).status).toBe(400);
+    expect((await call('post', '/reviews', { reviews: [] })).status).toBe(400);
+  });
+
+  it('remember which scene was shown', async () => {
+    const { segments } = await seedTitle(['食べる']);
+
+    await call('post', '/reviews', { reviews: [{ ...valid(), segment: segments[0]?.publicId }] });
+
+    const rows = await TestDataSource.query(`SELECT segment_id FROM "StudyReview" WHERE user_id = $1`, [reader.id]);
+    expect(rows).toEqual([{ segment_id: segments[0]?.id }]);
+  });
+});
+
+describe('saving words', () => {
+  it('keeps them in the deck they ask for, or in one of their own words', async () => {
+    const decks = async () =>
+      (await call('get')).body.summary.decks.map(({ name, cards }: { name: string; cards: number }) => [name, cards]);
+    const save = (word: { id: number }, more: object) =>
+      call('post', '/cards', { words: [{ wordId: word.id }], from: 'word', ...more });
+
+    const first = await save(TABERU, { name: 'Mis palabras' });
+    expect(first.body.deck).toEqual({ id: expect.any(Number), name: 'Mis palabras' });
+    // The name is only for the first time.
+    expect((await save(NOMU, { name: 'My words' })).body.deck).toEqual(first.body.deck);
+    const { id } = (await call('post', '/decks', { name: 'Kitchen' })).body;
+    expect((await save(KAO, { deck: id })).body.deck).toEqual({ id, name: 'Kitchen' });
+
+    expect(await decks()).toEqual([
+      ['Kitchen', 1],
+      ['Mis palabras', 2],
+    ]);
+    expect((await save(KAO, { deck: id + 999 })).status).toBe(404);
+    expect((await save(KAO, { deck: 'x' })).status).toBe(400);
+  });
+
+  it('answers with the card of each word and says which ones were new', async () => {
+    const { segments } = await seedTitle(['食べる']);
+    const words = [{ wordId: TABERU.id, reading: 'タベル', segment: segments[0]?.publicId }, { wordId: NOMU.id }];
+
+    const first = await call('post', '/cards', { words, from: 'scene' });
+    const again = await call('post', '/cards', { words: words.slice(0, 1), from: 'word' });
+
+    expect(first.status).toBe(201);
+    expect(first.body.cards).toEqual([
+      { wordId: TABERU.id, key: keyOf(TABERU), added: true },
+      { wordId: NOMU.id, key: keyOf(NOMU), added: true },
+    ]);
+    expect(again.body.cards).toEqual([{ wordId: TABERU.id, key: keyOf(TABERU), added: false }]);
+    const states = await request(app).get(`/v1/user/vocabulary/states?ids=${TABERU.id},${KAO.id}`);
+    expect(states.body.states[TABERU.id].card).toBe(keyOf(TABERU));
+    expect(states.body.states[KAO.id]).not.toHaveProperty('card');
+  });
+
+  it('saves 私 as the わたし the actors say, not the わたくし our parser reads', async () => {
+    await seedWords([
+      { id: 2842390, kanji: ['私'], kana: ['わたくし'] },
+      { id: 1311110, kanji: ['私'], kana: ['わたし'] },
+    ]);
+
+    const saved = await call('post', '/cards', { words: [{ wordId: 2842390, reading: 'わたくし' }], from: 'word' });
+
+    expect(saved.body.cards).toEqual([{ wordId: 2842390, key: '1311110:わたし:reading', added: true }]);
+    const states = await request(app).get('/v1/user/vocabulary/states?ids=2842390');
+    expect(states.body.states[2842390].card).toBe('1311110:わたし:reading');
+  });
+
+  it('refuses a word that does not exist or an unknown place', async () => {
+    expect((await call('post', '/cards', { words: [{ wordId: 999_999_999 }], from: 'word' })).status).toBe(404);
+    expect((await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'moon' })).status).toBe(400);
+    expect((await call('post', '/cards', { words: [{ wordId: 'x' }], from: 'word' })).status).toBe(400);
+  });
+});
+
+describe('the words of a sentence', () => {
+  const token = (d: string, r: string, b: number, pt: string) => ({ s: d, d, r, b, e: b + d.length, p: '名詞', pt });
+
+  it('come in the order they are said, once each, with the ones already studied and known', async () => {
+    const { segments } = await seedTitle(['飲む顔、食べる顔']);
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+    await request(app).put(`/v1/user/vocabulary/marks/${KAO.id}`).send({ state: 'known' });
+    const tokens = [
+      token('飲む', 'ノム', 0, 'verb'),
+      token('顔', 'カオ', 2, 'noun'),
+      token('食べる', 'タベル', 4, 'verb'),
+      token('顔', 'カオ', 7, 'noun'),
+      token('無い言葉', 'ナイコトバ', 8, 'noun'),
+    ];
+    search.mockResolvedValue({ hits: { hits: [{ _id: String(segments[0]?.id), _source: { tokens } }] } });
+    const idOf: Record<string, number> = { 飲む: NOMU.id, 顔: KAO.id, 食べる: TABERU.id };
+    attribute.mockResolvedValue(new Map(tokens.map((t) => [tokenAttributionCacheKey(t), idOf[t.d] ?? null])));
+
+    const found = await call('get', `/sentence?segment=${segments[0]?.publicId}`);
+
+    expect(found.status).toBe(200);
+    expect(found.body.words).toMatchObject([
+      { wordId: NOMU.id, headword: '飲む', reading: 'のむ', gloss: 'to drink', b: 0, e: 2, known: false, key: null },
+      { wordId: KAO.id, headword: '顔', b: 2, e: 3, known: true, key: null },
+      { wordId: TABERU.id, headword: '食べる', b: 4, e: 7, known: false, key: keyOf(TABERU) },
+    ]);
+
+    // A paused word can be chosen: studying it again brings it back.
+    await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(TABERU)] });
+    const later = await call('get', `/sentence?segment=${segments[0]?.publicId}`);
+    expect(later.body.words[2]).toMatchObject({ wordId: TABERU.id, key: null });
+  });
+
+  it('refuses a sentence that is not there', async () => {
+    search.mockResolvedValue({ hits: { hits: [] } });
+
+    expect((await call('get', '/sentence?segment=nothere')).status).toBe(404);
+    expect((await call('get', '/sentence')).status).toBe(400);
+  });
+});
+
+describe('changing cards', () => {
+  /** What the site says about the words' cards: their key, and whether they are paused. */
+  const cardStates = async (...words: Array<{ id: number }>) => {
+    const ids = words.map((word) => word.id);
+    const { body } = await request(app).get(`/v1/user/vocabulary/states?ids=${ids.join(',')}`);
+    return ids.map((id) => [body.states[id].card, body.states[id].paused]);
+  };
+
+  it('a paused word says so, and saving it again brings it back', async () => {
+    const save = () => call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+    await save();
+    expect(await cardStates(TABERU, NOMU)).toEqual([
+      [keyOf(TABERU), undefined],
+      [undefined, undefined],
+    ]);
+
+    await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(TABERU)] });
+    expect(await cardStates(TABERU)).toEqual([[keyOf(TABERU), true]]);
+
+    // It says which ones were paused, so that taking it back leaves them as they were.
+    expect((await save()).body).toEqual({
+      cards: [{ wordId: TABERU.id, key: keyOf(TABERU), added: true }],
+      paused: [keyOf(TABERU)],
+      deck: { id: expect.any(Number), name: 'My words' },
+      marks: [],
+    });
+    expect(await cardStates(TABERU)).toEqual([[keyOf(TABERU), undefined]]);
+    expect((await save()).body.paused).toEqual([]);
+
+    await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(TABERU)] });
+    await call('post', '/cards/actions', { action: 'remove', keys: [keyOf(TABERU)] });
+    expect((await save()).body).toMatchObject({ cards: [{ added: true }], paused: [] });
+  });
+
+  it('studying a word takes back that they knew it or did not want it, and says so for undo', async () => {
+    const mark = (word: { id: number }, state: string) =>
+      request(app).put(`/v1/user/vocabulary/marks/${word.id}`).send({ state });
+    const states = async () => {
+      const { body } = await request(app).get(`/v1/user/vocabulary/states?ids=${TABERU.id},${NOMU.id},${KAO.id}`);
+      return [TABERU, NOMU, KAO].map(({ id }) => [body.states[id].state, body.states[id].dueIn]);
+    };
+    await mark(TABERU, 'known');
+    await mark(NOMU, 'ignored');
+    expect(await states()).toEqual([
+      ['known', undefined],
+      ['ignored', undefined],
+      ['unknown', undefined],
+    ]);
+
+    const words = [TABERU, NOMU, KAO].map(({ id }) => ({ wordId: id }));
+    const added = await call('post', '/cards', { words, from: 'word' });
+
+    expect(added.body.marks).toEqual([
+      { wordId: NOMU.id, state: 'ignored' },
+      { wordId: TABERU.id, state: 'known' },
+    ]);
+    // The site knows at once, without waiting for the next review.
+    expect(await states()).toEqual([
+      ['new', undefined],
+      ['new', undefined],
+      ['new', undefined],
+    ]);
+    await call('post', '/reviews', { reviews: [failed(KAO, Date.now())] });
+    await call('post', '/cards/actions', { action: 'remove', keys: [keyOf(TABERU)] });
+    expect(await states()).toEqual([
+      ['unknown', undefined],
+      ['new', undefined],
+      ['learning', 0],
+    ]);
+  });
+
+  it('a word studied under two readings is not paused while one of them comes up', async () => {
+    const NIPPON = { id: 1582710, kanji: ['日本'], kana: ['にほん', 'にっぽん'] };
+    await seedWords([NIPPON]);
+    for (const reading of NIPPON.kana) {
+      await call('post', '/cards', { words: [{ wordId: NIPPON.id, reading }], from: 'word' });
+    }
+
+    await call('post', '/cards/actions', { action: 'suspend', keys: [`${NIPPON.id}:にっぽん:reading`] });
+
+    expect(await cardStates(NIPPON)).toEqual([[`${NIPPON.id}:にほん:reading`, undefined]]);
+  });
+
+  it.each([
+    ['resetting the vocabulary', '/v1/user/vocabulary'],
+    ['taking every mark back', '/v1/user/vocabulary/sources/manual'],
+  ])('%s brings back the words that were marked, not the ones paused by hand', async (_, path) => {
+    await call('post', '/cards', { words: [TABERU, NOMU, KAO].map(({ id }) => ({ wordId: id })), from: 'word' });
+    await call('post', '/cards/actions', { action: 'known', keys: [keyOf(TABERU)] });
+    await request(app).put(`/v1/user/vocabulary/marks/${NOMU.id}`).send({ state: 'ignored' });
+    await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(KAO)] });
+    expect((await cardStates(TABERU, NOMU, KAO)).map(([, paused]) => paused)).toEqual([true, true, true]);
+
+    expect((await request(app).delete(path)).status).toBe(200);
+
+    expect((await cardStates(TABERU, NOMU, KAO)).map(([, paused]) => paused)).toEqual([undefined, undefined, true]);
+  });
+
+  it('a word marked as known or ignored anywhere on the site stops coming up, until the mark is taken back', async () => {
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+    const paused = async () => {
+      const [row] = await TestDataSource.query(
+        `SELECT suspended_at IS NOT NULL AS paused FROM "StudyCard" WHERE user_id = $1`,
+        [reader.id],
+      );
+      return row.paused;
+    };
+    const mark = (state: string | null) => request(app).put(`/v1/user/vocabulary/marks/${TABERU.id}`).send({ state });
+
+    await mark('known');
+    expect(await paused()).toBe(true);
+    await mark(null);
+    expect(await paused()).toBe(false);
+    await request(app)
+      .put('/v1/user/vocabulary/marks/bulk')
+      .send({ wordIds: [TABERU.id], state: 'ignored' });
+    expect(await paused()).toBe(true);
+  });
+
+  it('suspends and brings back', async () => {
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+
+    const done = await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(TABERU)] });
+
+    expect(done.body).toEqual({ cards: 1, undo: [], paused: [], known: [], ignored: [] });
+    const rows = await TestDataSource.query(`SELECT suspended_at FROM "StudyCard" WHERE user_id = $1`, [reader.id]);
+    expect(rows).toEqual([{ suspended_at: expect.any(Date) }]);
+  });
+
+  it('refuses an action that does not exist', async () => {
+    expect((await call('post', '/cards/actions', { action: 'burn', keys: [keyOf(TABERU)] })).status).toBe(400);
+  });
+
+  it('takes the invisible characters out of pasted text, and keeps its lines', async () => {
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
+
+    const edit = { key: keyOf(TABERU), note: ' one\u0000\r\n\ttwo\u001f ', meaning: '\u0000' };
+    expect((await call('patch', '/cards', edit)).status).toBe(204);
+
+    const [card] = await TestDataSource.query(`SELECT note, meaning FROM "StudyCard" WHERE user_id = $1`, [reader.id]);
+    expect(card).toEqual({ note: 'one\n\ttwo', meaning: null });
+
+    // Half of a letter, as a text cut in the middle of one leaves it.
+    const cut = { key: keyOf(TABERU), note: 'eat \ud83c', meaning: '𠮟る 🍣' };
+    expect((await call('patch', '/cards', cut)).status).toBe(204);
+    const [after] = await TestDataSource.query(`SELECT note, meaning FROM "StudyCard" WHERE user_id = $1`, [reader.id]);
+    expect(after).toEqual({ note: 'eat', meaning: '𠮟る 🍣' });
+  });
+
+  it('keeps a scene, a meaning and a note', async () => {
+    const { segments } = await seedTitle(['食べる']);
+    const edit = { key: keyOf(TABERU), segment: segments[0]?.publicId, pinned: true, meaning: ' comer ', note: '' };
+
+    expect((await call('patch', '/cards', edit)).status).toBe(204);
+
+    const [row] = await TestDataSource.query(
+      `SELECT segment_id, pinned, meaning, note FROM "StudyCard" WHERE user_id = $1`,
+      [reader.id],
+    );
+    expect(row).toEqual({ segment_id: segments[0]?.id, pinned: true, meaning: 'comer', note: null });
+    expect((await call('patch', '/cards', { ...edit, segment: 'noexiste' })).status).toBe(404);
+  });
+});
+
+describe('a request that makes no sense', () => {
+  const HUGE = 99_999_999_999;
+  const NUL_KEY = `${TABERU.id}:た\u0000べる:reading`;
+
+  it.each([
+    ['delete', `/sources/${HUGE}`, undefined],
+    ['patch', `/sources/${HUGE}`, { active: false }],
+    ['patch', '/sources/1', { active: 'yes' }],
+    ['patch', '/sources/1', { options: { order: 'loud' } }],
+    ['patch', '/sources/1', { options: { what: 'times', amount: -3 } }],
+    ['patch', '/sources/1', { options: { without: ['noun', 'planet'] } }],
+    ['patch', '/sources/1', { options: 'random' }],
+    ['delete', `/decks/${HUGE}`, undefined],
+    ['patch', '/decks/x', { name: 'Mine' }],
+    ['post', '/decks', {}],
+    ['post', '/decks', { name: ' \u0000 ' }],
+    ['post', '/decks', { name: 'Mine', settings: { retention: 2 } }],
+    ['post', '/decks', { name: 'Mine', settings: { sound: 'loud' } }],
+    ['post', '/decks', { name: 'Mine', sources: { kind: 'word_set', list: 'jlpt-n5' } }],
+    ['post', '/decks', { name: 'Mine', sources: [{ kind: 'planet' }] }],
+    ['post', '/decks', { name: 'Mine', sources: Array(101).fill({ kind: 'word_set', list: 'jlpt-n5' }) }],
+    ['patch', '/decks/1', { name: '' }],
+    ['patch', '/decks/1', { settings: { newPerDay: -1 } }],
+    ['delete', '/decks/1', { moveTo: 'x' }],
+    ['post', '/decks/1/sources', { sources: [] }],
+    ['put', '/decks/1/sources', { ids: [HUGE] }],
+    ['put', '/decks/1/sources', { ids: 'all' }],
+    ['post', '/watched', { media: 'x' }],
+    ['post', '/session', { deck: 'x' }],
+    ['post', '/session', { heard: 'yes' }],
+    ['post', '/session', { heard: HUGE }],
+    ['post', '/cards/actions', { action: 'suspend', keys: [NUL_KEY] }],
+    ['post', '/reviews', { reviews: [{ ...knew(TABERU, Date.now()), key: NUL_KEY }] }],
+    ['post', '/session', { have: [NUL_KEY] }],
+    ['patch', '/cards', { key: NUL_KEY, note: 'x' }],
+  ] as const)('is refused, not an error of ours: %s %s', async (method, path, body) => {
+    expect((await call(method, path, body)).status).toBe(400);
+  });
+});
+
+describe('decks', () => {
+  /** What the page shows of the decks and what is in them. */
+  const decks = async () => (await call('get')).body.summary.decks;
+  const N5 = { kind: 'word_set', list: 'jlpt-n5' };
+  const seedLists = () =>
+    TestDataSource.query(
+      `INSERT INTO "WordSet" (slug, name, rule_json, word_ids, word_count)
+       VALUES ('jlpt-n5', 'N5', '{}', $1::int[], 2), ('jlpt-n4', 'N4', '{}', $2::int[], 2)
+       ON CONFLICT (slug) DO UPDATE SET word_ids = EXCLUDED.word_ids, word_count = 2`,
+      [
+        [TABERU.id, NOMU.id],
+        [NOMU.id, KAO.id],
+      ],
+    );
+
+  /** A deck with these words, saved in it one by one. */
+  const make = async (name: string, ...words: Array<{ id: number }>): Promise<number> => {
+    const { id } = (await call('post', '/decks', { name })).body;
+    for (const { id: wordId } of words) await call('post', '/cards', { words: [{ wordId }], from: 'word', deck: id });
+    return id;
+  };
+
+  it('are made with what gives them words, change of name and settings, and go away and come back', async () => {
+    await seedLists();
+    const { id } = (await call('post', '/decks', { name: ' Beginner ', sources: [N5], settings: { newPerDay: 1 } }))
+      .body;
+    expect(await decks()).toMatchObject([
+      {
+        id,
+        name: 'Beginner',
+        today: { fresh: 1, learning: 0, due: 0 },
+        settings: { newPerDay: 1 },
+        sources: [{ kind: 'word_set', active: true, list: 'jlpt-n5', words: { total: 2, left: 2 } }],
+      },
+    ]);
+
+    expect((await call('patch', `/decks/${id}`, { name: 'N5', settings: { retention: 0.85 } })).status).toBe(204);
+    expect(await decks()).toMatchObject([{ name: 'N5', settings: { newPerDay: 1, retention: 0.85 } }]);
+    // Null is as the rest of the site does.
+    expect((await call('patch', `/decks/${id}`, { settings: { newPerDay: null } })).status).toBe(204);
+    expect((await decks())[0]).toMatchObject({ name: 'N5', settings: { retention: 0.85 }, today: { fresh: 2 } });
+
+    expect((await call('delete', `/decks/${id}`)).body).toEqual({ anki: null });
+    expect(await decks()).toEqual([]);
+    expect((await call('patch', `/decks/${id}`, { name: 'x' })).status).toBe(404);
+    expect((await call('post', `/decks/${id}/restore`)).status).toBe(204);
+    expect(await decks()).toMatchObject([{ id, name: 'N5', sources: [{ list: 'jlpt-n5' }] }]);
+  });
+
+  it('give their words to another one when they go away', async () => {
+    const from = await make('One', TABERU);
+    const to = await make('Two');
+
+    expect((await call('delete', `/decks/${from}`, { moveTo: from })).status).toBe(400);
+    expect((await call('delete', `/decks/${from}`, { moveTo: to + 999 })).status).toBe(404);
+    expect((await call('delete', `/decks/${from}`, { moveTo: to })).status).toBe(200);
+    expect(await decks()).toMatchObject([{ id: to, cards: 1 }]);
+  });
+
+  it('take more sources, which change of place, stop, choose their words, and go away and come back', async () => {
+    await seedLists();
+    const { id } = (await call('post', '/decks', { name: 'Beginner', sources: [N5] })).body;
+    const added = await call('post', `/decks/${id}/sources`, {
+      sources: [{ kind: 'word_set', list: 'jlpt-n4', options: { without: ['verb'] } }],
+    });
+    expect(added).toMatchObject({ status: 201, body: { ids: [expect.any(Number)] } });
+    const [n4] = added.body.ids;
+    const sources = async () => (await decks())[0].sources;
+    const [{ id: n5 }] = await sources();
+    expect(await sources()).toMatchObject([
+      { id: n5, options: { without: [] }, words: { all: 2, total: 2 } },
+      { id: n4, options: { without: ['verb'] }, words: { all: 2, total: 1 } },
+    ]);
+
+    expect((await call('put', `/decks/${id}/sources`, { ids: [n4, n5] })).status).toBe(204);
+    expect((await sources()).map((source: { id: number }) => source.id)).toEqual([n4, n5]);
+
+    // What a change does not name stays as it is.
+    expect((await call('patch', `/sources/${n4}`, { active: false })).status).toBe(204);
+    expect((await sources())[0]).toMatchObject({ active: false, options: { without: ['verb'] } });
+    expect((await call('patch', `/sources/${n4}`, { options: { what: 'common', amount: 500 } })).status).toBe(204);
+    expect((await sources())[0]).toMatchObject({
+      active: false,
+      options: { what: 'common', amount: 500, without: [] },
+    });
+
+    expect((await call('delete', `/sources/${n5}`)).status).toBe(204);
+    expect((await sources()).map((source: { id: number }) => source.id)).toEqual([n4]);
+    expect((await call('post', `/sources/${n5}/restore`)).status).toBe(204);
+    expect((await sources()).map((source: { id: number }) => source.id)).toEqual([n4, n5]);
+    expect((await call('patch', '/sources/999999', { active: true })).status).toBe(404);
+  });
+
+  it('say what they would teach before they are made, and count a word of two of them once', async () => {
+    await seedLists();
+    await request(app).put(`/v1/user/vocabulary/marks/${TABERU.id}`).send({ state: 'known' });
+    const { status, body } = await call('post', '/sources/count', {
+      sources: [N5, { kind: 'word_set', list: 'jlpt-n4', options: { without: ['noun'] } }],
+    });
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      total: 2,
+      left: 1,
+      sources: [
+        { all: 2, total: 2, left: 1, known: 1, kinds: { verb: 2 } },
+        { all: 2, total: 1, left: 1, known: 0, kinds: { verb: 1, noun: 1 } },
+      ],
+    });
+  });
+
+  it('are asked one at a time when the reader opens one', async () => {
+    const [one, two] = [await make('One', TABERU), await make('Two', NOMU)];
+    const keys = async (deck?: number) =>
+      (await call('post', '/session', { deck, timeZone: 'UTC' })).body.cards.map((card: { key: string }) => card.key);
+    expect(await keys(one)).toEqual([keyOf(TABERU)]);
+    expect(await keys(two)).toEqual([keyOf(NOMU)]);
+    expect((await keys()).toSorted()).toEqual([keyOf(TABERU), keyOf(NOMU)].toSorted());
+    expect((await call('post', '/session', { deck: two + 999 })).status).toBe(404);
+  });
+
+  it('change of cards, and it can be taken back', async () => {
+    const from = await make('One', TABERU);
+    const to = await make('Two');
+    const change = (deck: number) => call('post', '/cards/deck', { keys: [keyOf(TABERU)], deck });
+
+    expect((await change(to)).body).toEqual({ cards: 1, before: [{ deck: from, keys: [keyOf(TABERU)] }] });
+    expect((await change(to)).body).toEqual({ cards: 0, before: [] });
+    expect((await decks()).map((deck: { id: number; cards: number }) => [deck.id, deck.cards])).toEqual([
+      [to, 1],
+      [from, 0],
+    ]);
+    expect((await change(from)).body).toMatchObject({ cards: 1 });
+  });
+
+  it('do not take a title, an episode or a list that does not exist', async () => {
+    const add = (source: object) =>
+      call('post', '/decks', { name: 'x', sources: [source] }).then(({ status }) => status);
+    expect(await add({ kind: 'media', media: 'noexiste' })).toBe(404);
+    expect(await add({ kind: 'episode', media: 'noexiste' })).toBe(400);
+    expect(await add({ kind: 'word_set', list: 'noexiste' })).toBe(400);
+    const { media } = await seedTitle(['食べる']);
+    expect(await add({ kind: 'episode', media: media.publicId, episode: 2 })).toBe(404);
+    // Nothing is left half done.
+    expect(await decks()).toEqual([]);
+  });
+
+  it('of another reader are not there', async () => {
+    const { id } = (await call('post', '/decks', { name: 'Mine', sources: [] })).body;
+    signedIn = (await TestDataSource.manager.getRepository('User').findOneByOrFail({ username: 'david' })) as User;
+    for (const [method, path, body] of [
+      ['patch', `/decks/${id}`, { name: 'x' }],
+      ['delete', `/decks/${id}`, {}],
+      ['post', `/decks/${id}/restore`, {}],
+      ['post', `/decks/${id}/sources`, { sources: [N5] }],
+      ['put', `/decks/${id}/sources`, { ids: [1] }],
+    ] as const) {
+      expect((await call(method, path, body)).status, `${method} ${path}`).toBe(404);
+    }
+  });
+});
+
+describe('an episode that the reader has just watched', () => {
+  it('is kept to go over its words, and makes no deck', async () => {
+    const { media } = await seedTitle(['食べる'], 2);
+    await seedEpisodes(media.id, [1]);
+    search.mockResolvedValue({ aggregations: {}, hits: { hits: [] } });
+    const watched = await call('post', '/watched', { media: media.publicId, episode: 1 });
+    expect(watched).toMatchObject({ status: 201, body: { id: expect.any(Number), heard: 0 } });
+    expect((await call('get')).body.summary.decks).toEqual([]);
+    expect((await call('post', '/session', { heard: watched.body.id + 1 })).status).toBe(404);
+    expect((await call('post', '/watched', { media: media.publicId, episode: 9 })).status).toBe(404);
+    expect((await call('post', '/watched', { media: 'noexiste', episode: 1 })).status).toBe(404);
+  });
+});
+
+describe('another scene', () => {
+  it('does not repeat the ones already shown', async () => {
+    const { segments } = await seedTitle(['食べる', '食べた']);
+    const scenes = segments.map((segment) => ({ segment: { publicId: segment.publicId } }));
+    pickScenes.mockResolvedValue(new Map([[keyOf(TABERU), scenes]]));
+
+    const res = await call('post', '/scenes', { key: keyOf(TABERU), exclude: [segments[0]?.publicId] });
+
+    expect(res.body.scenes).toEqual([scenes[1]]);
+    expect(pickScenes.mock.calls[0]?.[1]).toMatchObject([{ wordId: TABERU.id, recent: [segments[0]?.id] }]);
+  });
+});
+
+describe('words to listen to', () => {
+  it('are the ones asked for, with their scenes', async () => {
+    await call('post', '/reviews', { reviews: [knew(KAO, Date.now())] });
+    pickScenes.mockResolvedValue(new Map([[keyOf(KAO), [{ segment: { publicId: 'scene' } }]]]));
+
+    expect((await call('get', '/listen')).status).toBe(400);
+    expect((await call('get', '/listen?words=yesterday')).status).toBe(400);
+    expect((await call('get', '/listen?words=today&locale=es')).body).toMatchObject({
+      words: [{ key: keyOf(KAO), headword: '顔', scenes: [{ segment: { publicId: 'scene' } }] }],
+      total: 1,
+      isToday: true,
+    });
+  });
+});
+
+describe('a sample card', () => {
+  it('comes complete, in the language the reader uses', async () => {
+    pickScenes.mockImplementation(
+      async (_db: unknown, requests: Array<{ key: string }>) =>
+        new Map(requests.map(({ key }) => [key, [{ segment: { publicId: 'scene' } }]])),
+    );
+    const { status, body } = await call('get', '/sample?locale=es');
+    expect(status).toBe(200);
+    expect(body.card).toMatchObject({
+      key: keyOf(TABERU),
+      schedule: { state: 'new' },
+      word: { headword: '食べる' },
+      scene: { segment: { publicId: 'scene' } },
+    });
+  });
+});
+
+describe('taking everything away', () => {
+  it('gives every card with its history, a page at a time', async () => {
+    const at = Date.now() - 86_400_000;
+    await call('post', '/reviews', { reviews: [knew(TABERU, at), knew(NOMU, at)] });
+    await call('post', '/cards/actions', { action: 'remove', keys: [keyOf(NOMU)] });
+
+    const { body } = await call('get', '/export');
+
+    expect(body).toMatchObject({ next: null, settings: { newPerDay: 10 }, decks: [] });
+    expect(body.cards).toHaveLength(1);
+    expect(body.cards[0]).toMatchObject({
+      key: keyOf(TABERU),
+      word: '食べる',
+      addedFrom: 'list',
+      suspended: false,
+      reviews: [{ at, rating: 3, ms: 4000, state: 0, origin: 'web' }],
+    });
+    expect(body.cards[0]).not.toHaveProperty('content');
+  });
+
+  it('starts with how many cards there are, paused ones too, and the rules their dates came from', async () => {
+    await call('patch', '/settings', { retention: 0.85 });
+    await call('post', '/reviews', { reviews: [knew(TABERU, Date.now()), knew(NOMU, Date.now())] });
+    await call('post', '/cards/actions', { action: 'suspend', keys: [keyOf(NOMU)] });
+
+    const { body } = await call('get', '/export');
+
+    expect(body).toMatchObject({ total: 2, rules: { retention: 0.85, dayStartHour: 4 } });
+    expect(body.rules.weights).toHaveLength(21);
+    expect(body.cards.map((card: { suspended: boolean }) => card.suspended)).toEqual([false, true]);
+  });
+
+  it('adds what the card shows for a file that needs it', async () => {
+    await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+
+    const { body } = await call('get', '/export?content=1&locale=en');
+
+    expect(body.cards[0].content).toMatchObject({ word: { headword: '食べる' }, scene: null, ambiguous: false });
+  });
+
+  it('says the decks, and names what gives them words as the site does', async () => {
+    const { media } = await seedTitle();
+    const episode = { kind: 'episode', media: media.publicId, episode: 1, options: { what: 'times', amount: 4 } };
+    const sources = [episode, { kind: 'word_set', list: 'common-2000' }];
+    await call('post', '/decks', { name: 'Anime', settings: { newPerDay: 3 }, sources });
+    await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word', name: 'Mine' });
+
+    const { body } = await call('get', '/export');
+
+    const none = { list: null, media: null, episode: null, collection: null, text: null };
+    expect(body.decks).toEqual([
+      expect.objectContaining({ name: 'Mine', settings: {}, anki: null, sources: [] }),
+      {
+        name: 'Anime',
+        createdAt: expect.any(Number),
+        settings: { newPerDay: 3 },
+        anki: null,
+        sources: [
+          { ...none, ...episode, active: true },
+          { ...none, kind: 'word_set', list: 'common-2000', active: true, options: {} },
+        ],
+      },
+    ]);
+    expect(body.cards).toMatchObject([{ key: keyOf(TABERU), deck: 'Mine' }]);
+  });
+
+  it('leaves for the next page the words whose histories would make this one too long', async () => {
+    await call('post', '/reviews', { reviews: [TABERU, NOMU, KAO].map((word) => knew(word, Date.now())) });
+    await TestDataSource.query(
+      `INSERT INTO "StudyReview" (user_id, client_id, card_id, reviewed_at, rating, state_before)
+       SELECT c.user_id, gen_random_uuid(), c.id, now() - n * interval '1 minute', 3, 2
+         FROM "StudyCard" c CROSS JOIN generate_series(1, 8000) n`,
+    );
+
+    const first = await call('get', '/export');
+    const second = await call('get', `/export?after=${first.body.next}`);
+
+    const keys = (page: { body: { cards: Array<{ key: string }> } }) => page.body.cards.map((card) => card.key);
+    expect([keys(first), keys(second)]).toEqual([[keyOf(TABERU), keyOf(NOMU)], [keyOf(KAO)]]);
+    expect(first.body.cards[1].reviews).toHaveLength(8001);
+    expect(second.body.next).toBeNull();
+  });
+
+  it("never includes another reader's cards", async () => {
+    await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+    signedIn = (await TestDataSource.manager.getRepository('User').findOneByOrFail({ username: 'david' })) as User;
+
+    expect((await call('get', '/export')).body.cards).toEqual([]);
+  });
+});
+
+it('emptying My Vocabulary leaves the words of the study cards, and nothing else', async () => {
+  await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+  await call('post', '/finish', {});
+  await TestDataSource.query(
+    `INSERT INTO "UserVocabularySource" (user_id, source, word_ids, states) VALUES ($1, 'jpdb', $2, '{1}')`,
+    [reader.id, [NOMU.id]],
+  );
+
+  const res = await request(app).delete('/v1/user/vocabulary');
+
+  expect(res.body.counts).toEqual({ known: 0, learning: 1, ignored: 0 });
+  const left = await TestDataSource.query(`SELECT source, word_ids FROM "UserVocabularySource" WHERE user_id = $1`, [
+    reader.id,
+  ]);
+  expect(left).toEqual([{ source: 'nadeshiko', word_ids: [TABERU.id] }]);
+});

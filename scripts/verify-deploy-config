@@ -38,8 +38,11 @@ assert!(backend_staging.dig("proxy", "host") == "api-stg.nadeshiko.co", "staging
   assert!(jobs.dig("options", "memory"), "#{name} backend jobs role must set its own memory limit")
   assert!(jobs["cmd"].to_s.include?("bin/similarityWorker.ts"), "#{name} backend jobs role must run the similar-titles worker")
 end
-assert!(frontend_prod.dig("proxy", "host") == "nadeshiko.co", "production frontend host must be nadeshiko.co")
-assert!(frontend_staging.dig("proxy", "host") == "stg.nadeshiko.co", "staging frontend host must be stg.nadeshiko.co")
+# The site first: kamal-proxy answers with the certificate of the first one when the tunnel names none.
+[[frontend_prod, "production", %w[nadeshiko.co cards.nadeshiko.co]], [frontend_staging, "staging", %w[stg.nadeshiko.co cards-stg.nadeshiko.co]]].each do |frontend, name, hosts|
+  assert!(frontend.dig("proxy", "hosts") == hosts, "#{name} frontend hosts must be #{hosts.join(" and ")}, in that order")
+  assert!(frontend.dig("env", "clear", "NUXT_PUBLIC_CARD_ORIGIN") == "https://#{hosts.last}", "#{name} card designs must come from #{hosts.last}")
+end
 assert!(frontend_prod.dig("env", "clear", "NUXT_PUBLIC_ENVIRONMENT") == "production", "production frontend environment must be production")
 assert!(frontend_staging.dig("env", "clear", "NUXT_PUBLIC_ENVIRONMENT") == "development", "staging frontend environment must be development")
 assert!(!Array(frontend_prod.dig("env", "secret")).include?("NUXT_RATE_LIMIT_BYPASS_SECRET"), "production must not accept the staging rate-limit bypass")

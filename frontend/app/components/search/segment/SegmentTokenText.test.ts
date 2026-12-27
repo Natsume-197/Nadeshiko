@@ -74,6 +74,7 @@ vi.stubGlobal('userStore', () => ({ isLoggedIn: true, preferences: {} }));
 const fakeWordMining = (ready = false) => ({
   minedNoteId: ref<number | null>(null),
   minedCardState: ref<string | null>(null),
+  isWaiting: ref(false),
   mining: ref(false),
   canConfigureMine: ref(ready),
   canMine: ref(ready),
@@ -87,6 +88,8 @@ const fakeWordMining = (ready = false) => ({
 });
 const unconfiguredWordMining = () => fakeWordMining();
 vi.stubGlobal('useWordMining', unconfiguredWordMining);
+const onHold = ref(false);
+vi.stubGlobal('useAnkiAddon', () => ({ phoneMessage: ref('anki.mobileUnreachable'), onHold }));
 
 // The card's own composables, registered REAL for the same reason the two
 // modules below are: they hold the card's state, and a stub would leave the
@@ -471,6 +474,24 @@ describe('mining the form the sentence uses', () => {
     } finally {
       vocab.enabled.value = false;
     }
+  });
+
+  test('one that waits for Anki to open says so instead of offering to add it again', async () => {
+    const wrapper = tabeta();
+    await clickableTokens(wrapper)[0]!.trigger('click');
+    instances[DICTIONARY]!.mining.isWaiting.value = true;
+    await nextTick();
+
+    const button = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-dictionary"]')!;
+    expect(button.getAttribute('aria-label')).toBe('ankiAddon.waitingWord');
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    onHold.value = true;
+    await nextTick();
+    expect(button.getAttribute('aria-label')).toBe('ankiAddon.hold.word');
+    onHold.value = false;
+    const other = document.querySelector<HTMLButtonElement>('[data-testid="word-mine-kana"]')!;
+    expect(other.getAttribute('aria-label')).toBe('tokenTooltip.ankiNote.add');
+    expect(other.hasAttribute('aria-disabled')).toBe(false);
   });
 
   test('every form is checked against Anki when the card opens', async () => {

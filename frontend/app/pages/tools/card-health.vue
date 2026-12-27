@@ -7,7 +7,6 @@ import {
   mdiAlertCircleOutline,
   mdiChartTimelineVariant,
   mdiHelpCircleOutline,
-  mdiChevronDown,
   mdiCogOutline,
   mdiChevronLeft,
   mdiChevronRight,
@@ -45,7 +44,6 @@ import { requestRescueQuota, type RescueQuota } from '~/utils/cardRescueQuota';
 import { type Availability, sentenceKey, ankiSentenceTarget, mappings, summarizeNote, type HealthOverview, type HealthRow, type ReviewInfo } from '~/utils/cardHealth';
 import CardHealthSetup from '~/components/user/CardHealthSetup.vue';
 import RescueAllowance from '~/components/user/RescueAllowance.vue';
-import DropdownContainer from '~/components/search/dropdown/DropdownContainer.vue';
 import SegmentContainer from '~/components/search/segment/SegmentContainer.vue';
 import CardHealthText from '~/components/user/CardHealthText.vue';
 import CardHealthComparison from '~/components/user/CardHealthComparison.vue';
@@ -55,7 +53,8 @@ import RescueProgress from '~/components/user/RescueProgress.vue';
 import CardHealthSummary from '~/components/user/CardHealthSummary.vue';
 import { rescueState, afterRescue, type FollowUp, readLastLapses, readLeechMetadata, rescueImpact as summarizeRescues, type LeechMetadata } from '~/utils/leechMetadata';
 import { useVocabulary } from '~/composables/useVocabulary';
-import { ankiStore, getSentenceMappedFields, type AnkiNoteSnapshot } from '~/stores/anki';
+import { getSentenceMappedFields } from '@brigadasos/nadeshiko-shared/ankiFields';
+import { ankiStore, type AnkiNoteSnapshot } from '~/stores/anki';
 import { usePlayerStore } from '~/stores/player';
 import type { SearchResult } from '~/types/search';
 import { isMobileBrowser } from '~/utils/ankiAddress';

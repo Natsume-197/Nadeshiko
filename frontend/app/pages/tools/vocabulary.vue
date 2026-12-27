@@ -37,8 +37,17 @@ import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
 import AdminUiPagination from '~/components/admin/ui/Pagination.vue';
 import SearchDropdownContainer from '~/components/search/dropdown/DropdownContainer.vue';
-import { useVocabulary, type VocabStateName, type WordSetItem } from '~/composables/useVocabulary';
-import { lowMatchPercent, pickWordField, sampleFieldNames } from '~/utils/ankiVocabField';
+import { useVocabulary, type VocabStateName, type WordSetItem, type WordStateInfo } from '~/composables/useVocabulary';
+import type { AnkiCardsQuery } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import { ankiSearch, readAnkiSearch } from '~/utils/ankiSearch';
+import { standingOf } from '~/utils/wordMenu';
+import {
+  lowMatchPercent,
+  pickWordField,
+  PREFERRED_READING_FIELDS,
+  PREFERRED_WORD_FIELDS,
+  sampleFieldNames,
+} from '~/utils/ankiVocabField';
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -57,6 +66,7 @@ const {
   loadUnmatched,
   setBootstrapRank,
   subscribeWordSet,
+  wordChanges,
   markWord,
   markWordsBulk,
   importJitenFile,
@@ -69,6 +79,7 @@ const {
   clearSource,
   resetAll,
 } = useVocabulary();
+const { study } = useStudyWords();
 
 type MainTab = 'words' | 'sets' | 'sources' | 'preferences';
 type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' | 'text';
@@ -101,7 +112,17 @@ watch(() => route.query.tab, (tab) => {
 });
 const activeImport = ref<ImportSource>(null);
 const skippedOnboarding = ref(false);
-const banner = ref<{ kind: 'ok' | 'err'; text: string; offerSearch?: boolean; setupDone?: boolean } | null>(null);
+/** These apps keep the reader's reviews too, and only /study/import brings them. */
+type AppWithReviews = 'anki' | 'jpdb' | 'jiten';
+const banner = ref<{
+  kind: 'ok' | 'err';
+  text: string;
+  offerSearch?: boolean;
+  setupDone?: boolean;
+  reviewsFrom?: AppWithReviews;
+} | null>(null);
+const appWithReviews = computed(() => (['anki', 'jpdb', 'jiten'] as const).find((app) => app === activeImport.value));
+const bringReviewsPath = (app: AppWithReviews) => localePath(`/study/import?from=${app}`);
 const highlightSearchReturn = computed(
   () => fromSearch && hasProfile.value && banner.value?.setupDone && banner.value.kind === 'ok' && overview.value?.quota?.remaining !== 0,
 );
@@ -121,10 +142,13 @@ const pageTitle = computed(() => {
   return t('vocabulary.tabs.sources');
 });
 
+const studyingCount = computed(() => {
+  const counts = overview.value?.counts;
+  return counts ? counts.learning + (counts.new ?? 0) : 0;
+});
 const totalWordsCount = computed(() => {
-  const c = overview.value?.counts;
-  if (!c) return 0;
-  return c.known + c.learning + c.ignored;
+  const counts = overview.value?.counts;
+  return counts ? counts.known + studyingCount.value + counts.ignored : 0;
 });
 
 const totalUnmatched = computed(() =>
@@ -135,6 +159,7 @@ function formatSourceLabel(source: string, label?: string | null): string {
   if (label) return label;
   const map: Record<string, string> = {
     manual: t('vocabulary.sources.manual'),
+    nadeshiko: t('study.title'),
     anki: 'Anki',
     jiten: 'Jiten',
     text: t('vocabulary.sources.text'),
@@ -243,14 +268,19 @@ async function onJitenUpload(event: Event) {
   const res = await importJitenFile(file);
   if (res) {
     await showImportedWords(res.matched);
-    banner.value = { kind: 'ok', setupDone: res.matched > 0, text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }) };
+    banner.value = {
+      kind: 'ok',
+      setupDone: res.matched > 0,
+      reviewsFrom: res.matched > 0 ? 'jiten' : undefined,
+      text: t('vocabulary.importSummaryJiten', { matched: formatNumber(res.matched) }),
+    };
   }
   input.value = '';
 }
 
 // Text / Anki .txt / CSV import
 const textImportContent = ref('');
-const textImportState = ref<'known' | 'learning' | 'ignored'>('known');
+const textImportState = ref<'known' | 'ignored'>('known');
 const textImportReplace = ref(false);
 
 async function onTextFileUpload(event: Event) {
@@ -306,6 +336,7 @@ async function runJpdbImport() {
     banner.value = {
       kind: 'ok',
       setupDone: res.matched > 0,
+      reviewsFrom: res.matched > 0 ? 'jpdb' : undefined,
       text: t('vocabulary.importSummaryJpdb', {
         matched: formatNumber(res.matched),
         unmatched: formatNumber(res.unmatched + res.ambiguous),
@@ -358,9 +389,13 @@ function tryImportedVocabulary() {
   setComprehensionFilter(1, 'exact');
   void navigateTo(returnSearch.value || localePath('/search'));
 }
+const anki = ankiStore();
 const exportProfile = ref<AnkiProfile | null>(null);
 const ankiServer = ref('http://127.0.0.1:8765');
-const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline'>('idle');
+/** `addon`: Anki is not open here, but ours told what it has. */
+const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline' | 'addon'>('idle');
+const addon = useAnkiAddon();
+const addonCards = ref<AnkiCardsQuery | null>(null);
 const ankiDecks = ref<Array<{ name: string; count: number }>>([]);
 const ankiModels = ref<string[]>([]);
 const ankiFields = ref<string[]>([]);
@@ -379,22 +414,14 @@ const ankiLowMatch = ref<number | null>(null);
 /** Notes read to guess the word field, spread across the selection so every note type shows up. */
 const ANKI_SAMPLE_SIZE = 30;
 
-const PREFERRED_WORD_FIELDS = ['Expression', 'Word', 'Vocab', 'VocabKanji', 'TargetWord', 'Front'];
-const PREFERRED_READING_FIELDS = ['Reading', 'ExpressionReading', 'VocabFurigana', 'ExpressionFurigana'];
-
-function buildAnkiQuery(): string {
-  const parts: string[] = [];
-  if (ankiCustomQuery.value.trim()) {
-    parts.push(ankiCustomQuery.value.trim());
-  } else {
-    if (selectedDecks.value.length === 1) parts.push(`deck:"${selectedDecks.value[0]}"`);
-    else if (selectedDecks.value.length > 1) parts.push(`(${selectedDecks.value.map((d) => `deck:"${d}"`).join(' OR ')})`);
-    if (selectedModel.value) parts.push(`note:"${selectedModel.value}"`);
-  }
-  if (ankiExcludeNew.value) parts.push('-is:new');
-  if (ankiExcludeSuspended.value) parts.push('-is:suspended');
-  return parts.join(' ') || 'deck:*';
-}
+const buildAnkiQuery = () =>
+  ankiSearch({
+    decks: selectedDecks.value,
+    type: selectedModel.value,
+    written: ankiCustomQuery.value,
+    withoutNew: ankiExcludeNew.value,
+    withoutSuspended: ankiExcludeSuspended.value,
+  });
 
 // A changed selection or field is a new attempt: the warning was about the last one.
 watch([ankiWordField, selectedDecks, ankiCustomQuery, selectedModel], () => {
@@ -407,6 +434,8 @@ const ankiSelectionEmpty = computed(
 );
 
 function toggleDeck(name: string) {
+  // The search they wrote would go before it.
+  ankiCustomQuery.value = '';
   selectedDecks.value = selectedDecks.value.includes(name)
     ? selectedDecks.value.filter((d) => d !== name)
     : [...selectedDecks.value, name];
@@ -448,7 +477,9 @@ async function previewSelectedDeck() {
     if (sample.length > 0 && !selectedModel.value) {
       const fieldNames = sampleFieldNames(sampleFields);
       if (fieldNames.length > 0) {
-        const fieldsChanged = fieldNames.join('\n') !== ankiFields.value.join('\n');
+        // The field they chose the last time is theirs, whatever the cards look like.
+        const isChosen = ankiFields.value.length === 0 && overview.value?.ankiConfig?.word_field === ankiWordField.value;
+        const fieldsChanged = !isChosen && fieldNames.join('\n') !== ankiFields.value.join('\n');
         ankiFields.value = fieldNames;
         if (fieldsChanged || !fieldNames.includes(ankiWordField.value)) {
           ankiWordField.value = pickWordField(fieldNames, sampleFields, PREFERRED_WORD_FIELDS);
@@ -495,6 +526,7 @@ async function detectAnki() {
     ankiDecks.value = sorted.length > 0 ? sorted : deckNames.map((name) => ({ name, count: 0 }));
     ankiModels.value = models;
     ankiStatus.value = 'connected';
+    selectedDecks.value = selectedDecks.value.filter((name) => deckNames.includes(name));
     const profile = exportProfile.value;
     exportProfile.value = null;
     if (profile?.deck && ankiDecks.value.some(d => d.name === profile.deck)) {
@@ -505,14 +537,28 @@ async function detectAnki() {
       await loadModelFields(profile.model, profile);
       return;
     }
-    selectedModel.value = '';
-    if (selectedDecks.value.length === 0 && ankiDecks.value.length > 0) {
+    if (models.includes(selectedModel.value)) {
+      ankiFields.value = await ankiInvoke<string[]>('modelFieldNames', { modelName: selectedModel.value });
+    } else {
+      selectedModel.value = '';
+    }
+    if (ankiSelectionEmpty.value && ankiDecks.value.length > 0) {
       selectedDecks.value = [ankiDecks.value[0]!.name];
     }
     await previewSelectedDeck();
   } catch {
-    ankiStatus.value = 'offline';
+    await addon.ensure();
+    ankiStatus.value = addon.names.value ? 'addon' : 'offline';
   }
+}
+
+/** Their Anki brings the words of these cards the next time it opens, and every day from then on. */
+async function saveAddonWords() {
+  if (!addonCards.value) return;
+  if (!(await addon.setWords({ ...addonCards.value, matureIntervalDays: ankiMatureDays.value }))) return;
+  activeImport.value = null;
+  banner.value = { kind: 'ok', text: t('ankiAddon.vocabulary.saved') };
+  await loadOverview(true);
 }
 
 async function loadModelFields(modelName: string, profile?: AnkiProfile) {
@@ -569,6 +615,7 @@ async function runAnkiImport() {
         : {
             kind: 'ok',
             setupDone: res.matched > 0,
+            reviewsFrom: res.matched > 0 ? 'anki' : undefined,
             offerSearch: res.matched > 0 && !smartSearchAlreadyUsed(authIntentStorage(), overview.value?.quota)
               && !readFeatureNudge(authIntentStorage(), SMART_SEARCH_NUDGE_KEY)?.stopped,
             text: res.matched > 0 && !res.ambiguous && !res.unmatched
@@ -582,6 +629,13 @@ async function runAnkiImport() {
   }
 }
 
+/** The cards they chose the last time. */
+const savedAnkiCards = computed<AnkiCardsQuery | null>(() => {
+  const saved = overview.value?.ankiConfig;
+  if (!saved) return null;
+  return { decksQuery: saved.decks_query ?? '', wordField: saved.word_field ?? '', readingField: saved.reading_field };
+});
+
 async function quickSyncAnki() {
   const cfg = overview.value?.ankiConfig;
   if (!cfg?.decks_query) {
@@ -589,6 +643,11 @@ async function quickSyncAnki() {
     return;
   }
   banner.value = null;
+  await addon.ensure();
+  if (addon.isLinked.value && !(await ankiInvoke('version').then(() => true, () => false))) {
+    banner.value = { kind: 'ok', text: t('ankiAddon.vocabulary.sync') };
+    return;
+  }
   const res = await importFromAnkiConnect({
     serverAddress: ankiServer.value,
     decksQuery: cfg.decks_query,
@@ -603,6 +662,7 @@ async function quickSyncAnki() {
         ? { kind: 'err', text: t('vocabulary.ankiDetect.noCardsFound') }
         : {
             kind: 'ok',
+            reviewsFrom: res.matched > 0 ? 'anki' : undefined,
             text: t('vocabulary.importSummaryAnki', {
               matched: formatNumber(res.matched),
               ambiguous: formatNumber(res.ambiguous),
@@ -628,6 +688,14 @@ function jumpToWordSets() {
   activeTab.value = 'sets';
 }
 
+function ankiStatusText(count: number): string {
+  if (lastAnkiSyncLabel.value) return lastAnkiSyncLabel.value;
+  if (count > 0) return t('vocabulary.sourcesTable.statusActive');
+  // They have chosen their decks, and the add-on has not been back for them.
+  if (addon.isLinked.value && savedAnkiCards.value?.decksQuery) return t('ankiAddon.never');
+  return t('vocabulary.sourcesTable.statusInactive');
+}
+
 const importTiles = computed(() => {
   const ankiCount = overview.value?.sources.find((s) => s.source === 'anki')?.count ?? 0;
   const jpdbCount = overview.value?.sources.find((s) => s.source === 'jpdb')?.count ?? 0;
@@ -639,10 +707,10 @@ const importTiles = computed(() => {
   return [
     {
       key: 'anki' as const,
-      title: 'AnkiConnect',
-      desc: t('vocabulary.tiles.ankiDesc'),
+      title: addon.isLinked.value ? 'Anki' : 'AnkiConnect',
+      desc: t(addon.isLinked.value ? 'ankiAddon.wordsAbout' : 'vocabulary.tiles.ankiDesc'),
       active: ankiCount > 0 || Boolean(lastAnkiSyncLabel.value),
-      statusText: lastAnkiSyncLabel.value ?? (ankiCount > 0 ? t('vocabulary.sourcesTable.statusActive') : t('vocabulary.sourcesTable.statusInactive')),
+      statusText: ankiStatusText(ankiCount),
       countLabel: ankiCount > 0 ? formatNumber(ankiCount) : '—',
       icon: mdiSync,
     },
@@ -706,6 +774,7 @@ const COMMON_WORDS_SUGGESTED_RANK = 2000;
 const commonWordsHintDismissed = ref(false);
 onMounted(() => {
   commonWordsHintDismissed.value = localStorage.getItem(COMMON_WORDS_HINT_KEY) === '1';
+  void addon.ensure();
 });
 const showCommonWordsHint = computed(() => {
   const common = overview.value?.commonWords;
@@ -923,14 +992,14 @@ interface WordSourceContributor {
   wordSetSlug?: string;
 }
 
-interface UserVocabWord {
+interface UserVocabWord extends Omit<WordStateInfo, 'state' | 'manual'> {
   wordId: number;
   headword: string;
   reading: string | null;
   gloss: string;
   rank: number | null;
   jlpt: string | null;
-  state: 'known' | 'learning' | 'new' | 'ignored' | 'unknown';
+  state: VocabStateName;
   lapses?: number;
   isLeech?: boolean;
   cardCount?: number;
@@ -940,11 +1009,16 @@ interface UserVocabWord {
   sources?: WordSourceContributor[];
 }
 
+/** Where the state of a word comes from, the one that decides first. */
+const sourcesOf = ({ sources, source, sourceLabel, state }: UserVocabWord): WordSourceContributor[] =>
+  sources?.length ? sources : [{ source, label: sourceLabel ?? undefined, state }];
+
 const PAGE_SIZE = 20;
-const initialState = route.query.state;
-const browseState = ref<'all' | 'known' | 'learning' | 'new' | 'ignored' | 'leeches'>(
-  initialState==='known' || initialState==='learning' || initialState==='new' || initialState==='ignored' ? initialState : 'all'
-);
+/** The lists by state. What is studied was two of them once, and old links ask for either. */
+const LISTS = ['all', 'known', 'studying', 'ignored'] as const;
+type WordList = (typeof LISTS)[number];
+const listAsked = standingOf(route.query.state as VocabStateName);
+const browseState = ref<WordList | 'leeches'>(LISTS.find((list) => list === listAsked) ?? 'all');
 const browseSource = ref<string>('all');
 const browseQuery = ref(typeof route.query.q === 'string' ? route.query.q : '');
 watch(() => route.query.q, q => {
@@ -994,12 +1068,6 @@ function toggleSelectRow(wordId: number) {
   }
 }
 
-function stateBadgeTone(state: string): 'success' | 'info' | 'neutral' {
-  if (state === 'known') return 'success';
-  if (state === 'learning') return 'info';
-  return 'neutral';
-}
-
 const totalPages = computed(() => Math.max(1, Math.ceil(myWordsTotal.value / PAGE_SIZE)));
 
 async function loadMyWords() {
@@ -1035,19 +1103,16 @@ function toggleColumnSort(col: 'word' | 'meaning') {
   else browseSort.value = `${col}:asc`;
 }
 
-async function updateBrowsedWord(wordId: number, state: 'known' | 'learning' | 'new' | 'ignored' | null) {
-  await markWord(wordId, state, 'vocabulary-browse');
-  await loadMyWords();
+async function applyBulkState(state: 'known' | 'ignored' | 'unknown') {
+  if (selectedWordIds.value.length === 0) return;
+  if (await markWordsBulk(selectedWordIds.value, state, 'vocabulary-bulk')) selectedWordIds.value = [];
 }
 
-async function applyBulkState(state: 'known' | 'learning' | 'new' | 'ignored' | null) {
-  if (selectedWordIds.value.length === 0) return;
-  const ok = await markWordsBulk(selectedWordIds.value, state, 'vocabulary-bulk');
-  if (ok) {
-    selectedWordIds.value = [];
-    await loadMyWords();
-  }
-}
+// Also when what was done here is undone.
+watch(wordChanges, () => {
+  if (activeTab.value === 'words') void loadMyWords();
+  if (showAddModal.value && wordSearchResults.value.length > 0) void runWordSearch();
+});
 
 function goToPage(page: number) {
   const clamped = Math.min(totalPages.value, Math.max(1, page));
@@ -1090,7 +1155,7 @@ watch(activeTab, (tab) => {
 // ============================================================
 const wordSearchQuery = ref('');
 const wordSearchResults = ref<
-  Array<{ wordId: number; headword: string; reading: string | null; gloss: string; rank: number | null; state: string }>
+  Array<{ wordId: number; headword: string; reading: string | null; gloss: string; rank: number | null; state: VocabStateName }>
 >([]);
 const wordSearching = ref(false);
 const wordSearchAttempted = ref(false);
@@ -1106,7 +1171,7 @@ async function runWordSearch() {
   wordSearchAttempted.value = true;
   try {
     const res = await $fetch<{
-      words: Array<{ wordId: number; headword: string; reading: string | null; gloss: string; rank: number | null; state: string }>;
+      words: typeof wordSearchResults.value;
     }>(`/v1/user/vocabulary/search?q=${encodeURIComponent(q)}`);
     wordSearchResults.value = res.words;
   } finally {
@@ -1127,18 +1192,13 @@ watch(wordSearchQuery, (val) => {
   }, 240);
 });
 
-async function quickMarkSearchedWord(wordId: number, state: 'known' | 'learning' | 'ignored') {
-  await markWord(wordId, state, 'vocabulary-search');
-  wordSearchResults.value = wordSearchResults.value.map((w) => (w.wordId === wordId ? { ...w, state } : w));
-  if (activeTab.value === 'words') {
-    void loadMyWords();
-  }
-}
+const chooseSearchedWord = (word: (typeof wordSearchResults.value)[number], choice: 'known' | 'ignored' | 'studying') =>
+  choice === 'studying' ? study([word], 'word') : markWord(word.wordId, choice, 'vocabulary-search');
 
 // ============================================================
 // EXPORT MODAL & RESET
 // ============================================================
-const exportState = ref<'all' | 'known' | 'learning' | 'new' | 'ignored'>('all');
+const exportState = ref<WordList>('all');
 
 function downloadExport(format: 'json' | 'txt') {
   if (!import.meta.client) return;
@@ -1147,20 +1207,20 @@ function downloadExport(format: 'json' | 'txt') {
 }
 
 function confirmReset() {
+  const studied = overview.value?.sources.some((s) => s.source === 'nadeshiko');
   pendingConfirm.value = {
     title: t('vocabulary.reset.title'),
-    description: t('vocabulary.confirmReset'),
+    description: [t('vocabulary.confirmReset'), studied && t('vocabulary.reset.studyStays')].filter(Boolean).join(' '),
     confirmLabel: t('vocabulary.reset.button'),
     onConfirm: async () => {
       await resetAll();
       bootstrapSlider.value = 0;
-      myWords.value = [];
-      myWordsTotal.value = 0;
       selectedWordIds.value = [];
       activeImport.value = null;
       skippedOnboarding.value = false;
       activeTab.value = 'words';
       banner.value = null;
+      currentPage.value = 1;
     },
   };
 }
@@ -1187,7 +1247,7 @@ onMounted(async () => {
     returnSearch.value = requestedFromExport.value;
     requestedFromExport.value = '';
     if (!data.ankiConfig) {
-      exportProfile.value = ankiStore().activeProfile;
+      exportProfile.value = anki.activeProfile;
       ankiServer.value = exportProfile.value?.serverAddress || ankiServer.value;
       openImportSource('anki');
     }
@@ -1196,7 +1256,12 @@ onMounted(async () => {
   if (data) {
     bootstrapSlider.value = data.frequencyBootstrapRank ?? 0;
     if (data.ankiConfig) {
-      ankiCustomQuery.value = data.ankiConfig.decks_query ?? '';
+      const chosen = readAnkiSearch(data.ankiConfig.decks_query ?? '');
+      ankiCustomQuery.value = chosen.written;
+      selectedDecks.value = chosen.decks;
+      selectedModel.value = chosen.type;
+      ankiExcludeNew.value = chosen.withoutNew;
+      ankiExcludeSuspended.value = chosen.withoutSuspended;
       ankiWordField.value = data.ankiConfig.word_field ?? 'Expression';
       ankiReadingField.value = data.ankiConfig.reading_field ?? '';
       ankiMatureDays.value = data.ankiConfig.mature_interval_days ?? 21;
@@ -1463,6 +1528,11 @@ onMounted(async () => {
             {{ t('featureNudge.importResult.search') }}
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
           </button>
+          <NuxtLink v-if="banner.reviewsFrom" :to="bringReviewsPath(banner.reviewsFrom)" data-testid="bring-reviews"
+            class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline">
+            {{ t('vocabulary.imports.bringReviews') }}
+            <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
+          </NuxtLink>
         </div>
         <button type="button" class="-m-1 rounded p-1 text-ink-muted hover:bg-control-hover hover:text-ink"
           :aria-label="t('common.close')" @click="banner = null">
@@ -1478,6 +1548,7 @@ onMounted(async () => {
         @dismiss="banner = null"
       >
         <span class="block">{{ banner.text }}</span>
+        <NuxtLink v-if="banner.reviewsFrom" :to="bringReviewsPath(banner.reviewsFrom)" class="font-medium underline" data-testid="bring-reviews">{{ t('vocabulary.imports.bringReviews') }}</NuxtLink>
       </UiCallout>
 
       <nav
@@ -1629,33 +1700,16 @@ onMounted(async () => {
               type="button"
               class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
               :class="
-                browseState === 'learning'
+                browseState === 'studying'
                   ? 'border-sky-500/35 bg-sky-500/12 text-sky-400 font-medium'
                   : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
               "
-              @click="browseState = 'learning'"
+              @click="browseState = 'studying'"
             >
               <span class="size-1.5 rounded-full bg-sky-400" />
-              <span>{{ t('vocabulary.counts.learning') }}</span>
+              <span>{{ t('vocabulary.counts.studying') }}</span>
               <span class="tabular-nums text-xs opacity-80">
-                {{ formatNumber(overview?.counts.learning ?? 0) }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'new'
-                  ? 'border-violet-500/35 bg-violet-500/12 text-violet-400 font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-              "
-              @click="browseState = 'new'"
-            >
-              <span class="size-1.5 rounded-full bg-violet-400" />
-              <span>{{ t('vocabulary.counts.new') }}</span>
-              <span class="tabular-nums text-xs opacity-80">
-                {{ formatNumber(overview?.counts.new ?? 0) }}
+                {{ formatNumber(studyingCount) }}
               </span>
             </button>
 
@@ -1730,6 +1784,7 @@ onMounted(async () => {
             <select v-model="browseSource" :aria-label="t('vocabulary.wordsTable.colSource')" class="nd-select !h-9 min-w-0 max-w-full truncate !text-sm">
               <option value="all">{{ t('vocabulary.browse.allSources') }}</option>
               <option value="manual">{{ t('vocabulary.sources.manual') }}</option>
+              <option value="nadeshiko">{{ t('study.title') }}</option>
               <option value="anki">Anki</option>
               <option value="jpdb">JPDB</option>
               <option value="wanikani">WaniKani</option>
@@ -1775,24 +1830,6 @@ onMounted(async () => {
               type="button"
               :disabled="working"
               class="nd-btn !h-7 !px-2.5 text-xs"
-              @click="applyBulkState('learning')"
-            >
-              <span class="size-1.5 rounded-full bg-sky-400" />
-              {{ t('vocabulary.counts.learning') }}
-            </button>
-            <button
-              type="button"
-              :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs"
-              @click="applyBulkState('new')"
-            >
-              <span class="size-1.5 rounded-full bg-violet-400" />
-              {{ t('vocabulary.counts.new') }}
-            </button>
-            <button
-              type="button"
-              :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs"
               @click="applyBulkState('ignored')"
             >
               <span class="size-1.5 rounded-full bg-ink-faint" />
@@ -1802,9 +1839,9 @@ onMounted(async () => {
               type="button"
               :disabled="working"
               class="nd-btn !h-7 !px-2.5 text-xs text-ink-muted"
-              @click="applyBulkState(null)"
+              @click="applyBulkState('unknown')"
             >
-              {{ t('vocabulary.wordsTable.clearOverride') }}
+              {{ t('vocabulary.wordsTable.notKnown') }}
             </button>
             <button
               type="button"
@@ -1853,8 +1890,7 @@ onMounted(async () => {
                     <UiBaseIcon :path="mdiUnfoldMoreHorizontal" :size="14" class="opacity-65" />
                   </button>
                 </th>
-                <th class="w-36">{{ t('vocabulary.wordsTable.colState') }}</th>
-                <th class="w-44">{{ t('vocabulary.wordsTable.colSource') }}</th>
+                <th class="w-80">{{ t('vocabulary.wordsTable.colState') }}</th>
               </tr>
             </thead>
 
@@ -1866,14 +1902,13 @@ onMounted(async () => {
                   <span class="mt-1.5 block h-2.5 w-14 animate-pulse rounded bg-surface-lift" />
                 </td>
                 <td><span class="block h-3 w-48 animate-pulse rounded bg-surface-lift" /></td>
-                <td><span class="block h-5 w-16 animate-pulse rounded-md bg-surface-lift" /></td>
-                <td><span class="block h-3 w-20 animate-pulse rounded bg-surface-lift" /></td>
+                <td><span class="block h-3 w-32 animate-pulse rounded bg-surface-lift" /></td>
               </tr>
             </tbody>
 
             <tbody v-else-if="myWords.length === 0">
               <tr>
-                <td colspan="5">
+                <td colspan="4">
                   <div class="sticky left-0 max-w-[calc(100vw-2rem)]">
                     <AdminUiEmpty
                       :icon="mdiBookOpenPageVariantOutline"
@@ -1937,99 +1972,23 @@ onMounted(async () => {
                   <span class="line-clamp-2">{{ w.gloss || '—' }}</span>
                 </td>
 
-                <!-- State Pill + Teleported Dropdown -->
+                <!-- How it stands and where it is studied. Its menu says where the state comes from too. -->
                 <td>
-                  <SearchDropdownContainer
-                    :dropdown-id="`vocab-state-${w.wordId}`"
-                    teleport
-                    teleport-align="start"
-                    dropdown-container-class="z-60 w-44"
-                  >
-                    <SearchDropdownMainButton
-                      :show-chevron="false"
-                      dropdown-button-class="inline-flex cursor-pointer transition-opacity hover:opacity-80"
-                    >
-                      <AdminUiBadge :tone="stateBadgeTone(w.state)" dot>
-                        {{ t(`vocabulary.counts.${w.state === 'unknown' ? 'ignored' : w.state}`) }}
-                      </AdminUiBadge>
-                    </SearchDropdownMainButton>
-                    <template #content>
-                      <button
-                        v-for="st in (['known', 'learning', 'new', 'ignored'] as const)"
-                        :key="st"
-                        type="button"
-                        class="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs text-left transition-colors hover:bg-lift cursor-pointer"
-                        :class="w.state === st ? 'text-ink font-medium' : 'text-ink-muted'"
-                        @click="updateBrowsedWord(w.wordId, st)"
+                  <StudyWordState :word="{ ...w, manual: w.source === 'manual' }" where="vocabulary-browse">
+                    <div class="nd-menu-divider" />
+                    <div class="space-y-1 px-2.5 pb-1.5 pt-0.5 text-xs">
+                      <p class="text-ink-faint">{{ t('vocabulary.wordsTable.sourcesTooltipTitle') }}</p>
+                      <p
+                        v-for="(src, idx) in sourcesOf(w)"
+                        :key="`${src.source}-${src.wordSetSlug ?? idx}`"
+                        class="flex items-center justify-between gap-4"
+                        :class="idx === 0 ? 'text-ink' : 'text-ink-muted'"
                       >
-                        <span class="inline-flex items-center gap-2">
-                          <span
-                            class="size-1.5 rounded-full"
-                            :class="st === 'known' ? 'bg-emerald-400' : st === 'learning' ? 'bg-sky-400' : st === 'new' ? 'bg-violet-400' : 'bg-ink-faint'"
-                          />
-                          {{ t(`vocabulary.counts.${st}`) }}
-                        </span>
-                        <UiBaseIcon v-if="w.state === st" :path="mdiCheck" :size="13" class="text-brand" />
-                      </button>
-
-                      <template v-if="w.source === 'manual'">
-                        <div class="my-1 border-t border-line-subtle" />
-                        <button
-                          type="button"
-                          class="flex w-full items-center rounded-md px-2.5 py-1.5 text-xs text-ink-faint hover:bg-lift hover:text-ink transition-colors cursor-pointer"
-                          @click="updateBrowsedWord(w.wordId, null)"
-                        >
-                          {{ t('vocabulary.wordsTable.clearOverride') }}
-                        </button>
-                      </template>
-                    </template>
-                  </SearchDropdownContainer>
-                </td>
-
-                <!-- Source + "+N" Multi-source Nexus Attribution -->
-                <td>
-                  <SearchDropdownContainer
-                    v-if="w.sources && w.sources.length > 0"
-                    :dropdown-id="`vocab-sources-${w.wordId}`"
-                    teleport
-                    teleport-align="end"
-                    dropdown-container-class="z-60 w-56 !p-2.5"
-                  >
-                    <SearchDropdownMainButton
-                      :show-chevron="false"
-                      dropdown-button-class="inline-flex items-center gap-1.5 text-xs text-ink-muted hover:text-ink transition-colors cursor-pointer"
-                    >
-                      <span class="truncate max-w-[115px]">{{ formatSourceLabel(w.source, w.sourceLabel) }}</span>
-                      <AdminUiBadge v-if="w.sources.length > 1">+{{ w.sources.length - 1 }}</AdminUiBadge>
-                    </SearchDropdownMainButton>
-                    <template #content>
-                      <p class="mb-2 text-xs font-medium text-ink-faint">
-                        {{ t('vocabulary.wordsTable.sourcesTooltipTitle') }}
+                        <span class="truncate">{{ formatSourceLabel(src.source, src.label) }}</span>
+                        <span class="shrink-0 text-ink-faint">{{ t(`vocabulary.wordState.${standingOf(src.state)}`) }}</span>
                       </p>
-                      <div class="space-y-1.5">
-                        <div
-                          v-for="(src, idx) in w.sources"
-                          :key="`${src.source}-${src.wordSetSlug ?? idx}`"
-                          class="flex items-center justify-between gap-2 text-xs"
-                        >
-                          <span class="truncate" :class="idx === 0 ? 'font-medium text-ink' : 'text-ink-muted'">
-                            {{ formatSourceLabel(src.source, src.label) }}
-                          </span>
-                          <span class="flex items-center gap-1.5 shrink-0">
-                            <AdminUiBadge v-if="idx === 0" tone="brand">
-                              {{ t('vocabulary.wordsTable.activeRule') }}
-                            </AdminUiBadge>
-                            <span class="text-xs text-ink-faint">
-                              {{ t(`vocabulary.counts.${src.state === 'unknown' ? 'ignored' : src.state}`) }}
-                            </span>
-                          </span>
-                        </div>
-                      </div>
-                    </template>
-                  </SearchDropdownContainer>
-                  <span v-else class="text-xs text-ink-muted">
-                    {{ formatSourceLabel(w.source, w.sourceLabel) }}
-                  </span>
+                    </div>
+                  </StudyWordState>
                 </td>
               </tr>
             </tbody>
@@ -2397,7 +2356,7 @@ onMounted(async () => {
                   </div>
                   <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
                     <button
-                      v-for="st in (['all', 'known', 'learning', 'new', 'ignored'] as const)"
+                      v-for="st in LISTS"
                       :key="st"
                       type="button"
                       class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
@@ -2490,12 +2449,14 @@ onMounted(async () => {
                 <h2 class="text-base font-semibold text-ink truncate">{{ activeImportTile.title }}</h2>
                 <AdminUiBadge
                   v-if="activeImport === 'anki'"
-                  :tone="ankiStatus === 'connected' ? 'success' : ankiStatus === 'offline' ? 'warning' : 'neutral'"
+                  :tone="ankiStatus === 'connected' || ankiStatus === 'addon' ? 'success' : ankiStatus === 'offline' ? 'warning' : 'neutral'"
                   dot
                 >
                   {{
                     ankiStatus === 'connected'
                       ? t('vocabulary.ankiDetect.connected')
+                      : ankiStatus === 'addon'
+                        ? t('ankiAddon.linked', { system: addon.newest.value?.about.system })
                       : ankiStatus === 'offline'
                         ? t('vocabulary.ankiDetect.offline')
                         : t('vocabulary.ankiDetect.checking')
@@ -2503,7 +2464,8 @@ onMounted(async () => {
                 </AdminUiBadge>
               </div>
               <p class="mt-0.5 break-words text-xs text-ink-muted">
-                {{ activeImport === 'anki' ? t('vocabulary.imports.readOnly') : activeImportTile.desc }}
+                <template v-if="activeImport !== 'anki'">{{ activeImportTile.desc }}</template>
+                <template v-else>{{ t(ankiStatus === 'addon' ? 'ankiAddon.title' : 'vocabulary.imports.readOnly') }}</template>
               </p>
             </div>
           </div>
@@ -2531,6 +2493,10 @@ onMounted(async () => {
 
         <!-- Normalized Modal Body -->
         <div class="flex-1 overflow-y-auto p-5 space-y-4">
+          <p v-if="appWithReviews" class="text-sm text-ink" data-testid="words-only">
+            {{ t('vocabulary.imports.wordsOnly') }}
+            <NuxtLink :to="bringReviewsPath(appWithReviews)" class="inline-block py-1 font-medium text-brand underline">{{ t('vocabulary.imports.bringReviews') }}</NuxtLink>
+          </p>
           <!-- ANKICONNECT -->
           <template v-if="activeImport === 'anki'">
             <!-- Offline CORS & Setup Guide -->
@@ -2555,6 +2521,22 @@ onMounted(async () => {
               {{ t('vocabulary.ankiDetect.checking') }}
             </div>
 
+            <!-- Not open here, but known by our add-on -->
+            <template v-else-if="ankiStatus === 'addon' && addon.names.value">
+              <p class="text-sm leading-relaxed text-ink-muted">{{ t('ankiAddon.vocabulary.about', { system: addon.newest.value?.about.system }) }}</p>
+              <UserAnkiAddonCards
+                v-model="addonCards"
+                for-words
+                :names="addon.names.value"
+                :saved="savedAnkiCards"
+                :profile="anki.activeProfile"
+              />
+              <label class="flex max-w-48 flex-col gap-1 text-[13px] text-ink-muted">
+                {{ t('vocabulary.imports.matureDays') }}
+                <input v-model.number="ankiMatureDays" type="number" min="1" max="365" class="nd-input !h-9 !text-sm" />
+              </label>
+            </template>
+
             <!-- Connected Deck & Field Picker -->
             <template v-else-if="ankiStatus === 'connected'">
               <div>
@@ -2564,6 +2546,7 @@ onMounted(async () => {
                     type="button"
                     class="text-xs font-medium text-brand hover:underline cursor-pointer"
                     @click="
+                      ankiCustomQuery = '';
                       selectedDecks =
                         selectedDecks.length === ankiDecks.length ? [] : ankiDecks.map((d) => d.name);
                       previewSelectedDeck();
@@ -2855,7 +2838,7 @@ onMounted(async () => {
                 <span>{{ t('vocabulary.imports.importAs') }}</span>
                 <fieldset class="inline-flex rounded-lg border border-hairline bg-surface-lift/40 p-0.5">
                   <button
-                    v-for="st in (['known', 'learning', 'ignored'] as const)"
+                    v-for="st in (['known', 'ignored'] as const)"
                     :key="st"
                     type="button"
                     class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
@@ -2906,7 +2889,17 @@ onMounted(async () => {
               {{ t('common.cancel') }}
             </button>
             <button
-              v-if="activeImport === 'anki'"
+              v-if="activeImport === 'anki' && ankiStatus === 'addon'"
+              type="button"
+              :disabled="!addonCards"
+              class="nd-btn-accent !h-8 text-xs"
+              data-testid="vocab-addon-save"
+              @click="saveAddonWords()"
+            >
+              {{ t('ankiAddon.vocabulary.save') }}
+            </button>
+            <button
+              v-else-if="activeImport === 'anki'"
               type="button"
               :disabled="working || ankiStatus !== 'connected' || ankiSelectionEmpty"
               class="nd-btn-accent !h-8 text-xs"
@@ -3025,18 +3018,18 @@ onMounted(async () => {
               </div>
               <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
                 <button
-                  v-for="st in (['known', 'learning', 'ignored'] as const)"
+                  v-for="st in (['known', 'ignored', 'studying'] as const)"
                   :key="st"
                   type="button"
                   class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
                   :class="
-                    w.state === st
+                    standingOf(w.state) === st
                       ? 'bg-lift-strong text-ink font-medium shadow-sm'
                       : 'text-ink-muted hover:text-ink'
                   "
-                  @click="quickMarkSearchedWord(w.wordId, st)"
+                  @click="chooseSearchedWord(w, st)"
                 >
-                  {{ t(`vocabulary.counts.${st}`) }}
+                  {{ t(st === 'studying' && standingOf(w.state) !== st ? 'vocabulary.wordMenu.study' : `vocabulary.wordState.${st}`) }}
                 </button>
               </fieldset>
             </div>
@@ -3096,7 +3089,7 @@ onMounted(async () => {
           </div>
           <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-surface-lift/40 p-0.5">
             <button
-              v-for="st in (['all', 'known', 'learning', 'new', 'ignored'] as const)"
+              v-for="st in LISTS"
               :key="st"
               type="button"
               class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
@@ -3275,11 +3268,8 @@ onMounted(async () => {
                 </td>
                 <td class="text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5">
-                    <AdminUiBadge v-if="w.state === 'learning'" tone="info" dot>
-                      {{ t('vocabulary.counts.learning') }}
-                    </AdminUiBadge>
-                    <AdminUiBadge v-else-if="w.state === 'new'" tone="neutral" dot>
-                      {{ t('vocabulary.counts.new') }}
+                    <AdminUiBadge v-if="standingOf(w.state) === 'studying'" tone="info" dot>
+                      {{ t('vocabulary.wordState.studying') }}
                     </AdminUiBadge>
                     <span v-else-if="w.rank" class="mr-1 text-xs text-ink-faint tabular-nums">
                       #{{ formatNumber(w.rank) }}
@@ -3478,9 +3468,7 @@ onMounted(async () => {
   .select-page { position: static; clip-path: none; }
   .word-table td:first-child { grid-area: 1 / 1 / 3 / 2; }
   .word-table td:nth-child(3) { grid-area: 2 / 2; }
-  .word-table td:nth-child(n+4) { text-align: end; }
-  .word-table td:nth-child(n+4) :deep(button) { max-width: 100%; }
-  .word-table td:nth-child(n+4) :deep(button > span) { white-space: normal; }
+  .word-table td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; }
   .word-table td[colspan] { grid-area: 1 / 1 / 2 / -1; }
   .word-table [role="status"] td { overflow: hidden; }
 }

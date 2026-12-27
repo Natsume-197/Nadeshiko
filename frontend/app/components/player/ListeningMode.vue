@@ -15,7 +15,9 @@ import type { UserReportTarget } from '@brigadasos/nadeshiko-sdk';
 import { ankiStore } from '~/stores/anki';
 import { PLAYBACK_RATES, REPEAT_TIMES, SHADOW_GAPS, usePlayerStore, type ShadowGap } from '~/stores/player';
 import type { SearchResult } from '~/types/search';
-import { escapeCorpusText, segmentTextHtml } from '~/utils/safeHighlight';
+import type { TranslationLanguage } from '~/composables/useTranslationLanguages';
+import { escapeCorpusText, segmentTextHtml, type SegmentText } from '~/utils/safeHighlight';
+import { glossLanguageFor } from '~/utils/wordCard';
 import { usePlayerLabels } from '~/composables/usePlayerLabels';
 import PlayerSeekIcon from './SeekIcon.vue';
 import PlayerSeekLine from './SeekLine.vue';
@@ -45,7 +47,7 @@ const emit = defineEmits<{
   seekTo: [fraction: number];
 }>();
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { mediaName } = useMediaName();
 const playerStore = usePlayerStore();
 const {
@@ -54,11 +56,11 @@ const {
   playlist,
   isPlaying,
   isBuffering,
+  isHandsFree,
   autoplay,
   repeat,
   playbackRate,
-  shadowGap,
-  repeatTimes,
+  practice,
   timesPlayed,
   gap,
 } = storeToRefs(playerStore);
@@ -125,30 +127,37 @@ const japaneseHtml = computed(() => segmentTextHtml(currentResult.value?.segment
  */
 const revealed = ref(new Set<string>());
 
+const rowOf = (label: string, language: TranslationLanguage, text: SegmentText | null | undefined) => {
+  const mode = modeFor(language);
+  const spoiler = mode === 'spoiler' && !revealed.value.has(label);
+  return {
+    label,
+    isWord: false,
+    mode,
+    spoiler,
+    // A spoiler never shows the highlight, as on the card: the red would give the word away.
+    html: spoiler ? escapeCorpusText(text?.content ?? '') : segmentTextHtml(text),
+    empty: !text?.content,
+  };
+};
+
 const translations = computed(() => {
-  const segment = currentResult.value?.segment;
-  if (!segment) return [];
-  return translationLanguages.value
-    .map((language) => {
-      const mode = modeFor(language);
-      const text = language === 'EN' ? segment.textEn : segment.textEs;
-      const spoiler = mode === 'spoiler' && !revealed.value.has(language);
-      return {
-        language,
-        mode,
-        spoiler,
-        // A spoiler never shows the highlight, as on the card: the red would give the word away.
-        html: spoiler ? escapeCorpusText(text?.content ?? '') : segmentTextHtml(text),
-        empty: !text?.content,
-      };
-    })
-    .filter((row) => row.mode !== 'hidden' && !row.empty);
+  if (!currentResult.value) return [];
+  const { segment, studiedWord: word } = currentResult.value;
+  const rows = translationLanguages.value.map((language) =>
+    rowOf(language, language, language === 'EN' ? segment.textEn : segment.textEs),
+  );
+  if (word) {
+    const language = glossLanguageFor(locale.value) === 'es' ? 'ES' : 'EN';
+    rows.unshift({ ...rowOf(word.headword, language, { content: word.meaning }), isWord: true });
+  }
+  return rows.filter((row) => row.mode !== 'hidden' && !row.empty);
 });
 
-const toggleReveal = (language: string) => {
+const toggleReveal = (label: string) => {
   const next = new Set(revealed.value);
-  if (next.has(language)) next.delete(language);
-  else next.add(language);
+  if (next.has(label)) next.delete(label);
+  else next.add(label);
   revealed.value = next;
 };
 
@@ -170,19 +179,23 @@ const onKeydown = (event: KeyboardEvent) => {
   if (!spoilers.length) return;
   event.preventDefault();
   const anyHidden = spoilers.some((row) => row.spoiler);
-  revealed.value = anyHidden ? new Set(spoilers.map((row) => row.language)) : new Set();
+  revealed.value = anyHidden ? new Set(spoilers.map((row) => row.label)) : new Set();
 };
 
 const exitButton = ref<HTMLButtonElement | null>(null);
+let openedFrom: Element | null = null;
 
 onMounted(() => {
   window.addEventListener('keydown', onKeydown);
+  openedFrom = document.activeElement;
   // Into the dialog, so Tab walks its controls rather than the page behind it.
   exitButton.value?.focus();
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeydown);
+  // What opened it from the page is still there. The button of the bar is not: it comes back with the bar.
+  if (openedFrom instanceof HTMLElement) openedFrom.focus({ preventScroll: true });
 });
 
 /**
@@ -195,9 +208,10 @@ const gapKey = computed(() => gap.value?.startedAt ?? 0);
 
 /** One dot per play of the sentence, filled as they go. Only when it plays more than once. */
 const playDots = computed(() => {
-  if (repeat.value || repeatTimes.value <= 1) return [];
-  const done = Math.min(timesPlayed.value + 1, repeatTimes.value);
-  return Array.from({ length: repeatTimes.value }, (_, i) => i < done);
+  const { times } = practice.value;
+  if (repeat.value || times <= 1) return [];
+  const done = Math.min(timesPlayed.value + 1, times);
+  return Array.from({ length: times }, (_, i) => i < done);
 });
 
 const playDotsLabel = computed(() =>
@@ -229,7 +243,7 @@ const practiceGroups = computed<{ id: string; label: string; options: Option[] }
     options: SHADOW_GAPS.map((value) => ({
       key: String(value),
       label: gapLabel(value),
-      active: shadowGap.value === value,
+      active: practice.value.gap === value,
       select: () => playerStore.setShadowGap(value),
       title: value === 'auto' ? t('player.listening.gapAutoHint') : undefined,
     })),
@@ -241,7 +255,7 @@ const practiceGroups = computed<{ id: string; label: string; options: Option[] }
       ...REPEAT_TIMES.map((value) => ({
         key: String(value),
         label: `${value}×`,
-        active: !repeat.value && repeatTimes.value === value,
+        active: !repeat.value && practice.value.times === value,
         select: () => playerStore.setRepeatTimes(value),
       })),
       {
@@ -256,7 +270,9 @@ const practiceGroups = computed<{ id: string; label: string; options: Option[] }
 ]);
 
 /** Marks the practice button while anything differs from plain playback, so a set gap is never a mystery. */
-const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.value !== 1 || repeat.value || playbackRate.value !== 1);
+const isPracticeTuned = computed(
+  () => practice.value.gap !== 0 || practice.value.times !== 1 || repeat.value || playbackRate.value !== 1,
+);
 </script>
 
 <template>
@@ -332,7 +348,8 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
       </SearchDropdownContainer>
     </header>
 
-    <main class="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 py-6 md:px-8">
+    <!-- In the middle by its margins: with `justify-center` the top of what does not fit is out of reach. -->
+    <main class="flex min-h-0 flex-1 flex-col items-center gap-6 overflow-y-auto px-4 py-6 md:px-8 [&>:first-child]:mt-auto [&>:last-child]:mb-auto">
       <img
         v-if="imageUrl"
         :src="imageUrl"
@@ -348,16 +365,20 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
 
         <!-- The result card's translation rows: badge, text, spoiler. -->
         <ul v-if="translations.length" class="m-0 flex list-none flex-col items-center gap-1.5 p-0">
-          <li v-for="row in translations" :key="row.language" data-testid="listening-translation" class="flex items-center gap-2 text-base md:text-lg">
-            <span class="inline-flex w-9 shrink-0 items-center justify-center rounded-md border border-hairline bg-control px-2.5 py-1.5 text-[11px] font-semibold leading-none tracking-wide text-ink-muted">
-              {{ row.language }}
+          <li v-for="row in translations" :key="row.label" data-testid="listening-translation" class="flex items-center gap-2 text-base md:text-lg">
+            <span
+              class="inline-flex shrink-0 items-center justify-center rounded-md border border-hairline bg-control px-2.5 py-1.5 font-semibold leading-none tracking-wide text-ink-muted"
+              :class="row.isWord ? 'text-sm' : 'w-9 text-[11px]'"
+              :lang="row.isWord ? 'ja' : undefined"
+            >
+              {{ row.label }}
             </span>
             <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: spoiler reveal; T does it from the keyboard -->
             <span
               class="group/translation"
               :class="row.mode === 'spoiler' ? 'cursor-pointer' : ''"
               :title="row.mode === 'spoiler' ? withKey(t('player.listening.reveal'), 'T') : undefined"
-              @click="row.mode === 'spoiler' && toggleReveal(row.language)"
+              @click="row.mode === 'spoiler' && toggleReveal(row.label)"
             >
               <span
                 class="inline rounded-sm px-1 py-1 leading-snug transition-colors duration-200"
@@ -491,14 +512,16 @@ const isPracticeTuned = computed(() => shadowGap.value !== 0 || repeatTimes.valu
           </div>
         </div>
       </div>
-      <p class="sr-only" aria-live="polite">{{ gap ? t('player.listening.yourTurn') : '' }}</p>
+      <!-- Not in a list to hear away from the screen: its pauses are to think, not to speak. -->
+      <p class="sr-only" aria-live="polite">{{ gap && !isHandsFree ? t('player.listening.yourTurn') : '' }}</p>
     </footer>
   </div>
 </template>
 
 <style scoped>
 /* The searched word in the brand colour, as on the result cards. */
-.listening-sentence :deep(em) {
+.listening-sentence :deep(em),
+.listening-sentence :deep(.nd-word-hit) {
   font-style: normal;
   color: rgb(var(--c-brand));
 }

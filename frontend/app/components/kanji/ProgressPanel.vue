@@ -50,7 +50,7 @@ const filenames={rtk:'remembering_the_kanji',klc:'the_kodansha_kanji_learners_co
 const lists=shallowRef<Partial<Record<Mode,KanjiGroup[]>>>({});
 const listFailed=ref(false);
 const listPending=ref(false);
-const sourceLabels=computed<Record<string,string>>(()=>({anki:'Anki',jpdb:'JPDB',wanikani:'WaniKani',jiten:'Jiten',frequency:t('vocabulary.sources.frequency'),manual:t('vocabulary.sources.manual'),word_set:t('vocabulary.wordSets.title'),text:t('vocabulary.sources.text')}));
+const sourceLabels=computed<Record<string,string>>(()=>({anki:'Anki',jpdb:'JPDB',wanikani:'WaniKani',jiten:'Jiten',frequency:t('vocabulary.sources.frequency'),manual:t('vocabulary.sources.manual'),nadeshiko:t('study.title'),word_set:t('vocabulary.wordSets.title'),text:t('vocabulary.sources.text')}));
 async function loadLists(){
  listFailed.value=false;listPending.value=false;
  const which=mode.value;

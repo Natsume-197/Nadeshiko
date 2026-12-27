@@ -1,0 +1,225 @@
+import { type AnkiAnswer, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
+import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
+import { escapeAnkiTerm } from '~/utils/ankiMining';
+import {
+  ankiCards,
+  type AnkiChoice,
+  type AnkiOverview,
+  type AnkiRow,
+  decksWith,
+  describeKind,
+  mainDeck,
+  type NoteKind,
+  SAMPLES,
+  spread,
+} from '~/utils/studyImport/anki';
+import { isRecord, numberOf, type ReadCards, recordsOf } from '~/utils/studyImport/cards';
+
+/** The cards of the Anki open on this computer, through its AnkiConnect add-on. */
+
+/** Asks AnkiConnect for something; fails when it does not answer. */
+export type AskAnki = (action: string, params?: Record<string, unknown>) => Promise<unknown>;
+
+/** Cards asked for at a time. Anki does nothing else meanwhile, so not too many. */
+const BATCH = 100;
+/** All that is needed of a card. Without this AnkiConnect also draws both its sides, which takes much longer. */
+const CARD_PARTS = ['cardId', 'note', 'modelName', 'fields', 'ord', 'type', 'queue', 'due', 'interval'];
+/** Days from today, before and after, where a card's date can be. */
+const FURTHEST_DAY = 40_000;
+/** Anki's usual hour for a new day: AnkiConnect does not tell the reader's. */
+const DAY_START = 4;
+
+const idsOf = (value: unknown): number[] =>
+  Array.isArray(value) ? value.filter((id): id is number => Number.isSafeInteger(id)) : [];
+
+/** Several searches in one request. */
+async function search(
+  ask: AskAnki,
+  action: 'findNotes' | 'findCards',
+  queries: readonly string[],
+): Promise<number[][]> {
+  const actions = queries.map((query) => ({ action, params: { query }, version: 6 }));
+  const answers = recordsOf(await ask('multi', { actions }));
+  // Each has an answer of its own, and one that failed is not one that found nothing.
+  const failed = queries.length !== answers.length || answers.some(({ error }) => error);
+  if (failed) throw new Error(`Anki does not answer ${action}`);
+  return answers.map(({ result }) => idsOf(result));
+}
+
+const inDeck = (name: string) => `"deck:${escapeAnkiTerm(name)}"`;
+const ofKind = (name: string) => `"note:${escapeAnkiTerm(name)}"`;
+
+/** The fields of a note or a card in their order. */
+function fieldsOf(raw: unknown): Array<[name: string, value: string]> {
+  return Object.entries(isRecord(raw) ? raw : {})
+    .map(([name, field]) => ({
+      name,
+      value: isRecord(field) ? field.value : '',
+      order: isRecord(field) ? field.order : 0,
+    }))
+    .sort((a, b) => (numberOf(a.order) ?? 0) - (numberOf(b.order) ?? 0))
+    .map(({ name, value }) => [name, String(value ?? '')]);
+}
+
+async function namesOf(ask: AskAnki, action: 'deckNames' | 'modelNames'): Promise<string[]> {
+  const names = await ask(action);
+  return Array.isArray(names) ? names.map(String) : [];
+}
+
+/**
+ * The number of today in their collection. AnkiConnect does not say it, but Anki can look for the cards that come back so
+ * many days from now or later, and the number of this one's day is known.
+ */
+async function todayThere(ask: AskAnki, { card, due }: AnkiRow): Promise<number> {
+  let [near, far] = [-FURTHEST_DAY, FURTHEST_DAY];
+  while (far - near > 1) {
+    const days = Math.floor((near + far) / 2);
+    const [found = []] = await search(ask, 'findCards', [`cid:${card} prop:due>=${days}`]);
+    if (found.length > 0) near = days;
+    else far = days;
+  }
+  return due - near;
+}
+
+export interface LiveAnki {
+  overview: AnkiOverview;
+  /** `progress` hears how many cards of how many have been read. */
+  read: (choice: AnkiChoice, progress: (done: number, total: number) => void) => Promise<ReadCards>;
+}
+
+export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<LiveAnki> {
+  const decks = await namesOf(ask, 'deckNames');
+  const kindNames = await namesOf(ask, 'modelNames');
+  const [studied = [], lent = [], ...found] = await search(ask, 'findNotes', [
+    '-is:new',
+    'deck:filtered',
+    // A search for a deck finds what is inside its own decks too.
+    ...decks.map((name) => `${inDeck(name)} -"deck:${escapeAnkiTerm(name)}::*"`),
+    ...kindNames.map(ofKind),
+  ]);
+  const isStudied = new Set(studied);
+  const kindOf = new Map<number, string>();
+  kindNames.forEach((name, index) => {
+    for (const note of found[decks.length + index] ?? []) kindOf.set(note, name);
+  });
+  // A filtered deck only borrows its cards: they are found in their own deck too.
+  const isLent = new Set(lent);
+  const filtered = new Set<string>();
+  for (const [index, deck] of decks.entries()) {
+    const notes = found[index] ?? [];
+    if (notes.length === 0 || notes.some((note) => !isLent.has(note))) continue;
+    const setup = await ask('getDeckConfig', { deck });
+    if (isRecord(setup) && setup.dyn) filtered.add(deck);
+  }
+  const groups = decks.flatMap((deck, index) => {
+    if (filtered.has(deck)) return [];
+    const counts = new Map<string, { notes: number; fresh: number }>();
+    for (const note of found[index] ?? []) {
+      const kind = kindOf.get(note);
+      if (kind === undefined) continue;
+      const count = counts.get(kind) ?? { notes: 0, fresh: 0 };
+      counts.set(kind, { notes: count.notes + 1, fresh: count.fresh + (isStudied.has(note) ? 0 : 1) });
+    }
+    return [...counts].map(([kind, count]) => ({ deck, kind, ...count }));
+  });
+
+  const kinds: NoteKind[] = [];
+  for (const [index, name] of kindNames.entries()) {
+    const notes = found[decks.length + index] ?? [];
+    if (notes.length === 0) continue;
+    const some = recordsOf(await ask('notesInfo', { notes: spread(notes, SAMPLES) }));
+    const templates = await ask('modelTemplates', { modelName: name });
+    kinds.push({
+      id: name,
+      name,
+      fields: fieldsOf(some[0]?.fields).map(([field]) => field),
+      fronts: Object.values(isRecord(templates) ? templates : {}).map((card) =>
+        String(isRecord(card) ? card.Front : ''),
+      ),
+      samples: some.map((note) => fieldsOf(note.fields).map(([, value]) => value)),
+    });
+  }
+
+  const overview: AnkiOverview = {
+    decks: decksWith(groups, (name) => name),
+    kinds: kinds.map(describeKind),
+    noHistory: false,
+    noMedia: false,
+  };
+
+  /** Older versions of AnkiConnect do not know how to leave anything out. */
+  let parts: { fields?: string[] } = { fields: CARD_PARTS };
+  async function cardsInfo(cards: number[]): Promise<unknown> {
+    try {
+      return await ask('cardsInfo', { cards, ...parts });
+    } catch (error) {
+      if (!parts.fields) throw error;
+      parts = {};
+      return ask('cardsInfo', { cards });
+    }
+  }
+
+  return {
+    overview,
+    async read(choice, progress) {
+      // Which files there are is seen when they are asked for.
+      const cards = ankiCards(kinds, choice, () => 0);
+      const wanted = Object.keys(choice.fields).map(ofKind).join(' OR ');
+      const ofDecks = await search(
+        ask,
+        'findCards',
+        choice.decks.map((name) => `${inDeck(name)} -"deck:${escapeAnkiTerm(name)}::*" (${wanted})`),
+      );
+      const deckOf = new Map(ofDecks.flatMap((ids, index) => ids.map((id) => [id, choice.decks[index]] as const)));
+      const all = [...deckOf.keys()];
+      const total = all.length * 2;
+      for (let from = 0; from < all.length; from += BATCH) {
+        for (const info of recordsOf(await cardsInfo(all.slice(from, from + BATCH)))) {
+          cards.add({
+            card: Number(info.cardId),
+            note: Number(info.note),
+            kind: String(info.modelName),
+            deck: deckOf.get(Number(info.cardId)),
+            values: fieldsOf(info.fields).map(([, value]) => value),
+            ord: numberOf(info.ord) ?? 0,
+            type: numberOf(info.type) ?? 0,
+            queue: numberOf(info.queue) ?? 0,
+            due: numberOf(info.due) ?? 0,
+            interval: numberOf(info.interval) ?? 0,
+          });
+        }
+        progress(Math.min(from + BATCH, all.length), total);
+      }
+
+      const history = new Map<number, AnkiAnswer[]>();
+      const chosen = cards.ids();
+      for (let from = 0; from < chosen.length; from += BATCH) {
+        const logs = await ask('getReviewsOfCards', { cards: chosen.slice(from, from + BATCH) });
+        for (const [card, log] of Object.entries(isRecord(logs) ? logs : {})) {
+          const answers = recordsOf(log).map((review) => ({
+            at: numberOf(review.id) ?? 0,
+            ease: numberOf(review.ease) ?? 0,
+            interval: numberOf(review.ivl) ?? 0,
+            lastInterval: numberOf(review.lastIvl) ?? 0,
+            factor: numberOf(review.factor) ?? 0,
+            ms: numberOf(review.time) ?? 0,
+            kind: numberOf(review.type) ?? 0,
+          }));
+          history.set(
+            Number(card),
+            answers.sort((a, b) => a.at - b.at),
+          );
+        }
+        progress(all.length + Math.min(from + BATCH, chosen.length), all.length + chosen.length);
+      }
+
+      const main = mainDeck(overview, choice);
+      const settings = main ? ankiSettings(await ask('getDeckConfig', { deck: main.name })) : null;
+      const dated = cards.dated();
+      const firstDay = dated && studyDayOf(Date.now(), timeZone, DAY_START) - (await todayThere(ask, dated));
+      // At noon it is the same day wherever the reader makes their day begin.
+      const dayAt = (day: number) => (firstDay === undefined ? undefined : studyDayStart(firstDay + day, timeZone, 12));
+      return cards.read((card) => history.get(card) ?? [], dayAt, settings);
+    },
+  };
+}

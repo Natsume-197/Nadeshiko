@@ -57,7 +57,8 @@
       "vocabulary": "語彙",
       "mining": "Mining",
       "dictionaries": "辞書",
-      "reader": "ブックリーダー"
+      "reader": "ブックリーダー",
+      "study": "復習"
     },
     "menu": {
       "content": "コンテンツ",
@@ -86,7 +87,8 @@
       "blog": "お知らせ・ガイド・リリースノート",
       "about": "Nadeshikoについてと仕組み",
       "dictionaries": "カスタム辞書と外部辞書リンク",
-      "reader": "自分の本を読んで、単語をタップして調べる"
+      "reader": "自分の本を読んで、単語をタップして調べる",
+      "study": "実際のシーンで単語を覚える"
     }
   },
   "announcementBanner": {
@@ -619,6 +621,10 @@
           "collectionLast": {
             "label": "最後のコレクションに追加",
             "description": "1クリックで最後に使ったコレクションに保存します。"
+          },
+          "study": {
+            "label": "単語を学習する",
+            "description": "ワンクリックで文中の単語を復習に追加します。"
           }
         }
       }
@@ -1233,7 +1239,9 @@
       "wordsTitle": "単語アラート",
       "wordsDescription": "新しい単語と週間まとめ。",
       "reportsTitle": "Resolved reports",
-      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
+      "studyTitle": "復習のリマインダー",
+      "studyDescription": "1日1回。「復習」の設定でオンにすると届きます。"
     },
     "dictionaries": {
       "title": "カスタム辞書",
@@ -2532,6 +2540,7 @@
       "feedbackDesc": "フィードバックボタンから送られたメッセージ",
       "usageDesc": "今月 API を使っているアカウント",
       "dictionariesDesc": "容量と失敗したインポート",
+      "ankiDesc": "Ankiへの追加を停止・再開",
       "auditDesc": "管理者による変更",
       "sendDesc": "バナー、通知、一斉メール",
       "automaticDesc": "サイトが自動で送るもの",
@@ -2825,7 +2834,9 @@
       "reportResolved": "Your report was fixed",
       "reportResolvedMany": "{count} of your reports were fixed",
       "requestDeclined": "{title} was declined",
-      "requestMerged": "{title} was merged into {target}"
+      "requestMerged": "{title} was merged into {target}",
+      "studyReminder": "復習する単語が{count}語あります（約{minutes}分） | 復習する単語が{count}語あります（約{minutes}分）",
+      "studyReminderSome": "復習する単語があります。少しずつ進めましょう。"
     },
     "alerts": {
       "title": "単語アラート",
@@ -2981,7 +2992,8 @@
       "words": "単語アラート",
       "community": "コミュニティ",
       "lifecycle": "ライフサイクル",
-      "transactional": "トランザクション"
+      "transactional": "トランザクション",
+      "study": "復習"
     }
   },
   "adminLayout": {
@@ -3101,7 +3113,8 @@
     "loadError": "履歴を読み込めませんでした。",
     "groups": {
       "user": "アカウント",
-      "feedback": "フィードバック"
+      "feedback": "フィードバック",
+      "anki": "Anki"
     },
     "actions": {
       "user_role": "ロール変更",
@@ -3113,8 +3126,42 @@
       "user_deleted": "削除",
       "patreon_unlinked": "Patreon 連携解除",
       "feedback_handled": "フィードバック対応済み",
-      "feedback_reopened": "フィードバック再オープン"
+      "feedback_reopened": "フィードバック再オープン",
+      "anki_stopped": "Ankiへの追加を停止",
+      "anki_resumed": "Ankiへの追加を再開"
     }
+  },
+  "adminAnki": {
+    "title": "Anki",
+    "working": "稼働中",
+    "stopped": "停止中",
+    "on": "ユーザーの回答とノートは各自のAnkiに入ります",
+    "onAbout": "問題が起きたら、ここで止めてください。全員分が一度に止まり、ユーザーがしたことは失われません。",
+    "off": "誰のAnkiにも何も入りません",
+    "offBy": "{name}が{when}に停止しました。",
+    "offSince": "{when}に停止しました。",
+    "last": "最後に入ったのは{when}です。",
+    "stop": "Ankiへの追加を停止",
+    "resume": "再開",
+    "stopTitle": "Ankiへの追加を停止しますか？",
+    "stopAbout": "全ユーザー分が一度に止まります。回答とノートはここに保存され、再開すると入ります。",
+    "stopYes": "停止",
+    "resumeTitle": "Ankiへの追加を再開しますか？",
+    "resumeAbout": "待っていたものは、各ユーザーがAnkiを開いたときに入ります。問題を修正してから再開してください。",
+    "answers": "回答",
+    "notes": "ノート",
+    "readers": "ユーザー",
+    "waiting": "待機中",
+    "what": {
+      "title": "停止中に起こること",
+      "kept": "ユーザーは復習もノートの追加も続けられます。すべてNadeshikoに保存され、再開すると自動的に入ります。",
+      "told": "Ankiのデッキ、復習の終わり、アドオンのウィンドウに、落ち着いたお知らせが表示されます。",
+      "late": "すでに回答を受け取っていたAnkiは、最長で約10分間、それを書き込むことがあります。",
+      "before": "すでに入ったものは元に戻りません。そのためにAnkiのバックアップと、各ユーザーが同期を取り消せる「ツール → Nadeshiko」があります。",
+      "connect": "AnkiConnectは止まりません。ブラウザから開いているAnkiに追加したものは、そのまま入ります。"
+    },
+    "saveError": "変更できませんでした。状態を確認して、もう一度お試しください。",
+    "loadError": "状態を確認できませんでした。"
   },
   "adminMessages": {
     "sendTitle": "メッセージを送る",
@@ -3143,7 +3190,8 @@
       "dormant-30": "復帰のお誘い（30日）",
       "feedback": "フィードバック受信（チーム宛て）",
       "magic-link": "ログインリンクとコード",
-      "verify-new-email": "新しいメールの確認"
+      "verify-new-email": "新しいメールの確認",
+      "study-reminder": "毎日の復習リマインダー"
     }
   },
   "vocabulary": {
@@ -3209,10 +3257,9 @@
       "noResults": "No dictionary entries found for that query."
     },
     "counts": {
-      "known": "Known",
-      "learning": "Learning",
-      "new": "新規カード",
-      "ignored": "Ignored"
+      "known": "既知",
+      "studying": "学習中",
+      "ignored": "無視"
     },
     "bootstrap": {
       "topN": "Top {n} words",
@@ -3264,9 +3311,11 @@
       "wkStageMaster": "Master+ (stage 7)",
       "wkStageEnlightened": "Enlightened+ (stage 8)",
       "wkStageBurned": "Burned only (stage 9)",
-      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "wanikaniIncludeLearning": "Include Apprentice words as Studying",
       "importWaniKaniButton": "Import from WaniKani",
-      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko.",
+      "wordsOnly": "ここで取り込めるのは知っている単語だけで、復習の履歴は含まれません。",
+      "bringReviews": "復習の履歴も取り込む"
     },
     "review": {
       "title": "To review",
@@ -3286,7 +3335,8 @@
       "title": "Reset vocabulary",
       "button": "Delete all",
       "dangerZone": "Danger zone",
-      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
+      "studyStays": "復習で学習中の単語は、カードが残るためそのままです。"
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -3308,13 +3358,13 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "ankiDesc": "このパソコンで開いているAnkiをAnkiConnectで読み取り、知っている単語と学習中の単語を調べます。",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
       "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
-      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "jpdbDesc": "Import the words you know, study and ignore with your JPDB API key or reviews.json export.",
       "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
@@ -3365,10 +3415,9 @@
       "colSource": "Source",
       "selectedCount": "{n} selected",
       "markAs": "Mark as",
-      "clearOverride": "Reset override",
+      "notKnown": "未知",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
-      "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
@@ -3391,10 +3440,20 @@
       "unknown": "未知",
       "known": "既知",
       "covered": "既知（関連形）",
-      "learning": "学習中",
-      "new": "新規カード",
-      "ignored": "無視",
-      "clear": "マークを外す"
+      "studying": "学習中",
+      "ignored": "無視"
+    },
+    "wordMenu": {
+      "ask": "この単語を知っていますか？",
+      "know": "知ってる",
+      "dontKnow": "知らない",
+      "ignore": "無視する",
+      "dontIgnore": "無視をやめる",
+      "study": "学習する",
+      "studyAgain": "学習を再開する",
+      "stop": "学習をやめる",
+      "seeCard": "カードを見る",
+      "paused": "休止中"
     },
     "derivations": {
       "title": "関連する形",
@@ -3959,7 +4018,6 @@
     "reachable": "i+1を覚えれば理解"
   },
   "episodePrep": {
-    "understand": "理解度",
     "all": "すべて",
     "whereSaid": "未知語が出てくるタイミング",
     "words": "単語",
@@ -3978,7 +4036,6 @@
     "watch": "文を見る",
     "signInToSave": "保存するにはログイン",
     "signIn": "ログイン",
-    "inAnki": "Anki済み",
     "unavailable": "単語を読み込めませんでした",
     "noWords": "このエピソードには文がありません",
     "retry": "再試行",
@@ -4020,7 +4077,9 @@
       "recurring": "複数話",
       "only": "この話のみ",
       "reused": "再登場"
-    }
+    },
+    "wordsKnown": "知っている単語",
+    "withLearning": "学習中の単語を含む"
   },
   "adminTierPreview": {
     "title": "ティアのプレビュー",
@@ -4046,5 +4105,1328 @@
   },
   "mediaSimilar": {
     "title": "似た作品"
+  },
+  "study": {
+    "title": "復習",
+    "loading": "読み込み中",
+    "close": "閉じる",
+    "minutes": "{count}分",
+    "lists": {
+      "kaishi-1500": "基本の単語",
+      "core-2000": "Core 2k",
+      "core-6000": "Core 6k",
+      "common": "よく使われる{count}語",
+      "onomatopoeia": "オノマトペ",
+      "counters": "助数詞"
+    },
+    "intro": {
+      "text": "実際のシーンで日本語の単語を覚えましょう。1日数分で続けられます。",
+      "scene": "どのカードも、作品の中で実際に話されたセリフです。画像と音声が付いています。シーンは毎回変わるので、カードではなく単語が身につきます。",
+      "time": "単語は、忘れそうになる直前にもう一度出てきます。",
+      "anki": "これだけで学習できます。いつでもすべてをAnkiに持ち出せます。",
+      "signIn": "ログインして始める",
+      "meaning": "やくそく",
+      "play": "{word}の場面を再生"
+    },
+    "today": {
+      "start": "学習開始",
+      "title": "今日",
+      "toDo": "残り",
+      "new": "新規",
+      "reviews": "復習",
+      "min": "分",
+      "first": "最初の{count}語",
+      "about": "約{time}",
+      "waiting": "今はありません",
+      "none": "まだ学習するものがありません",
+      "allDone": "今日の分は完了",
+      "tomorrow": "明日は{count}枚",
+      "studied": "今日は{count}枚を{time}で学習しました（{pace}/枚）",
+      "tooMany": "1日では多すぎますか？",
+      "spread": "分けて進める",
+      "change": "変更",
+      "newWait": "復習が減るまで、新しい単語はお休みです",
+      "progress": "{all}枚中{done}枚が完了",
+      "more": "もっと学習する"
+    },
+    "review": {
+      "exit": "終了",
+      "progress": "進み具合",
+      "undo": "元に戻す",
+      "cardOf": "カード {number}/{total}",
+      "word": "単語",
+      "scene": "シーン",
+      "newWord": "新しい単語",
+      "showAnswer": "答えを見る",
+      "failed": "わからなかった",
+      "knew": "わかった",
+      "again": "もう一度",
+      "hard": "難しい",
+      "good": "正解",
+      "easy": "簡単",
+      "anotherScene": "別のシーン",
+      "noOtherScene": "この単語が出てくるシーンはほかにありません",
+      "noScene": "この単語が出てくるシーンはまだありません",
+      "context": "前後を見る",
+      "edit": "編集",
+      "more": "その他の操作",
+      "known": "もう知っている",
+      "suspend": "この単語を休止",
+      "restart": "最初からやり直す",
+      "remove": "削除",
+      "openWord": "この単語を検索",
+      "shortcuts": "キーボードショートカット",
+      "noMeaning": "お使いの言語の意味が辞書にありません",
+      "moreMeanings": "ほか{count}件の意味 | ほか{count}件の意味",
+      "showTranslation": "翻訳を表示",
+      "unsent": "{count}件の回答がまだ保存されていません。この端末に残っています。 | {count}件の回答がまだ保存されていません。この端末に残っています。",
+      "loadFailed": "カードを読み込めませんでした",
+      "retry": "再試行",
+      "did": {
+        "known": "{word}：既知にしました",
+        "suspend": "{word}：休止しました",
+        "restart": "{word}：最初からやり直します",
+        "remove": "{word}：削除しました",
+        "later": "{word}：明日また出てきます"
+      },
+      "signedOut": "ログアウトされました。もう一度ログインすれば、回答は失われません。",
+      "signIn": "ログイン",
+      "left": "新規 {fresh}、学習中 {learning}、復習 {reviews}",
+      "ownScene": "あなたのカードから",
+      "ownPicture": "カードの画像",
+      "showSentence": "文を表示",
+      "goOn": "続ける",
+      "tooLate": "時間切れ",
+      "wrapUp": {
+        "start": "早めに終える",
+        "about": "始めたカードだけを終わらせます（間違えたものも）",
+        "left": "あと{count}枚で終わり | あと{count}枚で終わり",
+        "cancel": "すべてのカードに戻す"
+      }
+    },
+    "edit": {
+      "title": "編集",
+      "meaning": "自分で書く意味",
+      "meaningPlaceholder": "辞書の代わりに表示されます",
+      "note": "メモ",
+      "pin": "いつもこのシーンを表示",
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "end": {
+      "title": "今日の分は終わりです",
+      "nothing": "今は復習するものがありません",
+      "later": "{wait}に{count}語がもう一度出てきます | {wait}に{count}語がもう一度出てきます",
+      "more": "あと{count}語",
+      "back": "終わる",
+      "cards": {
+        "later": "{wait}に{count}枚がもう一度出てきます | {wait}に{count}枚がもう一度出てきます"
+      }
+    },
+    "keys": {
+      "space": "スペース",
+      "reveal": "答えを見る、次に「{button}」",
+      "replay": "シーンをもう一度再生",
+      "none": "なし",
+      "word": "単語を再生",
+      "change": "キーを変更"
+    },
+    "settings": {
+      "title": "設定",
+      "newPerDay": "1日の新しい単語",
+      "front": "最初に見えるもの",
+      "frontWord": "単語",
+      "frontSentence": "文",
+      "hideTranslation": "翻訳を隠す",
+      "design": "デザイン",
+      "designCredit": "{name} {version}（Ankiコミュニティ制作、{license}）",
+      "designProject": "このデザインについて",
+      "designFailed": "このデザインを読み込めませんでした。読み込めるようになるまで、Nadeshikoのデザインで表示します。",
+      "day": "1日の区切り",
+      "dayStart": "1日の始まり",
+      "timeZone": "タイムゾーン",
+      "advanced": "詳細設定",
+      "buttons": "回答ボタン",
+      "retention": "覚えていたい単語の割合",
+      "learningSteps": "新しい単語のステップ",
+      "relearningSteps": "忘れた単語のステップ",
+      "order": "復習の順番",
+      "orderDue": "古いものから",
+      "orderFragile": "忘れていそうなものから",
+      "orderRandom": "ランダム",
+      "pauseNew": "復習がたまったら新しい単語を止める",
+      "weekdays": "負荷の軽い曜日",
+      "loadNormal": "通常",
+      "loadLight": "少なめ",
+      "loadNone": "なし",
+      "listening": "聞き取りでも練習する",
+      "listeningAbout": "シーンを音声だけで聞きます",
+      "listeningAmount": "1日{count}語",
+      "newOrder": "新しい単語の出し方",
+      "own": "カードに元からあった画像と音声を使う",
+      "ownRoom": "{count}個、{limit}のうち{size}を使用 | {count}個、{limit}のうち{size}を使用",
+      "ownDelete": "そのファイルを削除",
+      "ownDeleteTitle": "画像と音声を削除しますか？",
+      "ownDeleteText": "カードと履歴は残り、Nadeshikoのシーンが出ます。Ankiでは何も変わりません。元に戻すには、ファイルをもう一度取り込んでください。",
+      "frontHint": "単語（文は隠す）",
+      "frontBoth": "単語と文",
+      "backSound": "答えと一緒に流す音声",
+      "soundNone": "なし",
+      "soundScene": "文",
+      "soundWord": "単語",
+      "soundNew": "単語（新しいときだけ）",
+      "soundBoth": "単語、次に文",
+      "scenes": "シーン",
+      "scenesBest": "毎回新しいシーン",
+      "scenesMine": "見ている作品のシーンを優先",
+      "scenesSame": "いつも同じシーン",
+      "frontSound": "答えの前",
+      "frontReading": "表の単語のふりがな",
+      "frontReadingNew": "新しい単語だけ",
+      "never": "しない",
+      "always": "常に表示",
+      "picture": "画像",
+      "pictureBack": "答えに表示",
+      "pictureFront": "常に表示",
+      "pictureCovered": "答えの前にも（隠す）",
+      "rank": "単語の使用頻度",
+      "kanji": "単語の漢字",
+      "newPlace": "出すタイミング",
+      "newPlaceMixed": "復習の間に",
+      "newPlaceFirst": "復習の前に",
+      "newPlaceLast": "復習の後に",
+      "orderSure": "よく覚えているものから",
+      "orderHardest": "難しいものから",
+      "orderEasiest": "簡単なものから",
+      "orderCommon": "よく使われるものから",
+      "maxReviews": "1日の復習",
+      "waits": "各ボタンに次回の時期を表示",
+      "clock": "タイマー",
+      "showAfter": "答えを出すまでの時間",
+      "swipe": "カードをスワイプして答える",
+      "vibrate": "答えるたびに振動",
+      "keys": "キー",
+      "keysPress": "キーを押してください…",
+      "keysUsual": "元のキーに戻す",
+      "learnAhead": "学習中の単語を早めに出す",
+      "learnAheadAbout": "ほかに残りがないとき",
+      "slipAt": "手助けを出すまでに忘れる回数",
+      "slipPause": "覚えにくい単語を休止する",
+      "failsToday": "明日に回すまでに忘れる回数",
+      "failsTodayAbout": "同じ日のうちに",
+      "fsrs": "日付の計算方法",
+      "onlyHere": "この端末だけの設定",
+      "width": "カードの幅",
+      "widthNarrow": "狭い",
+      "widthNormal": "通常",
+      "widthWide": "広い",
+      "widthFull": "画面いっぱい",
+      "compact": "コンパクト表示",
+      "keyHints": "ボタンに表示する",
+      "failUnshown": "そのとき「わからなかった」にする",
+      "failAfter": "「わからなかった」にするまでの時間",
+      "failAfterAbout": "答えが出てから",
+      "restEvery": "休憩を入れる間隔",
+      "countFails": "わからなかった単語も数える",
+      "pausedWait": "休止中のものは出さない",
+      "noSteps": "なし",
+      "allReviews": "すべて",
+      "over": "{count}件を超えたら",
+      "on": "オン",
+      "off": "オフ",
+      "limits": "1日の上限",
+      "learning": "習得",
+      "orders": "順番",
+      "memory": "記憶",
+      "cards": "カード",
+      "default": "標準：{value}",
+      "session": "復習中の操作",
+      "slipping": "なかなか覚えられない単語",
+      "other": "その他…",
+      "usesOwn": "「{name}」は個別に設定",
+      "useOwn": "{count}個のデッキは個別に設定",
+      "thisDevice": "この端末",
+      "already": "すでに学習中の単語",
+      "alreadyAbout": "次の復習から変わります",
+      "alreadyDays": "負荷の軽い曜日から復習を移します",
+      "tooMany": "復習がたまっていますか？",
+      "tooManyAbout": "何日かに分けて進められます",
+      "tooManyNone": "たまっている復習はありません",
+      "spread": "分ける",
+      "misses": "{count}回",
+      "afterMisses": "{count}回忘れたら",
+      "pauseThen": "そのとき休止する",
+      "pauseThenAbout": "自分で再開するまで出てきません",
+      "perDay": "復習は1日約{count}枚",
+      "longestWait": "最大間隔",
+      "longestWaitAbout": "これより長く間が空くことはありません",
+      "longestNone": "上限なし",
+      "shows": "表示する内容",
+      "sound": "音声",
+      "textSize": "文字の大きさ",
+      "sizeSmall": "小",
+      "sizeNormal": "標準",
+      "sizeLarge": "大",
+      "sizeLargest": "特大",
+      "frontSide": "表",
+      "answerSide": "答え",
+      "standing": "習熟度",
+      "standingAbout": "新規・習得中・未習熟・習熟",
+      "withAnswer": "答えと一緒に",
+      "speed": "再生速度",
+      "speedSlow": "ゆっくり",
+      "speedNormal": "標準",
+      "breaks": "時間と休憩",
+      "breakEvery": "{count}枚ごとに休憩",
+      "noBreaks": "休憩なし",
+      "unanswered": "答えないとき",
+      "keysNone": "Backspaceで割り当てなし",
+      "general": "全般",
+      "calendar": "「学習」のカレンダー",
+      "forecast": "「学習」の今後の復習予定",
+      "integrations": "連携",
+      "connected": "接続済み",
+      "notConnected": "未接続",
+      "ankiStep": "Ankiと同期中",
+      "ankiFailed": "Ankiの情報を読み込めませんでした。",
+      "ownDeleteAbout": "カードと履歴は残ります",
+      "ownDeleteGo": "削除",
+      "neverShown": "表示しない"
+    },
+    "add": {
+      "added": "{word}を{deck}に追加しました | {count}語を{deck}に追加しました",
+      "already": "「{word}」はすでに復習にあります | この{count}語はすでに復習にあります",
+      "removed": "「{word}」を復習から外しました",
+      "fromScene": "単語を学習する",
+      "pickTitle": "どの単語を学習しますか？",
+      "pickFailed": "この文の単語を読み込めませんでした",
+      "noWords": "この文には学習できる単語がありません",
+      "studying": "学習中",
+      "known": "既知",
+      "go": "学習する",
+      "sourceList": "このリストを学習する",
+      "sourceEpisode": "この単語を学習する",
+      "sourceTitle": "作品全体を学習する",
+      "open": "開く",
+      "resumed": "{word}がまた復習に出ます"
+    },
+    "export": {
+      "title": "あなたのデータ",
+      "anki": "Anki用デッキ",
+      "ankiAbout": "シーンと復習履歴つき",
+      "size": "約{size}",
+      "sizeFiles": "約{size}（{count}ファイル）",
+      "csv": "スプレッドシート",
+      "csvAbout": "単語をまとめたCSVファイル",
+      "json": "バックアップ",
+      "jsonAbout": "学習している内容とすべての復習",
+      "download": "ダウンロード",
+      "progress": "{total}語中{done}語",
+      "stay": "このページを開いたままにしてください",
+      "ready": "ファイルの準備ができました。",
+      "ankiReady": "デッキの準備ができました。ファイルをAnkiで開き、「学習進捗も読み込む」をオンにすると復習日が引き継がれます。",
+      "missing": "画像または音声を{count}件ダウンロードできませんでした。 | 画像または音声を{count}件ダウンロードできませんでした。",
+      "failed": "ファイルを作れませんでした。もう一度お試しください。",
+      "ankiDesign": "前回のデッキからデザインを変えましたか？Ankiは、すでにあるカードのデザインを変えません。先にAnkiで「Nadeshiko」デッキを削除してください。Ankiでの復習は失われますが、ここでの復習は残ります。"
+    },
+    "nav": {
+      "stats": "統計",
+      "browse": "カード管理",
+      "settings": "設定",
+      "study": "学習"
+    },
+    "cards": {
+      "search": "カードを検索",
+      "searchHint": "単語・読み・意味",
+      "show": "表示",
+      "filter": {
+        "all": "すべて",
+        "new": "新規",
+        "learning": "習得中",
+        "paused": "休止中",
+        "removed": "削除済み",
+        "next": "これから学ぶ",
+        "due": "今日の分",
+        "young": "未習熟",
+        "mature": "習熟"
+      },
+      "standing": {
+        "new": "新規",
+        "learning": "習得中",
+        "known": "知っている",
+        "paused": "休止中",
+        "removed": "削除済み",
+        "next": "未学習",
+        "young": "未習熟",
+        "mature": "習熟"
+      },
+      "from": {
+        "label": "追加元",
+        "scene": "例文",
+        "word": "辞書",
+        "list": "デッキ",
+        "import": "ほかのアプリ",
+        "anki": "Anki"
+      },
+      "sort": {
+        "label": "並び順",
+        "due": "次に出る順",
+        "added": "追加の新しい順",
+        "hardest": "難しい順",
+        "lapses": "忘れた回数の多い順",
+        "reading": "五十音順",
+        "reviewed": "最近復習した順",
+        "common": "よく使われる順",
+        "weakest": "記憶が弱い順"
+      },
+      "select": "{word}を選択",
+      "selectPage": "このページを選択",
+      "selected": "{count}枚を選択中",
+      "selectAll": "{count}枚すべてを選択",
+      "selectFirst": "最初の{count}枚を選択",
+      "clear": "選択を解除",
+      "actions": "選択したカードの操作",
+      "known": "知っている",
+      "restore": "復元",
+      "did": {
+        "suspend": "{count}枚のカードを休止しました",
+        "resume": "{count}枚のカードを復習に戻しました",
+        "known": "{count}語を「知っている」にしました",
+        "restart": "{count}枚のカードを最初からやり直します",
+        "remove": "{count}枚のカードを削除しました",
+        "restore": "{count}枚のカードを復元しました",
+        "move": "カードを「{word}」に移しました",
+        "later": "{count}枚のカードは今日は出ません",
+        "deck": "{count}枚のカードを「{deck}」に移しました",
+        "ignore": "{count}語を出題しないようにしました | {count}語を出題しないようにしました"
+      },
+      "undone": "元に戻しました",
+      "progress": "{total}枚中{done}枚",
+      "range": "{total}枚中{from}–{to}枚",
+      "empty": {
+        "title": "カードはまだありません",
+        "about": "単語を復習するか、例文から保存すると、ここにカードが並びます",
+        "lists": "デッキを見る"
+      },
+      "none": {
+        "title": "当てはまるカードはありません",
+        "clear": "すべてのカードを表示",
+        "next": "これから学ぶ{count}語を見る | これから学ぶ{count}語を見る"
+      },
+      "gone": "このカードはもうありません",
+      "scenes": {
+        "title": "シーンを選ぶ：",
+        "pin": "いつもこれを表示",
+        "pinned": "いつも表示",
+        "unpin": "毎回違うシーンにする",
+        "more": "もっと見る",
+        "failed": "シーンを読み込めませんでした",
+        "own": "カードに元からあったもの",
+        "count": "{count}シーン"
+      },
+      "word": {
+        "action": "この単語ではない",
+        "about": "カードを履歴ごと別の単語に移します。",
+        "title": "どの単語ですか？",
+        "search": "単語または読み",
+        "none": "その表記や読みの単語はほかにありません",
+        "taken": "「{word}」のカードはすでにあります。一覧にないときは「削除済み」を見てください。",
+        "see": "単語を見る"
+      },
+      "count": "{count}枚のカード",
+      "deck": {
+        "any": "すべてのデッキ",
+        "action": "デッキを変更"
+      },
+      "ignore": "学習しない | 学習しない",
+      "mark": {
+        "slipping": "忘れやすい",
+        "byEar": "聞き取り"
+      },
+      "reviews": {
+        "title": "復習",
+        "all": "{count}件すべて表示",
+        "date": "日付",
+        "rating": "評価",
+        "restarted": "最初から",
+        "brought": "習得済み",
+        "anki": "Ankiで",
+        "import": "取り込み"
+      },
+      "fact": {
+        "interval": "間隔",
+        "lapses": "忘却回数",
+        "added": "追加日",
+        "due": "期日",
+        "stability": "安定性",
+        "difficulty": "難しさ",
+        "position": "位置",
+        "time": "時間"
+      },
+      "previous": "前のカード",
+      "next": "次のカード",
+      "inAnki": {
+        "coming": "カードは、復習の時期になるとAnkiから届きます。",
+        "own": "Nadeshikoのカードを見る"
+      },
+      "filters": "絞り込み",
+      "column": {
+        "word": "単語",
+        "meaning": "意味"
+      },
+      "memory": {
+        "title": "記憶",
+        "today": "今日 {share}",
+        "on": "{day} {share}",
+        "none": "まだ復習していません",
+        "learning": "まだ習得中です",
+        "change": "シーンを変える",
+        "about": "最初の復習から今日までの、思い出せる確率の推移"
+      },
+      "place": "{number} / {total}",
+      "top": "頻度 上位{rank}",
+      "remove": "カードを削除",
+      "without": "「{name}」を外す"
+    },
+    "stats": {
+      "range": {
+        "label": "期間",
+        "all": "すべて"
+      },
+      "empty": {
+        "title": "まだ何もありません",
+        "about": "最初の単語を復習すると、どれくらい覚えているか、次に何を復習するかがここでわかります。"
+      },
+      "latest": {
+        "title": "最近の答え",
+        "more": "もっと見る"
+      },
+      "failed": "読み込めませんでした",
+      "deck": "デッキ",
+      "nothing": "まだありません",
+      "zoom": "表示する範囲",
+      "inAll": "累計{count}",
+      "perDay": "{count}/日",
+      "total": "合計",
+      "average": "平均",
+      "median": "中央値 {value}",
+      "mean": "平均 {value}",
+      "relearning": "再習得中",
+      "buried": "今日は除外",
+      "today": {
+        "cards": "カード",
+        "each": "1枚あたり",
+        "failed": "不正解",
+        "right": "習熟カードの正解率"
+      },
+      "due": {
+        "backlog": "延滞込み",
+        "load": "1日の復習量"
+      },
+      "calendar": {
+        "title": "カレンダー",
+        "before": "前の年",
+        "after": "次の年"
+      },
+      "reviews": {
+        "title": "復習",
+        "show": "表示する項目",
+        "cards": "枚数",
+        "time": "時間",
+        "studied": "学習日数",
+        "of": "{count} / {all}",
+        "each": "1回答あたり",
+        "whenStudied": "学習した日"
+      },
+      "counts": {
+        "title": "カードの内訳"
+      },
+      "intervals": "復習間隔",
+      "stability": "カードの安定性",
+      "difficulty": "カードの難しさ",
+      "recall": "思い出せる確率",
+      "retention": {
+        "title": "保持率",
+        "goal": "目標 {goal}",
+        "show": "対象のカード",
+        "count": "回数",
+        "pass": "正解",
+        "fail": "不正解"
+      },
+      "time": {
+        "today": "今日",
+        "yesterday": "昨日",
+        "week": "過去1週間",
+        "month": "過去1か月",
+        "year": "過去1年",
+        "all": "全期間"
+      },
+      "hours": {
+        "title": "時間帯別",
+        "right": "正解率"
+      },
+      "buttons": {
+        "title": "回答ボタン"
+      },
+      "added": "追加",
+      "known": "既知の単語",
+      "right": "正解率{share}"
+    },
+    "import": {
+      "title": "カードを取り込む",
+      "lead": "続きから始められます。単語は復習の履歴と日付ごと取り込まれ、元のアプリはそのまま残ります。",
+      "app": {
+        "title": "カードはどこにありますか？",
+        "anki": "デッキと復習の履歴",
+        "jiten": "完全バックアップ",
+        "jpdb": "復習の履歴",
+        "nadeshiko": "ここで保存したバックアップ",
+        "others": "Anki用のデッキを書き出せるほかのアプリも使えます。その場合はAnkiを選んでください。"
+      },
+      "file": {
+        "title": "{app}のファイル",
+        "other": "別のアプリ",
+        "open": "{app}を開く",
+        "choose": "ファイルを選ぶ",
+        "drop": "またはここにドロップ",
+        "private": "ファイルはこの端末で読み取ります。送信されるのは、単語とその履歴、カードの例文です。画像と音声は、希望した場合だけ送信します。"
+      },
+      "how": {
+        "anki1": "Ankiで「書き出す」を選びます。パソコンでは「ファイル」メニューにあります。",
+        "anki2": "「学習スケジュール (履歴・予定) の情報を含める」と「デッキプリセットを含める」にチェックを入れます。画像と音声も取り込むなら「メディアを含める」にも入れます。",
+        "jiten1": "Jitenで「Settings → Vocabulary → Import & Export」を開きます。",
+        "jiten2": "「Complete Backup」を選び、「Include word readings」にチェックを入れて「Export Complete Vocabulary」を押します。",
+        "jpdb1": "jpdbで「Settings」を開きます。",
+        "jpdb2": "ページの終わり近くにある「Export vocabulary reviews (.json)」を押します。",
+        "nadeshiko1": "Nadeshikoで「復習」→「設定」を開き、「あなたのデータ」を探します。",
+        "nadeshiko2": "「バックアップ」の「ダウンロード」を押します。",
+        "last": "保存したファイルをここで選びます。",
+        "jpdbNote": "このファイルには「never forget」にした単語とブラックリストは入っていません。次に復習する日も書かれていないため、復習の履歴から計算します。"
+      },
+      "live": {
+        "title": "ファイルを使わない場合",
+        "about": "このパソコンでAnkiConnectアドオン入りのAnkiを開いていれば、カードを直接読み取れます。Anki側は何も変わりません。",
+        "button": "Ankiから読み取る",
+        "help": "接続のヘルプ",
+        "asks": "Ankiがこのサイトの接続を許可するか尋ねたら、Ankiのウィンドウで「はい」を選んでください。",
+        "orFile": "Ankiから書き出したファイルでも、まったく同じ内容を取り込めます。"
+      },
+      "weights": {
+        "title": "Jitenでのペース（任意）",
+        "about": "「Raw Parameters」をここに貼り付けてください。Jitenの学習設定の「Scheduling → Memory Model」にあります。なくても、復習の履歴からペースを計算します。",
+        "ready": "この数値は使えます。単語と一緒に取り込みます。",
+        "invalid": "形式が違います。コンマ区切りの21個か34個の数値を貼り付けてください。"
+      },
+      "problem": {
+        "unknown": "このファイルは読み取れない形式です。上の手順で{app}が保存したファイルを選んでください。",
+        "damaged": "このファイルは途中で切れているか、壊れています。もう一度保存し、ダウンロードが終わるまでお待ちください。",
+        "empty": "日本語の単語が見つかりませんでした。",
+        "noReadings": "このバックアップには単語が入っていません。Jitenで「Include word readings」にチェックを入れて、もう一度保存してください。",
+        "tooBig": "このファイルはこの端末には大きすぎます。一部のデッキだけを書き出すか、パソコンをお使いください。",
+        "lost": "接続が切れました。送信済みの分は残っています。",
+        "failed": "こちらの問題で処理が止まりました。単語は無事で、止まったところから続けられます。"
+      },
+      "goOn": "続ける",
+      "halfway": "前回の取り込みが途中で止まっています。もう一度ファイルを選ぶと完了できます。",
+      "choose": {
+        "title": "何を取り込みますか？",
+        "decks": "デッキ",
+        "deck": "{count}語、学習済み{studied}語 | {count}語、学習済み{studied}語",
+        "others": "日本語の単語がないデッキ{count}個は表示していません。 | 日本語の単語がないデッキ{count}個は表示していません。",
+        "field": "「{kind}」のカードで、単語はどこにありますか？",
+        "skip": "取り込まない",
+        "fresh": "まだ学習していない単語",
+        "freshAbout": "{count}語。新しい単語として順番を待ちます。 | {count}語。新しい単語として順番を待ちます。",
+        "next": "{count}語で続ける | {count}語で続ける",
+        "noHistory": "このファイルには履歴がないため、すべての単語が新しい単語として始まります。進み具合も取り込むには、「学習スケジュール (履歴・予定) の情報を含める」にチェックを入れてもう一度書き出してください。",
+        "noMedia": "このファイルには、カードの画像と音声が入っていません。取り込むには、「メディアを含める」にチェックを入れてもう一度書き出してください。"
+      },
+      "wait": {
+        "file": "ファイルを読み取っています",
+        "anki": "Ankiのデッキを確認しています",
+        "cards": "カードを読み取っています",
+        "sending": "単語を送信しています",
+        "checking": "辞書で単語を探しています",
+        "applying": "単語を取り込んでいます",
+        "leave": "このページを離れても処理は続きます。"
+      },
+      "found": {
+        "title": "取り込む内容",
+        "reviews": "復習{count}回 | 復習{count}回",
+        "merged": "{count}語はすでにここで学習中です。両方の履歴をまとめます。 | {count}語はすでにここで学習中です。両方の履歴をまとめます。",
+        "vocabulary": "ほかに、既知または無視の単語が{count}語あります。カードは作らず、語彙に入れます。 | ほかに、既知または無視の単語が{count}語あります。カードは作らず、語彙に入れます。",
+        "paused": "{count}語は元のまま休止中で取り込みます。 | {count}語は元のまま休止中で取り込みます。",
+        "due": "今日の復習は{count}語です。 | 今日の復習は{count}語です。",
+        "many": "すべてを今日終える必要はありません。取り込んだあと、数日に分けられます。",
+        "none": "取り込める単語がありません。",
+        "bring": "取り込む",
+        "noReviews": "復習の記録なし",
+        "newReviews": "新しい復習 {count}回 | 新しい復習 {count}回",
+        "here": "単語も履歴も、すべてすでにここにあります。"
+      },
+      "out": {
+        "title": "取り込まないもの",
+        "unknown": "辞書にない単語 {count}語 | 辞書にない単語 {count}語",
+        "ambiguous": "読み方が複数あり、ファイルからは判断できない単語 {count}語 | 読み方が複数あり、ファイルからは判断できない単語 {count}語",
+        "kanji": "漢字カード {count}枚（ここでは単語を学習します） | 漢字カード {count}枚（ここでは単語を学習します）",
+        "reverse": "意味から単語を答えるカード {count}枚 | 意味から単語を答えるカード {count}枚",
+        "sentences": "追加した例文 {count}件（ここでは各単語にシーンが表示されます） | 追加した例文 {count}件（ここでは各単語にシーンが表示されます）",
+        "otherCards": "同じ単語の2枚目のカード {count}枚（ここでは1語につき1枚です） | 同じ単語の2枚目のカード {count}枚（ここでは1語につき1枚です）",
+        "pausedNew": "休止中で一度も学習していない単語 {count}語 | 休止中で一度も学習していない単語 {count}語",
+        "noWord": "日本語の単語がないカード {count}枚 | 日本語の単語がないカード {count}枚",
+        "answers": "読み取れなかった復習 {count}回 | 読み取れなかった復習 {count}回",
+        "tooMany": "1回に取り込める{limit}語を超えた単語 {count}語 | 1回に取り込める{limit}語を超えた単語 {count}語",
+        "practice": "追加練習の復習{count}回（Ankiでも日程には影響しません） | 追加練習の復習{count}回（Ankiでも日程には影響しません）"
+      },
+      "settings": {
+        "use": "元のアプリの設定も使う",
+        "weights": "元のアプリでのペース"
+      },
+      "done": {
+        "title": "取り込みが完了しました",
+        "start": "復習を始める",
+        "cards": "カードを見る",
+        "more": "ほかのアプリからも取り込む"
+      },
+      "undo": {
+        "title": "この取り込みを元に戻しますか？",
+        "text": "取り込んだものはすべてなくなります。そのあとにここで復習した分は残ります。",
+        "done": "元に戻しました。すべて取り込み前のままです。"
+      },
+      "recent": {
+        "title": "最近の取り込み"
+      },
+      "link": {
+        "about": "Anki、Jiten、jpdb、バックアップから",
+        "open": "取り込む"
+      },
+      "refused": {
+        "browser": "ブラウザーがこのサイトからAnkiへの接続を止めています",
+        "key": "AnkiConnectがキーを求めていますが、このサイトからは送れません"
+      },
+      "remedy": {
+        "open": "このパソコンでAnkiを開きます。",
+        "addon": "AnkiConnectがない場合は、「ツール」→「アドオン」→「アドオンを入手」で2055492159を貼り付け、Ankiを再起動します。",
+        "permit": "ブラウザーが、このサイトからこのデバイスやネットワークへの接続を許可するか尋ねたら、許可してください。広告ブロッカーが原因のこともあります。",
+        "allow": "アドレスの横のアイコンを押し、このデバイスやネットワークへの接続を許可してから、もう一度お試しください。",
+        "again": "もう一度ボタンを押し、Ankiのウィンドウで「はい」を選びます。",
+        "ignored": "何も表示されない場合は、このサイトを無視する設定になっています。「ツール」→「アドオン」→「AnkiConnect」→「設定」で「ignoreOriginList」から{site}を消し、Ankiを再起動します。",
+        "noKey": "「ツール」→「アドオン」→「AnkiConnect」→「設定」で「apiKey」をnullにし、Ankiを再起動してからもう一度お試しください。",
+        "profile": "Ankiで自分のプロファイルを開き、同期が終わってからもう一度お試しください。",
+        "update": "直らない場合は、「ツール」→「アドオン」→「更新を確認」でアドオンを更新してください。"
+      },
+      "addon": {
+        "title": "接続済みのAnkiから",
+        "about": "デッキを選ぶと、次に{system}のAnkiを開いたときに、単語とこれまでの履歴がすべて送られます。",
+        "button": "Ankiに依頼する",
+        "waiting": "Ankiから履歴が届くのを待っています",
+        "waitingAbout": "パソコンでAnkiを開いてください。すでに開いている場合は、一度Ankiのウィンドウに切り替えてください。このページは閉じてもかまいません。戻ってくると、届いたものがここに表示されます。"
+      },
+      "media": {
+        "title": "画像と音声",
+        "bring": "画像と音声も取り込む",
+        "pictures": "画像{count}枚 | 画像{count}枚",
+        "sounds": "音声{count}個 | 音声{count}個",
+        "large": "保存できるのは{size}までです。大きな画像と圧縮されていない音声は小さくしてから送ります。次の復習に出る分から届きます。",
+        "coming": "画像と音声を送信中です。",
+        "stay": "Nadeshikoはそのまま使えますが、このタブは閉じないでください。",
+        "count": "{done} / {total}",
+        "missing": "カードの画像と音声が{count}個、まだ届いていません | カードの画像と音声が{count}個、まだ届いていません",
+        "again": "Ankiのファイルをもう一度選ぶと、残りを取り込みます。",
+        "lost": "途中で途切れました。ファイルをもう一度選ぶと、残りを取り込みます。",
+        "other": "そのファイルには、足りない画像と音声が入っていません。カードを取り込んだときのファイルを選んでください。",
+        "full": "これ以上は保存できません。すでに{size}を使っています。残りのカードにはNadeshikoのシーンが出ます。",
+        "leave": "残りは取り込まない",
+        "here": "画像と音声の送信が終わりました。"
+      },
+      "copy": "取り込むのはコピーです。Ankiのデッキは何も変わらず、ここでの復習もAnkiには入りません。",
+      "both": "両方を同時に使う",
+      "cards": "カード"
+    },
+    "catchUp": {
+      "perDay": "1日{count}枚 | 1日{count}枚",
+      "doneBy": "{date}までに追いつきます",
+      "everything": "すべて表示する",
+      "canWait": "残りの{count}語は後で大丈夫です",
+      "done": "追いつきました",
+      "everythingAbout": "たまっている分を今日すべて"
+    },
+    "later": {
+      "action": "今日は出さない",
+      "ahead": "明日の分から{count}語を先に復習する"
+    },
+    "slipping": {
+      "title": "なかなか覚えられない単語ですね",
+      "scene": "シーンを選ぶ",
+      "note": "メモを書く",
+      "kept": "これからはこのシーンを表示します"
+    },
+    "dates": {
+      "title": "カードの日付を変更",
+      "moved": "今の設定に合わせると、{count}枚のカードの日付が変わります。",
+      "nothing": "カードの日付は、もう今の設定どおりです。",
+      "caption": "これから{days}日間の復習の数",
+      "before": "今",
+      "after": "変更後",
+      "apply": "変更する",
+      "done": "{count}枚のカードの日付を変更しました"
+    },
+    "memory": {
+      "name": "自分の記憶に合わせる",
+      "fit": "{date}に{count}回の回答から計算",
+      "import": "別のアプリから引き継ぎ（{date}）",
+      "hand": "{date}に自分で設定",
+      "usual": "{count}回の回答で確認：標準のペースがいちばん合っています",
+      "back": "標準のペースに戻す",
+      "numbers": "自分で決めたペース",
+      "numbersAbout": "Ankiなどのアプリに表示されるFSRSのパラメータをここに貼り付けます。FSRS-6なら21個、FSRS-7なら34個の数値です。",
+      "numbersWrong": "FSRSのパラメータとして読み取れません。21個か34個の数値が必要です。",
+      "paste": "貼り付け"
+    },
+    "reminder": {
+      "name": "毎日のリマインダー",
+      "email": "メールでも受け取る",
+      "emailsOff": "すべてのメールをオフにしているため、このメールも届きません。",
+      "siteOff": "サイトでのこのお知らせはオフになっています。",
+      "channels": "通知の設定",
+      "quiet": "お知らせが3回続けて復習につながらなかったため、今は休んでいます。また復習すると再開します。"
+    },
+    "offline": {
+      "name": "オフラインで復習する",
+      "starting": "カードを取得しています…",
+      "saving": "{count}枚中{done}枚を保存しました… | {count}枚中{done}枚を保存しました…",
+      "ready": "{day}までの{count}枚を保存済み（{size}） | {day}までの{count}枚を保存済み（{size}）",
+      "failed": "この端末にカードを保存できませんでした",
+      "using": "オフラインです。この端末に保存したカードを表示しています。",
+      "home": "オフラインです。この端末に保存したカードは復習できます。",
+      "none": "保存するカードはまだありません",
+      "done": "オフラインです。この端末には、いま復習するカードがもうありません。"
+    },
+    "listening": {
+      "label": "聞き取り",
+      "question": "聞き取れましたか？",
+      "play": "シーンを再生",
+      "slower": "ゆっくり",
+      "action": "聞き取りでも練習する",
+      "added": "{word}：復習で聞き取りも出ます",
+      "already": "{word}：すでに聞き取りで練習しています",
+      "none": "{word}：聞き取りに向いたシーンがありません",
+      "failed": "音声を読み込めませんでした。もう一度お試しください。"
+    },
+    "listen": {
+      "title": "単語を聞く",
+      "about": "単語が出てくるシーンを、考える間をはさみながら続けて再生します。画面を消しても止まりません。",
+      "start": "聞く",
+      "which": {
+        "label": "聞く単語",
+        "today": "今日",
+        "last": "前回",
+        "tomorrow": "明日",
+        "slipping": "忘れやすい",
+        "missed": "思い出せなかった"
+      },
+      "scenes": "1語あたりのシーン",
+      "first": "{total}語のうち最初の{count}語",
+      "silent": "シーンがまだない単語：{count}語 | シーンがまだない単語：{count}語",
+      "none": {
+        "today": "復習した単語を、ここで聞けるようになります。",
+        "tomorrow": "明日復習する単語はありません。",
+        "slipping": "よく忘れる単語はありません。",
+        "missed": "その日は思い出せなかった単語はありません。"
+      },
+      "open": "今日の単語を聞く",
+      "openLast": "前回の単語を聞く"
+    },
+    "days": {
+      "title": "学習の記録",
+      "inARow": "{count}日連続"
+    },
+    "decks": {
+      "deck": "デッキ",
+      "fresh": "新規",
+      "title": "デッキ",
+      "options": "{name}のオプション",
+      "new": "新しいデッキ",
+      "learning": "習得中",
+      "review": "復習",
+      "settings": "デッキの設定",
+      "cards": "カードを見る",
+      "rename": "名前を変更",
+      "renameTitle": "デッキ名を変更",
+      "name": "デッキ名",
+      "firstName": "自分の単語",
+      "done": "{name}は今日の分が終わりました",
+      "sourcesOf": "{name}の学習元",
+      "orSave": "どの文からでも単語を保存できます",
+      "fromAnki": "今はAnkiのカードだけです",
+      "delete": "デッキを削除",
+      "deleteTitle": "「{name}」を削除しますか？",
+      "knownStay": "知っている{count}語は既知のままです",
+      "ankiStays": "Ankiのデッキはそのまま残ります",
+      "others": "残りの{count}語",
+      "itsWords": "この{count}語",
+      "moveTo": "別のデッキに移す",
+      "moveToAbout": "予定日はそのままです",
+      "stop": "学習をやめる",
+      "stopAbout": "別のデッキからまた学習できます",
+      "didDelete": "{name}を削除しました"
+    },
+    "strip": {
+      "title": "今日の復習は{time}",
+      "fresh": "新しい単語{count}語 | 新しい単語{count}語",
+      "due": "復習{count}枚 | 復習{count}枚",
+      "behind": "前回の続きから、無理のないペースで。"
+    },
+    "text": {
+      "kinds": "字幕（srt・ass・vtt）、電子書籍（epub）、テキスト、それらのzip",
+      "paste": "ここにテキストを貼り付け",
+      "reading": "単語を探しています…",
+      "stopped": "接続が切れました。続きから再開できます。",
+      "goOn": "続ける",
+      "problem": {
+        "none": "日本語の単語が見つかりませんでした。コピー保護のある本は読めません。",
+        "tooBig": "テキストとしてはファイルが大きすぎます。",
+        "damaged": "このファイルを開けませんでした。壊れているか、途中で切れている可能性があります。"
+      },
+      "file": "またはファイルを開く"
+    },
+    "rest": {
+      "stretch": "ひと休み",
+      "away": "まだいますか？",
+      "awayAbout": "残りのカードまで「わからなかった」にならないように、ここで止めました。",
+      "numbers": "{done}枚終了、残り{left}枚"
+    },
+    "rounds": {
+      "offer": "1日を何回かに分ける",
+      "title": "今日のカードを何回かに分ける",
+      "within": "終えるまでの時間",
+      "every": "間隔",
+      "cards": "カードの枚数",
+      "cardsAbout": "今日は残り{count}枚です",
+      "late": "遅れたとき",
+      "lateSpread": "残りを分ける",
+      "lateCarry": "次の回に足す",
+      "notify": "次の回が始まったら知らせる",
+      "notifyAbout": "Nadeshikoをどこかのタブで開いている間だけ届きます",
+      "notifyBlocked": "ブラウザがNadeshikoからの通知を許可していません",
+      "plan": "{cards}枚を{count}回 | 約{cards}枚ずつ{count}回",
+      "planTime": "1回およそ{time}。{hour}に終わります。",
+      "tooTight": "1回にかかる時間が、次の回までの間隔より長くなります。",
+      "last": "前回は{time}で{count}枚でした。",
+      "start": "始める",
+      "stop": "分けるのをやめる",
+      "round": "{of}回中{number}回目",
+      "numbers": "{done}/{cards}枚",
+      "finished": "今日の分はすべて終わりました。",
+      "over": "時間になりました。{cards}枚中{done}枚終了。",
+      "more": "延長する",
+      "restTitle": "{of}回中{number}回目が終わりました",
+      "restNext": "次は{hour}からです。今続けると、あとの回が短くなります。",
+      "restAll": "今日の目標の{count}枚が終わりました。",
+      "opened": "{of}回中{number}回目が始まりました",
+      "waiting": "{count}枚 | {count}枚",
+      "now": "{of}回中{number}回目、{hour}まで",
+      "extraNow": "延長、{hour}まで",
+      "opens": "{of}回中{number}回目は{hour}からです",
+      "offerAbout": "時間をおいて少しずつ",
+      "change": "分け方を変更",
+      "goOn": "今すぐ続ける",
+      "setUp": "設定する"
+    },
+    "words": "{count}語 | {count}語",
+    "source": {
+      "see": "単語を見る",
+      "pause": "一時停止",
+      "resume": "再開",
+      "episode": "エピソード{number}",
+      "paused": "停止中",
+      "up": "上へ移動",
+      "down": "下へ移動",
+      "kanjiOnly": "かなだけの単語を除く",
+      "settings": "学習元の設定",
+      "top": "一番上へ移動",
+      "remove": "学習元を削除",
+      "add": "学習元を追加",
+      "wordsOf": "{all}語中{count}語",
+      "mature": "習熟 {count}",
+      "young": "未習熟 {count}",
+      "toGo": "残り {count}",
+      "move": "{name}を移動、{count}件中{number}番目",
+      "didPause": "{name}からの新しい単語を止めました",
+      "didResume": "{name}からまた新しい単語が出ます",
+      "didRemove": "{name}を削除しました",
+      "group": "単語",
+      "what": {
+        "label": "学習する単語",
+        "all": "すべての単語",
+        "allAbout": "学ぶ価値のある単語すべて",
+        "cover": "理解に必要な分だけ",
+        "coverAbout": "どこまで理解したいかを選べます",
+        "times": "くり返し出てくる単語",
+        "timesAbout": "回数を選べます",
+        "common": "よく使われる単語",
+        "commonAbout": "数を選べます",
+        "story": "最初に出てくる単語",
+        "storyAbout": "数を選べます"
+      },
+      "cover": "理解できる文",
+      "coverOf": "{share}",
+      "coverNow": "今は{share}",
+      "atLeast": "出てくる回数（最低）",
+      "times": "回",
+      "words": "語",
+      "topWords": "上位",
+      "firstWords": "最初の",
+      "skip": "最初を飛ばす",
+      "first": {
+        "label": "先に出す単語",
+        "useful": "役立つ順",
+        "usefulAbout": "より多くの文がわかるもの",
+        "story": "出てくる順",
+        "storyAbout": "最初から最後まで",
+        "said": "出てくる回数が多い順",
+        "saidAbout": "その中でよく出てくるもの",
+        "common": "よく使われる順",
+        "commonAbout": "日本語でよく使われるもの",
+        "given": "保存した順",
+        "givenAbout": "最初のものから最後まで",
+        "random": "ランダム",
+        "randomAbout": "順番は決めません"
+      },
+      "kinds": {
+        "title": "品詞",
+        "all": "すべて選択",
+        "none": "すべて解除",
+        "noun": "名詞",
+        "verb": "動詞",
+        "adjective": "形容詞",
+        "adverb": "副詞",
+        "pronoun": "代名詞",
+        "expression": "表現",
+        "conjunction": "接続詞",
+        "interjection": "感動詞",
+        "other": "その他"
+      },
+      "noWords": "当てはまる単語がありません",
+      "toLearn": "学ぶのは{count}語",
+      "episodes": "全{count}話",
+      "kind": {
+        "list": "単語リスト",
+        "text": "テキスト",
+        "collection": "コレクション",
+        "film": "映画",
+        "drama": "ドラマ",
+        "anime": "アニメ"
+      }
+    },
+    "new": {
+      "search": "作品を検索",
+      "searchFailed": "検索できませんでした。もう一度お試しください。",
+      "noShows": "作品が見つかりません",
+      "here": "追加済み",
+      "firstTitle": "観ている作品の単語を覚えよう",
+      "firstAbout": "どこから始めますか？",
+      "chosen": "{count}件選択中",
+      "ways": {
+        "show": "アニメ・ドラマ・映画",
+        "showAbout": "アニメやドラマ、映画に出てくる単語を学びます。",
+        "list": "単語リスト",
+        "listAbout": "日本語でよく使われる単語や、JLPTのレベル別の単語を学びます。",
+        "text": "自分のテキスト",
+        "textAbout": "字幕、本、歌詞などを貼り付けるか、ファイルを開きます。",
+        "anki": "Anki",
+        "ankiAbout": "Ankiのデッキをここでも復習できます。回答はAnkiに戻ります。",
+        "empty": "空のデッキ",
+        "emptyAbout": "空の状態から始めて、どの文からでも単語を追加できます。"
+      },
+      "results": "検索結果",
+      "easiest": "やさしい順",
+      "easiestForYou": "あなたにとってやさしい順",
+      "noIdeas": "作品を検索して始めましょう",
+      "groups": {
+        "common": "基本の単語",
+        "commonAbout": "いちばんよく耳にする単語",
+        "jlpt": "JLPT",
+        "jlptAbout": "試験のレベル別、N5からN1まで",
+        "themes": "テーマ別",
+        "themesAbout": "1つのテーマの小さなリスト"
+      },
+      "levels": {
+        "n5": "N5 · 入門",
+        "n4": "N4 · 初級",
+        "n3": "N3 · 中級",
+        "n2": "N2 · 中上級",
+        "n1": "N1 · 上級"
+      },
+      "know": "既知 {share}",
+      "knowAll": "すべて既知",
+      "knowAlmostAll": "ほぼすべて既知",
+      "anki": {
+        "sync": "両方で復習する",
+        "syncAbout": "Ankiを接続します。ここでの回答はAnkiにも反映されます。",
+        "file": "ファイルを取り込む",
+        "fileAbout": "カードを履歴ごと一度だけ取り込み、その後はここだけで続けます。",
+        "drop": "ファイルを選ぶか、ここにドロップ",
+        "dropAbout": ".apkgまたは.colpkgのファイル",
+        "dropHint": "Ankiで「ファイル」→「書き出す」を選び、「学習スケジュール (履歴・予定) の情報を含める」にチェックを入れます。"
+      },
+      "connect": {
+        "add": "AnkiにNadeshikoを追加",
+        "addCode": "パソコンで「ツール」→「アドオン」→「アドオンを入手」を開き、このコードを貼り付けます。",
+        "addFile": "パソコンでダウンロードし、ファイルをAnkiで開きます。",
+        "copy": "コピー",
+        "copied": "コピーしました",
+        "press": "Ankiを再起動して「接続する」を押す",
+        "pressAbout": "Nadeshikoのウィンドウが自動で開きます。",
+        "confirm": "自分のAnkiだと確認する",
+        "waiting": "Ankiを待っています…"
+      },
+      "titles": {
+        "shows": "アニメ・ドラマ・映画",
+        "lists": "単語リスト",
+        "text": "テキスト",
+        "sync": "Ankiのデッキ",
+        "connect": "Ankiを接続",
+        "file": "ファイルを取り込む",
+        "each": "それぞれから学ぶ単語"
+      },
+      "where": "どのデッキに入れますか？",
+      "emptyHint": "どの文からでも単語を保存できます。作品はあとから追加できます",
+      "level": {
+        "label": "あなたのレベル",
+        "none": "ゼロから始める",
+        "about": "約{count}語"
+      },
+      "next": "次へ",
+      "done": "完了",
+      "forAll": "すべてに適用",
+      "addMany": "学習元を{count}件追加",
+      "create": "デッキを作成",
+      "addDeck": "デッキを追加",
+      "addDecks": "{count}個のデッキを追加",
+      "ready": "{name}の準備ができました",
+      "added": "{name}に追加しました",
+      "bringing": "Ankiから{name}を取り込んでいます… | Ankiから{count}個のデッキを取り込んでいます…",
+      "remove": "{name}を外す"
+    },
+    "watched": {
+      "action": "見ました",
+      "done": "視聴済み",
+      "did": "視聴済みにしました",
+      "goOver": "復習する"
+    },
+    "due": {
+      "title": "今後の復習予定",
+      "tomorrow": "明日",
+      "inDays": "{count}日後",
+      "days": "{count}日"
+    },
+    "order": {
+      "label": "順番",
+      "list": "順番どおり",
+      "listAbout": "1つ終えてから次へ",
+      "turns": "交互に",
+      "turnsAbout": "それぞれから少しずつ",
+      "random": "ランダム",
+      "randomAbout": "どれからでも、どの単語でも",
+      "common": "よく使われる順",
+      "commonAbout": "いちばんよく耳にする単語"
+    },
+    "fields": {
+      "less": "減らす",
+      "more": "増やす"
+    },
+    "window": {
+      "back": "戻る"
+    }
+  },
+  "ankiAddon": {
+    "sent": "保存しました。次にAnkiを開いたときに追加されます。",
+    "full": "Ankiに追加待ちのノートが多すぎます。パソコンでAnkiを開くと、順に追加されます。",
+    "phone": "スマホからAnkiに追加するには、パソコンのAnkiにNadeshikoアドオンを入れて一度接続してください。方法は「ツール → Anki連携」にあります。",
+    "phoneLinked": "Ankiにあるノートの変更は、Ankiを開いているパソコンでのみ使えます。ここでは新しいノートを追加できます。単語をタップして「+」を押してください。",
+    "waitingWord": "{form}：次にAnkiを開いたときに追加されます",
+    "needsWord": "Ankiを閉じたままノートを追加するには、Ankiの設定でキーフィールドに{marker}を入れてください。",
+    "title": "Anki用Nadeshikoアドオン",
+    "about": "ノート、単語、復習がAnkiとNadeshikoの間で自動的に同期されます。スマホからもノートを追加できます。",
+    "how": "接続方法",
+    "steps": {
+      "code": "パソコンでAnki（{version}以降）を開き、「ツール」→「アドオン」→「アドオンを入手」で次のコードを貼り付けます。",
+      "file": "パソコンでアドオンをダウンロードし、ファイルをAnki（{version}以降）で開きます。",
+      "download": "ダウンロード",
+      "connect": "Ankiに求められたら再起動します。Nadeshikoのウィンドウが開いたら（「ツール」メニューからも開けます）、「接続する」を押します。",
+      "confirm": "ブラウザでコードのページが開きます。Ankiに同じコードが表示されていれば、「接続する」を押します。"
+    },
+    "keepConnect": "AnkiConnectはそのまま使えます。すでにAnkiにあるノートをここから変更するには、引き続き必要です。",
+    "linked": "{system}のAnki",
+    "synced": "最終同期: {when}",
+    "never": "まだ同期されていません",
+    "versions": "Anki {anki}、アドオン {addon}",
+    "waitingCount": "追加待ちのノート {count}件",
+    "refusedCount": "追加できなかったノート {count}件",
+    "words": "Ankiで覚えた単語を取り込む",
+    "wordsAbout": "1日1回、語彙に追加します",
+    "wordsDecks": "デッキを選ぶ",
+    "reviews": "Ankiの復習を反映",
+    "reviewsAbout": "両方で学習している単語が対象です",
+    "waitingTitle": "Ankiへの追加待ち",
+    "waitingAbout": "自動的に追加されます。Ankiが開いていれば数分以内に、閉じていれば次に開いたときに入ります。",
+    "hold": {
+      "about": "問題を確認しているため、Ankiへの追加を一時停止しています。これらのノートは保存されていて、あとで自動的に追加されます。",
+      "sent": "保存しました。Ankiへの追加を一時停止しているため、あとで自動的に追加されます。",
+      "word": "{form}：保存済み。あとでAnkiに追加されます",
+      "full": "待っているノートが多すぎるうえ、Ankiへの追加を一時停止しています。再開したら、また追加できます。"
+    },
+    "refusedTitle": "追加できなかったノート",
+    "errors": {
+      "files": "画像か音声をダウンロードできませんでした。",
+      "deck": "このデッキにはノートを追加できません。下で別のデッキを選んでください。",
+      "type": "このノートタイプはもうAnkiにありません。下で別のものを選んでください。",
+      "empty": "最初のフィールドが空でした。下の「ノートのフィールド」を確認してください。",
+      "duplicate": "この単語のノートはすでにありました。",
+      "cloze": "このノートタイプには穴埋めが必要ですが、ノートにありませんでした。",
+      "failed": "Anki側で問題が発生しました。"
+    },
+    "remove": "{word}を取り消す",
+    "disconnect": "接続を解除",
+    "disconnectTitle": "このAnkiの接続を解除しますか？",
+    "disconnectAbout": "カードはAnkiでもNadeshikoでもそのまま残ります。もう一度つなぐには、Ankiで「接続する」を押してください。",
+    "lastWaiting": "追加待ちのノートは、次に接続したAnkiに追加されます。",
+    "link": {
+      "title": "このAnkiをアカウントに接続しますか？",
+      "compare": "Ankiに同じコードが表示されていることを確認してください。",
+      "asked": "リクエスト: {when}",
+      "can": "できること:",
+      "canNotes": "ここで作ったノートをAnkiに追加する",
+      "canRead": "単語と復習の記録、ここで復習するデッキを取り込む",
+      "canAnswers": "ここでの回答を、バックアップを作ってからAnkiに入れる",
+      "canScenes": "カードに使える別のシーンを表示する",
+      "cant": "メールアドレスやパスワードを見たり、アカウントを変更したりすることはできません。",
+      "as": "{name} としてログインしています。",
+      "connect": "接続する",
+      "refuse": "自分ではない",
+      "signIn": "Ankiをアカウントに接続するには、ログインしてください。",
+      "done": "Ankiを接続しました",
+      "doneAbout": "次に、ノートの内容と、単語が入っているデッキを選びましょう。",
+      "toNotes": "ノートを設定",
+      "toWords": "デッキを選ぶ",
+      "refused": "接続しませんでした",
+      "refusedAbout": "このコードはもう使えません。",
+      "gone": "このコードは使えません",
+      "goneAbout": "コードは1回限り、10分間有効です。Ankiで「ツール」→「Nadeshiko」を開き、「接続する」を押すと新しいコードが出ます。",
+      "tooMany": "無効なコードが続いたため、しばらく受け付けられません。10分ほど待ってからもう一度お試しください。",
+      "impersonating": "他の人のアカウントを表示している間は、Ankiを接続できません。"
+    },
+    "vocabulary": {
+      "about": "ここではAnkiが開いていませんが、{system}のAnkiにあるデッキを表示しています。単語は1日1回、自動的に取り込まれます。",
+      "save": "これらのデッキから取り込む",
+      "saved": "保存しました。単語は自動的に取り込まれます。Ankiが開いていれば数分以内に、閉じていれば次に開いたときに届きます。",
+      "sync": "単語は1日1回、Ankiから自動的に送られます。今すぐ送るには、Ankiの「ツール」→「Nadeshiko」で「今すぐ同期」を押してください。"
+    }
+  },
+  "ankiDeck": {
+    "title": "AnkiのデッキをNadeshikoで復習",
+    "connect": "まず、Ankiを接続してください。最初の1回だけです。",
+    "mainComes": "いちばん復習しているデッキが自動で届きます。ほかのデッキは後から追加できます。",
+    "asked": "Ankiを待っています",
+    "askedAbout": "パソコンでAnkiを開くと、カードが自動的に届きます。",
+    "askedMore": "すでに開いている場合は、一度Ankiのウィンドウに切り替えてください。初回は数分かかります。",
+    "waiting": "パソコンでAnkiを開くと、{count}件の回答が入ります",
+    "hold": {
+      "title": "現在、Ankiへの追加を一時停止しています",
+      "about": "問題を確認しているため、いったん止めています。ここでの回答は保存され、あとで自動的にAnkiに入ります。何もする必要はありません。",
+      "lose": "{count}件の回答はまだAnkiに入っていないため、失われます。Ankiへの追加を一時停止しています。残すには、再開されるまでお待ちください。 | {count}件の回答はまだAnkiに入っていないため、失われます。Ankiへの追加を一時停止しています。残すには、再開されるまでお待ちください。"
+    },
+    "refused": "今週の回答のうち{count}件は、カードがもうデッキにないため入りませんでした。 | 今週の回答のうち{count}件は、カードがもうデッキにないため入りませんでした。",
+    "over": "パソコンでAnkiを開くと、続きの日のカードが届きます",
+    "overAbout": "Ankiは毎回1週間分のカードを送ります。その1週間が過ぎました。",
+    "resume": "再開",
+    "paused": "一時停止中",
+    "idle": "Ankiが2か月間同期されなかったため、カードはもうここにありません。パソコンでAnkiを開き、「再開」を押してください。",
+    "lose": "{count}件の回答はまだAnkiに入っていないため、失われます。残すには、先にパソコンでAnkiを開いてください。 | {count}件の回答はまだAnkiに入っていないため、失われます。残すには、先にパソコンでAnkiを開いてください。",
+    "blockedTitle": "このデッキはまだここで復習できません",
+    "blocked": {
+      "fsrs": "FSRSが必要ですが、Ankiで無効になっています。有効にするとすべてのデッキに適用されます。カードの日付は変わりません。",
+      "filtered": "これはフィルターデッキで、カードを一時的に借りているだけです。元のデッキを選んでください。",
+      "big": "カードが{count}枚を超えています。サブデッキか、もっと小さいデッキを選んでください。",
+      "missing": "このデッキはもうAnkiにありません。名前が変わった場合は、もう一度選んでください。",
+      "inside": "このデッキは、ここで復習している別のデッキの中に入りました。カードはそのデッキと一緒に届くので、ここから外してもかまいません。"
+    },
+    "only": {
+      "typing": "{count}枚は答えを入力するカードです。ここでは、答えを思い浮かべてから確認します。 | {count}枚は答えを入力するカードです。ここでは、答えを思い浮かべてから確認します。",
+      "speech": "{count}枚は合成音声を使うカードです。ここでは音声が出ません。 | {count}枚は合成音声を使うカードです。ここでは音声が出ません。",
+      "math": "{count}枚には数式があります。ここでは数式のコードが表示されます。 | {count}枚には数式があります。ここでは数式のコードが表示されます。",
+      "remote": "{count}枚には、ほかのサイトから読み込むものがあります。ここでは表示されません。 | {count}枚には、ほかのサイトから読み込むものがあります。ここでは表示されません。",
+      "files": "{count}個のファイルは上限を超えたためここにありません（1つ{file}、すべてのデッキの合計で{all}まで）。 | {count}個のファイルは上限を超えたためここにありません（1つ{file}、すべてのデッキの合計で{all}まで）。"
+    },
+    "settings": "Ankiのデッキ",
+    "review": {
+      "replay": "音声を再生",
+      "slow": "カードの読み込みに時間がかかっています",
+      "broken": "このカードを表示できませんでした",
+      "stopped": "前回このカードでページが止まったため、開いていません。",
+      "anyway": "それでも表示",
+      "leave": "Ankiで復習する",
+      "tooLate": "その回答はすでにAnkiに入っているため、ここでは元に戻せません",
+      "edit": "カードの編集、保留、削除はAnkiで行います"
+    },
+    "days": "ここには今日のカードしかありません。パソコンでAnkiを開くと、続きが届きます。 | ここには{count}日分のカードがあります。ときどきパソコンでAnkiを開くと、続きが届きます。",
+    "which": "ここでも復習するデッキはどれですか？",
+    "most": "いちばん復習しているデッキ",
+    "writes": "ここでの回答は自動的にAnkiに入ります。その前にAnkiがバックアップを作り、回答はAnkiで取り消せます。",
+    "turnsOnFsrs": "AnkiのFSRSも、すべてのデッキで有効になります。カードの日付は変わりません。",
+    "turnOnFsrs": "FSRSを有効にする",
+    "start": {
+      "reading": "デッキの名前を読み込んでいます…",
+      "readingAbout": "パソコンでAnkiを開いておいてください。",
+      "preparing": "「{deck}」を取り込んでいます…",
+      "preparingAbout": "Ankiは開いたままにしてください。初回は数分かかることがあります。その間もNadeshikoを使えます。",
+      "ready": "デッキが届きました",
+      "today": "今日のカードは{count}枚です。 | 今日のカードは{count}枚です。",
+      "after": "設定はこれで終わりです。ここでの復習を終えると、回答は自動的にAnkiに入ります。Ankiが開いていれば数分以内に、閉じていれば次に開いたときに入ります。",
+      "notNow": "後で"
+    },
+    "full": "Ankiのデッキがすでに上限の{count}個あります。追加するには、どれかをここから外してください。",
+    "allHere": "Ankiのデッキはすべてここにあります。",
+    "withInside": "中にある{count}個のデッキも一緒に届きます。 | 中にある{count}個のデッキも一緒に届きます。",
+    "own": {
+      "title": "Nadeshikoの単語をAnkiに入れる",
+      "about": "専用のデッキに入ります",
+      "making": "準備しています：{total}語中{count}語",
+      "waiting": "パソコンでAnkiを開くと、{count}語が入ります",
+      "there": "{count}語がAnkiの「Nadeshiko SRS」デッキにあります",
+      "old": "先にAnkiのNadeshikoアドオンを更新してください"
+    },
+    "keep": {
+      "step": "同期する",
+      "title": "{name}をNadeshikoだけで続けますか？",
+      "cards": "カードは日付も履歴もそのままですべて残ります",
+      "some": "{count}枚のカードが、日付も履歴もそのままで残ります",
+      "goOn": "これまでの続きから始められます",
+      "there": "Ankiのほうは何も変わりません",
+      "look": "カードのデザインは、AnkiのものではなくNadeshikoのものになります",
+      "rest": "{count}枚はAnkiだけに残ります。辞書にない単語か、別のカードにもある単語です",
+      "none": "このデッキの単語は辞書にないため、Ankiでしか使えません。",
+      "notYet": "復習の履歴がまだAnkiから届いていません。パソコンでAnkiを開いて、数分待ってください。",
+      "go": "ここだけで続ける",
+      "going": "Nadeshikoに移しています：{share}",
+      "done": "{name}はNadeshikoだけのデッキになりました",
+      "failed": "最後まで終わりませんでした。もう一度試すと、続きから始まります。",
+      "busy": "ほかのカードを取り込んでいます。終わってからもう一度試してください。",
+      "stuck": "今はAnkiに戻せません。接続されているAnkiにこのデッキがないか、ここにある別のデッキの中に入っています。",
+      "undo": "デッキはまたAnkiと同期するようになります。そのあとにここで復習した分は残ります。",
+      "own": "自分で入れた例文・画像・音声も、パソコンでAnkiを開いている間に届きます"
+    },
+    "alone": {
+      "title": "現在、接続されているAnkiがありません",
+      "about": "カードは届かず、回答もAnkiに入りません。",
+      "connect": "もう一度接続する"
+    },
+    "kept": {
+      "title": "自分で入れた例文・画像・音声がまだ届いていません",
+      "count": "自分の画像と音声：{done} / {total}",
+      "about": "パソコンでAnkiを開いている間に届きます。それまではAnkiのデッキを削除しないでください。",
+      "leave": "このままにする"
+    }
   }
 }

@@ -220,8 +220,14 @@ describe('GET /v1/admin/overview', () => {
       announcement: { active: true },
       emails: { failed: 0, bounced: 0 },
       feedback: { open: expectedOpenFeedback },
+      anki: { onHold: false },
     });
     expect(res.body.users.total).toBeGreaterThanOrEqual(Object.keys(core.users).length);
+  });
+
+  it('says when what goes into Anki has been stopped', async () => {
+    await User.query('INSERT INTO "AnkiHold" (admin_id) VALUES ($1)', [core.users.kevin.id]);
+    expect((await request(app).get('/v1/admin/overview')).body.anki).toEqual({ onHold: true });
   });
 
   it('serves cached overview until cleared', async () => {

@@ -120,6 +120,16 @@ properties:
             sent by URL. Below 100 the audio is lowered in the browser and sent
             as a mono WAV. Only lowers; it does not normalize loudness, and it
             does not change playback.
+  ankiAddon:
+    type: object
+    description: |
+      What a linked Anki (the add-on) keeps up to date by itself: the reader's
+      words, and the answers of the words they also study here. Absent means both.
+    properties:
+      words:
+        type: boolean
+      reviews:
+        type: boolean
   defaultSearchCategory:
     type: string
     enum: [ALL, ANIME, JDRAMA, YOUTUBE, AUDIOBOOK]
@@ -274,6 +284,11 @@ properties:
           Word alerts by email: a watched word first appearing, and the weekly
           digest of new sentences for followed words. Absent means follow
           `enabled`.
+      study:
+        type: boolean
+        description: |
+          The daily review reminder by email. The one the reader has to ask for:
+          absent means no.
   siteNotifications:
     type: object
     description: |
@@ -285,6 +300,8 @@ properties:
       requests:
         type: boolean
       reports:
+        type: boolean
+      study:
         type: boolean
   theme:
     type: string

@@ -55,10 +55,11 @@ export type GetEmailPreferencesByTokenResponder = {
       checkins: boolean;
       recap: boolean;
       requests: boolean;
+      study: boolean;
       updates: boolean;
       words: boolean;
     };
-    category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words' | null;
+    category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words' | 'study' | null;
     enabled: boolean;
   }>;
   with400(): ExpressRuntimeResponse<t_Error400>;
@@ -78,6 +79,7 @@ export type UpdateEmailPreferencesByTokenResponder = {
       checkins: boolean;
       recap: boolean;
       requests: boolean;
+      study: boolean;
       updates: boolean;
       words: boolean;
     };
@@ -173,8 +175,9 @@ export function createEmailRouter(
             updates: PermissiveBoolean,
             requests: PermissiveBoolean,
             words: PermissiveBoolean,
+            study: PermissiveBoolean,
           }),
-          category: z.enum(['recap', 'checkins', 'updates', 'requests', 'words']).nullable().optional(),
+          category: z.enum(['recap', 'checkins', 'updates', 'requests', 'words', 'study']).nullable().optional(),
         }),
       ],
       ['400', s_Error400],
@@ -199,10 +202,11 @@ export function createEmailRouter(
               checkins: boolean;
               recap: boolean;
               requests: boolean;
+              study: boolean;
               updates: boolean;
               words: boolean;
             };
-            category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words' | null;
+            category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words' | 'study' | null;
             enabled: boolean;
           }>(200);
         },
@@ -235,6 +239,7 @@ export function createEmailRouter(
             updates: PermissiveBoolean,
             requests: PermissiveBoolean,
             words: PermissiveBoolean,
+            study: PermissiveBoolean,
           }),
         }),
       ],
@@ -260,6 +265,7 @@ export function createEmailRouter(
               checkins: boolean;
               recap: boolean;
               requests: boolean;
+              study: boolean;
               updates: boolean;
               words: boolean;
             };

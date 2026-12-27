@@ -108,6 +108,39 @@ describe('searching', () => {
   });
 });
 
+describe('what the results answer', () => {
+  test('is known once they come, and nothing is once the box is empty', async () => {
+    const search = useMediaSearch('k');
+    search.query.value = ' oshi ';
+    await nextTick();
+    expect(search.searched.value).toBe('');
+    vi.advanceTimersByTime(DEBOUNCE_MS);
+    await flushPromises();
+    expect(search.searched.value).toBe('oshi');
+    await type(search, '');
+    expect(search.searched.value).toBe('');
+  });
+
+  test('an answer that comes late does not take the place of the next one', async () => {
+    const answers: Record<string, (found: object) => void> = {};
+    sdk.searchMedia.mockImplementation(
+      ({ query }: { query: string }) =>
+        new Promise((resolve) => {
+          answers[query] = resolve;
+        }),
+    );
+    const search = useMediaSearch('k');
+    await type(search, 'os');
+    await type(search, 'oshi');
+    answers.oshi?.({ media: [media('oshi')] });
+    await flushPromises();
+    answers.os?.({ media: [media('os')] });
+    await flushPromises();
+    expect([search.searched.value, search.results.value]).toEqual(['oshi', [media('oshi')]]);
+    expect(search.loading.value).toBe(false);
+  });
+});
+
 describe('emptying the box', () => {
   test('clears the results rather than searching for nothing', async () => {
     const search = useMediaSearch('k');

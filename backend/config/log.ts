@@ -51,6 +51,10 @@ export const MAX_LOGGED_BODY_BYTES = 16 * 1024;
 export const oversizedBodyPlaceholder = (bytes: number): string =>
   `[Body omitted: ${bytes} bytes exceeds the ${MAX_LOGGED_BODY_BYTES} byte log limit]`;
 
+/** What a reader brings from another app, all of it theirs, and the secret an Anki gets its key with: not even a small
+ * or a broken body of these is logged. */
+const PRIVATE_BODY = /^\/(v1\/(user\/study\/(imports|files)|user\/anki|addon)|internal\/anki)\b/i;
+
 function loggedBodyByteLength(value: unknown): number {
   if (typeof value === 'string') return Buffer.byteLength(value, 'utf8');
   if (Buffer.isBuffer(value)) return value.length;
@@ -159,7 +163,7 @@ export function buildHttpLoggerOptions(currentLogger = logger) {
         }
         // Parse the string to an object so pino redact paths can reach into it.
         if (rawReq.rawBody) {
-          extras.body = safeParseJson(rawReq.rawBody);
+          extras.body = PRIVATE_BODY.test(serialized.url) ? '[Redacted]' : safeParseJson(rawReq.rawBody);
         }
         return { ...serialized, ...extras };
       },

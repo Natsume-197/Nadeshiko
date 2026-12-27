@@ -29,6 +29,9 @@ export const AppDataSource = new DataSource({
   maxQueryExecutionTime: 1,
   logger: new InstrumentedTypeOrmLogger(),
   extra: {
+    // Postgres compiles a query that looks costly, which takes about a second, and none of ours runs for that long. It was
+    // most of what a reader with 20,000 cards waited for in the study pages.
+    options: '-c jit=off',
     // Historical traffic growth filled this pool; `NadeshikoPostgresPoolNearCapacity` watches for saturation.
     max: 15,
     min: 5, // Keep warm pool for low traffic

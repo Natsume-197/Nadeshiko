@@ -135,6 +135,7 @@ describe('reading preferences from a token', () => {
       updates: true,
       requests: true,
       words: true,
+      study: false,
     });
   });
 
@@ -181,6 +182,7 @@ describe('changing preferences from a token', () => {
       updates: true,
       requests: true,
       words: true,
+      study: false,
     });
     expect(response.body.enabled).toBe(true);
   });
@@ -197,6 +199,7 @@ describe('changing preferences from a token', () => {
       updates: false,
       requests: false,
       words: false,
+      study: false,
     });
   });
 
@@ -213,6 +216,7 @@ describe('changing preferences from a token', () => {
       updates: false,
       requests: true,
       words: true,
+      study: false,
     });
   });
 

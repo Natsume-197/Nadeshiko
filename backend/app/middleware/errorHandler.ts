@@ -8,6 +8,7 @@ import {
   ValidationFailedError,
   NotFoundError,
   InternalServerError,
+  InvalidRequestError,
   DuplicateKeyError,
   isApiError,
 } from '@app/errors';
@@ -25,6 +26,11 @@ type PgDriverError = {
 export function handleErrors(error: Error, req: Request, res: Response, next: NextFunction) {
   if (res.headersSent) {
     return next(error);
+  }
+
+  // From the parsers of bodies: over the limit, cut short, not packed as it claims. The caller's doing, not a failure here.
+  if ('expose' in error && error.expose === true) {
+    return handleErrors(new InvalidRequestError(`Could not read the body: ${error.message}`), req, res, next);
   }
 
   const requestId = req.requestId || 'unknown';

@@ -1,0 +1,161 @@
+import { readWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import {
+  isStudyRating,
+  MAX_INTERVAL_DAYS,
+  MAX_NEW_PER_DAY,
+  MAX_RETENTION,
+  MIN_RETENTION,
+  parseStudyCardKey,
+} from '@brigadasos/nadeshiko-shared/study';
+import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
+import { isTimeZone, HOUR_MS } from '@brigadasos/nadeshiko-shared/studyDay';
+import {
+  IMPORT_CHUNK_CARDS,
+  IMPORT_MAX_CARDS,
+  IMPORT_MAX_REVIEWS,
+  IMPORT_SOURCES,
+  type ImportedCard,
+  type ImportedFile,
+  type ImportedReview,
+  type ImportedScene,
+  type ImportedSettings,
+  type ImportStart,
+  MAX_OWN_FILE_BYTES,
+} from '@brigadasos/nadeshiko-shared/studyImport';
+import { InvalidRequestError } from '@app/errors';
+import { readFileName } from '@app/controllers/ankiDeckRequest';
+import { isPublicId, isUuid, type Body, textOf } from '@app/controllers/studyRequest';
+import { STUDY_ORIGINS } from '@app/services/study/cards';
+import { isRecord } from '@brigadasos/nadeshiko-shared/records';
+
+/**
+ * Reading what the browser found in a file. A file can say anything: a value that makes no sense is taken as missing,
+ * and only what is not a card at all is refused.
+ */
+
+const STATES: readonly ImportedCard['state'][] = ['new', 'learning', 'review', 'known', 'ignored'];
+const FIRST_DATE = Date.UTC(2000, 0, 1);
+const LAST_DATE = Date.UTC(2200, 0, 1);
+/** A learning step is never this long. */
+const YEAR_S = 31_536_000;
+/** An answer can take longer in another app than here: in Anki, as long as its reader decides. */
+
+const numberIn = (value: unknown, min: number, max: number): number | undefined =>
+  typeof value === 'number' && value >= min && value <= max ? value : undefined;
+
+const integerIn = (value: unknown, min: number, max: number): number | undefined => {
+  const number = numberIn(value, min, max);
+  return number === undefined ? undefined : Math.round(number);
+};
+
+const dateOf = (value: unknown) => integerIn(value, FIRST_DATE, LAST_DATE);
+
+function answerOf(raw: unknown): ImportedReview[] {
+  if (!Array.isArray(raw)) return [];
+  const [when, rating, ms, interval, id, segment, origin]: unknown[] = raw;
+  const at = dateOf(when);
+  if (at === undefined || (rating !== 0 && !isStudyRating(rating))) return [];
+  const duration = Math.min(HOUR_MS, integerIn(ms, 0, Number.MAX_VALUE) ?? 0);
+  const given = integerIn(interval, -YEAR_S, MAX_INTERVAL_DAYS) ?? 0;
+  if (!isUuid(id)) return [[at, rating, duration, given]];
+  return [
+    [at, rating, duration, given, id.toLowerCase(), isPublicId(segment) ? segment : null, textOf(origin, 16) ?? ''],
+  ];
+}
+
+/** One too big to come is left out. A picture is made smaller on its way, so it can be a few times that size. */
+function fileOf(raw: unknown, most = MAX_OWN_FILE_BYTES): ImportedFile | undefined {
+  const [given, bytes]: unknown[] = Array.isArray(raw) ? raw : [];
+  const name = readFileName(given);
+  const size = integerIn(bytes, 0, Number.MAX_SAFE_INTEGER) ?? 0;
+  return name !== null && size <= most ? [name, size] : undefined;
+}
+
+/** What the card had of its own. The place of the word in its sentence only counts if the sentence is still whole. */
+function sceneOf(raw: unknown): ImportedScene | undefined {
+  if (!isRecord(raw)) return undefined;
+  const sentence = textOf(raw.sentence, 500);
+  const [from, to]: unknown[] = Array.isArray(raw.marked) ? raw.marked : [];
+  const start = integerIn(from, 0, 500);
+  const end = integerIn(to, 1, 500);
+  const isPlace = start !== undefined && end !== undefined && start < end && sentence === raw.sentence;
+  const scene: ImportedScene = {
+    sentence,
+    marked: isPlace && end <= (sentence?.length ?? 0) ? [start, end] : undefined,
+    translation: textOf(raw.translation, 500),
+    picture: fileOf(raw.picture, 4 * MAX_OWN_FILE_BYTES),
+    sound: fileOf(raw.sound),
+    wordSound: fileOf(raw.wordSound),
+  };
+  return scene.picture || scene.sound || scene.wordSound ? scene : undefined;
+}
+
+function cardOf(raw: unknown): ImportedCard {
+  const state = isRecord(raw) ? STATES.find((name) => name === raw.state) : undefined;
+  if (!isRecord(raw) || typeof raw.word !== 'string' || !state) throw new InvalidRequestError('Expected cards');
+  const answers = Array.isArray(raw.reviews) ? raw.reviews.flatMap(answerOf) : [];
+  const key = textOf(raw.key, 120);
+  return {
+    word: textOf(raw.word, 80) ?? '',
+    reading: textOf(raw.reading, 80),
+    wordId: integerIn(raw.wordId, 1, 2_147_483_647),
+    byEar: raw.byEar === true || undefined,
+    state,
+    paused: raw.paused === true || undefined,
+    dueAt: dateOf(raw.dueAt),
+    days: integerIn(raw.days, 1, MAX_INTERVAL_DAYS),
+    addedAt: dateOf(raw.addedAt),
+    reviews: answers.sort((a, b) => a[0] - b[0]).slice(-IMPORT_MAX_REVIEWS),
+    meaning: textOf(raw.meaning, 500),
+    note: textOf(raw.note, 1000),
+    deck: textOf(raw.deck, DECK_NAME_LENGTH),
+    own: sceneOf(raw.own),
+    key: parseStudyCardKey(key) ? key : undefined,
+    addedFrom: STUDY_ORIGINS.find((origin) => origin === raw.addedFrom),
+    segment: isPublicId(raw.segment) ? raw.segment : undefined,
+    pinned: raw.pinned === true || undefined,
+  };
+}
+
+/** Minutes of the steps our settings take. */
+const stepsOf = (value: unknown): number[] | undefined =>
+  Array.isArray(value) ? value.filter((step) => numberIn(step, 0.1, 1440) !== undefined).slice(0, 6) : undefined;
+
+/** Kept inside our own limits: 99% of answers right is 97% here. */
+function settingsOf(raw: unknown): ImportedSettings | null {
+  if (!isRecord(raw)) return null;
+  const retention = numberIn(raw.retention, 0.5, 1);
+  const newPerDay = integerIn(raw.newPerDay, 0, Number.MAX_VALUE);
+  const settings: ImportedSettings = {
+    weights: readWeights(raw.weights) ?? undefined,
+    retention: retention && Math.min(MAX_RETENTION, Math.max(MIN_RETENTION, retention)),
+    dayStartHour: integerIn(raw.dayStartHour, 0, 23),
+    newPerDay: newPerDay && Math.min(MAX_NEW_PER_DAY, newPerDay),
+    learningSteps: stepsOf(raw.learningSteps),
+    relearningSteps: stepsOf(raw.relearningSteps),
+  };
+  return Object.values(settings).some((value) => value !== undefined) ? settings : null;
+}
+
+/** `least`: a file without cards never gets here, but the reader waits for what their Anki says of those decks. */
+export function readImportStart(body: Body, least = 1): ImportStart {
+  const source = IMPORT_SOURCES.find((name) => name === body.source);
+  const cards = integerIn(body.cards, least, IMPORT_MAX_CARDS);
+  if (!source || cards === undefined)
+    throw new InvalidRequestError(`Expected a source and up to ${IMPORT_MAX_CARDS} cards`);
+  return {
+    source,
+    cards,
+    settings: settingsOf(body.settings),
+    timeZone: isTimeZone(body.timeZone) ? body.timeZone : undefined,
+    deck: textOf(body.deck, DECK_NAME_LENGTH),
+  };
+}
+
+export function readImportCards(body: Body): { from: number; cards: ImportedCard[] } {
+  const from = integerIn(body.from, 0, IMPORT_MAX_CARDS);
+  if (from === undefined || !Array.isArray(body.cards) || body.cards.length > IMPORT_CHUNK_CARDS) {
+    throw new InvalidRequestError(`Expected where they go and up to ${IMPORT_CHUNK_CARDS} cards`);
+  }
+  return { from, cards: body.cards.map(cardOf) };
+}

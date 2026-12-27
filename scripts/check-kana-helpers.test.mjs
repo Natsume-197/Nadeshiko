@@ -25,6 +25,12 @@ test('flags the toHiragana copy 6162b9cf added to the difficulty sort', () => {
   assert.match(errors[0], /difficulty\.ts:1 defines toHiragana\. Import it from @app\/services\/parser\/combine\/kana/);
 });
 
+test('the shared package has a home of its own, because it can not import the others', () => {
+  const source = 'const toHiragana = (text) => text;';
+  assert.match(kanaCopies('packages/nadeshiko-shared/src/ankiCards.ts', source)[0], /Import it from \.\/kana/);
+  assert.deepEqual(kanaCopies('packages/nadeshiko-shared/src/kana.ts', source), []);
+});
+
 test('the homes and callers pass', () => {
   assert.deepEqual(kanaCopies('frontend/shared/utils/wordEntry.ts', 'export function toHiragana() {}'), []);
   assert.deepEqual(kanaCopies('frontend/app/x.ts', 'const readings = toHiragana(reading);'), []);

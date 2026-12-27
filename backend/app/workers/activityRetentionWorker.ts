@@ -5,6 +5,11 @@ import { LessThan } from 'typeorm';
 import { logger } from '@config/log';
 import { pruneNotifications } from '@app/services/notifications/notify';
 import { pruneEmailSends } from '@app/services/email/sendLog';
+import { cleanDecks } from '@app/services/anki/deck/clean';
+import { cleanOwn } from '@app/services/study/own/files';
+import { clearOldLinks } from '@app/services/anki/links';
+import { clearDeleted } from '@app/services/study/deckChanges';
+import { clearAbandonedImports } from '@app/services/study/import/batches';
 import { ACTIVITY_RETENTION_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
 
@@ -39,6 +44,13 @@ async function handleRetentionCleanup(): Promise<void> {
     await AppDataSource.query('UPDATE "CardHealthRescue" SET undo = NULL WHERE undo IS NOT NULL AND rescued_at <= $1', [
       Date.now() - 7 * 86400000,
     ]);
+
+    await clearAbandonedImports(AppDataSource);
+    await clearDeleted(AppDataSource);
+    await clearOldLinks(AppDataSource);
+    // Before the decks, which empty the trash that both leave.
+    await cleanOwn(AppDataSource);
+    await cleanDecks(AppDataSource);
 
     const emailSends = await pruneEmailSends();
     logger.info({ count: emailSends }, 'Email send log retention cleanup complete');

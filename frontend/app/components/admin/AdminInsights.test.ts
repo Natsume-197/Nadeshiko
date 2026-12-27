@@ -190,5 +190,7 @@ describe('auditFormat', () => {
     expect(formatBytes(0)).toBe('0 B');
     expect(formatBytes(1536)).toBe('2 KB');
     expect(formatBytes(5 * 1024 ** 2)).toBe('5.0 MB');
+    expect(formatBytes(5 * 1024 ** 2, 'en')).toBe('5 MB');
+    expect(formatBytes(1.4 * 1024 ** 3, 'es')).toBe('1,4 GB');
   });
 });

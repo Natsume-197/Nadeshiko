@@ -1,0 +1,370 @@
+<script setup lang="ts">
+import { mdiSync, mdiTrayArrowUp } from '@mdi/js';
+import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
+import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
+import { handleApiError } from '~/utils/apiError';
+import { posthog } from '~/utils/posthogClient';
+import { type SourceName, sourceKey } from '~/utils/study';
+import { handOverImport } from '~/utils/studyImport/handOver';
+import { markLevel, type StartLevel } from '~/utils/studyStart';
+
+/** How a deck is made, or gets more to learn from: what it learns from, which of its words, and its name. One thing at a
+ * time, each with a way back. */
+type Step = 'ways' | 'shows' | 'lists' | 'group' | 'text' | 'anki' | 'sync' | 'file' | 'each' | 'one' | 'name';
+const FIRST_STEPS = { show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
+const SIZES: Partial<Record<Step, 'wide' | 'form'>> = { shows: 'wide', text: 'wide', one: 'form' };
+/** The covers that fit beside how many there are. */
+const COVERS = 5;
+
+const { t } = useI18n();
+const router = useRouter();
+const route = useRoute();
+const localePath = useLocalePath();
+const start = useNewDeck();
+const study = useStudy();
+const { settings, summary } = study;
+const door = useAnkiDoor();
+const open = useOpenDecks(() => summary.value?.decks.map(({ id }) => id) ?? []);
+const offer = useActionToast();
+const { sourceName, sourceTitle } = useStudySourceName();
+const draft = useDeckDraft();
+
+const trail = ref<Step[]>([]);
+const step = computed(() => trail.value.at(-1) ?? 'ways');
+const way = ref<DeckWay | null>(null);
+const group = ref<ListGroup | null>(null);
+/** The one whose words are being chosen. */
+const editing = ref('');
+const pasted = ref('');
+const order = ref<NewWordOrder>('list');
+const typedName = ref('');
+const name = computed({
+  get: () => typedName.value,
+  set: (value) => {
+    typedName.value = value;
+    isNamed.value = true;
+  },
+});
+const isNamed = ref(false);
+const level = ref<StartLevel | 'none'>('none');
+/** Which of their decks the words go to, null for a new one. What they were looking at goes to the first, unless they say
+ * another. */
+const wantedDeck = ref<number | null>();
+const into = computed({
+  get: () => (wantedDeck.value === undefined && about.value.source ? (summary.value?.decks[0]?.id ?? null) : (wantedDeck.value ?? null)),
+  set: (value) => {
+    wantedDeck.value = value;
+  },
+});
+const busy = ref(false);
+
+/** What the window is about. It stays while it closes. */
+const about = shallowRef(start.value ?? {});
+/** Each time that it opens begins anew. */
+const turn = ref(0);
+watch(
+  start,
+  (now) => {
+    if (!now) return;
+    about.value = now;
+    turn.value++;
+    draft.clear();
+    [way.value, group.value, editing.value, pasted.value, typedName.value] = [null, null, '', '', ''];
+    [isNamed.value, level.value, busy.value] = [false, 'none', false];
+    order.value = settings.value?.options.newOrder ?? 'list';
+    wantedDeck.value = undefined;
+    if (now.source) {
+      draft.add(now.source);
+      editing.value = sourceKey(now.source);
+      trail.value = ['one'];
+    } else trail.value = ['ways'];
+    if (now.way) choose(now.way);
+    if (!summary.value) void study.load();
+  },
+  { immediate: true },
+);
+function close() {
+  start.value = null;
+}
+
+const deck = computed(() => summary.value?.decks.find(({ id }) => id === about.value.deck?.id) ?? null);
+const here = computed(() => new Set(deck.value?.sources.map(sourceKey)));
+const isHere = (source: SourceName) => here.value.has(sourceKey(source));
+/** How the deck that gets them takes their words. */
+const orderNow = computed({
+  get: () => (deck.value ? (deck.value.settings.newOrder ?? settings.value?.options.newOrder ?? 'list') : order.value),
+  set: (value) => {
+    order.value = value;
+  },
+});
+/** Nothing is known of what they know. */
+const fromZero = computed(() => summary.value?.known === 0);
+const asksLevel = computed(() => fromZero.value && summary.value?.decks.length === 0 && draft.sources.value.length > 0);
+
+function go(next: Step) {
+  trail.value = [...trail.value, next];
+}
+function back() {
+  trail.value = trail.value.slice(0, -1);
+}
+function choose(chosen: DeckWay) {
+  if (way.value !== chosen) {
+    draft.clear();
+    isNamed.value = false;
+    typedName.value = '';
+  }
+  way.value = chosen;
+  // Where decks cannot be kept in step there is only one thing to do with Anki.
+  go(chosen === 'anki' && !door.isSynced.value ? 'file' : FIRST_STEPS[chosen]);
+}
+function openGroup(one: ListGroup) {
+  group.value = one;
+  go('group');
+}
+function edit(key: string) {
+  editing.value = key;
+  go('one');
+}
+function removeSource(key: string) {
+  draft.remove(key);
+  if (draft.sources.value.length === 0) trail.value = trail.value.slice(0, trail.value.indexOf('each'));
+}
+function readText(source: SourceName) {
+  draft.clear();
+  draft.add(source);
+  edit(sourceKey(source));
+}
+
+const one = computed(() => draft.sources.value.find(({ key }) => key === editing.value) ?? null);
+const options = computed({
+  get: () => one.value?.options,
+  set: (value) => {
+    if (value) draft.setOptions(editing.value, value);
+  },
+});
+/** Always in the same order, so that another one asks for nothing. */
+const wanted = computed(() => {
+  if (step.value !== 'each' && step.value !== 'one') return [];
+  return [...draft.asked.value].sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1));
+});
+const { counted, counting } = useSourceCount(() => wanted.value);
+const oneCount = computed(() => counted.value?.of.get(editing.value) ?? null);
+/** None of them can be without words. */
+const isReady = computed(() => {
+  if (counting.value || !counted.value) return true;
+  const counts = step.value === 'one' ? [oneCount.value] : draft.sources.value.map(({ key }) => counted.value?.of.get(key));
+  return counts.every((count) => count?.total !== 0);
+});
+
+const text = useTemplateRef<{ read: () => void; isBusy: boolean }>('text');
+const sync = useTemplateRef<{ step: string; chosen: string[]; busy: boolean; bring: () => Promise<string[]> }>('sync');
+
+/** What ends the step that they are on. */
+function next() {
+  const [first] = draft.sources.value;
+  if (step.value === 'text') text.value?.read();
+  else if (step.value === 'each') finishWords();
+  else if (step.value !== 'one') {
+    if (draft.sources.value.length > 1) go('each');
+    else if (first) edit(first.key);
+  } else if (trail.value.includes('each')) back();
+  else finishWords();
+}
+function finishWords() {
+  if (about.value.deck) return void addTo(about.value.deck);
+  const [first] = draft.sources.value;
+  // Up to what a show has after its colon.
+  if (first && !isNamed.value) typedName.value = sourceTitle(first.source).split(/[:：]/)[0]?.trim() ?? '';
+  go('name');
+}
+const nextName = computed(() => {
+  if (step.value === 'one' && trail.value.includes('each')) return t('study.new.done');
+  const isLast = about.value.deck && (step.value === 'one' || step.value === 'each');
+  if (!isLast) return t('study.new.next');
+  const count = draft.sources.value.length;
+  return count > 1 ? t('study.new.addMany', { count }, count) : t('study.source.add');
+});
+
+const isOnStudy = () => route.path.replace(/\/$/, '') === localePath('/study');
+async function addTo({ id, name: deckName }: { id: number; name: string }) {
+  busy.value = true;
+  const isAdded = await study.addSources(id, draft.asked.value);
+  busy.value = false;
+  if (!isAdded) return;
+  open.show(id);
+  close();
+  if (!isOnStudy()) offer(t('study.new.added', { name: deckName }), t('study.add.open'), () => router.push(localePath('/study')));
+}
+async function create() {
+  const chosen = summary.value?.decks.find(({ id }) => id === into.value);
+  if (chosen) return addTo(chosen);
+  const deckName = name.value.trim();
+  if (!deckName) return;
+  busy.value = true;
+  const isFirst = summary.value?.decks.length === 0;
+  const sources = draft.asked.value;
+  try {
+    if (asksLevel.value && level.value !== 'none') await markLevel(level.value);
+  } catch (error) {
+    busy.value = false;
+    return handleApiError('study:level-failed', error);
+  }
+  const isOwnOrder = sources.length > 1 && order.value !== settings.value?.options.newOrder;
+  const id = await study.createDeck({ name: deckName, sources, ...(isOwnOrder ? { settings: { newOrder: order.value } } : {}) });
+  busy.value = false;
+  if (id === null) return;
+  if (isFirst) posthog.capture('study_started', { source: way.value ?? 'source', level: level.value });
+  open.show(id, true);
+  close();
+  // The page behind says it, for the first one.
+  if (sources.length === 0 || (isFirst && isOnStudy())) return;
+  offer(t('study.new.ready', { name: deckName }), t('study.today.start'), () =>
+    router.push(`${localePath('/study/review')}?deck=${id}`),
+  );
+}
+async function bring() {
+  const before = new Set(summary.value?.decks.map(({ id }) => id));
+  busy.value = true;
+  const names = (await sync.value?.bring()) ?? [];
+  await study.load();
+  busy.value = false;
+  const made = summary.value?.decks.find(({ id }) => !before.has(id));
+  if (made) open.show(made.id, true);
+  close();
+  const count = names.length;
+  if (count > 0) offer(t('study.new.bringing', { count, name: names[0] ?? '' }, count));
+}
+function useForAll() {
+  if (options.value) draft.useForAll(options.value);
+  back();
+}
+async function readFile(file: File) {
+  handOverImport(file);
+  close();
+  await router.push(`${localePath('/study/import')}?from=anki`);
+}
+
+const title = computed(() => {
+  switch (step.value) {
+    case 'group':
+      return t(`study.new.groups.${group.value ?? 'common'}`);
+    case 'one':
+      return one.value ? sourceName(one.value.source) : '';
+    case 'sync':
+      return t(sync.value?.step === 'connect' ? 'study.new.titles.connect' : 'study.new.titles.sync');
+    case 'ways':
+      return t(about.value.deck ? 'study.source.add' : 'study.decks.new');
+    case 'name':
+      return t(way.value === 'empty' ? 'study.new.ways.empty' : about.value.source ? 'study.new.where' : 'study.decks.new');
+    case 'anki':
+      return 'Anki';
+    default:
+      return t(`study.new.titles.${step.value}`);
+  }
+});
+const isChoosing = computed(() => ['shows', 'lists', 'group'].includes(step.value));
+/** The other decks that what they were looking at can go to. */
+const others = computed(() => (about.value.source ? (summary.value?.decks.map(({ id, name: label }) => ({ id, name: label })) ?? []) : undefined));
+</script>
+
+<template>
+  <StudyWindow :open="start !== null" :title="title" :size="SIZES[step] ?? 'list'" :back="trail.length > 1" data-testid="study-new" :data-step="step" @back="back" @close="close">
+    <!-- What they looked for is there when they come back. -->
+    <KeepAlive :key="turn">
+      <StudyNewShows v-if="step === 'shows' && summary" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @toggle="draft.toggle" />
+    </KeepAlive>
+    <div v-if="!summary || !settings" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
+    <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />
+    <StudyNewLists v-else-if="step === 'lists' || step === 'group'" :group="step === 'group' ? group : null" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @open="openGroup" @toggle="draft.toggle" />
+    <StudyNewText v-else-if="step === 'text'" ref="text" v-model="pasted" @ready="readText" />
+    <div v-else-if="step === 'anki'" class="new-deck__ways">
+      <StudyNewWay :name="t('study.new.anki.sync')" :about="t('study.new.anki.syncAbout')" :icon="mdiSync" tone="blue" data-testid="study-way-sync" @click="go('sync')" />
+      <StudyNewWay :name="t('study.new.anki.file')" :about="t('study.new.anki.fileAbout')" :icon="mdiTrayArrowUp" tone="yellow" data-testid="study-way-file" @click="go('file')" />
+    </div>
+    <StudyNewSync v-else-if="step === 'sync'" ref="sync" />
+    <div v-else-if="step === 'file'" class="new-deck__ways">
+      <StudyNewDrop :title="t('study.new.anki.drop')" :about="t('study.new.anki.dropAbout')" accept=".apkg,.colpkg" test-id="study-new-file" class="new-deck__file" @file="readFile" />
+      <p class="new-deck__hint">{{ t('study.new.anki.dropHint') }}</p>
+    </div>
+    <StudyNewEach v-else-if="step === 'each'" v-model:order="orderNow" :sources="draft.sources.value" :counted="counted" :is-new="!about.deck" @open="edit" @remove="removeSource" @move="draft.move" />
+    <StudySourceSettings v-else-if="step === 'one' && one && options" :key="one.key" v-model="options" :source="one.source" :counted="oneCount" :mixed="isMixed(orderNow, draft.sources.value.length + (deck?.sources.length ?? 0))" />
+    <StudyNewName v-else-if="step === 'name'" v-model:name="name" v-model:into="into" v-model:level="level" :decks="others" :is-empty="draft.sources.value.length === 0" :asks-level="asksLevel" @done="create" />
+
+    <template v-if="isChoosing && (step === 'shows' || draft.sources.value.length > 0)" #foot>
+      <div v-if="draft.sources.value.length > 0" class="new-deck__chosen">
+        <StudySourceCover v-for="{ key, source } in draft.sources.value.slice(0, COVERS)" :key="key" :source="source" class="new-deck__cover" />
+        <span>{{ t('study.new.chosen', { count: draft.sources.value.length }, draft.sources.value.length) }}</span>
+      </div>
+      <button type="button" class="nd-btn-accent" :disabled="draft.sources.value.length === 0" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
+    </template>
+    <template v-else-if="step === 'text'" #foot>
+      <button type="button" class="nd-btn-accent" :disabled="!pasted.trim() || text?.isBusy" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
+    </template>
+    <template v-else-if="step === 'sync' && sync?.step === 'choose'" #foot>
+      <button type="button" class="nd-btn-accent" :disabled="busy || sync.busy || sync.chosen.length === 0" data-testid="study-new-bring" @click="bring">
+        {{ sync.chosen.length > 1 ? t('study.new.addDecks', { count: sync.chosen.length }, sync.chosen.length) : t('study.new.addDeck') }}
+      </button>
+    </template>
+    <template v-else-if="step === 'sync' && (sync?.step === 'connect' || sync?.step === 'reading')" #foot>
+      <p class="new-deck__waiting" role="status"><span class="nd-spinner" aria-hidden="true" />{{ t('study.new.connect.waiting') }}</p>
+    </template>
+    <template v-else-if="step === 'each' || step === 'one'" #foot>
+      <StudySourceCount :counted="step === 'one' ? oneCount : counted" :counting="counting" />
+      <button v-if="step === 'one' && draft.sources.value.length > 1 && options" type="button" class="nd-btn nd-study-btn" data-testid="study-new-for-all" @click="useForAll">{{ t('study.new.forAll') }}</button>
+      <button type="button" class="nd-btn-accent" :disabled="busy || !isReady" data-testid="study-new-next" @click="next">{{ nextName }}</button>
+    </template>
+    <template v-else-if="step === 'name'" #foot>
+      <button type="submit" form="nd-study-new-name" class="nd-btn-accent" :disabled="busy || (into === null && !name.trim())" data-testid="study-new-create">
+        {{ t(into === null ? 'study.new.create' : 'study.source.add') }}
+      </button>
+    </template>
+  </StudyWindow>
+</template>
+
+<style scoped>
+.new-deck__wait {
+  margin: 48px auto;
+}
+
+.new-deck__ways {
+  display: grid;
+  gap: 12px;
+}
+
+.new-deck__file {
+  min-height: 200px;
+}
+
+.new-deck__hint {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-muted);
+}
+
+.new-deck__chosen {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 4px;
+  margin-inline-end: auto;
+  white-space: nowrap;
+  color: var(--ink-muted);
+}
+
+.new-deck__chosen span:last-child {
+  margin-inline-start: 8px;
+}
+
+.new-deck__cover {
+  width: 24px;
+  border-radius: 3px;
+}
+
+.new-deck__waiting {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-inline-end: auto;
+  color: var(--ink-muted);
+}
+</style>

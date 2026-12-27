@@ -349,11 +349,12 @@ export type Notification = {
      * `word-digest`: new sentences for followed words this week.
      * `request-update`: a content request the reader backed changed status.
      * `report-resolved`: one or more of the reader's sentence reports were fixed.
+     * `study-reminder`: words wait for review today, with how many and about how long unless the reader is coming back.
      * `site-announcement`: official release or site-wide announcement (pinned until read).
      * `admin-message`: direct official message from an admin (pinned until read).
      *
      */
-    kind: 'word-available' | 'word-digest' | 'request-update' | 'report-resolved' | 'site-announcement' | 'admin-message';
+    kind: 'word-available' | 'word-digest' | 'request-update' | 'report-resolved' | 'study-reminder' | 'site-announcement' | 'admin-message';
     payload: {
         [key: string]: unknown;
     };
@@ -2932,6 +2933,15 @@ export type UserPreferences = {
         exportVolume?: 25 | 50 | 75 | 100;
     }>;
     /**
+     * What a linked Anki (the add-on) keeps up to date by itself: the reader's
+     * words, and the answers of the words they also study here. Absent means both.
+     *
+     */
+    ankiAddon?: {
+        words?: boolean;
+        reviews?: boolean;
+    };
+    /**
      * Category tab a search opens on when the URL names none. `ALL` -- the value
      * assumed when unset -- searches every category the user still has visible.
      *
@@ -3090,6 +3100,12 @@ export type UserPreferences = {
          *
          */
         words?: boolean;
+        /**
+         * The daily review reminder by email. The one the reader has to ask for:
+         * absent means no.
+         *
+         */
+        study?: boolean;
     };
     /**
      * The site channel of the notification centre (the bell), per category.
@@ -3100,6 +3116,7 @@ export type UserPreferences = {
         words?: boolean;
         requests?: boolean;
         reports?: boolean;
+        study?: boolean;
     };
     /**
      * The reader's chosen appearance, synced across devices. Mirrors the local
@@ -3239,8 +3256,9 @@ export type UserExportResponse = {
     /**
      * Which sections were cut short. The export is assembled and returned as a single JSON
      * body, so each section has a ceiling: 50000 activity entries, 5000 reports, 1000
-     * collections, 50000 collection segment references in total, and 50000 media affinity
-     * rows. A `true` here means more data exists than the response carries.
+     * collections, 50000 collection segment references in total, 50000 media affinity rows,
+     * and 20000 study cards or the first ones with 100000 answers between them. A `true`
+     * here means more data exists than the response carries.
      *
      */
     truncated: {
@@ -3249,6 +3267,7 @@ export type UserExportResponse = {
         collectionSegments: boolean;
         reports: boolean;
         mediaAffinity: boolean;
+        study: boolean;
     };
     profile: {
         id: number;
@@ -3276,6 +3295,47 @@ export type UserExportResponse = {
         playCount: number;
         shareCount: number;
     }>;
+    /**
+     * The words the reader studies on the site, in the shape of the backup that the study
+     * settings offer: `settings`; `decks`, with where their new words come from; `watched`,
+     * the episodes they went over the words of; and `cards`, each with its word, its deck,
+     * its dates, the reader's own notes and every answer it has had. Words taken out of the
+     * reviews are included, marked `removed`. `anki` has the Ankis the reader linked, the
+     * notes on their way there, the decks of theirs that they review on the site, each with
+     * the dates of its words, what was done with it each day and the last answers it has in
+     * Anki, and the answers they gave to them here. What their cards show is a copy of what
+     * they have in Anki and is not repeated. The study routes serve only the site, so the
+     * contents are not described field by field here.
+     *
+     */
+    study: {
+        settings: {
+            [key: string]: unknown;
+        };
+        decks: Array<{
+            [key: string]: unknown;
+        }>;
+        watched: Array<{
+            [key: string]: unknown;
+        }>;
+        cards: Array<{
+            [key: string]: unknown;
+        }>;
+        anki: {
+            links: Array<{
+                [key: string]: unknown;
+            }>;
+            notes: Array<{
+                [key: string]: unknown;
+            }>;
+            decks: Array<{
+                [key: string]: unknown;
+            }>;
+            answers: Array<{
+                [key: string]: unknown;
+            }>;
+        };
+    };
 };
 
 export type CreateFeedbackRequest = {
@@ -3448,6 +3508,12 @@ export type AdminOverview = {
          * Feedback not yet marked handled.
          */
         open: number;
+    };
+    anki: {
+        /**
+         * Whether an administrator has stopped what goes into the readers' Ankis.
+         */
+        onHold: boolean;
     };
 };
 
@@ -9203,8 +9269,8 @@ export type GetEmailPreferencesByTokenResponses = {
         enabled: boolean;
         /**
          * Each category the reader can hold separately. Absent from
-         * storage means "follow the master", which is resolved here so
-         * the page never has to reason about it.
+         * storage means "follow the master" (for `study`, no), which is
+         * resolved here so the page never has to reason about it.
          *
          */
         categories: {
@@ -9213,6 +9279,7 @@ export type GetEmailPreferencesByTokenResponses = {
             updates: boolean;
             requests: boolean;
             words: boolean;
+            study: boolean;
         };
         /**
          * Which category the email carrying this token belonged to, when
@@ -9220,7 +9287,7 @@ export type GetEmailPreferencesByTokenResponses = {
          * the reader clicked about.
          *
          */
-        category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words';
+        category?: 'recap' | 'checkins' | 'updates' | 'requests' | 'words' | 'study';
     };
 };
 
@@ -9242,6 +9309,7 @@ export type UpdateEmailPreferencesByTokenData = {
         updates?: boolean;
         requests?: boolean;
         words?: boolean;
+        study?: boolean;
     };
     path?: never;
     query?: never;
@@ -9269,6 +9337,7 @@ export type UpdateEmailPreferencesByTokenResponses = {
             updates: boolean;
             requests: boolean;
             words: boolean;
+            study: boolean;
         };
     };
 };
@@ -11737,7 +11806,7 @@ export type ListAdminNotificationSettingsResponses = {
             kind: string;
             label: string;
             description: string;
-            area: 'official' | 'words' | 'community' | 'lifecycle' | 'transactional';
+            area: 'official' | 'words' | 'study' | 'community' | 'lifecycle' | 'transactional';
             trigger: 'realtime' | 'cron' | 'admin';
             schedule?: string | null;
             channels: {

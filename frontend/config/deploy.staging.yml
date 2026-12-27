@@ -35,7 +35,10 @@ proxy:
   run:
     bind_ips: [127.0.0.1, 172.17.0.1]
   ssl: true
-  host: stg.nadeshiko.co
+  # The second one only draws community card designs; see "Card designs" in DEPLOYMENT.md.
+  hosts:
+    - stg.nadeshiko.co
+    - cards-stg.nadeshiko.co
   app_port: 3000
   forward_headers: true
   # Nitro liveness only; backend availability does not gate /up.
@@ -57,6 +60,7 @@ env:
     NUXT_PUBLIC_ENVIRONMENT: development
     NODE_ENV: production
     NUXT_BACKEND_INTERNAL_URL: https://api-stg.nadeshiko.co
+    NUXT_PUBLIC_CARD_ORIGIN: https://cards-stg.nadeshiko.co
     PORT: 3000
     LOG_LEVEL: info
 

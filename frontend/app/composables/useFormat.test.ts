@@ -134,6 +134,16 @@ describe('relative times', () => {
     expect(useFormat().formatRelativeTime(new Date(NOW.getTime() + 20_000))).toBe('common.justNow');
   });
 
+  test('after other words it does not begin with a capital', () => {
+    const { formatRelativeTime } = useFormat();
+    // The key stands for the text here.
+    expect(formatRelativeTime(NOW, { inSentence: true })).toBe('common.justNow');
+    vi.stubGlobal('useI18n', () => ({ t: () => 'Ahora mismo', locale }));
+    expect(useFormat().formatRelativeTime(NOW, { inSentence: true })).toBe('ahora mismo');
+    vi.stubGlobal('useI18n', () => ({ d, n, t: (key: string) => key, locale }));
+    expect(formatRelativeTime(at(-120), { inSentence: true })).toBe(relative(-120));
+  });
+
   test('minutes, once there is a whole one to report', () => {
     expect(relative(-5)).toBe('5 minutes ago');
   });

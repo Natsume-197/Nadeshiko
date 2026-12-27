@@ -31,6 +31,28 @@ Cuando rescatas una tarjeta de Anki, guardamos en tu cuenta los valores original
 
 Puedes deshacer un rescate durante 7 días. Los campos originales se conservan sin límite de tiempo, incluso si eliminas la nota en Anki. Los eliminamos cuando borras los originales guardados, todos los datos de Card Health o tu cuenta.
 
+### Repasar
+
+Cuando aprendes palabras en Repasar, guardamos en tu cuenta esas palabras, cada una de tus respuestas (qué respondiste, cuándo, cuánto tardaste y qué escena viste), los significados y las notas que escribes, tus mazos y de dónde salen sus palabras, los episodios que marcas como vistos y tu configuración, incluida tu zona horaria. Los usamos para decidir cuándo vuelve cada palabra, para ajustar esas fechas a cómo recuerdas y para mostrarte tus estadísticas. El historial que traigas de Jiten, jpdb o Anki se guarda igual. La copia de trabajo que hacemos mientras decides qué traer se borra a los 7 días.
+
+Si traes también las imágenes y los sonidos de tus tarjetas, los guardamos junto con la frase y la traducción que tenía cada una, para mostrártelos cuando repasas. Nadie más puede abrirlos. Puedes borrarlos todos de una vez en los ajustes de Repasar, y también se borran si deshaces la importación o eliminas tu cuenta. Los de una tarjeta que borras se quedan 30 días más.
+
+Si activas el repaso sin conexión, tus próximas tarjetas, con sus imágenes y su audio, se quedan en ese navegador hasta que lo desactivas o cierras sesión. Si pides un recordatorio diario, usamos la hora que elijas.
+
+Si estudias de un texto tuyo, tu navegador abre el archivo y nos envía sus frases, que usamos solo para encontrar sus palabras. Guardamos el nombre del texto (su título, o cómo empieza) y qué palabras hay en cada frase, nunca el texto en sí, hasta 30 días después de que lo quites de tus mazos.
+
+Puedes descargarlo todo desde Repasar cuando quieras. Se borra al eliminar tu cuenta.
+
+### Complemento de Nadeshiko para Anki
+
+El complemento es opcional y no hace nada hasta que lo apruebas desde tu cuenta. Nos envía las versiones de Anki y del complemento, tu sistema operativo, los nombres de tus mazos, tipos de nota y campos, qué mazo repasas más y si tienes activado FSRS, para que puedas elegirlos aquí. De los mazos que elijas también envía las palabras con su lectura, cuándo toca cada tarjeta y tus respuestas. Puedes desactivar las palabras y las respuestas por separado. No envía tus otros campos, tus archivos ni nada sobre AnkiWeb, salvo el mazo que decidas repasar aquí (lo explicamos abajo).
+
+Una nota que guardas con Anki cerrado espera en tu cuenta hasta que el complemento la recoge, y entonces la vaciamos. Si nadie la recoge, la borramos al cabo de un año. Al desconectar un Anki, pierde el acceso al momento.
+
+### Un mazo de Anki que repasas aquí
+
+Si eliges un mazo de Anki para repasarlo en Nadeshiko, el complemento nos envía sus tarjetas tal como las muestra Anki, las imágenes, los audios y las fuentes que usan, cuándo toca cada una y la configuración de ese mazo. También envía las palabras de todo el mazo, con cómo va cada una, todas las respuestas que has dado a sus tarjetas y cuánto repasaste en él cada día. Solo lo usamos para mostrarte tus tarjetas, tus palabras y su historial, calcular sus fechas y hacer tus estadísticas. Tus respuestas van a tu Anki, y las guardamos como parte de tu historial. Nadie más puede abrir este contenido. Borramos las tarjetas y sus archivos cuando quitas el mazo, cuando tu Anki lleva 60 días sin conectarse o cuando eliminas tu cuenta. Las palabras, las respuestas y los días se quedan hasta que quites el mazo o elimines tu cuenta. Si sigues con el mazo solo aquí, borramos sus tarjetas y sus archivos, y sus palabras y respuestas pasan a formar parte de tu historial de Repasar. Entonces el complemento nos envía las notas de esas tarjetas, con sus imágenes y sonidos. De ellas guardamos solo la frase, la traducción, las imágenes y los sonidos de cada tarjeta, igual que los que traes de un archivo.
+
 ### Información de Servicios de Redes Sociales de Terceros
 Nadeshiko le permite crear una cuenta e iniciar sesión para utilizar el servicio a través de los siguientes servicios de redes sociales de terceros:
 

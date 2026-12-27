@@ -1,3 +1,4 @@
+import { escapeLikePattern } from '@lib/utils/escapeLikePattern';
 import { linkProgressForMedia } from '@app/services/tracker/service';
 import type {
   ListMedia,
@@ -325,8 +326,6 @@ export async function enqueueSegmentEsDeletes(segmentIds: number[]): Promise<voi
     await sendBulkEsSyncJobs(chunk.map((segmentId) => ({ segmentId, operation: 'DELETE' as const })));
   }
 }
-
-export const escapeLikePattern = (value: string): string => value.replace(/[\\%_]/g, '\\$&');
 
 async function resolveUniqueSlug(name: string, excludeMediaId?: number): Promise<string> {
   const baseSlug = slugify(name) || FALLBACK_SLUG;

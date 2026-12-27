@@ -12,6 +12,8 @@ export const RESERVED_PREFIXES = [
   '/docs/',
   '/.well-known/',
   '/media/',
+  // Pictures and sounds of the readers' own cards.
+  '/d/',
   // Share images (`/og/kanji/es/食.png`): files, not pages, and outside /api/ so preview bots may fetch them.
   '/og/',
 ];
@@ -50,6 +52,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'settings',
   'sources',
   'stats',
+  'study',
   'terms-and-conditions',
   'unsubscribe',
   'user',

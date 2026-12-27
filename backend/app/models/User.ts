@@ -35,6 +35,8 @@ export interface FavoriteMediaItem {
 }
 
 export interface UserPreferences {
+  /** The names of titles. Absent means English. */
+  mediaNameLanguage?: 'ENGLISH' | 'JAPANESE' | 'ROMAJI';
   /** Dictionary translation languages, in the order a reader wants to see them. */
   translationLanguages?: Array<'EN' | 'ES'>;
   searchHistory?: { enabled: boolean };
@@ -58,6 +60,8 @@ export interface UserPreferences {
     requests?: boolean;
     /** Word alerts (task 52): a watched word first appearing, and the weekly digest of new sentences. */
     words?: boolean;
+    /** The daily study reminder (task 73). The one that has to be asked for: absent means no. */
+    study?: boolean;
   };
   /** The site channel of the notification centre (task 52), per category. Absent means on; email has its own
    * switches in `productEmails`. */
@@ -65,10 +69,13 @@ export interface UserPreferences {
     words?: boolean;
     requests?: boolean;
     reports?: boolean;
+    study?: boolean;
   };
   /** NSFW display: `HIDE` keeps questionable and explicit sentences out of search, and so out of word alerts. */
   contentRatingPreferences?: { nsfw?: 'SHOW' | 'BLUR' | 'HIDE' };
   ankiProfiles?: AnkiProfile[];
+  /** What a linked Anki (task 73) brings by itself. Absent means both. */
+  ankiAddon?: { words?: boolean; reviews?: boolean };
   /** Store hidden titles by id, but retain the object wrapper for old containers and browser tabs during rolling
    * deploys. */
   hiddenMedia?: HiddenMediaItem[];

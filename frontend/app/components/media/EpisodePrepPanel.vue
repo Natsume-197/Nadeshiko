@@ -3,6 +3,7 @@ import MinuteChart from './MinuteChart.vue';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import type { Media, Segment } from '@brigadasos/nadeshiko-sdk';
 import {
+  mdiCards,
   mdiCheckCircle,
   mdiCheckCircleOutline,
   mdiChevronDown,
@@ -11,7 +12,6 @@ import {
   mdiClose,
   mdiCreation,
   mdiPlay,
-  mdiSprout,
 } from '@mdi/js';
 import type { EpisodeStats } from '~~/server/api/media/episode-stats/[publicId].get';
 import type { EpisodePlanSelection } from '~/components/media/EpisodeStudyPlan.vue';
@@ -21,6 +21,7 @@ import type { SdkSearchResponse, SearchResponse } from '~/types/search';
 import type { EpisodeImpact } from '~/utils/episodePlan';
 import { grammarHighlight } from '~/utils/grammar';
 import { resolveSearchResponse } from '~/utils/resolvers';
+import { sourceOfShow } from '~/utils/study';
 import {
   type EpisodeWordList,
   type PrepSort,
@@ -568,8 +569,12 @@ watch(
 
         <dl class="mb-4 grid grid-cols-2 gap-x-5 gap-y-1 text-[13px] tabular-nums sm:grid-cols-3 sm:gap-x-8 sm:text-sm">
           <div v-if="usesProfile" class="flex justify-between gap-3">
-            <dt class="text-ink-faint">{{ $t('episodePrep.understand') }}</dt>
-            <dd data-testid="episode-prep-now" class="font-medium text-ink">{{ Math.round(coverage.withAnki) }}%</dd>
+            <dt class="text-ink-faint">{{ $t('episodePrep.wordsKnown') }}</dt>
+            <dd data-testid="episode-prep-now" class="font-medium text-ink">{{ Math.round(coverage.known) }}%</dd>
+          </div>
+          <div v-if="usesProfile && Math.round(coverage.withAnki) > Math.round(coverage.known)" class="flex justify-between gap-3">
+            <dt class="text-ink-faint">{{ $t('episodePrep.withLearning') }}</dt>
+            <dd data-testid="episode-prep-learning" class="font-medium text-ink">{{ Math.round(coverage.withAnki) }}%</dd>
           </div>
           <div v-if="list.durationMs" class="flex justify-between gap-3">
             <dt class="text-ink-faint">{{ $t('mediaEpisodes.duration') }}</dt>
@@ -607,6 +612,8 @@ watch(
           <NuxtLink :to="watchPath" data-testid="episode-prep-watch" class="nd-btn text-ink">
             <UiBaseIcon :path="mdiPlay" size="18" />{{ $t('episodePrep.watch') }}
           </NuxtLink>
+          <StudySourceButton :source="sourceOfShow(media, episode)" :label="$t('study.add.sourceEpisode')" />
+          <StudyWatchedButton :media="media.publicId" :episode="episode" />
         </div>
       </div>
     </section>
@@ -1005,12 +1012,12 @@ watch(
             <span class="justify-self-end">
               <span
                 v-if="status(word) === 'learning'"
-                data-testid="episode-prep-in-anki"
-                class="grid size-8 place-items-center text-brand"
-                :title="$t('episodePrep.inAnki')"
-                :aria-label="$t('episodePrep.inAnki')"
+                data-testid="episode-prep-studying"
+                class="grid size-8 place-items-center text-sky-400"
+                :title="$t('vocabulary.wordState.studying')"
+                :aria-label="$t('vocabulary.wordState.studying')"
               >
-                <UiBaseIcon :path="mdiSprout" size="20" />
+                <UiBaseIcon :path="mdiCards" size="20" />
               </span>
               <button
                 v-else

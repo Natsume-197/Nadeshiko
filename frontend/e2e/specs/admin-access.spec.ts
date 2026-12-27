@@ -19,6 +19,8 @@ test.describe('Admin authorization', () => {
       ['get', '/v1/admin/patreon'],
       ['get', '/v1/admin/users-with-providers'],
       ['get', '/v1/admin/reports'],
+      ['get', '/v1/admin/anki'],
+      ['put', '/v1/admin/anki'],
       // Reading the site-wide announcement is intentionally public; changing
       // it is the administration boundary this test must protect.
       ['put', '/v1/admin/announcement'],

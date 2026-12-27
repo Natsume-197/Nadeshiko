@@ -38,10 +38,10 @@ function render(signedIn = false) {
 }
 
 describe('NavMenu', () => {
-  test.each([true, false])('marks only the reader, Card Health and Vocabulary as beta (signed in: %s)', (signedIn) => {
+  test.each([true, false])('marks only the new tools as beta (signed in: %s)', (signedIn) => {
     const wrapper = render(signedIn);
-    expect(wrapper.findAll('.nd-beta')).toHaveLength(3);
-    for (const id of ['nav-reader', 'nav-tools-vocabulary', 'nav-tools-health']) {
+    expect(wrapper.findAll('.nd-beta')).toHaveLength(4);
+    for (const id of ['nav-reader', 'nav-study', 'nav-tools-vocabulary', 'nav-tools-health']) {
       expect(wrapper.get(`[data-testid="${id}"] .nd-beta`).text()).toBe('Beta');
     }
   });
@@ -86,9 +86,10 @@ describe('NavMenu', () => {
     expect(menu.get('button').attributes('data-testid')).toBe('nav-menu-tools');
     expect(menu.findAll('h3').map((title) => title.text())).toEqual(['navbar.menu.library', 'navbar.menu.anki']);
     expect(menu.findAll('h3').map((title) => title.element.parentElement?.querySelectorAll('a').length)).toEqual([
-      4, 2,
+      5, 2,
     ]);
     expect(menu.findAll('a').map((link) => link.attributes('href'))).toEqual([
+      '/es/study',
       '/es/tools/vocabulary',
       '/es/kanji?view=progress',
       '/es/tools/dictionaries',

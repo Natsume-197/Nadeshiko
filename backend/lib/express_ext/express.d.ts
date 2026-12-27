@@ -16,6 +16,8 @@ declare module 'express-serve-static-core' {
         permissions: ApiPermission[];
       };
     };
+    /** With the key of the Anki add-on: which linked Anki it is. */
+    ankiLinkId?: string;
     accountQuota?: {
       periodYyyymm: number;
       quotaLimit: number;
