@@ -1,7 +1,7 @@
 {
   "package": "nadeshiko",
-  "name": "Nadeshiko",
-  "human_version": "1.4.0",
+  "name": "Nadeshiko Sync",
+  "human_version": "1.0.0",
   "homepage": "https://nadeshiko.co",
   "min_point_version": 250900,
   "max_point_version": 261100

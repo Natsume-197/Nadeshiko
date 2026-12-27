@@ -6,7 +6,7 @@ import type { AddonDeck } from './ankiDeck';
 /** The oldest Anki that the add-on works in, as Anki writes it. `manifest.json` has the same. */
 export const OLDEST_ANKI = '25.09';
 /** An add-on older than this says that it has to be updated, and does nothing else. */
-export const OLDEST_ADDON = '1.4.0';
+export const OLDEST_ADDON = '1.0.0';
 
 /** What a linking code is made of: nothing that reads like something else, and no vowels, so that it spells no word. */
 export const LINK_CODE_LETTERS = '23456789BCDFGHJKLMNPQRSTVWXZ';

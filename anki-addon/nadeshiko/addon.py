@@ -23,6 +23,7 @@ from aqt.qt import QApplication, QTimer
 from aqt.utils import openLink, tooltip
 
 from .account import Account
+from .button import Button, Glance
 from .cards import Note, look, word_of
 from .change import Changed, put_back, scene_fields, swap
 from .client import SiteError, fetch
@@ -62,6 +63,7 @@ class Profile:
     """What lives as long as one profile of Anki is open."""
 
     def __init__(self) -> None:
+        self.name = mw.pm.name
         self.store, self.sent = of_profile(ACCOUNT), of_profile(SENT)
         self.account = Account(self.store, server(), AGENT, ABOUT, linked)
         self.problem = ''
@@ -83,7 +85,8 @@ class Profile:
         return fetch(url, AGENT, self.account.server.files)
 
 
-here: Profile
+here: Profile | None = None
+"""The one that is open, or was the last."""
 
 
 def work(anki: Anki) -> None:
@@ -233,6 +236,8 @@ def failed(error: Exception) -> None:
     else:
         log.warning('the site answered: %s', error)
         jobs.hold(error.wait)
+        if not error.status:
+            here.heard = None  # with network again, a glance does all of it, and the button does not go on saying this
 
 
 def how_it_goes() -> str:
@@ -268,6 +273,25 @@ def deck_news() -> DeckNews | None:
     if waiting.why:
         says += '\n' + say(waiting.why, n=waiting.count)
     return DeckNews(', '.join(deck['name'] for deck in decks), says)
+
+
+def at_a_glance() -> Glance:
+    """The same for the button, which Anki draws a moment before the profile is open."""
+    if not here or here.name != mw.pm.name:
+        return Glance('starting')
+    if not here.account.key:
+        return Glance('off', says=here.account.problem or say('connect_title'))
+    store, decks = here.store, here.store.get('decks') or []
+    count, why = (here.waiting.count, here.waiting.why) if decks else (0, '')
+    says = [how_it_goes(), *(f'{deck["name"]}: {how_it_is(deck)}' for deck in decks if deck['status'] in ('asked', 'blocked'))]
+    if why:
+        says.append(say(why, n=count))
+    says = '\n'.join(filter(None, says))
+    if count or here.problem or store.get('choose') or store.get('hold') or any(deck['status'] == 'blocked' for deck in decks):
+        return Glance('waits', str(count or '!'), says)
+    if here.heard is None or any(deck['status'] == 'asked' for deck in decks):
+        return Glance('starting', says=says or say('syncing'))
+    return Glance('ready', says=says)
 
 
 def how_it_is(deck: Mapping[str, Any]) -> str:
@@ -418,5 +442,6 @@ gui_hooks.profile_did_open.append(_opened)
 gui_hooks.profile_will_close.append(_closing)
 scenes = Scenes(lambda card: bool(scene_place(card)), another_scene, say('scene'), 'Shift+S')
 put_in_menus(make_window)
+Button(at_a_glance, lambda: aqt.dialogs.open(NAME))
 when_it_changes(lambda: here.account.move(server()))
 clean_when_deleted(AGENT, lambda: [here.store, here.sent])

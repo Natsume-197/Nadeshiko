@@ -24,6 +24,7 @@ PACKED = (
     'account.py',
     'addon.py',
     'answers.py',
+    'button.py',
     'cards.py',
     'change.py',
     'client.py',

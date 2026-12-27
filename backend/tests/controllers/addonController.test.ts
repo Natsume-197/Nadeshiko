@@ -377,7 +377,7 @@ describe('what the add-on asks first', () => {
       profiles: [],
       waiting: 0,
       onHold: false,
-      minVersion: '1.4.0',
+      minVersion: '1.0.0',
       history: null,
       decks: [],
       own: 0,

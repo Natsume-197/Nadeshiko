@@ -159,6 +159,8 @@ class Scenes(Program):
         self.assertEqual(report, {
             'code': 'K7QX-M4PD', 'opened': ['https://nadeshiko.co/link'] * 2, 'title': 'Connected as Ana', 'note': 'nadeshiko-n1',
             'went': ['1 new note', 'Something went wrong in this add-on. It will try again by itself.'],
+            # The button says it too, and is not there while reviewing.
+            'button': ['waits', 'Nadeshiko Sync (!)'], 'reviewing': None,
             'before': '古い文', 'gone': 'Something went wrong on Nadeshiko.', 'failed': 'Something went wrong on Nadeshiko.',
             'after': '<b>猫</b>がいる。', 'undo': 'Another scene', 'undone': '古い文', 'closed': '古い文',
             'end': ['Connected as Ana', 'This version of the add-on no longer works. Update it in Tools → Add-ons.'],
@@ -229,10 +231,15 @@ class DeckOnTheSite(Program):
         self.assertEqual(report, {
             'code': 'K7QX-M4PD', 'opened': ['https://nadeshiko.co/link'], 'title': 'Connected as Ana', 'name': 'Mining, Core',
             'held': 'Mining: You can review it here and on Nadeshiko.\nCore: Paused on Nadeshiko.', 'fsrs': True, 'added': 1, 'undo': 'Answers from Nadeshiko', 'list': ['1 answer'],
+            'buttons': [
+                ['off', 'Nadeshiko Sync', 'Connect Anki to your Nadeshiko account'], ['waits', 'Nadeshiko Sync (1)'],
+                ['ready', 'Nadeshiko Sync'], ['ready', 'Nadeshiko Sync'],
+            ],
+            'narrow': 1,
             # Anki's own, by itself, once nothing has changed there for a while.
             'syncs': [0, 1],
             'enabled': [False, True], 'left': 0, 'uncaught': ["ValueError('not ours')"],
-            'where': [f'Nadeshiko · {self.url.removeprefix("http://")}', 'Nadeshiko'], 'help': True,
+            'where': [f'Nadeshiko Sync · {self.url.removeprefix("http://")}', 'Nadeshiko Sync'], 'help': True,
         })
         self.assertEqual(self.site.seen[-1], ('DELETE /link', 'Bearer nade_KEY1', None))
         # The first time, the site hears what decks there are before anything else.

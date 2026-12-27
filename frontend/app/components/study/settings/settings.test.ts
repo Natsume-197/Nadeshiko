@@ -914,7 +914,7 @@ describe('the windows', () => {
   });
 
   describe('their Anki', () => {
-    const link = (id = 'a', seenAt: number | null = 5) => ({ id, about: { system: 'Linux', addon: '1.4.0' }, seenAt });
+    const link = (id = 'a', seenAt: number | null = 5) => ({ id, about: { system: 'Linux', addon: '1.0.0' }, seenAt });
     const linked = (...links: object[]) => Object.assign(addon, { known: {}, links });
 
     test('says how to connect it while there is none', async () => {

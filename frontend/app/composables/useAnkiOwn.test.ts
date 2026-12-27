@@ -80,8 +80,8 @@ test('two places that ask at once make them once, and nothing is asked when none
 });
 
 test.each([
-  ['1.3.0', true],
-  ['1.4.0', false],
+  ['0.9.0', true],
+  ['1.0.0', false],
   ['1.10.1', false],
   ['2.0.0', false],
 ])('the add-on %s has to be updated: %s', async (addon, old) => {

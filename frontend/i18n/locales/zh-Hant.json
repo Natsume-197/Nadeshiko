@@ -3157,7 +3157,7 @@
       "kept": "使用者可以繼續複習和新增筆記。一切都會儲存在 Nadeshiko，恢復後自動進入。",
       "told": "他們會在自己的 Anki 牌組、複習結束時以及外掛視窗裡看到一則平靜的提示。",
       "late": "已經取走回答的 Anki 仍可能把它們寫完，最多約 10 分鐘。",
-      "before": "已經進入的內容不會復原。為此有 Anki 的備份，以及「工具 → Nadeshiko」，每位使用者都可以在那裡復原某次同步。",
+      "before": "已經進入的內容不會復原。為此有 Anki 的備份，以及「工具 → Nadeshiko Sync」，每位使用者都可以在那裡復原某次同步。",
       "connect": "AnkiConnect 不會停止：有人從瀏覽器新增到已開啟的 Anki 的內容仍會進入。"
     },
     "saveError": "無法變更。請查看目前狀態後再試一次。",
@@ -5177,7 +5177,7 @@
         "copy": "複製",
         "copied": "已複製",
         "press": "重新啟動 Anki，按下「連接」",
-        "pressAbout": "Nadeshiko 視窗會自動開啟。",
+        "pressAbout": "Nadeshiko Sync 視窗會自動開啟。",
         "confirm": "確認它是你的",
         "waiting": "正在等待你的 Anki…"
       },
@@ -5254,7 +5254,7 @@
       "code": "在電腦上開啟 Anki（{version} 或更新版本），進入「工具」→「附加元件」→「取得附加元件」，貼上這個代碼：",
       "file": "在電腦上下載附加元件，並用 Anki（{version} 或更新版本）開啟該檔案。",
       "download": "下載",
-      "connect": "如果 Anki 要求，請重新啟動它。Nadeshiko 視窗會開啟（也可以從「工具」選單開啟）：按下「連接」。",
+      "connect": "如果 Anki 要求，請重新啟動它。Nadeshiko Sync 視窗會開啟（也可以從「工具」選單開啟）：按下「連接」。",
       "confirm": "瀏覽器會開啟一個顯示連接碼的頁面。如果與 Anki 中的相同，請按下「連接」。"
     },
     "keepConnect": "AnkiConnect 可以繼續使用：從這裡修改 Anki 中已有的筆記仍然需要它。",
@@ -5313,7 +5313,7 @@
       "refused": "未連接",
       "refusedAbout": "這個連接碼已失效，任何人都無法使用。",
       "gone": "這個連接碼已失效",
-      "goneAbout": "每個連接碼只能使用一次，有效期十分鐘。請在 Anki 中開啟「工具」→「Nadeshiko」，按下「連接」取得新的。",
+      "goneAbout": "每個連接碼只能使用一次，有效期十分鐘。請在 Anki 中開啟「工具」→「Nadeshiko Sync」，按下「連接」取得新的。",
       "tooMany": "無效的連接碼太多了。請等十分鐘後再試。",
       "impersonating": "檢視他人帳號時無法連接 Anki。"
     },
@@ -5321,7 +5321,7 @@
       "about": "這裡沒有開啟 Anki，以下是你 {system} 上的 Anki 中的牌組。單字會每天自動帶來一次。",
       "save": "從這些牌組帶來單字",
       "saved": "已儲存。單字會自動傳來：如果 Anki 開著，幾分鐘內就會傳來；否則會在下次開啟時傳來。",
-      "sync": "你的 Anki 每天會自動傳送一次單字。要馬上傳送，請在 Anki 中開啟「工具」→「Nadeshiko」，按下「立即同步」。"
+      "sync": "你的 Anki 每天會自動傳送一次單字。要馬上傳送，請在 Anki 中開啟「工具」→「Nadeshiko Sync」，按下「立即同步」。"
     }
   },
   "ankiDeck": {
