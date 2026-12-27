@@ -1362,7 +1362,9 @@
     "colors": {
       "unknown": "Not known",
       "learning": "Studying",
-      "new": "New cards"
+      "new": "New cards",
+      "signIn": "Sign in to colour the words",
+      "addVocabulary": "Add your vocabulary to colour the words"
     },
     "settings": {
       "sounds": "Play its pronunciation",

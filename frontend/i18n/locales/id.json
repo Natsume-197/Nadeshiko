@@ -1362,7 +1362,9 @@
     "colors": {
       "unknown": "Belum dikenal",
       "learning": "Dipelajari",
-      "new": "Kartu baru"
+      "new": "Kartu baru",
+      "signIn": "Masuk untuk mewarnai kata",
+      "addVocabulary": "Tambahkan kosakatamu untuk mewarnai kata"
     },
     "settings": {
       "sounds": "Putar pengucapannya",

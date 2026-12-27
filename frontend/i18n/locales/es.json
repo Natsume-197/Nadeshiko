@@ -1362,7 +1362,9 @@
     "colors": {
       "unknown": "No conocidas",
       "learning": "Estudiando",
-      "new": "Tarjetas nuevas"
+      "new": "Tarjetas nuevas",
+      "signIn": "Inicia sesión para colorear las palabras",
+      "addVocabulary": "Añade tu vocabulario para colorear las palabras"
     },
     "settings": {
       "sounds": "Reproducir su pronunciación",

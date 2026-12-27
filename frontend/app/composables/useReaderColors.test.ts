@@ -1,8 +1,12 @@
 import { flushPromises } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { effectScope, nextTick, ref, watch } from 'vue';
+import { effectScope, nextTick, reactive, ref, watch } from 'vue';
 
+const user = reactive({ isLoggedIn: true });
+const openLoginModal = vi.fn();
+const navigateTo = vi.fn();
 const vocabulary = {
+  overview: ref<object | null>({}),
   loadOverview: vi.fn(),
   isEnabled: ref(true),
   hasProfile: ref(true),
@@ -11,6 +15,10 @@ const vocabulary = {
 };
 const fetcher = vi.fn();
 vi.stubGlobal('useVocabulary', () => vocabulary);
+vi.mock('~/stores/auth', () => ({ userStore: () => user }));
+vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
+vi.stubGlobal('useLoginModal', () => ({ openLoginModal }));
+vi.stubGlobal('navigateTo', navigateTo);
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
 vi.stubGlobal('$fetch', fetcher);
 vi.stubGlobal('watch', watch);
@@ -27,6 +35,8 @@ beforeEach(() => {
   scope.stop();
   scope = effectScope();
   vi.clearAllMocks();
+  user.isLoggedIn = true;
+  vocabulary.overview.value = {};
   vocabulary.isEnabled.value = true;
   vocabulary.hasProfile.value = true;
   vocabulary.sessionOverrides.value = {};
@@ -39,7 +49,31 @@ describe('the colours of a book', () => {
   it('are offered only to somebody with a vocabulary', async () => {
     await start().offer();
     expect(tell).toHaveBeenCalledWith({ type: 'reader:colors', known: true });
-    tell.mockClear();
+  });
+
+  it('say what is missing, and where to get it', async () => {
+    vocabulary.hasProfile.value = false;
+    const colors = start();
+    await colors.offer();
+    expect(tell.mock.calls).toEqual([[{ type: 'reader:colors-need', text: 'reader.colors.addVocabulary' }]]);
+    colors.help();
+    expect(navigateTo).toHaveBeenCalledWith('/es/tools/vocabulary');
+
+    user.isLoggedIn = false;
+    await flushPromises();
+    expect(tell).toHaveBeenLastCalledWith({ type: 'reader:colors-need', text: 'reader.colors.signIn' });
+    colors.help();
+    expect(openLoginModal).toHaveBeenCalledWith('reader_colors');
+
+    // Signed in without leaving the book.
+    user.isLoggedIn = true;
+    vocabulary.hasProfile.value = true;
+    await flushPromises();
+    expect(tell).toHaveBeenLastCalledWith({ type: 'reader:colors', known: true });
+  });
+
+  it('say nothing when the vocabulary could not be read', async () => {
+    vocabulary.overview.value = null;
     vocabulary.hasProfile.value = false;
     await start().offer();
     expect(tell).not.toHaveBeenCalled();
