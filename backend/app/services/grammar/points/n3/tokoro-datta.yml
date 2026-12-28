@@ -3,7 +3,7 @@ level: N3
 unit: 1
 order: 13
 pattern: 〜ところだった
-meaning: almost did, nearly happened
+meaning: "was about to, almost did"
 lesson: false
 rule:
   patterns:

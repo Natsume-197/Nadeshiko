@@ -1,5 +1,8 @@
-/** How a search-bar filter got into a search: picked from the menu's rows, typed, or pasted as `key:value` text. */
-export type SearchFilterSource = 'menu' | 'typed' | 'pasted';
+/**
+ * How a filter got into a search: picked from the search bar's rows, typed, pasted as `key:value` text, or picked from
+ * a sentence's own grammar.
+ */
+export type SearchFilterSource = 'menu' | 'typed' | 'pasted' | 'sentence';
 
 export interface SearchFilterUsage {
   /** The keys of the chips searched with, once each (`exact`, `-grammar` …). */
@@ -33,6 +36,7 @@ export function useSearchFilterUsage() {
       filter_keys_menu: by('menu'),
       filter_keys_typed: by('typed'),
       filter_keys_pasted: by('pasted'),
+      filter_keys_sentence: by('sentence'),
     };
   }
 

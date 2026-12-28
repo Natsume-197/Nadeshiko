@@ -10,6 +10,7 @@ import { youtubeWatchUrl } from '~/utils/media';
 const englishMode = ref('visible');
 const spanishMode = ref('visible');
 const translationLanguages = ref(['EN', 'ES']);
+const expanded = ref(false);
 const shouldBlur = vi.fn((_rating: string) => false);
 
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
@@ -28,11 +29,11 @@ vi.stubGlobal('useModalState', () => ({
   unregisterModal: vi.fn(),
   isTopModal: () => true,
 }));
-vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: ref('smooth'), prefersReducedMotion: ref(false) }));
+vi.stubGlobal('useMotionPreference', () => ({ scrollBehavior: () => 'smooth', prefersReducedMotion: ref(false) }));
 vi.stubGlobal('useSegmentConcatenation', () => ({
   revertActiveConcatenation: vi.fn(),
   concatenatedResult: ref(null),
-  isConcatenated: () => false,
+  isConcatenated: () => expanded.value,
   isConcatenating: ref(false),
   loadNextSegment: vi.fn(),
 }));
@@ -105,11 +106,21 @@ function render(results: unknown[], props: Record<string, unknown> = {}) {
         NuxtLink: { props: ['to'], template: '<a><slot /></a>' },
         NuxtImg: true,
         SearchSegmentTokenText: {
-          props: ['result'],
+          props: ['result', 'grammarSpans'],
           emits: ['token-click'],
-          template: `<span>{{ result?.segment?.textJa?.content }}<i data-testid="word" @click="$emit('token-click', '本当')" /><i data-testid="kanji" @click="$emit('token-click', '本', { contains: true })" /></span>`,
+          template: `<span :data-marks="JSON.stringify(grammarSpans ?? null)">{{ result?.segment?.textJa?.content }}<i data-testid="word" @click="$emit('token-click', '本当')" /><i data-testid="kanji" @click="$emit('token-click', '本', { contains: true })" /></span>`,
         },
-        SearchSegmentActionsContainer: true,
+        SearchSegmentActionsContainer: {
+          props: ['content', 'grammarPanelId', 'grammarOpen'],
+          emits: ['toggle-grammar'],
+          template: `<button v-if="grammarPanelId" data-testid="toggle-grammar" :aria-controls="grammarPanelId"
+            :aria-expanded="String(grammarOpen)" @click="$emit('toggle-grammar', content)" />`,
+        },
+        SearchSegmentGrammar: {
+          props: ['publicId', 'mediaPublicId'],
+          emits: ['mark'],
+          template: `<div data-testid="segment-grammar" @click="$emit('mark', [{ b: 1, e: 3 }])">{{ publicId }}</div>`,
+        },
         SearchModalSegmentEdit: true,
         SearchModalReport: true,
         SearchModalAnkiNotes: true,
@@ -133,6 +144,7 @@ const covered = (w: ReturnType<typeof render>) =>
 
 beforeEach(() => {
   shouldBlur.mockReturnValue(false);
+  expanded.value = false;
   englishMode.value = 'visible';
   spanishMode.value = 'visible';
   translationLanguages.value = ['EN', 'ES'];
@@ -457,5 +469,78 @@ describe('a YouTube segment names its video', () => {
     expect(w.get('[data-testid="segment-episode-link"]').text()).toBe('searchpage.main.labels.video');
     expect(w.find('[data-testid="segment-youtube-link"]').exists()).toBe(false);
     expect(w.get('[data-testid="segment-media-info"]').text()).not.toMatch(/•\s*•/);
+  });
+});
+
+describe('a sentence’s grammar', () => {
+  const withTokens = (id: string) =>
+    segment(id, {
+      segment: {
+        publicId: id,
+        textJa: { content: '食べたい', tokens: [{ s: '食べたい', b: 0, e: 4 }] },
+        textEn: { content: 'e' },
+        textEs: { content: 'e' },
+        urls: { imageUrl: 'i.png', audioUrl: 'a.mp3', videoUrl: null },
+      },
+    });
+  const panels = (w: ReturnType<typeof render>) => w.findAll('[data-testid="segment-grammar"]').map((p) => p.text());
+  const marks = (w: ReturnType<typeof render>) =>
+    w.findAll('[data-marks]').map((node) => JSON.parse(node.attributes('data-marks') ?? 'null'));
+
+  test('opens under its own card and marks its own sentence, until it is closed', async () => {
+    const w = render([withTokens('a'), withTokens('b')]);
+    expect(panels(w)).toEqual([]);
+
+    const second = w.findAll('[data-testid="toggle-grammar"]')[1]!;
+    await second.trigger('click');
+    expect(panels(w)).toEqual(['b']);
+    expect(w.get('[data-testid="segment-grammar"]').attributes('id')).toBe(second.attributes('aria-controls'));
+
+    await w.get('[data-testid="segment-grammar"]').trigger('click');
+    expect(marks(w)).toEqual([null, [{ b: 1, e: 3 }]]);
+
+    await second.trigger('click');
+    expect(panels(w)).toEqual([]);
+    expect(marks(w)).toEqual([null, null]);
+  });
+
+  test('G opens it for the card the arrows are on', async () => {
+    const w = render([withTokens('a'), withTokens('b')]);
+    const press = async (code: string) => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code }));
+      await w.vm.$nextTick();
+    };
+    await press('KeyG');
+    expect(panels(w)).toEqual([]);
+
+    await press('ArrowDown');
+    await press('KeyG');
+    expect(panels(w)).toEqual(['a']);
+    await press('KeyG');
+    expect(panels(w)).toEqual([]);
+  });
+
+  test('marks nothing in an expanded sentence, whose text no longer starts where the positions count from', async () => {
+    const w = render([withTokens('a')]);
+    await w.get('[data-testid="toggle-grammar"]').trigger('click');
+    await w.get('[data-testid="segment-grammar"]').trigger('click');
+    expect(marks(w)).toEqual([[{ b: 1, e: 3 }]]);
+
+    expanded.value = true;
+    await w.vm.$nextTick();
+    expect(marks(w)).toEqual([null]);
+  });
+
+  test('is not offered while choosing a replacement sentence, nor where the actions are hidden', () => {
+    expect(
+      render([withTokens('a')], { selectedSegmentId: '' })
+        .find('[data-testid="toggle-grammar"]')
+        .exists(),
+    ).toBe(false);
+    expect(
+      render([withTokens('a')], { hideActions: true })
+        .find('[data-testid="toggle-grammar"]')
+        .exists(),
+    ).toBe(false);
   });
 });

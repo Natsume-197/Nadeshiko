@@ -6,7 +6,7 @@ import { Episode } from '@app/models/Episode';
 import { CategoryType, Media } from '@app/models/Media';
 import { ContentRating, Segment, SegmentStatus, SegmentStorage } from '@app/models/Segment';
 import type { User } from '@app/models/User';
-import { mediaGrammar } from '@app/controllers/mediaGrammarController';
+import { mediaGrammar, segmentGrammar } from '@app/controllers/mediaGrammarController';
 import { mediaSimilar } from '@app/controllers/mediaSimilarityController';
 import { personalInsights, referenceInsights } from '@app/controllers/titleInsightsController';
 import { forgetTitleFigures } from '@app/services/media/titleInsights';
@@ -201,6 +201,76 @@ describe('mediaGrammar', () => {
     expect(grammarCounts).toHaveBeenCalledWith(title.id);
     // 猫, 好 and 犬: the deleted 鳥 and the other title's 馬 do not count, and 猫 counts once.
     expect(res.json).toHaveBeenCalledWith({ sentences: 2, counts: [{ slug: 'ga', count: 1 }], uniqueKanji: 3 });
+  });
+});
+
+describe('segmentGrammar', () => {
+  async function tag(segmentId: number, matches: Array<[slug: string, b: number, e: number]>) {
+    for (const [slug, b, e] of matches) {
+      await AppDataSource.query(
+        'insert into grammar.segment_match (point, segment_id, b, e, len) values ($1, $2, $3, $4, 10)',
+        [slug, segmentId, b, e],
+      );
+    }
+  }
+
+  async function savePoint(slug: string, search: boolean) {
+    await AppDataSource.query(
+      `insert into grammar.point (slug, level, unit, ord, pattern, meaning, lesson, search, rule, rule_hash)
+       values ($1, 5, 1, 1, $1, '', false, $2, '[]', 'x') on conflict (slug) do update set search = excluded.search`,
+      [slug, search],
+    );
+  }
+
+  beforeEach(() => {
+    spies.push(vi.spyOn(AppDataSource, 'isInitialized', 'get').mockReturnValue(true));
+  });
+
+  it('refuses anything but our own frontend server', async () => {
+    fromInternalProxy = false;
+    await expect(call(segmentGrammar, fakeRequest('whatever'))).rejects.toBeInstanceOf(AccessDeniedError);
+  });
+
+  it('answers 404 for a sentence that does not exist or is no longer served', async () => {
+    const title = await saveTitle('sentence-grammar-gone');
+    await saveEpisodes(title.id, 1);
+    const deleted = await saveSentence(title.id, 1, '食べてもいい', SegmentStatus.DELETED);
+
+    await expect(call(segmentGrammar, fakeRequest('NoSuchSegmt1'))).rejects.toBeInstanceOf(NotFoundError);
+    await expect(call(segmentGrammar, fakeRequest(deleted.publicId))).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('answers only that sentence’s searchable points, where each one starts and ends', async () => {
+    const title = await saveTitle('sentence-grammar');
+    await saveEpisodes(title.id, 1);
+    const asked = await saveSentence(title.id, 1, 'これは食べてもいい');
+    const other = await saveSentence(title.id, 1, '食べながら');
+    const bare = await saveSentence(title.id, 1, '猫');
+    await savePoint('tpc-te-mo-ii', true);
+    await savePoint('tpc-wa', true);
+    await savePoint('tpc-unsearchable', false);
+    await tag(asked.id, [
+      ['tpc-te-mo-ii', 5, 9],
+      ['tpc-wa', 2, 3],
+      ['tpc-unsearchable', 0, 2],
+    ]);
+    await tag(other.id, [['tpc-wa', 0, 1]]);
+    const res = fakeResponse();
+
+    await segmentGrammar(fakeRequest(asked.publicId), res as unknown as Response);
+    await segmentGrammar(fakeRequest(bare.publicId), res as unknown as Response);
+
+    expect(res.json.mock.calls).toEqual([
+      [
+        {
+          matches: [
+            { slug: 'tpc-wa', b: 2, e: 3 },
+            { slug: 'tpc-te-mo-ii', b: 5, e: 9 },
+          ],
+        },
+      ],
+      [{ matches: [] }],
+    ]);
   });
 });
 

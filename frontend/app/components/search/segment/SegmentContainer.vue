@@ -15,6 +15,7 @@ import {
 } from '~/utils/routes';
 import { matchRuns } from '~/utils/tokenEnrichment';
 import { escapeCorpusText, segmentTextHtml } from '~/utils/safeHighlight';
+import { forgetSentenceGrammar } from '~/utils/sentenceGrammar';
 import { episodeLabel } from '~/utils/media';
 import CommonImageZoom from '~/components/common/ImageZoom.vue';
 
@@ -174,6 +175,14 @@ const handleKeydown = (event: KeyboardEvent) => {
         if (result) openModal(result);
       }
       break;
+
+    case 'KeyG':
+      if (focusedIndex.value !== null && !props.hideActions) {
+        event.preventDefault();
+        const result = resultList.value[focusedIndex.value];
+        if (result) toggleGrammar(result);
+      }
+      break;
   }
 };
 
@@ -255,6 +264,24 @@ const openModal = (content: SearchResult) => {
   selectedResult.value = content;
 };
 
+// The sentences whose grammar is open, and what each panel marks in its sentence.
+const grammarMarks = reactive(new Map<string, { b: number; e: number }[]>());
+// The context modal draws a second copy of a card that is already on the page.
+const panelScope = useId();
+const grammarPanelId = (publicId: string) => `segment-grammar-${panelScope}-${publicId}`;
+
+const toggleGrammar = ({ segment: { publicId } }: SearchResult) => {
+  if (!grammarMarks.delete(publicId)) grammarMarks.set(publicId, []);
+};
+
+const markGrammar = (publicId: string, spans: { b: number; e: number }[]) => {
+  if (grammarMarks.has(publicId)) grammarMarks.set(publicId, spans);
+};
+
+/** Stored positions count from the start of the sentence itself, which an expanded card no longer starts with. */
+const grammarSpansOf = (result: SearchResult) =>
+  isConcatenated(result) ? undefined : grammarMarks.get(result.segment.publicId);
+
 const openAnkiModal = (result: SearchResult) => {
   searchNoteResult.value = result;
 };
@@ -292,6 +319,8 @@ const onEditSuccess = (updated: SearchResult) => {
   // No collapse needed here: `openEditModal` already did it, so the card this
   // lands on is plain and `updated.segment` describes the one sentence.
   item.segment = { ...updated.segment };
+  grammarMarks.delete(updated.segment.publicId);
+  forgetSentenceGrammar(updated.segment.publicId);
 };
 
 // An expanded card that a new search scrolls off the list can no longer be
@@ -501,6 +530,7 @@ watch(playingVideoId, (id) => {
                     :playing="(isPlaying && currentResult?.segment.publicId === result.segment.publicId) || playingVideoId === result.segment.publicId"
                     :highlight="result.segment.textJa.highlight"
                     :result="result"
+                    :grammar-spans="grammarSpansOf(result)"
                     class="leading-snug"
                     @token-click="handleTokenSearch"
                   />
@@ -581,10 +611,15 @@ watch(playingVideoId, (id) => {
           <!-- Picker: media info and the actions share one row, actions at the end. -->
           <div class="segment-extras" :class="{ 'flex flex-wrap items-center gap-x-3': picking }">
             <div v-if="!hideActions || picking" class="segment-tools" :class="picking ? 'order-last ms-auto flex flex-wrap items-center' : 'pt-2 pb-2'">
-              <SearchSegmentActionsContainer v-if="!hideActions" :content="result" :picking="picking" :hide-context-button="hideContextButton" :is-expanding="isConcatenating" :is-expanded="isConcatenated(result)" @open-context-modal="openModal"
+              <SearchSegmentActionsContainer v-if="!hideActions" :content="result" :picking="picking" :hide-context-button="hideContextButton" :is-expanding="isConcatenating" :is-expanded="isConcatenated(result)"
+                :grammar-panel-id="picking ? undefined : grammarPanelId(result.segment.publicId)" :grammar-open="grammarMarks.has(result.segment.publicId)" @toggle-grammar="toggleGrammar"
+                @open-context-modal="openModal"
                 @open-anki-modal="openAnkiModal(result)" @open-quick-action-modal="showQuickActionModal = true" @open-edit-modal="openEditModal" @open-report-modal="openReportModal" @concat-sentence="(s, dir) => onConcat(s, dir)" @revert-concat="() => revertActiveConcatenation()" />
               <slot v-if="picking" name="choice" :result="result" :index="index" />
             </div>
+
+            <SearchSegmentGrammar v-if="grammarMarks.has(result.segment.publicId)" :id="grammarPanelId(result.segment.publicId)"
+              :public-id="result.segment.publicId" :media-public-id="result.media.publicId" @mark="markGrammar(result.segment.publicId, $event)" />
 
             <div class="justify-left" :class="{ 'min-w-[9rem] flex-1': picking }">
               <p data-testid="segment-media-info" class="segment-media-info text-ink-faint font-medium mt-0 mb-0"

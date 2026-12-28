@@ -3,7 +3,7 @@ level: N4
 unit: 6
 order: 7
 pattern: 〜など・〜なんか
-meaning: such as, things like, etc.
+meaning: "such as, things like; to think that (〜なんて)"
 lesson: false
 rule:
   patterns:
