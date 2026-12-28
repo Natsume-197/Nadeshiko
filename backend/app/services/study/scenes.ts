@@ -82,6 +82,8 @@ export interface SceneReader {
   familiar: ReadonlySet<number>;
   /** The titles they study, for a reader who wants scenes of their own shows before any other. */
   own?: ReadonlySet<number>;
+  /** Every title they take or took words from: a word of one is said there, however it is written. */
+  studied?: ReadonlySet<number>;
 }
 
 /** What the search builds from a hit: the public shape plus our own id, which is not part of the API. */
@@ -511,7 +513,55 @@ export async function pickScenes(
     });
   }
 
-  return readScenes(picked, exclusions, unknownIn, forms);
+  const scenes = await readScenes(picked, exclusions, unknownIn, forms);
+
+  // A word taken from a title was found in one of its lines, but maybe only in kana (カメ for 亀) or cut in another way by
+  // the index. That line is where the word comes from, so it is shown before saying that there is none.
+  const { studied } = reader;
+  const unseen =
+    studied?.size && !within
+      ? requests.filter(
+          (request) =>
+            request.wordId > 0 &&
+            !request.segmentId &&
+            request.byEar !== 'only' &&
+            !scenes.has(request.key) &&
+            parseStudyCardKey(request.key)?.kind !== 'writing',
+        )
+      : [];
+  if (!studied || unseen.length === 0) return scenes;
+  const { responses } = await client.msearch({
+    index: INDEX_NAME,
+    searches: unseen.flatMap(({ wordId }) => [
+      {},
+      {
+        size: SAMPLE_SIZE,
+        track_total_hits: false,
+        _source: ['textJa'],
+        docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
+        query: {
+          bool: {
+            filter: [
+              ...exclusions.filter,
+              { terms: { mediaId: [...studied] } },
+              { terms: { wordIds: countedAs(wordId) } },
+            ],
+            must_not: exclusions.must_not,
+          },
+        },
+      },
+    ]),
+  });
+  const lines = unseen.map((request, i): Picked => {
+    const best = rankHits(request, responses[i]);
+    return {
+      request,
+      ids: best.map((candidate) => candidate.id),
+      unknown: new Map(best.map((candidate) => [candidate.id, candidate.unknown])),
+    };
+  });
+  for (const [key, list] of await readScenes(lines, exclusions, unknownIn, forms)) scenes.set(key, list);
+  return scenes;
 }
 
 /** Which of these tokens are the word. `attributed` has the word that each one was found to be. */

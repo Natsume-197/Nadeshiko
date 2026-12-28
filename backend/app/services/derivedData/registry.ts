@@ -62,6 +62,26 @@ export function indexStamps(es: Client, index: string): StampStore {
   };
 }
 
+/**
+ * Whether the words of the index (`wordIds`) were told apart before the word frequencies in use were counted. Frequency
+ * decides between homographs in kana: without it, いる is 炒る (to roast) and not 居る. Compared with when the index was
+ * created and not with its stamp, which an incremental sync moves forward without looking at the other sentences.
+ */
+async function indexPredatesFrequency({ ds, es, index }: DerivedDataContext): Promise<boolean> {
+  const [row]: Array<{ at: Date | null }> = await ds.query(
+    `SELECT max(imported_at) AS at FROM dict.source WHERE name = 'corpus-frequency'`,
+  );
+  if (!row?.at) return false;
+  try {
+    const settings = Object.values(await es.indices.getSettings({ index }))[0]?.settings;
+    const createdAt = Number(settings?.index?.creation_date);
+    return createdAt > 0 && createdAt < new Date(row.at).getTime();
+  } catch (error) {
+    if (isElasticsearchNotFound(error)) return false;
+    throw error;
+  }
+}
+
 async function grammarFiles() {
   const points = loadGrammarPoints();
   const units = loadGrammarUnits();
@@ -160,7 +180,8 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
   {
     // The search index. Bump when a document gains or changes a field older documents need (like `wordIds`):
     // adding the field to the mapping alone leaves every existing document without it.
-    // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed.
+    // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed. A new
+    // count of word frequency, also one made by hand, can change the words of any sentence: that is a full reindex.
     name: 'segment_index',
     version: 1,
     dependsOn: ['segment_tokens'],
@@ -178,8 +199,10 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
       }
     },
     stamps: ({ es, index }) => indexStamps(es, index),
-    commands: (_ctx, { previousStamp, versionChanged }) =>
-      !versionChanged && previousStamp
+    isStale: async (ctx) =>
+      (await indexPredatesFrequency(ctx)) ? 'words told apart before the current word frequency' : null,
+    commands: async (ctx, { previousStamp, versionChanged }) =>
+      !versionChanged && previousStamp && !(await indexPredatesFrequency(ctx))
         ? [npm('es:sync-changed', '--since', previousStamp.builtAt.toISOString())]
         : [npm('es:reindex', '--allow-prod-destructive')],
   },

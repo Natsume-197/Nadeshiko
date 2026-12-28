@@ -469,7 +469,8 @@ export async function cardDetail(
     recall: recallToday(schedule, rules),
     memory: memoryOfCard(reviews, schedule, rules, key),
     position,
-    scenes,
+    // The one it shows can be a line of its title that does not write the word as the dictionary does.
+    scenes: scenes || Number(described.scene !== null),
     reviews,
   };
 }

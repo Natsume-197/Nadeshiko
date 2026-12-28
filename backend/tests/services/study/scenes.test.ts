@@ -252,6 +252,37 @@ describe('picking scenes', () => {
     expect(searched()).toContain('{"term":{"episode":3}}');
   });
 
+  it('shows the line a title gave the word for when none writes it as the dictionary does', async () => {
+    const line = sampled([{ id: 4, wordIds: [TABERU], text: 'タベル?' }]);
+    const answer = () => {
+      msearch.mockReset().mockResolvedValueOnce({ responses: [sampled([])] });
+      msearch.mockResolvedValueOnce({ responses: [line] });
+    };
+    readable({ 4: TABERU });
+
+    answer();
+    const scenes = await pickScenes(db, [request()], { ...reader(), studied: new Set([7]) });
+    expect(scenes.get('k')).toMatchObject([{ segment: { publicId: 's4' }, wordTokens: [0] }]);
+    const { filter } = msearch.mock.calls[1]![0].searches[1].query.bool;
+    expect(filter).toContainEqual({ terms: { mediaId: [7] } });
+    expect(filter).toContainEqual({ terms: { wordIds: [TABERU] } });
+
+    // Not for a word that no title gave, nor to write it or to begin with it by ear.
+    const writing = { key: `${TABERU}:たべる:writing` };
+    for (const [ask, studied] of [
+      [request(), undefined],
+      [request({ byEar: 'only' }), new Set([7])],
+    ] as const) {
+      answer();
+      expect((await pickScenes(db, [ask], { ...reader(), studied })).size).toBe(0);
+      expect(msearch).toHaveBeenCalledTimes(1);
+    }
+    msearch.mockReset().mockResolvedValue({ responses: [sampled([])] });
+    await pickScenes(db, [request(writing)], { ...reader(), studied: new Set([7]) });
+    // The search and the one by its exact spelling, and no more.
+    expect(msearch).toHaveBeenCalledTimes(2);
+  });
+
   it('gives several to choose from when asked', async () => {
     msearch.mockResolvedValue({
       responses: [sampled([1, 2, 3, 4].map((id) => ({ id, wordIds: [TABERU], characters: 10 + id })))],

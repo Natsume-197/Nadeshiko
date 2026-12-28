@@ -301,6 +301,10 @@ with no stamp is adopted as current. With everything current it changes nothing.
   (`scripts/check-derived-versions.mjs`) warns when a dataset's `sources` changed
   and its version did not. A new index field older documents need (as i+N needed
   `wordIds`) is a `segment_index` bump.
+- **Word frequency and the index:** frequency decides which word a kana one is
+  (いる is 居る, not 炒る), so an index created before the current count is
+  reindexed whole by the next `data:sync`, also after counting by hand
+  (`npm run dictionary:frequency`).
 - **Where stamps live:** the `DerivedData` table, except the search index, which
   keeps its stamp in its own `_meta` (Postgres and Elasticsearch can be restored
   apart).

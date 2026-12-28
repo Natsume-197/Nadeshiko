@@ -458,10 +458,10 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
     db.query(
-      `SELECT media_id FROM "StudySource"
-        WHERE user_id = $1 AND media_id IS NOT NULL AND active AND deck_id IS NOT NULL AND removed_at IS NULL`,
+      `SELECT media_id, active AND deck_id IS NOT NULL AND removed_at IS NULL AS current FROM "StudySource"
+        WHERE user_id = $1 AND media_id IS NOT NULL`,
       [reader.id],
-    ) as Promise<Array<{ media_id: number }>>,
+    ) as Promise<Array<{ media_id: number; current: boolean }>>,
     resolveUserSmartSearchAccess(reader),
   ]);
   return {
@@ -470,7 +470,10 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     vocabulary,
     familiar,
     settings,
-    ...(settings.options.scenes === 'mine' ? { own: new Set(shows.map((show) => show.media_id)) } : {}),
+    studied: new Set(shows.map((show) => show.media_id)),
+    ...(settings.options.scenes === 'mine'
+      ? { own: new Set(shows.flatMap((show) => (show.current ? show.media_id : []))) }
+      : {}),
   };
 }
 

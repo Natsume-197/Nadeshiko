@@ -8,9 +8,11 @@
  * - its own `isStale` check says so (for data a version cannot describe, like sentences parsed by an older parser).
  *
  * Data that exists but has no stamp (a database built before data:sync, or by hand) is adopted as current: stamped
- * without a rebuild, as is a dataset with no version, which only its own check can call stale. Its `isStale` check still runs. Each build stamps the time it started, so a dataset rebuilt now
- * makes everything that depends on it out of date in the same pass. Nothing here spawns processes or touches a
- * database directly: the caller passes `run` and the stamp stores, so the rules are testable on their own.
+ * without a rebuild, as is a dataset with no version, which only its own check can call stale. Its `isStale` check still
+ * runs, and if this same pass rebuilt something it depends on, it is rebuilt too: it was made from the old one. Each
+ * build stamps the time it started, so a dataset rebuilt now makes everything that depends on it out of date in the
+ * same pass. Nothing here spawns processes or touches a database directly: the caller passes `run` and the stamp
+ * stores, so the rules are testable on their own.
  */
 
 export interface Stamp {
@@ -107,6 +109,7 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
   validateRegistry(registry);
 
   const builtAt = new Map<string, Date>();
+  const rebuilt = new Set<string>();
   const actions: Action[] = [];
   const record = (action: Action) => {
     actions.push(action);
@@ -131,6 +134,11 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
       // A dataset judged only by its own check (no version) has nothing a missing stamp could mean.
       if (entry.version === undefined || (entry.hasData && (await entry.hasData(ctx)))) {
         adopted = true;
+        for (const dependency of entry.version === undefined ? [] : (entry.dependsOn ?? [])) {
+          if (!rebuilt.has(dependency)) continue;
+          reasons.push(`${dependency} is newer`);
+          full = true;
+        }
       } else {
         reasons.push('never built');
         full = true;
@@ -173,6 +181,7 @@ export async function syncDerivedData<Ctx>(options: SyncOptions<Ctx>): Promise<A
       await store.set(entry.name, { version, builtAt: startedAt });
     }
     builtAt.set(entry.name, startedAt);
+    rebuilt.add(entry.name);
   }
 
   return actions;
