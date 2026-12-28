@@ -266,6 +266,13 @@ export function dealPlan(
   const started = (deck: number) => done.filter((one) => deckPlace(one) === deck && one.state === 'new').length;
   const countsEach = (place: number) => countsEachAnswer(optionsOf(place));
 
+  /** The cards that were done today by the time of the plan, and since. */
+  const isBack = ({ state, dueAt }: StudySchedule) => state !== 'review' && dayOf(dueAt) <= today;
+  const doneSince = new Set(
+    done.flatMap(({ key }) => (paused.has(key) || !isBack(schedules.get(key) as StudySchedule) ? [key] : [])),
+  ).size;
+  const doneBefore = plan.today === today ? Object.values(plan.done ?? {}).reduce((sum, cards) => sum + cards, 0) : 0;
+
   const inState = (...states: Array<StudySchedule['state']>) =>
     waiting.filter((card) => states.includes(card.schedule.state));
   const learning = inState('learning', 'relearning').filter((card) => !isHeld(card));
@@ -290,6 +297,7 @@ export function dealPlan(
     cards: hand.slice(0, limit),
     more: after.length,
     moreByKind: countCards(after.map((card) => card.schedule)),
+    done: doneBefore + doneSince,
     rooms: Object.fromEntries(
       Object.entries(rooms).flatMap(([id, room]) => {
         const deck = Number(id);

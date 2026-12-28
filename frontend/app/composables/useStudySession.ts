@@ -184,7 +184,14 @@ export function useStudySession({
     const given = outbox.given();
     const kept = await loadPlan();
     if (!kept) throw trouble;
-    const plan = deck === undefined ? kept : { ...kept, cards: kept.cards.filter((card) => card.deck === deck) };
+    const plan =
+      deck === undefined
+        ? kept
+        : {
+            ...kept,
+            cards: kept.cards.filter((card) => card.deck === deck),
+            done: { [deck]: kept.done?.[deck] ?? 0 },
+          };
     session.lost(trouble);
     const hand = dealPlan(plan, [...given, ...outbox.given()], Date.now() + plan.clock, here);
     return { ...hand, cards: await Promise.all(hand.cards.map(withLocalMedia)) };
@@ -238,16 +245,25 @@ export function useStudySession({
     const away = card.value;
     if (!away || busy.value) return;
     const { key, deck, source } = away;
+    // It takes no place among the new words of today: another comes instead. An episode only has its own.
+    const isReplaced = away.schedule.state === 'new' && action !== 'restart' && heard === undefined;
     busy.value = true;
     try {
       // An answer of this card that arrived after the action would bring it back.
       if (outbox.keys().includes(key)) await send();
       const { undo: restarts } = await studyApi.act(action, [key], reader, { deck, source });
-      remember({ card: away, action, takeBack: () => takeBack(action, key, restarts) });
+      remember({
+        card: away,
+        action,
+        takeBack: () => takeBack(action, key, restarts),
+        freshBefore: isReplaced ? session.left.value.fresh : undefined,
+      });
+      if (isReplaced) session.askForAnother(away);
     } finally {
       busy.value = false;
     }
     if (current.value?.key === key) advance();
+    if (isReplaced) session.refillSoon();
   }
 
   async function takeBack(action: CardAction, key: string, restarts: string[]): Promise<void> {

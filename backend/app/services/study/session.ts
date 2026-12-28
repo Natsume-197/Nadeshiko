@@ -36,7 +36,7 @@ import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnSce
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { loadDecks, ownSettings } from './decks';
 import { inTurn, noClearScene, wordsForEar } from './listening';
-import { loadSupply, type NewWord, newWordsToday } from './newWords';
+import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
 import { isComprehensionLevelAllowed, resolveUserSmartSearchAccess } from '../vocabulary/quota';
 import { sceneCounts } from './sources';
 import { countedAs } from './spokenWords';
@@ -507,6 +507,9 @@ export async function nextStudyCards(
   counts: StudyCounts;
   more: number;
   moreByKind: CardsLeft;
+  /** Cards of today that are done, and the new words that wait for the reviews: with the ones left, all of the day. */
+  done: number;
+  newLater: number;
   /** What today still takes of each deck that counts its answers (`roomForAnswers`), and its reviews to come after these. */
   rooms: Record<number, { free: number; more: number }>;
   decks: Array<{ id: number; settings: DeckSettings }>;
@@ -529,6 +532,7 @@ export async function nextStudyCards(
     dueSlots(db, reader.id, day, asked, left.rooms, limit),
     newWordsToday(supply, day, held.words, deck),
   ]);
+  const newLater = await countNewLater(supply, day, held.words, deck);
   const dueLeft = left.learning + left.reviews;
   const counts = countsOf(day, words.length, deck);
   const newLeft = words.length;
@@ -571,6 +575,9 @@ export async function nextStudyCards(
     counts: { ...counts, earLeft },
     more: dueAfter + newAfter + earAfter,
     moreByKind: { fresh: newAfter + earAfter, learning: learningAfter, reviews: dueAfter - learningAfter },
+    // Tomorrow's cards are no part of today.
+    done: ahead ? 0 : (deck === null ? day.waiting.all : day.waiting.of(deck)).finished,
+    newLater,
     rooms: Object.fromEntries(
       Object.entries(roomsForAnswers(day, ahead)).map(([id, free]) => [id, { free, more: reviewsAfter(Number(id)) }]),
     ),

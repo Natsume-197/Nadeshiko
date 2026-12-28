@@ -8,7 +8,7 @@ import { atRandom, inSourceOrder, mostSaid, wantedWords } from './sourceOptions'
 import { loadSources, type SourceRow, wordStandings } from './sources';
 import { TAKEN_IN_ANKI } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
-import { type Day, daysOf, isStopped, newToday } from './waiting';
+import { type Day, daysOf, isStopped, newToday, opensToday } from './waiting';
 
 /** Which words come next: the ones that the reader saved by hand, and the ones that the sources of their decks give. */
 
@@ -264,6 +264,24 @@ export async function newWordsToday(
     words.push(...more);
   }
   return only === null ? words : words.filter(({ deckId }) => deckId === only);
+}
+
+/** How many new words come later today, in the decks that bring none until their reviews are done. The `supply` has given
+ * the ones of now already. */
+export async function countNewLater(
+  supply: Supply,
+  day: Day,
+  held: ReadonlyMap<number | null, number>,
+  only: number | null,
+): Promise<number> {
+  let count = 0;
+  for (const deckId of only === null ? inOrder(day.decks) : [only]) {
+    if (!opensToday(day, deckId)) continue;
+    const { newDone, saved } = day.waiting.of(deckId);
+    const room = newLeftOf(day.by.settingsOf(deckId), todayOf(day.settings), newDone, saved) - (held.get(deckId) ?? 0);
+    if (room > 0) count += (await supply.take(deckId, room)).length;
+  }
+  return count;
 }
 
 /** The new words of a day to come, once the days before it have taken theirs. Not in the decks where too many reviews

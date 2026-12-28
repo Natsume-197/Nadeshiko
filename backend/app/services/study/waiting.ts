@@ -47,6 +47,8 @@ const NOTHING = {
   answered: 0,
   /** Words met for the first time today. */
   newDone: 0,
+  /** Cards answered today that do not come back until another day. */
+  finished: 0,
 };
 /** What waits, before any limit, and what is done today. */
 export type Waiting = typeof NOTHING;
@@ -68,7 +70,7 @@ export interface WaitingCards {
 }
 
 type DeckPart<K extends keyof Waiting> = Pick<Waiting, K> & { deck: number | null };
-type DoneKey = 'reviewed' | 'answered' | 'newDone' | 'earDone';
+type DoneKey = 'reviewed' | 'answered' | 'newDone' | 'earDone' | 'finished';
 
 export async function waitingCards(db: DataSource, userId: number, settings: StudySettings): Promise<WaitingCards> {
   const days = daysOf(settings);
@@ -99,11 +101,13 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
       `SELECT c.deck_id AS deck, count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
               count(*) FILTER (WHERE state_before IN (2, 3))::int AS answered,
               count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind <> 1)::int AS "newDone",
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone"
+              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone",
+              count(DISTINCT card_id) FILTER (WHERE r.forgotten_at IS NULL
+                AND NOT (c.state <> 2 AND c.due_at < $3 AND ${comesUp(settings)}))::int AS finished
          FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
         WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 AND NOT ${TAKEN_IN_ANKI}
         GROUP BY c.deck_id`,
-      [userId, days[0]],
+      [userId, days[0], days[1]],
     ) as Promise<Array<DeckPart<DoneKey>>>,
   ]);
   const decks = new Map<number | null, Waiting>();
@@ -220,6 +224,17 @@ export function newToday({ settings, by, waiting }: Pick<Day, 'settings' | 'by' 
     0,
   );
   return { of, extra: extraLeftOf(settings, today, over) };
+}
+
+/** Whether a deck that brings no new words because of its reviews will bring them today, once those are done. Without a
+ * deck, whether all of them together will. */
+export function opensToday(day: Day, deckId?: number | null): boolean {
+  const { settings, by, waiting } = day;
+  const [own, part] = deckId === undefined ? [settings, waiting.all] : [by.settingsOf(deckId), waiting.of(deckId)];
+  if (own.options.catchUp || !isStopped(own, part)) return false;
+  const today = reviewsToday(day);
+  const reviews = deckId === undefined ? today.all : today.of(deckId);
+  return part.reviews - reviews <= own.options.pauseNewAbove;
 }
 
 /** What waits for the reader now, in all their decks or in one. `newLeft` is given: how many words there are is not known

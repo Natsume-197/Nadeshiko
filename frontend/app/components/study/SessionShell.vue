@@ -2,6 +2,7 @@
 import { mdiClose, mdiCloudOffOutline, mdiFlagCheckered, mdiUndoVariant } from '@mdi/js';
 import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { ReviewSession } from '~/composables/useReviewSession';
+import { useDayShare } from '~/composables/useDayShare';
 import { useStudyView } from '~/composables/useStudyView';
 import type { ChangedKeys } from '~/utils/studyKeys';
 import { formatClock } from '~/utils/episodePrep';
@@ -34,6 +35,7 @@ const props = defineProps<{
 const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating]; undo: [] }>();
 
 const { t } = useI18n();
+const { formatNumber } = useFormat();
 const router = useRouter();
 const localePath = useLocalePath();
 const account = userStore();
@@ -82,11 +84,20 @@ watch(previews, () => {
   now.value = props.session.now();
 });
 
-/** How far they have got: in this round while it is not done, or in the session. */
+/** How far the day has got, whatever part of it this session is. */
+const share = useDayShare({
+  isLoading: () => status.value === 'loading',
+  isOver: () => status.value === 'done' && !isWrappingUp.value && progress.value.done > 0,
+  progress: () => progress.value,
+});
 const roundNow = computed(() => (props.round?.status === 'open' ? props.round : null));
-const reached = computed(() =>
-  roundNow.value ? { done: roundNow.value.done, total: roundNow.value.cards } : progress.value,
-);
+/** Where each round ends on the bar, for the ones that do before the day. */
+const marks = computed(() => {
+  const { done, total } = progress.value;
+  const begun = done + left.value.learning;
+  const places = roundNow.value?.stops.map((stop) => (begun + stop) / total) ?? [];
+  return [...new Set(places)].filter((place) => place > 0 && place < 1);
+});
 
 /** Seconds with a card in front of them. */
 const seconds = ref(0);
@@ -116,14 +127,16 @@ onBeforeUnmount(() => {
         class="review__progress"
         role="progressbar"
         :aria-label="t('study.review.progress')"
-        :aria-valuenow="reached.done"
+        :aria-valuenow="progress.done"
         aria-valuemin="0"
-        :aria-valuemax="reached.total"
+        :aria-valuemax="progress.total"
       >
-        <i :style="{ width: reached.total > 0 ? `${(reached.done / reached.total) * 100}%` : '0' }" />
+        <i :style="{ width: `${share * 100}%` }" />
+        <b v-for="mark in marks" :key="mark" :style="{ left: `${mark * 100}%` }" data-testid="study-round-end" />
       </div>
-      <span v-if="roundNow && !isWrappingUp" class="review__clock" :title="t('study.rounds.round', { number: roundNow.index + 1, of: roundNow.rounds.length })" data-testid="study-round">
-        {{ t('study.rounds.numbers', { done: roundNow.done, cards: roundNow.cards }) }}
+      <span v-if="progress.total > 0" class="review__clock" aria-hidden="true" data-testid="study-day-cards">{{ formatNumber(progress.done) }} / {{ formatNumber(progress.total) }}</span>
+      <span v-if="roundNow && !isWrappingUp" class="review__clock" data-testid="study-round">
+        {{ t('study.rounds.round', { number: roundNow.index + 1, of: roundNow.rounds.length }) }}
       </span>
       <span v-if="clock" class="review__clock" role="timer" :aria-label="t('study.settings.clock')" data-testid="study-clock">{{ lasted }}</span>
       <button
@@ -276,6 +289,7 @@ onBeforeUnmount(() => {
 }
 
 .review__progress {
+  position: relative;
   flex: 1;
   height: 6px;
   overflow: hidden;
@@ -286,7 +300,16 @@ onBeforeUnmount(() => {
 .review__clock {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--ink-muted);
+}
+
+/* A gap in the bar. */
+.review__progress b {
+  position: absolute;
+  inset-block: 0;
+  width: 3px;
+  background: var(--surface);
 }
 
 .review__progress i {

@@ -100,6 +100,7 @@ describe('a session', () => {
     cards: [deckCard(5, { style: 'x', pass: 'abc' })],
     more: 0,
     moreByKind: { fresh: 0, learning: 0, reviews: 0 },
+    done: 0,
     counts: deckView().counts,
     rules: [card().rules],
     styles: { x: 'p {}' },

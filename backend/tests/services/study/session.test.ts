@@ -378,6 +378,7 @@ describe('new words', () => {
     const after = await next();
     expect(keys(after)).toEqual([]);
     expect(after.counts).toMatchObject({ newLeft: 0, newDone: 2 });
+    expect(after.done).toBe(2);
   });
 
   it('go on when the reader asks for more today', async () => {
@@ -751,7 +752,7 @@ describe('the most reviews of a day', () => {
   it('does not hide from the brake on new words how many wait', async () => {
     await updateStudySettings(TestDataSource, reader.id, { newPerDay: 10 });
     await limit({ maxReviews: 1, pauseNewAbove: 3 });
-    expect((await next()).counts).toMatchObject({ due: 1, newLeft: 0 });
+    expect(await next()).toMatchObject({ counts: { due: 1, newLeft: 0 }, newLater: 1 });
     await limit({ pauseNewAbove: 4 });
     expect((await next()).counts).toMatchObject({ due: 1, newLeft: 1 });
   });
@@ -768,7 +769,11 @@ describe('the most reviews of a day', () => {
       expect((await next([], 1)).rooms).toEqual({ [deck]: { free: 3, more: 2 } });
 
       await save(failed(TABERU, now));
-      expect(await next()).toMatchObject({ counts: { due: 1, later: 1, canWait: 2 }, rooms: { [deck]: { free: 2 } } });
+      expect(await next()).toMatchObject({
+        done: 0,
+        counts: { due: 1, later: 1, canWait: 2 },
+        rooms: { [deck]: { free: 2 } },
+      });
       await makeDue(TABERU);
       const back = await next();
       expect(keys(back)).toHaveLength(2);

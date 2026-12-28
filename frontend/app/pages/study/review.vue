@@ -79,7 +79,7 @@ const session = useStudySession({
 const round = computed(() => (heard !== undefined || ahead !== undefined ? null : rounds.view.value));
 const { practiseByEar } = useStudyWords();
 const { compact } = useStudyView();
-const { status, current, card, ankiCard, revealed, settings, cardSettings, summary, ankiDeck, progress, history, tooLate } = session;
+const { status, current, card, ankiCard, revealed, settings, cardSettings, summary, ankiDeck, answers, progress, history, tooLate } = session;
 const { lastAction, unsent, offline, busy } = session;
 const offlineStudy = useOfflineStudy();
 
@@ -320,7 +320,7 @@ const isHelped = computed(() => revealed.value && card.value?.slipping === true)
 const clock = useCardClock({
   card: () =>
     status.value === 'card' && current.value
-      ? `${current.value.key}:${current.value.schedule.reps}:${progress.value.done}`
+      ? `${current.value.key}:${current.value.schedule.reps}:${answers.value}`
       : null,
   isNew: () => current.value?.schedule.state === 'new',
   revealed: () => revealed.value,
@@ -352,13 +352,13 @@ watch(status, (value, before) => {
     else if (before === 'rest' && unsent.value === 0) void rounds.refresh();
   }
   if (value === 'card' && before === 'loading') {
-    if (heard !== undefined) posthog.capture('study_heard_started', { words: progress.value.total });
-    else posthog.capture('study_session_started', { cards: progress.value.total, anki: session.hasAnki() });
+    if (heard !== undefined) posthog.capture('study_heard_started', { words: progress.value.total - progress.value.done });
+    else posthog.capture('study_session_started', { cards: progress.value.total - progress.value.done, anki: session.hasAnki() });
   }
-  const answers = progress.value.done - counted;
-  if (value !== 'done' || answers <= 0) return;
-  posthog.capture('study_session_finished', { answers });
-  counted += answers;
+  const given = answers.value - counted;
+  if (value !== 'done' || given <= 0) return;
+  posthog.capture('study_session_finished', { answers: given });
+  counted += given;
   // Without the numbers of the end it cannot tell what changed.
   const seen = summary.value && JSON.stringify([settings.value, summary.value]);
   if (!offline.value) void offlineStudy.refresh(seen ?? undefined);

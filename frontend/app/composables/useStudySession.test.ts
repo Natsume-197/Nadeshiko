@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   cardOfTheirs,
@@ -18,6 +19,7 @@ import { savePlan } from '~/utils/studyOffline';
 import { StudyOutbox } from '~/utils/studyQueue';
 import { stubCaches } from '../../test/browser-caches';
 import { StudyServer } from '../../test/study-server';
+import { useDayShare } from './useDayShare';
 import { useStudySession } from './useStudySession';
 
 vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
@@ -87,6 +89,83 @@ afterEach(() => {
 });
 
 describe('answering', () => {
+  test('the bar resumes, holds steady as the supply changes and fills only at the end', async () => {
+    const progress = ref({ done: 5, total: 10 });
+    const over = ref(false);
+    const share = useDayShare({
+      isLoading: () => false,
+      isOver: () => over.value,
+      progress: () => progress.value,
+    });
+    expect(share.value).toBe(0.5);
+    for (const total of [9, 12]) {
+      progress.value = { done: 5, total };
+      await settle();
+      expect(share.value).toBe(0.5);
+    }
+    progress.value = { done: 6, total: 12 };
+    await settle();
+    expect(share.value).toBeGreaterThan(0.5);
+    progress.value = { done: 5, total: 12 };
+    await settle();
+    expect(share.value).toBe(0.5);
+    progress.value = { done: 6, total: 6 };
+    await settle();
+    expect(share.value).toBeLessThan(1);
+    over.value = true;
+    expect(share.value).toBe(1);
+  });
+
+  test('four known words keep their places until their replacements arrive', async () => {
+    server.queue = Array.from({ length: 10 }, (_, n) => studyCard(key(n)));
+    const session = open();
+    await session.start();
+    const share = useDayShare({
+      isLoading: () => session.status.value === 'loading',
+      isOver: () => session.status.value === 'done',
+      progress: () => session.progress.value,
+    });
+    for (let n = 0; n < 4; n++) {
+      await session.act('known');
+      expect(session.progress.value).toEqual({ done: 0, total: 10 });
+      server.queue.push(studyCard(key(10 + n)));
+    }
+    for (let n = 1; n <= 10; n++) {
+      answer(session, 4);
+      await settle(100);
+      expect(session.progress.value).toEqual({ done: n, total: 10 });
+      expect(share.value).toBeCloseTo(n / 10);
+    }
+    expect(session.status.value).toBe('done');
+  });
+
+  test('undo also returns a replacement that was still on its way', async () => {
+    server.queue = [studyCard(key(0)), studyCard(key(1))];
+    const session = open();
+    await session.start();
+    server.queue.push(studyCard(key(2)));
+    server.replies['POST /session'] = 200;
+    await session.act('known');
+    const undo = session.undo();
+    await settle(250);
+    await undo;
+    expect(session.current.value?.key).toBe(key(0));
+    expect(session.progress.value.total).toBe(2);
+    answer(session, 4);
+    expect(session.current.value?.key).toBe(key(1));
+  });
+
+  test('undo restores the full hand when no replacement was available', async () => {
+    server.queue = [studyCard(key(0)), studyCard(key(1)), studyCard(key(2))];
+    const session = open();
+    await session.start();
+    await session.act('known');
+    await settle();
+    expect(session.progress.value.total).toBe(2);
+    await session.undo();
+    expect(session.progress.value.total).toBe(3);
+  });
+
   test('the next card shows at once, and the answer is sent a moment later', async () => {
     server.queue = due(3);
     const session = open();
@@ -294,12 +373,12 @@ describe('answering', () => {
       restReason: { value: 'stretch' },
       current: { value: null },
     });
-    expect(session.progress.value).toEqual({ done: 2, total: 5 });
+    expect(session.progress.value).toEqual({ done: 1, total: 4 });
 
     // The answer that led here can be taken back, and the next one leads here again.
     await session.undo();
     expect(session.current.value?.key).toBe(key(1));
-    session.answer(3);
+    answer(session, 3);
     expect(session.status.value).toBe('rest');
     session.goOn();
     expect(session.current.value?.key).toBe(key(2));
@@ -357,7 +436,7 @@ describe('answering', () => {
       expect(session.status.value).toBe('done');
       await session.undo();
       expect(session).toMatchObject({ status: { value: 'card' }, isWrappingUp: { value: true } });
-      session.answer(3);
+      answer(session, 3);
       await settle();
       expect(session.status.value).toBe('done');
     });
@@ -517,7 +596,7 @@ describe('the end', () => {
     expect(session.summary.value?.today.answers).toBe(2);
     server.fault = 'offline';
     await session.undo();
-    session.answer(3);
+    answer(session, 3);
     await settle(100);
     expect([session.status.value, session.summary.value]).toEqual(['done', null]);
     server.fault = null;
@@ -531,8 +610,10 @@ describe('the end', () => {
     server.held = { above: 5, cards: Array.from({ length: 10 }, (_, n) => studyCard(`7${n}:たべる:reading`)) };
     const session = open();
     await session.start();
+    expect(session.progress.value).toEqual({ done: 0, total: 21 });
     await answerAll(session);
     expect(session.status.value).toBe('done');
+    expect(session.progress.value).toEqual({ done: 21, total: 21 });
     expect(server.saved).toHaveLength(21);
   });
 
@@ -697,7 +778,7 @@ describe('without a connection, for a while', () => {
     await session.undo();
     await settle(20_000);
     expect([session.status.value, session.current.value?.key]).toEqual(['card', key(11)]);
-    expect(session.revealed.value).toBe(true);
+    expect(session.revealed.value).toBe(false);
   });
 
   test('answers go out once the server is back, however fast the reader goes on', async () => {
@@ -924,8 +1005,8 @@ describe('undo', () => {
     answer(session, 1);
     await session.undo();
     expect(session.current.value).toMatchObject({ key: key(0), schedule: { state: 'review' } });
-    expect(session.revealed.value).toBe(true);
-    session.answer(3);
+    expect(session.revealed.value).toBe(false);
+    answer(session, 3);
     await settle(1500);
     expect(server.saved.map((saved) => [saved.key, saved.rating])).toEqual([[key(0), 3]]);
     expect(session.progress.value.done).toBe(1);
@@ -954,7 +1035,7 @@ describe('undo', () => {
     expect(kept()).toEqual([[key(0), 1]]);
     expect(session.unsent.value).toBe(1);
     await session.undo();
-    session.answer(3);
+    answer(session, 3);
     server.faults = {};
     await settle(5000);
     expect(kept()).toEqual([[key(0), 3]]);
@@ -969,7 +1050,7 @@ describe('undo', () => {
     answer(session, 1);
     await settle(1600);
     await session.undo();
-    session.answer(3);
+    answer(session, 3);
     await settle(5000);
     expect(kept()).toEqual([[key(0), 3]]);
   });
@@ -980,7 +1061,7 @@ describe('undo', () => {
     await session.start();
     answer(session, 1);
     await session.undo();
-    session.answer(3);
+    answer(session, 3);
     expect(await answerAll(session)).toEqual([key(1)]);
   });
 
@@ -1022,7 +1103,7 @@ describe('undo', () => {
     void session.undo();
     await settle(2_000);
     expect(session.current.value?.key).toBe(key(1));
-    expect(session.revealed.value).toBe(true);
+    expect(session.revealed.value).toBe(false);
     expect(server.bodies['POST /cards/actions']).toHaveLength(2);
 
     // One that could not be put away leaves nothing to take back, least of all the answer before it.
@@ -1361,7 +1442,7 @@ describe('two tabs of one reader', () => {
     await open().start();
     server.faults = {};
     await first.undo();
-    first.answer(3);
+    answer(first, 3);
     await settle(5_000);
     expect(kept()).toEqual([[key(0), 3]]);
   });

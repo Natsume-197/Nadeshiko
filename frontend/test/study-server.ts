@@ -88,6 +88,7 @@ export class StudyServer {
       return {
         cards,
         counts: { due: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0 },
+        newLater: this.queue.length > this.held.above ? this.held.cards.length : 0,
         more: left.length - cards.length,
         moreByKind: countCards(left.slice(12).map((card) => card.schedule)),
         rooms: this.roomsLeft(left.slice(12)),

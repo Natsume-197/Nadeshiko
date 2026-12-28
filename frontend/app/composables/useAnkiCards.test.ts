@@ -236,7 +236,7 @@ describe('undo', () => {
     await answer(3, 2 * SECOND);
     server.taken.add(server.answers[0]?.clientId ?? '');
     await undo();
-    expect([key(), revealed.value]).toEqual(['1', true]);
+    expect([key(), revealed.value]).toEqual(['1', false]);
     await settle(2 * SECOND);
     expect([key(), revealed.value, tooLate.value]).toEqual(['2', false, true]);
     // Nor does it hold back the ones after it.

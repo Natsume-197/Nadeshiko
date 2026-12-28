@@ -27,6 +27,8 @@ export interface DeckToday {
   cards: Map<number, DeckCard>;
   rules: AnkiDeckRules[];
   counts: AnkiDeckCounts;
+  /** Of the ones answered here today, those that do not come back until another day. */
+  finished: number;
   nextDueAt: number | null;
   until: string | null;
   /** When the study day ends. */
@@ -51,21 +53,26 @@ export async function deckToday(db: Db, userId: number, deck: Deck, now = Date.n
   const past = days.findIndex(({ ends }) => ends > now);
   const listed = days.slice(0, past + 1).flatMap((day) => day.cards);
   const rules = deckRules(deck, timeZone);
-  const [cards, [done]] = await Promise.all([
+  const [cards, done] = await Promise.all([
     cardsNow(db, deck.id, rules, [...listed, ...answers.keys()], answers),
     db.query(
-      `SELECT count(DISTINCT card_id)::int AS done FROM "AnkiReview"
-        WHERE user_id = $1 AND deck_id = $2 AND reviewed_at >= $3 AND undone_at IS NULL`,
+      `SELECT card_id::float8 AS card, bool_and(forgotten_at IS NOT NULL) AS forgotten FROM "AnkiReview"
+        WHERE user_id = $1 AND deck_id = $2 AND reviewed_at >= $3 AND undone_at IS NULL GROUP BY card_id`,
       [userId, deck.id, new Date(start)],
-    ) as Promise<Array<{ done: number }>>,
+    ) as Promise<Array<{ card: number; forgotten: boolean }>>,
   ]);
   const { order, counts, nextDueAt } = deckQueue(days, cards, now, { start, end }, deck.setup.limits);
+  const comesBack = (id: number) => {
+    const { state, dueAt } = cards.get(id)?.schedule ?? {};
+    return (state === 'learning' || state === 'relearning') && (dueAt ?? 0) < end;
+  };
   const last = past < 0 ? undefined : days.at(-1);
   return {
     order,
     cards,
     rules,
-    counts: { ...counts, done: done?.done ?? 0 },
+    counts: { ...counts, done: done.length },
+    finished: done.filter(({ card, forgotten }) => !forgotten && !comesBack(card)).length,
     nextDueAt,
     until: last ? studyDayIso(studyDayOf(last.ends - 1, clock.timeZone, clock.dayStartHour)) : null,
     ends: end,

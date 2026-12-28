@@ -5310,7 +5310,6 @@
       "start": "Mulai",
       "stop": "Berhenti membagi",
       "round": "Sesi {number} dari {of}",
-      "numbers": "{done} dari {cards}",
       "finished": "Kamu sudah menyelesaikan semua sesi hari ini.",
       "over": "Waktu habis: {done} dari {cards} selesai.",
       "more": "Tambah waktu",

@@ -42,6 +42,8 @@ export interface RoundsView {
   ends: number;
   hasNext: boolean;
   isExtra: boolean;
+  /** For each round, the cards still to begin until it ends; under 0, the ones begun since. */
+  stops: number[];
   /** Of all the rounds. */
   allDone: number;
   all: number;
@@ -79,6 +81,14 @@ export function viewRounds({ rounds: plan, times, left }: Going, now: number): R
   });
 
   const { done, cards } = rounds[index] as Round;
+  let reached = 0;
+  const stops = rounds.map((_, round) => {
+    if (round < index) return doneBefore(start(round + 1)) - allDone;
+    reached = round === index ? allDone - done + (cards ?? 0) : reached + cardsOf(round, reached);
+    const stop = reached - allDone;
+    reached = Math.max(reached, allDone);
+    return stop;
+  });
   const isOver = now >= (extra?.until ?? until);
   const isDone = done >= (cards ?? 0);
   const [begun, due] = [index, index + 1].map((round) => Math.floor((all * Math.min(round, usual)) / usual)) as [
@@ -94,6 +104,7 @@ export function viewRounds({ rounds: plan, times, left }: Going, now: number): R
     ends: isExtra ? (extra?.until ?? until) : Math.min(until, from + (index + 1) * every),
     hasNext: !isExtra && index + 1 < usual,
     isExtra,
+    stops,
     allDone,
     all,
     ahead: isExtra ? 0 : allDone > due ? allDone - due : Math.min(0, allDone - begun),

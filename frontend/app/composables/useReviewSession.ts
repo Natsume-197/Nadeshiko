@@ -45,10 +45,11 @@ export interface ReviewCard {
 type Given = OutboxAnswer & { rating: StudyRating; durationMs: number };
 
 /** Something the reader did to a card, newest last, so one button takes back whatever came last. An answer can do more
- * than give the card its date: `did` says what. */
+ * than give the card its date: `did` says what. With `isLast` the card was done for today; for a skipped new card,
+ * `freshBefore` tells us whether another actually took its place. */
 type Done<Card, Action> = { card: Card } & (
-  | { clientId: string; did?: Action }
-  | { action: Action; takeBack: () => Promise<unknown> }
+  | { clientId: string; did?: Action; isLast: boolean }
+  | { action: Action; takeBack: () => Promise<unknown>; freshBefore?: number }
 );
 
 /** What a deck that counts its answers still takes today, to words learned before: so many answers, and the reviews of it
@@ -63,6 +64,9 @@ interface Dealt<Card> {
   cards: Card[];
   more: number;
   moreByKind: CardsLeft;
+  /** Cards of the day that are done, wherever that was, and the new ones that come once the reviews are. */
+  done?: number;
+  newLater?: number;
   now: number;
   /** The study day it is. */
   today?: number;
@@ -169,6 +173,14 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     /** Still on the server for today, beyond those, and of which kind they are. */
     upcoming: 0,
     upcomingByKind: countCards([]),
+    /** New ones that the server keeps until the reviews are done. */
+    newLater: 0,
+    /** New ones it still owes for those that went without an answer since it was last asked. */
+    owed: 0,
+    /** Cards of the day that are done, here or before. */
+    done: 0,
+    /** The server has said how many of them were done before. */
+    isCounted: false,
     /** How many have been on the table. */
     dealt: 0,
     /** The room that the study day `roomDay` has left in each deck. */
@@ -218,21 +230,25 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
   let sendTimer: ReturnType<typeof setTimeout> | undefined;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
   let stopped = false;
-  const handled = ref(0);
+  /** Answers given here. */
+  const answers = ref(0);
+  /** Cards of the day that are done, here or before. */
+  const allDone = ref(0);
+  /** New ones that come later, in all the lines. */
+  const newLater = ref(0);
 
   /** The server's clock: a device set to another hour must not move the reader's dates. */
   const now = () => Date.now() + clock;
 
-  const progress = computed(() => ({
-    done: handled.value,
-    total: handled.value + left.value.fresh + left.value.learning + left.value.reviews,
-  }));
+  const cardsLeft = computed(() => left.value.fresh + left.value.learning + left.value.reviews);
+  /** How the day goes, in cards: one that comes back is not done yet. */
+  const progress = computed(() => ({ done: allDone.value, total: allDone.value + cardsLeft.value + newLater.value }));
   const kind = computed(() => current.value && kindOfCard(current.value.schedule));
   /** Cards until it stops. */
   const toWrapUp = computed(() => begun.value + (current.value ? 1 : 0));
   /** It makes a difference only with words begun and others besides them. */
   const canWrapUp = computed(
-    () => isWrappingUp.value || (begun.value > 0 && progress.value.total - handled.value > toWrapUp.value),
+    () => isWrappingUp.value || (begun.value > 0 && cardsLeft.value + newLater.value > toWrapUp.value),
   );
   const canUndo = computed(() => history.value.length > 0 && !busy.value);
 
@@ -306,13 +322,15 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
       total.reviews += here.reviews + line.upcomingByKind.reviews - overIn(line, own);
     }
     left.value = total;
+    newLater.value = lines.reduce((sum, line) => sum + line.newLater, 0);
+    allDone.value = lines.reduce((sum, line) => sum + line.done, 0);
     unsent.value = pending();
   };
 
-  function show(card: Card | null, reveal = false) {
+  function show(card: Card | null) {
     turn += 1;
     current.value = card;
-    revealed.value = reveal;
+    revealed.value = false;
     shown?.(card);
     shownAt = Date.now();
     hiddenFor = 0;
@@ -321,6 +339,12 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
 
   /** Once out of reach, the server gets less time to say that it is back. */
   const patience = () => Math.min(patienceFor(PATIENCE_MS), offline.value ? 1_000 : PATIENCE_MS);
+
+  /** So many new cards more on the server, or fewer. */
+  function expectNew(line: Line, by: number): void {
+    line.upcoming += by;
+    line.upcomingByKind = { ...line.upcomingByKind, fresh: line.upcomingByKind.fresh + by };
+  }
 
   function take(line: Line, session: Dealt<Card>): void {
     clock = session.now - Date.now();
@@ -335,6 +359,13 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     line.missed = false;
     line.upcoming = fresh.length === 0 ? 0 : session.more;
     line.upcomingByKind = fresh.length === 0 ? countCards([]) : session.moreByKind;
+    if (line.owed > 0) expectNew(line, line.owed);
+    line.newLater = session.newLater ?? 0;
+    // From then on they are counted here, where the answers that are still to be sent are known.
+    if (!line.isCounted && session.done !== undefined) {
+      line.isCounted = true;
+      line.done = session.done;
+    }
     // The ones here know of the answers on their way, and the ones that came, of those of other devices.
     const before = session.today === line.roomDay ? line.rooms : new Map<number, Room>();
     line.rooms = new Map(
@@ -354,6 +385,7 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
 
   /** Its next cards, if they are still `wanted` when they come. */
   async function ask(line: Line, { here, all }: Held, wanted = () => true): Promise<void> {
+    line.owed = 0;
     try {
       const session = await line.source.ask({ here, all: all.slice(0, MAX_HELD) });
       if (wanted()) take(line, session);
@@ -473,6 +505,7 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
       line.ready = [];
       waiting = waiting.filter((card) => !line.source.owns(card));
       line.roomDay = undefined;
+      line.isCounted = false;
       return true;
     };
     async function deal(): Promise<void> {
@@ -512,7 +545,12 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
       // Answers that arrived meanwhile may not be in it.
       if (delivered !== before) return sumUp();
       summary.value = counted.summary;
-      for (const [index, line] of lines.entries()) line.upcoming = counted.left[index] ?? 0;
+      for (const [index, line] of lines.entries()) {
+        line.upcoming = counted.left[index] ?? 0;
+        if (line.upcoming > 0) continue;
+        line.upcomingByKind = countCards([]);
+        line.newLater = 0;
+      }
       advance(true);
     } catch (error) {
       lost(error);
@@ -529,6 +567,7 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     for (const line of lines) {
       line.dealt = 0;
       line.roomDay = undefined;
+      line.isCounted = false;
     }
     turn += 1;
     const mine = turn;
@@ -573,8 +612,9 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     const given = { clientId, key: card.key, rating, reviewedAt, durationMs };
     const { answer, again, did } = source.answered(card, schedule, given);
     source.outbox.add(answer);
-    remember({ card, clientId, did });
-    handled.value += 1;
+    remember({ card, clientId, did, isLast: !again });
+    answers.value += 1;
+    if (!again) line.done += 1;
     stretch += 1;
     rounds?.answered(card, reviewedAt, 1);
     takeRoom(line, card, 1);
@@ -589,6 +629,23 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     if (!current.value) return;
     lineOf(current.value).aside.add(current.value.key);
     advance();
+  }
+
+  /** A new card went without an answer, and the day still has its place: the server has another for it. */
+  function askForAnother(card: Card): void {
+    const line = lineOf(card);
+    line.owed += 1;
+    expectNew(line, 1);
+  }
+  /** The first one is back: the last to come leaves its place. */
+  function sendAnotherBack(line: Line, original: Card): void {
+    line.owed = Math.max(0, line.owed - 1);
+    if (line.upcomingByKind.fresh > 0) {
+      expectNew(line, -1);
+      return;
+    }
+    const other = line.ready.findLast(({ schedule, deck }) => schedule.state === 'new' && deck === original.deck);
+    line.ready = line.ready.filter((card) => card !== other);
   }
 
   const remember = (done: Done<Card, Action>) => {
@@ -609,12 +666,15 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
       busy.value = true;
       try {
         await last.takeBack();
+        // A replacement may already be on its way. Count it before restoring the original.
+        if (last.freshBefore !== undefined && line.refilling) await Promise.allSettled([line.refilling]);
       } finally {
         busy.value = false;
       }
     } else {
       line.source.outbox.undo(last.clientId);
-      handled.value = Math.max(0, handled.value - 1);
+      answers.value = Math.max(0, answers.value - 1);
+      if (last.isLast) line.done = Math.max(0, line.done - 1);
       stretch = Math.max(0, stretch - 1);
       rounds?.answered(last.card, now(), -1);
       takeRoom(line, last.card, -1);
@@ -623,12 +683,14 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     history.value = history.value.filter((done) => done !== last);
     clearTimeout(waitTimer);
     putBack();
+    if ('takeBack' in last && last.freshBefore !== undefined && left.value.fresh >= last.freshBefore) {
+      sendAnotherBack(line, last.card);
+    }
     // Wherever it was by now: in its minutes, or dealt again as a new word if it had been started over.
     line.ready = line.ready.filter((card) => card.key !== last.card.key);
     waiting = waiting.filter((card) => card.key !== last.card.key);
     status.value = 'card';
-    // Straight to the answer: whoever undoes has just seen it and wants the other button.
-    show(last.card, true);
+    show(last.card);
   }
 
   /** A timer that runs is left alone: put off at every answer, it would never end for whoever answers quickly. */
@@ -734,6 +796,7 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     previews,
     summary,
     history,
+    answers,
     progress,
     left,
     kind,
@@ -751,6 +814,8 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
     reveal,
     answer,
     leave,
+    askForAnother,
+    refillSoon,
     undo,
     waitForReader,
     goOn,

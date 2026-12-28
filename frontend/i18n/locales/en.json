@@ -5310,7 +5310,6 @@
       "start": "Start",
       "stop": "Stop using rounds",
       "round": "Round {number} of {of}",
-      "numbers": "{done} of {cards}",
       "finished": "You have done all the rounds of today.",
       "over": "Time is up: {done} of {cards} done.",
       "more": "More time",

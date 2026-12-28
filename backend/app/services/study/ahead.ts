@@ -52,6 +52,8 @@ export interface StudyAhead {
   cards: AheadCard[];
   /** The decks that decide something for themselves. */
   decks: Array<{ id: number; settings: DeckSettings }>;
+  /** Cards of today that are done, by deck. */
+  done: Record<number, number>;
   /** Reviews already on each study day, to give the next dates as here. */
   load: Array<[number, number]>;
 }
@@ -145,5 +147,6 @@ export async function studyAhead(
       cards.push({ ...card, day: dayOf.get(card.key) ?? today });
     }
   }
-  return { days, cards, decks: ownSettings(decks), load: [...load] };
+  const done = Object.fromEntries(day.waiting.decks.map((id) => [id ?? ALL_DECKS, day.waiting.of(id).finished]));
+  return { days, cards, decks: ownSettings(decks), done, load: [...load] };
 }

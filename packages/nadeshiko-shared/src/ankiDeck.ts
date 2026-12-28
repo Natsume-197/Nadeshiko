@@ -354,6 +354,8 @@ export interface AnkiDeckSession {
   /** How many would come after these. */
   more: number;
   moreByKind: CardsLeft;
+  /** The ones answered here today that do not come back until another day. */
+  done: number;
   counts: AnkiDeckCounts;
   rules: AnkiDeckRules[];
   styles: Record<string, string>;

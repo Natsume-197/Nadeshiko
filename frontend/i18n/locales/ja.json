@@ -5310,7 +5310,6 @@
       "start": "始める",
       "stop": "分けるのをやめる",
       "round": "{of}回中{number}回目",
-      "numbers": "{done}/{cards}枚",
       "finished": "今日の分はすべて終わりました。",
       "over": "時間になりました。{cards}枚中{done}枚終了。",
       "more": "延長する",

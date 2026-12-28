@@ -180,6 +180,9 @@ export interface StudySession {
   /** Cards for today that would come after these. */
   more: number;
   moreByKind: CardsLeft;
+  /** Cards of today that are done, and the new words that wait for the reviews. Not with the words of an episode. */
+  done?: number;
+  newLater?: number;
   /** For each deck that counts its answers, how many to words learned before today still takes, and its reviews that come
    * after these cards. */
   rooms?: Record<number, { free: number; more: number }>;
@@ -202,6 +205,8 @@ export interface StudyAhead {
   /** In the order they would come, each with the study day it can be shown from. */
   cards: Array<StudyCard & { day: number }>;
   decks: StudySession['decks'];
+  /** Cards of `today` that were done, by deck; under 0, the ones of none. A plan kept from before does not say. */
+  done?: Record<number, number>;
   load: Array<[number, number]>;
   settings: StudySettings;
   rules: StudyRules;

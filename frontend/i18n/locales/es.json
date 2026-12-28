@@ -5310,7 +5310,6 @@
       "start": "Empezar",
       "stop": "Dejar de repartir",
       "round": "Tanda {number} de {of}",
-      "numbers": "{done} de {cards}",
       "finished": "Has hecho todas las tandas de hoy.",
       "over": "Se acabó el tiempo: llevas {done} de {cards}.",
       "more": "Más tiempo",

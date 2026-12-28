@@ -171,6 +171,7 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
   if (call === 'POST /session') {
     const reply = {
       cards,
+      done: going.times.length,
       more: 0,
       moreByKind: { fresh: 0, learning: 0, reviews: 0 },
       rooms: {},
@@ -275,8 +276,8 @@ const numbersOf = (page: Page) => page.findAll('.today__kinds b').map((one) => N
 const left = (page: Page) => read(page, 'study-day-left');
 const says = (page: Page) => read(page, 'study-day-says');
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-async function press(key: string) {
-  document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+async function press(key: string, ctrlKey = false) {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey, bubbles: true, cancelable: true }));
   await settle();
 }
 
@@ -325,6 +326,24 @@ describe('a review', () => {
   }
   const finished = () => captured.filter(([event]) => event === 'study_session_finished').map(([, data]) => data);
 
+  test.each(['button', 'Ctrl+Z'])('%s returns to the question for another attempt', async (method) => {
+    const page = await review(3);
+    await press(' ');
+    await press('2');
+    expect(page.find('article').text()).toBe(card(1).key);
+    if (method === 'button') {
+      await at(page, 'study-undo').trigger('click');
+      await settle();
+    } else await press('z', true);
+    expect(page.find('article').text()).toBe(card(0).key);
+    expect(at(page, 'study-reveal').exists()).toBe(true);
+    expect(at(page, 'study-answer-1').exists()).toBe(false);
+    await press(' ');
+    expect(at(page, 'study-answer-1').exists()).toBe(true);
+    await press('1');
+    expect(page.find('article').text()).toBe(card(1).key);
+  });
+
   test('the wait on the buttons is counted from when the answer shows, after "Undo" too', async () => {
     const page = await review(3);
     await press(' ');
@@ -334,6 +353,7 @@ describe('a review', () => {
     await settle(100_000);
     await press('u');
     expect(page.find('article').text()).toBe('0:たべる:reading');
+    await press(' ');
     expect(read(page, 'study-answer-1')).toBe("Didn't know110 min");
   });
 
@@ -429,6 +449,7 @@ describe('a review', () => {
     await press('2');
     expect([page.find('article').text(), at(page, 'study-reveal').exists()]).toEqual([card(1).key, true]);
     await press('u');
+    await press(' ');
     expect(read(page, 'study-answer-1')).toBe("Didn't know110 min");
     expect(read(page, 'study-answer-3')).toMatch(/^Knew it2\d+ days$/);
     await press('2');
@@ -445,7 +466,7 @@ describe('a review', () => {
     expect(page.find('article').text()).toBe(card(1).key);
     await settle(30_000);
     expect(page.find('article').exists()).toBe(false);
-    expect(read(page, 'study-rest')).toContain('Are you still there?1 done, 4 to go');
+    expect(read(page, 'study-rest')).toContain('Are you still there?0 done, 4 to go');
     await settle(500);
     await at(page, 'study-rest-go-on').trigger('click');
     expect(page.find('article').text()).toBe(card(1).key);
@@ -615,10 +636,10 @@ describe('a review', () => {
       for (const key of [' ', '2', ' ', '2']) await press(key);
       expect(at(page, 'study-end').exists()).toBe(true);
       expect(finished()).toEqual([{ answers: 2 }]);
-      for (const key of ['u', '2']) await press(key);
+      for (const key of ['u', ' ', '2']) await press(key);
       expect(at(page, 'study-end').exists()).toBe(true);
       expect(finished()).toEqual([{ answers: 2 }]);
-      for (const key of ['u', '1', ' ', '2']) await press(key);
+      for (const key of ['u', ' ', '1', ' ', '2']) await press(key);
       expect(finished()).toEqual([{ answers: 2 }, { answers: 1 }]);
     });
 
@@ -1291,20 +1312,22 @@ describe('the day in rounds', () => {
 
   test('a review stops when the round is done, says when the next one opens, and can go on', async () => {
     inRounds(28, 92);
-    cards = Array.from({ length: 6 }, (_, n) => studyCard(`${n}:たべる:reading`, { schedule: reviewSchedule() }));
+    cards = Array.from({ length: 92 }, (_, n) => studyCard(`${n}:たべる:reading`, { schedule: reviewSchedule() }));
     const page = open(ReviewPage);
     await settle();
-    expect(read(page, 'study-round')).toBe('28 of 30');
+    expect(read(page, 'study-round')).toBe('Round 1 of 4');
+    expect(read(page, 'study-day-cards')).toBe('28 / 120');
+    expect(page.findAll('[data-testid="study-round-end"]')).toHaveLength(3);
     const answerOne = async () => {
       await press(' ');
       await press('2');
     };
     await answerOne();
-    expect(read(page, 'study-round')).toBe('29 of 30');
+    expect(read(page, 'study-day-cards')).toBe('29 / 120');
     // Taken back, it does not count.
     await press('u');
-    expect(read(page, 'study-round')).toBe('28 of 30');
-    await press('2');
+    expect(read(page, 'study-day-cards')).toBe('28 / 120');
+    await answerOne();
     await answerOne();
     expect(at(page, 'study-rest').text()).toContain('Round 1 of 4 done');
     expect(read(page, 'study-rest-round')).toMatch(/^The next one opens at \d+:00/);

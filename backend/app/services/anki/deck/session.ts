@@ -117,6 +117,7 @@ export async function nextDeckCards(
     cards: cards.map((card) => ({ ...card, rules: card.rules + (from.get(card.deck) ?? 0) })),
     more: left.length - cards.length,
     moreByKind: countCards(left.flatMap(({ card }) => (dealt.has(card.id) ? [] : card.schedule))),
+    done: ready.reduce((sum, { today }) => sum + today.finished, 0),
     counts: sumOf(ready.map(({ today }) => today.counts)),
     rules,
     styles,

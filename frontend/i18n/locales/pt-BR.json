@@ -5310,7 +5310,6 @@
       "start": "Começar",
       "stop": "Parar de dividir",
       "round": "Rodada {number} de {of}",
-      "numbers": "{done} de {cards}",
       "finished": "Você fez todas as rodadas de hoje.",
       "over": "O tempo acabou: {done} de {cards} feitos.",
       "more": "Mais tempo",

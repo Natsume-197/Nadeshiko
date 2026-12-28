@@ -5310,7 +5310,6 @@
       "start": "开始",
       "stop": "不再分轮",
       "round": "第 {number} 轮，共 {of} 轮",
-      "numbers": "{done} / {cards}",
       "finished": "今天的几轮都完成了。",
       "over": "时间到了：已完成 {done} / {cards}。",
       "more": "延长时间",
