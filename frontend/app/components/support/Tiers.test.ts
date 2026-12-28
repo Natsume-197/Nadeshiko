@@ -136,11 +136,30 @@ describe('Support section', () => {
     }
   });
 
-  test('links each tier card directly to its Patreon checkout URL', async () => {
+  test('asks signed-out readers to sign in before going to Patreon checkout', async () => {
+    const wrapper = await render();
+    const ctas = wrapper.findAll('[data-testid="support-patreon-link"]');
+
+    expect(ctas).toHaveLength(SUPPORT_TIERS.length);
+    for (const cta of ctas) {
+      expect(cta.element.tagName).toBe('BUTTON');
+      expect(cta.attributes('href')).toBeUndefined();
+    }
+
+    await ctas[0]?.trigger('click');
+    expect(openLoginModal).toHaveBeenCalledTimes(1);
+    expect(openLoginModal).toHaveBeenCalledWith('plus_tier');
+  });
+
+  test('links each tier card directly to its Patreon checkout URL once signed in', async () => {
+    storeState.isLoggedIn = true;
+    getMe.mockResolvedValue({ quota: { limit: 10000, tier: { id: 'free', displayName: 'Free' } } });
+
     const links = (await render()).findAll('[data-testid="support-patreon-link"]');
 
     expect(links).toHaveLength(SUPPORT_TIERS.length);
     SUPPORT_TIERS.forEach((tier, i) => {
+      expect(links[i]?.element.tagName).toBe('A');
       expect(links[i]?.attributes('href')).toBe(tierCheckoutUrl(tier));
     });
   });
