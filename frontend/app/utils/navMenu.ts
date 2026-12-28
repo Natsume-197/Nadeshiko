@@ -1,6 +1,8 @@
 import {
   mdiBookCheckOutline,
+  mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
+  mdiCardsOutline,
   mdiFolderMultipleOutline,
   mdiHeartPulse,
   mdiIdeogramCjkVariant,
@@ -53,6 +55,7 @@ const explore: NavMenuGroup = {
       items: [
         { key: 'media', icon: mdiMovieOpenOutline, to: '/media', testId: 'nav-catalog' },
         { key: 'stats', icon: mdiChartBar, to: '/stats', testId: 'nav-stats' },
+        { key: 'reader', beta: true, icon: mdiBookOpenPageVariantOutline, to: '/reader', testId: 'nav-reader' },
       ],
     },
     {
@@ -91,6 +94,7 @@ const tools: NavMenuGroup = {
     {
       title: 'library',
       items: [
+        { key: 'study', beta: true, icon: mdiCardsOutline, to: '/study', testId: 'nav-study' },
         {
           key: 'myVocabulary',
           beta: true,

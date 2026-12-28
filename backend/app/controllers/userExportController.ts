@@ -1,8 +1,18 @@
+import type { t_UserExportResponse } from 'generated/models';
 import type { ExportUserData } from 'generated/routes/user';
+import { AppDataSource } from '@config/database';
 import { assertUser } from '@app/middleware/authentication';
 import { User } from '@app/models/User';
 import { UserActivity } from '@app/models/UserActivity';
 import { Collection, CollectionSegment, Report, UserMediaAffinity } from '@app/models';
+import { allAnswers } from '@app/services/anki/deck/answers';
+import { exportListing } from '@app/services/anki/deck/listing';
+import { type Deck, loadDecks } from '@app/services/anki/deck/deck';
+import { endOfLog } from '@app/services/anki/deck/log';
+import { listLinks } from '@app/services/anki/links';
+import { allNotes } from '@app/services/anki/outbox';
+import { type ExportedCard, exportStudyDecks, exportStudyPage, exportWatched } from '@app/services/study/export';
+import { loadStudySettings } from '@app/services/study/settings';
 import { toUserExportDTO } from './mappers/userExportMapper';
 import { resolveReportPublicIds } from './mappers/reportMapper';
 
@@ -15,6 +25,9 @@ const EXPORT_MAX_REPORTS = 5_000;
 const EXPORT_MAX_COLLECTIONS = 1_000;
 const EXPORT_MAX_COLLECTION_SEGMENTS = 50_000;
 const EXPORT_MAX_MEDIA_AFFINITY = 50_000;
+const EXPORT_MAX_STUDY_CARDS = 20_000;
+const EXPORT_MAX_STUDY_ANSWERS = 100_000;
+const EXPORT_STUDY_PAGE = 500;
 
 interface Paged<T> {
   items: T[];
@@ -24,25 +37,99 @@ interface Paged<T> {
 export const exportUserData: ExportUserData = async (_params, respond, req) => {
   const user = assertUser(req);
 
-  const [fullUser, activity, collections, reports, mediaAffinity] = await Promise.all([
+  const [fullUser, activity, collections, reports, mediaAffinity, study] = await Promise.all([
     User.findOneOrFail({ where: { id: user.id } }),
     loadUserActivityForExport(user.id),
     loadCollectionsForExport(user.id),
     loadUserReportsForExport(user.id),
     loadMediaAffinityForExport(user.id),
+    loadStudyForExport(user),
   ]);
 
   const publicIdMaps = await resolveReportPublicIds(reports.items);
   return respond.with200().body(
-    toUserExportDTO(fullUser, activity.items, collections.items, reports.items, publicIdMaps, mediaAffinity.items, {
-      activity: activity.truncated,
-      collections: collections.truncated,
-      collectionSegments: collections.segmentsTruncated,
-      reports: reports.truncated,
-      mediaAffinity: mediaAffinity.truncated,
-    }),
+    toUserExportDTO(
+      fullUser,
+      activity.items,
+      collections.items,
+      reports.items,
+      publicIdMaps,
+      mediaAffinity.items,
+      study.data,
+      {
+        activity: activity.truncated,
+        collections: collections.truncated,
+        collectionSegments: collections.segmentsTruncated,
+        reports: reports.truncated,
+        mediaAffinity: mediaAffinity.truncated,
+        study: study.truncated,
+      },
+    ),
   );
 };
+
+/** What the reader studies, a page at a time and already in its final shape: a history can be longer than everything
+ * else together. */
+async function loadStudyForExport(user: User): Promise<{ data: t_UserExportResponse['study']; truncated: boolean }> {
+  const [settings, decks, watched, links, notes, inAnki, deckAnswers] = await Promise.all([
+    loadStudySettings(AppDataSource, user.id),
+    exportStudyDecks(AppDataSource, user.id),
+    exportWatched(AppDataSource, user.id),
+    listLinks(AppDataSource, user.id),
+    allNotes(AppDataSource, user.id),
+    loadDecks(AppDataSource, user.id),
+    allAnswers(AppDataSource, user.id, EXPORT_MAX_STUDY_ANSWERS + 1),
+  ]);
+  const cards: ExportedCard[] = [];
+  let answers = 0;
+  let truncated = false;
+  let after: string | null = '0';
+  while (after !== null && !truncated) {
+    const page = await exportStudyPage(AppDataSource, user, {
+      after,
+      limit: EXPORT_STUDY_PAGE,
+      content: false,
+      removed: true,
+      locale: 'en',
+    });
+    for (const card of page.cards) {
+      truncated = cards.length >= EXPORT_MAX_STUDY_CARDS || answers >= EXPORT_MAX_STUDY_ANSWERS;
+      if (truncated) break;
+      cards.push(card);
+      answers += card.reviews.length;
+    }
+    after = page.next;
+  }
+  const ankiDecks = await loadAnkiDecksForExport(inAnki);
+  const anki = {
+    links: links.map((link) => ({ ...link })),
+    notes,
+    decks: ankiDecks.items,
+    answers: deckAnswers.slice(0, EXPORT_MAX_STUDY_ANSWERS),
+  };
+  return {
+    data: { settings: { ...settings }, decks, watched, cards, anki },
+    truncated: truncated || ankiDecks.truncated || deckAnswers.length > EXPORT_MAX_STUDY_ANSWERS,
+  };
+}
+
+/** The decks of their Anki, with the last answers that the reader gave there. */
+async function loadAnkiDecksForExport(decks: readonly Deck[]) {
+  const items: Array<Record<string, unknown>> = [];
+  let room = EXPORT_MAX_STUDY_ANSWERS;
+  for (const deck of decks) {
+    const log = await endOfLog(AppDataSource, deck.id, room + 1);
+    items.push({
+      name: deck.name,
+      status: deck.status,
+      sentAt: deck.sentAt,
+      ...(await exportListing(AppDataSource, deck)),
+      history: log.slice(0, Math.max(0, room)),
+    });
+    room -= log.length;
+  }
+  return { items, truncated: room < 0 };
+}
 
 /** The monthly tally can be thousands of rows, so bound it like the other export sections to keep one account
  * serializable. */

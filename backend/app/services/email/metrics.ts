@@ -58,6 +58,7 @@ export type EmailKind =
   | 'request-update'
   | 'word-available'
   | 'word-digest'
+  | 'study-reminder'
   | 'broadcast'
   | 'unknown';
 
@@ -72,6 +73,7 @@ export const EMAIL_KINDS: readonly EmailKind[] = [
   'request-update',
   'word-available',
   'word-digest',
+  'study-reminder',
   'broadcast',
   'unknown',
 ];

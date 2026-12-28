@@ -1,3 +1,5 @@
+import { splitLocalePrefix } from '~/utils/routes';
+
 /**
  * Where linking a THIRD-PARTY account comes back to.
  *
@@ -10,12 +12,10 @@
  *
  * Matched on the path rather than on a marker parameter, because the redirect is
  * built by the OTHER service from a URI registered with it: there is nothing of
- * ours to put in it. The optional leading segment is the locale prefix i18n adds
- * (`/en/link/...`), which the registered URI does not carry but the redirect
- * lands on.
+ * ours to put in it. The locale prefix is the one i18n adds (`/en/link/...`),
+ * which the registered URI does not carry but the redirect lands on. The code
+ * that Anki shows comes back the same way.
  */
-const ACCOUNT_LINK_CALLBACK = /^\/(?:[a-z]{2}\/)?link\//;
-
 export function isAccountLinkCallback(path: string): boolean {
-  return ACCOUNT_LINK_CALLBACK.test(path);
+  return splitLocalePrefix(path).localizedPath.startsWith('/link/');
 }

@@ -8,6 +8,7 @@ export const PRIVATE_PATH_SEGMENTS = [
   '/settings',
   '/reports',
   '/collection',
+  '/study',
 ] as const;
 
 // Match segment boundaries: /en/users-guide is not the private /en/user area.

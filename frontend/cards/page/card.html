@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- biome-ignore lint/a11y/useHtmlLang: as in Anki; a card has several languages, and templates name their own -->
+<html dir="ltr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Nadeshiko card</title>
+    <script src="card.js"></script>
+    <script src="occlusion.js"></script>
+    <link rel="stylesheet" href="anki.css" />
+    <link rel="stylesheet" href="site.css" />
+    <style>
+      html {
+        touch-action: pan-y pinch-zoom;
+      }
+      body,
+      button {
+        font-family: system-ui, sans-serif;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="_mark" hidden>&#x2605;</div>
+    <div id="_flag" hidden>&#x2691;</div>
+    <div id="qa" dir="auto" aria-live="polite"></div>
+  </body>
+</html>

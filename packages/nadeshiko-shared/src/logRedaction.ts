@@ -64,6 +64,13 @@ const REQUEST_BODY = [
   'req.body.idToken',
   'req.body.state',
   'req.body.newEmail',
+  // What a reader writes on their study cards, one or in an import.
+  'req.body.note',
+  'req.body.meaning',
+  'req.body.cards[*].note',
+  'req.body.cards[*].meaning',
+  // A text of theirs to study the words of: we say that we do not keep it.
+  'req.body.sentences',
 ];
 
 /** Anything we hand back that would be a credential in someone else's hands. */
@@ -77,6 +84,18 @@ const RESPONSE_BODY = [
   'res.body.refreshToken',
   'res.body.refresh_token',
 ];
+
+/**
+ * What a failed query was given: anything the request carried, under names none of the paths above can tell. Postgres
+ * repeats it in `detail` ("Failing row contains ...") and `where`, and the error keeps both a second time on its driver's.
+ */
+const QUERY_PARAMETERS = ['err', 'error'].flatMap((name) => [
+  `${name}.parameters`,
+  `${name}.detail`,
+  `${name}.where`,
+  `${name}.driverError.detail`,
+  `${name}.driverError.where`,
+]);
 
 /** Reader PII on the way back out. */
 const RESPONSE_PII = ['res.body.user.email', 'res.body.user.username'];
@@ -99,6 +118,7 @@ export const REDACT_PATHS: readonly string[] = [
   ...REQUEST_BODY,
   ...RESPONSE_BODY,
   ...RESPONSE_PII,
+  ...QUERY_PARAMETERS,
   ...BARE,
 ];
 
@@ -114,6 +134,9 @@ const SENSITIVE_QUERY_PARAMETERS = new Set([
   'code',
 ]);
 
+/** On the card host, what opens the files of a reader's deck and the names they have in it. */
+const DECK_FILE = /^\/d\/.*/;
+
 /**
  * A request URL fit for a log line or an error report: path and query kept, credential values replaced.
  * Mirrors `sanitizeRequestUrl` in `backend/config/log.ts`, which can switch to this copy.
@@ -126,7 +149,7 @@ export function sanitizeRequestUrl(url: string): string {
         parsed.searchParams.set(name, '[Redacted]');
       }
     }
-    return `${parsed.pathname}${parsed.search}`;
+    return `${parsed.pathname.replace(DECK_FILE, '/d/[Redacted]')}${parsed.search}`;
   } catch {
     // A malformed URL must not make logging leak its unparsed query string.
     return url.split('?', 1)[0] ?? '';

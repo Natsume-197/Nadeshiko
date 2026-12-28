@@ -18,13 +18,21 @@ import { client as elasticsearchClient } from '@config/elasticsearch';
 import { routeAuth } from 'generated/routeAuth';
 import { invalidateAuthCachesAfterMutation } from '@app/middleware/authCacheInvalidation';
 import {
+  ankiCodeRateLimit,
+  ankiFilesRateLimit,
+  ownFilesRateLimit,
+  ankiLinkRateLimit,
   authRateLimit,
   feedbackRateLimit,
   signInAddressRateLimit,
   signInGlobalRateLimit,
   unsubscribeRateLimit,
+  sentenceWordsRateLimit,
 } from '@app/middleware/rateLimit';
+import { requireAnkiAddon } from '@app/middleware/ankiAddonAuth';
 import { createInFlightLimit } from '@app/middleware/inFlightLimit';
+import { addToStudyText, getStudyText, startStudyText } from '@app/controllers/studyTextsController';
+import { deleteStudyFiles, getOwnFiles, listMissingFiles, saveStudyFiles } from '@app/controllers/studyFilesController';
 import { loginCodeBinding } from '@app/middleware/loginCodeBinding';
 import { attachAdminTierPreviewContext } from '@app/services/admin/tierPreview';
 import { APP_ENVIRONMENT, getAppEnvironment } from '@config/environment';
@@ -37,9 +45,11 @@ import {
   getDictionaryVocabulary,
   identifyDictionaryWord,
   reverseDictionaryLookup,
+  parseDictionarySentence,
 } from '@app/controllers/dictionaryController';
 import { getGrammarIndex, getGrammarLesson, getGrammarSearchable } from '@app/controllers/grammarController';
 import { getEpisodeStats, getEpisodeWords } from '@app/controllers/episodePrepController';
+import { getAdminAnki, setAdminAnki } from '@app/controllers/adminAnkiController';
 import { getAdminOverview } from '@app/controllers/adminDashboardController';
 import { getAdminTierPreview, setAdminTierPreview } from '@app/controllers/adminTierPreviewController';
 import { listAdminFeedback, updateAdminFeedback } from '@app/controllers/adminFeedbackController';
@@ -212,6 +222,7 @@ import {
   updateWordSetSubscription,
   upsertManualMark,
   upsertVocabularyAlias,
+  findSentenceWords,
 } from '@app/controllers/vocabularyController';
 import {
   checkCardExamples,
@@ -221,6 +232,132 @@ import {
 import { kanjiGrid, saveKanjiStudy } from '@app/controllers/kanjiGridController';
 import { syncCardHealth } from '@app/controllers/cardHealthSyncController';
 import { getLeechClips, listLeechRescue } from '@app/controllers/leechRescueController';
+import {
+  actOnStudyCards,
+  changeStudyDeck,
+  addStudyCards,
+  editStudyCard,
+  exportStudy,
+  finishStudySession,
+  getStudy,
+  getStudySample,
+  getStudyWaiting,
+  getStudyScenes,
+  getStudySentence,
+  patchStudySettings,
+  saveStudyReviews,
+  startStudySession,
+  undoStudyReview,
+  practiseStudyCardByEar,
+} from '@app/controllers/studyController';
+import {
+  createStudyDeck,
+  deleteStudyDeck,
+  restoreStudyDeck,
+  updateStudyDeck,
+} from '@app/controllers/studyDecksController';
+import {
+  addStudySources,
+  countStudySources,
+  orderStudySources,
+  removeStudySource,
+  restoreStudySource,
+  updateStudySource,
+  watchStudyEpisode,
+} from '@app/controllers/studySourcesController';
+import { listStudyCards, listStudyCardKeys, getStudyCard } from '@app/controllers/studyCardsController';
+import {
+  startStudyImport,
+  listStudyImports,
+  getStudyImport,
+  addStudyImportCards,
+  checkStudyImport,
+  applyStudyImport,
+  undoStudyImport,
+  cancelStudyImport,
+} from '@app/controllers/studyImportController';
+import {
+  getCardStats,
+  getStudyCalendar,
+  getStudyHistory,
+  getStudyStats,
+  getStudyWordsKnown,
+  listStudyAnswers,
+} from '@app/controllers/studyStatsController';
+import {
+  getStudyCatchUp,
+  previewStudyDates,
+  moveStudyDates,
+  undoStudyDates,
+} from '@app/controllers/studyWorkloadController';
+import { getStudyAhead } from '@app/controllers/studyOfflineController';
+import { getStudyListen } from '@app/controllers/studyListenController';
+import { getStudyReminder, patchStudyReminder } from '@app/controllers/studyReminderController';
+import {
+  endStudyRounds,
+  extendStudyRounds,
+  getStudyRounds,
+  startStudyRounds,
+} from '@app/controllers/studyRoundsController';
+import {
+  addAnkiHistoryCards,
+  claimAnkiLink,
+  claimAnkiNotes,
+  countAnkiSwap,
+  endAnkiHistory,
+  endAnkiLink,
+  finishAnkiNotes,
+  getAddonState,
+  getAnkiScenes,
+  importAnkiWords,
+  saveAnkiCollection,
+  saveAnkiReviews,
+  startAnkiHistory,
+  startAnkiLink,
+} from '@app/controllers/addonController';
+import {
+  claimDeckAnswers,
+  finishDeckAnswers,
+  planAddonDeck,
+  planDeckLog,
+  saveDeck,
+  saveDeckCards,
+  saveDeckFiles,
+  saveDeckListing,
+  saveDeckLog,
+} from '@app/controllers/addonDeckController';
+import { endKeptNotes, getKept, saveKeptFiles, saveKeptNotes } from '@app/controllers/addonKeptController';
+import {
+  chooseAnkiDeck,
+  endAnkiDeckSession,
+  getAnkiDeck,
+  getAnkiDeckFile,
+  keepAnkiDeck,
+  leaveKeptScenes,
+  resumeAnkiDeck,
+  saveAnkiDeckReviews,
+  startAnkiDeckSession,
+  undoAnkiDeckReview,
+} from '@app/controllers/ankiDeckController';
+import {
+  claimOwnCards,
+  finishOwnCards,
+  getOwnDeck,
+  listCardsLackingNote,
+  saveOwnDeck,
+  saveOwnDeckNotes,
+} from '@app/controllers/ankiOwnController';
+import {
+  answerAnkiCode,
+  askAnkiHistory,
+  deleteAnkiLink,
+  deleteAnkiNote,
+  forgetAnkiHistory,
+  getAnkiCode,
+  getAnkiLinks,
+  saveAnkiWords,
+  sendAnkiNote,
+} from '@app/controllers/ankiLinkController';
 import {
   getComprehensionCounts,
   getMediaComprehension,
@@ -382,6 +519,7 @@ const SearchRoutes = createSearchRouter({
   searchMedia,
   identifyDictionaryWord,
   reverseDictionaryLookup,
+  parseDictionarySentence,
   getDictionaryKanji,
   getDictionaryKanjiIndex,
   getDictionaryKanjiCustom,
@@ -743,6 +881,14 @@ router.post(
   requireSessionAuth,
   lookupVocabularyWordStates,
 );
+router.post(
+  '/v1/user/vocabulary/sentences',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/sentences'),
+  requireSessionAuth,
+  sentenceWordsRateLimit,
+  findSentenceWords,
+);
 router.put(
   '/v1/user/vocabulary/marks/:wordId',
   noCache,
@@ -881,6 +1027,167 @@ router.post(
   searchInFlightLimit,
   getLeechClips,
 );
+// Studying words on the site (task 73): internal session-only routes, like the vocabulary ones.
+type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
+/** Declares the routes under a path, all with the same guards. The metrics know each one by its whole path. */
+const routesUnder =
+  (base: string, ...guards: RequestHandler[]) =>
+  (method: Method, path: string, ...handlers: RequestHandler[]) =>
+    router[method](base + path, noCache, setRouteTemplate(base + path), ...guards, ...handlers);
+const study = routesUnder('/v1/user/study', requireSessionAuth);
+/** Each stretch of a text keeps the parser busy for a second or two. */
+const studyTextLimit = createInFlightLimit({ scope: 'study-text', max: 2 });
+study('get', '', searchInFlightLimit, getStudy);
+study('get', '/waiting', searchInFlightLimit, getStudyWaiting);
+study('get', '/sample', searchInFlightLimit, getStudySample);
+study('post', '/session', searchInFlightLimit, startStudySession);
+study('post', '/ahead', searchInFlightLimit, getStudyAhead);
+study('post', '/reviews', saveStudyReviews);
+study('post', '/undo', undoStudyReview);
+study('post', '/finish', searchInFlightLimit, finishStudySession);
+study('patch', '/settings', patchStudySettings);
+study('get', '/reminder', getStudyReminder);
+study('patch', '/reminder', patchStudyReminder);
+study('get', '/rounds', searchInFlightLimit, getStudyRounds);
+study('post', '/rounds', searchInFlightLimit, startStudyRounds);
+study('post', '/rounds/more', searchInFlightLimit, extendStudyRounds);
+study('delete', '/rounds', endStudyRounds);
+study('post', '/decks', createStudyDeck);
+study('patch', '/decks/:id', updateStudyDeck);
+study('delete', '/decks/:id', deleteStudyDeck);
+study('post', '/decks/:id/restore', restoreStudyDeck);
+study('post', '/decks/:id/sources', addStudySources);
+study('put', '/decks/:id/sources', orderStudySources);
+study('post', '/sources/count', searchInFlightLimit, countStudySources);
+study('patch', '/sources/:id', updateStudySource);
+study('delete', '/sources/:id', removeStudySource);
+study('post', '/sources/:id/restore', restoreStudySource);
+study('post', '/watched', watchStudyEpisode);
+study('post', '/texts', startStudyText);
+study('get', '/texts/:id', searchInFlightLimit, getStudyText);
+study('post', '/texts/:id', studyTextLimit, addToStudyText);
+study('get', '/listen', searchInFlightLimit, getStudyListen);
+study('get', '/sentence', searchInFlightLimit, getStudySentence);
+study('post', '/cards', addStudyCards);
+study('patch', '/cards', editStudyCard);
+study('post', '/cards/actions', actOnStudyCards);
+study('post', '/cards/deck', changeStudyDeck);
+study('post', '/cards/by-ear', searchInFlightLimit, practiseStudyCardByEar);
+study('get', '/export', searchInFlightLimit, exportStudy);
+study('post', '/scenes', searchInFlightLimit, getStudyScenes);
+study('get', '/cards', listStudyCards);
+study('get', '/cards/keys', listStudyCardKeys);
+study('get', '/cards/detail', searchInFlightLimit, getStudyCard);
+study('get', '/stats', getStudyStats);
+study('get', '/stats/cards', getCardStats);
+study('get', '/stats/history', getStudyHistory);
+study('get', '/stats/calendar', getStudyCalendar);
+study('get', '/stats/known', getStudyWordsKnown);
+study('get', '/stats/answers', listStudyAnswers);
+study('get', '/catch-up', getStudyCatchUp);
+study('post', '/dates/preview', previewStudyDates);
+study('post', '/dates', moveStudyDates);
+study('post', '/dates/:id/undo', undoStudyDates);
+study('post', '/imports', startStudyImport);
+study('get', '/imports', listStudyImports);
+study('get', '/imports/:id', getStudyImport);
+study('delete', '/imports/:id', cancelStudyImport);
+study('post', '/imports/:id/cards', addStudyImportCards);
+study('post', '/imports/:id/check', checkStudyImport);
+study('post', '/imports/:id/apply', applyStudyImport);
+study('post', '/imports/:id/undo', undoStudyImport);
+/** Each delivery is up to 10 MB in memory until it is saved, and a device sends one after another. */
+const ownFilesInFlightLimit = createInFlightLimit({ scope: 'study-files', max: 8 });
+study('get', '/files', getOwnFiles);
+study('get', '/files/missing', listMissingFiles);
+study(
+  'post',
+  '/files',
+  ownFilesInFlightLimit,
+  ownFilesRateLimit,
+  // The largest one there can be and the line that says which it is.
+  express.raw({ type: 'application/octet-stream', limit: '11mb' }),
+  saveStudyFiles,
+);
+study('delete', '/files', deleteStudyFiles);
+
+// The reader's linked Ankis, for the pages of the site.
+const anki = routesUnder('/v1/user/anki', requireSessionAuth);
+anki('get', '', getAnkiLinks);
+anki('get', '/code', ankiCodeRateLimit, getAnkiCode);
+anki('post', '/code', ankiCodeRateLimit, answerAnkiCode);
+anki('delete', '/links/:id', deleteAnkiLink);
+anki('put', '/words', saveAnkiWords);
+anki('put', '/history', askAnkiHistory);
+anki('delete', '/history', forgetAnkiHistory);
+anki('post', '/notes', sendAnkiNote);
+anki('delete', '/notes/:id', deleteAnkiNote);
+anki('get', '/own', getOwnDeck);
+anki('put', '/own', saveOwnDeck);
+anki('get', '/own/cards', listCardsLackingNote);
+anki('post', '/own/notes', saveOwnDeckNotes);
+anki('get', '/deck', getAnkiDeck);
+anki('put', '/deck', chooseAnkiDeck);
+anki('patch', '/deck', resumeAnkiDeck);
+anki('post', '/deck/keep', keepAnkiDeck);
+anki('delete', '/deck/kept/:id', leaveKeptScenes);
+anki('post', '/deck/session', startAnkiDeckSession);
+anki('post', '/deck/reviews', saveAnkiDeckReviews);
+anki('post', '/deck/undo', undoAnkiDeckReview);
+anki('post', '/deck/done', endAnkiDeckSession);
+// Asked for by the card host, on the web server. Outside /v1 because the site lets browsers reach all of that.
+router.post('/internal/anki/file', noCache, setRouteTemplate('/internal/anki/file'), getAnkiDeckFile);
+
+// The Anki add-on, with the key of the Anki it works in. Linking has none yet: a code of a few minutes stands for it.
+const addon = routesUnder('/v1/addon', ...requireAnkiAddon);
+/** Each delivery of files is 10 MB in memory until it is saved, and an Anki could send all of its day at once. */
+const ankiFilesInFlightLimit = createInFlightLimit({ scope: 'anki-files', max: 16 });
+const linking = routesUnder('/v1/addon/link');
+linking('post', '', ankiLinkRateLimit, startAnkiLink);
+linking('post', '/claim', claimAnkiLink);
+addon('delete', '/link', endAnkiLink);
+addon('get', '/state', getAddonState);
+addon('put', '/collection', saveAnkiCollection);
+addon('post', '/notes/claim', claimAnkiNotes);
+addon('post', '/notes/done', finishAnkiNotes);
+addon('post', '/imports', startAnkiHistory);
+addon('post', '/imports/:id/cards', addAnkiHistoryCards);
+addon('post', '/imports/:id/check', endAnkiHistory);
+addon('post', '/words', importAnkiWords);
+addon('get', '/words/:importId', getAnkiImport);
+addon('post', '/reviews', saveAnkiReviews);
+addon('post', '/scenes', searchInFlightLimit, getAnkiScenes);
+addon('post', '/swaps', countAnkiSwap);
+addon('post', '/own/claim', claimOwnCards);
+addon('post', '/own/done', finishOwnCards);
+addon('post', '/deck/answers/claim', claimDeckAnswers);
+addon('post', '/deck/answers/done', finishDeckAnswers);
+addon('post', '/deck/plan', planAddonDeck);
+addon('put', '/deck/cards', saveDeckCards);
+addon(
+  'post',
+  '/deck/files',
+  ankiFilesInFlightLimit,
+  ankiFilesRateLimit,
+  // Their 10 MB and the line that names them.
+  express.raw({ type: 'application/octet-stream', limit: '11mb' }),
+  saveDeckFiles,
+);
+addon('get', '/kept', getKept);
+addon('post', '/kept/notes', saveKeptNotes);
+addon('post', '/kept/done', endKeptNotes);
+addon(
+  'post',
+  '/kept/files',
+  ankiFilesInFlightLimit,
+  ankiFilesRateLimit,
+  express.raw({ type: 'application/octet-stream', limit: '11mb' }),
+  saveKeptFiles,
+);
+addon('put', '/deck', saveDeck);
+addon('put', '/deck/list', saveDeckListing);
+addon('post', '/deck/log', planDeckLog);
+addon('put', '/deck/log', saveDeckLog);
 router.get(
   '/v1/user/vocabulary/export',
   noCache,
@@ -1005,6 +1312,24 @@ router.get(
   requireSessionAuth,
   enforceSessionAdmin,
   getCoveredWordsUpdateStatus,
+);
+
+// The switch for what the add-on puts into the Ankis of all the readers.
+router.get(
+  '/v1/admin/anki',
+  noCache,
+  setRouteTemplate('/v1/admin/anki'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  getAdminAnki,
+);
+router.put(
+  '/v1/admin/anki',
+  noCache,
+  setRouteTemplate('/v1/admin/anki'),
+  requireSessionAuth,
+  enforceSessionAdmin,
+  setAdminAnki,
 );
 
 // Browser-scoped admin tier preview (simulate free or another tier without altering accounts or admin access).

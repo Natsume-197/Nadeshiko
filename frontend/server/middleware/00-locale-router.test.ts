@@ -20,10 +20,10 @@ vi.stubGlobal('sendRedirect', (_event: FakeEvent, location: string, status: numb
 
 const handler = (await import('./00-locale-router')).default as (event: FakeEvent) => unknown;
 
-function visit(path: string) {
+function visit(path: string, cookies: Record<string, string> = {}) {
   const event: FakeEvent = {
     url: new URL(`https://nadeshiko.co${path}`),
-    cookies: {},
+    cookies,
     responseHeaders: {},
   };
   handler(event);
@@ -52,6 +52,16 @@ describe('locale router', () => {
     redirects = [];
     expect(visit('/auth/callback?code=123')).toEqual({ location: '/en/auth/callback?code=123', status: 301 });
   });
+
+  test.each(['', '/review', '/cards', '/stats', '/settings', '/import'])(
+    'a bare /study%s goes to the study area in the language the reader chose',
+    (page) => {
+      expect(visit(`/study${page}`, { 'nd-locale-preference': 'ja' })).toEqual({
+        location: `/ja/study${page}`,
+        status: 302,
+      });
+    },
+  );
 
   test('does not redirect unknown legacy root paths so they 404 directly', () => {
     expect(visit('/dreamseat-newcastle-unit-test')).toBeNull();

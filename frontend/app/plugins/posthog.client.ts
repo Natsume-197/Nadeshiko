@@ -11,7 +11,9 @@ import {
   readInputSignals,
 } from '~/utils/knownCrawlers';
 import { posthog, startPostHog } from '~/utils/posthogClient';
+import { sessionReplayOptions } from '~/utils/sessionReplay';
 import { shapeWebVitals } from '~/utils/webVitalsBudget';
+import { withoutOpenBook } from '~/utils/withoutOpenBook';
 
 /**
  * Replace the module's static SDK import with an unawaited dynamic load, started during setup to minimize
@@ -67,6 +69,7 @@ export default defineNuxtPlugin({
           client.init(publicKey, {
             api_host: common?.host,
             ...clientConfig,
+            session_recording: sessionReplayOptions,
             /**
              * Install `before_send` during init, before any automatic event. Functions cannot survive
              * serialized runtime config. Filter exception noise before recording dedupe signatures.
@@ -107,6 +110,11 @@ function buildBeforeSend(
   const isDuplicate = createExceptionDeduper();
 
   return (event) => {
+    if (event) {
+      event.properties = withoutOpenBook(event.properties);
+      event.$set = withoutOpenBook(event.$set);
+      event.$set_once = withoutOpenBook(event.$set_once);
+    }
     // Enrich inside `before_send`, which also sees the automatic pageview
     // emitted by `init`. Calling `register` after init would leave that first
     // event without the deploy anchor used during regression triage.

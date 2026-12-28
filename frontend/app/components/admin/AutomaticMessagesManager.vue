@@ -62,7 +62,7 @@ function kindLabel(item: SettingItem): string {
 }
 
 /** Automatic messages first; the settings of the hand-sent kinds (official area) go last, under their own name. */
-const AREA_ORDER = ['words', 'community', 'lifecycle', 'transactional', 'official'] as const;
+const AREA_ORDER = ['words', 'study', 'community', 'lifecycle', 'transactional', 'official'] as const;
 
 const groupedItems = computed(() =>
   AREA_ORDER.map((area) => ({

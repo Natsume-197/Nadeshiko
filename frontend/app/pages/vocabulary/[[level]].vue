@@ -158,7 +158,10 @@ useSchemaOrg(
     <header class="vocabulary__head">
       <!-- A search looks through every level, so its heading names none. -->
       <h1 class="vocabulary__title">{{ query ? t('vocabularyList.title') : t('learn.heading.vocabulary', { level: levelName }) }}</h1>
-      <LearnSearchBox :model-value="query" surface="vocabulary" @update:model-value="setQuery" />
+      <div class="vocabulary__tools">
+        <StudySourceButton v-if="data && !query" :source="{ list: `jlpt-${data.level}` }" :label="t('study.add.sourceList')" />
+        <LearnSearchBox :model-value="query" surface="vocabulary" @update:model-value="setQuery" />
+      </div>
     </header>
 
     <template v-if="data">
@@ -233,6 +236,12 @@ useSchemaOrg(
   justify-content: space-between;
   gap: 12px 24px;
   margin-bottom: 8px;
+}
+
+.vocabulary__tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
 .vocabulary__empty {
@@ -353,6 +362,10 @@ useSchemaOrg(
 }
 
 @media (max-width: 640px) {
+  .vocabulary__tools {
+    flex-wrap: wrap;
+  }
+
   .vocabulary__list {
     grid-template-columns: minmax(0, 1fr);
   }

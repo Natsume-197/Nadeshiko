@@ -13,13 +13,34 @@
     "./wordQuery": "./src/wordQuery.ts",
     "./accountLimits": "./src/accountLimits.ts",
     "./serverKeepAlive": "./src/serverKeepAlive.ts",
-    "./smartSearchAccess": "./src/smartSearchAccess.ts"
+    "./smartSearchAccess": "./src/smartSearchAccess.ts",
+    "./eachOf": "./src/eachOf.ts",
+    "./fsrs": "./src/fsrs.ts",
+    "./fsrs6": "./src/fsrs6.ts",
+    "./fsrs7": "./src/fsrs7.ts",
+    "./records": "./src/records.ts",
+    "./study": "./src/study.ts",
+    "./studyApi": "./src/studyApi.ts",
+    "./studyDay": "./src/studyDay.ts",
+    "./studyImport": "./src/studyImport.ts",
+    "./studyPace": "./src/studyPace.ts",
+    "./smallSound": "./src/smallSound.ts",
+    "./episodeName": "./src/episodeName.ts",
+    "./ankiAddon": "./src/ankiAddon.ts",
+    "./ankiFields": "./src/ankiFields.ts",
+    "./ankiCards": "./src/ankiCards.ts",
+    "./ankiScenes": "./src/ankiScenes.ts",
+    "./ankiDeck": "./src/ankiDeck.ts",
+    "./ankiHistory": "./src/ankiHistory.ts",
+    "./ankiKept": "./src/ankiKept.ts",
+    "./ankiOwn": "./src/ankiOwn.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run && node --test ../../scripts/check-smart-search-access.test.mjs && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs && node --test ../../scripts/check-env-access.test.mjs && node --test ../../scripts/check-fake-timers.test.mjs && node --test ../../scripts/check-request-ints.test.mjs && node --test ../../scripts/check-api-error-class.test.mjs && node --test ../../scripts/check-pooled-supertest.test.mjs"
   },
   "devDependencies": {
+    "ts-fsrs": "^6.0.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   },

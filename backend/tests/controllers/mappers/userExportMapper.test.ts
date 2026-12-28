@@ -59,6 +59,16 @@ describe('userExport.mapper', () => {
         media: new Map([[9, { publicId: 'media-pub-9', nameRomaji: 'Test Media' }]]),
         segments: new Map(),
       },
+      [],
+      { settings: {}, decks: [], cards: [], watched: [], anki: { links: [], notes: [], decks: [], answers: [] } },
+      {
+        activity: false,
+        collections: false,
+        collectionSegments: false,
+        reports: false,
+        mediaAffinity: false,
+        study: false,
+      },
     );
 
     expect(dto.profile).toEqual({

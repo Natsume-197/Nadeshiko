@@ -1449,6 +1449,55 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalServerError'
+  /v1/dictionary/parse:
+    post:
+      tags:
+        - Search
+      x-internal: true
+      x-server-only: true
+      operationId: parseDictionarySentence
+      summary: The words of a sentence, for our own server only
+      description: |
+        Splits any sentence into words, in the shape a stored sentence's tokens have. For text that is not ours, such as
+        a book open in the reader: nothing is stored.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - sentence
+              properties:
+                sentence:
+                  type: string
+                  minLength: 1
+                  maxLength: 500
+                  example: 夜の駅で傘を忘れた。
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - tokens
+                properties:
+                  tokens:
+                    type: array
+                    description: In order; empty when the sentence has no Japanese.
+                    items:
+                      $ref: '#/components/schemas/SentenceToken'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
   /v1/dictionary/kanji:
     get:
       tags:
@@ -4941,11 +4990,13 @@ paths:
       summary: Export all user data
       description: |
         Returns a full JSON export of all user-related data for GDPR data portability.
-        Includes profile, preferences, activity history, collections, and reports.
+        Includes profile, preferences, activity history, collections, reports, and the words
+        the user studies with their history.
 
         The whole export is one JSON body, so each section is capped: 50000 activity entries,
-        5000 reports, 1000 collections, and 50000 collection segment references. The `truncated`
-        object reports which sections, if any, hit their ceiling.
+        5000 reports, 1000 collections, 50000 collection segment references, and 20000 study
+        cards or the first ones with 100000 answers between them. The `truncated` object reports
+        which sections, if any, hit their ceiling.
       security:
         - SessionCookie: []
       responses:
@@ -5132,14 +5183,15 @@ paths:
                     type: object
                     description: |
                       Each category the reader can hold separately. Absent from
-                      storage means "follow the master", which is resolved here so
-                      the page never has to reason about it.
+                      storage means "follow the master" (for `study`, no), which is
+                      resolved here so the page never has to reason about it.
                     required:
                       - recap
                       - checkins
                       - updates
                       - requests
                       - words
+                      - study
                     properties:
                       recap:
                         type: boolean
@@ -5151,6 +5203,8 @@ paths:
                         type: boolean
                       words:
                         type: boolean
+                      study:
+                        type: boolean
                   category:
                     type: string
                     nullable: true
@@ -5160,6 +5214,7 @@ paths:
                       - updates
                       - requests
                       - words
+                      - study
                     description: |
                       Which category the email carrying this token belonged to, when
                       it named one. The page highlights it, because that is the one
@@ -5214,6 +5269,8 @@ paths:
                   type: boolean
                 words:
                   type: boolean
+                study:
+                  type: boolean
       responses:
         '200':
           description: OK
@@ -5235,6 +5292,7 @@ paths:
                       - updates
                       - requests
                       - words
+                      - study
                     properties:
                       recap:
                         type: boolean
@@ -5245,6 +5303,8 @@ paths:
                       requests:
                         type: boolean
                       words:
+                        type: boolean
+                      study:
                         type: boolean
         '400':
           description: The token could not be read
@@ -7672,6 +7732,7 @@ paths:
                           enum:
                             - official
                             - words
+                            - study
                             - community
                             - lifecycle
                             - transactional
@@ -9169,6 +9230,7 @@ components:
             - word-digest
             - request-update
             - report-resolved
+            - study-reminder
             - site-announcement
             - admin-message
           description: |
@@ -9176,6 +9238,7 @@ components:
             `word-digest`: new sentences for followed words this week.
             `request-update`: a content request the reader backed changed status.
             `report-resolved`: one or more of the reader's sentence reports were fixed.
+            `study-reminder`: words wait for review today, with how many and about how long unless the reader is coming back.
             `site-announcement`: official release or site-wide announcement (pinned until read).
             `admin-message`: direct official message from an admin (pinned until read).
         payload:
@@ -10886,6 +10949,81 @@ components:
                             type: string
                           text:
                             type: string
+    SentenceToken:
+      type: object
+      description: One word of a parsed sentence. Offsets count UTF-16 units, as JavaScript strings do.
+      required:
+        - s
+        - d
+        - r
+        - b
+        - e
+        - p
+      properties:
+        s:
+          type: string
+          description: As written in the sentence.
+        d:
+          type: string
+          description: Dictionary form.
+        r:
+          type: string
+          description: Reading, in katakana.
+        b:
+          type: integer
+          description: Where it starts.
+        e:
+          type: integer
+          description: Where it ends.
+        p:
+          type: string
+          description: UniDic part of speech.
+        kind:
+          type: string
+        posLabel:
+          type: string
+        pt:
+          type: string
+          description: Short part of speech, for the word lookup.
+        parts:
+          type: array
+          items:
+            type: object
+            required:
+              - s
+              - b
+              - e
+            properties:
+              s:
+                type: string
+              b:
+                type: integer
+              e:
+                type: integer
+        f:
+          type: array
+          description: Ruby aligned to the word as written.
+          items:
+            type: object
+            required:
+              - t
+            properties:
+              t:
+                type: string
+              r:
+                type: string
+        inflection:
+          type: object
+          required:
+            - labels
+            - base
+          properties:
+            labels:
+              type: array
+              items:
+                type: string
+            base:
+              type: string
     DictionaryKanjiWordRef:
       type: object
       description: A word from Nadeshiko's own dictionary, as the kanji view links it.
@@ -13315,6 +13453,16 @@ components:
                   sent by URL. Below 100 the audio is lowered in the browser and sent
                   as a mono WAV. Only lowers; it does not normalize loudness, and it
                   does not change playback.
+        ankiAddon:
+          type: object
+          description: |
+            What a linked Anki (the add-on) keeps up to date by itself: the reader's
+            words, and the answers of the words they also study here. Absent means both.
+          properties:
+            words:
+              type: boolean
+            reviews:
+              type: boolean
         defaultSearchCategory:
           type: string
           enum:
@@ -13479,6 +13627,11 @@ components:
                 Word alerts by email: a watched word first appearing, and the weekly
                 digest of new sentences for followed words. Absent means follow
                 `enabled`.
+            study:
+              type: boolean
+              description: |
+                The daily review reminder by email. The one the reader has to ask for:
+                absent means no.
         siteNotifications:
           type: object
           description: |
@@ -13490,6 +13643,8 @@ components:
             requests:
               type: boolean
             reports:
+              type: boolean
+            study:
               type: boolean
         theme:
           type: string
@@ -13762,6 +13917,7 @@ components:
         - collections
         - reports
         - mediaAffinity
+        - study
         - truncated
       properties:
         truncated:
@@ -13769,14 +13925,16 @@ components:
           description: |
             Which sections were cut short. The export is assembled and returned as a single JSON
             body, so each section has a ceiling: 50000 activity entries, 5000 reports, 1000
-            collections, 50000 collection segment references in total, and 50000 media affinity
-            rows. A `true` here means more data exists than the response carries.
+            collections, 50000 collection segment references in total, 50000 media affinity rows,
+            and 20000 study cards or the first ones with 100000 answers between them. A `true`
+            here means more data exists than the response carries.
           required:
             - activity
             - collections
             - collectionSegments
             - reports
             - mediaAffinity
+            - study
           properties:
             activity:
               type: boolean
@@ -13787,6 +13945,8 @@ components:
             reports:
               type: boolean
             mediaAffinity:
+              type: boolean
+            study:
               type: boolean
         profile:
           type: object
@@ -13845,6 +14005,72 @@ components:
                 type: integer
               shareCount:
                 type: integer
+        study:
+          type: object
+          description: |
+            The words the reader studies on the site, in the shape of the backup that the study
+            settings offer: `settings`; `decks`, with where their new words come from; `watched`,
+            the episodes they went over the words of; and `cards`, each with its word, its deck,
+            its dates, the reader's own notes and every answer it has had. Words taken out of the
+            reviews are included, marked `removed`. `anki` has the Ankis the reader linked, the
+            notes on their way there, the decks of theirs that they review on the site, each with
+            the dates of its words, what was done with it each day and the last answers it has in
+            Anki, and the answers they gave to them here. What their cards show is a copy of what
+            they have in Anki and is not repeated. The study routes serve only the site, so the
+            contents are not described field by field here.
+          required:
+            - settings
+            - decks
+            - watched
+            - cards
+            - anki
+          properties:
+            settings:
+              type: object
+              additionalProperties: true
+            decks:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            watched:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            cards:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            anki:
+              type: object
+              required:
+                - links
+                - notes
+                - decks
+                - answers
+              properties:
+                links:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                notes:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                decks:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
+                answers:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: true
     CreateFeedbackRequest:
       type: object
       required:
@@ -14004,6 +14230,7 @@ components:
         - announcement
         - emails
         - feedback
+        - anki
       properties:
         reports:
           type: object
@@ -14074,6 +14301,15 @@ components:
               type: integer
               description: Feedback not yet marked handled.
               example: 2
+        anki:
+          type: object
+          required:
+            - onHold
+          properties:
+            onHold:
+              type: boolean
+              description: Whether an administrator has stopped what goes into the readers' Ankis.
+              example: false
     ReportTargetType:
       type: string
       description: Kind of entity a report is about

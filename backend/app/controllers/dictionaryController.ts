@@ -4,6 +4,7 @@ import type {
   GetDictionaryKanjiIndex,
   GetDictionaryVocabulary,
   IdentifyDictionaryWord,
+  ParseDictionarySentence,
   ReverseDictionaryLookup,
 } from 'generated/routes/search';
 import { AppDataSource } from '@config/database';
@@ -16,6 +17,7 @@ import { customKanjiFor, enrichCandidatesWithCustomDictionaries } from '@app/ser
 import { withPitchAudio } from '@app/services/dictionary/pitchAudio/audioUrl';
 import { isSingleCharacter, kanjiCard, kanjiIndex, type KanjiCard } from '@app/services/dictionary/kanji';
 import { jlptVocabulary, jlptVocabularyCounts } from '@app/services/dictionary/vocabulary';
+import { segmentParser } from '@app/services/parser';
 import { reverseLookup, reverseTerm } from '@app/services/dictionary/reverse';
 
 const IDENTIFY_CACHE_MAX = 5_000;
@@ -129,6 +131,16 @@ export const reverseDictionaryLookup: ReverseDictionaryLookup = async ({ query }
   }
 
   return respond.with200().body({ candidates });
+};
+
+/** The words of a sentence that is not ours, such as one of a book open in the reader. Server-only like the word lookup:
+ * the frontend server limits how often a reader may ask. Never cached or stored: the text is the reader's. */
+export const parseDictionarySentence: ParseDictionarySentence = async ({ body }, respond, req) => {
+  if (!isInternalProxyRequest(req)) {
+    throw new AccessDeniedError('This route is only callable by the Nadeshiko frontend server');
+  }
+  const [tokens = []] = await segmentParser.parse([body.sentence]);
+  return respond.with200().body({ tokens });
 };
 
 /** One kanji's card (task 44), for the word card's kanji view. Server-only like the word lookup: the frontend server

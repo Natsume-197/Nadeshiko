@@ -97,9 +97,22 @@ export function readingOfForm(forms: readonly WordForm[], formIdx?: number): str
   return first ? toHiragana(first.text) : undefined;
 }
 
+/** `id,common,kana,kana…` of each word, one after another with `;`. No kana spelling has either sign in it. */
+const packReadings = (words: readonly WordReadings[]): string =>
+  words.map(({ id, common, kana }) => [id, common ? 1 : 0, ...kana].join(',')).join(';');
+
+function unpackReadings(packed: string | undefined): WordReadings[] {
+  if (!packed) return [];
+  return packed.split(';').map((word) => {
+    const [id, common, ...kana] = word.split(',');
+    return { id: Number(id), common: common === '1', kana };
+  });
+}
+
 export class InMemoryLexicon implements Lexicon {
   private readonly masks = new Map<string, number>();
-  private readonly readings = new Map<string, WordReadings[]>();
+  /** The words of each kanji spelling, packed (see {@link packReadings}): as objects they take three times the memory. */
+  private readonly readings = new Map<string, string>();
   private readonly words = new Map<number, readonly WordForm[]>();
   private readonly collocations = new Map<string, string>();
 
@@ -141,15 +154,15 @@ export class InMemoryLexicon implements Lexicon {
         )
         .map((other) => toHiragana(other.text));
       if (kana.length === 0) continue;
-      const list = this.readings.get(form.text) ?? [];
-      if (!list.some((entry) => entry.id === id)) list.push({ id, common, kana });
-      this.readings.set(form.text, list);
+      const list = this.readingsOf(form.text);
+      if (!list.some((entry) => entry.id === id))
+        this.readings.set(form.text, packReadings([...list, { id, common, kana }]));
     }
     if (keepForms) this.words.set(id, forms);
   }
 
   readingsOf(key: string): readonly WordReadings[] {
-    return this.readings.get(key) ?? [];
+    return unpackReadings(this.readings.get(key));
   }
 
   addCollocation(noun: string, particle: string, verbKana: string, verb: string): void {
@@ -252,18 +265,48 @@ export function invalidateLexicon(dataSource: DataSource): void {
   if (entry) entry.stale = true;
 }
 
+/** Words read per step. All of JMdict at once ran the web process out of heap: the rows hold several times what stays. */
+const READ_BATCH_WORDS = 5_000;
+
 async function readLexicon(dataSource: DataSource): Promise<Lexicon> {
-  const [lexicon, words, flagged, collocations, usualKana] = await Promise.all([
-    readKeys(dataSource),
-    readWords(dataSource),
-    readFlags(dataSource),
-    readCollocations(dataSource),
-    readUsualKana(dataSource),
-  ]);
-  for (const row of usualKana) lexicon.add(row.key, CLASS_BITS['usual-kana']);
-  for (const row of collocations) lexicon.addCollocation(row.noun, row.particle, row.verb_kana, row.verb);
-  for (const row of flagged)
-    lexicon.add(row.key, (row.kana ? CLASS_BITS.kana : 0) | (row.common ? CLASS_BITS.common : 0));
+  const lexicon = new InMemoryLexicon([]);
+  let after = 0;
+  for (;;) {
+    const ids: Array<{ id: number }> = await dataSource.query(
+      `SELECT w.id FROM dict.word w
+        WHERE w.source = 'jmdict' AND w.active AND w.id > $1
+        ORDER BY w.id LIMIT $2`,
+      [after, READ_BATCH_WORDS],
+    );
+    const last = ids.at(-1)?.id;
+    if (last === undefined) break;
+    // One after another: each answer can be let go before the next one arrives.
+    await addKeys(lexicon, dataSource, after, last);
+    await addFlags(lexicon, dataSource, after, last);
+    await addWords(lexicon, dataSource, after, last);
+    if (ids.length < READ_BATCH_WORDS) break;
+    after = last;
+  }
+  for (const row of await readUsualKana(dataSource)) lexicon.add(row.key, CLASS_BITS['usual-kana']);
+  for (const row of await readCollocations(dataSource))
+    lexicon.addCollocation(row.noun, row.particle, row.verb_kana, row.verb);
+  return lexicon;
+}
+
+/** Every active JMdict word that has a kanji spelling, with its forms in index order (kana forms keep the spellings
+ * they apply to; JMdict's no-kanji readings have none and so apply to no spelling). */
+async function addWords(lexicon: InMemoryLexicon, dataSource: DataSource, after: number, last: number): Promise<void> {
+  const words: Array<{ id: number; common: boolean; forms: Array<[string, boolean, string[]]> }> =
+    await dataSource.query(
+      `SELECT w.id, w.common, json_agg(json_build_array(f.text, f.kana, f.applies_to_kanji) ORDER BY f.idx) AS forms
+       FROM dict.word w
+       JOIN dict.form f ON f.word_id = w.id AND f.active
+      WHERE w.source = 'jmdict' AND w.active AND w.id > $1 AND w.id <= $2
+      GROUP BY w.id
+     HAVING bool_or(NOT f.kana)
+      ORDER BY w.id`,
+      [after, last],
+    );
   for (const word of words) {
     lexicon.addWord(
       word.id,
@@ -271,28 +314,12 @@ async function readLexicon(dataSource: DataSource): Promise<Lexicon> {
       { common: word.common, keepForms: PINNED_WORD_IDS.has(word.id) },
     );
   }
-  return lexicon;
-}
-
-/** Every active JMdict word that has a kanji spelling, with its forms in index order (kana forms keep the spellings
- * they apply to; JMdict's no-kanji readings have none and so apply to no spelling). */
-async function readWords(
-  dataSource: DataSource,
-): Promise<Array<{ id: number; common: boolean; forms: Array<[string, boolean, string[]]> }>> {
-  return dataSource.query(
-    `SELECT w.id, w.common, json_agg(json_build_array(f.text, f.kana, f.applies_to_kanji) ORDER BY f.idx) AS forms
-       FROM dict.word w
-       JOIN dict.form f ON f.word_id = w.id AND f.active
-      WHERE w.source = 'jmdict' AND w.active
-      GROUP BY w.id
-     HAVING bool_or(NOT f.kana)`,
-  );
 }
 
 /** Spellings of common words, and the kana spellings of words written in kana (no kanji spelling, or a `uk` sense).
  * Katakana spellings fold to the hiragana key when added. */
-async function readFlags(dataSource: DataSource): Promise<Array<{ key: string; kana: boolean; common: boolean }>> {
-  return dataSource.query(
+async function addFlags(lexicon: InMemoryLexicon, dataSource: DataSource, after: number, last: number): Promise<void> {
+  const flagged: Array<{ key: string; kana: boolean; common: boolean }> = await dataSource.query(
     `SELECT f.text AS key,
             bool_or(f.kana AND (
               NOT EXISTS (SELECT 1 FROM dict.form k WHERE k.word_id = w.id AND k.active AND NOT k.kana)
@@ -300,12 +327,13 @@ async function readFlags(dataSource: DataSource): Promise<Array<{ key: string; k
             bool_or(w.common) AS common
        FROM dict.form f
        JOIN dict.word w ON w.id = f.word_id AND w.source = 'jmdict' AND w.active
-      WHERE f.active
-      GROUP BY f.text
-     HAVING bool_or(w.common) OR bool_or(f.kana AND (
-              NOT EXISTS (SELECT 1 FROM dict.form k WHERE k.word_id = w.id AND k.active AND NOT k.kana)
-              OR EXISTS (SELECT 1 FROM dict.sense s WHERE s.word_id = w.id AND 'uk' = ANY(s.misc))))`,
+      WHERE f.active AND w.id > $1 AND w.id <= $2
+      GROUP BY f.text`,
+    [after, last],
   );
+  for (const row of flagged)
+    if (row.kana || row.common)
+      lexicon.add(row.key, (row.kana ? CLASS_BITS.kana : 0) | (row.common ? CLASS_BITS.common : 0));
 }
 
 /** Kana verb spellings whose most frequent verb (our corpus rank, then JMdict's common flag) has a `uk` sense. */
@@ -337,23 +365,21 @@ async function readCollocations(
   );
 }
 
-async function readKeys(dataSource: DataSource): Promise<InMemoryLexicon> {
+/** Every spelling, with the classes of the words written so. */
+async function addKeys(lexicon: InMemoryLexicon, dataSource: DataSource, after: number, last: number): Promise<void> {
   const rows: Array<{ key: string; pos: string[] | null }> = await dataSource.query(
     `WITH word_pos AS (
        SELECT w.id, array_agg(DISTINCT p) FILTER (WHERE p IS NOT NULL) AS pos
          FROM dict.word w
          LEFT JOIN dict.sense s ON s.word_id = w.id AND s.lang = 'eng'
          LEFT JOIN LATERAL unnest(s.pos) AS p ON true
-        WHERE w.source = 'jmdict' AND w.active
+        WHERE w.source = 'jmdict' AND w.active AND w.id > $1 AND w.id <= $2
         GROUP BY w.id
      )
-     SELECT l.key, array_agg(DISTINCT p) FILTER (WHERE p IS NOT NULL) AS pos
-       FROM dict.lookup l
-       JOIN word_pos wp ON wp.id = l.word_id
-       LEFT JOIN LATERAL unnest(wp.pos) AS p ON true
-      GROUP BY l.key`,
+     SELECT l.key, wp.pos
+       FROM word_pos wp
+       JOIN dict.lookup l ON l.word_id = wp.id`,
+    [after, last],
   );
-  const lexicon = new InMemoryLexicon([]);
   for (const row of rows) lexicon.add(row.key, classMask(row.pos ?? []));
-  return lexicon;
 }

@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
 import { userStore } from '~/stores/auth';
 import { apiErrorFields, handleApiError } from '~/utils/apiError';
 import { authIntentStorage } from '~/utils/authAnalytics';
@@ -55,11 +56,14 @@ export interface VocabularyOverview {
   } | null;
 }
 
-/** A word's state for the reader; `covered` is known through a base word (お約束 through 約束). */
-export interface WordStateInfo {
-  state: VocabStateName | 'unknown' | 'covered';
+/** A word's state for the reader, and where they study it here. `covered` is known through a base word (お約束 through
+ * 約束). */
+export interface WordStateInfo extends WordPlace {
+  state: VocabStateName | 'covered';
   /** A manual mark decides the state, so it can be cleared. */
   manual: boolean;
+  /** The app where they study it, without a card here. */
+  app?: 'anki' | 'jiten' | 'jpdb' | 'wanikani';
 }
 
 export interface DerivationGroup {
@@ -200,6 +204,8 @@ export function slimBackupPayload(parsed: Record<string, unknown>): Record<strin
  * Browser only: on the server, module state is shared by every reader's request.
  */
 let overviewRequest: Promise<VocabularyOverview | null> | null = null;
+/** The latest question about each word still on its way, shared by everything on its word card. */
+const stateRequests = new Map<number, Promise<unknown>>();
 
 /**
  * Shared client state for the reader's vocabulary profile, Word Sets, and "Sentences at your level" filter (task 56).
@@ -360,18 +366,37 @@ export function useVocabulary() {
 
   async function loadWordState(wordId: number, force = false): Promise<void> {
     // Browser only: a server render does not wait for it, so the request would be thrown away.
-    if (!import.meta.client) return;
-    if (!force && wordStates.value[wordId]) return;
+    if (!import.meta.client || !user.isLoggedIn) return;
+    const before = wordStates.value[wordId];
+    if (!force && (before || stateRequests.has(wordId))) return;
+    const request = $fetch<{ states: Record<number, WordStateInfo> }>('/v1/user/vocabulary/states', {
+      query: { ids: String(wordId) },
+    });
+    stateRequests.set(wordId, request);
     try {
-      const res = await $fetch<{ states: Record<number, WordStateInfo> }>('/v1/user/vocabulary/states', {
-        query: { ids: String(wordId) },
-      });
-      // A mark saved while the initial lookup was pending supersedes that response.
-      if (!force && wordStates.value[wordId]) return;
+      const res = await request;
+      // A later question, or a mark saved while this one was pending, supersedes its answer.
+      if (stateRequests.get(wordId) !== request || wordStates.value[wordId] !== before) return;
       wordStates.value = { ...wordStates.value, ...res.states };
     } catch (error) {
-      handleApiError('vocabulary.loadWordState', error);
+      // With something to show meanwhile, a question that fails is not news for the reader.
+      handleApiError('vocabulary.loadWordState', error, before ? { toastKey: false } : {});
+    } finally {
+      if (stateRequests.get(wordId) === request) stateRequests.delete(wordId);
     }
+  }
+
+  /** Goes up when words were marked or studied, for a list of them to read again. */
+  const wordChanges = useState('vocab-word-changes', () => 0);
+
+  /** Asks again how some words stand, after something that can change it, and forgets what was marked here before. */
+  async function refreshWords(wordIds: readonly number[]): Promise<void> {
+    const overrides = { ...sessionOverrides.value };
+    for (const id of wordIds) delete overrides[id];
+    sessionOverrides.value = overrides;
+    const shown = wordIds.filter((id) => wordIds.length === 1 || wordStates.value[id]);
+    await Promise.all([loadOverview(true), ...shown.map((id) => loadWordState(id, true))]);
+    wordChanges.value++;
   }
 
   /**
@@ -392,51 +417,64 @@ export function useVocabulary() {
     sessionOverrides.value = next;
   }
 
+  /** Whether a mark says all there is to say of a word. With any other, the rest of what is known of it decides. */
+  const decides = (state: VocabStateName | null) => state === 'known' || state === 'ignored';
+
   /**
-   * Sets the reader's mark for a word. `onlyIfUnknown` (mining) asks the server to leave a word that already has a
-   * state alone, so exporting a card never downgrades a known or learning word to `new`.
+   * Sets the reader's mark for a word; `unknown` takes back that they know it, or that they do not want it.
+   * `onlyIfUnknown` (mining) asks the server to leave a word that already has a state alone, so exporting a card never
+   * downgrades a known or learning word to `new`. Returns whether it was set.
    */
   async function markWord(
     wordId: number,
     state: VocabStateName | null,
     where = 'page',
     options: { onlyIfUnknown?: boolean } = {},
-  ): Promise<void> {
+  ): Promise<boolean> {
     const conditional = Boolean(options.onlyIfUnknown && state);
     const previous = wordId in sessionOverrides.value ? { [wordId]: sessionOverrides.value[wordId] ?? null } : {};
-    // Optimistically update in-session overrides so badges & blue highlights update in 0 ms across all cards. A
-    // conditional mark waits for the server, which knows whether the word already has a state.
-    if (!conditional) sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
+    const saved = wordStates.value[wordId];
+    // At once on the word itself and on the highlights of every sentence. A conditional mark waits for the server,
+    // which knows whether the word already has a state.
+    if (!conditional) {
+      sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
+      // As the server does: a word marked known or ignored stops coming up in the reviews.
+      const paused = saved?.card && decides(state) ? true : undefined;
+      wordStates.value = {
+        ...wordStates.value,
+        [wordId]: { ...saved, state: state ?? 'unknown', manual: true, paused },
+      };
+    }
     working.value = true;
     try {
-      let res: { applied?: boolean; state?: WordStateInfo['state'] | null };
+      let res: { applied?: boolean };
       try {
         res = await $fetch(`/v1/user/vocabulary/marks/${wordId}`, {
           method: 'PUT',
           body: conditional ? { state, onlyIfUnknown: true } : { state },
         });
       } catch (error) {
-        if (!conditional) revertOverrides([wordId], state, previous);
+        if (!conditional) {
+          revertOverrides([wordId], state, previous);
+          const { [wordId]: _failed, ...rest } = wordStates.value;
+          wordStates.value = saved ? { ...rest, [wordId]: saved } : rest;
+        }
         throw error;
       }
       if (conditional && res?.applied === false) {
         // Already learning, known, ignored or `new`: nothing changed.
         await loadWordState(wordId, true);
-        return;
-      }
-      if (conditional) sessionOverrides.value = { ...sessionOverrides.value, [wordId]: state };
-      if (state === null) {
-        // Clearing a mark falls back to the other sources; ask what that leaves.
-        const { [wordId]: _cleared, ...rest } = sessionOverrides.value;
-        sessionOverrides.value = rest;
-        await loadWordState(wordId, true);
-      } else {
-        wordStates.value = { ...wordStates.value, [wordId]: { state, manual: true } };
+        return false;
       }
       captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where });
-      await loadOverview(true);
+      if (decides(state)) {
+        await loadOverview(true);
+        wordChanges.value++;
+      } else await refreshWords([wordId]);
+      return true;
     } catch (error) {
       handleApiError('vocabulary.markWord', error);
+      return false;
     } finally {
       working.value = false;
     }
@@ -464,7 +502,14 @@ export function useVocabulary() {
         throw error;
       }
       captureVocabEvent('vocabulary_state_changed', { to: state ?? 'cleared', where, count: wordIds.length });
-      await loadOverview(true);
+      // The words on screen ask for theirs again when they are opened.
+      const states = { ...wordStates.value };
+      for (const id of wordIds) delete states[id];
+      wordStates.value = states;
+      if (decides(state)) {
+        await loadOverview(true);
+        wordChanges.value++;
+      } else await refreshWords(wordIds);
       return true;
     } catch (error) {
       handleApiError('vocabulary.markWordsBulk', error);
@@ -556,7 +601,7 @@ export function useVocabulary() {
 
   async function importTextList(params: {
     text: string;
-    state: 'known' | 'learning' | 'ignored';
+    state: 'known' | 'ignored';
     replace?: boolean;
   }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
     working.value = true;
@@ -1181,7 +1226,9 @@ export function useVocabulary() {
     classCountsLoading,
     sessionOverrides,
     wordStates,
+    wordChanges,
     loadWordState,
+    refreshWords,
     paywallPrompt,
     isEnabled,
     hasProfile,

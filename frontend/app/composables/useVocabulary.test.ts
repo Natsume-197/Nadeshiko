@@ -52,6 +52,7 @@ function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOv
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchMock.mockReset();
   stateStore.clear();
   isLoggedIn.value = true;
   localStorage.clear();
@@ -82,6 +83,86 @@ describe('useVocabulary', () => {
     finish({ states: { 42: { state: 'unknown', manual: false } } });
     await pending;
     expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
+  });
+
+  test('a word they know stops coming up as on the server, which says how it stands without the mark', async () => {
+    const vocab = useVocabulary();
+    const card = '42:たべる:reading';
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/states') ? { states: { 42: { state: 'learning', manual: false, card } } } : makeOverview(),
+    );
+    await vocab.loadWordState(42);
+    expect(await vocab.markWord(42, 'known')).toBe(true);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(vocab.sessionOverrides.value).toEqual({ 42: 'known' });
+
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect(await vocab.markWord(42, 'unknown')).toBe(false);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(await vocab.markWord(42, 'unknown')).toBe(true);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'learning', manual: false, card });
+    expect(vocab.sessionOverrides.value).toEqual({});
+  });
+
+  test('a mark that fails on a word nobody had asked about leaves nothing behind', async () => {
+    const vocab = useVocabulary();
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect(await vocab.markWord(42, 'known')).toBe(false);
+    expect([vocab.wordStates.value, vocab.sessionOverrides.value]).toEqual([{}, {}]);
+  });
+
+  test('words changed elsewhere are asked again if they are on the page, and the lists read theirs again', async () => {
+    const vocab = useVocabulary();
+    const asked: string[] = [];
+    fetchMock.mockImplementation(async (url: string, options?: { query?: { ids: string } }) => {
+      if (!url.includes('/states')) return makeOverview();
+      const ids = options?.query?.ids ?? '';
+      asked.push(ids);
+      return { states: { [ids]: { state: 'learning', manual: false } } };
+    });
+    await vocab.loadWordState(1);
+    vocab.sessionOverrides.value = { 1: 'known', 2: 'ignored', 3: 'known' };
+    const before = vocab.wordChanges.value;
+
+    await vocab.refreshWords([1, 2]);
+    expect(asked).toEqual(['1', '1']);
+    expect(vocab.sessionOverrides.value).toEqual({ 3: 'known' });
+    expect(vocab.wordChanges.value).toBe(before + 1);
+
+    // What is said of many at once is asked when each of them is opened.
+    await vocab.markWordsBulk([1, 2], 'known');
+    expect(vocab.wordStates.value).toEqual({});
+    expect(vocab.sessionOverrides.value).toEqual({ 1: 'known', 2: 'known', 3: 'known' });
+    expect(vocab.wordChanges.value).toBe(before + 2);
+  });
+
+  test('a word card that opens asks again, once for everybody on it, and the newest answer stays', async () => {
+    const vocab = useVocabulary();
+    const answers: Array<(value: unknown) => void> = [];
+    fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const states = (card: string) => ({ states: { 42: { state: 'learning', manual: false, card } } });
+
+    const opened = [vocab.loadWordState(42), vocab.loadWordState(42)];
+    expect(answers).toHaveLength(1);
+    answers[0]?.(states('first'));
+    await Promise.all(opened);
+    expect(vocab.wordStates.value[42]?.card).toBe('first');
+
+    // Opened again: what is known shows meanwhile, and a slow answer never replaces a later one.
+    const slow = vocab.loadWordState(42, true);
+    const fast = vocab.loadWordState(42, true);
+    expect(vocab.wordStates.value[42]?.card).toBe('first');
+    answers[2]?.(states('third'));
+    await fast;
+    answers[1]?.(states('second'));
+    await slow;
+    expect(vocab.wordStates.value[42]?.card).toBe('third');
+  });
+
+  test('signed out, no word has a state to ask for', async () => {
+    isLoggedIn.value = false;
+    await useVocabulary().loadWordState(42, true);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test("keeps a title's server-rendered comprehension instead of asking again after hydration", async () => {

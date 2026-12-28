@@ -29,6 +29,8 @@ export interface CardAnchor {
   bottom: number;
   left: number;
   width: number;
+  /** In vertical text the card goes beside the word, or it would cover the rest of its line. */
+  vertical?: boolean;
 }
 
 export interface CardViewport {
@@ -38,7 +40,8 @@ export interface CardViewport {
 
 export interface CardPlacement {
   /** Under the token rather than over it. Also the transform the card wears:
-   *  below pins its TOP edge to `top`, above pins its bottom edge there. */
+   *  below pins its TOP edge to `top`, above pins its bottom edge there. Beside
+   *  a word, whether it grows down from its start or up from its end. */
   below: boolean;
   /** The card's horizontal centre. */
   left: number;
@@ -57,9 +60,13 @@ export function placeCard(anchor: CardAnchor, viewport: CardViewport): CardPlace
     viewport.width - BOX.margin - halfWidth,
   );
 
+  const beside = anchor.vertical ? besideWord(anchor, halfWidth, viewport) : null;
+  const under = beside === null ? anchor.bottom + BOX.gap : anchor.top;
+  const over = beside === null ? anchor.top - BOX.gap : anchor.bottom;
+
   const ceiling = Math.min(viewport.height * BOX.ceilingRatio, BOX.ceiling);
-  const roomAbove = anchor.top - BOX.gap - BOX.margin;
-  const roomBelow = viewport.height - BOX.margin - (anchor.bottom + BOX.gap);
+  const roomAbove = over - BOX.margin;
+  const roomBelow = viewport.height - BOX.margin - under;
 
   // Prefer below so the headword stays anchored while content grows; choose above only when below lacks the
   // budget and above has more room.
@@ -70,7 +77,15 @@ export function placeCard(anchor: CardAnchor, viewport: CardViewport): CardPlace
 
   // On the above side `top` is the card's BOTTOM edge, so this clamp keeps its
   // top on screen. A no-op unless the floor above kicked in.
-  const top = below ? anchor.bottom + BOX.gap : Math.max(anchor.top - BOX.gap, BOX.margin + BOX.minHeight);
+  const top = below ? under : Math.max(over, BOX.margin + BOX.minHeight);
 
-  return { below, left, top, maxHeight };
+  return { below, left: beside ?? left, top, maxHeight };
+}
+
+/** Where its centre goes: on the right, over what was already read, or else on the left. Null if it fits in neither. */
+function besideWord(anchor: CardAnchor, halfWidth: number, viewport: CardViewport): number | null {
+  const right = anchor.left + anchor.width + BOX.gap + halfWidth;
+  if (right + halfWidth <= viewport.width - BOX.margin) return right;
+  const left = anchor.left - BOX.gap - halfWidth;
+  return left - halfWidth >= BOX.margin ? left : null;
 }

@@ -56,7 +56,9 @@
       "polls": "Polls",
       "vocabulary": "Vocabulary",
       "mining": "Mining",
-      "dictionaries": "Dictionaries"
+      "dictionaries": "Dictionaries",
+      "reader": "Book reader",
+      "study": "Review"
     },
     "menu": {
       "content": "Content",
@@ -84,7 +86,9 @@
       "mining": "Vocabulary profile and Anki setup",
       "blog": "Updates, guides and release notes",
       "about": "What Nadeshiko is and how it works",
-      "dictionaries": "Custom dictionaries and lookup links"
+      "dictionaries": "Custom dictionaries and lookup links",
+      "reader": "Read your own books and tap any word",
+      "study": "Learn words with real scenes"
     }
   },
   "announcementBanner": {
@@ -617,6 +621,10 @@
           "collectionLast": {
             "label": "Add to last collection",
             "description": "1-click saves to your last used collection."
+          },
+          "study": {
+            "label": "Study a word",
+            "description": "1-click adds a word of the sentence to your reviews."
           }
         }
       }
@@ -1231,7 +1239,9 @@
       "wordsTitle": "Word alerts",
       "wordsDescription": "New words and weekly digests.",
       "reportsTitle": "Resolved reports",
-      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
+      "studyTitle": "Review reminder",
+      "studyDescription": "Once a day, if you turn it on in the Review settings."
     },
     "dictionaries": {
       "title": "Custom Dictionaries",
@@ -1355,6 +1365,20 @@
     "loading": "Loading",
     "noResultsSupport": "Looking for something we don't have yet? Request it or vote for it on our {link}.",
     "noResultsSupportLink": "requests page"
+  },
+  "reader": {
+    "colors": {
+      "unknown": "Not known",
+      "learning": "Studying",
+      "new": "New cards",
+      "signIn": "Sign in to colour the words",
+      "addVocabulary": "Add your vocabulary to colour the words"
+    },
+    "settings": {
+      "sounds": "Play its pronunciation",
+      "common": "Only the most common",
+      "all": "No"
+    }
   },
   "wordEntry": {
     "label": "Dictionary entry",
@@ -1528,7 +1552,8 @@
     "pickDictionary": "Put {dictionary} on the card",
     "pickedDictionaries": "Selected {count} of {total} dictionaries",
     "pickSelectAll": "Select all",
-    "pickDeselectAll": "Deselect all"
+    "pickDeselectAll": "Deselect all",
+    "sentenceFailed": "The sentence could not be looked up. Try again in a moment."
   },
   "searchContainer": {
     "errorMessage1": "An error occurred",
@@ -2516,6 +2541,7 @@
       "feedbackDesc": "Messages sent from the feedback button",
       "usageDesc": "Who is using the API this month",
       "dictionariesDesc": "Storage and failed imports",
+      "ankiDesc": "Stop or resume what goes into Anki",
       "auditDesc": "What admins changed",
       "sendDesc": "Banner, notification or mass email",
       "automaticDesc": "What the site sends on its own",
@@ -2809,7 +2835,9 @@
       "reportResolved": "Your report was fixed",
       "reportResolvedMany": "{count} of your reports were fixed",
       "requestDeclined": "{title} was declined",
-      "requestMerged": "{title} was merged into {target}"
+      "requestMerged": "{title} was merged into {target}",
+      "studyReminder": "{count} word is waiting for you, about {minutes} min | {count} words are waiting for you, about {minutes} min",
+      "studyReminderSome": "Some words are waiting for you. Take them a little at a time."
     },
     "alerts": {
       "title": "Word alerts",
@@ -2965,7 +2993,8 @@
       "words": "Word alerts",
       "community": "Community",
       "lifecycle": "Lifecycle",
-      "transactional": "Transactional"
+      "transactional": "Transactional",
+      "study": "Review"
     }
   },
   "adminLayout": {
@@ -3085,7 +3114,8 @@
     "loadError": "Could not load the history.",
     "groups": {
       "user": "Accounts",
-      "feedback": "Feedback"
+      "feedback": "Feedback",
+      "anki": "Anki"
     },
     "actions": {
       "user_role": "Role changed",
@@ -3097,8 +3127,42 @@
       "user_deleted": "Deleted",
       "patreon_unlinked": "Patreon unlinked",
       "feedback_handled": "Feedback handled",
-      "feedback_reopened": "Feedback reopened"
+      "feedback_reopened": "Feedback reopened",
+      "anki_stopped": "What goes into Anki stopped",
+      "anki_resumed": "What goes into Anki resumed"
     }
+  },
+  "adminAnki": {
+    "title": "Anki",
+    "working": "Working",
+    "stopped": "Stopped",
+    "on": "Users’ answers and notes go into their Anki",
+    "onAbout": "If something goes wrong, stop it here. It stops for everyone at once, and nothing they do is lost.",
+    "off": "Nothing goes into anyone’s Anki",
+    "offBy": "Stopped by {name} {when}.",
+    "offSince": "Stopped {when}.",
+    "last": "The last thing went in {when}.",
+    "stop": "Stop what goes into Anki",
+    "resume": "Resume",
+    "stopTitle": "Stop what goes into Anki?",
+    "stopAbout": "It stops for all users at once. Their answers and their notes are kept here, and go in when you resume.",
+    "stopYes": "Stop",
+    "resumeTitle": "Resume what goes into Anki?",
+    "resumeAbout": "What was waiting will go into each user’s Anki as they open it. Do it once the problem is fixed.",
+    "answers": "Answers",
+    "notes": "Notes",
+    "readers": "Users",
+    "waiting": "waiting",
+    "what": {
+      "title": "What happens while it is stopped",
+      "kept": "Users go on reviewing and adding notes. It is all kept in Nadeshiko, and goes in by itself when you resume.",
+      "told": "They see a calm notice on their Anki deck, when they finish reviewing and in the add-on’s window.",
+      "late": "An Anki that had already taken some answers can still write them, for about 10 minutes at most.",
+      "before": "What had already gone in is not undone. That is what Anki’s backups are for, and Tools → Nadeshiko, where each user can take a sync back.",
+      "connect": "AnkiConnect is not stopped: what somebody adds from their browser to an open Anki still goes in."
+    },
+    "saveError": "It could not be changed. Check how it is and try again.",
+    "loadError": "Could not find out how it is."
   },
   "adminMessages": {
     "sendTitle": "Send message",
@@ -3127,7 +3191,8 @@
       "dormant-30": "Come-back email (30 days)",
       "feedback": "Feedback received (to the team)",
       "magic-link": "Sign-in link and code",
-      "verify-new-email": "Confirm new email"
+      "verify-new-email": "Confirm new email",
+      "study-reminder": "Daily review reminder"
     }
   },
   "vocabulary": {
@@ -3194,8 +3259,7 @@
     },
     "counts": {
       "known": "Known",
-      "learning": "Learning",
-      "new": "New card",
+      "studying": "Studying",
       "ignored": "Ignored"
     },
     "bootstrap": {
@@ -3248,9 +3312,11 @@
       "wkStageMaster": "Master+ (stage 7)",
       "wkStageEnlightened": "Enlightened+ (stage 8)",
       "wkStageBurned": "Burned only (stage 9)",
-      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "wanikaniIncludeLearning": "Include Apprentice words as Studying",
       "importWaniKaniButton": "Import from WaniKani",
-      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko.",
+      "wordsOnly": "This brings the words you know, not your reviews.",
+      "bringReviews": "Bring your reviews too"
     },
     "review": {
       "title": "To review",
@@ -3270,7 +3336,8 @@
       "title": "Reset vocabulary",
       "button": "Delete all",
       "dangerZone": "Danger zone",
-      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
+      "studyStays": "The words you study in Review stay, because their cards do."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -3292,13 +3359,13 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "ankiDesc": "Reads the Anki open on this computer, with AnkiConnect, to learn which words you know and which you are studying.",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
       "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
-      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "jpdbDesc": "Import the words you know, study and ignore with your JPDB API key or reviews.json export.",
       "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
@@ -3349,10 +3416,9 @@
       "colSource": "Source",
       "selectedCount": "{n} selected",
       "markAs": "Mark as",
-      "clearOverride": "Reset override",
+      "notKnown": "Not known",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
-      "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
@@ -3372,13 +3438,23 @@
       "dismiss": "Dismiss"
     },
     "wordState": {
-      "unknown": "New",
+      "unknown": "Not known",
       "known": "Known",
       "covered": "Known (related form)",
-      "learning": "Learning",
-      "new": "New card",
-      "ignored": "Ignored",
-      "clear": "Clear mark"
+      "studying": "Studying",
+      "ignored": "Ignored"
+    },
+    "wordMenu": {
+      "ask": "Do you know this word?",
+      "know": "I know it",
+      "dontKnow": "I don’t know it",
+      "ignore": "Ignore it",
+      "dontIgnore": "Stop ignoring it",
+      "study": "Study it",
+      "studyAgain": "Study it again",
+      "stop": "Stop studying it",
+      "seeCard": "See its card",
+      "paused": "paused"
     },
     "derivations": {
       "title": "Related forms",
@@ -3669,7 +3745,7 @@
     "readingHint": "Counts show known words. Two or more suggest familiarity. Readings without matching evidence remain pending.",
     "title": "Kanji",
     "familiar": "Familiar",
-    "learning": "Learning",
+    "learning": "Studying",
     "weak": "Weak",
     "struggling": "Struggling",
     "unseen": "Unseen",
@@ -3683,7 +3759,7 @@
     "play": "Play history",
     "pause": "Pause",
     "practice": "Practice",
-    "noWords": "No known or learning words yet"
+    "noWords": "No known or studied words yet"
   },
   "studio": {
     "days": "{n} days"
@@ -3951,7 +4027,6 @@
     "reachable": "if you learn i+1"
   },
   "episodePrep": {
-    "understand": "You understand",
     "all": "All",
     "whereSaid": "Where new words appear",
     "words": "Words",
@@ -3970,7 +4045,6 @@
     "watch": "See sentences",
     "signInToSave": "Sign in to save it",
     "signIn": "Sign in",
-    "inAnki": "In Anki",
     "unavailable": "Couldn't load the words",
     "noWords": "This episode has no sentences",
     "retry": "Retry",
@@ -4012,7 +4086,9 @@
       "recurring": "Recurring",
       "only": "Only here",
       "reused": "reused"
-    }
+    },
+    "wordsKnown": "Words you know",
+    "withLearning": "With the ones you’re studying"
   },
   "adminTierPreview": {
     "title": "Tier preview",
@@ -4038,5 +4114,1328 @@
   },
   "mediaSimilar": {
     "title": "Similar titles"
+  },
+  "study": {
+    "title": "Review",
+    "loading": "Loading",
+    "close": "Close",
+    "minutes": "{count} min",
+    "lists": {
+      "kaishi-1500": "Essentials",
+      "core-2000": "Core 2k",
+      "core-6000": "Core 6k",
+      "common": "{count} common words",
+      "onomatopoeia": "Sound words",
+      "counters": "Counters"
+    },
+    "intro": {
+      "text": "Learn Japanese words with real scenes, a few minutes a day.",
+      "scene": "Every card is a line someone really says, with its picture and sound. The scene changes each time, so you learn the word and not the card.",
+      "time": "Each word comes back just before you would forget it.",
+      "anki": "It works on its own, and you can take everything to Anki whenever you want.",
+      "signIn": "Sign in to start",
+      "meaning": "promise",
+      "play": "Play a scene with {word}"
+    },
+    "today": {
+      "start": "Study now",
+      "title": "Today",
+      "toDo": "to do",
+      "new": "new",
+      "reviews": "review | reviews",
+      "min": "min",
+      "first": "Your first word | Your first {count} words",
+      "about": "About {time}",
+      "waiting": "Nothing right now",
+      "none": "Nothing to study yet",
+      "allDone": "All done",
+      "tomorrow": "{count} tomorrow",
+      "studied": "Studied {count} card in {time} today ({pace}/card) | Studied {count} cards in {time} today ({pace}/card)",
+      "tooMany": "Too many for one day?",
+      "spread": "Spread them out",
+      "change": "Change",
+      "newWait": "New words wait until there are fewer reviews",
+      "progress": "{done} of {all} done",
+      "more": "Study more"
+    },
+    "review": {
+      "exit": "Leave",
+      "progress": "Progress",
+      "undo": "Undo",
+      "cardOf": "Card {number} of {total}",
+      "word": "Word",
+      "scene": "Scene",
+      "newWord": "New word",
+      "showAnswer": "Show answer",
+      "failed": "Didn't know",
+      "knew": "Knew it",
+      "again": "Again",
+      "hard": "Hard",
+      "good": "Good",
+      "easy": "Easy",
+      "anotherScene": "Another scene",
+      "noOtherScene": "There are no other scenes with this word",
+      "noScene": "No scene has this word yet",
+      "context": "In context",
+      "edit": "Edit",
+      "more": "More options",
+      "known": "I already know it",
+      "suspend": "Pause this word",
+      "restart": "Start over",
+      "remove": "Delete",
+      "openWord": "Search this word",
+      "shortcuts": "Keyboard shortcuts",
+      "noMeaning": "The dictionary has no meaning in your language",
+      "moreMeanings": "{count} more meaning | {count} more meanings",
+      "showTranslation": "Show translation",
+      "unsent": "{count} answer not saved yet. It is kept on this device. | {count} answers not saved yet. They are kept on this device.",
+      "loadFailed": "Your cards could not be loaded",
+      "retry": "Try again",
+      "did": {
+        "known": "{word}: marked as known",
+        "suspend": "{word}: paused",
+        "restart": "{word}: starts over",
+        "remove": "{word}: deleted",
+        "later": "{word}: back tomorrow"
+      },
+      "signedOut": "You have been signed out. Sign in again and nothing you answered is lost.",
+      "signIn": "Sign in",
+      "left": "New: {fresh}. Learning: {learning}. To review: {reviews}.",
+      "ownScene": "From your card",
+      "ownPicture": "Picture of your card",
+      "showSentence": "Show sentence",
+      "goOn": "Go on",
+      "tooLate": "Time is up",
+      "wrapUp": {
+        "start": "Finish early",
+        "about": "Only finish the ones you have begun, the failed ones too",
+        "left": "{count} left, then done | {count} left, then done",
+        "cancel": "Bring all the cards back"
+      }
+    },
+    "edit": {
+      "title": "Edit",
+      "meaning": "Your meaning",
+      "meaningPlaceholder": "Shown instead of the dictionary",
+      "note": "Note",
+      "pin": "Always show this scene",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "end": {
+      "title": "Done for today",
+      "nothing": "Nothing to review now",
+      "later": "{count} word comes back {wait} | {count} words come back {wait}",
+      "more": "{count} more words",
+      "back": "Finish",
+      "cards": {
+        "later": "{count} card comes back {wait} | {count} cards come back {wait}"
+      }
+    },
+    "keys": {
+      "space": "Space",
+      "reveal": "Show the answer, then “{button}”",
+      "replay": "Play the scene again",
+      "none": "None",
+      "word": "Play the word",
+      "change": "Change the keys"
+    },
+    "settings": {
+      "title": "Settings",
+      "newPerDay": "New words a day",
+      "front": "What you see first",
+      "frontWord": "Word",
+      "frontSentence": "Sentence",
+      "hideTranslation": "Cover the translation",
+      "design": "Design",
+      "designCredit": "{name} {version}, made by the Anki community ({license}).",
+      "designProject": "About this design",
+      "designFailed": "This design could not be loaded. Until it can, your cards use the Nadeshiko one.",
+      "day": "Your day",
+      "dayStart": "The day starts at",
+      "timeZone": "Time zone",
+      "advanced": "Advanced",
+      "buttons": "Answer buttons",
+      "retention": "Words you want to remember",
+      "learningSteps": "Steps for new words",
+      "relearningSteps": "Steps after forgetting one",
+      "order": "Order of reviews",
+      "orderDue": "Oldest first",
+      "orderFragile": "Most forgotten first",
+      "orderRandom": "Random",
+      "pauseNew": "Pause new words if reviews pile up",
+      "weekdays": "Easy days",
+      "loadNormal": "Normal",
+      "loadLight": "Fewer",
+      "loadNone": "None",
+      "listening": "Practise by ear too",
+      "listeningAbout": "You hear the scene, without its text or picture",
+      "listeningAmount": "{count} a day",
+      "newOrder": "How new words come",
+      "own": "Show the pictures and sounds of my cards",
+      "ownRoom": "{count} file, {size} of {limit} | {count} files, {size} of {limit}",
+      "ownDelete": "Delete those files",
+      "ownDeleteTitle": "Delete your pictures and sounds?",
+      "ownDeleteText": "Your cards and their history stay, with scenes from Nadeshiko. Nothing changes in Anki. To have them back, import the file again.",
+      "frontHint": "Word, sentence covered",
+      "frontBoth": "Word and sentence",
+      "backSound": "Sound with the answer",
+      "soundNone": "None",
+      "soundScene": "Sentence",
+      "soundWord": "Word",
+      "soundNew": "Word, when it is new",
+      "soundBoth": "Word, then sentence",
+      "scenes": "Scene",
+      "scenesBest": "A new one each time",
+      "scenesMine": "From my shows first",
+      "scenesSame": "Always the same one",
+      "frontSound": "Before the answer",
+      "frontReading": "Reading over the word",
+      "frontReadingNew": "When it is new",
+      "never": "Never",
+      "always": "Always",
+      "picture": "Picture",
+      "pictureBack": "On the answer",
+      "pictureFront": "Always",
+      "pictureCovered": "Also before, covered",
+      "rank": "How common the word is",
+      "kanji": "Its kanji",
+      "newPlace": "When they come",
+      "newPlaceMixed": "Among the reviews",
+      "newPlaceFirst": "Before the reviews",
+      "newPlaceLast": "After the reviews",
+      "orderSure": "Best remembered first",
+      "orderHardest": "Hardest first",
+      "orderEasiest": "Easiest first",
+      "orderCommon": "Most common first",
+      "maxReviews": "Reviews a day",
+      "waits": "Next date on each button",
+      "clock": "Timer",
+      "showAfter": "Show the answer after",
+      "swipe": "Answer by dragging the card",
+      "vibrate": "Vibrate with each answer",
+      "keys": "Keys",
+      "keysPress": "Press a key…",
+      "keysUsual": "Go back to the usual keys",
+      "learnAhead": "Bring words forward",
+      "learnAheadAbout": "With nothing else left to do",
+      "slipAt": "Offer help after",
+      "slipPause": "Pause words that slip away",
+      "failsToday": "Leave it for tomorrow after",
+      "failsTodayAbout": "In the same day",
+      "fsrs": "How the dates are worked out",
+      "onlyHere": "Only on this device",
+      "width": "Card width",
+      "widthNarrow": "Narrow",
+      "widthNormal": "Normal",
+      "widthWide": "Wide",
+      "widthFull": "Whole screen",
+      "compact": "Compact view",
+      "keyHints": "Show them on the buttons",
+      "failUnshown": "Count it as failed then",
+      "failAfter": "Fail it after",
+      "failAfterAbout": "With the answer in sight",
+      "restEvery": "Take a break every",
+      "countFails": "Count failed words again",
+      "pausedWait": "Leave out what is paused",
+      "noSteps": "None",
+      "allReviews": "All",
+      "over": "Over {count}",
+      "on": "On",
+      "off": "Off",
+      "limits": "Daily limits",
+      "learning": "Learning",
+      "orders": "Order",
+      "memory": "Memory",
+      "cards": "Cards",
+      "default": "Default: {value}",
+      "session": "While you review",
+      "slipping": "Words that slip away",
+      "other": "Other…",
+      "usesOwn": "{name} uses its own",
+      "useOwn": "{count} decks use their own",
+      "thisDevice": "This device",
+      "already": "Words you already have",
+      "alreadyAbout": "They change at their next review",
+      "alreadyDays": "Take their reviews out of your easy days",
+      "tooMany": "Too many waiting?",
+      "tooManyAbout": "Share them out over several days",
+      "tooManyNone": "Nothing has piled up",
+      "spread": "Spread them",
+      "misses": "{count} miss | {count} misses",
+      "afterMisses": "After {count} miss | After {count} misses",
+      "pauseThen": "Pause it then",
+      "pauseThenAbout": "Until you bring it back",
+      "perDay": "About {count} review a day | About {count} reviews a day",
+      "longestWait": "Longest wait",
+      "longestWaitAbout": "No word stays away longer",
+      "longestNone": "No limit",
+      "shows": "What they show",
+      "sound": "Sound",
+      "textSize": "Text size",
+      "sizeSmall": "Small",
+      "sizeNormal": "Normal",
+      "sizeLarge": "Large",
+      "sizeLargest": "Extra large",
+      "frontSide": "Front",
+      "answerSide": "Answer",
+      "standing": "How well you know it",
+      "standingAbout": "New, learning, young or mature",
+      "withAnswer": "With the answer",
+      "speed": "Speed",
+      "speedSlow": "Slow",
+      "speedNormal": "Normal",
+      "breaks": "Time and breaks",
+      "breakEvery": "Break every {count}",
+      "noBreaks": "No breaks",
+      "unanswered": "If you don't answer",
+      "keysNone": "Backspace leaves it without one",
+      "general": "General",
+      "calendar": "Calendar on Study",
+      "forecast": "Future due on Study",
+      "integrations": "Integrations",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "ankiStep": "In step with Anki",
+      "ankiFailed": "Your Anki could not be loaded.",
+      "ownDeleteAbout": "Your cards and their history stay",
+      "ownDeleteGo": "Delete",
+      "neverShown": "Never"
+    },
+    "add": {
+      "added": "{word} is now in {deck} | {count} words are now in {deck}",
+      "already": "{word} was already in your reviews | These {count} words were already in your reviews",
+      "removed": "{word} is no longer in your reviews",
+      "fromScene": "Study a word",
+      "pickTitle": "Which word do you want to study?",
+      "pickFailed": "The words of this sentence could not be loaded",
+      "noWords": "This sentence has no words to study",
+      "studying": "Studying",
+      "known": "Known",
+      "go": "Study",
+      "sourceList": "Study this list",
+      "sourceEpisode": "Study these words",
+      "sourceTitle": "Study the whole show",
+      "open": "Open",
+      "resumed": "{word} is back in your reviews"
+    },
+    "export": {
+      "title": "Your data",
+      "anki": "Deck for Anki",
+      "ankiAbout": "With its scenes and your history",
+      "size": "about {size}",
+      "sizeFiles": "about {size} in {count} file | about {size} in {count} files",
+      "csv": "Spreadsheet",
+      "csvAbout": "A CSV file with your words",
+      "json": "Backup",
+      "jsonAbout": "Everything you study and every review",
+      "download": "Download",
+      "progress": "{done} of {total} words",
+      "stay": "Keep this page open",
+      "ready": "Your file is ready.",
+      "ankiReady": "Your deck is ready. Open the file with Anki, and turn on “Import any learning progress” to keep your dates.",
+      "missing": "{count} picture or sound could not be downloaded. | {count} pictures or sounds could not be downloaded.",
+      "failed": "The file could not be made. Try again.",
+      "ankiDesign": "Changed the design since your last deck? Anki does not change the cards it already has. Delete the Nadeshiko deck in Anki first: you will lose the reviews you did there, but not the ones you did here."
+    },
+    "nav": {
+      "stats": "Stats",
+      "browse": "Browse",
+      "settings": "Settings",
+      "study": "Study"
+    },
+    "cards": {
+      "search": "Search your cards",
+      "searchHint": "Word, reading or meaning",
+      "show": "Show",
+      "filter": {
+        "all": "All",
+        "new": "New",
+        "learning": "Learning",
+        "paused": "Paused",
+        "removed": "Deleted",
+        "next": "Coming next",
+        "due": "Due",
+        "young": "Young",
+        "mature": "Mature"
+      },
+      "standing": {
+        "new": "New",
+        "learning": "Learning",
+        "known": "Known",
+        "paused": "Paused",
+        "removed": "Deleted",
+        "next": "Not started",
+        "young": "Young",
+        "mature": "Mature"
+      },
+      "from": {
+        "label": "Added from",
+        "scene": "A sentence",
+        "word": "The dictionary",
+        "list": "Your decks",
+        "import": "Another app",
+        "anki": "Anki"
+      },
+      "sort": {
+        "label": "Order",
+        "due": "Next to come back",
+        "added": "Last added",
+        "hardest": "Hardest first",
+        "lapses": "Most forgotten",
+        "reading": "By reading",
+        "reviewed": "Last reviewed",
+        "common": "Most common",
+        "weakest": "Weakest memory"
+      },
+      "select": "Select {word}",
+      "selectPage": "Select this page",
+      "selected": "{count} selected",
+      "selectAll": "Select all {count}",
+      "selectFirst": "Select the first {count}",
+      "clear": "Clear selection",
+      "actions": "What to do with them",
+      "known": "I know it | I know them",
+      "restore": "Bring back",
+      "did": {
+        "suspend": "{count} card paused | {count} cards paused",
+        "resume": "{count} card is back in your reviews | {count} cards are back in your reviews",
+        "known": "{count} word marked as known | {count} words marked as known",
+        "restart": "{count} card starts over | {count} cards start over",
+        "remove": "{count} card deleted | {count} cards deleted",
+        "restore": "{count} card brought back | {count} cards brought back",
+        "move": "The card is for {word} now",
+        "later": "{count} card won't come up today | {count} cards won't come up today",
+        "deck": "{count} card is in {deck} now | {count} cards are in {deck} now",
+        "ignore": "{count} word won’t come up | {count} words won’t come up"
+      },
+      "undone": "Undone",
+      "progress": "{done} of {total} cards",
+      "range": "{from}–{to} of {total}",
+      "empty": {
+        "title": "You have no cards yet",
+        "about": "Review a word or save one from a sentence and its card will be here",
+        "lists": "See your decks"
+      },
+      "none": {
+        "title": "No cards match",
+        "clear": "Show all cards",
+        "next": "See the {count} word to come | See the {count} words to come"
+      },
+      "gone": "This card is not here anymore",
+      "scenes": {
+        "title": "Choose a scene for",
+        "pin": "Always show this one",
+        "pinned": "Always shown",
+        "unpin": "A different one each time",
+        "more": "More scenes",
+        "failed": "The scenes could not be loaded",
+        "own": "The one your card had",
+        "count": "{count} scene | {count} scenes"
+      },
+      "word": {
+        "action": "This is not the word",
+        "about": "Moves the card, with its history, to another word.",
+        "title": "Which word is it?",
+        "search": "Word or reading",
+        "none": "No other word is written or read like that",
+        "taken": "You already have a card for {word}. If it is not in the list, look under Deleted.",
+        "see": "See the word"
+      },
+      "count": "{count} card | {count} cards",
+      "deck": {
+        "any": "All decks",
+        "action": "Change deck"
+      },
+      "ignore": "Don’t study it | Don’t study them",
+      "mark": {
+        "slipping": "Often forgotten",
+        "byEar": "By ear"
+      },
+      "reviews": {
+        "title": "Reviews",
+        "all": "Show all {count}",
+        "date": "Date",
+        "rating": "Rating",
+        "restarted": "Started over",
+        "brought": "Already learned",
+        "anki": "in Anki",
+        "import": "imported"
+      },
+      "fact": {
+        "interval": "Interval",
+        "lapses": "Lapses",
+        "added": "Added",
+        "due": "Due",
+        "stability": "Stability",
+        "difficulty": "Difficulty",
+        "position": "Position",
+        "time": "Time"
+      },
+      "previous": "Previous card",
+      "next": "Next card",
+      "inAnki": {
+        "coming": "Its card will come from Anki when it is due.",
+        "own": "See your card in Nadeshiko"
+      },
+      "filters": "Filters",
+      "column": {
+        "word": "Word",
+        "meaning": "Meaning"
+      },
+      "memory": {
+        "title": "Memory",
+        "today": "{share} today",
+        "on": "{share} on {day}",
+        "none": "Not reviewed yet",
+        "learning": "Still learning it",
+        "change": "Change scene",
+        "about": "How likely you were to remember it, from the first review to today"
+      },
+      "place": "{number} of {total}",
+      "top": "Top {rank}",
+      "remove": "Delete card | Delete cards",
+      "without": "Take off “{name}”"
+    },
+    "stats": {
+      "range": {
+        "label": "Period",
+        "all": "All"
+      },
+      "empty": {
+        "title": "Nothing to show yet",
+        "about": "Once you have reviewed your first words, you will see here how much you remember and what comes back next."
+      },
+      "latest": {
+        "title": "Latest answers",
+        "more": "Show more"
+      },
+      "failed": "This could not be loaded",
+      "deck": "Deck",
+      "nothing": "Nothing yet",
+      "zoom": "How much to show",
+      "inAll": "{count} in all",
+      "perDay": "{count} a day",
+      "total": "Total",
+      "average": "Average",
+      "median": "Median {value}",
+      "mean": "Average {value}",
+      "relearning": "Relearning",
+      "buried": "Buried",
+      "today": {
+        "cards": "card | cards",
+        "each": "each",
+        "failed": "failed",
+        "right": "right on mature"
+      },
+      "due": {
+        "backlog": "Backlog",
+        "load": "Daily load"
+      },
+      "calendar": {
+        "title": "Calendar",
+        "before": "Year before",
+        "after": "Year after"
+      },
+      "reviews": {
+        "title": "Reviews",
+        "show": "What to count",
+        "cards": "Cards",
+        "time": "Time",
+        "studied": "Days studied",
+        "of": "{count} of {all}",
+        "each": "Each answer",
+        "whenStudied": "When you study"
+      },
+      "counts": {
+        "title": "Card counts"
+      },
+      "intervals": "Review intervals",
+      "stability": "Card stability",
+      "difficulty": "Card difficulty",
+      "recall": "Card retrievability",
+      "retention": {
+        "title": "Retention",
+        "goal": "Goal {goal}",
+        "show": "Which cards",
+        "count": "Count",
+        "pass": "Pass",
+        "fail": "Fail"
+      },
+      "time": {
+        "today": "Today",
+        "yesterday": "Yesterday",
+        "week": "Last week",
+        "month": "Last month",
+        "year": "Last year",
+        "all": "All time"
+      },
+      "hours": {
+        "title": "Hourly breakdown",
+        "right": "Right"
+      },
+      "buttons": {
+        "title": "Answer buttons"
+      },
+      "added": "Added",
+      "known": "Words you know",
+      "right": "{share} right"
+    },
+    "import": {
+      "title": "Bring your cards",
+      "lead": "Carry on where you were. Your words come with their history and their dates, and the other app stays as it is.",
+      "app": {
+        "title": "Where are your cards?",
+        "anki": "Your decks with their history",
+        "jiten": "Its complete backup",
+        "jpdb": "Its review history",
+        "nadeshiko": "A backup you saved here",
+        "others": "Any other app that saves decks for Anki works too: choose Anki."
+      },
+      "file": {
+        "title": "Your file from {app}",
+        "other": "Another app",
+        "open": "Open {app}",
+        "choose": "Choose the file",
+        "drop": "or drop it here",
+        "private": "It is read on this device. Your words, their history and the sentences of your cards are sent; the pictures and sounds, only if you want."
+      },
+      "how": {
+        "anki1": "In Anki, choose Export. On a computer it is in the File menu.",
+        "anki2": "Tick “Include scheduling information” and “Include deck presets”, and “Include media” to bring your pictures and sounds.",
+        "jiten1": "In Jiten, open Settings → Vocabulary → Import & Export.",
+        "jiten2": "Choose “Complete Backup”, tick “Include word readings” and press “Export Complete Vocabulary”.",
+        "jpdb1": "In jpdb, open Settings.",
+        "jpdb2": "Near the end of the page, press “Export vocabulary reviews (.json)”.",
+        "nadeshiko1": "In Nadeshiko, open Review → Settings and find “Your data”.",
+        "nadeshiko2": "Next to “Backup”, press Download.",
+        "last": "Save the file and choose it here.",
+        "jpdbNote": "That file does not have the words you marked as “never forget”, nor your blacklist. It does not say when each word is due either: we work that out from your reviews."
+      },
+      "live": {
+        "title": "Or without a file",
+        "about": "If Anki is open on this computer with the AnkiConnect add-on, we can read your cards directly. Nothing changes in Anki.",
+        "button": "Read from Anki",
+        "help": "Help with the connection",
+        "asks": "If Anki asks whether this site may come in, answer “Yes” in its window.",
+        "orFile": "A file exported from Anki brings exactly the same."
+      },
+      "weights": {
+        "title": "Your pace in Jiten (optional)",
+        "about": "Paste the “Raw Parameters” here. They are in Jiten’s study settings, under Scheduling → Memory Model. Without them, we work your pace out from your reviews.",
+        "ready": "These numbers are right. They come with your words.",
+        "invalid": "This is not it: there should be 21 or 34 numbers, separated by commas."
+      },
+      "problem": {
+        "unknown": "This is not a file we know. Choose the one that {app} saves with the steps above.",
+        "damaged": "This file is incomplete or damaged. Save it again and wait until the download ends.",
+        "empty": "No Japanese words were found.",
+        "noReadings": "This backup was saved without its words. In Jiten, tick “Include word readings” and save it again.",
+        "tooBig": "This file is too big for this device. Export only some decks, or use a computer.",
+        "lost": "The connection was lost. What was already sent is safe.",
+        "failed": "Something went wrong on our side. Your words are safe: you can go on from where it stopped."
+      },
+      "goOn": "Go on",
+      "halfway": "Your last import was cut short. Choose the file again to finish it.",
+      "choose": {
+        "title": "What do you want to bring?",
+        "decks": "Decks",
+        "deck": "{count} word, {studied} studied | {count} words, {studied} studied",
+        "others": "{count} deck without Japanese words is not shown. | {count} decks without Japanese words are not shown.",
+        "field": "Where is the word in “{kind}” cards?",
+        "skip": "Don’t bring these",
+        "fresh": "Words you haven’t studied yet",
+        "freshAbout": "{count} word. It waits its turn as a new word. | {count} words. They wait their turn as new words.",
+        "next": "Continue with {count} word | Continue with {count} words",
+        "noHistory": "This file has no history, so every word would start as new. To bring your progress, export it again with “Include scheduling information”.",
+        "noMedia": "This file does not have the pictures and sounds of your cards. To bring them, export it again with “Include media”."
+      },
+      "wait": {
+        "file": "Reading your file",
+        "anki": "Looking at your decks in Anki",
+        "cards": "Reading your cards",
+        "sending": "Sending your words",
+        "checking": "Looking up your words in the dictionary",
+        "applying": "Bringing in your words",
+        "leave": "You can leave this page: it goes on by itself."
+      },
+      "found": {
+        "title": "This is what comes in",
+        "reviews": "with {count} review | with {count} reviews",
+        "merged": "{count} you already study here: both histories are joined. | {count} you already study here: both histories are joined.",
+        "vocabulary": "{count} more you know or ignore. It goes to your vocabulary, without a card. | {count} more you know or ignore. They go to your vocabulary, without a card.",
+        "paused": "{count} comes paused, as it was. | {count} come paused, as they were.",
+        "due": "{count} waits for you today. | {count} wait for you today.",
+        "many": "They don’t all have to be done today: once they are in, you can spread them over several days.",
+        "none": "None of these words can come in.",
+        "bring": "Bring them in",
+        "noReviews": "with no reviews",
+        "newReviews": "{count} new review | {count} new reviews",
+        "here": "You already have all of this here, with its history."
+      },
+      "out": {
+        "title": "What stays behind",
+        "unknown": "{count} word our dictionary does not have | {count} words our dictionary does not have",
+        "ambiguous": "{count} word with several readings, and the file does not say which | {count} words with several readings, and the file does not say which",
+        "kanji": "{count} kanji card: here you study words | {count} kanji cards: here you study words",
+        "reverse": "{count} card from the meaning to the word | {count} cards from the meaning to the word",
+        "sentences": "{count} sentence you added: here each word shows its scenes | {count} sentences you added: here each word shows its scenes",
+        "otherCards": "{count} second card of the same word: here each word has one | {count} second cards of the same word: here each word has one",
+        "pausedNew": "{count} paused word you never studied | {count} paused words you never studied",
+        "noWord": "{count} card without a Japanese word | {count} cards without a Japanese word",
+        "answers": "{count} review we could not read | {count} reviews we could not read",
+        "tooMany": "{count} word over the {limit} that fit in one import | {count} words over the {limit} that fit in one import",
+        "practice": "{count} review of extra practice, which does not move any date in Anki either | {count} reviews of extra practice, which do not move any date in Anki either"
+      },
+      "settings": {
+        "use": "Use the settings you had there",
+        "weights": "Your pace there"
+      },
+      "done": {
+        "title": "Your words are here",
+        "start": "Start reviewing",
+        "cards": "See my cards",
+        "more": "Bring from another app"
+      },
+      "undo": {
+        "title": "Undo this import?",
+        "text": "Everything it brought goes away. What you have reviewed here since then stays.",
+        "done": "Undone. Everything is as it was."
+      },
+      "recent": {
+        "title": "Your last imports"
+      },
+      "link": {
+        "about": "From Anki, Jiten, jpdb or a backup",
+        "open": "Bring"
+      },
+      "refused": {
+        "browser": "Your browser does not let this site reach Anki",
+        "key": "Your AnkiConnect asks for a key, and this site cannot give it"
+      },
+      "remedy": {
+        "open": "Open Anki on this computer.",
+        "addon": "If you don’t have AnkiConnect: Tools → Add-ons → Get Add-ons, paste 2055492159 and restart Anki.",
+        "permit": "If your browser asks whether this site may connect to this device or your network, allow it. An ad blocker can also be in the way.",
+        "allow": "Press the icon beside the address, allow the connection to this device or your network, and try again.",
+        "again": "Press the button again and answer “Yes” in the Anki window.",
+        "ignored": "If Anki doesn’t ask, it was told to ignore this site: in Tools → Add-ons → AnkiConnect → Config, take {site} out of “ignoreOriginList” and restart Anki.",
+        "noKey": "In Tools → Add-ons → AnkiConnect → Config, set “apiKey” to null, restart Anki and try again.",
+        "profile": "Open your profile in Anki, let it finish syncing and try again.",
+        "update": "If it goes on, update the add-on: Tools → Add-ons → Check for Updates."
+      },
+      "addon": {
+        "title": "With your connected Anki",
+        "about": "Choose a deck, and your Anki on {system} sends its words and its whole history the next time you open it.",
+        "button": "Ask Anki for them",
+        "waiting": "Waiting for Anki to send your history",
+        "waitingAbout": "Open Anki on your computer or, if it is already open, switch to its window for a moment. You can leave this page: everything will be here when you come back."
+      },
+      "media": {
+        "title": "Pictures and sounds",
+        "bring": "Bring their pictures and sounds",
+        "pictures": "{count} picture | {count} pictures",
+        "sounds": "{count} sound | {count} sounds",
+        "large": "Up to {size} fits, and large pictures and uncompressed sounds are made smaller first. Those of your next reviews come first.",
+        "coming": "Your pictures and sounds are on their way.",
+        "stay": "You can go on using Nadeshiko, but keep this tab open.",
+        "count": "{done} of {total}",
+        "missing": "{count} picture or sound of your cards has not come | {count} pictures and sounds of your cards have not come",
+        "again": "Choose your Anki file again and the rest will come.",
+        "lost": "It was cut short. Choose the file again and the rest will come.",
+        "other": "That file does not have the ones that are missing. Choose the one your cards came from.",
+        "full": "There is no room for more: yours take up {size} already. Those cards show scenes from Nadeshiko.",
+        "leave": "I don’t need them",
+        "here": "Your pictures and sounds are here."
+      },
+      "copy": "This is a copy: your deck in Anki does not change, and what you review here does not go into it.",
+      "both": "Use both at once",
+      "cards": "Your cards"
+    },
+    "catchUp": {
+      "perDay": "{count} card a day | {count} cards a day",
+      "doneBy": "Back to normal by {date}",
+      "everything": "Show me everything",
+      "canWait": "{count} more can wait",
+      "done": "You have caught up",
+      "everythingAbout": "All that is waiting, today"
+    },
+    "later": {
+      "action": "Not today",
+      "ahead": "Go ahead with 1 word from tomorrow | Go ahead with {count} words from tomorrow"
+    },
+    "slipping": {
+      "title": "This word keeps slipping away",
+      "scene": "Choose its scene",
+      "note": "Write a note",
+      "kept": "This scene from now on"
+    },
+    "dates": {
+      "title": "Move your cards",
+      "moved": "{count} card gets another day with these settings. | {count} cards get another day with these settings.",
+      "nothing": "Your cards already have the days these settings give.",
+      "caption": "Reviews on each of the next {days} days",
+      "before": "Now",
+      "after": "After",
+      "apply": "Move them",
+      "done": "{count} card moved | {count} cards moved"
+    },
+    "memory": {
+      "name": "Adjust to my memory",
+      "fit": "Worked out on {date} from {count} answers",
+      "import": "From the other app, since {date}",
+      "hand": "You set it on {date}",
+      "usual": "Checked with {count} answers: the usual one suits you best",
+      "back": "Go back to the usual pace",
+      "numbers": "A pace of your own",
+      "numbersAbout": "Paste here the FSRS parameters that Anki or another app gives you: 21 numbers for FSRS-6, or 34 for FSRS-7.",
+      "numbersWrong": "Those are not FSRS parameters. There have to be 21 or 34 numbers.",
+      "paste": "Paste"
+    },
+    "reminder": {
+      "name": "Daily reminder",
+      "email": "Also by email",
+      "emailsOff": "You have turned off all our emails, so this one does not go out either.",
+      "siteOff": "You have turned this reminder off on the site.",
+      "channels": "Notification settings",
+      "quiet": "Three reminders went by without a review, so it is quiet for now. It comes back when you review again."
+    },
+    "offline": {
+      "name": "Review without internet",
+      "starting": "Getting your cards…",
+      "saving": "Saving {done} of {count} card… | Saving {done} of {count} cards…",
+      "ready": "{count} card saved, enough until {day} ({size}) | {count} cards saved, enough until {day} ({size})",
+      "failed": "Your cards could not be saved on this device",
+      "using": "No connection. These are the cards saved on this device.",
+      "home": "No connection. You can still review the cards saved on this device.",
+      "none": "There are no cards to save yet",
+      "done": "No connection. This device has nothing left to review right now."
+    },
+    "listening": {
+      "label": "By ear",
+      "question": "Do you understand it?",
+      "play": "Play the scene",
+      "slower": "Slower",
+      "action": "Practise it by ear too",
+      "added": "{word}: you will hear it in your reviews too",
+      "already": "{word}: you already practise it by ear",
+      "none": "{word}: there is no scene clear enough to practise it by ear",
+      "failed": "The sound could not be loaded. Try again."
+    },
+    "listen": {
+      "title": "Listen to your words",
+      "about": "Their scenes play one after another, with a pause to think, even with the screen off.",
+      "start": "Listen",
+      "which": {
+        "label": "Which words",
+        "today": "Today",
+        "last": "Latest",
+        "tomorrow": "Tomorrow",
+        "slipping": "Often forgotten",
+        "missed": "Got away"
+      },
+      "scenes": "Scenes per word",
+      "first": "The first {count} of {total} words",
+      "silent": "{count} word has no scene yet | {count} words have no scene yet",
+      "none": {
+        "today": "The words you review will be here to listen to.",
+        "tomorrow": "No words come back tomorrow.",
+        "slipping": "You do not forget any word often.",
+        "missed": "No word got away that day."
+      },
+      "open": "Listen to today's words",
+      "openLast": "Listen to the last words you studied"
+    },
+    "days": {
+      "title": "Your days",
+      "inARow": "{count} day in a row | {count} days in a row"
+    },
+    "decks": {
+      "deck": "Deck",
+      "fresh": "New",
+      "title": "Your decks",
+      "options": "Options for {name}",
+      "new": "New deck",
+      "learning": "Learning",
+      "review": "Review",
+      "settings": "Deck settings",
+      "cards": "See its cards",
+      "rename": "Rename",
+      "renameTitle": "Rename deck",
+      "name": "Deck name",
+      "firstName": "My words",
+      "done": "{name} is done for today",
+      "sourcesOf": "Sources of {name}",
+      "orSave": "Or save words to it from any sentence",
+      "fromAnki": "For now, its words come from Anki",
+      "delete": "Delete deck",
+      "deleteTitle": "Delete “{name}”?",
+      "knownStay": "The {count} word you know stays known | The {count} words you know stay known",
+      "ankiStays": "Your deck in Anki stays as it is",
+      "others": "The other one | The other {count}",
+      "itsWords": "Its word | Its {count} words",
+      "moveTo": "Move them to",
+      "moveToAbout": "They keep their dates",
+      "stop": "Stop studying them",
+      "stopAbout": "Another deck can teach them again",
+      "didDelete": "{name} deleted"
+    },
+    "strip": {
+      "title": "{time} of review today",
+      "fresh": "{count} new word | {count} new words",
+      "due": "{count} to review | {count} to review",
+      "behind": "Pick up where you left off, at an easy pace."
+    },
+    "text": {
+      "kinds": "Subtitles (srt, ass, vtt), books (epub), plain text, or a zip of them",
+      "paste": "Paste the text here",
+      "reading": "Finding its words…",
+      "stopped": "The connection was lost. You can go on from where it stopped.",
+      "goOn": "Go on",
+      "problem": {
+        "none": "No Japanese words were found. A book with copy protection cannot be read.",
+        "tooBig": "This file is too big to be a text.",
+        "damaged": "This file could not be opened. It may be incomplete or damaged."
+      },
+      "file": "Or open a file"
+    },
+    "rest": {
+      "stretch": "Time for a break",
+      "away": "Are you still there?",
+      "awayAbout": "We stopped here, so that the rest don't count as failed.",
+      "numbers": "{done} done, {left} to go"
+    },
+    "rounds": {
+      "offer": "Split the day into rounds",
+      "title": "Split today's cards into rounds",
+      "within": "Finish within",
+      "every": "One round every",
+      "cards": "How many cards",
+      "cardsAbout": "You have {count} left today",
+      "late": "If you fall behind",
+      "lateSpread": "Share the rest out",
+      "lateCarry": "Add to the next one",
+      "notify": "Tell me when a round opens",
+      "notifyAbout": "With Nadeshiko open in some tab",
+      "notifyBlocked": "The browser does not let Nadeshiko send notices",
+      "plan": "{count} round of {cards} | {count} rounds of about {cards}",
+      "planTime": "About {time} each. Ends at {hour}.",
+      "tooTight": "Each round takes longer than the time until the next one.",
+      "last": "Last time you did {count} in {time}.",
+      "start": "Start",
+      "stop": "Stop using rounds",
+      "round": "Round {number} of {of}",
+      "numbers": "{done} of {cards}",
+      "finished": "You have done all the rounds of today.",
+      "over": "Time is up: {done} of {cards} done.",
+      "more": "More time",
+      "restTitle": "Round {number} of {of} done",
+      "restNext": "The next one opens at {hour}. If you go on now, the ones after it get shorter.",
+      "restAll": "You have done the {count} you wanted today.",
+      "opened": "Round {number} of {of} is open",
+      "waiting": "{count} card | {count} cards",
+      "now": "Round {number} of {of}, until {hour}",
+      "extraNow": "Extra time, until {hour}",
+      "opens": "Round {number} of {of} opens at {hour}",
+      "offerAbout": "A few cards every so often",
+      "change": "Change the rounds",
+      "goOn": "Go on now",
+      "setUp": "Set up"
+    },
+    "words": "{count} word | {count} words",
+    "source": {
+      "see": "See its words",
+      "pause": "Pause",
+      "resume": "Resume",
+      "episode": "Episode {number}",
+      "paused": "Paused",
+      "up": "Move up",
+      "down": "Move down",
+      "kanjiOnly": "Skip words written in kana",
+      "settings": "Source settings",
+      "top": "Move to the top",
+      "remove": "Remove source",
+      "add": "Add source",
+      "wordsOf": "{count} of {all} word | {count} of {all} words",
+      "mature": "{count} mature",
+      "young": "{count} young",
+      "toGo": "{count} to go",
+      "move": "Move {name}, {number} of {count}",
+      "didPause": "No new words from {name} for now",
+      "didResume": "{name} gives new words again",
+      "didRemove": "{name} removed",
+      "group": "Words",
+      "what": {
+        "label": "What to learn",
+        "all": "All its words",
+        "allAbout": "Every word worth learning",
+        "cover": "Enough to understand it",
+        "coverAbout": "You say how much of it",
+        "times": "The ones it repeats",
+        "timesAbout": "You say how many times",
+        "common": "The most common words",
+        "commonAbout": "You say how many",
+        "story": "The first to come up",
+        "storyAbout": "You say how many"
+      },
+      "cover": "You will understand",
+      "coverOf": "{share} of its sentences",
+      "coverNow": "{share} now",
+      "atLeast": "Said at least",
+      "times": "time | times",
+      "words": "word | words",
+      "topWords": "The top",
+      "firstWords": "The first",
+      "skip": "Skip the first",
+      "first": {
+        "label": "What goes first",
+        "useful": "Most useful first",
+        "usefulAbout": "The ones that open the most sentences",
+        "story": "As they come up",
+        "storyAbout": "From the beginning to the end",
+        "said": "Most repeated first",
+        "saidAbout": "The ones it says most",
+        "common": "Most common first",
+        "commonAbout": "The ones used most in Japanese",
+        "given": "As you saved them",
+        "givenAbout": "From the first one to the last",
+        "random": "Random",
+        "randomAbout": "In no order"
+      },
+      "kinds": {
+        "title": "Kinds of word",
+        "all": "Select all",
+        "none": "Clear all",
+        "noun": "Nouns",
+        "verb": "Verbs",
+        "adjective": "Adjectives",
+        "adverb": "Adverbs",
+        "pronoun": "Pronouns",
+        "expression": "Expressions",
+        "conjunction": "Conjunctions",
+        "interjection": "Interjections",
+        "other": "Others"
+      },
+      "noWords": "No words like that",
+      "toLearn": "{count} to learn",
+      "episodes": "{count} episode | {count} episodes",
+      "kind": {
+        "list": "Word list",
+        "text": "Text",
+        "collection": "Collection",
+        "film": "Film",
+        "drama": "Drama",
+        "anime": "Anime"
+      }
+    },
+    "new": {
+      "search": "Search for a show",
+      "searchFailed": "The search did not work. Try again.",
+      "noShows": "No shows found",
+      "here": "You have it already",
+      "firstTitle": "Learn the words of what you watch",
+      "firstAbout": "Choose where to begin",
+      "chosen": "{count} chosen",
+      "ways": {
+        "show": "Show or film",
+        "showAbout": "Study the words of an anime, a drama or a film.",
+        "list": "Word list",
+        "listAbout": "Study the most common words in Japanese, or the ones of a JLPT level.",
+        "text": "Your own text",
+        "textAbout": "Paste a text or open a file: subtitles, a book, a song.",
+        "anki": "Anki",
+        "ankiAbout": "Review your Anki decks here too. What you answer goes back to Anki.",
+        "empty": "Empty deck",
+        "emptyAbout": "Start with nothing and add words from any sentence."
+      },
+      "results": "Results",
+      "easiest": "Easiest first",
+      "easiestForYou": "Easiest for you first",
+      "noIdeas": "Search for a show to begin",
+      "groups": {
+        "common": "Essentials",
+        "commonAbout": "The words you hear the most",
+        "jlpt": "JLPT",
+        "jlptAbout": "Words by exam level, from N5 to N1",
+        "themes": "Themes",
+        "themesAbout": "Small lists about one thing"
+      },
+      "levels": {
+        "n5": "N5 · Beginner",
+        "n4": "N4 · Elementary",
+        "n3": "N3 · Intermediate",
+        "n2": "N2 · Upper intermediate",
+        "n1": "N1 · Advanced"
+      },
+      "know": "you know {share}",
+      "knowAll": "you know them all",
+      "knowAlmostAll": "you know almost all",
+      "anki": {
+        "sync": "Review in both",
+        "syncAbout": "Connect your Anki. What you answer here goes there too.",
+        "file": "Bring a file",
+        "fileAbout": "Your cards come once, with their history, and go on only here.",
+        "drop": "Choose the file or drop it here",
+        "dropAbout": "An .apkg or .colpkg file",
+        "dropHint": "In Anki, choose File → Export and tick “Include scheduling information”."
+      },
+      "connect": {
+        "add": "Add Nadeshiko to Anki",
+        "addCode": "On your computer: Tools → Add-ons → Get Add-ons, and paste this code.",
+        "addFile": "On your computer, download it and open the file with Anki.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "press": "Restart Anki and press Connect",
+        "pressAbout": "The Nadeshiko window opens by itself.",
+        "confirm": "Say it is yours",
+        "waiting": "Waiting for your Anki…"
+      },
+      "titles": {
+        "shows": "Shows and films",
+        "lists": "Word lists",
+        "text": "Text",
+        "sync": "Your Anki decks",
+        "connect": "Connect your Anki",
+        "file": "Bring a file",
+        "each": "What to learn from each"
+      },
+      "where": "Which deck?",
+      "emptyHint": "Save words to it from any sentence, or add a show later",
+      "level": {
+        "label": "Your level",
+        "none": "Start from zero",
+        "about": "About {count} words"
+      },
+      "next": "Next",
+      "done": "Done",
+      "forAll": "Use for all",
+      "addMany": "Add {count} source | Add {count} sources",
+      "create": "Create deck",
+      "addDeck": "Add deck",
+      "addDecks": "Add {count} deck | Add {count} decks",
+      "ready": "{name} is ready",
+      "added": "Added to {name}",
+      "bringing": "Bringing {name} from Anki… | Bringing {count} decks from Anki…",
+      "remove": "Remove {name}"
+    },
+    "watched": {
+      "action": "I watched it",
+      "done": "Watched",
+      "did": "Marked as watched",
+      "goOver": "Go over it"
+    },
+    "due": {
+      "title": "Future due",
+      "tomorrow": "Tomorrow",
+      "inDays": "In {count} day | In {count} days",
+      "days": "{count} days"
+    },
+    "order": {
+      "label": "Order",
+      "list": "In order",
+      "listAbout": "Finish one, then the next",
+      "turns": "Take turns",
+      "turnsAbout": "A few from each one",
+      "random": "Random",
+      "randomAbout": "Any word, from any of them",
+      "common": "Most common first",
+      "commonAbout": "The words you will hear the most"
+    },
+    "fields": {
+      "less": "Less",
+      "more": "More"
+    },
+    "window": {
+      "back": "Back"
+    }
+  },
+  "ankiAddon": {
+    "sent": "Saved. It will be in Anki the next time you open it.",
+    "full": "Too many notes are already waiting for Anki. Open it on your computer so they can go in.",
+    "phone": "To add to Anki from a phone, connect it once on your computer with the Nadeshiko add-on. How to do it is in Tools → Anki.",
+    "phoneLinked": "Changing a note that is already in Anki only works on the computer where Anki is open. From here you can add new ones: tap a word and then +.",
+    "waitingWord": "{form}: it will be in Anki the next time you open it",
+    "needsWord": "To add notes while Anki is closed, put {marker} in the key field of your Anki settings.",
+    "title": "Nadeshiko add-on for Anki",
+    "about": "Anki and Nadeshiko share your notes, your words and your reviews by themselves. You can add notes from your phone too.",
+    "how": "How to connect it",
+    "steps": {
+      "code": "On your computer, open Anki ({version} or later) and go to Tools → Add-ons → Get Add-ons. Paste this code:",
+      "file": "On your computer, download the add-on and open the file with Anki {version} or later.",
+      "download": "Download",
+      "connect": "If Anki asks for it, restart it. The Nadeshiko window opens, which is also in the Tools menu: press Connect.",
+      "confirm": "Your browser opens a page here with a code. If Anki shows the same one, press Connect."
+    },
+    "keepConnect": "You can keep AnkiConnect: it is still what changes notes that are already in Anki from here.",
+    "linked": "Anki on {system}",
+    "synced": "Synced {when}",
+    "never": "It has not synced yet",
+    "versions": "Anki {anki}, add-on {addon}",
+    "waitingCount": "{count} note waiting | {count} notes waiting",
+    "refusedCount": "{count} note not added | {count} notes not added",
+    "words": "Bring the words I know in Anki",
+    "wordsAbout": "Once a day, to your vocabulary",
+    "wordsDecks": "Choose the decks",
+    "reviews": "Count my Anki reviews",
+    "reviewsAbout": "For the words you study in both",
+    "waitingTitle": "Waiting for Anki",
+    "waitingAbout": "They go in by themselves: in a few minutes if Anki is open, or the next time you open it.",
+    "hold": {
+      "about": "We paused what goes into Anki while we look into a problem. These notes are saved and will go in by themselves later.",
+      "sent": "Saved. We paused what goes into Anki: it will go in by itself later.",
+      "word": "{form}: saved, it will go into Anki later",
+      "full": "Too many notes are already waiting, and we paused what goes into Anki. You can add more once we resume."
+    },
+    "refusedTitle": "Anki didn’t take these",
+    "errors": {
+      "files": "Its picture or its audio could not be downloaded.",
+      "deck": "Its deck can’t have notes added. Choose another one below.",
+      "type": "Its note type is no longer in Anki. Choose another one below.",
+      "empty": "Its first field came out empty. Check your note fields below.",
+      "duplicate": "There was already a note with this word.",
+      "cloze": "Its note type needs a cloze and the note has none.",
+      "failed": "Anki had a problem with it."
+    },
+    "remove": "Remove {word}",
+    "disconnect": "Disconnect",
+    "disconnectTitle": "Disconnect this Anki?",
+    "disconnectAbout": "Your cards stay as they are, in Anki and here. To connect it again, press Connect in Anki.",
+    "lastWaiting": "The notes that are waiting will go into the next Anki you connect.",
+    "link": {
+      "title": "Connect this Anki to your account?",
+      "compare": "Check that Anki shows this same code:",
+      "asked": "It asked {when}.",
+      "can": "It will be able to:",
+      "canNotes": "Take the notes you make here to Anki",
+      "canRead": "Bring your words, your reviews and the decks you review here",
+      "canAnswers": "Put into Anki what you answer here, after making a backup",
+      "canScenes": "Show you other scenes for your cards",
+      "cant": "It can’t see your email or your password, or change your account.",
+      "as": "You are signed in as {name}.",
+      "connect": "Connect",
+      "refuse": "It wasn’t me",
+      "signIn": "Sign in to connect Anki to your account.",
+      "done": "Anki is connected",
+      "doneAbout": "Now choose what your notes are like and which decks have your words.",
+      "toNotes": "Set up my notes",
+      "toWords": "Choose my decks",
+      "refused": "Not connected",
+      "refusedAbout": "Nobody can use that code any more.",
+      "gone": "This code no longer works",
+      "goneAbout": "Each one works once, for ten minutes. In Anki, open Tools → Nadeshiko and press Connect to get another.",
+      "tooMany": "Too many codes that don’t work. Wait ten minutes and try again.",
+      "impersonating": "You can’t connect an Anki while you’re viewing somebody else’s account."
+    },
+    "vocabulary": {
+      "about": "Anki isn’t open here, but these are the decks of your Anki on {system}. Your words come by themselves, once a day.",
+      "save": "Bring words from these decks",
+      "saved": "Saved. Your words come by themselves: in a few minutes if Anki is open, or the next time you open it.",
+      "sync": "Your Anki sends its words by itself, once a day. To send them now, open Tools → Nadeshiko in Anki and press Sync now."
+    }
+  },
+  "ankiDeck": {
+    "title": "Review your Anki decks here",
+    "connect": "First connect your Anki. You only do this once:",
+    "mainComes": "The deck you review most comes by itself. You can add others later.",
+    "asked": "Waiting for Anki",
+    "askedAbout": "Open Anki on your computer and the cards will come by themselves.",
+    "askedMore": "If it is open already, switch to its window for a moment. The first time takes a few minutes.",
+    "waiting": "{count} answer goes in when Anki is open on your computer | {count} answers go in when Anki is open on your computer",
+    "hold": {
+      "title": "Nothing goes into Anki for now",
+      "about": "We paused it while we look into a problem. What you answer here is saved and will go into Anki by itself later. There is nothing you need to do.",
+      "lose": "{count} answer is not in Anki yet and will be lost. We paused what goes into Anki: to keep it, wait until we resume. | {count} answers are not in Anki yet and will be lost. We paused what goes into Anki: to keep them, wait until we resume."
+    },
+    "refused": "{count} answer of this week did not go in: its card is no longer in the deck. | {count} answers of this week did not go in: their cards are no longer in the deck.",
+    "over": "Open Anki on your computer to bring the next days",
+    "overAbout": "Anki sends the cards of a week each time, and that week is over.",
+    "resume": "Go on",
+    "paused": "Paused",
+    "idle": "Anki has not synced for two months, so the cards are no longer here. Open it on your computer and press Go on.",
+    "lose": "{count} answer is not in Anki yet and will be lost. To keep it, open Anki on your computer first. | {count} answers are not in Anki yet and will be lost. To keep them, open Anki on your computer first.",
+    "blockedTitle": "This deck can’t be reviewed here yet",
+    "blocked": {
+      "fsrs": "It needs FSRS, which is turned off in your Anki. Turning it on counts for all your decks, and the dates of your cards don’t change.",
+      "filtered": "It is a filtered deck, which only borrows cards. Choose the deck they come from.",
+      "big": "It has more than {count} cards. Choose one of its subdecks, or a smaller deck.",
+      "missing": "It is no longer in your Anki. If it has another name now, choose it again.",
+      "inside": "It is now inside another deck that you review here, and its cards come with that one. You can remove it from here."
+    },
+    "only": {
+      "typing": "{count} card asks you to type the answer. Here you think of it and then check. | {count} cards ask you to type the answer. Here you think of it and then check.",
+      "speech": "{count} card uses a synthetic voice. Here it is silent. | {count} cards use a synthetic voice. Here they are silent.",
+      "math": "{count} card has formulas. Here you see their code. | {count} cards have formulas. Here you see their code.",
+      "remote": "{count} card brings something from another site. Here it does not show. | {count} cards bring something from another site. Here it does not show.",
+      "files": "{count} file did not fit: up to {file} each and {all} for all your decks. | {count} files did not fit: up to {file} each and {all} for all your decks."
+    },
+    "settings": "Anki decks",
+    "review": {
+      "replay": "Play the sound",
+      "slow": "This card is taking a while",
+      "broken": "This card could not be shown",
+      "stopped": "This card stopped the page last time, so it is not open.",
+      "anyway": "Show it anyway",
+      "leave": "Leave it for Anki",
+      "tooLate": "That answer is already in Anki and can’t be undone here",
+      "edit": "Edit, suspend or delete this card in Anki"
+    },
+    "days": "Only today’s cards are here. Open Anki on your computer to bring more. | There are cards here for {count} days. Open Anki on your computer now and then to bring more.",
+    "which": "Which deck do you want to review here too?",
+    "most": "The one you review most",
+    "writes": "What you answer here goes into Anki by itself. Anki makes a backup first, and you can take those answers back there.",
+    "turnsOnFsrs": "FSRS will also be turned on in Anki, for all your decks. The dates of your cards don’t change.",
+    "turnOnFsrs": "Turn on FSRS",
+    "start": {
+      "reading": "Reading the names of your decks…",
+      "readingAbout": "Keep Anki open on your computer.",
+      "preparing": "Bringing {deck}…",
+      "preparingAbout": "Leave Anki open. The first time can take a few minutes, and meanwhile you can go on using Nadeshiko.",
+      "ready": "Your deck is here",
+      "today": "You have {count} card for today. | You have {count} cards for today.",
+      "after": "That’s all there is to set up. When you stop reviewing here, your answers go into Anki by themselves: in a few minutes if it is open, or the next time you open it.",
+      "notNow": "Not now"
+    },
+    "full": "You already have {count} Anki decks here, which is the most there can be. Remove one to bring another.",
+    "allHere": "All the decks of your Anki are here already.",
+    "withInside": "It comes with the {count} deck inside it. | It comes with the {count} decks inside it.",
+    "own": {
+      "title": "Put my Nadeshiko words in Anki",
+      "about": "In a deck of their own",
+      "making": "Getting them ready: {count} of {total}",
+      "waiting": "{count} word goes in when Anki is open on your computer | {count} words go in when Anki is open on your computer",
+      "there": "{count} word is in Anki, in the deck Nadeshiko SRS | {count} words are in Anki, in the deck Nadeshiko SRS",
+      "old": "First update the Nadeshiko add-on in your Anki"
+    },
+    "keep": {
+      "step": "Keep it in step",
+      "title": "Keep {name} only here?",
+      "cards": "All its cards stay, with their dates and their history",
+      "some": "{count} of its cards stays, with its dates and its history | {count} of its cards stay, with their dates and their history",
+      "goOn": "You go on where you left off",
+      "there": "Nothing changes in your Anki",
+      "look": "Their design is Nadeshiko’s, not the one you have in Anki",
+      "rest": "{count} card can only be in Anki: its word is not in the dictionary, or another card has it | {count} cards can only be in Anki: their word is not in the dictionary, or another card has it",
+      "none": "None of its words is in the dictionary, so it can only be in Anki.",
+      "notYet": "Its history has not come from Anki yet. Open Anki on your computer and wait a few minutes.",
+      "go": "Keep it only here",
+      "going": "Keeping it only here: {share}",
+      "done": "{name} is only in Nadeshiko now",
+      "failed": "It could not be finished. Try again and it goes on from there.",
+      "busy": "Other cards are coming in now. Try again when they are here.",
+      "stuck": "It can’t go back to Anki now: no connected Anki has this deck, or it is inside another one that is here.",
+      "undo": "The deck goes on in step with your Anki again. What you have reviewed here since then stays.",
+      "own": "Your sentences, pictures and sounds come too, while Anki is open on your computer"
+    },
+    "alone": {
+      "title": "No Anki is connected now",
+      "about": "Its cards don’t come here, and your answers don’t go in.",
+      "connect": "Connect it again"
+    },
+    "kept": {
+      "title": "Your sentences, pictures and sounds are still to come",
+      "count": "Your pictures and sounds: {done} of {total}",
+      "about": "They come while Anki is open on your computer. Don’t delete the deck there until then.",
+      "leave": "Leave it like this"
+    }
   }
 }

@@ -1,4 +1,5 @@
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 
 // Inline the key because static import would precede Nuxt-global stubs. The export-parity test prevents
@@ -17,6 +18,8 @@ const store = reactive({
   resetAuthState: vi.fn(),
   syncThemePreference: vi.fn(),
   preferences: {} as Record<string, unknown>,
+  userId: null as string | null,
+  $patch: (change: Record<string, unknown>) => Object.assign(store, change),
 });
 const reconcileAnalyticsIdentity = vi.fn();
 const state = new Map<string, ReturnType<typeof ref>>();
@@ -30,7 +33,7 @@ vi.stubGlobal('useState', (key: string, init?: () => unknown) => {
 });
 
 /** Hydrates with whatever the server render settled, and runs the plugin. */
-async function hydrate(ssrCheck: SsrIdentityCheck | undefined, loggedIn = false) {
+async function hydrate(ssrCheck: SsrIdentityCheck | undefined, loggedIn = false, serverRendered = true) {
   state.clear();
   state.set(SSR_IDENTITY_CHECK_KEY, ref(ssrCheck));
   store.isLoggedIn = loggedIn;
@@ -40,14 +43,14 @@ async function hydrate(ssrCheck: SsrIdentityCheck | undefined, loggedIn = false)
       default: { setup: (app: unknown) => Promise<void> };
     }
   ).default;
-  await plugin.setup({ ssrContext: undefined });
+  await plugin.setup({ ssrContext: undefined, payload: { serverRendered } });
   // The round trip is deliberately not awaited by the plugin.
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  store.getBasicInfo = vi.fn(async () => {});
+  store.getBasicInfo = vi.fn(async () => true);
 });
 
 describe('a render the server settled', () => {
@@ -92,6 +95,7 @@ describe('a render the server could NOT settle', () => {
     const order: string[] = [];
     store.getBasicInfo = vi.fn(async () => {
       order.push('fetch');
+      return true;
     });
     reconcileAnalyticsIdentity.mockImplementation(() => order.push('identify'));
 
@@ -104,8 +108,8 @@ describe('a render the server could NOT settle', () => {
     let settle = () => {};
     store.getBasicInfo = vi.fn(
       () =>
-        new Promise<void>((resolve) => {
-          settle = () => resolve();
+        new Promise<boolean>((resolve) => {
+          settle = () => resolve(true);
         }),
     );
 
@@ -114,6 +118,104 @@ describe('a render the server could NOT settle', () => {
     expect(store.getBasicInfo).toHaveBeenCalled();
     expect(reconcileAnalyticsIdentity).not.toHaveBeenCalled();
     settle();
+  });
+});
+
+describe('a page the server did not render', () => {
+  const keptCards = { userId: '7', preferences: { mediaNameLanguage: 'JAPANESE' } };
+
+  beforeEach(() => {
+    localStorage.clear();
+    store.userId = null;
+    history.replaceState(null, '', '/en/study/review');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    document.documentElement.removeAttribute('data-kept');
+  });
+
+  test('waits for the answer, since where it leads depends on who is reading', async () => {
+    store.getBasicInfo = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      store.isLoggedIn = true;
+      return true;
+    });
+
+    await hydrate(undefined, false, false);
+
+    expect(store.isLoggedIn).toBe(true);
+    expect(reconcileAnalyticsIdentity).toHaveBeenCalled();
+  });
+
+  test('is for whoever has their cards on this device when nobody can say, and asks again with a connection', async () => {
+    localStorage.setItem('nd-study-offline', JSON.stringify(keptCards));
+    store.getBasicInfo = vi.fn(async () => false);
+
+    await hydrate(undefined, false, false);
+
+    expect(store).toMatchObject({ isLoggedIn: true, ...keptCards });
+    // They have not lost their session.
+    expect(reconcileAnalyticsIdentity).not.toHaveBeenCalled();
+    store.getBasicInfo = vi.fn(async () => true);
+    window.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(reconcileAnalyticsIdentity).toHaveBeenCalled());
+    window.dispatchEvent(new Event('online'));
+    expect(store.getBasicInfo).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ['at all without a connection', 0, () => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)],
+    [
+      'long when the page itself came from this device',
+      1_000,
+      () => document.documentElement.toggleAttribute('data-kept'),
+    ],
+    ['forever for a server that never answers', 4_000, () => {}],
+  ])('does not wait %s, on such a device', async (_, patience, given) => {
+    given();
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    localStorage.setItem('nd-study-offline', JSON.stringify(keptCards));
+    store.getBasicInfo = vi.fn(() => new Promise<boolean>(() => {}));
+    let opened = false;
+    void hydrate(undefined, false, false).then(() => {
+      opened = true;
+    });
+    await vi.advanceTimersByTimeAsync(patience / 2 || 10);
+    expect(opened).toBe(patience === 0);
+    await vi.advanceTimersByTimeAsync(patience);
+    expect(opened).toBe(true);
+    expect(store.userId).toBe('7');
+  });
+
+  test('the same goes for a study page that the server rendered without its backend, and for no other', async () => {
+    localStorage.setItem('nd-study-offline', JSON.stringify(keptCards));
+    store.getBasicInfo = vi.fn(async () => false);
+    history.replaceState(null, '', '/en/search/study');
+    await hydrate('failed', false, true);
+    expect(store.userId).toBeNull();
+    history.replaceState(null, '', '/en/study');
+    await hydrate('failed', false, true);
+    await vi.waitFor(() => expect(store).toMatchObject({ isLoggedIn: true, ...keptCards }));
+  });
+
+  test('a page of this device waits again as usual once the server has answered', async () => {
+    document.documentElement.toggleAttribute('data-kept', true);
+    store.getBasicInfo = vi.fn(async () => true);
+    await hydrate(undefined, false, false);
+    expect(document.documentElement.hasAttribute('data-kept')).toBe(false);
+  });
+
+  test.each([
+    ['the server says they are signed out', keptCards, true],
+    ['this device keeps no cards', null, false],
+  ])('nobody is reading when %s', async (_, kept, answered) => {
+    if (kept) localStorage.setItem('nd-study-offline', JSON.stringify(kept));
+    store.getBasicInfo = vi.fn(async () => answered);
+
+    await hydrate(undefined, false, false);
+
+    expect(store).toMatchObject({ isLoggedIn: false, userId: null });
   });
 });
 

@@ -4,6 +4,7 @@ import { SUPPORTED_LOCALES, type SupportedLocale } from '~/utils/i18n';
 export const RESERVED_PREFIXES = [
   '/_nuxt/',
   '/_i18n/',
+  '/_reader/',
   '/api/',
   '/v1/',
   '/__sitemap__',
@@ -11,6 +12,8 @@ export const RESERVED_PREFIXES = [
   '/docs/',
   '/.well-known/',
   '/media/',
+  // Pictures and sounds of the readers' own cards.
+  '/d/',
   // Share images (`/og/kanji/es/食.png`): files, not pages, and outside /api/ so preview bots may fetch them.
   '/og/',
 ];
@@ -40,6 +43,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'media',
   'plus',
   'privacy',
+  'reader',
   'reports',
   'requests',
   's',
@@ -48,6 +52,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'settings',
   'sources',
   'stats',
+  'study',
   'terms-and-conditions',
   'unsubscribe',
   'user',

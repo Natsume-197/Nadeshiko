@@ -1,0 +1,28 @@
+import { deviceTimeZone, STUDY_API, type StudySettings } from '~/utils/study';
+import type { CatchUpPlan, MovedDates } from '@brigadasos/nadeshiko-shared/studyApi';
+
+export type { CatchUpChoice, CatchUpPlan, MovedDates } from '@brigadasos/nadeshiko-shared/studyApi';
+
+export { offersCatchUp } from '@brigadasos/nadeshiko-shared/study';
+
+/** Keeping the daily amount bearable: coming back after a break, and moving dates to new settings. */
+
+export const workloadApi = {
+  catchUp: () => $fetch<CatchUpPlan>(`${STUDY_API}/catch-up`, { query: { timeZone: deviceTimeZone() } }),
+  /** Under the settings on the screen, which may still be on their way to be saved. */
+  previewDates: ({ retention, options: { weekdayLoad } }: StudySettings, reader: number) =>
+    $fetch<MovedDates>(`${STUDY_API}/dates/preview`, {
+      method: 'POST',
+      body: { settings: { retention, options: { weekdayLoad } }, reader },
+    }),
+  /** `batch` is what takes it back; null when there was nothing to move. */
+  moveDates: (reader: number) =>
+    $fetch<MovedDates & { batch: string | null }>(`${STUDY_API}/dates`, { method: 'POST', body: { reader } }),
+  undoDates: (batch: string, reader: number) =>
+    $fetch<{ cards: number }>(`${STUDY_API}/dates/${batch}/undo`, { method: 'POST', body: { reader } }),
+};
+
+/** "8 January", for a study day. */
+export function formatStudyDay(day: number, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(day * 86_400_000);
+}

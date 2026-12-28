@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { LOCALES, normalizeRoute } from '~~/route-normalization.mjs';
+import { isIgnoredPath, LOCALES, normalizeRoute } from '~~/route-normalization.mjs';
 
 /**
  * `route-normalization.mjs` cannot import nuxt.config.ts -- it is loaded by
@@ -156,5 +156,13 @@ describe('normalizeRoute page coverage', () => {
     for (const route of routes) {
       expect(normalizeRoute(route), `${route} is served by app/pages but not templated`).toBe(route);
     }
+  });
+});
+
+describe('isIgnoredPath', () => {
+  it('leaves the files of the readers’ decks out of the traces, and nothing of the site', () => {
+    expect(isIgnoredPath('/d/1a.2b.abc/card.html')).toBe(true);
+    expect(isIgnoredPath('/en/d')).toBe(false);
+    expect(isIgnoredPath('/donate')).toBe(false);
   });
 });

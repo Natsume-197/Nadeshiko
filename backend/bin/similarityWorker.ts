@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
 
 /**
- * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works two queues:
+ * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works three queues:
  *
  * - similar titles, which the web fills when a title is added, reindexed, edited or deleted. Each job runs
  *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
@@ -11,7 +11,9 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
  * - a title's stored figures (`app/services/media/episodeFigures.ts` and `storedFigures.ts`), which the web fills
  *   when a title's sentences are indexed or a stored row is out of date, plus a nightly pass over every title that
  *   also rebuilds every kanji page's sentences (`app/services/dictionary/kanjiSentences.ts`). Each job is
- *   Elasticsearch queries, run in this process.
+ *   Elasticsearch queries, run in this process;
+ * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour. When
+ *   there is anybody, one child process looks at them all: it trains with native code.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -20,11 +22,12 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
 const startedAt = new Date().toISOString();
 let lastJob: { at: string; outcome: 'rebuilt' | 'failed' } | null = null;
 let lastFiguresJob: { at: string; outcome: 'refreshed' | 'failed' } | null = null;
+let lastFitJob: { at: string; outcome: 'fitted' | 'failed' } | null = null;
 
 const server = createServer((req, res) => {
   if (req.url === '/up') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob, lastFiguresJob }));
+    res.end(JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob, lastFiguresJob, lastFitJob }));
     return;
   }
   res.writeHead(404).end();
@@ -45,6 +48,16 @@ const { refreshAllStoredFigures, refreshStoredFigures } = await import('@app/ser
 const { refreshAllKanjiSentences } = await import('@app/services/dictionary/kanjiSentences');
 const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
 const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
+const { readersToFit } = await import('@app/services/study/memoryFit');
+const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
+const { STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
+const { runNode } = await import('./lib/runNode');
+
+/** What `npm run study:fit` runs. */
+const FIT_STUDY_MEMORY = ['--max-old-space-size=512', '--import', 'tsx', 'bin/fitStudyMemory.ts'];
+/** Less than the time its job has (`STUDY_MEMORY_QUEUE_OPTIONS`), so that there are never two. */
+const FIT_LIMIT_MS = 45 * 60_000;
+const stopping = new AbortController();
 
 let child: ReturnType<typeof spawn> | null = null;
 
@@ -112,11 +125,24 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
     throw error;
   }
 });
-logger.info('jobs worker waiting for similar-titles and title figures jobs');
+await boss.createQueue(STUDY_MEMORY_QUEUE, STUDY_MEMORY_QUEUE_OPTIONS);
+await boss.work(STUDY_MEMORY_QUEUE, { batchSize: 1 }, async () => {
+  try {
+    if ((await readersToFit(AppDataSource)).length === 0) return;
+    await runNode(FIT_STUDY_MEMORY, { timeoutMs: FIT_LIMIT_MS, signal: stopping.signal });
+    lastFitJob = { at: new Date().toISOString(), outcome: 'fitted' };
+  } catch (error) {
+    lastFitJob = { at: new Date().toISOString(), outcome: 'failed' };
+    logger.error({ err: error }, 'study weights could not be fitted');
+    throw error;
+  }
+});
+logger.info('jobs worker waiting for similar-titles, title figures and study weights jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, 'similar-titles worker stopping');
   child?.kill(signal);
+  stopping.abort();
   await boss.stop({ graceful: false }).catch(() => undefined);
   server.close();
   await AppDataSource.destroy().catch(() => undefined);

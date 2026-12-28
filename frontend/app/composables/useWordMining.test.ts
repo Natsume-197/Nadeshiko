@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach, vi } from 'vitest';
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 
 /**
  * Creation must write the probe's key field. Probe other decks before declaring a word new,
@@ -14,6 +14,8 @@ const anki = reactive({
 });
 const user = reactive({ isLoggedIn: true });
 const posthog = { capture: vi.fn() };
+const addon = { isLinked: ref(false), isWaiting: vi.fn(() => false), ensure: vi.fn() };
+vi.stubGlobal('useAnkiAddon', () => addon);
 
 // All three are IMPORTED by name, so a global stub would not be seen. `posthog`
 // in particular is the singleton rather than `usePostHog()`, because it queues
@@ -65,6 +67,9 @@ beforeEach(() => {
   anki.executeAction.mockResolvedValue(found([]));
   anki.addResultToAnki.mockResolvedValue(undefined);
   anki.guiBrowse.mockResolvedValue([]);
+  addon.isLinked.value = false;
+  addon.ensure.mockReset();
+  addon.isWaiting.mockReset().mockReturnValue(false);
 });
 
 describe('whether the controls can act', () => {
@@ -486,6 +491,83 @@ describe('mining a sentence', () => {
     await m.mineSentence().catch(() => {});
 
     expect(m.mining.value).toBe(false);
+  });
+});
+
+describe('with Anki closed, or on a phone, and our add-on in it', () => {
+  /** A card opened where nothing answers for AnkiConnect. */
+  const away = async (...args: Parameters<typeof mining>) => {
+    anki.executeAction.mockImplementation(async () => {
+      anki.connectReachable = false;
+      return null;
+    });
+    const m = await mining(...args);
+    await m.probeMined();
+    return m;
+  };
+
+  test('is found out when Anki does not answer, and then the word can be added', async () => {
+    addon.ensure.mockImplementation(async () => {
+      addon.isLinked.value = true;
+      return true;
+    });
+    const m = await away();
+
+    expect(addon.ensure).toHaveBeenCalledOnce();
+    expect(m.mineReady.value).toBe(true);
+    anki.addResultToAnki.mockResolvedValue(true);
+    expect(await m.mineSentence()).toBe(true);
+    expect(anki.addResultToAnki).toHaveBeenCalledExactlyOnceWith(
+      sentence,
+      expect.objectContaining({ create: true, later: true, noteId: undefined, method: 'word_card_create' }),
+    );
+  });
+
+  test('Anki is asked again first: it may have been opened meanwhile', async () => {
+    addon.isLinked.value = true;
+    const m = await away();
+    anki.executeAction.mockImplementation(async () => {
+      anki.connectReachable = true;
+      return found([41]);
+    });
+
+    await m.mineSentence();
+
+    expect(anki.addResultToAnki).toHaveBeenCalledExactlyOnceWith(
+      sentence,
+      expect.objectContaining({ noteId: 41, create: false, later: false }),
+    );
+  });
+
+  test('a word on its way is not sent twice', async () => {
+    addon.isLinked.value = true;
+    addon.isWaiting.mockImplementation(((word: string) => word === '猫') as never);
+    const m = await away('猫');
+
+    expect(m.isWaiting.value).toBe(true);
+    expect(await m.mineSentence()).toBe(false);
+    expect(anki.addResultToAnki).not.toHaveBeenCalled();
+  });
+
+  test('with Anki here, what waits for another one does not get in the way', async () => {
+    addon.isLinked.value = true;
+    addon.isWaiting.mockReturnValue(true);
+    anki.connectReachable = true;
+    const m = await mining();
+
+    expect(m.isWaiting.value).toBe(false);
+  });
+
+  test('without the add-on, Anki is still what is missing', async () => {
+    const m = await away();
+    expect(m.mineBlockedReason.value).toBe('offline');
+  });
+
+  test('a profile whose notes could not be found again says what it lacks', async () => {
+    anki.activeProfile = profile({ fields: [{ key: 'Expression', value: '{sentence-jp}' }] });
+    addon.isLinked.value = true;
+    const m = await away();
+    expect(m.mineBlockedReason.value).toBe('needs-word');
   });
 });
 

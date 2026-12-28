@@ -47,7 +47,7 @@ test('renders the question, hint and answer for cloze samples', () => {
 test('converts Anki readings without confusing kana and kanji filters', () => {
   const word = new Map([['Word', '猫[ねこ]']]);
   expect(renderCardSide('{{kanji:Word}} / {{kana:Word}} / {{furigana:Word}}', word, false)).toBe(
-    '猫 / ねこ / <ruby>猫<rt>ねこ</rt></ruby>',
+    '猫 / ねこ / <ruby><rb>猫</rb><rt>ねこ</rt></ruby>',
   );
 });
 

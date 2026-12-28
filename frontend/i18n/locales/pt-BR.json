@@ -56,7 +56,9 @@
       "polls": "Enquetes",
       "vocabulary": "Vocabulário",
       "mining": "Mining",
-      "dictionaries": "Dicionários"
+      "dictionaries": "Dicionários",
+      "reader": "Leitor de livros",
+      "study": "Revisar"
     },
     "menu": {
       "content": "Conteúdo",
@@ -84,7 +86,9 @@
       "mining": "Perfil de vocabulário e configuração do Anki",
       "blog": "Novidades, guias e notas de versão",
       "about": "O que é a Nadeshiko e como funciona",
-      "dictionaries": "Dicionários próprios e links de busca"
+      "dictionaries": "Dicionários próprios e links de busca",
+      "reader": "Leia seus livros e toque em qualquer palavra",
+      "study": "Aprenda palavras com cenas reais"
     }
   },
   "announcementBanner": {
@@ -617,6 +621,10 @@
           "collectionLast": {
             "label": "Adicionar à última coleção",
             "description": "Salva em 1 clique na última coleção usada."
+          },
+          "study": {
+            "label": "Estudar uma palavra",
+            "description": "1 clique adiciona uma palavra da frase às suas revisões."
           }
         }
       }
@@ -1231,7 +1239,9 @@
       "wordsTitle": "Alertas de palavras",
       "wordsDescription": "Palavras novas e resumo semanal.",
       "reportsTitle": "Resolved reports",
-      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
+      "studyTitle": "Lembrete de revisão",
+      "studyDescription": "Uma vez por dia, se você ativar nas configurações de Revisar."
     },
     "dictionaries": {
       "title": "Dicionários personalizados",
@@ -1355,6 +1365,20 @@
     "loading": "Carregando",
     "noResultsSupport": "Não encontrou o que procurava? Peça ou vote na nossa {link}.",
     "noResultsSupportLink": "página de pedidos"
+  },
+  "reader": {
+    "colors": {
+      "unknown": "Não conhecidas",
+      "learning": "Estudando",
+      "new": "Cartões novos",
+      "signIn": "Entre para colorir as palavras",
+      "addVocabulary": "Adicione seu vocabulário para colorir as palavras"
+    },
+    "settings": {
+      "sounds": "Reproduzir a pronúncia",
+      "common": "Só as mais comuns",
+      "all": "Não"
+    }
   },
   "wordEntry": {
     "label": "Verbete do dicionário",
@@ -1528,7 +1552,8 @@
     "pickDictionary": "Incluir {dictionary} no cartão",
     "pickedDictionaries": "Dicionários selecionados: {count} de {total}",
     "pickSelectAll": "Selecionar todos",
-    "pickDeselectAll": "Desmarcar todos"
+    "pickDeselectAll": "Desmarcar todos",
+    "sentenceFailed": "Não foi possível analisar a frase. Tente de novo em instantes."
   },
   "searchContainer": {
     "errorMessage1": "Ocorreu um erro",
@@ -2516,6 +2541,7 @@
       "feedbackDesc": "Mensagens enviadas pelo botão de feedback",
       "usageDesc": "Quem usa a API este mês",
       "dictionariesDesc": "Armazenamento e importações com falha",
+      "ankiDesc": "Parar ou retomar o que entra no Anki",
       "auditDesc": "O que os admins alteraram",
       "sendDesc": "Banner, notificação ou e-mail em massa",
       "automaticDesc": "O que o site envia sozinho",
@@ -2809,7 +2835,9 @@
       "reportResolved": "Your report was fixed",
       "reportResolvedMany": "{count} of your reports were fixed",
       "requestDeclined": "{title} was declined",
-      "requestMerged": "{title} was merged into {target}"
+      "requestMerged": "{title} was merged into {target}",
+      "studyReminder": "{count} palavra espera por você, cerca de {minutes} min | {count} palavras esperam por você, cerca de {minutes} min",
+      "studyReminderSome": "Há palavras esperando por você. Vá aos poucos."
     },
     "alerts": {
       "title": "Alertas de palavras",
@@ -2965,7 +2993,8 @@
       "words": "Alertas de palavras",
       "community": "Comunidade",
       "lifecycle": "Ciclo de vida",
-      "transactional": "Transacionais"
+      "transactional": "Transacionais",
+      "study": "Revisar"
     }
   },
   "adminLayout": {
@@ -3085,7 +3114,8 @@
     "loadError": "Não foi possível carregar o histórico.",
     "groups": {
       "user": "Contas",
-      "feedback": "Feedback"
+      "feedback": "Feedback",
+      "anki": "Anki"
     },
     "actions": {
       "user_role": "Função alterada",
@@ -3097,8 +3127,42 @@
       "user_deleted": "Excluído",
       "patreon_unlinked": "Patreon desvinculado",
       "feedback_handled": "Feedback resolvido",
-      "feedback_reopened": "Feedback reaberto"
+      "feedback_reopened": "Feedback reaberto",
+      "anki_stopped": "Parado o que entra no Anki",
+      "anki_resumed": "Retomado o que entra no Anki"
     }
+  },
+  "adminAnki": {
+    "title": "Anki",
+    "working": "Funcionando",
+    "stopped": "Parado",
+    "on": "As respostas e as notas dos usuários entram no Anki deles",
+    "onAbout": "Se algo der errado, pare aqui. Deixa de entrar para todos ao mesmo tempo, e nada do que fizerem se perde.",
+    "off": "Nada entra no Anki de ninguém",
+    "offBy": "Parado por {name} {when}.",
+    "offSince": "Parado {when}.",
+    "last": "A última coisa entrou {when}.",
+    "stop": "Parar o que entra no Anki",
+    "resume": "Retomar",
+    "stopTitle": "Parar o que entra no Anki?",
+    "stopAbout": "Deixa de entrar para todos os usuários ao mesmo tempo. As respostas e as notas deles ficam guardadas aqui e entram quando você retomar.",
+    "stopYes": "Parar",
+    "resumeTitle": "Retomar o que entra no Anki?",
+    "resumeAbout": "O que estava esperando vai entrar no Anki de cada usuário conforme eles o abrirem. Faça isso quando o problema estiver resolvido.",
+    "answers": "Respostas",
+    "notes": "Notas",
+    "readers": "Usuários",
+    "waiting": "esperando",
+    "what": {
+      "title": "O que acontece enquanto está parado",
+      "kept": "Os usuários continuam revisando e adicionando notas. Tudo fica guardado no Nadeshiko e entra sozinho quando você retomar.",
+      "told": "Eles veem um aviso tranquilo no baralho do Anki, ao terminar de revisar e na janela do complemento.",
+      "late": "Um Anki que já tinha pegado respostas ainda pode terminar de gravá-las, por uns 10 minutos no máximo.",
+      "before": "O que já tinha entrado não é desfeito. Para isso existem os backups do Anki e Ferramentas → Nadeshiko, onde cada usuário pode desfazer uma sincronização.",
+      "connect": "O AnkiConnect não para: o que alguém adiciona pelo navegador a um Anki aberto continua entrando."
+    },
+    "saveError": "Não foi possível mudar. Veja como está e tente novamente.",
+    "loadError": "Não foi possível saber como está."
   },
   "adminMessages": {
     "sendTitle": "Enviar mensagem",
@@ -3127,7 +3191,8 @@
       "dormant-30": "E-mail de retorno (30 dias)",
       "feedback": "Feedback recebido (para a equipe)",
       "magic-link": "Link e código de acesso",
-      "verify-new-email": "Confirmar novo e-mail"
+      "verify-new-email": "Confirmar novo e-mail",
+      "study-reminder": "Lembrete diário de revisão"
     }
   },
   "vocabulary": {
@@ -3193,10 +3258,9 @@
       "noResults": "No dictionary entries found for that query."
     },
     "counts": {
-      "known": "Known",
-      "learning": "Learning",
-      "new": "Cartão novo",
-      "ignored": "Ignored"
+      "known": "Conhecidas",
+      "studying": "Estudando",
+      "ignored": "Ignoradas"
     },
     "bootstrap": {
       "topN": "Top {n} words",
@@ -3248,9 +3312,11 @@
       "wkStageMaster": "Master+ (stage 7)",
       "wkStageEnlightened": "Enlightened+ (stage 8)",
       "wkStageBurned": "Burned only (stage 9)",
-      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "wanikaniIncludeLearning": "Include Apprentice words as Studying",
       "importWaniKaniButton": "Import from WaniKani",
-      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko.",
+      "wordsOnly": "Isto traz as palavras que você conhece, não suas revisões.",
+      "bringReviews": "Traga também suas revisões"
     },
     "review": {
       "title": "To review",
@@ -3270,7 +3336,8 @@
       "title": "Reset vocabulary",
       "button": "Delete all",
       "dangerZone": "Danger zone",
-      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
+      "studyStays": "As palavras que você estuda em Revisar continuam, porque os cartões delas ficam."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -3292,13 +3359,13 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "ankiDesc": "Lê o Anki aberto neste computador, com o AnkiConnect, para saber quais palavras você conhece e quais está estudando.",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
       "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
-      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "jpdbDesc": "Import the words you know, study and ignore with your JPDB API key or reviews.json export.",
       "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
@@ -3349,10 +3416,9 @@
       "colSource": "Source",
       "selectedCount": "{n} selected",
       "markAs": "Mark as",
-      "clearOverride": "Reset override",
+      "notKnown": "Não conhecidas",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
-      "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
@@ -3372,13 +3438,23 @@
       "dismiss": "Dispensar"
     },
     "wordState": {
-      "unknown": "Nova",
+      "unknown": "Não conhecida",
       "known": "Conhecida",
       "covered": "Conhecida (forma relacionada)",
-      "learning": "Aprendendo",
-      "new": "Cartão novo",
-      "ignored": "Ignorada",
-      "clear": "Remover marcação"
+      "studying": "Estudando",
+      "ignored": "Ignorada"
+    },
+    "wordMenu": {
+      "ask": "Você conhece esta palavra?",
+      "know": "Já sei",
+      "dontKnow": "Não sei",
+      "ignore": "Ignorar",
+      "dontIgnore": "Deixar de ignorar",
+      "study": "Estudar",
+      "studyAgain": "Voltar a estudar",
+      "stop": "Parar de estudar",
+      "seeCard": "Ver o cartão",
+      "paused": "em pausa"
     },
     "derivations": {
       "title": "Formas relacionadas",
@@ -3669,7 +3745,7 @@
     "readingHint": "O número indica palavras conhecidas. Duas ou mais sugerem familiaridade. Leituras sem exemplos ficam pendentes.",
     "title": "Kanji",
     "familiar": "Familiares",
-    "learning": "Aprendendo",
+    "learning": "Estudando",
     "weak": "Pouco familiares",
     "struggling": "Com dificuldade",
     "unseen": "Não vistos",
@@ -3683,7 +3759,7 @@
     "play": "Reproduzir histórico",
     "pause": "Pausar",
     "practice": "Praticar",
-    "noWords": "Ainda não há palavras conhecidas ou em aprendizado"
+    "noWords": "Ainda não há palavras conhecidas nem em estudo"
   },
   "studio": {
     "days": "{n} dias"
@@ -3951,7 +4027,6 @@
     "reachable": "se aprender as de i+1"
   },
   "episodePrep": {
-    "understand": "Você entende",
     "all": "Todas",
     "whereSaid": "Onde as palavras novas aparecem",
     "words": "Palavras",
@@ -3970,7 +4045,6 @@
     "watch": "Ver frases",
     "signInToSave": "Entre para salvá-la",
     "signIn": "Entrar",
-    "inAnki": "No Anki",
     "unavailable": "Não foi possível carregar as palavras",
     "noWords": "Este episódio não tem frases",
     "retry": "Tentar de novo",
@@ -4012,7 +4086,9 @@
       "recurring": "Recorrentes",
       "only": "Só aqui",
       "reused": "repetidas"
-    }
+    },
+    "wordsKnown": "Palavras que você conhece",
+    "withLearning": "Com as que você estuda"
   },
   "adminTierPreview": {
     "title": "Simular tier",
@@ -4038,5 +4114,1328 @@
   },
   "mediaSimilar": {
     "title": "Títulos semelhantes"
+  },
+  "study": {
+    "title": "Revisar",
+    "loading": "Carregando",
+    "close": "Fechar",
+    "minutes": "{count} min",
+    "lists": {
+      "kaishi-1500": "Essenciais",
+      "core-2000": "Core 2k",
+      "core-6000": "Core 6k",
+      "common": "{count} palavras comuns",
+      "onomatopoeia": "Onomatopeias",
+      "counters": "Contadores"
+    },
+    "intro": {
+      "text": "Aprenda palavras em japonês com cenas reais, alguns minutos por dia.",
+      "scene": "Cada cartão é uma frase que alguém diz de verdade, com imagem e som. A cena muda a cada vez, então você aprende a palavra, e não o cartão.",
+      "time": "Cada palavra volta pouco antes de você esquecê-la.",
+      "anki": "Funciona sozinho, e você pode levar tudo para o Anki quando quiser.",
+      "signIn": "Entre para começar",
+      "meaning": "promessa",
+      "play": "Reproduzir uma cena com {word}"
+    },
+    "today": {
+      "start": "Estudar agora",
+      "title": "Hoje",
+      "toDo": "a fazer",
+      "new": "nova | novas",
+      "reviews": "revisão | revisões",
+      "min": "min",
+      "first": "Sua primeira palavra | Suas primeiras {count} palavras",
+      "about": "Cerca de {time}",
+      "waiting": "Nada por enquanto",
+      "none": "Ainda não há nada para estudar",
+      "allDone": "Tudo pronto",
+      "tomorrow": "{count} amanhã",
+      "studied": "{count} cartão estudado em {time} hoje ({pace}/cartão) | {count} cartões estudados em {time} hoje ({pace}/cartão)",
+      "tooMany": "É muita coisa para um dia?",
+      "spread": "Distribuir",
+      "change": "Mudar",
+      "newWait": "As palavras novas esperam até haver menos revisões",
+      "progress": "{done} de {all} feitas",
+      "more": "Estudar mais"
+    },
+    "review": {
+      "exit": "Sair",
+      "progress": "Progresso",
+      "undo": "Desfazer",
+      "cardOf": "Cartão {number} de {total}",
+      "word": "Palavra",
+      "scene": "Cena",
+      "newWord": "Palavra nova",
+      "showAnswer": "Mostrar resposta",
+      "failed": "Não sabia",
+      "knew": "Sabia",
+      "again": "De novo",
+      "hard": "Difícil",
+      "good": "Bom",
+      "easy": "Fácil",
+      "anotherScene": "Outra cena",
+      "noOtherScene": "Não há outras cenas com esta palavra",
+      "noScene": "Ainda não há uma cena com esta palavra",
+      "context": "Em contexto",
+      "edit": "Editar",
+      "more": "Mais opções",
+      "known": "Já sei",
+      "suspend": "Pausar esta palavra",
+      "restart": "Recomeçar do zero",
+      "remove": "Excluir",
+      "openWord": "Buscar esta palavra",
+      "shortcuts": "Atalhos de teclado",
+      "noMeaning": "O dicionário não tem o significado no seu idioma",
+      "moreMeanings": "Mais {count} significado | Mais {count} significados",
+      "showTranslation": "Mostrar tradução",
+      "unsent": "{count} resposta ainda não foi salva. Ela está guardada neste dispositivo. | {count} respostas ainda não foram salvas. Elas estão guardadas neste dispositivo.",
+      "loadFailed": "Não foi possível carregar seus cartões",
+      "retry": "Tentar novamente",
+      "did": {
+        "known": "{word}: marcada como conhecida",
+        "suspend": "{word}: em pausa",
+        "restart": "{word}: recomeça do zero",
+        "remove": "{word}: excluída",
+        "later": "{word}: volta amanhã"
+      },
+      "signedOut": "Sua sessão foi encerrada. Entre novamente e nada do que você respondeu se perde.",
+      "signIn": "Entrar",
+      "left": "Novos: {fresh}. Aprendendo: {learning}. Para revisar: {reviews}.",
+      "ownScene": "Do seu cartão",
+      "ownPicture": "Imagem do seu cartão",
+      "showSentence": "Mostrar frase",
+      "goOn": "Continuar",
+      "tooLate": "O tempo acabou",
+      "wrapUp": {
+        "start": "Terminar antes",
+        "about": "Terminar só os que você já começou, também os errados",
+        "left": "Falta {count} e acabou | Faltam {count} e acabou",
+        "cancel": "Voltar a mostrar todos"
+      }
+    },
+    "edit": {
+      "title": "Editar",
+      "meaning": "Seu significado",
+      "meaningPlaceholder": "Aparece no lugar do dicionário",
+      "note": "Nota",
+      "pin": "Mostrar sempre esta cena",
+      "save": "Salvar",
+      "cancel": "Cancelar"
+    },
+    "end": {
+      "title": "Pronto por hoje",
+      "nothing": "Nada para revisar agora",
+      "later": "{count} palavra volta {wait} | {count} palavras voltam {wait}",
+      "more": "Mais {count} palavras",
+      "back": "Concluir",
+      "cards": {
+        "later": "{count} cartão volta {wait} | {count} cartões voltam {wait}"
+      }
+    },
+    "keys": {
+      "space": "Espaço",
+      "reveal": "Mostrar a resposta e depois “{button}”",
+      "replay": "Repetir a cena",
+      "none": "Nenhuma",
+      "word": "Ouvir a palavra",
+      "change": "Mudar as teclas"
+    },
+    "settings": {
+      "title": "Ajustes",
+      "newPerDay": "Palavras novas por dia",
+      "front": "O que você vê primeiro",
+      "frontWord": "Palavra",
+      "frontSentence": "Frase",
+      "hideTranslation": "Cobrir a tradução",
+      "design": "Visual",
+      "designCredit": "{name} {version}, feito pela comunidade do Anki ({license}).",
+      "designProject": "Sobre este visual",
+      "designFailed": "Não foi possível carregar este visual. Enquanto isso, seus cartões usam o do Nadeshiko.",
+      "day": "Seu dia",
+      "dayStart": "O dia começa às",
+      "timeZone": "Fuso horário",
+      "advanced": "Avançado",
+      "buttons": "Botões de resposta",
+      "retention": "Palavras que você quer lembrar",
+      "learningSteps": "Etapas das novas",
+      "relearningSteps": "Etapas após esquecer uma",
+      "order": "Ordem das revisões",
+      "orderDue": "As mais antigas primeiro",
+      "orderFragile": "As mais esquecidas primeiro",
+      "orderRandom": "Aleatória",
+      "pauseNew": "Pausar as novas se as revisões se acumularem",
+      "weekdays": "Dias de descanso",
+      "loadNormal": "Normal",
+      "loadLight": "Menos",
+      "loadNone": "Nenhuma",
+      "listening": "Praticar também de ouvido",
+      "listeningAbout": "Você ouve a cena, sem texto nem imagem",
+      "listeningAmount": "{count} por dia",
+      "newOrder": "Como as novas aparecem",
+      "own": "Mostrar as imagens e os sons dos meus cartões",
+      "ownRoom": "{count} arquivo, {size} de {limit} | {count} arquivos, {size} de {limit}",
+      "ownDelete": "Apagar esses arquivos",
+      "ownDeleteTitle": "Apagar suas imagens e sons?",
+      "ownDeleteText": "Seus cartões e o histórico ficam, com cenas do Nadeshiko. No Anki nada muda. Para tê-los de volta, importe o arquivo de novo.",
+      "frontHint": "Palavra, frase coberta",
+      "frontBoth": "Palavra e frase",
+      "backSound": "Som com a resposta",
+      "soundNone": "Nenhum",
+      "soundScene": "Frase",
+      "soundWord": "Palavra",
+      "soundNew": "Palavra, quando é nova",
+      "soundBoth": "Palavra e depois frase",
+      "scenes": "Cena",
+      "scenesBest": "Uma nova a cada vez",
+      "scenesMine": "Primeiro as das minhas séries",
+      "scenesSame": "Sempre a mesma",
+      "frontSound": "Antes da resposta",
+      "frontReading": "Leitura sobre a palavra",
+      "frontReadingNew": "Quando é nova",
+      "never": "Nunca",
+      "always": "Sempre",
+      "picture": "Imagem",
+      "pictureBack": "Na resposta",
+      "pictureFront": "Sempre",
+      "pictureCovered": "Também antes, coberta",
+      "rank": "Quão comum é a palavra",
+      "kanji": "Os kanji dela",
+      "newPlace": "Quando aparecem",
+      "newPlaceMixed": "Entre as revisões",
+      "newPlaceFirst": "Antes das revisões",
+      "newPlaceLast": "Depois das revisões",
+      "orderSure": "As mais lembradas primeiro",
+      "orderHardest": "As mais difíceis primeiro",
+      "orderEasiest": "As mais fáceis primeiro",
+      "orderCommon": "As mais comuns primeiro",
+      "maxReviews": "Revisões por dia",
+      "waits": "Próxima data em cada botão",
+      "clock": "Cronômetro",
+      "showAfter": "Mostrar a resposta após",
+      "swipe": "Responder arrastando o cartão",
+      "vibrate": "Vibrar a cada resposta",
+      "keys": "Teclas",
+      "keysPress": "Pressione uma tecla…",
+      "keysUsual": "Voltar às teclas de sempre",
+      "learnAhead": "Adiantar palavras",
+      "learnAheadAbout": "Quando não resta mais nada",
+      "slipAt": "Oferecer ajuda após",
+      "slipPause": "Pausar as que escapam",
+      "failsToday": "Deixá-la para amanhã após",
+      "failsTodayAbout": "No mesmo dia",
+      "fsrs": "Como as datas são calculadas",
+      "onlyHere": "Só neste dispositivo",
+      "width": "Largura do cartão",
+      "widthNarrow": "Estreita",
+      "widthNormal": "Normal",
+      "widthWide": "Larga",
+      "widthFull": "Tela inteira",
+      "compact": "Visualização compacta",
+      "keyHints": "Mostrá-las nos botões",
+      "failUnshown": "Contá-la como errada nesse momento",
+      "failAfter": "Contá-la como errada após",
+      "failAfterAbout": "Com a resposta à vista",
+      "restEvery": "Fazer uma pausa a cada",
+      "countFails": "Contar também os erros",
+      "pausedWait": "Deixar de fora o que está em pausa",
+      "noSteps": "Nenhuma",
+      "allReviews": "Todas",
+      "over": "Mais de {count}",
+      "on": "Sim",
+      "off": "Não",
+      "limits": "Limites diários",
+      "learning": "Aprendizagem",
+      "orders": "Ordem",
+      "memory": "Memória",
+      "cards": "Cartões",
+      "default": "Padrão: {value}",
+      "session": "Durante a revisão",
+      "slipping": "Palavras difíceis de fixar",
+      "other": "Outro…",
+      "usesOwn": "{name} tem ajuste próprio",
+      "useOwn": "{count} baralhos têm ajuste próprio",
+      "thisDevice": "Este dispositivo",
+      "already": "As palavras que você já tem",
+      "alreadyAbout": "Mudam na próxima revisão",
+      "alreadyDays": "Tire as revisões delas dos seus dias de descanso",
+      "tooMany": "Muitas esperando?",
+      "tooManyAbout": "Distribua-as em vários dias",
+      "tooManyNone": "Nada acumulado",
+      "spread": "Distribuir",
+      "misses": "{count} erro | {count} erros",
+      "afterMisses": "Após {count} erro | Após {count} erros",
+      "pauseThen": "Pausá-la então",
+      "pauseThenAbout": "Até você trazê-la de volta",
+      "perDay": "Cerca de {count} revisão por dia | Cerca de {count} revisões por dia",
+      "longestWait": "Intervalo máximo",
+      "longestWaitAbout": "Nenhuma palavra demora mais para voltar",
+      "longestNone": "Sem limite",
+      "shows": "O que mostram",
+      "sound": "Som",
+      "textSize": "Tamanho do texto",
+      "sizeSmall": "Pequeno",
+      "sizeNormal": "Normal",
+      "sizeLarge": "Grande",
+      "sizeLargest": "Muito grande",
+      "frontSide": "Frente",
+      "answerSide": "Resposta",
+      "standing": "O quanto você a domina",
+      "standingAbout": "Nova, aprendendo, recente ou madura",
+      "withAnswer": "Com a resposta",
+      "speed": "Velocidade",
+      "speedSlow": "Lenta",
+      "speedNormal": "Normal",
+      "breaks": "Tempo e pausas",
+      "breakEvery": "Pausa a cada {count}",
+      "noBreaks": "Sem pausas",
+      "unanswered": "Se você não responder",
+      "keysNone": "Com Backspace ela fica sem nenhuma",
+      "general": "Geral",
+      "calendar": "Calendário em Estudar",
+      "forecast": "Previsão em Estudar",
+      "integrations": "Integrações",
+      "connected": "Conectado",
+      "notConnected": "Não conectado",
+      "ankiStep": "Em dia com o Anki",
+      "ankiFailed": "Não foi possível carregar o seu Anki.",
+      "ownDeleteAbout": "Seus cartões e o histórico continuam",
+      "ownDeleteGo": "Apagar",
+      "neverShown": "Nunca"
+    },
+    "add": {
+      "added": "{word} agora está em {deck} | {count} palavras agora estão em {deck}",
+      "already": "{word} já estava nas suas revisões | Estas {count} palavras já estavam nas suas revisões",
+      "removed": "{word} não está mais nas suas revisões",
+      "fromScene": "Estudar uma palavra",
+      "pickTitle": "Qual palavra você quer estudar?",
+      "pickFailed": "Não foi possível carregar as palavras desta frase",
+      "noWords": "Esta frase não tem palavras para estudar",
+      "studying": "Estudando",
+      "known": "Conhecida",
+      "go": "Estudar",
+      "sourceList": "Estudar esta lista",
+      "sourceEpisode": "Estudar estas palavras",
+      "sourceTitle": "Estudar o título inteiro",
+      "open": "Abrir",
+      "resumed": "{word} voltou às suas revisões"
+    },
+    "export": {
+      "title": "Seus dados",
+      "anki": "Baralho para o Anki",
+      "ankiAbout": "Com as cenas e o seu histórico",
+      "size": "cerca de {size}",
+      "sizeFiles": "cerca de {size} em {count} arquivo | cerca de {size} em {count} arquivos",
+      "csv": "Planilha",
+      "csvAbout": "Um arquivo CSV com as suas palavras",
+      "json": "Cópia de segurança",
+      "jsonAbout": "Tudo o que você estuda e cada revisão",
+      "download": "Baixar",
+      "progress": "{done} de {total} palavras",
+      "stay": "Deixe esta página aberta",
+      "ready": "Seu arquivo está pronto.",
+      "ankiReady": "Seu baralho está pronto. Abra o arquivo com o Anki e ative “Importar também qualquer progresso de aprendizagem” para manter as suas datas.",
+      "missing": "Não foi possível baixar {count} imagem ou som. | Não foi possível baixar {count} imagens ou sons.",
+      "failed": "Não foi possível criar o arquivo. Tente novamente.",
+      "ankiDesign": "Mudou o visual desde o último baralho? O Anki não altera os cartões que já tem. Exclua antes o baralho Nadeshiko no Anki: você perderá as revisões que fez lá, mas não as que fez aqui."
+    },
+    "nav": {
+      "stats": "Estatísticas",
+      "browse": "Painel",
+      "settings": "Ajustes",
+      "study": "Estudar"
+    },
+    "cards": {
+      "search": "Busque nos seus cartões",
+      "searchHint": "Palavra, leitura ou significado",
+      "show": "Mostrar",
+      "filter": {
+        "all": "Todos",
+        "new": "Novos",
+        "learning": "Aprendendo",
+        "paused": "Em pausa",
+        "removed": "Excluídos",
+        "next": "A seguir",
+        "due": "Para hoje",
+        "young": "Recentes",
+        "mature": "Maduros"
+      },
+      "standing": {
+        "new": "Novo",
+        "learning": "Aprendendo",
+        "known": "Você já sabe",
+        "paused": "Em pausa",
+        "removed": "Excluído",
+        "next": "Não iniciado",
+        "young": "Recente",
+        "mature": "Maduro"
+      },
+      "from": {
+        "label": "Adicionados de",
+        "scene": "Uma frase",
+        "word": "O dicionário",
+        "list": "Seus baralhos",
+        "import": "Outro app",
+        "anki": "Anki"
+      },
+      "sort": {
+        "label": "Ordem",
+        "due": "Próximos a voltar",
+        "added": "Adicionados por último",
+        "hardest": "Mais difíceis",
+        "lapses": "Mais esquecidos",
+        "reading": "Por leitura",
+        "reviewed": "Revisados por último",
+        "common": "Mais comuns",
+        "weakest": "Memória mais fraca"
+      },
+      "select": "Selecionar {word}",
+      "selectPage": "Selecionar esta página",
+      "selected": "{count} selecionado | {count} selecionados",
+      "selectAll": "Selecionar todos os {count}",
+      "selectFirst": "Selecionar os primeiros {count}",
+      "clear": "Limpar a seleção",
+      "actions": "O que fazer com eles",
+      "known": "Já sei",
+      "restore": "Restaurar",
+      "did": {
+        "suspend": "{count} cartão em pausa | {count} cartões em pausa",
+        "resume": "{count} cartão voltou às suas revisões | {count} cartões voltaram às suas revisões",
+        "known": "{count} palavra marcada como conhecida | {count} palavras marcadas como conhecidas",
+        "restart": "{count} cartão recomeça do zero | {count} cartões recomeçam do zero",
+        "remove": "{count} cartão excluído | {count} cartões excluídos",
+        "restore": "{count} cartão restaurado | {count} cartões restaurados",
+        "move": "O cartão agora é de {word}",
+        "later": "{count} cartão não aparece hoje | {count} cartões não aparecem hoje",
+        "deck": "{count} cartão está agora em {deck} | {count} cartões estão agora em {deck}",
+        "ignore": "{count} palavra não vai aparecer | {count} palavras não vão aparecer"
+      },
+      "undone": "Desfeito",
+      "progress": "{done} de {total} cartões",
+      "range": "{from}–{to} de {total}",
+      "empty": {
+        "title": "Você ainda não tem cartões",
+        "about": "Revise uma palavra ou salve uma de uma frase e o cartão dela aparece aqui",
+        "lists": "Ver seus baralhos"
+      },
+      "none": {
+        "title": "Nenhum cartão corresponde",
+        "clear": "Ver todos os cartões",
+        "next": "Ver a palavra a seguir | Ver as {count} palavras a seguir"
+      },
+      "gone": "Este cartão não está mais aqui",
+      "scenes": {
+        "title": "Escolha uma cena para",
+        "pin": "Mostrar sempre esta",
+        "pinned": "Sempre mostrada",
+        "unpin": "Uma diferente a cada vez",
+        "more": "Mais cenas",
+        "failed": "Não foi possível carregar as cenas",
+        "own": "A que seu cartão tinha",
+        "count": "{count} cena | {count} cenas"
+      },
+      "word": {
+        "action": "Não é esta palavra",
+        "about": "Passa o cartão, com o histórico, para outra palavra.",
+        "title": "Qual é a palavra?",
+        "search": "Palavra ou leitura",
+        "none": "Nenhuma outra palavra é escrita ou lida assim",
+        "taken": "Você já tem um cartão de {word}. Se não estiver na lista, veja em Excluídos.",
+        "see": "Ver a palavra"
+      },
+      "count": "{count} cartão | {count} cartões",
+      "deck": {
+        "any": "Todos os baralhos",
+        "action": "Mudar de baralho"
+      },
+      "ignore": "Não estudar | Não estudar",
+      "mark": {
+        "slipping": "Sempre esquecidos",
+        "byEar": "De ouvido"
+      },
+      "reviews": {
+        "title": "Revisões",
+        "all": "Ver todas as {count}",
+        "date": "Data",
+        "rating": "Avaliação",
+        "restarted": "Do zero",
+        "brought": "Já aprendido",
+        "anki": "no Anki",
+        "import": "importada"
+      },
+      "fact": {
+        "interval": "Intervalo",
+        "lapses": "Erros",
+        "added": "Adicionado",
+        "due": "Volta",
+        "stability": "Estabilidade",
+        "difficulty": "Dificuldade",
+        "position": "Posição",
+        "time": "Tempo"
+      },
+      "previous": "Cartão anterior",
+      "next": "Próximo cartão",
+      "inAnki": {
+        "coming": "O cartão dela virá do Anki quando chegar a hora.",
+        "own": "Ver o seu cartão do Nadeshiko"
+      },
+      "filters": "Filtros",
+      "column": {
+        "word": "Palavra",
+        "meaning": "Significado"
+      },
+      "memory": {
+        "title": "Memória",
+        "today": "{share} hoje",
+        "on": "{share} em {day}",
+        "none": "Ainda sem revisão",
+        "learning": "Você ainda está aprendendo",
+        "change": "Mudar a cena",
+        "about": "A chance de você lembrar, da primeira revisão até hoje"
+      },
+      "place": "{number} de {total}",
+      "top": "Top {rank}",
+      "remove": "Excluir cartão | Excluir cartões",
+      "without": "Tirar “{name}”"
+    },
+    "stats": {
+      "range": {
+        "label": "Período",
+        "all": "Tudo"
+      },
+      "empty": {
+        "title": "Ainda não há nada para mostrar",
+        "about": "Depois de revisar suas primeiras palavras, você verá aqui quanto lembra e o que volta a seguir."
+      },
+      "latest": {
+        "title": "Últimas respostas",
+        "more": "Ver mais"
+      },
+      "failed": "Não foi possível carregar isto",
+      "deck": "Baralho",
+      "nothing": "Nada ainda",
+      "zoom": "Quanto mostrar",
+      "inAll": "{count} no total",
+      "perDay": "{count} por dia",
+      "total": "Total",
+      "average": "Média",
+      "median": "Mediana {value}",
+      "mean": "Média {value}",
+      "relearning": "Reaprendendo",
+      "buried": "Ocultos",
+      "today": {
+        "cards": "cartão | cartões",
+        "each": "cada um",
+        "failed": "errado | errados",
+        "right": "de acertos em maduros"
+      },
+      "due": {
+        "backlog": "Atrasados",
+        "load": "Carga diária"
+      },
+      "calendar": {
+        "title": "Calendário",
+        "before": "Ano anterior",
+        "after": "Ano seguinte"
+      },
+      "reviews": {
+        "title": "Revisões",
+        "show": "O que contar",
+        "cards": "Cartões",
+        "time": "Tempo",
+        "studied": "Dias estudados",
+        "of": "{count} de {all}",
+        "each": "Cada resposta",
+        "whenStudied": "Quando você estuda"
+      },
+      "counts": {
+        "title": "Contagem de cartões"
+      },
+      "intervals": "Intervalos",
+      "stability": "Estabilidade",
+      "difficulty": "Dificuldade",
+      "recall": "Recuperabilidade",
+      "retention": {
+        "title": "Retenção",
+        "goal": "Meta {goal}",
+        "show": "Quais cartões",
+        "count": "Contagem",
+        "pass": "Acertos",
+        "fail": "Erros"
+      },
+      "time": {
+        "today": "Hoje",
+        "yesterday": "Ontem",
+        "week": "Última semana",
+        "month": "Último mês",
+        "year": "Último ano",
+        "all": "No total"
+      },
+      "hours": {
+        "title": "Distribuição por hora",
+        "right": "Acertos"
+      },
+      "buttons": {
+        "title": "Botões de resposta"
+      },
+      "added": "Adicionados",
+      "known": "Palavras conhecidas",
+      "right": "{share} de acertos"
+    },
+    "import": {
+      "title": "Traga seus cartões",
+      "lead": "Continue de onde parou. Suas palavras vêm com o histórico e as datas, e o outro app fica como está.",
+      "app": {
+        "title": "Onde estão seus cartões?",
+        "anki": "Seus baralhos com o histórico",
+        "jiten": "A cópia de segurança completa",
+        "jpdb": "O histórico de revisões",
+        "nadeshiko": "Uma cópia de segurança salva aqui",
+        "others": "Qualquer outro app que salve baralhos para o Anki também serve: escolha Anki."
+      },
+      "file": {
+        "title": "Seu arquivo do {app}",
+        "other": "Outro app",
+        "open": "Abrir o {app}",
+        "choose": "Escolher o arquivo",
+        "drop": "ou solte-o aqui",
+        "private": "Ele é lido neste dispositivo. São enviadas suas palavras, o histórico delas e as frases dos seus cartões; as imagens e os sons, só se você quiser."
+      },
+      "how": {
+        "anki1": "No Anki, escolha Exportar. No computador, fica no menu Arquivo.",
+        "anki2": "Marque “Incluir informações de agendamento” e “Incluir predefinições do baralho” e, para trazer suas imagens e sons, também “Incluir mídia”.",
+        "jiten1": "No Jiten, abra Settings → Vocabulary → Import & Export.",
+        "jiten2": "Escolha “Complete Backup”, marque “Include word readings” e clique em “Export Complete Vocabulary”.",
+        "jpdb1": "No jpdb, abra Settings.",
+        "jpdb2": "Perto do fim da página, clique em “Export vocabulary reviews (.json)”.",
+        "nadeshiko1": "No Nadeshiko, abra Revisar → Ajustes e procure “Seus dados”.",
+        "nadeshiko2": "Ao lado de “Cópia de segurança”, clique em Baixar.",
+        "last": "Salve o arquivo e escolha-o aqui.",
+        "jpdbNote": "Esse arquivo não traz as palavras que você marcou como “never forget” nem a sua lista negra. Ele também não diz quando cada palavra volta: calculamos isso com as suas revisões."
+      },
+      "live": {
+        "title": "Ou sem arquivo",
+        "about": "Se o Anki estiver aberto neste computador com o complemento AnkiConnect, podemos ler seus cartões diretamente. Nada muda no Anki.",
+        "button": "Ler do Anki",
+        "help": "Ajuda com a conexão",
+        "asks": "Se o Anki perguntar se este site pode entrar, responda “Sim” na janela dele.",
+        "orFile": "Um arquivo exportado do Anki traz exatamente o mesmo."
+      },
+      "weights": {
+        "title": "Seu ritmo no Jiten (opcional)",
+        "about": "Cole aqui os “Raw Parameters”. Eles estão nas configurações de estudo do Jiten, em Scheduling → Memory Model. Sem eles, calculamos seu ritmo com as suas revisões.",
+        "ready": "Esses números servem. Eles vêm com as suas palavras.",
+        "invalid": "Não é isso: devem ser 21 ou 34 números separados por vírgulas."
+      },
+      "problem": {
+        "unknown": "Não conhecemos este arquivo. Escolha o que o {app} salva com as etapas acima.",
+        "damaged": "Este arquivo está incompleto ou danificado. Salve-o de novo e espere o download terminar.",
+        "empty": "Nenhuma palavra em japonês foi encontrada.",
+        "noReadings": "Esta cópia foi salva sem as palavras. No Jiten, marque “Include word readings” e salve de novo.",
+        "tooBig": "Este arquivo é grande demais para este dispositivo. Exporte só alguns baralhos ou use um computador.",
+        "lost": "A conexão caiu. O que já foi enviado está salvo.",
+        "failed": "Algo falhou do nosso lado. Suas palavras estão a salvo: você pode continuar de onde parou."
+      },
+      "goOn": "Continuar",
+      "halfway": "Sua última importação ficou pela metade. Escolha o arquivo de novo para terminá-la.",
+      "choose": {
+        "title": "O que você quer trazer?",
+        "decks": "Baralhos",
+        "deck": "{count} palavra, {studied} com revisões | {count} palavras, {studied} com revisões",
+        "others": "{count} baralho sem palavras em japonês não aparece. | {count} baralhos sem palavras em japonês não aparecem.",
+        "field": "Onde está a palavra nos cartões “{kind}”?",
+        "skip": "Não trazer estes",
+        "fresh": "Palavras que você ainda não estudou",
+        "freshAbout": "{count} palavra. Espera a vez dela como palavra nova. | {count} palavras. Esperam a vez delas como palavras novas.",
+        "next": "Continuar com {count} palavra | Continuar com {count} palavras",
+        "noHistory": "Este arquivo não traz histórico, então todas as palavras começariam como novas. Para trazer seu progresso, exporte de novo com “Incluir informações de agendamento”.",
+        "noMedia": "Este arquivo não traz as imagens nem os sons dos seus cartões. Para trazê-los, exporte de novo com “Incluir mídia”."
+      },
+      "wait": {
+        "file": "Lendo seu arquivo",
+        "anki": "Vendo seus baralhos no Anki",
+        "cards": "Lendo seus cartões",
+        "sending": "Enviando suas palavras",
+        "checking": "Procurando suas palavras no dicionário",
+        "applying": "Trazendo suas palavras",
+        "leave": "Você pode sair desta página: continua sozinho."
+      },
+      "found": {
+        "title": "Isto é o que vem",
+        "reviews": "com {count} revisão | com {count} revisões",
+        "merged": "{count} você já estuda aqui: os dois históricos se juntam. | {count} você já estuda aqui: os dois históricos se juntam.",
+        "vocabulary": "Mais {count} que você já sabe ou ignora. Vai para o seu vocabulário, sem cartão. | Mais {count} que você já sabe ou ignora. Vão para o seu vocabulário, sem cartão.",
+        "paused": "{count} vem em pausa, como estava. | {count} vêm em pausa, como estavam.",
+        "due": "{count} espera você hoje. | {count} esperam você hoje.",
+        "many": "Não precisa fazer todas hoje: quando chegarem, você pode dividi-las em vários dias.",
+        "none": "Nenhuma destas palavras pode vir.",
+        "bring": "Trazer",
+        "noReviews": "sem revisões",
+        "newReviews": "{count} revisão nova | {count} revisões novas",
+        "here": "Você já tem tudo isto aqui, com o histórico."
+      },
+      "out": {
+        "title": "O que fica de fora",
+        "unknown": "{count} palavra que nosso dicionário não tem | {count} palavras que nosso dicionário não tem",
+        "ambiguous": "{count} palavra com várias leituras, e o arquivo não diz qual | {count} palavras com várias leituras, e o arquivo não diz qual",
+        "kanji": "{count} cartão de kanji: aqui se estudam palavras | {count} cartões de kanji: aqui se estudam palavras",
+        "reverse": "{count} cartão do significado para a palavra | {count} cartões do significado para a palavra",
+        "sentences": "{count} frase que você adicionou: aqui cada palavra mostra suas cenas | {count} frases que você adicionou: aqui cada palavra mostra suas cenas",
+        "otherCards": "{count} segundo cartão da mesma palavra: aqui cada palavra tem um | {count} segundos cartões da mesma palavra: aqui cada palavra tem um",
+        "pausedNew": "{count} palavra em pausa que você nunca estudou | {count} palavras em pausa que você nunca estudou",
+        "noWord": "{count} cartão sem palavra em japonês | {count} cartões sem palavra em japonês",
+        "answers": "{count} revisão que não conseguimos ler | {count} revisões que não conseguimos ler",
+        "tooMany": "{count} palavra além das {limit} que cabem em uma importação | {count} palavras além das {limit} que cabem em uma importação",
+        "practice": "{count} revisão de prática extra, que no Anki também não muda nenhuma data | {count} revisões de prática extra, que no Anki também não mudam nenhuma data"
+      },
+      "settings": {
+        "use": "Usar os ajustes que você tinha lá",
+        "weights": "Seu ritmo de lá"
+      },
+      "done": {
+        "title": "Suas palavras já estão aqui",
+        "start": "Começar a revisar",
+        "cards": "Ver meus cartões",
+        "more": "Trazer de outro app"
+      },
+      "undo": {
+        "title": "Desfazer esta importação?",
+        "text": "Tudo o que ela trouxe some. O que você revisou aqui desde então fica.",
+        "done": "Desfeita. Tudo está como antes."
+      },
+      "recent": {
+        "title": "Suas últimas importações"
+      },
+      "link": {
+        "about": "Do Anki, do Jiten, do jpdb ou de um backup",
+        "open": "Trazer"
+      },
+      "refused": {
+        "browser": "Seu navegador não deixa este site chegar ao Anki",
+        "key": "Seu AnkiConnect pede uma chave, e este site não tem como enviá-la"
+      },
+      "remedy": {
+        "open": "Abra o Anki neste computador.",
+        "addon": "Se você não tem o AnkiConnect: Ferramentas → Extensões → Obter extensões, cole 2055492159 e reinicie o Anki.",
+        "permit": "Se o navegador perguntar se este site pode se conectar a este dispositivo ou à sua rede, permita. Um bloqueador de anúncios também pode atrapalhar.",
+        "allow": "Aperte o ícone ao lado do endereço, permita a conexão com este dispositivo ou sua rede e tente de novo.",
+        "again": "Aperte o botão de novo e responda “Sim” na janela do Anki.",
+        "ignored": "Se o Anki não perguntar, é porque foi instruído a ignorar este site: em Ferramentas → Extensões → AnkiConnect → Configurar, tire {site} de “ignoreOriginList” e reinicie o Anki.",
+        "noKey": "Em Ferramentas → Extensões → AnkiConnect → Configurar, coloque null em “apiKey”, reinicie o Anki e tente de novo.",
+        "profile": "Abra seu perfil no Anki, espere a sincronização terminar e tente de novo.",
+        "update": "Se continuar, atualize a extensão: Ferramentas → Extensões → Verificar se há atualizações."
+      },
+      "addon": {
+        "title": "Com o seu Anki conectado",
+        "about": "Escolha um baralho, e o seu Anki no {system} envia as palavras e todo o histórico na próxima vez que você abrir.",
+        "button": "Pedir ao Anki",
+        "waiting": "Esperando o Anki enviar seu histórico",
+        "waitingAbout": "Abra o Anki no computador ou, se já estiver aberto, vá até a janela dele por um momento. Você pode sair desta página: tudo vai estar aqui quando voltar."
+      },
+      "media": {
+        "title": "Imagens e sons",
+        "bring": "Trazer também as imagens e os sons",
+        "pictures": "{count} imagem | {count} imagens",
+        "sounds": "{count} som | {count} sons",
+        "large": "Cabem até {size}, e as imagens grandes e os sons sem compressão são reduzidos antes. Os das suas próximas revisões chegam primeiro.",
+        "coming": "Suas imagens e sons estão a caminho.",
+        "stay": "Você pode continuar usando o Nadeshiko, mas não feche esta aba.",
+        "count": "{done} de {total}",
+        "missing": "Falta {count} imagem ou som dos seus cartões | Faltam {count} imagens e sons dos seus cartões",
+        "again": "Escolha de novo seu arquivo do Anki e o resto virá.",
+        "lost": "Foi interrompido no meio. Escolha o arquivo de novo e o resto virá.",
+        "other": "Esse arquivo não tem os que faltam. Escolha o mesmo de onde vieram seus cartões.",
+        "full": "Não cabem mais: os seus já ocupam {size}. Esses cartões mostram cenas do Nadeshiko.",
+        "leave": "Não preciso deles",
+        "here": "Suas imagens e sons já estão aqui."
+      },
+      "copy": "É uma cópia: seu baralho no Anki não muda, e o que você revisar aqui não entra nele.",
+      "both": "Usar os dois ao mesmo tempo",
+      "cards": "Seus cartões"
+    },
+    "catchUp": {
+      "perDay": "{count} cartão por dia | {count} cartões por dia",
+      "doneBy": "Em dia até {date}",
+      "everything": "Mostrar tudo",
+      "canWait": "mais {count} pode esperar | mais {count} podem esperar",
+      "done": "Você está em dia",
+      "everythingAbout": "Tudo o que está esperando, hoje"
+    },
+    "later": {
+      "action": "Hoje não",
+      "ahead": "Adiantar 1 palavra de amanhã | Adiantar {count} palavras de amanhã"
+    },
+    "slipping": {
+      "title": "Esta palavra está difícil de fixar",
+      "scene": "Escolher a cena",
+      "note": "Escrever uma nota",
+      "kept": "A partir de agora, sempre esta cena"
+    },
+    "dates": {
+      "title": "Mover seus cartões",
+      "moved": "{count} cartão muda de dia com estes ajustes. | {count} cartões mudam de dia com estes ajustes.",
+      "nothing": "Seus cartões já têm os dias que estes ajustes dão.",
+      "caption": "Revisões em cada um dos próximos {days} dias",
+      "before": "Agora",
+      "after": "Depois",
+      "apply": "Mover",
+      "done": "{count} cartão movido | {count} cartões movidos"
+    },
+    "memory": {
+      "name": "Ajustar à minha memória",
+      "fit": "Calculado em {date} com {count} respostas",
+      "import": "Do outro app, desde {date}",
+      "hand": "Você o definiu em {date}",
+      "usual": "Conferido com {count} respostas: o padrão é o que mais combina com você",
+      "back": "Voltar ao ritmo padrão",
+      "numbers": "Um ritmo próprio",
+      "numbersAbout": "Cole aqui os parâmetros do FSRS que o Anki ou outro app mostra: 21 números para o FSRS-6 ou 34 para o FSRS-7.",
+      "numbersWrong": "Esses não são parâmetros do FSRS. Precisam ser 21 ou 34 números.",
+      "paste": "Colar"
+    },
+    "reminder": {
+      "name": "Lembrete diário",
+      "email": "Também por e-mail",
+      "emailsOff": "Você desativou todos os nossos e-mails, então este também não é enviado.",
+      "siteOff": "Você desativou este lembrete no site.",
+      "channels": "Configurações de notificações",
+      "quiet": "Três lembretes passaram sem uma revisão, então ele está em pausa. Volta quando você revisar de novo."
+    },
+    "offline": {
+      "name": "Revisar sem internet",
+      "starting": "Buscando seus cartões…",
+      "saving": "Salvando {done} de {count} cartão… | Salvando {done} de {count} cartões…",
+      "ready": "{count} cartão salvo, para revisar até {day} ({size}) | {count} cartões salvos, para revisar até {day} ({size})",
+      "failed": "Não foi possível salvar seus cartões neste dispositivo",
+      "using": "Sem conexão. Estes são os cartões salvos neste dispositivo.",
+      "home": "Sem conexão. Você ainda pode revisar os cartões salvos neste dispositivo.",
+      "none": "Ainda não há cartões para salvar",
+      "done": "Sem conexão. Neste dispositivo não há mais nada para revisar agora."
+    },
+    "listening": {
+      "label": "De ouvido",
+      "question": "Você entende?",
+      "play": "Reproduzir a cena",
+      "slower": "Mais devagar",
+      "action": "Praticar também de ouvido",
+      "added": "{word}: você também vai ouvi-la nas revisões",
+      "already": "{word}: você já a pratica de ouvido",
+      "none": "{word}: não há uma cena clara o bastante para praticá-la de ouvido",
+      "failed": "Não foi possível carregar o som. Tente de novo."
+    },
+    "listen": {
+      "title": "Ouça suas palavras",
+      "about": "As cenas delas tocam uma após a outra, com uma pausa para pensar, mesmo com a tela apagada.",
+      "start": "Ouvir",
+      "which": {
+        "label": "Quais palavras",
+        "today": "Hoje",
+        "last": "As últimas",
+        "tomorrow": "Amanhã",
+        "slipping": "Sempre esquecidas",
+        "missed": "Erradas"
+      },
+      "scenes": "Cenas por palavra",
+      "first": "As primeiras {count} de {total} palavras",
+      "silent": "{count} palavra ainda não tem cena | {count} palavras ainda não têm cena",
+      "none": {
+        "today": "Aqui você poderá ouvir as palavras que revisar.",
+        "tomorrow": "Nenhuma palavra volta amanhã.",
+        "slipping": "Você não esquece nenhuma palavra com frequência.",
+        "missed": "Nenhuma palavra escapou nesse dia."
+      },
+      "open": "Ouvir as palavras de hoje",
+      "openLast": "Ouvir as últimas palavras que você estudou"
+    },
+    "days": {
+      "title": "Seus dias",
+      "inARow": "{count} dia seguido | {count} dias seguidos"
+    },
+    "decks": {
+      "deck": "Baralho",
+      "fresh": "Novas",
+      "title": "Seus baralhos",
+      "options": "Opções de {name}",
+      "new": "Novo baralho",
+      "learning": "Aprendendo",
+      "review": "Revisão",
+      "settings": "Ajustes do baralho",
+      "cards": "Ver os cartões",
+      "rename": "Renomear",
+      "renameTitle": "Renomear baralho",
+      "name": "Nome do baralho",
+      "firstName": "Minhas palavras",
+      "done": "{name}: pronto por hoje",
+      "sourcesOf": "Fontes de {name}",
+      "orSave": "Ou salve nele palavras de qualquer frase",
+      "fromAnki": "Por enquanto, as palavras vêm do Anki",
+      "delete": "Excluir baralho",
+      "deleteTitle": "Excluir “{name}”?",
+      "knownStay": "A palavra que você já sabe continua como conhecida | As {count} palavras que você já sabe continuam como conhecidas",
+      "ankiStays": "Seu baralho no Anki fica como está",
+      "others": "A outra | As outras {count}",
+      "itsWords": "Sua palavra | Suas {count} palavras",
+      "moveTo": "Mover para",
+      "moveToAbout": "Elas mantêm as datas",
+      "stop": "Parar de estudá-las",
+      "stopAbout": "Outro baralho pode ensiná-las de novo",
+      "didDelete": "{name} excluído"
+    },
+    "strip": {
+      "title": "{time} de revisão hoje",
+      "fresh": "{count} palavra nova | {count} palavras novas",
+      "due": "{count} para revisar | {count} para revisar",
+      "behind": "Continue de onde parou, com calma."
+    },
+    "text": {
+      "kinds": "Legendas (srt, ass, vtt), livros (epub), texto ou um zip com eles",
+      "paste": "Cole o texto aqui",
+      "reading": "Encontrando as palavras…",
+      "stopped": "A conexão caiu. Você pode continuar de onde parou.",
+      "goOn": "Continuar",
+      "problem": {
+        "none": "Nenhuma palavra em japonês foi encontrada. Um livro com proteção contra cópia não pode ser lido.",
+        "tooBig": "Este arquivo é grande demais para ser um texto.",
+        "damaged": "Não foi possível abrir este arquivo. Ele pode estar incompleto ou danificado."
+      },
+      "file": "Ou abra um arquivo"
+    },
+    "rest": {
+      "stretch": "Uma pausa",
+      "away": "Você ainda está aí?",
+      "awayAbout": "Paramos aqui para que os outros cartões não contem como errados.",
+      "numbers": "{done} feitos, faltam {left}"
+    },
+    "rounds": {
+      "offer": "Dividir o dia em rodadas",
+      "title": "Dividir os cartões de hoje",
+      "within": "Terminar em",
+      "every": "Uma rodada a cada",
+      "cards": "Quantos cartões",
+      "cardsAbout": "Hoje faltam {count}",
+      "late": "Se você se atrasar",
+      "lateSpread": "Distribuir o que faltar",
+      "lateCarry": "Somar à próxima",
+      "notify": "Avisar quando uma rodada abrir",
+      "notifyAbout": "Com o Nadeshiko aberto em alguma aba",
+      "notifyBlocked": "O navegador não deixa o Nadeshiko enviar avisos",
+      "plan": "{count} rodada de {cards} | {count} rodadas de cerca de {cards}",
+      "planTime": "Cerca de {time} cada uma. Fim: {hour}.",
+      "tooTight": "Cada rodada leva mais tempo do que falta até a próxima.",
+      "last": "Da última vez você fez {count} em {time}.",
+      "start": "Começar",
+      "stop": "Parar de dividir",
+      "round": "Rodada {number} de {of}",
+      "numbers": "{done} de {cards}",
+      "finished": "Você fez todas as rodadas de hoje.",
+      "over": "O tempo acabou: {done} de {cards} feitos.",
+      "more": "Mais tempo",
+      "restTitle": "Rodada {number} de {of} feita",
+      "restNext": "A próxima abre às {hour}. Se você continuar agora, as seguintes ficam mais curtas.",
+      "restAll": "Você fez os {count} que queria hoje.",
+      "opened": "A rodada {number} de {of} abriu",
+      "waiting": "{count} cartão | {count} cartões",
+      "now": "Rodada {number} de {of}, até {hour}",
+      "extraNow": "Tempo extra, até {hour}",
+      "opens": "A rodada {number} de {of} abre às {hour}",
+      "offerAbout": "Alguns cartões de tempos em tempos",
+      "change": "Alterar as rodadas",
+      "goOn": "Continuar agora",
+      "setUp": "Configurar"
+    },
+    "words": "{count} palavra | {count} palavras",
+    "source": {
+      "see": "Ver as palavras",
+      "pause": "Pausar",
+      "resume": "Retomar",
+      "episode": "Episódio {number}",
+      "paused": "Em pausa",
+      "up": "Mover para cima",
+      "down": "Mover para baixo",
+      "kanjiOnly": "Pular palavras escritas em kana",
+      "settings": "Ajustes da fonte",
+      "top": "Mover para o topo",
+      "remove": "Remover fonte",
+      "add": "Adicionar fonte",
+      "wordsOf": "{count} de {all} palavra | {count} de {all} palavras",
+      "mature": "{count} madura | {count} maduras",
+      "young": "{count} recente | {count} recentes",
+      "toGo": "{count} pela frente",
+      "move": "Mover {name}, {number} de {count}",
+      "didPause": "Por enquanto, sem palavras novas de {name}",
+      "didResume": "{name} volta a trazer palavras novas",
+      "didRemove": "{name}: removida",
+      "group": "Palavras",
+      "what": {
+        "label": "O que aprender",
+        "all": "Todas as palavras",
+        "allAbout": "Todas as que vale a pena aprender",
+        "cover": "O suficiente para entender",
+        "coverAbout": "Você diz quanto",
+        "times": "As que se repetem",
+        "timesAbout": "Você diz quantas vezes",
+        "common": "As palavras mais comuns",
+        "commonAbout": "Você diz quantas",
+        "story": "As primeiras que aparecem",
+        "storyAbout": "Você diz quantas"
+      },
+      "cover": "Você vai entender",
+      "coverOf": "{share} das frases",
+      "coverNow": "Agora, {share}",
+      "atLeast": "Ditas pelo menos",
+      "times": "vez | vezes",
+      "words": "palavra | palavras",
+      "topWords": "As mais comuns",
+      "firstWords": "As primeiras",
+      "skip": "Pular as primeiras",
+      "first": {
+        "label": "O que vem primeiro",
+        "useful": "As mais úteis primeiro",
+        "usefulAbout": "As que abrem mais frases",
+        "story": "Conforme aparecem",
+        "storyAbout": "Do começo ao fim",
+        "said": "As mais repetidas primeiro",
+        "saidAbout": "As mais ditas",
+        "common": "As mais comuns primeiro",
+        "commonAbout": "As mais usadas em japonês",
+        "given": "Como você salvou",
+        "givenAbout": "Da primeira à última",
+        "random": "Aleatório",
+        "randomAbout": "Sem nenhuma ordem"
+      },
+      "kinds": {
+        "title": "Tipos de palavra",
+        "all": "Marcar todos",
+        "none": "Desmarcar todos",
+        "noun": "Substantivos",
+        "verb": "Verbos",
+        "adjective": "Adjetivos",
+        "adverb": "Advérbios",
+        "pronoun": "Pronomes",
+        "expression": "Expressões",
+        "conjunction": "Conjunções",
+        "interjection": "Interjeições",
+        "other": "Outras"
+      },
+      "noWords": "Não há palavras assim",
+      "toLearn": "{count} para aprender",
+      "episodes": "{count} episódio | {count} episódios",
+      "kind": {
+        "list": "Lista de palavras",
+        "text": "Texto",
+        "collection": "Coleção",
+        "film": "Filme",
+        "drama": "Dorama",
+        "anime": "Anime"
+      }
+    },
+    "new": {
+      "search": "Busque um título",
+      "searchFailed": "A busca não funcionou. Tente novamente.",
+      "noShows": "Nenhum título encontrado",
+      "here": "Você já tem",
+      "firstTitle": "Aprenda as palavras do que você assiste",
+      "firstAbout": "Escolha por onde começar",
+      "chosen": "{count} escolhido | {count} escolhidos",
+      "ways": {
+        "show": "Série ou filme",
+        "showAbout": "Estude as palavras de um anime, um dorama ou um filme.",
+        "list": "Lista de palavras",
+        "listAbout": "Estude as palavras mais comuns do japonês, ou as de um nível do JLPT.",
+        "text": "Seu próprio texto",
+        "textAbout": "Cole um texto ou abra um arquivo: legendas, um livro, uma música.",
+        "anki": "Anki",
+        "ankiAbout": "Revise seus baralhos do Anki aqui também. O que você responde volta para o Anki.",
+        "empty": "Baralho vazio",
+        "emptyAbout": "Comece do zero e adicione palavras de qualquer frase."
+      },
+      "results": "Resultados",
+      "easiest": "Os mais fáceis primeiro",
+      "easiestForYou": "Os mais fáceis para você primeiro",
+      "noIdeas": "Busque um título para começar",
+      "groups": {
+        "common": "Essenciais",
+        "commonAbout": "As palavras que você mais ouve",
+        "jlpt": "JLPT",
+        "jlptAbout": "Palavras por nível do exame, do N5 ao N1",
+        "themes": "Temas",
+        "themesAbout": "Listas pequenas sobre uma coisa só"
+      },
+      "levels": {
+        "n5": "N5 · Iniciante",
+        "n4": "N4 · Básico",
+        "n3": "N3 · Intermediário",
+        "n2": "N2 · Intermediário avançado",
+        "n1": "N1 · Avançado"
+      },
+      "know": "você sabe {share}",
+      "knowAll": "você sabe todas",
+      "knowAlmostAll": "você sabe quase todas",
+      "anki": {
+        "sync": "Revisar nos dois",
+        "syncAbout": "Conecte seu Anki. O que você responde aqui também vai para lá.",
+        "file": "Trazer um arquivo",
+        "fileAbout": "Seus cartões vêm uma vez, com o histórico, e continuam só aqui.",
+        "drop": "Escolha o arquivo ou solte-o aqui",
+        "dropAbout": "Um arquivo .apkg ou .colpkg",
+        "dropHint": "No Anki, escolha Arquivo → Exportar e marque “Incluir informações de agendamento”."
+      },
+      "connect": {
+        "add": "Adicione o Nadeshiko ao Anki",
+        "addCode": "No computador: Ferramentas → Extensões → Obter extensões, e cole este código.",
+        "addFile": "No computador, baixe e abra o arquivo com o Anki.",
+        "copy": "Copiar",
+        "copied": "Copiado",
+        "press": "Reinicie o Anki e clique em Conectar",
+        "pressAbout": "A janela do Nadeshiko se abre sozinha.",
+        "confirm": "Diga que é seu",
+        "waiting": "Esperando o seu Anki…"
+      },
+      "titles": {
+        "shows": "Séries e filmes",
+        "lists": "Listas de palavras",
+        "text": "Texto",
+        "sync": "Seus baralhos do Anki",
+        "connect": "Conecte seu Anki",
+        "file": "Trazer um arquivo",
+        "each": "O que aprender de cada um"
+      },
+      "where": "Em qual baralho?",
+      "emptyHint": "Salve nele palavras de qualquer frase, ou adicione uma série depois",
+      "level": {
+        "label": "Seu nível",
+        "none": "Começar do zero",
+        "about": "Cerca de {count} palavras"
+      },
+      "next": "Avançar",
+      "done": "Pronto",
+      "forAll": "Usar em todos",
+      "addMany": "Adicionar {count} fonte | Adicionar {count} fontes",
+      "create": "Criar baralho",
+      "addDeck": "Adicionar baralho",
+      "addDecks": "Adicionar {count} baralho | Adicionar {count} baralhos",
+      "ready": "{name} está pronto",
+      "added": "Adicionado a {name}",
+      "bringing": "Trazendo {name} do Anki… | Trazendo {count} baralhos do Anki…",
+      "remove": "Remover {name}"
+    },
+    "watched": {
+      "action": "Já assisti",
+      "done": "Assistido",
+      "did": "Marcado como assistido",
+      "goOver": "Revisar"
+    },
+    "due": {
+      "title": "Previsão",
+      "tomorrow": "Amanhã",
+      "inDays": "Em {count} dia | Em {count} dias",
+      "days": "{count} dias"
+    },
+    "order": {
+      "label": "Ordem",
+      "list": "Em ordem",
+      "listAbout": "Termina uma e passa para a próxima",
+      "turns": "Alternando",
+      "turnsAbout": "Algumas de cada uma",
+      "random": "Aleatório",
+      "randomAbout": "Qualquer palavra, de qualquer uma",
+      "common": "As mais comuns primeiro",
+      "commonAbout": "As que você mais vai ouvir"
+    },
+    "fields": {
+      "less": "Menos",
+      "more": "Mais"
+    },
+    "window": {
+      "back": "Voltar"
+    }
+  },
+  "ankiAddon": {
+    "sent": "Salvo. Vai estar no Anki na próxima vez que você abrir.",
+    "full": "Já há notas demais esperando pelo Anki. Abra-o no computador para que elas entrem.",
+    "phone": "Para adicionar ao Anki pelo celular, conecte-o uma vez no computador com a extensão do Nadeshiko. Em Ferramentas → Anki explicamos como.",
+    "phoneLinked": "Mudar uma nota que já está no Anki só funciona no computador em que o Anki está aberto. Daqui você pode adicionar novas: toque em uma palavra e depois em +.",
+    "waitingWord": "{form}: vai estar no Anki na próxima vez que você abrir",
+    "needsWord": "Para adicionar notas com o Anki fechado, coloque {marker} no campo de busca das suas configurações do Anki.",
+    "title": "Extensão do Nadeshiko para o Anki",
+    "about": "O Anki e o Nadeshiko compartilham sozinhos suas notas, suas palavras e suas revisões. Você também pode adicionar notas pelo celular.",
+    "how": "Como conectar",
+    "steps": {
+      "code": "No computador, abra o Anki ({version} ou mais recente) e vá em Ferramentas → Extensões → Obter extensões. Cole este código:",
+      "file": "No computador, baixe a extensão e abra o arquivo com o Anki {version} ou mais recente.",
+      "download": "Baixar",
+      "connect": "Se o Anki pedir, reinicie-o. A janela do Nadeshiko se abre (ela também fica no menu Ferramentas): clique em Conectar.",
+      "confirm": "O navegador abre aqui uma página com um código. Se o Anki mostrar o mesmo, clique em Conectar."
+    },
+    "keepConnect": "Você pode manter o AnkiConnect: ele continua sendo o que muda daqui as notas que já estão no Anki.",
+    "linked": "Anki no {system}",
+    "synced": "Sincronizado {when}",
+    "never": "Ainda não sincronizou",
+    "versions": "Anki {anki}, extensão {addon}",
+    "waitingCount": "{count} nota esperando | {count} notas esperando",
+    "refusedCount": "{count} nota não adicionada | {count} notas não adicionadas",
+    "words": "Trazer as palavras que sei no Anki",
+    "wordsAbout": "Uma vez por dia, para o seu vocabulário",
+    "wordsDecks": "Escolher os baralhos",
+    "reviews": "Contar minhas revisões do Anki",
+    "reviewsAbout": "Nas palavras que você estuda nos dois",
+    "waitingTitle": "Esperando pelo Anki",
+    "waitingAbout": "Elas entram sozinhas: em alguns minutos se o Anki estiver aberto, ou na próxima vez que você o abrir.",
+    "hold": {
+      "about": "Pausamos o que entra no Anki enquanto investigamos um problema. Estas notas estão salvas e vão entrar sozinhas mais tarde.",
+      "sent": "Salvo. Pausamos o que entra no Anki: a nota vai entrar sozinha mais tarde.",
+      "word": "{form}: salvo, vai entrar no Anki mais tarde",
+      "full": "Já há notas demais esperando, e pausamos o que entra no Anki. Você poderá adicionar mais quando retomarmos."
+    },
+    "refusedTitle": "O Anki não aceitou estas",
+    "errors": {
+      "files": "Não foi possível baixar a imagem ou o áudio.",
+      "deck": "Não dá para adicionar notas ao baralho dela. Escolha outro abaixo.",
+      "type": "O tipo de nota dela não está mais no Anki. Escolha outro abaixo.",
+      "empty": "O primeiro campo dela ficou vazio. Confira os campos da nota abaixo.",
+      "duplicate": "Já havia uma nota com esta palavra.",
+      "cloze": "O tipo de nota dela precisa de uma lacuna, e a nota não tem.",
+      "failed": "O Anki teve um problema com ela."
+    },
+    "remove": "Remover {word}",
+    "disconnect": "Desconectar",
+    "disconnectTitle": "Desconectar este Anki?",
+    "disconnectAbout": "Seus cartões ficam como estão, no Anki e aqui. Para conectar de novo, clique em Conectar no Anki.",
+    "lastWaiting": "As notas que estão esperando vão entrar no próximo Anki que você conectar.",
+    "link": {
+      "title": "Conectar este Anki à sua conta?",
+      "compare": "Confira se o Anki mostra este mesmo código:",
+      "asked": "Pediu {when}.",
+      "can": "Ele vai poder:",
+      "canNotes": "Levar para o Anki as notas que você fizer aqui",
+      "canRead": "Trazer suas palavras, suas revisões e os baralhos que você revisar aqui",
+      "canAnswers": "Levar para o Anki o que você responder aqui, com um backup antes",
+      "canScenes": "Mostrar outras cenas para os seus cartões",
+      "cant": "Ele não pode ver seu e-mail nem sua senha, nem alterar sua conta.",
+      "as": "Você entrou como {name}.",
+      "connect": "Conectar",
+      "refuse": "Não fui eu",
+      "signIn": "Entre para conectar o Anki à sua conta.",
+      "done": "O Anki está conectado",
+      "doneAbout": "Agora escolha como são suas notas e quais baralhos têm suas palavras.",
+      "toNotes": "Configurar minhas notas",
+      "toWords": "Escolher meus baralhos",
+      "refused": "Não conectado",
+      "refusedAbout": "Ninguém mais pode usar esse código.",
+      "gone": "Este código não funciona mais",
+      "goneAbout": "Cada um funciona uma vez, por dez minutos. No Anki, abra Ferramentas → Nadeshiko e clique em Conectar para ter outro.",
+      "tooMany": "Códigos inválidos demais. Espere dez minutos e tente de novo.",
+      "impersonating": "Você não pode conectar um Anki enquanto vê a conta de outra pessoa."
+    },
+    "vocabulary": {
+      "about": "O Anki não está aberto aqui, mas estes são os baralhos do seu Anki no {system}. Suas palavras vêm sozinhas, uma vez por dia.",
+      "save": "Trazer palavras destes baralhos",
+      "saved": "Salvo. Suas palavras vêm sozinhas: em alguns minutos se o Anki estiver aberto, ou na próxima vez que você o abrir.",
+      "sync": "O seu Anki envia as palavras sozinho, uma vez por dia. Para enviá-las já, abra Ferramentas → Nadeshiko no Anki e clique em Sincronizar agora."
+    }
+  },
+  "ankiDeck": {
+    "title": "Revisar aqui seus baralhos do Anki",
+    "connect": "Primeiro conecte o seu Anki. Só é preciso fazer isso uma vez:",
+    "mainComes": "O baralho que você mais revisa vem sozinho. Depois você pode adicionar outros.",
+    "asked": "Esperando o Anki",
+    "askedAbout": "Abra o Anki no computador e os cartões vêm sozinhos.",
+    "askedMore": "Se ele já estiver aberto, vá até a janela dele por um momento. A primeira vez leva alguns minutos.",
+    "waiting": "{count} resposta entra quando o Anki estiver aberto no computador | {count} respostas entram quando o Anki estiver aberto no computador",
+    "hold": {
+      "title": "Por enquanto, nada entra no Anki",
+      "about": "Pausamos enquanto investigamos um problema. O que você responde aqui fica salvo e vai entrar sozinho no Anki mais tarde. Você não precisa fazer nada.",
+      "lose": "{count} resposta ainda não está no Anki e será perdida. Pausamos o que entra no Anki: para guardá-la, espere até retomarmos. | {count} respostas ainda não estão no Anki e serão perdidas. Pausamos o que entra no Anki: para guardá-las, espere até retomarmos."
+    },
+    "refused": "{count} resposta desta semana não entrou: o cartão não está mais no baralho. | {count} respostas desta semana não entraram: os cartões não estão mais no baralho.",
+    "over": "Abra o Anki no computador para trazer os próximos dias",
+    "overAbout": "O Anki envia os cartões de uma semana por vez, e essa semana já passou.",
+    "resume": "Continuar",
+    "paused": "Em pausa",
+    "idle": "O Anki não sincronizou por dois meses, então os cartões não estão mais aqui. Abra-o no computador e clique em Continuar.",
+    "lose": "{count} resposta ainda não está no Anki e será perdida. Para guardá-la, abra antes o Anki no computador. | {count} respostas ainda não estão no Anki e serão perdidas. Para guardá-las, abra antes o Anki no computador.",
+    "blockedTitle": "Este baralho ainda não pode ser revisado aqui",
+    "blocked": {
+      "fsrs": "Ele precisa do FSRS, que está desativado no seu Anki. Ativá-lo vale para todos os seus baralhos, e as datas dos seus cartões não mudam.",
+      "filtered": "É um baralho filtrado, que só pega cartões emprestados. Escolha o baralho de onde eles vêm.",
+      "big": "Ele tem mais de {count} cartões. Escolha um dos sub-baralhos ou um baralho menor.",
+      "missing": "Ele não está mais no seu Anki. Se agora tem outro nome, escolha-o de novo.",
+      "inside": "Agora ele está dentro de outro baralho que você revisa aqui, e os cartões dele vêm com esse. Você pode removê-lo daqui."
+    },
+    "only": {
+      "typing": "{count} cartão pede para digitar a resposta. Aqui você pensa nela e depois confere. | {count} cartões pedem para digitar a resposta. Aqui você pensa nela e depois confere.",
+      "speech": "{count} cartão usa uma voz sintética. Aqui ele fica sem som. | {count} cartões usam uma voz sintética. Aqui eles ficam sem som.",
+      "math": "{count} cartão tem fórmulas. Aqui aparece o código delas. | {count} cartões têm fórmulas. Aqui aparece o código delas.",
+      "remote": "{count} cartão traz algo de outro site. Aqui isso não aparece. | {count} cartões trazem algo de outro site. Aqui isso não aparece.",
+      "files": "{count} arquivo não coube: até {file} cada um e {all} para todos os seus baralhos. | {count} arquivos não couberam: até {file} cada um e {all} para todos os seus baralhos."
+    },
+    "settings": "Baralhos do Anki",
+    "review": {
+      "replay": "Repetir o áudio",
+      "slow": "Este cartão está demorando",
+      "broken": "Não foi possível mostrar este cartão",
+      "stopped": "Este cartão travou a página da última vez, por isso não foi aberto.",
+      "anyway": "Mostrar mesmo assim",
+      "leave": "Deixar para o Anki",
+      "tooLate": "Essa resposta já está no Anki e não pode ser desfeita aqui",
+      "edit": "Edite, suspenda ou exclua este cartão no Anki"
+    },
+    "days": "Aqui só há os cartões de hoje. Abra o Anki no computador para trazer mais. | Aqui há cartões para {count} dias. Abra o Anki no computador de vez em quando para trazer mais.",
+    "which": "Qual baralho você quer revisar aqui também?",
+    "most": "O que você mais revisa",
+    "writes": "O que você responder aqui entra sozinho no Anki. Antes disso, o Anki faz um backup, e lá você pode desfazer essas respostas.",
+    "turnsOnFsrs": "O FSRS também será ativado no Anki, para todos os seus baralhos. As datas dos seus cartões não mudam.",
+    "turnOnFsrs": "Ativar o FSRS",
+    "start": {
+      "reading": "Lendo os nomes dos seus baralhos…",
+      "readingAbout": "Mantenha o Anki aberto no computador.",
+      "preparing": "Trazendo {deck}…",
+      "preparingAbout": "Deixe o Anki aberto. A primeira vez pode levar alguns minutos e, enquanto isso, você pode continuar usando o Nadeshiko.",
+      "ready": "Seu baralho já está aqui",
+      "today": "Você tem {count} cartão para hoje. | Você tem {count} cartões para hoje.",
+      "after": "Não há mais nada para configurar. Quando você terminar de revisar aqui, suas respostas entram sozinhas no Anki: em alguns minutos se ele estiver aberto, ou na próxima vez que você o abrir.",
+      "notNow": "Agora não"
+    },
+    "full": "Você já tem {count} baralhos do Anki aqui, que é o máximo. Remova um para trazer outro.",
+    "allHere": "Todos os baralhos do seu Anki já estão aqui.",
+    "withInside": "Vem com o baralho que tem dentro. | Vem com os {count} baralhos que tem dentro.",
+    "own": {
+      "title": "Colocar minhas palavras do Nadeshiko no Anki",
+      "about": "Em um baralho próprio",
+      "making": "Preparando: {count} de {total}",
+      "waiting": "{count} palavra entra quando o Anki estiver aberto no computador | {count} palavras entram quando o Anki estiver aberto no computador",
+      "there": "{count} palavra está no Anki, no baralho Nadeshiko SRS | {count} palavras estão no Anki, no baralho Nadeshiko SRS",
+      "old": "Antes, atualize a extensão do Nadeshiko no seu Anki"
+    },
+    "keep": {
+      "step": "Manter em dia",
+      "title": "Continuar com {name} só no Nadeshiko?",
+      "cards": "Todos os cartões ficam, com as datas e o histórico",
+      "some": "{count} dos cartões fica, com as datas e o histórico | {count} dos cartões ficam, com as datas e o histórico",
+      "goOn": "Você continua de onde parou",
+      "there": "No seu Anki nada muda",
+      "look": "O design é o do Nadeshiko, não o que você tem no Anki",
+      "rest": "{count} cartão só pode ficar no Anki: a palavra não está no dicionário, ou outro cartão a tem | {count} cartões só podem ficar no Anki: a palavra não está no dicionário, ou outro cartão a tem",
+      "none": "Nenhuma das palavras está no dicionário, então ele só pode ficar no Anki.",
+      "notYet": "O histórico ainda não chegou do Anki. Abra o Anki no computador e espere alguns minutos.",
+      "go": "Continuar só aqui",
+      "going": "Passando para o Nadeshiko: {share}",
+      "done": "{name} agora está só no Nadeshiko",
+      "failed": "Não deu para terminar. Tente de novo e continua dali.",
+      "busy": "Outros cartões estão entrando agora. Tente de novo quando chegarem.",
+      "stuck": "Ele não pode voltar ao Anki agora: nenhum Anki conectado tem este baralho, ou ele está dentro de outro que já está aqui.",
+      "undo": "O baralho volta a ficar em dia com o seu Anki. O que você revisou aqui desde então fica.",
+      "own": "Suas frases, imagens e sons vêm também, enquanto o Anki está aberto no seu computador"
+    },
+    "alone": {
+      "title": "Nenhum Anki está conectado agora",
+      "about": "Os cartões não vêm e suas respostas não entram.",
+      "connect": "Conectar de novo"
+    },
+    "kept": {
+      "title": "Suas frases, imagens e sons ainda não chegaram",
+      "count": "Suas imagens e sons: {done} de {total}",
+      "about": "Eles chegam enquanto o Anki está aberto no seu computador. Não apague o baralho lá até então.",
+      "leave": "Deixar assim"
+    }
   }
 }

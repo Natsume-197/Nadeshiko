@@ -1,0 +1,77 @@
+import { isDeepStrictEqual } from 'node:util';
+import { versionOf } from '@brigadasos/nadeshiko-shared/fsrs';
+import type { ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { Db } from '../db';
+import { loadStudySettings, saveStudySettings, type StudySettings, type StudySettingsPatch } from '../settings';
+
+/** The reader's settings before and after an import. */
+export interface SettingsMove {
+  was: StudySettings;
+  now: StudySettings;
+}
+
+function patchOf(
+  { learningSteps, relearningSteps, weights, ...rest }: ImportedSettings,
+  { options }: StudySettings,
+): StudySettingsPatch {
+  // Anki keeps weights for FSRS-6. They do not take a reader off the newer one they chose here.
+  const fits = weights && versionOf(weights) >= options.fsrs;
+  return {
+    ...rest,
+    ...(fits ? { weights, weightsFrom: 'import' } : {}),
+    options: { ...(learningSteps ? { learningSteps } : {}), ...(relearningSteps ? { relearningSteps } : {}) },
+  };
+}
+
+/**
+ * Brings the settings of the other app, when the reader wants them. One without settings here gets them now either way:
+ * the days of what comes in are counted on their clock.
+ */
+export async function bringSettings(
+  db: Db,
+  userId: number,
+  settings: ImportedSettings | null,
+  timeZone: string | null,
+): Promise<SettingsMove> {
+  const was = await loadStudySettings(db, userId);
+  if (was.started && !settings) return { was, now: was };
+  const clock = !was.started && timeZone ? { timeZone } : {};
+  return { was, now: await saveStudySettings(db, userId, { ...(settings ? patchOf(settings, was) : {}), ...clock }) };
+}
+
+/** Whether the reader has chosen nothing since. The rest changes without them: the clock follows their device, and the
+ * weights their answers. */
+const isAsLeft = (left: StudySettings, is: StudySettings): boolean =>
+  (['newPerDay', 'retention', 'dayStartHour'] as const).every((key) => is[key] === left[key]) &&
+  (is.weightsFrom === 'fit' || isDeepStrictEqual(is.weights, left.weights)) &&
+  isDeepStrictEqual({ ...is.options, ...left.options }, is.options);
+
+/** Puts back what an import changed and the reader has not changed since. */
+export async function takeBackSettings(db: Db, userId: number, { was, now }: SettingsMove): Promise<void> {
+  const current = await loadStudySettings(db, userId);
+  if (!was.started && isAsLeft(now, current)) {
+    // One who has begun to study here meanwhile goes on.
+    await db.query(
+      `DELETE FROM "StudySettings" s
+        WHERE s.user_id = $1 AND NOT EXISTS (SELECT 1 FROM "StudyCard" c WHERE c.user_id = s.user_id)
+          AND NOT EXISTS (SELECT 1 FROM "StudySource" o WHERE o.user_id = s.user_id)`,
+      [userId],
+    );
+    if (!(await loadStudySettings(db, userId)).started) return;
+  }
+  /** The values of before, of the ones that the import set and are still like that. */
+  const back = <T extends object>(before: T, set: T, is: T, keys: ReadonlyArray<keyof T>) =>
+    Object.fromEntries(
+      keys.flatMap((key) =>
+        !isDeepStrictEqual(before[key], set[key]) && isDeepStrictEqual(is[key], set[key]) ? [[key, before[key]]] : [],
+      ),
+    ) as Partial<T>;
+  const patch = back(was, now, current, ['newPerDay', 'retention', 'dayStartHour', 'weights']);
+  const options = back(was.options, now.options, current.options, ['learningSteps', 'relearningSteps', 'fsrs']);
+  if (Object.keys({ ...patch, ...options }).length === 0) return;
+  await saveStudySettings(db, userId, {
+    ...patch,
+    ...(patch.weights ? { weightsFrom: was.weightsFrom } : {}),
+    options,
+  });
+}

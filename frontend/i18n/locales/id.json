@@ -56,7 +56,9 @@
       "polls": "Polling",
       "vocabulary": "Kosakata",
       "mining": "Mining",
-      "dictionaries": "Kamus"
+      "dictionaries": "Kamus",
+      "reader": "Pembaca buku",
+      "study": "Tinjau"
     },
     "menu": {
       "content": "Konten",
@@ -84,7 +86,9 @@
       "mining": "Profil kosakata dan pengaturan Anki",
       "blog": "Pembaruan, panduan, dan catatan rilis",
       "about": "Tentang Nadeshiko dan cara kerjanya",
-      "dictionaries": "Kamus kustom dan tautan pencarian"
+      "dictionaries": "Kamus kustom dan tautan pencarian",
+      "reader": "Baca bukumu sendiri dan ketuk kata mana pun",
+      "study": "Belajar kata dari adegan nyata"
     }
   },
   "announcementBanner": {
@@ -617,6 +621,10 @@
           "collectionLast": {
             "label": "Tambahkan ke koleksi terakhir",
             "description": "1-klik menyimpan ke koleksi terakhir yang digunakan."
+          },
+          "study": {
+            "label": "Pelajari satu kata",
+            "description": "1 klik menambahkan satu kata dari kalimat ke tinjauanmu."
           }
         }
       }
@@ -1231,7 +1239,9 @@
       "wordsTitle": "Peringatan kata",
       "wordsDescription": "Kata baru dan ringkasan mingguan.",
       "reportsTitle": "Resolved reports",
-      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
+      "studyTitle": "Pengingat tinjauan",
+      "studyDescription": "Sekali sehari, kalau kamu mengaktifkannya di pengaturan Tinjau."
     },
     "dictionaries": {
       "title": "Kamus Kustom",
@@ -1355,6 +1365,20 @@
     "loading": "Memuat",
     "noResultsSupport": "Belum menemukan yang kamu cari? Minta atau pilih di {link} kami.",
     "noResultsSupportLink": "halaman permintaan"
+  },
+  "reader": {
+    "colors": {
+      "unknown": "Belum dikenal",
+      "learning": "Dipelajari",
+      "new": "Kartu baru",
+      "signIn": "Masuk untuk mewarnai kata",
+      "addVocabulary": "Tambahkan kosakatamu untuk mewarnai kata"
+    },
+    "settings": {
+      "sounds": "Putar pengucapannya",
+      "common": "Hanya yang paling umum",
+      "all": "Tidak"
+    }
   },
   "wordEntry": {
     "label": "Entri kamus",
@@ -1528,7 +1552,8 @@
     "pickDictionary": "Sertakan definisi dari {dictionary} pada kartu",
     "pickedDictionaries": "{count} dari {total} kamus dipilih",
     "pickSelectAll": "Pilih semua",
-    "pickDeselectAll": "Batalkan semua pilihan"
+    "pickDeselectAll": "Batalkan semua pilihan",
+    "sentenceFailed": "Kalimat tidak dapat dianalisis. Coba lagi sebentar lagi."
   },
   "searchContainer": {
     "errorMessage1": "Pencarian gagal dimuat",
@@ -2516,6 +2541,7 @@
       "feedbackDesc": "Pesan dari tombol masukan",
       "usageDesc": "Siapa yang memakai API bulan ini",
       "dictionariesDesc": "Penyimpanan dan impor gagal",
+      "ankiDesc": "Hentikan atau lanjutkan yang masuk ke Anki",
       "auditDesc": "Apa yang diubah admin",
       "sendDesc": "Banner, notifikasi, atau email massal",
       "automaticDesc": "Yang dikirim situs secara otomatis",
@@ -2809,7 +2835,9 @@
       "reportResolved": "Your report was fixed",
       "reportResolvedMany": "{count} of your reports were fixed",
       "requestDeclined": "{title} was declined",
-      "requestMerged": "{title} was merged into {target}"
+      "requestMerged": "{title} was merged into {target}",
+      "studyReminder": "{count} kata menunggumu, sekitar {minutes} mnt | {count} kata menunggumu, sekitar {minutes} mnt",
+      "studyReminderSome": "Ada kata yang menunggumu. Kerjakan sedikit demi sedikit."
     },
     "alerts": {
       "title": "Peringatan kata",
@@ -2965,7 +2993,8 @@
       "words": "Peringatan kata",
       "community": "Komunitas",
       "lifecycle": "Siklus hidup",
-      "transactional": "Transaksional"
+      "transactional": "Transaksional",
+      "study": "Tinjau"
     }
   },
   "adminLayout": {
@@ -3085,7 +3114,8 @@
     "loadError": "Tidak dapat memuat riwayat.",
     "groups": {
       "user": "Akun",
-      "feedback": "Masukan"
+      "feedback": "Masukan",
+      "anki": "Anki"
     },
     "actions": {
       "user_role": "Peran diubah",
@@ -3097,8 +3127,42 @@
       "user_deleted": "Dihapus",
       "patreon_unlinked": "Patreon diputus",
       "feedback_handled": "Masukan ditangani",
-      "feedback_reopened": "Masukan dibuka lagi"
+      "feedback_reopened": "Masukan dibuka lagi",
+      "anki_stopped": "Yang masuk ke Anki dihentikan",
+      "anki_resumed": "Yang masuk ke Anki dilanjutkan"
     }
+  },
+  "adminAnki": {
+    "title": "Anki",
+    "working": "Berjalan",
+    "stopped": "Dihentikan",
+    "on": "Jawaban dan catatan pengguna masuk ke Anki mereka",
+    "onAbout": "Kalau ada yang salah, hentikan di sini. Semuanya berhenti sekaligus untuk semua orang, dan tidak ada yang hilang.",
+    "off": "Tidak ada yang masuk ke Anki siapa pun",
+    "offBy": "Dihentikan oleh {name} {when}.",
+    "offSince": "Dihentikan {when}.",
+    "last": "Yang terakhir masuk {when}.",
+    "stop": "Hentikan yang masuk ke Anki",
+    "resume": "Lanjutkan",
+    "stopTitle": "Hentikan yang masuk ke Anki?",
+    "stopAbout": "Berhenti untuk semua pengguna sekaligus. Jawaban dan catatan mereka disimpan di sini, dan masuk saat kamu melanjutkannya.",
+    "stopYes": "Hentikan",
+    "resumeTitle": "Lanjutkan yang masuk ke Anki?",
+    "resumeAbout": "Yang menunggu akan masuk ke Anki setiap pengguna saat mereka membukanya. Lakukan setelah masalahnya diperbaiki.",
+    "answers": "Jawaban",
+    "notes": "Catatan",
+    "readers": "Pengguna",
+    "waiting": "menunggu",
+    "what": {
+      "title": "Yang terjadi selama dihentikan",
+      "kept": "Pengguna tetap meninjau dan menambah catatan. Semuanya disimpan di Nadeshiko dan masuk sendiri saat kamu melanjutkannya.",
+      "told": "Mereka melihat pemberitahuan singkat di dek Anki mereka, setelah selesai meninjau, dan di jendela add-on.",
+      "late": "Anki yang sudah mengambil jawaban masih bisa menuliskannya, paling lama sekitar 10 menit.",
+      "before": "Yang sudah masuk tidak dibatalkan. Untuk itu ada cadangan Anki, dan Alat → Nadeshiko, tempat setiap pengguna bisa membatalkan sinkronisasi.",
+      "connect": "AnkiConnect tidak dihentikan: yang ditambahkan seseorang dari browser ke Anki yang terbuka tetap masuk."
+    },
+    "saveError": "Tidak dapat diubah. Lihat keadaannya dan coba lagi.",
+    "loadError": "Keadaannya tidak dapat diketahui."
   },
   "adminMessages": {
     "sendTitle": "Kirim pesan",
@@ -3127,7 +3191,8 @@
       "dormant-30": "Email ajakan kembali (30 hari)",
       "feedback": "Masukan diterima (untuk tim)",
       "magic-link": "Tautan dan kode masuk",
-      "verify-new-email": "Konfirmasi email baru"
+      "verify-new-email": "Konfirmasi email baru",
+      "study-reminder": "Pengingat tinjauan harian"
     }
   },
   "vocabulary": {
@@ -3193,10 +3258,9 @@
       "noResults": "No dictionary entries found for that query."
     },
     "counts": {
-      "known": "Known",
-      "learning": "Learning",
-      "new": "Kartu baru",
-      "ignored": "Ignored"
+      "known": "Dikenal",
+      "studying": "Dipelajari",
+      "ignored": "Diabaikan"
     },
     "bootstrap": {
       "topN": "Top {n} words",
@@ -3248,9 +3312,11 @@
       "wkStageMaster": "Master+ (stage 7)",
       "wkStageEnlightened": "Enlightened+ (stage 8)",
       "wkStageBurned": "Burned only (stage 9)",
-      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "wanikaniIncludeLearning": "Include Apprentice words as Studying",
       "importWaniKaniButton": "Import from WaniKani",
-      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko.",
+      "wordsOnly": "Ini membawa kata-kata yang kamu ketahui, bukan tinjauanmu.",
+      "bringReviews": "Bawa juga tinjauanmu"
     },
     "review": {
       "title": "To review",
@@ -3270,7 +3336,8 @@
       "title": "Reset vocabulary",
       "button": "Delete all",
       "dangerZone": "Danger zone",
-      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
+      "studyStays": "Kata yang kamu pelajari di Tinjau tetap ada karena kartunya tetap ada."
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -3292,13 +3359,13 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "ankiDesc": "Membaca Anki yang terbuka di komputer ini lewat AnkiConnect untuk mengetahui kata yang kamu ketahui dan yang sedang kamu pelajari.",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
       "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
-      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "jpdbDesc": "Import the words you know, study and ignore with your JPDB API key or reviews.json export.",
       "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
@@ -3349,10 +3416,9 @@
       "colSource": "Source",
       "selectedCount": "{n} selected",
       "markAs": "Mark as",
-      "clearOverride": "Reset override",
+      "notKnown": "Belum dikenal",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
-      "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
@@ -3372,13 +3438,23 @@
       "dismiss": "Tutup"
     },
     "wordState": {
-      "unknown": "Baru",
+      "unknown": "Belum dikenal",
       "known": "Dikenal",
       "covered": "Dikenal (bentuk terkait)",
-      "learning": "Dipelajari",
-      "new": "Kartu baru",
-      "ignored": "Diabaikan",
-      "clear": "Hapus tanda"
+      "studying": "Dipelajari",
+      "ignored": "Diabaikan"
+    },
+    "wordMenu": {
+      "ask": "Kamu tahu kata ini?",
+      "know": "Sudah tahu",
+      "dontKnow": "Belum tahu",
+      "ignore": "Abaikan",
+      "dontIgnore": "Berhenti mengabaikan",
+      "study": "Pelajari",
+      "studyAgain": "Pelajari lagi",
+      "stop": "Berhenti mempelajari",
+      "seeCard": "Lihat kartunya",
+      "paused": "dijeda"
     },
     "derivations": {
       "title": "Bentuk terkait",
@@ -3951,7 +4027,6 @@
     "reachable": "jika belajar semua i+1"
   },
   "episodePrep": {
-    "understand": "Kamu paham",
     "all": "Semua",
     "whereSaid": "Di mana kata baru muncul",
     "words": "Kata",
@@ -3970,7 +4045,6 @@
     "watch": "Lihat kalimat",
     "signInToSave": "Masuk untuk menyimpannya",
     "signIn": "Masuk",
-    "inAnki": "Di Anki",
     "unavailable": "Kata tidak bisa dimuat",
     "noWords": "Episode ini tidak punya kalimat",
     "retry": "Coba lagi",
@@ -4012,7 +4086,9 @@
       "recurring": "Berulang",
       "only": "Hanya di sini",
       "reused": "berulang"
-    }
+    },
+    "wordsKnown": "Kata yang kamu tahu",
+    "withLearning": "Dengan yang sedang dipelajari"
   },
   "adminTierPreview": {
     "title": "Pratinjau tier",
@@ -4038,5 +4114,1328 @@
   },
   "mediaSimilar": {
     "title": "Judul serupa"
+  },
+  "study": {
+    "title": "Tinjau",
+    "loading": "Memuat",
+    "close": "Tutup",
+    "minutes": "{count} mnt",
+    "lists": {
+      "kaishi-1500": "Kata dasar",
+      "core-2000": "Core 2k",
+      "core-6000": "Core 6k",
+      "common": "{count} kata umum",
+      "onomatopoeia": "Kata tiruan bunyi",
+      "counters": "Kata bantu bilangan"
+    },
+    "intro": {
+      "text": "Pelajari kata bahasa Jepang dari adegan nyata, beberapa menit sehari.",
+      "scene": "Setiap kartu adalah kalimat yang benar-benar diucapkan, lengkap dengan gambar dan suaranya. Adegannya selalu berganti, jadi yang kamu pelajari katanya, bukan kartunya.",
+      "time": "Setiap kata muncul lagi tepat sebelum kamu melupakannya.",
+      "anki": "Bisa dipakai tanpa aplikasi lain, dan semuanya bisa kamu bawa ke Anki kapan saja.",
+      "signIn": "Masuk untuk mulai",
+      "meaning": "janji",
+      "play": "Putar adegan dengan {word}"
+    },
+    "today": {
+      "start": "Belajar sekarang",
+      "title": "Hari ini",
+      "toDo": "tersisa",
+      "new": "baru",
+      "reviews": "tinjauan",
+      "min": "mnt",
+      "first": "{count} kata pertamamu",
+      "about": "Sekitar {time}",
+      "waiting": "Belum ada untuk sekarang",
+      "none": "Belum ada yang bisa dipelajari",
+      "allDone": "Semua selesai",
+      "tomorrow": "{count} besok",
+      "studied": "{count} kartu dipelajari dalam {time} hari ini ({pace}/kartu)",
+      "tooMany": "Terlalu banyak untuk sehari?",
+      "spread": "Bagi rata",
+      "change": "Ubah",
+      "newWait": "Kata baru menunggu sampai tinjauan berkurang",
+      "progress": "{done} dari {all} selesai",
+      "more": "Belajar lagi"
+    },
+    "review": {
+      "exit": "Keluar",
+      "progress": "Kemajuan",
+      "undo": "Urungkan",
+      "cardOf": "Kartu {number} dari {total}",
+      "word": "Kata",
+      "scene": "Adegan",
+      "newWord": "Kata baru",
+      "showAnswer": "Tampilkan jawaban",
+      "failed": "Tidak tahu",
+      "knew": "Tahu",
+      "again": "Lagi",
+      "hard": "Sulit",
+      "good": "Baik",
+      "easy": "Mudah",
+      "anotherScene": "Adegan lain",
+      "noOtherScene": "Tidak ada adegan lain dengan kata ini",
+      "noScene": "Belum ada adegan dengan kata ini",
+      "context": "Lihat konteks",
+      "edit": "Edit",
+      "more": "Opsi lainnya",
+      "known": "Sudah tahu kata ini",
+      "suspend": "Jeda kata ini",
+      "restart": "Mulai dari awal",
+      "remove": "Hapus",
+      "openWord": "Cari kata ini",
+      "shortcuts": "Pintasan keyboard",
+      "noMeaning": "Kamus tidak punya arti dalam bahasamu",
+      "moreMeanings": "{count} arti lagi | {count} arti lagi",
+      "showTranslation": "Tampilkan terjemahan",
+      "unsent": "{count} jawaban belum tersimpan. Jawaban itu ada di perangkat ini. | {count} jawaban belum tersimpan. Semuanya ada di perangkat ini.",
+      "loadFailed": "Kartumu tidak bisa dimuat",
+      "retry": "Coba lagi",
+      "did": {
+        "known": "{word}: ditandai sudah dikuasai",
+        "suspend": "{word}: dijeda",
+        "restart": "{word}: mulai dari awal",
+        "remove": "{word}: dihapus",
+        "later": "{word}: muncul lagi besok"
+      },
+      "signedOut": "Sesimu berakhir. Masuk lagi, dan semua jawabanmu tetap ada.",
+      "signIn": "Masuk",
+      "left": "Baru: {fresh}. Dipelajari: {learning}. Untuk diulang: {reviews}.",
+      "ownScene": "Dari kartumu",
+      "ownPicture": "Gambar kartumu",
+      "showSentence": "Tampilkan kalimat",
+      "goOn": "Lanjutkan",
+      "tooLate": "Waktu habis",
+      "wrapUp": {
+        "start": "Selesai lebih awal",
+        "about": "Selesaikan hanya yang sudah kamu mulai, termasuk yang salah",
+        "left": "{count} lagi, lalu selesai | {count} lagi, lalu selesai",
+        "cancel": "Tampilkan semua kartu lagi"
+      }
+    },
+    "edit": {
+      "title": "Edit",
+      "meaning": "Arti versimu",
+      "meaningPlaceholder": "Ditampilkan sebagai ganti kamus",
+      "note": "Catatan",
+      "pin": "Selalu tampilkan adegan ini",
+      "save": "Simpan",
+      "cancel": "Batal"
+    },
+    "end": {
+      "title": "Selesai untuk hari ini",
+      "nothing": "Tidak ada yang perlu ditinjau sekarang",
+      "later": "{count} kata muncul lagi {wait} | {count} kata muncul lagi {wait}",
+      "more": "{count} kata lagi",
+      "back": "Selesai",
+      "cards": {
+        "later": "{count} kartu muncul lagi {wait} | {count} kartu muncul lagi {wait}"
+      }
+    },
+    "keys": {
+      "space": "Spasi",
+      "reveal": "Tampilkan jawaban, lalu “{button}”",
+      "replay": "Putar ulang adegan",
+      "none": "Tidak ada",
+      "word": "Putar katanya",
+      "change": "Ubah tutsnya"
+    },
+    "settings": {
+      "title": "Setelan",
+      "newPerDay": "Kata baru per hari",
+      "front": "Yang kamu lihat dulu",
+      "frontWord": "Kata",
+      "frontSentence": "Kalimat",
+      "hideTranslation": "Tutupi terjemahan",
+      "design": "Desain",
+      "designCredit": "{name} {version}, dibuat oleh komunitas Anki ({license}).",
+      "designProject": "Tentang desain ini",
+      "designFailed": "Desain ini tidak bisa dimuat. Sementara itu, kartumu memakai desain Nadeshiko.",
+      "day": "Harimu",
+      "dayStart": "Hari dimulai pukul",
+      "timeZone": "Zona waktu",
+      "advanced": "Lanjutan",
+      "buttons": "Tombol jawaban",
+      "retention": "Kata yang ingin kamu ingat",
+      "learningSteps": "Langkah untuk kata baru",
+      "relearningSteps": "Langkah setelah lupa",
+      "order": "Urutan tinjauan",
+      "orderDue": "Yang terlama dulu",
+      "orderFragile": "Yang paling terlupa dulu",
+      "orderRandom": "Acak",
+      "pauseNew": "Jeda kata baru jika tinjauan menumpuk",
+      "weekdays": "Hari santai",
+      "loadNormal": "Normal",
+      "loadLight": "Lebih sedikit",
+      "loadNone": "Tidak ada",
+      "listening": "Latih juga dengan telinga",
+      "listeningAbout": "Kamu mendengar adegannya, tanpa teks atau gambar",
+      "listeningAmount": "{count} per hari",
+      "newOrder": "Cara kata baru muncul",
+      "own": "Tampilkan gambar dan suara dari kartuku",
+      "ownRoom": "{count} file, {size} dari {limit} | {count} file, {size} dari {limit}",
+      "ownDelete": "Hapus file itu",
+      "ownDeleteTitle": "Hapus gambar dan suaramu?",
+      "ownDeleteText": "Kartumu dan riwayatnya tetap ada, dengan adegan Nadeshiko. Di Anki tidak ada yang berubah. Untuk mendapatkannya kembali, impor lagi filenya.",
+      "frontHint": "Kata, kalimat tertutup",
+      "frontBoth": "Kata dan kalimat",
+      "backSound": "Suara bersama jawaban",
+      "soundNone": "Tidak ada",
+      "soundScene": "Kalimat",
+      "soundWord": "Kata",
+      "soundNew": "Kata, saat masih baru",
+      "soundBoth": "Kata, lalu kalimat",
+      "scenes": "Adegan",
+      "scenesBest": "Baru setiap kali",
+      "scenesMine": "Dahulukan dari tontonanku",
+      "scenesSame": "Selalu sama",
+      "frontSound": "Sebelum jawaban",
+      "frontReading": "Cara baca di atas kata",
+      "frontReadingNew": "Kalau masih baru",
+      "never": "Tidak pernah",
+      "always": "Selalu",
+      "picture": "Gambar",
+      "pictureBack": "Di jawaban",
+      "pictureFront": "Selalu",
+      "pictureCovered": "Sebelumnya juga, tertutup",
+      "rank": "Seberapa umum katanya",
+      "kanji": "Kanjinya",
+      "newPlace": "Kapan muncul",
+      "newPlaceMixed": "Di antara tinjauan",
+      "newPlaceFirst": "Sebelum tinjauan",
+      "newPlaceLast": "Setelah tinjauan",
+      "orderSure": "Yang paling diingat dulu",
+      "orderHardest": "Yang tersulit dulu",
+      "orderEasiest": "Yang termudah dulu",
+      "orderCommon": "Yang paling umum dulu",
+      "maxReviews": "Tinjauan per hari",
+      "waits": "Jadwal berikutnya di tiap tombol",
+      "clock": "Timer",
+      "showAfter": "Tampilkan jawaban setelah",
+      "swipe": "Jawab dengan menggeser kartu",
+      "vibrate": "Bergetar di setiap jawaban",
+      "keys": "Tuts",
+      "keysPress": "Tekan sebuah tuts…",
+      "keysUsual": "Kembali ke tuts biasa",
+      "learnAhead": "Majukan kata",
+      "learnAheadAbout": "Saat tidak ada lagi yang tersisa",
+      "slipAt": "Tawarkan bantuan setelah lupa",
+      "slipPause": "Jeda kata yang terus terlupa",
+      "failsToday": "Tunda ke besok setelah lupa",
+      "failsTodayAbout": "Dalam hari yang sama",
+      "fsrs": "Cara tanggal dihitung",
+      "onlyHere": "Hanya di perangkat ini",
+      "width": "Lebar kartu",
+      "widthNarrow": "Sempit",
+      "widthNormal": "Normal",
+      "widthWide": "Lebar",
+      "widthFull": "Selebar layar",
+      "compact": "Tampilan ringkas",
+      "keyHints": "Tampilkan di tombol",
+      "failUnshown": "Hitung salah saat itu juga",
+      "failAfter": "Hitung salah setelah",
+      "failAfterAbout": "Saat jawaban sudah terlihat",
+      "restEvery": "Istirahat setiap",
+      "countFails": "Hitung juga yang salah",
+      "pausedWait": "Lewati yang dijeda",
+      "noSteps": "Tidak ada",
+      "allReviews": "Semua",
+      "over": "Lebih dari {count}",
+      "on": "Aktif",
+      "off": "Nonaktif",
+      "limits": "Batas harian",
+      "learning": "Pembelajaran",
+      "orders": "Urutan",
+      "memory": "Ingatan",
+      "cards": "Kartu",
+      "default": "Bawaan: {value}",
+      "session": "Saat meninjau",
+      "slipping": "Kata yang terus terlupa",
+      "other": "Lainnya…",
+      "usesOwn": "{name} punya setelan sendiri",
+      "useOwn": "{count} dek punya setelan sendiri",
+      "thisDevice": "Perangkat ini",
+      "already": "Kata yang sudah kamu punya",
+      "alreadyAbout": "Berubah pada tinjauan berikutnya",
+      "alreadyDays": "Pindahkan tinjauannya dari hari santaimu",
+      "tooMany": "Terlalu banyak menunggu?",
+      "tooManyAbout": "Bagi ke beberapa hari",
+      "tooManyNone": "Tidak ada yang menumpuk",
+      "spread": "Bagi rata",
+      "misses": "{count} kali",
+      "afterMisses": "Setelah {count} kali",
+      "pauseThen": "Lalu jeda kata itu",
+      "pauseThenAbout": "Sampai kamu mengembalikannya",
+      "perDay": "Sekitar {count} tinjauan per hari",
+      "longestWait": "Interval maksimal",
+      "longestWaitAbout": "Tidak ada kata yang menunggu lebih lama",
+      "longestNone": "Tanpa batas",
+      "shows": "Yang ditampilkan",
+      "sound": "Suara",
+      "textSize": "Ukuran teks",
+      "sizeSmall": "Kecil",
+      "sizeNormal": "Normal",
+      "sizeLarge": "Besar",
+      "sizeLargest": "Sangat besar",
+      "frontSide": "Depan",
+      "answerSide": "Jawaban",
+      "standing": "Seberapa kamu menguasainya",
+      "standingAbout": "Baru, dipelajari, belum matang, atau matang",
+      "withAnswer": "Bersama jawaban",
+      "speed": "Kecepatan",
+      "speedSlow": "Lambat",
+      "speedNormal": "Normal",
+      "breaks": "Waktu dan istirahat",
+      "breakEvery": "Istirahat setiap {count}",
+      "noBreaks": "Tanpa istirahat",
+      "unanswered": "Jika kamu tidak menjawab",
+      "keysNone": "Backspace mengosongkannya",
+      "general": "Umum",
+      "calendar": "Kalender di Belajar",
+      "forecast": "Akan jatuh tempo di Belajar",
+      "integrations": "Integrasi",
+      "connected": "Terhubung",
+      "notConnected": "Belum terhubung",
+      "ankiStep": "Selaras dengan Anki",
+      "ankiFailed": "Anki-mu tidak bisa dimuat.",
+      "ownDeleteAbout": "Kartumu dan riwayatnya tetap ada",
+      "ownDeleteGo": "Hapus",
+      "neverShown": "Tidak pernah"
+    },
+    "add": {
+      "added": "{word} sekarang ada di {deck} | {count} kata sekarang ada di {deck}",
+      "already": "{word} sudah ada di tinjauanmu | {count} kata ini sudah ada di tinjauanmu",
+      "removed": "{word} tidak lagi ada di tinjauanmu",
+      "fromScene": "Pelajari satu kata",
+      "pickTitle": "Kata mana yang ingin kamu pelajari?",
+      "pickFailed": "Kata-kata dalam kalimat ini tidak bisa dimuat",
+      "noWords": "Kalimat ini tidak punya kata untuk dipelajari",
+      "studying": "Dipelajari",
+      "known": "Dikuasai",
+      "go": "Pelajari",
+      "sourceList": "Pelajari daftar ini",
+      "sourceEpisode": "Pelajari kata-kata ini",
+      "sourceTitle": "Pelajari seluruh judul",
+      "open": "Buka",
+      "resumed": "{word} kembali ke tinjauanmu"
+    },
+    "export": {
+      "title": "Datamu",
+      "anki": "Dek untuk Anki",
+      "ankiAbout": "Dengan adegan dan riwayatmu",
+      "size": "sekitar {size}",
+      "sizeFiles": "sekitar {size} dalam {count} file",
+      "csv": "Lembar sebar",
+      "csvAbout": "File CSV berisi kata-katamu",
+      "json": "Cadangan",
+      "jsonAbout": "Semua yang kamu pelajari dan setiap tinjauan",
+      "download": "Unduh",
+      "progress": "{done} dari {total} kata",
+      "stay": "Biarkan halaman ini terbuka",
+      "ready": "File-mu siap.",
+      "ankiReady": "Dekmu siap. Buka filenya dengan Anki, lalu aktifkan “Impor juga seluruh progres pembelajaran yang ada” agar tanggalmu tetap sama.",
+      "missing": "{count} gambar atau suara tidak bisa diunduh. | {count} gambar atau suara tidak bisa diunduh.",
+      "failed": "File tidak bisa dibuat. Coba lagi.",
+      "ankiDesign": "Mengganti desain sejak dek terakhirmu? Anki tidak mengubah kartu yang sudah ada. Hapus dulu dek Nadeshiko di Anki: tinjauan yang kamu lakukan di sana akan hilang, tetapi yang di sini tidak."
+    },
+    "nav": {
+      "stats": "Statistik",
+      "browse": "Telusuri",
+      "settings": "Setelan",
+      "study": "Belajar"
+    },
+    "cards": {
+      "search": "Cari di kartumu",
+      "searchHint": "Kata, cara baca, atau arti",
+      "show": "Tampilkan",
+      "filter": {
+        "all": "Semua",
+        "new": "Baru",
+        "learning": "Dipelajari",
+        "paused": "Dijeda",
+        "removed": "Dihapus",
+        "next": "Berikutnya",
+        "due": "Jatuh tempo",
+        "young": "Belum matang",
+        "mature": "Matang"
+      },
+      "standing": {
+        "new": "Baru",
+        "learning": "Dipelajari",
+        "known": "Sudah tahu",
+        "paused": "Dijeda",
+        "removed": "Dihapus",
+        "next": "Belum dimulai",
+        "young": "Belum matang",
+        "mature": "Matang"
+      },
+      "from": {
+        "label": "Ditambahkan dari",
+        "scene": "Kalimat",
+        "word": "Kamus",
+        "list": "Dekmu",
+        "import": "Aplikasi lain",
+        "anki": "Anki"
+      },
+      "sort": {
+        "label": "Urutan",
+        "due": "Segera muncul lagi",
+        "added": "Terakhir ditambahkan",
+        "hardest": "Tersulit",
+        "lapses": "Paling sering terlupa",
+        "reading": "Menurut cara baca",
+        "reviewed": "Terakhir ditinjau",
+        "common": "Paling umum",
+        "weakest": "Ingatan terlemah"
+      },
+      "select": "Pilih {word}",
+      "selectPage": "Pilih halaman ini",
+      "selected": "{count} dipilih",
+      "selectAll": "Pilih semua ({count})",
+      "selectFirst": "Pilih {count} pertama",
+      "clear": "Hapus pilihan",
+      "actions": "Tindakan untuk kartu ini",
+      "known": "Sudah tahu",
+      "restore": "Kembalikan",
+      "did": {
+        "suspend": "{count} kartu dijeda",
+        "resume": "{count} kartu kembali ke tinjauanmu",
+        "known": "{count} kata ditandai sudah tahu",
+        "restart": "{count} kartu mulai dari awal",
+        "remove": "{count} kartu dihapus",
+        "restore": "{count} kartu dikembalikan",
+        "move": "Kartu ini sekarang untuk {word}",
+        "later": "{count} kartu tidak muncul hari ini",
+        "deck": "{count} kartu sekarang ada di {deck}",
+        "ignore": "{count} kata tidak akan muncul | {count} kata tidak akan muncul"
+      },
+      "undone": "Diurungkan",
+      "progress": "{done} dari {total} kartu",
+      "range": "{from}–{to} dari {total}",
+      "empty": {
+        "title": "Kamu belum punya kartu",
+        "about": "Tinjau sebuah kata atau simpan dari sebuah kalimat, dan kartunya akan ada di sini",
+        "lists": "Lihat dekmu"
+      },
+      "none": {
+        "title": "Tidak ada kartu yang cocok",
+        "clear": "Tampilkan semua kartu",
+        "next": "Lihat {count} kata berikutnya | Lihat {count} kata berikutnya"
+      },
+      "gone": "Kartu ini sudah tidak ada",
+      "scenes": {
+        "title": "Pilih adegan untuk",
+        "pin": "Selalu tampilkan yang ini",
+        "pinned": "Selalu ditampilkan",
+        "unpin": "Adegan berbeda setiap kali",
+        "more": "Adegan lainnya",
+        "failed": "Adegan tidak bisa dimuat",
+        "own": "Bawaan kartumu",
+        "count": "{count} adegan"
+      },
+      "word": {
+        "action": "Bukan kata ini",
+        "about": "Memindahkan kartu, beserta riwayatnya, ke kata lain.",
+        "title": "Kata yang mana?",
+        "search": "Kata atau cara baca",
+        "none": "Tidak ada kata lain yang ditulis atau dibaca seperti itu",
+        "taken": "Kamu sudah punya kartu untuk {word}. Kalau tidak ada di daftar, lihat di Dihapus.",
+        "see": "Lihat katanya"
+      },
+      "count": "{count} kartu",
+      "deck": {
+        "any": "Semua dek",
+        "action": "Ubah dek"
+      },
+      "ignore": "Jangan pelajari | Jangan pelajari",
+      "mark": {
+        "slipping": "Sering terlupa",
+        "byEar": "Dengan telinga"
+      },
+      "reviews": {
+        "title": "Tinjauan",
+        "all": "Tampilkan semua ({count})",
+        "date": "Tanggal",
+        "rating": "Nilai",
+        "restarted": "Dari awal",
+        "brought": "Sudah dikuasai",
+        "anki": "di Anki",
+        "import": "diimpor"
+      },
+      "fact": {
+        "interval": "Interval",
+        "lapses": "Terlupa",
+        "added": "Ditambahkan",
+        "due": "Jatuh tempo",
+        "stability": "Stabilitas",
+        "difficulty": "Kesulitan",
+        "position": "Posisi",
+        "time": "Waktu"
+      },
+      "previous": "Kartu sebelumnya",
+      "next": "Kartu berikutnya",
+      "inAnki": {
+        "coming": "Kartunya akan datang dari Anki saat tiba waktunya.",
+        "own": "Lihat kartumu di Nadeshiko"
+      },
+      "filters": "Filter",
+      "column": {
+        "word": "Kata",
+        "meaning": "Arti"
+      },
+      "memory": {
+        "title": "Ingatan",
+        "today": "{share} hari ini",
+        "on": "{share} pada {day}",
+        "none": "Belum pernah ditinjau",
+        "learning": "Masih kamu pelajari",
+        "change": "Ganti adegan",
+        "about": "Seberapa besar peluangmu mengingatnya, dari tinjauan pertama sampai hari ini"
+      },
+      "place": "{number} dari {total}",
+      "top": "Top {rank}",
+      "remove": "Hapus kartu",
+      "without": "Hapus “{name}”"
+    },
+    "stats": {
+      "range": {
+        "label": "Periode",
+        "all": "Semua"
+      },
+      "empty": {
+        "title": "Belum ada yang bisa ditampilkan",
+        "about": "Setelah kamu meninjau kata-kata pertamamu, di sini terlihat seberapa banyak yang kamu ingat dan apa yang muncul berikutnya."
+      },
+      "latest": {
+        "title": "Jawaban terbaru",
+        "more": "Tampilkan lainnya"
+      },
+      "failed": "Bagian ini tidak bisa dimuat",
+      "deck": "Dek",
+      "nothing": "Belum ada",
+      "zoom": "Seberapa banyak yang ditampilkan",
+      "inAll": "total {count}",
+      "perDay": "{count} per hari",
+      "total": "Total",
+      "average": "Rata-rata",
+      "median": "Median {value}",
+      "mean": "Rata-rata {value}",
+      "relearning": "Dipelajari ulang",
+      "buried": "Terkubur",
+      "today": {
+        "cards": "kartu",
+        "each": "per kartu",
+        "failed": "salah",
+        "right": "benar pada kartu matang"
+      },
+      "due": {
+        "backlog": "Tertunda",
+        "load": "Beban harian"
+      },
+      "calendar": {
+        "title": "Kalender",
+        "before": "Tahun sebelumnya",
+        "after": "Tahun berikutnya"
+      },
+      "reviews": {
+        "title": "Tinjauan",
+        "show": "Yang dihitung",
+        "cards": "Kartu",
+        "time": "Waktu",
+        "studied": "Hari belajar",
+        "of": "{count} dari {all}",
+        "each": "Setiap jawaban",
+        "whenStudied": "Saat kamu belajar"
+      },
+      "counts": {
+        "title": "Jumlah kartu"
+      },
+      "intervals": "Interval tinjauan",
+      "stability": "Stabilitas kartu",
+      "difficulty": "Kesulitan kartu",
+      "recall": "Kemungkinan ingat",
+      "retention": {
+        "title": "Retensi",
+        "goal": "Target {goal}",
+        "show": "Kartu yang mana",
+        "count": "Jumlah",
+        "pass": "Benar",
+        "fail": "Salah"
+      },
+      "time": {
+        "today": "Hari ini",
+        "yesterday": "Kemarin",
+        "week": "Minggu terakhir",
+        "month": "Bulan terakhir",
+        "year": "Tahun terakhir",
+        "all": "Sepanjang waktu"
+      },
+      "hours": {
+        "title": "Rincian per jam",
+        "right": "Benar"
+      },
+      "buttons": {
+        "title": "Tombol jawaban"
+      },
+      "added": "Ditambahkan",
+      "known": "Kata yang dikuasai",
+      "right": "{share} benar"
+    },
+    "import": {
+      "title": "Bawa kartumu",
+      "lead": "Lanjutkan dari tempatmu berhenti. Kata-katamu datang bersama riwayat dan tanggalnya, dan aplikasi yang lain tetap seperti semula.",
+      "app": {
+        "title": "Di mana kartumu?",
+        "anki": "Dek-dekmu dengan riwayatnya",
+        "jiten": "Cadangan lengkapnya",
+        "jpdb": "Riwayat tinjauannya",
+        "nadeshiko": "Cadangan yang kamu simpan di sini",
+        "others": "Aplikasi lain yang bisa menyimpan dek untuk Anki juga bisa: pilih Anki."
+      },
+      "file": {
+        "title": "File dari {app}",
+        "other": "Aplikasi lain",
+        "open": "Buka {app}",
+        "choose": "Pilih file",
+        "drop": "atau lepaskan di sini",
+        "private": "File dibaca di perangkat ini. Yang dikirim adalah kata-katamu, riwayatnya, dan kalimat di kartumu; gambar dan suara hanya jika kamu mau."
+      },
+      "how": {
+        "anki1": "Di Anki, pilih Ekspor. Di komputer ada di menu File.",
+        "anki2": "Centang “Sertakan informasi penjadwalan” dan “Sertakan preset-preset dek”, serta “Sertakan media” untuk membawa gambar dan suaramu.",
+        "jiten1": "Di Jiten, buka Settings → Vocabulary → Import & Export.",
+        "jiten2": "Pilih “Complete Backup”, centang “Include word readings”, lalu tekan “Export Complete Vocabulary”.",
+        "jpdb1": "Di jpdb, buka Settings.",
+        "jpdb2": "Di dekat akhir halaman, tekan “Export vocabulary reviews (.json)”.",
+        "nadeshiko1": "Di Nadeshiko, buka Tinjau → Setelan dan cari “Datamu”.",
+        "nadeshiko2": "Di sebelah “Cadangan”, tekan Unduh.",
+        "last": "Simpan filenya lalu pilih di sini.",
+        "jpdbNote": "File itu tidak berisi kata yang kamu tandai “never forget” maupun daftar hitammu. File itu juga tidak menyebut kapan tiap kata muncul lagi: kami menghitungnya dari tinjauanmu."
+      },
+      "live": {
+        "title": "Atau tanpa file",
+        "about": "Jika Anki terbuka di komputer ini dengan add-on AnkiConnect, kami bisa membaca kartumu langsung. Tidak ada yang berubah di Anki.",
+        "button": "Baca dari Anki",
+        "help": "Bantuan koneksi",
+        "asks": "Jika Anki bertanya apakah situs ini boleh masuk, jawab “Yes” di jendelanya.",
+        "orFile": "File yang diekspor dari Anki membawa hal yang sama persis."
+      },
+      "weights": {
+        "title": "Ritmemu di Jiten (opsional)",
+        "about": "Tempelkan “Raw Parameters” di sini. Letaknya di pengaturan belajar Jiten, di Scheduling → Memory Model. Tanpa itu, kami menghitung ritmemu dari tinjauanmu.",
+        "ready": "Angka ini bisa dipakai. Semuanya ikut bersama kata-katamu.",
+        "invalid": "Bukan ini: seharusnya 21 atau 34 angka yang dipisahkan koma."
+      },
+      "problem": {
+        "unknown": "Kami tidak mengenali file ini. Pilih file yang disimpan {app} dengan langkah di atas.",
+        "damaged": "File ini tidak lengkap atau rusak. Simpan lagi dan tunggu sampai unduhannya selesai.",
+        "empty": "Tidak ditemukan kata bahasa Jepang.",
+        "noReadings": "Cadangan ini disimpan tanpa katanya. Di Jiten, centang “Include word readings” lalu simpan lagi.",
+        "tooBig": "File ini terlalu besar untuk perangkat ini. Ekspor beberapa dek saja, atau gunakan komputer.",
+        "lost": "Koneksi terputus. Yang sudah terkirim tetap aman.",
+        "failed": "Ada yang salah di pihak kami. Kata-katamu aman: kamu bisa melanjutkan dari tempat berhentinya."
+      },
+      "goOn": "Lanjutkan",
+      "halfway": "Impor terakhirmu terhenti di tengah jalan. Pilih filenya lagi untuk menyelesaikannya.",
+      "choose": {
+        "title": "Apa yang ingin kamu bawa?",
+        "decks": "Dek",
+        "deck": "{count} kata, {studied} sudah dipelajari | {count} kata, {studied} sudah dipelajari",
+        "others": "{count} dek tanpa kata bahasa Jepang tidak ditampilkan. | {count} dek tanpa kata bahasa Jepang tidak ditampilkan.",
+        "field": "Di mana katanya pada kartu “{kind}”?",
+        "skip": "Jangan bawa yang ini",
+        "fresh": "Kata yang belum kamu pelajari",
+        "freshAbout": "{count} kata. Menunggu giliran sebagai kata baru. | {count} kata. Menunggu giliran sebagai kata baru.",
+        "next": "Lanjutkan dengan {count} kata | Lanjutkan dengan {count} kata",
+        "noHistory": "File ini tidak punya riwayat, jadi semua kata akan mulai sebagai kata baru. Untuk membawa kemajuanmu, ekspor lagi dengan “Sertakan informasi penjadwalan”.",
+        "noMedia": "File ini tidak berisi gambar dan suara kartumu. Untuk membawanya, ekspor lagi dengan “Sertakan media”."
+      },
+      "wait": {
+        "file": "Membaca filemu",
+        "anki": "Melihat dek-dekmu di Anki",
+        "cards": "Membaca kartumu",
+        "sending": "Mengirim kata-katamu",
+        "checking": "Mencari kata-katamu di kamus",
+        "applying": "Memasukkan kata-katamu",
+        "leave": "Kamu boleh meninggalkan halaman ini: prosesnya berjalan sendiri."
+      },
+      "found": {
+        "title": "Inilah yang masuk",
+        "reviews": "dengan {count} tinjauan | dengan {count} tinjauan",
+        "merged": "{count} sudah kamu pelajari di sini: kedua riwayatnya digabung. | {count} sudah kamu pelajari di sini: kedua riwayatnya digabung.",
+        "vocabulary": "{count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke kosakatamu, tanpa kartu. | {count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke kosakatamu, tanpa kartu.",
+        "paused": "{count} datang dalam keadaan dijeda, seperti semula. | {count} datang dalam keadaan dijeda, seperti semula.",
+        "due": "{count} menunggumu hari ini. | {count} menunggumu hari ini.",
+        "many": "Tidak harus semuanya hari ini: setelah masuk, kamu bisa membaginya ke beberapa hari.",
+        "none": "Tidak ada kata yang bisa dimasukkan.",
+        "bring": "Masukkan",
+        "noReviews": "tanpa tinjauan",
+        "newReviews": "{count} tinjauan baru | {count} tinjauan baru",
+        "here": "Semua ini sudah ada di sini, beserta riwayatnya."
+      },
+      "out": {
+        "title": "Yang tidak ikut",
+        "unknown": "{count} kata yang tidak ada di kamus kami | {count} kata yang tidak ada di kamus kami",
+        "ambiguous": "{count} kata dengan beberapa cara baca, dan filenya tidak menyebut yang mana | {count} kata dengan beberapa cara baca, dan filenya tidak menyebut yang mana",
+        "kanji": "{count} kartu kanji: di sini yang dipelajari adalah kata | {count} kartu kanji: di sini yang dipelajari adalah kata",
+        "reverse": "{count} kartu dari arti ke kata | {count} kartu dari arti ke kata",
+        "sentences": "{count} kalimat yang kamu tambahkan: di sini setiap kata menampilkan adegannya | {count} kalimat yang kamu tambahkan: di sini setiap kata menampilkan adegannya",
+        "otherCards": "{count} kartu kedua dari kata yang sama: di sini setiap kata punya satu | {count} kartu kedua dari kata yang sama: di sini setiap kata punya satu",
+        "pausedNew": "{count} kata yang dijeda dan belum pernah dipelajari | {count} kata yang dijeda dan belum pernah dipelajari",
+        "noWord": "{count} kartu tanpa kata bahasa Jepang | {count} kartu tanpa kata bahasa Jepang",
+        "answers": "{count} tinjauan yang tidak bisa dibaca | {count} tinjauan yang tidak bisa dibaca",
+        "tooMany": "{count} kata di atas batas {limit} per impor | {count} kata di atas batas {limit} per impor",
+        "practice": "{count} tinjauan latihan tambahan, yang di Anki juga tidak mengubah tanggal | {count} tinjauan latihan tambahan, yang di Anki juga tidak mengubah tanggal"
+      },
+      "settings": {
+        "use": "Pakai setelanmu yang di sana",
+        "weights": "Ritmemu di sana"
+      },
+      "done": {
+        "title": "Kata-katamu sudah di sini",
+        "start": "Mulai meninjau",
+        "cards": "Lihat kartuku",
+        "more": "Bawa dari aplikasi lain"
+      },
+      "undo": {
+        "title": "Urungkan impor ini?",
+        "text": "Semua yang dibawanya hilang. Yang sudah kamu tinjau di sini sejak saat itu tetap ada.",
+        "done": "Sudah diurungkan. Semuanya kembali seperti semula."
+      },
+      "recent": {
+        "title": "Impor terakhirmu"
+      },
+      "link": {
+        "about": "Dari Anki, Jiten, jpdb, atau cadangan",
+        "open": "Bawa"
+      },
+      "refused": {
+        "browser": "Browser-mu tidak mengizinkan situs ini menjangkau Anki",
+        "key": "AnkiConnect-mu meminta kunci, dan situs ini tidak bisa memberikannya"
+      },
+      "remedy": {
+        "open": "Buka Anki di komputer ini.",
+        "addon": "Jika belum punya AnkiConnect: Alat → Add-on → Dapatkan add-on, tempel 2055492159, lalu mulai ulang Anki.",
+        "permit": "Jika browser bertanya apakah situs ini boleh terhubung ke perangkat ini atau jaringanmu, izinkan. Pemblokir iklan juga bisa menghalangi.",
+        "allow": "Tekan ikon di samping alamat, izinkan koneksi ke perangkat ini atau jaringanmu, lalu coba lagi.",
+        "again": "Tekan tombolnya lagi dan jawab “Yes” di jendela Anki.",
+        "ignored": "Jika Anki tidak bertanya, berarti situs ini diabaikan: di Alat → Add-on → AnkiConnect → Konfigurasi, hapus {site} dari “ignoreOriginList”, lalu mulai ulang Anki.",
+        "noKey": "Di Alat → Add-on → AnkiConnect → Konfigurasi, ubah “apiKey” menjadi null, mulai ulang Anki, lalu coba lagi.",
+        "profile": "Buka profilmu di Anki, tunggu sinkronisasi selesai, lalu coba lagi.",
+        "update": "Jika masih gagal, perbarui add-on: Alat → Add-on → Periksa pembaruan."
+      },
+      "addon": {
+        "title": "Dengan Anki-mu yang terhubung",
+        "about": "Pilih sebuah dek, dan Anki-mu di {system} mengirim kata dan seluruh riwayatnya saat kamu membukanya lagi.",
+        "button": "Minta ke Anki",
+        "waiting": "Menunggu Anki mengirim riwayatmu",
+        "waitingAbout": "Buka Anki di komputermu atau, jika sudah terbuka, beralihlah sebentar ke jendelanya. Kamu boleh meninggalkan halaman ini: semuanya akan ada di sini saat kamu kembali."
+      },
+      "media": {
+        "title": "Gambar dan suara",
+        "bring": "Bawa juga gambar dan suaranya",
+        "pictures": "{count} gambar | {count} gambar",
+        "sounds": "{count} suara | {count} suara",
+        "large": "Muat hingga {size}, dan gambar besar serta suara yang tidak dikompresi diperkecil dulu. Yang untuk tinjauan terdekatmu datang lebih dulu.",
+        "coming": "Gambar dan suaramu sedang dikirim.",
+        "stay": "Kamu tetap bisa memakai Nadeshiko, tetapi jangan tutup tab ini.",
+        "count": "{done} dari {total}",
+        "missing": "{count} gambar atau suara kartumu belum sampai | {count} gambar dan suara kartumu belum sampai",
+        "again": "Pilih lagi file Anki-mu, dan sisanya akan masuk.",
+        "lost": "Terputus di tengah jalan. Pilih lagi filenya, dan sisanya akan masuk.",
+        "other": "File itu tidak berisi yang masih kurang. Pilih file asal kartu-kartumu.",
+        "full": "Tidak muat lagi: punyamu sudah memakai {size}. Kartu-kartu itu menampilkan adegan Nadeshiko.",
+        "leave": "Tidak perlu",
+        "here": "Gambar dan suaramu sudah ada di sini."
+      },
+      "copy": "Ini salinan: dekmu di Anki tidak berubah, dan yang kamu tinjau di sini tidak masuk ke sana.",
+      "both": "Pakai keduanya sekaligus",
+      "cards": "Kartumu"
+    },
+    "catchUp": {
+      "perDay": "{count} kartu per hari | {count} kartu per hari",
+      "doneBy": "Kembali normal pada {date}",
+      "everything": "Tampilkan semuanya",
+      "canWait": "{count} lagi bisa menunggu",
+      "done": "Semuanya sudah terkejar",
+      "everythingAbout": "Semua yang menunggu, hari ini"
+    },
+    "later": {
+      "action": "Lewati hari ini",
+      "ahead": "Kerjakan {count} kata untuk besok sekarang"
+    },
+    "slipping": {
+      "title": "Kata ini terus terlupa",
+      "scene": "Pilih adegannya",
+      "note": "Tulis catatan",
+      "kept": "Mulai sekarang selalu adegan ini"
+    },
+    "dates": {
+      "title": "Pindahkan kartumu",
+      "moved": "{count} kartu berganti hari dengan setelan ini.",
+      "nothing": "Hari kartumu sudah sesuai dengan setelan ini.",
+      "caption": "Tinjauan setiap hari selama {days} hari ke depan",
+      "before": "Sekarang",
+      "after": "Sesudahnya",
+      "apply": "Pindahkan",
+      "done": "{count} kartu dipindahkan"
+    },
+    "memory": {
+      "name": "Sesuaikan dengan ingatanku",
+      "fit": "Dihitung pada {date} dari {count} jawaban",
+      "import": "Dari aplikasi lain, sejak {date}",
+      "hand": "Kamu mengaturnya pada {date}",
+      "usual": "Sudah diperiksa dengan {count} jawaban: yang biasa paling cocok untukmu",
+      "back": "Kembali ke ritme biasa",
+      "numbers": "Ritme sendiri",
+      "numbersAbout": "Tempel di sini parameter FSRS dari Anki atau aplikasi lain: 21 angka untuk FSRS-6, atau 34 untuk FSRS-7.",
+      "numbersWrong": "Itu bukan parameter FSRS. Harus ada 21 atau 34 angka.",
+      "paste": "Tempel"
+    },
+    "reminder": {
+      "name": "Pengingat harian",
+      "email": "Juga lewat email",
+      "emailsOff": "Kamu mematikan semua email dari kami, jadi yang ini juga tidak dikirim.",
+      "siteOff": "Kamu mematikan pengingat ini di situs.",
+      "channels": "Pengaturan notifikasi",
+      "quiet": "Tiga pengingat berlalu tanpa tinjauan, jadi untuk sementara berhenti dulu. Pengingat kembali saat kamu meninjau lagi."
+    },
+    "offline": {
+      "name": "Tinjau tanpa internet",
+      "starting": "Mengambil kartumu…",
+      "saving": "Menyimpan {done} dari {count} kartu… | Menyimpan {done} dari {count} kartu…",
+      "ready": "{count} kartu tersimpan, cukup sampai {day} ({size}) | {count} kartu tersimpan, cukup sampai {day} ({size})",
+      "failed": "Kartumu tidak bisa disimpan di perangkat ini",
+      "using": "Tidak ada koneksi. Ini kartu yang tersimpan di perangkat ini.",
+      "home": "Tidak ada koneksi. Kamu tetap bisa mengulas kartu yang tersimpan di perangkat ini.",
+      "none": "Belum ada kartu untuk disimpan",
+      "done": "Tidak ada koneksi. Di perangkat ini tidak ada lagi yang perlu diulas sekarang."
+    },
+    "listening": {
+      "label": "Dengan telinga",
+      "question": "Apakah kamu memahaminya?",
+      "play": "Putar adegan",
+      "slower": "Lebih lambat",
+      "action": "Latih juga dengan telinga",
+      "added": "{word}: kamu juga akan mendengarnya saat mengulang",
+      "already": "{word}: sudah kamu latih dengan telinga",
+      "none": "{word}: tidak ada adegan yang cukup jelas untuk dilatih dengan telinga",
+      "failed": "Suara tidak bisa dimuat. Coba lagi."
+    },
+    "listen": {
+      "title": "Dengarkan kata-katamu",
+      "about": "Adegannya diputar satu per satu, dengan jeda untuk berpikir, juga saat layar mati.",
+      "start": "Dengarkan",
+      "which": {
+        "label": "Kata yang mana",
+        "today": "Hari ini",
+        "last": "Terakhir",
+        "tomorrow": "Besok",
+        "slipping": "Sering terlupa",
+        "missed": "Terlewat"
+      },
+      "scenes": "Adegan per kata",
+      "first": "{count} kata pertama dari {total}",
+      "silent": "{count} kata belum punya adegan | {count} kata belum punya adegan",
+      "none": {
+        "today": "Kata yang kamu tinjau bisa kamu dengarkan di sini.",
+        "tomorrow": "Tidak ada kata yang muncul besok.",
+        "slipping": "Tidak ada kata yang sering kamu lupakan.",
+        "missed": "Tidak ada kata yang terlewat hari itu."
+      },
+      "open": "Dengarkan kata-kata hari ini",
+      "openLast": "Dengarkan kata-kata terakhir yang kamu pelajari"
+    },
+    "days": {
+      "title": "Hari-harimu",
+      "inARow": "{count} hari berturut-turut"
+    },
+    "decks": {
+      "deck": "Dek",
+      "fresh": "Baru",
+      "title": "Dekmu",
+      "options": "Opsi untuk {name}",
+      "new": "Dek baru",
+      "learning": "Dipelajari",
+      "review": "Tinjauan",
+      "settings": "Setelan dek",
+      "cards": "Lihat kartunya",
+      "rename": "Ganti nama",
+      "renameTitle": "Ganti nama dek",
+      "name": "Nama dek",
+      "firstName": "Kata-kataku",
+      "done": "{name} sudah selesai untuk hari ini",
+      "sourcesOf": "Sumber {name}",
+      "orSave": "Atau simpan kata ke dalamnya dari kalimat mana pun",
+      "fromAnki": "Untuk saat ini, katanya berasal dari Anki",
+      "delete": "Hapus dek",
+      "deleteTitle": "Hapus “{name}”?",
+      "knownStay": "{count} kata yang sudah kamu tahu tetap dikuasai",
+      "ankiStays": "Dekmu di Anki tetap seperti semula",
+      "others": "{count} kata lainnya",
+      "itsWords": "{count} katanya",
+      "moveTo": "Pindahkan ke",
+      "moveToAbout": "Tanggalnya tetap",
+      "stop": "Berhenti mempelajarinya",
+      "stopAbout": "Dek lain bisa mengajarkannya lagi",
+      "didDelete": "{name} dihapus"
+    },
+    "strip": {
+      "title": "{time} ulasan hari ini",
+      "fresh": "{count} kata baru | {count} kata baru",
+      "due": "{count} untuk diulas | {count} untuk diulas",
+      "behind": "Lanjutkan dari terakhir kali, dengan santai."
+    },
+    "text": {
+      "kinds": "Subtitle (srt, ass, vtt), buku (epub), teks biasa, atau zip berisi semuanya",
+      "paste": "Tempel teks di sini",
+      "reading": "Mencari katanya…",
+      "stopped": "Koneksi terputus. Kamu bisa melanjutkan dari tempat terakhir.",
+      "goOn": "Lanjutkan",
+      "problem": {
+        "none": "Tidak ada kata bahasa Jepang yang ditemukan. Buku dengan proteksi salin tidak bisa dibaca.",
+        "tooBig": "File ini terlalu besar untuk sebuah teks.",
+        "damaged": "File ini tidak bisa dibuka. Mungkin tidak lengkap atau rusak."
+      },
+      "file": "Atau buka berkas"
+    },
+    "rest": {
+      "stretch": "Istirahat sejenak",
+      "away": "Kamu masih di sana?",
+      "awayAbout": "Berhenti di sini supaya kartu lainnya tidak ikut dihitung salah.",
+      "numbers": "{done} selesai, {left} lagi"
+    },
+    "rounds": {
+      "offer": "Bagi hari menjadi beberapa sesi",
+      "title": "Bagi kartu hari ini",
+      "within": "Selesai dalam",
+      "every": "Satu sesi setiap",
+      "cards": "Berapa kartu",
+      "cardsAbout": "Hari ini tersisa {count}",
+      "late": "Kalau tertinggal",
+      "lateSpread": "Bagi sisanya",
+      "lateCarry": "Tambahkan ke sesi berikutnya",
+      "notify": "Beri tahu saat sesi dibuka",
+      "notifyAbout": "Selama Nadeshiko terbuka di salah satu tab",
+      "notifyBlocked": "Browser tidak mengizinkan Nadeshiko mengirim pemberitahuan",
+      "plan": "{count} sesi berisi {cards} | {count} sesi, masing-masing sekitar {cards}",
+      "planTime": "Sekitar {time} per sesi. Selesai pukul {hour}.",
+      "tooTight": "Setiap sesi lebih lama daripada jeda ke sesi berikutnya.",
+      "last": "Terakhir kali kamu mengerjakan {count} dalam {time}.",
+      "start": "Mulai",
+      "stop": "Berhenti membagi",
+      "round": "Sesi {number} dari {of}",
+      "numbers": "{done} dari {cards}",
+      "finished": "Kamu sudah menyelesaikan semua sesi hari ini.",
+      "over": "Waktu habis: {done} dari {cards} selesai.",
+      "more": "Tambah waktu",
+      "restTitle": "Sesi {number} dari {of} selesai",
+      "restNext": "Sesi berikutnya dibuka pukul {hour}. Kalau lanjut sekarang, sesi setelahnya jadi lebih singkat.",
+      "restAll": "Kamu sudah menyelesaikan {count} yang kamu mau hari ini.",
+      "opened": "Sesi {number} dari {of} dibuka",
+      "waiting": "{count} kartu | {count} kartu",
+      "now": "Sesi {number} dari {of}, sampai {hour}",
+      "extraNow": "Waktu tambahan, sampai {hour}",
+      "opens": "Sesi {number} dari {of} dibuka pukul {hour}",
+      "offerAbout": "Beberapa kartu setiap beberapa waktu",
+      "change": "Ubah sesi",
+      "goOn": "Lanjutkan sekarang",
+      "setUp": "Atur"
+    },
+    "words": "{count} kata | {count} kata",
+    "source": {
+      "see": "Lihat katanya",
+      "pause": "Jeda",
+      "resume": "Lanjutkan",
+      "episode": "Episode {number}",
+      "paused": "Dijeda",
+      "up": "Naikkan",
+      "down": "Turunkan",
+      "kanjiOnly": "Lewati kata yang ditulis dengan kana",
+      "settings": "Setelan sumber",
+      "top": "Pindahkan ke paling atas",
+      "remove": "Hapus sumber",
+      "add": "Tambah sumber",
+      "wordsOf": "{count} dari {all} kata",
+      "mature": "{count} matang",
+      "young": "{count} belum matang",
+      "toGo": "{count} tersisa",
+      "move": "Pindahkan {name}, {number} dari {count}",
+      "didPause": "Untuk sementara tidak ada kata baru dari {name}",
+      "didResume": "{name} memberi kata baru lagi",
+      "didRemove": "{name} dihapus",
+      "group": "Kata",
+      "what": {
+        "label": "Yang dipelajari",
+        "all": "Semua katanya",
+        "allAbout": "Semua kata yang layak dipelajari",
+        "cover": "Secukupnya untuk memahaminya",
+        "coverAbout": "Kamu tentukan seberapa banyak",
+        "times": "Yang sering diulang",
+        "timesAbout": "Kamu tentukan berapa kali",
+        "common": "Kata paling umum",
+        "commonAbout": "Kamu tentukan berapa banyak",
+        "story": "Yang pertama muncul",
+        "storyAbout": "Kamu tentukan berapa banyak"
+      },
+      "cover": "Kamu akan memahami",
+      "coverOf": "{share} kalimatnya",
+      "coverNow": "Sekarang {share}",
+      "atLeast": "Diucapkan minimal",
+      "times": "kali",
+      "words": "kata",
+      "topWords": "Teratas",
+      "firstWords": "Yang pertama",
+      "skip": "Lewati yang pertama",
+      "first": {
+        "label": "Yang didahulukan",
+        "useful": "Yang paling berguna dulu",
+        "usefulAbout": "Yang membuka paling banyak kalimat",
+        "story": "Sesuai urutan muncul",
+        "storyAbout": "Dari awal sampai akhir",
+        "said": "Yang paling sering diulang dulu",
+        "saidAbout": "Yang paling sering diucapkan",
+        "common": "Yang paling umum dulu",
+        "commonAbout": "Yang paling sering dipakai dalam bahasa Jepang",
+        "given": "Sesuai kamu menyimpannya",
+        "givenAbout": "Dari yang pertama sampai terakhir",
+        "random": "Acak",
+        "randomAbout": "Tanpa urutan"
+      },
+      "kinds": {
+        "title": "Jenis kata",
+        "all": "Pilih semua",
+        "none": "Batalkan semua",
+        "noun": "Kata benda",
+        "verb": "Kata kerja",
+        "adjective": "Kata sifat",
+        "adverb": "Kata keterangan",
+        "pronoun": "Kata ganti",
+        "expression": "Ungkapan",
+        "conjunction": "Kata sambung",
+        "interjection": "Kata seru",
+        "other": "Lainnya"
+      },
+      "noWords": "Tidak ada kata seperti itu",
+      "toLearn": "{count} untuk dipelajari",
+      "episodes": "{count} episode",
+      "kind": {
+        "list": "Daftar kata",
+        "text": "Teks",
+        "collection": "Koleksi",
+        "film": "Film",
+        "drama": "Drama",
+        "anime": "Anime"
+      }
+    },
+    "new": {
+      "search": "Cari judul",
+      "searchFailed": "Pencarian gagal. Coba lagi.",
+      "noShows": "Judul tidak ditemukan",
+      "here": "Sudah ada",
+      "firstTitle": "Pelajari kata dari yang kamu tonton",
+      "firstAbout": "Pilih mulai dari mana",
+      "chosen": "{count} dipilih",
+      "ways": {
+        "show": "Serial atau film",
+        "showAbout": "Pelajari kata dari anime, drama, atau film.",
+        "list": "Daftar kata",
+        "listAbout": "Pelajari kata paling umum dalam bahasa Jepang, atau kata dari satu level JLPT.",
+        "text": "Teksmu sendiri",
+        "textAbout": "Tempel teks atau buka berkas: subtitle, buku, lagu.",
+        "anki": "Anki",
+        "ankiAbout": "Tinjau dek Anki-mu di sini juga. Jawabanmu kembali ke Anki.",
+        "empty": "Dek kosong",
+        "emptyAbout": "Mulai dari kosong dan tambahkan kata dari kalimat mana pun."
+      },
+      "results": "Hasil",
+      "easiest": "Yang paling mudah dulu",
+      "easiestForYou": "Yang paling mudah untukmu dulu",
+      "noIdeas": "Cari judul untuk mulai",
+      "groups": {
+        "common": "Kata dasar",
+        "commonAbout": "Kata yang paling sering kamu dengar",
+        "jlpt": "JLPT",
+        "jlptAbout": "Kata per level ujian, dari N5 sampai N1",
+        "themes": "Tema",
+        "themesAbout": "Daftar kecil tentang satu hal"
+      },
+      "levels": {
+        "n5": "N5 · Pemula",
+        "n4": "N4 · Dasar",
+        "n3": "N3 · Menengah",
+        "n2": "N2 · Menengah atas",
+        "n1": "N1 · Mahir"
+      },
+      "know": "kamu tahu {share}",
+      "knowAll": "kamu sudah tahu semuanya",
+      "knowAlmostAll": "kamu tahu hampir semuanya",
+      "anki": {
+        "sync": "Tinjau di keduanya",
+        "syncAbout": "Hubungkan Anki-mu. Jawabanmu di sini juga masuk ke sana.",
+        "file": "Bawa berkas",
+        "fileAbout": "Kartumu dibawa sekali, beserta riwayatnya, lalu berlanjut hanya di sini.",
+        "drop": "Pilih berkas atau jatuhkan di sini",
+        "dropAbout": "Berkas .apkg atau .colpkg",
+        "dropHint": "Di Anki, pilih File → Ekspor lalu centang “Sertakan informasi penjadwalan”."
+      },
+      "connect": {
+        "add": "Tambahkan Nadeshiko ke Anki",
+        "addCode": "Di komputermu: Alat → Add-on → Dapatkan add-on, lalu tempel kode ini.",
+        "addFile": "Di komputermu, unduh lalu buka berkasnya dengan Anki.",
+        "copy": "Salin",
+        "copied": "Disalin",
+        "press": "Mulai ulang Anki lalu tekan Hubungkan",
+        "pressAbout": "Jendela Nadeshiko terbuka sendiri.",
+        "confirm": "Pastikan itu milikmu",
+        "waiting": "Menunggu Anki-mu…"
+      },
+      "titles": {
+        "shows": "Serial dan film",
+        "lists": "Daftar kata",
+        "text": "Teks",
+        "sync": "Dek Anki-mu",
+        "connect": "Hubungkan Anki-mu",
+        "file": "Bawa berkas",
+        "each": "Yang dipelajari dari masing-masing"
+      },
+      "where": "Di dek mana?",
+      "emptyHint": "Simpan kata ke dalamnya dari kalimat mana pun, atau tambahkan serial nanti",
+      "level": {
+        "label": "Levelmu",
+        "none": "Mulai dari nol",
+        "about": "Sekitar {count} kata"
+      },
+      "next": "Lanjut",
+      "done": "Selesai",
+      "forAll": "Pakai untuk semua",
+      "addMany": "Tambah {count} sumber",
+      "create": "Buat dek",
+      "addDeck": "Tambah dek",
+      "addDecks": "Tambah {count} dek",
+      "ready": "{name} sudah siap",
+      "added": "Ditambahkan ke {name}",
+      "bringing": "Mengambil {name} dari Anki… | Mengambil {count} dek dari Anki…",
+      "remove": "Hapus {name}"
+    },
+    "watched": {
+      "action": "Sudah kutonton",
+      "done": "Sudah ditonton",
+      "did": "Ditandai sudah ditonton",
+      "goOver": "Ulangi"
+    },
+    "due": {
+      "title": "Akan jatuh tempo",
+      "tomorrow": "Besok",
+      "inDays": "Dalam {count} hari",
+      "days": "{count} hari"
+    },
+    "order": {
+      "label": "Urutan",
+      "list": "Berurutan",
+      "listAbout": "Selesaikan satu, lalu berikutnya",
+      "turns": "Bergantian",
+      "turnsAbout": "Beberapa dari masing-masing",
+      "random": "Acak",
+      "randomAbout": "Kata apa pun, dari mana pun",
+      "common": "Yang paling umum dulu",
+      "commonAbout": "Kata yang paling sering akan kamu dengar"
+    },
+    "fields": {
+      "less": "Kurangi",
+      "more": "Tambah"
+    },
+    "window": {
+      "back": "Kembali"
+    }
+  },
+  "ankiAddon": {
+    "sent": "Tersimpan. Catatannya akan ada di Anki saat kamu membukanya lagi.",
+    "full": "Sudah terlalu banyak catatan yang menunggu Anki. Buka Anki di komputermu agar semuanya bisa masuk.",
+    "phone": "Untuk menambahkan ke Anki dari ponsel, hubungkan sekali di komputermu dengan add-on Nadeshiko. Caranya ada di Alat → Anki.",
+    "phoneLinked": "Mengubah catatan yang sudah ada di Anki hanya bisa di komputer tempat Anki terbuka. Dari sini kamu bisa menambah yang baru: ketuk sebuah kata, lalu +.",
+    "waitingWord": "{form}: akan ada di Anki saat kamu membukanya lagi",
+    "needsWord": "Untuk menambah catatan saat Anki tertutup, isi bidang pencarian di pengaturan Anki dengan {marker}.",
+    "title": "Add-on Nadeshiko untuk Anki",
+    "about": "Anki dan Nadeshiko saling berbagi catatan, kata, dan tinjauanmu secara otomatis. Kamu juga bisa menambah catatan dari ponsel.",
+    "how": "Cara menghubungkan",
+    "steps": {
+      "code": "Di komputermu, buka Anki ({version} atau lebih baru) lalu Alat → Add-on → Dapatkan add-on. Tempel kode ini:",
+      "file": "Di komputermu, unduh add-on lalu buka file-nya dengan Anki {version} atau lebih baru.",
+      "download": "Unduh",
+      "connect": "Kalau Anki meminta, mulai ulang Anki. Jendela Nadeshiko akan terbuka (ada juga di menu Alat): tekan Hubungkan.",
+      "confirm": "Browser akan membuka halaman berisi kode. Jika Anki menampilkan kode yang sama, tekan Hubungkan."
+    },
+    "keepConnect": "AnkiConnect tetap bisa dipakai: itulah yang mengubah catatan yang sudah ada di Anki dari sini.",
+    "linked": "Anki di {system}",
+    "synced": "Disinkronkan {when}",
+    "never": "Belum pernah disinkronkan",
+    "versions": "Anki {anki}, add-on {addon}",
+    "waitingCount": "{count} catatan menunggu",
+    "refusedCount": "{count} catatan tidak ditambahkan",
+    "words": "Bawa kata yang kukuasai di Anki",
+    "wordsAbout": "Sekali sehari, ke kosakatamu",
+    "wordsDecks": "Pilih dek",
+    "reviews": "Hitung tinjauan dari Anki",
+    "reviewsAbout": "Untuk kata yang kamu pelajari di keduanya",
+    "waitingTitle": "Menunggu Anki",
+    "waitingAbout": "Catatan ini masuk sendiri: dalam beberapa menit kalau Anki terbuka, atau saat kamu membukanya lagi.",
+    "hold": {
+      "about": "Kami menjeda apa yang masuk ke Anki selagi memeriksa sebuah masalah. Catatan ini tersimpan dan akan masuk sendiri nanti.",
+      "sent": "Tersimpan. Kami menjeda apa yang masuk ke Anki: catatannya akan masuk sendiri nanti.",
+      "word": "{form}: tersimpan, akan masuk ke Anki nanti",
+      "full": "Sudah terlalu banyak catatan yang menunggu, dan kami menjeda apa yang masuk ke Anki. Kamu bisa menambah lagi setelah kami melanjutkannya."
+    },
+    "refusedTitle": "Tidak diterima Anki",
+    "errors": {
+      "files": "Gambar atau audionya tidak bisa diunduh.",
+      "deck": "Deknya tidak bisa ditambah catatan. Pilih yang lain di bawah.",
+      "type": "Jenis catatannya sudah tidak ada di Anki. Pilih yang lain di bawah.",
+      "empty": "Bidang pertamanya kosong. Periksa bidang catatan di bawah.",
+      "duplicate": "Sudah ada catatan dengan kata ini.",
+      "cloze": "Jenis catatannya butuh isian rumpang, tetapi catatan ini tidak punya.",
+      "failed": "Anki mengalami masalah dengannya."
+    },
+    "remove": "Hapus {word}",
+    "disconnect": "Putuskan",
+    "disconnectTitle": "Putuskan Anki ini?",
+    "disconnectAbout": "Kartumu tetap seperti sekarang, di Anki dan di sini. Untuk menghubungkan lagi, tekan Hubungkan di Anki.",
+    "lastWaiting": "Catatan yang menunggu akan masuk ke Anki berikutnya yang kamu hubungkan.",
+    "link": {
+      "title": "Hubungkan Anki ini ke akunmu?",
+      "compare": "Pastikan Anki menampilkan kode yang sama:",
+      "asked": "Diminta {when}.",
+      "can": "Yang bisa dilakukannya:",
+      "canNotes": "Membawa catatan yang kamu buat di sini ke Anki",
+      "canRead": "Membawa kata, tinjauan, dan dek yang kamu tinjau di sini",
+      "canAnswers": "Memasukkan jawabanmu di sini ke Anki, setelah membuat cadangan",
+      "canScenes": "Menampilkan adegan lain untuk kartumu",
+      "cant": "Ia tidak bisa melihat email atau kata sandimu, atau mengubah akunmu.",
+      "as": "Kamu masuk sebagai {name}.",
+      "connect": "Hubungkan",
+      "refuse": "Bukan aku",
+      "signIn": "Masuk untuk menghubungkan Anki ke akunmu.",
+      "done": "Anki sudah terhubung",
+      "doneAbout": "Sekarang pilih seperti apa catatanmu dan dek mana yang berisi kata-katamu.",
+      "toNotes": "Atur catatanku",
+      "toWords": "Pilih dekku",
+      "refused": "Tidak dihubungkan",
+      "refusedAbout": "Kode itu tidak bisa dipakai lagi oleh siapa pun.",
+      "gone": "Kode ini sudah tidak berlaku",
+      "goneAbout": "Setiap kode berlaku sekali selama sepuluh menit. Di Anki, buka Alat → Nadeshiko lalu tekan Hubungkan untuk mendapat yang baru.",
+      "tooMany": "Terlalu banyak kode yang tidak berlaku. Tunggu sepuluh menit, lalu coba lagi.",
+      "impersonating": "Kamu tidak bisa menghubungkan Anki saat melihat akun orang lain."
+    },
+    "vocabulary": {
+      "about": "Anki tidak terbuka di sini, tetapi ini dek dari Anki-mu di {system}. Kata-katamu masuk sendiri, sekali sehari.",
+      "save": "Bawa kata dari dek ini",
+      "saved": "Tersimpan. Kata-katamu datang sendiri: dalam beberapa menit kalau Anki terbuka, atau saat kamu membukanya lagi.",
+      "sync": "Anki-mu mengirim kata-katanya sendiri, sekali sehari. Untuk mengirimnya sekarang, buka Alat → Nadeshiko di Anki lalu tekan Sinkronkan sekarang."
+    }
+  },
+  "ankiDeck": {
+    "title": "Tinjau dek Anki di sini",
+    "connect": "Hubungkan Anki-mu dulu. Cukup sekali saja:",
+    "mainComes": "Dek yang paling sering kamu tinjau datang sendiri. Dek lain bisa kamu tambahkan nanti.",
+    "asked": "Menunggu Anki",
+    "askedAbout": "Buka Anki di komputermu dan kartunya datang sendiri.",
+    "askedMore": "Kalau sudah terbuka, beralihlah sebentar ke jendelanya. Yang pertama butuh beberapa menit.",
+    "waiting": "{count} jawaban akan masuk saat Anki terbuka di komputermu",
+    "hold": {
+      "title": "Untuk sementara, tidak ada yang masuk ke Anki",
+      "about": "Kami menjedanya selagi memeriksa sebuah masalah. Jawabanmu di sini tersimpan dan akan masuk sendiri ke Anki nanti. Kamu tidak perlu melakukan apa pun.",
+      "lose": "{count} jawaban belum ada di Anki dan akan hilang. Kami menjeda apa yang masuk ke Anki: supaya tidak hilang, tunggu sampai kami melanjutkannya. | {count} jawaban belum ada di Anki dan akan hilang. Kami menjeda apa yang masuk ke Anki: supaya tidak hilang, tunggu sampai kami melanjutkannya."
+    },
+    "refused": "{count} jawaban minggu ini tidak masuk: kartunya sudah tidak ada di dek. | {count} jawaban minggu ini tidak masuk: kartunya sudah tidak ada di dek.",
+    "over": "Buka Anki di komputermu untuk membawa hari-hari berikutnya",
+    "overAbout": "Anki mengirim kartu untuk satu minggu setiap kali, dan minggu itu sudah lewat.",
+    "resume": "Lanjutkan",
+    "paused": "Dijeda",
+    "idle": "Anki tidak disinkronkan selama dua bulan, jadi kartunya sudah tidak ada di sini. Buka Anki di komputermu, lalu tekan Lanjutkan.",
+    "lose": "{count} jawaban belum ada di Anki dan akan hilang. Supaya tidak hilang, buka Anki di komputermu dulu. | {count} jawaban belum ada di Anki dan akan hilang. Supaya tidak hilang, buka Anki di komputermu dulu.",
+    "blockedTitle": "Dek ini belum bisa ditinjau di sini",
+    "blocked": {
+      "fsrs": "Dek ini butuh FSRS, yang sedang nonaktif di Anki-mu. Mengaktifkannya berlaku untuk semua dekmu, dan tanggal kartumu tidak berubah.",
+      "filtered": "Ini dek terfilter, yang hanya meminjam kartu. Pilih dek asalnya.",
+      "big": "Kartunya lebih dari {count}. Pilih salah satu subdeknya atau dek yang lebih kecil.",
+      "missing": "Dek ini sudah tidak ada di Anki-mu. Kalau namanya berubah, pilih lagi.",
+      "inside": "Sekarang dek ini ada di dalam dek lain yang kamu tinjau di sini, dan kartunya datang bersama dek itu. Kamu bisa menghapusnya dari sini."
+    },
+    "only": {
+      "typing": "{count} kartu meminta jawaban diketik. Di sini kamu memikirkannya lalu memeriksanya. | {count} kartu meminta jawaban diketik. Di sini kamu memikirkannya lalu memeriksanya.",
+      "speech": "{count} kartu memakai suara sintetis. Di sini tanpa suara. | {count} kartu memakai suara sintetis. Di sini tanpa suara.",
+      "math": "{count} kartu berisi rumus. Di sini yang tampil kodenya. | {count} kartu berisi rumus. Di sini yang tampil kodenya.",
+      "remote": "{count} kartu memuat sesuatu dari situs lain. Di sini itu tidak tampil. | {count} kartu memuat sesuatu dari situs lain. Di sini itu tidak tampil.",
+      "files": "{count} file tidak muat: paling besar {file} per file dan {all} untuk semua dekmu. | {count} file tidak muat: paling besar {file} per file dan {all} untuk semua dekmu."
+    },
+    "settings": "Dek Anki",
+    "review": {
+      "replay": "Putar suaranya",
+      "slow": "Kartu ini butuh waktu",
+      "broken": "Kartu ini tidak bisa ditampilkan",
+      "stopped": "Terakhir kali kartu ini membuat halaman macet, jadi belum dibuka.",
+      "anyway": "Tetap tampilkan",
+      "leave": "Biarkan untuk Anki",
+      "tooLate": "Jawaban itu sudah ada di Anki dan tidak bisa diurungkan di sini",
+      "edit": "Edit, tangguhkan, atau hapus kartu ini di Anki"
+    },
+    "days": "Di sini hanya ada kartu untuk hari ini. Buka Anki di komputermu untuk membawa yang berikutnya. | Di sini ada kartu untuk {count} hari. Buka Anki di komputermu sesekali untuk membawa yang berikutnya.",
+    "which": "Dek mana yang juga mau kamu tinjau di sini?",
+    "most": "Yang paling sering kamu tinjau",
+    "writes": "Jawabanmu di sini masuk sendiri ke Anki. Sebelumnya Anki membuat cadangan, dan di sana kamu bisa membatalkan jawaban itu.",
+    "turnsOnFsrs": "FSRS juga akan diaktifkan di Anki, untuk semua dekmu. Tanggal kartumu tidak berubah.",
+    "turnOnFsrs": "Aktifkan FSRS",
+    "start": {
+      "reading": "Membaca nama dek-dekmu…",
+      "readingAbout": "Biarkan Anki terbuka di komputermu.",
+      "preparing": "Mengambil {deck}…",
+      "preparingAbout": "Biarkan Anki tetap terbuka. Yang pertama bisa butuh beberapa menit, dan sementara itu kamu bisa terus memakai Nadeshiko.",
+      "ready": "Dekmu sudah di sini",
+      "today": "Ada {count} kartu untuk hari ini. | Ada {count} kartu untuk hari ini.",
+      "after": "Tidak ada lagi yang perlu diatur. Setelah kamu selesai meninjau di sini, jawabanmu masuk sendiri ke Anki: dalam beberapa menit kalau Anki terbuka, atau saat kamu membukanya lagi.",
+      "notNow": "Nanti saja"
+    },
+    "full": "Sudah ada {count} dek Anki di sini, dan itu batasnya. Hapus satu untuk membawa yang lain.",
+    "allHere": "Semua dek di Anki-mu sudah ada di sini.",
+    "withInside": "{count} dek di dalamnya ikut datang. | {count} dek di dalamnya ikut datang.",
+    "own": {
+      "title": "Masukkan kata Nadeshiko saya ke Anki",
+      "about": "Dalam dek tersendiri",
+      "making": "Menyiapkan: {count} dari {total}",
+      "waiting": "{count} kata akan masuk saat Anki terbuka di komputermu",
+      "there": "{count} kata ada di Anki, di dek Nadeshiko SRS",
+      "old": "Perbarui dulu add-on Nadeshiko di Anki-mu"
+    },
+    "keep": {
+      "step": "Tetap sinkron",
+      "title": "Lanjutkan {name} hanya di Nadeshiko?",
+      "cards": "Semua kartunya tetap ada, dengan tanggal dan riwayatnya",
+      "some": "{count} kartunya tetap ada, dengan tanggal dan riwayatnya",
+      "goOn": "Kamu lanjut dari tempatmu berhenti",
+      "there": "Di Anki-mu tidak ada yang berubah",
+      "look": "Tampilannya memakai desain Nadeshiko, bukan yang ada di Anki-mu",
+      "rest": "{count} kartu hanya bisa di Anki: katanya tidak ada di kamus, atau sudah ada di kartu lain",
+      "none": "Tidak ada katanya yang ada di kamus, jadi dek ini hanya bisa di Anki.",
+      "notYet": "Riwayatnya belum datang dari Anki. Buka Anki di komputermu dan tunggu beberapa menit.",
+      "go": "Hanya di sini",
+      "going": "Memindahkannya ke Nadeshiko: {share}",
+      "done": "{name} sekarang hanya ada di Nadeshiko",
+      "failed": "Belum selesai. Coba lagi, dan prosesnya lanjut dari situ.",
+      "busy": "Kartu lain sedang masuk. Coba lagi setelah semuanya datang.",
+      "stuck": "Sekarang dek ini tidak bisa kembali ke Anki: tidak ada Anki terhubung yang punya dek ini, atau dek ini ada di dalam dek lain yang sudah ada di sini.",
+      "undo": "Deknya kembali selaras dengan Anki-mu. Yang sudah kamu tinjau di sini sejak saat itu tetap ada.",
+      "own": "Kalimat, gambar, dan suaramu ikut juga, selama Anki terbuka di komputermu"
+    },
+    "alone": {
+      "title": "Sekarang tidak ada Anki yang terhubung",
+      "about": "Kartunya tidak datang dan jawabanmu tidak masuk.",
+      "connect": "Hubungkan lagi"
+    },
+    "kept": {
+      "title": "Kalimat, gambar, dan suaramu belum sampai",
+      "count": "Gambar dan suaramu: {done} dari {total}",
+      "about": "Semuanya datang selama Anki terbuka di komputermu. Jangan hapus deknya di sana sebelum itu.",
+      "leave": "Biarkan begini"
+    }
   }
 }

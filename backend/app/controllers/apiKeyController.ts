@@ -77,7 +77,7 @@ export const createUserApiKey: CreateUserApiKey = async ({ body }, respond, req)
     id: created.id,
     name: created.name ?? name,
     key: created.key,
-    scopes: requested,
+    scopes: body.scopes,
     createdAt: new Date(created.createdAt).toISOString(),
   });
 };

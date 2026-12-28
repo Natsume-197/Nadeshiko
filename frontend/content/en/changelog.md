@@ -11,9 +11,28 @@ We only list what you can see. Work behind a lab or a feature flag stays off thi
 
 ## Unreleased
 
+Nadeshiko can now teach you the words, and not only find them. Review, at [/study](/study), brings each word back just before you would forget it, in a scene where someone really says it. It works on its own, and together with Anki if you use it.
+
 ### Highlights
 
+- **Your own decks**: make a deck and choose where its words come from: shows and films, the most common words in Japanese, a JLPT level, or a text of your own. A deck can have several sources, in the order you want, and its own settings. You can also save words to it one by one, from any sentence.
+- **Only the words you want**: from each source you can learn every word worth learning, just enough to understand as much of it as you say, the ones it repeats most, or only some kinds of word. Words you already know in My Vocabulary are skipped.
+- **Review**: every card is a line from a real scene, with its picture and sound, and the scene changes each time, so you learn the word and not the card. Answer with two buttons or with Anki's four, a swipe or the keyboard. A lost connection or a closed tab loses nothing.
+- **A text of your own**: a subtitle file, an EPUB, a web page or anything you paste. You see how much of it you understand already, and each word comes with a scene. The text itself is not kept.
+- **By ear**: once you read a word well, Review can also ask you for it by sound alone. And [Listen to your words](/study/listen) plays their scenes one after another, with a pause to think, for a walk or a commute.
+- **Your history comes along**: bring your cards from Jiten, jpdb or Anki, with every answer and date, and with a way back. From Anki, their pictures and sounds come too: each card keeps its own, until you choose a scene for it. Take everything with you whenever you like: an Anki deck with the scenes, your card design and your review history, a spreadsheet, or a backup.
+- **Nadeshiko add-on for Anki**: link it once by comparing a code. The words of the decks you choose reach My Vocabulary by themselves, once a day, and what you answer in Anki counts in Review for the words you study in both. A note you save from your phone is in Anki the next time you open it, and Shift+S while reviewing in Anki puts another scene in the card. It does not need AnkiConnect.
+- **Your Anki decks, here too**: with the add-on linked, choose the ones you want and review them on any device. Their cards come up among your other words, as they look in Anki and with its dates, a word that is in both is asked once, and all you have ever answered to them counts in your cards and statistics. There is nothing else to press: when you stop, your answers go into Anki by themselves, with their date, or the next time you open it. A whole sync can be taken back. And a deck can stay only here whenever you want, with its dates, its history and your own sentences, pictures and sounds.
 - **Sentence**: every sentence has a Grammar button that lists the grammar it uses, with what each point means and its JLPT level, and marks where it is in the sentence. Pick one to find more sentences with it. Particles and basic endings stay behind a second button.
+
+### Improvements
+
+- **Browse**: all your cards in one list, by deck, by how well you know them or in the order you want. Open one to see how you remember it over time and every answer you have given it. Pause them, start them over, put them off, or write your own meaning or note, one or thousands at a time, with Undo. Any card can keep the scene you like best.
+- **Statistics**: all of Anki's charts, for one deck or for all of them: what is coming, your calendar, intervals, retention, your best hours and more. And, day by day, how many words you know.
+- **A pace you can keep**: when you choose how many new words you want a day, you see how many reviews that will mean. If reviews pile up, Nadeshiko offers them a few a day, and some days of the week can have less or nothing. A long day can be split into rounds, and a daily reminder comes only if words are waiting. After a few hundred answers, the dates can adjust to your own memory.
+- **Card designs**: keep ours, or choose one that the Anki community made: Kiku, Lapis or Senren. It looks the same on the site and in the deck for Anki. You also choose what each side shows, its sound and its size.
+- **Without a connection**: a device can keep your cards for the next three days, with their pictures and sound.
+- **Episodes and shows**: their pages say how much of them you understand, and which words would open the most sentences. After an episode, say that you watched it and go over your words that you heard.
 
 ## 3.1.0 (2026-12-16)
 

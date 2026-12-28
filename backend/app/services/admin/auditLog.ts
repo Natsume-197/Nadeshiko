@@ -13,6 +13,8 @@ export const ADMIN_AUDIT_ACTIONS = [
   'patreon.unlinked',
   'feedback.handled',
   'feedback.reopened',
+  'anki.stopped',
+  'anki.resumed',
 ] as const;
 
 export type AdminAuditAction = (typeof ADMIN_AUDIT_ACTIONS)[number];

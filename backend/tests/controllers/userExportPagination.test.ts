@@ -3,6 +3,7 @@ import * as schemas from 'generated/schemas';
 import type { t_UserExportResponse } from 'generated/models';
 import { request } from '../helpers/http';
 import { assertMatchesSchema } from '../helpers/openapiContract';
+import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
 import { createTestApp, setupTestSuite, signInAs, TestDataSource } from '../helpers/setup';
 import { seedCoreFixtures, type CoreFixtures } from '../fixtures/core';
 import { loadFixtures } from '../fixtures/loader';
@@ -17,6 +18,7 @@ type SeededReport = { id: number; target_episode_number: number };
 let core: CoreFixtures;
 
 setupTestSuite();
+useRawQueriesAgainstTestDb();
 
 beforeAll(async () => {
   core = await seedCoreFixtures();
@@ -53,6 +55,21 @@ async function insertReports(userId: number, mediaId: number, count: number, at:
      RETURNING "id", "target_episode_number"`,
     [mediaId, firstEpisode, userId, at, count],
   )) as SeededReport[];
+}
+
+/** Words with a card, from this word on, each with this many answers. */
+async function insertCards(userId: number, count: number, answers = 0, from = 1) {
+  await TestDataSource.query(
+    `INSERT INTO "StudyCard" (user_id, word_id, reading, added_from)
+     SELECT $1, $3::int + n, 'あ', 'list' FROM generate_series(0, $2::int - 1) n`,
+    [userId, count, from],
+  );
+  await TestDataSource.query(
+    `INSERT INTO "StudyReview" (user_id, client_id, card_id, reviewed_at, rating, state_before)
+     SELECT $1, gen_random_uuid(), c.id, $2::timestamptz + n * interval '1 minute', 3, 2
+       FROM "StudyCard" c CROSS JOIN generate_series(1, $3::int) n WHERE c.user_id = $1 AND c.word_id >= $4`,
+    [userId, ACTIVITY_AT, answers, from],
+  );
 }
 
 async function createReportMedia() {
@@ -106,6 +123,7 @@ describe('GET /v1/user/export activity and report pagination', () => {
       collectionSegments: false,
       reports: false,
       mediaAffinity: false,
+      study: false,
     });
   });
 
@@ -142,6 +160,7 @@ describe('GET /v1/user/export activity and report pagination', () => {
         collectionSegments: false,
         reports: false,
         mediaAffinity: false,
+        study: false,
       });
     });
   });
@@ -200,6 +219,7 @@ describe('GET /v1/user/export activity and report pagination', () => {
       collectionSegments: false,
       reports: false,
       mediaAffinity: false,
+      study: false,
     });
   });
 
@@ -221,6 +241,45 @@ describe('GET /v1/user/export activity and report pagination', () => {
       collectionSegments: false,
       reports: truncated,
       mediaAffinity: false,
+      study: false,
     });
+  });
+
+  it.each([
+    { name: 'exact cap', count: 20_000, truncated: false },
+    { name: 'over cap', count: 20_001, truncated: true },
+  ])('$name study cards and reports the literal truncation flag', async ({ count, truncated }) => {
+    await insertCards(core.users.kevin.id, count);
+
+    const body = await getExport(`GET /v1/user/export study cards ${count}`);
+
+    expect(body.study.cards).toHaveLength(20_000);
+    expect(new Set(body.study.cards.map((card) => card.key)).size).toBe(20_000);
+    expect(body.truncated.study).toBe(truncated);
+  });
+
+  it('keeps to its cap of study cards when the first ones, full of answers, come in a shorter page', async () => {
+    await insertCards(core.users.kevin.id, 21, 1_000);
+    await insertCards(core.users.kevin.id, 20_000, 0, 22);
+
+    const body = await getExport('GET /v1/user/export study cards after a short page');
+
+    expect(body.study.cards).toHaveLength(20_000);
+    expect(body.truncated.study).toBe(true);
+  });
+
+  it.each([
+    { cards: 130, each: 1_000, kept: 100 },
+    // 333 of these cards have 99,900 answers.
+    { cards: 400, each: 300, kept: 334 },
+  ])('stops at the study card where the answers reach their cap, with its whole history: $each each', async (many) => {
+    await insertCards(core.users.kevin.id, many.cards, many.each);
+
+    const body = await getExport(`GET /v1/user/export study answers, ${many.each} each`);
+
+    const answers = body.study.cards.map((card) => (card.reviews as unknown[]).length);
+    expect(new Set(answers)).toEqual(new Set([many.each]));
+    expect(answers).toHaveLength(many.kept);
+    expect(body.truncated.study).toBe(true);
   });
 });

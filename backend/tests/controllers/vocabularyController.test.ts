@@ -1,19 +1,26 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
+import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
 import { AppDataSource } from '@config/database';
 import { PatreonConnection, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
+import * as studyPlaces from '@app/services/study/places';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as ankiImportSvc from '@app/services/vocabulary/ankiImport';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import * as wordSetsSvc from '@app/services/vocabulary/wordSets';
-import { EMPTY_WORD_ATTRIBUTION_LOOKUP } from '@app/services/search/segmentDocument/wordAttribution';
+import { segmentParser } from '@app/services/parser';
+import {
+  EMPTY_WORD_ATTRIBUTION_LOOKUP,
+  tokenAttributionCacheKey,
+} from '@app/services/search/segmentDocument/wordAttribution';
 import {
   bulkUpsertManualMarks,
   deleteVocabularySource,
   dismissNonWordUnmatched,
   exportUserVocabulary,
+  findSentenceWords,
   getVocabularyOverview,
   getVocabularyWordStates,
   lookupVocabularyWordStates,
@@ -355,6 +362,7 @@ describe('vocabularyController', () => {
     await upsertVocabularyAlias(makeReq({ body: { raw: 'ねこ', wordId: 1001 } }), okAlias.res);
     expect(okAlias.state.statusCode).toBe(200);
 
+    vi.spyOn(repoSvc, 'clearManualMarks').mockResolvedValueOnce(undefined);
     vi.spyOn(repoSvc, 'recomputeUserVocabulary').mockResolvedValueOnce(mergedStub);
     const resetRes = makeRes();
     await resetUserVocabulary(makeReq(), resetRes.res);
@@ -548,11 +556,17 @@ describe('vocabularyController', () => {
           contributors: [{ source: 'manual', state: 'learning' as const }],
         },
       ],
+      [12, { state: 5 as const, source: 'anki', contributors: [{ source: 'anki', state: 'new' as const }] }],
     ]);
     vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(detailedMap as never);
-    vi.spyOn(AppDataSource, 'query').mockResolvedValue([
-      { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 100, jlpt: 5, total_count: 1 },
-    ]);
+    vi.spyOn(studyPlaces, 'wordPlaces').mockResolvedValue(
+      new Map<number, WordPlace>([[11, { card: '11:いぬ:reading', deck: 'Beginner', dueIn: 3 }]]),
+    );
+    const query = vi
+      .spyOn(AppDataSource, 'query')
+      .mockResolvedValue([
+        { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 100, jlpt: 5, total_count: 1 },
+      ]);
 
     const leechesRes = makeRes();
     await listUserVocabularyWords(
@@ -561,6 +575,17 @@ describe('vocabularyController', () => {
     );
     expect(leechesRes.state.statusCode).toBe(200);
     expect((leechesRes.state.body as { total: number }).total).toBe(1);
+
+    // The words with a card somewhere, reviewed or not, say where that is.
+    query.mockResolvedValueOnce([11, 12].map((id) => ({ word_id: id, headword: String(id), total_count: 2 })));
+    const studying = makeRes();
+    await listUserVocabularyWords(makeReq({ query: { state: 'studying' } }), studying.res);
+    const [, asked] = query.mock.lastCall as [string, unknown[]];
+    expect(asked[0]).toEqual([11, 12]);
+    expect((studying.state.body as { words: unknown[] }).words).toMatchObject([
+      { state: 'learning', card: '11:いぬ:reading', deck: 'Beginner', dueIn: 3 },
+      { state: 'new', app: 'anki' },
+    ]);
 
     const emptyRes = makeRes();
     await listUserVocabularyWords(makeReq({ query: { state: 'ignored', source: 'jpdb' } }), emptyRes.res);
@@ -576,6 +601,9 @@ describe('vocabularyController', () => {
     await exportUserVocabulary(makeReq({ query: { format: 'json', state: 'known' } }), jsonExport.res);
     expect(jsonExport.state.statusCode).toBe(200);
     expect((jsonExport.state.body as { words: unknown[] }).words).toHaveLength(1);
+    const studied = makeRes();
+    await exportUserVocabulary(makeReq({ query: { format: 'json', state: 'studying' } }), studied.res);
+    expect(studied.state.body).toMatchObject({ words: [{ wordId: 11, state: 'learning' }] });
 
     vi.spyOn(AppDataSource, 'query').mockResolvedValueOnce([{ headword: '猫' }, { headword: '犬' }]);
     const txtExport = makeRes();
@@ -755,33 +783,54 @@ describe('vocabularyController', () => {
 });
 
 describe('getVocabularyWordStates', () => {
-  it('returns each word state, covered words and whether a manual mark decides it', async () => {
-    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(
+  it('returns each word state, covered words, whether a manual mark decides it, and where it is studied', async () => {
+    vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(
       new Map([
-        [1, { state: 1, contributors: [{ source: 'anki' }] }],
-        [2, { state: 2, contributors: [{ source: 'manual' }, { source: 'anki' }] }],
+        [1, { state: 1, source: 'anki' }],
+        [2, { state: 2, source: 'nadeshiko' }],
+        [5, { state: 2, source: 'anki' }],
+        [6, { state: 5, source: 'manual' }],
+        [7, { state: 2, source: 'manual' }],
+        [8, { state: 3, source: 'manual' }],
+        [9, { state: 2, source: 'text' }],
       ]) as never,
     );
     vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({ coveredIds: [3] } as never);
+    vi.spyOn(studyPlaces, 'wordPlaces').mockResolvedValue(
+      new Map<number, WordPlace>([
+        [2, { card: '2:たべる:reading', deck: 'Beginner', dueIn: 1 }],
+        [3, { card: '3:のむ:reading', paused: true }],
+        [4, { anki: 'anki:77', deck: 'Core' }],
+      ]),
+    );
 
     const { state, res } = makeRes();
-    await getVocabularyWordStates(makeReq({ query: { ids: '1,2,3,4' } as never }), res);
+    await getVocabularyWordStates(makeReq({ query: { ids: '1,2,3,4,5,6,7,8,9' } as never }), res);
     expect(state.statusCode).toBe(200);
     expect(state.body).toEqual({
       states: {
         1: { state: 'known', manual: false },
-        2: { state: 'learning', manual: true },
-        3: { state: 'covered', manual: false },
-        4: { state: 'unknown', manual: false },
+        2: { state: 'learning', manual: false, card: '2:たべる:reading', deck: 'Beginner', dueIn: 1 },
+        3: { state: 'covered', manual: false, card: '3:のむ:reading', paused: true },
+        4: { state: 'unknown', manual: false, anki: 'anki:77', deck: 'Core' },
+        5: { state: 'learning', manual: false, app: 'anki' },
+        // The mark that sending a word to Anki leaves, and one that only says it is being learned.
+        6: { state: 'new', manual: true, app: 'anki' },
+        7: { state: 'learning', manual: true },
+        8: { state: 'unknown', manual: true },
+        9: { state: 'learning', manual: false },
       },
     });
   });
 
-  it.each(['', 'abc', '0', Array.from({ length: 51 }, (_, i) => i + 1).join(',')])('rejects ids %#', async (ids) => {
-    const { state, res } = makeRes();
-    await getVocabularyWordStates(makeReq({ query: { ids } as never }), res);
-    expect(state.statusCode).toBe(400);
-  });
+  it.each(['', 'abc', '0', '99999999999', Array.from({ length: 51 }, (_, i) => i + 1).join(',')])(
+    'rejects ids %#',
+    async (ids) => {
+      const { state, res } = makeRes();
+      await getVocabularyWordStates(makeReq({ query: { ids } as never }), res);
+      expect(state.statusCode).toBe(400);
+    },
+  );
 });
 
 describe('lookupVocabularyWordStates', () => {
@@ -802,10 +851,28 @@ describe('lookupVocabularyWordStates', () => {
     const { state, res } = makeRes();
     await lookupVocabularyWordStates(makeReq({ body: { ids: [1, 2, 3, 4, 5, 6, 7, 1] } }), res);
     expect(state.statusCode).toBe(200);
-    expect(state.body).toEqual({ known: [1, 6], ignored: [2], learning: [3, 4], revision: 9 });
+    expect(state.body).toEqual({ known: [1, 6], ignored: [2], learning: [3, 4], new: [4], revision: 9 });
   });
 
-  it.each([undefined, [], ['1'], [0], [1.5], Array.from({ length: 5001 }, (_, i) => i + 1)])(
+  it('also says how common they are, when it is asked', async () => {
+    vi.spyOn(repoSvc, 'loadUserDetailedVocabulary').mockResolvedValue(new Map());
+    vi.spyOn(repoSvc, 'getCachedUserVocabulary').mockResolvedValue({
+      revision: 9,
+      knownSet: new Set([1]),
+      ignoredSet: new Set(),
+    } as never);
+    const query = vi.spyOn(AppDataSource, 'query').mockResolvedValue([
+      { word_id: 1, rank: 12 },
+      { word_id: 7, rank: 9_800 },
+    ]);
+
+    const { state, res } = makeRes();
+    await lookupVocabularyWordStates(makeReq({ body: { ids: [1, 7, 8], ranks: true } }), res);
+    expect(state.body).toMatchObject({ known: [1], ranks: { 1: 12, 7: 9_800 } });
+    expect(query.mock.calls.map(([, given]) => given)).toEqual([[[1, 7, 8], 10_000]]);
+  });
+
+  it.each([undefined, [], ['1'], [0], [1.5], [3e9], Array.from({ length: 5001 }, (_, i) => i + 1)])(
     'rejects ids %#',
     async (ids) => {
       const { state, res } = makeRes();
@@ -817,6 +884,53 @@ describe('lookupVocabularyWordStates', () => {
   it('asks for a session', async () => {
     const { state, res } = makeRes();
     await lookupVocabularyWordStates(makeReq({ user: undefined, body: { ids: [1] } }), res);
+    expect(state.statusCode).toBe(401);
+  });
+});
+
+describe('findSentenceWords', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('says where each dictionary word is and how it is read, sentence by sentence', async () => {
+    const token = (s: string, b: number, r: string) => ({ s, d: s, r, b, e: b + s.length, p: '名詞', pt: 'n' });
+    const parse = vi
+      .spyOn(segmentParser, 'parse')
+      .mockResolvedValue([
+        [token('傘', 0, 'カサ'), { ...token('を', 1, 'ヲ'), pt: 'prt' }, token('ここ', 2, 'ココ')],
+        [],
+      ] as never);
+    vi.spyOn(wordAttributionLookup, 'attributeTokensOnDemand').mockImplementation(
+      async (tokens) =>
+        new Map(tokens.map((t) => [tokenAttributionCacheKey(t), t.s === '傘' ? 11 : t.s === 'ここ' ? 22 : null])),
+    );
+    const { res, state } = makeRes();
+    await findSentenceWords(makeReq({ body: { sentences: ['傘をここ', '。'] } }), res);
+    expect(state.body).toEqual({ words: [[0, 1, 11, 2, 4, 22], []], readings: [['カサ', ''], []] });
+    expect(parse).toHaveBeenCalledWith(['傘をここ', '。']);
+  });
+
+  it('parses a long piece a little at a time', async () => {
+    const parse = vi.spyOn(segmentParser, 'parse').mockImplementation(async (texts) => texts.map(() => []));
+    const { res, state } = makeRes();
+    await findSentenceWords(makeReq({ body: { sentences: Array.from({ length: 250 }, () => '雨。') } }), res);
+    expect((state.body as { words: unknown[] }).words).toHaveLength(250);
+    expect(parse.mock.calls.map(([texts]) => texts.length)).toEqual([100, 100, 50]);
+  });
+
+  it.each([[undefined], [[]], [['雨', 1]], [Array.from({ length: 1_001 }, () => '雨')], [['あ'.repeat(24_001)]]])(
+    'refuses what is not a piece of a book (%#)',
+    async (sentences) => {
+      const parse = vi.spyOn(segmentParser, 'parse');
+      const { res, state } = makeRes();
+      await findSentenceWords(makeReq({ body: { sentences } }), res);
+      expect(state.statusCode).toBe(400);
+      expect(parse).not.toHaveBeenCalled();
+    },
+  );
+
+  it('asks for an account', async () => {
+    const { res, state } = makeRes();
+    await findSentenceWords(makeReq({ user: undefined, body: { sentences: ['雨。'] } }), res);
     expect(state.statusCode).toBe(401);
   });
 });

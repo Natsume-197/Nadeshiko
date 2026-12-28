@@ -34,7 +34,7 @@ export default defineConfig({
   // Windows `file:///assets/...` has no drive and the whole test file fails to load.
   plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } }), importMetaFlags()],
   test: {
-    include: ['app/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts'],
+    include: ['app/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts', 'modules/**/*.test.ts'],
     exclude: ['app/**/*.nuxt.test.ts', 'server/**/*.nuxt.test.ts'],
     // Keep non-component tests in node; component tests opt in with @vitest-environment happy-dom.
     environment: 'node',

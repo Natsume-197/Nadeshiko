@@ -25,7 +25,7 @@ import {
   ContentRequestVote,
 } from '@app/models';
 import { assertUser } from '@app/middleware/authentication';
-import { escapeLikePattern } from '@app/controllers/mediaController';
+import { escapeLikePattern } from '@lib/utils/escapeLikePattern';
 import { monthStart, requestAllowance } from '@app/services/requests/allowance';
 import {
   boostRequest,

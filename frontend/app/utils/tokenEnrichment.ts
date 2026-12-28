@@ -1,4 +1,12 @@
+import { type FuriganaSegment, furiganaOf } from '@brigadasos/nadeshiko-shared/ankiFields';
 import { toHiragana } from '#shared/utils/wordEntry';
+
+export {
+  type FuriganaSegment,
+  furiganaNotation,
+  furiganaOf,
+  tokensToAnkiFurigana,
+} from '@brigadasos/nadeshiko-shared/ankiFields';
 
 export type MatchSpan = { b: number; e: number; kind: 'word' | 'grammar' };
 
@@ -97,66 +105,9 @@ export interface EnrichedToken extends SlimToken {
   highlightRanges: Array<{ start: number; end: number }>;
 }
 
-/** A run of text with optional ruby over it: the card, the entry and the note draw from this one idea of
- * furigana. */
-export interface FuriganaSegment {
-  text: string;
-  reading: string;
-}
-
-/**
- * Use the token's aligned ruby; without `f`, render the surface bare rather than attempting local kana alignment.
- */
-export function furiganaOf(token: SlimToken): FuriganaSegment[] {
-  if (!token.f || token.f.length === 0) return [{ text: token.s, reading: '' }];
-  return token.f.map((segment) => ({ text: segment.t, reading: segment.r ?? '' }));
-}
-
-/** Append Anki ruby notation using the preceding output character to decide whether a separator is needed. */
-function appendAnkiFurigana(result: string, segments: FuriganaSegment[]): string {
-  for (const seg of segments) {
-    // The separator delimits preceding kana; do not add it at the start or after existing whitespace, where
-    // Anki would render a doubled gap.
-    const separator = seg.reading && result !== '' && !/\s$/.test(result) ? ' ' : '';
-    result += seg.reading ? `${separator}${seg.text}[${seg.reading}]` : seg.text;
-  }
-  return result;
-}
-
-/** Standalone Anki furigana notation using the same separator rules as sentence export. */
-export function furiganaNotation(segments: FuriganaSegment[]): string {
-  return appendAnkiFurigana('', segments);
-}
-
-/**
- * Render a tokenized sentence in Anki furigana notation, e.g.
- * `そっか　10 年[ねん] 前[まえ]の 初恋[はつこい]`. Each kanji run is followed by its
- * reading in brackets and prefixed with a separator space (the Anki convention
- * for delimiting where the previous word's kana ends). Gaps between tokens
- * (spaces, punctuation) are copied verbatim from the original content.
- */
-export function tokensToAnkiFurigana(content: string, tokens: SlimToken[]): string {
-  let result = '';
-  let pos = 0;
-
-  for (const token of tokens) {
-    if (token.b > pos) {
-      result += content.slice(pos, token.b);
-    }
-    result = appendAnkiFurigana(result, furiganaOf(token));
-    pos = token.e;
-  }
-
-  if (pos < content.length) {
-    result += content.slice(pos);
-  }
-
-  return result;
-}
-
 /** Parse the `<em>` spans Elasticsearch marks a match with into character ranges
  *  over the plain text. */
-function highlightRanges(highlight: string): Array<{ start: number; end: number }> {
+export function highlightRanges(highlight: string): Array<{ start: number; end: number }> {
   const ranges: Array<{ start: number; end: number }> = [];
   let charPos = 0;
   let i = 0;

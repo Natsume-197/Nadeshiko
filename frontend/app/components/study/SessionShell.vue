@@ -1,0 +1,471 @@
+<script setup lang="ts">
+import { mdiClose, mdiCloudOffOutline, mdiFlagCheckered, mdiUndoVariant } from '@mdi/js';
+import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import type { ReviewSession } from '~/composables/useReviewSession';
+import { useStudyView } from '~/composables/useStudyView';
+import type { ChangedKeys } from '~/utils/studyKeys';
+import { formatClock } from '~/utils/episodePrep';
+import type { RoundsView } from '~/utils/studyRounds';
+
+/** What is around the cards of a review, whatever they are: how far it has got, what went wrong and the answers. */
+const props = defineProps<{
+  session: ReviewSession;
+  title: string;
+  buttons: 2 | 4;
+  /** The card is drawn in a frame. */
+  framed: boolean;
+  /** Some of its cards are, so what is around them stays where it is with the others too. */
+  wide?: boolean;
+  /** Its cards are the ones this device keeps. */
+  kept?: boolean;
+  /** The buttons do not say when they would bring the card back. */
+  hideWaits?: boolean;
+  /** Says how long the session has lasted. */
+  clock?: boolean;
+  /** The keys the reader changed. */
+  keys?: ChangedKeys;
+  /** The time to answer this card is over, and it is failed. */
+  late?: boolean;
+  /** The rounds of the day, if the session is part of them. */
+  round?: RoundsView | null;
+  /** It is over, and another page is on its way. */
+  leaving?: boolean;
+}>();
+const emit = defineEmits<{ reveal: []; answer: [rating: StudyRating]; undo: [] }>();
+
+const { t } = useI18n();
+const router = useRouter();
+const localePath = useLocalePath();
+const account = userStore();
+const {
+  status,
+  restReason,
+  progress,
+  left,
+  kind,
+  canUndo,
+  revealed,
+  previews,
+  busy,
+  unsent,
+  offline,
+  signedOut,
+  otherReader,
+  isWrappingUp,
+  canWrapUp,
+  toWrapUp,
+} = props.session;
+const { width, compact, keys: saysKeys } = useStudyView();
+
+/** Whose session this is, whoever signs in later. */
+const reader = Number(account.userId);
+const { isLoginModalOpen, openLoginModal } = useLoginModal();
+watch(isLoginModalOpen, (open) => {
+  if (!open && signedOut.value) void props.session.resume();
+});
+
+// Somebody else is signed in now, here or from another tab: their own numbers come next, and the answers that wait on
+// this device are for whoever gave them.
+watch(otherReader, (other) => {
+  if (other) void account.getBasicInfo();
+});
+watch(
+  () => account.userId,
+  (id) => {
+    if (id && Number(id) !== reader) void router.replace(localePath('/study'));
+  },
+);
+
+/** The moment the waits on the buttons are counted from. */
+const now = ref(0);
+watch(previews, () => {
+  now.value = props.session.now();
+});
+
+/** How far they have got: in this round while it is not done, or in the session. */
+const roundNow = computed(() => (props.round?.status === 'open' ? props.round : null));
+const reached = computed(() =>
+  roundNow.value ? { done: roundNow.value.done, total: roundNow.value.cards } : progress.value,
+);
+
+/** Seconds with a card in front of them. */
+const seconds = ref(0);
+const lasted = computed(() => formatClock(seconds.value * 1000));
+let ticking: ReturnType<typeof setInterval> | undefined;
+
+onMounted(() => {
+  void props.session.start();
+  ticking = setInterval(() => {
+    if (status.value === 'card' && !document.hidden) seconds.value += 1;
+  }, 1000);
+});
+onBeforeUnmount(() => {
+  clearInterval(ticking);
+  props.session.stop();
+});
+</script>
+
+<template>
+  <div class="review" :class="[`width-${width}`, { 'is-wide': wide, 'is-framed': framed && status === 'card', 'is-compact': compact }]" data-testid="study-review">
+    <h1 class="sr-only">{{ title }}</h1>
+    <header class="review__bar">
+      <NuxtLink :to="localePath('/study')" class="review__icon" :aria-label="t('study.review.exit')" :title="t('study.review.exit')" data-testid="study-exit">
+        <UiBaseIcon :path="mdiClose" :size="22" />
+      </NuxtLink>
+      <div
+        class="review__progress"
+        role="progressbar"
+        :aria-label="t('study.review.progress')"
+        :aria-valuenow="reached.done"
+        aria-valuemin="0"
+        :aria-valuemax="reached.total"
+      >
+        <i :style="{ width: reached.total > 0 ? `${(reached.done / reached.total) * 100}%` : '0' }" />
+      </div>
+      <span v-if="roundNow && !isWrappingUp" class="review__clock" :title="t('study.rounds.round', { number: roundNow.index + 1, of: roundNow.rounds.length })" data-testid="study-round">
+        {{ t('study.rounds.numbers', { done: roundNow.done, cards: roundNow.cards }) }}
+      </span>
+      <span v-if="clock" class="review__clock" role="timer" :aria-label="t('study.settings.clock')" data-testid="study-clock">{{ lasted }}</span>
+      <button
+        v-if="status === 'card' && canWrapUp"
+        type="button"
+        class="review__icon is-wide"
+        :class="{ 'is-on': isWrappingUp }"
+        :aria-pressed="isWrappingUp"
+        :title="t(isWrappingUp ? 'study.review.wrapUp.cancel' : 'study.review.wrapUp.about')"
+        data-testid="study-wrap-up"
+        @click="session.wrapUp()"
+      >
+        <UiBaseIcon :path="mdiFlagCheckered" :size="20" />
+        <span v-if="isWrappingUp" class="review__left" role="status">{{ t('study.review.wrapUp.left', { count: toWrapUp }, toWrapUp) }}</span>
+        <span v-else class="review__undo">{{ t('study.review.wrapUp.start') }}</span>
+      </button>
+      <button
+        type="button"
+        class="review__icon is-wide"
+        :disabled="!canUndo"
+        :title="t('study.review.undo')"
+        data-testid="study-undo"
+        @click="emit('undo')"
+      >
+        <UiBaseIcon :path="mdiUndoVariant" :size="20" />
+        <span class="review__undo">{{ t('study.review.undo') }}</span>
+      </button>
+    </header>
+
+    <p v-if="signedOut" class="review__notice" role="alert" data-testid="study-signed-out">
+      {{ t('study.review.signedOut') }}
+      <button type="button" class="nd-btn nd-btn-sm" @click="openLoginModal('study')">{{ t('study.review.signIn') }}</button>
+    </p>
+    <p v-else-if="offline && (unsent > 0 || kept)" class="review__notice" role="status" data-testid="study-offline">
+      <UiBaseIcon :path="mdiCloudOffOutline" w="w-4" h="h-4" size="16" />
+      {{ unsent > 0 ? t('study.review.unsent', { count: unsent }, unsent) : t('study.offline.using') }}
+    </p>
+
+    <div v-if="status === 'loading' || status === 'waiting' || leaving" class="review__wait" role="status" :aria-label="t('study.loading')">
+      <span class="review__spinner" aria-hidden="true" />
+    </div>
+
+    <div v-else-if="status === 'error'" class="review__wait" data-testid="study-error">
+      <p v-if="!signedOut">{{ t('study.review.loadFailed') }}</p>
+      <button type="button" class="review__tool" @click="session.start()">{{ t('study.review.retry') }}</button>
+    </div>
+
+    <slot v-else-if="status === 'done'" name="end" />
+
+    <StudyRestScreen
+      v-else-if="status === 'rest'"
+      :reason="restReason"
+      :done="progress.done"
+      :left="progress.total - progress.done"
+      :round="round"
+      @go-on="session.goOn()"
+    />
+
+    <template v-else>
+      <div class="review__body"><slot /></div>
+      <footer class="review__grades">
+        <!-- Under a tall card nobody would see it. -->
+        <slot name="notice" />
+        <StudyGradeBar
+          :left="left"
+          :kind="kind"
+          :revealed="revealed"
+          :buttons="buttons"
+          :previews="hideWaits ? null : previews"
+          :now="now"
+          :busy="busy"
+          :late="late"
+          :keys="saysKeys ? (keys ?? {}) : null"
+          :compact="compact"
+          @reveal="emit('reveal')"
+          @answer="(rating) => emit('answer', rating)"
+        />
+      </footer>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.review {
+  /* A card in a frame has a page of its own to lay out, and takes more. */
+  --review-width: 820px;
+  --review-frame: 1100px;
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  max-width: var(--review-width);
+  margin-inline: auto;
+}
+
+.review.width-narrow {
+  --review-width: 640px;
+  --review-frame: 820px;
+}
+
+.review.width-wide {
+  --review-width: 1100px;
+  --review-frame: 1440px;
+}
+
+.review.width-full {
+  --review-width: 100%;
+  --review-frame: 100%;
+}
+
+.review__bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+.review__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.review__icon.is-wide {
+  padding: 0 10px;
+}
+
+.review__icon.is-on {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.review__left {
+  white-space: nowrap;
+}
+
+.review__icon:disabled {
+  opacity: 0.4;
+}
+
+.review__icon:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.review__progress {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--surface-hover);
+}
+
+.review__clock {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-muted);
+}
+
+.review__progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
+.review__body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 4px 12px 16px;
+}
+
+.review :deep(.review__tools) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.review :deep(.review__tool) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  min-width: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  color: var(--ink-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* On a phone the four tools stay on one line. */
+@media (max-width: 430px) {
+  .review :deep(.review__tools) {
+    gap: 0;
+  }
+
+  .review :deep(.review__tool) {
+    gap: 5px;
+    padding: 0 7px;
+    font-size: 13px;
+  }
+}
+
+.review :deep(.review__tool:disabled) {
+  opacity: 0.4;
+}
+
+.review :deep(.review__tool:hover:not(:disabled)) {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.review :deep(.review__notice) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 8px 12px 6px;
+  font-size: 14px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.review__grades {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--background) calc(100% - 10px), transparent);
+}
+
+/* A card in a frame scrolls inside it, and the frame takes all the room there is, as Anki's window does. */
+.review.is-framed {
+  height: 100dvh;
+}
+
+.review.is-framed .review__body {
+  min-height: 0;
+}
+
+.review:is(.is-framed, .is-wide) {
+  max-width: var(--review-frame);
+}
+
+.review.is-wide:not(.is-framed) .review__body,
+.review:is(.is-framed, .is-wide) .review__grades {
+  width: 100%;
+  max-width: var(--review-width);
+  margin-inline: auto;
+}
+
+/* From one side of a large screen to the other, the buttons would be too far apart. */
+.review.width-full .review__grades {
+  width: 100%;
+  max-width: 1100px;
+  margin-inline: auto;
+}
+
+.review.is-compact .review__bar {
+  padding: 2px 8px;
+}
+
+.review.is-compact .review__body {
+  padding: 2px 8px 6px;
+}
+
+.review.is-compact .review__grades {
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom));
+}
+
+.review.is-compact :deep(.review__tools) {
+  gap: 0 6px;
+  margin-top: 4px;
+}
+
+/* Only the icon, whose name a pointer over it says. */
+.review.is-compact :deep(.review__tool-name) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.review.is-compact :deep(.review__tool) {
+  min-width: 48px;
+}
+
+.review__wait {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 40px 20px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.review__spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: review-spin 0.8s linear infinite;
+}
+
+@keyframes review-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 520px) {
+  .review__undo {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .review__progress i {
+    transition: none;
+  }
+
+  .review__spinner {
+    animation-duration: 3s;
+  }
+}
+</style>

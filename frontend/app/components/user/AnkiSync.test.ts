@@ -2,6 +2,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
+import type { AnkiNames } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import TagInput from '~/components/ui/TagInput.vue';
 import SelectMenu from '~/components/ui/SelectMenu.vue';
 
@@ -44,6 +45,9 @@ const store = {
 
 vi.stubGlobal('ankiStore', () => store);
 vi.stubGlobal('userStore', () => ({ isLoggedIn: true, preferences: {} }));
+/** No Anki has our add-on, until a test says so. */
+const addon = { place: '', names: ref<AnkiNames | null>(null), isLinked: ref(false), ensure: vi.fn(async () => true) };
+vi.stubGlobal('useAnkiAddon', () => addon);
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k }));
 vi.stubGlobal('useDropdownState', () => ({ closeAllDropdowns: vi.fn(), openDropdownId: ref(null) }));
 vi.stubGlobal('useEnterSubmit', () => ({}));
@@ -92,6 +96,7 @@ async function render(attachToDocument = false) {
           template: '<button type="button" class="menu-item" @click="$emit(\'click\')">{{ text }}</button>',
         },
         UiBaseIcon: true,
+        AnkiAddon: true,
         NuxtLink: { props: ['to'], template: '<a><slot /></a>' },
       },
     },
@@ -109,6 +114,8 @@ const fieldInputs = (w: Awaited<ReturnType<typeof render>>) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
+  addon.names.value = null;
+  addon.isLinked.value = false;
   activeProfile.value = profile();
   connectFailure.value = null;
   updateActiveProfile.mockResolvedValue({});
@@ -575,6 +582,70 @@ describe('saved configuration while offline', () => {
     await wrapper.get('[data-testid="anki-test-connection"]').trigger('click');
     await vi.advanceTimersByTimeAsync(400);
     expect(updateActiveProfile).not.toHaveBeenCalled();
+  });
+});
+
+describe('with Anki closed, and our add-on in it', () => {
+  beforeEach(() => {
+    loadAnkiData.mockRejectedValue(new Error('Anki is closed'));
+    addon.isLinked.value = true;
+    addon.names.value = {
+      decks: ['Mining', 'Core'],
+      noteTypes: [
+        { name: 'Lapis', fields: ['Expression', 'Sentence'] },
+        { name: 'Basic', fields: ['Front', 'Back'] },
+      ],
+    };
+  });
+  const config = (wrapper: Awaited<ReturnType<typeof render>>) =>
+    wrapper.get('[data-testid="anki-config"]').element as HTMLFieldSetElement;
+  const pick = async (wrapper: Awaited<ReturnType<typeof render>>, name: string) => {
+    await wrapper
+      .findAll('.menu-item')
+      .find((item) => item.text() === name)
+      ?.trigger('click');
+    await vi.advanceTimersByTimeAsync(400);
+  };
+
+  test('everything is chosen from the names that it told', async () => {
+    const wrapper = await render();
+    expect(config(wrapper).disabled).toBe(false);
+    // AnkiConnect is not what they use, so its address does not come forward.
+    expect(wrapper.get('[data-testid="anki-connection-toggle"]').attributes('aria-expanded')).toBe('false');
+    expect(wrapper.text()).not.toContain('accountSettings.anki.noFieldsFound');
+
+    await pick(wrapper, 'Core');
+    expect(updateActiveProfile).toHaveBeenLastCalledWith({ deck: 'Core' });
+    await pick(wrapper, 'Basic');
+    expect(wrapper.findAll('[data-testid="anki-field-value"]')).toHaveLength(2);
+    expect(updateActiveProfile).toHaveBeenLastCalledWith(expect.objectContaining({ model: 'Basic' }));
+    expect(getAllModelFieldNames).not.toHaveBeenCalled();
+  });
+
+  test('a deck that is gone from their Anki is said', async () => {
+    activeProfile.value = profile({ deck: 'Gone' });
+    const wrapper = await render();
+    expect(wrapper.text()).toContain('accountSettings.anki.missingDeckWarning');
+  });
+
+  test('on a phone there is no AnkiConnect to repair, and the add-on is what comes forward', async () => {
+    addon.isLinked.value = false;
+    addon.names.value = null;
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (Linux; Android 14) Mobile');
+    const expanded = async () =>
+      (await render()).get('[data-testid="anki-connection-toggle"]').attributes('aria-expanded');
+    expect(await expanded()).toBe('true');
+    addon.place = '1234567890';
+    expect(await expanded()).toBe('false');
+    addon.place = '';
+    vi.restoreAllMocks();
+  });
+
+  test('without names yet, nothing can be chosen, but nobody asks for AnkiConnect either', async () => {
+    addon.names.value = null;
+    const wrapper = await render();
+    expect(config(wrapper).disabled).toBe(true);
+    expect(wrapper.get('[data-testid="anki-connection-toggle"]').attributes('aria-expanded')).toBe('false');
   });
 });
 

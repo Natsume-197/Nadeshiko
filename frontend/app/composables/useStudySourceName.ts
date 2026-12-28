@@ -1,0 +1,33 @@
+import { commonWordsOf, type SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
+import { sourceKind } from '~/utils/studyDecks';
+
+/** What a source of study is called on screen. */
+export function useStudySourceName() {
+  const { t, te } = useI18n();
+  const { formatNumber } = useFormat();
+  const { mediaName } = useMediaName();
+
+  const listName = (list: string) => {
+    if (/^jlpt-n[1-5]$/.test(list)) return `JLPT ${list.slice(5).toUpperCase()}`;
+    const words = commonWordsOf(list);
+    if (words > 0) return t('study.lists.common', { count: formatNumber(words) });
+    return te(`study.lists.${list}`) ? t(`study.lists.${list}`) : list;
+  };
+
+  /** The list, the collection, the text or the show, and which part of the show, if not all of it. */
+  const sourceTitle = ({ list, collection, text, media }: SourceName): string =>
+    list ? listName(list) : (collection?.name ?? text?.name ?? (media ? mediaName(media) : ''));
+  const sourcePart = ({ media, episode }: SourceName): string =>
+    episode === undefined || !media || media.film ? '' : t('study.source.episode', { number: episode });
+  const sourceName = (source: SourceName): string =>
+    [sourceTitle(source), sourcePart(source)].filter(Boolean).join(' · ');
+
+  /** What it is, and how long: "Anime", "28 episodes". */
+  const sourceFacts = (source: SourceName): string[] => {
+    const { media, episode } = source;
+    const count = episode === undefined && media && !media.film ? media.episodes : 0;
+    return [t(sourceKind(source)), ...(count > 1 ? [t('study.source.episodes', { count }, count)] : [])];
+  };
+
+  return { listName, sourceName, sourceTitle, sourcePart, sourceFacts };
+}

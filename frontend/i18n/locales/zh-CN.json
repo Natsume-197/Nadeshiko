@@ -56,7 +56,9 @@
       "polls": "投票",
       "vocabulary": "词汇",
       "mining": "Mining",
-      "dictionaries": "词典"
+      "dictionaries": "词典",
+      "reader": "图书阅读器",
+      "study": "复习"
     },
     "menu": {
       "content": "内容",
@@ -84,7 +86,9 @@
       "mining": "词汇档案与 Anki 设置",
       "blog": "更新动态、使用指南与版本说明",
       "about": "了解 Nadeshiko 及其工作原理",
-      "dictionaries": "自定义词典与查词链接"
+      "dictionaries": "自定义词典与查词链接",
+      "reader": "阅读自己的书，点按任意单词即可查询",
+      "study": "用真实场景学单词"
     }
   },
   "announcementBanner": {
@@ -617,6 +621,10 @@
           "collectionLast": {
             "label": "添加到上次使用的收藏夹",
             "description": "一键保存到你上次使用的收藏夹。"
+          },
+          "study": {
+            "label": "学习单词",
+            "description": "一键把句中的单词加入复习。"
           }
         }
       }
@@ -1231,7 +1239,9 @@
       "wordsTitle": "单词提醒",
       "wordsDescription": "新单词和每周汇总。",
       "reportsTitle": "Resolved reports",
-      "reportsDescription": "When subtitle or sentence reports you submitted are fixed."
+      "reportsDescription": "When subtitle or sentence reports you submitted are fixed.",
+      "studyTitle": "复习提醒",
+      "studyDescription": "每天一次，需在“复习”的设置中开启。"
     },
     "dictionaries": {
       "title": "自定义词典",
@@ -1355,6 +1365,20 @@
     "loading": "加载中",
     "noResultsSupport": "没有找到想要的内容？欢迎在我们的{link}请求或投票。",
     "noResultsSupportLink": "请求页面"
+  },
+  "reader": {
+    "colors": {
+      "unknown": "生词",
+      "learning": "学习中",
+      "new": "新卡片",
+      "signIn": "登录后可为单词着色",
+      "addVocabulary": "添加你的词汇后可为单词着色"
+    },
+    "settings": {
+      "sounds": "播放发音",
+      "common": "仅常用词",
+      "all": "不限"
+    }
   },
   "wordEntry": {
     "label": "词典条目",
@@ -1528,7 +1552,8 @@
     "pickDictionary": "将{dictionary}的释义加入卡片",
     "pickedDictionaries": "已选择 {count} / {total} 部词典",
     "pickSelectAll": "全选",
-    "pickDeselectAll": "取消全选"
+    "pickDeselectAll": "取消全选",
+    "sentenceFailed": "无法解析这个句子，请稍后再试。"
   },
   "searchContainer": {
     "errorMessage1": "搜索时发生错误",
@@ -2516,6 +2541,7 @@
       "feedbackDesc": "通过反馈按钮发送的消息",
       "usageDesc": "本月使用 API 的账户",
       "dictionariesDesc": "存储与失败的导入",
+      "ankiDesc": "停止或恢复写入 Anki",
       "auditDesc": "管理员做过的更改",
       "sendDesc": "横幅、通知或群发邮件",
       "automaticDesc": "网站自动发送的内容",
@@ -2809,7 +2835,9 @@
       "reportResolved": "Your report was fixed",
       "reportResolvedMany": "{count} of your reports were fixed",
       "requestDeclined": "{title} was declined",
-      "requestMerged": "{title} was merged into {target}"
+      "requestMerged": "{title} was merged into {target}",
+      "studyReminder": "有 {count} 个单词等你复习，约 {minutes} 分钟 | 有 {count} 个单词等你复习，约 {minutes} 分钟",
+      "studyReminderSome": "有单词等你复习，慢慢来就好。"
     },
     "alerts": {
       "title": "单词提醒",
@@ -2965,7 +2993,8 @@
       "words": "单词提醒",
       "community": "社区",
       "lifecycle": "生命周期",
-      "transactional": "事务性"
+      "transactional": "事务性",
+      "study": "复习"
     }
   },
   "adminLayout": {
@@ -3085,7 +3114,8 @@
     "loadError": "无法加载记录。",
     "groups": {
       "user": "账户",
-      "feedback": "反馈"
+      "feedback": "反馈",
+      "anki": "Anki"
     },
     "actions": {
       "user_role": "角色已更改",
@@ -3097,8 +3127,42 @@
       "user_deleted": "已删除",
       "patreon_unlinked": "已解除 Patreon",
       "feedback_handled": "反馈已处理",
-      "feedback_reopened": "反馈已重新打开"
+      "feedback_reopened": "反馈已重新打开",
+      "anki_stopped": "已停止写入 Anki",
+      "anki_resumed": "已恢复写入 Anki"
     }
+  },
+  "adminAnki": {
+    "title": "Anki",
+    "working": "运行中",
+    "stopped": "已停止",
+    "on": "用户的回答和笔记会进入他们的 Anki",
+    "onAbout": "如果出了问题，请在这里停止。所有人会同时停止，他们做的一切都不会丢失。",
+    "off": "任何人的 Anki 都不会有内容写入",
+    "offBy": "由 {name} 于{when}停止。",
+    "offSince": "于{when}停止。",
+    "last": "最近一次写入：{when}。",
+    "stop": "停止写入 Anki",
+    "resume": "恢复",
+    "stopTitle": "停止写入 Anki？",
+    "stopAbout": "所有用户会同时停止。他们的回答和笔记会保存在这里，恢复后再进入 Anki。",
+    "stopYes": "停止",
+    "resumeTitle": "恢复写入 Anki？",
+    "resumeAbout": "等待中的内容会在每位用户打开 Anki 时进入。请在问题修复后再恢复。",
+    "answers": "回答",
+    "notes": "笔记",
+    "readers": "用户",
+    "waiting": "等待中",
+    "what": {
+      "title": "停止期间会发生什么",
+      "kept": "用户可以继续复习和添加笔记。一切都会保存在 Nadeshiko，恢复后自动进入。",
+      "told": "他们会在自己的 Anki 牌组、复习结束时以及插件窗口里看到一条平静的提示。",
+      "late": "已经取走回答的 Anki 仍可能把它们写完，最多约 10 分钟。",
+      "before": "已经进入的内容不会撤销。为此有 Anki 的备份，以及“工具 → Nadeshiko”，每位用户都可以在那里撤销某次同步。",
+      "connect": "AnkiConnect 不会停止：有人从浏览器添加到已打开的 Anki 的内容仍会进入。"
+    },
+    "saveError": "无法更改。请查看当前状态后重试。",
+    "loadError": "无法获知当前状态。"
   },
   "adminMessages": {
     "sendTitle": "发送消息",
@@ -3127,7 +3191,8 @@
       "dormant-30": "回归邮件（30 天）",
       "feedback": "收到反馈（发给团队）",
       "magic-link": "登录链接和验证码",
-      "verify-new-email": "确认新邮箱"
+      "verify-new-email": "确认新邮箱",
+      "study-reminder": "每日复习提醒"
     }
   },
   "vocabulary": {
@@ -3193,10 +3258,9 @@
       "noResults": "No dictionary entries found for that query."
     },
     "counts": {
-      "known": "Known",
-      "learning": "Learning",
-      "new": "新卡片",
-      "ignored": "Ignored"
+      "known": "已知",
+      "studying": "学习中",
+      "ignored": "已忽略"
     },
     "bootstrap": {
       "topN": "Top {n} words",
@@ -3248,9 +3312,11 @@
       "wkStageMaster": "Master+ (stage 7)",
       "wkStageEnlightened": "Enlightened+ (stage 8)",
       "wkStageBurned": "Burned only (stage 9)",
-      "wanikaniIncludeLearning": "Include Apprentice words as Learning",
+      "wanikaniIncludeLearning": "Include Apprentice words as Studying",
       "importWaniKaniButton": "Import from WaniKani",
-      "keyNotStored": "Read-only · your key is never stored on Nadeshiko."
+      "keyNotStored": "Read-only · your key is never stored on Nadeshiko.",
+      "wordsOnly": "这里只导入你认识的单词，不包含复习记录。",
+      "bringReviews": "同时导入复习记录"
     },
     "review": {
       "title": "To review",
@@ -3270,7 +3336,8 @@
       "title": "Reset vocabulary",
       "button": "Delete all",
       "dangerZone": "Danger zone",
-      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline."
+      "desc": "Deletes all imported sources, manual marks, word set subscriptions, and frequency baseline.",
+      "studyStays": "你在复习中学习的单词会保留，因为它们的卡片还在。"
     },
     "confirmReset": "Delete all your vocabulary data on Nadeshiko? This cannot be undone.",
     "importSummaryJiten": "Imported {matched} words from Jiten.",
@@ -3292,13 +3359,13 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Read your decks directly from local Anki via AnkiConnect. Keeps known & learning intervals in sync.",
+      "ankiDesc": "通过 AnkiConnect 读取这台电脑上打开的 Anki，了解你认识哪些单词、正在学习哪些单词。",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
       "textTitle": "Text / Anki .txt / CSV",
       "textDesc": "Upload an Anki .txt export or paste a list of words (one per line, TSV, or CSV).",
-      "jpdbDesc": "Import known, learning, and blacklisted words via your JPDB API key or reviews.json export.",
+      "jpdbDesc": "Import the words you know, study and ignore with your JPDB API key or reviews.json export.",
       "wanikaniDesc": "Import your started WaniKani vocabulary and SRS stages using a read-only v2 API token."
     },
     "importSummaryText": "Imported {matched} words from text ({unmatched} unmatched).",
@@ -3349,10 +3416,9 @@
       "colSource": "Source",
       "selectedCount": "{n} selected",
       "markAs": "Mark as",
-      "clearOverride": "Reset override",
+      "notKnown": "生词",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
-      "activeRule": "Active",
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
@@ -3375,10 +3441,20 @@
       "unknown": "生词",
       "known": "已知",
       "covered": "已知（相关形式）",
-      "learning": "学习中",
-      "new": "新卡片",
-      "ignored": "已忽略",
-      "clear": "取消标记"
+      "studying": "学习中",
+      "ignored": "已忽略"
+    },
+    "wordMenu": {
+      "ask": "你认识这个单词吗？",
+      "know": "认识",
+      "dontKnow": "不认识",
+      "ignore": "忽略",
+      "dontIgnore": "取消忽略",
+      "study": "学习",
+      "studyAgain": "继续学习",
+      "stop": "停止学习",
+      "seeCard": "查看卡片",
+      "paused": "已暂停"
     },
     "derivations": {
       "title": "相关词形",
@@ -3951,7 +4027,6 @@
     "reachable": "学会 i+1 就能懂"
   },
   "episodePrep": {
-    "understand": "你能理解",
     "all": "全部",
     "whereSaid": "生词出现的时间分布",
     "words": "单词",
@@ -3970,7 +4045,6 @@
     "watch": "查看句子",
     "signInToSave": "登录后保存",
     "signIn": "登录",
-    "inAnki": "已在 Anki",
     "unavailable": "无法加载单词",
     "noWords": "这一集没有句子",
     "retry": "重试",
@@ -4012,7 +4086,9 @@
       "recurring": "多集出现",
       "only": "仅本集",
       "reused": "复现"
-    }
+    },
+    "wordsKnown": "认识的词",
+    "withLearning": "加上正在学的"
   },
   "adminTierPreview": {
     "title": "模拟等级",
@@ -4038,5 +4114,1328 @@
   },
   "mediaSimilar": {
     "title": "相似作品"
+  },
+  "study": {
+    "title": "复习",
+    "loading": "加载中",
+    "close": "关闭",
+    "minutes": "{count} 分钟",
+    "lists": {
+      "kaishi-1500": "基础词汇",
+      "core-2000": "Core 2k",
+      "core-6000": "Core 6k",
+      "common": "{count} 个常用单词",
+      "onomatopoeia": "拟声拟态词",
+      "counters": "量词"
+    },
+    "intro": {
+      "text": "用真实场景学日语单词，每天几分钟。",
+      "scene": "每张卡片都是作品里真正说过的一句话，配有画面和声音。每次的场景都不一样，所以你记住的是单词，而不是卡片。",
+      "time": "每个单词都会在你快要忘记之前再次出现。",
+      "anki": "单独使用就够了，你也可以随时把全部内容带到 Anki。",
+      "signIn": "登录后开始",
+      "meaning": "约定",
+      "play": "播放含有 {word} 的场景"
+    },
+    "today": {
+      "start": "开始学习",
+      "title": "今天",
+      "toDo": "待完成",
+      "new": "未学习",
+      "reviews": "复习",
+      "min": "分钟",
+      "first": "你的前 {count} 个单词",
+      "about": "大约 {time}",
+      "waiting": "现在没有要学的",
+      "none": "还没有可学的内容",
+      "allDone": "全部完成",
+      "tomorrow": "明天 {count} 张",
+      "studied": "今天用 {time} 学习了 {count} 张卡片（{pace}/张）",
+      "tooMany": "一天太多了？",
+      "spread": "分摊到几天",
+      "change": "更改",
+      "newWait": "等复习减少后，才会出现新单词",
+      "progress": "已完成 {done} / {all}",
+      "more": "再学一些"
+    },
+    "review": {
+      "exit": "退出",
+      "progress": "进度",
+      "undo": "撤销",
+      "cardOf": "第 {number} 张，共 {total} 张",
+      "word": "单词",
+      "scene": "场景",
+      "newWord": "新单词",
+      "showAnswer": "显示答案",
+      "failed": "不认识",
+      "knew": "认识",
+      "again": "重来",
+      "hard": "困难",
+      "good": "良好",
+      "easy": "简单",
+      "anotherScene": "换个场景",
+      "noOtherScene": "没有其他包含这个单词的场景",
+      "noScene": "还没有包含这个单词的场景",
+      "context": "查看上下文",
+      "edit": "编辑",
+      "more": "更多选项",
+      "known": "我已经认识了",
+      "suspend": "暂停这个单词",
+      "restart": "从头开始",
+      "remove": "删除",
+      "openWord": "搜索这个单词",
+      "shortcuts": "键盘快捷键",
+      "noMeaning": "词典里没有你所用语言的释义",
+      "moreMeanings": "还有 {count} 个释义 | 还有 {count} 个释义",
+      "showTranslation": "显示翻译",
+      "unsent": "{count} 个回答尚未保存，已留在此设备上。 | {count} 个回答尚未保存，已留在此设备上。",
+      "loadFailed": "无法加载你的卡片",
+      "retry": "重试",
+      "did": {
+        "known": "{word}：已标记为认识",
+        "suspend": "{word}：已暂停",
+        "restart": "{word}：从头开始",
+        "remove": "{word}：已删除",
+        "later": "{word}：明天再出现"
+      },
+      "signedOut": "你已退出登录。重新登录后，之前的回答都不会丢失。",
+      "signIn": "登录",
+      "left": "新卡片 {fresh}，学习中 {learning}，待复习 {reviews}",
+      "ownScene": "来自你的卡片",
+      "ownPicture": "卡片的图片",
+      "showSentence": "显示句子",
+      "goOn": "继续",
+      "tooLate": "时间到",
+      "wrapUp": {
+        "start": "提前结束",
+        "about": "只完成已经开始的卡片，包括答错的",
+        "left": "再做 {count} 张就结束 | 再做 {count} 张就结束",
+        "cancel": "恢复全部卡片"
+      }
+    },
+    "edit": {
+      "title": "编辑",
+      "meaning": "你自己的释义",
+      "meaningPlaceholder": "代替词典释义显示",
+      "note": "笔记",
+      "pin": "总是显示这个场景",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "end": {
+      "title": "今天的内容完成了",
+      "nothing": "现在没有要复习的内容",
+      "later": "{count} 个单词将在{wait}再次出现 | {count} 个单词将在{wait}再次出现",
+      "more": "再学 {count} 个单词",
+      "back": "完成",
+      "cards": {
+        "later": "{count} 张卡片将在{wait}再次出现 | {count} 张卡片将在{wait}再次出现"
+      }
+    },
+    "keys": {
+      "space": "空格",
+      "reveal": "显示答案，再按一次为“{button}”",
+      "replay": "重播场景",
+      "none": "无",
+      "word": "播放单词",
+      "change": "更改按键"
+    },
+    "settings": {
+      "title": "设置",
+      "newPerDay": "每天的新单词",
+      "front": "先看到什么",
+      "frontWord": "单词",
+      "frontSentence": "句子",
+      "hideTranslation": "遮住翻译",
+      "design": "样式",
+      "designCredit": "{name} {version}，由 Anki 社区制作（{license}）。",
+      "designProject": "关于此样式",
+      "designFailed": "无法加载此样式。在此期间，卡片会使用 Nadeshiko 的样式。",
+      "day": "你的一天",
+      "dayStart": "一天开始于",
+      "timeZone": "时区",
+      "advanced": "高级",
+      "buttons": "回答按钮",
+      "retention": "你想记住的单词比例",
+      "learningSteps": "新单词的学习阶段",
+      "relearningSteps": "忘记后的学习阶段",
+      "order": "复习顺序",
+      "orderDue": "最早到期的优先",
+      "orderFragile": "最容易忘的优先",
+      "orderRandom": "随机",
+      "pauseNew": "复习堆积时暂停新单词",
+      "weekdays": "轻松日",
+      "loadNormal": "正常",
+      "loadLight": "减少",
+      "loadNone": "无",
+      "listening": "也用听力练习",
+      "listeningAbout": "只听场景，不显示文字和图片",
+      "listeningAmount": "每天 {count} 个",
+      "newOrder": "新单词的出现方式",
+      "own": "使用卡片原有的图片和声音",
+      "ownRoom": "{count} 个文件，已用 {size}，共 {limit} | {count} 个文件，已用 {size}，共 {limit}",
+      "ownDelete": "删除这些文件",
+      "ownDeleteTitle": "删除你的图片和声音？",
+      "ownDeleteText": "卡片和复习记录会保留，并显示 Nadeshiko 的场景。Anki 中不会有任何变化。想找回的话，重新导入文件即可。",
+      "frontHint": "单词，句子遮住",
+      "frontBoth": "单词和句子",
+      "backSound": "显示答案时的声音",
+      "soundNone": "无",
+      "soundScene": "句子",
+      "soundWord": "单词",
+      "soundNew": "单词，仅限新单词",
+      "soundBoth": "先单词，再句子",
+      "scenes": "场景",
+      "scenesBest": "每次换新的",
+      "scenesMine": "优先用我在追的作品",
+      "scenesSame": "始终相同",
+      "frontSound": "显示答案前",
+      "frontReading": "正面单词的假名注音",
+      "frontReadingNew": "仅限新单词",
+      "never": "从不",
+      "always": "始终",
+      "picture": "图片",
+      "pictureBack": "答案上显示",
+      "pictureFront": "始终显示",
+      "pictureCovered": "之前也显示，但遮住",
+      "rank": "单词的常用程度",
+      "kanji": "单词的汉字",
+      "newPlace": "出现时机",
+      "newPlaceMixed": "复习之间",
+      "newPlaceFirst": "复习之前",
+      "newPlaceLast": "复习之后",
+      "orderSure": "记得最牢的优先",
+      "orderHardest": "最难的优先",
+      "orderEasiest": "最简单的优先",
+      "orderCommon": "最常用的优先",
+      "maxReviews": "每天的复习",
+      "waits": "在按钮上显示下次时间",
+      "clock": "计时器",
+      "showAfter": "多久后显示答案",
+      "swipe": "拖动卡片来回答",
+      "vibrate": "回答时振动",
+      "keys": "按键",
+      "keysPress": "请按键…",
+      "keysUsual": "恢复默认按键",
+      "learnAhead": "提前出现学习中的单词",
+      "learnAheadAbout": "没有其他内容时",
+      "slipAt": "忘记几次后提供帮助",
+      "slipPause": "暂停总是忘记的单词",
+      "failsToday": "忘记几次后留到明天",
+      "failsTodayAbout": "同一天内",
+      "fsrs": "日期的计算方式",
+      "onlyHere": "仅限此设备",
+      "width": "卡片宽度",
+      "widthNarrow": "窄",
+      "widthNormal": "标准",
+      "widthWide": "宽",
+      "widthFull": "占满屏幕",
+      "compact": "紧凑视图",
+      "keyHints": "显示在按钮上",
+      "failUnshown": "届时算作不认识",
+      "failAfter": "多久后算作不认识",
+      "failAfterAbout": "从显示答案开始计时",
+      "restEvery": "每隔多少张休息",
+      "countFails": "答错的也算进去",
+      "pausedWait": "不复习已暂停的内容",
+      "noSteps": "无",
+      "allReviews": "全部",
+      "over": "超过 {count}",
+      "on": "开",
+      "off": "关",
+      "limits": "每日上限",
+      "learning": "学习",
+      "orders": "顺序",
+      "memory": "记忆",
+      "cards": "卡片",
+      "default": "默认：{value}",
+      "session": "复习时",
+      "slipping": "总是记不住的单词",
+      "other": "其他…",
+      "usesOwn": "{name} 有自己的设置",
+      "useOwn": "{count} 个牌组有自己的设置",
+      "thisDevice": "此设备",
+      "already": "已有的单词",
+      "alreadyAbout": "会在下次复习时改变",
+      "alreadyDays": "把它们的复习移出轻松日",
+      "tooMany": "积压太多了？",
+      "tooManyAbout": "分摊到几天完成",
+      "tooManyNone": "没有积压的复习",
+      "spread": "分摊",
+      "misses": "{count} 次",
+      "afterMisses": "忘记 {count} 次后",
+      "pauseThen": "届时暂停该单词",
+      "pauseThenAbout": "直到你恢复它",
+      "perDay": "每天约 {count} 次复习",
+      "longestWait": "最大间隔",
+      "longestWaitAbout": "没有单词会间隔更久",
+      "longestNone": "无上限",
+      "shows": "显示内容",
+      "sound": "声音",
+      "textSize": "文字大小",
+      "sizeSmall": "小",
+      "sizeNormal": "标准",
+      "sizeLarge": "大",
+      "sizeLargest": "特大",
+      "frontSide": "正面",
+      "answerSide": "答案",
+      "standing": "熟练程度",
+      "standingAbout": "未学习、学习中、欠熟练或已熟练",
+      "withAnswer": "显示答案时",
+      "speed": "播放速度",
+      "speedSlow": "慢速",
+      "speedNormal": "正常",
+      "breaks": "时间与休息",
+      "breakEvery": "每 {count} 张休息",
+      "noBreaks": "不休息",
+      "unanswered": "没有回答时",
+      "keysNone": "按退格键则不设按键",
+      "general": "通用",
+      "calendar": "“学习”页的日历",
+      "forecast": "“学习”页的预测",
+      "integrations": "集成",
+      "connected": "已连接",
+      "notConnected": "未连接",
+      "ankiStep": "与 Anki 保持同步",
+      "ankiFailed": "无法加载你的 Anki。",
+      "ownDeleteAbout": "卡片和历史记录会保留",
+      "ownDeleteGo": "删除",
+      "neverShown": "从不"
+    },
+    "add": {
+      "added": "{word} 已加入 {deck} | {count} 个单词已加入 {deck}",
+      "already": "{word} 已经在复习中 | 这 {count} 个单词已经在复习中",
+      "removed": "{word} 已从复习中移除",
+      "fromScene": "学习单词",
+      "pickTitle": "你想学哪个单词？",
+      "pickFailed": "无法加载这个句子里的单词",
+      "noWords": "这个句子里没有可学的单词",
+      "studying": "学习中",
+      "known": "已知",
+      "go": "学习",
+      "sourceList": "学习这个词表",
+      "sourceEpisode": "学习这些单词",
+      "sourceTitle": "学习整部作品",
+      "open": "打开",
+      "resumed": "{word} 会重新出现在复习中"
+    },
+    "export": {
+      "title": "你的数据",
+      "anki": "Anki 牌组",
+      "ankiAbout": "包含场景和你的历史记录",
+      "size": "约 {size}",
+      "sizeFiles": "约 {size}，共 {count} 个文件",
+      "csv": "电子表格",
+      "csvAbout": "包含你的单词的 CSV 文件",
+      "json": "备份",
+      "jsonAbout": "你学习的全部内容和每次复习",
+      "download": "下载",
+      "progress": "{total} 个单词中的 {done} 个",
+      "stay": "请保持此页面打开",
+      "ready": "你的文件已准备好。",
+      "ankiReady": "你的牌组已准备好。用 Anki 打开文件，并勾选“导入所有学习进度信息”，即可保留复习日期。",
+      "missing": "{count} 个图片或声音无法下载。 | {count} 个图片或声音无法下载。",
+      "failed": "无法生成文件，请重试。",
+      "ankiDesign": "上次导出后更换过样式？Anki 不会更改已有的卡片。请先在 Anki 中删除 Nadeshiko 牌组：在 Anki 中的复习会丢失，在这里的复习会保留。"
+    },
+    "nav": {
+      "stats": "统计",
+      "browse": "浏览",
+      "settings": "设置",
+      "study": "学习"
+    },
+    "cards": {
+      "search": "搜索你的卡片",
+      "searchHint": "单词、读音或释义",
+      "show": "显示",
+      "filter": {
+        "all": "全部",
+        "new": "未学习",
+        "learning": "学习中",
+        "paused": "已暂停",
+        "removed": "已删除",
+        "next": "即将学习",
+        "due": "今天到期",
+        "young": "欠熟练",
+        "mature": "已熟练"
+      },
+      "standing": {
+        "new": "未学习",
+        "learning": "学习中",
+        "known": "已认识",
+        "paused": "已暂停",
+        "removed": "已删除",
+        "next": "未开始",
+        "young": "欠熟练",
+        "mature": "已熟练"
+      },
+      "from": {
+        "label": "添加来源",
+        "scene": "例句",
+        "word": "词典",
+        "list": "你的牌组",
+        "import": "其他应用",
+        "anki": "Anki"
+      },
+      "sort": {
+        "label": "排序",
+        "due": "即将复习",
+        "added": "最近添加",
+        "hardest": "最难",
+        "lapses": "忘记次数最多",
+        "reading": "按读音",
+        "reviewed": "最近复习",
+        "common": "最常用",
+        "weakest": "记忆最弱"
+      },
+      "select": "选择 {word}",
+      "selectPage": "选择本页",
+      "selected": "已选择 {count} 张",
+      "selectAll": "全选 {count} 张",
+      "selectFirst": "选择前 {count} 张",
+      "clear": "取消选择",
+      "actions": "对所选卡片的操作",
+      "known": "已经认识",
+      "restore": "还原",
+      "did": {
+        "suspend": "已暂停 {count} 张卡片",
+        "resume": "{count} 张卡片已恢复复习",
+        "known": "已将 {count} 个单词标记为认识",
+        "restart": "{count} 张卡片从头开始",
+        "remove": "已删除 {count} 张卡片",
+        "restore": "已还原 {count} 张卡片",
+        "move": "卡片已移到 {word}",
+        "later": "{count} 张卡片今天不会出现",
+        "deck": "已将{count}张卡片移至“{deck}”",
+        "ignore": "{count} 个单词不会再出现 | {count} 个单词不会再出现"
+      },
+      "undone": "已撤销",
+      "progress": "{total} 张卡片中的 {done} 张",
+      "range": "第 {from}–{to} 张，共 {total} 张",
+      "empty": {
+        "title": "你还没有卡片",
+        "about": "复习一个单词，或从例句中保存一个，它的卡片就会出现在这里",
+        "lists": "查看你的牌组"
+      },
+      "none": {
+        "title": "没有符合条件的卡片",
+        "clear": "显示所有卡片",
+        "next": "查看即将学习的 {count} 个单词 | 查看即将学习的 {count} 个单词"
+      },
+      "gone": "这张卡片已经不在了",
+      "scenes": {
+        "title": "选择场景：",
+        "pin": "总是显示这个",
+        "pinned": "总是显示",
+        "unpin": "每次换一个",
+        "more": "更多场景",
+        "failed": "无法加载场景",
+        "own": "卡片原有的",
+        "count": "{count} 个场景"
+      },
+      "word": {
+        "action": "不是这个单词",
+        "about": "将卡片连同历史记录移到另一个单词。",
+        "title": "是哪个单词？",
+        "search": "单词或读音",
+        "none": "没有其他这样写或这样读的单词",
+        "taken": "你已经有 {word} 的卡片了。如果列表里没有，请看“已删除”。",
+        "see": "查看单词"
+      },
+      "count": "{count} 张卡片",
+      "deck": {
+        "any": "全部牌组",
+        "action": "更改牌组"
+      },
+      "ignore": "不学这个词 | 不学这些词",
+      "mark": {
+        "slipping": "经常忘记",
+        "byEar": "听力"
+      },
+      "reviews": {
+        "title": "复习",
+        "all": "显示全部 {count} 条",
+        "date": "日期",
+        "rating": "评分",
+        "restarted": "从头开始",
+        "brought": "添加时已学会",
+        "anki": "在 Anki 中",
+        "import": "导入"
+      },
+      "fact": {
+        "interval": "间隔",
+        "lapses": "遗忘次数",
+        "added": "添加日期",
+        "due": "到期",
+        "stability": "记忆稳定期",
+        "difficulty": "难度",
+        "position": "位置",
+        "time": "用时"
+      },
+      "previous": "上一张卡片",
+      "next": "下一张卡片",
+      "inAnki": {
+        "coming": "到了该复习的时候，它的卡片会从 Anki 过来。",
+        "own": "查看你在 Nadeshiko 的卡片"
+      },
+      "filters": "筛选",
+      "column": {
+        "word": "单词",
+        "meaning": "释义"
+      },
+      "memory": {
+        "title": "记忆",
+        "today": "今天 {share}",
+        "on": "{day} {share}",
+        "none": "还没有复习过",
+        "learning": "还在学习中",
+        "change": "更换场景",
+        "about": "从第一次复习到今天，你记得它的可能性"
+      },
+      "place": "{number} / {total}",
+      "top": "词频前 {rank}",
+      "remove": "删除卡片",
+      "without": "取消“{name}”"
+    },
+    "stats": {
+      "range": {
+        "label": "时间范围",
+        "all": "全部"
+      },
+      "empty": {
+        "title": "还没有内容",
+        "about": "复习过第一批单词后，这里会显示你记住了多少，以及接下来要复习什么。"
+      },
+      "latest": {
+        "title": "最近的回答",
+        "more": "显示更多"
+      },
+      "failed": "这部分无法加载",
+      "deck": "牌组",
+      "nothing": "暂无数据",
+      "zoom": "显示范围",
+      "inAll": "累计 {count}",
+      "perDay": "每天 {count}",
+      "total": "总计",
+      "average": "平均",
+      "median": "中位数 {value}",
+      "mean": "平均 {value}",
+      "relearning": "重学中",
+      "buried": "已搁置",
+      "today": {
+        "cards": "张卡片",
+        "each": "每张",
+        "failed": "次答错",
+        "right": "已熟练卡片的正确率"
+      },
+      "due": {
+        "backlog": "积压",
+        "load": "每日工作量"
+      },
+      "calendar": {
+        "title": "日历",
+        "before": "上一年",
+        "after": "下一年"
+      },
+      "reviews": {
+        "title": "复习",
+        "show": "统计内容",
+        "cards": "卡片",
+        "time": "用时",
+        "studied": "学习天数",
+        "of": "{count} / {all}",
+        "each": "每次回答",
+        "whenStudied": "有学习的日子"
+      },
+      "counts": {
+        "title": "卡片数量"
+      },
+      "intervals": "复习间隔",
+      "stability": "记忆稳定期",
+      "difficulty": "卡片难度",
+      "recall": "记忆可提取性",
+      "retention": {
+        "title": "保留率",
+        "goal": "目标 {goal}",
+        "show": "哪些卡片",
+        "count": "次数",
+        "pass": "答对",
+        "fail": "答错"
+      },
+      "time": {
+        "today": "今天",
+        "yesterday": "昨天",
+        "week": "最近一周",
+        "month": "最近一个月",
+        "year": "最近一年",
+        "all": "全部时间"
+      },
+      "hours": {
+        "title": "按小时统计",
+        "right": "正确率"
+      },
+      "buttons": {
+        "title": "回答按钮"
+      },
+      "added": "新增",
+      "known": "已知的单词",
+      "right": "正确率 {share}"
+    },
+    "import": {
+      "title": "导入你的卡片",
+      "lead": "接着之前的进度继续。单词会连同复习记录和日期一起导入，原来的应用不受影响。",
+      "app": {
+        "title": "你的卡片在哪里？",
+        "anki": "你的牌组和复习记录",
+        "jiten": "它的完整备份",
+        "jpdb": "它的复习记录",
+        "nadeshiko": "你在这里保存的备份",
+        "others": "能导出 Anki 牌组的其他应用也可以：请选择 Anki。"
+      },
+      "file": {
+        "title": "来自 {app} 的文件",
+        "other": "其他应用",
+        "open": "打开 {app}",
+        "choose": "选择文件",
+        "drop": "或拖放到这里",
+        "private": "文件在这台设备上读取。会发送你的单词、复习记录和卡片上的句子；图片和声音只在你愿意时才发送。"
+      },
+      "how": {
+        "anki1": "在 Anki 中选择“导出”，电脑版在“文件”菜单里。",
+        "anki2": "勾选“包含学习进度信息”和“包含牌组预设配置”；要带上图片和声音，再勾选“包含媒体文件”。",
+        "jiten1": "在 Jiten 中打开 Settings → Vocabulary → Import & Export。",
+        "jiten2": "选择“Complete Backup”，勾选“Include word readings”，然后点击“Export Complete Vocabulary”。",
+        "jpdb1": "在 jpdb 中打开 Settings。",
+        "jpdb2": "在页面靠近底部的位置，点击“Export vocabulary reviews (.json)”。",
+        "nadeshiko1": "在 Nadeshiko 打开“复习”→“设置”，找到“你的数据”。",
+        "nadeshiko2": "点击“备份”旁边的“下载”。",
+        "last": "保存文件，然后在这里选择它。",
+        "jpdbNote": "这个文件不包含你标记为“never forget”的单词，也不包含黑名单。它也没有写明每个单词的下次复习日期：我们会根据你的复习记录推算。"
+      },
+      "live": {
+        "title": "或者不用文件",
+        "about": "如果这台电脑上的 Anki 已打开并装有 AnkiConnect 插件，我们可以直接读取你的卡片。Anki 中的内容不会改变。",
+        "button": "从 Anki 读取",
+        "help": "连接帮助",
+        "asks": "如果 Anki 询问是否允许本站连接，请在它的窗口中选择“是”。",
+        "orFile": "从 Anki 导出的文件也能带来完全相同的内容。"
+      },
+      "weights": {
+        "title": "你在 Jiten 的节奏（可选）",
+        "about": "把“Raw Parameters”粘贴到这里。它在 Jiten 的学习设置里，位于 Scheduling → Memory Model。没有也没关系，我们会根据你的复习记录推算节奏。",
+        "ready": "这些数字可用，会随单词一起导入。",
+        "invalid": "内容不对：应为用逗号分隔的 21 或 34 个数字。"
+      },
+      "problem": {
+        "unknown": "无法识别这个文件。请选择按上面的步骤由 {app} 保存的文件。",
+        "damaged": "这个文件不完整或已损坏。请重新保存，并等待下载完成。",
+        "empty": "没有找到日语单词。",
+        "noReadings": "这个备份保存时没有包含单词。请在 Jiten 中勾选“Include word readings”后重新保存。",
+        "tooBig": "这个文件对这台设备来说太大了。请只导出部分牌组，或使用电脑。",
+        "lost": "连接中断。已发送的内容不会丢失。",
+        "failed": "我们这边出了问题。你的单词没有丢失，可以从中断处继续。"
+      },
+      "goOn": "继续",
+      "halfway": "上次导入中断了。请重新选择文件来完成。",
+      "choose": {
+        "title": "你想导入什么？",
+        "decks": "牌组",
+        "deck": "{count} 个单词，已学 {studied} 个 | {count} 个单词，已学 {studied} 个",
+        "others": "有 {count} 个不含日语单词的牌组未显示。 | 有 {count} 个不含日语单词的牌组未显示。",
+        "field": "“{kind}”卡片的单词在哪个字段？",
+        "skip": "不导入这些",
+        "fresh": "还没学过的单词",
+        "freshAbout": "{count} 个单词，会作为新单词排队。 | {count} 个单词，会作为新单词排队。",
+        "next": "继续（{count} 个单词） | 继续（{count} 个单词）",
+        "noHistory": "这个文件没有复习记录，所有单词都会作为新单词开始。要带上进度，请勾选“包含学习进度信息”后重新导出。",
+        "noMedia": "这个文件不含卡片的图片和声音。要带上它们，请勾选“包含媒体文件”后重新导出。"
+      },
+      "wait": {
+        "file": "正在读取文件",
+        "anki": "正在查看你的 Anki 牌组",
+        "cards": "正在读取卡片",
+        "sending": "正在发送单词",
+        "checking": "正在词典中查找单词",
+        "applying": "正在导入单词",
+        "leave": "你可以离开此页面，处理会自动继续。"
+      },
+      "found": {
+        "title": "将要导入的内容",
+        "reviews": "含 {count} 次复习 | 含 {count} 次复习",
+        "merged": "其中 {count} 个你已在这里学习：两边的记录会合并。 | 其中 {count} 个你已在这里学习：两边的记录会合并。",
+        "vocabulary": "另有 {count} 个你已掌握或忽略的单词，会加入你的词汇，不生成卡片。 | 另有 {count} 个你已掌握或忽略的单词，会加入你的词汇，不生成卡片。",
+        "paused": "{count} 个保持原来的暂停状态。 | {count} 个保持原来的暂停状态。",
+        "due": "今天有 {count} 个等你复习。 | 今天有 {count} 个等你复习。",
+        "many": "不必今天全部完成：导入后可以分摊到几天。",
+        "none": "没有可以导入的单词。",
+        "bring": "导入",
+        "noReviews": "没有复习记录",
+        "newReviews": "{count} 次新的复习 | {count} 次新的复习",
+        "here": "这些单词和记录都已经在这里了。"
+      },
+      "out": {
+        "title": "不导入的内容",
+        "unknown": "{count} 个词典中没有的单词 | {count} 个词典中没有的单词",
+        "ambiguous": "{count} 个有多种读音且文件未注明的单词 | {count} 个有多种读音且文件未注明的单词",
+        "kanji": "{count} 张汉字卡片：这里学习的是单词 | {count} 张汉字卡片：这里学习的是单词",
+        "reverse": "{count} 张从释义到单词的卡片 | {count} 张从释义到单词的卡片",
+        "sentences": "{count} 个你添加的例句：这里每个单词都有自己的场景 | {count} 个你添加的例句：这里每个单词都有自己的场景",
+        "otherCards": "{count} 张同一单词的第二张卡片：这里每个单词只有一张 | {count} 张同一单词的第二张卡片：这里每个单词只有一张",
+        "pausedNew": "{count} 个已暂停且从未学过的单词 | {count} 个已暂停且从未学过的单词",
+        "noWord": "{count} 张没有日语单词的卡片 | {count} 张没有日语单词的卡片",
+        "answers": "{count} 次无法读取的复习 | {count} 次无法读取的复习",
+        "tooMany": "{count} 个超出单次导入上限（{limit}）的单词 | {count} 个超出单次导入上限（{limit}）的单词",
+        "practice": "{count} 次额外练习，在 Anki 中也不影响日期 | {count} 次额外练习，在 Anki 中也不影响日期"
+      },
+      "settings": {
+        "use": "沿用原来的设置",
+        "weights": "你在那里的节奏"
+      },
+      "done": {
+        "title": "你的单词已导入",
+        "start": "开始复习",
+        "cards": "查看我的卡片",
+        "more": "从其他应用导入"
+      },
+      "undo": {
+        "title": "撤销这次导入？",
+        "text": "这次导入的内容会全部移除。之后你在这里的复习会保留。",
+        "done": "已撤销，一切恢复原样。"
+      },
+      "recent": {
+        "title": "最近的导入"
+      },
+      "link": {
+        "about": "来自 Anki、Jiten、jpdb 或备份",
+        "open": "导入"
+      },
+      "refused": {
+        "browser": "你的浏览器不允许本站连接 Anki",
+        "key": "你的 AnkiConnect 需要密钥，而本站无法提供"
+      },
+      "remedy": {
+        "open": "在这台电脑上打开 Anki。",
+        "addon": "如果没有 AnkiConnect：在“工具”→“插件”→“获取插件”中粘贴 2055492159，然后重启 Anki。",
+        "permit": "如果浏览器询问是否允许本站连接此设备或你的网络，请允许。广告拦截插件也可能造成阻碍。",
+        "allow": "点按地址旁的图标，允许连接此设备或你的网络，然后重试。",
+        "again": "再按一次按钮，并在 Anki 窗口中选择“是”。",
+        "ignored": "如果 Anki 没有询问，说明它已被设置为忽略本站：在“工具”→“插件”→“AnkiConnect”→“插件设置”中，把 {site} 从“ignoreOriginList”中删除，然后重启 Anki。",
+        "noKey": "在“工具”→“插件”→“AnkiConnect”→“插件设置”中，把“apiKey”设为 null，重启 Anki 后重试。",
+        "profile": "在 Anki 中打开你的账户，等同步完成后重试。",
+        "update": "如果仍然不行，请更新插件：“工具”→“插件”→“检查更新”。"
+      },
+      "addon": {
+        "title": "用已连接的 Anki",
+        "about": "选择一个牌组，下次打开 {system} 上的 Anki 时，它会发送其中的单词和全部历史记录。",
+        "button": "向 Anki 请求",
+        "waiting": "正在等待 Anki 发送你的历史记录",
+        "waitingAbout": "请在电脑上打开 Anki；如果已经打开，请切换到它的窗口片刻。你可以离开此页面，回来时内容就会在这里。"
+      },
+      "media": {
+        "title": "图片和声音",
+        "bring": "同时导入图片和声音",
+        "pictures": "{count} 张图片 | {count} 张图片",
+        "sounds": "{count} 个声音 | {count} 个声音",
+        "large": "最多可存 {size}，较大的图片和未压缩的声音会先缩小。接下来要复习的会最先传到。",
+        "coming": "图片和声音正在上传。",
+        "stay": "你可以继续使用 Nadeshiko，但请不要关闭这个标签页。",
+        "count": "{done} / {total}",
+        "missing": "卡片还缺 {count} 个图片或声音 | 卡片还缺 {count} 个图片或声音",
+        "again": "重新选择你的 Anki 文件，其余的就会导入。",
+        "lost": "中途断开了。重新选择文件，其余的就会导入。",
+        "other": "那个文件里没有缺少的内容。请选择当初导入卡片时用的文件。",
+        "full": "放不下更多了：已占用 {size}。其余卡片会显示 Nadeshiko 的场景。",
+        "leave": "不需要了",
+        "here": "图片和声音已全部上传。"
+      },
+      "copy": "导入的是一份副本：你在 Anki 里的牌组不会改变，在这里的复习也不会进入 Anki。",
+      "both": "两边同时使用",
+      "cards": "你的卡片"
+    },
+    "catchUp": {
+      "perDay": "每天 {count} 张卡片 | 每天 {count} 张卡片",
+      "doneBy": "预计{date}前赶上进度",
+      "everything": "显示全部",
+      "canWait": "另外 {count} 个不着急",
+      "done": "你已经赶上进度",
+      "everythingAbout": "今天显示所有积压的卡片"
+    },
+    "later": {
+      "action": "今天先不学",
+      "ahead": "提前复习明天的 {count} 个单词"
+    },
+    "slipping": {
+      "title": "这个单词总是记不住",
+      "scene": "选定一个场景",
+      "note": "写条笔记",
+      "kept": "以后都显示这个场景"
+    },
+    "dates": {
+      "title": "调整卡片的日期",
+      "moved": "按现在的设置，有 {count} 张卡片会换到别的日子。",
+      "nothing": "卡片的日期已经符合现在的设置。",
+      "caption": "今后 {days} 天每天的复习数",
+      "before": "现在",
+      "after": "调整后",
+      "apply": "调整",
+      "done": "已调整 {count} 张卡片"
+    },
+    "memory": {
+      "name": "按我的记忆调整",
+      "fit": "于 {date} 根据 {count} 次回答计算",
+      "import": "来自其他应用，自 {date} 起",
+      "hand": "你于 {date} 设置",
+      "usual": "已用 {count} 次回答检验：默认节奏最适合你",
+      "back": "恢复默认节奏",
+      "numbers": "自定义节奏",
+      "numbersAbout": "在此粘贴 Anki 或其他应用给出的 FSRS 参数：FSRS-6 为 21 个数字，FSRS-7 为 34 个。",
+      "numbersWrong": "这些不是 FSRS 参数，应为 21 或 34 个数字。",
+      "paste": "粘贴"
+    },
+    "reminder": {
+      "name": "每日提醒",
+      "email": "也通过邮件提醒",
+      "emailsOff": "你已关闭我们的所有邮件，所以这封也不会发送。",
+      "siteOff": "你已关闭站内的这项提醒。",
+      "channels": "通知设置",
+      "quiet": "连续三次提醒后都没有复习，所以暂时不再提醒。你再次复习后就会恢复。"
+    },
+    "offline": {
+      "name": "离线复习",
+      "starting": "正在获取你的卡片…",
+      "saving": "正在保存第 {done} 张，共 {count} 张… | 正在保存第 {done} 张，共 {count} 张…",
+      "ready": "已保存 {count} 张卡片，可用到{day}（{size}） | 已保存 {count} 张卡片，可用到{day}（{size}）",
+      "failed": "无法将你的卡片保存到此设备上",
+      "using": "没有网络连接。这些是保存在此设备上的卡片。",
+      "home": "没有网络连接。你仍然可以复习保存在此设备上的卡片。",
+      "none": "还没有可保存的卡片",
+      "done": "没有网络连接。此设备上现在没有需要复习的卡片了。"
+    },
+    "listening": {
+      "label": "听力",
+      "question": "听懂了吗？",
+      "play": "播放场景",
+      "slower": "慢一点",
+      "action": "也用听力练习",
+      "added": "{word}：复习时也会听到它",
+      "already": "{word}：已经在用听力练习",
+      "none": "{word}：没有足够清晰的场景可用于听力练习",
+      "failed": "无法加载声音。请再试一次。"
+    },
+    "listen": {
+      "title": "听单词",
+      "about": "它们的场景会一个接一个播放，中间留有思考的停顿，关掉屏幕也会继续。",
+      "start": "开始听",
+      "which": {
+        "label": "哪些单词",
+        "today": "今天",
+        "last": "上次",
+        "tomorrow": "明天",
+        "slipping": "经常忘记",
+        "missed": "没想起来"
+      },
+      "scenes": "每个单词的场景",
+      "first": "{total} 个单词中的前 {count} 个",
+      "silent": "{count} 个单词还没有场景 | {count} 个单词还没有场景",
+      "none": {
+        "today": "你复习过的单词可以在这里听。",
+        "tomorrow": "明天没有要复习的单词。",
+        "slipping": "没有经常忘记的单词。",
+        "missed": "那天没有想不起来的单词。"
+      },
+      "open": "听今天的单词",
+      "openLast": "听上次学的单词"
+    },
+    "days": {
+      "title": "你的每一天",
+      "inARow": "连续 {count} 天"
+    },
+    "decks": {
+      "deck": "牌组",
+      "fresh": "未学习",
+      "title": "你的牌组",
+      "options": "{name} 的选项",
+      "new": "新牌组",
+      "learning": "学习中",
+      "review": "待复习",
+      "settings": "牌组设置",
+      "cards": "查看卡片",
+      "rename": "重命名",
+      "renameTitle": "重命名牌组",
+      "name": "牌组名称",
+      "firstName": "我的单词",
+      "done": "{name} 今天已完成",
+      "sourcesOf": "{name} 的来源",
+      "orSave": "也可以从任何句子保存单词到这里",
+      "fromAnki": "目前，单词来自 Anki",
+      "delete": "删除牌组",
+      "deleteTitle": "删除“{name}”？",
+      "knownStay": "你已掌握的 {count} 个单词仍算已知",
+      "ankiStays": "你在 Anki 里的牌组保持不变",
+      "others": "其余 {count} 个",
+      "itsWords": "这 {count} 个单词",
+      "moveTo": "移到",
+      "moveToAbout": "日期保持不变",
+      "stop": "不再学习",
+      "stopAbout": "其他牌组可以再教你",
+      "didDelete": "已删除 {name}"
+    },
+    "strip": {
+      "title": "今天复习 {time}",
+      "fresh": "{count} 个新单词 | {count} 个新单词",
+      "due": "{count} 个待复习 | {count} 个待复习",
+      "behind": "从上次停下的地方继续，慢慢来。"
+    },
+    "text": {
+      "kinds": "字幕（srt、ass、vtt）、电子书（epub）、纯文本，或包含它们的 zip",
+      "paste": "在此粘贴文本",
+      "reading": "正在查找单词…",
+      "stopped": "连接已断开。可以从中断处继续。",
+      "goOn": "继续",
+      "problem": {
+        "none": "没有找到日语单词。有版权保护的书无法读取。",
+        "tooBig": "这个文件太大，不像是文本。",
+        "damaged": "无法打开此文件。它可能不完整或已损坏。"
+      },
+      "file": "或打开文件"
+    },
+    "rest": {
+      "stretch": "休息一下",
+      "away": "你还在吗？",
+      "awayAbout": "先停在这里，免得其余的卡片也算作不认识。",
+      "numbers": "已完成 {done} 张，还剩 {left} 张"
+    },
+    "rounds": {
+      "offer": "把一天分成几轮",
+      "title": "把今天的卡片分成几轮",
+      "within": "完成时间",
+      "every": "每隔多久一轮",
+      "cards": "卡片数量",
+      "cardsAbout": "今天还剩 {count} 张",
+      "late": "如果落后了",
+      "lateSpread": "平分剩下的",
+      "lateCarry": "加到下一轮",
+      "notify": "新一轮开始时提醒我",
+      "notifyAbout": "需要在某个标签页中打开 Nadeshiko",
+      "notifyBlocked": "浏览器不允许 Nadeshiko 发送通知",
+      "plan": "{count} 轮，共 {cards} 张 | {count} 轮，每轮约 {cards} 张",
+      "planTime": "每轮约 {time}，{hour} 结束。",
+      "tooTight": "每轮所需的时间比到下一轮的间隔还长。",
+      "last": "上次你在 {time}内完成了 {count} 张。",
+      "start": "开始",
+      "stop": "不再分轮",
+      "round": "第 {number} 轮，共 {of} 轮",
+      "numbers": "{done} / {cards}",
+      "finished": "今天的几轮都完成了。",
+      "over": "时间到了：已完成 {done} / {cards}。",
+      "more": "延长时间",
+      "restTitle": "第 {number} 轮完成，共 {of} 轮",
+      "restNext": "下一轮 {hour} 开始。现在继续的话，后面几轮会更短。",
+      "restAll": "你完成了今天想做的 {count} 张。",
+      "opened": "第 {number} 轮开始了，共 {of} 轮",
+      "waiting": "{count} 张卡片 | {count} 张卡片",
+      "now": "第 {number} 轮，共 {of} 轮，到 {hour}",
+      "extraNow": "加时，到 {hour}",
+      "opens": "第 {number} 轮（共 {of} 轮）{hour} 开始",
+      "offerAbout": "每隔一段时间学几张",
+      "change": "更改分轮",
+      "goOn": "现在继续",
+      "setUp": "设置"
+    },
+    "words": "{count} 个单词 | {count} 个单词",
+    "source": {
+      "see": "查看单词",
+      "pause": "暂停",
+      "resume": "恢复",
+      "episode": "第 {number} 集",
+      "paused": "已暂停",
+      "up": "上移",
+      "down": "下移",
+      "kanjiOnly": "跳过用假名书写的单词",
+      "settings": "来源设置",
+      "top": "移到最前",
+      "remove": "移除来源",
+      "add": "添加来源",
+      "wordsOf": "{all} 个单词中的 {count} 个",
+      "mature": "已熟练 {count}",
+      "young": "欠熟练 {count}",
+      "toGo": "还剩 {count}",
+      "move": "移动 {name}，第 {number} 个，共 {count} 个",
+      "didPause": "暂时不再从 {name} 出新单词",
+      "didResume": "{name} 又会出新单词了",
+      "didRemove": "已移除 {name}",
+      "group": "单词",
+      "what": {
+        "label": "学什么",
+        "all": "全部单词",
+        "allAbout": "所有值得学的单词",
+        "cover": "足够看懂就行",
+        "coverAbout": "由你决定看懂多少",
+        "times": "反复出现的",
+        "timesAbout": "由你决定次数",
+        "common": "最常用的单词",
+        "commonAbout": "由你决定数量",
+        "story": "最先出现的",
+        "storyAbout": "由你决定数量"
+      },
+      "cover": "你能看懂",
+      "coverOf": "{share} 的句子",
+      "coverNow": "现在 {share}",
+      "atLeast": "至少出现",
+      "times": "次",
+      "words": "个单词",
+      "topWords": "只取前",
+      "firstWords": "只取最先的",
+      "skip": "跳过前",
+      "first": {
+        "label": "先学什么",
+        "useful": "最有用的优先",
+        "usefulAbout": "能看懂最多句子的",
+        "story": "按出现顺序",
+        "storyAbout": "从头到尾",
+        "said": "重复最多的优先",
+        "saidAbout": "其中出现最多的",
+        "common": "最常用的优先",
+        "commonAbout": "日语中最常用的",
+        "given": "按保存顺序",
+        "givenAbout": "从第一个到最后一个",
+        "random": "随机",
+        "randomAbout": "没有固定顺序"
+      },
+      "kinds": {
+        "title": "词类",
+        "all": "全选",
+        "none": "全部取消",
+        "noun": "名词",
+        "verb": "动词",
+        "adjective": "形容词",
+        "adverb": "副词",
+        "pronoun": "代词",
+        "expression": "惯用表达",
+        "conjunction": "连词",
+        "interjection": "感叹词",
+        "other": "其他"
+      },
+      "noWords": "没有这样的单词",
+      "toLearn": "要学 {count} 个",
+      "episodes": "{count} 集",
+      "kind": {
+        "list": "单词表",
+        "text": "文本",
+        "collection": "例句集",
+        "film": "电影",
+        "drama": "日剧",
+        "anime": "动画"
+      }
+    },
+    "new": {
+      "search": "搜索作品",
+      "searchFailed": "搜索失败，请重试。",
+      "noShows": "未找到作品",
+      "here": "已添加",
+      "firstTitle": "学会你所看作品里的单词",
+      "firstAbout": "选择从哪里开始",
+      "chosen": "已选 {count} 个",
+      "ways": {
+        "show": "剧集或电影",
+        "showAbout": "学习动画、日剧或电影里的单词。",
+        "list": "单词表",
+        "listAbout": "学习日语中最常用的单词，或某个 JLPT 等级的单词。",
+        "text": "你自己的文本",
+        "textAbout": "粘贴文本或打开文件：字幕、书籍、歌词。",
+        "anki": "Anki",
+        "ankiAbout": "在这里也能复习你的 Anki 牌组，你的回答会同步回 Anki。",
+        "empty": "空牌组",
+        "emptyAbout": "从零开始，从任何句子添加单词。"
+      },
+      "results": "搜索结果",
+      "easiest": "从最简单的开始",
+      "easiestForYou": "从对你最简单的开始",
+      "noIdeas": "搜索一部作品开始",
+      "groups": {
+        "common": "基础词汇",
+        "commonAbout": "你最常听到的单词",
+        "jlpt": "JLPT",
+        "jlptAbout": "按考试等级，从 N5 到 N1",
+        "themes": "主题",
+        "themesAbout": "围绕一个主题的小单词表"
+      },
+      "levels": {
+        "n5": "N5 · 入门",
+        "n4": "N4 · 初级",
+        "n3": "N3 · 中级",
+        "n2": "N2 · 中高级",
+        "n1": "N1 · 高级"
+      },
+      "know": "你已掌握 {share}",
+      "knowAll": "你已全部掌握",
+      "knowAlmostAll": "你几乎全部掌握",
+      "anki": {
+        "sync": "两边都复习",
+        "syncAbout": "连接你的 Anki。你在这里的回答也会同步过去。",
+        "file": "导入文件",
+        "fileAbout": "卡片连同历史一次导入，之后只在这里继续。",
+        "drop": "选择文件，或拖放到这里",
+        "dropAbout": ".apkg 或 .colpkg 文件",
+        "dropHint": "在 Anki 中选择“文件”→“导出”，并勾选“包含学习进度信息”。"
+      },
+      "connect": {
+        "add": "把 Nadeshiko 添加到 Anki",
+        "addCode": "在电脑上打开“工具”→“插件”→“获取插件”，粘贴这个代码。",
+        "addFile": "在电脑上下载，并用 Anki 打开该文件。",
+        "copy": "复制",
+        "copied": "已复制",
+        "press": "重启 Anki，点击“连接”",
+        "pressAbout": "Nadeshiko 窗口会自动打开。",
+        "confirm": "确认它是你的",
+        "waiting": "正在等待你的 Anki…"
+      },
+      "titles": {
+        "shows": "剧集和电影",
+        "lists": "单词表",
+        "text": "文本",
+        "sync": "你的 Anki 牌组",
+        "connect": "连接你的 Anki",
+        "file": "导入文件",
+        "each": "从每个来源学什么"
+      },
+      "where": "放进哪个牌组？",
+      "emptyHint": "从任何句子保存单词，或以后再添加剧集",
+      "level": {
+        "label": "你的水平",
+        "none": "从零开始",
+        "about": "约 {count} 个单词"
+      },
+      "next": "下一步",
+      "done": "完成",
+      "forAll": "应用到全部",
+      "addMany": "添加 {count} 个来源",
+      "create": "创建牌组",
+      "addDeck": "添加牌组",
+      "addDecks": "添加 {count} 个牌组",
+      "ready": "{name} 准备好了",
+      "added": "已添加到 {name}",
+      "bringing": "正在从 Anki 导入 {name}… | 正在从 Anki 导入 {count} 个牌组…",
+      "remove": "移除 {name}"
+    },
+    "watched": {
+      "action": "我看过了",
+      "done": "已看",
+      "did": "已标为看过",
+      "goOver": "去复习"
+    },
+    "due": {
+      "title": "预测",
+      "tomorrow": "明天",
+      "inDays": "{count} 天后",
+      "days": "{count} 天"
+    },
+    "order": {
+      "label": "顺序",
+      "list": "按顺序",
+      "listAbout": "学完一个再学下一个",
+      "turns": "轮流",
+      "turnsAbout": "每个各取一些",
+      "random": "随机",
+      "randomAbout": "任意来源的任意单词",
+      "common": "最常用的优先",
+      "commonAbout": "你最常听到的单词"
+    },
+    "fields": {
+      "less": "减少",
+      "more": "增加"
+    },
+    "window": {
+      "back": "返回"
+    }
+  },
+  "ankiAddon": {
+    "sent": "已保存。下次打开 Anki 时就会加入。",
+    "full": "等待加入 Anki 的笔记太多了。请在电脑上打开 Anki，让它们先加入。",
+    "phone": "要从手机添加到 Anki，请先在电脑上用 Nadeshiko 插件连接一次。方法见“工具 → Anki”。",
+    "phoneLinked": "修改 Anki 中已有的笔记，只能在打开了 Anki 的电脑上进行。在这里可以添加新笔记：点按单词，再点“+”。",
+    "waitingWord": "{form}：下次打开 Anki 时加入",
+    "needsWord": "要在 Anki 关闭时添加笔记，请在 Anki 设置的检索字段中放入 {marker}。",
+    "title": "Anki 的 Nadeshiko 插件",
+    "about": "Anki 和 Nadeshiko 会自动共享你的笔记、单词和复习记录。用手机也能添加笔记。",
+    "how": "如何连接",
+    "steps": {
+      "code": "在电脑上打开 Anki（{version} 或更新版本），进入“工具”→“插件”→“获取插件”，粘贴这个代码：",
+      "file": "在电脑上下载插件，并用 Anki（{version} 或更新版本）打开该文件。",
+      "download": "下载",
+      "connect": "如果 Anki 要求，请重启它。Nadeshiko 窗口会打开（也可以从“工具”菜单打开）：点击“连接”。",
+      "confirm": "浏览器会打开一个显示连接码的页面。如果与 Anki 中的相同，请点击“连接”。"
+    },
+    "keepConnect": "AnkiConnect 可以继续使用：从这里修改 Anki 中已有的笔记仍然需要它。",
+    "linked": "{system} 上的 Anki",
+    "synced": "{when}同步",
+    "never": "尚未同步",
+    "versions": "Anki {anki}，插件 {addon}",
+    "waitingCount": "{count} 条笔记等待加入",
+    "refusedCount": "{count} 条笔记未能加入",
+    "words": "导入我在 Anki 中学会的单词",
+    "wordsAbout": "每天一次，加入你的词汇",
+    "wordsDecks": "选择牌组",
+    "reviews": "计入 Anki 的复习",
+    "reviewsAbout": "适用于你在两边都学习的单词",
+    "waitingTitle": "等待加入 Anki",
+    "waitingAbout": "它们会自动加入：如果 Anki 开着，几分钟内就会加入；否则会在下次打开时加入。",
+    "hold": {
+      "about": "我们正在检查一个问题，所以暂停了写入 Anki。这些笔记已保存，之后会自动加入。",
+      "sent": "已保存。我们暂停了写入 Anki，它之后会自动加入。",
+      "word": "{form}：已保存，之后会加入 Anki",
+      "full": "等待加入的笔记已经太多，而且我们暂停了写入 Anki。恢复之后你就可以继续添加。"
+    },
+    "refusedTitle": "未能加入 Anki",
+    "errors": {
+      "files": "图片或音频下载失败。",
+      "deck": "它的牌组不能添加笔记。请在下方选择另一个。",
+      "type": "它的笔记类型已不在 Anki 中。请在下方选择另一个。",
+      "empty": "它的第一个字段是空的。请检查下方的笔记字段。",
+      "duplicate": "已经有这个单词的笔记了。",
+      "cloze": "它的笔记类型需要填空，但这条笔记没有。",
+      "failed": "Anki 在加入时出了问题。"
+    },
+    "remove": "移除“{word}”",
+    "disconnect": "断开连接",
+    "disconnectTitle": "要断开这个 Anki 吗？",
+    "disconnectAbout": "你的卡片在 Anki 和这里都会保持原样。要重新连接，请在 Anki 中点击“连接”。",
+    "lastWaiting": "等待中的笔记会加入你下次连接的 Anki。",
+    "link": {
+      "title": "要把这个 Anki 连接到你的账号吗？",
+      "compare": "请确认 Anki 显示的是相同的连接码：",
+      "asked": "{when}发出请求。",
+      "can": "它可以：",
+      "canNotes": "把你在这里制作的笔记加入 Anki",
+      "canRead": "带来你的单词、复习记录和在这里复习的牌组",
+      "canAnswers": "先备份，再把你在这里的回答放入 Anki",
+      "canScenes": "为你的卡片显示其他场景",
+      "cant": "它看不到你的邮箱和密码，也不能更改你的账号。",
+      "as": "当前登录账号：{name}",
+      "connect": "连接",
+      "refuse": "不是我操作的",
+      "signIn": "请登录，以便将 Anki 连接到你的账号。",
+      "done": "Anki 已连接",
+      "doneAbout": "接下来，选择笔记的内容以及哪些牌组里有你的单词。",
+      "toNotes": "设置我的笔记",
+      "toWords": "选择我的牌组",
+      "refused": "未连接",
+      "refusedAbout": "这个连接码已失效，任何人都无法使用。",
+      "gone": "这个连接码已失效",
+      "goneAbout": "每个连接码只能使用一次，有效期十分钟。请在 Anki 中打开“工具”→“Nadeshiko”，点击“连接”获取新的。",
+      "tooMany": "无效的连接码太多了。请等十分钟后再试。",
+      "impersonating": "查看他人账号时无法连接 Anki。"
+    },
+    "vocabulary": {
+      "about": "这里没有打开 Anki，以下是你 {system} 上的 Anki 中的牌组。单词会每天自动带来一次。",
+      "save": "从这些牌组带来单词",
+      "saved": "已保存。单词会自动传来：如果 Anki 开着，几分钟内就会传来；否则会在下次打开时传来。",
+      "sync": "你的 Anki 每天会自动发送一次单词。要马上发送，请在 Anki 中打开“工具”→“Nadeshiko”，点击“立即同步”。"
+    }
+  },
+  "ankiDeck": {
+    "title": "在这里复习 Anki 牌组",
+    "connect": "请先连接你的 Anki。只需要做一次：",
+    "mainComes": "你复习最多的牌组会自动过来，之后可以再添加其他牌组。",
+    "asked": "正在等待 Anki",
+    "askedAbout": "在电脑上打开 Anki，卡片就会自动传来。",
+    "askedMore": "如果已经打开，请切换到它的窗口片刻。第一次需要几分钟。",
+    "waiting": "在电脑上打开 Anki 后，会放入 {count} 个回答",
+    "hold": {
+      "title": "目前暂停写入 Anki",
+      "about": "我们正在检查一个问题，所以先暂停了。你在这里的回答都会保存，之后会自动进入 Anki，你什么都不用做。",
+      "lose": "{count} 个回答还没有进入 Anki，将会丢失。我们暂停了写入 Anki：要保留它们，请等到恢复之后。 | {count} 个回答还没有进入 Anki，将会丢失。我们暂停了写入 Anki：要保留它们，请等到恢复之后。"
+    },
+    "refused": "这周有 {count} 个回答没有进入 Anki：对应的卡片已不在牌组中。 | 这周有 {count} 个回答没有进入 Anki：对应的卡片已不在牌组中。",
+    "over": "在电脑上打开 Anki，获取接下来几天的卡片",
+    "overAbout": "Anki 每次发送一周的卡片，那一周已经过去了。",
+    "resume": "继续",
+    "paused": "已暂停",
+    "idle": "Anki 已有两个月没有同步，所以卡片已不在这里。请在电脑上打开 Anki，然后点击“继续”。",
+    "lose": "{count} 个回答还没有进入 Anki，将会丢失。要保留它们，请先在电脑上打开 Anki。 | {count} 个回答还没有进入 Anki，将会丢失。要保留它们，请先在电脑上打开 Anki。",
+    "blockedTitle": "这个牌组还不能在这里复习",
+    "blocked": {
+      "fsrs": "需要 FSRS，而它在你的 Anki 中处于关闭状态。启用后对所有牌组生效，卡片的日期不会改变。",
+      "filtered": "这是筛选牌组，只是临时借用卡片。请选择卡片原来的牌组。",
+      "big": "它有超过 {count} 张卡片。请选择它的子牌组，或更小的牌组。",
+      "missing": "它已不在你的 Anki 中。如果改了名称，请重新选择。",
+      "inside": "它现在位于你在这里复习的另一个牌组里，卡片会随那个牌组一起过来。你可以把它从这里移除。"
+    },
+    "only": {
+      "typing": "{count} 张卡片要求输入答案。在这里，你先想好答案再核对。 | {count} 张卡片要求输入答案。在这里，你先想好答案再核对。",
+      "speech": "{count} 张卡片使用合成语音。在这里没有声音。 | {count} 张卡片使用合成语音。在这里没有声音。",
+      "math": "{count} 张卡片含有公式。在这里显示的是公式代码。 | {count} 张卡片含有公式。在这里显示的是公式代码。",
+      "remote": "{count} 张卡片会载入其他网站的内容。在这里不会显示。 | {count} 张卡片会载入其他网站的内容。在这里不会显示。",
+      "files": "{count} 个文件超出上限：每个最大 {file}，所有牌组合计最多 {all}。 | {count} 个文件超出上限：每个最大 {file}，所有牌组合计最多 {all}。"
+    },
+    "settings": "Anki 牌组",
+    "review": {
+      "replay": "播放声音",
+      "slow": "这张卡片加载较慢",
+      "broken": "无法显示这张卡片",
+      "stopped": "上次这张卡片让页面卡住了，所以没有打开。",
+      "anyway": "仍要显示",
+      "leave": "留到 Anki 里复习",
+      "tooLate": "这个回答已经进入 Anki，不能在这里撤销",
+      "edit": "请在 Anki 中编辑、暂停或删除这张卡片"
+    },
+    "days": "这里只有今天的卡片。在电脑上打开 Anki，获取后面的卡片。 | 这里有 {count} 天的卡片。请不时在电脑上打开 Anki，获取后面的卡片。",
+    "which": "你想在这里也复习哪个牌组？",
+    "most": "你复习最多的牌组",
+    "writes": "你在这里的回答会自动进入 Anki。在此之前 Anki 会先备份，你也可以在那里撤回这些回答。",
+    "turnsOnFsrs": "同时会在 Anki 中为你的所有牌组启用 FSRS。卡片的日期不会改变。",
+    "turnOnFsrs": "启用 FSRS",
+    "start": {
+      "reading": "正在读取你的牌组名称…",
+      "readingAbout": "请让电脑上的 Anki 保持打开。",
+      "preparing": "正在获取“{deck}”…",
+      "preparingAbout": "请保持 Anki 打开。第一次可能需要几分钟，期间你可以继续使用 Nadeshiko。",
+      "ready": "你的牌组已就绪",
+      "today": "今天有 {count} 张卡片。 | 今天有 {count} 张卡片。",
+      "after": "没有其他需要设置的了。你在这里结束复习后，回答会自动进入 Anki：如果 Anki 开着，几分钟内就会进入；否则会在下次打开时进入。",
+      "notNow": "暂不"
+    },
+    "full": "这里已经有 {count} 个 Anki 牌组，达到上限。移除一个才能再添加。",
+    "allHere": "你 Anki 里的牌组都已经在这里了。",
+    "withInside": "它里面的 {count} 个牌组会一起过来。 | 它里面的 {count} 个牌组会一起过来。",
+    "own": {
+      "title": "把我的 Nadeshiko 单词放进 Anki",
+      "about": "放在单独的牌组里",
+      "making": "正在准备：{count}/{total}",
+      "waiting": "在电脑上打开 Anki 后，会放入 {count} 个单词",
+      "there": "{count} 个单词已在 Anki 的“Nadeshiko SRS”牌组中",
+      "old": "请先更新 Anki 中的 Nadeshiko 插件"
+    },
+    "keep": {
+      "step": "保持同步",
+      "title": "以后只在 Nadeshiko 使用 {name}？",
+      "cards": "所有卡片都会保留，日期和复习记录也在",
+      "some": "{count} 张卡片会保留，日期和复习记录也在",
+      "goOn": "接着之前的进度继续",
+      "there": "你的 Anki 里什么都不会变",
+      "look": "卡片使用 Nadeshiko 的样式，而不是你在 Anki 里的样式",
+      "rest": "{count} 张只能留在 Anki：单词不在词典里，或者别的卡片已经有了",
+      "none": "它的单词都不在词典里，所以只能留在 Anki。",
+      "notYet": "它的复习记录还没有从 Anki 传来。请在电脑上打开 Anki，等几分钟。",
+      "go": "只在这里使用",
+      "going": "正在移到 Nadeshiko：{share}",
+      "done": "{name} 现在只在 Nadeshiko 里",
+      "failed": "没能完成。再试一次就会接着进行。",
+      "busy": "正在导入别的卡片。等它们到齐后再试。",
+      "stuck": "现在无法回到 Anki：已连接的 Anki 都没有这个牌组，或者它在这里已有的另一个牌组里。",
+      "undo": "牌组会重新与你的 Anki 保持同步。之后你在这里的复习会保留。",
+      "own": "你自己的例句、图片和声音也会过来，在电脑上开着 Anki 时传送"
+    },
+    "alone": {
+      "title": "现在没有连接任何 Anki",
+      "about": "收不到它的卡片，你的回答也进不了 Anki。",
+      "connect": "重新连接"
+    },
+    "kept": {
+      "title": "你自己的例句、图片和声音还没传过来",
+      "count": "你的图片和声音：{done} / {total}",
+      "about": "在电脑上开着 Anki 时会传过来。在那之前，不要删除 Anki 里的牌组。",
+      "leave": "就这样吧"
+    }
   }
 }

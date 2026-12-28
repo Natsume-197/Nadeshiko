@@ -461,17 +461,17 @@ onBeforeUnmount(() => {
     scale: 0 1;
   }
 }
-:global(:root[data-theme='light']) .demo-new {
+:root[data-theme='light'] .demo-new {
   color: #0f766e;
 }
-:global(:root[data-theme='light']) .demo-new::before {
+:root[data-theme='light'] .demo-new::before {
   background-color: rgba(15, 118, 110, 0.1);
 }
 @media (prefers-color-scheme: light) {
-  :global(:root[data-theme='system']) .demo-new {
+  :root[data-theme='system'] .demo-new {
     color: #0f766e;
   }
-  :global(:root[data-theme='system']) .demo-new::before {
+  :root[data-theme='system'] .demo-new::before {
     background-color: rgba(15, 118, 110, 0.1);
   }
 }

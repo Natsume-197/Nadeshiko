@@ -118,10 +118,11 @@ export function sanitizeAnkiItems(raw: unknown): AnkiNoteItem[] | null {
 export function sanitizeAnkiConfig(raw: unknown): AnkiImportConfig | null {
   if (!raw || typeof raw !== 'object') return null;
   const c = raw as Record<string, unknown>;
-  const str = (v: unknown) => (typeof v === 'string' ? v.slice(0, 1_000) : undefined);
+  const str = (v: unknown, max = 1_000) => (typeof v === 'string' ? v.slice(0, max) : undefined);
   const mature = Number(c.matureIntervalDays);
   return {
-    decksQuery: str(c.decksQuery),
+    // It names every deck the reader chose, and cut it would find nothing.
+    decksQuery: str(c.decksQuery, 10_000),
     noteType: str(c.noteType),
     wordField: str(c.wordField),
     readingField: str(c.readingField),
@@ -161,7 +162,16 @@ async function upsertAnkiSyncConfig(
   userId: number,
   config: AnkiImportConfig,
   fullRead: boolean,
+  startedAt = new Date(),
 ): Promise<void> {
+  // The decks the reader chose while these cards were on their way stay.
+  const [, chosenSince]: [unknown, number] = await db.query(
+    `UPDATE "AnkiSyncConfig"
+        SET last_refresh_at = now(), last_full_read_at = CASE WHEN $2 THEN now() ELSE last_full_read_at END
+      WHERE user_id = $1 AND updated_at > $3`,
+    [userId, fullRead, startedAt],
+  );
+  if (chosenSince > 0) return;
   await db.query(
     `INSERT INTO "AnkiSyncConfig" (user_id, decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at, updated_at)
      VALUES ($1, $2, $3, $4, $5, $6, $7, now(), CASE WHEN $8 THEN now() ELSE NULL END, now())
@@ -257,7 +267,7 @@ export async function applyAnkiImport(
   db: DataSource,
   userId: number,
   items: readonly AnkiNoteItem[],
-  options: { replace: boolean; config: AnkiImportConfig | null },
+  options: { replace: boolean; config: AnkiImportConfig | null; startedAt?: Date },
 ): Promise<AnkiApplyOutcome> {
   const [lookup, aliasRows] = await Promise.all([
     loadWordAttributionLookup(),
@@ -276,7 +286,7 @@ export async function applyAnkiImport(
       await tx.query(`DELETE FROM "UserVocabularyUnmatched" WHERE user_id = $1 AND source = 'anki'`, [userId]);
     }
     await insertReviewRows(tx, userId, result);
-    if (options.config) await upsertAnkiSyncConfig(tx, userId, options.config, options.replace);
+    if (options.config) await upsertAnkiSyncConfig(tx, userId, options.config, options.replace, options.startedAt);
 
     let entries: Array<[number, PackedAnkiEntry]>;
     if (options.replace) {
@@ -554,6 +564,7 @@ export async function processAnkiImportJob(
     const { result, merged } = await applyAnkiImport(ds, row.user_id, items, {
       replace: row.replace_existing,
       config: row.config,
+      startedAt: new Date(row.created_at),
     });
     const durationMs = Date.now() - started;
     const done: ImportRow[] = await ds.query(

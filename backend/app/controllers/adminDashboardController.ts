@@ -2,6 +2,7 @@ import type { GetAdminOverview } from 'generated/routes/admin';
 import type { t_AdminOverview } from 'generated/models';
 import { User } from '@app/models';
 import { Cache, createCacheNamespace } from '@lib/cache';
+import { ON_HOLD } from '@app/services/anki/hold';
 import { countSendsLast24h } from '@app/services/email/sendLog';
 
 /** Short-lived cache for the admin launcher badges so rapid tab switches do not repeat aggregate scans. */
@@ -23,7 +24,8 @@ export const getAdminOverview: GetAdminOverview = async (_params, respond) => {
            (SELECT COUNT(*)::int FROM "User" WHERE is_active = true) AS users_total,
            (SELECT COUNT(*)::int FROM "PatreonConnection" WHERE patron_status = 'active_patron' AND entitled_amount_cents > 0) AS active_patrons,
            EXISTS (SELECT 1 FROM "Announcement" WHERE active = true) AS announcement_active,
-           (SELECT COUNT(*)::int FROM "Feedback" WHERE handled_at IS NULL) AS feedback_open
+           (SELECT COUNT(*)::int FROM "Feedback" WHERE handled_at IS NULL) AS feedback_open,
+           ${ON_HOLD} AS anki_on_hold
          FROM
            (SELECT COUNT(*) FILTER (WHERE status = 'OPEN')::int AS reports_open FROM "Report") r,
            (SELECT
@@ -47,6 +49,7 @@ export const getAdminOverview: GetAdminOverview = async (_params, respond) => {
         announcement: { active: Boolean(summary?.announcement_active) },
         emails: { failed: emails.failed, bounced: emails.bounced },
         feedback: { open: Number(summary?.feedback_open ?? 0) },
+        anki: { onHold: Boolean(summary?.anki_on_hold) },
       };
     },
   );

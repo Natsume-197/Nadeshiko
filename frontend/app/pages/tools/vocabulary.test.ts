@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
-import { mount, flushPromises } from '@vue/test-utils';
-import { describe, test, expect, beforeEach, vi } from 'vitest';
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
+import { afterEach, describe, test, expect, beforeEach, vi } from 'vitest';
 import { ref } from 'vue';
+import type { AnkiLink, AnkiNames } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import { ankiLink } from '../../../test/anki-addon-server';
+import WordMenu from '~/components/study/WordMenu.vue';
+import WordState from '~/components/study/WordState.vue';
+import AnkiAddonCards from '~/components/user/AnkiAddonCards.vue';
 
 const requested = ref('');
 const titleContext = ref<{ path: string; title: string } | null>(null);
@@ -35,6 +40,20 @@ vi.stubGlobal('useLocalePath', () => (p: string) => p);
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
 vi.stubGlobal('definePageMeta', vi.fn());
 vi.stubGlobal('useSeoMeta', vi.fn());
+/** No Anki has our add-on, until a test says so. */
+const addon = {
+  newest: ref<AnkiLink | null>(null),
+  names: ref<AnkiNames | null>(null),
+  isLinked: ref(false),
+  options: ref({ words: true, reviews: true }),
+  ensure: vi.fn(async () => true),
+  setWords: vi.fn(async () => true),
+};
+vi.stubGlobal('useAnkiAddon', () => addon);
+const study = vi.fn(async () => true);
+const choose = vi.fn();
+vi.stubGlobal('useStudyWords', () => ({ study, choose }));
+vi.stubGlobal('useWordPlace', () => ({ placeOf: () => 'JLPT N5', deckOf: () => '' }));
 
 const overview = ref<any>(null);
 const wordSets = ref<any[]>([]);
@@ -42,6 +61,7 @@ const unmatched = ref<any[]>([]);
 const loading = ref(false);
 const working = ref(false);
 const ankiProgress = ref<any>(null);
+const wordChanges = ref(0);
 const hasProfile = ref(false);
 
 const loadOverview = vi.fn();
@@ -76,6 +96,7 @@ vi.mock('~/composables/useVocabulary', () => ({
     loadUnmatched,
     setBootstrapRank,
     subscribeWordSet,
+    wordChanges,
     markWord,
     markWordsBulk,
     importJitenFile,
@@ -118,10 +139,12 @@ function makeOverview(over: Record<string, unknown> = {}) {
   };
 }
 
+const mounted: VueWrapper[] = [];
 function mountPage() {
-  return mount(VocabularyPage, {
+  const page = mount(VocabularyPage, {
     global: {
       mocks: { $t: (k: string) => k },
+      components: { UserAnkiAddonCards: AnkiAddonCards, StudyWordState: WordState, StudyWordMenu: WordMenu },
       stubs: {
         UiCallout: { template: '<div><slot /></div>' },
         UiBaseIcon: true,
@@ -129,11 +152,19 @@ function mountPage() {
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
         CommonConfirmModal: true,
         SearchDropdownContainer: { template: '<div><slot /><slot name="content" /></div>' },
-        SearchDropdownMainButton: { template: '<button type="button"><slot /></button>' },
+        SearchDropdownMainButton: {
+          props: ['testId'],
+          template: '<button type="button" :data-testid="testId"><slot /></button>',
+        },
       },
     },
   });
+  mounted.push(page);
+  return page;
 }
+afterEach(() => {
+  for (const page of mounted.splice(0)) if (page.exists()) page.unmount();
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -143,6 +174,9 @@ beforeEach(() => {
   working.value = false;
   ankiProgress.value = null;
   hasProfile.value = true;
+  addon.newest.value = null;
+  addon.names.value = null;
+  addon.isLinked.value = false;
   overview.value = makeOverview();
   wordSets.value = [
     { id: 1, slug: 'jlpt-n5', name: 'JLPT N5', description: 'Basic', wordCount: 800, subscriptionState: 'known' },
@@ -244,6 +278,29 @@ describe('studio/vocabulary.vue', () => {
     expect(setBootstrapRank).toHaveBeenCalledWith(800);
   });
 
+  test('names the words that come from the reviews, and filters by them', async () => {
+    const { words } = await fetchMock();
+    fetchMock.mockResolvedValue({ words: [{ ...words[0], source: 'nadeshiko' }], total: 1 });
+    const wrapper = mountPage();
+    await flushPromises();
+    expect(wrapper.get('table').text()).toContain('study.title');
+    expect(wrapper.text()).not.toContain('nadeshiko');
+    fetchMock.mockClear();
+    await wrapper.get('select:has(option[value="nadeshiko"])').setValue('nadeshiko');
+    await flushPromises();
+    expect(fetchMock.mock.calls[0]?.[0]).toContain('source=nadeshiko');
+    wrapper.unmount();
+  });
+
+  test('counts among all the words the ones not reviewed yet, as the list does', async () => {
+    overview.value = makeOverview({ counts: { ...makeOverview().counts, known: 8, learning: 1, new: 6, ignored: 2 } });
+    const wrapper = mountPage();
+    await flushPromises();
+    const all = wrapper.findAll('button').find((b) => b.text().startsWith('vocabulary.wordsTable.allWords'));
+    expect(all?.text()).toBe('vocabulary.wordsTable.allWords17');
+    wrapper.unmount();
+  });
+
   test('renders My Words, Word Sets, and Sources tabs with loaded data', async () => {
     const wrapper = mountPage();
     await flushPromises();
@@ -288,10 +345,10 @@ describe('studio/vocabulary.vue', () => {
     const wrapper = mountPage();
     await flushPromises();
 
-    // Filter tabs: known, learning, ignored, leeches, needsReview
+    // Filter tabs: known, studying, ignored, leeches, needsReview
     for (const key of [
       'vocabulary.counts.known',
-      'vocabulary.counts.learning',
+      'vocabulary.counts.studying',
       'vocabulary.counts.ignored',
       'vocabulary.wordsTable.leeches',
       'vocabulary.wordsTable.needsReview',
@@ -317,13 +374,79 @@ describe('studio/vocabulary.vue', () => {
   });
 });
 
-test('opens the Studio vocabulary search and state in the first request', async () => {
-  route.query = { q: '鼓動', state: 'learning' };
+describe('the list of words', () => {
+  const button = (page: ReturnType<typeof mountPage>, text: string) =>
+    page.findAll('button').find((one) => one.text() === text);
+  const lists = () => fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes('/words?'));
+
+  test('says how each word stands, and its menu does what the reader chooses', async () => {
+    const page = mountPage();
+    await flushPromises();
+    const [cat, dog] = page.findAll('tbody tr');
+    expect(cat?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.known');
+    expect(dog?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.studyingJLPT N5');
+    await dog?.get('[data-testid="word-menu-stop"]').trigger('click');
+    expect(choose).toHaveBeenCalledWith(
+      'stop',
+      expect.objectContaining({ wordId: 1002, headword: '犬', reading: 'いぬ' }),
+      expect.objectContaining({ manual: true }),
+      'vocabulary-browse',
+    );
+    page.unmount();
+  });
+
+  test('is read again when a word changed, also from elsewhere on the page', async () => {
+    const page = mountPage();
+    await flushPromises();
+    expect(lists()).toHaveLength(1);
+    wordChanges.value++;
+    await flushPromises();
+    expect(lists()).toHaveLength(2);
+    page.unmount();
+  });
+
+  test('has what is studied in one, and says of many words at once that they are not known', async () => {
+    markWordsBulk.mockResolvedValueOnce(true);
+    const page = mountPage();
+    await flushPromises();
+    await button(page, 'vocabulary.counts.studying30')?.trigger('click');
+    await flushPromises();
+    expect(lists().at(-1)).toContain('state=studying');
+    await page.get('tbody input[type="checkbox"]').setValue(true);
+    await button(page, 'vocabulary.wordsTable.notKnown')?.trigger('click');
+    await flushPromises();
+    expect(markWordsBulk).toHaveBeenCalledWith([1001], 'unknown', 'vocabulary-bulk');
+    expect(button(page, 'vocabulary.wordsTable.notKnown')).toBeUndefined();
+    page.unmount();
+  });
+
+  test('a word found by its name can be studied from there', async () => {
+    route.query = { add: '1' };
+    const found = { wordId: 3, headword: '旅', reading: 'たび', gloss: 'trip', rank: 900, state: 'unknown' };
+    const page = mountPage();
+    await flushPromises();
+    fetchMock.mockResolvedValue({ words: [found] });
+    await page.get('input[placeholder="vocabulary.wordSearch.placeholder"]').setValue('旅');
+    await page.get('form').trigger('submit');
+    await flushPromises();
+    // The last one: the words of the list behind have it too.
+    await page
+      .findAll('button')
+      .filter((one) => one.text() === 'vocabulary.wordMenu.study')
+      .at(-1)
+      ?.trigger('click');
+    expect(study).toHaveBeenCalledWith([found], 'word');
+    page.unmount();
+  });
+});
+
+test.each(['learning', 'new', 'studying'])('opens the search and the words %s in the first request', async (state) => {
+  route.query = { q: '鼓動', state };
   const page = mountPage();
   await flushPromises();
   const params = new URL(fetchMock.mock.calls[0]![0], 'https://example.org').searchParams;
   expect(params.get('q')).toBe('鼓動');
-  expect(params.get('state')).toBe('learning');
+  expect(params.get('state')).toBe('studying');
   page.unmount();
 });
 
@@ -462,6 +585,69 @@ test.each([0, 124])('episode setup with %i matched Anki words never starts an i+
   }
 });
 
+describe("an app that keeps the reader's reviews", () => {
+  const REVIEWS = 'vocabulary.imports.bringReviews';
+  const file = (name: string) => new File(['{}'], name);
+
+  beforeEach(() => {
+    hasProfile.value = false;
+    overview.value = makeOverview({ sources: [] });
+    loadOverview.mockResolvedValue(overview.value);
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no Anki here'));
+  });
+  afterEach(() => vi.mocked(globalThis.fetch).mockRestore());
+
+  async function open(label: string) {
+    const page = mountPage();
+    await flushPromises();
+    await page
+      .findAll('button')
+      .find((button) => button.text().includes(label))
+      ?.trigger('click');
+    return page;
+  }
+
+  test.each([
+    ['anki', 'vocabulary.onboarding.connectAnki'],
+    ['jpdb', 'JPDB'],
+    ['jiten', 'Jiten JSON'],
+  ])('says before importing from %s that the reviews stay, and leads to where they come in', async (app, label) => {
+    const page = await open(label);
+    const said = page.get('[data-testid="words-only"]');
+    expect(said.text()).toContain('vocabulary.imports.wordsOnly');
+    const link = said.get('a');
+    expect(link.text()).toBe(REVIEWS);
+    expect(link.attributes('href')).toBe(`/study/import?from=${app}`);
+    page.unmount();
+  });
+
+  test('says nothing of it for the others', async () => {
+    const page = await open('WaniKani');
+    expect(page.text()).toContain('vocabulary.imports.wanikaniDesc');
+    expect(page.find('[data-testid="words-only"]').exists()).toBe(false);
+    page.unmount();
+  });
+
+  test.each([
+    [40, true],
+    [0, false],
+  ])('offers them once it ends with %i words', async (matched, offered) => {
+    importJitenFile.mockImplementation(async () => {
+      hasProfile.value = matched > 0;
+      return { matched };
+    });
+    const page = await open('Jiten JSON');
+    const input = page.get('input[type="file"]');
+    Object.defineProperty(input.element, 'files', { value: [file('jiten.json')] });
+    await input.trigger('change');
+    await flushPromises();
+    const action = page.find('[data-testid="bring-reviews"]');
+    expect(action.exists()).toBe(offered);
+    if (offered) expect(action.attributes('href')).toBe('/study/import?from=jiten');
+    page.unmount();
+  });
+});
+
 describe('personalize a search', () => {
   beforeEach(() => {
     route.query = { from: 'smart_search' };
@@ -536,5 +722,95 @@ describe('personalize a search', () => {
     expect(navigateTo).toHaveBeenCalledWith(historyState.back);
     expect(setComprehensionFilter).toHaveBeenCalledTimes(remaining ? 1 : 0);
     wrapper.unmount();
+  });
+});
+
+test.each([
+  ['anki', 'vocabulary.confirmReset'],
+  ['nadeshiko', 'vocabulary.confirmReset vocabulary.reset.studyStays'],
+])('deleting everything with words from %s says what goes, and shows what is left', async (source, warning) => {
+  overview.value = makeOverview({ sources: [{ source, count: 4, updatedAt: '2026-12-05T00:00:00Z' }] });
+  route.query = { tab: 'sources' };
+  const wrapper = mountPage();
+  await flushPromises();
+  await wrapper
+    .findAll('button')
+    .find((b) => b.text().includes('vocabulary.reset.button'))!
+    .trigger('click');
+  const dialog = wrapper.findComponent({ name: 'CommonConfirmModal' });
+  expect(dialog.props('description') ?? dialog.attributes('description')).toBe(warning);
+
+  fetchMock.mockClear();
+  dialog.vm.$emit('confirm');
+  await flushPromises();
+  expect(resetAll).toHaveBeenCalled();
+  expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringMatching(/words\?.*offset=0/)]);
+  wrapper.unmount();
+});
+
+describe('with Anki closed, and our add-on in it', () => {
+  const link = ankiLink();
+  let page: ReturnType<typeof mountPage>;
+  const button = (text: string) => page.findAll('button').find((one) => one.text().includes(text));
+
+  beforeEach(async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('no Anki here'));
+    addon.newest.value = link;
+    addon.names.value = link.collection;
+    addon.isLinked.value = true;
+    const { ankiConfig, ...rest } = makeOverview();
+    overview.value = {
+      ...rest,
+      ankiConfig: { ...ankiConfig, decks_query: 'deck:"Mining" -is:new', reading_field: null },
+    };
+    page = mountPage();
+    await flushPromises();
+  });
+  afterEach(() => {
+    page.unmount();
+    vi.restoreAllMocks();
+  });
+  const openWindow = async () => {
+    await button('vocabulary.tabs.sources')?.trigger('click');
+    await page
+      .findAll('tr.is-clickable')
+      .find((row) => row.text().includes('Anki'))
+      ?.trigger('click');
+    await flushPromises();
+  };
+
+  test('its decks are chosen from the names that it told, as they were the last time', async () => {
+    overview.value = {
+      ...overview.value,
+      sources: [],
+      ankiConfig: { ...overview.value.ankiConfig, last_refresh_at: null },
+    };
+    await openWindow();
+    // Chosen, but it has not been back for them.
+    expect(page.find('tr.is-clickable').text()).toContain('ankiAddon.never');
+    expect(page.text()).toContain('ankiAddon.vocabulary.about');
+    const [, mining] = page.findAll<HTMLInputElement>('[data-testid="anki-cards-deck"]');
+    expect(mining?.element.checked).toBe(true);
+    // Their field is not in these types any more, so it is guessed again.
+    expect(page.find<HTMLSelectElement>('[data-testid="anki-cards-word"]').element.value).toBe('Expression');
+
+    await button('ankiAddon.vocabulary.save')?.trigger('click');
+    await flushPromises();
+    expect(addon.setWords).toHaveBeenCalledExactlyOnceWith({
+      decksQuery: 'deck:"Mining" -is:new',
+      wordField: 'Expression',
+      readingField: null,
+      matureIntervalDays: 21,
+    });
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+    expect(page.text()).toContain('ankiAddon.vocabulary.saved');
+  });
+
+  test('syncing now is asked for in Anki itself', async () => {
+    await button('vocabulary.tabs.sources')?.trigger('click');
+    await button('vocabulary.sourcesTable.syncNow')?.trigger('click');
+    await flushPromises();
+    expect(page.text()).toContain('ankiAddon.vocabulary.sync');
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
   });
 });

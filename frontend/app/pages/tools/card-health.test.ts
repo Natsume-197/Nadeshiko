@@ -54,10 +54,12 @@ import SearchDropdownContainer from '~/components/search/dropdown/DropdownContai
 import SearchDropdownMainButton from '~/components/search/dropdown/DropdownMainButton.vue';
 import UiSelectMenu from '~/components/ui/SelectMenu.vue';
 import UiButtonPrimaryAction from '~/components/ui/ButtonPrimaryAction.vue';
+vi.stubGlobal('useAnkiAddon', () => ({ phoneMessage: ref('ankiAddon.phone') }));
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal: vi.fn() }));
 vi.stubGlobal('useSignupNudge', () => ({}));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 vi.stubGlobal('useCollectionOptions', () => ({ collections: ref([]), restoreLastCollection: vi.fn() }));
+vi.stubGlobal('useStudyWords', () => ({ pickFrom: vi.fn() }));
 vi.stubGlobal('useAddQuickAction', () => ({
   quickAction: ref('menu'),
   restoreQuickAction: vi.fn(),

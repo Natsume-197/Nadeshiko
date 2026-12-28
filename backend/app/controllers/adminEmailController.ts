@@ -9,7 +9,7 @@ import type { t_AdminEmailEvent, t_AdminEmailSend, t_AdminEmailSuppression } fro
 import { EmailEvent, EmailSend, EmailSuppression, isPermanentCause } from '@app/models';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { ADMIN_OVERVIEW_CACHE } from '@app/controllers/adminDashboardController';
-import { escapeLikePattern } from '@app/controllers/mediaController';
+import { escapeLikePattern } from '@lib/utils/escapeLikePattern';
 import { normalizeAddress, removeSuppression } from '@app/services/email/suppression';
 import { countSendsLast24h, EMAIL_STATUS_SQL } from '@app/services/email/sendLog';
 import { canResend, resendEmail } from '@app/services/email/resend';

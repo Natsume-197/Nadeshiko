@@ -405,6 +405,13 @@ export async function loadEpisodeTimeline(mediaId: number, episode: number): Pro
   return timeline.build();
 }
 
+/** One episode's sentences in time order, from the per-process cache. */
+export const episodeTimeline = (
+  mediaId: number,
+  episode: number,
+  load: () => Promise<EpisodeTimeline> = () => loadEpisodeTimeline(mediaId, episode),
+) => timelineCache.get(mediaId, `episode:${episode}`, load);
+
 /** One episode's minute-by-minute figures for one reader, sharing the episode's sentences across readers. */
 export async function episodeMinutes(
   mediaId: number,
@@ -413,7 +420,7 @@ export async function episodeMinutes(
   ignored: ReadonlySet<number>,
   load: () => Promise<EpisodeTimeline> = () => loadEpisodeTimeline(mediaId, episode),
 ) {
-  return readerTimeline(await timelineCache.get(mediaId, `episode:${episode}`, load), known, ignored);
+  return readerTimeline(await episodeTimeline(mediaId, episode, load), known, ignored);
 }
 
 /**

@@ -27,6 +27,15 @@ RUN npm ci --ignore-scripts
 COPY scripts/install-linux-native-bindings.mjs scripts/
 RUN node scripts/install-linux-native-bindings.mjs
 
+# Community card designs, from the fixed releases listed in cards/packages.ts. A stage of its own, so they are only
+# downloaded again when that list or the script changes, not with every build of the site.
+FROM deps AS cards
+COPY frontend/cards/packages.ts frontend/cards/tsconfig.json frontend/cards/
+COPY frontend/shared/utils/cardTemplates.ts frontend/shared/utils/
+COPY frontend/app/utils/ankiFile.ts frontend/app/utils/protobuf.ts frontend/app/utils/unzip.ts frontend/app/utils/
+COPY frontend/scripts/fetchCardTemplates.ts frontend/scripts/fontSlices.ts frontend/scripts/
+RUN npm run cards:fetch --workspace frontend
+
 FROM deps AS build
 # .dockerignore drops every node_modules, so these copies merge source into the
 # installed tree without replacing frontend/node_modules.
@@ -88,6 +97,9 @@ WORKDIR /app
 COPY --from=build /build/frontend/.output ./.output
 RUN rm -rf .output/server/node_modules/@opentelemetry/api
 COPY --from=otel-deps /deps/node_modules ./node_modules
+# What cards.nadeshiko.co answers with (server/plugins/08-card-host.ts looks for both in the working directory).
+COPY frontend/cards/page ./cards/page
+COPY --from=cards /build/frontend/cards/files ./cards/files
 COPY frontend/instrumentation.mjs frontend/route-normalization.mjs frontend/sentence-shadow.mjs ./
 COPY frontend/scripts/warm-sitemaps.mjs ./warm-sitemaps.mjs
 COPY frontend/scripts/publish-sitemaps.mjs ./publish-sitemaps.mjs

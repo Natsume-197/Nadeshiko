@@ -155,6 +155,21 @@ describe('NotificationBell', () => {
     expect(links[0]?.text()).toContain('+12');
   });
 
+  test('leads from a review reminder to the review', async () => {
+    sdk.listNotifications.mockResolvedValue({
+      items: [entry({ kind: 'study-reminder', payload: { cards: 24, minutes: 6 } })],
+      unreadCount: 1,
+      hasMore: false,
+    });
+    const wrapper = await render();
+    await wrapper.get('[data-testid="notification-bell-button"]').trigger('click');
+    await flushPromises();
+
+    const link = wrapper.get('[data-testid="notification-link"]');
+    expect(link.attributes('href')).toBe('/en/study/review');
+    expect(link.attributes('aria-label')).toContain('notifications.kinds.studyReminder');
+  });
+
   test('asks nothing when signed out', async () => {
     store.isLoggedIn = false;
     await render();

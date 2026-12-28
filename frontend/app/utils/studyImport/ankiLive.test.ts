@@ -1,0 +1,266 @@
+import { describe, expect, test, vi } from 'vitest';
+import { type AskAnki, readLiveAnki } from './ankiLive';
+
+const DAY = 86_400_000;
+/** Noon of 10 March 2026 in Bogotá, the day number 400 of this collection. */
+const NOW = Date.UTC(2026, 2, 10, 17);
+const TODAY = 400;
+
+interface Card {
+  id: number;
+  note: number;
+  deck: string;
+  /** The filtered deck that has it for now. */
+  lentTo?: string;
+  kind: string;
+  fields: string[];
+  type?: number;
+  queue?: number;
+  due?: number;
+  interval?: number;
+  log?: Array<Record<string, number>>;
+}
+
+const FIELDS: Record<string, string[]> = {
+  Core: ['Word', 'Kana'],
+  English: ['Front', 'Back'],
+  Nadeshiko: ['Word', 'IsAudioCard'],
+  Sentences: ['Word', 'IsAudioCard'],
+  Mined: ['Word', 'Sentence', 'SentenceAudio'],
+};
+const review = (id: number, ease: number, ivl: number) => ({ id, ease, ivl, factor: 2500, time: 1500, type: 1 });
+const CARDS: Card[] = [
+  {
+    id: 1,
+    note: 11,
+    deck: 'Japanese',
+    kind: 'Core',
+    fields: ['食べる', 'たべる'],
+    type: 2,
+    due: TODAY - 3,
+    interval: 12,
+    log: [review(NOW - 15 * DAY, 3, 12), review(NOW - 20 * DAY, 3, 5)],
+  },
+  // Lent to a filtered deck: its date is hidden.
+  {
+    id: 2,
+    note: 12,
+    deck: 'Japanese',
+    lentTo: 'Held',
+    kind: 'Core',
+    fields: ['飲む', 'のむ'],
+    type: 2,
+    due: -100_000,
+    interval: 30,
+    // The answers before this one were deleted.
+    log: [{ ...review(NOW - 10 * DAY, 3, 30), lastIvl: 12 }],
+  },
+  { id: 3, note: 13, deck: 'Japanese::Core', kind: 'Core', fields: ['見る', 'みる'], due: 7 },
+  { id: 4, note: 14, deck: 'Other', kind: 'English', fields: ['dog', 'perro'], type: 2, due: TODAY, interval: 1 },
+];
+
+/** AnkiConnect's answers, with the searches that the reader makes. */
+function anki({ knowsParts = true, cards = CARDS } = {}) {
+  const asked: string[] = [];
+  const matches = (card: Card, escaped: string): boolean => {
+    const query = escaped.replaceAll('\\', '');
+    const kinds = [...query.matchAll(/"note:([^"]+)"/g)].map((match) => match[1]);
+    if (kinds.length > 0 && !kinds.includes(card.kind)) return false;
+    const [, id, days] = /^cid:(\d+) prop:due>=(-?\d+)$/.exec(query) ?? [];
+    if (id) return card.id === Number(id) && (card.due ?? 0) - TODAY >= Number(days);
+    if (query === '-is:new') return Boolean(card.type);
+    if (query === 'deck:filtered') return Boolean(card.lentTo);
+    const deck = /^"deck:([^"]+)" -"deck:\1::\*"/.exec(query)?.[1];
+    return deck === undefined || card.deck === deck || card.lentTo === deck;
+  };
+  const answer = (action: string, params: Record<string, any>): unknown => {
+    const found = cards.filter((card) => matches(card, params.query ?? ''));
+    const named = (names: string[], values: string[]) =>
+      Object.fromEntries(names.map((name, order) => [name, { value: values[order], order }]).reverse());
+    switch (action) {
+      case 'multi':
+        return params.actions.map((each: any) => ({ result: answer(each.action, each.params), error: null }));
+      case 'deckNames':
+        return ['Default', 'Held', 'Japanese', 'Japanese::Core', 'Other'];
+      case 'modelNames':
+        return [...Object.keys(FIELDS), 'Unused'];
+      case 'findNotes':
+        return [...new Set(found.map((card) => card.note))];
+      case 'findCards':
+        return found.map((card) => card.id);
+      case 'notesInfo':
+        return params.notes.map((id: number) => {
+          const card = cards.find(({ note }) => note === id) as Card;
+          return { noteId: id, modelName: card.kind, fields: named(FIELDS[card.kind] ?? [], card.fields) };
+        });
+      case 'modelTemplates':
+        return { 'Card 1': { Front: `{{${FIELDS[params.modelName]?.[0]}}}`, Back: '' } };
+      case 'cardsInfo':
+        if (params.fields && !knowsParts) throw new Error("unexpected keyword argument 'fields'");
+        return params.cards.map((id: number) => {
+          const { type = 0, ...card } = cards.find((each) => each.id === id) as Card;
+          return {
+            cardId: id,
+            note: card.note,
+            modelName: card.kind,
+            fields: named(FIELDS[card.kind] ?? [], card.fields),
+            ord: 0,
+            type,
+            queue: card.queue ?? type,
+            due: card.due ?? 0,
+            interval: card.interval ?? 0,
+          };
+        });
+      case 'getReviewsOfCards':
+        return Object.fromEntries(
+          params.cards.map((id: number) => [id, cards.find((card) => card.id === id)?.log ?? []]),
+        );
+      case 'getDeckConfig':
+        if (params.deck === 'Held') return { name: 'Held', dyn: 1 };
+        return {
+          dyn: false,
+          mod: 1,
+          desiredRetention: 0.87,
+          new: { perDay: 7, delays: [1, 10] },
+          lapse: { delays: [10] },
+        };
+    }
+    throw new Error(`nobody answers ${action}`);
+  };
+  const ask: AskAnki = async (action, params = {}) => {
+    asked.push(action);
+    return answer(action, params);
+  };
+  return { ask, asked };
+}
+
+const read = async (ask: AskAnki, progress = vi.fn()) => {
+  vi.setSystemTime(NOW);
+  const live = await readLiveAnki(ask, 'America/Bogota');
+  const choice = { decks: ['Japanese', 'Japanese::Core'], fields: { Core: 'Word' }, fresh: true };
+  return { overview: live.overview, ...(await live.read(choice, progress)) };
+};
+
+describe('the Anki open on this computer', () => {
+  test('says which decks it has, each note in its own', async () => {
+    const { overview } = await read(anki().ask);
+    expect(overview.decks).toEqual([
+      { id: 'Japanese', name: 'Japanese', kinds: [{ kind: 'Core', notes: 2, fresh: 0 }] },
+      { id: 'Japanese::Core', name: 'Japanese::Core', kinds: [{ kind: 'Core', notes: 1, fresh: 1 }] },
+      { id: 'Other', name: 'Other', kinds: [{ kind: 'English', notes: 1, fresh: 0 }] },
+    ]);
+    expect(overview.kinds).toEqual([
+      {
+        id: 'Core',
+        name: 'Core',
+        fields: [
+          { name: 'Word', examples: ['食べる', '飲む', '見る'] },
+          { name: 'Kana', examples: ['たべる', 'のむ', 'みる'] },
+        ],
+        guess: 'Word',
+      },
+      { id: 'English', name: 'English', fields: [], guess: null },
+    ]);
+  });
+
+  test('keeps a deck with every card lent out, and not the filtered one that has them', async () => {
+    const lent = CARDS.map((card) => ({ ...card, lentTo: 'Held' }));
+    const { overview } = await read(anki({ cards: lent }).ask);
+    expect(overview.decks.map(({ name }) => name)).toEqual(['Japanese', 'Japanese::Core', 'Other']);
+  });
+
+  test('gives its cards with their dates, although it does not say which day today is', async () => {
+    const { cards, settings } = await read(anki().ask);
+    expect(cards).toEqual([
+      {
+        word: '食べる',
+        reading: 'たべる',
+        state: 'review',
+        dueAt: NOW - 3 * DAY,
+        days: 12,
+        addedAt: NOW - 20 * DAY,
+        reviews: [
+          [NOW - 20 * DAY, 3, 1500, 5],
+          [NOW - 15 * DAY, 3, 1500, 12],
+        ],
+        deck: 'Japanese',
+      },
+      {
+        word: '飲む',
+        reading: 'のむ',
+        state: 'review',
+        dueAt: NOW + 20 * DAY,
+        days: 30,
+        addedAt: NOW - 22 * DAY,
+        reviews: [
+          [NOW - 22 * DAY, 0, 0, 12],
+          [NOW - 10 * DAY, 3, 1500, 30],
+        ],
+        deck: 'Japanese',
+      },
+      { word: '見る', reading: 'みる', state: 'new', deck: 'Japanese' },
+    ]);
+    expect(settings).toMatchObject({ retention: 0.87, newPerDay: 7, learningSteps: [1, 10], relearningSteps: [10] });
+  });
+
+  test('gives them too with every date hidden', async () => {
+    const paused = CARDS.map((card) => ({ ...card, queue: card.type === 2 ? -1 : 0 }));
+    const { cards } = await read(anki({ cards: paused }).ask);
+    expect(cards.map(({ dueAt }) => dueAt)).toEqual([NOW - 3 * DAY, NOW + 20 * DAY, undefined]);
+  });
+
+  test('knows which cards of ours are heard, and has nothing to say of the same mark in others', async () => {
+    const cards: Card[] = [
+      { id: 1, note: 11, deck: 'Japanese', kind: 'Nadeshiko', fields: ['食べる', 'x'], due: 1 },
+      { id: 2, note: 12, deck: 'Japanese', kind: 'Nadeshiko', fields: ['飲む', ''], due: 2 },
+      { id: 3, note: 13, deck: 'Japanese', kind: 'Sentences', fields: ['見る', 'x'], due: 3 },
+    ];
+    const live = await readLiveAnki(anki({ cards }).ask, 'America/Bogota');
+    const choice = { decks: ['Japanese'], fields: { Nadeshiko: 'Word', Sentences: 'Word' }, fresh: true };
+    const found = (await live.read(choice, vi.fn())).cards;
+    expect(found.map(({ word, byEar }) => [word, byEar])).toEqual([
+      ['食べる', true],
+      ['飲む', undefined],
+      ['見る', undefined],
+    ]);
+  });
+
+  test('names their pictures and sounds, whose size it does not say', async () => {
+    const [card] = CARDS;
+    const cards = [{ ...(card as Card), kind: 'Mined', fields: ['食べる', '猫が<b>食べる</b>。', '[sound:a.mp3]'] }];
+    const live = await readLiveAnki(anki({ cards }).ask, 'America/Bogota');
+    const found = await live.read({ decks: ['Japanese'], fields: { Mined: 'Word' }, fresh: true }, vi.fn());
+    expect(found.cards[0]?.own).toEqual({ sentence: '猫が食べる。', marked: [2, 5], sound: ['a.mp3', 0] });
+  });
+
+  test('works with a version that always says everything of a card', async () => {
+    const older = anki({ knowsParts: false });
+    expect((await read(older.ask)).cards).toHaveLength(3);
+    expect(older.asked.filter((action) => action === 'cardsInfo')).toHaveLength(2);
+  });
+
+  test('says how far it is, up to the end', async () => {
+    const progress = vi.fn();
+    await read(anki().ask, progress);
+    const shares = progress.mock.calls.map(([done, total]) => done / total);
+    expect(shares).toEqual([...shares].sort((a, b) => a - b));
+    expect(shares.at(-1)).toBe(1);
+  });
+
+  test('fails when Anki stops answering', async () => {
+    const { ask } = anki();
+    const cut: AskAnki = (action, params) =>
+      action === 'getReviewsOfCards' ? Promise.reject(new Error('closed')) : ask(action, params);
+    await expect(read(cut)).rejects.toThrow('closed');
+  });
+
+  test('does not take a search that failed for an empty deck', async () => {
+    const { ask } = anki();
+    const busy: AskAnki = async (action, params) => {
+      const answers = await ask(action, params);
+      if (action === 'multi') (answers as object[])[1] = { result: null, error: 'A collection operation is active.' };
+      return answers;
+    };
+    await expect(read(busy)).rejects.toThrow('findNotes');
+  });
+});

@@ -1,5 +1,6 @@
 import type { GetUserPreferences, UpdateUserPreferences } from 'generated/routes/user';
 import { assertUser } from '@app/middleware/authentication';
+import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import { User, type FavoriteMediaItem, type HiddenMediaItem, type UserPreferences } from '@app/models/User';
 import { ALL_CATEGORIES } from '@app/models/Media';
 import { ValidationFailedError } from '@app/errors';
@@ -112,7 +113,7 @@ export async function mutateUserPreferences(
   userId: number,
   mutate: (current: UserPreferences) => UserPreferences,
 ): Promise<UserPreferences> {
-  return User.getRepository().manager.transaction(async (manager) => {
+  const preferences = await User.getRepository().manager.transaction(async (manager) => {
     const locked = await manager
       .createQueryBuilder(User, 'user')
       .setLock('pessimistic_write')
@@ -124,4 +125,7 @@ export async function mutateUserPreferences(
 
     return updated;
   });
+  // The link in an email changes them without a session: the next page has to show it.
+  invalidateUserCache(userId);
+  return preferences;
 }
