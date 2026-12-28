@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { createI18n } from 'vue-i18n';
 import es from '../../i18n/locales/es.json';
+import { useFormat } from '~/composables/useFormat';
+import { useStudySourceName } from '~/composables/useStudySourceName';
 import { useWelcome } from '~/composables/useWelcome';
 import { rememberAuthReturnTo } from '~/utils/authAnalytics';
 import WelcomePage from './welcome.vue';
@@ -17,7 +19,12 @@ vi.mock('~/components/welcome/Import.vue', () => ({
     template: `<button @click="$emit('brought')">Traer de {{ app }}</button><button @click="$emit('skip')">Sin esperar</button>`,
   },
 }));
-const i18n = createI18n<{ message: typeof es }, 'es', false>({ legacy: false, locale: 'es', messages: { es } });
+const i18n = createI18n<{ message: typeof es }, 'es', false>({
+  legacy: false,
+  locale: 'es',
+  messages: { es },
+  numberFormats: { es: { decimal: { style: 'decimal' }, percent: { style: 'percent' } } },
+});
 const scene = {
   id: 'scene-1',
   show: 'show-1',
@@ -42,7 +49,7 @@ const pool = {
   greetings: [
     { romaji: 'arigatō', scene: { ...scene, before: 'ありがとう', said: '', after: '', translation: 'Gracias.' } },
   ],
-  searches: [{ word: '夢', scenes: [scene] }],
+  searches: [{ word: '夢', reading: 'ゆめ', meaning: 'dream', scenes: [scene] }],
 };
 const result = { known: 1462, sentences: 37, bars: [0.9, 0.7, 0.6, 0.5, 0.2, 0.1], scenes: [scene] };
 const changed = {
@@ -60,6 +67,38 @@ let saved: Record<string, unknown> | null;
 let left: number | Error;
 const play = vi.fn();
 vi.stubGlobal('useWelcome', useWelcome);
+vi.stubGlobal('useFormat', useFormat);
+vi.stubGlobal('useStudySourceName', useStudySourceName);
+/** The shows to choose from, as a new deck in Review offers them, have their own tests. */
+const showPicker = {
+  props: ['has', 'isHere', 'fromZero', 'category'],
+  emits: ['toggle'],
+  setup: () => ({ shows }),
+  template: `<div class="picker-stub" :data-category="category ?? 'all'"><button v-for="show in shows.slice(0, 3)" :key="show.publicId" type="button" :aria-pressed="has({ media: show })" @click="$emit('toggle', { media: show })">{{ show.publicId }}</button></div>`,
+};
+/** The ways of Anki, as Review offers them, have their own tests too. */
+const ankiWays = {
+  emits: ['words', 'sync', 'file'],
+  template: `<div><button @click="$emit('words')">Solo traer mis palabras</button><button @click="$emit('sync')">Repasar en Nadeshiko y en Anki</button><button @click="$emit('file')">Pasarme a Nadeshiko</button></div>`,
+};
+const brought: string[] = [];
+const ankiDecks = {
+  setup: (_: unknown, { expose }: { expose: (its: object) => void }) =>
+    expose({ step: 'choose', chosen: ['Core'], busy: false, bring: async () => brought.push('Core') }),
+  template: '<div>Core</div>',
+};
+const components = {
+  StudyNewAnki: ankiWays,
+  StudyNewSync: ankiDecks,
+  UiBaseIcon: true,
+  StudySourceCover: true,
+  StudyNewShows: showPicker,
+  StudySegments: {
+    props: ['modelValue', 'options'],
+    emits: ['update:modelValue'],
+    template: `<div><button v-for="option in options" :key="option.value" type="button" class="kind" @click="$emit('update:modelValue', option.value)">{{ option.label }}</button></div>`,
+  },
+};
 vi.stubGlobal('definePageMeta', vi.fn());
 vi.stubGlobal('useSeoMeta', vi.fn());
 vi.stubGlobal('useRouter', () => ({
@@ -72,7 +111,11 @@ vi.stubGlobal('useRouter', () => ({
 }));
 vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
 vi.stubGlobal('useI18n', () => i18n.global);
-vi.stubGlobal('usePostHog', () => undefined);
+/** What the welcome tells PostHog, to know who goes on without a deck, or with another app. */
+const captured: Array<[string, Record<string, unknown>]> = [];
+vi.stubGlobal('usePostHog', () => ({
+  capture: (event: string, properties: Record<string, unknown>) => captured.push([event, properties]),
+}));
 vi.stubGlobal('userStore', () => ({ userId: '12' }));
 vi.stubGlobal('useSceneAudio', () => ({ stop: vi.fn(), play, preload: vi.fn(), seconds: ref(0), playing: ref(false) }));
 vi.stubGlobal('useStudyWords', () => ({
@@ -87,7 +130,7 @@ const counts = ref({ counts: { learning: 0 } });
 const working = ref(false);
 /** What the server counts as known after bringing them. */
 let known = 1462;
-vi.stubGlobal('useAnkiDoor', () => ({ path: ref('/study#anki') }));
+vi.stubGlobal('useAnkiDoor', () => ({ path: ref('/study#anki'), isSynced: ref(false) }));
 vi.stubGlobal('useVocabulary', () => ({ overview: counts, working, loadOverview: vi.fn(), setComprehensionFilter }));
 vi.stubGlobal('useShowIdeas', () => ({
   ideas: ref(shows),
@@ -96,7 +139,51 @@ vi.stubGlobal('useShowIdeas', () => ({
 }));
 vi.stubGlobal('useMediaName', () => ({ mediaName: ({ publicId }: (typeof shows)[number]) => publicId }));
 vi.stubGlobal('useMotionPreference', () => ({ prefersReducedMotion: () => true }));
-vi.stubGlobal('$fetch', async (path: string, options: { body: Record<string, unknown> }) => {
+/** The deck the welcome made, and the words it put in it. */
+let made: Record<string, unknown> | null;
+let added: Array<{ from: unknown; deck: unknown; words: unknown[] }>;
+/** Whether the words they missed cannot be added now. */
+let refusesWords: boolean;
+/** The deck as the server has it, and what the welcome changed in it. */
+type Asked = { kind: string; kanji?: object; media?: string; list?: string };
+let inDeck: { id: number; name: string; sources: Array<Record<string, unknown> & { id: number }> } | null;
+let changes: string[];
+const asSource = ({ kanji, media, list }: Asked) => ({ kanji, list, ...(media && { media: { publicId: media } }) });
+vi.stubGlobal('$fetch', async (path: string, options: { method?: string; body: Record<string, unknown> }) => {
+  if (path.endsWith('/user/study')) return { summary: { decks: inDeck ? [inDeck] : [] } };
+  if (path.endsWith('/decks/7/sources')) {
+    if (options.method === 'PUT') {
+      changes.push(`order ${options.body.ids}`);
+      return;
+    }
+    const ids = (options.body.sources as Asked[]).map((source) => {
+      const id = 20 + changes.length;
+      changes.push(`add ${source.media ?? source.list}`);
+      inDeck?.sources.push({ id, ...asSource(source) });
+      return id;
+    });
+    return { ids };
+  }
+  if (path.endsWith('/decks/7')) {
+    changes.push(`set ${JSON.stringify(options.body)}`);
+    return;
+  }
+  if (path.includes('/study/sources/')) {
+    changes.push(`remove ${path.split('/').at(-1)}`);
+    return;
+  }
+  if (path.endsWith('/study/decks')) {
+    made = options.body;
+    const sources = (made.sources as Asked[]).map((source, i) => ({ id: 10 + i, ...asSource(source) }));
+    inDeck = { id: 7, name: String(made.name), sources };
+    return { id: 7 };
+  }
+  if (path.endsWith('/study/cards')) {
+    if (refusesWords) throw Error('offline');
+    const { from, deck: into, words: some } = options.body as { from: unknown; deck: unknown; words: unknown[] };
+    added.push({ from, deck: into, words: some });
+    return { cards: [], paused: [], marks: [], deck: { id: into, name: 'deck' } };
+  }
   if (path.endsWith('/brought')) return { ...result, known };
   if (path.endsWith('/test')) {
     saved = options.body;
@@ -118,15 +205,22 @@ beforeEach(() => {
   known = 1462;
   deck = [];
   saved = null;
+  made = null;
+  added = [];
+  refusesWords = false;
+  inDeck = null;
+  changes = [];
+  captured.splice(0);
   left = 0;
   sessionStorage.clear();
   localStorage.clear();
   play.mockClear();
 });
 
-async function render() {
+/** The page as it opens; unless told to stay on the greeting, past it to the levels. */
+async function render({ greeting = false } = {}) {
   const page = mount(WelcomePage, {
-    global: { plugins: [i18n], stubs: { UiBaseIcon: true, NuxtLink: { template: '<a><slot/></a>' } } },
+    global: { plugins: [i18n], stubs: { ...components, NuxtLink: { template: '<a><slot/></a>' } } },
   });
   await flushPromises();
   const click = async (label: string) => {
@@ -135,18 +229,431 @@ async function render() {
     await button.trigger('click');
     await flushPromises();
   };
-  return { page, click };
+  // Past the greeting and the goals, to the levels, as before there were any.
+  if (!greeting && page.text().includes('Te damos la bienvenida')) {
+    await click('Empezar');
+    await click('Prefiero no decirlo');
+  }
+  /** A goal, by its name: its picture comes first. */
+  const pick = async (label: string) => {
+    const goal = page.findAll('.goal').find((b) => b.get('.name').text().startsWith(label));
+    if (!goal) throw Error(`Missing goal ${label}`);
+    await goal.trigger('click');
+    await flushPromises();
+  };
+  return { page, click, pick };
 }
 
-test('reveals a scene only after answering and saves a correction when finishing early', async () => {
+test('it begins with a greeting that says what the minute is for, before asking anything', async () => {
+  const { page, click } = await render({ greeting: true });
+  expect(page.text()).toContain('Te damos la bienvenida a Nadeshiko');
+  expect(page.text()).toContain('Aprende japonés con escenas reales de anime y series.');
+  expect(page.text()).not.toContain('¿Cuánto japonés sabes?');
+  expect(page.find('[aria-label="Volver"]').exists()).toBe(false);
+  await click('Empezar');
+  expect(page.text()).toContain('¿Para qué aprendes japonés?');
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  expect(page.text()).toContain('Te damos la bienvenida a Nadeshiko');
+});
+
+test('why they learn makes their first deck, explained before it is made, with the words they missed', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  expect(page.find('.go').attributes('disabled')).toBeDefined();
+  await pick('Aprobar el JLPT');
+  await pick('Por gusto');
+  expect(page.findAll('[aria-pressed="true"]')).toHaveLength(2);
+  await click('Continuar');
+  await click('N5');
+  await click('No la conozco');
+  await click('Siguiente');
+  await click('Saltar');
+  await click('Continuar');
+  expect(page.text()).toContain('Así será tu repaso');
+  expect(page.text()).toContain('Rumbo al JLPT N4');
+  expect(page.text()).toContain('JLPT N4');
+  expect(page.text()).toContain('2000 palabras comunes');
+  expect(page.text()).not.toContain('Lista de palabras');
+  expect(page.text()).toContain('La palabra que fallaste en el test');
+  expect(page.text()).toContain('Las palabras que ya sabes no se repasan.');
+  expect(made).toBeNull();
+
+  await click('Crear mi mazo');
+  expect(made).toMatchObject({
+    name: 'Rumbo al JLPT N4',
+    settings: { newOrder: 'turns' },
+    reader: 12,
+    sources: [
+      { kind: 'word_set', list: 'jlpt-n4' },
+      { kind: 'word_set', list: 'common-2000' },
+    ],
+  });
+  expect(added).toEqual([{ from: 'scene', deck: 7, words: [{ wordId: 1, reading: 'ゆめ', segment: 'scene-1' }] }]);
+  expect(page.findAll('article')).toHaveLength(4);
+  // Those words are in the deck already: Review only opens it.
+  await click('Repasar');
+  expect(deck).toEqual([]);
+  expect(destination).toBe('/es/study');
+});
+
+/** What whoever cannot read yet learns first. */
+const hiragana = { kind: 'kanji', kanji: expect.objectContaining({ name: 'Hiragana', unit: 'kana' }) };
+const katakana = { kind: 'kanji', kanji: expect.objectContaining({ name: 'Katakana', unit: 'kana' }) };
+
+test('anime asks what they watch, and puts the shows they choose first', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Ver anime');
+  await click('Continuar');
+  expect(page.text()).toContain('¿Qué te gusta ver?');
+  await click('Acción real');
+  expect(page.get('.picker-stub').attributes('data-category')).toBe('JDRAMA');
+  await click('show-2');
+  await click('show-3');
+  await click('Continuar con 2 series');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  await click('Crear mi mazo');
+  expect(made?.sources).toEqual([
+    hiragana,
+    katakana,
+    { kind: 'media', media: 'show-2' },
+    { kind: 'media', media: 'show-3' },
+    { kind: 'word_set', list: 'common-1000' },
+  ]);
+});
+
+test('anime with no show of their own takes the easiest, and whoever starts from nothing gets the most common thousand', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Ver anime');
+  await click('Continuar');
+  await click('Empezar por la más fácil para mí');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  expect(page.text()).toContain('Para ver anime');
+  expect(page.text()).toContain('show-1');
+  await click('Crear mi mazo');
+  expect(made?.sources).toEqual([
+    hiragana,
+    katakana,
+    { kind: 'media', media: 'show-1' },
+    { kind: 'word_set', list: 'common-1000' },
+  ]);
+});
+
+test('whoever begins is not asked what they study with, and finds the way out to Anki on the deck', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('N5');
+  await click('Saltar');
+  await click('Continuar');
+  expect(page.text()).toContain('Así será tu repaso');
+  const bar = () => Number(page.get('[role="progressbar"]').attributes('aria-valuenow'));
+  expect(bar()).toBe(96);
+  await click('Ya estudio con Anki u otra app');
+  expect(page.text()).toContain('¿Con qué estudias?');
+  expect(page.text()).not.toContain('No, empiezo aquí');
+  // What they answered takes them on, so the bar does not go back.
+  expect(bar()).toBe(96);
+  await click('Anki');
+  expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
+  await click('Solo traer mis palabras');
+  expect(page.text()).toContain('Traer de anki');
+  await click('Ahora no, seguir');
+  expect(made).toBeNull();
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+  expect(captured.find(([event]) => event === 'welcome_elsewhere')?.[1]).toEqual({
+    choice: 'anki',
+    level: 'n5',
+    asked: false,
+  });
+  // Back to where they review, and from there to their deck, which is still there to make.
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  expect(page.text()).toContain('Traer de anki');
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  expect(page.text()).toContain('Así será tu repaso');
+  expect(bar()).toBe(96);
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  // The arrow back does take the bar back.
+  expect(bar()).toBe(92);
+});
+
+test('whoever goes on reviewing in Anki brings what they know, and is not offered a deck', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  await click('Ya estudio con Anki u otra app');
+  await click('Anki');
+  await click('Solo traer mis palabras');
+  await click('Traer de anki');
+  expect(page.text()).toContain('1.462 palabras en tu vocabulario');
+  await click('Continuar');
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+  expect(made).toBeNull();
+});
+
+test('the other two ways of Anki: its decks are chosen here, and a file is brought in Review', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('N4');
+  await click('Saltar');
+  await click('Continuar');
+  await click('Anki');
+  const back = async () => {
+    await page.get('[aria-label="Volver"]').trigger('click');
+    await flushPromises();
+  };
+  await click('Repasar en Nadeshiko y en Anki');
+  expect(page.text()).toContain('Core');
+  // The arrow goes back to the ways, not out of them.
+  await back();
+  expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
+  await click('Repasar en Nadeshiko y en Anki');
+  await click('Añadir mazo');
+  expect(brought).toEqual(['Core']);
+  // They have a deck already, so they are not offered another.
+  expect(made).toBeNull();
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+  await back();
+  expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
+  await click('Pasarme a Nadeshiko');
+  expect(destination).toBe('/es/study/import?from=anki');
+});
+
+test('with words from another app, their deck is for what they know with them', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  await click('Ya estudio con Anki u otra app');
+  await click('Otra app');
+  await click('Jiten');
+  await click('Traer de jiten');
+  await click('Continuar');
+  expect(page.text()).toContain('Así será tu repaso');
+  expect(page.text()).not.toContain('Ya estudio con Anki u otra app');
+  await click('Crear mi mazo');
+  // 1,462 words are N5, and they can read.
+  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
+});
+
+test('what they chose is still there after bringing words from the levels, or going on without waiting', async () => {
+  for (const way of ['Traer de anki', 'Sin esperar']) {
+    sessionStorage.clear();
+    const { page, click, pick } = await render({ greeting: true });
+    await click('Empezar');
+    await pick('Aprobar el JLPT');
+    await click('Continuar');
+    await click('Ya estudio en otro sitio');
+    await click('Anki');
+    await click(way);
+    if (way === 'Traer de anki') await click('Continuar');
+    expect(page.text()).toContain('Así será tu repaso');
+    expect(page.text()).not.toContain('Hiragana');
+    page.unmount();
+  }
+});
+
+test('coming back from the other apps without words keeps the test', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  const back = async () => {
+    await page.get('[aria-label="Volver"]').trigger('click');
+    await flushPromises();
+  };
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('N4');
+  await click('No la conozco');
+  await click('Siguiente');
+  await click('Saltar');
+  await click('Continuar');
+  await click('Otra app');
+  await click('Jiten');
+  await back();
+  await back();
+  expect(page.text()).toContain('¿Ya estudias japonés con alguna app?');
+  await click('No, empiezo aquí');
+  expect(page.text()).toContain('3000 palabras comunes');
+  expect(page.text()).toContain('La palabra que fallaste en el test');
+  await back();
+  await back();
+  expect(page.text()).toContain('Conoces 1.450 palabras');
+});
+
+test('with a deck, the way on is its first review', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  expect(page.text()).toContain('10 tarjetas nuevas');
+  await click('Crear mi mazo');
+  expect(page.findAll('button').some((b) => b.text() === 'Listo')).toBe(false);
+  await click('Empezar mi primer repaso');
+  expect(destination).toBe('/es/study/review?deck=7');
+  await click('Ahora no');
+  expect(destination).toBe('/es/');
+});
+
+test('changing their answers changes the deck they made, and not what they put in it themselves', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  const back = async () => {
+    await page.get('[aria-label="Volver"]').trigger('click');
+    await flushPromises();
+  };
+  await click('Empezar');
+  await pick('Aprobar el JLPT');
+  await click('Continuar');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  await click('Crear mi mazo');
+  await back();
+  await click('Continuar');
+  // Nothing new: it only goes on.
+  expect(changes).toEqual([]);
+  inDeck?.sources.push({ id: 15, list: 'core-2000' });
+  await back();
+  await back();
+  await back();
+  await back();
+  expect(page.text()).toContain('¿Para qué aprendes japonés?');
+  await click('Continuar');
+  await click('N5');
+  await click('Saltar');
+  await click('Continuar');
+  made = null;
+  await click('Continuar');
+  expect(made).toBeNull();
+  // Now they can read: no hiragana, the next lists, and in turns.
+  expect(changes).toEqual([
+    'add jlpt-n4',
+    'add common-2000',
+    'remove 10',
+    'remove 11',
+    'remove 12',
+    'remove 13',
+    'order 20,21',
+    'set {"name":"Rumbo al JLPT N4","settings":{"newOrder":"turns"}}',
+  ]);
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+});
+
+test('the words they missed go in the deck on another try, without a second deck', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('N5');
+  await click('No la conozco');
+  await click('Siguiente');
+  await click('Saltar');
+  await click('Continuar');
+  refusesWords = true;
+  await click('Crear mi mazo');
+  expect(page.text()).toContain('Así será tu repaso');
+  refusesWords = false;
+  made = null;
+  await click('Continuar');
+  expect(made).toBeNull();
+  expect(added).toHaveLength(1);
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+});
+
+test('another reason gets a deck too, of the most common words', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Otro motivo');
+  await click('Continuar');
+  await click('N5');
+  await click('Saltar');
+  await click('Continuar');
+  expect(page.text()).toContain('Mi japonés');
+  await click('Crear mi mazo');
+  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
+});
+
+test('a reload on the deck keeps the show it suggested', async () => {
+  const before = await render({ greeting: true });
+  await before.click('Empezar');
+  await before.pick('Ver anime');
+  await before.click('Continuar');
+  await before.click('Empezar por la más fácil para mí');
+  await before.click('Empiezo de cero');
+  await before.click('Continuar');
+  before.page.unmount();
+  const { page } = await render();
+  expect(page.text()).toContain('show-1');
+});
+
+test('past N5 they are asked first, and saying no leads to their deck', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('N4');
+  await click('Saltar');
+  await click('Continuar');
+  expect(page.text()).toContain('¿Ya estudias japonés con alguna app?');
+  await click('No, empiezo aquí');
+  expect(page.text()).toContain('Así será tu repaso');
+  await page.get('[aria-label="Volver"]').trigger('click');
+  await flushPromises();
+  await click('Otra app');
+  expect(page.text()).toContain('WaniKani');
+  expect(captured.filter(([event]) => event === 'welcome_elsewhere').map(([, said]) => said.choice)).toEqual([
+    'here',
+    'other',
+  ]);
+});
+
+test('without a deck, nothing is made and the cards come next', async () => {
+  const { page, click, pick } = await render({ greeting: true });
+  await click('Empezar');
+  await pick('Por gusto');
+  await click('Continuar');
+  await click('Empiezo de cero');
+  await click('Continuar');
+  await click('Seguir sin mazo');
+  expect(made).toBeNull();
+  expect(captured.find(([event]) => event === 'welcome_deck_without')?.[1]).toEqual({ level: 'zero', goals: ['fun'] });
+  expect(page.findAll('article')).toHaveLength(4);
+});
+
+test('not now from the greeting goes to the cards, as skipping does', async () => {
+  const { page, click } = await render({ greeting: true });
+  await click('Ahora no');
+  expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
+  expect(saved).toBeNull();
+});
+
+test('reveals a scene only after answering, with only the way on, and saves when finishing early', async () => {
   const { page, click } = await render();
   await click('N5');
   expect(page.text()).toContain('その夢は？');
   expect(page.text()).not.toContain('sueño');
-  await click('La conozco');
+  await click('No la conozco');
   expect(page.text()).toContain('ゆめ · sueño');
   expect(play).toHaveBeenCalledWith('/clip');
-  await click('No la conocía');
+  expect(page.findAll('.actions button').map((b) => b.text())).toEqual(['Siguiente']);
   await click('Siguiente');
   expect(page.text()).toContain('Llevas 1.');
   expect(page.text()).not.toMatch(/Conoces \d/);
@@ -301,7 +808,7 @@ test('a reload goes on with the same word, and coming back from a card finds the
 
   const { page, click } = await render();
   expect(page.text()).toContain('Llevas 1.');
-  expect(page.text()).toContain('Sí la conocía');
+  expect(page.findAll('.actions button').map((b) => b.text())).toEqual(['Siguiente']);
   await click('Siguiente');
   await click('Saltar');
   expect(saved?.answers).toHaveLength(2);
@@ -357,9 +864,15 @@ test('going back from the result works even when it cannot be undone', async () 
 test('the keyboard goes on from the next button', async () => {
   const page = mount(WelcomePage, {
     attachTo: document.body,
-    global: { plugins: [i18n], stubs: { UiBaseIcon: true, NuxtLink: true } },
+    global: { plugins: [i18n], stubs: { ...components, NuxtLink: true } },
   });
   await flushPromises();
+  await page.get('.hello .start').trigger('click');
+  await flushPromises();
+  expect(document.activeElement?.textContent).toBe('¿Para qué aprendes japonés?');
+  await page.get('.goals-step .none').trigger('click');
+  await flushPromises();
+  expect(document.activeElement?.textContent).toBe('¿Cuánto japonés sabes?');
   await page.findAll('.levels button')[1]?.trigger('click');
   await flushPromises();
   expect(document.activeElement?.tagName).toBe('ARTICLE');

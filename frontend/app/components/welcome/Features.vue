@@ -242,6 +242,12 @@ const name = (key: Feature) => t(key === 'search' ? 'common.search' : `navbar.bu
               <span lang="ja" class="pill">{{ example.word }}</span>
             </button>
           </div>
+          <div :key="search.word" class="face entry swap">
+            <span
+              ><b lang="ja">{{ search.word }}</b> <small lang="ja">{{ search.reading }}</small></span
+            >
+            <strong lang="en">{{ search.meaning }}</strong>
+          </div>
           <button
             v-for="scene in search.scenes"
             :key="scene.id"
@@ -556,6 +562,16 @@ img {
 }
 .box .pill {
   padding: 3px 10px;
+}
+.entry {
+  display: grid;
+  padding: 5px 14px 7px;
+}
+.entry b {
+  font-size: 20px;
+}
+.entry small {
+  color: var(--ink-muted);
 }
 .found {
   display: flex;

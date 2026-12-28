@@ -22,7 +22,7 @@ type Line = Omit<WelcomeScene, 'translation'> & { translation: Text };
 interface Kept {
   words: Array<Omit<Welcome['words'][number], 'meaning' | 'scene'> & { meaning: Text; scene: Line }>;
   greetings: Array<{ romaji: string; scene: Line }>;
-  searches: Array<{ word: string; scenes: Line[] }>;
+  searches: Array<{ word: string; reading: string; meaning: string; scenes: Line[] }>;
 }
 
 /** The other words of a scene are among these, the most common ones, whenever there is one like that. */
@@ -33,7 +33,7 @@ const BATCH = 20;
 const SCENES_READ = 6;
 /** Longer ones do not fit on a phone with their picture. */
 const MOST_CHARACTERS = 45;
-const SEARCH_SCENES = 3;
+const SEARCH_SCENES = 2;
 const GREETINGS_SHOWN = 3;
 /** Kept this long; then the next one to ask still gets these while others are found. */
 const FRESH_MS = 6 * 60 * 60_000;
@@ -192,7 +192,8 @@ async function build(db: DataSource): Promise<Kept> {
     const lines = linesOf(word.key);
     const others = lines.filter((line, i) => lines.findIndex(({ show }) => show === line.show) !== i);
     const each = [...lines.filter((line) => !others.includes(line)), ...others].slice(0, SEARCH_SCENES);
-    return each.length > 0 ? [{ word: word.word, scenes: each }] : [];
+    const { reading, meaning } = word;
+    return each.length > 0 ? [{ word: word.word, reading, meaning: meaning.en, scenes: each }] : [];
   });
   return { words, greetings: await greetingScenes(db, reader), searches };
 }
@@ -230,6 +231,6 @@ export async function welcomeWords(db: DataSource, locale: 'en' | 'es'): Promise
       scene: inLanguage(word.scene, locale),
     })),
     greetings: greetings.map((one) => ({ ...one, scene: inLanguage(one.scene, locale) })),
-    searches: searches.map(({ word, scenes }) => ({ word, scenes: scenes.map((line) => inLanguage(line, locale)) })),
+    searches: searches.map((one) => ({ ...one, scenes: one.scenes.map((line) => inLanguage(line, locale)) })),
   };
 }

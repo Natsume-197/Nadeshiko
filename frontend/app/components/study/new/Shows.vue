@@ -9,6 +9,8 @@ const props = defineProps<{
   isHere: (source: SourceName) => boolean;
   /** They know no words, so how many of a show they know says nothing. */
   fromZero: boolean;
+  /** Only shows of this kind, when they said what they like to watch. */
+  category?: string | null;
 }>();
 const emit = defineEmits<{ toggle: [source: SourceName] }>();
 
@@ -26,6 +28,7 @@ watch(results, (found) => {
 const isSearching = computed(() => searched.value !== '' || (query.value.trim() !== '' && loading.value));
 const shows = computed(() =>
   (isSearching.value ? results.value.filter(({ category }) => category !== 'YOUTUBE') : ideas.value)
+    .filter(({ category }) => !props.category || category === props.category)
     .map((media) => ({ source: sourceOfShow(media), percent: percentOf(media) }))
     .filter(({ source }) => !props.isHere(source)),
 );

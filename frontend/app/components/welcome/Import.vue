@@ -14,7 +14,7 @@ import { openFile, openLiveAnki, type OtherApp } from '~/utils/studyImport/readi
 import { appIcon, WORD_APPS, type WordApp } from '~/utils/welcome';
 
 /** Brings the words of another app into the reader's vocabulary. Their reviews stay there. */
-const props = defineProps<{ app: WordApp; busy: boolean }>();
+const props = defineProps<{ app: WordApp; busy: boolean; about?: string }>();
 const emit = defineEmits<{ brought: []; skip: [] }>();
 
 const { t } = useI18n();
@@ -207,6 +207,7 @@ async function chooseFile() {
 <template>
   <img :src="appIcon(app)" width="60" height="60" alt="" class="icon" />
   <h1 ref="heading" data-next tabindex="-1">{{ t('welcome.bring', { app: name }) }}</h1>
+  <p v-if="about" class="about">{{ about }}</p>
   <fieldset v-if="ways.length > 1" v-show="!opened && !waiting" class="ways">
     <legend class="sr-only">{{ t('welcome.whichWay') }}</legend>
     <label v-for="id in ways" :key="id">
@@ -282,6 +283,11 @@ async function chooseFile() {
 </template>
 
 <style scoped>
+.about {
+  margin-top: 6px;
+  color: var(--ink-muted);
+  text-wrap: balance;
+}
 .icon {
   margin: 0 auto 14px;
   border-radius: 24%;

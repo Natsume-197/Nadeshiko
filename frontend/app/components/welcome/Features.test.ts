@@ -26,7 +26,13 @@ const word = (text: string, rank: number) => ({
   },
 });
 const words = [word('老舗', 10_000), word('川', 400), word('約束', 600), word('給料', 4_000), word('書く', 200)];
-const pool: Welcome = { words, greetings: [], searches: [{ word: '夢', scenes: words.map(({ scene }) => scene) }] };
+const pool: Welcome = {
+  words,
+  greetings: [],
+  searches: [
+    { word: '約束', reading: 'やくそく', meaning: 'promise', scenes: words.slice(0, 2).map(({ scene }) => scene) },
+  ],
+};
 const shows = Array.from({ length: 18 }, (_, i) => ({ publicId: `obra ${i + 1}`, percent: 90 - i }));
 
 vi.stubGlobal('useI18n', () => i18n.global);
@@ -71,6 +77,13 @@ test('the review asks before it shows the answer, with the words they missed fir
   await press(study, 'Ver respuesta');
   expect(study.text()).toContain('significado 600');
   expect(page.emitted('play')).toEqual([['/audio-600']]);
+});
+
+test('a search says what the word means, and then who says it', () => {
+  const search = render().card('search');
+  expect(search.text()).toContain('verás qué significa');
+  expect(search.get('.entry').text()).toBe('約束 やくそくpromise');
+  expect(search.findAll('.found')).toHaveLength(2);
 });
 
 test('the catalog goes from the show they follow best, and without a count says no percentage', async () => {

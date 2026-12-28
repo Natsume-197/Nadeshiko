@@ -31,8 +31,9 @@ export interface Welcome {
   words: WelcomeWord[];
   /** For somebody who starts from nothing. */
   greetings: Array<{ romaji: string; scene: WelcomeScene }>;
-  /** Words with the scenes that say them, for the search card. */
-  searches: Array<{ word: string; scenes: WelcomeScene[] }>;
+  /** Words with the scenes that say them, for the search card. What they mean is in English, as Search says it whatever
+   * the language of the page. */
+  searches: Array<{ word: string; reading: string; meaning: string; scenes: WelcomeScene[] }>;
 }
 
 export interface WelcomeAnswer {
