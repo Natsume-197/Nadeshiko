@@ -88,6 +88,10 @@ test.each([
 test('says what kind of thing a source is', () => {
   const media = { publicId: 'x', category: 'ANIME', film: false } as never;
   expect(sourceKind({ list: 'jlpt-n5' })).toBe('study.source.kind.list');
+  expect(sourceKind({ kanji: { name: 'N5', characters: '日', skill: 'writing' } })).toBe('study.new.ways.kanji');
+  expect(sourceKind({ kanji: { name: 'Hiragana', unit: 'kana', characters: 'あ', skill: 'recognition' } })).toBe(
+    'study.new.ways.kana',
+  );
   expect(sourceKind({ text: { id: 1, name: 'A song' } })).toBe('study.source.kind.text');
   expect(sourceKind({ collection: { publicId: 'c', name: 'Mine' } })).toBe('study.source.kind.collection');
   expect(sourceKind({ media })).toBe('study.source.kind.anime');

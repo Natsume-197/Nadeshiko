@@ -3,6 +3,7 @@ import {
   type CountedSource,
   type CountedSources,
   type DeckSettings,
+  type KanjiSelection,
   type SourceOptions,
   type StudySourceTarget,
   WORD_KINDS,
@@ -33,11 +34,15 @@ export interface AddedSource {
 /** In all the decks of a reader. */
 const MAX_SOURCES = 200;
 
-/** Whether two rows of sources, or one and what is asked for as `v`, point to the same. */
+/** Whether two rows of sources, or one and what is asked for as `v`, point to the same. The name of a kanji selection is only its label: the same characters, unit
+ * and skill are the same source. */
 const isSame = (one: string, other: string): string =>
-  ['kind', 'word_set_id', 'first', 'media_id', 'episode', 'collection_id', 'text_id', 'kanji']
-    .map((column) => `${one}.${column} IS NOT DISTINCT FROM ${other}.${column}`)
-    .join(' AND ');
+  [
+    ...['kind', 'word_set_id', 'first', 'media_id', 'episode', 'collection_id', 'text_id'].map(
+      (column) => `${one}.${column} IS NOT DISTINCT FROM ${other}.${column}`,
+    ),
+    `(${one}.kanji - 'name') IS NOT DISTINCT FROM (${other}.kanji - 'name')`,
+  ].join(' AND ');
 
 type FoundSource = SourceRef & { options: Partial<SourceOptions> | null };
 
@@ -87,7 +92,8 @@ async function giveSources(db: Db, userId: number, deckId: number, sources: read
     const last = `(SELECT COALESCE(max(position), 0) + 1 FROM "StudySource" WHERE deck_id = $2 AND removed_at IS NULL)`;
     const [kept]: [Array<{ id: number }>, number] = await db.query(
       `UPDATE "StudySource" s
-          SET active = true, options = COALESCE($10::jsonb, s.options), removed_at = NULL,
+          SET active = true, options = COALESCE($10::jsonb, s.options), kanji = COALESCE($11::jsonb, s.kanji),
+              removed_at = NULL,
               position = CASE WHEN s.removed_at IS NULL THEN s.position ELSE ${last} END
         WHERE s.id = (SELECT o.id FROM "StudySource" o, ${asked}
                        WHERE o.user_id = $1 AND o.deck_id = $2 AND ${isSame('o', 'v')}
@@ -236,19 +242,28 @@ async function changeSource(
   });
 }
 
-/** Stops a source or lets it go on, and changes which of its words are wanted. */
+/** Stops a source or lets it go on, and changes which of its words are wanted. Of a course of kana, also whether they are
+ * read, written or both: the cards it has given stay. */
 export const updateSource = (
   dataSource: DataSource,
   userId: number,
   id: number,
-  { active, options }: { active: boolean | null; options: SourceOptions | null },
+  {
+    active,
+    options,
+    skill = null,
+  }: { active: boolean | null; options: SourceOptions | null; skill?: KanjiSelection['skill'] | null },
 ): Promise<void> =>
   changeSource(
     dataSource,
     userId,
     id,
-    'active = COALESCE($3::boolean, s.active), options = COALESCE($4::jsonb, s.options)',
-    { values: [active, options && JSON.stringify(chosenOptions(options))] },
+    `active = COALESCE($3::boolean, s.active), options = COALESCE($4::jsonb, s.options),
+     kanji = CASE WHEN $5::text IS NULL THEN s.kanji ELSE jsonb_set(s.kanji, '{skill}', to_jsonb($5::text)) END`,
+    {
+      which: `s.removed_at IS NULL AND ($5::text IS NULL OR s.kanji->>'unit' = 'kana')`,
+      values: [active, options && JSON.stringify(chosenOptions(options)), skill],
+    },
   );
 
 /** The cards it gave stay in the deck. */

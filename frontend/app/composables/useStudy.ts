@@ -181,6 +181,18 @@ export function useStudy() {
     return change('study:source-update-failed', () => studyApi.updateSource(id, { options }));
   };
 
+  /** A course of kana is always read. Writing it by hand is more to do, for who wants it. */
+  function setKanaWriting(deck: number, id: number, isOn: boolean): Promise<boolean> {
+    const skill = isOn ? 'both' : 'recognition';
+    show(deck, (one) => ({
+      ...one,
+      sources: one.sources.map((source) =>
+        source.id === id && source.kanji ? { ...source, kanji: { ...source.kanji, skill } } : source,
+      ),
+    }));
+    return change('study:source-update-failed', () => studyApi.updateSource(id, { skill }));
+  }
+
   function orderSources(deck: number, ids: number[]): Promise<boolean> {
     // They stay where the reader has let go of them.
     show(deck, (one) => ({
@@ -208,6 +220,7 @@ export function useStudy() {
     restoreSource,
     setSourceActive,
     setSourceOptions,
+    setKanaWriting,
     orderSources,
   };
 }

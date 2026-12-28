@@ -1,5 +1,6 @@
 import {
   parseStudyCardKey,
+  isKanaTarget,
   kanjiTarget,
   targetCharacter,
   KNOWN_INTERVAL_DAYS,
@@ -234,7 +235,7 @@ export async function resolveReadings(
     targets.length === ids.length
       ? []
       : await db.query('SELECT character FROM dict.kanji WHERE character = ANY($1::text[])', [
-          targets.filter((id) => id < 0).map(targetCharacter),
+          targets.filter((id) => id < 0 && !isKanaTarget(id)).map(targetCharacter),
         ]);
   // One after the other: inside a transaction there is a single connection.
   const summaries = await wordSummaries(db, ids, 'en');
@@ -246,6 +247,8 @@ export async function resolveReadings(
     usual.set(kanjiTarget(character, 'writing'), character);
     usual.set(kanjiTarget(character, 'recognition'), character);
   }
+  // A kana is its own reading, whatever the dictionary has.
+  for (const id of targets) if (isKanaTarget(id)) usual.set(id, targetCharacter(id));
   const listed = new Set(forms.map((form) => `${form.word_id}:${toHiragana(form.text)}`));
   return words.map(({ wordId, reading }) => {
     const normal = reading ? toHiragana(reading.normalize('NFKC').trim()) : null;

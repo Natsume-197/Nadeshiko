@@ -23,6 +23,7 @@
     "./studyDay": "./src/studyDay.ts",
     "./studyImport": "./src/studyImport.ts",
     "./studyPace": "./src/studyPace.ts",
+    "./studyKana": "./src/studyKana.ts",
     "./startLevels": "./src/startLevels.ts",
     "./wordTest": "./src/wordTest.ts",
     "./welcomeApi": "./src/welcomeApi.ts",

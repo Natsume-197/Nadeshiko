@@ -176,6 +176,19 @@ describe('the sources of a deck', () => {
     ]);
   });
 
+  it('of kanji are the same one under another name, with each character once', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,on_readings,kun_readings)
+      VALUES ('日',4,'{ニチ}','{ひ}'), ('月',4,'{ゲツ}','{つき}') ON CONFLICT DO NOTHING`);
+    const kanji = (name: string): StudySourceTarget => ({
+      kind: 'kanji',
+      kanji: { name, characters: '日月日', skill: 'writing' },
+    });
+    const { deck } = await seedDeck(reader.id, []);
+    const [first] = await add(deck, kanji('Mine'));
+    expect(await add(deck, kanji('Renamed'))).toEqual([first]);
+    expect(await sources()).toMatchObject([{ id: first, kanji: { name: 'Renamed', characters: '日月' } }]);
+  });
+
   it('change their options and keep them when they stop', async () => {
     const { sources: ids } = await seedDeck(reader.id, [N5]);
     const change = (active: boolean | null, options: object | null) =>

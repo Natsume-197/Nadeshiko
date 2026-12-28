@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { nextTick, reactive, ref } from 'vue';
 import { WORD_KINDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../../test/study-components';
+import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import { settings, studyDeck, studySource, summary } from '../../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import * as addon from '~/composables/useAnkiAddon';
@@ -255,6 +256,52 @@ describe('a new deck', () => {
       { kind: 'kanji', kanji: { name: 'Kanken 9級', characters: '雲', skill: 'both', unit: 'word', previous: '雨' } },
     ]);
   });
+  test('a press on hiragana is all it takes: its deck has every kana in order', async () => {
+    const it = await open();
+    await it.press('study-way-kana');
+    expect(it.text('study-kana-hiragana')).toBe('あHiragana104 kana');
+    expect(it.text('study-kana-katakana')).toBe('アKatakana124 kana');
+    expect(it.at('study-new-next').exists()).toBe(false);
+    await it.press('study-kana-hiragana');
+    expect(isOpen()).toBe(false);
+    expect(created()).toMatchObject({
+      name: 'Kana',
+      sources: [{ kind: 'kanji', kanji: { name: 'Hiragana', unit: 'kana', skill: 'recognition' } }],
+    });
+    const [{ kanji }] = created().sources as unknown as [{ kanji: { characters: string } }];
+    expect(kanji.characters).toBe(kanaCourse('hiragana'));
+  });
+  test('katakana goes behind hiragana, in the deck of kana that is there', async () => {
+    const kanji = { name: 'Hiragana', unit: 'kana', characters: kanaCourse('hiragana'), skill: 'recognition' } as const;
+    const hiragana = studySource({ kind: 'kanji', list: undefined, kanji, kana: { learned: 4, total: 104 } });
+    study.summary.value = summary({
+      decks: [
+        studyDeck({ id: 1 }),
+        studyDeck({ id: 2, sources: [hiragana, studySource()] }),
+        studyDeck({ id: 3, name: 'Kana', sources: [hiragana] }),
+      ],
+    });
+    study.createDeck.mockClear();
+    const it = await open();
+    await it.press('study-way-kana', 'study-kana-katakana');
+    expect(study.createDeck).not.toHaveBeenCalled();
+    expect(study.addSources).toHaveBeenLastCalledWith(3, [
+      expect.objectContaining({
+        kanji: expect.objectContaining({ name: 'Katakana', characters: kanaCourse('katakana') }),
+      }),
+    ]);
+  });
+  test('a course of kana that they have already is not made twice', async () => {
+    const kanji = { name: 'Katakana', unit: 'kana', characters: kanaCourse('katakana'), skill: 'both' } as const;
+    study.summary.value = summary({
+      decks: [studyDeck({ sources: [studySource({ kind: 'kanji', list: undefined, kanji })] })],
+    });
+    const it = await open();
+    await it.press('study-way-kana');
+    expect(it.at('study-kana-katakana').attributes('disabled')).toBeDefined();
+    expect(it.text('study-kana-katakana')).toBe('アKatakanaYou already have it');
+    expect(it.at('study-kana-hiragana').attributes('disabled')).toBeUndefined();
+  });
   test('Jōyō uses graduated progression with empty previous', async () => {
     vi.stubGlobal('useNadeshikoSdk', () => ({}));
     const it = await open({ way: 'kanji' });
@@ -298,13 +345,13 @@ describe('a new deck', () => {
     await it.finish();
     expect(created().sources).toMatchObject([{ kind: 'kanji', kanji: { characters: '山中', skill: 'recognition' } }]);
   });
-  test('whole-word writing can also come from the vocabulary of a show', async () => {
+  test('the words of a show are only read: writing them is for a deck of kanji', async () => {
     const it = await open();
     await it.press('study-way-show', 'study-show-note', 'study-new-next');
-    await it.choose('study-source-practice', 'Writing');
+    expect(it.at('study-source-practice').exists()).toBe(false);
     await it.press('study-new-next');
     await it.finish();
-    expect(created().sources).toMatchObject([{ kind: 'media', media: 'note', options: { practice: 'writing' } }]);
+    expect(created().sources[0]?.options).not.toHaveProperty('practice');
   });
   test('of a show: which of its words, and its name', async () => {
     const it = await open();
@@ -313,6 +360,7 @@ describe('a new deck', () => {
       'Show or film',
       'Word list',
       'Your own text',
+      'Kana',
       'Kanji',
       'Anki',
       'Empty deck',
@@ -481,7 +529,7 @@ describe('more to learn from, for a deck that is there', () => {
   test('is a show, a list or a text, and not what it has', async () => {
     const it = await open(start);
     expect(it.title()).toBe('Add source');
-    expect(it.page.findAll('.way')).toHaveLength(4);
+    expect(it.page.findAll('.way')).toHaveLength(5);
     await it.press('study-way-list', 'study-lists-jlpt');
     expect(it.at('study-list-jlpt-n5').attributes('disabled')).toBeDefined();
     expect(it.text('study-list-jlpt-n5')).toContain('You have it already');

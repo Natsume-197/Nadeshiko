@@ -71,7 +71,7 @@ export interface OwnScene {
 
 export interface StudyCard {
   kanji?: import('@brigadasos/nadeshiko-shared/studyApi').KanjiExercise;
-  /** `wordId:reading:kind` or `kanji:character:skill`. */
+  /** `wordId:reading:kind`, `kanji:character:skill` or `kana:unit:skill`. */
   key: string;
   /** The deck it is in, or the one it goes to with its first answer. Null for one that is in none. */
   deck: number | null;
@@ -137,7 +137,7 @@ export function targetOf({ kanji, list, media, episode, collection, text }: Sour
         name: kanji.name,
         characters: kanji.characters,
         skill: kanji.skill,
-        ...((kanji.unit === 'word' || kanji.unit === 'homophones') && {
+        ...((kanji.unit === 'word' || kanji.unit === 'homophones' || kanji.unit === 'kana') && {
           unit: kanji.unit,
           ...(kanji.previous !== undefined && { previous: kanji.previous }),
         }),
@@ -364,8 +364,10 @@ export const studyApi = {
   countSources: (sources: NewSource[], signal?: AbortSignal) =>
     $fetch<CountedSources>(`${STUDY_API}/sources/count`, { method: 'POST', body: { sources }, signal }),
   /** The options that are not in `options` go as they are at first. */
-  updateSource: (id: number, change: { active?: boolean; options?: Partial<SourceOptions> }) =>
-    $fetch(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
+  updateSource: (
+    id: number,
+    change: { active?: boolean; options?: Partial<SourceOptions>; skill?: 'recognition' | 'both' },
+  ) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
   removeSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'DELETE' }),
   restoreSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}/restore`, { method: 'POST' }),
   /** Says they watched an episode. `heard` are their words in it, which go in a session with its `id`. */

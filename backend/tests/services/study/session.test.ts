@@ -100,9 +100,20 @@ describe('kanji', () => {
     expect((await sceneReader(TestDataSource, { ...reader, tierId: 'plus' })).personalized).toBe(true);
   });
 
-  it('a vocabulary list can teach writing and recognition on separate schedules', async () => {
+  it('the words of a list are only read, even where an old page asked to write them', async () => {
     const sourceId = await studyList([[TABERU.id, 12]]);
     await TestDataSource.query(`UPDATE "StudySource" SET options='{"practice":"both"}' WHERE id=$1`, [sourceId]);
+    expect(keys(await next())).toEqual([keyOf(TABERU)]);
+  });
+
+  it('kanji in their words teach writing and recognition on separate schedules', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('食',9,'{eat}','{た.べる}') ON CONFLICT (character) DO NOTHING`);
+    const created = await seedDeck(reader.id, [
+      { kind: 'kanji', kanji: { name: 'Custom', characters: '食', unit: 'word', skill: 'both' } },
+    ]);
+    deck = created.deck;
+    const sourceId = created.sources[0];
     const writing = keyOf(TABERU).replace(':reading', ':writing');
     const first = await next();
     expect(keys(first)).toEqual([writing]);
@@ -220,8 +231,13 @@ describe('kanji', () => {
         ],
       ]),
     );
-    const sourceId = await studyList([[TABERU.id, 12]]);
-    await TestDataSource.query(`UPDATE "StudySource" SET options='{"practice":"writing"}' WHERE id=$1`, [sourceId]);
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('食',9,'{eat}','{た.べる}') ON CONFLICT (character) DO NOTHING`);
+    deck = (
+      await seedDeck(reader.id, [
+        { kind: 'kanji', kanji: { name: 'Custom', characters: '食', unit: 'word', skill: 'writing' } },
+      ])
+    ).deck;
     const session = await next();
     const parts = session.cards[0]?.kanji?.parts ?? [];
     expect(parts.map((part) => [part.character, part.strokes, part.strokeCount])).toEqual([
@@ -255,6 +271,52 @@ describe('kanji', () => {
     const grid = await practiceGrid(TestDataSource, reader.id);
     expect(grid.writing.learning).toBe('雨');
     expect(Object.values(grid.recognition).join('')).toBe('');
+  });
+});
+
+describe('kana', () => {
+  it('a block gives cards to read by romaji, a pair to write in two squares, and stays off the kanji grids', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji_strokes(character,paths,numbers) VALUES
+      ('き', ARRAY['M1,1','M2,2','M3,3','M4,4'], '[[1,1],[2,2],[3,3],[4,4]]'),
+      ('ゃ', ARRAY['M5,5','M6,6','M7,7'], '[[5,5],[6,6],[7,7]]')
+      ON CONFLICT (character) DO UPDATE SET paths = EXCLUDED.paths, numbers = EXCLUDED.numbers`);
+    const created = await seedDeck(reader.id, [
+      { kind: 'kanji', kanji: { name: 'Hiragana', unit: 'kana', characters: 'さきゃ', skill: 'both' } },
+    ]);
+    deck = created.deck;
+    const first = await next();
+    // A row is read, then written: さ and きゃ are rows of their own.
+    expect(keys(first)).toEqual([
+      'kana:さ:recognition',
+      'kana:さ:writing',
+      'kana:きゃ:recognition',
+      'kana:きゃ:writing',
+    ]);
+    expect(first.cards[0]).toMatchObject({
+      word: { headword: 'さ' },
+      scene: null,
+      kanji: { kana: true, character: 'さ', skill: 'recognition', readings: ['sa'], strokes: [] },
+    });
+    expect(first.cards[0]?.kanji?.similar?.map((hint) => hint.character)).toEqual(['ち', 'き']);
+    expect(first.cards[3]?.kanji).toMatchObject({ character: 'きゃ', readings: ['kya'], strokeCount: 7 });
+    expect(first.cards[3]?.kanji?.parts?.map((part) => [part.character, part.strokes.length])).toEqual([
+      ['き', 4],
+      ['ゃ', 3],
+    ]);
+    // Nothing asks for a scene: any line of any show has a kana.
+    expect(pickScenes.mock.calls.flatMap((call) => call[1] as SceneRequest[])).toEqual([]);
+
+    const source = { deckId: deck, sourceId: created.sources[0] };
+    const reviews = ['kana:さ:recognition', 'kana:きゃ:writing'].map((key) => knew(TABERU, now, { ...source, key }));
+    expect((await save(...reviews)).results.map((r) => r.status)).toEqual(['saved', 'saved']);
+    expect(
+      await TestDataSource.query(`SELECT reading, kind FROM "StudyCard" WHERE user_id = $1 ORDER BY kind`, [reader.id]),
+    ).toEqual([
+      { reading: 'きゃ', kind: 2 },
+      { reading: 'さ', kind: 3 },
+    ]);
+    const grid = await practiceGrid(TestDataSource, reader.id);
+    expect([...Object.values(grid.writing), ...Object.values(grid.recognition)].join('')).toBe('');
   });
 });
 

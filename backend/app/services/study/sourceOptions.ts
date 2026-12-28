@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
 import {
   DEFAULT_SOURCE_OPTIONS,
+  type KanjiSelection,
   SOURCE_AMOUNTS,
   SOURCE_ORDERS,
   SOURCE_WORDS,
@@ -30,7 +31,6 @@ const isOneOf =
     choices.includes(value);
 
 const CHECKS: { [K in keyof SourceOptions]: (value: unknown) => boolean } = {
-  practice: isOneOf(['writing', 'recognition', 'both']),
   what: isOneOf(SOURCE_WORDS),
   amount: (value) => isWhole(value, 0, 99_999),
   skip: (value) => isWhole(value, 0, 99_998),
@@ -42,7 +42,8 @@ const CHECKS: { [K in keyof SourceOptions]: (value: unknown) => boolean } = {
 /** All the options of a source, out of what is stored or was sent of them, and whether all of that was right. */
 export function readSourceOptions(raw: unknown): { options: SourceOptions; valid: boolean } {
   if (!isRecord(raw)) return { options: { ...DEFAULT_SOURCE_OPTIONS }, valid: false };
-  const entries = Object.entries(raw);
+  // Words are not written: writing is for a source of kanji. A page from before may still send it.
+  const entries = Object.entries(raw).filter(([key]) => key !== 'practice');
   const known = entries.filter(([key, value]) => CHECKS[key as keyof SourceOptions]?.(value));
   const options: SourceOptions = { ...DEFAULT_SOURCE_OPTIONS, ...Object.fromEntries(known) };
   const { what } = options;
@@ -87,8 +88,7 @@ async function chosenWords(db: DataSource, source: WantedSource, words: SourceWo
   const { what, amount, skip, kanjiOnly, without } = source.options;
   const off = new Set(without.map((kind) => WORD_KINDS.indexOf(kind)));
   const isOf = (place: number): boolean => {
-    if (((kanjiOnly || source.options.practice === 'writing') && words.kana[place]) || off.has(words.kinds[place] ?? 0))
-      return false;
+    if ((kanjiOnly && words.kana[place]) || off.has(words.kinds[place] ?? 0)) return false;
     if (what === 'times') return (words.times[place] ?? 0) >= amount;
     if (what !== 'common') return true;
     const rank = words.ranks[place] ?? 0;
@@ -116,7 +116,7 @@ function unlocking(
   { options }: WantedSource,
   ids: readonly number[],
 ): Promise<Unlocking | null> {
-  if (takesAll(options) && options.practice !== 'writing') return unlockOrder(db, userId, understood, [show]);
+  if (takesAll(options)) return unlockOrder(db, userId, understood, [show]);
   const { order: _order, ...which } = options;
   return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) });
 }
@@ -127,14 +127,12 @@ export async function wantedWords(
   userId: number,
   understood: () => Promise<ReadonlySet<number>>,
   source: WantedSource,
-): Promise<GivenWords & { all: number; practiceOf: (id: number) => SourceOptions['practice'] }> {
+): Promise<GivenWords & { all: number; practiceOf: (id: number) => KanjiSelection['skill'] | undefined }> {
   const words = await sourceWords(db, source);
   const ids = source.kanji ? words.ids : await chosenWords(db, source, words);
-  const practice = source.kanji
-    ? source.kanji.unit === 'word' || source.kanji.unit === 'homophones'
-      ? source.kanji.skill
-      : undefined
-    : source.options.practice;
+  // Only kanji studied in their words writes those words; any other source teaches to read them.
+  const unit = source.kanji?.unit;
+  const practice = unit === 'word' || unit === 'homophones' ? source.kanji?.skill : undefined;
   const writable = practice === 'both' ? new Set(words.ids.filter((_, i) => !words.kana[i])) : null;
   const practiceOf = (id: number) => (writable && !writable.has(id) ? ('recognition' as const) : practice);
   const wanted = { all: words.ids.length, ids, segments: words.segments, practiceOf };

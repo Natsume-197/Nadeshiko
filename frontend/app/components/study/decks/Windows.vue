@@ -69,7 +69,10 @@ async function remove() {
 
 const source = shallowRef<StudySource | null>(null);
 const options = ref<SourceOptions>();
-const target = computed(() => (open.value === 'source' && source.value ? targetOf(source.value) : null));
+/** A course of kana has a switch of its own, which is saved with the press: it shows what the deck has now. */
+const kana = computed(() => deck.value?.sources.find(({ id, kana: has }) => has && id === source.value?.id) ?? null);
+const write = (one: StudySource, isOn: boolean) => deck.value && props.study.setKanaWriting(deck.value.id, one.id, isOn);
+const target = computed(() => (open.value === 'source' && source.value && !kana.value ? targetOf(source.value) : null));
 const { counted, counting } = useSourceCount(() => (target.value && options.value ? [{ ...target.value, options: options.value }] : []));
 const mixed = computed(() =>
   deck.value ? isMixed(deck.value.settings.newOrder ?? props.settings.options.newOrder, deck.value.sources.length) : false,
@@ -102,8 +105,9 @@ defineExpose({
   </StudyWindow>
 
   <StudyWindow :open="isOpen('source')" :title="source ? sourceName(source) : ''" data-testid="study-source-window" @close="close">
-    <StudySourceSettings v-if="source && options" v-model="options" :source="source" :counted="counted?.of.get(sourceKey(source)) ?? null" :mixed="mixed" />
-    <template #foot>
+    <StudySourceKana v-if="kana" :source="kana" @write="write(kana, $event)" />
+    <StudySourceSettings v-else-if="source && options" v-model="options" :source="source" :counted="counted?.of.get(sourceKey(source)) ?? null" :mixed="mixed" />
+    <template v-if="!kana" #foot>
       <StudySourceCount :counted="counted" :counting="counting" />
       <button type="button" class="nd-btn-accent" :disabled="!counting && counted?.total === 0" data-testid="study-source-save" @click="saveSource">{{ t('study.edit.save') }}</button>
     </template>

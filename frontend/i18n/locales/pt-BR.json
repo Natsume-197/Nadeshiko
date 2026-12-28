@@ -4231,6 +4231,21 @@
     "title": "Títulos semelhantes"
   },
   "study": {
+    "kana": {
+      "hiragana": "Hiragana",
+      "katakana": "Katakana",
+      "count": "{count} kana",
+      "progress": "{count} de {total} kana",
+      "here": "Você já tem",
+      "write": "Escrever à mão também",
+      "writeAbout": "Depois de ler cada linha, você a escreve traço a traço",
+      "read": "Leitura",
+      "type": "Digite como se lê, em romaji",
+      "right": "Isso!",
+      "wrong": "Você digitou “{typed}”",
+      "next": "Próximo",
+      "similar": "Parecido com"
+    },
     "kanji": {
       "unit": "Estudar",
       "word": "Palavras completas",
@@ -5338,6 +5353,8 @@
       "firstAbout": "Escolha por onde começar",
       "chosen": "{count} escolhido | {count} escolhidos",
       "ways": {
+        "kana": "Kana",
+        "kanaAbout": "Aprenda hiragana e katakana linha por linha, com palavras de cenas que você já consegue ler.",
         "kanji": "Kanji",
         "kanjiAbout": "Pratique a escrita ou o reconhecimento com listas, séries ou textos próprios.",
         "show": "Série ou filme",

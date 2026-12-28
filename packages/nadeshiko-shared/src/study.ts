@@ -19,6 +19,8 @@ import {
 } from './fsrs';
 import { DEFAULT_DAY_START_HOUR, studyDayOf, studyDayStart, studyWeekday, DAY_MS } from './studyDay';
 
+import { isKanaUnit, kanaPairOf, kanaPairTarget } from './studyKana';
+
 export { writingCue } from './studyWriting';
 
 export type StudyRating = Rating;
@@ -32,12 +34,20 @@ export type KanjiSkill = 'writing' | 'recognition';
  * Reserve two negative ids per Unicode scalar so neither skill can collide with a word
  * or depend on an example's spelling. Public keys always carry the literal character. */
 export function kanjiTarget(character: string, skill: KanjiSkill): number {
+  if (Array.from(character).length > 1) {
+    const pair = kanaPairTarget(character, skill);
+    if (pair === null) throw new Error('Not a kana pair');
+    return pair;
+  }
   const point = character.codePointAt(0);
   if (point === undefined) throw new Error('Missing kanji');
   return -2 * point - (skill === 'recognition' ? 1 : 0);
 }
-export const targetCharacter = (id: number): string => String.fromCodePoint(Math.floor(-id / 2));
+/** The kanji or kana that a target asks for: a pair of kana (きゃ) has its own range. */
+export const targetCharacter = (id: number): string => kanaPairOf(id) ?? String.fromCodePoint(Math.floor(-id / 2));
 export const targetSkill = (id: number): KanjiSkill => (id % 2 === 0 ? 'writing' : 'recognition');
+/** Whether a target asks for hiragana or katakana rather than a kanji. */
+export const isKanaTarget = (id: number): boolean => id < 0 && isKanaUnit(targetCharacter(id));
 
 /** What "Didn't know" and "Knew it" count as. */
 export const RATING_FAILED = 1;
@@ -206,7 +216,7 @@ export function recallOf(card: StudySchedule, days: number, { weights }: StudyRu
 
 /** A word and reading or a single character has one card per skill, regardless of source. */
 export function studyCardKey(wordId: number, reading: string, kind: StudyKind = 'reading'): string {
-  if (wordId < 0) return `kanji:${targetCharacter(wordId)}:${targetSkill(wordId)}`;
+  if (wordId < 0) return `${isKanaTarget(wordId) ? 'kana' : 'kanji'}:${targetCharacter(wordId)}:${targetSkill(wordId)}`;
   return `${wordId}:${reading}:${kind}`;
 }
 
@@ -215,6 +225,10 @@ export function parseStudyCardKey(key: unknown): { wordId: number; reading: stri
   const [, character, skill] = /^kanji:([\p{Unified_Ideograph}々〇]):(writing|recognition)$/u.exec(key) ?? [];
   if (character && (skill === 'writing' || skill === 'recognition')) {
     return { wordId: kanjiTarget(character, skill), reading: character, kind: skill };
+  }
+  const [, unit, kanaSkill] = /^kana:([ぁ-ゖァ-ヺー]{1,2}):(writing|recognition)$/u.exec(key) ?? [];
+  if (unit && isKanaUnit(unit) && (kanaSkill === 'writing' || kanaSkill === 'recognition')) {
+    return { wordId: kanjiTarget(unit, kanaSkill), reading: unit, kind: kanaSkill };
   }
   const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|listening|writing)$/u.exec(key);
   if (!match) return null;

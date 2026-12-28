@@ -18,7 +18,7 @@ const emit = defineEmits<{ settings: []; active: [active: boolean]; move: [to: n
 const { t } = useI18n();
 const { formatNumber, formatPercent } = useFormat();
 const localePath = useLocalePath();
-const { sourceTitle, sourcePart, sourceName, sourceFacts } = useStudySourceName();
+const { kanaRead, sourceTitle, sourcePart, sourceName, sourceFacts } = useStudySourceName();
 
 const name = computed(() => sourceName(props.source));
 const known = computed(() => formatPercent(Math.round(shareKnown(props.source.words) * 100) / 100));
@@ -29,6 +29,7 @@ const to = computed(() => {
   return localePath(mediaBrowsePath(media, media.film ? null : episode));
 });
 const facts = computed(() => {
+  if (props.source.kana) return [kanaRead(props.source.kana)];
   const { all, total } = props.source.words;
   const [count, whole] = [formatNumber(total), formatNumber(all)];
   const words =
@@ -66,9 +67,10 @@ const counts = computed(() => {
         <template v-if="sourcePart(source)"> · {{ sourcePart(source) }}</template>
         <span v-if="!source.active" class="source__tag">{{ t('study.source.paused') }}</span>
       </p>
-      <p class="source__facts"><span><span v-for="fact in facts" :key="fact">{{ fact }}</span></span><strong>{{ known }}</strong></p>
-      <StudySourceBar :total="source.words.total" :mature="source.words.mature" :young="source.words.young" class="source__bar" />
-      <p class="source__counts"><span v-for="{ id, text } in counts" :key="id" :class="`is-${id}`">{{ text }}</span></p>
+      <p class="source__facts"><span><span v-for="fact in facts" :key="fact">{{ fact }}</span></span><strong v-if="!source.kana">{{ known }}</strong></p>
+      <StudySourceBar v-if="source.kana" :total="source.kana.total" :mature="0" :young="source.kana.learned" class="source__bar" />
+      <StudySourceBar v-else :total="source.words.total" :mature="source.words.mature" :young="source.words.young" class="source__bar" />
+      <p v-if="!source.kana" class="source__counts"><span v-for="{ id, text } in counts" :key="id" :class="`is-${id}`">{{ text }}</span></p>
     </div>
     <StudyDecksSourceMenu
       :source="source"

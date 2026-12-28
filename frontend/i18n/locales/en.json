@@ -4231,6 +4231,21 @@
     "title": "Similar titles"
   },
   "study": {
+    "kana": {
+      "hiragana": "Hiragana",
+      "katakana": "Katakana",
+      "count": "{count} kana",
+      "progress": "{count} of {total} kana",
+      "here": "You already have it",
+      "write": "Write them by hand too",
+      "writeAbout": "After reading each row, you write it stroke by stroke",
+      "read": "Reading",
+      "type": "Type how it reads, in romaji",
+      "right": "Right!",
+      "wrong": "You typed “{typed}”",
+      "next": "Next",
+      "similar": "Looks like"
+    },
     "kanji": {
       "unit": "Study",
       "word": "Whole words",
@@ -5338,6 +5353,8 @@
       "firstAbout": "Choose where to begin",
       "chosen": "{count} chosen",
       "ways": {
+        "kana": "Kana",
+        "kanaAbout": "Learn hiragana and katakana row by row, with words from scenes you can already read.",
         "kanji": "Kanji",
         "kanjiAbout": "Practise writing or recognition with a list, a show or your own text.",
         "show": "Show or film",

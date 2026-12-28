@@ -126,6 +126,13 @@ describe('the options of a source', () => {
     }
   });
 
+  it('leave out whether to write the words, which a page from before may still send', () => {
+    expect(readSourceOptions({ practice: 'writing', kanjiOnly: true })).toEqual({
+      options: { ...DEFAULT_SOURCE_OPTIONS, kanjiOnly: true },
+      valid: true,
+    });
+  });
+
   it('have the usual amount, and only where there is one', () => {
     expect(read({})).toEqual(DEFAULT_SOURCE_OPTIONS);
     expect(read({ what: 'all', amount: 9, skip: 3 })).toMatchObject({ amount: 0, skip: 0 });

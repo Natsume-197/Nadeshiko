@@ -58,16 +58,24 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
     tabindex="-1"
     :aria-label="label"
     data-testid="study-card"
-    @click="!revealed && card.kanji?.skill !== 'writing' && emit('reveal')"
+    @click="!revealed && card.kanji?.skill !== 'writing' && !card.kanji?.kana && emit('reveal')"
     @click.capture="onClickCapture"
     @pointerdown="onPointerdown"
     @pointermove="onPointermove"
     @pointerup="onPointerup"
     @pointercancel="onPointercancel"
   >
+    <StudyKanaCard
+      v-if="card.kanji?.kana && card.kanji.skill === 'recognition'"
+      :key="`${card.key}:${card.schedule.reps}`"
+      :exercise="card.kanji"
+      :revealed="revealed"
+      @reveal="emit('reveal')"
+      @answer="(knew) => emit('answer', knew)"
+    />
     <StudyKanjiCard
-      v-if="card.kanji"
-      :key="card.key + ':' + card.schedule.reps"
+      v-else-if="card.kanji"
+      :key="`${card.key}:${card.schedule.reps}`"
       :exercise="card.kanji"
       :scene="card.scene"
       :revealed="revealed"

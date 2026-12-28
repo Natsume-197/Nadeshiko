@@ -12,6 +12,7 @@ import type { KanjiGroupKind } from './Kanji.vue';
 /** How a deck is made, or gets more to learn from: what it learns from, which of its words, and its name. One thing at a
  * time, each with a way back. */
 type Step =
+  | 'kana'
   | 'kanji'
   | 'kanji-more'
   | 'kanji-group'
@@ -27,7 +28,7 @@ type Step =
   | 'each'
   | 'one'
   | 'name';
-const FIRST_STEPS = { kanji: 'kanji', show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
+const FIRST_STEPS = { kana: 'kana', kanji: 'kanji', show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
 const SIZES: Partial<Record<Step, 'wide' | 'form'>> = { shows: 'wide', text: 'wide', one: 'form' };
 /** The covers that fit beside how many there are. */
 const COVERS = 5;
@@ -285,7 +286,7 @@ async function create() {
     busy.value = false;
     return handleApiError('study:level-failed', error);
   }
-  const isOwnOrder = sources.length > 1 && order.value !== settings.value?.options.newOrder;
+  const isOwnOrder = (sources.length > 1 || way.value === 'kana') && order.value !== settings.value?.options.newOrder;
   const id = await study.createDeck({ name: deckName, sources, ...(isOwnOrder ? { settings: { newOrder: order.value } } : {}) });
   busy.value = false;
   if (id === null) return;
@@ -297,6 +298,22 @@ async function create() {
   offer(t('study.new.ready', { name: deckName }), t('study.today.start'), () =>
     router.push(`${localePath('/study/review')}?deck=${id}`),
   );
+}
+/** One course of each is enough, whichever deck it is in. */
+const hasKana = (characters: string) =>
+  summary.value?.decks.some((one) => one.sources.some(({ kanji }) => kanji?.characters === characters)) ?? false;
+/** There is nothing to set of a course of kana, so a press is all it takes. Both go in one deck of their own, one after
+ * the other, unless they are adding it to another. */
+async function learnKana(source: SourceName) {
+  if (busy.value) return;
+  draft.clear();
+  draft.add(source);
+  const ofKana = summary.value?.decks.find(({ sources }) => sources.length > 0 && sources.every(({ kana }) => kana));
+  const its = about.value.deck ?? ofKana;
+  if (its) return addTo(its);
+  name.value = t('study.new.ways.kana');
+  order.value = 'list';
+  await create();
 }
 async function bring() {
   const before = new Set(summary.value?.decks.map(({ id }) => id));
@@ -340,6 +357,8 @@ const kanjiGroupTitles = computed<Record<KanjiGroupKind, string>>(() => ({
 
 const title = computed(() => {
   switch (step.value) {
+    case 'kana':
+      return t('study.new.ways.kana');
     case 'kanji':
       return t('study.new.ways.kanji');
     case 'kanji-more':
@@ -385,7 +404,8 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
         @toggle="draft.toggle"
       />
     </KeepAlive>
-    <StudyNewAnki v-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" />
+    <StudyNewKana v-if="step === 'kana' && summary && settings" :is-here="hasKana" :busy="busy" @choose="learnKana" />
+    <StudyNewAnki v-else-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" />
     <StudyNewSync v-else-if="step === 'sync'" ref="sync" />
     <div v-else-if="step === 'file'" class="new-deck__ways">
       <StudyNewDrop :title="t('study.new.anki.drop')" :about="t('study.new.anki.dropAbout')" accept=".apkg,.colpkg" test-id="study-new-file" class="new-deck__file" @file="readFile" />

@@ -1,3 +1,4 @@
+import { KANA_PAIR_BASE } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DataSource } from 'typeorm';
 import { parseStudyCardKey, studyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { CARDS_PER_PAGE, type ListedCard, MAX_LISTED_KEYS } from '@brigadasos/nadeshiko-shared/studyApi';
@@ -32,7 +33,8 @@ async function searched(db: DataSource, wordIds: readonly number[], search: Card
   const rows: Array<{ word_id: number }> = await db.query(
     `SELECT c.word_id, ${whole} AS whole FROM (
        SELECT word_id, at, NULL::text AS meaning, NULL::text AS note,
-              CASE WHEN word_id < 0 THEN chr(-word_id/2) ELSE (SELECT f.text FROM dict.form f WHERE f.word_id = w.word_id AND f.active AND f.kana
+              CASE WHEN word_id <= -${KANA_PAIR_BASE} THEN chr(12288 + (-word_id - ${KANA_PAIR_BASE}) / 512) || chr(12288 + (-word_id - ${KANA_PAIR_BASE}) / 2 % 256)
+                   WHEN word_id < 0 THEN chr(-word_id/2) ELSE (SELECT f.text FROM dict.form f WHERE f.word_id = w.word_id AND f.active AND f.kana
                 ORDER BY f.common DESC, f.idx LIMIT 1) END AS reading
          FROM unnest($1::int[]) WITH ORDINALITY AS w(word_id, at)) c
       WHERE ${found} ORDER BY whole DESC NULLS LAST, c.at`,

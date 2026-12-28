@@ -189,6 +189,46 @@ describe('a first session', () => {
   });
 });
 
+describe('a deck of kana', () => {
+  it('keeps its pairs whole, and turns down what is not kana', async () => {
+    const kana = (characters: string, more = {}) => ({
+      kind: 'kanji',
+      kanji: { name: 'Hiragana', unit: 'kana', characters, skill: 'recognition', ...more },
+    });
+    for (const wrong of [kana('食べ'), kana('ーっ'), kana('あ', { skill: 'all' })]) {
+      expect((await call('post', '/decks', { name: 'Bad', sources: [wrong] })).status).toBe(400);
+    }
+    const made = await call('post', '/decks', { name: 'Kana', sources: [kana('きゃきゅきゃ')] });
+    expect(made.status).toBe(201);
+    const session = await call('post', '/session', { have: [], locale: 'en' });
+    expect(session.body.cards.map((card: { key: string }) => card.key)).toEqual([
+      'kana:きゃ:recognition',
+      'kana:きゅ:recognition',
+    ]);
+
+    // It counts its kana, and can have them written too, which a list of words cannot.
+    const sources = async () => (await call('get', '')).body.summary.decks[0].sources;
+    const [course] = await sources();
+    expect(course).toMatchObject({ kana: { learned: 0, total: 2 }, kanji: { skill: 'recognition' } });
+    const { deck, source, key } = session.body.cards[0];
+    const answer = { ...knew(TABERU, Date.now()), key, deck, source };
+    expect((await call('post', '/reviews', { reviews: [answer] })).body.results).toMatchObject([{ status: 'saved' }]);
+    expect((await call('patch', `/sources/${course.id}`, { skill: 'loud' })).status).toBe(400);
+    expect((await call('patch', `/sources/${course.id}`, { skill: 'both' })).status).toBe(204);
+    expect(await sources()).toMatchObject([
+      { kana: { learned: 1, total: 2 }, kanji: { name: 'Hiragana', skill: 'both' } },
+    ]);
+    const next = await call('post', '/session', { have: [], locale: 'en' });
+    expect(next.body.cards.map((card: { key: string }) => card.key)).toEqual(
+      expect.arrayContaining(['kana:きゃ:writing', 'kana:きゅ:writing']),
+    );
+    const list = await call('post', `/decks/${made.body.id}/sources`, {
+      sources: [{ kind: 'word_set', list: 'jlpt-n5' }],
+    });
+    expect((await call('patch', `/sources/${list.body.ids[0]}`, { skill: 'both' })).status).toBe(404);
+  });
+});
+
 describe('a reader who starts with a Study button', () => {
   it('has their reviews on their own clock from the first answer', async () => {
     await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });

@@ -4231,6 +4231,21 @@
     "title": "相似作品"
   },
   "study": {
+    "kana": {
+      "hiragana": "平假名",
+      "katakana": "片假名",
+      "count": "{count} 个假名",
+      "progress": "{count} / {total} 个假名",
+      "here": "已添加",
+      "write": "同时练习手写",
+      "writeAbout": "读完每一行后，逐笔写出来",
+      "read": "读音",
+      "type": "用罗马字输入读音",
+      "right": "正确！",
+      "wrong": "你输入了“{typed}”",
+      "next": "下一个",
+      "similar": "容易混淆"
+    },
     "kanji": {
       "unit": "学习单位",
       "word": "完整单词",
@@ -5338,6 +5353,8 @@
       "firstAbout": "选择从哪里开始",
       "chosen": "已选 {count} 个",
       "ways": {
+        "kana": "假名",
+        "kanaAbout": "逐行学习平假名和片假名，并配合只用已学假名写成的场景词语。",
         "kanji": "汉字",
         "kanjiAbout": "用列表、影视作品或自己的文本练习书写和识别汉字。",
         "show": "剧集或电影",

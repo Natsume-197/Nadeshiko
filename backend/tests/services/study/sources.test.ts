@@ -24,6 +24,7 @@ vi.mock('@config/elasticsearch', async (importOriginal) => ({
 }));
 
 import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
+import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import { Collection, CollectionVisibility } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
 import { deleteDeck } from '@app/services/study/deckChanges';
@@ -243,6 +244,68 @@ describe('words for a kanji course', () => {
     });
     // Only 会う/合う uses a kanji from characters ('会合山'); 山 has no homophone; 木/気 is only in previous.
     expect(ids).toEqual([303, 304]);
+  });
+});
+
+describe('a kana course', () => {
+  it('teaches a row, then words of only the kana taught until then, writing a row after reading it', async () => {
+    const AOI: SeedWord = { id: 9_100_001, kana: ['あおい'], gloss: 'blue', pos: ['adj-i'], rank: 300 };
+    const IKU: SeedWord = { id: 9_100_002, kana: ['いく'], gloss: 'to go', pos: ['v5k-s'], rank: 100 };
+    const SAKE: SeedWord = { id: 9_100_003, kana: ['さけ'], gloss: 'salmon', rank: 50 };
+    const KEKI: SeedWord = { id: 9_100_004, kana: ['ケーキ'], gloss: 'cake', rank: 400 };
+    await seedWords([AOI, IKU, SAKE, KEKI]);
+    const course = async (characters: string, skill: 'recognition' | 'both') =>
+      (
+        await sourceWords(TestDataSource, {
+          kind: 'kanji',
+          kanji: { name: 'Hiragana', unit: 'kana', characters, skill },
+          word_set_id: null,
+          media_id: null,
+          episode: null,
+          text_id: null,
+          collection_id: null,
+          first: null,
+        })
+      ).ids;
+    const read = (row: string) => Array.from(row, (kana) => kanjiTarget(kana, 'recognition'));
+    const write = (row: string) => Array.from(row, (kana) => kanjiTarget(kana, 'writing'));
+
+    expect(await course('あいうえおかきくけこ', 'recognition')).toEqual([
+      ...read('あいうえお'),
+      AOI.id,
+      ...read('かきくけこ'),
+      IKU.id,
+    ]);
+    expect(await course('あいうえお', 'both')).toEqual([...read('あいうえお'), AOI.id, ...write('あいうえお')]);
+    // Katakana words need ー, which a course has before their row.
+    expect(await course('カキクケコ', 'recognition')).toEqual(read('カキクケコ'));
+    expect(await course('ーカキクケコ', 'recognition')).toEqual([...read('カキクケコ'), KEKI.id]);
+    // A pair is a card of its own.
+    expect(await course('きゃきゅきょ', 'recognition')).toEqual(
+      ['きゃ', 'きゅ', 'きょ'].map((pair) => kanjiTarget(pair, 'recognition')),
+    );
+  });
+
+  it('has the first words early in a whole script, however many better ones come later', async () => {
+    const AOI: SeedWord = { id: 9_100_001, kana: ['あおい'], gloss: 'blue', pos: ['adj-i'], rank: 19_000 };
+    const later = Array.from(
+      'さしすせそたちつてとなにぬねのはひふへほ',
+      (kana, i): SeedWord => ({
+        id: 9_100_100 + i,
+        kana: [`${kana}ん`],
+        gloss: kana,
+        rank: 10 + i,
+      }),
+    );
+    await seedWords([AOI, ...later]);
+    await seedSource(reader.id, {
+      kind: 'kanji',
+      kanji: { name: 'Hiragana', unit: 'kana', characters: kanaCourse('hiragana'), skill: 'recognition' },
+    });
+    const [source] = await loadSources(TestDataSource, reader.id);
+    const ids = [...(await sourceWords(TestDataSource, source as never)).ids];
+    expect(ids.slice(0, 6)).toEqual([...Array.from('あいうえお', (kana) => kanjiTarget(kana, 'recognition')), AOI.id]);
+    expect(ids.filter((id) => id < 0)).toHaveLength(104);
   });
 });
 

@@ -50,14 +50,11 @@ const CROSSING_CONFUSABLES: Record<string, { missing?: string; extra?: string }>
   天: { extra: '夫' },
   力: { missing: '刀' },
   刀: { extra: '力' },
-  入: { missing: '人' },
-  人: { extra: '入' },
   由: { missing: '日' },
   日: { extra: '由' },
   申: { missing: '甲' },
   甲: { extra: '申' },
-  巳: { missing: '己' },
-  己: { extra: '已' },
+  // Not 人/入 nor 己/已/巳: no stroke crosses another in them, they differ in which stroke leads or how far one closes.
 };
 
 // Sample by arc length so a slow finger, a quick stylus and a KanjiVG curve

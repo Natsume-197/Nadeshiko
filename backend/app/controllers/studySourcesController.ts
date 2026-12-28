@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
+import { isKanaUnit, KANA_MARKS, kanaUnits } from '@brigadasos/nadeshiko-shared/studyKana';
 import {
   DEFAULT_SOURCE_OPTIONS,
+  type KanjiSelection,
   type SourceOptions,
   type StudySourceTarget,
 } from '@brigadasos/nadeshiko-shared/studyApi';
@@ -28,8 +30,34 @@ import { recordOf } from '@brigadasos/nadeshiko-shared/records';
 /** Sources that one request brings. */
 const MOST_SOURCES = 100;
 
+const isSkill = (value: unknown): value is KanjiSelection['skill'] =>
+  value === 'writing' || value === 'recognition' || value === 'both';
+
 function readTarget(body: Body): StudySourceTarget {
   const { kind, list, media, episode, collection, text } = body;
+  if (kind === 'kanji' && recordOf(body.kanji).unit === 'kana') {
+    const { name, characters, skill } = recordOf(body.kanji);
+    const units = typeof characters === 'string' ? kanaUnits(characters) : [];
+    if (
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.length > 80 ||
+      units.length > 1000 ||
+      !units.some(isKanaUnit) ||
+      !units.every((unit) => isKanaUnit(unit) || KANA_MARKS.has(unit)) ||
+      !isSkill(skill)
+    )
+      throw new InvalidRequestError('Invalid kana selection');
+    return {
+      kind,
+      kanji: {
+        name: name.trim(),
+        unit: 'kana',
+        characters: [...new Set(units)].join(''),
+        skill,
+      },
+    };
+  }
   if (kind === 'kanji') {
     const { name, characters, skill, unit, previous } = recordOf(body.kanji);
     if (
@@ -114,11 +142,14 @@ export async function orderStudySources(req: Request, res: Response): Promise<vo
 
 export async function updateStudySource(req: Request, res: Response): Promise<void> {
   const user = assertReader(req);
-  const { active, options } = bodyOf(req);
-  if (active !== undefined && typeof active !== 'boolean') throw new InvalidRequestError('Invalid study source');
+  const { active, options, skill } = bodyOf(req);
+  if ((active !== undefined && typeof active !== 'boolean') || (skill !== undefined && !isSkill(skill))) {
+    throw new InvalidRequestError('Invalid study source');
+  }
   await updateSource(AppDataSource, user.id, idIn(req), {
     active: active ?? null,
     options: options === undefined ? null : readOptions(options),
+    skill: skill ?? null,
   });
   res.status(204).end();
 }

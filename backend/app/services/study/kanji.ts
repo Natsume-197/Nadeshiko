@@ -1,4 +1,6 @@
+import { isKanaUnit, kanaLookalikes, romajiOf } from '@brigadasos/nadeshiko-shared/studyKana';
 import {
+  isKanaTarget,
   parseStudyCardKey,
   targetCharacter,
   targetSkill,
@@ -308,6 +310,66 @@ export async function writingSceneParts(
   return [...(await loadGlyphs(db, chars, locale)).values()].map((row) => partOf(row, 'writing'));
 }
 
+/** The strokes of these kana, which KanjiVG draws as it draws kanji. */
+async function kanaStrokes(db: Db, characters: Iterable<string>) {
+  const unique = [...new Set(characters)];
+  if (!unique.length) return new Map<string, { strokes: string[]; numbers: [number, number][] }>();
+  const rows: Array<{ character: string; strokes: string[]; numbers: [number, number][] }> = await db.query(
+    `SELECT character, paths AS strokes, coalesce(numbers, '[]') AS numbers
+       FROM dict.kanji_strokes WHERE character = ANY($1::text[])`,
+    [unique],
+  );
+  return new Map(rows.map(({ character, ...row }) => [character, row]));
+}
+
+/** A kana card: romaji to read it by, strokes to write it with when the dictionary has them, and the kana it is
+ * mistaken for. A pair (きゃ) is written in two squares, as a word is. */
+async function kanaExercises(db: Db, slots: ReadonlyArray<{ wordId: number; key: string }>) {
+  const asked = slots.filter((slot) => isKanaTarget(slot.wordId));
+  const found = new Map<string, KanjiExercise>();
+  if (!asked.length) return found;
+  const units = asked.map((slot) => targetCharacter(slot.wordId));
+  const letters = units.flatMap((unit) => [...Array.from(unit), ...kanaLookalikes(unit)]);
+  const strokesOf = await kanaStrokes(db, letters);
+  const letter = (character: string, skill: KanjiSkill): KanjiExercise => {
+    const drawn = strokesOf.get(character);
+    return {
+      kana: true,
+      character,
+      skill,
+      readings: romajiOf(character),
+      meanings: [],
+      strokes: drawn?.strokes ?? [],
+      numbers: drawn?.numbers ?? [],
+      level: null,
+      strokeCount: drawn?.strokes.length ?? 0,
+    };
+  };
+  for (const slot of asked) {
+    const unit = targetCharacter(slot.wordId);
+    const skill = targetSkill(slot.wordId);
+    const similar: KanjiSimilarHint[] = kanaLookalikes(unit).map((character) => ({
+      character,
+      meaning: romajiOf(character)[0] ?? null,
+      ...(strokesOf.get(character)?.strokes.length ? { strokes: strokesOf.get(character)?.strokes } : {}),
+    }));
+    const letters = Array.from(unit);
+    const exercise =
+      letters.length > 1
+        ? {
+            ...letter(unit, skill),
+            readings: romajiOf(unit),
+            parts: letters.map((character) => letter(character, 'writing')),
+            strokes: [],
+            numbers: [],
+            strokeCount: letters.reduce((n, character) => n + (strokesOf.get(character)?.strokes.length ?? 0), 0),
+          }
+        : letter(unit, skill);
+    found.set(slot.key, { ...exercise, ...(similar.length ? { similar } : {}) });
+  }
+  return found;
+}
+
 /** Load one batch for the session. Offline cards carry the same paths as the dictionary. */
 export async function exercises(
   db: Db,
@@ -318,8 +380,10 @@ export async function exercises(
 ) {
   const targets = new Set<string>();
   const writing = new Map<string, { wordId: number; word: DictionaryCandidate; answer: string; reading: string }>();
+  const kana = await kanaExercises(db, slots);
   for (const slot of slots) {
     const { key, wordId } = slot;
+    if (isKanaTarget(wordId)) continue;
     if (wordId < 0) targets.add(targetCharacter(wordId));
     else if (parseStudyCardKey(key)?.kind === 'writing') {
       const word = words.get(key);
@@ -341,7 +405,7 @@ export async function exercises(
       for (const glyph of answer) targets.add(glyph);
     }
   }
-  const found = new Map<string, KanjiExercise>();
+  const found = kana;
   if (!targets.size && !writing.size) return found;
   const [byCharacter, similarByChar, homophonesByKey] = await Promise.all([
     loadGlyphs(db, targets, locale),
@@ -358,7 +422,7 @@ export async function exercises(
     ),
   ]);
   for (const { key, wordId } of slots) {
-    if (wordId >= 0) continue;
+    if (wordId >= 0 || isKanaTarget(wordId)) continue;
     const ch = targetCharacter(wordId);
     const data = byCharacter.get(ch);
     if (data?.isKanji) found.set(key, partOf(data, targetSkill(wordId), similarByChar.get(ch)));
@@ -400,7 +464,7 @@ export async function practiceGrid(db: Db, user: number) {
     `SELECT c.word_id,c.kind,c.state,c.interval_days FROM "StudyCard" c
       WHERE c.user_id=$1 AND c.state <> 0 AND c.removed_at IS NULL AND
         (c.kind IN (2,3) OR (c.kind=0 AND EXISTS (SELECT 1 FROM "StudySource" s WHERE s.id=c.source_id
-          AND (s.kanji->>'unit' IN ('word','homophones') OR s.options->>'practice' IN ('recognition','both')))))
+          AND s.kanji->>'unit' IN ('word','homophones'))))
       ORDER BY c.word_id < 0 DESC, c.state=3 DESC, c.state=1 DESC, c.interval_days`,
     [user],
   );
@@ -426,9 +490,10 @@ export async function practiceGrid(db: Db, user: number) {
             ? 'familiar'
             : 'weak';
     const skill = row.kind === 2 ? 'writing' : 'recognition';
+    // Kana cards are not on the kanji grids.
     const characters =
       row.word_id < 0
-        ? [targetCharacter(row.word_id)]
+        ? [targetCharacter(row.word_id)].filter((glyph) => !isKanaUnit(glyph))
         : (spelling.get(row.word_id)?.match(/\p{Unified_Ideograph}/gu) ?? []);
     for (const glyph of characters) {
       if (seen[skill].has(glyph)) continue;

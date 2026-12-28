@@ -1,4 +1,5 @@
-import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
+import { isKanaTarget, kanjiTarget, targetCharacter } from '@brigadasos/nadeshiko-shared/study';
+import { isKanaUnit, KANA_MARKS, kanaUnits } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DataSource } from 'typeorm';
 import {
   COMMON_LISTS,
@@ -28,6 +29,7 @@ import { smartSearchSemaphore } from '@app/services/search/segmentDocument/compr
 import type { Db } from './db';
 import { readSourceOptions, wantedWords } from './sourceOptions';
 import { selectHomophones, selectVocabulary, writingVocabulary } from './kanjiVocabulary';
+import { kanaVocabulary, selectKana } from './kanaWords';
 import { spokenWord } from './spokenWords';
 import { textSentences } from './texts';
 import { wordsInAnki } from './theirAnki';
@@ -133,6 +135,7 @@ export function resetStudySourceCaches(): void {
   loadingScenes = null;
   Cache.deleteWhere(SOURCE_WORDS, () => true);
   Cache.deleteWhere(WRITING_WORDS, () => true);
+  Cache.deleteWhere(KANA_WORDS, () => true);
 }
 
 async function countScenes(): Promise<Map<number, number>> {
@@ -373,6 +376,21 @@ async function vocabularyForKanji(
   };
 }
 
+const KANA_WORDS = createCacheNamespace('studyKanaVocabulary', 1);
+async function wordsForKana(db: DataSource, selection: KanjiSelection): Promise<SourceWords> {
+  const index = await Cache.getOrCompute(KANA_WORDS, 'common', 6 * HOUR_MS, async () =>
+    kanaVocabulary(db, await sceneCounts()),
+  );
+  const ids = await selectKana(db, index, selection);
+  return {
+    ids,
+    ranks: Uint32Array.from(ids, (_, i) => i + 1),
+    times: new Uint32Array(ids.length),
+    kinds: new Uint8Array(ids.length),
+    kana: new Uint8Array(ids.length),
+  };
+}
+
 /** The same words by when each one comes up first. */
 export async function storyWords(db: Db, show: StudyShow): Promise<Int32Array> {
   async function said(): Promise<Iterable<number>> {
@@ -399,6 +417,11 @@ export function showOf({ kind, media_id, episode, text_id }: SourceRef): StudySh
 export async function sourceWords(db: DataSource, source: SourceRef): Promise<SourceWords> {
   const show = showOf(source);
   if (show) return showWords(db, show);
+  if (source.kanji?.unit === 'kana') {
+    const selection = source.kanji;
+    const key = JSON.stringify([selection.characters, selection.skill]);
+    return Cache.getOrCompute(SOURCE_WORDS, `kana:${key}`, 6 * HOUR_MS, () => wordsForKana(db, selection));
+  }
   if (source.kanji?.unit === 'word' || source.kanji?.unit === 'homophones') {
     const selection = source.kanji;
     const key = JSON.stringify([selection.unit, selection.characters, selection.previous, selection.skill]);
@@ -488,7 +511,7 @@ export async function wordStandings(
   db: Db,
   userId: number,
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>,
-): Promise<(id: number, practice?: SourceOptions['practice']) => WordStanding> {
+): Promise<(id: number, practice?: KanjiSelection['skill']) => WordStanding> {
   const [onCard, elsewhere] = await Promise.all([wordsOnCards(db, userId), studiedElsewhere(db, userId)]);
   const recognition = (id: number): WordStanding => {
     const says = onCard.reading.get(id);
@@ -567,6 +590,14 @@ export function viewOfWords(all: number, ids: readonly number[], standing: (id: 
   return words;
 }
 
+/** How many kana of a course the reader reads, or writes when it teaches only that: its first card of each one. */
+function viewOfKana(ids: readonly number[], standing: (id: number) => WordStanding) {
+  const first = new Map<string, number>();
+  for (const id of ids) if (isKanaTarget(id) && !first.has(targetCharacter(id))) first.set(targetCharacter(id), id);
+  const learned = [...first.values()].filter((id) => ['known', 'young'].includes(standing(id))).length;
+  return { learned, total: first.size };
+}
+
 /** The sources of the reader's decks, with how far they are through each. */
 export async function describeSources(
   db: DataSource,
@@ -589,6 +620,7 @@ export async function describeSources(
         active,
         options,
         words: viewOfWords(all, ids, (id) => standing(id, practiceOf(id))),
+        ...(source.kanji?.unit === 'kana' && { kana: viewOfKana(ids, standing) }),
         ...nameOf(source),
       };
     });
@@ -636,6 +668,11 @@ export async function findTarget(
   preview = false,
 ): Promise<SourceRef> {
   const ref: SourceRef = { ...POINTS_NOWHERE, kind: target.kind };
+  if (target.kind === 'kanji' && target.kanji.unit === 'kana') {
+    const units = kanaUnits(target.kanji.characters).filter((unit) => isKanaUnit(unit) || KANA_MARKS.has(unit));
+    if (!preview && !units.some(isKanaUnit)) throw new InvalidRequestError('No kana found');
+    return { ...ref, kanji: { ...target.kanji, characters: [...new Set(units)].join('') } };
+  }
   if (target.kind === 'kanji') {
     const { characters } = target.kanji;
     const rows: Array<{ character: string }> = await db.query(
@@ -644,9 +681,8 @@ export async function findTarget(
       [Array.from(characters)],
     );
     const valid = new Set(rows.map((row) => row.character));
-    const selected = Array.from(characters)
-      .filter((c) => valid.has(c))
-      .join('');
+    // A pasted list can repeat a character; each one is a single target.
+    const selected = [...new Set(characters)].filter((c) => valid.has(c)).join('');
     if (!preview && !selected) throw new InvalidRequestError('No kanji found');
     const kanji = { ...target.kanji, characters: selected };
     if (

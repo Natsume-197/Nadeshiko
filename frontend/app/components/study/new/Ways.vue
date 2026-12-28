@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { mdiFormatListBulletedSquare, mdiMovieOpen, mdiPencilOutline, mdiPlusBox, mdiStar, mdiTextBox } from '@mdi/js';
+import {
+  mdiFormatListBulletedSquare,
+  mdiMovieOpen,
+  mdiPencilOutline,
+  mdiPlusBox,
+  mdiStar,
+  mdiSyllabaryHiragana,
+  mdiTextBox,
+} from '@mdi/js';
 import { DECK_WAYS, type DeckWay } from '~/composables/useNewDeck';
 
 /** What a deck can be made of. A deck that is there already gets sources only. */
@@ -11,6 +19,7 @@ const LOOKS = {
   show: { icon: mdiMovieOpen, tone: 'red' },
   list: { icon: mdiFormatListBulletedSquare, tone: 'green' },
   text: { icon: mdiTextBox, tone: 'yellow' },
+  kana: { icon: mdiSyllabaryHiragana, tone: 'green' },
   kanji: { icon: mdiPencilOutline, tone: 'blue' },
   anki: { icon: mdiStar, tone: 'blue' },
   empty: { icon: mdiPlusBox, tone: 'plain' },

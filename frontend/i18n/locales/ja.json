@@ -4231,6 +4231,21 @@
     "title": "似た作品"
   },
   "study": {
+    "kana": {
+      "hiragana": "ひらがな",
+      "katakana": "カタカナ",
+      "count": "{count}字",
+      "progress": "{total}字中{count}字",
+      "here": "追加済み",
+      "write": "手書きでも練習する",
+      "writeAbout": "各行を読んだあと、一画ずつ書きます",
+      "read": "読み",
+      "type": "読み方をローマ字で入力",
+      "right": "正解！",
+      "wrong": "入力：「{typed}」",
+      "next": "次へ",
+      "similar": "似ている字"
+    },
     "kanji": {
       "unit": "学習単位",
       "word": "単語",
@@ -5338,6 +5353,8 @@
       "firstAbout": "どこから始めますか？",
       "chosen": "{count}件選択中",
       "ways": {
+        "kana": "かな",
+        "kanaAbout": "ひらがなとカタカナを行ごとに。もう読めるかなだけで書かれた場面の言葉と一緒に覚えます。",
         "kanji": "漢字",
         "kanjiAbout": "リストや作品、自分の文章を使って漢字の書き取りや意味を練習します。",
         "show": "アニメ・ドラマ・映画",

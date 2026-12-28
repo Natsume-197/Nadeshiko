@@ -41,13 +41,6 @@ const order = computed({
   get: () => (firsts.value.some(({ value }) => value === model.value.order) ? model.value.order : 'usual'),
   set: (value) => set({ order: value }),
 });
-const skills = computed(() =>
-  (['recognition', 'writing', 'both'] as const).map((value) => ({
-    value,
-    label: t(`study.kanji.${value}`),
-    about: t(`study.kanji.${value}About`),
-  })),
-);
 const kanjiSkills = computed(() =>
   (['writing', 'recognition', 'both'] as const).map((value) => ({
     value,
@@ -90,7 +83,10 @@ const kanjiSkill = computed<KanjiSelection['skill']>({
   set: (value) => patchKanji({ skill: value }),
 });
 const kanjiUnit = computed<'word' | 'homophones' | 'character'>({
-  get: () => props.source.kanji?.unit ?? 'character',
+  get: () => {
+    const unit = props.source.kanji?.unit;
+    return unit === 'word' || unit === 'homophones' ? unit : 'character';
+  },
   set: (value) => patchKanji({ unit: value }),
 });
 const kanjiText = ref(props.source.kanji?.characters ?? '');
@@ -106,10 +102,6 @@ watch(kanjiText, (value) => {
   if (!props.editableKanji || !props.editableCharacters || !props.source.kanji) return;
   const characters = [...new Set(value.match(/\p{Unified_Ideograph}/gu) ?? [])].join('');
   if (characters !== props.source.kanji.characters) patchKanji({ characters });
-});
-const practice = computed({
-  get: () => model.value.practice ?? 'recognition',
-  set: (value) => set({ practice: value }),
 });
 const kanjiOnly = field('kanjiOnly');
 const amount = field('amount');
@@ -195,9 +187,6 @@ function toggle(kind: WordKind) {
       </div>
     </StudyGroup>
     <StudyGroup v-else :title="t('study.source.group')">
-      <StudyLine :name="t('study.kanji.skill')">
-        <StudySelect v-model="practice" :options="skills" :name="t('study.kanji.skill')" test-id="study-source-practice" />
-      </StudyLine>
       <StudyLine :name="t('study.source.what.label')">
         <StudySelect v-model="what" :options="whats" :name="t('study.source.what.label')" test-id="study-source-what" />
       </StudyLine>
@@ -220,7 +209,7 @@ function toggle(kind: WordKind) {
       <StudyLine v-if="!mixed" :name="t('study.source.first.label')">
         <StudySelect v-model="order" :options="firsts" :name="t('study.source.first.label')" test-id="study-source-first" />
       </StudyLine>
-      <StudyLine v-if="practice !== 'writing'" :name="t('study.source.kanjiOnly')">
+      <StudyLine :name="t('study.source.kanjiOnly')">
         <StudySwitch v-model="kanjiOnly" :label="t('study.source.kanjiOnly')" data-testid="study-source-kanji" />
       </StudyLine>
     </StudyGroup>

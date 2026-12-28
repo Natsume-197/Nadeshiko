@@ -72,6 +72,14 @@ const BOCCHI = studySource({
 const N5 = studySource({ id: 22, words: { all: 700, total: 313, mature: 0, young: 0, left: 313 } });
 const IMMERSION = studyDeck({ id: 3, name: 'Immersion', sources: [BOCCHI, N5] });
 
+const HIRAGANA = studySource({
+  id: 23,
+  kind: 'kanji',
+  list: undefined,
+  kanji: { name: 'Hiragana', unit: 'kana', characters: 'あいうえお', skill: 'recognition' },
+  kana: { learned: 12, total: 104 },
+});
+
 const at = (page: ReturnType<typeof mount>, id: string) => page.find(`[data-testid="${id}"]`);
 const read = (page: ReturnType<typeof mount>, id: string) => at(page, id).text().replace(/\s+/g, ' ');
 const global = {
@@ -135,6 +143,14 @@ describe('the table', () => {
     // Without young ones they are not said.
     expect(list.get('.source__counts').text()).toBe('0 mature313 to go');
     expect(list.get('.source__name a').attributes('href')).toBe('/study/cards?filter=next&source=22');
+  });
+
+  test('a course of kana counts its kana, not its words', () => {
+    const page = table([studyDeck({ id: 3, sources: [HIRAGANA] })]);
+    const source = at(page, 'study-source-23');
+    expect(source.get('.source__name').text()).toBe('Hiragana');
+    expect(source.get('.source__facts').text()).toBe('12 of 104 kana');
+    expect(source.find('.source__counts').exists()).toBe(false);
   });
 
   test('its sources can be put in another order while they come in one', async () => {
@@ -323,6 +339,7 @@ describe('the windows', () => {
   const study = {
     renameDeck: vi.fn(async (_deck: number, _name: string) => true),
     setDeckSettings: vi.fn(async (_deck: number, _change: object) => true),
+    setKanaWriting: vi.fn(async (_deck: number, _source: number, _isOn: boolean) => true),
     setSourceOptions: vi.fn(async (_source: number, _options: object) => true),
     setSourceActive: vi.fn(async (_source: number, _active: boolean) => true),
     removeSource: vi.fn(async (_source: number) => true),
@@ -347,6 +364,16 @@ describe('the windows', () => {
       deck: (id: number) => shown.value.find((one) => one.id === id) as (typeof shown.value)[number],
     };
   }
+
+  test('a course of kana can be written by hand too, which is saved with the press', async () => {
+    const { page, deck } = windows([studyDeck({ id: 4, sources: [HIRAGANA, N5] })]);
+    page.vm.source(deck(4), HIRAGANA);
+    await flushPromises();
+    expect(at(page, 'study-source-save').exists()).toBe(false);
+    expect(at(page, 'study-kana-write').attributes('aria-checked')).toBe('false');
+    await at(page, 'study-kana-write').trigger('click');
+    expect(study.setKanaWriting).toHaveBeenLastCalledWith(4, 23, true);
+  });
 
   test('a deck gets another name', async () => {
     const { page, deck } = windows([IMMERSION]);

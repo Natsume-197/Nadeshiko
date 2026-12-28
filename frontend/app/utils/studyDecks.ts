@@ -133,7 +133,7 @@ export const wordsPath = ({ id, words }: Pick<StudySource, 'id' | 'words'>): str
 
 /** What kind of thing a source is, by the name of its text. */
 export function sourceKind({ kanji, list, media, text, collection }: SourceName): string {
-  if (kanji) return 'study.new.ways.kanji';
+  if (kanji) return kanji.unit === 'kana' ? 'study.new.ways.kana' : 'study.new.ways.kanji';
   if (list) return 'study.source.kind.list';
   if (text) return 'study.source.kind.text';
   if (collection) return 'study.source.kind.collection';

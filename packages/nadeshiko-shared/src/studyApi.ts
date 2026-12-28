@@ -303,8 +303,6 @@ export type WordKind = (typeof WORD_KINDS)[number];
 
 /** Which words of a source its reader studies, and in what order. */
 export interface SourceOptions {
-  /** Unset on existing sources, which teach recognition. */
-  practice?: 'writing' | 'both' | 'recognition';
   what: (typeof SOURCE_WORDS)[number];
   /** The percent to understand, the times that a word is said, or the place of the last one that comes. Nothing for all
    * of them. */
@@ -353,9 +351,10 @@ export const OLD_LISTS = ['kaishi-1500', 'core-2000', 'core-6000'] as const;
 
 export type StudySourceKind = 'kanji' | 'word_set' | 'episode' | 'media' | 'collection' | 'text';
 
-/** Existing selections without a unit practise individual characters. */
+/** Existing selections without a unit practise individual characters. `kana` is a course of hiragana or katakana:
+ * its units in `characters`, row by row, each row followed by words of scenes that need no other kana. */
 export interface KanjiSelection {
-  unit?: 'word' | 'character' | 'homophones';
+  unit?: 'word' | 'character' | 'homophones' | 'kana';
   /** Earlier groups allowed in compounds, without making them targets themselves. */
   previous?: string;
   name: string;
@@ -384,7 +383,9 @@ export interface HomophoneHint {
 }
 
 export interface KanjiExercise {
-  /** Present for whole-word writing. In that case character is the complete spelling. */
+  /** A hiragana or katakana unit: readings are its romaji, the first one the usual. */
+  kana?: boolean;
+  /** Present for whole-word writing, and for a pair of kana (きゃ). In that case character is the complete spelling. */
   parts?: KanjiExercise[];
   /** Visual sub-components of a single kanji (e.g. 本 → 一, 木) for new-card primers and revealed backs. */
   components?: KanjiComponentHint[];
@@ -452,6 +453,8 @@ export interface StudySource extends SourceName {
   /** False while it is paused. */
   active: boolean;
   words: SourceWordsView;
+  /** Of a course of kana: how many of its kana the reader reads already. Its words are not among them. */
+  kana?: { learned: number; total: number };
   options: SourceOptions;
 }
 

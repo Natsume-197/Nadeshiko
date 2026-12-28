@@ -1,4 +1,4 @@
-import { commonWordsOf, type SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
+import { commonWordsOf, type SourceName, type StudySource } from '@brigadasos/nadeshiko-shared/studyApi';
 import { sourceKind } from '~/utils/studyDecks';
 
 /** What a source of study is called on screen. */
@@ -17,12 +17,11 @@ export function useStudySourceName() {
   /** The list, the collection, the text or the show, and which part of the show, if not all of it. */
   const sourceTitle = ({ kanji, list, collection, text, media }: SourceName): string =>
     kanji ? kanji.name : list ? listName(list) : (collection?.name ?? text?.name ?? (media ? mediaName(media) : ''));
-  const sourcePart = ({ kanji, media, episode }: SourceName): string =>
-    kanji
-      ? [t(`study.kanji.${kanji.unit ?? 'character'}`), t(`study.kanji.${kanji.skill}`)].join(' · ')
-      : episode === undefined || !media || media.film
-        ? ''
-        : t('study.source.episode', { number: episode });
+  const sourcePart = ({ kanji, media, episode }: SourceName): string => {
+    if (kanji?.unit === 'kana') return '';
+    if (kanji) return [t(`study.kanji.${kanji.unit ?? 'character'}`), t(`study.kanji.${kanji.skill}`)].join(' · ');
+    return episode === undefined || !media || media.film ? '' : t('study.source.episode', { number: episode });
+  };
   const sourceName = (source: SourceName): string =>
     [sourceTitle(source), sourcePart(source)].filter(Boolean).join(' · ');
 
@@ -33,5 +32,9 @@ export function useStudySourceName() {
     return [t(sourceKind(source)), ...(count > 1 ? [t('study.source.episodes', { count }, count)] : [])];
   };
 
-  return { listName, sourceName, sourceTitle, sourcePart, sourceFacts };
+  /** "12 of 104 kana", for a course of them. */
+  const kanaRead = ({ learned, total }: NonNullable<StudySource['kana']>): string =>
+    t('study.kana.progress', { count: formatNumber(learned), total: formatNumber(total) });
+
+  return { listName, kanaRead, sourceName, sourceTitle, sourcePart, sourceFacts };
 }

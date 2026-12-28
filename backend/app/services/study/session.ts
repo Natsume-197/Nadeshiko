@@ -8,6 +8,7 @@ import {
   parseStudyCardKey,
   RATING_FAILED,
   studyCardKey,
+  isKanaTarget,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
 import { exercises } from './kanji';
@@ -686,7 +687,8 @@ export async function completeCards(
   });
   const isOwn = new Set(shown.map(({ slot }) => slot.key));
   const requests = slots.flatMap((slot): SceneRequest[] => {
-    if (slot.scene || isOwn.has(slot.key)) return [];
+    // A kana is asked for on its own: any line of any show has it.
+    if (slot.scene || isOwn.has(slot.key) || isKanaTarget(slot.wordId)) return [];
     const seen = recent.get(slot.row?.id ?? '') ?? [];
     const made = ownOf(slot);
     return [

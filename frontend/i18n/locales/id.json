@@ -4231,6 +4231,21 @@
     "title": "Judul serupa"
   },
   "study": {
+    "kana": {
+      "hiragana": "Hiragana",
+      "katakana": "Katakana",
+      "count": "{count} kana",
+      "progress": "{count} dari {total} kana",
+      "here": "Sudah kamu punya",
+      "write": "Tulis dengan tangan juga",
+      "writeAbout": "Setelah membaca tiap baris, kamu menulisnya goresan demi goresan",
+      "read": "Membaca",
+      "type": "Ketik cara bacanya dalam romaji",
+      "right": "Benar!",
+      "wrong": "Kamu mengetik “{typed}”",
+      "next": "Berikutnya",
+      "similar": "Mirip dengan"
+    },
     "kanji": {
       "unit": "Pelajari",
       "word": "Kata lengkap",
@@ -5338,6 +5353,8 @@
       "firstAbout": "Pilih mulai dari mana",
       "chosen": "{count} dipilih",
       "ways": {
+        "kana": "Kana",
+        "kanaAbout": "Pelajari hiragana dan katakana baris demi baris, dengan kata dari adegan yang sudah bisa kamu baca.",
         "kanji": "Kanji",
         "kanjiAbout": "Latih tulisan atau pengenalan kanji dari daftar, tayangan, atau teks sendiri.",
         "show": "Serial atau film",
