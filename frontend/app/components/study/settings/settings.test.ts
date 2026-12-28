@@ -44,6 +44,8 @@ vi.stubGlobal('useFormat', () => ({
   formatDate: (at: number) => new Date(at).toISOString().slice(0, 10),
   formatRelativeTime: () => '2 hours ago',
 }));
+const newDeck = ref(null);
+vi.stubGlobal('useNewDeck', () => newDeck);
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('userStore', () => ({ userId: '7' }));
 vi.stubGlobal('usePhone', () => ref(false));
@@ -925,6 +927,9 @@ describe('the windows', () => {
       expect(title()).toBe('Anki');
       expect(at(page, 'study-anki-connect').exists()).toBe(true);
       expect(at(page, 'study-set-anki-words').exists()).toBe(false);
+      await at(page, 'study-anki-options').trigger('click');
+      expect(newDeck.value).toEqual({ way: 'anki' });
+      expect(at(page, 'study-anki-connect').exists()).toBe(false);
     });
 
     test('one that could not be loaded can be asked for again', async () => {

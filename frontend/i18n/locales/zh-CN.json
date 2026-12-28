@@ -5347,7 +5347,7 @@
         "text": "你自己的文本",
         "textAbout": "粘贴文本或打开文件：字幕、书籍、歌词。",
         "anki": "Anki",
-        "ankiAbout": "在这里也能复习你的 Anki 牌组，你的回答会同步回 Anki。",
+        "ankiAbout": "导入单词、同步牌组或导入文件。",
         "empty": "空牌组",
         "emptyAbout": "从零开始，从任何句子添加单词。"
       },
@@ -5374,10 +5374,15 @@
       "knowAll": "你已全部掌握",
       "knowAlmostAll": "你几乎全部掌握",
       "anki": {
-        "sync": "两边都复习",
-        "syncAbout": "连接你的 Anki。你在这里的回答也会同步过去。",
-        "file": "导入文件",
-        "fileAbout": "卡片连同历史一次导入，之后只在这里继续。",
+        "title": "你想如何使用 Anki？",
+        "options": "Anki 选项",
+        "words": "只导入单词",
+        "wordsAbout": "我的词汇会识别你在 Anki 中已掌握的单词，不会创建卡片。",
+        "active": "已设置",
+        "sync": "在 Nadeshiko 和 Anki 中复习",
+        "syncAbout": "选择 Anki 牌组。你在 Nadeshiko 的回答也会保存到 Anki。",
+        "file": "迁移到 Nadeshiko",
+        "fileAbout": "一次性导入卡片和历史记录。之后的复习记录仅保存在这里。",
         "drop": "选择文件，或拖放到这里",
         "dropAbout": ".apkg 或 .colpkg 文件",
         "dropHint": "在 Anki 中选择“文件”→“导出”，并勾选“包含学习进度信息”。"

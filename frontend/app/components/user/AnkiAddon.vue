@@ -7,7 +7,7 @@ import SettingsSection from './SettingsSection.vue';
 /** The reader's Anki through our add-on: how to connect it, what it brings and takes, and the notes on their way. */
 const { t } = useI18n();
 const { formatNumber, formatRelativeTime } = useFormat();
-const localePath = useLocalePath();
+const newDeck = useNewDeck();
 const addon = useAnkiAddon();
 const { place, known, links, isLinked, waiting, refused, onHold, options } = addon;
 /** Without a place for the files of the cards, no deck can be reviewed here. */
@@ -68,7 +68,7 @@ async function disconnect() {
           </div>
         </template>
         <p v-else class="nd-settings-row-desc !mt-0">{{ t('ankiAddon.about') }}</p>
-        <NuxtLink v-if="cardOrigin" :to="localePath('/study#anki')" class="anki-addon__link" data-testid="anki-addon-deck">{{ t('ankiDeck.title') }}</NuxtLink>
+        <button v-if="cardOrigin" type="button" class="anki-addon__link" data-testid="anki-addon-deck" @click="newDeck = { way: 'anki' }">{{ t('study.new.anki.options') }}</button>
       </div>
       <button type="button" class="nd-btn shrink-0" :aria-expanded="isOpen" :aria-controls="id" data-testid="anki-addon-toggle" @click="isOpen = !isOpen">
         {{ isLinked ? t('searchContainer.hiddenResultsManage') : t('ankiAddon.how') }}
@@ -82,8 +82,7 @@ async function disconnect() {
           <div class="min-w-0">
             <label :for="`${id}-${name}`" class="nd-settings-row-title cursor-pointer">{{ t(`ankiAddon.${name}`) }}</label>
             <p :id="`${id}-${name}-about`" class="nd-settings-row-desc">{{ t(`ankiAddon.${name}About`) }}</p>
-            <!-- The decks its words come from are chosen in My vocabulary, under Sources. -->
-            <NuxtLink v-if="name === 'words'" :to="localePath('/tools/vocabulary?tab=sources')" class="anki-addon__link" data-testid="anki-addon-words-decks">{{ t('ankiAddon.wordsDecks') }}</NuxtLink>
+            <button v-if="name === 'words'" type="button" class="anki-addon__link" data-testid="anki-addon-words-decks" @click="newDeck = { way: 'anki' }">{{ t('ankiAddon.wordsDecks') }}</button>
           </div>
           <input
             :id="`${id}-${name}`"

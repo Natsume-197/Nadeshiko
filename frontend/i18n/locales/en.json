@@ -5347,7 +5347,7 @@
         "text": "Your own text",
         "textAbout": "Paste a text or open a file: subtitles, a book, a song.",
         "anki": "Anki",
-        "ankiAbout": "Review your Anki decks here too. What you answer goes back to Anki.",
+        "ankiAbout": "Bring in words, sync decks or import a file.",
         "empty": "Empty deck",
         "emptyAbout": "Start with nothing and add words from any sentence."
       },
@@ -5374,10 +5374,15 @@
       "knowAll": "you know them all",
       "knowAlmostAll": "you know almost all",
       "anki": {
-        "sync": "Review in both",
-        "syncAbout": "Connect your Anki. What you answer here goes there too.",
-        "file": "Bring a file",
-        "fileAbout": "Your cards come once, with their history, and go on only here.",
+        "title": "What would you like to do with Anki?",
+        "options": "Anki options",
+        "words": "Just bring in my words",
+        "wordsAbout": "My vocabulary recognizes the words you know in Anki. No cards are created.",
+        "active": "Already set up",
+        "sync": "Review in Nadeshiko and Anki",
+        "syncAbout": "Choose your Anki decks. Your answers in Nadeshiko are saved in Anki too.",
+        "file": "Switch to Nadeshiko",
+        "fileAbout": "Import your cards and history once. New reviews are saved only here.",
         "drop": "Choose the file or drop it here",
         "dropAbout": "An .apkg or .colpkg file",
         "dropHint": "In Anki, choose File → Export and tick “Include scheduling information”."

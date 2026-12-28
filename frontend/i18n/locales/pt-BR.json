@@ -5347,7 +5347,7 @@
         "text": "Seu próprio texto",
         "textAbout": "Cole um texto ou abra um arquivo: legendas, um livro, uma música.",
         "anki": "Anki",
-        "ankiAbout": "Revise seus baralhos do Anki aqui também. O que você responde volta para o Anki.",
+        "ankiAbout": "Traga palavras, sincronize baralhos ou importe um arquivo.",
         "empty": "Baralho vazio",
         "emptyAbout": "Comece do zero e adicione palavras de qualquer frase."
       },
@@ -5374,10 +5374,15 @@
       "knowAll": "você sabe todas",
       "knowAlmostAll": "você sabe quase todas",
       "anki": {
-        "sync": "Revisar nos dois",
-        "syncAbout": "Conecte seu Anki. O que você responde aqui também vai para lá.",
-        "file": "Trazer um arquivo",
-        "fileAbout": "Seus cartões vêm uma vez, com o histórico, e continuam só aqui.",
+        "title": "O que você quer fazer com o Anki?",
+        "options": "Opções do Anki",
+        "words": "Trazer só minhas palavras",
+        "wordsAbout": "Meu vocabulário reconhece as palavras que você sabe no Anki. Nenhum cartão é criado.",
+        "active": "Já configurado",
+        "sync": "Revisar no Nadeshiko e no Anki",
+        "syncAbout": "Escolha seus baralhos do Anki. Suas respostas no Nadeshiko também ficam salvas no Anki.",
+        "file": "Migrar para o Nadeshiko",
+        "fileAbout": "Importe seus cartões e o histórico uma única vez. As novas revisões ficam salvas só aqui.",
         "drop": "Escolha o arquivo ou solte-o aqui",
         "dropAbout": "Um arquivo .apkg ou .colpkg",
         "dropHint": "No Anki, escolha Arquivo → Exportar e marque “Incluir informações de agendamento”."

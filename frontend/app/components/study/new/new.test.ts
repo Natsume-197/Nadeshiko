@@ -68,7 +68,8 @@ const percents = ref<Record<string, number>>({});
 const percentOf = ({ publicId }: { publicId: string }) => percents.value[publicId] ?? null;
 const ideas = ref<object[]>([]);
 vi.stubGlobal('useShowIdeas', () => ({ ideas, percentOf, failed: ref(false), load: vi.fn() }));
-vi.stubGlobal('useVocabulary', () => ({ loadMediaComprehension: vi.fn() }));
+const overview = ref({ enabled: true, ankiConfig: { decks_query: 'deck:Mining' } });
+vi.stubGlobal('useVocabulary', () => ({ overview, loadMediaComprehension: vi.fn() }));
 
 /** The text that they read, once its words are found. */
 const reading = {
@@ -102,10 +103,13 @@ const anki = {
 };
 vi.stubGlobal('useAnkiDeck', () => anki);
 const isLinked = ref(true);
+const options = ref({ words: true });
 vi.stubGlobal('useAnkiAddon', (() => ({
   place: '1234567',
   known: ref({}),
   isLinked,
+  options,
+  ensure: async () => true,
   load: async () => true,
 })) as never as typeof addon.useAnkiAddon);
 
@@ -158,6 +162,8 @@ beforeEach(() => {
   countOf = () => ({});
   door.isSynced.value = true;
   isLinked.value = true;
+  options.value.words = true;
+  overview.value = { enabled: true, ankiConfig: { decks_query: 'deck:Mining' } };
   route.path = '/study';
   study.settings.value = settings();
   study.summary.value = summary({ known: 812, cards: 150, decks: [studyDeck()] });
@@ -525,7 +531,7 @@ test('from the page of an episode its words go to a deck of theirs, or to a new 
 describe('with Anki', () => {
   test('a deck of theirs is reviewed in both, and one inside another comes with it', async () => {
     const it = await open({ way: 'anki' });
-    expect(it.title()).toBe('Anki');
+    expect(it.title()).toBe('What would you like to do with Anki?');
     await it.press('study-way-sync');
     expect(it.page.findAll('.pick b').map((deck) => deck.text())).toEqual(['日本語', 'Mining', '日本語 › Core']);
     await it.press('study-anki-日本語::Core', 'study-anki-Mining', 'study-anki-日本語');
@@ -558,9 +564,37 @@ describe('with Anki', () => {
     expect(isOpen()).toBe(false);
   });
 
-  test('where decks cannot be kept in step there is only the file', async () => {
+  test('words open the vocabulary picker without creating a deck', async () => {
+    const it = await open();
+    await it.press('study-way-anki');
+    expect(it.at('study-words-enabled').exists()).toBe(true);
+    await it.press('study-way-file', 'study-window-back', 'study-way-words');
+    expect(push).toHaveBeenCalledWith('/tools/vocabulary?tab=sources#anki-words');
+    expect(isOpen()).toBe(false);
+    expect(anki.choose).not.toHaveBeenCalled();
+  });
+
+  test('the badge needs a connected add-on, enabled sync and a selection', async () => {
+    options.value.words = false;
+    const it = await open({ way: 'anki' });
+    expect(it.at('study-words-enabled').exists()).toBe(false);
+    options.value.words = true;
+    isLinked.value = false;
+    await nextTick();
+    expect(it.at('study-words-enabled').exists()).toBe(false);
+    isLinked.value = true;
+    overview.value.ankiConfig.decks_query = '';
+    await nextTick();
+    expect(it.at('study-words-enabled').exists()).toBe(false);
+  });
+
+  test('without deck sync the words and file options still work', async () => {
     door.isSynced.value = false;
-    expect((await open({ way: 'anki' })).step()).toBe('file');
+    const it = await open({ way: 'anki' });
+    expect(it.at('study-way-sync').exists()).toBe(false);
+    expect(it.at('study-way-words').exists()).toBe(true);
+    await it.press('study-way-file');
+    expect(it.step()).toBe('file');
   });
 });
 

@@ -399,7 +399,7 @@ const ankiServer = ref('http://127.0.0.1:8765');
 const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline' | 'addon'>('idle');
 const addon = useAnkiAddon();
 /** Its words come here without cards; the decks themselves can be reviewed in Review. */
-const ankiDoor = useAnkiDoor();
+const newDeck = useNewDeck();
 const addonCards = ref<AnkiCardsQuery | null>(null);
 const ankiDecks = ref<Array<{ name: string; count: number }>>([]);
 const ankiModels = ref<string[]>([]);
@@ -676,6 +676,19 @@ async function quickSyncAnki() {
           };
   }
 }
+
+function chooseSource(source: Exclude<ImportSource, null>) {
+  if (source !== 'anki') return openImportSource(source);
+  showAddModal.value = false;
+  newDeck.value = { way: 'anki' };
+}
+
+function openAnkiWords() {
+  if (route.hash !== '#anki-words') return;
+  openImportSource('anki');
+  void router.replace({ query: route.query, hash: '' });
+}
+watch(() => route.hash, openAnkiWords);
 
 function openImportSource(source: Exclude<ImportSource, null>) {
   banner.value = null;
@@ -1259,7 +1272,7 @@ onMounted(async () => {
       openImportSource('anki');
     }
   }
-  await Promise.all([loadWordSets(), loadUnmatched()]);
+  const lists = Promise.all([loadWordSets(), loadUnmatched()]);
   if (data) {
     bootstrapSlider.value = data.frequencyBootstrapRank ?? 0;
     if (data.ankiConfig) {
@@ -1273,6 +1286,8 @@ onMounted(async () => {
       ankiReadingField.value = data.ankiConfig.reading_field ?? '';
       ankiMatureDays.value = data.ankiConfig.mature_interval_days ?? 21;
     }
+    openAnkiWords();
+    await lists;
     if (hasProfile.value) {
       await loadMyWords();
     }
@@ -1417,7 +1432,7 @@ onMounted(async () => {
               <button
                 type="button"
                 class="nd-btn-accent shrink-0"
-                @click="openImportSource('anki')"
+                @click="route.query.from === 'media' ? openImportSource('anki') : chooseSource('anki')"
               >
                 {{ t('vocabulary.onboarding.connectAnki') }}
                 <UiBaseIcon :path="mdiArrowRight" size="15" />
@@ -2200,7 +2215,7 @@ onMounted(async () => {
                   v-for="tile in importTiles"
                   :key="tile.key"
                   class="is-clickable"
-                  @click="openImportSource(tile.key)"
+                  @click="chooseSource(tile.key)"
                 >
                   <td>
                     <div class="flex items-center gap-3 min-w-0">
@@ -2211,13 +2226,13 @@ onMounted(async () => {
                         <div class="font-medium text-ink">{{ tile.title }}</div>
                         <div class="text-xs text-ink-muted" :class="{ 'line-clamp-1': tile.key !== 'anki' }">
                           {{ tile.desc }}
-                          <NuxtLink
+                          <button
                             v-if="tile.key === 'anki'"
-                            :to="localePath(ankiDoor.path.value)"
+                            type="button"
                             class="font-medium text-ink underline decoration-ink-faint underline-offset-2 hover:text-brand"
                             data-testid="sources-anki-review"
-                            @click.stop
-                          >{{ t('vocabulary.sourcesTable.reviewHere') }}</NuxtLink>
+                            @click.stop="chooseSource('anki')"
+                          >{{ t('vocabulary.sourcesTable.reviewHere') }}</button>
                         </div>
                       </div>
                     </div>
@@ -2256,7 +2271,7 @@ onMounted(async () => {
                       <button
                         type="button"
                         class="nd-btn !h-7 !px-2.5 text-xs"
-                        @click.stop="openImportSource(tile.key)"
+                        @click.stop="chooseSource(tile.key)"
                       >
                         {{ t('vocabulary.tiles.configure') }}
                       </button>
@@ -3049,7 +3064,7 @@ onMounted(async () => {
             :key="tile.key"
             type="button"
             class="group flex items-start gap-3 rounded-xl border border-line-subtle bg-surface-lift/40 p-3.5 text-left transition-colors hover:border-hairline hover:bg-lift cursor-pointer"
-            @click="openImportSource(tile.key)"
+            @click="chooseSource(tile.key)"
           >
             <div class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-subtle bg-surface-lift text-ink-muted">
               <UiBaseIcon :path="tile.icon" size="18" />

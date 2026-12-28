@@ -39,6 +39,11 @@ const { t, locale } = useI18n();
 /** The way to where they are. A number is a deck, with its own settings. All of it stays while the window closes. */
 const steps = ref<Array<Step | number>>([]);
 const isOpen = ref(false);
+const newDeck = useNewDeck();
+function openAnki() {
+  isOpen.value = false;
+  newDeck.value = { way: 'anki' };
+}
 const last = computed(() => steps.value.at(-1));
 const step = computed(() => (typeof last.value === 'number' ? null : (last.value ?? null)));
 const deck = computed(() => props.decks.find(({ id }) => id === last.value) ?? null);
@@ -107,7 +112,12 @@ defineExpose({ go });
     <StudySettingsSlipping v-else-if="step === 'slipping'" :settings="settings" @save="save" />
     <StudySettingsKeys v-else-if="step === 'keys'" :settings="settings" @save="save" @asking="isAskingKey = $event" />
     <StudySettingsBreaks v-else-if="step === 'breaks'" :settings="settings" @save="save" @rounds="go('rounds')" />
-    <StudySettingsAnki v-else-if="step === 'anki'" :settings="settings" :decks="decks" @save="save" @deck="go" />
+    <template v-else-if="step === 'anki'">
+      <StudySettingsList>
+        <StudySettingsDoor :name="t('study.new.anki.options')" data-testid="study-anki-options" @click="openAnki" />
+      </StudySettingsList>
+      <StudySettingsAnki :settings="settings" :decks="decks" @save="save" @deck="go" />
+    </template>
     <StudySettingsData v-else-if="step === 'data'" :cards="cards" :own="settings.options.own" :files="files" />
     <StudySettingsDates v-else-if="step === 'dates'" :settings="settings" :form="FORM" @ready="isReady = $event" @done="back" />
     <StudySettingsPace v-else-if="step === 'pace'" :settings="settings" :form="FORM" @save="save" @ready="isReady = $event" @done="back" />

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { mdiSync, mdiTrayArrowUp } from '@mdi/js';
 import type { KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
 import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
@@ -41,7 +40,6 @@ const localePath = useLocalePath();
 const start = useNewDeck();
 const study = useStudy();
 const { settings, summary } = study;
-const door = useAnkiDoor();
 const open = useOpenDecks(() => summary.value?.decks.map(({ id }) => id) ?? []);
 const offer = useActionToast();
 const { sourceName, sourceTitle } = useStudySourceName();
@@ -95,6 +93,10 @@ watch(
     [isNamed.value, level.value, busy.value] = [false, 'none', false];
     order.value = settings.value?.options.newOrder ?? 'list';
     wantedDeck.value = undefined;
+    if (now.way === 'anki') {
+      trail.value = ['anki'];
+      return;
+    }
     if (now.source?.kanji) {
       way.value = 'kanji';
       const initialKanji: KanjiSelection = {
@@ -147,9 +149,14 @@ function choose(chosen: DeckWay) {
     typedName.value = '';
   }
   way.value = chosen;
-  // Where decks cannot be kept in step there is only one thing to do with Anki.
-  go(chosen === 'anki' && !door.isSynced.value ? 'file' : FIRST_STEPS[chosen]);
+  go(FIRST_STEPS[chosen]);
 }
+
+function chooseWords() {
+  close();
+  void router.push(localePath('/tools/vocabulary?tab=sources#anki-words'));
+}
+
 function openGroup(one: ListGroup) {
   group.value = one;
   go('group');
@@ -352,7 +359,7 @@ const title = computed(() => {
     case 'name':
       return t(way.value === 'empty' ? 'study.new.ways.empty' : about.value.source ? 'study.new.where' : 'study.decks.new');
     case 'anki':
-      return 'Anki';
+      return t('study.new.anki.title');
     default:
       return t(`study.new.titles.${step.value}`);
   }
@@ -378,19 +385,16 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
         @toggle="draft.toggle"
       />
     </KeepAlive>
-    <div v-if="!summary || !settings" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
-    <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />
-    <StudyNewLists v-else-if="step === 'lists' || step === 'group'" :group="step === 'group' ? group : null" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @open="openGroup" @toggle="draft.toggle" />
-    <StudyNewText v-else-if="step === 'text'" ref="text" v-model="pasted" @ready="readText" />
-    <div v-else-if="step === 'anki'" class="new-deck__ways">
-      <StudyNewWay :name="t('study.new.anki.sync')" :about="t('study.new.anki.syncAbout')" :icon="mdiSync" tone="blue" data-testid="study-way-sync" @click="go('sync')" />
-      <StudyNewWay :name="t('study.new.anki.file')" :about="t('study.new.anki.fileAbout')" :icon="mdiTrayArrowUp" tone="yellow" data-testid="study-way-file" @click="go('file')" />
-    </div>
+    <StudyNewAnki v-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" />
     <StudyNewSync v-else-if="step === 'sync'" ref="sync" />
     <div v-else-if="step === 'file'" class="new-deck__ways">
       <StudyNewDrop :title="t('study.new.anki.drop')" :about="t('study.new.anki.dropAbout')" accept=".apkg,.colpkg" test-id="study-new-file" class="new-deck__file" @file="readFile" />
       <p class="new-deck__hint">{{ t('study.new.anki.dropHint') }}</p>
     </div>
+    <div v-else-if="!summary || !settings" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
+    <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />
+    <StudyNewLists v-else-if="step === 'lists' || step === 'group'" :group="step === 'group' ? group : null" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @open="openGroup" @toggle="draft.toggle" />
+    <StudyNewText v-else-if="step === 'text'" ref="text" v-model="pasted" @ready="readText" />
     <StudyNewEach v-else-if="step === 'each'" v-model:order="orderNow" :sources="draft.sources.value" :counted="counted" :is-new="!about.deck" @open="edit" @remove="removeSource" @move="draft.move" />
     <StudySourceSettings
       v-else-if="step === 'one' && one && options"

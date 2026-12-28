@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { mdiChevronRight } from '@mdi/js';
+
 /** One of the ways to go on: a press leads to what comes next. */
 defineProps<{
+  chevron?: boolean;
   name: string;
   about: string;
   icon: string;
@@ -16,8 +19,9 @@ const { t } = useI18n();
 <template>
   <button type="button" class="way" :class="`is-${tone ?? 'plain'}`">
     <UiBaseIcon :path="icon" w="w-7" h="h-7" :size="28" class="way__icon" />
-    <span class="way__name"><b>{{ name }}</b><small>{{ about }}</small></span>
+    <span class="way__name"><b>{{ name }}<slot /></b><small>{{ about }}</small></span>
     <span v-if="chosen" class="way__chosen" :aria-label="t('study.new.chosen', { count: chosen }, chosen)">{{ chosen }}</span>
+    <UiBaseIcon v-if="chevron" :path="mdiChevronRight" :size="18" w="w-5" h="h-5" class="hidden shrink-0 text-ink-muted sm:inline-flex" />
   </button>
 </template>
 
@@ -69,7 +73,10 @@ const { t } = useI18n();
 }
 
 .way b {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   font-size: 16px;
   font-weight: 600;
   line-height: 24px;

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, test, expect, beforeEach, vi } from 'vitest';
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import type { AnkiLink, AnkiNames } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import { ankiLink } from '../../../test/anki-addon-server';
 import WordMenu from '~/components/study/WordMenu.vue';
@@ -27,7 +27,7 @@ vi.stubGlobal('ankiStore', () => ({
     ],
   },
 }));
-const route = { query: {} as Record<string, string>, hash: '' };
+const route = reactive({ query: {} as Record<string, string>, hash: '' });
 const replace = vi.fn();
 vi.stubGlobal('useRoute', () => route);
 /** Where the reader was on this site before; null when they came from elsewhere. */
@@ -52,7 +52,8 @@ const addon = {
   setWords: vi.fn(async () => true),
 };
 vi.stubGlobal('useAnkiAddon', () => addon);
-vi.stubGlobal('useAnkiDoor', () => ({ isSynced: ref(true), path: ref('/study#anki') }));
+const newDeck = ref(null);
+vi.stubGlobal('useNewDeck', () => newDeck);
 const study = vi.fn(async () => true);
 const choose = vi.fn();
 vi.stubGlobal('useStudyWords', () => ({ study, choose }));
@@ -183,6 +184,8 @@ afterEach(() => {
 beforeEach(() => {
   vi.clearAllMocks();
   route.query = {};
+  route.hash = '';
+  newDeck.value = null;
   historyState.back = '';
   loading.value = false;
   working.value = false;
@@ -341,7 +344,9 @@ describe('studio/vocabulary.vue', () => {
     expect(wrapper.text()).toContain('Anki');
     // Its words come without cards; the decks themselves are reviewed in Review.
     expect(wrapper.text()).toContain('vocabulary.tiles.ankiDesc');
-    expect(wrapper.get('[data-testid="sources-anki-review"]').attributes('href')).toBe('/study#anki');
+    await wrapper.get('[data-testid="sources-anki-review"]').trigger('click');
+    expect(newDeck.value).toEqual({ way: 'anki' });
+    expect(wrapper.find('[data-testid="words-only"]').exists()).toBe(false);
 
     // Open each import tile drawer to exercise source forms
     for (const label of [
@@ -667,8 +672,23 @@ describe("an app that keeps the reader's reviews", () => {
     return page;
   }
 
+  test('Anki on the welcome screen opens the chooser before contacting Anki', async () => {
+    await open('vocabulary.onboarding.connectAnki');
+    expect(newDeck.value).toEqual({ way: 'anki' });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test('the words option opens the Anki picker on arrival and consumes the hash', async () => {
+    route.query = { tab: 'sources' };
+    route.hash = '#anki-words';
+    const page = mountPage();
+    await flushPromises();
+    expect(page.get('[data-testid="words-only"]').text()).toContain('vocabulary.imports.wordsOnly');
+    expect(replace).toHaveBeenCalledWith({ query: { tab: 'sources' }, hash: '' });
+    expect(importFromAnkiConnect).not.toHaveBeenCalled();
+  });
+
   test.each([
-    ['anki', 'vocabulary.onboarding.connectAnki'],
     ['jpdb', 'JPDB'],
     ['jiten', 'Jiten JSON'],
   ])('says before importing from %s that the reviews stay, and leads to where they come in', async (app, label) => {
@@ -836,6 +856,9 @@ describe('with Anki closed, and our add-on in it', () => {
       .findAll('tr.is-clickable')
       .find((row) => row.text().includes('Anki'))
       ?.trigger('click');
+    expect(newDeck.value).toEqual({ way: 'anki' });
+    expect(page.find('[data-testid="anki-cards-deck"]').exists()).toBe(false);
+    route.hash = '#anki-words';
     await flushPromises();
   };
 

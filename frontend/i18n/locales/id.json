@@ -5347,7 +5347,7 @@
         "text": "Teksmu sendiri",
         "textAbout": "Tempel teks atau buka berkas: subtitle, buku, lagu.",
         "anki": "Anki",
-        "ankiAbout": "Tinjau dek Anki-mu di sini juga. Jawabanmu kembali ke Anki.",
+        "ankiAbout": "Ambil kata, sinkronkan dek, atau impor berkas.",
         "empty": "Dek kosong",
         "emptyAbout": "Mulai dari kosong dan tambahkan kata dari kalimat mana pun."
       },
@@ -5374,10 +5374,15 @@
       "knowAll": "kamu sudah tahu semuanya",
       "knowAlmostAll": "kamu tahu hampir semuanya",
       "anki": {
-        "sync": "Tinjau di keduanya",
-        "syncAbout": "Hubungkan Anki-mu. Jawabanmu di sini juga masuk ke sana.",
-        "file": "Bawa berkas",
-        "fileAbout": "Kartumu dibawa sekali, beserta riwayatnya, lalu berlanjut hanya di sini.",
+        "title": "Apa yang ingin kamu lakukan dengan Anki?",
+        "options": "Opsi Anki",
+        "words": "Hanya ambil kata saya",
+        "wordsAbout": "Kosakata saya mengenali kata yang kamu ketahui di Anki. Tidak ada kartu yang dibuat.",
+        "active": "Sudah diatur",
+        "sync": "Ulas di Nadeshiko dan Anki",
+        "syncAbout": "Pilih dek Anki. Jawabanmu di Nadeshiko juga disimpan di Anki.",
+        "file": "Pindah ke Nadeshiko",
+        "fileAbout": "Impor kartu beserta riwayatnya sekali saja. Ulasan baru hanya disimpan di sini.",
         "drop": "Pilih berkas atau jatuhkan di sini",
         "dropAbout": "Berkas .apkg atau .colpkg",
         "dropHint": "Di Anki, pilih File → Ekspor lalu centang “Sertakan informasi penjadwalan”."

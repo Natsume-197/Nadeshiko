@@ -25,7 +25,8 @@ vi.stubGlobal('useState', () => state);
 vi.stubGlobal('useAnkiAddon', useAnkiAddon);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({ formatNumber: String, formatRelativeTime: () => '2 hours ago' }));
-vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
+const newDeck = ref(null);
+vi.stubGlobal('useNewDeck', () => newDeck);
 
 import Steps from '../study/anki/Steps.vue';
 import AnkiAddon from './AnkiAddon.vue';
@@ -102,7 +103,12 @@ test('leads to the deck that is reviewed here too, where there can be one', asyn
   card.unmount();
   cardOrigin = 'https://cards.test';
   await show([ankiLink()]);
-  expect(at('deck').attributes('href')).toBe('/es/study#anki');
+  await at('deck').trigger('click');
+  expect(newDeck.value).toEqual({ way: 'anki' });
+  newDeck.value = null;
+  await at('toggle').trigger('click');
+  await at('words-decks').trigger('click');
+  expect(newDeck.value).toEqual({ way: 'anki' });
   cardOrigin = '';
 });
 

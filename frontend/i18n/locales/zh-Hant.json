@@ -5347,7 +5347,7 @@
         "text": "你自己的文字",
         "textAbout": "貼上文字或開啟檔案：字幕、書籍、歌詞。",
         "anki": "Anki",
-        "ankiAbout": "在這裡也能複習你的 Anki 牌組，你的回答會同步回 Anki。",
+        "ankiAbout": "匯入單字、同步牌組或匯入檔案。",
         "empty": "空牌組",
         "emptyAbout": "從零開始，從任何句子新增單字。"
       },
@@ -5374,10 +5374,15 @@
       "knowAll": "你已全部掌握",
       "knowAlmostAll": "你幾乎全部掌握",
       "anki": {
-        "sync": "兩邊都複習",
-        "syncAbout": "連接你的 Anki。你在這裡的回答也會同步過去。",
-        "file": "匯入檔案",
-        "fileAbout": "卡片連同歷史一次匯入，之後只在這裡繼續。",
+        "title": "你想如何使用 Anki？",
+        "options": "Anki 選項",
+        "words": "只匯入單字",
+        "wordsAbout": "我的詞彙會辨識你在 Anki 中已掌握的單字，不會建立卡片。",
+        "active": "已設定",
+        "sync": "在 Nadeshiko 和 Anki 中複習",
+        "syncAbout": "選擇 Anki 牌組。你在 Nadeshiko 的作答也會儲存到 Anki。",
+        "file": "移轉至 Nadeshiko",
+        "fileAbout": "一次匯入卡片和歷史紀錄。之後的複習紀錄只會儲存在這裡。",
         "drop": "選擇檔案，或拖放到這裡",
         "dropAbout": ".apkg 或 .colpkg 檔案",
         "dropHint": "在 Anki 中選擇「檔案」→「匯出」，並勾選「包含排程資訊」。"

@@ -7,6 +7,7 @@ import { settings, studyDeck, summary } from '../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import * as catchUpPaces from '~/composables/useCatchUpPaces';
 import * as leaving from '~/composables/useLeaveOnSignOut';
+import * as newDeck from '~/composables/useNewDeck';
 import * as ownWays from '~/composables/useOwnWays';
 import * as paceItems from '~/composables/usePaceItems';
 import * as sourceChoices from '~/composables/useSourceChoices';
@@ -24,7 +25,7 @@ vi.mock('~/utils/apiError', async (original) => ({
   handleApiError: vi.fn(),
 }));
 vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
-importedByNuxt(catchUpPaces, leaving, ownWays, paceItems, sourceChoices);
+importedByNuxt(catchUpPaces, leaving, newDeck, ownWays, paceItems, sourceChoices);
 importedByNuxt(study, studyChoices, studyDecks, studyDevice);
 const account = reactive({ userId: '7' as string | null, isLoggedIn: true });
 vi.stubGlobal('userStore', () => account);
