@@ -1,5 +1,4 @@
 import {
-  mdiBookCheckOutline,
   mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
   mdiCardsOutline,
@@ -34,6 +33,8 @@ export interface NavMenuItem {
 interface NavSection {
   title?: string;
   items: NavMenuItem[];
+  /** A temporary signpost after the item at this index, for a page that left the section. */
+  notice?: { after: number; kind: 'vocabularyMoved' };
 }
 
 export type NavMenuGroup = {
@@ -93,16 +94,10 @@ const tools: NavMenuGroup = {
   sections: [
     {
       title: 'library',
+      // My vocabulary moved to the profile menu; for a few weeks its old place says so.
+      notice: { after: 0, kind: 'vocabularyMoved' },
       items: [
         { key: 'study', beta: true, icon: mdiCardsOutline, to: '/study', testId: 'nav-study' },
-        {
-          key: 'myVocabulary',
-          beta: true,
-          icon: mdiBookCheckOutline,
-          to: '/tools/vocabulary',
-          testId: 'nav-tools-vocabulary',
-          requiresAuth: true,
-        },
         { key: 'myKanji', icon: mdiIdeogramCjkVariant, to: '/kanji?view=progress', testId: 'nav-tools-kanji' },
         {
           key: 'dictionaries',

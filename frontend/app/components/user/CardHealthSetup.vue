@@ -47,7 +47,7 @@ const localePath = useLocalePath();
       <NuxtLink :to="localePath('/tools/anki')" :class="step === 'connect' ? 'nd-btn' : 'nd-btn-accent'">
         {{ t('mining.leeches.syncAnkiCta') }}<UiBaseIcon :path="mdiArrowRight" size="15" />
       </NuxtLink>
-      <NuxtLink v-if="step === 'empty'" :to="localePath('/tools/vocabulary')" class="nd-btn">{{ t('accountSettings.tabs.vocabulary') }}</NuxtLink>
+      <NuxtLink v-if="step === 'empty'" :to="localePath('/tools/vocabulary')" class="nd-btn">{{ t('navbar.buttons.myVocabulary') }}</NuxtLink>
     </div>
   </section>
 </template>

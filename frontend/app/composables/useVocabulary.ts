@@ -66,6 +66,22 @@ export interface WordStateInfo extends WordPlace {
   app?: 'anki' | 'jiten' | 'jpdb' | 'wanikani';
 }
 
+/** As many words as `GET /v1/user/vocabulary/states` takes at once. */
+const MAX_STATE_IDS = 50;
+
+/** Whether the reader has told Nadeshiko anything about the words they know: a word in any state, or a level. */
+export function hasVocabularyProfile(overview: VocabularyOverview | null): boolean {
+  if (!overview) return false;
+  const { known, learning, ignored } = overview.counts;
+  return (
+    known > 0 ||
+    learning > 0 ||
+    (overview.counts.new ?? 0) > 0 ||
+    ignored > 0 ||
+    overview.frequencyBootstrapRank !== null
+  );
+}
+
 export interface DerivationGroup {
   key: string;
   /** Example base word, e.g. `茶`. */
@@ -264,16 +280,7 @@ export function useVocabulary() {
   const paywallPrompt = useState<{ reason: 'upgrade'; level?: number } | null>('smart-search-paywall', () => null);
 
   const isEnabled = computed(() => Boolean(user.isLoggedIn && overview.value?.enabled));
-  const hasProfile = computed(() =>
-    Boolean(
-      overview.value &&
-        (overview.value.counts.known > 0 ||
-          overview.value.counts.learning > 0 ||
-          (overview.value.counts.new ?? 0) > 0 ||
-          overview.value.counts.ignored > 0 ||
-          overview.value.frequencyBootstrapRank !== null),
-    ),
-  );
+  const hasProfile = computed(() => hasVocabularyProfile(overview.value));
 
   const autoRefreshAttempted = useState<boolean>('vocab-anki-auto-refresh-tried', () => false);
   const mediaComprehension = useState<Record<string, MediaComprehensionStats>>('vocab-media-comprehension', () => ({}));
@@ -410,6 +417,27 @@ export function useVocabulary() {
       handleApiError('vocabulary.loadWordState', error, before ? { toastKey: false } : {});
     } finally {
       if (stateRequests.get(wordId) === request) stateRequests.delete(wordId);
+    }
+  }
+
+  /** The same for the words of a list, so that each one says how it stands and where it is studied. A word marked while
+   * the answer was on its way keeps that mark. */
+  async function loadWordStates(wordIds: readonly number[]): Promise<void> {
+    if (!import.meta.client || !user.isLoggedIn) return;
+    const ids = [...new Set(wordIds)];
+    for (let at = 0; at < ids.length; at += MAX_STATE_IDS) {
+      const some = ids.slice(at, at + MAX_STATE_IDS);
+      const before = new Map(some.map((id) => [id, wordStates.value[id]]));
+      try {
+        const { states } = await $fetch<{ states: Record<number, WordStateInfo> }>('/v1/user/vocabulary/states', {
+          query: { ids: some.join(',') },
+        });
+        const fresh = Object.entries(states).filter(([id]) => wordStates.value[Number(id)] === before.get(Number(id)));
+        wordStates.value = { ...wordStates.value, ...Object.fromEntries(fresh) };
+      } catch (error) {
+        // The list still says how each word stands, only not where it is studied.
+        handleApiError('vocabulary.loadWordStates', error, { toastKey: false });
+      }
     }
   }
 
@@ -1260,6 +1288,7 @@ export function useVocabulary() {
     classCountsLoading,
     sessionOverrides,
     wordStates,
+    loadWordStates,
     wordChanges,
     loadWordState,
     refreshWords,

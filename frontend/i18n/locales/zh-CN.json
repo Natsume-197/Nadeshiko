@@ -62,7 +62,7 @@
     "estimate": "这是估算值。",
     "undone": "已撤销本次记录",
     "restored": "已恢复到之前的 {count} 个词",
-    "later": "稍后可在词汇页面设置等级。",
+    "later": "稍后可在我的词汇中设置等级。",
     "redo": "重新统计",
     "brought": "你的词汇中有 {count} 个词",
     "counted": "已标记为认识。",
@@ -139,7 +139,7 @@
   },
   "navbar": {
     "buttons": {
-      "myVocabulary": "词汇",
+      "myVocabulary": "我的词汇",
       "myKanji": "汉字",
       "cardHealth": "卡片健康状况",
       "anki": "连接 Anki",
@@ -187,7 +187,6 @@
       "community": "社区"
     },
     "descriptions": {
-      "myVocabulary": "管理已保存的单词",
       "collections": "整理收藏的例句",
       "myKanji": "查看汉字学习进度",
       "cardHealth": "改进难记的 Anki 卡片",
@@ -204,6 +203,11 @@
       "dictionaries": "自定义词典与查词链接",
       "reader": "阅读自己的书，点按任意单词即可查询",
       "study": "用真实场景学单词"
+    },
+    "vocabularyMoved": {
+      "title": "“词汇”已移动",
+      "where": "现在是个人资料里的“我的词汇”",
+      "close": "关闭此提示"
     }
   },
   "announcementBanner": {
@@ -764,7 +768,7 @@
       "accountTitle": "账户",
       "studyTitle": "学习",
       "advancedTitle": "高级",
-      "toolsMovedNotice": "在找词典、收藏夹、词汇或 Anki？它们已移至顶部菜单的“工具”中。",
+      "toolsMovedNotice": "在找词典、收藏夹或 Anki？它们已移至顶部菜单的“工具”中。我的词汇在你的个人资料里。",
       "dismissNotice": "关闭提示"
     },
     "themes": {
@@ -3463,7 +3467,7 @@
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
-      "myWords": "My Words",
+      "myWords": "单词",
       "sources": "Sources"
     },
     "sources": {
@@ -3475,7 +3479,7 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "通过 AnkiConnect 读取这台电脑上打开的 Anki，了解你认识哪些单词、正在学习哪些单词。",
+      "ankiDesc": "通过 AnkiConnect 读取这台电脑上打开的 Anki，了解你认识哪些单词、正在学习哪些单词。不会生成卡片。",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
@@ -3610,14 +3614,15 @@
       "statusActive": "Active",
       "statusInactive": "Not set",
       "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
-      "manualDesc": "Words you marked directly in search or My Words.",
+      "manualDesc": "在搜索或我的词汇中直接标记的单词。",
       "activeSetsCount": "{n} active",
       "manage": "Manage",
       "viewWords": "View",
       "clearSource": "Clear source",
       "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
       "clearedSummary": "Cleared {source}.",
-      "syncNow": "Sync"
+      "syncNow": "Sync",
+      "reviewHere": "在这里复习"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -3912,7 +3917,7 @@
     "passed": "挽救后复习答对 {passed}/{total} 次",
     "waiting": "待复习",
     "again": "上次复习答错",
-    "checkScope": "请检查 Anki 设置中的笔记类型以及「词汇」中选择的牌组。",
+    "checkScope": "请检查 Anki 设置中的笔记类型以及「我的词汇」中选择的牌组。",
     "noCards": "没有符合条件的卡片",
     "readingCards": "正在读取卡片…",
     "permission": "如果 Anki 请求授权，请允许 Nadeshiko 连接，然后重新检查。",
@@ -3978,7 +3983,7 @@
     "duplicates": "可能重复",
     "threshold": "生词数",
     "needMapping": "在 Anki 设置中选择笔记类型，并将包含单词的字段设为关键字段。",
-    "needVocabulary": "请在词汇中添加已知单词。",
+    "needVocabulary": "请在我的词汇中添加已知单词。",
     "unavailable": "未验证",
     "failed": "请确认 Anki 已打开且 AnkiConnect 正在运行，然后重试。",
     "clear": {
@@ -4591,7 +4596,7 @@
       "neverShown": "从不"
     },
     "add": {
-      "added": "{word} 已加入 {deck} | {count} 个单词已加入 {deck}",
+      "added": "{word} 已加入复习 · {deck} | {count} 个单词已加入复习 · {deck}",
       "already": "{word} 已经在复习中 | 这 {count} 个单词已经在复习中",
       "removed": "{word} 已从复习中移除",
       "fromScene": "学习单词",
@@ -4703,12 +4708,19 @@
       "empty": {
         "title": "你还没有卡片",
         "about": "复习一个单词，或从例句中保存一个，它的卡片就会出现在这里",
-        "lists": "查看你的牌组"
+        "lists": "查看你的牌组",
+        "here": "这里显示你在“复习”中学习的单词。",
+        "known": {
+          "anki": "你通过 Anki 已掌握的 {count} 个单词在{vocabulary}里。 | 你通过 Anki 已掌握的 {count} 个单词在{vocabulary}里。",
+          "ankiAndMore": "你通过 Anki 和其他来源已掌握的 {count} 个单词在{vocabulary}里。 | 你通过 Anki 和其他来源已掌握的 {count} 个单词在{vocabulary}里。",
+          "elsewhere": "你已掌握的 {count} 个单词在{vocabulary}里。 | 你已掌握的 {count} 个单词在{vocabulary}里。"
+        }
       },
       "none": {
         "title": "没有符合条件的卡片",
         "clear": "显示所有卡片",
-        "next": "查看即将学习的 {count} 个单词 | 查看即将学习的 {count} 个单词"
+        "next": "查看即将学习的 {count} 个单词 | 查看即将学习的 {count} 个单词",
+        "inVocabulary": "在我的词汇中搜索“{word}”"
       },
       "gone": "这张卡片已经不在了",
       "scenes": {
@@ -4866,7 +4878,7 @@
         "title": "回答按钮"
       },
       "added": "新增",
-      "known": "已知的单词",
+      "known": "通过复习学会的单词",
       "right": "正确率 {share}"
     },
     "import": {
@@ -4951,7 +4963,7 @@
         "title": "将要导入的内容",
         "reviews": "含 {count} 次复习 | 含 {count} 次复习",
         "merged": "其中 {count} 个你已在这里学习：两边的记录会合并。 | 其中 {count} 个你已在这里学习：两边的记录会合并。",
-        "vocabulary": "另有 {count} 个你已掌握或忽略的单词，会加入你的词汇，不生成卡片。 | 另有 {count} 个你已掌握或忽略的单词，会加入你的词汇，不生成卡片。",
+        "vocabulary": "另有 {count} 个你已掌握或忽略的单词，会加入{vocabulary}，不生成卡片。 | 另有 {count} 个你已掌握或忽略的单词，会加入{vocabulary}，不生成卡片。",
         "paused": "{count} 个保持原来的暂停状态。 | {count} 个保持原来的暂停状态。",
         "due": "今天有 {count} 个等你复习。 | 今天有 {count} 个等你复习。",
         "many": "不必今天全部完成：导入后可以分摊到几天。",
@@ -4959,7 +4971,8 @@
         "bring": "导入",
         "noReviews": "没有复习记录",
         "newReviews": "{count} 次新的复习 | {count} 次新的复习",
-        "here": "这些单词和记录都已经在这里了。"
+        "here": "这些单词和记录都已经在这里了。",
+        "yourVocabulary": "你的词汇"
       },
       "out": {
         "title": "不导入的内容",
@@ -5151,7 +5164,7 @@
       "rename": "重命名",
       "renameTitle": "重命名牌组",
       "name": "牌组名称",
-      "firstName": "我的单词",
+      "firstName": "我的牌组",
       "done": "{name} 今天已完成",
       "sourcesOf": "{name} 的来源",
       "orSave": "也可以从任何句子保存单词到这里",
@@ -5464,7 +5477,7 @@
     "waitingCount": "{count} 条笔记等待加入",
     "refusedCount": "{count} 条笔记未能加入",
     "words": "导入我在 Anki 中学会的单词",
-    "wordsAbout": "每天一次，加入你的词汇",
+    "wordsAbout": "每天一次，加入我的词汇。不会生成卡片。",
     "wordsDecks": "选择牌组",
     "reviews": "计入 Anki 的复习",
     "reviewsAbout": "适用于你在两边都学习的单词",
@@ -5508,7 +5521,7 @@
       "done": "Anki 已连接",
       "doneAbout": "接下来，选择笔记的内容以及哪些牌组里有你的单词。",
       "toNotes": "设置我的笔记",
-      "toWords": "选择我的牌组",
+      "toWords": "导入我的单词",
       "refused": "未连接",
       "refusedAbout": "这个连接码已失效，任何人都无法使用。",
       "gone": "这个连接码已失效",

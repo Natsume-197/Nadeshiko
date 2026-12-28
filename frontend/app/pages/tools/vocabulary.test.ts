@@ -30,14 +30,16 @@ vi.stubGlobal('ankiStore', () => ({
 const route = { query: {} as Record<string, string>, hash: '' };
 const replace = vi.fn();
 vi.stubGlobal('useRoute', () => route);
-const historyState = { back: '' };
+/** Where the reader was on this site before; null when they came from elsewhere. */
+const historyState = { back: '' as string | null };
 vi.stubGlobal('useRouter', () => ({ replace, options: { history: { state: historyState } } }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 vi.stubGlobal('useI18n', () => ({ t: (k: string, values?: { title?: string }) => k + (values?.title ?? '') }));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
-vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
+const capture = vi.fn();
+vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('definePageMeta', vi.fn());
 vi.stubGlobal('useSeoMeta', vi.fn());
 /** No Anki has our add-on, until a test says so. */
@@ -50,6 +52,7 @@ const addon = {
   setWords: vi.fn(async () => true),
 };
 vi.stubGlobal('useAnkiAddon', () => addon);
+vi.stubGlobal('useAnkiDoor', () => ({ isSynced: ref(true), path: ref('/study#anki') }));
 const study = vi.fn(async () => true);
 const choose = vi.fn();
 vi.stubGlobal('useStudyWords', () => ({ study, choose }));
@@ -63,6 +66,15 @@ const working = ref(false);
 const ankiProgress = ref<any>(null);
 const wordChanges = ref(0);
 const hasProfile = ref(false);
+/** Where each word of a Word Set or of a search is studied, as the server says. */
+const wordStates = ref<Record<number, any>>({});
+const loadWordStates = vi.fn(async (ids: number[]) => {
+  wordStates.value = {
+    ...wordStates.value,
+    ...Object.fromEntries(ids.map((id) => [id, serverStates[id]]).filter(([, one]) => one)),
+  };
+});
+let serverStates: Record<number, any> = {};
 
 const loadOverview = vi.fn();
 const loadWordSets = vi.fn();
@@ -97,6 +109,8 @@ vi.mock('~/composables/useVocabulary', () => ({
     setBootstrapRank,
     subscribeWordSet,
     wordChanges,
+    wordStates,
+    loadWordStates,
     markWord,
     markWordsBulk,
     importJitenFile,
@@ -174,6 +188,8 @@ beforeEach(() => {
   working.value = false;
   ankiProgress.value = null;
   hasProfile.value = true;
+  wordStates.value = {};
+  serverStates = {};
   addon.newest.value = null;
   addon.names.value = null;
   addon.isLinked.value = false;
@@ -269,7 +285,7 @@ describe('studio/vocabulary.vue', () => {
     await flushPromises();
 
     expect(loadOverview).toHaveBeenCalled();
-    expect(wrapper.text()).toContain('accountSettings.tabs.vocabulary');
+    expect(wrapper.get('h1').text()).toContain('navbar.buttons.myVocabulary');
 
     const presetBtn = wrapper.findAll('button').find((b) => b.text().includes('vocabulary.presets.n5.title'));
     expect(presetBtn).toBeDefined();
@@ -323,6 +339,9 @@ describe('studio/vocabulary.vue', () => {
     await sourcesTab!.trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain('Anki');
+    // Its words come without cards; the decks themselves are reviewed in Review.
+    expect(wrapper.text()).toContain('vocabulary.tiles.ankiDesc');
+    expect(wrapper.get('[data-testid="sources-anki-review"]').attributes('href')).toBe('/study#anki');
 
     // Open each import tile drawer to exercise source forms
     for (const label of [
@@ -420,22 +439,63 @@ describe('the list of words', () => {
     page.unmount();
   });
 
-  test('a word found by its name can be studied from there', async () => {
+  test('a word found by its name has the same menu as in the list, and says where it is studied', async () => {
     route.query = { add: '1' };
     const found = { wordId: 3, headword: '旅', reading: 'たび', gloss: 'trip', rank: 900, state: 'unknown' };
+    const studied = { wordId: 4, headword: '気持ち', reading: 'きもち', gloss: 'feeling', rank: 300, state: 'unknown' };
+    serverStates = { 4: { state: 'learning', manual: false, app: 'anki' } };
     const page = mountPage();
     await flushPromises();
-    fetchMock.mockResolvedValue({ words: [found] });
+    fetchMock.mockResolvedValue({ words: [found, studied] });
     await page.get('input[placeholder="vocabulary.wordSearch.placeholder"]').setValue('旅');
     await page.get('form').trigger('submit');
     await flushPromises();
-    // The last one: the words of the list behind have it too.
+    expect(loadWordStates).toHaveBeenCalledWith([3, 4]);
+    const [first, second] = page.findAll('[data-testid="word-search-state"]');
+    expect(first?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.unknown');
+    expect(second?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.studying');
+    await first?.get('[data-testid="word-menu-study"]').trigger('click');
+    expect(choose).toHaveBeenCalledWith(
+      'study',
+      expect.objectContaining({ wordId: 3, headword: '旅', reading: 'たび' }),
+      expect.objectContaining({ state: 'unknown' }),
+      'vocabulary-search',
+    );
+    page.unmount();
+  });
+
+  test('the words of a Word Set say how they stand and where they are studied, with the same menu', async () => {
+    serverStates = { 7: { state: 'learning', manual: false, card: '7:せんぱい:reading', deck: 'My deck', dueIn: 1 } };
+    const page = mountPage();
+    await flushPromises();
     await page
       .findAll('button')
-      .filter((one) => one.text() === 'vocabulary.wordMenu.study')
-      .at(-1)
-      ?.trigger('click');
-    expect(study).toHaveBeenCalledWith([found], 'word');
+      .find((b) => b.text().includes('vocabulary.tabs.wordSets'))!
+      .trigger('click');
+    await flushPromises();
+    fetchMock.mockResolvedValue({
+      total: 2,
+      words: [
+        { wordId: 6, headword: '約束', reading: 'やくそく', gloss: 'promise', rank: 800, jlpt: 'N4', state: 'known' },
+        { wordId: 7, headword: '先輩', reading: 'せんぱい', gloss: 'senior', rank: 900, jlpt: 'N4', state: 'unknown' },
+      ],
+    });
+    await page
+      .findAll('tbody tr')
+      .find((row) => row.text().includes('JLPT N4'))!
+      .trigger('click');
+    await flushPromises();
+    expect(loadWordStates).toHaveBeenCalledWith([6, 7]);
+    const [kept, studying] = page.findAll('[data-testid="word-set-state"]');
+    expect(kept?.get('[data-testid="word-state-button"]').text()).toContain('vocabulary.wordState.known');
+    expect(studying?.get('[data-testid="word-state-button"]').text()).toBe('vocabulary.wordState.studyingJLPT N5');
+    await studying?.get('[data-testid="word-menu-know"]').trigger('click');
+    expect(choose).toHaveBeenCalledWith(
+      'know',
+      expect.objectContaining({ wordId: 7, headword: '先輩' }),
+      expect.objectContaining({ card: '7:せんぱい:reading' }),
+      'word-set-inspector',
+    );
     page.unmount();
   });
 });
@@ -812,5 +872,37 @@ describe('with Anki closed, and our add-on in it', () => {
     await flushPromises();
     expect(page.text()).toContain('ankiAddon.vocabulary.sync');
     expect(importFromAnkiConnect).not.toHaveBeenCalled();
+  });
+});
+
+describe('which way the reader came in', () => {
+  const opened = () => capture.mock.calls.filter(([event]) => event === 'vocabulary_opened').map(([, props]) => props);
+  const viaLeft = () => replace.mock.calls.filter(([to]) => 'via' in (to?.query ?? {})).map(([to]) => to);
+
+  test('is said once, and the way leaves the address so a shared link does not say it again', async () => {
+    route.query = { via: 'profile', tab: 'sources' };
+    mountPage();
+    await flushPromises();
+    expect(opened()).toEqual([{ via: 'profile', from: null }]);
+    expect(viaLeft()).toEqual([{ query: { tab: 'sources', via: undefined }, hash: '' }]);
+  });
+
+  test('keeps what the search said of itself', async () => {
+    route.query = { from: 'smart_search', via: 'search' };
+    mountPage();
+    await flushPromises();
+    expect(opened()).toEqual([{ via: 'search', from: 'smart_search' }]);
+  });
+
+  test.each([
+    [{}, '/es/study', 'link'],
+    [{}, null, 'direct'],
+    [{ via: 'somewhere' }, null, 'direct'],
+  ])('without a known way, says whether they came from this site (%j, %s)', async (query, back, via) => {
+    route.query = query;
+    historyState.back = back;
+    mountPage();
+    await flushPromises();
+    expect(opened()).toEqual([{ via, from: null }]);
   });
 });

@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
 import { menuSections, navMenu, type NavMenuGroup } from '~/utils/navMenu';
+import { vocabularyPath } from '~/utils/vocabularyDoor';
 import {
   mdiAccountCircleOutline,
   mdiAccountGroupOutline,
+  mdiBookCheckOutline,
   mdiChevronLeft,
   mdiChevronRight,
   mdiCodeTags,
@@ -100,6 +102,12 @@ watch(() => route.fullPath, closeNavSidebar);
 const { hasPendingPoll, loadOpenPolls } = useOpenPolls();
 onMounted(() => void loadOpenPolls());
 watch(isAuth, () => void loadOpenPolls(true));
+
+// My vocabulary is in the profile menu now; whoever had one is told so where it was, in Tools.
+const vocabularyMoved = useVocabularyMoved();
+const myVocabularyPath = computed(() => localePath(vocabularyPath('profile')));
+onMounted(() => void vocabularyMoved.check());
+watch(isAuth, () => void vocabularyMoved.check());
 </script>
 <template>
     <header
@@ -198,6 +206,9 @@ watch(isAuth, () => void loadOpenPolls(true));
                         <template #content>
                             <SearchDropdownContent :header="$t('navbar.buttons.profile')">
                                 <ClientOnly>
+                                    <NuxtLink v-if="isAuth" :to="myVocabularyPath" data-testid="nav-my-vocabulary" :prefetch="false">
+                                        <SearchDropdownItem :text="$t('navbar.buttons.myVocabulary')" :icon-path="mdiBookCheckOutline" />
+                                    </NuxtLink>
                                     <NuxtLink v-if="isAuth" :to="localePath('/user/settings')" data-testid="nav-settings" :prefetch="false">
                                         <SearchDropdownItem :text="$t('navbar.buttons.settings')" :icon-path="mdiCogOutline" />
                                     </NuxtLink>
@@ -273,7 +284,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                         <h3 v-if="section.title && section.title !== activeNavGroup.key" class="px-5 pt-3 pb-1 text-xs font-semibold uppercase tracking-wide text-ink-faint">
                             {{ $t(`navbar.menu.${section.title}`) }}
                         </h3>
-                        <template v-for="item in section.items" :key="item.key">
+                        <template v-for="(item, index) in section.items" :key="item.key">
                             <button v-if="item.requiresAuth && !isAuth" type="button"
                                 class="nd-sidebar-link flex w-full cursor-pointer items-start gap-3 px-5 py-2.5 text-start text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700"
                                 @click="closeNavSidebar(); showLoginModal('mining')">
@@ -301,6 +312,7 @@ watch(isAuth, () => void loadOpenPolls(true));
                                     <span class="block text-xs font-normal text-ink-muted">{{ $t(`navbar.descriptions.${item.key}`) }}</span>
                                 </span>
                             </NuxtLink>
+                            <LayoutVocabularyMoved v-if="section.notice?.after === index && isAuth" variant="drawer" />
                         </template>
                     </div>
                 </div>
@@ -356,6 +368,11 @@ watch(isAuth, () => void loadOpenPolls(true));
                 <div class="border-t border-hairline py-2">
                     <ClientOnly>
                         <template v-if="isAuth">
+                            <NuxtLink :to="myVocabularyPath" data-testid="nav-my-vocabulary-mobile"
+                                class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
+                                <UiBaseIcon :path="mdiBookCheckOutline" :size="18" class="shrink-0 text-ink-muted" />
+                                {{ $t('navbar.buttons.myVocabulary') }}
+                            </NuxtLink>
                             <NuxtLink :to="localePath('/user/settings')"
                                 class="nd-sidebar-link flex items-center gap-3 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:text-neutral-300 dark:hover:bg-neutral-700">
                                 <UiBaseIcon :path="mdiCogOutline" :size="18" class="shrink-0 text-ink-muted" />

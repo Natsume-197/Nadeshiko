@@ -47,6 +47,9 @@ vi.stubGlobal('userStore', () => ({
   userName: 'Reader',
 }));
 
+const checkVocabularyMoved = vi.fn();
+vi.stubGlobal('useVocabularyMoved', () => ({ shown: ref(true), check: checkVocabularyMoved, close: vi.fn() }));
+
 import { useEnterSubmit } from '~/composables/useEnterSubmit';
 vi.stubGlobal('useEnterSubmit', useEnterSubmit);
 
@@ -75,6 +78,10 @@ function render() {
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
         LayoutLocaleSwitcher: true,
         LayoutNavMenu: true,
+        LayoutVocabularyMoved: {
+          props: ['variant'],
+          template: '<p data-testid="vocabulary-moved" :data-variant="variant" />',
+        },
         CommonFeedbackWidget: true,
       },
     },
@@ -130,7 +137,14 @@ describe('what a signed-OUT reader is offered', () => {
     const wrapper = render();
     await openDrawer(wrapper);
 
-    for (const id of ['nav-settings', 'nav-collections', 'nav-anki', 'nav-logout']) {
+    for (const id of [
+      'nav-settings',
+      'nav-my-vocabulary',
+      'nav-my-vocabulary-mobile',
+      'nav-collections',
+      'nav-anki',
+      'nav-logout',
+    ]) {
       expect(has(wrapper, id)).toBe(false);
     }
   });
@@ -166,13 +180,26 @@ describe('what a signed-IN reader is offered', () => {
     ]);
     expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/kanji?view=progress"]').exists()).toBe(true);
     expect(wrapper.find('[data-testid="nav-menu"] a[href="/en/tools/collections"]').exists()).toBe(true);
-    for (const slug of ['vocabulary', 'card-health', 'anki', 'dictionaries']) {
+    for (const slug of ['card-health', 'anki', 'dictionaries']) {
       expect(wrapper.find(`[data-testid="nav-menu"] a[href="/en/tools/${slug}"]`).exists()).toBe(true);
     }
+    // My vocabulary is not in Tools any more: where it was, a notice says where it went.
+    expect(wrapper.find('[data-testid="nav-menu"] a[href^="/en/tools/vocabulary"]').exists()).toBe(false);
+    expect(get(wrapper, 'vocabulary-moved').attributes('data-variant')).toBe('drawer');
 
     // Back returns to root menu
     await get(wrapper, 'nav-category-back').trigger('click');
     expect(has(wrapper, 'nav-category-tools')).toBe(true);
+  });
+
+  test('My vocabulary, in the profile menu and in the account part of the drawer', async () => {
+    const wrapper = render();
+    await openDrawer(wrapper);
+
+    for (const id of ['nav-my-vocabulary', 'nav-my-vocabulary-mobile']) {
+      expect(get(wrapper, id).attributes('href')).toBe('/en/tools/vocabulary?via=profile');
+    }
+    expect(checkVocabularyMoved).toHaveBeenCalled();
   });
 
   test('a way out', async () => {

@@ -98,7 +98,10 @@ test('where no deck can be reviewed, it leads to the rest of what Anki does', as
   await at('connect').trigger('click');
   await flushPromises();
   expect(at('state').text()).toBe(text('doneAbout'));
-  expect(page.findAll('a').map((link) => link.attributes('href'))).toEqual(['/es/tools/anki', '/es/tools/vocabulary']);
+  expect(page.findAll('a').map((link) => link.attributes('href'))).toEqual([
+    '/es/tools/anki',
+    '/es/tools/vocabulary?tab=sources',
+  ]);
 });
 
 test('from the welcome, it goes back there to choose the decks with their words', async () => {

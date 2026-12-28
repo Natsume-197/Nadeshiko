@@ -85,6 +85,42 @@ describe('useVocabulary', () => {
     expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
   });
 
+  test('the words of a list are asked about fifty at a time, and a mark saved meanwhile stays', async () => {
+    const vocab = useVocabulary();
+    const asked: string[] = [];
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    fetchMock.mockImplementation(async (url: string, options?: { query?: { ids: string } }) => {
+      if (!url.includes('/states')) return url.includes('/marks/') ? {} : makeOverview();
+      const ids = (options?.query?.ids ?? '').split(',').map(Number);
+      asked.push(`${ids[0]}-${ids.at(-1)} (${ids.length})`);
+      if (ids[0] === 1) await waiting;
+      return {
+        states: Object.fromEntries(ids.map((id) => [id, { state: 'learning', manual: false, deck: 'My deck' }])),
+      };
+    });
+    const ids = Array.from({ length: 60 }, (_, i) => i + 1);
+    const pending = vocab.loadWordStates([...ids, 3]);
+    await vocab.markWord(3, 'known');
+    finish();
+    await pending;
+    expect(asked).toEqual(['1-50 (50)', '51-60 (10)']);
+    expect(vocab.wordStates.value[3]).toEqual({ state: 'known', manual: true });
+    expect(vocab.wordStates.value[60]).toEqual({ state: 'learning', manual: false, deck: 'My deck' });
+  });
+
+  test('a list whose words cannot be asked about still shows, and nobody signed in asks nothing', async () => {
+    const vocab = useVocabulary();
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    await vocab.loadWordStates([1, 2]);
+    expect(vocab.wordStates.value).toEqual({});
+    expect(handleApiError).toHaveBeenCalledWith('vocabulary.loadWordStates', expect.any(Error), { toastKey: false });
+    isLoggedIn.value = false;
+    fetchMock.mockClear();
+    await vocab.loadWordStates([1]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   test('a word they know stops coming up as on the server, which says how it stands without the mark', async () => {
     const vocab = useVocabulary();
     const card = '42:たべる:reading';

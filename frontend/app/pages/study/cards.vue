@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { mdiMagnify, mdiSync } from '@mdi/js';
 import { handleApiError } from '~/utils/apiError';
 import {
   CARDS_PER_PAGE,
@@ -11,6 +12,7 @@ import {
   readListing,
   studyCardsApi,
 } from '~/utils/studyCards';
+import { vocabularyPath } from '~/utils/vocabularyDoor';
 import { glossLanguageFor } from '~/utils/wordCard';
 
 definePageMeta({
@@ -268,6 +270,19 @@ const spoken = computed(() => {
   if (isEmpty.value) return t('study.cards.empty.title');
   return found.value.total > 0 ? range.value : t('study.cards.none.title');
 });
+
+/** With no card yet, the words they already knew are in My vocabulary, and their Anki can be reviewed here too. Said only
+ * to whoever brought words from somewhere else; asked only then, since few readers see this. */
+const { overview, loadOverview } = useVocabulary();
+const ankiDoor = useAnkiDoor();
+watch(isEmpty, (empty) => empty && void loadOverview(), { immediate: true });
+const brought = computed(() => {
+  const sources = overview.value?.sources.filter(({ source, count }) => source !== 'nadeshiko' && count > 0) ?? [];
+  if (!overview.value || sources.length === 0) return null;
+  const anki = sources.some(({ source }) => source === 'anki');
+  const from = anki ? (sources.length > 1 ? 'ankiAndMore' : 'anki') : 'elsewhere';
+  return { known: overview.value.counts.known, anki, from };
+});
 </script>
 
 <template>
@@ -282,6 +297,20 @@ const spoken = computed(() => {
           {{ t('study.cards.none.next', { count: formatNumber(found.counts.next) }, found.counts.next) }}
         </button>
         <NuxtLink :to="localePath('/study')" class="nd-btn nd-study-btn">{{ t('study.cards.empty.lists') }}</NuxtLink>
+      </div>
+      <div v-if="brought && (brought.known > 0 || brought.anki)" class="cards-none__brought" data-testid="study-cards-brought">
+        <p v-if="brought.known > 0">
+          {{ t('study.cards.empty.here') }}
+          <i18n-t :keypath="`study.cards.empty.known.${brought.from}`" :plural="brought.known" tag="span" scope="global">
+            <template #count>{{ formatNumber(brought.known) }}</template>
+            <template #vocabulary>
+              <NuxtLink :to="localePath(vocabularyPath('browse'))" data-testid="study-cards-vocabulary">{{ t('navbar.buttons.myVocabulary') }}</NuxtLink>
+            </template>
+          </i18n-t>
+        </p>
+        <NuxtLink v-if="brought.anki" :to="localePath(ankiDoor.path.value)" class="nd-btn nd-study-btn" data-testid="study-cards-anki">
+          <UiBaseIcon :path="mdiSync" :size="16" />{{ t('ankiDeck.title') }}
+        </NuxtLink>
       </div>
     </section>
 
@@ -326,7 +355,18 @@ const spoken = computed(() => {
         <div v-else-if="!found" class="cards-none is-tall"><span class="nd-spinner" role="status" :aria-label="t('study.loading')" /></div>
         <div v-else-if="found.cards.length === 0" class="cards-none" data-testid="study-cards-none">
           <p>{{ t('study.cards.none.title') }}</p>
-          <div v-if="filtered"><button type="button" class="nd-btn nd-study-btn" data-testid="study-cards-show-all" @click="go(EVERYTHING)">{{ t('study.cards.none.clear') }}</button></div>
+          <div v-if="filtered">
+            <button type="button" class="nd-btn nd-study-btn" data-testid="study-cards-show-all" @click="go(EVERYTHING)">{{ t('study.cards.none.clear') }}</button>
+            <!-- A word they know needs no card: it may be in My vocabulary. -->
+            <NuxtLink
+              v-if="listing.q"
+              :to="localePath(vocabularyPath('browse', { q: listing.q }))"
+              class="nd-btn nd-study-btn"
+              data-testid="study-cards-in-vocabulary"
+            >
+              <UiBaseIcon :path="mdiMagnify" :size="16" />{{ t('study.cards.none.inVocabulary', { word: listing.q }) }}
+            </NuxtLink>
+          </div>
         </div>
         <template v-else>
           <ul class="cards-list__rows" data-testid="study-cards-list">
@@ -426,5 +466,26 @@ const spoken = computed(() => {
 .cards-none .nd-btn {
   height: 40px;
   border-radius: 8px;
+}
+
+/* Under the empty list: what they knew before, in My vocabulary, and their Anki. */
+.cards-none > .cards-none__brought {
+  display: flex;
+  max-width: 440px;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  background: var(--surface-hover);
+}
+
+.cards-none__brought a:not(.nd-btn) {
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-faint);
+  text-underline-offset: 3px;
 }
 </style>

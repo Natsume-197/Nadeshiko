@@ -62,7 +62,7 @@
     "estimate": "Ini perkiraan.",
     "undone": "Tidak ada kata yang dihitung",
     "restored": "Kembali ke {count} katamu sebelumnya",
-    "later": "Kamu bisa mengatur level nanti di Kosakata.",
+    "later": "Kamu bisa mengatur level nanti di Kosakataku.",
     "redo": "Hitung lagi",
     "brought": "{count} kata di kosakatamu",
     "counted": "Sekarang dihitung sebagai kata yang diketahui.",
@@ -139,7 +139,7 @@
   },
   "navbar": {
     "buttons": {
-      "myVocabulary": "Kosakata",
+      "myVocabulary": "Kosakataku",
       "myKanji": "Kanji",
       "cardHealth": "Kesehatan kartu",
       "anki": "Hubungkan Anki",
@@ -187,7 +187,6 @@
       "community": "Komunitas"
     },
     "descriptions": {
-      "myVocabulary": "Kelola kosakata tersimpan",
       "collections": "Atur kalimat tersimpan",
       "myKanji": "Pantau penguasaan kanji",
       "cardHealth": "Perbaiki kartu Anki yang sulit",
@@ -204,6 +203,11 @@
       "dictionaries": "Kamus kustom dan tautan pencarian",
       "reader": "Baca bukumu sendiri dan ketuk kata mana pun",
       "study": "Belajar kata dari adegan nyata"
+    },
+    "vocabularyMoved": {
+      "title": "Kosakata sudah pindah",
+      "where": "Sekarang jadi Kosakataku, di profilmu",
+      "close": "Tutup pemberitahuan ini"
     }
   },
   "announcementBanner": {
@@ -764,7 +768,7 @@
       "accountTitle": "Akun",
       "studyTitle": "Belajar",
       "advancedTitle": "Lanjutan",
-      "toolsMovedNotice": "Mencari Kamus, Koleksi, Kosakata, atau Anki? Semuanya telah dipindahkan ke Alat di menu atas.",
+      "toolsMovedNotice": "Mencari Kamus, Koleksi, atau Anki? Semuanya telah dipindahkan ke Alat di menu atas. Kosakataku ada di profilmu.",
       "dismissNotice": "Tutup pemberitahuan"
     },
     "themes": {
@@ -3463,7 +3467,7 @@
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
-      "myWords": "My Words",
+      "myWords": "Kata",
       "sources": "Sources"
     },
     "sources": {
@@ -3475,7 +3479,7 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Membaca Anki yang terbuka di komputer ini lewat AnkiConnect untuk mengetahui kata yang kamu ketahui dan yang sedang kamu pelajari.",
+      "ankiDesc": "Membaca Anki yang terbuka di komputer ini lewat AnkiConnect untuk mengetahui kata yang kamu ketahui dan yang sedang kamu pelajari. Tidak membuat kartu.",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
@@ -3610,14 +3614,15 @@
       "statusActive": "Active",
       "statusInactive": "Not set",
       "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
-      "manualDesc": "Words you marked directly in search or My Words.",
+      "manualDesc": "Kata yang kamu tandai langsung di pencarian atau di Kosakataku.",
       "activeSetsCount": "{n} active",
       "manage": "Manage",
       "viewWords": "View",
       "clearSource": "Clear source",
       "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
       "clearedSummary": "Cleared {source}.",
-      "syncNow": "Sync"
+      "syncNow": "Sync",
+      "reviewHere": "Tinjau di sini"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -3912,7 +3917,7 @@
     "passed": "{passed}/{total} ulasan benar setelah penyelamatan",
     "waiting": "Menunggu ulasan",
     "again": "Ulasan terakhir salah",
-    "checkScope": "Periksa jenis catatan di pengaturan Anki dan dek yang dipilih di Kosakata.",
+    "checkScope": "Periksa jenis catatan di pengaturan Anki dan dek yang dipilih di Kosakataku.",
     "noCards": "Tidak ada kartu yang cocok",
     "readingCards": "Membaca kartu…",
     "permission": "Jika Anki meminta izin, izinkan Nadeshiko terhubung lalu periksa kembali.",
@@ -3978,7 +3983,7 @@
     "duplicates": "Kemungkinan duplikat",
     "threshold": "Kata asing",
     "needMapping": "Di pengaturan Anki, pilih jenis catatan dan jadikan kolom yang berisi kata sebagai kolom kunci.",
-    "needVocabulary": "Tambahkan kata yang dikenal ke Kosakata.",
+    "needVocabulary": "Tambahkan kata yang dikenal ke Kosakataku.",
     "unavailable": "Belum diperiksa",
     "failed": "Pastikan Anki terbuka dan AnkiConnect berjalan, lalu coba lagi.",
     "clear": {
@@ -4591,7 +4596,7 @@
       "neverShown": "Tidak pernah"
     },
     "add": {
-      "added": "{word} sekarang ada di {deck} | {count} kata sekarang ada di {deck}",
+      "added": "{word} sekarang ada di Tinjau · {deck} | {count} kata sekarang ada di Tinjau · {deck}",
       "already": "{word} sudah ada di tinjauanmu | {count} kata ini sudah ada di tinjauanmu",
       "removed": "{word} tidak lagi ada di tinjauanmu",
       "fromScene": "Pelajari satu kata",
@@ -4703,12 +4708,19 @@
       "empty": {
         "title": "Kamu belum punya kartu",
         "about": "Tinjau sebuah kata atau simpan dari sebuah kalimat, dan kartunya akan ada di sini",
-        "lists": "Lihat dekmu"
+        "lists": "Lihat dekmu",
+        "here": "Di sini muncul kata yang kamu pelajari di Tinjau.",
+        "known": {
+          "anki": "Kata yang sudah kamu kuasai lewat Anki ada di {vocabulary}. | {count} kata yang sudah kamu kuasai lewat Anki ada di {vocabulary}.",
+          "ankiAndMore": "Kata yang sudah kamu kuasai lewat Anki dan sumber lain ada di {vocabulary}. | {count} kata yang sudah kamu kuasai lewat Anki dan sumber lain ada di {vocabulary}.",
+          "elsewhere": "Kata yang sudah kamu kuasai ada di {vocabulary}. | {count} kata yang sudah kamu kuasai ada di {vocabulary}."
+        }
       },
       "none": {
         "title": "Tidak ada kartu yang cocok",
         "clear": "Tampilkan semua kartu",
-        "next": "Lihat {count} kata berikutnya | Lihat {count} kata berikutnya"
+        "next": "Lihat {count} kata berikutnya | Lihat {count} kata berikutnya",
+        "inVocabulary": "Cari “{word}” di Kosakataku"
       },
       "gone": "Kartu ini sudah tidak ada",
       "scenes": {
@@ -4866,7 +4878,7 @@
         "title": "Tombol jawaban"
       },
       "added": "Ditambahkan",
-      "known": "Kata yang dikuasai",
+      "known": "Dikuasai lewat tinjauan",
       "right": "{share} benar"
     },
     "import": {
@@ -4951,7 +4963,7 @@
         "title": "Inilah yang masuk",
         "reviews": "dengan {count} tinjauan | dengan {count} tinjauan",
         "merged": "{count} sudah kamu pelajari di sini: kedua riwayatnya digabung. | {count} sudah kamu pelajari di sini: kedua riwayatnya digabung.",
-        "vocabulary": "{count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke kosakatamu, tanpa kartu. | {count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke kosakatamu, tanpa kartu.",
+        "vocabulary": "{count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu. | {count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu.",
         "paused": "{count} datang dalam keadaan dijeda, seperti semula. | {count} datang dalam keadaan dijeda, seperti semula.",
         "due": "{count} menunggumu hari ini. | {count} menunggumu hari ini.",
         "many": "Tidak harus semuanya hari ini: setelah masuk, kamu bisa membaginya ke beberapa hari.",
@@ -4959,7 +4971,8 @@
         "bring": "Masukkan",
         "noReviews": "tanpa tinjauan",
         "newReviews": "{count} tinjauan baru | {count} tinjauan baru",
-        "here": "Semua ini sudah ada di sini, beserta riwayatnya."
+        "here": "Semua ini sudah ada di sini, beserta riwayatnya.",
+        "yourVocabulary": "kosakatamu"
       },
       "out": {
         "title": "Yang tidak ikut",
@@ -5151,7 +5164,7 @@
       "rename": "Ganti nama",
       "renameTitle": "Ganti nama dek",
       "name": "Nama dek",
-      "firstName": "Kata-kataku",
+      "firstName": "Dekku",
       "done": "{name} sudah selesai untuk hari ini",
       "sourcesOf": "Sumber {name}",
       "orSave": "Atau simpan kata ke dalamnya dari kalimat mana pun",
@@ -5464,7 +5477,7 @@
     "waitingCount": "{count} catatan menunggu",
     "refusedCount": "{count} catatan tidak ditambahkan",
     "words": "Bawa kata yang kukuasai di Anki",
-    "wordsAbout": "Sekali sehari, ke kosakatamu",
+    "wordsAbout": "Sekali sehari, ke Kosakataku. Tidak membuat kartu.",
     "wordsDecks": "Pilih dek",
     "reviews": "Hitung tinjauan dari Anki",
     "reviewsAbout": "Untuk kata yang kamu pelajari di keduanya",
@@ -5508,7 +5521,7 @@
       "done": "Anki sudah terhubung",
       "doneAbout": "Sekarang pilih seperti apa catatanmu dan dek mana yang berisi kata-katamu.",
       "toNotes": "Atur catatanku",
-      "toWords": "Pilih dekku",
+      "toWords": "Bawa kata-kataku",
       "refused": "Tidak dihubungkan",
       "refusedAbout": "Kode itu tidak bisa dipakai lagi oleh siapa pun.",
       "gone": "Kode ini sudah tidak berlaku",

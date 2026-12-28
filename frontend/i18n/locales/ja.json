@@ -62,7 +62,7 @@
     "estimate": "推定値です。",
     "undone": "単語の登録を取り消しました",
     "restored": "前の{count}語に戻しました",
-    "later": "後で「語彙」でレベルを設定できます。",
+    "later": "後で「マイ単語帳」でレベルを設定できます。",
     "redo": "もう一度登録する",
     "brought": "語彙に{count}語あります",
     "counted": "既知の単語として登録しました。",
@@ -139,7 +139,7 @@
   },
   "navbar": {
     "buttons": {
-      "myVocabulary": "単語帳",
+      "myVocabulary": "マイ単語帳",
       "myKanji": "漢字",
       "cardHealth": "カードの健康状態",
       "anki": "Anki連携",
@@ -187,7 +187,6 @@
       "community": "コミュニティ"
     },
     "descriptions": {
-      "myVocabulary": "保存した単語を管理",
       "collections": "保存した例文を整理",
       "myKanji": "覚えた漢字を確認",
       "cardHealth": "苦手なAnkiカードを改善",
@@ -204,6 +203,11 @@
       "dictionaries": "カスタム辞書と外部辞書リンク",
       "reader": "自分の本を読んで、単語をタップして調べる",
       "study": "実際のシーンで単語を覚える"
+    },
+    "vocabularyMoved": {
+      "title": "「単語帳」は移動しました",
+      "where": "プロフィールの「マイ単語帳」になりました",
+      "close": "このお知らせを閉じる"
     }
   },
   "announcementBanner": {
@@ -764,7 +768,7 @@
       "accountTitle": "アカウント",
       "studyTitle": "学習",
       "advancedTitle": "詳細設定",
-      "toolsMovedNotice": "辞書・コレクション・語彙・Ankiは上部メニューの「ツール」に移動しました。",
+      "toolsMovedNotice": "辞書・コレクション・Ankiは上部メニューの「ツール」に移動しました。マイ単語帳はプロフィールにあります。",
       "dismissNotice": "お知らせを閉じる"
     },
     "themes": {
@@ -3463,7 +3467,7 @@
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
-      "myWords": "My Words",
+      "myWords": "単語",
       "sources": "Sources"
     },
     "sources": {
@@ -3475,7 +3479,7 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "このパソコンで開いているAnkiをAnkiConnectで読み取り、知っている単語と学習中の単語を調べます。",
+      "ankiDesc": "このパソコンで開いているAnkiをAnkiConnectで読み取り、知っている単語と学習中の単語を調べます。カードは作りません。",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
@@ -3610,14 +3614,15 @@
       "statusActive": "Active",
       "statusInactive": "Not set",
       "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
-      "manualDesc": "Words you marked directly in search or My Words.",
+      "manualDesc": "検索やマイ単語帳で直接マークした単語。",
       "activeSetsCount": "{n} active",
       "manage": "Manage",
       "viewWords": "View",
       "clearSource": "Clear source",
       "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
       "clearedSummary": "Cleared {source}.",
-      "syncNow": "Sync"
+      "syncNow": "Sync",
+      "reviewHere": "ここで復習する"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -3912,7 +3917,7 @@
     "passed": "救済後の復習で{total}回中{passed}回正解",
     "waiting": "復習待ち",
     "again": "前回の復習で不正解",
-    "checkScope": "Anki の設定のノートタイプと「単語帳」で選択したデッキを確認してください。",
+    "checkScope": "Anki の設定のノートタイプと「マイ単語帳」で選択したデッキを確認してください。",
     "noCards": "該当するカードがありません",
     "readingCards": "カードを読み込んでいます…",
     "permission": "Anki が許可を求めたら、Nadeshiko の接続を許可して再確認してください。",
@@ -3978,7 +3983,7 @@
     "duplicates": "重複の可能性",
     "threshold": "未知語数",
     "needMapping": "Anki の設定でノートタイプを選び、単語が入っているフィールドをキーフィールドに指定してください。",
-    "needVocabulary": "単語帳に既知語を追加してください。",
+    "needVocabulary": "マイ単語帳に既知語を追加してください。",
     "unavailable": "未確認",
     "failed": "Anki が開いていて AnkiConnect が動作していることを確認して、再試行してください。",
     "clear": {
@@ -4591,7 +4596,7 @@
       "neverShown": "表示しない"
     },
     "add": {
-      "added": "{word}を{deck}に追加しました | {count}語を{deck}に追加しました",
+      "added": "{word}を復習の{deck}に追加しました | {count}語を復習の{deck}に追加しました",
       "already": "「{word}」はすでに復習にあります | この{count}語はすでに復習にあります",
       "removed": "「{word}」を復習から外しました",
       "fromScene": "単語を学習する",
@@ -4703,12 +4708,19 @@
       "empty": {
         "title": "カードはまだありません",
         "about": "単語を復習するか、例文から保存すると、ここにカードが並びます",
-        "lists": "デッキを見る"
+        "lists": "デッキを見る",
+        "here": "ここには「復習」で学ぶ単語が表示されます。",
+        "known": {
+          "anki": "Ankiで覚えていた{count}語は{vocabulary}にあります。 | Ankiで覚えていた{count}語は{vocabulary}にあります。",
+          "ankiAndMore": "Ankiなどで覚えていた{count}語は{vocabulary}にあります。 | Ankiなどで覚えていた{count}語は{vocabulary}にあります。",
+          "elsewhere": "すでに知っている{count}語は{vocabulary}にあります。 | すでに知っている{count}語は{vocabulary}にあります。"
+        }
       },
       "none": {
         "title": "当てはまるカードはありません",
         "clear": "すべてのカードを表示",
-        "next": "これから学ぶ{count}語を見る | これから学ぶ{count}語を見る"
+        "next": "これから学ぶ{count}語を見る | これから学ぶ{count}語を見る",
+        "inVocabulary": "マイ単語帳で「{word}」を探す"
       },
       "gone": "このカードはもうありません",
       "scenes": {
@@ -4866,7 +4878,7 @@
         "title": "回答ボタン"
       },
       "added": "追加",
-      "known": "既知の単語",
+      "known": "復習で覚えた単語",
       "right": "正解率{share}"
     },
     "import": {
@@ -4951,7 +4963,7 @@
         "title": "取り込む内容",
         "reviews": "復習{count}回 | 復習{count}回",
         "merged": "{count}語はすでにここで学習中です。両方の履歴をまとめます。 | {count}語はすでにここで学習中です。両方の履歴をまとめます。",
-        "vocabulary": "ほかに、既知または無視の単語が{count}語あります。カードは作らず、語彙に入れます。 | ほかに、既知または無視の単語が{count}語あります。カードは作らず、語彙に入れます。",
+        "vocabulary": "ほかに、既知または無視の単語が{count}語あります。カードは作らず、{vocabulary}に入れます。 | ほかに、既知または無視の単語が{count}語あります。カードは作らず、{vocabulary}に入れます。",
         "paused": "{count}語は元のまま休止中で取り込みます。 | {count}語は元のまま休止中で取り込みます。",
         "due": "今日の復習は{count}語です。 | 今日の復習は{count}語です。",
         "many": "すべてを今日終える必要はありません。取り込んだあと、数日に分けられます。",
@@ -4959,7 +4971,8 @@
         "bring": "取り込む",
         "noReviews": "復習の記録なし",
         "newReviews": "新しい復習 {count}回 | 新しい復習 {count}回",
-        "here": "単語も履歴も、すべてすでにここにあります。"
+        "here": "単語も履歴も、すべてすでにここにあります。",
+        "yourVocabulary": "マイ単語帳"
       },
       "out": {
         "title": "取り込まないもの",
@@ -5151,7 +5164,7 @@
       "rename": "名前を変更",
       "renameTitle": "デッキ名を変更",
       "name": "デッキ名",
-      "firstName": "自分の単語",
+      "firstName": "マイデッキ",
       "done": "{name}は今日の分が終わりました",
       "sourcesOf": "{name}の学習元",
       "orSave": "どの文からでも単語を保存できます",
@@ -5464,7 +5477,7 @@
     "waitingCount": "追加待ちのノート {count}件",
     "refusedCount": "追加できなかったノート {count}件",
     "words": "Ankiで覚えた単語を取り込む",
-    "wordsAbout": "1日1回、語彙に追加します",
+    "wordsAbout": "1日1回、マイ単語帳に追加します。カードは作りません。",
     "wordsDecks": "デッキを選ぶ",
     "reviews": "Ankiの復習を反映",
     "reviewsAbout": "両方で学習している単語が対象です",
@@ -5508,7 +5521,7 @@
       "done": "Ankiを接続しました",
       "doneAbout": "次に、ノートの内容と、単語が入っているデッキを選びましょう。",
       "toNotes": "ノートを設定",
-      "toWords": "デッキを選ぶ",
+      "toWords": "単語を取り込む",
       "refused": "接続しませんでした",
       "refusedAbout": "このコードはもう使えません。",
       "gone": "このコードは使えません",

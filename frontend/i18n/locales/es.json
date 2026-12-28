@@ -62,7 +62,7 @@
     "estimate": "Es una estimación.",
     "undone": "No contamos ninguna palabra",
     "restored": "Sigues con tu {count} palabra de antes | Sigues con tus {count} palabras de antes",
-    "later": "Podrás decirnos tu nivel en Vocabulario.",
+    "later": "Podrás decirnos tu nivel en Mi vocabulario.",
     "redo": "Volver a contarlas",
     "brought": "{count} palabra en tu vocabulario | {count} palabras en tu vocabulario",
     "counted": "Ya cuentan como conocidas.",
@@ -139,7 +139,7 @@
   },
   "navbar": {
     "buttons": {
-      "myVocabulary": "Vocabulario",
+      "myVocabulary": "Mi vocabulario",
       "myKanji": "Kanji",
       "cardHealth": "Salud de tarjetas",
       "anki": "Conectar Anki",
@@ -187,7 +187,6 @@
       "community": "Comunidad"
     },
     "descriptions": {
-      "myVocabulary": "Organiza tus palabras",
       "collections": "Organiza tus frases guardadas",
       "myKanji": "Sigue tu progreso con los kanji",
       "cardHealth": "Mejora tus tarjetas difíciles de Anki",
@@ -204,6 +203,11 @@
       "dictionaries": "Diccionarios propios y enlaces de búsqueda",
       "reader": "Lee tus libros y toca cualquier palabra",
       "study": "Aprende palabras con escenas reales"
+    },
+    "vocabularyMoved": {
+      "title": "Vocabulario se ha movido",
+      "where": "Ahora es Mi vocabulario, en tu perfil",
+      "close": "Cerrar este aviso"
     }
   },
   "announcementBanner": {
@@ -764,7 +768,7 @@
       "accountTitle": "Cuenta",
       "studyTitle": "Estudio",
       "advancedTitle": "Avanzado",
-      "toolsMovedNotice": "¿Buscas Diccionarios, Colecciones, Vocabulario o Anki? Ahora están en Herramientas en la barra superior.",
+      "toolsMovedNotice": "¿Buscas Diccionarios, Colecciones o Anki? Ahora están en Herramientas, en la barra superior. Mi vocabulario está en tu perfil.",
       "dismissNotice": "Cerrar aviso"
     },
     "themes": {
@@ -3463,7 +3467,7 @@
     "tabs": {
       "ariaLabel": "Secciones de vocabulario",
       "wordSets": "Word Sets",
-      "myWords": "Mis palabras",
+      "myWords": "Palabras",
       "sources": "Fuentes"
     },
     "sources": {
@@ -3475,7 +3479,7 @@
     "tiles": {
       "recommended": "Recomendado",
       "configure": "Abrir",
-      "ankiDesc": "Lee el Anki abierto en este ordenador, con AnkiConnect, para saber qué palabras conoces y cuáles estás estudiando.",
+      "ankiDesc": "Lee el Anki abierto en este ordenador, con AnkiConnect, para saber qué palabras conoces y cuáles estás estudiando. No crea tarjetas.",
       "frequencyDesc": "Elige un nivel JLPT o define un rango de frecuencia en 10 segundos.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Importa un export de Jiten o una copia JSON de Nadeshiko. Los IDs coinciden 1:1 sin errores.",
@@ -3610,14 +3614,15 @@
       "statusActive": "Activa",
       "statusInactive": "Sin configurar",
       "wordSetsDesc": "Listas curadas de JLPT, frecuencia y categorías.",
-      "manualDesc": "Palabras marcadas directamente en búsquedas o Mis palabras.",
+      "manualDesc": "Palabras marcadas directamente en búsquedas o en Mi vocabulario.",
       "activeSetsCount": "{n} activos",
       "manage": "Gestionar",
       "viewWords": "Ver",
       "clearSource": "Limpiar fuente",
       "confirmClear": "¿Eliminar todo el vocabulario importado desde {source}? Tus demás fuentes y marcas manuales seguirán intactas.",
       "clearedSummary": "Se limpió {source}.",
-      "syncNow": "Sincronizar"
+      "syncNow": "Sincronizar",
+      "reviewHere": "Repasarlas aquí"
     },
     "importSummaryJpdb": "Se importaron {matched} palabras desde JPDB ({unmatched} sin coincidencia).",
     "importSummaryWaniKani": "Se importaron {matched} palabras desde WaniKani ({unmatched} sin coincidencia)."
@@ -3912,7 +3917,7 @@
     "passed": "{passed}/{total} repasos acertados tras el rescate",
     "waiting": "Por repasar",
     "again": "Fallaste el último repaso",
-    "checkScope": "Revisa el tipo de nota en los ajustes de Anki y los mazos seleccionados en Vocabulario.",
+    "checkScope": "Revisa el tipo de nota en los ajustes de Anki y los mazos seleccionados en Mi vocabulario.",
     "noCards": "No hay tarjetas en esta selección",
     "readingCards": "Leyendo tus tarjetas…",
     "permission": "Si Anki te pide permiso, permite la conexión con Nadeshiko y vuelve a comprobarla.",
@@ -3978,7 +3983,7 @@
     "duplicates": "Posibles duplicados",
     "threshold": "Palabras desconocidas",
     "needMapping": "En los ajustes de Anki, elige el tipo de nota y selecciona como campo clave el que contiene la palabra.",
-    "needVocabulary": "Añade palabras conocidas a Vocabulario.",
+    "needVocabulary": "Añade palabras conocidas a Mi vocabulario.",
     "unavailable": "Sin verificar",
     "failed": "Comprueba que Anki esté abierto y AnkiConnect funcionando, y vuelve a intentarlo.",
     "clear": {
@@ -4591,7 +4596,7 @@
       "neverShown": "Nunca"
     },
     "add": {
-      "added": "{word} ya está en {deck} | {count} palabras ya están en {deck}",
+      "added": "{word} ya está en Repasar · {deck} | {count} palabras ya están en Repasar · {deck}",
       "already": "{word} ya estaba en tus repasos | Estas {count} palabras ya estaban en tus repasos",
       "removed": "{word} ya no está en tus repasos",
       "fromScene": "Estudiar una palabra",
@@ -4703,12 +4708,19 @@
       "empty": {
         "title": "Todavía no tienes tarjetas",
         "about": "Repasa una palabra o guarda una desde una frase y su tarjeta estará aquí",
-        "lists": "Ver tus mazos"
+        "lists": "Ver tus mazos",
+        "here": "Aquí salen las palabras que estudias en Repasar.",
+        "known": {
+          "anki": "La que ya sabías por Anki está en {vocabulary}. | Las {count} que ya sabías por Anki están en {vocabulary}.",
+          "ankiAndMore": "La que ya sabías por Anki y otras fuentes está en {vocabulary}. | Las {count} que ya sabías por Anki y otras fuentes están en {vocabulary}.",
+          "elsewhere": "La que ya sabías está en {vocabulary}. | Las {count} que ya sabías están en {vocabulary}."
+        }
       },
       "none": {
         "title": "Ninguna tarjeta coincide",
         "clear": "Ver todas las tarjetas",
-        "next": "Ver la palabra por venir | Ver las {count} palabras por venir"
+        "next": "Ver la palabra por venir | Ver las {count} palabras por venir",
+        "inVocabulary": "Buscar «{word}» en Mi vocabulario"
       },
       "gone": "Esta tarjeta ya no está",
       "scenes": {
@@ -4866,7 +4878,7 @@
         "title": "Botones de respuesta"
       },
       "added": "Añadidas",
-      "known": "Palabras aprendidas",
+      "known": "Aprendidas repasando",
       "right": "{share} de aciertos"
     },
     "import": {
@@ -4951,7 +4963,7 @@
         "title": "Esto es lo que llega",
         "reviews": "con {count} repaso | con {count} repasos",
         "merged": "{count} ya la estudias aquí: se unen los dos historiales. | {count} ya las estudias aquí: se unen los dos historiales.",
-        "vocabulary": "{count} más que ya sabes o ignoras. Va a tu vocabulario, sin tarjeta. | {count} más que ya sabes o ignoras. Van a tu vocabulario, sin tarjeta.",
+        "vocabulary": "{count} más que ya sabes o ignoras. Va a {vocabulary}, sin tarjeta. | {count} más que ya sabes o ignoras. Van a {vocabulary}, sin tarjeta.",
         "paused": "{count} llega en pausa, como estaba. | {count} llegan en pausa, como estaban.",
         "due": "{count} te espera hoy. | {count} te esperan hoy.",
         "many": "No hay que hacerlas todas hoy: cuando lleguen, puedes repartirlas en varios días.",
@@ -4959,7 +4971,8 @@
         "bring": "Traerlas",
         "noReviews": "sin repasos",
         "newReviews": "{count} repaso nuevo | {count} repasos nuevos",
-        "here": "Ya tienes todo esto aquí, con su historial."
+        "here": "Ya tienes todo esto aquí, con su historial.",
+        "yourVocabulary": "tu vocabulario"
       },
       "out": {
         "title": "Lo que se queda fuera",
@@ -5151,7 +5164,7 @@
       "rename": "Cambiar el nombre",
       "renameTitle": "Cambiar el nombre del mazo",
       "name": "Nombre del mazo",
-      "firstName": "Mis palabras",
+      "firstName": "Mi mazo",
       "done": "{name}: listo por hoy",
       "sourcesOf": "Fuentes de {name}",
       "orSave": "O guarda en él palabras de cualquier frase",
@@ -5464,7 +5477,7 @@
     "waitingCount": "{count} nota esperando | {count} notas esperando",
     "refusedCount": "{count} nota sin añadir | {count} notas sin añadir",
     "words": "Traer las palabras que sé en Anki",
-    "wordsAbout": "Una vez al día, a tu vocabulario",
+    "wordsAbout": "Una vez al día, a Mi vocabulario. No crea tarjetas.",
     "wordsDecks": "Elegir los mazos",
     "reviews": "Contar mis repasos de Anki",
     "reviewsAbout": "En las palabras que estudias en los dos",
@@ -5508,7 +5521,7 @@
       "done": "Anki está conectado",
       "doneAbout": "Ahora elige cómo son tus notas y qué mazos tienen tus palabras.",
       "toNotes": "Configurar mis notas",
-      "toWords": "Elegir mis mazos",
+      "toWords": "Traer mis palabras",
       "refused": "Sin conectar",
       "refusedAbout": "Nadie puede usar ya ese código.",
       "gone": "Este código ya no sirve",

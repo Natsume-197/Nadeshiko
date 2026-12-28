@@ -118,7 +118,7 @@ describe('the statistics', () => {
       'Hourly breakdown',
       'Answer buttons',
       'Added',
-      'Words you know',
+      'Learned by reviewing',
       'Latest answers',
     ]);
     expect(asked.sort()).toEqual(['answers', 'cards', 'history', 'known 30', 'stats 30']);

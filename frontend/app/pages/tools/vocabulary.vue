@@ -41,6 +41,7 @@ import { useVocabulary, type VocabStateName, type WordSetItem, type WordStateInf
 import type { AnkiCardsQuery } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import { ankiSearch, readAnkiSearch } from '~/utils/ankiSearch';
 import { standingOf } from '~/utils/wordMenu';
+import { vocabularyDoorOf } from '~/utils/vocabularyDoor';
 import {
   lowMatchPercent,
   pickWordField,
@@ -67,7 +68,8 @@ const {
   setBootstrapRank,
   subscribeWordSet,
   wordChanges,
-  markWord,
+  wordStates,
+  loadWordStates,
   markWordsBulk,
   importJitenFile,
   importTextList,
@@ -79,7 +81,6 @@ const {
   clearSource,
   resetAll,
 } = useVocabulary();
-const { study } = useStudyWords();
 
 type MainTab = 'words' | 'sets' | 'sources' | 'preferences';
 type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' | 'text';
@@ -87,6 +88,14 @@ type ImportSource = null | 'anki' | 'jpdb' | 'wanikani' | 'frequency' | 'jiten' 
 const route = useRoute();
 const router = useRouter();
 const fromSearch = route.query.from === 'smart_search';
+// Which way people come in, now that My vocabulary is no longer under Tools. Once per visit: the door then leaves the
+// address, so that a shared link or a bookmark does not count it again.
+onMounted(() => {
+  const via = vocabularyDoorOf(route.query.via, typeof router.options.history.state.back === 'string');
+  const from = typeof route.query.from === 'string' ? route.query.from : null;
+  usePostHog()?.capture('vocabulary_opened', { via, from });
+  if (route.query.via !== undefined) void router.replace({ query: { ...route.query, via: undefined }, hash: route.hash });
+});
 const setupStep = ref<'choose' | 'level' | 'import'>('choose');
 const setupComplete = ref(false);
 const searchOrigin = ref(localePath('/search'));
@@ -135,12 +144,6 @@ const showExportModal = ref(false);
 // Show the focused first-time onboarding whenever the user has 0 words and hasn't skipped it.
 const showOnboarding = computed(() => activeTab.value === 'words' && Boolean(overview.value) && !hasProfile.value && !skippedOnboarding.value);
 
-const pageTitle = computed(() => {
-  if (showOnboarding.value || activeTab.value === 'preferences') return t('accountSettings.tabs.vocabulary');
-  if (activeTab.value === 'words') return t('vocabulary.tabs.myWords');
-  if (activeTab.value === 'sets') return t('vocabulary.tabs.wordSets');
-  return t('vocabulary.tabs.sources');
-});
 
 const studyingCount = computed(() => {
   const counts = overview.value?.counts;
@@ -395,6 +398,8 @@ const ankiServer = ref('http://127.0.0.1:8765');
 /** `addon`: Anki is not open here, but ours told what it has. */
 const ankiStatus = ref<'idle' | 'checking' | 'connected' | 'offline' | 'addon'>('idle');
 const addon = useAnkiAddon();
+/** Its words come here without cards; the decks themselves can be reviewed in Review. */
+const ankiDoor = useAnkiDoor();
 const addonCards = ref<AnkiCardsQuery | null>(null);
 const ankiDecks = ref<Array<{ name: string; count: number }>>([]);
 const ankiModels = ref<string[]>([]);
@@ -894,6 +899,7 @@ async function fetchWordSetPage(setId: number, page: number) {
         state: VocabStateName;
       }>;
     }>(`/v1/user/vocabulary/word-sets/${setId}/words?${params}`);
+    await loadWordStates(res.words.map((w) => w.wordId));
     inspectedWords.value = res.words;
     inspectedTotal.value = res.total;
     inspectedPage.value = page;
@@ -916,9 +922,11 @@ function goToWordSetPage(page: number) {
   void fetchWordSetPage(inspectedSetId.value, page);
 }
 
-async function markInspectedWord(wordId: number, state: 'known' | 'ignored') {
-  inspectedWords.value = inspectedWords.value.map((w) => (w.wordId === wordId ? { ...w, state } : w));
-  await markWord(wordId, state, 'word-set-inspector');
+/** A word of a Word Set or of the search for one, as the menu of its state needs it: how it stands and where it is
+ * studied, once that is known, and else what the list itself said. */
+function withState(w: { wordId: number; headword: string; reading: string | null; state: VocabStateName }) {
+  const known = wordStates.value[w.wordId] ?? { state: w.state, manual: false };
+  return { ...known, wordId: w.wordId, headword: w.headword, reading: w.reading };
 }
 
 let wordSetSearchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1173,6 +1181,7 @@ async function runWordSearch() {
     const res = await $fetch<{
       words: typeof wordSearchResults.value;
     }>(`/v1/user/vocabulary/search?q=${encodeURIComponent(q)}`);
+    await loadWordStates(res.words.map((w) => w.wordId));
     wordSearchResults.value = res.words;
   } finally {
     wordSearching.value = false;
@@ -1192,8 +1201,6 @@ watch(wordSearchQuery, (val) => {
   }, 240);
 });
 
-const chooseSearchedWord = (word: (typeof wordSearchResults.value)[number], choice: 'known' | 'ignored' | 'studying') =>
-  choice === 'studying' ? study([word], 'word') : markWord(word.wordId, choice, 'vocabulary-search');
 
 // ============================================================
 // EXPORT MODAL & RESET
@@ -1280,7 +1287,7 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <header v-if="!showSearchSetup" class="mb-6 flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
-        {{ pageTitle }} <span class="nd-beta ms-1">Beta</span>
+        {{ t('navbar.buttons.myVocabulary') }} <span class="nd-beta ms-1">Beta</span>
       </h1>
 
       <button v-if="showOnboarding" type="button" class="nd-btn" @click="activeTab = 'preferences'">
@@ -2202,7 +2209,16 @@ onMounted(async () => {
                       </div>
                       <div class="min-w-0">
                         <div class="font-medium text-ink">{{ tile.title }}</div>
-                        <div class="text-xs text-ink-muted line-clamp-1">{{ tile.desc }}</div>
+                        <div class="text-xs text-ink-muted" :class="{ 'line-clamp-1': tile.key !== 'anki' }">
+                          {{ tile.desc }}
+                          <NuxtLink
+                            v-if="tile.key === 'anki'"
+                            :to="localePath(ankiDoor.path.value)"
+                            class="font-medium text-ink underline decoration-ink-faint underline-offset-2 hover:text-brand"
+                            data-testid="sources-anki-review"
+                            @click.stop
+                          >{{ t('vocabulary.sourcesTable.reviewHere') }}</NuxtLink>
+                        </div>
                       </div>
                     </div>
                   </td>
@@ -3016,22 +3032,10 @@ onMounted(async () => {
                 </span>
                 <p v-if="w.gloss" class="text-xs text-ink-muted truncate mt-0.5">{{ w.gloss }}</p>
               </div>
-              <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
-                <button
-                  v-for="st in (['known', 'ignored', 'studying'] as const)"
-                  :key="st"
-                  type="button"
-                  class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
-                  :class="
-                    standingOf(w.state) === st
-                      ? 'bg-lift-strong text-ink font-medium shadow-sm'
-                      : 'text-ink-muted hover:text-ink'
-                  "
-                  @click="chooseSearchedWord(w, st)"
-                >
-                  {{ t(st === 'studying' && standingOf(w.state) !== st ? 'vocabulary.wordMenu.study' : `vocabulary.wordState.${st}`) }}
-                </button>
-              </fieldset>
+              <!-- The same menu as in the list of words: it says where they study it, if they do. -->
+              <div class="shrink-0" data-testid="word-search-state">
+                <StudyWordState :word="withState(w)" where="vocabulary-search" />
+              </div>
             </div>
           </div>
           <p v-else-if="wordSearchAttempted && !wordSearching" class="mt-3 text-xs text-ink-muted">
@@ -3221,7 +3225,7 @@ onMounted(async () => {
               <tr>
                 <th class="min-w-[130px]">{{ t('vocabulary.wordsTable.colWord') }}</th>
                 <th>{{ t('vocabulary.wordsTable.colMeaning') }}</th>
-                <th class="w-44 text-right">{{ t('vocabulary.wordsTable.colState') }}</th>
+                <th class="w-56">{{ t('vocabulary.wordsTable.colState') }}</th>
               </tr>
             </thead>
 
@@ -3232,7 +3236,7 @@ onMounted(async () => {
                   <span class="mt-1.5 block h-2.5 w-12 animate-pulse rounded bg-surface-lift" />
                 </td>
                 <td><span class="block h-3 w-44 animate-pulse rounded bg-surface-lift" /></td>
-                <td><span class="ml-auto block h-6 w-24 animate-pulse rounded bg-surface-lift" /></td>
+                <td><span class="block h-6 w-24 animate-pulse rounded bg-surface-lift" /></td>
               </tr>
             </tbody>
 
@@ -3266,31 +3270,9 @@ onMounted(async () => {
                 <td class="text-ink-muted">
                   <span class="line-clamp-2">{{ w.gloss || '—' }}</span>
                 </td>
-                <td class="text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">
-                    <AdminUiBadge v-if="standingOf(w.state) === 'studying'" tone="info" dot>
-                      {{ t('vocabulary.wordState.studying') }}
-                    </AdminUiBadge>
-                    <span v-else-if="w.rank" class="mr-1 text-xs text-ink-faint tabular-nums">
-                      #{{ formatNumber(w.rank) }}
-                    </span>
-                    <button
-                      type="button"
-                      class="nd-btn !h-6 !px-2 text-xs"
-                      :class="w.state === 'known' ? '!border-emerald-500/40 !bg-emerald-500/15 !text-emerald-400' : ''"
-                      @click="markInspectedWord(w.wordId, 'known')"
-                    >
-                      {{ t('vocabulary.counts.known') }}
-                    </button>
-                    <button
-                      type="button"
-                      class="nd-btn !h-6 !px-2 text-xs"
-                      :class="w.state === 'ignored' ? '!border-hairline !bg-lift-strong !text-ink' : ''"
-                      @click="markInspectedWord(w.wordId, 'ignored')"
-                    >
-                      {{ t('vocabulary.counts.ignored') }}
-                    </button>
-                  </div>
+                <!-- As in the list of words: how it stands, where it is studied, and its menu. -->
+                <td data-testid="word-set-state">
+                  <StudyWordState :word="withState(w)" where="word-set-inspector" />
                 </td>
               </tr>
             </tbody>

@@ -82,7 +82,8 @@ async function disconnect() {
           <div class="min-w-0">
             <label :for="`${id}-${name}`" class="nd-settings-row-title cursor-pointer">{{ t(`ankiAddon.${name}`) }}</label>
             <p :id="`${id}-${name}-about`" class="nd-settings-row-desc">{{ t(`ankiAddon.${name}About`) }}</p>
-            <NuxtLink v-if="name === 'words'" :to="localePath('/tools/vocabulary')" class="anki-addon__link">{{ t('ankiAddon.wordsDecks') }}</NuxtLink>
+            <!-- The decks its words come from are chosen in My vocabulary, under Sources. -->
+            <NuxtLink v-if="name === 'words'" :to="localePath('/tools/vocabulary?tab=sources')" class="anki-addon__link" data-testid="anki-addon-words-decks">{{ t('ankiAddon.wordsDecks') }}</NuxtLink>
           </div>
           <input
             :id="`${id}-${name}`"

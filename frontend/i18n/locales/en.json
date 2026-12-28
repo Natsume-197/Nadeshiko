@@ -62,7 +62,7 @@
     "estimate": "This is an estimate.",
     "undone": "We didn’t count any words",
     "restored": "You’re back to the {count} word you had | You’re back to the {count} words you had",
-    "later": "You can set your level later in Vocabulary.",
+    "later": "You can set your level later in My Vocabulary.",
     "redo": "Count them again",
     "brought": "{count} word in your vocabulary | {count} words in your vocabulary",
     "counted": "They now count as known.",
@@ -139,7 +139,7 @@
   },
   "navbar": {
     "buttons": {
-      "myVocabulary": "Vocabulary",
+      "myVocabulary": "My Vocabulary",
       "myKanji": "Kanji",
       "cardHealth": "Card Health",
       "anki": "Connect Anki",
@@ -187,7 +187,6 @@
       "community": "Community"
     },
     "descriptions": {
-      "myVocabulary": "Manage your saved words",
       "collections": "Organize saved sentences",
       "myKanji": "Track the kanji you know",
       "cardHealth": "Improve difficult Anki cards",
@@ -204,6 +203,11 @@
       "dictionaries": "Custom dictionaries and lookup links",
       "reader": "Read your own books and tap any word",
       "study": "Learn words with real scenes"
+    },
+    "vocabularyMoved": {
+      "title": "Vocabulary has moved",
+      "where": "It is now My Vocabulary, in your profile",
+      "close": "Close this notice"
     }
   },
   "announcementBanner": {
@@ -764,7 +768,7 @@
       "accountTitle": "Account",
       "studyTitle": "Study",
       "advancedTitle": "Advanced",
-      "toolsMovedNotice": "Looking for Dictionaries, Collections, Vocabulary, or Anki? They moved to Tools in the top menu.",
+      "toolsMovedNotice": "Looking for Dictionaries, Collections, or Anki? They moved to Tools in the top menu. My Vocabulary is in your profile.",
       "dismissNotice": "Dismiss notice"
     },
     "themes": {
@@ -3463,7 +3467,7 @@
     "tabs": {
       "ariaLabel": "Vocabulary sections",
       "wordSets": "Word Sets",
-      "myWords": "My Words",
+      "myWords": "Words",
       "sources": "Sources"
     },
     "sources": {
@@ -3475,7 +3479,7 @@
     "tiles": {
       "recommended": "Recommended",
       "configure": "Open",
-      "ankiDesc": "Reads the Anki open on this computer, with AnkiConnect, to learn which words you know and which you are studying.",
+      "ankiDesc": "Reads the Anki open on this computer, with AnkiConnect, to learn which words you know and which you are studying. It makes no cards.",
       "frequencyDesc": "Pick a JLPT starting point or set a top-N frequency range in 10 seconds.",
       "jitenTitle": "Jiten / Backup JSON",
       "jitenDesc": "Import a Jiten export or a Nadeshiko JSON backup. Word IDs match 1:1 with zero parsing errors.",
@@ -3610,14 +3614,15 @@
       "statusActive": "Active",
       "statusInactive": "Not set",
       "wordSetsDesc": "Curated JLPT, frequency, and category word lists.",
-      "manualDesc": "Words you marked directly in search or My Words.",
+      "manualDesc": "Words you marked directly in search or in My Vocabulary.",
       "activeSetsCount": "{n} active",
       "manage": "Manage",
       "viewWords": "View",
       "clearSource": "Clear source",
       "confirmClear": "Remove all vocabulary imported from {source}? Your other sources and manual marks stay intact.",
       "clearedSummary": "Cleared {source}.",
-      "syncNow": "Sync"
+      "syncNow": "Sync",
+      "reviewHere": "Review them here"
     },
     "importSummaryJpdb": "Imported {matched} words from JPDB ({unmatched} unmatched).",
     "importSummaryWaniKani": "Imported {matched} words from WaniKani ({unmatched} unmatched)."
@@ -3912,7 +3917,7 @@
     "passed": "{passed}/{total} reviews passed since rescue",
     "waiting": "Awaiting review",
     "again": "Failed last review",
-    "checkScope": "Check the note type in Anki settings and the decks selected in Vocabulary.",
+    "checkScope": "Check the note type in Anki settings and the decks selected in My Vocabulary.",
     "noCards": "No cards in this selection",
     "readingCards": "Reading your cards…",
     "permission": "If Anki asks for permission, allow Nadeshiko to connect, then check again.",
@@ -3978,7 +3983,7 @@
     "duplicates": "Possible duplicates",
     "threshold": "Unfamiliar words",
     "needMapping": "In Anki settings, select your note type and set the key field to the field that contains the word.",
-    "needVocabulary": "Add known words to Vocabulary.",
+    "needVocabulary": "Add known words to My Vocabulary.",
     "unavailable": "Not verified",
     "failed": "Check that Anki is open and AnkiConnect is running, then try again.",
     "clear": {
@@ -4591,7 +4596,7 @@
       "neverShown": "Never"
     },
     "add": {
-      "added": "{word} is now in {deck} | {count} words are now in {deck}",
+      "added": "{word} is now in Review · {deck} | {count} words are now in Review · {deck}",
       "already": "{word} was already in your reviews | These {count} words were already in your reviews",
       "removed": "{word} is no longer in your reviews",
       "fromScene": "Study a word",
@@ -4703,12 +4708,19 @@
       "empty": {
         "title": "You have no cards yet",
         "about": "Review a word or save one from a sentence and its card will be here",
-        "lists": "See your decks"
+        "lists": "See your decks",
+        "here": "This is where the words you study in Review show up.",
+        "known": {
+          "anki": "The word you already knew from Anki is in {vocabulary}. | The {count} you already knew from Anki are in {vocabulary}.",
+          "ankiAndMore": "The word you already knew from Anki and other sources is in {vocabulary}. | The {count} you already knew from Anki and other sources are in {vocabulary}.",
+          "elsewhere": "The word you already knew is in {vocabulary}. | The {count} you already knew are in {vocabulary}."
+        }
       },
       "none": {
         "title": "No cards match",
         "clear": "Show all cards",
-        "next": "See the {count} word to come | See the {count} words to come"
+        "next": "See the {count} word to come | See the {count} words to come",
+        "inVocabulary": "Search My Vocabulary for “{word}”"
       },
       "gone": "This card is not here anymore",
       "scenes": {
@@ -4866,7 +4878,7 @@
         "title": "Answer buttons"
       },
       "added": "Added",
-      "known": "Words you know",
+      "known": "Learned by reviewing",
       "right": "{share} right"
     },
     "import": {
@@ -4951,7 +4963,7 @@
         "title": "This is what comes in",
         "reviews": "with {count} review | with {count} reviews",
         "merged": "{count} you already study here: both histories are joined. | {count} you already study here: both histories are joined.",
-        "vocabulary": "{count} more you know or ignore. It goes to your vocabulary, without a card. | {count} more you know or ignore. They go to your vocabulary, without a card.",
+        "vocabulary": "{count} more you know or ignore. It goes to {vocabulary}, without a card. | {count} more you know or ignore. They go to {vocabulary}, without a card.",
         "paused": "{count} comes paused, as it was. | {count} come paused, as they were.",
         "due": "{count} waits for you today. | {count} wait for you today.",
         "many": "They don’t all have to be done today: once they are in, you can spread them over several days.",
@@ -4959,7 +4971,8 @@
         "bring": "Bring them in",
         "noReviews": "with no reviews",
         "newReviews": "{count} new review | {count} new reviews",
-        "here": "You already have all of this here, with its history."
+        "here": "You already have all of this here, with its history.",
+        "yourVocabulary": "your vocabulary"
       },
       "out": {
         "title": "What stays behind",
@@ -5151,7 +5164,7 @@
       "rename": "Rename",
       "renameTitle": "Rename deck",
       "name": "Deck name",
-      "firstName": "My words",
+      "firstName": "My deck",
       "done": "{name} is done for today",
       "sourcesOf": "Sources of {name}",
       "orSave": "Or save words to it from any sentence",
@@ -5464,7 +5477,7 @@
     "waitingCount": "{count} note waiting | {count} notes waiting",
     "refusedCount": "{count} note not added | {count} notes not added",
     "words": "Bring the words I know in Anki",
-    "wordsAbout": "Once a day, to your vocabulary",
+    "wordsAbout": "Once a day, to My Vocabulary. It makes no cards.",
     "wordsDecks": "Choose the decks",
     "reviews": "Count my Anki reviews",
     "reviewsAbout": "For the words you study in both",
@@ -5508,7 +5521,7 @@
       "done": "Anki is connected",
       "doneAbout": "Now choose what your notes are like and which decks have your words.",
       "toNotes": "Set up my notes",
-      "toWords": "Choose my decks",
+      "toWords": "Bring my words",
       "refused": "Not connected",
       "refusedAbout": "Nobody can use that code any more.",
       "gone": "This code no longer works",

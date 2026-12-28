@@ -32,6 +32,10 @@ function render(signedIn = false) {
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         ClientOnly: { template: '<slot />' },
         UiBaseIcon: true,
+        LayoutVocabularyMoved: {
+          props: ['variant'],
+          template: '<p data-testid="vocabulary-moved" :data-variant="variant" />',
+        },
       },
     },
   });
@@ -40,8 +44,8 @@ function render(signedIn = false) {
 describe('NavMenu', () => {
   test.each([true, false])('marks only the new tools as beta (signed in: %s)', (signedIn) => {
     const wrapper = render(signedIn);
-    expect(wrapper.findAll('.nd-beta')).toHaveLength(4);
-    for (const id of ['nav-reader', 'nav-study', 'nav-tools-vocabulary', 'nav-tools-health']) {
+    expect(wrapper.findAll('.nd-beta')).toHaveLength(3);
+    for (const id of ['nav-reader', 'nav-study', 'nav-tools-health']) {
       expect(wrapper.get(`[data-testid="${id}"] .nd-beta`).text()).toBe('Beta');
     }
   });
@@ -58,7 +62,7 @@ describe('NavMenu', () => {
     expect(
       wrapper.findAll('button[data-testid^="nav-menu-"]').map((button) => button.attributes('data-testid')),
     ).toEqual(['nav-menu-explore', 'nav-menu-tools', 'nav-menu-community']);
-    await wrapper.get('[data-testid="nav-tools-vocabulary"]').trigger('click');
+    await wrapper.get('[data-testid="nav-dictionaries"]').trigger('click');
     expect(openLoginModal).toHaveBeenCalledWith('mining');
     expect(wrapper.get('[data-testid="nav-tools-kanji"]').attributes('href')).toBe('/es/kanji?view=progress');
     expect(wrapper.find('a[href="/docs/api/index.html"]').exists()).toBe(false);
@@ -86,17 +90,25 @@ describe('NavMenu', () => {
     expect(menu.get('button').attributes('data-testid')).toBe('nav-menu-tools');
     expect(menu.findAll('h3').map((title) => title.text())).toEqual(['navbar.menu.library', 'navbar.menu.anki']);
     expect(menu.findAll('h3').map((title) => title.element.parentElement?.querySelectorAll('a').length)).toEqual([
-      5, 2,
+      4, 2,
     ]);
     expect(menu.findAll('a').map((link) => link.attributes('href'))).toEqual([
       '/es/study',
-      '/es/tools/vocabulary',
       '/es/kanji?view=progress',
       '/es/tools/dictionaries',
       '/es/tools/collections',
       '/es/tools/anki',
       '/es/tools/card-health',
     ]);
+  });
+
+  test('My vocabulary left Tools, and where it was a signed-in reader may find a notice that says where it went', () => {
+    const library = render(true).findAll('.group')[1]!.get('h3').element.parentElement!;
+    const order = [...library.children].map((child) => child.getAttribute('data-testid'));
+    expect(order.slice(1, 4)).toEqual(['nav-study', 'vocabulary-moved', 'nav-tools-kanji']);
+    expect(library.querySelector('[data-testid="vocabulary-moved"]')?.getAttribute('data-variant')).toBe('dropdown');
+    expect(render(false).find('[data-testid="vocabulary-moved"]').exists()).toBe(false);
+    expect(render(true).find('[data-testid="nav-tools-vocabulary"]').exists()).toBe(false);
   });
 
   test('keeps public menus working across auth state changes', async () => {

@@ -65,6 +65,11 @@ vi.stubGlobal('useStudy', () => study);
 const ankiDecks = ref<AnkiDeckView[]>([]);
 vi.stubGlobal('useRuntimeConfig', () => ({ public: { cardOrigin: 'https://cards.test' } }));
 vi.stubGlobal('useSceneAudio', () => ({ playing: ref(false), play: vi.fn(), stop: vi.fn() }));
+/** What the reader brought to My vocabulary from other apps; only asked for while they have no cards. */
+const vocabulary = ref<{ counts: { known: number }; sources: Array<{ source: string; count: number }> } | null>(null);
+const loadOverview = vi.fn();
+vi.stubGlobal('useVocabulary', () => ({ overview: vocabulary, loadOverview }));
+vi.stubGlobal('useAnkiDoor', () => ({ isSynced: computed(() => true), path: computed(() => '/study#anki') }));
 
 import Cards from './cards.vue';
 
@@ -184,7 +189,10 @@ function serve(
 let page: VueWrapper;
 const router = createRouter({
   history: createMemoryHistory(),
-  routes: ['/study', '/study/cards', '/search/:word'].map((path) => ({ path, component: { template: '<i />' } })),
+  routes: ['/study', '/study/cards', '/search/:word', '/tools/vocabulary'].map((path) => ({
+    path,
+    component: { template: '<i />' },
+  })),
 });
 const at = (testId: string) => page.find(`[data-testid="${testId}"]`);
 /** A mouse click, the `count`th in a row at the same place. */
@@ -237,6 +245,8 @@ beforeEach(() => {
   line = null;
   user.userId = '7';
   ankiDecks.value = [];
+  vocabulary.value = null;
+  loadOverview.mockClear();
   vi.stubGlobal('$fetch', async (path: string, options = {}) => serve(path, options));
 });
 afterEach(() => page.unmount());
@@ -264,6 +274,9 @@ describe('the list', () => {
 
     expect(Object.fromEntries(asked.at(-1) ?? [])).toEqual({ q: 'taberu', kana: 'たべる', locale: 'en' });
     expect(at('study-cards-none').text()).toContain('No cards match');
+    // A word they know has no card: it may be in My vocabulary.
+    expect(at('study-cards-in-vocabulary').text()).toBe('Search My Vocabulary for “taberu”');
+    expect(at('study-cards-in-vocabulary').attributes('href')).toBe('/tools/vocabulary?q=taberu&via=browse');
 
     await press('study-cards-show-all');
     expect(rows()).toBe(50);
@@ -290,6 +303,52 @@ describe('the list', () => {
     expect(at('study-cards-empty').text()).toContain('You have no cards yet');
     expect(page.get('p[role="status"]').text()).toBe('You have no cards yet');
     expect(at('study-cards-search').exists()).toBe(false);
+  });
+
+  test('a reader without cards who knew words from other apps is told where those are, and can bring their Anki', async () => {
+    cards = [];
+    vocabulary.value = {
+      counts: { known: 4120 },
+      sources: [
+        { source: 'anki', count: 4000 },
+        { source: 'jpdb', count: 120 },
+        { source: 'nadeshiko', count: 2 },
+      ],
+    };
+    await visit('/study/cards');
+
+    expect(loadOverview).toHaveBeenCalled();
+    expect(at('study-cards-brought').text()).toContain(
+      'This is where the words you study in Review show up. The 4,120 you already knew from Anki and other sources are in My Vocabulary.',
+    );
+    expect(at('study-cards-vocabulary').attributes('href')).toBe('/tools/vocabulary?via=browse');
+    expect(at('study-cards-anki').text()).toBe('Review your Anki decks here');
+    expect(at('study-cards-anki').attributes('href')).toBe('/study#anki');
+  });
+
+  test.each([
+    [[{ source: 'anki', count: 30 }], 'The 30 you already knew from Anki are in My Vocabulary.', true],
+    [[{ source: 'jpdb', count: 30 }], 'The 30 you already knew are in My Vocabulary.', false],
+  ])('what it says of them depends on where they come from (%j)', async (sources, said, anki) => {
+    cards = [];
+    vocabulary.value = { counts: { known: 30 }, sources };
+    await visit('/study/cards');
+    expect(at('study-cards-brought').text()).toContain(said);
+    expect(at('study-cards-anki').exists()).toBe(anki);
+  });
+
+  test('says nothing of My vocabulary to whoever has only their reviews, or cards already', async () => {
+    cards = [];
+    vocabulary.value = { counts: { known: 3 }, sources: [{ source: 'nadeshiko', count: 3 }] };
+    await visit('/study/cards');
+    expect(at('study-cards-empty').exists()).toBe(true);
+    expect(at('study-cards-brought').exists()).toBe(false);
+    page.unmount();
+
+    cards = [{ key: '1:かな:reading', standing: 'young' }];
+    loadOverview.mockClear();
+    await visit('/study/cards');
+    expect(loadOverview).not.toHaveBeenCalled();
   });
 
   test('one who took all of them out can still look for them', async () => {

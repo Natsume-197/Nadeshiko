@@ -29,8 +29,13 @@ const isNothing = computed(() => {
   return words + reviews + vocabulary + pictures + sounds + (props.one.source === 'nadeshiko' ? merged : 0) === 0;
 });
 
+// Before they say yes, My vocabulary is only named: a link would take them out of the import half way.
 const say = (key: string, count: number) =>
-  t(`study.import.${key}`, { count: formatNumber(count), limit: formatNumber(IMPORT_MAX_CARDS) }, count);
+  t(
+    `study.import.${key}`,
+    { count: formatNumber(count), limit: formatNumber(IMPORT_MAX_CARDS), vocabulary: t('study.import.found.yourVocabulary') },
+    count,
+  );
 
 const lines = computed(() =>
   (['merged', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {

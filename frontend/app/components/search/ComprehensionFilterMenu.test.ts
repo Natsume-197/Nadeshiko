@@ -89,7 +89,10 @@ describe('ComprehensionFilterMenu', () => {
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
     expect(navigateTo).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="smart-search-setup"] button').trigger('click');
-    expect(navigateTo).toHaveBeenCalledWith({ path: '/tools/vocabulary', query: { from: 'smart_search' } });
+    expect(navigateTo).toHaveBeenCalledWith({
+      path: '/tools/vocabulary',
+      query: { from: 'smart_search', via: 'search' },
+    });
     expect(setComprehensionFilter).not.toHaveBeenCalled();
     expect(wrapper.emitted('selected')).toHaveLength(1);
     overview.value.frequencyBootstrapRank = 800;

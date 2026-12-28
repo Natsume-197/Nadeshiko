@@ -137,7 +137,7 @@ useSeoMeta({ title: heading });
     <StudyAnkiStart v-else-if="state === 'done' && cardOrigin" />
     <div v-else-if="state === 'done'" class="anki-link__actions">
       <NuxtLink :to="localePath('/tools/anki')" class="nd-btn-accent">{{ t('ankiAddon.link.toNotes') }}</NuxtLink>
-      <NuxtLink :to="localePath('/tools/vocabulary')" class="nd-btn">{{ t('ankiAddon.link.toWords') }}</NuxtLink>
+      <NuxtLink :to="localePath('/tools/vocabulary?tab=sources')" class="nd-btn" data-testid="anki-link-words">{{ t('ankiAddon.link.toWords') }}</NuxtLink>
     </div>
     <button v-else-if="state === 'failed'" type="button" class="nd-btn" @click="look">{{ t('searchContainer.retryButton') }}</button>
   </div>

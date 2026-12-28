@@ -8,7 +8,7 @@ import { ankiAddonServer, ankiLink } from '../../../test/anki-addon-server';
 import { fetchFrom } from '../../../test/fetch-from';
 import { ownFilesServer } from '../../../test/own-files-server';
 import { studyComponents } from '../../../test/study-components';
-import { studyI18n } from '../../../test/study-i18n';
+import { studyI18n, studyI18nPlugin } from '../../../test/study-i18n';
 import { importServer } from '../../../test/study-import-server';
 import FilesComing from '~/components/study/FilesComing.vue';
 import Recent from '~/components/study/import/Recent.vue';
@@ -151,16 +151,18 @@ const settle = async () => {
 async function visit(address = '/study/import') {
   router = createRouter({
     history: createMemoryHistory(),
-    routes: ['/study', '/study/cards', '/study/import', '/study/settings', '/user/sync'].map((path) => ({
-      path,
-      component: { template: '<i />' },
-    })),
+    routes: ['/study', '/study/cards', '/study/import', '/study/settings', '/user/sync', '/tools/vocabulary'].map(
+      (path) => ({
+        path,
+        component: { template: '<i />' },
+      }),
+    ),
   });
   await router.push(address);
   page = mount(Import, {
     attachTo: document.body,
     global: {
-      plugins: [router],
+      plugins: [router, studyI18nPlugin],
       components: {
         ...studyComponents,
         NuxtLink: RouterLink,
@@ -275,6 +277,19 @@ test('words they study here already bring the reviews that are missing', async (
   await at('more').trigger('click');
   await settle();
   expect(at('recent').text()).toContain('40 new reviews');
+});
+
+test('the words that need no card go to My vocabulary, which is a link once they are there', async () => {
+  serve({ found: { vocabulary: 3 } });
+  await visit('/study/import?from=jpdb');
+  await choose(jpdb(['犬', '猫']));
+  expect(page.text()).toContain('3 more you know or ignore. They go to your vocabulary, without a card.');
+  // Not before they say yes: it would take them out of the import half way.
+  expect(at('vocabulary').exists()).toBe(false);
+  await at('bring').trigger('click');
+  await settle();
+  expect(page.text()).toContain('They go to your vocabulary, without a card.');
+  expect(at('vocabulary').attributes('href')).toBe('/tools/vocabulary?via=import');
 });
 
 test('one that brought no words is remembered by what it did bring', () => {

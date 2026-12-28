@@ -388,14 +388,14 @@ describe('what was added', () => {
 describe('the words that are known', () => {
   test('are told with how many more they are than when the range began', () => {
     const { head, says, axis } = show(Known, { words: wordsKnown(), failed: false });
-    expect(head()).toBe('Words you know 1,230 words · +230');
+    expect(head()).toBe('Learned by reviewing 1,230 words · +230');
     expect(says()).toBe('Today · 1,230 words');
     expect(axis()).toEqual(['1 month ago', 'Today']);
   });
 
   test('of all the time, or as many as before, say only how many', () => {
-    expect(show(Known, { words: wordsKnown('all'), failed: false }).head()).toBe('Words you know 1,230 words');
-    expect(show(Known, { words: wordsKnown(30, [9, 9]), failed: false }).head()).toBe('Words you know 9 words');
+    expect(show(Known, { words: wordsKnown('all'), failed: false }).head()).toBe('Learned by reviewing 1,230 words');
+    expect(show(Known, { words: wordsKnown(30, [9, 9]), failed: false }).head()).toBe('Learned by reviewing 9 words');
   });
 
   test('wait on their own, and can fail on their own', async () => {

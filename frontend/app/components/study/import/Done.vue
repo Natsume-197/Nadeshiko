@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronRight } from '@mdi/js';
 import type { StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
+import { vocabularyPath } from '~/utils/vocabularyDoor';
 
 /** How an import ended: in, taken back, or stopped half way. */
 defineProps<{ one: StudyImport; busy: boolean }>();
@@ -22,9 +23,13 @@ const localePath = useLocalePath();
         <p v-else-if="one.found.reviews > 0">
           <b>{{ t('study.import.found.newReviews', { count: formatNumber(one.found.reviews) }, one.found.reviews) }}</b>
         </p>
-        <p v-if="one.found.vocabulary > 0">
-          {{ t('study.import.found.vocabulary', { count: formatNumber(one.found.vocabulary) }, one.found.vocabulary) }}
-        </p>
+        <!-- The words that need no card are in My vocabulary now, one click away. -->
+        <i18n-t v-if="one.found.vocabulary" keypath="study.import.found.vocabulary" :plural="one.found.vocabulary" tag="p" scope="global">
+          <template #count>{{ formatNumber(one.found.vocabulary) }}</template>
+          <template #vocabulary>
+            <NuxtLink :to="localePath(vocabularyPath('import'))" data-testid="study-import-vocabulary">{{ t('study.import.found.yourVocabulary') }}</NuxtLink>
+          </template>
+        </i18n-t>
       </div>
       <StudyImportFoot>
         <button type="button" class="nd-btn nd-study-btn" :disabled="busy" data-testid="study-import-undo" @click="emit('undo')">{{ t('study.review.undo') }}</button>
@@ -52,6 +57,13 @@ const localePath = useLocalePath();
   font-size: 14px;
   line-height: 1.55;
   color: var(--ink-muted);
+}
+
+.import-done a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--ink-faint);
+  text-underline-offset: 3px;
 }
 
 .import-done b {

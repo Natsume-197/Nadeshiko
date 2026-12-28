@@ -42,8 +42,9 @@ test('Tools renders the child page without repeating the site navigation', () =>
   expect(navigate).not.toHaveBeenCalled();
   const title = seo.mock.calls[0]?.[0].title;
   expect(title()).toBe('mining.tabs.leeches · navbar.menu.tools');
+  // My vocabulary is not one of the Tools any more, though its address still is.
   route.path = '/es/tools/vocabulary';
-  expect(title()).toBe('accountSettings.tabs.vocabulary · navbar.menu.tools');
+  expect(title()).toBe('navbar.buttons.myVocabulary');
   route.path = '/es/tools/dictionaries';
   expect(title()).toBe('accountSettings.tabs.dictionaries · navbar.menu.tools');
   page.unmount();
