@@ -17,27 +17,29 @@ export interface DeckRow {
   ankiDeckId: number | null;
 }
 
-/** The last one made goes first, here and wherever they are shown: that is the order they give their new words in. */
+/** In the order the reader has put them, here and wherever they are shown: that is the order they give their new words in.
+ * The last one made goes first until it is moved. */
 export async function loadDecks(db: Db, userId: number): Promise<DeckRow[]> {
   const rows: Array<Omit<DeckRow, 'own'> & { settings: unknown }> = await db.query(
     `SELECT id, name, settings, anki_deck_id AS "ankiDeckId" FROM "StudyDeck"
-      WHERE user_id = $1 AND removed_at IS NULL ORDER BY id DESC`,
+      WHERE user_id = $1 AND removed_at IS NULL ORDER BY position, id DESC`,
     [userId],
   );
   return rows.map(({ settings, ...deck }) => ({ ...deck, own: readDeckSettings(settings) }));
 }
 
-const MAX_DECKS = 100;
+export const MAX_DECKS = 100;
 
-/** Makes a deck, with a name of this length or the beginning of a longer one. */
+/** Makes a deck, before the ones there are, with a name of this length or the beginning of a longer one. */
 export async function insertDeck(
   db: Db,
   userId: number,
   { name, settings = {}, ankiDeckId = null }: { name: string; settings?: DeckSettings; ankiDeckId?: number | null },
 ): Promise<number> {
   const [deck]: Array<{ id: number }> = await db.query(
-    `INSERT INTO "StudyDeck" (user_id, name, settings, anki_deck_id)
-     SELECT $1, $2, $3::jsonb, $4
+    `INSERT INTO "StudyDeck" (user_id, name, settings, anki_deck_id, position)
+     SELECT $1, $2, $3::jsonb, $4,
+            (SELECT COALESCE(min(position), 1) - 1 FROM "StudyDeck" WHERE user_id = $1 AND removed_at IS NULL)
       WHERE (SELECT count(*) FROM "StudyDeck" WHERE user_id = $1 AND removed_at IS NULL) < ${MAX_DECKS} RETURNING id`,
     [userId, [...name].slice(0, DECK_NAME_LENGTH).join(''), JSON.stringify(settings), ankiDeckId],
   );

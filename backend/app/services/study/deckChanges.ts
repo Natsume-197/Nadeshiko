@@ -14,6 +14,7 @@ import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import type { StudyOrigin } from './cards';
 import { changeStudy, type Db } from './db';
 import { assertDeck, insertDeck } from './decks';
+import { cardsOfAnkiDeck, clearForgotten, forgetDeck, rememberAt } from './forget';
 import { understoodShow } from './opens';
 import { chosenOptions, wantedWords } from './sourceOptions';
 import { findTarget, showOf, type SourceRef, sourceWords, wordStandings } from './sources';
@@ -144,16 +145,29 @@ export async function updateDeck(
   });
 }
 
+/** The order in which the decks are shown and give their words: these first, then the rest as they were. */
+export async function orderDecks(dataSource: DataSource, userId: number, ids: readonly number[]): Promise<void> {
+  await changeStudy(dataSource, userId, async (db) => {
+    await db.query(
+      `UPDATE "StudyDeck" d SET position = v.n
+         FROM (SELECT id, row_number() OVER (ORDER BY array_position($2::int[], id) NULLS LAST, position, id DESC) AS n
+                 FROM "StudyDeck" WHERE user_id = $1 AND removed_at IS NULL) v
+        WHERE d.id = v.id`,
+      [userId, ids],
+    );
+  });
+}
+
 /**
  * Deletes a deck. Its cards go to another one, where they keep their dates, or stop with it: the words that they made
  * known stay known. The deck of their Anki that was in it goes on only there, and its name is what brings it back.
- * `lose` accepts that the answers to it that are not in Anki yet never get there.
+ * `lose` accepts that the answers to it that are not in Anki yet never get there, and `forget` clears its history too.
  */
 export async function deleteDeck(
   dataSource: DataSource,
   userId: number,
   id: number,
-  { moveTo, lose }: { moveTo: number | null; lose: boolean },
+  { moveTo, lose, forget = false }: { moveTo: number | null; lose: boolean; forget?: boolean },
 ): Promise<{ anki: string | null }> {
   await assertDeck(dataSource, userId, id);
   if (moveTo === id) throw new InvalidRequestError('Choose another deck for its cards');
@@ -161,9 +175,11 @@ export async function deleteDeck(
     `SELECT a.id, a.name FROM "StudyDeck" d JOIN "AnkiDeck" a ON a.id = d.anki_deck_id WHERE d.id = $1`,
     [id],
   );
+  const inAnki = linked && forget ? await cardsOfAnkiDeck(dataSource, userId, linked.id) : [];
   if (linked) await removeDeck(dataSource, userId, linked.id, lose);
   await changeStudy(dataSource, userId, async (db) => {
     if (moveTo !== null) await assertDeck(db, userId, moveTo);
+    if (forget) await forgetDeck(db, userId, id, linked ? { id: linked.id, cards: inAnki } : null);
     const [cards]: [Array<{ id: string }>, number] = await db.query(
       `UPDATE "StudyCard" SET deck_id = COALESCE($3::int, deck_id), removed_at = CASE WHEN $3::int IS NULL THEN now() END
         WHERE user_id = $1 AND deck_id = $2 AND removed_at IS NULL RETURNING id`,
@@ -178,7 +194,7 @@ export async function deleteDeck(
   return { anki: linked?.name ?? null };
 }
 
-/** Takes a deletion back: what went with the deck at that moment, and the cards that another one took from it then. `anki` is
+/** Takes a deletion back: what went with the deck at that moment, its history too, and the cards that another one took from it then. `anki` is
  * the deck of their Anki that it had. */
 export async function restoreDeck(
   dataSource: DataSource,
@@ -207,6 +223,7 @@ export async function restoreDeck(
       id,
       deck.moved ?? [],
     ]);
+    await rememberAt(db, userId, deck.at);
   });
   if (anki !== null) await chooseDeck(dataSource, userId, anki, id);
 }
@@ -374,5 +391,6 @@ export async function clearDeleted(db: Db): Promise<void> {
   const old = `removed_at < now() - interval '30 days'`;
   await db.query(`DELETE FROM "StudyDeck" WHERE ${old}`);
   await db.query(`DELETE FROM "StudySource" WHERE ${old}`);
+  await clearForgotten(db);
   await clearLeftTexts(db);
 }

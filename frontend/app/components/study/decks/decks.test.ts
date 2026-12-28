@@ -155,15 +155,72 @@ describe('the table', () => {
 
   test('its sources can be put in another order while they come in one', async () => {
     const page = table([IMMERSION]);
-    const [, second] = page.findAll('[data-grip]');
-    expect(second?.attributes('aria-label')).toBe('Move JLPT N5, 2 of 2');
-    await second?.trigger('keydown', { key: 'ArrowUp' });
-    expect(page.emitted('order')?.[0]?.slice(1)).toEqual([[22, 21]]);
     // The last one cannot go down.
-    await second?.trigger('keydown', { key: 'ArrowDown' });
-    expect(page.emitted('order')).toHaveLength(1);
+    expect(at(page, 'study-source-22').find('[data-testid="study-source-down"]').exists()).toBe(false);
     await at(page, 'study-source-22').get('[data-testid="study-source-top"]').trigger('click');
-    expect(page.emitted('order')?.[1]?.slice(1)).toEqual([[22, 21]]);
+    expect(page.emitted('order')?.[0]?.slice(1)).toEqual([[22, 21]]);
+  });
+
+  test('the menu puts a deck in another place', async () => {
+    const page = table([IMMERSION, studyDeck({ id: 2 }), studyDeck({ id: 1 })], { open: [] });
+    expect(at(page, 'study-deck-3').find('[data-testid="study-deck-up"]').exists()).toBe(false);
+    await at(page, 'study-deck-1').get('[data-testid="study-deck-top"]').trigger('click');
+    await at(page, 'study-deck-1').get('[data-testid="study-deck-up"]').trigger('click');
+    await at(page, 'study-deck-3').get('[data-testid="study-deck-down"]').trigger('click');
+    expect(page.emitted('orderDecks')).toEqual([[[1, 3, 2]], [[3, 1, 2]], [[2, 3, 1]]]);
+  });
+
+  describe('with a mouse', () => {
+    const ROW = 60;
+    const mouse = (type: string, y: number, target: EventTarget = window) =>
+      target.dispatchEvent(
+        new PointerEvent(type, { pointerType: 'mouse', button: 0, clientX: 10, clientY: y, bubbles: true }),
+      );
+    /** Presses the name of the first row, moves that far and lets go. Says whether the click of it went through. */
+    function drag(page: ReturnType<typeof table>, by: number, what = 'deck'): boolean {
+      page.findAll(`.${what}`).forEach((row, i) => {
+        vi.spyOn(row.element, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, i * ROW, 300, ROW));
+      });
+      const name = page.get(`.${what}__name`).element;
+      mouse('pointerdown', 20, name);
+      mouse('pointermove', 20 + by);
+      mouse('pointerup', 20 + by);
+      return name.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    }
+    const three = async () => {
+      const page = table([IMMERSION, studyDeck({ id: 2 }), studyDeck({ id: 1 })], { open: [] });
+      await nextTick();
+      return page;
+    };
+
+    test('a deck is dragged from anywhere in its row, and that does not open it', async () => {
+      const page = await three();
+      expect(drag(page, ROW)).toBe(false);
+      expect(page.emitted('orderDecks')).toEqual([[[2, 3, 1]]]);
+    });
+
+    test('its sources move by themselves, not with the deck', async () => {
+      const page = table([IMMERSION, studyDeck({ id: 2 })]);
+      await nextTick();
+      drag(page, ROW, 'source');
+      expect(page.emitted('order')?.[0]?.slice(1)).toEqual([[22, 21]]);
+      expect(page.emitted('orderDecks')).toBeUndefined();
+    });
+
+    test('a press that hardly moves is a click', async () => {
+      const page = await three();
+      const press = vi.fn((event: Event) => event.preventDefault());
+      page.get('.deck__name').element.addEventListener('click', press);
+      drag(page, 3);
+      expect(press).toHaveBeenCalledOnce();
+      expect(page.emitted('orderDecks')).toBeUndefined();
+    });
+  });
+
+  test('a deck alone has nowhere to go', () => {
+    const page = table([IMMERSION]);
+    expect(at(page, 'study-deck-3').attributes('data-drag')).toBeUndefined();
+    expect(at(page, 'study-deck-down').exists()).toBe(false);
   });
 
   test.each([
@@ -172,7 +229,7 @@ describe('the table', () => {
     ['with only one', [{ ...IMMERSION, sources: [N5] }], {}],
   ])('there is nothing to move %s', (_, decks, options) => {
     const page = table(decks, { options });
-    expect(page.findAll('[data-grip]')).toHaveLength(0);
+    expect(page.findAll('.source[data-drag]')).toHaveLength(0);
     expect(at(page, 'study-source-down').exists()).toBe(false);
   });
 
@@ -489,6 +546,22 @@ describe('the windows', () => {
       await at(page, 'study-deck-stop').get('input').setValue();
       await at(page, 'study-deck-delete-go').trigger('click');
       expect(study.deleteDeck).toHaveBeenLastCalledWith(3, {});
+    });
+
+    test('takes its history with it only when they ask', async () => {
+      const { page, deck } = windows([{ ...IMMERSION, cards: 5, known: 5 }]);
+      page.vm.remove(deck(3));
+      await flushPromises();
+      expect(at(page, 'study-deck-forget').attributes('aria-checked')).toBe('false');
+      await at(page, 'study-deck-forget').trigger('click');
+      await at(page, 'study-deck-delete-go').trigger('click');
+      await flushPromises();
+      expect(study.deleteDeck).toHaveBeenCalledWith(3, { forget: true });
+
+      // The next time it is asked again.
+      page.vm.remove(deck(3));
+      await flushPromises();
+      expect(at(page, 'study-deck-forget').attributes('aria-checked')).toBe('false');
     });
 
     test('with nothing in it, is gone without a question', async () => {

@@ -130,8 +130,11 @@ export async function deckDone(
       `SELECT history FROM "AnkiDeck" WHERE id = $1`,
       [deck.id],
     );
-    for (const done of row?.history ?? []) addDone(days, done);
-    await addAnswersSince(db, deck, settings.timeZone, days);
+    const cleared = (await clearedAt(db, [deck.id])).get(deck.id);
+    // Of the day when they cleared it Anki only tells the whole.
+    const last = cleared === undefined ? Number.NEGATIVE_INFINITY : days.dayOf(cleared);
+    for (const done of row?.history ?? []) if (done[0] > last) addDone(days, done);
+    await addAnswersSince(db, deck, settings.timeZone, days, cleared);
   }
   if (only === undefined) {
     const seen = new Set<string>();
@@ -167,7 +170,8 @@ const answersToRemoved = (
 ): Promise<Array<{ at: Date; card_id: string; rating: StudyRating; duration_ms: number }>> =>
   db.query(
     `SELECT reviewed_at AS at, card_id, rating, duration_ms FROM "AnkiReview" a
-      WHERE user_id = $1 AND deck_id <> ALL($2::int[]) AND undone_at IS NULL AND refused IS NULL AND NOT ${KEPT_HERE}
+      WHERE user_id = $1 AND deck_id <> ALL($2::int[]) AND undone_at IS NULL AND forgotten_at IS NULL AND refused IS NULL
+        AND NOT ${KEPT_HERE}
         AND NOT EXISTS (SELECT 1 FROM "StudyReview" s
                          WHERE s.user_id = $1 AND s.origin <> 0 AND s.undone_at IS NULL
                            AND s.reviewed_at BETWEEN a.reviewed_at - interval '1 second'
@@ -175,7 +179,23 @@ const answersToRemoved = (
     [userId, decks.map(({ id }) => id)],
   );
 
-async function addAnswersSince(db: Db, deck: Deck, timeZone: string, days: Days): Promise<void> {
+/** When the reader last cleared their history, of the decks that had something of it. */
+export async function clearedAt(db: Db, decks: readonly number[]): Promise<Map<number, number>> {
+  const rows: Array<{ id: number; at: Date }> = await db.query(
+    `SELECT id, (SELECT max(one) FROM unnest(forgotten_at) one) AS at FROM "AnkiDeck"
+      WHERE id = ANY($1::int[]) AND forgotten_at <> '{}'`,
+    [decks],
+  );
+  return new Map(rows.map(({ id, at }) => [id, at.getTime()]));
+}
+
+async function addAnswersSince(
+  db: Db,
+  deck: Deck,
+  timeZone: string,
+  days: Days,
+  cleared = Number.NEGATIVE_INFINITY,
+): Promise<void> {
   const answers = await answersSince(db, deck.id);
   if (answers.size === 0) return;
   const rules = deckRules(deck, timeZone);
@@ -195,11 +215,15 @@ async function addAnswersSince(db: Db, deck: Deck, timeZone: string, days: Days)
       const day = days.dayOf(at);
       const isFirst = last === null || days.dayOf(last) !== day;
       last = at;
-      days.addOne(now ? kindOf(now) : 'learning', { at, rating, ms });
-      days.add(day, { words: Number(isFirst) });
+      const isCounted = at > cleared;
+      if (isCounted) {
+        days.addOne(now ? kindOf(now) : 'learning', { at, rating, ms });
+        days.add(day, { words: Number(isFirst) });
+      }
       if (!now || !own) continue;
       const before = now;
       now = replayReview(before, review, { rules: own, seed: String(card) });
+      if (!isCounted) continue;
       // A second answer of the day says nothing of the memory.
       if (isFirst && before.state === 'review') {
         const remembered = Number(rating !== RATING_FAILED);

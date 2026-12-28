@@ -156,13 +156,13 @@ export function useStudy() {
    * not in Anki yet would be lost and `lose` does not accept it; and with null when it could not be deleted. */
   async function deleteDeck(
     id: number,
-    how: { moveTo?: number; lose?: boolean },
+    how: { moveTo?: number; lose?: boolean; forget?: boolean },
   ): Promise<{ anki: string | null } | 'waiting' | null> {
     let gone: { anki: string | null } | 'waiting' | null = null;
     await change('study:deck-delete-failed', async () => {
       try {
         gone = await studyApi.deleteDeck(id, how);
-        posthog.capture('study_deck_deleted', { moved: how.moveTo !== undefined });
+        posthog.capture('study_deck_deleted', { moved: how.moveTo !== undefined, forgotten: how.forget === true });
       } catch (error) {
         if (apiErrorStatus(error) !== 409) throw error;
         gone = 'waiting';
@@ -172,6 +172,17 @@ export function useStudy() {
   }
   const restoreDeck = (id: number, anki: string | null) =>
     change('study:deck-restore-failed', () => studyApi.restoreDeck(id, anki));
+  /** Answers with what brings it back, or null when it could not be done. */
+  async function forgetHistory(): Promise<number | null> {
+    let at: number | null = null;
+    await change('study:history-forget-failed', async () => {
+      ({ at } = await studyApi.forgetHistory(reader()));
+      posthog.capture('study_history_forgotten');
+    });
+    return at;
+  }
+  const restoreHistory = (at: number) =>
+    change('study:history-restore-failed', () => studyApi.restoreHistory(at, reader()));
   const removeSource = (id: number) => change('study:source-remove-failed', () => studyApi.removeSource(id));
   const restoreSource = (id: number) => change('study:source-restore-failed', () => studyApi.restoreSource(id));
   const setSourceActive = (id: number, active: boolean) =>
@@ -193,8 +204,15 @@ export function useStudy() {
     return change('study:source-update-failed', () => studyApi.updateSource(id, { skill }));
   }
 
-  function orderSources(deck: number, ids: number[]): Promise<boolean> {
+  function orderDecks(ids: number[]): Promise<boolean> {
     // They stay where the reader has let go of them.
+    if (summary.value) {
+      const { decks } = summary.value;
+      summary.value = { ...summary.value, decks: ids.flatMap((id) => decks.find((deck) => deck.id === id) ?? []) };
+    }
+    return change('study:deck-order-failed', () => studyApi.orderDecks(ids));
+  }
+  function orderSources(deck: number, ids: number[]): Promise<boolean> {
     show(deck, (one) => ({
       ...one,
       sources: ids.flatMap((id) => one.sources.find((source) => source.id === id) ?? []),
@@ -215,6 +233,9 @@ export function useStudy() {
     setDeckSettings,
     deleteDeck,
     restoreDeck,
+    orderDecks,
+    forgetHistory,
+    restoreHistory,
     addSources,
     removeSource,
     restoreSource,

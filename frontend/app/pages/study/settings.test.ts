@@ -35,6 +35,7 @@ vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({ formatNumber: String, formatPercent: (part: number) => `${part * 100}%` }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('usePhone', () => ref(false));
+vi.stubGlobal('useActionToast', () => vi.fn());
 vi.stubGlobal('useCardTemplates', () => ({ offered: [], templateOf: () => null }));
 vi.stubGlobal('useKnownAnkiDeck', () => ({ isOffered: ref(false), decks: ref([]), kept: ref([]) }));
 vi.stubGlobal('useAnkiAddon', () => ({ ensure: vi.fn(), place: '', isLinked: ref(false), known: ref(null) }));

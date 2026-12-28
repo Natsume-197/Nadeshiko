@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 
-test.describe('Navbar links', () => {
+test.describe('Navigation links', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
   });
@@ -16,7 +16,7 @@ test.describe('Navbar links', () => {
   });
 
   test('About link navigates to /about', async ({ page }) => {
-    await page.locator('header').getByRole('link', { name: 'About', exact: true }).click();
+    await page.locator('footer').getByRole('link', { name: 'About', exact: true }).click();
     await expect(page).toHaveURL(/\/about$/);
   });
 

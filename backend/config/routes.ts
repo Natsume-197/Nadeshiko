@@ -253,6 +253,7 @@ import {
 import {
   createStudyDeck,
   deleteStudyDeck,
+  orderStudyDecks,
   restoreStudyDeck,
   updateStudyDeck,
 } from '@app/controllers/studyDecksController';
@@ -277,12 +278,14 @@ import {
   cancelStudyImport,
 } from '@app/controllers/studyImportController';
 import {
+  forgetStudyHistory,
   getCardStats,
   getStudyCalendar,
   getStudyHistory,
   getStudyStats,
   getStudyWordsKnown,
   listStudyAnswers,
+  restoreStudyHistory,
 } from '@app/controllers/studyStatsController';
 import {
   getStudyCatchUp,
@@ -1054,6 +1057,7 @@ study('post', '/rounds', searchInFlightLimit, startStudyRounds);
 study('post', '/rounds/more', searchInFlightLimit, extendStudyRounds);
 study('delete', '/rounds', endStudyRounds);
 study('post', '/decks', createStudyDeck);
+study('put', '/decks', orderStudyDecks);
 study('patch', '/decks/:id', updateStudyDeck);
 study('delete', '/decks/:id', deleteStudyDeck);
 study('post', '/decks/:id/restore', restoreStudyDeck);
@@ -1082,6 +1086,8 @@ study('get', '/cards/detail', searchInFlightLimit, getStudyCard);
 study('get', '/stats', getStudyStats);
 study('get', '/stats/cards', getCardStats);
 study('get', '/stats/history', getStudyHistory);
+study('delete', '/history', forgetStudyHistory);
+study('post', '/history/restore', restoreStudyHistory);
 study('get', '/stats/calendar', getStudyCalendar);
 study('get', '/stats/known', getStudyWordsKnown);
 study('get', '/stats/answers', listStudyAnswers);

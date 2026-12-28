@@ -422,12 +422,12 @@ describe('a new deck', () => {
     expect(it.text('study-each-0')).toContain('1,560 words1,000 to learn');
 
     // The second one first.
-    await it.page.findAll('[data-grip]')[1]?.trigger('keydown', { key: 'ArrowUp' });
+    await it.at('study-each-1').trigger('keydown', { key: 'ArrowUp' });
     expect(it.text('study-each-0')).toContain('Death Note');
     await it.page.findAll('.each__remove')[2]?.trigger('click');
     await it.choose('study-new-order', 'Take turns');
     // In turns nobody goes first.
-    expect(it.page.findAll('[data-grip]')).toHaveLength(0);
+    expect(it.page.findAll('[data-drag]')).toHaveLength(0);
     await it.press('study-new-next');
     await it.at('study-new-name').setValue('Anime');
     await it.finish();

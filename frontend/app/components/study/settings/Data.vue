@@ -2,15 +2,19 @@
 import { ankiSize, type StudyFile } from '~/composables/useStudyExport';
 import { roundBytes } from '~/utils/formatBytes';
 
-/** Bringing cards from somewhere else, and taking everything away: a deck for Anki, a spreadsheet and a backup. */
+/** Bringing cards from somewhere else, and taking everything away: a deck for Anki, a spreadsheet and a backup. And clearing
+ * the history. */
 const props = defineProps<{
   /** Words with a card. */
   cards: number;
+  /** They have a history to clear. */
+  studied: boolean;
   /** Their cards show what they brought from Anki. */
   own: boolean;
   /** Of the page, for a file to go on being made when the window closes. */
   files: ReturnType<typeof useStudyExport>;
 }>();
+const emit = defineEmits<{ history: [] }>();
 
 const KINDS: StudyFile[] = ['anki', 'csv', 'json'];
 
@@ -56,6 +60,9 @@ const progress = computed(() => t('study.export.progress', { done: formatNumber(
           </template>
         </div>
       </template>
+    </StudyLine>
+    <StudyLine :name="t('study.history.title')" :about="t('study.history.about')">
+      <button type="button" class="nd-btn nd-study-btn" :disabled="!studied" data-testid="study-history" @click="emit('history')">{{ t('study.history.clear') }}</button>
     </StudyLine>
   </StudySettingsList>
 </template>

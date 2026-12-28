@@ -410,6 +410,8 @@ describe('the windows', () => {
       summary: ref(summary({ decks, ...more })),
       saveSettings: vi.fn(async (_: StudySettingsPatch) => true),
       setDeckSettings: vi.fn(async () => true),
+      forgetHistory: vi.fn(async (): Promise<number | null> => 99),
+      restoreHistory: vi.fn(async (_: number) => true),
       load: vi.fn(async () => {}),
     });
     const page = mount(Windows, {
@@ -418,6 +420,7 @@ describe('the windows', () => {
         settings: now,
         decks: decksOf({ decks }, []),
         cards: 1000,
+        studied: true,
         files: files as never,
       },
       global,
@@ -865,6 +868,35 @@ describe('the windows', () => {
       expect(await about(5900)).toContain('about 1.7 GB in 4 files');
       // They show our scenes.
       expect(await about(5900, false)).toContain('about 826 MB in 2 files');
+    });
+
+    test('the history is cleared after a question, and can be brought back', async () => {
+      const { page, study, open, press, title } = render();
+      await open('data');
+      await press('study-history');
+      expect(title()).toBe('Clear your history?');
+      expect(study.forgetHistory).not.toHaveBeenCalled();
+      expect(page.get('form').text()).not.toContain('Anki');
+
+      study.forgetHistory.mockResolvedValueOnce(null);
+      await page.get('form').trigger('submit');
+      await flushPromises();
+      // It could not be done, and is still there to be tried again.
+      expect([title(), said]).toEqual(['Clear your history?', []]);
+
+      await page.get('form').trigger('submit');
+      await flushPromises();
+      expect(page.find('[role="dialog"]').exists()).toBe(false);
+      expect(said).toMatchObject([{ message: 'History cleared', action: 'Undo' }]);
+      await said[0]?.run?.();
+      expect(study.restoreHistory).toHaveBeenCalledWith(99);
+    });
+
+    test('with no history there is nothing to clear', async () => {
+      const { page, open } = render();
+      await page.setProps({ studied: false });
+      await open('data');
+      expect(at(page, 'study-history').attributes('disabled')).toBeDefined();
     });
 
     test('each file is asked for with its own button, and none without words', async () => {

@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "辞書",
       "reader": "ブックリーダー",
+      "readerShort": "リーダー",
       "study": "復習"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "開く",
       "resumed": "{word}がまた復習に出ます"
     },
+    "history": {
+      "title": "復習履歴",
+      "about": "カレンダー、連続日数、統計",
+      "clear": "消去",
+      "ask": "履歴を消去しますか？",
+      "do": "履歴を消去",
+      "empties": "カレンダー、連続日数、統計がゼロに戻ります。",
+      "stays": "デッキ、知っている単語、カードの予定日はそのままです。",
+      "inAnki": "Ankiのデータは削除されません。",
+      "done": "履歴を消去しました"
+    },
     "export": {
       "title": "あなたのデータ",
       "anki": "Anki用デッキ",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "予定日はそのままです",
       "stop": "学習をやめる",
       "stopAbout": "別のデッキからまた学習できます",
+      "forget": "履歴も消去する",
+      "forgetAbout": "このデッキの復習がカレンダーと統計から消えます",
       "didDelete": "{name}を削除しました"
     },
     "strip": {

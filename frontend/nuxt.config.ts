@@ -192,7 +192,8 @@ export default defineNuxtConfig({
     public: {
       appVersion: frontendPackageJson.version,
       environment: env.NUXT_PUBLIC_ENVIRONMENT,
-      // The host that draws community card templates. Read by server/plugins/08-card-host.ts.
+      // The host that draws community card templates. Read by server/plugins/08-card-host.ts; in development
+      // modules/card-designs sets it.
       cardOrigin: env.NUXT_PUBLIC_CARD_ORIGIN,
       ankiAddon: env.NUXT_PUBLIC_ANKI_ADDON,
       readerApp: `${READER_BASE}app.js`,

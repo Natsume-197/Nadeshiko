@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiClose, mdiDragVertical, mdiTune } from '@mdi/js';
+import { mdiClose, mdiTune } from '@mdi/js';
 import type { DraftSource } from '~/composables/useDeckDraft';
 import type { NewWordOrder } from '~/composables/useSourceChoices';
 import type { SourceCounts } from '~/composables/useSourceCount';
@@ -38,17 +38,23 @@ const rows = computed(() =>
 );
 const isInOrder = computed(() => order.value === 'list' && props.sources.length > 1);
 const list = useTemplateRef<HTMLElement>('list');
-const { grip } = useDragOrder(list, { isOn: () => isInOrder.value, move: (from, to) => emit('move', from, to) });
+const { keys } = useDragOrder(list, { isOn: () => isInOrder.value, move: (from, to) => emit('move', from, to) });
 </script>
 
 <template>
   <div class="each">
     <ul ref="list" class="each__all" data-testid="study-new-each">
       <li v-for="({ key, source, name, about }, i) in rows" :key="key" class="each__one" :data-drag="isInOrder ? '' : undefined">
-        <button v-if="isInOrder" type="button" class="each__grip" data-grip :aria-label="t('study.source.move', { name, number: i + 1, count: rows.length })" v-bind="grip">
-          <UiBaseIcon :path="mdiDragVertical" w="w-5" h="h-5" :size="20" />
-        </button>
-        <button type="button" class="each__open" :data-testid="`study-each-${i}`" @click="emit('open', key)">
+        <button
+          type="button"
+          class="each__open"
+          data-keys
+          :aria-description="isInOrder ? t('study.source.move', { name, number: i + 1, count: rows.length }) : undefined"
+          :aria-keyshortcuts="isInOrder ? 'ArrowUp ArrowDown' : undefined"
+          :data-testid="`study-each-${i}`"
+          v-bind="keys"
+          @click="emit('open', key)"
+        >
           <StudySourceCover :source="source" class="each__cover" />
           <span class="each__name"><b>{{ name }}</b><small><span v-for="line in about" :key="line">{{ line }}</span></small></span>
           <UiBaseIcon :path="mdiTune" w="w-5" h="h-5" :size="20" class="each__tune" />
@@ -94,19 +100,8 @@ const { grip } = useDragOrder(list, { isOn: () => isInOrder.value, move: (from, 
   transition: transform 150ms ease;
 }
 
-.each__grip {
-  z-index: 1;
-  display: grid;
-  width: 32px;
-  align-self: stretch;
-  flex-shrink: 0;
-  place-items: center;
-  color: var(--ink-faint);
-  cursor: grab;
-  touch-action: none;
-}
-
-.each__one[data-dragged] .each__grip {
+.each__one[data-dragged],
+.each__one[data-dragged] button {
   cursor: grabbing;
 }
 
@@ -118,10 +113,6 @@ const { grip } = useDragOrder(list, { isOn: () => isInOrder.value, move: (from, 
   gap: 14px;
   padding: 10px 12px;
   text-align: start;
-}
-
-.each__grip + .each__open {
-  padding-inline-start: 0;
 }
 
 /* Anywhere in the row. */

@@ -54,6 +54,11 @@ import { useEnterSubmit } from '~/composables/useEnterSubmit';
 vi.stubGlobal('useEnterSubmit', useEnterSubmit);
 
 import Header from './Header.vue';
+import StudyHeaderLink from '../study/HeaderLink.vue';
+
+vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
+const waiting = ref<{ due: number; fresh: number; minutes: number | null } | null>(null);
+vi.stubGlobal('useStudyWaiting', () => ({ waiting, load: vi.fn() }));
 
 const mounted: { unmount: () => void }[] = [];
 
@@ -78,6 +83,7 @@ function render() {
         CommonBaseModal: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
         LayoutLocaleSwitcher: true,
         LayoutNavMenu: true,
+        StudyHeaderLink,
         LayoutVocabularyMoved: {
           props: ['variant'],
           template: '<p data-testid="vocabulary-moved" :data-variant="variant" />',
@@ -102,6 +108,7 @@ async function openDrawer(w: ReturnType<typeof render>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  waiting.value = null;
   isLoggedIn.value = false;
   isAdmin.value = false;
   route.fullPath = '/';
@@ -112,13 +119,48 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+test.each([false, true])('Reader links directly from both headers (signed in: %s)', (signedIn) => {
+  isLoggedIn.value = signedIn;
+  const wrapper = render();
+  const desktop = get(wrapper, 'nav-reader');
+  const mobile = get(wrapper, 'nav-reader-mobile');
+  expect(desktop.attributes('href')).toBe('/en/reader');
+  expect(desktop.text()).toBe('navbar.buttons.readerShort');
+  expect(mobile.attributes('href')).toBe('/en/reader');
+  expect(mobile.attributes('aria-label')).toBe('navbar.buttons.readerShort');
+});
+
+test.each([false, true])('Review is directly in both headers without pending cards (signed in: %s)', (signedIn) => {
+  isLoggedIn.value = signedIn;
+  const links = render().findAll('header a[href="/en/study"]');
+  expect(links).toHaveLength(2);
+  for (const link of links) expect(link.text()).toContain('navbar.buttons.study');
+});
+
+test('Review shows today’s cards and time, then marks an empty queue as done', async () => {
+  isLoggedIn.value = true;
+  waiting.value = { due: 9, fresh: 3, minutes: 4 };
+  const link = get(render(), 'nav-study');
+  expect(link.text()).toContain('12');
+  expect(link.attributes('title')).toContain('study.minutes');
+  waiting.value = { due: 120, fresh: 0, minutes: null };
+  await nextTick();
+  expect(link.text()).toContain('99+');
+  expect(link.attributes('title')).toContain('120');
+  expect(link.attributes('title')).not.toContain('study.minutes');
+  waiting.value = { due: 0, fresh: 0, minutes: 0 };
+  await nextTick();
+  expect(link.attributes('title')).toContain('study.today.allDone');
+  expect(link.text()).not.toContain('99+');
+});
+
 describe('what a signed-OUT reader is offered', () => {
   test('a way in', async () => {
     const wrapper = render();
     await openDrawer(wrapper);
 
     expect(has(wrapper, 'nav-login')).toBe(true);
-    expect(wrapper.findAll('a[aria-label="Discord"] + a[aria-label="Github"]')).toHaveLength(2);
+    expect(wrapper.findAll('a[href*="discord.gg"], a[href*="github.com"]')).toHaveLength(0);
     expect(has(wrapper, 'nav-mining')).toBe(false);
     expect(has(wrapper, 'nav-mining-mobile')).toBe(false);
   });

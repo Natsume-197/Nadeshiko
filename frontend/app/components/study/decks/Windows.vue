@@ -45,6 +45,8 @@ async function rename() {
 const others = computed(() => props.decks.filter(({ id }) => id !== about.value).map(({ id, name: label }) => ({ value: id, label })));
 const isMoving = ref(false);
 const moveTo = ref(0);
+/** Its history goes too. */
+const isForgetting = ref(false);
 const deleting = ref(false);
 const lost = computed(() => (deck.value?.view ? props.outside(deck.value.view) : 0));
 const rest = computed(() => (deck.value ? deck.value.cards - deck.value.known : 0));
@@ -54,6 +56,7 @@ function askRemove(one: Deck) {
   show('remove', one);
   moveTo.value = others.value[0]?.value ?? 0;
   isMoving.value = moveTo.value > 0;
+  isForgetting.value = false;
 }
 async function remove() {
   if (!deck.value) return;
@@ -61,6 +64,7 @@ async function remove() {
   const isGone = await props.actions.deleteDeck(deck.value, {
     ...(isMoving.value && rest.value > 0 ? { moveTo: moveTo.value } : {}),
     ...(lost.value > 0 ? { lose: true } : {}),
+    ...(isForgetting.value ? { forget: true } : {}),
   });
   deleting.value = false;
   // What is still there says now what would be lost.
@@ -142,6 +146,9 @@ defineExpose({
         </StudyRadio>
         <StudyRadio group="nd-study-deck-goes" :title="t('study.decks.stop')" :about="t('study.decks.stopAbout')" :chosen="!isMoving" data-testid="study-deck-stop" @choose="isMoving = false" />
       </div>
+      <StudyLine :name="t('study.decks.forget')" :about="t('study.decks.forgetAbout')" class="deck-goes__history">
+        <StudySwitch v-model="isForgetting" :label="t('study.decks.forget')" data-testid="study-deck-forget" />
+      </StudyLine>
     </div>
     <template #foot>
       <button type="button" class="nd-btn nd-study-btn" @click="close">{{ t('study.edit.cancel') }}</button>
@@ -177,6 +184,11 @@ defineExpose({
   display: grid;
   gap: 8px;
   margin-top: 12px;
+}
+
+.deck-goes .deck-goes__history {
+  padding: 12px 0 0;
+  border-top: 1px solid var(--study-line);
 }
 
 .deck-goes__rest > p {

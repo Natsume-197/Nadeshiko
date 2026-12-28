@@ -17,6 +17,7 @@ const emit = defineEmits<{
   settings: [deck: Deck];
   add: [deck: Deck];
   rename: [deck: Deck];
+  orderDecks: [ids: number[]];
   remove: [deck: Deck];
   order: [deck: Deck, ids: number[]];
   source: [deck: Deck, source: StudySource];
@@ -28,6 +29,14 @@ const emit = defineEmits<{
 }>();
 
 const { t } = useI18n();
+
+function move(from: number, to: number) {
+  const ids = props.decks.map(({ id }) => id);
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  emit('orderDecks', ids);
+}
+const list = useTemplateRef<HTMLElement>('list');
+useDragOrder(list, { isOn: () => props.decks.length > 1 && !props.busy, move });
 
 const { notesOf, keptNote } = useAnkiNotes();
 /** The ones of their Anki, and what there is to say of them. */
@@ -50,20 +59,22 @@ const notesFor = (deck: Deck) => [
       </button>
     </header>
     <StudyDecksAnkiNotes v-if="notes.shared.length > 0" :notes="notes.shared" :busy="busy" class="decks__notes" data-testid="study-decks-notes" @resume="emit('resumeAnki', theirs)" />
-    <ul>
+    <ul ref="list">
       <StudyDecksRow
-        v-for="deck in decks"
+        v-for="(deck, i) in decks"
         :key="deck.id"
         :deck="deck"
         :summary="summary"
         :settings="settings"
         :notes="notesFor(deck)"
         :open="isOpen(deck.id)"
+        :place="{ at: i, of: decks.length }"
         :busy="busy"
         @toggle="emit('toggle', deck)"
         @settings="emit('settings', deck)"
         @add="emit('add', deck)"
         @rename="emit('rename', deck)"
+        @move="move(i, $event)"
         @remove="emit('remove', deck)"
         @order="emit('order', deck, $event)"
         @source="emit('source', deck, $event)"
@@ -113,6 +124,10 @@ const notesFor = (deck: Deck) => [
   margin-inline-end: 6px;
   padding-inline: 10px 14px;
   border-radius: 8px;
+}
+
+.decks [data-dragging] > :not([data-dragged]) {
+  transition: transform 150ms ease;
 }
 
 .decks__notes {

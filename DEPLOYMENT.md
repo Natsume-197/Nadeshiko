@@ -1326,7 +1326,16 @@ image, `/app/cards/page` (ours) and `/app/cards/files` (the designs).
    (`cards-stg`, not `cards.stg`): the zone's certificate covers no more.
 2. Check that no zone rule touches them: no locale redirect, no HTML rule, no challenge. A frame cannot solve one.
 3. Deploy the frontend. `proxy.hosts` in `frontend/config/deploy.*.yml` has both names, and `NUXT_PUBLIC_CARD_ORIGIN`
-   turns the designs on. Remove that variable to offer only our own card again; nothing else depends on it.
+   turns the designs on. Remove that variable to offer only our own card again, together with the two checks below;
+   nothing else depends on it.
+
+**A release checks it.** `verify-card-host` in `release.yml` stops a production release before anything is deployed when
+`cards.nadeshiko.co` does not answer, and `verify-card-designs` asks it for a file of a real design afterwards. If that
+one fails the release turns red, and the site stays up.
+
+**In development there is nothing to do.** `frontend/modules/card-designs` downloads the missing designs into
+`frontend/cards/files` (about 18 MB, the first time and after a change of version) when Nuxt starts, and serves them at
+`http://cards.localhost:<port>`. Without a connection the site starts with only our own card, and the log says so.
 
 ```bash
 curl -sI https://cards.nadeshiko.co/t/lapis/1.7.0-1/card.html | grep -iE '^HTTP|content-security-policy'

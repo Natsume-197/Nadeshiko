@@ -101,6 +101,9 @@ describe('who can study', () => {
     ['post', '/finish'],
     ['patch', '/settings'],
     ['post', '/decks'],
+    ['put', '/decks'],
+    ['delete', '/history'],
+    ['post', '/history/restore'],
     ['patch', '/decks/1'],
     ['delete', '/decks/1'],
     ['post', '/decks/1/restore'],
@@ -683,6 +686,10 @@ describe('a request that makes no sense', () => {
     ['post', '/decks/1/sources', { sources: [] }],
     ['put', '/decks/1/sources', { ids: [HUGE] }],
     ['put', '/decks/1/sources', { ids: 'all' }],
+    ['put', '/decks', { ids: [HUGE] }],
+    ['put', '/decks', { ids: 'all' }],
+    ['post', '/history/restore', {}],
+    ['post', '/history/restore', { at: 9e15 }],
     ['post', '/watched', { media: 'x' }],
     ['post', '/session', { deck: 'x' }],
     ['post', '/session', { heard: 'yes' }],
@@ -745,6 +752,14 @@ describe('decks', () => {
     expect(await decks()).toMatchObject([{ id, name: 'N5', sources: [{ list: 'jlpt-n5' }] }]);
   });
 
+  it('go in the order that the reader puts them', async () => {
+    const [one, two, three] = [await make('One'), await make('Two'), await make('Three')];
+    const ids = async () => (await decks()).map((deck: { id: number }) => deck.id);
+    expect(await ids()).toEqual([three, two, one]);
+    expect((await call('put', '/decks', { ids: [one, three, two] })).status).toBe(204);
+    expect(await ids()).toEqual([one, three, two]);
+  });
+
   it('give their words to another one when they go away', async () => {
     const from = await make('One', TABERU);
     const to = await make('Two');
@@ -753,6 +768,24 @@ describe('decks', () => {
     expect((await call('delete', `/decks/${from}`, { moveTo: to + 999 })).status).toBe(404);
     expect((await call('delete', `/decks/${from}`, { moveTo: to })).status).toBe(200);
     expect(await decks()).toMatchObject([{ id: to, cards: 1 }]);
+  });
+
+  it('leave their history when they go, unless it goes too, and all of it can be cleared', async () => {
+    const since = async () => (await call('get')).body.summary.since;
+    const [one, two] = [await make('One', TABERU), await make('Two', NOMU)];
+    await call('post', '/reviews', { reviews: [knew(TABERU, Date.now())] });
+    await call('delete', `/decks/${one}`, { forget: true });
+    expect(await since()).toBeNull();
+
+    await call('post', '/reviews', { reviews: [knew(NOMU, Date.now())] });
+    await call('delete', `/decks/${two}`);
+    expect(await since()).not.toBeNull();
+    const { status, body } = await call('delete', '/history');
+    expect([status, body]).toEqual([200, { at: expect.any(Number) }]);
+    expect(await since()).toBeNull();
+    expect((await call('get')).body.summary.today.answers).toBe(0);
+    expect((await call('post', '/history/restore', body)).status).toBe(204);
+    expect(await since()).not.toBeNull();
   });
 
   it('take more sources, which change of place, stop, choose their words, and go away and come back', async () => {

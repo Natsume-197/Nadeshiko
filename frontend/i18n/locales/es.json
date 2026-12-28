@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "Diccionarios",
       "reader": "Lector de libros",
+      "readerShort": "Lector",
       "study": "Repasar"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "Abrir",
       "resumed": "{word} vuelve a tus repasos"
     },
+    "history": {
+      "title": "Historial de repasos",
+      "about": "Tu calendario, tu racha y tus estadísticas",
+      "clear": "Borrar",
+      "ask": "¿Borrar tu historial?",
+      "do": "Borrar historial",
+      "empties": "Tu calendario, tu racha y tus estadísticas empiezan de cero.",
+      "stays": "Tus mazos, las palabras que sabes y las fechas de tus tarjetas se quedan como están.",
+      "inAnki": "En Anki no se borra nada.",
+      "done": "Historial borrado"
+    },
     "export": {
       "title": "Tus datos",
       "anki": "Mazo para Anki",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "Conservan sus fechas",
       "stop": "Dejar de estudiarlas",
       "stopAbout": "Otro mazo puede volver a enseñarlas",
+      "forget": "Borrar también su historial",
+      "forgetAbout": "Sus repasos se quitan de tu calendario y tus estadísticas",
       "didDelete": "{name}: eliminado"
     },
     "strip": {

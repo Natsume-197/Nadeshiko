@@ -268,12 +268,13 @@ export async function studySummary(
       `SELECT count(*)::int AS answers, count(DISTINCT c.word_id) FILTER (WHERE c.word_id > 0)::int AS words,
               (COALESCE(sum(r.duration_ms), 0) / 1000.0)::float8 AS seconds
          FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-        WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.rating > 0 AND NOT ${COUNTED_IN_ANKI}`,
+        WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.rating > 0
+          AND NOT ${COUNTED_IN_ANKI}`,
       [reader.id, startOfDay(settings, waits.day)],
     ) as Promise<Array<StudySummary['today']>>,
     db.query(
-      `SELECT reviewed_at AS at FROM "StudyReview" WHERE user_id = $1 AND undone_at IS NULL AND rating > 0
-        ORDER BY reviewed_at LIMIT 1`,
+      `SELECT reviewed_at AS at FROM "StudyReview" WHERE user_id = $1 AND undone_at IS NULL AND forgotten_at IS NULL
+          AND rating > 0 ORDER BY reviewed_at LIMIT 1`,
       [reader.id],
     ) as Promise<Array<{ at: Date }>>,
   ]);

@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "Dictionaries",
       "reader": "Book reader",
+      "readerShort": "Reader",
       "study": "Review"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "Open",
       "resumed": "{word} is back in your reviews"
     },
+    "history": {
+      "title": "Review history",
+      "about": "Your calendar, your days in a row and your stats",
+      "clear": "Clear",
+      "ask": "Clear your history?",
+      "do": "Clear history",
+      "empties": "Your calendar, your days in a row and your stats start from zero.",
+      "stays": "Your decks, the words you know and the dates of your cards stay as they are.",
+      "inAnki": "Nothing is deleted in Anki.",
+      "done": "History cleared"
+    },
     "export": {
       "title": "Your data",
       "anki": "Deck for Anki",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "They keep their dates",
       "stop": "Stop studying them",
       "stopAbout": "Another deck can teach them again",
+      "forget": "Clear its history too",
+      "forgetAbout": "Its reviews go from your calendar and your stats",
       "didDelete": "{name} deleted"
     },
     "strip": {

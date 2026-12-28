@@ -32,6 +32,7 @@ import {
   createDeck,
   deckForSaved,
   deleteDeck,
+  orderDecks,
   orderSources,
   removeSource,
   restoreDeck,
@@ -161,6 +162,39 @@ describe('changing a deck', () => {
     await expect(change).rejects.toThrow('Deck not found');
     await expect(remove(deck)).rejects.toThrow('Deck not found');
     await expect(add(deck, { kind: 'word_set', list: 'jlpt-n5' })).rejects.toThrow('Deck not found');
+  });
+});
+
+describe('the order of the decks', () => {
+  const make = async (userId: number) => (await seedDeck(userId, [N5])).deck;
+  const order = async (...first: number[]) => {
+    await orderDecks(TestDataSource, reader.id, first);
+    return (await decks()).map(({ id }) => id);
+  };
+
+  it('is the one that the reader puts, and their words come in it', async () => {
+    const [a, b, c] = [await make(reader.id), await make(reader.id), await make(reader.id)];
+    expect((await decks()).map(({ id }) => id)).toEqual([c, b, a]);
+    expect(await order(a, c, b)).toEqual([a, c, b]);
+    expect((await sources()).map(({ deck_id }) => deck_id)).toEqual([a, c, b]);
+    // One that the page did not know about goes after the ones it knew.
+    expect(await order(b)).toEqual([b, a, c]);
+  });
+
+  it('has a new deck first, and one that comes back where it was', async () => {
+    const [a, b, c] = [await make(reader.id), await make(reader.id), await make(reader.id)];
+    await order(a, b, c);
+    await remove(b);
+    await restoreDeck(TestDataSource, reader.id, b, null);
+    const d = await make(reader.id);
+    expect((await decks()).map(({ id }) => id)).toEqual([d, a, b, c]);
+  });
+
+  it('is not changed by who has other decks', async () => {
+    const [theirs, last] = [await make(other.id), await make(other.id)];
+    const mine = await make(reader.id);
+    expect(await order(theirs, mine)).toEqual([mine]);
+    expect((await loadDecks(TestDataSource, other.id)).map(({ id }) => id)).toEqual([last, theirs]);
   });
 });
 

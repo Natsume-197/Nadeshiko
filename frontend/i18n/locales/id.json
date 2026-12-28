@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "Kamus",
       "reader": "Pembaca buku",
+      "readerShort": "Pembaca",
       "study": "Tinjau"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "Buka",
       "resumed": "{word} kembali ke tinjauanmu"
     },
+    "history": {
+      "title": "Riwayat tinjauan",
+      "about": "Kalender, hari berturut-turut, dan statistikmu",
+      "clear": "Hapus",
+      "ask": "Hapus riwayatmu?",
+      "do": "Hapus riwayat",
+      "empties": "Kalender, hari berturut-turut, dan statistikmu dimulai dari nol.",
+      "stays": "Dek, kata yang kamu tahu, dan tanggal kartumu tetap seperti semula.",
+      "inAnki": "Tidak ada yang dihapus di Anki.",
+      "done": "Riwayat dihapus"
+    },
     "export": {
       "title": "Datamu",
       "anki": "Dek untuk Anki",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "Tanggalnya tetap",
       "stop": "Berhenti mempelajarinya",
       "stopAbout": "Dek lain bisa mengajarkannya lagi",
+      "forget": "Hapus juga riwayatnya",
+      "forgetAbout": "Tinjauannya hilang dari kalender dan statistikmu",
       "didDelete": "{name} dihapus"
     },
     "strip": {

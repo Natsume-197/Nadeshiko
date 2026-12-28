@@ -49,6 +49,7 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
     return answer;
   }
   if (path === '/decks') return { id: 3 };
+  if (path === '/history') return { at: 99 };
   if (path === '/decks/3' && method === 'DELETE') {
     if (waiting && !(body as unknown as { lose?: boolean }).lose) throw Object.assign(new Error('no'), { status: 409 });
     return { anki: 'Mining' };
@@ -160,6 +161,28 @@ describe('the decks', () => {
       ['POST /sources/8/restore', undefined],
     ]);
     expect(study.summary.value?.cards).toBe(4);
+  });
+
+  test('the history is cleared and brought back with the moment when it was', async () => {
+    const study = useStudy();
+    expect(await study.forgetHistory()).toBe(99);
+    await study.restoreHistory(99);
+    expect(calls).toEqual([
+      ['DELETE /history', { reader: 7 }],
+      ['POST /history/restore', { at: 99, reader: 7 }],
+    ]);
+    fails = (method) => method === 'DELETE';
+    expect(await study.forgetHistory()).toBeNull();
+  });
+
+  test('the decks stay where they are let go of while that is saved', async () => {
+    const study = useStudy();
+    await study.load();
+    if (study.summary.value) study.summary.value.decks = [studyDeck({ id: 3 }), studyDeck({ id: 4 })];
+    const saved = study.orderDecks([4, 3]);
+    expect(study.summary.value?.decks.map(({ id }) => id)).toEqual([4, 3]);
+    await saved;
+    expect(calls).toContainEqual(['PUT /decks', { ids: [4, 3] }]);
   });
 
   test('what it decides for itself shows at once, and without a value is the one of the settings again', async () => {

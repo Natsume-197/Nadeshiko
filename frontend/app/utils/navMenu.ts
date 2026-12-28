@@ -1,14 +1,11 @@
 import {
-  mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
-  mdiCardsOutline,
   mdiFolderMultipleOutline,
   mdiHeartPulse,
   mdiIdeogramCjkVariant,
   mdiSync,
   mdiChartBar,
   mdiChartBoxOutline,
-  mdiInformationOutline,
   mdiMovieOpenOutline,
   mdiNewspaperVariantOutline,
   mdiSchoolOutline,
@@ -56,7 +53,6 @@ const explore: NavMenuGroup = {
       items: [
         { key: 'media', icon: mdiMovieOpenOutline, to: '/media', testId: 'nav-catalog' },
         { key: 'stats', icon: mdiChartBar, to: '/stats', testId: 'nav-stats' },
-        { key: 'reader', beta: true, icon: mdiBookOpenPageVariantOutline, to: '/reader', testId: 'nav-reader' },
       ],
     },
     {
@@ -81,10 +77,7 @@ const community: NavMenuGroup = {
     },
     {
       title: 'project',
-      items: [
-        { key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' },
-        { key: 'about', icon: mdiInformationOutline, to: '/about', testId: 'nav-about' },
-      ],
+      items: [{ key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' }],
     },
   ],
 };
@@ -97,7 +90,6 @@ const tools: NavMenuGroup = {
       // My vocabulary moved to the profile menu; for a few weeks its old place says so.
       notice: { after: 0, kind: 'vocabularyMoved' },
       items: [
-        { key: 'study', beta: true, icon: mdiCardsOutline, to: '/study', testId: 'nav-study' },
         { key: 'myKanji', icon: mdiIdeogramCjkVariant, to: '/kanji?view=progress', testId: 'nav-tools-kanji' },
         {
           key: 'dictionaries',

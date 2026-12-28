@@ -52,8 +52,12 @@ interface Row extends StudyCardRow {
   answers: number;
 }
 
-/** The whole history of these cards, oldest first, by card id. */
-export async function cardHistories(db: Db, cardIds: readonly string[]): Promise<Map<string, ExportedReview[]>> {
+/** The history of these cards, oldest first, by card id. Without what the reader has cleared, unless `all` of it is wanted. */
+export async function cardHistories(
+  db: Db,
+  cardIds: readonly string[],
+  all = false,
+): Promise<Map<string, ExportedReview[]>> {
   const rows: Array<{
     client_id: string;
     card_id: string;
@@ -68,7 +72,7 @@ export async function cardHistories(db: Db, cardIds: readonly string[]): Promise
     `SELECT r.client_id, r.card_id, r.reviewed_at, r.rating, r.interval, r.duration_ms, r.state_before, r.origin,
             s.public_id AS segment
        FROM "StudyReview" r LEFT JOIN "Segment" s ON s.id = r.segment_id
-      WHERE r.card_id = ANY($1::bigint[]) AND r.undone_at IS NULL
+      WHERE r.card_id = ANY($1::bigint[]) AND r.undone_at IS NULL ${all ? '' : 'AND r.forgotten_at IS NULL'}
       ORDER BY r.card_id, r.reviewed_at, r.client_id`,
     [cardIds],
   );
@@ -133,7 +137,7 @@ export async function exportStudyDecks(db: Db, userId: number): Promise<Exported
     db.query(
       `SELECT d.id, d.name, (extract(epoch FROM d.created_at) * 1000)::float8 AS "createdAt", d.settings, a.name AS anki
          FROM "StudyDeck" d LEFT JOIN "AnkiDeck" a ON a.id = d.anki_deck_id
-        WHERE d.user_id = $1 AND d.removed_at IS NULL ORDER BY d.id DESC`,
+        WHERE d.user_id = $1 AND d.removed_at IS NULL ORDER BY d.position, d.id DESC`,
       [userId],
     ),
     db.query(
@@ -188,7 +192,8 @@ export async function exportStudyPage(
   const { after, limit, content, removed = false, locale, only = 'TRUE' } = options;
   const rows: Row[] = await db.query(
     `SELECT ${CARD_COLUMNS}, c.created_at, s.public_id AS segment, d.name AS deck,
-            (SELECT count(*)::int FROM "StudyReview" r WHERE r.card_id = c.id AND r.undone_at IS NULL) AS answers
+            (SELECT count(*)::int FROM "StudyReview" r WHERE r.card_id = c.id AND r.undone_at IS NULL
+                AND r.forgotten_at IS NULL) AS answers
        FROM "StudyCard" c
        LEFT JOIN "Segment" s ON s.id = c.segment_id
        LEFT JOIN "StudyDeck" d ON d.id = c.deck_id AND d.removed_at IS NULL

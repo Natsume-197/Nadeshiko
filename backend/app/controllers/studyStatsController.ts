@@ -4,9 +4,10 @@ import { AppDataSource } from '@config/database';
 import { InvalidRequestError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import { readBoundedInt } from '@app/controllers/readRequestInt';
-import { isUuid, localeOf, readId, settingsFor } from '@app/controllers/studyRequest';
+import { assertReader, bodyOf, isUuid, localeOf, readId, settingsFor } from '@app/controllers/studyRequest';
 import { cardStats } from '@app/services/study/cardStats';
 import { type OnlyDeck, onlyDeck } from '@app/services/study/decks';
+import { forgetHistory, rememberHistory } from '@app/services/study/forget';
 import {
   isLoggedId,
   latestAnswers,
@@ -28,6 +29,21 @@ async function readDeck(userId: number, raw: unknown): Promise<OnlyDeck | null> 
   const id = raw === undefined ? null : readId(raw);
   if (raw !== undefined && id === null) throw new InvalidRequestError('deck must be the number of a deck');
   return onlyDeck(AppDataSource, userId, id);
+}
+
+/** Clears the history. `at` is what brings it back. */
+export async function forgetStudyHistory(req: Request, res: Response): Promise<void> {
+  res.json(await forgetHistory(AppDataSource, assertReader(req).id));
+}
+
+export async function restoreStudyHistory(req: Request, res: Response): Promise<void> {
+  const user = assertReader(req);
+  const { at } = bodyOf(req);
+  if (typeof at !== 'number' || !Number.isSafeInteger(at) || at <= 0 || at > Date.now()) {
+    throw new InvalidRequestError('Expected the moment when the history was cleared');
+  }
+  await rememberHistory(AppDataSource, user.id, at);
+  res.status(204).end();
 }
 
 export async function getStudyStats(req: Request, res: Response): Promise<void> {

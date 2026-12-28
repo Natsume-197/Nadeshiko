@@ -51,17 +51,18 @@ beforeEach(() => {
 });
 
 describe('what waits today, outside the study area', () => {
-  test('is said in minutes in the header, and with a way to begin on the home page', async () => {
+  test('is counted in the header, said in minutes on hover, and with a way to begin on the home page', async () => {
     const { header, strip } = await show();
-    expect(header.text()).toMatch(/Review\s*24 min/);
+    expect(header.text()).toBe('Review99+');
+    expect(header.attributes('title')).toContain('24 min');
     expect(strip.text()).toContain('24 min of review today');
     expect(strip.text()).toContain('1 new word · 1,148 to review');
     expect(start(strip)).toBe('/en/study/review');
   });
 
-  test('nobody who does not study hears of it', async () => {
+  test('who does not study sees the way to it, and nothing to do', async () => {
     const { header, strip } = await show(null);
-    expect(header.text()).toBe('');
+    expect(header.text()).toBe('Review');
     expect(strip.text()).toBe('');
   });
 
@@ -73,7 +74,7 @@ describe('what waits today, outside the study area', () => {
 
   test('after a long break it does not begin with the total', async () => {
     const { header, strip } = await show({ minutes: null });
-    expect(header.text()).toBe('Review');
+    expect(header.attributes('title')).not.toMatch(/min/);
     expect(strip.text()).not.toMatch(/\d/);
     expect(start(strip)).toBe('/en/study');
   });
@@ -92,7 +93,7 @@ describe('what waits today, outside the study area', () => {
     route.path = '/en/media';
     await flushPromises();
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(header.text()).toContain('3 min');
+    expect(header.attributes('title')).toContain('3 min');
   });
 
   test('is of the reader who is signed in', async () => {
@@ -100,7 +101,7 @@ describe('what waits today, outside the study area', () => {
     served = null;
     user.userId = '8';
     await flushPromises();
-    expect(header.text()).toBe('');
+    expect(header.text()).toBe('Review');
     user.isLoggedIn = false;
     user.userId = null;
     await flushPromises();

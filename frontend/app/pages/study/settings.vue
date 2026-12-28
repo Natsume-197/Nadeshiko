@@ -51,7 +51,7 @@ useLeaveOnSignOut();
     </div>
     <template v-else>
       <StudySettingsGroups :settings="settings" :decks="decks" :files="files" @save="study.saveSettings" @open="open" />
-      <StudySettingsWindows ref="windows" :study="study" :settings="settings" :decks="decks" :cards="summary?.cards ?? 0" :files="files" />
+      <StudySettingsWindows ref="windows" :study="study" :settings="settings" :decks="decks" :cards="summary?.cards ?? 0" :studied="summary !== null && summary.since !== null" :files="files" />
     </template>
   </StudyArea>
 </template>

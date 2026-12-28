@@ -13,6 +13,8 @@ const props = defineProps<{
   /** What there is to say of it only, if it is or was one of their Anki. */
   notes: readonly AnkiDeckNote[];
   open: boolean;
+  /** Where it stands among the decks. */
+  place: { at: number; of: number };
   busy: boolean;
 }>();
 const emit = defineEmits<{
@@ -20,6 +22,7 @@ const emit = defineEmits<{
   settings: [];
   add: [];
   rename: [];
+  move: [to: number];
   remove: [];
   order: [ids: number[]];
   source: [source: StudySource];
@@ -55,23 +58,23 @@ function move(from: number, to: number) {
   emit('order', ids);
 }
 const list = useTemplateRef<HTMLElement>('list');
-const { grip } = useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
+useDragOrder(list, { isOn: () => isInOrder.value && !props.busy, move });
 </script>
 
 <template>
-  <li class="deck" :data-testid="`study-deck-${deck.id}`">
+  <li class="deck" :data-drag="place.of > 1 ? '' : undefined" :data-testid="`study-deck-${deck.id}`">
     <div class="deck__row">
       <button type="button" class="nd-study-icon deck__open" :aria-label="t('study.decks.sourcesOf', { name: deck.name })" :aria-expanded="open" :aria-controls="open ? panel : undefined" data-testid="study-deck-open" @click="emit('toggle')">
         <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
       </button>
       <!-- In Anki a deck is studied by its name. Here the whole row does it. -->
-      <NuxtLink v-if="can" :to="localePath(`/study/review?deck=${deck.id}`)" class="deck__name" data-testid="study-deck-start"><span>{{ deck.name }}</span></NuxtLink>
+      <NuxtLink v-if="can" :to="localePath(`/study/review?deck=${deck.id}`)" class="deck__name" draggable="false" data-testid="study-deck-start"><span>{{ deck.name }}</span></NuxtLink>
       <button v-else type="button" class="deck__name" data-testid="study-deck-start" @click="press"><span>{{ deck.name }}</span></button>
       <p v-for="{ kind, name } in COUNTS" :key="kind" class="deck__count" :class="deck.today[kind] > 0 ? `is-${kind}` : 'is-zero'">
         <span class="sr-only">{{ t(name) }}: </span>{{ formatNumber(deck.today[kind]) }}
       </p>
       <!-- While it is being kept only here, nothing else can be done with it. -->
-      <StudyDecksDeckMenu :deck="deck" :busy="busy || Boolean(deck.view?.leaving)" class="deck__menu" @settings="emit('settings')" @add="emit('add')" @rename="emit('rename')" @remove="emit('remove')" />
+      <StudyDecksDeckMenu :deck="deck" :place="place" :busy="busy || Boolean(deck.view?.leaving)" class="deck__menu" @settings="emit('settings')" @add="emit('add')" @rename="emit('rename')" @move="emit('move', $event)" @remove="emit('remove')" />
     </div>
     <StudyDecksAnkiNotes v-if="notes.length > 0" :notes="notes" :busy="busy" class="deck__notes" @resume="emit('resumeAnki')" @turn-on="emit('turnOnFsrs')" @leave="emit('leaveKept')" />
     <div v-if="open" :id="panel" class="deck__sources">
@@ -81,7 +84,6 @@ const { grip } = useDragOrder(list, { isOn: () => isInOrder.value && !props.busy
           :key="source.id"
           :source="source"
           :place="isInOrder ? { at: i, of: sources.length } : null"
-          :grip="grip"
           :busy="busy"
           @settings="emit('source', source)"
           @active="emit('active', source, $event)"
@@ -99,7 +101,19 @@ const { grip } = useDragOrder(list, { isOn: () => isInOrder.value && !props.busy
 
 <style scoped>
 .deck {
+  position: relative;
   border-top: 1px solid var(--study-line);
+  background: var(--study-panel);
+}
+
+.deck[data-dragged] {
+  z-index: 2;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+}
+
+.deck[data-dragged],
+.deck[data-dragged] :is(a, button) {
+  cursor: grabbing;
 }
 
 .deck__row {
@@ -249,6 +263,8 @@ const { grip } = useDragOrder(list, { isOn: () => isInOrder.value && !props.busy
     min-height: 64px;
     column-gap: 1px;
     padding: 8px 6px 8px 14px;
+    -webkit-touch-callout: none;
+    user-select: none;
   }
 
   .deck__open {

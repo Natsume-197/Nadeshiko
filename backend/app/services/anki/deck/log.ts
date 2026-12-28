@@ -12,6 +12,7 @@ import { DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 import { InvalidRequestError } from '@app/errors';
 import { changeStudy, type Db } from '@app/services/study/db';
 import { deckBeingSent } from './deck';
+import { clearedAt } from './history';
 
 /**
  * Every answer that Anki has of a deck, for what the site shows of each card and of the last days. They are kept as they
@@ -197,12 +198,13 @@ export async function latestInAnki(
 ): Promise<LatestAnswer[]> {
   const found: LatestAnswer[] = [];
   if (decks.length === 0) return found;
+  const cleared = await clearedAt(db, decks);
   for await (const parts of partsOf(db, decks, before.at)) {
     const given: Array<LoggedAnswer & { deck: number }> = [];
     for (const { deck, packed } of parts) {
       for (const answer of await unpack(packed)) {
         const isOlder = answer.at < before.at || (answer.at === before.at && deck < before.deck);
-        if (answer.ease > 0 && isOlder) given.push({ ...answer, deck });
+        if (answer.ease > 0 && isOlder && answer.at > (cleared.get(deck) ?? 0)) given.push({ ...answer, deck });
       }
     }
     given.sort((a, b) => b.at - a.at || b.deck - a.deck);

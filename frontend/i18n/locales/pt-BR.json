@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "Dicionários",
       "reader": "Leitor de livros",
+      "readerShort": "Leitor",
       "study": "Revisar"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "Abrir",
       "resumed": "{word} voltou às suas revisões"
     },
+    "history": {
+      "title": "Histórico de revisões",
+      "about": "Seu calendário, seus dias seguidos e suas estatísticas",
+      "clear": "Apagar",
+      "ask": "Apagar seu histórico?",
+      "do": "Apagar histórico",
+      "empties": "Seu calendário, seus dias seguidos e suas estatísticas começam do zero.",
+      "stays": "Seus baralhos, as palavras que você sabe e as datas dos seus cartões ficam como estão.",
+      "inAnki": "Nada é apagado no Anki.",
+      "done": "Histórico apagado"
+    },
     "export": {
       "title": "Seus dados",
       "anki": "Baralho para o Anki",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "Elas mantêm as datas",
       "stop": "Parar de estudá-las",
       "stopAbout": "Outro baralho pode ensiná-las de novo",
+      "forget": "Apagar também o histórico dele",
+      "forgetAbout": "As revisões dele saem do seu calendário e das suas estatísticas",
       "didDelete": "{name} excluído"
     },
     "strip": {

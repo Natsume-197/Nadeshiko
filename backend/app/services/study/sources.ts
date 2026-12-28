@@ -473,7 +473,7 @@ export async function loadSources(db: Db, userId: number, activeOnly = false): P
        LEFT JOIN "Collection" c ON c.id = s.collection_id
       WHERE s.user_id = $1 AND s.removed_at IS NULL ${activeOnly ? 'AND s.active' : ''}
         AND (s.collection_id IS NULL OR c.user_id = $1 OR c.visibility = 'PUBLIC')
-      ORDER BY d.id DESC, s.position, s.id`,
+      ORDER BY d.position, d.id DESC, s.position, s.id`,
     [userId],
   );
   return rows.map((row) => ({ ...row, options: readSourceOptions(row.options).options }));

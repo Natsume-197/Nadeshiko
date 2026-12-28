@@ -240,9 +240,11 @@ export async function claimOwn(dataSource: DataSource, userId: number, linkId: s
         ORDER BY o.sent_at IS NULL, c.id LIMIT $3`,
       [userId, linkId, DELIVERY],
     );
+    // Their Anki needs all of it, for its dates to be the ones of here.
     const histories = await cardHistories(
       db,
       rows.map((row) => row.id),
+      true,
     );
     const cards: AddonOwnCard[] = [];
     let total = 0;

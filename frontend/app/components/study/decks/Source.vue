@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { mdiDragVertical } from '@mdi/js';
 import type { StudySource } from '~/utils/study';
 import { mediaBrowsePath } from '~/utils/routes';
 import { shareKnown, toGo, wordsPath } from '~/utils/studyDecks';
@@ -9,8 +8,6 @@ const props = defineProps<{
   source: StudySource;
   /** Where it stands among the ones that come in order, which can be put in another. */
   place: { at: number; of: number } | null;
-  /** What makes its handle move it. */
-  grip: Record<string, unknown>;
   busy: boolean;
 }>();
 const emit = defineEmits<{ settings: []; active: [active: boolean]; move: [to: number]; remove: [] }>();
@@ -49,17 +46,6 @@ const counts = computed(() => {
 
 <template>
   <li class="source" :class="{ 'is-paused': !source.active }" :data-drag="place ? '' : undefined" :data-testid="`study-source-${source.id}`">
-    <button
-      v-if="place"
-      type="button"
-      class="source__grip"
-      data-grip
-      :aria-label="t('study.source.move', { name, number: place.at + 1, count: place.of })"
-      :disabled="busy"
-      v-bind="grip"
-    >
-      <UiBaseIcon :path="mdiDragVertical" w="w-5" h="h-5" :size="20" />
-    </button>
     <NuxtLink :to="to" tabindex="-1" aria-hidden="true" class="source__cover" draggable="false"><StudySourceCover :source="source" /></NuxtLink>
     <div class="source__what">
       <p class="source__name">
@@ -102,24 +88,8 @@ const counts = computed(() => {
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
 }
 
-.source__grip {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 20px;
-  display: grid;
-  width: 20px;
-  place-items: center;
-  color: color-mix(in srgb, var(--ink) 30%, var(--study-panel));
-  cursor: grab;
-  touch-action: none;
-}
-
-.source:hover .source__grip,
-.source__grip:focus-visible {
-  color: var(--ink-muted);
-}
-
-.source[data-dragged] .source__grip {
+.source[data-dragged],
+.source[data-dragged] :is(a, button) {
   cursor: grabbing;
 }
 
@@ -199,11 +169,6 @@ const counts = computed(() => {
     padding: 10px 6px 10px 20px;
     -webkit-touch-callout: none;
     user-select: none;
-  }
-
-  /* A finger holds the row for a moment and takes it with it. */
-  .source__grip {
-    display: none;
   }
 
   .source__what {

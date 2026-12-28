@@ -51,8 +51,8 @@ async function lifeOf(db: DataSource, userId: number, settings: StudySettings, o
   const today = todayOf(settings);
   const [[start], inAnki] = await Promise.all([
     db.query(
-      `SELECT reviewed_at FROM "StudyReview" r WHERE user_id = $1 AND undone_at IS NULL AND rating > 0 AND ${isIn(only)}
-        ORDER BY reviewed_at LIMIT 1`,
+      `SELECT reviewed_at FROM "StudyReview" r WHERE user_id = $1 AND undone_at IS NULL AND forgotten_at IS NULL
+          AND rating > 0 AND ${isIn(only)} ORDER BY reviewed_at LIMIT 1`,
       [userId],
     ) as Promise<Array<{ reviewed_at: Date }>>,
     deckDone(db, userId, settings, only?.anki),
@@ -86,14 +86,15 @@ async function periodOf(
 const dayStarts = (first: number, last: number, settings: StudySettings, step = 1): string[] =>
   Array.from({ length: Math.ceil((last - first + 1) / step) }, (_, i) => startOfDay(settings, first + i * step));
 
-/** What reader `$1` answered from `$2` on, and the last answer of each card before that: it says how the card arrived. */
+/** What reader `$1` answered from `$2` on, and the last answer of each card before that: it says how the card arrived. So do
+ * the ones that they have cleared, which count for nothing else. */
 const historySql = (only: OnlyDeck | null): string => `
-  SELECT card_id, reviewed_at, client_id, interval, duration_ms, rating, state_before, origin
+  SELECT card_id, reviewed_at, client_id, interval, duration_ms, rating, state_before, origin, forgotten_at
     FROM "StudyReview" r WHERE user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND ${isIn(only)}
   UNION ALL
   SELECT earlier.*
     FROM (${cardsIn(only)}) card CROSS JOIN LATERAL (
-      SELECT card_id, reviewed_at, client_id, interval, duration_ms, rating, state_before, origin
+      SELECT card_id, reviewed_at, client_id, interval, duration_ms, rating, state_before, origin, forgotten_at
         FROM "StudyReview" WHERE card_id = card.id AND reviewed_at < $2 AND undone_at IS NULL
        ORDER BY reviewed_at DESC, client_id DESC LIMIT 1
     ) earlier`;
@@ -111,7 +112,7 @@ const answersSql = (only: OnlyDeck | null): string => `(
                  lag(CASE WHEN rating > 0 THEN n END) OVER card IS DISTINCT FROM n AS first
             FROM (SELECT *, width_bucket(reviewed_at, $3::timestamptz[]) AS n FROM (${historySql(only)}) history) answer
           WINDOW card AS (PARTITION BY card_id ORDER BY reviewed_at, client_id)) r
-   WHERE n <> 0 AND rating <> 0 AND NOT ${COUNTED_IN_ANKI})`;
+   WHERE n <> 0 AND rating <> 0 AND forgotten_at IS NULL AND NOT ${COUNTED_IN_ANKI})`;
 
 /** How far the clock of the reader is from UTC, in seconds, from each of these moments on. */
 function clocksOf(starts: readonly string[], timeZone: string): { from: string[]; seconds: number[] } {
@@ -448,7 +449,7 @@ async function answeredDays(
   const rows: Array<{ n: number; answers: number }> = await db.query(
     `SELECT width_bucket(reviewed_at, $2::timestamptz[]) AS n, count(*)::int AS answers FROM "StudyReview" r
       WHERE user_id = $1 AND reviewed_at >= $3 AND reviewed_at < $4 AND undone_at IS NULL AND rating > 0
-        AND NOT ${COUNTED_IN_ANKI} GROUP BY 1`,
+        AND forgotten_at IS NULL AND NOT ${COUNTED_IN_ANKI} GROUP BY 1`,
     [userId, starts, starts[0], starts.at(-1)],
   );
   const days = new Map(rows.map(({ n, answers }) => [first + n - 1, answers]));
@@ -510,11 +511,11 @@ export async function wordsKnown(
     db.query(
       `SELECT word_id, width_bucket(reviewed_at, $3::timestamptz[]) AS n,
               sum(CASE WHEN known THEN 1 ELSE -1 END)::int AS change
-         FROM (SELECT card_id, reviewed_at, interval >= $4 AS known, lag(interval >= $4, 1, false) OVER
+         FROM (SELECT card_id, reviewed_at, forgotten_at, interval >= $4 AS known, lag(interval >= $4, 1, false) OVER
                         (PARTITION BY card_id ORDER BY reviewed_at, client_id) AS before
                  FROM (${historySql(only)}) history) answer
          JOIN "StudyCard" card ON card.id = answer.card_id AND card.user_id = $1 AND card.kind = 0 AND card.removed_at IS NULL
-        WHERE known <> before AND reviewed_at >= $2 AND card.id NOT IN (${CARDS_IN_ANKI})
+        WHERE known <> before AND reviewed_at >= $2 AND forgotten_at IS NULL AND card.id NOT IN (${CARDS_IN_ANKI})
         GROUP BY 1, 2`,
       [userId, starts[0], starts, KNOWN_INTERVAL_DAYS],
     ),
@@ -596,13 +597,14 @@ export async function latestAnswers(
       `(SELECT r.client_id AS answer, r.reviewed_at, r.rating, r.origin, c.id, c.word_id, c.reading, c.kind, c.meaning, c.note,
                c.source_id
           FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.rating > 0 AND ${isIn(only)} AND NOT ${COUNTED_IN_ANKI}
+         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.rating > 0 AND ${isIn(only)} AND NOT ${COUNTED_IN_ANKI}
            AND ${BEFORE_PLACE})
        UNION ALL
        (SELECT r.client_id, r.reviewed_at, r.rating, ${REVIEW_ORIGIN.WEB}, e.card_id, e.word_id, e.reading, 0, NULL, e.word,
                -r.deck_id
           FROM "AnkiReview" r JOIN "AnkiEntry" e ON e.deck_id = r.deck_id AND e.card_id = r.card_id
-         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.refused IS NULL AND ${only ? `r.deck_id = ${only.anki}` : 'TRUE'}
+         WHERE r.user_id = $1 AND r.undone_at IS NULL AND r.forgotten_at IS NULL AND r.refused IS NULL
+           AND ${only ? `r.deck_id = ${only.anki}` : 'TRUE'}
            AND ${BEFORE_PLACE})
        ORDER BY reviewed_at DESC, answer DESC LIMIT $4`,
       [userId, place.at, place.id, limit + 1],

@@ -25,7 +25,7 @@ export function useDeckActions(study: ReturnType<typeof useStudy>, loadAnki: () 
   }
 
   /** False when it is still there: there are answers that would be lost, or it could not be done. */
-  async function deleteDeck({ id, name, anki }: Deck, how: { moveTo?: number; lose?: boolean }): Promise<boolean> {
+  async function deleteDeck({ id, name, anki }: Deck, how: Parameters<typeof study.deleteDeck>[1]): Promise<boolean> {
     const gone = await study.deleteDeck(id, how);
     if (anki !== null) await loadAnki();
     if (!gone || gone === 'waiting') return false;

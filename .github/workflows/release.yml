@@ -193,11 +193,31 @@ jobs:
 
           echo "Cloudflare credentials OK for zone $(echo "$zone" | jq -r '.result.name')."
 
+  # Card designs run on an address of their own, which is made by hand once, in
+  # nadeshiko-infra. Without it a reader who picks one waits two seconds and
+  # gets ours, and nothing else says so. Any answer will do here, an error
+  # too: this must not hold back the release that repairs a site that is down.
+  # `verify-card-designs` looks at what it serves, once the frontend is there.
+  verify-card-host:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the address of the card designs
+        run: |
+          set -euo pipefail
+
+          if ! curl -sS --max-time 15 --retry 3 --retry-all-errors -o /dev/null https://cards.nadeshiko.co/; then
+            echo "::error::cards.nadeshiko.co does not answer. Add it to the DNS zone and to the" \
+                 "nadeshiko-origin tunnel in nadeshiko-infra. See DEPLOYMENT.md, 'Card designs'." \
+                 "Nothing has been deployed."
+            exit 1
+          fi
+
   release-backend:
     # Require both images before the first production mutation. A frontend
     # build failure must not leave a newly deployed backend paired with the old
     # frontend.
-    needs: [staging-e2e, checks, verify-purge-credentials, build-backend, build-frontend]
+    needs: [staging-e2e, checks, verify-purge-credentials, verify-card-host, build-backend, build-frontend]
     outputs:
       previous-version: ${{ steps.previous-version.outputs.version }}
     runs-on: ubuntu-latest
@@ -469,6 +489,26 @@ jobs:
 
           echo "Edge cache purged."
 
+  # On its own, so that a design that is not served turns the release red and
+  # sends the notice, but never rolls back a site that works.
+  verify-card-designs:
+    needs: release-frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify that the card designs are served
+        run: |
+          set -euo pipefail
+
+          # A file of a real design. The card host sends it on to the version that is out, and answers 503 to
+          # everything when the image lacks any of the designs.
+          if ! curl -fsSL --max-time 15 --retry 5 --retry-delay 5 --retry-all-errors \
+            -o /dev/null https://cards.nadeshiko.co/_kiku.css; then
+            echo "::error::Prod is deployed, but cards.nadeshiko.co does not serve the card designs:" \
+                 "readers who pick one get ours. See DEPLOYMENT.md, 'Card designs'."
+            exit 1
+          fi
+
   e2e:
     needs: release-frontend
     runs-on: ubuntu-latest
@@ -723,10 +763,12 @@ jobs:
         checks,
         staging-e2e,
         verify-purge-credentials,
+        verify-card-host,
         build-backend,
         build-frontend,
         release-backend,
         release-frontend,
+        verify-card-designs,
         e2e,
         promote-images,
         rollback-production,

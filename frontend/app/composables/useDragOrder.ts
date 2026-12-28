@@ -2,7 +2,7 @@ import { useEventListener } from '@vueuse/core';
 
 /** Pressed this long, a row on a touch screen follows the finger. */
 const HOLD_MS = 350;
-/** A finger that moves more than this before that is scrolling. */
+/** A finger that moves more than this before that is scrolling, and a mouse that does is not just clicking. */
 const STILL_PX = 8;
 /** This close to the top or the bottom of what scrolls, the list goes on by itself. */
 const EDGE_PX = 64;
@@ -29,9 +29,9 @@ function scrollerOf(element: Element): Element {
 }
 
 /**
- * Puts the rows of a list in another order: dragged by their handle with a mouse or a finger, held for a moment on a touch
- * screen wherever they are pressed, or moved with the arrow keys on the handle. The rows have `data-drag`, and the handles
- * `data-grip` with all that is in `grip`.
+ * Puts the rows of a list in another order: dragged with a mouse from anywhere in them, or held for a moment on a touch
+ * screen. The rows have `data-drag`. Where nothing else moves them without a pointer, a button of each row can do it with
+ * the arrow keys: it has `data-keys` and all that is in `keys`.
  */
 export function useDragOrder(
   list: Readonly<Ref<HTMLElement | null>>,
@@ -116,27 +116,56 @@ export function useDragOrder(
     if (isDone && from !== to) move(from, to);
   }
 
-  function onPointerdown(event: PointerEvent): void {
-    const handle = event.currentTarget as HTMLElement;
-    const row = handle.closest<HTMLElement>('[data-drag]');
-    if (event.button !== 0 || !row) return;
-    event.preventDefault();
-    begin(row, event.clientY);
+  /** Follows the pointer that is down. `before` can begin the drag with each of its moves until there is one. */
+  function untilLetGo(before: (event: PointerEvent) => void): void {
     const over = new AbortController();
     const { signal } = over;
     const finish = (isDone: boolean) => {
       over.abort();
+      if (drag) skipClick();
       end(isDone);
     };
-    window.addEventListener('pointermove', (move) => follow(move.clientY), { signal });
+    window.addEventListener(
+      'pointermove',
+      (event) => {
+        if (!drag) before(event);
+        follow(event.clientY);
+      },
+      { signal },
+    );
     window.addEventListener('pointerup', () => finish(true), { signal });
     window.addEventListener('pointercancel', () => finish(false), { signal });
+    // Neither the text of the row nor its links and pictures are what is being dragged.
+    for (const name of ['selectstart', 'dragstart']) {
+      window.addEventListener(name, (event) => event.preventDefault(), { signal });
+    }
   }
+  /** The click that comes with letting go of a row does not press what is in it. */
+  function skipClick(): void {
+    const skip = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    window.addEventListener('click', skip, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', skip, { capture: true }));
+  }
+
+  useEventListener(list, 'pointerdown', (event: PointerEvent) => {
+    const target = event.target as HTMLElement;
+    const row = target.closest<HTMLElement>('[data-drag]');
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !isOn()) return;
+    // A row of a list inside of this one is for that list.
+    if (!row || !rowsOf().includes(row)) return;
+    const { clientX: x, clientY: y } = event;
+    untilLetGo((move) => {
+      if (Math.hypot(move.clientX - x, move.clientY - y) > STILL_PX) begin(row, y);
+    });
+  });
 
   async function onKeydown(event: KeyboardEvent): Promise<void> {
     const by = { ArrowUp: -1, ArrowDown: 1 }[event.key];
     const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-drag]');
-    if (!by || !row) return;
+    if (!by || !row || !isOn()) return;
     event.preventDefault();
     const rows = rowsOf();
     const from = rows.indexOf(row);
@@ -144,7 +173,7 @@ export function useDragOrder(
     move(from, from + by);
     await nextTick();
     // The row has moved, and what had the focus lost it on the way.
-    rowsOf()[from + by]?.querySelector<HTMLElement>('[data-grip]')?.focus();
+    rowsOf()[from + by]?.querySelector<HTMLElement>('[data-keys]')?.focus();
   }
 
   const letGo = () => {
@@ -159,7 +188,7 @@ export function useDragOrder(
       const [touch] = event.touches;
       const target = event.target as HTMLElement;
       const row = target.closest<HTMLElement>('[data-drag]');
-      if (!isOn() || event.touches.length !== 1 || !touch || !row || target.closest('[data-grip]')) return;
+      if (!isOn() || event.touches.length !== 1 || !touch || !row) return;
       const { clientX: x, clientY: y } = touch;
       const timer = setTimeout(() => {
         begin(row, y);
@@ -199,5 +228,5 @@ export function useDragOrder(
     end(false);
   });
 
-  return { grip: { onPointerdown, onKeydown } };
+  return { keys: { onKeydown } };
 }

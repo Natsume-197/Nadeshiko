@@ -2,9 +2,9 @@
 import { mdiCogOutline, mdiFormatListBulleted, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import type { Deck } from '~/utils/studyDecks';
 
-/** What can be done with a deck, besides studying it. */
-defineProps<{ deck: Deck; busy: boolean }>();
-const emit = defineEmits<{ settings: []; add: []; rename: []; remove: [] }>();
+/** What can be done with a deck, besides studying it. `place` is where it stands among the others. */
+defineProps<{ deck: Deck; place: { at: number; of: number }; busy: boolean }>();
+const emit = defineEmits<{ settings: []; add: []; rename: []; move: [to: number]; remove: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
@@ -18,6 +18,7 @@ const localePath = useLocalePath();
     <StudyMenuItem :icon="mdiFormatListBulleted" :text="t('study.decks.cards')" :end="deck.view ? undefined : formatNumber(deck.cards)" :to="localePath(`/study/cards?deck=${deck.id}`)" data-testid="study-deck-cards" />
     <StudyMenuItem :icon="mdiPlus" :text="t('study.source.add')" data-testid="study-deck-add" @click="emit('add')" />
     <StudyMenuItem :icon="mdiPencilOutline" :text="t('study.decks.rename')" data-testid="study-deck-rename" @click="emit('rename')" />
+    <StudyDecksPlaceLines :place="place" test-id="study-deck" @move="emit('move', $event)" />
     <hr class="nd-menu-divider" />
     <StudyMenuItem :icon="mdiTrashCanOutline" :text="t('study.decks.delete')" danger data-testid="study-deck-delete" @click="emit('remove')" />
   </StudyMoreMenu>

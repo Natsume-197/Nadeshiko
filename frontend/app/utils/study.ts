@@ -355,12 +355,18 @@ export const studyApi = {
     $fetch<{ id: number }>(`${STUDY_API}/decks`, { method: 'POST', body: { ...deck, reader } }),
   updateDeck: (id: number, change: { name?: string; settings?: DeckSettingsPatch }) =>
     $fetch(`${STUDY_API}/decks/${id}`, { method: 'PATCH', body: change }),
+  orderDecks: (ids: number[]) => $fetch(`${STUDY_API}/decks`, { method: 'PUT', body: { ids } }),
   /** `moveTo` is the deck for its cards; without it they stop. `lose` accepts that the answers that are not in Anki yet
-   * never get there. `anki` is the deck of their Anki that it had, to have it back with. */
-  deleteDeck: (id: number, how: { moveTo?: number | null; lose?: boolean }) =>
+   * never get there, and `forget` clears its history too. `anki` is the deck of their Anki that it had, to have it back with. */
+  deleteDeck: (id: number, how: { moveTo?: number | null; lose?: boolean; forget?: boolean }) =>
     $fetch<{ anki: string | null }>(`${STUDY_API}/decks/${id}`, { method: 'DELETE', body: how }),
   restoreDeck: (id: number, anki: string | null) =>
     $fetch(`${STUDY_API}/decks/${id}/restore`, { method: 'POST', body: { anki } }),
+  /** Clears the history, until it is brought back with `at`. */
+  forgetHistory: (reader: number) =>
+    $fetch<{ at: number }>(`${STUDY_API}/history`, { method: 'DELETE', body: { reader } }),
+  restoreHistory: (at: number, reader: number) =>
+    $fetch(`${STUDY_API}/history/restore`, { method: 'POST', body: { at, reader } }),
   addSources: (deck: number, sources: NewSource[], reader: number) =>
     $fetch<{ ids: number[] }>(`${STUDY_API}/decks/${deck}/sources`, { method: 'POST', body: { sources, reader } }),
   orderSources: (deck: number, ids: number[]) =>

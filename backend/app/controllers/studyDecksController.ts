@@ -5,7 +5,8 @@ import { InvalidRequestError } from '@app/errors';
 import { assertReader, bodyOf, readId, textOf } from '@app/controllers/studyRequest';
 import { readSources } from '@app/controllers/studySourcesController';
 import { sweepTrashSoon } from '@app/services/anki/deck/files';
-import { createDeck, deleteDeck, restoreDeck, updateDeck } from '@app/services/study/deckChanges';
+import { createDeck, deleteDeck, orderDecks, restoreDeck, updateDeck } from '@app/services/study/deckChanges';
+import { MAX_DECKS } from '@app/services/study/decks';
 import { readDeckPatch } from '@app/services/study/settings';
 import { syncStudyVocabulary } from '@app/services/study/vocabulary';
 
@@ -42,13 +43,25 @@ export async function updateStudyDeck(req: Request, res: Response): Promise<void
   res.status(204).end();
 }
 
-/** `moveTo` is the deck for its cards; without it they stop. */
+/** The order of the decks: the ids given first, then the rest as they were. */
+export async function orderStudyDecks(req: Request, res: Response): Promise<void> {
+  const user = assertReader(req);
+  const { ids } = bodyOf(req);
+  if (!Array.isArray(ids) || ids.length > MAX_DECKS || ids.some((id) => readId(id) === null)) {
+    throw new InvalidRequestError('Expected the ids of the decks');
+  }
+  await orderDecks(AppDataSource, user.id, ids);
+  res.status(204).end();
+}
+
+/** `moveTo` is the deck for its cards; without it they stop. `forget` clears its history too. */
 export async function deleteStudyDeck(req: Request, res: Response): Promise<void> {
   const user = assertReader(req);
-  const { moveTo, lose } = bodyOf(req);
+  const { moveTo, lose, forget } = bodyOf(req);
   const gone = await deleteDeck(AppDataSource, user.id, deckId(req.params.id), {
     moveTo: moveTo == null ? null : deckId(moveTo),
     lose: lose === true,
+    forget: forget === true,
   });
   if (gone.anki !== null) sweepTrashSoon(AppDataSource);
   await syncStudyVocabulary(AppDataSource, user.id);

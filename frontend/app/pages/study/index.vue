@@ -175,6 +175,7 @@ watch(() => account.userId, load);
         @add="newDeck = { deck: { id: $event.id, name: $event.name } }"
         @rename="windows?.rename($event)"
         @remove="windows?.remove($event)"
+        @order-decks="study.orderDecks"
         @order="(deck, ids) => study.orderSources(deck.id, ids)"
         @source="(deck, source) => windows?.source(deck, source)"
         @active="actions.setActive"

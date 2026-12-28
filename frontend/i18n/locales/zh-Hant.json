@@ -242,6 +242,7 @@
       "mining": "Mining",
       "dictionaries": "詞典",
       "reader": "圖書閱讀器",
+      "readerShort": "閱讀器",
       "study": "複習"
     },
     "menu": {
@@ -4696,6 +4697,17 @@
       "open": "開啟",
       "resumed": "{word} 會重新出現在複習中"
     },
+    "history": {
+      "title": "複習歷史",
+      "about": "你的日曆、連續天數和統計",
+      "clear": "清除",
+      "ask": "清除你的歷史記錄？",
+      "do": "清除歷史記錄",
+      "empties": "你的日曆、連續天數和統計將從零開始。",
+      "stays": "你的牌組、已掌握的單字和卡片日期保持不變。",
+      "inAnki": "Anki 中的內容不會被刪除。",
+      "done": "已清除歷史記錄"
+    },
     "export": {
       "title": "你的資料",
       "anki": "Anki 牌組",
@@ -5263,6 +5275,8 @@
       "moveToAbout": "日期保持不變",
       "stop": "不再學習",
       "stopAbout": "其他牌組可以再教你",
+      "forget": "同時清除它的歷史記錄",
+      "forgetAbout": "它的複習會從你的日曆和統計中移除",
       "didDelete": "已刪除 {name}"
     },
     "strip": {
