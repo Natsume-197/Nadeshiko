@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiCheckBold } from '@mdi/js';
 import { type AnkiAbout, readLinkCode, showLinkCode } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import { useLocalStorage } from '@vueuse/core';
 import { ankiCodeApi } from '~/composables/useAnkiAddon';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
@@ -32,6 +33,10 @@ type State = 'looking' | 'asked' | 'done' | 'refused' | 'gone' | 'tooMany' | 'im
 const state = ref<State>('looking');
 const about = ref<{ about: AnkiAbout; createdAt: number } | null>(null);
 const isAnswering = ref(false);
+/** They are connecting it from the welcome, to bring their words, and choose there the decks they are in. */
+const A_DAY_MS = 86_400_000;
+const welcomeAt = useLocalStorage('nd-anki-welcome', 0, { writeDefaults: false });
+const isForWelcome = ref(false);
 
 const PROBLEMS: Record<number, State> = { 403: 'impersonating', 404: 'gone', 429: 'tooMany' };
 function fail(error: unknown): void {
@@ -60,6 +65,7 @@ async function answer(approve: boolean): Promise<void> {
   isAnswering.value = true;
   try {
     await ankiCodeApi.answer(code.value, approve, Number(reader));
+    isForWelcome.value = Date.now() - welcomeAt.value < A_DAY_MS;
     state.value = approve ? 'done' : 'refused';
     posthog.capture('anki_addon_link_answered', { approved: approve });
     // The code is spent. Whoever loads the page again, to see how their deck is coming, sees it among their decks.
@@ -87,7 +93,7 @@ const heading = computed(() => {
 });
 const explanation = computed(() => {
   if (!account.isLoggedIn) return t('ankiAddon.link.signIn');
-  if (state.value === 'done' && cardOrigin) return '';
+  if (state.value === 'done' && (cardOrigin || isForWelcome.value)) return '';
   if (state.value === 'done' || state.value === 'refused' || state.value === 'gone') return t(`ankiAddon.link.${state.value}About`);
   if (state.value === 'tooMany' || state.value === 'impersonating') return t(`ankiAddon.link.${state.value}`);
   return state.value === 'failed' ? t('errors.generic') : '';
@@ -125,6 +131,9 @@ useSeoMeta({ title: heading });
       </div>
       <p class="anki-link__quiet">{{ t('ankiAddon.link.as', { name: account.userName }) }}</p>
     </template>
+    <NuxtLink v-else-if="state === 'done' && isForWelcome" :to="localePath('/welcome#anki')" class="nd-btn-accent" data-testid="anki-link-welcome">
+      {{ t('ankiAddon.link.toWords') }}
+    </NuxtLink>
     <StudyAnkiStart v-else-if="state === 'done' && cardOrigin" />
     <div v-else-if="state === 'done'" class="anki-link__actions">
       <NuxtLink :to="localePath('/tools/anki')" class="nd-btn-accent">{{ t('ankiAddon.link.toNotes') }}</NuxtLink>

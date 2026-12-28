@@ -39,6 +39,7 @@ const STATIC_PAGES = new Set([
   '/studio/kanji',
   '/studio/anki',
   '/vocabulary',
+  '/welcome',
   '/study',
   '/study/review',
   '/study/cards',

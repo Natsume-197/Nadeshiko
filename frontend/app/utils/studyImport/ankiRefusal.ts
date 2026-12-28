@@ -1,4 +1,5 @@
 import type { AnkiConnectFailure } from '~/stores/anki';
+import { type FileProblem, UnusableFileError } from '~/utils/studyImport/cards';
 
 /** Why the Anki on this computer does not let us read it. */
 export type AnkiRefusal = AnkiConnectFailure | 'browser' | 'key';
@@ -22,6 +23,12 @@ export class AnkiRefusedError extends Error {
     super(`Anki cannot be read: ${refusal}`);
     this.name = 'AnkiRefusedError';
   }
+}
+
+/** What kept a file, or their Anki, from being read. */
+export function whyNotRead(error: unknown): FileProblem | AnkiRefusal {
+  if (error instanceof UnusableFileError) return error.problem;
+  return error instanceof AnkiRefusedError ? error.refusal : 'connect_error';
 }
 
 /** Whether the reader told the browser that this site must not talk to the programs of their computer. */

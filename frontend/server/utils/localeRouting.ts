@@ -57,6 +57,7 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'unsubscribe',
   'user',
   'verify',
+  'welcome',
 ]);
 
 export function isKnownLocalizedPath(path: string): boolean {

@@ -57,6 +57,7 @@ async function visit() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
   calls = [];
   fails = null;
   Object.assign(account, { userId: '7', isLoggedIn: true, userName: 'Mai' });
@@ -98,6 +99,15 @@ test('where no deck can be reviewed, it leads to the rest of what Anki does', as
   await flushPromises();
   expect(at('state').text()).toBe(text('doneAbout'));
   expect(page.findAll('a').map((link) => link.attributes('href'))).toEqual(['/es/tools/anki', '/es/tools/vocabulary']);
+});
+
+test('from the welcome, it goes back there to choose the decks with their words', async () => {
+  localStorage.setItem('nd-anki-welcome', String(Date.now()));
+  await visit();
+  await at('connect').trigger('click');
+  await flushPromises();
+  expect(at('welcome').attributes('href')).toBe('/es/welcome#anki');
+  expect(page.find('[data-testid="next"]').exists()).toBe(false);
 });
 
 test('one they did not ask for can be refused', async () => {

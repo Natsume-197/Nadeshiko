@@ -508,6 +508,75 @@ describe('useVocabulary', () => {
     );
   });
 
+  test('the words of a file from Anki take the place of the ones before, with nothing to read again later', async () => {
+    const vocab = useVocabulary();
+    const applied = { importId: 6, chunkTotal: 1, chunksReceived: 1, totalItems: 1, matched: 1, ambiguous: 0 };
+    fetchMock
+      .mockResolvedValueOnce({ ...applied, unmatched: 0, skipped: 0, status: 'applied', durationMs: 9, error: null })
+      .mockResolvedValueOnce(makeOverview())
+      .mockResolvedValueOnce({ items: [] });
+    const note = {
+      noteId: 0,
+      rawWord: '猫',
+      intervalDays: 40,
+      reps: 5,
+      lapses: 0,
+      isLeech: false,
+      cardCount: 1,
+      suspendedCount: 0,
+      suspended: false,
+    };
+    expect(await vocab.importAnkiFile([note])).toEqual({ matched: 1, ambiguous: 0, unmatched: 0 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({ body: expect.objectContaining({ items: [note], config: null, replace: true }) }),
+    );
+  });
+
+  test('each type of note has its word in its own field', async () => {
+    const vocab = useVocabulary();
+    const answers: Record<string, unknown> = {
+      findCards: [1, 2],
+      cardsInfo: [
+        { note: 1, modelName: 'A', interval: 40, reps: 5, queue: 2, fields: { Palabra: { value: '猫' } } },
+        {
+          note: 2,
+          modelName: 'B',
+          interval: 40,
+          reps: 5,
+          queue: 2,
+          fields: { Palabra: { value: '鳥が飛ぶ' }, Clave: { value: '鳥' } },
+        },
+      ],
+      notesInfo: [],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => ({
+        json: async () => ({ result: answers[JSON.parse(init.body).action], error: null }),
+      })),
+    );
+    fetchMock
+      .mockResolvedValueOnce({ importId: 7, status: 'applied', matched: 2, ambiguous: 0, unmatched: 0 })
+      .mockResolvedValueOnce(makeOverview())
+      .mockResolvedValueOnce({ items: [] });
+    await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Core',
+      wordField: 'Palabra',
+      wordFields: { A: 'Palabra', B: 'Clave' },
+      matureIntervalDays: 21,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          items: [expect.objectContaining({ rawWord: '猫' }), expect.objectContaining({ rawWord: '鳥' })],
+        }),
+      }),
+    );
+  });
+
   test('uploads a large Anki collection in chunks and reports a failed background apply', async () => {
     const vocab = useVocabulary();
     const NOTES = 4_500;

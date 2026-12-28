@@ -1,22 +1,6 @@
-/** What a reader who has never studied here says they know, and what it marks in their vocabulary. */
+import { START_LEVELS, type StartLevel } from '@brigadasos/nadeshiko-shared/startLevels';
 
-export type StartLevel = 'n5' | 'n4' | 'n3' | 'n2';
-
-interface Level {
-  id: StartLevel;
-  name: string;
-  /** The most common words they know, as in the vocabulary tool. */
-  rank: number;
-  /** The JLPT lists they are past. */
-  lists: string[];
-}
-
-export const START_LEVELS: readonly Level[] = [
-  { id: 'n5', name: 'N5', rank: 800, lists: ['jlpt-n5'] },
-  { id: 'n4', name: 'N4', rank: 1_500, lists: ['jlpt-n5', 'jlpt-n4'] },
-  { id: 'n3', name: 'N3', rank: 3_500, lists: ['jlpt-n5', 'jlpt-n4', 'jlpt-n3'] },
-  { id: 'n2', name: 'N2+', rank: 6_000, lists: ['jlpt-n5', 'jlpt-n4', 'jlpt-n3', 'jlpt-n2'] },
-];
+export { START_LEVELS, type StartLevel };
 
 const VOCABULARY_API = '/v1/user/vocabulary';
 

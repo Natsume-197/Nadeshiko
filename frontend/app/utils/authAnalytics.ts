@@ -212,6 +212,35 @@ export function consumeAuthReturnTo(storage: IntentStorage | undefined, now = Da
   }
 }
 
+/** Both timestamps come from the server. Only interrupt a signup, once per account on this browser.
+ * Anki connection codes expire while the reader is away. */
+export function startWelcome(
+  account: {
+    userId: string | null;
+    userCreatedAt: string | null;
+    sessionCreatedAt: string | null;
+    isImpersonating: boolean;
+  },
+  destination: string,
+  fromAnki: boolean,
+): boolean {
+  const { userId, userCreatedAt, sessionCreatedAt, isImpersonating } = account;
+  if (!userId || !userCreatedAt || !sessionCreatedAt || isImpersonating) return false;
+  const age = Date.parse(sessionCreatedAt) - Date.parse(userCreatedAt);
+  if (!(age >= 0 && age < 60_000)) return false;
+  const key = `nd-welcome-${userId}`;
+  try {
+    const storage = authIntentStorage();
+    if (storage?.getItem(key)) return false;
+    storage?.setItem(key, '1');
+  } catch {
+    // A blocked store only loses deduplication for the first minute.
+  }
+  if (fromAnki || /\/(?:link\/anki|welcome)(?:[/?#]|$)/.test(destination)) return false;
+  rememberAuthReturnTo(authReturnToStorage(), destination, window.location.origin);
+  return true;
+}
+
 export function isAuthCallbackPath(path: string): boolean {
   return /^\/(?:en|es|ja|zh|zh-hant|id|pt-BR)?\/?auth\/callback\/?$/.test(path);
 }

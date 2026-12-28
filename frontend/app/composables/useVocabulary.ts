@@ -166,6 +166,33 @@ export interface AnkiImportStatus {
   error: string | null;
 }
 
+/** One note of Anki, as the server counts its word. */
+export interface AnkiWordNote {
+  noteId: number;
+  rawWord: string;
+  rawReading?: string;
+  intervalDays: number;
+  reps: number;
+  lapses: number;
+  isLeech: boolean;
+  cardCount: number;
+  suspendedCount: number;
+  suspended: boolean;
+}
+
+/** Which cards of the Anki open on this computer, and where their word is. */
+interface ConnectedAnki {
+  serverAddress: string;
+  decksQuery: string;
+  wordField: string;
+  /** Where it is by type of note, when they are not all the same. */
+  wordFields?: Record<string, string>;
+  readingField?: string;
+  matureIntervalDays: number;
+  /** Only what changed in the last days. */
+  incremental?: boolean;
+}
+
 /** How long the page waits for the server job before giving up; the job itself keeps going. */
 const ANKI_IMPORT_POLL_TIMEOUT_MS = 10 * 60 * 1000;
 /** Notes one Anki import may hold; the server's MAX_ANKI_IMPORT_ITEMS. */
@@ -628,10 +655,11 @@ export function useVocabulary() {
     }
   }
 
-  async function importJpdb(params: {
-    apiKey?: string;
-    reviewsFile?: File | null;
-  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+  /** `toastKey` is false where the page itself says that it went wrong. */
+  async function importJpdb(
+    params: { apiKey?: string; reviewsFile?: File | null },
+    toastKey?: false,
+  ): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
     working.value = true;
     try {
       let reviewsJson: unknown;
@@ -656,18 +684,17 @@ export function useVocabulary() {
       await loadOverview(true);
       return res;
     } catch (error) {
-      handleApiError('vocabulary.importJpdb', error);
+      handleApiError('vocabulary.importJpdb', error, { toastKey });
       return null;
     } finally {
       working.value = false;
     }
   }
 
-  async function importWaniKani(params: {
-    apiKey: string;
-    minKnownStage: number;
-    includeLearning: boolean;
-  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+  async function importWaniKani(
+    params: { apiKey: string; minKnownStage: number; includeLearning: boolean },
+    toastKey?: false,
+  ): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
     working.value = true;
     try {
       const res = await $fetch<{ matched: number; ambiguous: number; unmatched: number }>(
@@ -685,34 +712,18 @@ export function useVocabulary() {
       await loadOverview(true);
       return res;
     } catch (error) {
-      handleApiError('vocabulary.importWaniKani', error);
+      handleApiError('vocabulary.importWaniKani', error, { toastKey });
       return null;
     } finally {
       working.value = false;
     }
   }
 
-  async function importFromAnkiConnect(params: {
-    serverAddress: string;
-    decksQuery: string;
-    wordField: string;
-    readingField?: string;
-    matureIntervalDays: number;
-    discoverySource?: 'smart_search' | 'anki_export_nudge' | 'catalog' | 'media' | 'episode';
-    silent?: boolean;
-    incremental?: boolean;
-  }): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
-    const silent = Boolean(params.silent);
-    const incremental = Boolean(params.incremental);
-    const startedAt = performance.now();
-    let noteCount = 0;
-    let chunkCount = 0;
-    let failedChunk: number | null = null;
-    if (!silent) {
-      working.value = true;
-      ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
-    }
-
+  /** Reads the notes of the Anki open on this computer. */
+  async function readConnectedAnki(
+    params: ConnectedAnki,
+    progress: (done: number, total: number) => void,
+  ): Promise<AnkiWordNote[]> {
     const invoke = async <T>(action: string, p: Record<string, unknown> = {}): Promise<T> => {
       const resp = await fetch(params.serverAddress, {
         method: 'POST',
@@ -724,149 +735,155 @@ export function useVocabulary() {
       return json.result;
     };
 
-    try {
-      const baseQuery = params.decksQuery.trim() || 'deck:*';
-      const query = incremental ? `(${baseQuery}) (rated:2 OR edited:2 OR added:2)` : baseQuery;
-      const cardIds = await invoke<number[]>('findCards', { query });
-      if (cardIds.length === 0) {
-        return { matched: 0, ambiguous: 0, unmatched: 0 };
-      }
-      if (!silent) ankiProgress.value = { phase: 'reading', done: 0, total: cardIds.length };
+    const baseQuery = params.decksQuery.trim() || 'deck:*';
+    const query = params.incremental ? `(${baseQuery}) (rated:2 OR edited:2 OR added:2)` : baseQuery;
+    const cardIds = await invoke<number[]>('findCards', { query });
+    if (cardIds.length === 0) return [];
+    progress(0, cardIds.length);
 
-      const noteById = new Map<
-        number,
-        {
-          noteId: number;
-          rawWord: string;
-          rawReading?: string;
-          intervalDays: number;
+    const noteById = new Map<number, AnkiWordNote>();
+
+    const FALLBACK_WORD_FIELDS = [
+      'Expression',
+      'Word',
+      'Vocab',
+      'VocabKanji',
+      'Vocabulary-Kanji',
+      'TargetWord',
+      'Term',
+      'Key',
+      'Front',
+      'Kanji',
+    ];
+    const FALLBACK_READING_FIELDS = [
+      'Reading',
+      'ExpressionReading',
+      'VocabFurigana',
+      'Vocabulary-Kana',
+      'ExpressionFurigana',
+      'WordReading',
+      'Kana',
+    ];
+
+    const pickField = (
+      fields: Record<string, { value: string }> | undefined,
+      preferred: string | undefined,
+      fallbacks: readonly string[],
+    ): string => {
+      if (!fields) return '';
+      if (preferred && fields[preferred]?.value?.trim()) return fields[preferred]!.value;
+      for (const name of fallbacks) {
+        if (fields[name]?.value?.trim()) return fields[name]!.value;
+      }
+      // Last resort when the note type uses custom field names: the Japanese value that looks most like a word,
+      // so a leading sentence field is not read as the word.
+      return fallbacks === FALLBACK_WORD_FIELDS ? guessWordValue(fields) : '';
+    };
+
+    const BATCH = 500;
+    for (let i = 0; i < cardIds.length; i += BATCH) {
+      const slice = cardIds.slice(i, i + BATCH);
+      const cards = await invoke<
+        Array<{
+          note: number;
+          interval: number;
           reps: number;
-          lapses: number;
-          isLeech: boolean;
-          cardCount: number;
-          suspendedCount: number;
-          suspended: boolean;
-        }
-      >();
+          lapses?: number;
+          queue: number;
+          modelName?: string;
+          fields: Record<string, { value: string }>;
+        }>
+      >('cardsInfo', { cards: slice });
 
-      const FALLBACK_WORD_FIELDS = [
-        'Expression',
-        'Word',
-        'Vocab',
-        'VocabKanji',
-        'Vocabulary-Kanji',
-        'TargetWord',
-        'Term',
-        'Key',
-        'Front',
-        'Kanji',
-      ];
-      const FALLBACK_READING_FIELDS = [
-        'Reading',
-        'ExpressionReading',
-        'VocabFurigana',
-        'Vocabulary-Kana',
-        'ExpressionFurigana',
-        'WordReading',
-        'Kana',
-      ];
+      for (const c of cards) {
+        const wordField = params.wordFields?.[c.modelName ?? ''] ?? params.wordField;
+        const rawWord = pickField(c.fields, wordField, FALLBACK_WORD_FIELDS);
+        const rawReading = pickField(c.fields, params.readingField, FALLBACK_READING_FIELDS) || undefined;
+        const prev = noteById.get(c.note);
+        const intervalDays = Math.max(0, c.interval ?? 0);
+        const reps = Math.max(0, c.reps ?? 0);
+        const lapses = Math.max(0, c.lapses ?? 0);
+        const cardSuspended = c.queue === -1;
 
-      const pickField = (
-        fields: Record<string, { value: string }> | undefined,
-        preferred: string | undefined,
-        fallbacks: readonly string[],
-      ): string => {
-        if (!fields) return '';
-        if (preferred && fields[preferred]?.value?.trim()) return fields[preferred]!.value;
-        for (const name of fallbacks) {
-          if (fields[name]?.value?.trim()) return fields[name]!.value;
-        }
-        // Last resort when the note type uses custom field names: the Japanese value that looks most like a word,
-        // so a leading sentence field is not read as the word.
-        return fallbacks === FALLBACK_WORD_FIELDS ? guessWordValue(fields) : '';
-      };
-
-      const BATCH = 500;
-      for (let i = 0; i < cardIds.length; i += BATCH) {
-        const slice = cardIds.slice(i, i + BATCH);
-        const cards = await invoke<
-          Array<{
-            note: number;
-            interval: number;
-            reps: number;
-            lapses?: number;
-            queue: number;
-            fields: Record<string, { value: string }>;
-          }>
-        >('cardsInfo', { cards: slice });
-
-        for (const c of cards) {
-          const rawWord = pickField(c.fields, params.wordField, FALLBACK_WORD_FIELDS);
-          const rawReading = pickField(c.fields, params.readingField, FALLBACK_READING_FIELDS) || undefined;
-          const prev = noteById.get(c.note);
-          const intervalDays = Math.max(0, c.interval ?? 0);
-          const reps = Math.max(0, c.reps ?? 0);
-          const lapses = Math.max(0, c.lapses ?? 0);
-          const cardSuspended = c.queue === -1;
-
-          if (!prev) {
-            noteById.set(c.note, {
-              noteId: c.note,
-              rawWord,
-              rawReading,
-              intervalDays,
-              reps,
-              lapses,
-              isLeech: false,
-              cardCount: 1,
-              suspendedCount: cardSuspended ? 1 : 0,
-              suspended: cardSuspended,
-            });
-          } else {
-            prev.cardCount += 1;
-            if (cardSuspended) prev.suspendedCount += 1;
-            const prevAllSuspended = prev.suspended;
-            const nextAllSuspended = prev.suspendedCount === prev.cardCount;
-            prev.suspended = nextAllSuspended;
-            if (lapses > prev.lapses) prev.lapses = lapses;
-
-            // Prefer an active card's interval/reps over a suspended card; otherwise keep the highest interval.
-            const takeMetrics =
-              (prevAllSuspended && !cardSuspended) ||
-              ((!cardSuspended || nextAllSuspended) && intervalDays > prev.intervalDays);
-            if (takeMetrics) {
-              prev.rawWord = rawWord || prev.rawWord;
-              prev.rawReading = rawReading ?? prev.rawReading;
-              prev.intervalDays = intervalDays;
-              prev.reps = reps;
-            }
-          }
-        }
-        if (!silent) {
-          ankiProgress.value = { phase: 'reading', done: Math.min(cardIds.length, i + BATCH), total: cardIds.length };
-        }
-      }
-
-      // Fetch Anki note tags so "Leeches" matches Anki's own `leech` tag rather than a hardcoded lapse threshold.
-      const noteIds = [...noteById.keys()];
-      for (let i = 0; i < noteIds.length; i += BATCH) {
-        try {
-          const notes = await invoke<Array<{ noteId: number; tags?: string[] }>>('notesInfo', {
-            notes: noteIds.slice(i, i + BATCH),
+        if (!prev) {
+          noteById.set(c.note, {
+            noteId: c.note,
+            rawWord,
+            rawReading,
+            intervalDays,
+            reps,
+            lapses,
+            isLeech: false,
+            cardCount: 1,
+            suspendedCount: cardSuspended ? 1 : 0,
+            suspended: cardSuspended,
           });
-          for (const n of notes ?? []) {
-            const entry = noteById.get(n.noteId);
-            if (entry && Array.isArray(n.tags) && n.tags.some((tag) => tag.toLowerCase() === 'leech')) {
-              entry.isLeech = true;
-            }
+        } else {
+          prev.cardCount += 1;
+          if (cardSuspended) prev.suspendedCount += 1;
+          const prevAllSuspended = prev.suspended;
+          const nextAllSuspended = prev.suspendedCount === prev.cardCount;
+          prev.suspended = nextAllSuspended;
+          if (lapses > prev.lapses) prev.lapses = lapses;
+
+          // Prefer an active card's interval/reps over a suspended card; otherwise keep the highest interval.
+          const takeMetrics =
+            (prevAllSuspended && !cardSuspended) ||
+            ((!cardSuspended || nextAllSuspended) && intervalDays > prev.intervalDays);
+          if (takeMetrics) {
+            prev.rawWord = rawWord || prev.rawWord;
+            prev.rawReading = rawReading ?? prev.rawReading;
+            prev.intervalDays = intervalDays;
+            prev.reps = reps;
           }
-        } catch {
-          // Non-fatal: continue without note tags if AnkiConnect rejects notesInfo.
-          break;
         }
       }
+      progress(Math.min(cardIds.length, i + BATCH), cardIds.length);
+    }
 
-      const allItems = [...noteById.values()];
+    // Fetch Anki note tags so "Leeches" matches Anki's own `leech` tag rather than a hardcoded lapse threshold.
+    const noteIds = [...noteById.keys()];
+    for (let i = 0; i < noteIds.length; i += BATCH) {
+      try {
+        const notes = await invoke<Array<{ noteId: number; tags?: string[] }>>('notesInfo', {
+          notes: noteIds.slice(i, i + BATCH),
+        });
+        for (const n of notes ?? []) {
+          const entry = noteById.get(n.noteId);
+          if (entry && Array.isArray(n.tags) && n.tags.some((tag) => tag.toLowerCase() === 'leech')) {
+            entry.isLeech = true;
+          }
+        }
+      } catch {
+        // Non-fatal: continue without note tags if AnkiConnect rejects notesInfo.
+        break;
+      }
+    }
+
+    return [...noteById.values()];
+  }
+
+  /** Sends the notes that `read` gives in place of the ones brought before, and waits for the server to find their words. */
+  async function importAnkiNotes(
+    read: (progress: (done: number, total: number) => void) => Promise<AnkiWordNote[]>,
+    config: Omit<ConnectedAnki, 'serverAddress' | 'wordFields' | 'incremental'> | null,
+    params: { silent?: boolean; incremental?: boolean; discoverySource?: string } = {},
+  ): Promise<{ matched: number; ambiguous: number; unmatched: number } | null> {
+    const silent = Boolean(params.silent);
+    const incremental = Boolean(params.incremental);
+    const startedAt = performance.now();
+    let noteCount = 0;
+    let chunkCount = 0;
+    let failedChunk: number | null = null;
+    if (!silent) {
+      working.value = true;
+      ankiProgress.value = { phase: 'reading', done: 0, total: 0 };
+    }
+
+    try {
+      const allItems = await read((done, total) => {
+        if (!silent) ankiProgress.value = { phase: 'reading', done, total };
+      });
       if (allItems.length === 0) {
         return { matched: 0, ambiguous: 0, unmatched: 0 };
       }
@@ -885,12 +902,6 @@ export function useVocabulary() {
       // A server from before background imports answers the first chunk with its result instead of an import id;
       // the rest then go one by one, merged, as they used to (only for the length of a rolling deploy).
       let legacy: { matched: number; ambiguous: number; unmatched: number } | null = null;
-      const config = {
-        decksQuery: params.decksQuery,
-        wordField: params.wordField,
-        readingField: params.readingField || undefined,
-        matureIntervalDays: params.matureIntervalDays,
-      };
 
       for (let chunkIndex = 0; chunkIndex < chunkTotal; chunkIndex++) {
         const offset = chunkIndex * UPLOAD_CHUNK;
@@ -988,6 +999,29 @@ export function useVocabulary() {
       }
     }
   }
+
+  const importFromAnkiConnect = ({
+    silent,
+    incremental,
+    discoverySource,
+    ...params
+  }: ConnectedAnki & {
+    discoverySource?: 'smart_search' | 'anki_export_nudge' | 'catalog' | 'media' | 'episode';
+    silent?: boolean;
+  }) =>
+    importAnkiNotes(
+      (progress) => readConnectedAnki({ ...params, incremental }, progress),
+      {
+        decksQuery: params.decksQuery,
+        wordField: params.wordField,
+        readingField: params.readingField || undefined,
+        matureIntervalDays: params.matureIntervalDays,
+      },
+      { silent, incremental, discoverySource },
+    );
+
+  /** The words of a file saved by Anki. There is no Anki to read them from again later. */
+  const importAnkiFile = (notes: AnkiWordNote[]) => importAnkiNotes(async () => notes, null);
 
   /** Polls a background import until it is applied or failed; about a second apart, slower as it goes on. */
   async function waitForAnkiImport(importId: number, initial: AnkiImportStatus): Promise<AnkiImportStatus> {
@@ -1252,6 +1286,7 @@ export function useVocabulary() {
     importJpdb,
     importWaniKani,
     importFromAnkiConnect,
+    importAnkiFile,
     saveAlias,
     dismissNonWordUnmatched,
     clearSource,

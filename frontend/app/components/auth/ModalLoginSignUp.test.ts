@@ -19,7 +19,13 @@ vi.stubGlobal('useLoginModal', () => ({
 }));
 vi.stubGlobal('useNuxtApp', () => ({ $i18n: { t: (k: string) => k } }));
 vi.stubGlobal('usePostHog', () => ({ capture }));
-vi.stubGlobal('userStore', () => ({ sendMagicLink, signInWithCode, isLoggedIn: false }));
+const store = { sendMagicLink, signInWithCode, isLoggedIn: false, userId: '', userCreatedAt: '', sessionCreatedAt: '' };
+let destination = '';
+vi.stubGlobal('userStore', () => store);
+vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
+vi.stubGlobal('navigateTo', (path: string) => {
+  destination = path;
+});
 vi.stubGlobal('useToastError', toastError);
 vi.stubGlobal('useToastSuccess', toastSuccess);
 vi.stubGlobal('useI18n', () => ({ t: (k: string) => k, locale: ref('en') }));
@@ -72,6 +78,8 @@ async function resend(wrapper: ReturnType<typeof render>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  store.userId = '';
+  destination = '';
   vi.useFakeTimers();
   sendMagicLink.mockResolvedValue({ status: 'ok' });
   signInWithCode.mockResolvedValue('ok');
@@ -190,6 +198,18 @@ describe('typing the code from the email', () => {
     await box.trigger('keyup.enter');
     await flushPromises();
   }
+
+  test('a new account using an email code enters the localized welcome', async () => {
+    Object.assign(store, {
+      userId: '42',
+      userCreatedAt: '2026-09-01T10:00:00Z',
+      sessionCreatedAt: '2026-09-01T10:00:01Z',
+    });
+    const wrapper = render();
+    await sendTo(wrapper);
+    await enterCode(wrapper, '123456');
+    expect(destination).toBe('/es/welcome');
+  });
 
   test('signs in and closes on a good code', async () => {
     const wrapper = render();

@@ -1,4 +1,5 @@
 import { quotedForAnki } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import type { AnkiChoice, AnkiDeck, AnkiOverview } from '~/utils/studyImport/anki';
 
 /** Which cards of Anki, as the reader picks them. `written` is a search of their own, and then decks and type say nothing. */
 export interface AnkiCardsChoice {
@@ -25,6 +26,31 @@ export function ankiSearch({ decks, type, written, withoutNew, withoutSuspended 
   const said = new Set(written.split(/\s+/));
   const filters = [withoutNew && NEW, withoutSuspended && SUSPENDED].filter((one) => one && !said.has(one));
   return [...cards, ...filters].join(' ');
+}
+
+/**
+ * The search for the words already studied of what they chose among their decks. A search for a deck also finds what is in
+ * the decks inside it, so the ones left out are named, and so are the types of note that stay behind.
+ */
+export function studiedSearch({ decks, kinds }: AnkiOverview, choice: AnkiChoice): string {
+  const chosen = decks.filter(({ id }) => choice.decks.includes(id));
+  const has = (deck: AnkiDeck, other: AnkiDeck) => other.name.startsWith(`${deck.name}::`);
+  const others = decks.filter(
+    (deck) => !chosen.includes(deck) && chosen.some((one) => has(one, deck)) && !chosen.some((one) => has(deck, one)),
+  );
+  const seen = new Set(chosen.flatMap((deck) => deck.kinds.map(({ kind }) => kind)));
+  const left = kinds.filter(({ id }) => seen.has(id) && !choice.fields[id]);
+  return [
+    ankiSearch({
+      decks: chosen.map(({ name }) => name),
+      type: '',
+      written: '',
+      withoutNew: true,
+      withoutSuspended: true,
+    }),
+    ...others.map(({ name }) => `-deck:${quotedForAnki(name)}`),
+    ...left.map(({ name }) => `-note:${quotedForAnki(name)}`),
+  ].join(' ');
 }
 
 const NAME = String.raw`"(?:[^"\\]|\\.)*"`;

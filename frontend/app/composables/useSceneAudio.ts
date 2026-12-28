@@ -13,6 +13,8 @@ export function useSceneAudio(usual: () => number = () => 1) {
   const playing = ref(false);
   /** The one asked for last, as it was asked for. */
   const sounding = ref<string | null>(null);
+  /** How long the one that sounds takes, in seconds. */
+  const seconds = ref(0);
   /** The scene asked for last could not be loaded. */
   const failed = ref(false);
   let audio: HTMLAudioElement | null = null;
@@ -26,6 +28,7 @@ export function useSceneAudio(usual: () => number = () => 1) {
       audio.preload = 'auto';
       audio.addEventListener('playing', () => {
         playing.value = true;
+        seconds.value = audio?.duration ? audio.duration / audio.playbackRate : 0;
       });
       for (const event of ['pause', 'ended', 'error']) {
         audio.addEventListener(event, () => {
@@ -102,5 +105,5 @@ export function useSceneAudio(usual: () => number = () => 1) {
     ahead.clear();
   });
 
-  return { playing, sounding, failed, play, goOnWith, stop, preload };
+  return { playing, sounding, seconds, failed, play, goOnWith, stop, preload };
 }

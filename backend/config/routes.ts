@@ -291,6 +291,7 @@ import {
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
+import { getWelcome, getWordsBrought, saveWelcomeTest, undoWelcomeTest } from '@app/controllers/welcomeController';
 import { getStudyListen } from '@app/controllers/studyListenController';
 import { getStudyReminder, patchStudyReminder } from '@app/controllers/studyReminderController';
 import {
@@ -1110,6 +1111,13 @@ study(
   saveStudyFiles,
 );
 study('delete', '/files', deleteStudyFiles);
+
+// The welcome of a new account.
+const welcome = routesUnder('/v1/user/welcome', requireSessionAuth, searchInFlightLimit);
+welcome('get', '', getWelcome);
+welcome('post', '/test', saveWelcomeTest);
+welcome('post', '/undo', undoWelcomeTest);
+welcome('get', '/brought', getWordsBrought);
 
 // The reader's linked Ankis, for the pages of the site.
 const anki = routesUnder('/v1/user/anki', requireSessionAuth);

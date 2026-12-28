@@ -75,7 +75,7 @@ export interface SceneRequest {
 
 export interface SceneReader {
   user: Pick<User, 'id' | 'preferences'>;
-  vocabulary: CachedUserVocabulary;
+  vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>;
   /** Words they are learning well enough here to follow a sentence with them. */
   familiar: ReadonlySet<number>;
   /** The titles they study, for a reader who wants scenes of their own shows before any other. */

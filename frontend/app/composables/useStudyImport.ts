@@ -1,13 +1,13 @@
 import type { ImportSource, ImportStart, StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import { useIntervalFn } from '@vueuse/core';
+import { useOpenAnki } from '~/composables/useOpenAnki';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
 import { deviceTimeZone } from '~/utils/study';
 import type { AnkiChoice, AnkiOverview } from '~/utils/studyImport/anki';
-import type { AskAnki } from '~/utils/studyImport/ankiLive';
-import { AnkiRefusedError, type AnkiRefusal, isBlockedByBrowser } from '~/utils/studyImport/ankiRefusal';
+import { type AnkiRefusal, whyNotRead } from '~/utils/studyImport/ankiRefusal';
 import { importApi, importSteps, isAtWork, undoImport } from '~/utils/studyImport/api';
-import { type FileProblem, isRecord, UnusableFileError } from '~/utils/studyImport/cards';
+import type { FileProblem } from '~/utils/studyImport/cards';
 import type { ReadSummary } from '~/utils/studyImport/openFile';
 import { openFile, openLiveAnki, type OtherApp } from '~/utils/studyImport/reading';
 
@@ -21,7 +21,7 @@ const EXPECTED_EVERY_MS = 3_000;
 /** Brings the cards of another app: reads them here, sends them, and follows what the server makes of them. */
 export function useStudyImport() {
   const account = userStore();
-  const anki = ankiStore();
+  const openAnki = useOpenAnki();
   const study = useStudy();
   const addon = useAnkiAddon();
   const files = useStudyFiles();
@@ -66,8 +66,7 @@ export function useStudyImport() {
   }
 
   const fail = (from: ImportSource | 'file', error: unknown) => {
-    if (error instanceof UnusableFileError) problem.value = error.problem;
-    else problem.value = error instanceof AnkiRefusedError ? error.refusal : 'connect_error';
+    problem.value = whyNotRead(error);
     posthog.capture('study_import_unreadable', { from, problem: problem.value });
   };
 
@@ -95,21 +94,6 @@ export function useStudyImport() {
 
   /** `weights` are the ones of Jiten, which its file does not have. */
   const readFile = (file: File, weights?: number[]) => open('file', () => openFile(file, timeZone()), weights);
-
-  const askAnki: AskAnki = async (action, params) => {
-    const answer = await anki.executeAction(action, params, { silent: true });
-    if (answer && !answer.error) return answer.result;
-    const refusal = anki.connectFailure ?? 'unreachable';
-    throw new AnkiRefusedError(refusal === 'unreachable' && (await isBlockedByBrowser()) ? 'browser' : refusal);
-  };
-
-  /** The Anki open on this computer, once it lets us in. */
-  async function openAnki(): Promise<AskAnki> {
-    const allowed = await askAnki('requestPermission');
-    if (!isRecord(allowed) || allowed.permission !== 'granted') throw new AnkiRefusedError('permission_denied');
-    if (allowed.requireApikey) throw new AnkiRefusedError('key');
-    return askAnki;
-  }
 
   /** Reads the cards that are in it. */
   const readAnki = () => open('anki', async () => openLiveAnki(await openAnki(), timeZone()));

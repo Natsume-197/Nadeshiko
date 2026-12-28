@@ -6,7 +6,12 @@ import { APP_NAMES } from '~/utils/studyImport/apps';
 import { deckName } from '~/utils/ankiDeck';
 
 /** What to bring from Anki: the decks, and where the word is in each kind of card. */
-const props = defineProps<{ overview: AnkiOverview; problem: ImportProblem | null }>();
+const props = defineProps<{
+  overview: AnkiOverview;
+  problem: ImportProblem | null;
+  /** Only the words they have studied are of use, and nothing else of their cards. */
+  onlyStudied?: boolean;
+}>();
 const emit = defineEmits<{ next: [choice: AnkiChoice]; cancel: [] }>();
 
 const { t } = useI18n();
@@ -37,7 +42,7 @@ const chosenKinds = computed(() => {
   return [...kinds.value.values()].filter(({ id }) => inside.has(id));
 });
 
-const withFresh = ref(true);
+const withFresh = ref(!props.onlyStudied);
 const total = computed(() =>
   chosenDecks.value.map(counts).reduce((sum, one) => ({ words: sum.words + one.words, fresh: sum.fresh + one.fresh }), {
     words: 0,
@@ -78,7 +83,7 @@ const next = () =>
         <UiBaseIcon :path="mdiAlertCircleOutline" w="w-5" h="h-5" :size="20" />
         {{ t('study.import.choose.noHistory') }}
       </p>
-      <p v-if="overview.noMedia" class="import-choice__notice" data-testid="study-import-no-media">
+      <p v-if="overview.noMedia && !onlyStudied" class="import-choice__notice" data-testid="study-import-no-media">
         <UiBaseIcon :path="mdiImageOffOutline" w="w-5" h="h-5" :size="20" />
         {{ t('study.import.choose.noMedia') }}
       </p>
@@ -105,7 +110,7 @@ const next = () =>
         />
       </StudyLine>
       <StudyLine
-        v-if="!overview.noHistory && total.fresh > 0"
+        v-if="!onlyStudied && !overview.noHistory && total.fresh > 0"
         :name="t('study.import.choose.fresh')"
         :about="t('study.import.choose.freshAbout', { count: formatNumber(total.fresh) }, total.fresh)"
       >
