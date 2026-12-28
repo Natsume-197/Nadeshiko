@@ -1,3 +1,4 @@
+import { KANKEN_LEVELS } from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import type { Grid, KanjiIndexRow, KanjiLevel } from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import { JOYO_KANJI } from '~~/shared/data/joyoKanji';
 import { wanikaniLevels } from '~~/shared/data/wanikaniLevels';
@@ -59,8 +60,7 @@ export function groupsFor(
   };
   if (mode === 'kanken') {
     const byKanken = bucket((row) => row.kanken);
-    for (const level of ['10級', '9級', '8級', '7級', '6級', '5級', '4級', '3級', '準2級', '2級', '準1級', '1級'])
-      add(level, byKanken.get(level) ?? []);
+    for (const level of KANKEN_LEVELS) add(level, byKanken.get(level) ?? []);
   } else if (mode === 'strokes') {
     const byStrokes = bucket((row) => (row.strokes ? row.strokes : null));
     for (const count of [...byStrokes.keys()].sort((a, b) => a - b)) add(String(count), byStrokes.get(count) ?? []);
@@ -182,4 +182,22 @@ export function renderGrid(
     y += (Math.ceil(group.glyphs.length / columns) + 1) * size;
   }
   return canvas;
+}
+
+export const kanjiFiles = {
+  rtk: 'remembering_the_kanji',
+  klc: 'the_kodansha_kanji_learners_course_klc',
+  jpdb: 'jpdbv2_kanji_frequency_list',
+};
+export async function loadKanjiGroups(mode: keyof typeof kanjiFiles): Promise<KanjiGroup[]> {
+  const list = await $fetch<{ groups: { name: string; characters: string }[] }>(
+    `/data/kanji-groups/${kanjiFiles[mode]}.json`,
+  );
+  const seen = new Set<string>();
+  return list.groups
+    .map(({ name, characters }) => ({
+      label: name,
+      glyphs: Array.from(characters).filter((c) => c.trim() && !seen.has(c) && seen.add(c)),
+    }))
+    .filter((group) => group.glyphs.length);
 }

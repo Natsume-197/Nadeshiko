@@ -32,8 +32,8 @@ async function searched(db: DataSource, wordIds: readonly number[], search: Card
   const rows: Array<{ word_id: number }> = await db.query(
     `SELECT c.word_id, ${whole} AS whole FROM (
        SELECT word_id, at, NULL::text AS meaning, NULL::text AS note,
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.word_id AND f.active AND f.kana
-                ORDER BY f.common DESC, f.idx LIMIT 1) AS reading
+              CASE WHEN word_id < 0 THEN chr(-word_id/2) ELSE (SELECT f.text FROM dict.form f WHERE f.word_id = w.word_id AND f.active AND f.kana
+                ORDER BY f.common DESC, f.idx LIMIT 1) END AS reading
          FROM unnest($1::int[]) WITH ORDINALITY AS w(word_id, at)) c
       WHERE ${found} ORDER BY whole DESC NULLS LAST, c.at`,
     params,
@@ -58,16 +58,20 @@ async function comingWords(
   reader: StudyReader,
   vocabulary: CachedUserVocabulary,
   search: CardSearch,
-): Promise<Array<{ wordId: number; deckId: number | null }>> {
+): Promise<Array<{ wordId: number; deckId: number | null; writing?: boolean }>> {
   const { giving, decks, by } = await whatGives(db, reader, vocabulary, search);
   const taken = new Set<number>();
   const deckOf = new Map<number, number>();
+  const writing = new Set<number>();
   for (const { id } of decks) {
     const { newOrder } = by.settingsOf(id).options;
-    for (const { wordId } of await wordsOfDeck(giving, id, newOrder, MOST_COMING, taken)) deckOf.set(wordId, id);
+    for (const word of await wordsOfDeck(giving, id, newOrder, MOST_COMING, taken)) {
+      deckOf.set(word.wordId, id);
+      if (word.writing) writing.add(word.wordId);
+    }
   }
   const found = await searched(db, [...deckOf.keys()], search);
-  return found.map((wordId) => ({ wordId, deckId: deckOf.get(wordId) ?? null }));
+  return found.map((wordId) => ({ wordId, deckId: deckOf.get(wordId) ?? null, writing: writing.has(wordId) }));
 }
 
 /** How many there are, whatever their order. */
@@ -106,7 +110,7 @@ export async function browseCards(
     resolveReadings(db, shown),
     wordSummaries(
       db,
-      shown.map(({ wordId }) => wordId),
+      shown.map(({ wordId }) => wordId).filter((id) => id > 0),
       locale,
     ),
   ]);
@@ -115,13 +119,13 @@ export async function browseCards(
     ...listed,
     counts: { ...listed.counts, next: coming.length },
     total: coming.length,
-    own: coming.length,
-    cards: shown.flatMap(({ wordId, deckId }, i): ListedCard[] => {
+    own: coming.filter(({ wordId, writing }) => wordId > 0 && !writing).length,
+    cards: shown.flatMap(({ wordId, deckId, writing }, i): ListedCard[] => {
       const reading = readings[i];
       if (!reading) return [];
       return [
         {
-          key: studyCardKey(wordId, reading),
+          key: studyCardKey(wordId, reading, writing ? 'writing' : 'reading'),
           ...wordOfCard({ reading, meaning: null }, words.get(wordId)),
           deck: deckId,
           standing: 'next',
@@ -138,7 +142,9 @@ export async function browseCards(
 export async function browseKeys(db: DataSource, reader: StudyReader, listing: CardListing): Promise<string[]> {
   if (listing.filter !== 'next') return listCardKeys(db, reader.id, listing);
   const vocabulary = await vocabularyOf(db, reader);
-  const coming = (await comingWords(db, reader, vocabulary, listing)).slice(0, MAX_LISTED_KEYS);
+  const coming = (await comingWords(db, reader, vocabulary, listing))
+    .filter(({ wordId, writing }) => wordId > 0 && !writing)
+    .slice(0, MAX_LISTED_KEYS);
   const readings = await resolveReadings(db, coming);
   return coming.flatMap(({ wordId }, i) => (readings[i] ? [studyCardKey(wordId, readings[i])] : []));
 }
@@ -151,7 +157,7 @@ export async function comingCard(
   locale: 'en' | 'es',
 ): Promise<CardDetail | null> {
   const word = parseStudyCardKey(key);
-  if (word?.kind !== 'reading') return null;
+  if (!word || word.kind === 'listening') return null;
   const [reading] = await resolveReadings(db, [word]);
   if (reading !== word.reading) return null;
   const [card] = await completeCards(db, [newSlot(key, word.wordId)], await sceneReader(db, reader), locale);

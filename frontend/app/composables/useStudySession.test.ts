@@ -1429,6 +1429,40 @@ describe('the card’s scene', () => {
     ]);
     expect(session.current.value).toMatchObject({ pinned: true, note: 'mine' });
   });
+
+  test('merges new stroke parts returned with replacement writing scenes without duplicates', async () => {
+    const part = (character: string, strokes: string[]) => ({
+      character,
+      skill: 'writing' as const,
+      meanings: [],
+      readings: [],
+      strokes,
+      numbers: [],
+      level: null,
+      strokeCount: strokes.length,
+    });
+    server.queue = [
+      studyCard('1358280:たべる:writing', {
+        schedule: reviewSchedule({ dueAt: NOON - DAY }),
+        kanji: {
+          character: '食べる',
+          skill: 'writing',
+          meanings: ['to eat'],
+          readings: ['たべる'],
+          strokes: [],
+          numbers: [],
+          level: '9級',
+          strokeCount: 13,
+          parts: [part('食', ['M1,1']), part('べ', ['M2,2'])],
+        },
+      }),
+    ];
+    server.sceneParts = [part('べ', ['M2,2']), part('た', ['M3,3'])];
+    const session = open();
+    await session.start();
+    expect(await session.changeScene()).toBe(true);
+    expect(session.card.value?.kanji?.parts?.map((p) => p.character)).toEqual(['食', 'べ', 'た']);
+  });
 });
 
 describe('with the cards of the next days on this device', () => {

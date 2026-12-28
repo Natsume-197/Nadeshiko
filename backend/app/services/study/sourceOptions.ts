@@ -30,6 +30,7 @@ const isOneOf =
     choices.includes(value);
 
 const CHECKS: { [K in keyof SourceOptions]: (value: unknown) => boolean } = {
+  practice: isOneOf(['writing', 'recognition', 'both']),
   what: isOneOf(SOURCE_WORDS),
   amount: (value) => isWhole(value, 0, 99_999),
   skip: (value) => isWhole(value, 0, 99_998),
@@ -86,7 +87,8 @@ async function chosenWords(db: DataSource, source: WantedSource, words: SourceWo
   const { what, amount, skip, kanjiOnly, without } = source.options;
   const off = new Set(without.map((kind) => WORD_KINDS.indexOf(kind)));
   const isOf = (place: number): boolean => {
-    if ((kanjiOnly && words.kana[place]) || off.has(words.kinds[place] ?? 0)) return false;
+    if (((kanjiOnly || source.options.practice === 'writing') && words.kana[place]) || off.has(words.kinds[place] ?? 0))
+      return false;
     if (what === 'times') return (words.times[place] ?? 0) >= amount;
     if (what !== 'common') return true;
     const rank = words.ranks[place] ?? 0;
@@ -114,7 +116,7 @@ function unlocking(
   { options }: WantedSource,
   ids: readonly number[],
 ): Promise<Unlocking | null> {
-  if (takesAll(options)) return unlockOrder(db, userId, understood, [show]);
+  if (takesAll(options) && options.practice !== 'writing') return unlockOrder(db, userId, understood, [show]);
   const { order: _order, ...which } = options;
   return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) });
 }
@@ -125,10 +127,17 @@ export async function wantedWords(
   userId: number,
   understood: () => Promise<ReadonlySet<number>>,
   source: WantedSource,
-): Promise<GivenWords & { all: number }> {
+): Promise<GivenWords & { all: number; practiceOf: (id: number) => SourceOptions['practice'] }> {
   const words = await sourceWords(db, source);
-  const ids = await chosenWords(db, source, words);
-  const wanted = { all: words.ids.length, ids, segments: words.segments };
+  const ids = source.kanji ? words.ids : await chosenWords(db, source, words);
+  const practice = source.kanji
+    ? source.kanji.unit === 'word' || source.kanji.unit === 'homophones'
+      ? source.kanji.skill
+      : undefined
+    : source.options.practice;
+  const writable = practice === 'both' ? new Set(words.ids.filter((_, i) => !words.kana[i])) : null;
+  const practiceOf = (id: number) => (writable && !writable.has(id) ? ('recognition' as const) : practice);
+  const wanted = { all: words.ids.length, ids, segments: words.segments, practiceOf };
   const { what, amount } = source.options;
   const show = showOf(source);
   if (what !== 'cover' || !show) return wanted;

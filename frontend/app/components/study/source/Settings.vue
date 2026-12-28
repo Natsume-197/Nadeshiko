@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiCheck } from '@mdi/js';
-import { SOURCE_AMOUNTS, WORD_KINDS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { SOURCE_AMOUNTS, WORD_KINDS, type KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { CountedSource, SourceName, SourceOptions, WordKind } from '~/utils/study';
 
 /** Which words of a source come, and which of them go first. */
@@ -10,7 +10,12 @@ const props = defineProps<{
   counted: CountedSource | null;
   /** Its deck takes the words of all of them together, by an order of its own. */
   mixed?: boolean;
+  /** Allows changing a draft kanji source's skill and unit before it is saved. */
+  editableKanji?: boolean;
+  /** Allows editing the raw kanji list on custom or filtered selections. */
+  editableCharacters?: boolean;
 }>();
+const emit = defineEmits<{ 'update:kanji': [value: KanjiSelection] }>();
 const model = defineModel<SourceOptions>({ required: true });
 
 const { t } = useI18n();
@@ -35,6 +40,76 @@ const firsts = computed(() => firstOf(props.source));
 const order = computed({
   get: () => (firsts.value.some(({ value }) => value === model.value.order) ? model.value.order : 'usual'),
   set: (value) => set({ order: value }),
+});
+const skills = computed(() =>
+  (['recognition', 'writing', 'both'] as const).map((value) => ({
+    value,
+    label: t(`study.kanji.${value}`),
+    about: t(`study.kanji.${value}About`),
+  })),
+);
+const kanjiSkills = computed(() =>
+  (['writing', 'recognition', 'both'] as const).map((value) => ({
+    value,
+    label: t(`study.kanji.${value}`),
+    about: t(`study.kanji.${value}About`),
+  })),
+);
+const kanjiUnits = computed(() => [
+  { value: 'word' as const, label: t('study.kanji.word'), about: t('study.kanji.wordAbout') },
+  { value: 'homophones' as const, label: t('study.kanji.homophones'), about: t('study.kanji.homophonesAbout') },
+  { value: 'character' as const, label: t('study.kanji.character'), about: t('study.kanji.characterAbout') },
+]);
+/** Keeps graduated `previous` kanji intact when temporarily switching to individual-character mode and back. */
+const savedPrevious = ref<string | undefined>(props.source.kanji?.previous);
+watch(
+  () => props.source.kanji?.previous,
+  (value) => {
+    if (value !== undefined) savedPrevious.value = value;
+  },
+);
+function patchKanji(change: {
+  skill?: KanjiSelection['skill'];
+  unit?: 'word' | 'homophones' | 'character';
+  characters?: string;
+}) {
+  const current = props.source.kanji;
+  if (!current) return;
+  const nextUnit = change.unit ?? current.unit ?? 'character';
+  const wordUnit = nextUnit === 'word' || nextUnit === 'homophones';
+  const prev = current.previous ?? savedPrevious.value;
+  emit('update:kanji', {
+    name: current.name,
+    characters: change.characters ?? current.characters,
+    skill: change.skill ?? current.skill,
+    ...(wordUnit ? { unit: nextUnit, ...(prev !== undefined && { previous: prev }) } : {}),
+  });
+}
+const kanjiSkill = computed<KanjiSelection['skill']>({
+  get: () => props.source.kanji?.skill ?? 'writing',
+  set: (value) => patchKanji({ skill: value }),
+});
+const kanjiUnit = computed<'word' | 'homophones' | 'character'>({
+  get: () => props.source.kanji?.unit ?? 'character',
+  set: (value) => patchKanji({ unit: value }),
+});
+const kanjiText = ref(props.source.kanji?.characters ?? '');
+watch(
+  () => props.source.kanji?.characters,
+  (value) => {
+    if (value === undefined) return;
+    const cleaned = [...new Set(kanjiText.value.match(/\p{Unified_Ideograph}/gu) ?? [])].join('');
+    if (cleaned !== value) kanjiText.value = value;
+  },
+);
+watch(kanjiText, (value) => {
+  if (!props.editableKanji || !props.editableCharacters || !props.source.kanji) return;
+  const characters = [...new Set(value.match(/\p{Unified_Ideograph}/gu) ?? [])].join('');
+  if (characters !== props.source.kanji.characters) patchKanji({ characters });
+});
+const practice = computed({
+  get: () => model.value.practice ?? 'recognition',
+  set: (value) => set({ practice: value }),
 });
 const kanjiOnly = field('kanjiOnly');
 const amount = field('amount');
@@ -82,7 +157,47 @@ function toggle(kind: WordKind) {
 
 <template>
   <div class="source-settings" data-testid="study-source-options">
-    <StudyGroup :title="t('study.source.group')">
+    <StudyGroup v-if="source.kanji" :title="t('study.new.ways.kanji')">
+      <StudyLine :name="t('study.kanji.skill')">
+        <StudySelect
+          v-if="editableKanji"
+          v-model="kanjiSkill"
+          :options="kanjiSkills"
+          :name="t('study.kanji.skill')"
+          test-id="kanji-study-skill"
+        />
+        <template v-else>{{ t(`study.kanji.${source.kanji.skill}`) }}</template>
+      </StudyLine>
+      <StudyLine :name="t('study.kanji.unit')">
+        <StudySelect
+          v-if="editableKanji"
+          v-model="kanjiUnit"
+          :options="kanjiUnits"
+          :name="t('study.kanji.unit')"
+          test-id="kanji-study-unit"
+        />
+        <template v-else>{{ t(`study.kanji.${source.kanji.unit ?? 'character'}`) }}</template>
+      </StudyLine>
+      <StudyLine v-if="!mixed" :name="t('study.source.first.label')">
+        <StudySelect v-model="order" :options="firsts" :name="t('study.source.first.label')" test-id="study-source-first" />
+      </StudyLine>
+      <div v-if="editableKanji && editableCharacters" class="source-settings__chars">
+        <textarea
+          v-model="kanjiText"
+          class="nd-input"
+          rows="3"
+          lang="ja"
+          spellcheck="false"
+          :aria-label="t('study.kanji.custom')"
+          :placeholder="t('study.kanji.customPlaceholder')"
+          data-testid="kanji-study-chars"
+        />
+      </div>
+    </StudyGroup>
+    <StudyGroup v-else :title="t('study.source.group')">
+      <StudyLine :name="t('study.kanji.skill')">
+        <StudySelect v-model="practice" :options="skills" :name="t('study.kanji.skill')" test-id="study-source-practice" />
+      </StudyLine>
       <StudyLine :name="t('study.source.what.label')">
         <StudySelect v-model="what" :options="whats" :name="t('study.source.what.label')" test-id="study-source-what" />
       </StudyLine>
@@ -105,11 +220,11 @@ function toggle(kind: WordKind) {
       <StudyLine v-if="!mixed" :name="t('study.source.first.label')">
         <StudySelect v-model="order" :options="firsts" :name="t('study.source.first.label')" test-id="study-source-first" />
       </StudyLine>
-      <StudyLine :name="t('study.source.kanjiOnly')">
+      <StudyLine v-if="practice !== 'writing'" :name="t('study.source.kanjiOnly')">
         <StudySwitch v-model="kanjiOnly" :label="t('study.source.kanjiOnly')" data-testid="study-source-kanji" />
       </StudyLine>
     </StudyGroup>
-    <StudyGroup :title="t('study.source.kinds.title')">
+    <StudyGroup v-if="!source.kanji" :title="t('study.source.kinds.title')">
       <template #side>
         <button type="button" class="source-settings__all" data-testid="study-source-kinds-all" @click="set({ without: isWithout ? [] : [...WORD_KINDS] })">
           {{ t(isWithout ? 'study.source.kinds.all' : 'study.source.kinds.none') }}
@@ -132,6 +247,19 @@ function toggle(kind: WordKind) {
 .source-settings {
   display: grid;
   gap: 12px;
+}
+
+.source-settings__chars {
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--study-line);
+}
+
+.source-settings__chars textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.6;
+  resize: vertical;
 }
 
 .source-settings__cover {

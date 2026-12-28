@@ -1,4 +1,4 @@
-import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import { parseStudyCardKey, targetCharacter, writingCue } from '@brigadasos/nadeshiko-shared/study';
 import type { estypes } from '@elastic/elasticsearch';
 import { client, INDEX_NAME } from '@config/elasticsearch';
 import { CategoryType, Media, type User } from '@app/models';
@@ -26,7 +26,7 @@ import { type Db } from './db';
 
 /**
  * Which scene a card shows. Elasticsearch gives a random handful of good sentences that say the word; the choice among
- * them (one unknown word at most, titles the reader watches, nothing seen lately) is made here, so no per-reader
+ * them (quality, titles the reader watches, comprehension with Smart Search) is made here, so no per-reader
  * script runs over the corpus and a whole batch of cards is one round trip.
  */
 
@@ -67,13 +67,15 @@ export interface SceneRequest {
   count?: number;
   /** Days between reviews of the card: the scene grows with the word. */
   days?: number;
-  /** For a card without text: a clear scene with nothing else unknown, `only` one like that or `rather` one. Not
+  /** For a card without text: a clear scene (also comprehensible with Smart Search), `only` or `rather`. Not
    * `lastRead`, the one its word was read in last, while there is another. */
   byEar?: 'only' | 'rather';
   lastRead?: number;
 }
 
 export interface SceneReader {
+  /** Smart Search access, resolved on the server. */
+  personalized?: boolean;
   user: Pick<User, 'id' | 'preferences'>;
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>;
   /** Words they are learning well enough here to follow a sentence with them. */
@@ -144,11 +146,48 @@ export function sceneCost(
   );
 }
 
+const SINGLE_KANJI_WORD = /^\p{Unified_Ideograph}$/u;
+const KANJI_CHAR = /\p{Unified_Ideograph}/u;
+const NAME_PREFIX = /(?:Mr|Ms|Mrs|Dr|Prof)\.?\s*$/i;
+const NAME_SUFFIX = /^(?:さん|くん|君|ちゃん|様|さま|氏|殿)/u;
+
+/** True when a bare single-kanji word appears standalone (not glued to adjacent kanji or a person honorific). */
+function hasStandaloneKanji(text: string, word: string): boolean {
+  let at = text.indexOf(word);
+  while (at !== -1) {
+    const before = at > 0 ? text[at - 1] : '';
+    const after = at + word.length < text.length ? text[at + word.length] : '';
+    const glued =
+      Boolean((before && KANJI_CHAR.test(before)) || (after && KANJI_CHAR.test(after))) ||
+      NAME_PREFIX.test(text.slice(Math.max(0, at - 8), at)) ||
+      NAME_SUFFIX.test(text.slice(at + word.length, at + word.length + 4));
+    if (!glued) return true;
+    at = text.indexOf(word, at + word.length);
+  }
+  return false;
+}
+
+// A word shouted on its own, a broken subtitle, or a missing audio duration
+// offers less context than a clear line. Keep these usable as a fallback.
+function writingContextCost(text: string, word: string, durationMs: number): number {
+  const surrounding = text.replaceAll(word, '').replace(/[^ぁ-ゖァ-ヶ\p{Unified_Ideograph}]/gu, '');
+  const fragment = surrounding.length < 2 ? 6 : /(?:\.{3}|…|[!?！？]\s+|[-―]$)/u.test(text) ? 2 : 0;
+  const dense = Math.max(0, (surrounding.match(/\p{Unified_Ideograph}/gu)?.length ?? 0) - 3);
+  const gluedPenalty = SINGLE_KANJI_WORD.test(word) && !hasStandaloneKanji(text, word) ? 25 : 0;
+  return fragment + Math.min(2, dense) + (text.includes(word) ? 0 : 1) + (durationMs > 0 ? 0 : 2) + gluedPenalty;
+}
+
 type Filters = Record<'filter' | 'must_not', estypes.QueryDslQueryContainer[]>;
 
 /** The scenes that say a word. The text narrows it down; `wordIds`, which is not indexed, tells homographs apart among
- * those. */
-const sayingWord = (wordId: number, forms: readonly string[], filters: Filters): estypes.QueryDslQueryContainer => ({
+ * those. When `requireWordId` is false (writing fallback for unattributed counters/numerals like 一つ, 十), `writingCue`
+ * validates the exact surface and reading on the fetched tokens. */
+const sayingWord = (
+  wordId: number,
+  forms: readonly string[],
+  filters: Filters,
+  requireWordId = true,
+): estypes.QueryDslQueryContainer => ({
   bool: {
     filter: [
       ...filters.filter,
@@ -158,7 +197,7 @@ const sayingWord = (wordId: number, forms: readonly string[], filters: Filters):
           minimum_should_match: 1,
         },
       },
-      { terms: { wordIds: countedAs(wordId) } },
+      ...(requireWordId && wordId > 0 ? [{ terms: { wordIds: countedAs(wordId) } }] : []),
     ],
     must_not: filters.must_not,
   },
@@ -171,14 +210,31 @@ function sampleQuery(
   filters: Filters,
   watched: ReadonlySet<number>,
   first: boolean,
+  meanings: string[] = [],
+  requireWordId = true,
 ): estypes.QueryDslQueryContainer {
   return {
     function_score: {
-      query: sayingWord(wordId, forms, filters),
+      query: sayingWord(wordId, forms, filters, requireWordId),
       functions: [
         { random_score: { seed, field: '_seq_no' } },
         { filter: { term: { quality: 0 } }, weight: 1 },
         { filter: { range: { characterCount: { gte: 7, lte: 28 } } }, weight: 0.7 },
+        // A dictionary match in the translation helps distinguish names from words, e.g. 月.
+        ...(meanings.length
+          ? [
+              {
+                filter: {
+                  bool: {
+                    _name: 'writingMeaning',
+                    should: meanings.map((text) => ({ match_phrase: { textEn: text } })),
+                    minimum_should_match: 1,
+                  },
+                },
+                weight: 3,
+              },
+            ]
+          : []),
         // With 3, all of theirs are in the sample before any other.
         ...(watched.size > 0 ? [{ filter: { terms: { mediaId: [...watched] } }, weight: first ? 3 : 0.5 }] : []),
       ],
@@ -198,6 +254,10 @@ const numbers = (fields: Record<string, unknown> | undefined, name: string): num
  * another: すみません for 住む. So a word that is written with kanji is only looked for with them.
  */
 async function writtenForms(db: { query: (sql: string, params: unknown[]) => Promise<unknown> }, wordIds: number[]) {
+  const forms = new Map<number, string[]>();
+  for (const id of wordIds) if (id < 0) forms.set(id, [targetCharacter(id)]);
+  const ids = wordIds.filter((id) => id > 0);
+  if (!ids.length) return forms;
   const rows = (await db.query(
     `SELECT word_id, (array_agg(text ORDER BY common DESC, kana, idx))[1:${MAX_FORMS}] AS forms
        FROM (SELECT word_id, text, common, kana, idx,
@@ -207,9 +267,10 @@ async function writtenForms(db: { query: (sql: string, params: unknown[]) => Pro
               SELECT 1 FROM dict.sense s
                WHERE s.word_id = form.word_id AND s.lang = 'eng' AND s.idx = 0 AND 'uk' = ANY(s.misc))
       GROUP BY word_id`,
-    [wordIds, UNUSUAL],
+    [ids, UNUSUAL],
   )) as Array<{ word_id: number; forms: string[] }>;
-  return new Map(rows.map((row) => [row.word_id, row.forms]));
+  for (const row of rows) forms.set(row.word_id, row.forms);
+  return forms;
 }
 
 /** Whether a sentence has the kanji of a word, which keeps them however it ends: 付 for 付く. Any sentence will do for a
@@ -221,9 +282,13 @@ function asWritten(forms: readonly string[]): (sentence: string) => boolean {
 }
 
 /** The ones for a card without text. */
-function forEar<T extends Candidate & { unknown: number }>(candidates: T[], { byEar, lastRead }: SceneRequest): T[] {
+function forEar<T extends Candidate & { unknown: number }>(
+  candidates: T[],
+  { byEar, lastRead }: SceneRequest,
+  personalized: boolean,
+): T[] {
   const others = candidates.filter(({ id }) => id !== lastRead);
-  const clear = others.filter(({ quality, unknown }) => quality === 0 && unknown === 0);
+  const clear = others.filter(({ quality, unknown }) => quality === 0 && (!personalized || unknown === 0));
   if (clear.length > 0 || byEar === 'only') return clear;
   return others.length > 0 ? others : candidates;
 }
@@ -276,6 +341,32 @@ export async function countScenes(
   return (await client.count({ index: INDEX_NAME, query })).count;
 }
 
+async function writingMeanings(db: Parameters<typeof writtenForms>[0], requests: readonly SceneRequest[]) {
+  const ids = requests
+    .filter((r) => !r.segmentId && r.wordId > 0 && parseStudyCardKey(r.key)?.kind === 'writing')
+    .map((r) => r.wordId);
+  const result = new Map<number, string[]>();
+  if (!ids.length) return result;
+  const rows = (await db.query(
+    `SELECT word_id,glosses FROM dict.sense
+    WHERE word_id=ANY($1::int[]) AND lang='eng' AND idx=0`,
+    [ids],
+  )) as Array<{ word_id: number; glosses: Array<{ text: string }> }>;
+  for (const row of rows) {
+    const terms = (row.glosses ?? [])
+      .map((g) =>
+        g.text
+          .replace(/^to /, '')
+          .replace(/ *\(.*/, '')
+          .trim(),
+      )
+      .filter((text) => text.length >= 3 && text.length <= 35)
+      .slice(0, 3);
+    if (terms.length) result.set(row.word_id, terms);
+  }
+  return result;
+}
+
 export async function pickScenes(
   db: Parameters<typeof writtenForms>[0],
   requests: readonly SceneRequest[],
@@ -284,9 +375,10 @@ export async function pickScenes(
   within?: { mediaId: number; episode: number },
 ): Promise<Map<string, StudyScene[]>> {
   if (requests.length === 0) return new Map();
-  const [forms, watched] = await Promise.all([
+  const [forms, watched, meanings] = await Promise.all([
     writtenForms(db, [...new Set(requests.map((request) => request.wordId))]),
     loadWatchedMediaContext(reader.user.id),
+    writingMeanings(db, requests),
   ]);
   const exclusions = await scenesFor(reader.user, watched, within);
 
@@ -312,6 +404,7 @@ export async function pickScenes(
                 exclusions,
                 shows,
                 own !== undefined,
+                meanings.get(request.wordId),
               ),
             },
           ]),
@@ -325,11 +418,13 @@ export async function pickScenes(
   const picked: Picked[] = requests.flatMap((request) =>
     request.segmentId ? [{ request, ids: [request.segmentId], unknown: new Map() }] : [],
   );
-  sampled.forEach((request, i) => {
-    const item = response.responses[i];
-    if (!isSuccessfulMsearchItem(item)) return;
+  const rankHits = (request: SceneRequest, item: estypes.MsearchResponseItem | undefined) => {
+    if (!isSuccessfulMsearchItem(item)) return [] as Array<Candidate & { unknown: number; cost: number }>;
     const recent = request.recent ?? [];
-    const isAsWritten = asWritten(forms.get(request.wordId) ?? []);
+    const written = forms.get(request.wordId) ?? [];
+    const isAsWritten = asWritten(written);
+    const writing = parseStudyCardKey(request.key)?.kind === 'writing';
+    const word = writing && request.wordId > 0 ? written.find(hasKanji) : undefined;
     const candidates = (item as estypes.SearchResponseBody).hits.hits.map((hit) => {
       const candidate: Candidate = {
         id: Number(hit._id),
@@ -340,18 +435,41 @@ export async function pickScenes(
         durationMs: numbers(hit.fields, 'durationMs')[0] ?? 0,
       };
       const unknown = unknownIn(candidate.wordIds, request.wordId);
+      const text = (hit._source as Pick<SegmentDocumentShape, 'textJa'> | undefined)?.textJa ?? '';
       const cost =
-        sceneCost({ ...candidate, unknown }, shows, recent, request.days, own ? FIRST_WORTH : WATCHED_WORTH) +
-        (isAsWritten((hit._source as Pick<SegmentDocumentShape, 'textJa'> | undefined)?.textJa ?? '')
-          ? 0
-          : NOT_AS_WRITTEN);
+        sceneCost(
+          { ...candidate, unknown: reader.personalized ? unknown : 0 },
+          shows,
+          recent,
+          request.days,
+          own ? FIRST_WORTH : WATCHED_WORTH,
+        ) +
+        (Array.isArray(hit.matched_queries) && hit.matched_queries.includes('writingMeaning') ? -9 : 0) +
+        (isAsWritten(text) ? 0 : NOT_AS_WRITTEN) +
+        (word ? writingContextCost(text, word, candidate.durationMs) : 0);
       return { ...candidate, unknown, cost };
     });
     candidates.sort((a, b) => a.cost - b.cost);
-    const best = (request.byEar ? forEar(candidates, request) : candidates).slice(
+    return (request.byEar ? forEar(candidates, request, !!reader.personalized) : candidates).slice(
       0,
-      Math.max(FINALISTS, (request.count ?? 1) + 2),
+      Math.max(word ? 2 * FINALISTS : FINALISTS, (request.count ?? 1) + 2),
     );
+  };
+
+  // Writing cards for numerals/counters (e.g. 一つ, 十) may have zero `wordIds` hits because the
+  // tokenizer skips attributing counters. Retry those 0-hit writing cards by exact surface phrase.
+  const missedWriting: SceneRequest[] = [];
+  sampled.forEach((request, i) => {
+    const best = rankHits(request, response.responses[i]);
+    if (
+      !best.length &&
+      request.wordId > 0 &&
+      parseStudyCardKey(request.key)?.kind === 'writing' &&
+      (forms.get(request.wordId) ?? []).some(hasKanji)
+    ) {
+      missedWriting.push(request);
+      return;
+    }
     picked.push({
       request,
       ids: best.map((candidate) => candidate.id),
@@ -359,7 +477,41 @@ export async function pickScenes(
     });
   });
 
-  return readScenes(picked, exclusions, unknownIn);
+  if (missedWriting.length) {
+    const fallback = await client.msearch({
+      index: INDEX_NAME,
+      searches: missedWriting.flatMap((request) => [
+        {},
+        {
+          size: SAMPLE_SIZE,
+          track_total_hits: false,
+          _source: ['textJa'],
+          docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
+          query: sampleQuery(
+            request.wordId,
+            [(forms.get(request.wordId) ?? []).find(hasKanji) ?? ''].filter(Boolean),
+            request.seed,
+            exclusions,
+            shows,
+            own !== undefined,
+            meanings.get(request.wordId),
+            false,
+          ),
+        },
+      ]),
+    });
+    missedWriting.forEach((request, i) => {
+      const best = rankHits(request, fallback?.responses?.[i]);
+      if (!best.length) return;
+      picked.push({
+        request,
+        ids: best.map((candidate) => candidate.id),
+        unknown: new Map(best.map((candidate) => [candidate.id, candidate.unknown])),
+      });
+    });
+  }
+
+  return readScenes(picked, exclusions, unknownIn, forms);
 }
 
 /** Which of these tokens are the word. `attributed` has the word that each one was found to be. */
@@ -396,6 +548,7 @@ async function readScenes(
   picked: readonly Picked[],
   exclusions: Filters,
   unknownIn: (wordIds: readonly number[], wordId: number) => number,
+  forms: ReadonlyMap<number, string[]>,
 ): Promise<Map<string, StudyScene[]>> {
   const ids = [...new Set(picked.flatMap((pick) => pick.ids))];
   if (ids.length === 0) return new Map();
@@ -414,21 +567,44 @@ async function readScenes(
   const byId = new Map((segments as FoundSegment[]).map((segment) => [segment.id, segment]));
   const wordIdsOf = new Map(found.hits.hits.map((hit) => [Number(hit._id), hit._source?.wordIds ?? []]));
   const tokensOf = (segment: SegmentOutput) => (segment.textJa.tokens ?? []) as AttributableToken[];
-  const attributed = await attributeTokensOnDemand(segments.flatMap(tokensOf));
+  const attributed = picked.some(({ request }) => request.wordId > 0)
+    ? await attributeTokensOnDemand(segments.flatMap(tokensOf))
+    : new Map<string, number | null>();
 
   const scenes = new Map<string, StudyScene[]>();
   for (const { request, ids: candidates, unknown } of picked) {
-    const { reading } = parseStudyCardKey(request.key) ?? {};
+    const { reading, kind } = parseStudyCardKey(request.key) ?? {};
     const list: StudyScene[] = [];
+    const wordWriting = request.wordId > 0 && kind === 'writing';
+    const word = wordWriting ? forms.get(request.wordId)?.find(hasKanji) : undefined;
     for (const id of candidates) {
       const segment = byId.get(id);
       const media = segment && mediaMap[segment.mediaPublicId];
       if (!segment || !media) continue;
-      const wordTokens = tokensSaying(tokensOf(segment), attributed, request.wordId);
+      const glyph = request.wordId < 0 ? targetCharacter(request.wordId) : null;
+      if (glyph && !segment.textJa.content.includes(glyph)) continue;
+      let wordTokens = glyph
+        ? (segment.textJa.tokens ?? []).flatMap((token, i) => (token.s.includes(glyph) ? [i] : []))
+        : tokensSaying(tokensOf(segment), attributed, request.wordId);
+      if (wordWriting && word && reading && !wordTokens.length) {
+        wordTokens = (segment.textJa.tokens ?? []).flatMap((token, i) =>
+          token.s === word && toHiragana(token.r) === reading ? [i] : [],
+        );
+      }
+      if (
+        wordWriting &&
+        (!word ||
+          !reading ||
+          !writingCue(word, reading, segment.textJa.content, segment.textJa.tokens ?? [], wordTokens))
+      )
+        continue;
       // A scene the reader chose is shown even if the word cannot be marked in it.
-      if (wordTokens.length === 0 && !request.segmentId) continue;
+      if (!glyph && wordTokens.length === 0 && !request.segmentId) continue;
       const { textJa } = segment;
-      const tokens = reading && textJa.tokens ? readAsCard(textJa.tokens, wordTokens, reading) : textJa.tokens;
+      const tokens =
+        !wordWriting && !glyph && reading && textJa.tokens
+          ? readAsCard(textJa.tokens, wordTokens, reading)
+          : textJa.tokens;
       list.push({
         segment: { ...segment, textJa: { ...textJa, tokens } },
         media,

@@ -31,6 +31,7 @@ test('progress annotates the dictionary in place only for signed-in readers', as
     )
     .mockResolvedValue({ ...grid, notes: [123], sources: ['anki'] });
   const t = (key: string) => key;
+  vi.stubGlobal('useNewDeck', () => ref(null));
   vi.stubGlobal('useRoute', () => route);
   vi.stubGlobal('useRouter', () => ({ push: (to: typeof route) => Object.assign(route, to) }));
   vi.stubGlobal('useI18n', () => ({ t, locale: ref('en') }));

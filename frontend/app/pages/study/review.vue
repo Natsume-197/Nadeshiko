@@ -90,13 +90,13 @@ const look = computed(() => cardSettings.value?.options ?? null);
 const { templateOf } = useCardTemplates();
 /** The designs of the community come from another site, which the cards of this device do without, and none of them has
  * a front to listen to. */
-const isDrawn = (one: StudyCard) => !one.kept && !one.byEar;
+const isDrawn = (one: StudyCard) => !one.kanji && !one.kept && !one.byEar;
 const chosen = computed(() => templateOf(look.value?.template));
 const template = computed(() => (card.value && isDrawn(card.value) ? chosen.value : null));
 /** Our own card on the table: the reader's choice, or because the template they chose did not come out. */
 const ours = ref(false);
 const nextCards = shallowRef<StudyCard[]>([]);
-const nextToDraw = computed(() => nextCards.value.filter((next) => !next.byEar));
+const nextToDraw = computed(() => nextCards.value.filter((next) => !next.kanji && !next.byEar));
 const keys = computed(() => keysInUse(options.value?.keys));
 const nextAnkiCards = shallowRef<DeckCard[]>([]);
 /** The cards in the frames that draw them, one of the template and one of Anki. While it is another card that is on the
@@ -123,6 +123,7 @@ function heardOn(side: 'front' | 'back'): string[] {
   if (ankiCard.value) {
     return ankiCard.value.rules.autoplay === false ? [] : deckSounds(ankiCard.value, side === 'front' ? 'q' : 'a');
   }
+  if (card.value?.kanji && side === 'front') return [];
   return card.value && look.value ? soundsOf(card.value, side, look.value) : [];
 }
 const frontSounds = computed(() => heardOn('front'));
@@ -137,7 +138,7 @@ const playScene = (speed = 1) => audio.play(card.value && sceneSound(card.value)
 /** Before the answer, only what the front has to say. */
 function replay(speed = 1) {
   if (ankiCard.value) audio.play(ankiSounds.value);
-  else if (revealed.value) playScene(speed);
+  else if (revealed.value || card.value?.kanji?.skill === 'writing') playScene(speed);
   else audio.play(frontSounds.value, speed);
 }
 function playWord() {
@@ -224,6 +225,7 @@ const changeScene = () =>
   });
 
 const act = (action: CardAction) => {
+  if (card.value?.kanji && (action === 'known' || action === 'ignore')) return;
   if (!card.value || card.value.kept) return;
   audio.stop();
   posthog.capture('study_card_action', { action });
@@ -248,7 +250,7 @@ function closeContext() {
 }
 
 const openEdit = (note = false) => {
-  if (!revealed.value || !card.value || card.value.kept) return;
+  if (!revealed.value || !card.value || card.value.kept || card.value.kanji) return;
   atNote.value = note;
   editing.value = true;
 };
@@ -508,7 +510,7 @@ watch(isOver, (over) => {
             @dismiss="session.dismissHelp"
           />
 
-          <div v-if="!revealed && card.schedule.state === 'new' && !card.kept" class="review__tools">
+          <div v-if="!revealed && !card.kanji && card.schedule.state === 'new' && !card.kept" class="review__tools">
             <button type="button" class="review__tool" :disabled="busy" data-testid="study-known-already" @click="act('known')">
               <UiBaseIcon :path="mdiCheckAll" w="w-5" h="h-5" size="18" />
               {{ t('study.review.known') }}
@@ -533,18 +535,18 @@ watch(isOver, (over) => {
               <UiBaseIcon :path="mdiMovieOpenOutline" w="w-5" h="h-5" size="19" />
               <span class="review__tool-name">{{ t('study.review.context') }}</span>
             </button>
-            <button type="button" class="review__tool" :title="compact ? t('study.review.edit') : undefined" data-testid="study-edit-open" @click="openEdit()">
+            <button v-if="!card.kanji" type="button" class="review__tool" :title="compact ? t('study.review.edit') : undefined" data-testid="study-edit-open" @click="openEdit()">
               <UiBaseIcon :path="mdiPencilOutline" w="w-5" h="h-5" size="18" />
               <span class="review__tool-name">{{ t('study.review.edit') }}</span>
             </button>
             <StudyMoreMenu id="nd-study-more" :label="t('study.review.more')" button-class="review__tool" test-id="study-more">
               <SearchDropdownItem :text="t('study.later.action')" :icon-path="mdiCalendarArrowRight" data-testid="study-later" @click="act('later')" />
-              <SearchDropdownItem v-if="!card.byEar && card.schedule.state !== 'new'" :text="t('study.listening.action')" :icon-path="mdiEarHearing" data-testid="study-by-ear" @click="byEar" />
-              <SearchDropdownItem :text="t('study.review.known')" :icon-path="mdiCheckAll" data-testid="study-known" @click="act('known')" />
+              <SearchDropdownItem v-if="(!card.kanji || card.kanji.parts) && !card.byEar && card.schedule.state !== 'new'" :text="t('study.listening.action')" :icon-path="mdiEarHearing" data-testid="study-by-ear" @click="byEar" />
+              <SearchDropdownItem v-if="!card.kanji" :text="t('study.review.known')" :icon-path="mdiCheckAll" data-testid="study-known" @click="act('known')" />
               <SearchDropdownItem :text="t('study.review.suspend')" :icon-path="mdiPauseCircleOutline" data-testid="study-suspend" @click="act('suspend')" />
               <SearchDropdownItem :text="t('study.review.restart')" :icon-path="mdiRestart" data-testid="study-restart" @click="act('restart')" />
               <SearchDropdownItem :text="t('study.review.remove')" :icon-path="mdiTrashCanOutline" danger data-testid="study-remove" @click="act('remove')" />
-              <SearchDropdownItem :text="t('study.review.openWord')" :icon-path="mdiMagnify" data-testid="study-open-word" @click="openWord(card.word.headword)" />
+              <SearchDropdownItem v-if="!card.kanji || revealed" :text="t('study.review.openWord')" :icon-path="mdiMagnify" data-testid="study-open-word" @click="openWord(card.word.headword)" />
               <SearchDropdownItem :text="t('study.review.shortcuts')" :icon-path="mdiKeyboardOutline" data-testid="study-shortcuts" @click="helping = true" />
               <SearchDropdownItem :text="t('study.nav.settings')" :icon-path="mdiCogOutline" data-testid="study-to-settings" @click="router.push(localePath('/study/settings'))" />
             </StudyMoreMenu>

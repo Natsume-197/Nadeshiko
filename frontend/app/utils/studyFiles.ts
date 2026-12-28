@@ -5,7 +5,7 @@ import { formatMs } from '~/utils/misc';
 import { buildSentencePath } from '~/utils/routes';
 import type { ExportedCard, StudyExportPage } from '~/utils/study';
 import { wordReading } from '~/utils/studyCardFace';
-import { isByEar } from '~/utils/studyDeck';
+import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { cardSenses, type GlossPreference } from '~/utils/wordCard';
 
 /** What the reader studies as a spreadsheet and as a backup. */
@@ -60,8 +60,8 @@ export function csvRow(card: ExportedCard, { preference, mediaName, origin, rule
   const day = (ms: number) => studyDayIso(studyDayOf(ms, rules.timeZone, rules.dayStartHour));
   const row: Record<(typeof COLUMNS)[number], string | number | null | undefined> = {
     word: card.word,
-    reading: content && wordReading(content.word),
-    meaning: meaningText(card, preference),
+    reading: content?.kanji?.readings.join(' / ') ?? (content && wordReading(content.word)),
+    meaning: content?.kanji?.meanings.join(' / ') ?? meaningText(card, preference),
     note: card.note,
     sentence: own ? own.sentence?.content : scene?.segment.textJa.content,
     sentence_en: scene?.segment.textEn?.content,
@@ -72,7 +72,7 @@ export function csvRow(card: ExportedCard, { preference, mediaName, origin, rule
     episode: scene?.segment.episode,
     time: scene && formatMs(scene.segment.startTimeMs),
     link: scene && `${origin}${buildSentencePath(scene.segment.publicId)}`,
-    card: isByEar(card) ? 'listening' : 'reading',
+    card: parseStudyCardKey(card.key)?.kind ?? 'reading',
     status: card.suspended ? 'paused' : schedule.state,
     next_review: schedule.state === 'new' ? null : day(schedule.dueAt),
     interval_days: schedule.intervalDays,

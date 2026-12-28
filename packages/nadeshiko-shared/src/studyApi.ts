@@ -303,6 +303,8 @@ export type WordKind = (typeof WORD_KINDS)[number];
 
 /** Which words of a source its reader studies, and in what order. */
 export interface SourceOptions {
+  /** Unset on existing sources, which teach recognition. */
+  practice?: 'writing' | 'both' | 'recognition';
   what: (typeof SOURCE_WORDS)[number];
   /** The percent to understand, the times that a word is said, or the place of the last one that comes. Nothing for all
    * of them. */
@@ -349,10 +351,59 @@ export const THEME_LISTS = ['onomatopoeia', 'counters'] as const;
 /** Lists that decks of before can have. They are not offered any more. */
 export const OLD_LISTS = ['kaishi-1500', 'core-2000', 'core-6000'] as const;
 
-export type StudySourceKind = 'word_set' | 'episode' | 'media' | 'collection' | 'text';
+export type StudySourceKind = 'kanji' | 'word_set' | 'episode' | 'media' | 'collection' | 'text';
 
-/** What names a source. */
+/** Existing selections without a unit practise individual characters. */
+export interface KanjiSelection {
+  unit?: 'word' | 'character' | 'homophones';
+  /** Earlier groups allowed in compounds, without making them targets themselves. */
+  previous?: string;
+  name: string;
+  characters: string;
+  skill: 'writing' | 'recognition' | 'both';
+}
+
+export interface KanjiComponentHint {
+  character: string;
+  meaning: string | null;
+}
+
+export interface KanjiSimilarHint {
+  character: string;
+  meaning: string | null;
+  strokes?: string[];
+}
+
+export interface HomophoneHint {
+  headword: string;
+  gloss: string | null;
+  /** 0-based cell index in the target word where this homophone differs by one kanji, plus its stroke paths. */
+  diffIndex?: number;
+  diffCharacter?: string;
+  strokes?: string[];
+}
+
+export interface KanjiExercise {
+  /** Present for whole-word writing. In that case character is the complete spelling. */
+  parts?: KanjiExercise[];
+  /** Visual sub-components of a single kanji (e.g. 本 → 一, 木) for new-card primers and revealed backs. */
+  components?: KanjiComponentHint[];
+  /** Visually confusable kanji (e.g. 本 → 木, 末, 体) for contrast chips and writing-mistake detection. */
+  similar?: KanjiSimilarHint[];
+  /** Common homophones sharing this word's reading (e.g. 木 vs 気, 会う vs 合う) for disambiguation and mistake hints. */
+  homophones?: HomophoneHint[];
+  character: string;
+  skill: Exclude<KanjiSelection['skill'], 'both'>;
+  meanings: string[];
+  readings: string[];
+  strokes: string[];
+  numbers: [number, number][];
+  level: string | null;
+  strokeCount: number;
+}
+
 export interface SourceName {
+  kanji?: KanjiSelection;
   list?: string;
   media?: {
     publicId: string;
@@ -421,6 +472,7 @@ export interface StudyDeck {
 }
 
 export type StudySourceTarget =
+  | { kind: 'kanji'; kanji: KanjiSelection }
   | { kind: 'word_set'; list: string }
   | { kind: 'episode'; media: string; episode: number }
   | { kind: 'media'; media: string }

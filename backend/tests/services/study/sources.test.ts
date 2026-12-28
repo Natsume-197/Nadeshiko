@@ -23,6 +23,7 @@ vi.mock('@config/elasticsearch', async (importOriginal) => ({
   client: { search },
 }));
 
+import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
 import { Collection, CollectionVisibility } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
 import { deleteDeck } from '@app/services/study/deckChanges';
@@ -94,6 +95,154 @@ describe('which words make a card', () => {
 
   it('no names of people', () => {
     expect(isStudyWord({ pos: ['n'], jlpt: false, name: true })).toBe(false);
+  });
+});
+
+describe('words for a kanji course', () => {
+  it('covers distinct readings within the selected course and keeps custom lists independent', async () => {
+    await seedWords([
+      { id: 101, kanji: ['月'], kana: ['つき'], rank: 100 },
+      { id: 102, kanji: ['月'], kana: ['がつ'], pos: ['n-suf'], rank: 5 },
+      { id: 103, kanji: ['今月'], kana: ['こんげつ'], rank: 200 },
+      { id: 104, kanji: ['来月'], kana: ['らいげつ'], rank: 300 },
+      { id: 105, kanji: ['一月'], kana: ['いちがつ'], rank: 400 },
+      { id: 106, kanji: ['１月'], kana: ['いちがつ'], rank: 1 },
+    ]);
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,on_readings,kun_readings)
+      VALUES ('月',4,'{ゲツ,ガツ}','{つき}')`);
+    await TestDataSource.query(`INSERT INTO dict.furigana(text,reading,source,segments) VALUES
+      ('今月','こんげつ','jmdict-furigana','[{"text":"今","ruby":"こん"},{"text":"月","ruby":"げつ"}]'),
+      ('来月','らいげつ','jmdict-furigana','[{"text":"来","ruby":"らい"},{"text":"月","ruby":"げつ"}]'),
+      ('一月','いちがつ','jmdict-furigana','[{"text":"一","ruby":"いち"},{"text":"月","ruby":"がつ"}]')`);
+    const words = async (previous?: string) =>
+      (
+        await sourceWords(TestDataSource, {
+          kind: 'kanji',
+          kanji: { name: 'course', characters: '月', unit: 'word', skill: 'both', previous },
+          word_set_id: null,
+          media_id: null,
+          episode: null,
+          text_id: null,
+          collection_id: null,
+          first: null,
+        })
+      ).ids;
+    expect(await words('')).toEqual([101]);
+    expect(await words('来一')).toEqual([101, 104, 105]);
+    expect(await words()).toEqual([101, 103, 105]);
+
+    // When scenes are indexed, prefer a contextual example over a bare dictionary card.
+    resetStudySourceCaches();
+    saidByScenes([{ id: 101, kana: ['つき'] }, 5], [{ id: 104, kana: ['らいげつ'] }, 2]);
+    expect(await words()).toEqual([101, 104]);
+    expect(await words('')).toEqual([101]);
+  });
+
+  it('orders components before compounds, avoids unseen-kanji ambushes, and deduplicates reading stems', async () => {
+    await seedWords([
+      { id: 200, kanji: ['もう一つ'], kana: ['もうひとつ'], pos: ['exp'], rank: 5 },
+      { id: 201, kanji: ['一つ'], kana: ['ひとつ'], rank: 20 },
+      { id: 202, kanji: ['木'], kana: ['き'], rank: 50 },
+      { id: 203, kanji: ['日'], kana: ['ひ'], rank: 15 },
+      { id: 204, kanji: ['本'], kana: ['ほん'], rank: 25 },
+      { id: 205, kanji: ['目'], kana: ['め'], rank: 30 },
+      { id: 206, kanji: ['見る'], kana: ['みる'], rank: 10 },
+      { id: 207, kanji: ['見せる'], kana: ['みせる'], rank: 12 },
+      { id: 208, kanji: ['見える'], kana: ['みえる'], rank: 14 },
+      { id: 209, kanji: ['一見'], kana: ['いっけん'], rank: 120 },
+      { id: 210, kanji: ['日本'], kana: ['にほん'], rank: 8 },
+    ]);
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,on_readings,kun_readings) VALUES
+      ('一',1,'{イチ}','{ひと.つ}'),
+      ('木',4,'{ボク,モク}','{き}'),
+      ('日',4,'{ニチ,ジツ}','{ひ}'),
+      ('本',5,'{ホン}','{もと}'),
+      ('目',5,'{モク}','{め}'),
+      ('見',7,'{ケン}','{み.る,み.える,み.せる}')`);
+    await TestDataSource.query(`INSERT INTO dict.kanji_component(character,components) VALUES
+      ('本','{一,木}'),
+      ('見','{目}')`);
+    await TestDataSource.query(`INSERT INTO dict.furigana(text,reading,source,segments) VALUES
+      ('一つ','ひとつ','jmdict-furigana','[{"text":"一","ruby":"ひと"},{"text":"つ"}]'),
+      ('見る','みる','jmdict-furigana','[{"text":"見","ruby":"み"},{"text":"る"}]'),
+      ('見せる','みせる','jmdict-furigana','[{"text":"見","ruby":"み"},{"text":"せる"}]'),
+      ('見える','みえる','jmdict-furigana','[{"text":"見","ruby":"み"},{"text":"える"}]'),
+      ('一見','いっけん','jmdict-furigana','[{"text":"一","ruby":"いっ"},{"text":"見","ruby":"けん"}]'),
+      ('日本','にほん','jmdict-furigana','[{"text":"日","ruby":"に"},{"text":"本","ruby":"ほん"}]')`);
+
+    const { ids } = await sourceWords(TestDataSource, {
+      kind: 'kanji',
+      // Pass compounds before their components to verify topological reordering.
+      kanji: { name: 'Kanken 10級', characters: '見本日一木目', unit: 'word', skill: 'writing', previous: '' },
+      word_set_id: null,
+      media_id: null,
+      episode: null,
+      text_id: null,
+      collection_id: null,
+      first: null,
+    });
+
+    // Components precede compounds built from them: 木 and 一 before 本, 目 before 見.
+    expect(ids.indexOf(202)).toBeLessThan(ids.indexOf(204));
+    expect(ids.indexOf(201)).toBeLessThan(ids.indexOf(204));
+    expect(ids.indexOf(205)).toBeLessThan(ids.indexOf(206));
+
+    // Wave 1 introduces each kanji cleanly before Wave 2 compounds (zero unseen-kanji ambushes).
+    expect(ids.indexOf(203)).toBeLessThan(ids.indexOf(210));
+    expect(ids.indexOf(204)).toBeLessThan(ids.indexOf(210));
+    expect(ids.indexOf(201)).toBeLessThan(ids.indexOf(209));
+    expect(ids.indexOf(206)).toBeLessThan(ids.indexOf(209));
+
+    // Stem deduplication avoids 見る/見せる/見える spam and picks on'yomi 一見 instead.
+    expect(ids).toContain(206);
+    expect(ids).toContain(209);
+    expect(ids).not.toContain(200);
+    expect(ids).not.toContain(207);
+    expect(ids).not.toContain(208);
+  });
+
+  it('falls back to a direct character card when a kanji has no eligible dictionary word', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,on_readings,kun_readings,meanings_en)
+      VALUES ('且',5,'{ショ}','{か.つ}','{moreover}')`);
+    const idsFor = async (skill: 'writing' | 'recognition' | 'both') =>
+      (
+        await sourceWords(TestDataSource, {
+          kind: 'kanji',
+          kanji: { name: 'Kanken 準2級', characters: '且', unit: 'word', skill, previous: '' },
+          word_set_id: null,
+          media_id: null,
+          episode: null,
+          text_id: null,
+          collection_id: null,
+          first: null,
+        })
+      ).ids;
+
+    expect(await idsFor('writing')).toEqual([kanjiTarget('且', 'writing')]);
+    expect(await idsFor('recognition')).toEqual([kanjiTarget('且', 'recognition')]);
+    expect(await idsFor('both')).toEqual([kanjiTarget('且', 'writing'), kanjiTarget('且', 'recognition')]);
+  });
+
+  it('builds homophone practice sets pairing words that share the same kana reading', async () => {
+    await seedWords([
+      { id: 301, kanji: ['木'], kana: ['き'], rank: 100 },
+      { id: 302, kanji: ['気'], kana: ['き'], rank: 80 },
+      { id: 303, kanji: ['会う'], kana: ['あう'], rank: 150 },
+      { id: 304, kanji: ['合う'], kana: ['あう'], rank: 160 },
+      { id: 305, kanji: ['山'], kana: ['やま'], rank: 120 },
+    ]);
+    const { ids } = await sourceWords(TestDataSource, {
+      kind: 'kanji',
+      kanji: { name: 'Homophones', characters: '会合山', unit: 'homophones', skill: 'writing', previous: '木気' },
+      word_set_id: null,
+      media_id: null,
+      episode: null,
+      text_id: null,
+      collection_id: null,
+      first: null,
+    });
+    // Only 会う/合う uses a kanji from characters ('会合山'); 山 has no homophone; 木/気 is only in previous.
+    expect(ids).toEqual([303, 304]);
   });
 });
 

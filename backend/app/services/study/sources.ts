@@ -1,9 +1,11 @@
+import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
 import type { DataSource } from 'typeorm';
 import {
   COMMON_LISTS,
   commonWordsOf,
   JLPT_LISTS,
   type SourceName,
+  type KanjiSelection,
   type SourceOptions,
   type SourceWordsView,
   type StudySource,
@@ -25,6 +27,7 @@ import { episodeTimeline, titleCorpus } from '@app/services/media/titleInsights'
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { Db } from './db';
 import { readSourceOptions, wantedWords } from './sourceOptions';
+import { selectHomophones, selectVocabulary, writingVocabulary } from './kanjiVocabulary';
 import { spokenWord } from './spokenWords';
 import { textSentences } from './texts';
 import { wordsInAnki } from './theirAnki';
@@ -48,6 +51,7 @@ const MAX_COLLECTION_SEGMENTS = 5_000;
 
 /** What a source points to. */
 export interface SourceRef {
+  kanji?: SourceName['kanji'];
   kind: StudySourceKind;
   word_set_id: number | null;
   /** Only so many words of its list: the most common ones of Japanese. */
@@ -128,6 +132,7 @@ export function resetStudySourceCaches(): void {
   scenes = null;
   loadingScenes = null;
   Cache.deleteWhere(SOURCE_WORDS, () => true);
+  Cache.deleteWhere(WRITING_WORDS, () => true);
 }
 
 async function countScenes(): Promise<Map<number, number>> {
@@ -347,6 +352,27 @@ export async function inFreePlace<T>(read: () => Promise<T>): Promise<T> {
   return slot.value;
 }
 
+const WRITING_WORDS = createCacheNamespace('studyWritingVocabulary', 1);
+async function vocabularyForKanji(
+  db: DataSource,
+  { characters, previous, skill, unit }: KanjiSelection,
+): Promise<SourceWords> {
+  const index = await Cache.getOrCompute(WRITING_WORDS, 'common', 6 * HOUR_MS, async () =>
+    writingVocabulary(db, await sceneCounts()),
+  );
+  const ids =
+    unit === 'homophones'
+      ? await selectHomophones(db, index, characters, previous)
+      : await selectVocabulary(db, index, characters, previous, skill);
+  return {
+    ids,
+    ranks: Uint32Array.from(ids, (_, i) => i + 1),
+    times: new Uint32Array(ids.length),
+    kinds: new Uint8Array(ids.length),
+    kana: new Uint8Array(ids.length),
+  };
+}
+
 /** The same words by when each one comes up first. */
 export async function storyWords(db: Db, show: StudyShow): Promise<Int32Array> {
   async function said(): Promise<Iterable<number>> {
@@ -373,6 +399,31 @@ export function showOf({ kind, media_id, episode, text_id }: SourceRef): StudySh
 export async function sourceWords(db: DataSource, source: SourceRef): Promise<SourceWords> {
   const show = showOf(source);
   if (show) return showWords(db, show);
+  if (source.kanji?.unit === 'word' || source.kanji?.unit === 'homophones') {
+    const selection = source.kanji;
+    const key = JSON.stringify([selection.unit, selection.characters, selection.previous, selection.skill]);
+    return Cache.getOrCompute(SOURCE_WORDS, `kanji:${key}`, 6 * HOUR_MS, () => vocabularyForKanji(db, selection));
+  }
+  if (source.kanji) {
+    const { characters, skill } = source.kanji;
+    const chars = Array.from(characters);
+    const offset = Math.min(5, Math.floor(chars.length / 2));
+    // Interleave skills, offset so recognition does not immediately give away the writing prompt.
+    const ids =
+      skill === 'both'
+        ? chars.flatMap((c, i) => [
+            kanjiTarget(c, 'writing'),
+            kanjiTarget(chars[(i + offset) % chars.length] ?? c, 'recognition'),
+          ])
+        : chars.map((c) => kanjiTarget(c, skill));
+    return {
+      ids,
+      ranks: Uint32Array.from(ids, (_, i) => i + 1),
+      times: new Uint32Array(ids.length),
+      kinds: new Uint8Array(ids.length),
+      kana: new Uint8Array(ids.length),
+    };
+  }
   if (source.kind === 'word_set') {
     const set = (await loadWordSetsMap(db)).get(source.word_set_id ?? 0);
     if (!set) return NO_WORDS;
@@ -392,7 +443,7 @@ export async function sourceWords(db: DataSource, source: SourceRef): Promise<So
  * public. */
 export async function loadSources(db: Db, userId: number, activeOnly = false): Promise<SourceRow[]> {
   const rows: Array<Omit<SourceRow, 'options'> & { options: unknown }> = await db.query(
-    `SELECT s.id, s.deck_id, s.kind, s.word_set_id, s.first, s.media_id, s.episode, s.collection_id, s.text_id, s.active,
+    `SELECT s.id, s.deck_id, s.kind, s.word_set_id, s.first, s.media_id, s.episode, s.collection_id, s.text_id, s.active, s.kanji,
             s.options
        FROM "StudySource" s
        JOIN "StudyDeck" d ON d.id = s.deck_id AND d.removed_at IS NULL
@@ -437,15 +488,25 @@ export async function wordStandings(
   db: Db,
   userId: number,
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>,
-): Promise<(id: number) => WordStanding> {
+): Promise<(id: number, practice?: SourceOptions['practice']) => WordStanding> {
   const [onCard, elsewhere] = await Promise.all([wordsOnCards(db, userId), studiedElsewhere(db, userId)]);
-  return (id) => {
-    const says = onCard.get(id);
+  const recognition = (id: number): WordStanding => {
+    const says = onCard.reading.get(id);
     if (vocabulary.knownSet.has(id) || vocabulary.ignoredSet.has(id) || says === 'out') return 'known';
     if (says) return says;
     if (elsewhere.learning.has(id)) return 'young';
     // What their Anki will bring is not left for a source.
     return elsewhere.words.has(id) || elsewhere.coming.has(id) ? 'begun' : 'left';
+  };
+  return (id, practice) => {
+    if (id < 0 || !practice || practice === 'recognition') return recognition(id);
+    const mark = onCard.writing.get(id);
+    const writing = vocabulary.ignoredSet.has(id) || mark === 'out' ? 'known' : (mark ?? 'left');
+    if (practice === 'writing') return writing;
+    // A combined source is finished with a word only when both skills are settled.
+    const reading = recognition(id);
+    for (const stage of ['left', 'begun', 'young'] as const) if (reading === stage || writing === stage) return stage;
+    return 'known';
   };
 }
 
@@ -469,6 +530,7 @@ export async function nameSources(
     const collection = collections.find((item) => item.id === source.collection_id);
     const text = texts.find((item) => item.id === source.text_id);
     return {
+      ...(source.kanji ? { kanji: source.kanji } : {}),
       ...(source.kind === 'word_set'
         ? { list: source.first === null ? sets.get(source.word_set_id ?? 0)?.slug : `common-${source.first}` }
         : {}),
@@ -518,9 +580,17 @@ export async function describeSources(
   const views: Array<StudySource & { deck: number }> = [];
   for (let from = 0; from < sources.length; from += SOURCES_AT_ONCE) {
     const some = sources.slice(from, from + SOURCES_AT_ONCE).map(async (source) => {
-      const { all, ids } = await wantedWords(db, userId, understood, source);
+      const { all, ids, practiceOf } = await wantedWords(db, userId, understood, source);
       const { id, deck_id: deck, kind, active, options } = source;
-      return { id, deck, kind, active, options, words: viewOfWords(all, ids, standing), ...nameOf(source) };
+      return {
+        id,
+        deck,
+        kind,
+        active,
+        options,
+        words: viewOfWords(all, ids, (id) => standing(id, practiceOf(id))),
+        ...nameOf(source),
+      };
     });
     views.push(...(await Promise.all(some)));
   }
@@ -559,8 +629,34 @@ async function findList(db: DataSource, list: string): Promise<Pick<SourceRef, '
 }
 
 /** What a target points to, by our own ids. */
-export async function findTarget(db: DataSource, userId: number, target: StudySourceTarget): Promise<SourceRef> {
+export async function findTarget(
+  db: DataSource,
+  userId: number,
+  target: StudySourceTarget,
+  preview = false,
+): Promise<SourceRef> {
   const ref: SourceRef = { ...POINTS_NOWHERE, kind: target.kind };
+  if (target.kind === 'kanji') {
+    const { characters } = target.kanji;
+    const rows: Array<{ character: string }> = await db.query(
+      `SELECT character FROM dict.kanji WHERE character=ANY($1::text[])
+         AND (cardinality(kun_readings) + cardinality(on_readings) + cardinality(meanings_en)) > 0`,
+      [Array.from(characters)],
+    );
+    const valid = new Set(rows.map((row) => row.character));
+    const selected = Array.from(characters)
+      .filter((c) => valid.has(c))
+      .join('');
+    if (!preview && !selected) throw new InvalidRequestError('No kanji found');
+    const kanji = { ...target.kanji, characters: selected };
+    if (
+      !preview &&
+      (kanji.unit === 'word' || kanji.unit === 'homophones') &&
+      !(await vocabularyForKanji(db, kanji)).ids.length
+    )
+      throw new InvalidRequestError('No matching words for this selection');
+    return { ...ref, kanji };
+  }
   if (target.kind === 'word_set') return { ...ref, ...(await findList(db, target.list)) };
   if (target.kind === 'collection') {
     const collection = await Collection.findOne({

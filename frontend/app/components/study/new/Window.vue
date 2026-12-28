@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { mdiSync, mdiTrayArrowUp } from '@mdi/js';
+import type { KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
 import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
 import { handleApiError } from '~/utils/apiError';
@@ -7,16 +8,33 @@ import { posthog } from '~/utils/posthogClient';
 import { type SourceName, sourceKey } from '~/utils/study';
 import { handOverImport } from '~/utils/studyImport/handOver';
 import { markLevel, type StartLevel } from '~/utils/studyStart';
+import type { KanjiGroupKind } from './Kanji.vue';
 
 /** How a deck is made, or gets more to learn from: what it learns from, which of its words, and its name. One thing at a
  * time, each with a way back. */
-type Step = 'ways' | 'shows' | 'lists' | 'group' | 'text' | 'anki' | 'sync' | 'file' | 'each' | 'one' | 'name';
-const FIRST_STEPS = { show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
+type Step =
+  | 'kanji'
+  | 'kanji-more'
+  | 'kanji-group'
+  | 'kanji-custom'
+  | 'ways'
+  | 'shows'
+  | 'lists'
+  | 'group'
+  | 'text'
+  | 'anki'
+  | 'sync'
+  | 'file'
+  | 'each'
+  | 'one'
+  | 'name';
+const FIRST_STEPS = { kanji: 'kanji', show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
 const SIZES: Partial<Record<Step, 'wide' | 'form'>> = { shows: 'wide', text: 'wide', one: 'form' };
 /** The covers that fit beside how many there are. */
 const COVERS = 5;
 
 const { t } = useI18n();
+const { formatNumber } = useFormat();
 const router = useRouter();
 const route = useRoute();
 const localePath = useLocalePath();
@@ -33,6 +51,9 @@ const trail = ref<Step[]>([]);
 const step = computed(() => trail.value.at(-1) ?? 'ways');
 const way = ref<DeckWay | null>(null);
 const group = ref<ListGroup | null>(null);
+const kanjiGroup = ref<KanjiGroupKind | null>(null);
+const customKanji = ref('');
+const editableCharsKey = ref('');
 /** The one whose words are being chosen. */
 const editing = ref('');
 const pasted = ref('');
@@ -69,11 +90,23 @@ watch(
     about.value = now;
     turn.value++;
     draft.clear();
-    [way.value, group.value, editing.value, pasted.value, typedName.value] = [null, null, '', '', ''];
+    [way.value, group.value, kanjiGroup.value, customKanji.value, editableCharsKey.value, editing.value, pasted.value, typedName.value] =
+      [null, null, null, '', '', '', '', ''];
     [isNamed.value, level.value, busy.value] = [false, 'none', false];
     order.value = settings.value?.options.newOrder ?? 'list';
     wantedDeck.value = undefined;
-    if (now.source) {
+    if (now.source?.kanji) {
+      way.value = 'kanji';
+      const initialKanji: KanjiSelection = {
+        ...now.source.kanji,
+        unit: now.source.kanji.unit ?? 'word',
+      };
+      const source: SourceName = { kanji: initialKanji };
+      draft.add(source);
+      editing.value = sourceKey(source);
+      editableCharsKey.value = editing.value;
+      trail.value = ['one'];
+    } else if (now.source) {
       draft.add(now.source);
       editing.value = sourceKey(now.source);
       trail.value = ['one'];
@@ -99,7 +132,7 @@ const orderNow = computed({
 });
 /** Nothing is known of what they know. */
 const fromZero = computed(() => summary.value?.known === 0);
-const asksLevel = computed(() => fromZero.value && summary.value?.decks.length === 0 && draft.sources.value.length > 0);
+const asksLevel = computed(() => way.value !== 'kanji' && fromZero.value && summary.value?.decks.length === 0 && draft.sources.value.length > 0);
 
 function go(next: Step) {
   trail.value = [...trail.value, next];
@@ -121,6 +154,12 @@ function openGroup(one: ListGroup) {
   group.value = one;
   go('group');
 }
+function openKanjiGroup(kind: KanjiGroupKind) {
+  kanjiGroup.value = kind;
+  if (kind === 'more') go('kanji-more');
+  else if (kind === 'custom') go('kanji-custom');
+  else go('kanji-group');
+}
 function edit(key: string) {
   editing.value = key;
   go('one');
@@ -128,6 +167,12 @@ function edit(key: string) {
 function removeSource(key: string) {
   draft.remove(key);
   if (draft.sources.value.length === 0) trail.value = trail.value.slice(0, trail.value.indexOf('each'));
+}
+function updateKanji(next: KanjiSelection) {
+  const prevKey = editing.value;
+  const nextKey = draft.updateSource(prevKey, { kanji: next });
+  editing.value = nextKey;
+  if (editableCharsKey.value === prevKey) editableCharsKey.value = nextKey;
 }
 function readText(source: SourceName) {
   draft.clear();
@@ -158,9 +203,33 @@ const isReady = computed(() => {
 
 const text = useTemplateRef<{ read: () => void; isBusy: boolean }>('text');
 const sync = useTemplateRef<{ step: string; chosen: string[]; busy: boolean; bring: () => Promise<string[]> }>('sync');
+const customKanjiChars = computed(() => [...new Set(customKanji.value.match(/\p{Unified_Ideograph}/gu) ?? [])].join(''));
+const chosenKanjiChars = computed(
+  () => new Set(draft.sources.value.flatMap(({ source }) => (source.kanji?.characters ? [source.kanji.characters] : []))),
+);
+const activeKanjiGroup = computed<KanjiGroupKind | null>(() => {
+  if (step.value === 'kanji-more') return 'more';
+  if (step.value === 'kanji-custom') return 'custom';
+  if (step.value === 'kanji-group') return kanjiGroup.value;
+  return null;
+});
+const isKanjiStep = computed(() => ['kanji', 'kanji-more', 'kanji-group', 'kanji-custom'].includes(step.value));
 
 /** What ends the step that they are on. */
 function next() {
+  if (step.value === 'kanji-custom') {
+    const characters = customKanjiChars.value;
+    if (!characters) return;
+    const source: SourceName = {
+      kanji: { name: t('study.kanji.custom'), characters, skill: 'writing', unit: 'word' },
+    };
+    draft.clear();
+    draft.add(source);
+    const key = sourceKey(source);
+    editableCharsKey.value = key;
+    edit(key);
+    return;
+  }
   const [first] = draft.sources.value;
   if (step.value === 'text') text.value?.read();
   else if (step.value === 'each') finishWords();
@@ -235,7 +304,10 @@ async function bring() {
   if (count > 0) offer(t('study.new.bringing', { count, name: names[0] ?? '' }, count));
 }
 function useForAll() {
-  if (options.value) draft.useForAll(options.value);
+  if (options.value) {
+    const k = one.value?.source.kanji;
+    draft.useForAll(options.value, k ? { skill: k.skill, unit: k.unit } : undefined);
+  }
   back();
 }
 async function readFile(file: File) {
@@ -244,8 +316,31 @@ async function readFile(file: File) {
   await router.push(`${localePath('/study/import')}?from=anki`);
 }
 
+const kanjiGroupTitles = computed<Record<KanjiGroupKind, string>>(() => ({
+  kanken: t('kanjiIndex.byKanken'),
+  jlpt: 'JLPT',
+  school: t('study.kanji.groups.school'),
+  more: t('study.kanji.groups.more'),
+  wk: 'WaniKani',
+  rtk: 'RTK',
+  klc: 'KLC',
+  jpdb: 'JPDB',
+  frequency: t('myKanji.frequency'),
+  strokes: t('kanjiIndex.byStrokes'),
+  media: t('myKanji.media'),
+  custom: t('study.kanji.custom'),
+}));
+
 const title = computed(() => {
   switch (step.value) {
+    case 'kanji':
+      return t('study.new.ways.kanji');
+    case 'kanji-more':
+      return t('study.kanji.groups.more');
+    case 'kanji-custom':
+      return t('study.kanji.custom');
+    case 'kanji-group':
+      return kanjiGroup.value ? kanjiGroupTitles.value[kanjiGroup.value] : t('study.new.ways.kanji');
     case 'group':
       return t(`study.new.groups.${group.value ?? 'common'}`);
     case 'one':
@@ -262,7 +357,7 @@ const title = computed(() => {
       return t(`study.new.titles.${step.value}`);
   }
 });
-const isChoosing = computed(() => ['shows', 'lists', 'group'].includes(step.value));
+const isChoosing = computed(() => ['shows', 'lists', 'group', 'kanji', 'kanji-more', 'kanji-group'].includes(step.value));
 /** The other decks that what they were looking at can go to. */
 const others = computed(() => (about.value.source ? (summary.value?.decks.map(({ id, name: label }) => ({ id, name: label })) ?? []) : undefined));
 </script>
@@ -272,6 +367,16 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
     <!-- What they looked for is there when they come back. -->
     <KeepAlive :key="turn">
       <StudyNewShows v-if="step === 'shows' && summary" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @toggle="draft.toggle" />
+      <StudyNewKanji
+        v-else-if="isKanjiStep && summary && settings"
+        v-model:custom-text="customKanji"
+        :group="activeKanjiGroup"
+        :has="draft.has"
+        :is-here="isHere"
+        :chosen-by-characters="chosenKanjiChars"
+        @open="openKanjiGroup"
+        @toggle="draft.toggle"
+      />
     </KeepAlive>
     <div v-if="!summary || !settings" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
     <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />
@@ -287,7 +392,16 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       <p class="new-deck__hint">{{ t('study.new.anki.dropHint') }}</p>
     </div>
     <StudyNewEach v-else-if="step === 'each'" v-model:order="orderNow" :sources="draft.sources.value" :counted="counted" :is-new="!about.deck" @open="edit" @remove="removeSource" @move="draft.move" />
-    <StudySourceSettings v-else-if="step === 'one' && one && options" :key="one.key" v-model="options" :source="one.source" :counted="oneCount" :mixed="isMixed(orderNow, draft.sources.value.length + (deck?.sources.length ?? 0))" />
+    <StudySourceSettings
+      v-else-if="step === 'one' && one && options"
+      v-model="options"
+      :source="one.source"
+      :counted="oneCount"
+      :mixed="isMixed(orderNow, draft.sources.value.length + (deck?.sources.length ?? 0))"
+      :editable-kanji="Boolean(one.source.kanji)"
+      :editable-characters="Boolean(one.source.kanji && editableCharsKey === editing)"
+      @update:kanji="updateKanji"
+    />
     <StudyNewName v-else-if="step === 'name'" v-model:name="name" v-model:into="into" v-model:level="level" :decks="others" :is-empty="draft.sources.value.length === 0" :asks-level="asksLevel" @done="create" />
 
     <template v-if="isChoosing && (step === 'shows' || draft.sources.value.length > 0)" #foot>
@@ -296,6 +410,14 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
         <span>{{ t('study.new.chosen', { count: draft.sources.value.length }, draft.sources.value.length) }}</span>
       </div>
       <button type="button" class="nd-btn-accent" :disabled="draft.sources.value.length === 0" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
+    </template>
+    <template v-else-if="step === 'kanji-custom'" #foot>
+      <p v-if="customKanjiChars" class="new-deck__kanji-note">
+        {{ t('study.kanji.count', { count: formatNumber(Array.from(customKanjiChars).length) }) }}
+      </p>
+      <button type="button" class="nd-btn-accent" :disabled="!customKanjiChars" data-testid="study-new-next" @click="next">
+        {{ t('study.new.next') }}
+      </button>
     </template>
     <template v-else-if="step === 'text'" #foot>
       <button type="button" class="nd-btn-accent" :disabled="!pasted.trim() || text?.isBusy" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
@@ -309,9 +431,20 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       <p class="new-deck__waiting" role="status"><span class="nd-spinner" aria-hidden="true" />{{ t('study.new.connect.waiting') }}</p>
     </template>
     <template v-else-if="step === 'each' || step === 'one'" #foot>
-      <StudySourceCount :counted="step === 'one' ? oneCount : counted" :counting="counting" />
+      <p v-if="step === 'one' && one?.source.kanji && !one.source.kanji.unit" class="new-deck__kanji-note">
+        {{ t('study.kanji.count', { count: formatNumber(Array.from(one.source.kanji.characters).length) }) }}
+      </p>
+      <StudySourceCount v-else :counted="step === 'one' ? oneCount : counted" :counting="counting" />
       <button v-if="step === 'one' && draft.sources.value.length > 1 && options" type="button" class="nd-btn nd-study-btn" data-testid="study-new-for-all" @click="useForAll">{{ t('study.new.forAll') }}</button>
-      <button type="button" class="nd-btn-accent" :disabled="busy || !isReady" data-testid="study-new-next" @click="next">{{ nextName }}</button>
+      <button
+        type="button"
+        class="nd-btn-accent"
+        :disabled="busy || !isReady || Boolean(step === 'one' && one?.source.kanji && !one.source.kanji.characters)"
+        data-testid="study-new-next"
+        @click="next"
+      >
+        {{ nextName }}
+      </button>
     </template>
     <template v-else-if="step === 'name'" #foot>
       <button type="submit" form="nd-study-new-name" class="nd-btn-accent" :disabled="busy || (into === null && !name.trim())" data-testid="study-new-create">
@@ -365,6 +498,12 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
   align-items: center;
   gap: 10px;
   margin-inline-end: auto;
+  color: var(--ink-muted);
+}
+
+.new-deck__kanji-note {
+  margin-inline-end: auto;
+  font-size: 14px;
   color: var(--ink-muted);
 }
 </style>

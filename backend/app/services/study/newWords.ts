@@ -14,6 +14,7 @@ import { type Day, daysOf, isStopped, newToday } from './waiting';
 
 /** A word that a source gives, which has no card yet. */
 export interface SourceWord {
+  writing?: boolean;
   wordId: number;
   sourceId: number;
   segmentId: number | null;
@@ -36,7 +37,7 @@ async function countGiven(db: DataSource, userId: number, settings: StudySetting
     `SELECT c.source_id AS source, count(DISTINCT c.id)::int AS words
        FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
       WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.state_before = 0 AND r.rating > 0 AND r.undone_at IS NULL
-        AND c.kind = 0 AND c.source_id IS NOT NULL AND NOT ${TAKEN_IN_ANKI} GROUP BY 1`,
+        AND c.kind <> 1 AND c.source_id IS NOT NULL AND NOT ${TAKEN_IN_ANKI} GROUP BY 1`,
     [userId, daysOf(settings)[0]],
   );
   return new Map(rows.map((row) => [row.source, row.words]));
@@ -62,18 +63,30 @@ export async function loadGiving(
   const sources = new Map<number, SourceRow[]>();
   for (const source of active) sources.set(source.deck_id, [...(sources.get(source.deck_id) ?? []), source]);
   const understood = whatTheyUnderstand(db, userId, vocabulary);
-  const isOpen = (wordId: number) => standing(wordId) === 'left';
   const wanted = once((source: SourceRow) => wantedWords(db, userId, understood, source));
   const given = once(() => countGiven(db, userId, settings));
   return {
     sources,
-    openIn: async (source) => (await wanted(source)).ids.filter(isOpen),
+    openIn: async (source) => {
+      const { ids, practiceOf } = await wanted(source);
+      return ids.filter((id) => standing(id, practiceOf(id)) === 'left');
+    },
     wordsOf: once(async (source) => {
-      const { ids, segments } = await wanted(source);
+      const { ids, segments, practiceOf } = await wanted(source);
       const ordered = await inSourceOrder(db, userId, understood, source, ids);
-      return ordered
-        .filter(isOpen)
-        .map((wordId) => ({ wordId, sourceId: source.id, segmentId: segments?.get(wordId) ?? null }));
+      return ordered.flatMap((wordId, i) => {
+        const practice = practiceOf(wordId);
+        if (standing(wordId, practice) !== 'left') return [];
+        // The queue already separates siblings. Alternate which skill appears first for a new pair.
+        const writing =
+          practice === 'writing' ||
+          (practice === 'both' &&
+            standing(wordId, 'writing') === 'left' &&
+            (i % 2 === 0 || standing(wordId) !== 'left'));
+        return [
+          { wordId, sourceId: source.id, segmentId: segments?.get(wordId) ?? null, ...(writing && { writing: true }) },
+        ];
+      });
     }),
     givenToday: () => given(null),
   };
@@ -149,6 +162,7 @@ export async function wordsOfDeck(
 
 /** A word to begin with, in the deck that it is for. */
 export interface NewWord {
+  writing?: boolean;
   deckId: number | null;
   wordId: number;
   /** Null for one that the reader saved by hand. */
@@ -175,7 +189,7 @@ async function savedWords(db: DataSource, userId: number, day: Day, have: readon
     `SELECT ${CARD_COLUMNS} FROM (
        SELECT c.*, row_number() OVER (PARTITION BY c.deck_id ORDER BY c.due_at > now(), c.created_at, c.id) AS place
          FROM "StudyCard" c
-        WHERE c.user_id = $1 AND c.kind = 0 AND c.state = 0 AND c.due_at < $3 AND c.word_id <> ALL($2::int[])
+        WHERE c.user_id = $1 AND c.kind <> 1 AND c.state = 0 AND c.due_at < $3 AND c.word_id <> ALL($2::int[])
           AND ${comesUp(settings)}
      ) c WHERE c.place <= $4 ORDER BY c.place`,
     [userId, have, startOfDay(settings, todayOf(settings) + days), most + extra],

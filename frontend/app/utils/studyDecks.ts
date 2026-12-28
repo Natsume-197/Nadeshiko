@@ -132,7 +132,8 @@ export const wordsPath = ({ id, words }: Pick<StudySource, 'id' | 'words'>): str
   `/study/cards?${words.mature + words.young === 0 ? 'filter=next&' : ''}source=${id}`;
 
 /** What kind of thing a source is, by the name of its text. */
-export function sourceKind({ list, media, text, collection }: SourceName): string {
+export function sourceKind({ kanji, list, media, text, collection }: SourceName): string {
+  if (kanji) return 'study.new.ways.kanji';
   if (list) return 'study.source.kind.list';
   if (text) return 'study.source.kind.text';
   if (collection) return 'study.source.kind.collection';

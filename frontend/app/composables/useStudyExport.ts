@@ -10,7 +10,7 @@ import { studyApi, type ExportedCard, type StudyExportPage, type StudySettings }
 import { faceFiles, type FaceCard, type FaceFile } from '~/utils/studyCardFace';
 import { ankiCard, ankiReviews, ankiWeights, firstStudyDay, isByEar, noteGuid } from '~/utils/studyDeck';
 import { backupFile, csvFile, csvRow } from '~/utils/studyFiles';
-import { asksWith, type CardFront } from '~/utils/studyNoteType';
+import { asksWith, kanjiNote, type CardFront } from '~/utils/studyNoteType';
 import { templateFields } from '~/utils/studyTemplate';
 import type { ZipEntry } from '~/utils/zip';
 import { eachOf } from '@brigadasos/nadeshiko-shared/eachOf';
@@ -179,9 +179,11 @@ export function useStudyExport() {
           guid: noteGuid(card.key),
           addedAt: card.addedAt,
           // As on the site, a card by ear has our look whatever the reader chose for the rest.
-          ...(isByEar(card)
-            ? { noteType: look.ours.noteType, fields: look.ours.fields(face, 'sound', place) }
-            : { fields: look.fields(face, asks, place) }),
+          ...(content.kanji
+            ? kanjiNote(content.kanji, content.scene)
+            : isByEar(card)
+              ? { noteType: look.ours.noteType, fields: look.ours.fields(face, 'sound', place) }
+              : { fields: look.fields(face, asks, place) }),
           tags: cardTags(content),
           card: ankiCard(card, rules, firstDay, position),
           reviews: ankiReviews(card, rules),
@@ -225,11 +227,13 @@ export function useStudyExport() {
         if (missing.value > 0) throw new Error('A file of the card design is missing: its cards could be blank');
       }
       const cards = page.cards.filter((card) => card.content);
-      const faces = cards.map((card) => ({
-        ...(card.content as NonNullable<ExportedCard['content']>),
-        meaning: null,
-        note: null,
-      }));
+      const faces = cards
+        .filter((card) => !card.content?.kanji)
+        .map((card) => ({
+          ...(card.content as NonNullable<ExportedCard['content']>),
+          meaning: null,
+          note: null,
+        }));
       await fetchFiles(faces.flatMap(cardFiles), media, signal);
       batch.push(...cards);
       words.value += page.cards.length;

@@ -214,13 +214,13 @@ export function dealPlan(
     if (optionsOf(deck).slipPause && after.lapses > before.lapses && isSlipping(after.lapses, slipAt)) paused.add(key);
     schedules.set(key, after);
   }
-  const pausedWords = new Set([...paused].filter((key) => !key.endsWith(':listening')).map(wordAndReading));
+  const pausedWords = new Set([...paused].filter((key) => key.endsWith(':reading')).map(wordAndReading));
 
   const wordOf = (key: string) => parseStudyCardKey(key)?.wordId;
   const held = new Set(have.map(wordOf));
   const cards = plan.cards.flatMap(({ day, ...card }) => {
     const { key } = card;
-    if (day > today || paused.has(key) || pausedWords.has(wordAndReading(key))) return [];
+    if (day > today || paused.has(key) || (card.byEar && pausedWords.has(wordAndReading(key)))) return [];
     const schedule = schedules.get(key) as StudySchedule;
     return [{ ...card, schedule, slipping: false, failed: failedOn(key, today), kept: true as const }];
   });
@@ -275,7 +275,16 @@ export function dealPlan(
   });
   const fresh = roomFor(inState('new'), deckPlace, (deck) => (news[deck] ?? 0) - started(deck));
 
-  const hand = [...learning, ...dealCards(reviews, fresh, newPlace)];
+  // Match the online queue: a reading and a writing prompt for one word
+  // cannot share a hand, since either would give away the other.
+  const dealt = new Set<number>();
+  const hand = [...learning, ...dealCards(reviews, fresh, newPlace)].filter(({ key }) => {
+    const id = wordOf(key);
+    if (id === undefined) return true;
+    if (dealt.has(id)) return false;
+    dealt.add(id);
+    return true;
+  });
   const after = hand.slice(limit);
   return {
     cards: hand.slice(0, limit),

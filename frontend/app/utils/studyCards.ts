@@ -94,6 +94,10 @@ export const isStanding = (filter: CardFilter): filter is Exclude<CardFilter, 'a
 
 export const isInAnki = (key: string | null): boolean => key?.startsWith('anki:') ?? false;
 
+// Before a first review the only bulk actions are vocabulary marks.
+export const canSelectCard = (key: string, next: boolean) =>
+  !isInAnki(key) && !(next && (key.startsWith('kanji:') || key.endsWith(':writing')));
+
 /** What the reader can do to cards here. Taking a mark of known off is `resume`. */
 export type CardChange = Exclude<CardAction, 'unmark' | 'today'>;
 

@@ -19,10 +19,25 @@ import {
 } from './fsrs';
 import { DEFAULT_DAY_START_HOUR, studyDayOf, studyDayStart, studyWeekday, DAY_MS } from './studyDay';
 
+export { writingCue } from './studyWriting';
+
 export type StudyRating = Rating;
 export type StudyState = 'new' | 'learning' | 'review' | 'relearning';
-/** What the card asks: read the word, or recognise it by ear. */
-export type StudyKind = 'reading' | 'listening';
+/** What the card asks: read or hear a word, or write a character. */
+export type StudyKind = 'reading' | 'listening' | KanjiSkill;
+
+export type KanjiSkill = 'writing' | 'recognition';
+
+/** The existing queue, source de-duplication and offline plans all use integer targets.
+ * Reserve two negative ids per Unicode scalar so neither skill can collide with a word
+ * or depend on an example's spelling. Public keys always carry the literal character. */
+export function kanjiTarget(character: string, skill: KanjiSkill): number {
+  const point = character.codePointAt(0);
+  if (point === undefined) throw new Error('Missing kanji');
+  return -2 * point - (skill === 'recognition' ? 1 : 0);
+}
+export const targetCharacter = (id: number): string => String.fromCodePoint(Math.floor(-id / 2));
+export const targetSkill = (id: number): KanjiSkill => (id % 2 === 0 ? 'writing' : 'recognition');
 
 /** What "Didn't know" and "Knew it" count as. */
 export const RATING_FAILED = 1;
@@ -189,14 +204,19 @@ export function recallOf(card: StudySchedule, days: number, { weights }: StudyRu
   return memory && recallAfter(weights, memory, days);
 }
 
-/** `wordId:reading:kind`. One word has one card per kind, however and wherever it was saved. */
+/** A word and reading or a single character has one card per skill, regardless of source. */
 export function studyCardKey(wordId: number, reading: string, kind: StudyKind = 'reading'): string {
+  if (wordId < 0) return `kanji:${targetCharacter(wordId)}:${targetSkill(wordId)}`;
   return `${wordId}:${reading}:${kind}`;
 }
 
 export function parseStudyCardKey(key: unknown): { wordId: number; reading: string; kind: StudyKind } | null {
   if (typeof key !== 'string') return null;
-  const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|listening)$/u.exec(key);
+  const [, character, skill] = /^kanji:([\p{Unified_Ideograph}々〇]):(writing|recognition)$/u.exec(key) ?? [];
+  if (character && (skill === 'writing' || skill === 'recognition')) {
+    return { wordId: kanjiTarget(character, skill), reading: character, kind: skill };
+  }
+  const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|listening|writing)$/u.exec(key);
   if (!match) return null;
   const wordId = Number(match[1]);
   return wordId > 0 && wordId <= 2_147_483_647

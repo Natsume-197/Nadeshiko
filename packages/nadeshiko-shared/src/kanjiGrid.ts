@@ -1,3 +1,17 @@
+export const KANKEN_LEVELS = [
+  '10級',
+  '9級',
+  '8級',
+  '7級',
+  '6級',
+  '5級',
+  '4級',
+  '3級',
+  '準2級',
+  '2級',
+  '準1級',
+  '1級',
+] as const;
 export const levels = ['familiar', 'learning', 'weak', 'struggling', 'unseen'] as const;
 export type KanjiLevel = (typeof levels)[number];
 export type Grid = Record<Exclude<KanjiLevel, 'unseen'>, string>;
@@ -15,6 +29,7 @@ export interface KanjiIndexRow {
   rank: number | null;
 }
 export interface GridResponse {
+  practice?: Record<'writing' | 'recognition', Grid>;
   days: GridDay[];
   decks?: string[];
   sources?: string[];

@@ -40,6 +40,46 @@ const review = (n: number, day = 0) => ({
 });
 const fresh = (n: number, day = 0) => ({ ...studyCard(key(n), { schedule: schedule() }), day: TODAY + day });
 
+test('two skills of the same character stay separate offline', async () => {
+  const cards = (['writing', 'recognition'] as const).map((skill, i) => ({
+    ...review(i + 1),
+    key: `kanji:雨:${skill}`,
+    kanji: {
+      skill,
+      character: '雨',
+      level: '10級',
+      meanings: ['rain'],
+      readings: ['あめ'],
+      strokes: ['M1 2'],
+      numbers: [],
+      strokeCount: 8,
+    },
+  }));
+  const kept = plan(cards);
+  const available = dealPlan(kept, [], NOON, ['kanji:雨:writing']);
+  expect(available.cards.map((card) => [card.key, card.kanji?.strokes])).toEqual([['kanji:雨:recognition', ['M1 2']]]);
+});
+test('offline writing retains the references and waits when recognition is in hand', () => {
+  const glyph = {
+    character: '食',
+    skill: 'writing' as const,
+    level: null,
+    meanings: ['eat'],
+    readings: ['た'],
+    numbers: [],
+    strokes: ['M1 2'],
+    strokeCount: 9,
+  };
+  const writing = {
+    ...review(1),
+    key: '1:たべる:writing',
+    kanji: { ...glyph, character: '食べる', readings: ['たべる'], parts: [glyph] },
+  };
+  const kept = plan([review(1), writing]);
+  expect(dealPlan(kept, [], NOON).cards.map((c) => c.key)).toEqual([key(1)]);
+  expect(dealPlan(kept, [], NOON, [key(1)]).cards).toEqual([]);
+  expect(dealPlan(kept, [said(1, 3)], NOON + MINUTE).cards[0]?.kanji?.parts).toEqual([glyph]);
+});
 const DECK = 1;
 const plan = (
   cards: OfflinePlan['cards'],

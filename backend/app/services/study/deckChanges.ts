@@ -35,7 +35,7 @@ const MAX_SOURCES = 200;
 
 /** Whether two rows of sources, or one and what is asked for as `v`, point to the same. */
 const isSame = (one: string, other: string): string =>
-  ['kind', 'word_set_id', 'first', 'media_id', 'episode', 'collection_id', 'text_id']
+  ['kind', 'word_set_id', 'first', 'media_id', 'episode', 'collection_id', 'text_id', 'kanji']
     .map((column) => `${one}.${column} IS NOT DISTINCT FROM ${other}.${column}`)
     .join(' AND ');
 
@@ -46,10 +46,14 @@ async function findSources(
   dataSource: DataSource,
   userId: number,
   sources: readonly AddedSource[],
+  preview = false,
 ): Promise<FoundSource[]> {
   const found: FoundSource[] = [];
   for (const { target, options } of sources) {
-    found.push({ ...(await findTarget(dataSource, userId, target)), options: options && chosenOptions(options) });
+    found.push({
+      ...(await findTarget(dataSource, userId, target, preview)),
+      options: options && chosenOptions(options),
+    });
   }
   return found;
 }
@@ -76,9 +80,10 @@ async function giveSources(db: Db, userId: number, deckId: number, sources: read
       source.collection_id,
       source.text_id,
       source.options && JSON.stringify(source.options),
+      source.kanji ? JSON.stringify(source.kanji) : null,
     ];
     const asked = `(SELECT $3::varchar AS kind, $4::int AS word_set_id, $5::int AS first, $6::int AS media_id,
-                           $7::int AS episode, $8::int AS collection_id, $9::int AS text_id) v`;
+                           $7::int AS episode, $8::int AS collection_id, $9::int AS text_id, $11::jsonb AS kanji) v`;
     const last = `(SELECT COALESCE(max(position), 0) + 1 FROM "StudySource" WHERE deck_id = $2 AND removed_at IS NULL)`;
     const [kept]: [Array<{ id: number }>, number] = await db.query(
       `UPDATE "StudySource" s
@@ -95,7 +100,7 @@ async function giveSources(db: Db, userId: number, deckId: number, sources: read
         ? kept
         : await db.query(
             `INSERT INTO "StudySource" (user_id, deck_id, kind, word_set_id, first, media_id, episode, collection_id,
-                                        text_id, options, position)
+                                        text_id, kanji, options, position)
              SELECT $1, $2, v.*, COALESCE($10::jsonb, '{}'), ${last} FROM ${asked} RETURNING id`,
             values,
           );
@@ -289,19 +294,24 @@ export async function countSources(
   sources: ReadonlyArray<{ target: StudySourceTarget; options: SourceOptions }>,
 ): Promise<CountedSources> {
   const [found, standing] = await Promise.all([
-    findSources(db, userId, sources),
+    findSources(db, userId, sources, true),
     wordStandings(db, userId, vocabulary),
   ]);
   const understand = whatTheyUnderstand(db, userId, vocabulary);
   const together = new Set<number>();
+  const open = new Set<number>();
   const counted: CountedSource[] = [];
   for (const [i, { options }] of sources.entries()) {
     const source = { ...(found[i] as FoundSource), options };
-    const { all, ids } = await wantedWords(db, userId, understand, source);
+    const { all, ids, practiceOf } = await wantedWords(db, userId, understand, source);
     const kinds = Object.fromEntries(WORD_KINDS.map((kind) => [kind, 0])) as CountedSource['kinds'];
     for (const place of (await sourceWords(db, source)).kinds) kinds[WORD_KINDS[place] ?? 'other'] += 1;
     for (const id of ids) together.add(id);
-    const how = ids.map(standing);
+    const how = ids.map((id) => {
+      const stage = standing(id, practiceOf(id));
+      if (stage === 'left') open.add(id);
+      return stage;
+    });
     const show = options.what === 'cover' ? showOf(source) : null;
     counted.push({
       all,
@@ -312,7 +322,7 @@ export async function countSources(
       understood: show && ((await understoodShow(db, userId, vocabulary, show))?.now ?? null),
     });
   }
-  const left = [...together].filter((id) => standing(id) === 'left').length;
+  const left = open.size;
   return { sources: counted, total: together.size, left };
 }
 

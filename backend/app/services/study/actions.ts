@@ -80,7 +80,14 @@ export async function wordsSaid(db: Db, userId: number, state: VocabStateCode): 
 }
 
 const wordIdsOf = (keys: readonly string[]): number[] => [
-  ...new Set(keys.flatMap((key) => parseStudyCardKey(key)?.wordId ?? [])),
+  ...new Set(
+    keys
+      .flatMap((key) => {
+        const card = parseStudyCardKey(key);
+        return card && card.kind !== 'writing' ? card.wordId : [];
+      })
+      .filter((id) => id > 0),
+  ),
 ];
 
 /** The cards that were not coming up before an action, by why, so that taking it back leaves them as they were. */
@@ -195,10 +202,12 @@ export async function moveCard(
   return changeStudy(dataSource, userId, async (db) => {
     const row = (await loadCardsByKey(db, userId, [key])).get(key);
     const [reading] = await resolveReadings(db, [word]);
-    if (!row || !reading) throw new NotFoundError('Card or word not found');
+    if (!row || row.kind >= 2 || !reading) throw new NotFoundError('Card or word not found');
     const moved = studyCardKey(word.wordId, reading, parseStudyCardKey(key)?.kind);
     if (moved === key) return key;
-    const both = KINDS.map((kind) => studyCardKey(row.word_id, row.reading, kind));
+    const both = KINDS.filter((kind) => kind === 'reading' || kind === 'listening').map((kind) =>
+      studyCardKey(row.word_id, row.reading, kind),
+    );
     const rows = [...(await loadCardsByKey(db, userId, both)).values()];
     const taken = rows.map((one) => keyOfRow({ ...one, word_id: word.wordId, reading }));
     if ((await loadCardsByKey(db, userId, taken)).size > 0) {

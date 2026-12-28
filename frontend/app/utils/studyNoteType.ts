@@ -1,5 +1,8 @@
+import type { KanjiExercise } from '@brigadasos/nadeshiko-shared/studyApi';
+import { escapeHtml } from '~/utils/ankiWord';
 import type { AnkiNoteType } from '~/utils/ankiPackage';
-import type { CardLook } from '~/utils/study';
+import { writingPrompt } from '~/utils/studyWriting';
+import type { CardLook, StudyScene } from '~/utils/study';
 import type { CardFace } from '~/utils/studyCardFace';
 
 /**
@@ -9,6 +12,39 @@ import type { CardFace } from '~/utils/studyCardFace';
 
 /** Fixed for good: Anki tells one look from another by this number. */
 const NOTE_TYPE_ID = 1797897600001;
+
+const kanjiNoteType: AnkiNoteType = {
+  id: 1797897600004,
+  name: 'Nadeshiko Kanji',
+  fields: ['Kanji', 'Hint', 'Writing'],
+  front: '{{#Writing}}{{Hint}}{{/Writing}}{{^Writing}}<div lang="ja">{{Kanji}}</div>{{/Writing}}',
+  back: '<div lang="ja">{{Kanji}}</div>{{Hint}}',
+  css: '.card{text-align:center;font-size:24px}.card div[lang=ja]{font-size:96px}',
+};
+
+export function kanjiNote(exercise: KanjiExercise, scene?: StudyScene | null) {
+  const { character, readings, meanings, skill } = exercise;
+  const prompt = writingPrompt(exercise, scene);
+  const hint = [meanings.join(', '), readings.map((r) => r.replaceAll('.', '')).join(' ・ ')]
+    .filter(Boolean)
+    .map(escapeHtml)
+    .join('<br>');
+  if (prompt) {
+    const sentence = (text: string) => prompt.chunks.map(escapeHtml).join(`<b>${escapeHtml(text)}</b>`);
+    return {
+      noteType: {
+        ...kanjiNoteType,
+        id: 1797897600005,
+        name: 'Nadeshiko Writing',
+        fields: ['Cue', 'Answer', 'Word', 'Meaning'],
+        front: '{{Cue}}',
+        back: '{{Answer}}<div lang="ja">{{Word}}</div>{{Meaning}}',
+      },
+      fields: [sentence(prompt.cue), sentence(prompt.answer), escapeHtml(character), hint],
+    };
+  }
+  return { noteType: kanjiNoteType, fields: [escapeHtml(character), hint, skill === 'writing' ? '1' : ''] };
+}
 
 export interface NoteTypeOptions {
   /** Shows how the sentence is read from the start; tapping the sentence always turns it on and off. */

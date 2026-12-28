@@ -430,6 +430,21 @@ describe('the words of the deck of their Anki', () => {
 });
 
 describe('a selection', () => {
+  test('kanji can be paused but cannot receive vocabulary marks', async () => {
+    cards = [
+      { key: 'kanji:雨:writing', standing: 'young' },
+      { key: 'kanji:空:recognition', standing: 'next' },
+    ];
+    await visit('/study/cards');
+    await at('study-select-page').setValue(true);
+    expect(at('study-cards-known').exists()).toBe(false);
+    expect(at('study-cards-suspend').exists()).toBe(true);
+    await press('study-select-none');
+    await press('study-filter-next');
+    expect(at('study-select-page').exists()).toBe(false);
+    expect(rows()).toBe(1);
+  });
+
   test('outlives the page, grows to everything, and one Undo takes back what was done to it', async () => {
     cards[0] = { key: '1:かな:reading', standing: 'paused' };
     await visit('/study/cards');

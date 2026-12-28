@@ -30,6 +30,36 @@ const MOST_SOURCES = 100;
 
 function readTarget(body: Body): StudySourceTarget {
   const { kind, list, media, episode, collection, text } = body;
+  if (kind === 'kanji') {
+    const { name, characters, skill, unit, previous } = recordOf(body.kanji);
+    if (
+      (unit !== undefined && unit !== 'word' && unit !== 'character' && unit !== 'homophones') ||
+      (previous !== undefined &&
+        (typeof previous !== 'string' ||
+          previous.length > 30000 ||
+          !/^[\p{Unified_Ideograph}々〇]*$/u.test(previous))) ||
+      typeof name !== 'string' ||
+      !name.trim() ||
+      name.length > 80 ||
+      typeof characters !== 'string' ||
+      characters.length > 30000 ||
+      !/^[\p{Unified_Ideograph}々〇]+$/u.test(characters) ||
+      (skill !== 'writing' && skill !== 'recognition' && skill !== 'both')
+    )
+      throw new InvalidRequestError('Invalid kanji selection');
+    return {
+      kind,
+      kanji: {
+        name: name.trim(),
+        characters: [...new Set(characters)].join(''),
+        skill,
+        ...((unit === 'word' || unit === 'homophones') && {
+          unit,
+          ...(typeof previous === 'string' && { previous: [...new Set(previous)].join('') }),
+        }),
+      },
+    };
+  }
   if (kind === 'word_set' && typeof list === 'string') return { kind, list };
   if (kind === 'collection' && isPublicId(collection)) return { kind, collection };
   if (kind === 'media' && isPublicId(media)) return { kind, media };

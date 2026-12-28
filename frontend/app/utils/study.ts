@@ -70,7 +70,8 @@ export interface OwnScene {
 }
 
 export interface StudyCard {
-  /** `wordId:reading:kind`. */
+  kanji?: import('@brigadasos/nadeshiko-shared/studyApi').KanjiExercise;
+  /** `wordId:reading:kind` or `kanji:character:skill`. */
   key: string;
   /** The deck it is in, or the one it goes to with its first answer. Null for one that is in none. */
   deck: number | null;
@@ -128,7 +129,20 @@ export const OPEN_LOOK: CardLook = {
 };
 
 /** What a source would be added as. Null for one that is not there any more. */
-export function targetOf({ list, media, episode, collection, text }: SourceName): StudySourceTarget | null {
+export function targetOf({ kanji, list, media, episode, collection, text }: SourceName): StudySourceTarget | null {
+  if (kanji)
+    return {
+      kind: 'kanji',
+      kanji: {
+        name: kanji.name,
+        characters: kanji.characters,
+        skill: kanji.skill,
+        ...((kanji.unit === 'word' || kanji.unit === 'homophones') && {
+          unit: kanji.unit,
+          ...(kanji.previous !== undefined && { previous: kanji.previous }),
+        }),
+      },
+    };
   if (list) return { kind: 'word_set', list };
   if (collection) return { kind: 'collection', collection: collection.publicId };
   if (text) return { kind: 'text', text: text.id };
@@ -237,7 +251,7 @@ export interface ExportedCard {
   reviews: ExportedReview[];
   /** What it had in the app it came from, as an import brings it. */
   own?: ImportedScene;
-  content?: Pick<StudyCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous'>;
+  content?: Pick<StudyCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous' | 'kanji'>;
 }
 
 export interface StudyExportPage {
@@ -413,11 +427,14 @@ export const studyApi = {
       retryDelay: 1000,
     }),
   scenes: (key: string, exclude: string[], seed: number) =>
-    $fetch<{ scenes: StudyScene[] }>(`${STUDY_API}/scenes`, {
-      method: 'POST',
-      body: { key, exclude, seed },
-      timeout: TIMEOUT_MS,
-    }),
+    $fetch<{ scenes: StudyScene[]; parts?: import('@brigadasos/nadeshiko-shared/studyApi').KanjiExercise[] }>(
+      `${STUDY_API}/scenes`,
+      {
+        method: 'POST',
+        body: { key, exclude, seed },
+        timeout: TIMEOUT_MS,
+      },
+    ),
 };
 
 /** Cards to answer now, in one deck or in all of them. */

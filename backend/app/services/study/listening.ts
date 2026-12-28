@@ -45,7 +45,7 @@ export const otherToday = (today: string): string => `(EXISTS (
 /** Leaves out the cards by ear that wait for another day because their word is read on this one. The ones answered today
  * go on being learned, and one that is late enough does not wait: that is counted in hours, and not all days have 24. */
 export const inTurn = (today: string): string =>
-  `(c.kind = 0 OR coalesce(c.last_review_at >= ${today}::timestamptz, false) OR NOT ${otherToday(today)}
+  `(c.kind <> 1 OR coalesce(c.last_review_at >= ${today}::timestamptz, false) OR NOT ${otherToday(today)}
     OR c.state = 2 AND c.due_at < ${today}::timestamptz - interval '${LATE_DAYS * 24 - 12} hours')`;
 
 /** New cards by ear allowed on a day with `done` of them started: the daily amount, or the `saved` ones the reader made
@@ -80,7 +80,7 @@ export async function wordsForEar(
 export async function practiseByEar(db: Db, userId: number, key: string): Promise<{ key: string; added: boolean }> {
   const word = parseStudyCardKey(key);
   const read = (await loadCardsByKey(db, userId, [key])).get(key);
-  if (!word || !read) throw new NotFoundError('Card not found');
+  if (!word || word.wordId < 0 || !read) throw new NotFoundError('Card not found');
   const { wordId, reading } = word;
   const [card] = await addCards(db, userId, [
     { wordId, reading, kind: 'listening', origin: 'word', sourceId: read.source_id, deckId: read.deck_id },

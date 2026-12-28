@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { DAY, exportedCard, NOON, ownScene, reviewSchedule, RULES, scene, settings } from '../../test/study-fixtures';
+import { kanjiNote } from './studyNoteType';
 import { backupFile, csvFile, csvRow, type RowContext } from './studyFiles';
 
 const context: RowContext = {
@@ -48,6 +49,48 @@ describe('the spreadsheet', () => {
     });
   });
 
+  test('a writing note hides the spelling and meaning on the front', () => {
+    const scene = {
+      wordTokens: [0],
+      segment: { textJa: { content: '学校です。', tokens: [{ b: 0, e: 2, s: '学校', d: '学校', r: 'ガッコウ' }] } },
+    } as unknown as import('./study').StudyScene;
+    const { fields } = kanjiNote(
+      {
+        character: '学校',
+        readings: ['がっこう'],
+        meanings: ['school'],
+        skill: 'writing',
+        parts: [],
+        level: null,
+        strokeCount: 0,
+        strokes: [],
+        numbers: [],
+      },
+      scene,
+    );
+    expect(fields[0]).toBe('<b>がっこう</b>です。');
+    expect(fields[1]).toBe('<b>学校</b>です。');
+    expect(fields[3]).toContain('school');
+  });
+  test('kanji exports retain the question direction and the dictionary hints', () => {
+    const { content } = exportedCard();
+    if (!content) throw new Error('Missing card');
+    for (const skill of ['writing', 'recognition'] as const) {
+      const kanji = {
+        character: '雨',
+        skill,
+        meanings: ['rain'],
+        readings: ['あめ'],
+        level: null,
+        strokeCount: 8,
+        strokes: [],
+        numbers: [],
+      };
+      const card = exportedCard({ key: `kanji:雨:${skill}`, word: '雨', content: { ...content, kanji } });
+      expect(row(card)).toMatchObject({ word: '雨', reading: 'あめ', meaning: 'rain', card: skill });
+      expect(kanjiNote(kanji).fields).toEqual(['雨', 'rain<br>あめ', skill === 'writing' ? '1' : '']);
+    }
+  });
   test('a card by ear says so, as its word may have another one', () => {
     expect(row(exportedCard({ key: '1358280:たべる:listening' }))).toMatchObject({ word: '食べる', card: 'listening' });
   });

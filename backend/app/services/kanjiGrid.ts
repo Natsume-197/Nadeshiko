@@ -133,6 +133,7 @@ export function catalog(db: DataSource) {
     SELECT k.character,k.grade,k.stroke_count AS strokes,kk.level AS kanken,j.level AS jlpt,f.rank::int AS rank FROM dict.kanji k
     LEFT JOIN dict.kanji_kanken kk ON kk.character=k.character LEFT JOIN dict.kanji_jlpt j ON j.character=k.character
     LEFT JOIN dict.kanji_frequency f ON f.character=k.character
-    WHERE k.grade IN (1,2,3,4,5,6,8) OR j.level IS NOT NULL OR f.rank IS NOT NULL OR kk.level IS NOT NULL
+    WHERE (k.grade IN (1,2,3,4,5,6,8) OR j.level IS NOT NULL OR f.rank IS NOT NULL OR kk.level IS NOT NULL)
+      AND normalize(k.character, NFC) = k.character
     ORDER BY f.rank NULLS LAST,k.character`);
 }

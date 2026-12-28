@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiAlertOutline, mdiEarHearing } from '@mdi/js';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
-import { formatDueIn, isInAnki, type ListedCard } from '~/utils/studyCards';
+import { canSelectCard, formatDueIn, type ListedCard } from '~/utils/studyCards';
 
 /** One card of the list. Its link opens the card over the list. */
 const props = defineProps<{
@@ -17,9 +17,10 @@ const { t, locale } = useI18n();
 const route = useRoute();
 
 /** One of their Anki can't be changed here, so there is nothing to pick it for. */
-const canPick = computed(() => !isInAnki(props.card.key));
+const canPick = computed(() => canSelectCard(props.card.key, props.card.standing === 'next'));
 const reading = computed(() => (props.card.reading === props.card.headword ? null : props.card.reading));
-const isByEar = computed(() => parseStudyCardKey(props.card.key)?.kind === 'listening');
+const kind = computed(() => parseStudyCardKey(props.card.key)?.kind);
+const isByEar = computed(() => kind.value === 'listening');
 const due = computed(() => (props.card.dueIn === null ? '—' : formatDueIn(props.card.dueIn, locale.value)));
 
 // With a finger, staying on a card begins to pick, and from there on every one that is touched is picked.
@@ -41,7 +42,10 @@ const { clickCapture, ...touch } = useLongPress(
       <small v-if="place" class="card-row__place">{{ place }}</small>
       <StudyCardsDot v-else :standing="card.standing" />
     </StudyCardsTick>
-    <span v-else class="card-row__fixed"><StudyCardsDot :standing="card.standing" /></span>
+    <span v-else class="card-row__fixed">
+      <small v-if="place" class="card-row__place">{{ place }}</small>
+      <StudyCardsDot v-else :standing="card.standing" />
+    </span>
     <NuxtLink
       :to="{ query: { ...route.query, card: card.key } }"
       class="card-row__link"
@@ -56,7 +60,7 @@ const { clickCapture, ...touch } = useLongPress(
         <UiBaseIcon v-if="card.slipping" :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="card-row__slipping" role="img" :aria-label="t('study.cards.mark.slipping')" :title="t('study.cards.mark.slipping')" />
         <UiBaseIcon v-if="isByEar" :path="mdiEarHearing" w="w-4" h="h-4" :size="15" class="card-row__ear" role="img" :aria-label="t('study.listening.label')" :title="t('study.listening.label')" />
       </span>
-      <span class="card-row__meaning">{{ card.meaning }}</span>
+      <span class="card-row__meaning">{{ kind === 'writing' || kind === 'recognition' ? t('study.kanji.' + kind) : card.meaning }}</span>
       <span class="card-row__due">{{ due }}</span>
       <span class="sr-only">{{ t(`study.cards.standing.${card.standing}`) }}</span>
     </NuxtLink>

@@ -26,6 +26,7 @@ export class StudyServer {
   refuses: (answer: StudyAnswer) => boolean = () => false;
   bodies: Record<string, unknown[]> = {};
   scenes = [scene('scene-2'), scene('scene-3')];
+  sceneParts: NonNullable<StudyCard['kanji']>['parts'] = undefined;
   /** Answers a day takes in each deck, when each one counts. */
   rooms: Record<number, number> = {};
   /** The decks of the reader, and the ones that decide something for themselves. */
@@ -119,7 +120,7 @@ export class StudyServer {
         }),
       };
     }
-    if (call === 'POST /scenes') return { scenes: this.scenes };
+    if (call === 'POST /scenes') return { scenes: this.scenes, ...(this.sceneParts ? { parts: this.sceneParts } : {}) };
     if (call === 'POST /cards/actions') {
       if (['suspend', 'remove', 'known', 'later'].includes(String(body.action))) {
         this.queue = this.queue.filter((card) => !(body.keys as string[]).includes(card.key));

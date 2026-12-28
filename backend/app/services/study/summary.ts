@@ -128,7 +128,8 @@ async function firstPicture(db: DataSource, reader: StudyReader, next: readonly 
       ORDER BY last_review_at DESC NULLS LAST, id LIMIT ${FIRST_SCENE_WORDS}`,
     [reader.id],
   );
-  const words = cards.length > 0 ? cards.map((card) => card.word_id) : next.slice(0, FIRST_SCENE_WORDS);
+  const words =
+    cards.length > 0 ? cards.map((card) => card.word_id) : next.filter((id) => id > 0).slice(0, FIRST_SCENE_WORDS);
   if (words.length === 0) return null;
   try {
     const { picture } = await Cache.getOrCompute(
@@ -264,7 +265,7 @@ export async function studySummary(
       since: days.filter(({ answers }) => answers > 0).map((done) => done.day),
     })),
     db.query(
-      `SELECT count(*)::int AS answers, count(DISTINCT c.word_id)::int AS words,
+      `SELECT count(*)::int AS answers, count(DISTINCT c.word_id) FILTER (WHERE c.word_id > 0)::int AS words,
               (COALESCE(sum(r.duration_ms), 0) / 1000.0)::float8 AS seconds
          FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
         WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.undone_at IS NULL AND r.rating > 0 AND NOT ${COUNTED_IN_ANKI}`,

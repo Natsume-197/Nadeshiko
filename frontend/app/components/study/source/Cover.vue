@@ -18,6 +18,7 @@ const icon = computed(() => {
 <template>
   <span class="cover" aria-hidden="true">
     <img v-if="source.media" :src="source.media.coverUrl" alt="" loading="lazy" draggable="false" />
+    <b v-else-if="source.kanji" lang="ja">漢</b>
     <b v-else-if="mark">{{ mark }}</b>
     <UiBaseIcon v-else :path="icon" w="w-5" h="h-5" :size="20" />
   </span>

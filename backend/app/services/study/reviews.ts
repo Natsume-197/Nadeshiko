@@ -403,7 +403,7 @@ export async function saveReviews(
       [...touched].some((key) => {
         const was = cards.get(key);
         const is = schedules.get(key);
-        if (!was || !is) return false;
+        if (!was || !is || was.kind >= 2) return false;
         // One they had said they did not know can be known by this answer, whatever its card said before.
         return vocabularyStateOf(is) === 'known' || vocabularyStateOf(is) !== vocabularyStateOf(scheduleOfRow(was));
       });

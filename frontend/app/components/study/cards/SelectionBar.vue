@@ -23,6 +23,7 @@ const props = defineProps<{
   filter: CardFilter;
   actions: CardActions;
   hasDecks: boolean;
+  hasKanji?: boolean;
 }>();
 const emit = defineEmits<{ act: [action: CardChange]; deck: []; page: [on: boolean]; all: []; clear: [] }>();
 
@@ -42,7 +43,11 @@ const workingText = computed(() =>
 );
 
 /** The first two are in sight, and the rest in the menu. */
-const looks = computed(() => CHANGES_FOR[props.filter].map((action) => lookOf(action, props.selected)));
+const looks = computed(() =>
+  CHANGES_FOR[props.filter]
+    .filter((action) => !props.hasKanji || (action !== 'known' && action !== 'ignore'))
+    .map((action) => lookOf(action, props.selected)),
+);
 const canMove = computed(() => props.hasDecks && props.filter !== 'removed' && props.filter !== 'next');
 
 const canPickAll = computed(() => props.whole && props.selected < Math.min(props.total, MAX_LISTED_KEYS));

@@ -31,12 +31,13 @@ vi.mock('@config/elasticsearch', async (importOriginal) => ({
 }));
 
 import { actOnCards, changeDeck } from '@app/services/study/actions';
+import { practiceGrid } from '@app/services/study/kanji';
 import { deleteDeck } from '@app/services/study/deckChanges';
 import { addCards } from '@app/services/study/cards';
 import { saveReviews, undoReview } from '@app/services/study/reviews';
 import type { SceneRequest } from '@app/services/study/scenes';
 import { loadDecks } from '@app/services/study/decks';
-import { nextStudyCards, sampleStudyCard } from '@app/services/study/session';
+import { nextStudyCards, sampleStudyCard, sceneReader } from '@app/services/study/session';
 import { countsOf, loadDay, newToday } from '@app/services/study/waiting';
 import { loadStudySettings, todayOf, updateStudySettings, type StudyOptions } from '@app/services/study/settings';
 import { resetStudySourceCaches } from '@app/services/study/sources';
@@ -91,6 +92,170 @@ beforeEach(async () => {
   reader = (await seedCoreFixtures()).users.regular;
   await seedWords([TABERU, NOMU, KAO, YABAI]);
   now = Date.now();
+});
+
+describe('kanji', () => {
+  it('uses the same paid access for personal sentence selection as Smart Search', async () => {
+    expect((await sceneReader(TestDataSource, { ...reader, tierId: 'free' })).personalized).toBe(false);
+    expect((await sceneReader(TestDataSource, { ...reader, tierId: 'plus' })).personalized).toBe(true);
+  });
+
+  it('a vocabulary list can teach writing and recognition on separate schedules', async () => {
+    const sourceId = await studyList([[TABERU.id, 12]]);
+    await TestDataSource.query(`UPDATE "StudySource" SET options='{"practice":"both"}' WHERE id=$1`, [sourceId]);
+    const writing = keyOf(TABERU).replace(':reading', ':writing');
+    const first = await next();
+    expect(keys(first)).toEqual([writing]);
+    expect(first.cards[0]?.kanji).toMatchObject({
+      skill: 'writing',
+      character: '食べる',
+      readings: ['たべる'],
+      meanings: ['to eat'],
+    });
+    expect((await save(knew(TABERU, now, { sourceId, deckId: deck, key: writing, rating: 4 }))).vocabularyChanged).toBe(
+      false,
+    );
+    expect(keys(await next())).toEqual([keyOf(TABERU)]);
+    await actOnCards(TestDataSource, reader.id, 'known', [keyOf(TABERU)]);
+    await makeDue(TABERU);
+    expect(keys(await next())).toEqual([writing]);
+  });
+
+  it('a custom kanji group can supply whole words from the dictionary', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('食',9,'{eat}','{た.べる}') ON CONFLICT (character) DO NOTHING`);
+    const created = await seedDeck(reader.id, [
+      { kind: 'kanji', kanji: { name: 'Custom', characters: '食', unit: 'word', skill: 'writing' } },
+    ]);
+    deck = created.deck;
+    expect(keys(await next())).toContain(keyOf(TABERU).replace(':reading', ':writing'));
+  });
+
+  it('includes kanji components, visually similar kanji, and differing-kanji homophone strokes on writing exercises', async () => {
+    await seedWords([
+      { id: 3101, kanji: ['本'], kana: ['ほん'], gloss: 'book', rank: 100 },
+      { id: 3102, kanji: ['木'], kana: ['き'], gloss: 'tree', rank: 120 },
+      { id: 3103, kanji: ['気'], kana: ['き'], gloss: 'spirit', rank: 90 },
+      { id: 3104, kanji: ['校'], kana: ['こう'], gloss: 'school', rank: 130 },
+    ]);
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,grade,meanings_en,kun_readings) VALUES
+      ('一',1,1,'{one}','{ひと.つ}'),
+      ('木',4,1,'{tree}','{き}'),
+      ('本',5,1,'{book}','{もと}'),
+      ('末',5,4,'{end}','{すえ}'),
+      ('気',6,1,'{spirit}','{き}'),
+      ('校',10,1,'{school}','{}'),
+      ('絞',12,8,'{wring}','{しぼ.る}') ON CONFLICT (character) DO NOTHING`);
+    await TestDataSource.query(`INSERT INTO dict.kanji_component(character,components) VALUES
+      ('本','{一,木}'),
+      ('校','{木,亠,父}'),
+      ('絞','{糸,亠,父}') ON CONFLICT (character) DO UPDATE SET components = EXCLUDED.components`);
+    await TestDataSource.query(`INSERT INTO dict.kanji_strokes(character,paths,numbers) VALUES
+      ('木', ARRAY['M10,50 L90,50'], '[[10,50]]'),
+      ('末', ARRAY['M10,20 L90,20'], '[[10,20]]'),
+      ('気', ARRAY['M20,20 L80,20'], '[[20,20]]'),
+      ('本', ARRAY['M10,50 L90,50'], '[[10,50]]'),
+      ('校', ARRAY['M10,30 L90,30'], '[[10,30]]'),
+      ('絞', ARRAY['M10,70 L90,70'], '[[10,70]]')
+      ON CONFLICT (character) DO UPDATE SET paths = EXCLUDED.paths, numbers = EXCLUDED.numbers`);
+    const created = await seedDeck(reader.id, [
+      {
+        kind: 'kanji',
+        kanji: { name: 'Kanken 10級', characters: '本木校', unit: 'word', skill: 'writing', previous: '' },
+      },
+    ]);
+    deck = created.deck;
+    const session = await next();
+    const byChar = new Map(session.cards.map((c) => [c.kanji?.character, c.kanji]));
+    expect(byChar.get('本')?.parts?.[0]?.components).toEqual([
+      { character: '一', meaning: 'one' },
+      { character: '木', meaning: 'tree' },
+    ]);
+    // Curated visually similar kanji (本 → 木, 末) include meanings and strokes.
+    expect(byChar.get('本')?.parts?.[0]?.similar).toEqual([
+      { character: '木', meaning: 'tree', strokes: ['M10,50 L90,50'] },
+      { character: '末', meaning: 'end', strokes: ['M10,20 L90,20'] },
+    ]);
+    // Dynamic KRADFILE component-overlap lookalikes (校 → 絞 via shared {亠,父} within ±2 strokes).
+    expect(byChar.get('校')?.parts?.[0]?.similar).toEqual([
+      { character: '絞', meaning: 'wring', strokes: ['M10,70 L90,70'] },
+    ]);
+    expect(byChar.get('木')?.homophones).toEqual([
+      {
+        headword: '気',
+        gloss: 'spirit',
+        diffIndex: 0,
+        diffCharacter: '気',
+        strokes: ['M20,20 L80,20'],
+      },
+    ]);
+  });
+
+  it('loads kana strokes for both the dictionary spelling and inflected okurigana in a writing scene', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('食',9,'{eat}','{た.べる}') ON CONFLICT (character) DO NOTHING`);
+    await TestDataSource.query(`INSERT INTO dict.kanji_strokes(character,paths,numbers) VALUES
+      ('食', ARRAY['M1,1'], '[[1,1]]'),
+      ('べ', ARRAY['M2,2','M3,3','M4,4'], '[[2,2],[3,3],[4,4]]'),
+      ('る', ARRAY['M5,5'], '[[5,5]]'),
+      ('て', ARRAY['M6,6'], '[[6,6]]')
+      ON CONFLICT (character) DO UPDATE SET paths = EXCLUDED.paths, numbers = EXCLUDED.numbers`);
+    const writing = keyOf(TABERU).replace(':reading', ':writing');
+    pickScenes.mockResolvedValue(
+      new Map([
+        [
+          writing,
+          [
+            {
+              segment: {
+                publicId: 'seg-tabete',
+                textJa: {
+                  content: 'たくさん食べてね',
+                  tokens: [{ s: '食べて', d: '食べる', r: 'タベテ', b: 4, e: 7 }],
+                },
+              },
+              wordTokens: [0],
+            },
+          ],
+        ],
+      ]),
+    );
+    const sourceId = await studyList([[TABERU.id, 12]]);
+    await TestDataSource.query(`UPDATE "StudySource" SET options='{"practice":"writing"}' WHERE id=$1`, [sourceId]);
+    const session = await next();
+    const parts = session.cards[0]?.kanji?.parts ?? [];
+    expect(parts.map((part) => [part.character, part.strokes, part.strokeCount])).toEqual([
+      ['食', ['M1,1'], 9],
+      ['べ', ['M2,2', 'M3,3', 'M4,4'], 3],
+      ['る', ['M5,5'], 1],
+      ['て', ['M6,6'], 1],
+    ]);
+    expect(session.cards[0]?.kanji?.strokeCount).toBe(13);
+  });
+  it('grades and undoes each skill independently without adding vocabulary', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji(character,stroke_count,meanings_en,kun_readings)
+      VALUES ('雨',8,'{rain}','{あめ}') ON CONFLICT (character) DO NOTHING`);
+    const created = await seedDeck(reader.id, [
+      { kind: 'kanji', kanji: { name: 'Rain', characters: '雨', skill: 'both' } },
+    ]);
+    deck = created.deck;
+    const [writing, recognition] = ['kanji:雨:writing', 'kanji:雨:recognition'] as const;
+    const first = await next();
+    expect(keys(first)).toEqual([writing, recognition]);
+    expect(first.cards[0]?.kanji).toMatchObject({ character: '雨', skill: 'writing', strokeCount: 8 });
+    const source = { deckId: deck, sourceId: created.sources[0] };
+    const write = failed(TABERU, now, { ...source, key: writing });
+    const recognise = knew(TABERU, now, { ...source, key: recognition, rating: 4 });
+    expect((await save(write, recognise)).vocabularyChanged).toBe(false);
+    expect((await save(write, recognise)).results.map((r) => r.status)).toEqual(['duplicate', 'duplicate']);
+    expect(keys(await next())).toEqual([writing]);
+    expect((await practiceGrid(TestDataSource, reader.id)).writing.learning).toBe('雨');
+    await undoReview(TestDataSource, reader.id, recognise.clientId);
+    expect(keys(await next()).sort()).toEqual([recognition, writing]);
+    const grid = await practiceGrid(TestDataSource, reader.id);
+    expect(grid.writing.learning).toBe('雨');
+    expect(Object.values(grid.recognition).join('')).toBe('');
+  });
 });
 
 describe('new words', () => {

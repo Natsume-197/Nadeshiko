@@ -149,11 +149,12 @@ const scenesText = computed(() => {
 /** What is done most, in sight. */
 const main = computed(() => {
   if (!detail.value) return [];
+  if (card.value?.kanji && standing.value === 'next') return [];
   if (standing.value === 'removed') return [lookOf('restore')];
   if (standing.value === 'next') return [lookOf('known'), lookOf('ignore')];
   return [
     lookOf(isResting(detail.value) ? 'resume' : 'suspend'),
-    ...(standing.value === 'known' ? [] : [lookOf('known')]),
+    ...(card.value?.kanji || standing.value === 'known' ? [] : [lookOf('known')]),
   ];
 });
 const isLive = computed(() => standing.value !== null && standing.value !== 'removed' && standing.value !== 'next');
@@ -230,12 +231,13 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
     <div v-else ref="body" class="card-window" :class="{ 'is-one': standing === 'next', 'is-loading': loading }" :aria-busy="loading">
       <div v-if="detail && card" class="card-window__side is-card">
         <section class="nd-study-box card-window__card" :aria-label="t('study.cards.column.word')">
-          <StudyCardsFace :card="card" :standing="detail.standing" :deck="deckName" @search="openWord" />
+          <StudyKanjiCard v-if="card.kanji" :exercise="card.kanji" :scene="card.scene" revealed />
+          <StudyCardsFace v-else :card="card"  :standing="detail.standing" :deck="deckName" @search="openWord" />
           <div class="card-window__actions">
-            <button v-if="isLive" type="button" :disabled="busy" data-testid="study-card-edit" @click="over = 'edit'">
+            <button v-if="isLive && !card.kanji" type="button" :disabled="busy" data-testid="study-card-edit" @click="over = 'edit'">
               <UiBaseIcon :path="mdiPencilOutline" w="w-[18px]" h="h-[18px]" :size="18" />{{ t('study.review.edit') }}
             </button>
-            <button v-if="isLive && hasScenes" type="button" :disabled="busy" data-testid="study-card-scenes" @click="over = 'scenes'">
+            <button v-if="isLive && !card.kanji && hasScenes" type="button" :disabled="busy" data-testid="study-card-scenes" @click="over = 'scenes'">
               <UiBaseIcon :path="mdiMovieOpenOutline" w="w-[18px]" h="h-[18px]" :size="18" />{{ scenesText }}
             </button>
             <button v-for="look in main" :key="look.action" type="button" :disabled="busy" :data-testid="`study-card-${look.action}`" @click="act(look.action)">
@@ -245,10 +247,10 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
               <StudyMenuItem :icon="mdiBookOpenVariant" :text="t('study.cards.word.see')" :to="wordPath(card.word.headword)" target="_blank" data-testid="study-card-search" />
               <template v-if="isLive">
                 <StudyMenuItem v-if="decks.length > 1" :icon="mdiFolderMoveOutline" :text="t('study.cards.deck.action')" data-testid="study-card-deck" @click="over = 'deck'" />
-                <StudyMenuItem v-if="canHear" :icon="mdiEarHearing" :text="t('study.listening.action')" data-testid="study-card-by-ear" @click="hear" />
+                <StudyMenuItem v-if="(!card.kanji || card.kanji.parts) && canHear" :icon="mdiEarHearing" :text="t('study.listening.action')" data-testid="study-card-by-ear" @click="hear" />
                 <StudyMenuItem v-if="isForToday(detail) && !isResting(detail)" :icon="lookOf('later').icon" :text="lookOf('later').name" data-testid="study-card-later" @click="act('later')" />
-                <StudyMenuItem :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
-                <StudyMenuItem :icon="mdiSwapHorizontal" :text="t('study.cards.word.action')" data-testid="study-card-move" @click="over = 'word'" />
+                <StudyMenuItem v-if="!card.kanji" :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
+                <StudyMenuItem v-if="!card.kanji" :icon="mdiSwapHorizontal" :text="t('study.cards.word.action')" data-testid="study-card-move" @click="over = 'word'" />
                 <StudyMenuItem v-if="canRestart" :icon="lookOf('restart').icon" :text="lookOf('restart').name" data-testid="study-card-restart" @click="act('restart')" />
                 <hr class="nd-menu-divider" />
                 <StudyMenuItem :icon="lookOf('remove').icon" :text="lookOf('remove').name" danger data-testid="study-card-remove" @click="act('remove')" />

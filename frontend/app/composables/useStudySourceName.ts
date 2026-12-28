@@ -15,10 +15,14 @@ export function useStudySourceName() {
   };
 
   /** The list, the collection, the text or the show, and which part of the show, if not all of it. */
-  const sourceTitle = ({ list, collection, text, media }: SourceName): string =>
-    list ? listName(list) : (collection?.name ?? text?.name ?? (media ? mediaName(media) : ''));
-  const sourcePart = ({ media, episode }: SourceName): string =>
-    episode === undefined || !media || media.film ? '' : t('study.source.episode', { number: episode });
+  const sourceTitle = ({ kanji, list, collection, text, media }: SourceName): string =>
+    kanji ? kanji.name : list ? listName(list) : (collection?.name ?? text?.name ?? (media ? mediaName(media) : ''));
+  const sourcePart = ({ kanji, media, episode }: SourceName): string =>
+    kanji
+      ? [t(`study.kanji.${kanji.unit ?? 'character'}`), t(`study.kanji.${kanji.skill}`)].join(' · ')
+      : episode === undefined || !media || media.film
+        ? ''
+        : t('study.source.episode', { number: episode });
   const sourceName = (source: SourceName): string =>
     [sourceTitle(source), sourcePart(source)].filter(Boolean).join(' · ');
 

@@ -6,7 +6,7 @@ import {
   type CardListing,
   type CardPage,
   changeListing,
-  isInAnki,
+  canSelectCard,
   listingQuery,
   readListing,
   studyCardsApi,
@@ -129,7 +129,9 @@ function select(keys: string[], on: boolean) {
   selected.value = next;
 }
 /** Those that something can be done with here. */
-const ownKeys = computed(() => pageKeys.value.filter((key) => !isInAnki(key)));
+const selectable = (key: string) => canSelectCard(key, listing.value.filter === 'next');
+const ownKeys = computed(() => pageKeys.value.filter(selectable));
+const hasKanji = computed(() => [...selected.value].some((key) => (key.startsWith('kanji:') || key.endsWith(':writing'))));
 const selectedHere = computed(() => ownKeys.value.filter((key) => selected.value.has(key)).length);
 const isPicking = computed(() => selected.value.size > 0 || actions.progress.value !== null);
 watch(
@@ -144,7 +146,7 @@ async function selectAll() {
   const asked = listed.value;
   try {
     const { keys } = await studyCardsApi.keys(listing.value);
-    if (listed.value === asked) selected.value = new Set(keys);
+    if (listed.value === asked) selected.value = new Set(keys.filter(selectable));
   } catch (error) {
     handleApiError('study:cards-select-failed', error);
   }
@@ -301,6 +303,7 @@ const spoken = computed(() => {
           <StudyCardsSelectionBar
             v-if="isPicking"
             :selected="selected.size"
+            :has-kanji="hasKanji"
             :total="found.own"
             :whole="ownKeys.length > 0 && selectedHere === ownKeys.length"
             :some="selectedHere > 0"

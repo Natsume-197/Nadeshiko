@@ -45,7 +45,7 @@ watch(
 onMounted(() => face.value?.focus({ preventScroll: true }));
 
 /** With a picture in it, the front takes the room it needs. */
-const isTall = computed(() => props.look.picture === 'front' || props.look.picture === 'covered');
+const isTall = computed(() => !!props.card.kanji || props.look.picture === 'front' || props.look.picture === 'covered');
 </script>
 
 <template>
@@ -58,15 +58,27 @@ const isTall = computed(() => props.look.picture === 'front' || props.look.pictu
     tabindex="-1"
     :aria-label="label"
     data-testid="study-card"
-    @click="!revealed && emit('reveal')"
+    @click="!revealed && card.kanji?.skill !== 'writing' && emit('reveal')"
     @click.capture="onClickCapture"
     @pointerdown="onPointerdown"
     @pointermove="onPointermove"
     @pointerup="onPointerup"
     @pointercancel="onPointercancel"
   >
+    <StudyKanjiCard
+      v-if="card.kanji"
+      :key="card.key + ':' + card.schedule.reps"
+      :exercise="card.kanji"
+      :scene="card.scene"
+      :revealed="revealed"
+      :fresh="card.schedule.state === 'new'"
+      :picture="look.picture"
+      :playing="playing"
+      @play="emit('play')"
+      @reveal="emit('reveal')"
+    />
     <StudyListeningFront
-      v-if="card.byEar && !revealed"
+      v-else-if="card.byEar && !revealed"
       :playing="playing"
       :failed="failed"
       :has-scene="card.scene !== null"

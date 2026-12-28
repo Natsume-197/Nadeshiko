@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { mdiFormatListBulletedSquare, mdiMovieOpen, mdiPlusBox, mdiStar, mdiTextBox } from '@mdi/js';
+import { mdiFormatListBulletedSquare, mdiMovieOpen, mdiPencilOutline, mdiPlusBox, mdiStar, mdiTextBox } from '@mdi/js';
 import { DECK_WAYS, type DeckWay } from '~/composables/useNewDeck';
 
-/** What a deck can be made of. A deck that is there already gets sources only, which are the first three. */
+/** What a deck can be made of. A deck that is there already gets sources only. */
 const props = defineProps<{ onlySources?: boolean }>();
 const emit = defineEmits<{ choose: [way: DeckWay] }>();
 
@@ -11,10 +11,11 @@ const LOOKS = {
   show: { icon: mdiMovieOpen, tone: 'red' },
   list: { icon: mdiFormatListBulletedSquare, tone: 'green' },
   text: { icon: mdiTextBox, tone: 'yellow' },
+  kanji: { icon: mdiPencilOutline, tone: 'blue' },
   anki: { icon: mdiStar, tone: 'blue' },
   empty: { icon: mdiPlusBox, tone: 'plain' },
 } as const;
-const ways = computed(() => (props.onlySources ? DECK_WAYS.slice(0, 3) : DECK_WAYS));
+const ways = computed(() => (props.onlySources ? DECK_WAYS.filter((way) => way !== 'empty' && way !== 'anki') : DECK_WAYS));
 </script>
 
 <template>

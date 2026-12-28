@@ -4,7 +4,7 @@ import { sceneResult, type StudyCard } from '~/utils/study';
 
 /** The picture of a card: the one its reader brought or, without that, the one of its scene. */
 const props = defineProps<{
-  card: StudyCard;
+  card: Pick<StudyCard, 'scene' | 'own'>;
   /** Covered until the reader asks for it, whatever it shows. */
   covered?: boolean;
 }>();

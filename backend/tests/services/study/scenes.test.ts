@@ -1,3 +1,4 @@
+import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { type SeedWord, seedWords, YABAI } from '../../helpers/studyFixtures';
@@ -70,6 +71,7 @@ describe('picking scenes', () => {
   const reader = (known: number[] = [], familiar: number[] = []): SceneReader => ({
     user: { id: 1, preferences: {} } as SceneReader['user'],
     vocabulary: { knownSet: new Set(known), ignoredSet: new Set() } as unknown as SceneReader['vocabulary'],
+    personalized: true,
     familiar: new Set(familiar),
   });
   const db = { query: vi.fn() };
@@ -91,7 +93,11 @@ describe('picking scenes', () => {
   });
   /** The sentences the second search can read, with the word each one's only token is. */
   const token = (s: string) => ({ s, d: s, r: '', p: '動詞', pt: 'verb', kind: 'word' });
-  const readable = (sentences: Record<number, number>, texts = ['食']) => {
+  const readable = (
+    sentences: Record<number, number>,
+    texts = ['食'],
+    writing?: Record<string, { s: string; r: string; d?: string; posLabel?: string }>,
+  ) => {
     vi.spyOn(Media, 'getMediaInfoMap').mockResolvedValue({ results: new Map() } as never);
     search.mockResolvedValue({ hits: { hits: Object.keys(sentences).map((id) => ({ _id: id, _source: {} })) } });
     vi.spyOn(SegmentResponse, 'buildSearchResultSegments').mockReturnValue({
@@ -99,7 +105,12 @@ describe('picking scenes', () => {
         id: Number(id),
         publicId: `s${id}`,
         mediaPublicId: 'm',
-        textJa: { tokens: texts.map((text) => token(`${text}${id}`)) },
+        textJa: writing?.[id]
+          ? {
+              content: writing[id].s,
+              tokens: [{ ...token(writing[id].s), ...writing[id], b: 0, e: writing[id].s.length }],
+            }
+          : { content: texts.join(''), tokens: texts.map((text) => token(`${text}${id}`)) },
       })),
       mediaMap: { m: { publicId: 'm' } },
     } as never);
@@ -108,7 +119,7 @@ describe('picking scenes', () => {
       return new Map(
         tokens.map((token) => [
           tokenAttributionCacheKey(token as never),
-          sentences[Number(token.s.replace(/\D/g, ''))],
+          writing ? TABERU : sentences[Number(token.s.replace(/\D/g, ''))],
         ]),
       );
     });
@@ -120,6 +131,16 @@ describe('picking scenes', () => {
     search.mockReset();
     watched.mockReset().mockResolvedValue({ watchedMediaIds: new Set(), spoilerMustNot: [] });
     db.query.mockReset().mockResolvedValue([{ word_id: TABERU, forms: ['食べる', 'たべる'] }]);
+  });
+
+  it('can use a compound for writing, but refuses a scene without the character', async () => {
+    const key = 'kanji:食:writing';
+    const ask = request({ key, wordId: kanjiTarget('食', 'writing') });
+    msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [999], text: '朝食を作る' }])] });
+    readable({ 1: 999 }, ['朝食', 'を', '作る']);
+    expect((await pickScenes(db, [ask], reader())).get(key)).toMatchObject([{ wordTokens: [0] }]);
+    readable({ 1: 999 }, ['ごはん']);
+    expect((await pickScenes(db, [ask], reader())).has(key)).toBe(false);
   });
 
   it('shows the sentence with the fewest new words, counting what they learn here as known', async () => {
@@ -136,6 +157,35 @@ describe('picking scenes', () => {
     const scenes = await pickScenes(db, [request()], reader([12], [13]));
 
     expect(scenes.get('k')).toMatchObject([{ segment: { publicId: 's2' }, unknown: 0, wordTokens: [0] }]);
+  });
+
+  it('uses personal vocabulary for ranking only with Smart Search access', async () => {
+    msearch.mockResolvedValue({
+      responses: [
+        sampled([
+          { id: 1, wordIds: [TABERU, 10] },
+          { id: 2, wordIds: [TABERU, 12] },
+        ]),
+      ],
+    });
+    readable({ 1: TABERU, 2: TABERU });
+    const first = async (known: number[], personalized: boolean) =>
+      (await pickScenes(db, [request()], { ...reader(known), personalized })).get('k')?.[0]?.segment.publicId;
+    expect(await first([10], false)).toBe('s1');
+    expect(await first([12], false)).toBe('s1');
+    expect(await first([12], true)).toBe('s2');
+  });
+
+  it('tries the next example instead of changing a name or mismatched pronunciation to the card reading', async () => {
+    const key = `${TABERU}:つき:writing`;
+    db.query.mockResolvedValue([{ word_id: TABERU, forms: ['月'] }]);
+    msearch.mockResolvedValue({ responses: [sampled([1, 2, 3].map((id) => ({ id, wordIds: [TABERU] })))] });
+    readable({ 1: TABERU, 2: TABERU, 3: TABERU }, [], {
+      1: { s: '月', r: 'ガツ' },
+      2: { s: '月', r: 'ツキ', posLabel: 'Proper noun' },
+      3: { s: '月', r: 'ツキ' },
+    });
+    expect((await pickScenes(db, [request({ key })], reader())).get(key)?.[0]?.segment.publicId).toBe('s3');
   });
 
   it('never shows a sentence that says another word with the same letters', async () => {
@@ -261,6 +311,46 @@ describe('picking scenes', () => {
     expect((await pickScenes(db, [request()], reader())).get('k')?.[0]?.wordTokens).toEqual([0]);
   });
 
+  it('prefers a writing scene corroborated by the translation over a possible name', async () => {
+    const key = `${TABERU}:たべる:writing`;
+    const set = sampled([
+      { id: 1, wordIds: [TABERU] },
+      { id: 2, wordIds: [TABERU, 10] },
+    ]);
+    Object.assign(set.hits.hits[1]!, { matched_queries: ['writingMeaning'] });
+    msearch.mockResolvedValue({ responses: [set] });
+    readable({ 1: TABERU, 2: TABERU }, [], {
+      1: { s: '食べる', r: 'タベル' },
+      2: { s: '食べた', d: '食べる', r: 'タベタ' },
+    });
+    expect((await pickScenes(db, [request({ key })], reader())).get(key)?.[0]?.segment.publicId).toBe('s2');
+  });
+  it('prefers context to the isolated answer, even when that means writing a conjugation', async () => {
+    const key = `${TABERU}:たべる:writing`;
+    msearch.mockResolvedValue({
+      responses: [
+        sampled([
+          { id: 1, wordIds: [TABERU], text: '食べる！' },
+          { id: 2, wordIds: [TABERU], text: 'みんなでケーキを食べた。' },
+        ]),
+      ],
+    });
+    readable({ 1: TABERU, 2: TABERU }, [], {
+      1: { s: '食べる', r: 'タベル' },
+      2: { s: '食べた', d: '食べる', r: 'タベタ' },
+    });
+    expect((await pickScenes(db, [request({ key })], reader())).get(key)?.[0]?.segment.publicId).toBe('s2');
+  });
+
+  it('skips kana-only sentences when asking the reader to write a word', async () => {
+    msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [TABERU] }])] });
+    const key = `${TABERU}:たべる:writing`;
+    readable({ 1: TABERU }, [], { 1: { s: 'たべる', r: 'タベル' } });
+    expect((await pickScenes(db, [request({ key })], reader())).has(key)).toBe(false);
+    readable({ 1: TABERU }, [], { 1: { s: '食べる', r: 'タベル' } });
+    expect((await pickScenes(db, [request({ key })], reader())).get(key)).toMatchObject([{ wordTokens: [0] }]);
+  });
+
   it('reads the word as its card does', async () => {
     msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [TABERU] }])] });
     readable({ 1: TABERU }, ['食']);
@@ -269,6 +359,37 @@ describe('picking scenes', () => {
     const [scene] = (await pickScenes(db, [request({ key })], reader())).get(key) ?? [];
 
     expect(scene?.segment.textJa.tokens).toMatchObject([{ s: '食1', r: 'ショク' }]);
+  });
+
+  it('falls back to exact surface matching for unattributed writing numerals and skips split surnames', async () => {
+    const key = `1160820:ひとつ:writing`;
+    db.query
+      .mockResolvedValueOnce([{ word_id: 1160820, forms: ['一つ', 'ひとつ'] }])
+      .mockResolvedValueOnce([{ word_id: 1160820, glosses: [{ text: 'one' }] }]);
+    msearch
+      .mockResolvedValueOnce({ responses: [{ status: 200, hits: { hits: [] } }] })
+      .mockResolvedValueOnce({ responses: [sampled([{ id: 7, wordIds: [], text: '一つ聞こう' }])] });
+    vi.spyOn(Media, 'getMediaInfoMap').mockResolvedValue({ results: new Map() } as never);
+    search.mockResolvedValue({ hits: { hits: [{ _id: '7', _source: {} }] } });
+    vi.spyOn(SegmentResponse, 'buildSearchResultSegments').mockReturnValue({
+      segments: [
+        {
+          id: 7,
+          publicId: 's7',
+          mediaPublicId: 'm',
+          textJa: {
+            content: '一つ聞こう',
+            tokens: [{ s: '一つ', d: '一', r: 'ヒトツ', b: 0, e: 2, posLabel: 'Counter' }],
+          },
+        },
+      ],
+      mediaMap: { m: { publicId: 'm' } },
+    } as never);
+    attribute.mockResolvedValue(new Map());
+
+    const scenes = (await pickScenes(db, [request({ key, wordId: 1160820 })], reader())).get(key) ?? [];
+    expect(scenes).toHaveLength(1);
+    expect(scenes[0]?.wordTokens).toEqual([0]);
   });
 });
 

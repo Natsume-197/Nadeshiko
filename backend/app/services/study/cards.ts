@@ -1,5 +1,8 @@
 import {
   parseStudyCardKey,
+  kanjiTarget,
+  targetCharacter,
+  KNOWN_INTERVAL_DAYS,
   RATING_FAILED,
   studyCardKey,
   type DayLoad,
@@ -17,7 +20,7 @@ import { dayOf, startOfDay, todayOf } from './settings';
 import { sqlTime } from './db';
 
 const STATES: readonly StudyState[] = ['new', 'learning', 'review', 'relearning'];
-export const KINDS: readonly StudyKind[] = ['reading', 'listening'];
+export const KINDS: readonly StudyKind[] = ['reading', 'listening', 'writing', 'recognition'];
 export const stateCode = (state: StudyState): number => STATES.indexOf(state);
 export const stateName = (code: number): StudyState => STATES[code] ?? 'new';
 export const kindCode = (kind: StudyKind): number => KINDS.indexOf(kind);
@@ -29,6 +32,7 @@ export type StudyOrigin = (typeof STUDY_ORIGINS)[number];
 export interface StudyCardRow {
   /** `bigint`, which the driver hands over as text. */
   id: string;
+  /** For kanji the target is the skill-specific negative id and the form is the character itself. */
   word_id: number;
   reading: string;
   kind: number;
@@ -119,14 +123,20 @@ export async function loadCardsByKey(db: Db, userId: number, keys: readonly stri
 export type OnCard = 'out' | 'begun' | 'young';
 
 /** The words that no source has to give, because of a card of the reader. */
-export async function wordsOnCards(db: Db, userId: number): Promise<Map<number, OnCard>> {
-  const rows: Array<{ word_id: number; says: OnCard }> = await db.query(
-    `SELECT word_id, CASE WHEN bool_or(removed_at IS NULL AND state >= 2) THEN 'young'
+export async function wordsOnCards(
+  db: Db,
+  userId: number,
+): Promise<{ reading: Map<number, OnCard>; writing: Map<number, OnCard> }> {
+  const rows: Array<{ word_id: number; writing: boolean; says: OnCard }> = await db.query(
+    `SELECT word_id, (kind=2 AND word_id>0) AS writing, CASE WHEN bool_or(kind >= 2 AND removed_at IS NULL AND state = 2 AND interval_days >= ${KNOWN_INTERVAL_DAYS}) THEN 'out'
+                          WHEN bool_or(removed_at IS NULL AND state >= 2) THEN 'young'
                           WHEN bool_or(removed_at IS NULL) THEN 'begun' ELSE 'out' END AS says
-       FROM "StudyCard" c WHERE user_id = $1 AND NOT ${isFree()} GROUP BY word_id`,
+       FROM "StudyCard" c WHERE user_id = $1 AND kind <> 1 AND NOT ${isFree()} GROUP BY word_id, (kind=2 AND word_id>0)`,
     [userId],
   );
-  return new Map(rows.map((row) => [row.word_id, row.says]));
+  const result = { reading: new Map<number, OnCard>(), writing: new Map<number, OnCard>() };
+  for (const row of rows) result[row.writing ? 'writing' : 'reading'].set(row.word_id, row.says);
+  return result;
 }
 
 /** Writes back the schedule of cards already in the table. */
@@ -218,13 +228,24 @@ export async function resolveReadings(
   words: ReadonlyArray<{ wordId: number; reading?: string | null }>,
 ): Promise<Array<string | null>> {
   if (words.length === 0) return [];
-  const ids = [...new Set(words.map((word) => word.wordId))];
+  const targets = [...new Set(words.map((word) => word.wordId))];
+  const ids = targets.filter((id) => id > 0);
+  const kanji: Array<{ character: string }> =
+    targets.length === ids.length
+      ? []
+      : await db.query('SELECT character FROM dict.kanji WHERE character = ANY($1::text[])', [
+          targets.filter((id) => id < 0).map(targetCharacter),
+        ]);
   // One after the other: inside a transaction there is a single connection.
   const summaries = await wordSummaries(db, ids, 'en');
-  const forms: Array<{ word_id: number; text: string }> = words.some((word) => word.reading)
+  const forms: Array<{ word_id: number; text: string }> = words.some((word) => word.wordId > 0 && word.reading)
     ? await db.query(`SELECT word_id, text FROM dict.form WHERE word_id = ANY($1::int[]) AND kana AND active`, [ids])
     : [];
   const usual = new Map(summaries.map((word) => [word.id, toHiragana(word.reading ?? word.headword)]));
+  for (const { character } of kanji) {
+    usual.set(kanjiTarget(character, 'writing'), character);
+    usual.set(kanjiTarget(character, 'recognition'), character);
+  }
   const listed = new Set(forms.map((form) => `${form.word_id}:${toHiragana(form.text)}`));
   return words.map(({ wordId, reading }) => {
     const normal = reading ? toHiragana(reading.normalize('NFKC').trim()) : null;

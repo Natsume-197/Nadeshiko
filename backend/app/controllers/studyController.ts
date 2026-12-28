@@ -38,6 +38,7 @@ import { assertDeck } from '@app/services/study/decks';
 import { countStudyCards, exportStudyDecks, exportStudyPage } from '@app/services/study/export';
 import { studyGlance } from '@app/services/study/glance';
 import { nextHeardCards } from '@app/services/study/heard';
+import { writingSceneParts } from '@app/services/study/kanji';
 import { practiseByEar } from '@app/services/study/listening';
 import { settleReminder } from '@app/services/study/reminders';
 import { saveReviews, undoReview, undoReviews, type IncomingReview } from '@app/services/study/reviews';
@@ -326,7 +327,7 @@ export async function practiseStudyCardByEar(req: Request, res: Response): Promi
   const user = assertReader(req);
   const { key } = bodyOf(req);
   const word = parseStudyCardKey(key);
-  if (typeof key !== 'string' || !word) throw new InvalidRequestError('Invalid card');
+  if (typeof key !== 'string' || !word || word.wordId < 0) throw new InvalidRequestError('Invalid card');
   const scenes = await scenesForEar(AppDataSource, await sceneReader(AppDataSource, user), [word]);
   if (!scenes.has(word.wordId)) {
     res.json({ key: null, added: false });
@@ -403,7 +404,11 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
     await sceneReader(AppDataSource, user),
   );
   const found = (scenes.get(key as string) ?? []).filter((scene) => !shown.has(scene.segment.publicId));
-  res.json({ scenes: found });
+  const parts =
+    card.kind === 'writing' && card.wordId > 0 && found.length > 0
+      ? await writingSceneParts(AppDataSource, found)
+      : undefined;
+  res.json(parts?.length ? { scenes: found, parts } : { scenes: found });
 }
 
 /** The words of one sentence, to choose which ones to study. */

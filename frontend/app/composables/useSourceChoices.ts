@@ -15,7 +15,7 @@ export type NewWordOrder = (typeof NEW_WORD_ORDERS)[number];
 type What = SourceOptions['what'];
 type First = SourceOptions['order'];
 
-const isShow = ({ list, collection }: SourceName) => !list && !collection;
+const isShow = ({ list, collection, kanji }: SourceName) => !list && !collection && !kanji;
 
 /** What a source can be asked for: which of its words, which go first, and how the ones of a deck share the day. */
 export function useSourceChoices() {
@@ -38,6 +38,22 @@ export function useSourceChoices() {
     }));
   };
   const firstOf = (source: SourceName) => {
+    if (source.kanji) {
+      const wordUnit = source.kanji.unit === 'word' || source.kanji.unit === 'homophones';
+      return [
+        { value: 'usual' as const, label: t('study.kanji.orderLevel'), about: t('study.kanji.orderLevelAbout') },
+        ...(wordUnit
+          ? [
+              {
+                value: 'common' as const,
+                label: t('study.source.first.common'),
+                about: t('study.source.first.commonAbout'),
+              },
+            ]
+          : []),
+        { value: 'random' as const, label: t('study.source.first.random'), about: t('study.source.first.randomAbout') },
+      ];
+    }
     const usual = isShow(source) ? 'useful' : source.list ? 'common' : 'given';
     const rest: First[] = isShow(source)
       ? ['story', 'said', 'common', 'random']

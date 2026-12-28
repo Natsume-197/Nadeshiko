@@ -1,6 +1,6 @@
 import type { AnkiDeckState } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { isSlipping, RATING_FAILED, type StudyRating, type StudyRules } from '@brigadasos/nadeshiko-shared/study';
-import { rulesIn, settingsIn } from '@brigadasos/nadeshiko-shared/studyApi';
+import { rulesIn, settingsIn, type KanjiExercise } from '@brigadasos/nadeshiko-shared/studyApi';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { isCardTemplate } from '#shared/utils/cardTemplates';
 import { useAnkiCards } from '~/composables/useAnkiCards';
@@ -200,16 +200,28 @@ export function useStudySession({
     const { key, schedule } = changed;
     changingScene.value = true;
     try {
+      let extraParts: KanjiExercise[] | undefined;
       if (spareScenes.length === 0) {
         const seed = schedule.reps * 101 + scenesTried.value.length;
-        const { scenes } = await studyApi.scenes(key, scenesTried.value, seed);
+        const { scenes, parts } = await studyApi.scenes(key, scenesTried.value, seed);
         if (current.value?.key !== key) return null;
         spareScenes = scenes;
+        extraParts = parts;
       }
       const scene = spareScenes.shift();
       if (!scene) return false;
       scenesTried.value = [...scenesTried.value, scene.segment.publicId];
-      update(key, { scene, own: null });
+      const kanji =
+        changed.kanji?.parts && extraParts?.length
+          ? {
+              ...changed.kanji,
+              parts: [
+                ...changed.kanji.parts,
+                ...extraParts.filter((part) => !changed.kanji?.parts?.some((p) => p.character === part.character)),
+              ],
+            }
+          : undefined;
+      update(key, { scene, own: null, ...(kanji && { kanji }) });
       return true;
     } finally {
       changingScene.value = false;

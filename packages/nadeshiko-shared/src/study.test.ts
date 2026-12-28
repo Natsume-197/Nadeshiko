@@ -405,13 +405,50 @@ describe('a word failed too many times in a day', () => {
 });
 
 describe('card keys', () => {
+  it('schedules the same dictionary entry by word, reading and skill', () => {
+    for (const kind of ['reading', 'listening', 'writing'] as const) {
+      expect(parseStudyCardKey(studyCardKey(123, 'がっこう', kind))).toEqual({
+        wordId: 123,
+        reading: 'がっこう',
+        kind,
+      });
+    }
+  });
+  it('keeps the two skills distinct for a character outside the BMP', () => {
+    const keys = ['kanji:𠮷:writing', 'kanji:𠮷:recognition'];
+    const targets = keys.map((key) => {
+      const card = parseStudyCardKey(key);
+      if (!card) throw new Error(key);
+      expect(studyCardKey(card.wordId, card.reading, card.kind)).toBe(key);
+      expect(card.wordId).toBeLessThan(0);
+      return card.wordId;
+    });
+    expect(new Set(targets).size).toBe(2);
+    for (const invalid of ['kanji:山川:writing', 'kanji:山:reading', 'kanji:a:recognition', '123:山:recognition']) {
+      expect(parseStudyCardKey(invalid)).toBeNull();
+    }
+  });
+
   it('round-trips and refuses anything else', () => {
     expect(parseStudyCardKey(studyCardKey(1358280, 'たべる'))).toEqual({
       wordId: 1358280,
       reading: 'たべる',
       kind: 'reading',
     });
-    for (const bad of ['', '0:あ:reading', '1:あ:writing', '99999999999:あ:reading', '1::reading', '1:\0:reading', 5]) {
+    expect(parseStudyCardKey(studyCardKey(1358280, 'たべる', 'writing'))).toEqual({
+      wordId: 1358280,
+      reading: 'たべる',
+      kind: 'writing',
+    });
+    for (const bad of [
+      '',
+      '0:あ:reading',
+      '1:あ:recognition',
+      '99999999999:あ:reading',
+      '1::reading',
+      '1:\0:reading',
+      5,
+    ]) {
       expect(parseStudyCardKey(bad)).toBeNull();
     }
   });

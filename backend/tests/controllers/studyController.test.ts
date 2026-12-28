@@ -842,6 +842,37 @@ describe('another scene', () => {
     expect(res.body.scenes).toEqual([scenes[1]]);
     expect(pickScenes.mock.calls[0]?.[1]).toMatchObject([{ wordId: TABERU.id, recent: [segments[0]?.id] }]);
   });
+
+  it('includes stroke references for inflected replacement scenes on writing cards', async () => {
+    await TestDataSource.query(`INSERT INTO dict.kanji_strokes(character,paths,numbers) VALUES
+      ('食', ARRAY['M1,1'], '[[1,1]]'),
+      ('べ', ARRAY['M2,2'], '[[2,2]]'),
+      ('た', ARRAY['M3,3'], '[[3,3]]')
+      ON CONFLICT (character) DO UPDATE SET paths = EXCLUDED.paths, numbers = EXCLUDED.numbers`);
+    const writing = keyOf(TABERU).replace(':reading', ':writing');
+    const replacement = {
+      segment: {
+        publicId: 'seg-tabeta',
+        textJa: { content: '食べた', tokens: [{ s: '食べた', d: '食べる', r: 'タベタ', b: 0, e: 3 }] },
+      },
+      wordTokens: [0],
+    };
+    pickScenes.mockResolvedValue(new Map([[writing, [replacement]]]));
+
+    const res = await call('post', '/scenes', { key: writing, exclude: [] });
+
+    expect(res.status).toBe(200);
+    expect(res.body.scenes).toEqual([replacement]);
+    expect(
+      res.body.parts.map((part: { character: string; strokes: string[] }) => [part.character, part.strokes]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['食', ['M1,1']],
+        ['べ', ['M2,2']],
+        ['た', ['M3,3']],
+      ]),
+    );
+  });
 });
 
 describe('words to listen to', () => {

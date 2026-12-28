@@ -10,7 +10,8 @@ import {
   studyCardKey,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
-import type { DeckSettings, StudyCounts } from '@brigadasos/nadeshiko-shared/studyApi';
+import { exercises } from './kanji';
+import type { DeckSettings, StudyCounts, KanjiExercise } from '@brigadasos/nadeshiko-shared/studyApi';
 import { config } from '@config/config';
 import type { User } from '@app/models';
 import { describeWords, loadWordsById, type DictionaryCandidate } from '@app/services/dictionary/identify';
@@ -35,11 +36,13 @@ import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { loadDecks, ownSettings } from './decks';
 import { inTurn, noClearScene, wordsForEar } from './listening';
 import { loadSupply, type NewWord, newWordsToday } from './newWords';
+import { isComprehensionLevelAllowed, resolveUserSmartSearchAccess } from '../vocabulary/quota';
 import { sceneCounts } from './sources';
 import { countedAs } from './spokenWords';
 import { countsOf, type Day, daysOf, isEarly, loadDay, roomForReviews, roomsForAnswers } from './waiting';
 
-export type StudyReader = Pick<User, 'id' | 'preferences' | 'vocabularyRevision'>;
+export type StudyReader = Pick<User, 'id' | 'preferences' | 'vocabularyRevision'> &
+  Partial<Pick<User, 'tierId' | 'role'>>;
 
 export interface StudySessionCard {
   key: string;
@@ -48,7 +51,8 @@ export interface StudySessionCard {
   /** The source that gave the word. Null for one that the reader saved or brought. */
   source: number | null;
   schedule: StudySchedule;
-  word: DictionaryCandidate;
+  word: DictionaryCandidate | Pick<DictionaryCandidate, 'id' | 'headword'>;
+  kanji?: KanjiExercise;
   scene: StudyScene | null;
   /** What the card had in another app, when it shows that in place of a scene. */
   own: OwnScene | null;
@@ -251,10 +255,10 @@ export async function newSlots(db: DataSource, words: readonly NewWord[]): Promi
     db,
     words.map(({ row, wordId }) => ({ wordId, reading: row?.reading })),
   );
-  return words.flatMap(({ row, wordId, ...from }, i) => {
+  return words.flatMap(({ row, wordId, writing, ...from }, i) => {
     if (row) return slotOf(row);
     const reading = readings[i];
-    return reading ? newSlot(studyCardKey(wordId, reading), wordId, from) : [];
+    return reading ? newSlot(studyCardKey(wordId, reading, writing ? 'writing' : 'reading'), wordId, from) : [];
   });
 }
 
@@ -299,7 +303,7 @@ export async function slotsByEar(
   return slots.slice(0, limit);
 }
 
-/** A scene to begin with by ear, for each of these words that has one: clear, with nothing else unknown in it. */
+/** A scene to begin with by ear, for each of these words that has one: clear, and with no other unknowns for Smart Search readers. */
 export async function scenesForEar(
   db: DataSource,
   context: SceneReader,
@@ -327,6 +331,7 @@ async function describeStudyWords(
   cards: ReadonlyArray<{ key: string }>,
   locale: 'en' | 'es',
 ): Promise<Map<string, DictionaryCandidate>> {
+  if (!cards.length) return new Map();
   const parsed = cards.flatMap((card) => {
     const key = parseStudyCardKey(card.key);
     return key ? [{ ...key, key: card.key }] : [];
@@ -357,6 +362,7 @@ async function describeStudyWords(
 /** The words among these that share their written form with another one worth telling apart. */
 async function writtenAlike(db: DataSource, words: Iterable<DictionaryCandidate>): Promise<Set<number>> {
   const written = [...words].map((word) => ({ id: Number(word.sourceId), text: word.headword }));
+  if (!written.length) return new Set();
   const [rows, said] = await Promise.all([
     db.query(
       `SELECT o.id, f.word_id AS other
@@ -434,7 +440,7 @@ async function slippingCards(db: DataSource, slots: readonly Slot[], from: numbe
 /** Words learned here, or in the deck of their Anki, well enough to lean on in a sentence, before they count as known. */
 async function familiarWords(db: DataSource, userId: number): Promise<Set<number>> {
   const rows: Array<{ word_id: number }> = await db.query(
-    `SELECT word_id FROM "StudyCard" WHERE user_id = $1 AND state = 2 AND interval_days >= 3 AND removed_at IS NULL
+    `SELECT word_id FROM "StudyCard" WHERE user_id = $1 AND kind < 2 AND state = 2 AND interval_days >= 3 AND removed_at IS NULL
       UNION SELECT word_id FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
              WHERE d.user_id = $1 AND state = 2 AND interval_days >= 3 AND word_id IS NOT NULL`,
     [userId],
@@ -446,7 +452,7 @@ export const vocabularyOf = (db: DataSource, reader: StudyReader): Promise<Cache
   getCachedUserVocabulary(db, reader.id, reader.vocabularyRevision ?? 0);
 
 export async function sceneReader(db: DataSource, reader: StudyReader) {
-  const [vocabulary, familiar, settings, shows] = await Promise.all([
+  const [vocabulary, familiar, settings, shows, access] = await Promise.all([
     vocabularyOf(db, reader),
     familiarWords(db, reader.id),
     loadStudySettings(db, reader.id),
@@ -455,9 +461,11 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
         WHERE user_id = $1 AND media_id IS NOT NULL AND active AND deck_id IS NOT NULL AND removed_at IS NULL`,
       [reader.id],
     ) as Promise<Array<{ media_id: number }>>,
+    resolveUserSmartSearchAccess(reader),
   ]);
   return {
     user: reader,
+    personalized: isComprehensionLevelAllowed(access, 1),
     vocabulary,
     familiar,
     settings,
@@ -623,7 +631,7 @@ export async function sampleStudyCard(
   );
   const withScene = async (slots: readonly Slot[]) =>
     (await completeCards(db, slots, context, locale, { sceneFor: lastScene })).find(
-      (card) => card.scene || card.own?.sentence,
+      (card) => !card.kanji && (card.scene || card.own?.sentence),
     ) ?? null;
   const seen = await withScene(answered.map(slotOf));
   if (seen) return seen;
@@ -696,13 +704,16 @@ export async function completeCards(
   const learning = slots.flatMap(({ row }) => (row && (row.state === 1 || row.state === 3) ? row.id : []));
   const now = Date.now();
   const [words, scenes, slipping, failures] = await Promise.all([
-    describeStudyWords(db, slots, locale),
+    describeStudyWords(
+      db,
+      slots.filter((s) => s.wordId > 0),
+      locale,
+    ),
     pickScenes(db, requests, context, within),
     slippingCards(db, slots, settings.options.slipAt),
     // A word failed today is still being learned.
     loadFailures(db, settings, learning, now),
   ]);
-  const alike = await writtenAlike(db, words.values());
   const heard = within && new Set(scenes.keys());
   // A scene that is gone (deleted, reported) or now hidden is replaced by another one.
   const missing = requests.filter((request) => (request.segmentId || within) && !scenes.has(request.key));
@@ -714,6 +725,10 @@ export async function completeCards(
     );
     for (const [key, list] of others) scenes.set(key, list);
   }
+  const [alike, kanjis] = await Promise.all([
+    writtenAlike(db, words.values()),
+    exercises(db, slots, words, locale, scenes),
+  ]);
   const scenesOfTheirs = await describeOwn(
     context.user.id,
     shown.flatMap(({ slot, row }) => {
@@ -722,7 +737,8 @@ export async function completeCards(
     }),
   );
   return slots.flatMap((slot): StudySessionCard[] => {
-    const word = words.get(slot.key);
+    const kanji = kanjis.get(slot.key);
+    const word = kanji && slot.wordId < 0 ? { id: slot.key, headword: kanji.character } : words.get(slot.key);
     if (!word) return [];
     return [
       {
@@ -731,12 +747,13 @@ export async function completeCards(
         source: slot.sourceId,
         schedule: slot.schedule,
         word,
+        ...(kanji && { kanji }),
         scene: slot.scene ?? scenes.get(slot.key)?.[0] ?? null,
         own: scenesOfTheirs.get(slot.row?.id ?? '') ?? null,
         wordSound: ownAddress(context.user.id, ownOf(slot)?.word_sound),
         byEar: heard ? heard.has(slot.key) : isByEar(slot.key),
         ambiguous: alike.has(slot.wordId),
-        slipping: slipping.has(slot.row?.id ?? ''),
+        slipping: !kanji && slipping.has(slot.row?.id ?? ''),
         failed: failures.of(slot.row?.id ?? '', now),
         pinned: slot.row?.pinned ?? false,
         // What they wrote for a word is on both of its cards, unless the one by ear has its own.

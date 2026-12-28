@@ -124,6 +124,13 @@ type Asked = { kind: string; media?: string; list?: string; options?: SourceOpti
 let countOf: (source: Asked) => Partial<CountedSource>;
 let marked: unknown[];
 vi.stubGlobal('$fetch', async (url: string, { body = {} }: { body?: Record<string, unknown> } = {}) => {
+  if (url.endsWith('/vocabulary/kanji'))
+    return {
+      index: [
+        { character: '雨', kanken: '10級' },
+        { character: '雲', kanken: '9級' },
+      ],
+    };
   if (url.endsWith('/sources/count')) {
     const sources = (body.sources as Asked[]).map((source): CountedSource => {
       const kinds = Object.fromEntries(WORD_KINDS.map((kind) => [kind, 10])) as CountedSource['kinds'];
@@ -200,6 +207,99 @@ const isOpen = () => newDeck.useNewDeck().value !== null;
 const created = () => study.createDeck.mock.calls.at(-1)?.[0] as { name: string; sources: Asked[]; settings?: object };
 
 describe('a new deck', () => {
+  test('a filtered grid can be edited before adding it to an existing deck', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open({ source: { kanji: { name: 'N5', characters: '食月', skill: 'recognition' } } });
+    expect(it.step()).toBe('one');
+    expect((it.at('kanji-study-chars').element as HTMLTextAreaElement).value).toBe('食月');
+    expect((it.at('kanji-study-skill').element as HTMLSelectElement).value).toBe('Recognition');
+    await it.choose('kanji-study-skill', 'Writing');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(study.addSources).toHaveBeenCalledWith(expect.any(Number), [
+      expect.objectContaining({ kanji: { name: 'N5', characters: '食月', skill: 'writing', unit: 'word' } }),
+    ]);
+  });
+  test('preserves previous kanji progression when opened from a ranked progress group', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open({
+      source: { kanji: { name: 'Kanken 9級', characters: '明林', skill: 'writing', unit: 'word', previous: '木日' } },
+    });
+    expect(it.step()).toBe('one');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(study.addSources).toHaveBeenCalledWith(expect.any(Number), [
+      expect.objectContaining({
+        kanji: { name: 'Kanken 9級', characters: '明林', skill: 'writing', unit: 'word', previous: '木日' },
+      }),
+    ]);
+  });
+  test('Kanken levels can be multi-selected like word lists and configured together', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open();
+    await it.press('study-way-kanji', 'study-kanji-kanken');
+    await it.press('study-kanji-pick-kanken-0', 'study-kanji-pick-kanken-1', 'study-new-next');
+    expect(it.step()).toBe('each');
+    await it.press('study-each-0');
+    await it.choose('kanji-study-skill', 'Writing and recognition');
+    await it.press('study-new-for-all', 'study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([
+      { kind: 'kanji', kanji: { name: 'Kanken 10級', characters: '雨', skill: 'both', unit: 'word', previous: '' } },
+      { kind: 'kanji', kanji: { name: 'Kanken 9級', characters: '雲', skill: 'both', unit: 'word', previous: '雨' } },
+    ]);
+  });
+  test('Jōyō uses graduated progression with empty previous', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open({ way: 'kanji' });
+    await it.press('study-kanji-school', 'study-kanji-pick-joyo-0', 'study-new-next', 'study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([
+      { kind: 'kanji', kanji: { name: 'Jōyō', skill: 'writing', unit: 'word', previous: '' } },
+    ]);
+  });
+  test('homophone practice sets can be chosen for a kanji level', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open({ way: 'kanji' });
+    await it.press('study-kanji-kanken', 'study-kanji-pick-kanken-0', 'study-new-next');
+    await it.choose('kanji-study-unit', 'Homophone sets');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([
+      {
+        kind: 'kanji',
+        kanji: {
+          name: 'Kanken 10級',
+          characters: '雨',
+          skill: 'writing',
+          unit: 'homophones',
+          previous: '',
+        },
+      },
+    ]);
+  });
+  test('a pasted selection keeps unique characters only and can teach recognition alone', async () => {
+    vi.stubGlobal('useNadeshikoSdk', () => ({}));
+    const it = await open({ way: 'kanji' });
+    await it.press('study-kanji-custom');
+    await it.at('study-kanji-paste').setValue('山の中の山。abc');
+    await it.press('study-new-next', 'study-window-back');
+    expect((it.at('study-kanji-paste').element as HTMLTextAreaElement).value).toBe('山の中の山。abc');
+    await it.press('study-new-next');
+    await it.choose('kanji-study-unit', 'Individual kanji');
+    await it.choose('kanji-study-skill', 'Recognition');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([{ kind: 'kanji', kanji: { characters: '山中', skill: 'recognition' } }]);
+  });
+  test('whole-word writing can also come from the vocabulary of a show', async () => {
+    const it = await open();
+    await it.press('study-way-show', 'study-show-note', 'study-new-next');
+    await it.choose('study-source-practice', 'Writing');
+    await it.press('study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([{ kind: 'media', media: 'note', options: { practice: 'writing' } }]);
+  });
   test('of a show: which of its words, and its name', async () => {
     const it = await open();
     expect(it.title()).toBe('New deck');
@@ -207,6 +307,7 @@ describe('a new deck', () => {
       'Show or film',
       'Word list',
       'Your own text',
+      'Kanji',
       'Anki',
       'Empty deck',
     ]);
@@ -374,7 +475,7 @@ describe('more to learn from, for a deck that is there', () => {
   test('is a show, a list or a text, and not what it has', async () => {
     const it = await open(start);
     expect(it.title()).toBe('Add source');
-    expect(it.page.findAll('.way')).toHaveLength(3);
+    expect(it.page.findAll('.way')).toHaveLength(4);
     await it.press('study-way-list', 'study-lists-jlpt');
     expect(it.at('study-list-jlpt-n5').attributes('disabled')).toBeDefined();
     expect(it.text('study-list-jlpt-n5')).toContain('You have it already');

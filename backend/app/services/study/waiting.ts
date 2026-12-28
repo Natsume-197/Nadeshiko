@@ -80,8 +80,8 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
               count(*) FILTER (WHERE state IN (1, 3) AND due_at <= now() AND ${turn})::int AS learning,
               count(*) FILTER (WHERE state IN (1, 3) AND due_at > now() AND due_at < $3 AND ${turn})::int AS later,
               count(*) FILTER (WHERE state = 3 AND due_at < $3 AND ${turn})::int AS relearning,
-              count(*) FILTER (WHERE kind = 0 AND state = 0 AND due_at <= now())::int AS saved,
-              count(*) FILTER (WHERE kind = 0 AND state = 0)::int AS unstarted,
+              count(*) FILTER (WHERE kind <> 1 AND state = 0 AND due_at <= now())::int AS saved,
+              count(*) FILTER (WHERE kind <> 1 AND state = 0)::int AS unstarted,
               count(*) FILTER (WHERE kind = 1 AND state = 0 AND due_at <= now() AND ${turn})::int AS "earSaved",
               count(DISTINCT word_id)
                 FILTER (WHERE state = 2 AND due_at < $4 AND (due_at >= $3 OR due_at <= now() AND NOT ${turn}))::int
@@ -98,7 +98,7 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
     db.query(
       `SELECT c.deck_id AS deck, count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
               count(*) FILTER (WHERE state_before IN (2, 3))::int AS answered,
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 0)::int AS "newDone",
+              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind <> 1)::int AS "newDone",
               count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone"
          FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
         WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 AND NOT ${TAKEN_IN_ANKI}

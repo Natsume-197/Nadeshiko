@@ -3,6 +3,7 @@ import type { StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import type { ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
 import type {
   DeckSettings,
+  KanjiSelection,
   ExportedReview,
   SourceOptions,
   StudySourceKind,
@@ -41,7 +42,7 @@ export type ExportedCard = {
   /** What it had in the app it came from, with the names that its files had there. */
   own?: ImportedScene;
   /** The dictionary entry and the scene, when the file shows them. */
-  content?: Pick<StudySessionCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous'>;
+  content?: Pick<StudySessionCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous' | 'kanji'>;
 };
 
 interface Row extends StudyCardRow {
@@ -99,6 +100,7 @@ export async function countStudyCards(db: DataSource, userId: number): Promise<n
 
 export type ExportedSource = {
   kind: StudySourceKind;
+  kanji?: KanjiSelection;
   /** Which of these it has depends on its kind. */
   list: string | null;
   media: string | null;
@@ -135,7 +137,7 @@ export async function exportStudyDecks(db: Db, userId: number): Promise<Exported
       [userId],
     ),
     db.query(
-      `SELECT s.deck_id AS deck, s.kind, s.first, w.slug AS list, m.public_id AS media, s.episode,
+      `SELECT s.deck_id AS deck, s.kind, s.kanji, s.first, w.slug AS list, m.public_id AS media, s.episode,
               c.public_id AS collection, t.name AS text, s.active, s.options
          FROM "StudySource" s
          LEFT JOIN "WordSet" w ON w.id = s.word_set_id
@@ -150,8 +152,9 @@ export async function exportStudyDecks(db: Db, userId: number): Promise<Exported
     ...deck,
     sources: sources
       .filter((source) => source.deck === id)
-      .map(({ deck: _deck, first, list, ...source }) => ({
+      .map(({ deck: _deck, first, list, kanji, ...source }) => ({
         ...source,
+        ...(kanji && { kanji }),
         list: first === null ? list : `common-${first}`,
       })),
   }));
@@ -205,7 +208,7 @@ export async function exportStudyPage(
     exportOwn(db, ids),
     wordSummaries(
       db,
-      page.map((row) => row.word_id),
+      page.map((row) => row.word_id).filter((id) => id > 0),
       locale,
     ),
     content ? describeStudyCards(db, reader, page, locale) : Promise.resolve([]),
@@ -235,6 +238,7 @@ export async function exportStudyPage(
         own: own.get(row.id),
         content: shown && {
           word: shown.word,
+          kanji: shown.kanji,
           scene: shown.scene,
           own: shown.own,
           wordSound: shown.wordSound,
