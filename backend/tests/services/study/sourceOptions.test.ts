@@ -314,10 +314,16 @@ describe('the new words of several sources', () => {
   });
 
   it('come from all of them at random, always the same way', async () => {
+    // Each deck has its own order. With the five words alone, one in ten had a list after the other by chance.
+    const more = Array.from({ length: 50 }, (_, i) => word(200 + i, `あ${i}`));
+    await seedWords(more);
+    await list('jlpt-n3', more);
+    await add({ kind: 'word_set', list: 'jlpt-n3' });
     await settings({ newOrder: 'random' });
-    const words = await next(5);
-    expect(words.toSorted()).toEqual(ids(A, B, C, D, E));
-    expect(await next(5)).toEqual(words);
-    expect(words.map((id) => ids(A, E).includes(id))).not.toEqual([false, false, false, true, true]);
+
+    const words = await next(55);
+    expect(words.toSorted()).toEqual(ids(A, B, C, D, E, ...more));
+    expect(await next(55)).toEqual(words);
+    expect(words.slice(0, 5).toSorted()).not.toEqual(ids(A, B, C, D, E));
   });
 });
