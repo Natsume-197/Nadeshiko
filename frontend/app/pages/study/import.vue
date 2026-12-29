@@ -39,7 +39,7 @@ const heading = computed(() => {
   if (work.value) return t(`study.import.wait.${work.value}`);
   if (isExpecting.value) return t('study.import.addon.waiting');
   if (!from.value) return t('study.import.app.title');
-  if (isDownloaded.value) return t('study.new.ways.downloaded');
+  if (isDownloaded.value) return t('study.new.anki.downloaded');
   // There is more than a file to choose when their Anki is connected.
   return from.value === 'anki' && addon.names.value
     ? t('study.import.cards')

@@ -39,6 +39,7 @@ import type { SceneRequest } from '@app/services/study/scenes';
 import { loadDecks } from '@app/services/study/decks';
 import { nextStudyCards, sampleStudyCard, sceneReader } from '@app/services/study/session';
 import { countsOf, loadDay, newToday } from '@app/services/study/waiting';
+import { askForMoreWords } from '@app/services/study/moreWords';
 import { loadStudySettings, todayOf, updateStudySettings, type StudyOptions } from '@app/services/study/settings';
 import { resetStudySourceCaches } from '@app/services/study/sources';
 import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
@@ -390,9 +391,7 @@ describe('new words', () => {
     await save(knew(KAO, now, { deckId: deck }));
     expect(keys(await next())).toEqual([]);
 
-    await updateStudySettings(TestDataSource, reader.id, {
-      options: { extraNew: { day: todayOf(settings), count: 5 } },
-    });
+    await askForMoreWords(TestDataSource, reader, settings, 5);
 
     expect(keys(await next())).toEqual([keyOf(TABERU)]);
   });
@@ -572,13 +571,12 @@ describe('a day set to "None" in Easy days', () => {
   });
 
   it('gives the words asked for on top of the ones already done, saved words first', async () => {
-    const day = await rest();
+    await rest();
     await addSaved(TABERU);
     await save(knew(TABERU, now));
     expect(keys(await next())).toEqual([]);
 
-    // One is done, so two more is three.
-    await updateStudySettings(TestDataSource, reader.id, { options: { extraNew: { day, count: 3 } } });
+    await askForMoreWords(TestDataSource, reader, await loadStudySettings(TestDataSource, reader.id), 2);
     const more = await next();
     expect(keys(more)).toEqual([keyOf(KAO), keyOf(NOMU)]);
     expect(more).toMatchObject({ counts: { newLeft: 2 }, more: 0 });
@@ -981,7 +979,7 @@ describe('the new words left for today', () => {
   const counts = async () => {
     const settings = await loadStudySettings(TestDataSource, reader.id);
     const day = await loadDay(TestDataSource, reader.id, settings, await loadDecks(TestDataSource, reader.id));
-    return countsOf(day, newToday(day).of(deck));
+    return countsOf(day, newToday(day, deck));
   };
 
   it('leave less of the day for whoever met new words today in another app', async () => {

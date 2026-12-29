@@ -5479,21 +5479,24 @@
       "chosen": "{count} elegida | {count} elegidas",
       "ways": {
         "kana": "Kana",
-        "kanaAbout": "Aprende hiragana y katakana fila a fila, con palabras de escenas que ya puedes leer.",
+        "kanaAbout": "Hiragana y katakana",
         "kanji": "Kanji",
-        "kanjiAbout": "Practica la escritura o el reconocimiento con listas, series o textos propios.",
+        "kanjiAbout": "Escribirlos o reconocerlos",
         "show": "Serie o película",
-        "showAbout": "Estudia las palabras de un anime, un drama o una película.",
+        "showAbout": "Anime o acción real",
         "list": "Lista de palabras",
-        "listAbout": "Estudia las palabras más comunes del japonés, o las de un nivel del JLPT.",
+        "listAbout": "Primeras 1500, JLPT, temas",
         "text": "Tu propio texto",
-        "textAbout": "Pega un texto o abre un archivo: subtítulos, un libro, una canción.",
-        "downloaded": "Mazo descargado",
-        "downloadedAbout": "Abre un archivo .apkg, como los que se comparten en AnkiWeb.",
+        "textAbout": "Subtítulos, libros, canciones",
         "anki": "Anki",
-        "ankiAbout": "Trae tus palabras, sincroniza mazos o importa un archivo.",
+        "ankiAbout": "Sincroniza o abre un .apkg",
         "empty": "Mazo vacío",
-        "emptyAbout": "Empieza sin nada y añade palabras de cualquier frase."
+        "emptyAbout": "Añade palabras de frases"
+      },
+      "wayGroups": {
+        "words": "Palabras",
+        "characters": "Caracteres",
+        "other": "Otras formas de empezar"
       },
       "results": "Resultados",
       "easiest": "Las más fáciles primero",
@@ -5526,6 +5529,8 @@
         "syncAbout": "Elige tus mazos de Anki. Tus respuestas en Nadeshiko también se guardan en Anki.",
         "file": "Pasarme a Nadeshiko",
         "fileAbout": "Importa tus tarjetas y su historial una sola vez. Los nuevos repasos se guardan solo aquí.",
+        "downloaded": "Mazo descargado",
+        "downloadedAbout": "Abre un archivo .apkg, como los que se comparten en AnkiWeb.",
         "drop": "Elige el archivo o suéltalo aquí",
         "dropAbout": "Un archivo .apkg o .colpkg",
         "dropHint": "En Anki, elige Archivo → Exportar y marca «Incluir información de programación»."

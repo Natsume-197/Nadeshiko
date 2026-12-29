@@ -5479,21 +5479,24 @@
       "chosen": "{count}件選択中",
       "ways": {
         "kana": "かな",
-        "kanaAbout": "ひらがなとカタカナを行ごとに。もう読めるかなだけで書かれた場面の言葉と一緒に覚えます。",
+        "kanaAbout": "ひらがなとカタカナ",
         "kanji": "漢字",
-        "kanjiAbout": "リストや作品、自分の文章を使って漢字の書き取りや意味を練習します。",
+        "kanjiAbout": "書き取りと意味の確認",
         "show": "アニメ・ドラマ・映画",
-        "showAbout": "アニメやドラマ、映画に出てくる単語を学びます。",
+        "showAbout": "作品に出てくる単語",
         "list": "単語リスト",
-        "listAbout": "日本語でよく使われる単語や、JLPTのレベル別の単語を学びます。",
+        "listAbout": "最初の1,500語、JLPT、テーマ別",
         "text": "自分のテキスト",
-        "textAbout": "字幕、本、歌詞などを貼り付けるか、ファイルを開きます。",
-        "downloaded": "ダウンロードしたデッキ",
-        "downloadedAbout": "AnkiWebなどで共有されている.apkgファイルを開きます。",
+        "textAbout": "字幕、本、歌詞など",
         "anki": "Anki",
-        "ankiAbout": "単語の取り込み、デッキの同期、ファイルの読み込みができます。",
+        "ankiAbout": "デッキの同期、.apkgの読み込み",
         "empty": "空のデッキ",
-        "emptyAbout": "空の状態から始めて、どの文からでも単語を追加できます。"
+        "emptyAbout": "どの文からでも単語を追加"
+      },
+      "wayGroups": {
+        "words": "単語",
+        "characters": "文字",
+        "other": "その他の始め方"
       },
       "results": "検索結果",
       "easiest": "やさしい順",
@@ -5526,6 +5529,8 @@
         "syncAbout": "Anki のデッキを選びます。Nadeshiko での解答は Anki にも保存されます。",
         "file": "Nadeshiko に移行する",
         "fileAbout": "カードと履歴を一度だけ取り込みます。以降の復習はここだけに記録されます。",
+        "downloaded": "ダウンロードしたデッキ",
+        "downloadedAbout": "AnkiWebなどで共有されている.apkgファイルを開きます。",
         "drop": "ファイルを選ぶか、ここにドロップ",
         "dropAbout": ".apkgまたは.colpkgのファイル",
         "dropHint": "Ankiで「ファイル」→「書き出す」を選び、「学習スケジュール (履歴・予定) の情報を含める」にチェックを入れます。"

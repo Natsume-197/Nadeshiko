@@ -132,7 +132,6 @@ export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
     decks: [],
     today: { answers: 0, words: 0, seconds: 0 },
     saved: 0,
-    beyond: 0,
     more: false,
     known: 0,
     tomorrow: { due: 0, fresh: 0 },

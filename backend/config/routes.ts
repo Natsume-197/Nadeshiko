@@ -235,6 +235,7 @@ import { syncCardHealth } from '@app/controllers/cardHealthSyncController';
 import { getLeechClips, listLeechRescue } from '@app/controllers/leechRescueController';
 import {
   actOnStudyCards,
+  askForMoreStudyWords,
   changeStudyDeck,
   addStudyCards,
   editStudyCard,
@@ -1064,6 +1065,7 @@ study('post', '/reviews', saveStudyReviews);
 study('post', '/undo', undoStudyReview);
 study('post', '/finish', searchInFlightLimit, finishStudySession);
 study('patch', '/settings', patchStudySettings);
+study('post', '/more', searchInFlightLimit, askForMoreStudyWords);
 study('get', '/reminder', getStudyReminder);
 study('patch', '/reminder', patchStudyReminder);
 study('get', '/rounds', searchInFlightLimit, getStudyRounds);

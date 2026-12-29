@@ -48,6 +48,11 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
     await new Promise<void>((resolve) => (held ? held.push(resolve) : resolve()));
     return answer;
   }
+  if (path === '/more') {
+    const { count } = body as unknown as { count: number };
+    stored = { ...stored, options: { ...stored.options, extraNew: { day: 20_522, decks: { 3: count } } } };
+    return { settings: stored };
+  }
   if (path === '/decks') return { id: 3 };
   if (path === '/history') return { at: 99 };
   if (path === '/decks/3' && method === 'DELETE') {
@@ -84,6 +89,25 @@ test('a page that cannot load says so in its place, without a notice on top', as
   await study.load();
   expect([study.loading.value, study.failed.value]).toEqual([false, true]);
   expect(toasted).toEqual([]);
+});
+
+describe('askForMore', () => {
+  test('sends how many, and shows what the server kept of them', async () => {
+    const study = useStudy();
+    await study.load();
+    expect(await study.askForMore(10)).toBe(true);
+    expect(calls).toEqual([['POST /more', expect.objectContaining({ count: 10, reader: 7 })]]);
+    expect(study.settings.value?.options.extraNew).toEqual({ day: 20_522, decks: { 3: 10 } });
+  });
+
+  test('says so when there was no way to add them', async () => {
+    const study = useStudy();
+    await study.load();
+    fails = (method) => method === 'POST';
+    expect(await study.askForMore(10)).toBe(false);
+    expect(study.settings.value?.options.extraNew).toBeNull();
+    expect(toasted).toEqual(['study:more-words-failed']);
+  });
 });
 
 describe('saveSettings', () => {

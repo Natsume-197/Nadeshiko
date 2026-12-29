@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { mdiBookOpenPageVariantOutline, mdiCheck, mdiSync, mdiTrayArrowUp } from '@mdi/js';
+import { mdiBookOpenPageVariantOutline, mdiCheck, mdiSync, mdiTrayArrowDown, mdiTrayArrowUp } from '@mdi/js';
 import type { VocabularyOverview } from '~/composables/useVocabulary';
 
-const emit = defineEmits<{ words: []; sync: []; file: [] }>();
+const emit = defineEmits<{ words: []; sync: []; file: []; downloaded: [] }>();
 const { t } = useI18n();
 const { isSynced } = useAnkiDoor();
 const { overview } = useVocabulary();
@@ -35,6 +35,15 @@ onMounted(async () => {
     </StudyNewWay>
     <StudyNewWay v-if="isSynced" :name="t('study.new.anki.sync')" :about="t('study.new.anki.syncAbout')" :icon="mdiSync" chevron tone="blue" data-testid="study-way-sync" @click="emit('sync')" />
     <StudyNewWay :name="t('study.new.anki.file')" :about="t('study.new.anki.fileAbout')" :icon="mdiTrayArrowUp" chevron tone="yellow" data-testid="study-way-file" @click="emit('file')" />
+    <StudyNewWay
+      :name="t('study.new.anki.downloaded')"
+      :about="t('study.new.anki.downloadedAbout')"
+      :icon="mdiTrayArrowDown"
+      chevron
+      tone="red"
+      data-testid="study-way-downloaded"
+      @click="emit('downloaded')"
+    />
   </div>
 </template>
 

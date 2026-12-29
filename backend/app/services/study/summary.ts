@@ -1,7 +1,7 @@
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
 import { estimateMinutes, type StudyPace, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
-import { dailyNew, type DeckNumbers, type StudyDeck, type StudySummary } from '@brigadasos/nadeshiko-shared/studyApi';
+import type { DeckNumbers, StudyDeck, StudySummary } from '@brigadasos/nadeshiko-shared/studyApi';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { getSegmentImageUrl } from '@lib/utils/storage';
 import { deckDone } from '@app/services/anki/deck/history';
@@ -304,11 +304,6 @@ export async function studySummary(
     pace,
     decks,
     saved: day.waiting.all.saved,
-    beyond: day.waiting.decks.reduce<number>(
-      (sum, deckId) =>
-        sum + Math.max(0, day.waiting.of(deckId).newDone - dailyNew(day.by.settingsOf(deckId), waits.day)),
-      0,
-    ),
     more: await more(),
     today: {
       answers: (today?.answers ?? 0) + (inAnki.today?.answers ?? 0),

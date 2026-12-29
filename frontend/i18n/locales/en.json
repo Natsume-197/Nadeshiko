@@ -5479,21 +5479,24 @@
       "chosen": "{count} chosen",
       "ways": {
         "kana": "Kana",
-        "kanaAbout": "Learn hiragana and katakana row by row, with words from scenes you can already read.",
+        "kanaAbout": "Hiragana and katakana",
         "kanji": "Kanji",
-        "kanjiAbout": "Practise writing or recognition with a list, a show or your own text.",
+        "kanjiAbout": "Write them or recognize them",
         "show": "Show or film",
-        "showAbout": "Study the words of an anime, a drama or a film.",
+        "showAbout": "Anime or live action",
         "list": "Word list",
-        "listAbout": "Study the most common words in Japanese, or the ones of a JLPT level.",
+        "listAbout": "First 1,500, JLPT, themes",
         "text": "Your own text",
-        "textAbout": "Paste a text or open a file: subtitles, a book, a song.",
-        "downloaded": "Downloaded deck",
-        "downloadedAbout": "Open an .apkg file, like the ones shared on AnkiWeb.",
+        "textAbout": "Subtitles, books, songs",
         "anki": "Anki",
-        "ankiAbout": "Bring in words, sync decks or import a file.",
+        "ankiAbout": "Sync decks or open an .apkg",
         "empty": "Empty deck",
-        "emptyAbout": "Start with nothing and add words from any sentence."
+        "emptyAbout": "Add words from any sentence"
+      },
+      "wayGroups": {
+        "words": "Words",
+        "characters": "Characters",
+        "other": "Other ways to start"
       },
       "results": "Results",
       "easiest": "Easiest first",
@@ -5526,6 +5529,8 @@
         "syncAbout": "Choose your Anki decks. Your answers in Nadeshiko are saved in Anki too.",
         "file": "Switch to Nadeshiko",
         "fileAbout": "Import your cards and history once. New reviews are saved only here.",
+        "downloaded": "Downloaded deck",
+        "downloadedAbout": "Open an .apkg file, like the ones shared on AnkiWeb.",
         "drop": "Choose the file or drop it here",
         "dropAbout": "An .apkg or .colpkg file",
         "dropHint": "In Anki, choose File → Export and tick “Include scheduling information”."

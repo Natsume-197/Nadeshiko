@@ -150,6 +150,12 @@ const isRounds = (value: unknown): boolean =>
   isOneOf(ROUND_LATE)(value.late) &&
   (value.extra === null || isSpan(value.extra));
 
+const isExtraNew = (value: unknown): boolean =>
+  isRecord(value) &&
+  isStudyDay(value.day) &&
+  isRecord(value.decks) &&
+  Object.entries(value.decks).every(([id, count]) => /^\d{1,10}$/.test(id) && isInteger(count, 0, 9999));
+
 /** More than any account can have. */
 const MOST_DICTIONARIES = 50;
 const isDictionaryOrder = (value: unknown): boolean =>
@@ -193,7 +199,7 @@ const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } 
   failsToday: (value) => isInteger(value, 0, OPTION_LIMITS.failsToday),
   longestWait: (value) => isInteger(value, 0, OPTION_LIMITS.longestWait),
   autoTimeZone: isBoolean,
-  extraNew: (value) => value === null || (isRecord(value) && isStudyDay(value.day) && isInteger(value.count, 0, 500)),
+  extraNew: (value) => value === null || isExtraNew(value),
   catchUp: (value) =>
     value === null || (isRecord(value) && isInteger(value.perDay, 1, 9999) && isStudyDay(value.since)),
   caughtUp: (value) => value === null || isStudyDay(value),
@@ -495,7 +501,11 @@ export function newLeftOf(settings: StudySettings, day: number, done: number, sa
   return Math.max(0, Math.min(settings.newPerDay - done, Math.max(saved, dailyNew(settings, day) - done)));
 }
 
-/** New words left of the ones that the reader asked for on top of the usual ones, with `begun` of them already. */
-export function extraLeftOf({ options: { catchUp, extraNew } }: StudySettings, day: number, begun: number): number {
-  return catchUp || extraNew?.day !== day ? 0 : Math.max(0, extraNew.count - begun);
-}
+/** The extra words asked for on a study day, by deck. */
+export const extraNewOn = ({ options: { extraNew } }: StudySettings, day: number): Record<number, number> =>
+  extraNew?.day === day ? extraNew.decks : {};
+
+/** New words left of the ones that the reader asked for in a deck on top of its usual ones, with `begun` of them
+ * already. */
+export const extraLeftOf = (settings: StudySettings, day: number, deckId: number | null, begun: number): number =>
+  settings.options.catchUp ? 0 : Math.max(0, (extraNewOn(settings, day)[deckId ?? 0] ?? 0) - begun);

@@ -609,12 +609,13 @@ async function checkCards(life: Life) {
   if (moved > 0) life.wrong('dates that would move though nothing has changed', moved);
 }
 
-/** The day so far: no deck went over what it can have, and the start page counts what there is. */
+/** The day so far: no deck went over what it can have, wherever its cards went after, and the start page counts what there
+ * is. */
 async function checkDay(life: Life) {
   const settings = await life.settings();
   const from = studyDayStart(await life.dayOf(life.now), settings.timeZone, settings.dayStartHour);
   const done: Array<{ deck: number; fresh: number; reviews: number; answers: number }> = await TestDataSource.query(
-    `SELECT c.deck_id AS deck, count(DISTINCT c.id) FILTER (WHERE state_before = 0)::int AS fresh,
+    `SELECT r.deck_id AS deck, count(DISTINCT c.id) FILTER (WHERE state_before = 0)::int AS fresh,
             count(DISTINCT c.id) FILTER (WHERE state_before = 2)::int AS reviews, count(*)::int AS answers
        FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
       WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 GROUP BY 1`,

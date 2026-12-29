@@ -36,10 +36,11 @@ import { addCards } from '@app/services/study/cards';
 import { removeSource, updateDeck, updateSource } from '@app/services/study/deckChanges';
 import { wordsToListen } from '@app/services/study/listen';
 import { practiseByEar } from '@app/services/study/listening';
+import { askForMoreWords } from '@app/services/study/moreWords';
 import { saveReviews } from '@app/services/study/reviews';
 import type { SceneRequest } from '@app/services/study/scenes';
 import { nextStudyCards } from '@app/services/study/session';
-import { loadStudySettings, todayOf, updateStudySettings } from '@app/services/study/settings';
+import { loadStudySettings, updateStudySettings } from '@app/services/study/settings';
 import { resetStudySourceCaches } from '@app/services/study/sources';
 import { studyCalendar } from '@app/services/study/stats';
 import { studySummary } from '@app/services/study/summary';
@@ -301,13 +302,12 @@ describe('a session', () => {
   });
 
   it('brings more new words of the first decks that have them when the reader asks for more', async () => {
-    const day = todayOf(await settings());
     await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
     expect((await next()).words).toEqual([
       [keyOf(TABERU), first],
       [keyOf(KAO), second],
     ]);
-    await updateStudySettings(TestDataSource, reader.id, { options: { extraNew: { day, count: 1 } } });
+    await askForMoreWords(TestDataSource, reader, await settings(), 1);
     expect((await next()).words.toSorted()).toEqual(
       [
         [keyOf(TABERU), first],

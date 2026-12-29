@@ -4,6 +4,8 @@ import { mdiChevronRight } from '@mdi/js';
 /** One of the ways to go on: a press leads to what comes next. */
 defineProps<{
   chevron?: boolean;
+  /** It is beside others, where there is room: its icon goes over its name. */
+  tile?: boolean;
   name: string;
   about: string;
   icon: string;
@@ -17,7 +19,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <button type="button" class="way" :class="`is-${tone ?? 'plain'}`">
+  <button type="button" class="way" :class="[`is-${tone ?? 'plain'}`, { 'is-tile': tile }]">
     <UiBaseIcon :path="icon" w="w-7" h="h-7" :size="28" class="way__icon" />
     <span class="way__name"><b>{{ name }}<slot /></b><small>{{ about }}</small></span>
     <span v-if="chosen" class="way__chosen" :aria-label="t('study.new.chosen', { count: chosen }, chosen)">{{ chosen }}</span>
@@ -86,6 +88,7 @@ const { t } = useI18n();
   display: block;
   font-size: 14px;
   line-height: 20px;
+  text-wrap: balance;
   color: var(--ink-muted);
 }
 
@@ -100,6 +103,16 @@ const { t } = useI18n();
   font-size: 13px;
   font-weight: 700;
   color: var(--background);
+}
+
+@media (min-width: 641px) {
+  .way.is-tile {
+    height: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px;
+  }
 }
 
 @media (max-width: 640px) {

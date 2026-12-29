@@ -5479,21 +5479,24 @@
       "chosen": "已選 {count} 個",
       "ways": {
         "kana": "假名",
-        "kanaAbout": "逐行學習平假名和片假名，並搭配只用已學假名寫成的場景詞語。",
+        "kanaAbout": "平假名和片假名",
         "kanji": "漢字",
-        "kanjiAbout": "用清單、影視作品或自己的文字練習書寫和辨識漢字。",
+        "kanjiAbout": "練習書寫或辨識",
         "show": "影集或電影",
-        "showAbout": "學習動畫、日劇或電影裡的單字。",
+        "showAbout": "動畫或真人影視",
         "list": "單字表",
-        "listAbout": "學習日語中最常用的單字，或某個 JLPT 等級的單字。",
+        "listAbout": "最初的 1,500 個、JLPT 或主題",
         "text": "你自己的文字",
-        "textAbout": "貼上文字或開啟檔案：字幕、書籍、歌詞。",
-        "downloaded": "下載的牌組",
-        "downloadedAbout": "開啟 .apkg 檔案，例如 AnkiWeb 上分享的牌組。",
+        "textAbout": "字幕、書籍、歌詞",
         "anki": "Anki",
-        "ankiAbout": "匯入單字、同步牌組或匯入檔案。",
+        "ankiAbout": "同步牌組或開啟 .apkg",
         "empty": "空牌組",
-        "emptyAbout": "從零開始，從任何句子新增單字。"
+        "emptyAbout": "從任意例句新增單字"
+      },
+      "wayGroups": {
+        "words": "單字",
+        "characters": "假名和漢字",
+        "other": "其他開始方式"
       },
       "results": "搜尋結果",
       "easiest": "從最簡單的開始",
@@ -5526,6 +5529,8 @@
         "syncAbout": "選擇 Anki 牌組。你在 Nadeshiko 的作答也會儲存到 Anki。",
         "file": "移轉至 Nadeshiko",
         "fileAbout": "一次匯入卡片和歷史紀錄。之後的複習紀錄只會儲存在這裡。",
+        "downloaded": "下載的牌組",
+        "downloadedAbout": "開啟 .apkg 檔案，例如 AnkiWeb 上分享的牌組。",
         "drop": "選擇檔案，或拖放到這裡",
         "dropAbout": ".apkg 或 .colpkg 檔案",
         "dropHint": "在 Anki 中選擇「檔案」→「匯出」，並勾選「包含排程資訊」。"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
+import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
 import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
 import { handleApiError } from '~/utils/apiError';
@@ -29,8 +30,8 @@ type Step =
   | 'each'
   | 'one'
   | 'name';
-const FIRST_STEPS = { kana: 'kana', kanji: 'kanji', show: 'shows', list: 'lists', text: 'text', downloaded: 'downloaded', anki: 'anki', empty: 'name' } as const;
-const SIZES: Partial<Record<Step, 'wide' | 'form'>> = { shows: 'wide', text: 'wide', one: 'form' };
+const FIRST_STEPS = { kana: 'kana', kanji: 'kanji', show: 'shows', list: 'lists', text: 'text', anki: 'anki', empty: 'name' } as const;
+const SIZES: Partial<Record<Step, 'wide' | 'form'>> = { ways: 'form', shows: 'wide', text: 'wide', one: 'form' };
 /** The covers that fit beside how many there are. */
 const COVERS = 5;
 
@@ -312,15 +313,19 @@ async function create() {
 /** One course of each is enough, whichever deck it is in. */
 const hasKana = (characters: string) =>
   summary.value?.decks.some((one) => one.sources.some(({ kanji }) => kanji?.characters === characters)) ?? false;
-/** There is nothing to set of a course of kana, so a press is all it takes. Both go in one deck of their own, one after
- * the other, unless they are adding it to another. */
-async function learnKana(source: SourceName) {
+/** The deck that the kana go to: both in one of their own, unless they are adding them to another. */
+const kanaDeck = computed(
+  () => about.value.deck ?? summary.value?.decks.find(({ sources }) => sources.length > 0 && sources.every(({ kana }) => kana)),
+);
+/** There is nothing to set of a course of kana. Hiragana goes first, whichever was pressed first. */
+async function learnKana() {
   if (busy.value) return;
+  const isHiragana = ({ kanji }: SourceName) => kanji?.characters === kanaCourse('hiragana');
+  const courses = draft.sources.value.map(({ source }) => source).sort((a, b) => Number(isHiragana(b)) - Number(isHiragana(a)));
+  if (courses.length === 0) return;
   draft.clear();
-  draft.add(source);
-  const ofKana = summary.value?.decks.find(({ sources }) => sources.length > 0 && sources.every(({ kana }) => kana));
-  const its = about.value.deck ?? ofKana;
-  if (its) return addTo(its);
+  for (const course of courses) draft.add(course);
+  if (kanaDeck.value) return addTo(kanaDeck.value);
   name.value = t('study.new.ways.kana');
   order.value = 'list';
   await create();
@@ -387,7 +392,7 @@ const title = computed(() => {
     case 'ways':
       return t(about.value.deck ? 'study.source.add' : 'study.decks.new');
     case 'downloaded':
-      return t('study.new.ways.downloaded');
+      return t('study.new.anki.downloaded');
     case 'name':
       return t(way.value === 'empty' ? 'study.new.ways.empty' : about.value.source ? 'study.new.where' : 'study.decks.new');
     case 'anki':
@@ -405,7 +410,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
   <StudyWindow :open="start !== null" :title="title" :size="SIZES[step] ?? 'list'" :back="trail.length > 1" data-testid="study-new" :data-step="step" @back="back" @close="close">
     <!-- What they looked for is there when they come back. -->
     <KeepAlive :key="turn">
-      <StudyNewShows v-if="step === 'shows' && summary" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @toggle="draft.toggle" />
+      <StudyNewShows v-if="step === 'shows'" :waiting="!summary || !settings" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @toggle="draft.toggle" />
       <StudyNewKanji
         v-else-if="isKanjiStep && summary && settings"
         v-model:custom-text="customKanji"
@@ -417,14 +422,14 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
         @toggle="draft.toggle"
       />
     </KeepAlive>
-    <StudyNewKana v-if="step === 'kana' && summary && settings" :is-here="hasKana" :busy="busy" @choose="learnKana" />
-    <StudyNewAnki v-else-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" />
+    <StudyNewKana v-if="step === 'kana' && summary && settings" :is-here="hasKana" :has="draft.has" :busy="busy" @toggle="draft.toggle" />
+    <StudyNewAnki v-else-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" @downloaded="go('downloaded')" />
     <StudyNewSync v-else-if="step === 'sync'" ref="sync" />
     <div v-else-if="step === 'file' || step === 'downloaded'" class="new-deck__ways">
       <StudyNewDrop :title="t('study.new.anki.drop')" :about="t('study.new.anki.dropAbout')" accept=".apkg,.colpkg" test-id="study-new-file" class="new-deck__file" @file="readFile" />
       <p class="new-deck__hint">{{ t(step === 'downloaded' ? 'study.import.downloaded.about' : 'study.new.anki.dropHint') }}</p>
     </div>
-    <div v-else-if="!summary || !settings" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
+    <div v-else-if="step !== 'shows' && (!summary || !settings)" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
     <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />
     <StudyNewLists v-else-if="step === 'lists' || step === 'group'" :group="step === 'group' ? group : null" :has="draft.has" :is-here="isHere" :from-zero="fromZero" @open="openGroup" @toggle="draft.toggle" />
     <StudyNewText v-else-if="step === 'text'" ref="text" v-model="pasted" @ready="readText" />
@@ -447,6 +452,11 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
         <span>{{ t('study.new.chosen', { count: draft.sources.value.length }, draft.sources.value.length) }}</span>
       </div>
       <button type="button" class="nd-btn-accent" :disabled="draft.sources.value.length === 0" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
+    </template>
+    <template v-else-if="step === 'kana'" #foot>
+      <button type="button" class="nd-btn-accent" :disabled="busy || draft.sources.value.length === 0" data-testid="study-new-kana" @click="learnKana">
+        {{ t(kanaDeck ? 'study.source.add' : 'study.new.create') }}
+      </button>
     </template>
     <template v-else-if="step === 'kanji-custom'" #foot>
       <p v-if="customKanjiChars" class="new-deck__kanji-note">

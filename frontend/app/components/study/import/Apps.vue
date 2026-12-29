@@ -25,8 +25,8 @@ const { path: ankiPath } = useAnkiDoor();
       <li>
         <NuxtLink :to="{ query: DOWNLOADED_DECK }" class="import-apps__app" data-testid="study-import-downloaded">
           <span>
-            <b>{{ t('study.new.ways.downloaded') }}</b>
-            <small>{{ t('study.new.ways.downloadedAbout') }}</small>
+            <b>{{ t('study.new.anki.downloaded') }}</b>
+            <small>{{ t('study.new.anki.downloadedAbout') }}</small>
           </span>
           <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
         </NuxtLink>

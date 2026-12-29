@@ -88,6 +88,20 @@ export function useStudy() {
     }
   }
 
+  /** More new words, today only. */
+  async function askForMore(count: number): Promise<boolean> {
+    const reader = account.userId;
+    try {
+      const saved = (await studyApi.moreWords(count, Number(reader))).settings;
+      if (account.userId === reader) settings.value = saved;
+      return true;
+    } catch (error) {
+      handleApiError('study:more-words-failed', error);
+      await load();
+      return false;
+    }
+  }
+
   let queue: Promise<unknown> = Promise.resolve();
   /** Any change to the decks moves today's counts too, so all of it is read again. They go one after another, in the order
    * they were made. */
@@ -228,6 +242,7 @@ export function useStudy() {
     unsent,
     load,
     saveSettings,
+    askForMore,
     createDeck,
     renameDeck,
     setDeckSettings,

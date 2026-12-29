@@ -197,6 +197,7 @@ vi.stubGlobal('$fetch', async (url: string, { method = 'GET', body }: { method?:
   }
   if (call === 'POST /reviews') return { results: [] };
   if (call === 'POST /scenes') return { scenes: [] };
+  if (call === 'POST /more') return { settings: saved };
   if (call === 'POST /cards/actions') return { cards: 1, undo: [], paused: [], known: [] };
   if (call === 'PATCH /cards') return {};
   if (call === 'GET /catch-up') return { waiting: 480, usual: 31, choices: PACES };
@@ -898,7 +899,8 @@ describe('the start page', () => {
     expect(says(page)).toBe('All done8 tomorrow');
     await at(page, 'study-more-10').trigger('click');
     await settle();
-    expect(sent['PATCH /settings']).toMatchObject({ options: { extraNew: { day: 20_522, count: 10 } } });
+    // Which deck brings them is for the server to say.
+    expect(sent['POST /more']).toMatchObject({ count: 10, reader: 7 });
     expect(router.push).toHaveBeenLastCalledWith('/study/review');
     expect(at(page, 'study-ahead').text()).toBe('Go ahead with 34 words from tomorrow');
     await at(page, 'study-ahead').trigger('click');
