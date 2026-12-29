@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { studyWeekday } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { StudySourceTarget } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { ImportedCard, ImportedReview } from '@brigadasos/nadeshiko-shared/studyImport';
-import { estimateMinutes } from '@brigadasos/nadeshiko-shared/studyPace';
+import { estimateMinutes, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import { ContentRating, Segment, type User } from '@app/models';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
@@ -190,6 +190,7 @@ describe('the start page', () => {
       day: Math.floor((now - 4 * 3_600_000) / DAY),
       counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0, earLeft: 0 },
       minutes: 0,
+      pace: USUAL_PACE,
       behind: null,
       decks: [],
       known: 0,

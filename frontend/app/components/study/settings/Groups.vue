@@ -1,17 +1,28 @@
 <script setup lang="ts">
+import { mdiChevronDown } from '@mdi/js';
 import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
 import { type DragAnswer, OPTION_LIMITS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { reviewsAhead, type StudyPace, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import { OUR_DESIGN } from '~/composables/useStudyChoices';
 import { dragChoice } from '~/utils/cardDrag';
-import { reviewsAhead } from '~/utils/reviewsAhead';
 import { deviceTimeZone, type StudySettings, type StudySettingsPatch } from '~/utils/study';
+import { decksAhead, followsRetention } from '~/utils/studyAhead/day';
 import type { Deck } from '~/utils/studyDecks';
 import { optionsOf } from '~/utils/studyOption';
 import type { SettingPart } from '~/utils/studySettingParts';
 
 /** Every setting of the study area, in the groups and the order of Anki. Each one is saved as soon as it changes. The ones
  * that have a sample, are long or are understood together open a window. */
-const props = defineProps<{ settings: StudySettings; decks: readonly Deck[]; files: ReturnType<typeof useStudyExport> }>();
+const props = withDefaults(
+  defineProps<{
+    settings: StudySettings;
+    decks: readonly Deck[];
+    files: ReturnType<typeof useStudyExport>;
+    /** How fast they answer. */
+    pace?: StudyPace;
+  }>(),
+  { pace: () => USUAL_PACE },
+);
 const emit = defineEmits<{ save: [patch: StudySettingsPatch]; open: [part: SettingPart] }>();
 
 const { t, locale } = useI18n();
@@ -62,15 +73,25 @@ const order = option('order');
 const pausedWait = option('pausedWait');
 
 /** It moves with the finger, and is saved when that lets go. */
-const retention = ref(Math.round(props.settings.retention * 100));
-watch(
-  () => props.settings.retention,
-  (value) => {
-    retention.value = Math.round(value * 100);
-  },
-);
+const savedRetention = computed(() => Math.round(props.settings.retention * 100));
+const retention = ref(savedRetention.value);
+watch(savedRetention, (value) => {
+  retention.value = value;
+});
 const autoFit = option('autoFit');
-const ahead = computed(() => reviewsAhead({ ...props.settings, retention: retention.value / 100 }, props.decks));
+const ahead = computed(() =>
+  reviewsAhead(decksAhead({ ...props.settings, retention: retention.value / 100 }, props.decks)),
+);
+
+/** The table with what other goals come to. */
+const goals = useId();
+const isAsked = ref(false);
+const canCompare = computed(() => ahead.value > 0 && followsRetention(props.decks));
+const isComparing = computed(() => isAsked.value && canCompare.value);
+watch(isComparing, () => {
+  // One that was chosen there and not saved goes with it.
+  retention.value = savedRetention.value;
+});
 
 const look = computed(() => nameIn(choices.designs.value, props.settings.options.template) ?? nameIn(choices.designs.value, OUR_DESIGN));
 const shows = computed(() => nameIn(choices.fronts.value, props.settings.options.front));
@@ -192,7 +213,13 @@ const anki = computed(() => {
             data-testid="study-set-retention"
             @done="save({ retention: $event / 100 })"
           />
-          <p v-if="ahead > 0" data-testid="study-set-ahead">{{ t('study.settings.perDay', { count: formatNumber(ahead) }, ahead) }}</p>
+          <div v-if="ahead > 0" class="settings__ahead">
+            <p data-testid="study-set-ahead">{{ t('study.settings.perDay', { count: formatNumber(ahead) }, ahead) }}</p>
+            <button v-if="canCompare" type="button" :aria-expanded="isComparing" :aria-controls="isComparing ? goals : undefined" data-testid="study-set-compare" @click="isAsked = !isAsked">
+              {{ t('study.settings.compare.open') }}<UiBaseIcon :path="mdiChevronDown" w="w-[18px]" h="h-[18px]" :size="18" />
+            </button>
+          </div>
+          <StudySettingsGoals v-if="isComparing" :id="goals" v-model="retention" :settings="settings" :decks="decks" :pace="pace" @save="save({ retention: retention / 100 })" />
         </template>
       </StudySettingsRow>
       <StudySettingsRow :name="t('study.memory.name')">
@@ -287,11 +314,42 @@ const anki = computed(() => {
   font-weight: 600;
 }
 
-.settings__retention p {
+.settings__ahead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 16px;
   margin-top: 10px;
   font-size: 14px;
   line-height: 20px;
   color: var(--study-due);
+}
+
+.settings__ahead button {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ink-muted);
+}
+
+.settings__ahead button:hover {
+  color: var(--ink);
+}
+
+/* Room for a finger. */
+.settings__ahead button::after {
+  position: absolute;
+  inset: -10px;
+  content: '';
+}
+
+.settings__ahead button > * {
+  transition: transform 150ms ease;
+}
+
+.settings__ahead button[aria-expanded='true'] > * {
+  transform: rotate(180deg);
 }
 
 @media (max-width: 640px) {

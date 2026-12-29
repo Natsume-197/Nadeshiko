@@ -1,6 +1,7 @@
 import { DEFAULT_RULES, newSchedule, type StudyRules, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import type { DictionaryWord } from '../app/utils/wordCard';
 import { DEFAULT_SOURCE_OPTIONS, pointsFor, type StatsRange } from '@brigadasos/nadeshiko-shared/studyApi';
+import { USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import type { CardStats, StudyHistory, StudyStats, WordsKnown } from '../app/utils/studyStats';
 import type {
   ExportedCard,
@@ -126,6 +127,7 @@ export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
     day: 20_522,
     counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0, earLeft: 0 },
     minutes: 0,
+    pace: USUAL_PACE,
     behind: null,
     decks: [],
     today: { answers: 0, words: 0, seconds: 0 },

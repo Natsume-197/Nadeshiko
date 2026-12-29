@@ -4657,6 +4657,17 @@
       "pauseThen": "届时暂停该单词",
       "pauseThenAbout": "直到你恢复它",
       "perDay": "每天约 {count} 次复习",
+      "compare": {
+        "open": "比较",
+        "goal": "目标",
+        "reviews": "每天的复习",
+        "time": "每天的时间",
+        "recall": "能记住",
+        "now": "当前",
+        "about": "按每天 {count} 个新单词计算，三个月后的一天大约是这样。",
+        "more": "能记住的会比目标多：单词一降到目标就会再次出现。",
+        "full": "从 {goal} 起，复习数会超过每日上限，有些单词要等。"
+      },
       "longestWait": "最大间隔",
       "longestWaitAbout": "没有单词会间隔更久",
       "longestNone": "无上限",

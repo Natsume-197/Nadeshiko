@@ -4657,6 +4657,17 @@
       "pauseThen": "Pause it then",
       "pauseThenAbout": "Until you bring it back",
       "perDay": "About {count} review a day | About {count} reviews a day",
+      "compare": {
+        "open": "Compare",
+        "goal": "Goal",
+        "reviews": "Reviews a day",
+        "time": "Time a day",
+        "recall": "You’d remember",
+        "now": "Current",
+        "about": "A day three months from now, with {count} new word a day. | A day three months from now, with {count} new words a day.",
+        "more": "You’d remember more than the goal: each word comes back as soon as it drops to it.",
+        "full": "From {goal} up, not all the reviews fit in your daily limit, and some words wait."
+      },
       "longestWait": "Longest wait",
       "longestWaitAbout": "No word stays away longer",
       "longestNone": "No limit",

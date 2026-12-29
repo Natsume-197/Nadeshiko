@@ -1,12 +1,14 @@
 // @vitest-environment happy-dom
 import { enableAutoUnmount, flushPromises, mount, type VueWrapper } from '@vue/test-utils';
 import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import { type StudyPace, USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { computed, defineComponent, h, markRaw, nextTick, reactive, ref } from 'vue';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../../test/study-components';
 import { NOON, reviewSchedule, settings, studyCard, studyDeck, summary } from '../../../../test/study-fixtures';
 import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import * as catchUpPaces from '~/composables/useCatchUpPaces';
+import * as daysAhead from '~/composables/useDaysAhead';
 import * as ownWays from '~/composables/useOwnWays';
 import * as paceItems from '~/composables/usePaceItems';
 import * as sourceChoices from '~/composables/useSourceChoices';
@@ -36,7 +38,7 @@ vi.mock('@vueuse/core', async (original) => ({
   ...(await original<typeof import('@vueuse/core')>()),
   useElementSize: () => ({ width: ref(195), height: ref(300) }),
 }));
-importedByNuxt(catchUpPaces, ownWays, paceItems, sourceChoices, studyChoices, studyDevice);
+importedByNuxt(catchUpPaces, daysAhead, ownWays, paceItems, sourceChoices, studyChoices, studyDevice);
 importedByNuxt(cardDictionaries, studyFace, studyRounds, studyView);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({
@@ -190,7 +192,12 @@ describe('the page', () => {
   /** With the decks that have something their own way. */
   function render(
     now: StudySettings = settings(),
-    { decks = [] as Deck[], decksWith = (_: keyof DeckSettings): Deck[] => [], open = vi.fn() } = {},
+    {
+      decks = [] as Deck[],
+      decksWith = (_: keyof DeckSettings): Deck[] => [],
+      open = vi.fn(),
+      pace = undefined as StudyPace | undefined,
+    } = {},
   ) {
     const Page = defineComponent({
       props: ['settings'],
@@ -202,6 +209,7 @@ describe('the page', () => {
             settings: props.settings,
             decks,
             files: files as never,
+            pace,
             onSave: (patch) => emit('save', patch),
             onOpen: (part) => emit('open', part),
           });
@@ -291,6 +299,111 @@ describe('the page', () => {
 
   test('without new words there is nothing to say of the days ahead', () => {
     expect(at(render(settings({ newPerDay: 0 })), 'study-set-ahead').exists()).toBe(false);
+  });
+
+  describe('other goals beside the one they have', () => {
+    const decksWith = (...all: DeckSettings[]) =>
+      decksOf({ decks: all.map((own, i) => studyDeck({ id: i + 1, settings: own })) }, []);
+    /** Once what each one comes to is there. */
+    async function compare(...asked: Parameters<typeof render>) {
+      const page = render(...asked);
+      await change(page, 'study-set-compare', null);
+      await vi.waitFor(() => expect(page.find('.nd-study-bone').exists()).toBe(false));
+      return page;
+    }
+    const rows = (page: VueWrapper) =>
+      page.findAll('[data-testid="study-goals"] tbody tr').map((row) => {
+        const [goal = '', reviews, time, recall] = row.findAll('th, td').map((cell) => cell.text());
+        return {
+          goal,
+          reviews: Number(reviews),
+          time: Number.parseInt(time ?? '', 10),
+          recall: Number.parseInt(recall ?? '', 10),
+        };
+      });
+    const control = (page: VueWrapper) => at(page, 'study-set-retention').attributes('aria-valuetext');
+    const marked = (page: VueWrapper) =>
+      page.findAll<HTMLInputElement>('[data-testid="study-goals"] input').filter((one) => one.element.checked);
+
+    test('are seen when they ask, with what each one comes to and theirs marked', async () => {
+      const page = await compare(settings({ retention: 0.87 }), { decks: decksWith({}) });
+      expect(at(page, 'study-set-compare').attributes('aria-expanded')).toBe('true');
+      const all = rows(page);
+      expect(all.map(({ goal }) => goal)).toEqual(['75%', '80%', '85%', '87%Current', '88%', '90%', '92%', '95%']);
+      // Each goal asks for more than the one before, and gives more.
+      for (const key of ['reviews', 'time', 'recall'] as const) {
+        const values = all.map((row) => row[key]);
+        expect(values).toEqual(values.toSorted((a, b) => a - b));
+        expect(values.at(-1)).toBeGreaterThan(values[0] as number);
+      }
+      expect(read(page, 'study-set-ahead')).toBe(`About ${all[3]?.reviews} reviews a day`);
+      expect(read(page, 'study-goals-about')).toContain('A day three months from now, with 10 new words a day.');
+    });
+
+    test('say that they give more than the goal only while it is so', async () => {
+      const says = async (now: StudySettings) => read(await compare(now), 'study-goals-about');
+      expect(await says(settings())).toContain('You’d remember more than the goal');
+      // No word comes back before a day, so the highest one does not.
+      expect(await says(withOptions({ fsrs: 7 }, { retention: 0.97 }))).not.toContain('more than the goal');
+    });
+
+    test('move the control when one is chosen, and only change it for good when they save it', async () => {
+      const page = await compare();
+      expect(marked(page).map((one) => one.attributes('value'))).toEqual(['90']);
+      expect(at(page, 'study-goals-save').attributes('disabled')).toBeDefined();
+
+      await at(page, 'study-goal-95').trigger('click');
+      expect(control(page)).toBe('95%');
+      expect(marked(page).map((one) => one.attributes('value'))).toEqual(['95']);
+      expect(read(page, 'study-set-ahead')).toBe(`About ${rows(page).at(-1)?.reviews} reviews a day`);
+      expect(saved(page)).toEqual([]);
+      // What is not saved goes when the table does.
+      await change(page, 'study-set-compare', null);
+      expect(at(page, 'study-goals').exists()).toBe(false);
+      expect(control(page)).toBe('90%');
+
+      await change(page, 'study-set-compare', null);
+      await at(page, 'study-goal-85').get('input').setValue();
+      expect(control(page)).toBe('85%');
+      await change(page, 'study-goals-save', null);
+      expect(saved(page)).toEqual([{ retention: 0.85 }]);
+      await page.setProps({ settings: settings({ retention: 0.85 }) });
+      expect(read(page, 'study-goal-85')).toContain('Current');
+      expect(at(page, 'study-goals-save').attributes('disabled')).toBeDefined();
+    });
+
+    test('go by the new words, the limits and the pace of the reader', async () => {
+      const usual = rows(await compare());
+      const slow = rows(await compare(settings(), { pace: { ...USUAL_PACE, review: 30, fresh: 60 } }));
+      expect(slow.map(({ reviews }) => reviews)).toEqual(usual.map(({ reviews }) => reviews));
+      expect(slow[0]?.time).toBeGreaterThan(usual[0]?.time as number);
+      // Hours go with their minutes, and no number is parted from its unit where there is little room.
+      const slower = await compare(settings(), { pace: { ...USUAL_PACE, review: 60 } });
+      expect(at(slower, 'study-goal-95').text()).toMatch(/1\u00a0hr \d+\u00a0min/);
+
+      const limit = usual[4]?.reviews as number;
+      const page = await compare(withOptions({ maxReviews: limit }));
+      const limited = rows(page);
+      expect(limited.map(({ reviews }) => reviews)).toEqual(usual.map(({ reviews }) => Math.min(reviews, limit)));
+      expect(limited[6]?.recall).toBeLessThan(usual[6]?.recall as number);
+      expect(read(page, 'study-goals-about')).toContain('From 92% up, not all the reviews fit in your daily limit');
+
+      // They change with the page open, and the ones of a deck count too.
+      await page.setProps({ settings: settings({ newPerDay: 20 }) });
+      await vi.waitFor(() => expect(page.find('.is-old').exists()).toBe(false));
+      expect(rows(page)[0]?.reviews).toBeGreaterThan(usual[0]?.reviews as number);
+      expect(read(page, 'study-goals-about')).toContain('with 20 new words a day');
+      const few = await compare(settings(), { decks: decksWith({ newPerDay: 1 }) });
+      expect(read(few, 'study-goals-about')).toContain('with 1 new word a day');
+    });
+
+    test('are not offered when they would all be the same', () => {
+      const offers = (...asked: Parameters<typeof render>) => at(render(...asked), 'study-set-compare').exists();
+      expect(offers()).toBe(true);
+      expect(offers(settings(), { decks: decksWith({ retention: 0.95 }, {}) })).toBe(true);
+      expect(offers(settings(), { decks: decksWith({ retention: 0.95 }) })).toBe(false);
+      expect(offers(settings({ newPerDay: 0 }))).toBe(false);
+    });
   });
 
   test('counting failed words again is only asked where there is a limit, a deck’s own too', async () => {

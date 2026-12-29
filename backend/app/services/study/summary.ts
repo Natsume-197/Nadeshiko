@@ -301,6 +301,7 @@ export async function studySummary(
   const begun = [...inAnki.since, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
   return {
     ...waits,
+    pace,
     decks,
     saved: day.waiting.all.saved,
     beyond: day.waiting.decks.reduce<number>(

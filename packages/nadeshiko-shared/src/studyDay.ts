@@ -61,6 +61,7 @@ const offsets = new Map<string, number | null>();
 /** How far that clock is from UTC at `ms`. A long history asks this hundreds of thousands of times and `Intl` is slow,
  * so it is remembered for each day whose clock does not change (null: it does). */
 export function offsetAt(ms: number, timeZone: string): number {
+  if (timeZone === 'UTC') return 0;
   const day = Math.floor(ms / DAY_MS);
   const key = `${day} ${timeZone}`;
   let offset = offsets.get(key);

@@ -4657,6 +4657,17 @@
       "pauseThen": "屆時暫停該單字",
       "pauseThenAbout": "直到你恢復它",
       "perDay": "每天約 {count} 次複習",
+      "compare": {
+        "open": "比較",
+        "goal": "目標",
+        "reviews": "每天的複習",
+        "time": "每天的時間",
+        "recall": "能記住",
+        "now": "目前",
+        "about": "以每天 {count} 個新單字計算，三個月後的一天大約是這樣。",
+        "more": "能記住的會比目標多：單字一降到目標就會再次出現。",
+        "full": "從 {goal} 起，複習數會超過每日上限，有些單字要等。"
+      },
       "longestWait": "最長間隔",
       "longestWaitAbout": "沒有單字會間隔更久",
       "longestNone": "無上限",

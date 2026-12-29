@@ -4657,6 +4657,17 @@
       "pauseThen": "Lalu jeda kata itu",
       "pauseThenAbout": "Sampai kamu mengembalikannya",
       "perDay": "Sekitar {count} tinjauan per hari",
+      "compare": {
+        "open": "Bandingkan",
+        "goal": "Target",
+        "reviews": "Tinjauan per hari",
+        "time": "Waktu per hari",
+        "recall": "Yang diingat",
+        "now": "Saat ini",
+        "about": "Perkiraan satu hari tiga bulan lagi, dengan {count} kata baru per hari.",
+        "more": "Yang kamu ingat akan lebih dari target: setiap kata muncul lagi begitu turun ke angka itu.",
+        "full": "Mulai {goal}, tinjauan tidak muat dalam batas harianmu, jadi sebagian kata menunggu."
+      },
       "longestWait": "Interval maksimal",
       "longestWaitAbout": "Tidak ada kata yang menunggu lebih lama",
       "longestNone": "Tanpa batas",

@@ -2,6 +2,7 @@ import type { AnkiDrawnCards } from './ankiDeck';
 import type { FsrsVersion } from './fsrs';
 import type { NewWordsPlace, StudyRules, StudySchedule } from './study';
 import { studyWeekday } from './studyDay';
+import type { StudyPace } from './studyPace';
 
 /**
  * What the server and the site say to each other about studying (`/v1/user/study`, task 73): the shapes of the answers
@@ -523,6 +524,8 @@ export interface StudySummary {
   day: number;
   counts: StudyCounts;
   minutes: number;
+  /** How fast they answer, which the minutes come from. */
+  pace: StudyPace;
   /** The reviews that piled up, when they are many more than usual and the reader has not picked a pace for them. */
   behind: { waiting: number } | null;
   decks: StudyDeck[];

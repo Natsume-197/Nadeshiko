@@ -4657,6 +4657,17 @@
       "pauseThen": "Pausarla entonces",
       "pauseThenAbout": "Hasta que la recuperes",
       "perDay": "Alrededor de {count} repaso al día | Unos {count} repasos al día",
+      "compare": {
+        "open": "Comparar",
+        "goal": "Objetivo",
+        "reviews": "Repasos al día",
+        "time": "Tiempo al día",
+        "recall": "Recordarías",
+        "now": "Actual",
+        "about": "Así sería un día dentro de tres meses, con {count} palabra nueva al día. | Así sería un día dentro de tres meses, con {count} palabras nuevas al día.",
+        "more": "Recordarías más que el objetivo: cada palabra vuelve en cuanto baja hasta él.",
+        "full": "Desde el {goal}, los repasos no caben en tu límite diario y algunas palabras esperan."
+      },
       "longestWait": "Intervalo máximo",
       "longestWaitAbout": "Ninguna palabra tarda más en volver",
       "longestNone": "Sin límite",
