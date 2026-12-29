@@ -81,8 +81,11 @@ const MADE = Date.UTC(2024, 2, 1);
 const cardOf = (word: Word) => MADE + WORDS.indexOf(word) * 60_000;
 const NO_WORD = MADE + 100 * 60_000;
 
-/** At noon of the study day of so many days ago, and some seconds. */
-const noon = (daysAgo: number, seconds = 0) => endOfToday() - (daysAgo + 1) * DAY_MS + 8 * 3_600_000 + seconds * 1000;
+const STARTED = Date.now();
+/** At noon of the study day of so many days ago, and some seconds. Before today's noon, it is when these tests started:
+ * an answer in the future is kept as one of now, in another hour of the figures. */
+const noon = (daysAgo: number, seconds = 0) =>
+  Math.min(endOfToday() - (daysAgo + 1) * DAY_MS + 8 * 3_600_000 + seconds * 1000, STARTED);
 const dayOf = (at: Date | number) => studyDayOf(new Date(at).getTime(), 'UTC', 4);
 const today = () => dayOf(Date.now());
 
@@ -191,7 +194,12 @@ function historyOf(cards: readonly Theirs[]) {
         last === 0 ? 'learning' : last < 21 ? 'young' : 'mature',
         ease as StudyRating,
       ]),
-      { words: answers.length, ms: 4_000, hour: 12, met: answers.filter(([, , , , last]) => last === 0).length },
+      {
+        words: answers.length,
+        ms: 4_000,
+        hour: new Date(answers[0]?.[0] ?? 0).getUTCHours(),
+        met: answers.filter(([, , , , last]) => last === 0).length,
+      },
     );
   });
 }
