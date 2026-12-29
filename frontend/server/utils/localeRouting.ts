@@ -35,7 +35,6 @@ export const KNOWN_LOCALIZED_ROOTS = new Set([
   'admin',
   'auth',
   'blog',
-  'changelog',
   'collection',
   'dmca',
   'kanji',

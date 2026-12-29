@@ -15,7 +15,6 @@ export const CRAWL_GUARD_PATH = new RegExp(
 const STATIC_PAGES = new Set([
   '/',
   '/blog',
-  '/changelog',
   '/media',
   '/kanji',
   '/grammar',

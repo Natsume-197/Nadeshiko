@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { DISCORD_INVITE_URL } from '#shared/utils/socialLinks';
-const config = useRuntimeConfig();
 const localePath = useLocalePath();
 
 /** `long` names go after the short ones on a phone, so the short ones fill a row instead of leaving steps. */
@@ -16,9 +15,9 @@ const LINKS = [
 <template>
   <footer class="border-t border-hairline bg-background yomitan-ignore">
     <div class="nd-page px-4 pt-5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4 md:py-6">
-      <!-- On a phone: the name with the socials across from it, the links as wrapped text, then the version as a small
-           print. The links and the version keep off the right edge, where the floating buttons sit. From `sm`, one line
-           with the version first. -->
+      <!-- On a phone: the name with the socials across from it, the links as wrapped text, then the years as a small
+           print. The links and the years keep off the right edge, where the floating buttons sit. From `sm`, one line
+           with the name and the years first. -->
       <div class="flex flex-wrap items-center gap-x-4 sm:flex-nowrap sm:justify-between sm:gap-4">
         <NuxtLink
           :to="localePath('/')"
@@ -28,17 +27,8 @@ const LINKS = [
           Nadeshiko
         </NuxtLink>
 
-        <!-- The whole line is the link, not just the version: the name, the
-             version and the years read as one label, and half of it being a
-             target made the other half look inert. -->
-        <p class="order-4 w-full text-xs text-ink-faint whitespace-nowrap sm:order-none sm:w-auto sm:text-sm sm:text-gray-500 sm:dark:text-gray-300">
-          <NuxtLink
-            :to="localePath('/changelog')"
-            class="inline-flex min-h-11 items-center transition-colors duration-300 hover:text-brand sm:inline sm:min-h-0"
-            :title="$t('navbar.buttons.changelog')"
-          >
-            <span class="hidden sm:inline">Nadeshiko&nbsp;</span>{{ $t('home.version', { version: config.public.appVersion }) }} | 2024 - {{ getCurrentYear() }}
-          </NuxtLink>
+        <p class="order-4 w-full py-3.5 text-xs text-ink-faint whitespace-nowrap sm:order-none sm:w-auto sm:py-0 sm:text-sm sm:text-gray-500 sm:dark:text-gray-300">
+          <span class="hidden sm:inline">Nadeshiko | </span>2024 - {{ getCurrentYear() }}
         </p>
 
         <div class="order-3 mt-2 flex w-full flex-wrap gap-x-5 pr-20 sm:order-none sm:-mx-4 sm:mt-0 sm:w-auto sm:justify-center sm:gap-x-0 sm:pr-0">

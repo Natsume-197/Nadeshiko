@@ -40,7 +40,7 @@ the Discord bot are separate Kamal services on that host.
 - **Semver is API metadata, not a deployment trigger.** Use
   `release:set-version` only when the backend/OpenAPI contract changes. E2E,
   frontend, infrastructure and release fixes can ship under the same API
-  version and are grouped in the dated changelog.
+  version.
 - **The OpenAPI spec drives the SDK, and the SDK lives in this repo.** The
   TypeScript SDK is a workspace package at `packages/nadeshiko-sdk`, generated
   from the spec by `npm run sdk:codegen`. The frontend and the Discord bot
