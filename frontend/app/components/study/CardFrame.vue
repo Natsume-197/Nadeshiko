@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CardDrag } from '~/utils/cardDrag';
 import { CARD_TOUCH, type CardSide } from '~/utils/cardFrame';
 import { isShrunk, loadPageAsText, textOfPage } from '~/utils/imitatedPhone';
 
@@ -21,8 +22,8 @@ const props = defineProps<{
   ahead?: readonly string[];
   /** The keys the page wants, when they are not the usual ones of a review. */
   keys?: readonly string[];
-  /** Dragging the card does nothing. */
-  still?: boolean;
+  /** What the card can be dragged with. Without it, nothing. */
+  drag?: Pick<CardDrag, 'touch' | 'mouse'>;
   /** How big all of it is. */
   zoom?: number;
   /** Something else is on the table: the page is up, with nothing in it, for when the card comes. */
@@ -126,7 +127,8 @@ function draw() {
     back,
     isOwn,
     keys: props.keys && [...props.keys],
-    still: props.still,
+    still: !props.drag?.touch,
+    mouse: props.drag?.mouse ?? false,
   });
 }
 

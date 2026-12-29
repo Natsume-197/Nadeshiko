@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import type { DragSide, SideAnswer } from '~/utils/cardDrag';
+
 /** What letting go of the card would answer. */
-defineProps<{ side: 'left' | 'right' | null }>();
+defineProps<{ side: DragSide | null; answer?: SideAnswer | null }>();
 const { t } = useI18n();
 </script>
 
 <template>
-  <p v-if="side" class="verdict" :class="`is-${side}`" aria-hidden="true">
-    {{ side === 'right' ? t('study.review.knew') : t('study.review.failed') }}
+  <p v-if="side && answer" class="verdict" :class="[`is-${side}`, `is-${answer.tone}`]" aria-hidden="true">
+    {{ t(`study.review.${answer.name}`) }}
   </p>
 </template>
 
@@ -24,11 +26,17 @@ const { t } = useI18n();
 
 .verdict.is-right {
   left: 16px;
-  color: light-dark(#23784a, #5cc48d);
 }
 
 .verdict.is-left {
   right: 16px;
+}
+
+.verdict.is-good {
+  color: light-dark(#23784a, #5cc48d);
+}
+
+.verdict.is-bad {
   color: var(--accent-soft);
 }
 </style>

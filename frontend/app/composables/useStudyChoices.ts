@@ -1,5 +1,6 @@
 import { CARD_TEMPLATES } from '#shared/utils/cardTemplates';
 import { LISTENING_AMOUNTS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { dragChoices, sideAnswer } from '~/utils/cardDrag';
 import type { StudyOptions } from '~/utils/study';
 
 /** The name of our own design. */
@@ -100,6 +101,12 @@ export function useStudyChoices() {
         value === 0 ? t('study.settings.never') : t('study.settings.over', { count: formatNumber(value) }),
       ),
     longestWaits: (now: number) => named(inOrder([0, HALF_A_YEAR, DAYS_A_YEAR, 2 * DAYS_A_YEAR], now), waitText),
+    /** What dragging the card to one side can answer, by the names of the buttons. */
+    dragAnswers: (buttons: 2 | 4) =>
+      named(dragChoices(buttons), (choice) => {
+        const answer = sideAnswer(choice, buttons);
+        return answer ? t(`study.review.${answer.name}`) : t('study.settings.swipeNothing');
+      }),
     dayStarts: (now: number) => named(inOrder([0, 2, 4, 6], now), hourText),
     /** Null is without a reminder. */
     reminders: (now: number | null): Array<Choice<number | null>> => [

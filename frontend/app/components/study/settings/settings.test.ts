@@ -214,6 +214,9 @@ describe('the page', () => {
     ['study-set-waits', null, { options: { waits: false } }],
     ['study-set-clock', null, { options: { clock: true } }],
     ['study-set-swipe', null, { options: { swipe: false } }],
+    ['study-set-swipe-mouse', null, { options: { swipeMouse: true } }],
+    ['study-set-swipe-left', 'Knew it', { options: { swipeLeft: 'good' } }],
+    ['study-set-swipe-right', 'Nothing', { options: { swipeRight: 'none' } }],
     ['study-set-vibrate', null, { options: { vibrate: true } }],
     ['study-set-calendar', null, { options: { calendar: false } }],
     ['study-set-forecast', null, { options: { forecast: false } }],
@@ -359,12 +362,14 @@ describe('the page', () => {
     const phone = render();
     await nextTick();
     const shown = (page: VueWrapper) =>
-      ['study-set-swipe', 'study-set-vibrate', 'study-open-keys'].map((id) => at(page, id).exists());
-    expect(shown(phone)).toEqual([true, false, false]);
+      ['study-set-swipe', 'study-set-swipe-left', 'study-set-swipe-mouse', 'study-set-vibrate', 'study-open-keys'].map(
+        (id) => at(page, id).exists(),
+      );
+    expect(shown(phone)).toEqual([true, true, false, false, false]);
     has = ['fine'];
     const computer = render();
     await nextTick();
-    expect(shown(computer)).toEqual([false, false, true]);
+    expect(shown(computer)).toEqual([false, false, true, false, true]);
   });
 
   test('their Anki has its line once there is something to say of it', async () => {

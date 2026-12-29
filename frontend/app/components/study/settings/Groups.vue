@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
-import { OPTION_LIMITS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { type DragAnswer, OPTION_LIMITS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { OUR_DESIGN } from '~/composables/useStudyChoices';
+import { dragChoice } from '~/utils/cardDrag';
 import { reviewsAhead } from '~/utils/reviewsAhead';
 import { deviceTimeZone, type StudySettings, type StudySettingsPatch } from '~/utils/study';
 import type { Deck } from '~/utils/studyDecks';
@@ -81,6 +82,20 @@ const BUTTONS = ([2, 4] as const).map((value) => ({ value, label: String(value) 
 const waits = option('waits');
 const clock = option('clock');
 const swipe = option('swipe');
+const swipeMouse = option('swipeMouse');
+/** Something this device has moves the card. */
+const canDrag = computed(() => (isTouch.value && swipe.value) || (hasKeys.value && swipeMouse.value));
+const dragged = (key: 'swipeLeft' | 'swipeRight') => {
+  const now = option(key);
+  return computed({
+    get: () => dragChoice(now.value, buttons.value),
+    set: (value: DragAnswer) => {
+      now.value = value;
+    },
+  });
+};
+const swipeLeft = dragged('swipeLeft');
+const swipeRight = dragged('swipeRight');
 const vibrate = option('vibrate');
 const breaks = computed(() => {
   const { restEvery } = props.settings.options;
@@ -208,6 +223,17 @@ const anki = computed(() => {
       <StudySettingsRow v-if="isTouch" :name="t('study.settings.swipe')">
         <StudySwitch v-model="swipe" :label="t('study.settings.swipe')" data-testid="study-set-swipe" />
       </StudySettingsRow>
+      <StudySettingsRow v-if="hasKeys" :name="t('study.settings.swipeMouse')">
+        <StudySwitch v-model="swipeMouse" :label="t('study.settings.swipeMouse')" data-testid="study-set-swipe-mouse" />
+      </StudySettingsRow>
+      <template v-if="canDrag">
+        <StudySettingsRow :name="t('study.settings.swipeLeft')">
+          <StudySelect v-model="swipeLeft" :options="choices.dragAnswers(buttons)" :name="t('study.settings.swipeLeft')" test-id="study-set-swipe-left" />
+        </StudySettingsRow>
+        <StudySettingsRow :name="t('study.settings.swipeRight')">
+          <StudySelect v-model="swipeRight" :options="choices.dragAnswers(buttons)" :name="t('study.settings.swipeRight')" test-id="study-set-swipe-right" />
+        </StudySettingsRow>
+      </template>
       <StudySettingsRow v-if="canVibrate" :name="t('study.settings.vibrate')">
         <StudySwitch v-model="vibrate" :label="t('study.settings.vibrate')" data-testid="study-set-vibrate" />
       </StudySettingsRow>

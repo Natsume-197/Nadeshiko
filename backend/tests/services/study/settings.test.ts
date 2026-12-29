@@ -32,6 +32,7 @@ describe('settings', () => {
 
     expect(settings).toMatchObject({ newPerDay: 10, retention: 0.9, dayStartHour: 4, started: false, weights: null });
     expect(settings.options).toMatchObject({ buttons: 2, front: 'word', template: 'nadeshiko', learningSteps: [10] });
+    expect(settings.options).toMatchObject({ swipe: true, swipeMouse: false, swipeLeft: 'again', swipeRight: 'good' });
   });
 
   it('keep what a change does not mention', async () => {
@@ -65,6 +66,7 @@ describe('settings', () => {
     ['the state of a word neither shown nor hidden', { options: { standing: 'yes' } }],
     ['a chart neither shown nor hidden', { options: { forecast: null } }],
     ['a paused deck that waits a little', { options: { pausedWait: 1 } }],
+    ['a drag to a side that answers nothing known', { options: { swipeLeft: 'maybe' } }],
     ['a sound nobody has', { options: { frontSound: 'song' } }],
     ['a key for something that is not done with one', { options: { keys: { explode: 'x' } } }],
     ['a key that is a whole sentence', { options: { keys: { undo: 'press this' } } }],

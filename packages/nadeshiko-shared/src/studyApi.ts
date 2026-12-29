@@ -51,6 +51,9 @@ export const STUDY_KEYS = [
   'help',
 ] as const;
 export type StudyKey = (typeof STUDY_KEYS)[number];
+/** What dragging the card to one side answers. With two buttons, the three that pass are the same one. */
+export const DRAG_ANSWERS = ['again', 'hard', 'good', 'easy', 'none'] as const;
+export type DragAnswer = (typeof DRAG_ANSWERS)[number];
 
 export interface StudyOptions {
   /** Two buttons ("Didn't know", "Knew it") or Anki's four. */
@@ -122,6 +125,10 @@ export interface StudyOptions {
   waits: boolean;
   /** Dragging the card aside answers it, on a touch screen. */
   swipe: boolean;
+  /** The same with the mouse, which then selects no text on the card by moving sideways. */
+  swipeMouse: boolean;
+  swipeLeft: DragAnswer;
+  swipeRight: DragAnswer;
   /** A phone buzzes with each answer. */
   vibrate: boolean;
   /** The session says how long it has lasted. */

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { dragOf } from '~/utils/cardDrag';
 import { nextTick, ref } from 'vue';
 import { cardTemplatePath } from '#shared/utils/cardTemplates';
 import { reviewSchedule, scene, studyCard } from '../../../test/study-fixtures';
@@ -197,14 +198,18 @@ describe('the frame of a template', () => {
   });
 
   test('knows the keys of the review and whether it can be dragged, and asks as the reader has it', async () => {
-    const { wrapper, say, last } = await render({ front: 'hint', keys: [' ', 'x'], still: true });
+    const { wrapper, say, last } = await render({
+      front: 'hint',
+      keys: [' ', 'x'],
+      drag: { touch: false, mouse: true },
+    });
     await say({ type: 'ready' });
-    expect(last('show')).toMatchObject({ keys: [' ', 'x'], still: true });
+    expect(last('show')).toMatchObject({ keys: [' ', 'x'], still: true, mouse: true });
     wrapper.unmount();
     // Away from a review the page has its own few.
     const plain = await render();
     await plain.say({ type: 'ready' });
-    expect(plain.last('show')).toMatchObject({ keys: undefined, still: false });
+    expect(plain.last('show')).toMatchObject({ keys: undefined, still: true, mouse: false });
     plain.wrapper.unmount();
   });
 
@@ -246,6 +251,7 @@ describe('a card drawn by a template', () => {
         hideTranslation: false,
         label: 'Card 1 of 9',
         next: [card(2)],
+        drag: dragOf({ buttons: 2 }),
         ours: false,
         'onUpdate:ours': (ours: boolean) => wrapper.setProps({ ours }),
       },
@@ -328,7 +334,7 @@ describe('a card drawn by a template', () => {
     await say('swipe', 'left');
     expect(wrapper.find('.verdict').text()).toBe("Didn't know");
     await say('answer', 'left');
-    expect(wrapper.emitted('answer')).toEqual([[false]]);
+    expect(wrapper.emitted('answer')).toEqual([[1]]);
     await say('key', { key: '3' });
     expect(pressed).toHaveBeenCalledWith({ key: '3' });
     wrapper.unmount();

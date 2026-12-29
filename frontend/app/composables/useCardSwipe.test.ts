@@ -1,20 +1,31 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { useCardSwipe } from './useCardSwipe';
+
+/** What the mouse had selected before it was a drag. */
+const removeAllRanges = vi.fn();
+vi.stubGlobal('getSelection', () => ({ removeAllRanges }));
 
 let answers: string[];
 let enabled: boolean;
+let withMouse: boolean;
 let swipe: ReturnType<typeof useCardSwipe>;
 beforeEach(() => {
   answers = [];
   enabled = true;
-  swipe = useCardSwipe({ enabled: () => enabled, onAnswer: (side) => void answers.push(side) });
+  withMouse = false;
+  swipe = useCardSwipe({
+    enabled: (mouse) => (mouse ? withMouse : enabled),
+    onAnswer: (side) => void answers.push(side),
+  });
 });
 
-const at = (x: number, y = 300, pointerType = 'touch') =>
+const at = (x: number, y = 300, pointerType = 'touch', buttons = 1, button = 0) =>
   ({
     pointerId: 1,
     isPrimary: true,
     pointerType,
+    buttons,
+    button,
     clientX: x,
     clientY: y,
     currentTarget: {},
@@ -68,6 +79,30 @@ describe('a swipe', () => {
       [260, 340],
     ]);
     expect(answers).toEqual([]);
+  });
+
+  test('is for the mouse too when the reader wants, with its main button', () => {
+    withMouse = true;
+    drag(
+      [
+        [100, 300],
+        [250, 300],
+      ],
+      'mouse',
+    );
+    expect(answers).toEqual(['right']);
+    expect(removeAllRanges).toHaveBeenCalledTimes(1);
+    swipe.onPointerdown(at(100, 300, 'mouse', 2, 2));
+    swipe.onPointermove(at(250, 300, 'mouse', 2));
+    expect(swipe.offset.value).toBe(0);
+  });
+
+  test('with a mouse let go outside the card ends there', () => {
+    withMouse = true;
+    swipe.onPointerdown(at(100, 300, 'mouse'));
+    swipe.onPointermove(at(250, 300, 'mouse', 0));
+    swipe.onPointerup(at(250, 300, 'mouse', 0));
+    expect([answers, swipe.offset.value]).toEqual([[], 0]);
   });
 
   test('is for fingers and pens: a mouse selects text', () => {

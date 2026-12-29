@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import type { CardDrag, DragSide } from '~/utils/cardDrag';
 import { type DeckCard, deckPictures, deckSide, deckSound, unfinishedCards } from '~/utils/ankiDeck';
 import CardFrame from '../CardFrame.vue';
 import CardStage from '../CardStage.vue';
@@ -15,14 +17,14 @@ const props = defineProps<{
   reader: number;
   /** The keys of the review. */
   keys?: readonly string[];
-  /** Dragging it aside does nothing. */
-  still?: boolean;
+  /** What dragging it aside answers. Without it, nothing. */
+  drag?: CardDrag;
   /** How big all of it is. */
   zoom?: number;
   /** It is only there to be seen: the keyboard stays where it is, and nothing waits for an answer. */
   looking?: boolean;
 }>();
-const emit = defineEmits<{ reveal: []; play: [url: string]; answer: [knew: boolean]; leave: [] }>();
+const emit = defineEmits<{ reveal: []; play: [url: string]; answer: [rating: StudyRating]; leave: [] }>();
 
 const { t } = useI18n();
 const dark = useIsDark();
@@ -109,10 +111,15 @@ watch(
   },
   { flush: 'post' },
 );
+
+function answer(to: DragSide) {
+  const given = props.drag?.[to];
+  if (given) emit('answer', given.rating);
+}
 </script>
 
 <template>
-  <CardStage v-show="!idle" :drawn="drawn || trouble === 'stopped'" :side="dragged" data-testid="anki-deck-card">
+  <CardStage v-show="!idle" :drawn="drawn || trouble === 'stopped'" :side="dragged" :drag="drag" data-testid="anki-deck-card">
     <CardFrame
       v-if="trouble !== 'stopped'"
       ref="frame"
@@ -124,7 +131,7 @@ watch(
       :label="label"
       :ahead="ahead"
       :keys="keys"
-      :still="still"
+      :drag="drag"
       :zoom="zoom"
       :idle="idle"
       @ready="ups += 1"
@@ -134,7 +141,7 @@ watch(
       @play="play"
       @key="(pressed) => frame?.press(pressed)"
       @swipe="(to) => (dragged = to)"
-      @answer="(to) => emit('answer', to === 'right')"
+      @answer="answer"
     />
   </CardStage>
   <p v-if="trouble && !idle" class="review__notice" role="status" data-testid="anki-deck-trouble">

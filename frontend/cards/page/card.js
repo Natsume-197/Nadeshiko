@@ -143,6 +143,8 @@
   let siteKeys = KEYS;
   /** The reader does not want to answer by dragging. */
   let isStill = false;
+  /** They want to with the mouse, which does not count in the other. */
+  let withMouse = false;
   let queue = Promise.resolve();
 
   /** Not always the room it has: see `imitatedPhone.ts` in the site. A page can begin before it has any, and nothing says
@@ -178,12 +180,13 @@
     } else if (tries < TRIES) requestAnimationFrame(() => report(turn, isOwn, tries + 1));
   }
 
-  function show({ turn, html, bodyClass, night, phone, back, isOwn, keys = KEYS, still = false }) {
+  function show({ turn, html, bodyClass, night, phone, back, isOwn, keys = KEYS, still = false, mouse = false }) {
     current = turn;
     drawnTurn = null;
     revealed = back;
     siteKeys = keys;
     isStill = still;
+    withMouse = mouse;
     scenery = null;
     letGo();
     const root = document.documentElement;
@@ -324,6 +327,7 @@
   function slide(dx) {
     document.body.style.transform = dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : '';
     document.documentElement.style.overflow = dx ? 'hidden' : '';
+    document.documentElement.style.userSelect = dx ? 'none' : '';
   }
   function letGo() {
     if (finger?.dragging) {
@@ -334,13 +338,17 @@
   }
   addEventListener('pointerdown', (event) => {
     letGo();
-    if (event.pointerType === 'mouse' || !event.isPrimary) return;
+    const mouse = event.pointerType === 'mouse';
+    // Without a drag, a mouse only clicks and selects text, which the browser does.
+    if (!event.isPrimary || (mouse && (event.button !== 0 || !withMouse))) return;
     const { pointerId, clientX, clientY, timeStamp } = event;
-    const still = !revealed || isStill || scrollsSideways(event);
-    finger = { id: pointerId, x: clientX, y: clientY, at: timeStamp, still, dragging: false, side: null };
+    const still = !revealed || (!mouse && isStill) || scrollsSideways(event);
+    finger = { id: pointerId, x: clientX, y: clientY, at: timeStamp, still, mouse, dragging: false, side: null };
   });
   addEventListener('pointermove', (event) => {
     if (event.pointerId !== finger?.id) return;
+    // The button was let go outside the frame.
+    if (finger.mouse && event.buttons === 0) return letGo();
     const dx = event.clientX - finger.x;
     if (!finger.dragging) {
       const dy = event.clientY - finger.y;
@@ -350,6 +358,11 @@
         return;
       }
       finger.dragging = true;
+      if (finger.mouse) {
+        // It would go on selecting text, and stop telling of itself outside the frame.
+        getSelection()?.removeAllRanges();
+        document.documentElement.setPointerCapture(event.pointerId);
+      }
     }
     slide(dx);
     const side = Math.abs(dx) < ANSWER_PX ? null : dx > 0 ? 'right' : 'left';
@@ -364,15 +377,18 @@
   });
   addEventListener('pointerup', (event) => {
     if (event.pointerId !== finger?.id) return;
-    const { dragging, side, at } = finger;
+    const { dragging, side, at, mouse } = finger;
     letGo();
     if (dragging) {
       touched();
       if (side) send({ type: 'answer', side });
-    } else if (event.timeStamp - at < LONG_PRESS_MS && !inPath(event, PRESSABLE) && !selecting()) {
+    } else if (!mouse && event.timeStamp - at < LONG_PRESS_MS && !inPath(event, PRESSABLE) && !selecting()) {
       touched();
       send({ type: 'tap' });
     }
   });
   addEventListener('pointercancel', letGo);
+  // A mouse would take a picture or a link with it, and leave the card behind.
+  addEventListener('dragstart', (event) => finger?.mouse && !finger.still && event.preventDefault());
+  addEventListener('selectstart', (event) => finger?.dragging && event.preventDefault());
 })();

@@ -4,10 +4,14 @@ const SWIPE_ANSWER_PX = 90;
 const SWIPE_START_PX = 12;
 
 /**
- * Drags a card sideways to answer it: right for "Knew it", left for "Didn't know". A drag never counts as a tap on
- * what lies under the finger, and scrolling up and down stays the browser's.
+ * Drags a card sideways to answer it. A drag never counts as a tap on what lies under the finger, and scrolling up and
+ * down stays the browser's.
  */
-export function useCardSwipe(options: { enabled: () => boolean; onAnswer: (side: 'left' | 'right') => void }) {
+export function useCardSwipe(options: {
+  /** Whether it can be dragged now, with the mouse or with a finger or a pen. */
+  enabled: (withMouse: boolean) => boolean;
+  onAnswer: (side: 'left' | 'right') => void;
+}) {
   const offset = ref(0);
   const dragging = ref(false);
   let start: { id: number; x: number; y: number } | null = null;
@@ -26,13 +30,15 @@ export function useCardSwipe(options: { enabled: () => boolean; onAnswer: (side:
 
   function onPointerdown(event: PointerEvent) {
     justDragged = false;
-    // A mouse selects text by dragging; it has the buttons and the keyboard to answer.
-    if (!options.enabled() || event.pointerType === 'mouse' || !event.isPrimary) return;
+    const withMouse = event.pointerType === 'mouse';
+    if (!event.isPrimary || (withMouse && event.button !== 0) || !options.enabled(withMouse)) return;
     start = { id: event.pointerId, x: event.clientX, y: event.clientY };
   }
 
   function onPointermove(event: PointerEvent) {
     if (!start || event.pointerId !== start.id) return;
+    // The button was let go somewhere else.
+    if (event.pointerType === 'mouse' && event.buttons === 0) return reset();
     const dx = event.clientX - start.x;
     if (!dragging.value) {
       if (Math.abs(dx) < SWIPE_START_PX) return;
@@ -41,6 +47,8 @@ export function useCardSwipe(options: { enabled: () => boolean; onAnswer: (side:
         return;
       }
       dragging.value = true;
+      // What the mouse had begun to select on its way here.
+      if (event.pointerType === 'mouse') getSelection()?.removeAllRanges();
       (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
     }
     offset.value = dx;
@@ -54,6 +62,11 @@ export function useCardSwipe(options: { enabled: () => boolean; onAnswer: (side:
     if (answered) options.onAnswer(answered);
   }
 
+  /** A mouse would take a picture or a link with it, and leave the card behind. */
+  function onDragstart(event: Event) {
+    if (start) event.preventDefault();
+  }
+
   /** The click a browser sends after a drag. */
   function onClickCapture(event: MouseEvent) {
     if (!justDragged) return;
@@ -62,5 +75,15 @@ export function useCardSwipe(options: { enabled: () => boolean; onAnswer: (side:
     event.stopPropagation();
   }
 
-  return { offset, dragging, side, onPointerdown, onPointermove, onPointerup, onPointercancel: reset, onClickCapture };
+  return {
+    offset,
+    dragging,
+    side,
+    onPointerdown,
+    onPointermove,
+    onPointerup,
+    onPointercancel: reset,
+    onDragstart,
+    onClickCapture,
+  };
 }

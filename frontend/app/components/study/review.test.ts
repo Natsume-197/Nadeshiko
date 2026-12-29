@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../test/study-components';
 import { NOON, reviewSchedule, RULES, studyCard } from '../../../test/study-fixtures';
 import { studyI18n } from '../../../test/study-i18n';
+import { dragOf } from '~/utils/cardDrag';
 import { OPEN_LOOK } from '~/utils/study';
 import * as cardSwipe from '~/composables/useCardSwipe';
 import * as phone from '~/composables/usePhone';
@@ -30,7 +31,15 @@ const plain = (text: string) => text.replace(/\s+/g, ' ');
 describe('ReviewCard', () => {
   const render = (revealed: boolean, more: Partial<InstanceType<typeof ReviewCard>['$props']> = {}) =>
     mount(ReviewCard, {
-      props: { card: studyCard(), revealed, look: OPEN_LOOK, playing: false, label: 'Card 1 of 9', ...more },
+      props: {
+        card: studyCard(),
+        revealed,
+        look: OPEN_LOOK,
+        playing: false,
+        label: 'Card 1 of 9',
+        drag: dragOf({ buttons: 2 }),
+        ...more,
+      },
       attachTo: document.body,
       global: {
         components: { StudyVerdict: Verdict },
@@ -73,12 +82,27 @@ describe('ReviewCard', () => {
     expect(card.find('.verdict').text()).toBe('Knew it');
     expect(face(card).attributes('style')).toContain('translateX(120px)');
     face(card).element.dispatchEvent(pointer('pointerup', 220));
-    expect(card.emitted('answer')).toEqual([[true]]);
+    expect(card.emitted('answer')).toEqual([[3]]);
+    card.unmount();
+  });
+
+  test('each side answers what the reader chose, and one without an answer only comes back', async () => {
+    const card = render(true, { drag: dragOf({ buttons: 4, swipeLeft: 'none', swipeRight: 'easy' }) });
+    const drag = async (to: number) => {
+      face(card).element.dispatchEvent(pointer('pointerdown', 300));
+      face(card).element.dispatchEvent(pointer('pointermove', to));
+      await card.vm.$nextTick();
+      const said = card.find('.verdict').exists() ? card.find('.verdict').text() : null;
+      face(card).element.dispatchEvent(pointer('pointerup', to));
+      return said;
+    };
+    expect([await drag(100), await drag(500)]).toEqual([null, 'Easy']);
+    expect(card.emitted('answer')).toEqual([[4]]);
     card.unmount();
   });
 
   test('dragging it does nothing for whoever turned that off, and a tap goes on showing the answer', async () => {
-    const card = render(true, { still: true });
+    const card = render(true, { drag: dragOf({ buttons: 2, swipe: false }) });
     for (const [type, x] of [
       ['pointerdown', 100],
       ['pointermove', 220],

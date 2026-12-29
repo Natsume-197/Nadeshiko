@@ -16,13 +16,14 @@ import {
   mdiTrashCanOutline,
   mdiVolumeHigh,
 } from '@mdi/js';
-import { RATING_FAILED, RATING_KNEW, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import { RATING_FAILED, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { SearchResult } from '~/types/search';
 import { useCardClock } from '~/composables/useCardClock';
 import { useStudyView } from '~/composables/useStudyView';
 import { usePlayerStore } from '~/stores/player';
 import { type DeckCard, deckSounds, isDeckCard } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
+import { dragOf } from '~/utils/cardDrag';
 import { posthog } from '~/utils/posthogClient';
 import { buildWordSearchPath } from '~/utils/routes';
 import {
@@ -342,7 +343,7 @@ const clock = useCardClock({
 });
 
 /** With the time over there is nothing to choose, and dragging would seem to. */
-const isStill = computed(() => options.value?.swipe === false || clock.late.value);
+const drag = computed(() => (options.value && !clock.late.value ? dragOf(options.value) : undefined));
 
 /** Answers already in an event: the end can be reached again after "Undo" or ten more words. */
 let counted = 0;
@@ -435,11 +436,11 @@ watch(isOver, (over) => {
           :next="nextAnkiCards"
           :reader="reader"
           :keys="keys"
-          :still="isStill"
+          :drag="drag"
           :zoom="TEXT_SCALE[look.textSize]"
           @reveal="reveal"
           @play="audio.play"
-          @answer="(knew) => answer(knew ? RATING_KNEW : RATING_FAILED)"
+          @answer="answer"
           @leave="leave"
         />
         <StudyTemplateCard
@@ -454,11 +455,11 @@ watch(isOver, (over) => {
           :label="cardLabel"
           :next="nextToDraw"
           :keys="keys"
-          :still="isStill"
+          :drag="drag"
           :zoom="TEXT_SCALE[look.textSize]"
           @reveal="reveal"
           @play="audio.play"
-          @answer="(knew) => answer(knew ? RATING_KNEW : RATING_FAILED)"
+          @answer="answer"
         />
 
         <div v-if="ankiCard" class="review__tools">
@@ -492,11 +493,11 @@ watch(isOver, (over) => {
             :heard="frontSounds.length > 0"
             :failed="audio.failed.value"
             :label="cardLabel"
-            :still="isStill"
+            :drag="drag"
             @reveal="reveal"
             @play="replay"
             @word-play="audio.stop"
-            @answer="(knew) => answer(knew ? RATING_KNEW : RATING_FAILED)"
+            @answer="answer"
             @search="openWord"
           />
 

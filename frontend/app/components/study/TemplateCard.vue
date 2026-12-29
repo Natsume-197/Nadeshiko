@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import type { CardDrag, DragSide } from '~/utils/cardDrag';
 import type { CardTemplateId } from '#shared/utils/cardTemplates';
 import { shownScene, type StudyCard, type StudyOptions } from '~/utils/study';
 import { posthog } from '~/utils/posthogClient';
@@ -17,12 +19,12 @@ const props = defineProps<{
   next: readonly StudyCard[];
   /** The keys of the review. */
   keys?: readonly string[];
-  /** Dragging it aside does nothing. */
-  still?: boolean;
+  /** What dragging it aside answers. Without it, nothing. */
+  drag?: CardDrag;
   /** How big all of it is. */
   zoom?: number;
 }>();
-const emit = defineEmits<{ reveal: []; play: [url: string]; answer: [knew: boolean] }>();
+const emit = defineEmits<{ reveal: []; play: [url: string]; answer: [rating: StudyRating] }>();
 /** Whether ours goes in its place for this card. */
 const ours = defineModel<boolean>('ours', { required: true });
 
@@ -65,10 +67,15 @@ watch(
   },
   { flush: 'post' },
 );
+
+function answer(to: DragSide) {
+  const given = props.drag?.[to];
+  if (given) emit('answer', given.rating);
+}
 </script>
 
 <template>
-  <CardStage v-show="!ours && !idle" :drawn="drawn" :side="side" data-testid="study-template-card">
+  <CardStage v-show="!ours && !idle" :drawn="drawn" :side="side" :drag="drag" data-testid="study-template-card">
     <StudyTemplateFrame
       ref="frame"
       :template="template"
@@ -81,7 +88,7 @@ watch(
       :label="label"
       :ahead="ahead"
       :keys="keys"
-      :still="still"
+      :drag="drag"
       :zoom="zoom"
       @ready="up = true"
       @shown="shown"
@@ -90,7 +97,7 @@ watch(
       @play="(url) => emit('play', url)"
       @key="(pressed) => frame?.press(pressed)"
       @swipe="(to) => (side = to)"
-      @answer="(to) => emit('answer', to === 'right')"
+      @answer="answer"
     />
   </CardStage>
 </template>

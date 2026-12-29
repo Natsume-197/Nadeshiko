@@ -26,7 +26,11 @@ const tell = (data: unknown, source: unknown = site) =>
 
 let turn = 0;
 /** Shows a side and waits until the page says it is there. What is said from then on is left in `said`. */
-async function show(html: string, back = false, more: { isOwn?: boolean; keys?: string[]; still?: boolean } = {}) {
+async function show(
+  html: string,
+  back = false,
+  more: { isOwn?: boolean; keys?: string[]; still?: boolean; mouse?: boolean } = {},
+) {
   turn += 1;
   tell({ type: 'show', turn, html, bodyClass: 'card card1', night: true, phone: false, back, ...more });
   await vi.waitFor(() => expect(last('shown')).toEqual({ type: 'shown', turn }));
@@ -38,7 +42,7 @@ const press = (key: string, options: KeyboardEventInit = {}, on: EventTarget = d
   on.dispatchEvent(event);
   return event;
 };
-const point = (type: string, x: number, y = 100, on: EventTarget = document.body) =>
+const point = (type: string, x: number, y = 100, on: EventTarget = document.body, more: PointerEventInit = {}) =>
   on.dispatchEvent(
     new PointerEvent(type, {
       pointerId: 1,
@@ -48,6 +52,7 @@ const point = (type: string, x: number, y = 100, on: EventTarget = document.body
       clientY: y,
       bubbles: true,
       composed: true,
+      ...more,
     }),
   );
 
@@ -443,6 +448,26 @@ describe('a finger on the card', () => {
     point('pointermove', 220);
     point('pointerup', 220);
     expect(said.filter((message) => message.type === 'answer' || message.type === 'tap')).toEqual([]);
+  });
+
+  test('the mouse drags the card only for whoever wants that, whatever a finger does', async () => {
+    document.documentElement.setPointerCapture = vi.fn();
+    const drag = (more: PointerEventInit = {}) => {
+      const mouse = { pointerType: 'mouse', buttons: 1, ...more };
+      point('pointerdown', 100, 100, document.body, mouse);
+      point('pointermove', 220, 100, document.body, mouse);
+      point('pointerup', 220, 100, document.body, mouse);
+    };
+    await show('<p>text</p>', true);
+    drag();
+    expect(said).toEqual([]);
+    await show('<p>text</p>', true, { still: true, mouse: true });
+    drag({ button: 2, buttons: 2 });
+    // Let go outside the frame, where nothing said so.
+    drag({ buttons: 0 });
+    expect(said).toEqual([]);
+    drag();
+    expect(last('answer')).toEqual({ type: 'answer', side: 'right' });
   });
 
   test('nor does any swipe for whoever turned that off, and a tap goes on showing the answer', async () => {

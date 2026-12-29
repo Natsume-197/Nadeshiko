@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { RATING_FAILED, RATING_KNEW, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
+import type { CardDrag } from '~/utils/cardDrag';
 import type { CardLook, StudyCard } from '~/utils/study';
 
 /** The card on the table: tap it to see the answer, then swipe it, or use the buttons and the keyboard. */
@@ -11,8 +13,8 @@ const props = defineProps<{
   heard?: boolean;
   /** The scene could not be loaded. */
   failed?: boolean;
-  /** Dragging it aside does nothing. */
-  still?: boolean;
+  /** What dragging it aside answers. Without it, nothing. */
+  drag?: CardDrag;
   /** "Card 3 of 24", what a screen reader hears when it changes. */
   label: string;
 }>();
@@ -21,17 +23,29 @@ const emit = defineEmits<{
   play: [speed?: number];
   /** The word's recording starts, so the scene has to stop. */
   wordPlay: [];
-  answer: [knew: boolean];
+  answer: [rating: StudyRating];
   search: [query: string];
 }>();
 
 const face = ref<HTMLElement | null>(null);
 
-const { offset, dragging, side, onPointerdown, onPointermove, onPointerup, onPointercancel, onClickCapture } =
-  useCardSwipe({
-    enabled: () => props.revealed && !props.still,
-    onAnswer: (to) => emit('answer', to === 'right'),
-  });
+const {
+  offset,
+  dragging,
+  side,
+  onPointerdown,
+  onPointermove,
+  onPointerup,
+  onPointercancel,
+  onDragstart,
+  onClickCapture,
+} = useCardSwipe({
+  enabled: (withMouse) => props.revealed && Boolean(withMouse ? props.drag?.mouse : props.drag?.touch),
+  onAnswer(to) {
+    const answer = props.drag?.[to];
+    if (answer) emit('answer', answer.rating);
+  },
+});
 
 // Focus goes with the card: a screen reader reads the new side, and Space never presses a button left behind.
 watch(
@@ -64,6 +78,7 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
     @pointermove="onPointermove"
     @pointerup="onPointerup"
     @pointercancel="onPointercancel"
+    @dragstart="onDragstart"
   >
     <StudyKanaCard
       v-if="card.kanji?.kana && card.kanji.skill === 'recognition'"
@@ -71,7 +86,7 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
       :exercise="card.kanji"
       :revealed="revealed"
       @reveal="emit('reveal')"
-      @answer="(knew) => emit('answer', knew)"
+      @answer="(knew) => emit('answer', knew ? RATING_KNEW : RATING_FAILED)"
     />
     <StudyKanjiCard
       v-else-if="card.kanji"
@@ -103,7 +118,7 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
       @word-play="emit('wordPlay')"
       @search="(query) => emit('search', query)"
     />
-    <StudyVerdict :side="side" />
+    <StudyVerdict :side="side" :answer="side && drag?.[side]" />
   </article>
 </template>
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { CardTemplateId } from '#shared/utils/cardTemplates';
+import type { CardDrag } from '~/utils/cardDrag';
 import type { CardSide } from '~/utils/cardFrame';
 import type { StudyCard, StudyOptions } from '~/utils/study';
 import { asksWith } from '~/utils/studyNoteType';
@@ -18,7 +19,7 @@ const props = defineProps<{
   label: string;
   ahead?: readonly string[];
   keys?: readonly string[];
-  still?: boolean;
+  drag?: Pick<CardDrag, 'touch' | 'mouse'>;
   zoom?: number;
 }>();
 const emit = defineEmits<{
@@ -84,7 +85,7 @@ defineExpose({
     :label="label"
     :ahead="ahead"
     :keys="keys"
-    :still="still"
+    :drag="drag"
     :zoom="zoom"
     :idle="idle"
     @ready="emit('ready')"
