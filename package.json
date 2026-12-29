@@ -34,7 +34,7 @@
     "setup": "sh scripts/setup-hooks.sh && npm run setup --workspace backend && npm run setup --workspace frontend"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@biomejs/biome": "^2.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "lefthook": "^2.3.3",
     "portless": "^0.19.0",
