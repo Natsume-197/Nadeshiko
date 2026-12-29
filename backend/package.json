@@ -50,6 +50,7 @@
     "data:sync": "node --env-file-if-exists=.env --import tsx bin/dataSync.ts",
     "media:synopses": "node --env-file-if-exists=.env --import tsx bin/fillSynopses.ts",
     "media:tags": "node --env-file-if-exists=.env --import tsx bin/fillTags.ts",
+    "media:names": "node --max-old-space-size=700 --env-file-if-exists=.env --import tsx bin/mediaNames.ts",
     "media:similar": "node --env-file-if-exists=.env --import tsx bin/buildMediaSimilarity.ts",
     "media:similar-worker": "node --env-file-if-exists=.env --import tsx bin/similarityWorker.ts",
     "study:fit": "node --max-old-space-size=512 --env-file-if-exists=.env --import tsx bin/fitStudyMemory.ts",

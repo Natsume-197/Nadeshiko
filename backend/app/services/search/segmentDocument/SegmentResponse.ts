@@ -6,6 +6,7 @@ import type { Media } from '@app/models';
 import { ALL_CATEGORIES, type CategoryType } from '@app/models';
 import type { SegmentDocumentShape } from '../SegmentDocument';
 import type { SlimToken } from '@app/models/Segment';
+import { withoutRaw } from '@app/services/mediaNames/apply';
 import { enhanceHighlight } from './HighlightEnhancer';
 import { mergeHighlightSpans, unmarkedSpans } from './grammarLookup';
 import type { WordMatcher } from './wordForms';
@@ -160,7 +161,7 @@ export class SegmentResponse {
     }
 
     // The removed token fields are no longer part of the response schema, so do not pad them with nulls.
-    return tokens.map((token) => ({
+    return withoutRaw(tokens).map((token) => ({
       ...token,
       kind: SegmentResponse.toTokenKind(token.kind),
     }));

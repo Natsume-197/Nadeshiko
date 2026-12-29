@@ -1,9 +1,9 @@
 import type { DataSource } from 'typeorm';
 import type { SlimToken, TokenPart } from '@app/models/Segment';
-import { combine, type Group, loadLexicon } from './combine';
+import { combine, commonFirst, type Group, type Lexicon, loadLexicon } from './combine';
 import { hasHanScript as hasKanji, toHiragana } from './combine/kana';
 import { deconjugate } from './deconjugator';
-import { type RubySegment, surfaceFurigana } from './furigana';
+import { type FuriganaPiece, type RubySegment, surfaceFurigana } from './furigana';
 import { inflectionLabels } from './labels';
 import { tokenPos } from './pos';
 import { analyseSentences } from './preprocess';
@@ -16,9 +16,14 @@ import { analyseSentences } from './preprocess';
  */
 
 /** `<revision>`: bump when output changes in a way stored rows should be reparsed for. */
-export const NADESHIKO_PARSER_REVISION = 7;
+export const NADESHIKO_PARSER_REVISION = 8;
 
-type RubyEntry = { reading: string; segments: RubySegment[] };
+type RubyEntry = {
+  reading: string;
+  segments: RubySegment[];
+  /** Only a name reads like this. */
+  name?: boolean;
+};
 
 const EMPTY_RUBIES: RubyEntry[] = [];
 const FURIGANA_CACHE_MAX = 25_000;
@@ -68,8 +73,22 @@ export function resetFuriganaCache(dataSource: DataSource): void {
   furiganaCaches.delete(dataSource);
 }
 
-/** Dictionary rubies per spelling, from `dict.furigana` (JMdict's own first). */
-async function rubiesFor(dataSource: DataSource, spellings: string[]): Promise<Map<string, RubyEntry[]>> {
+/** The rubies of a spelling, the ones of its usual readings first and the names last. */
+function usualFirst(rubies: RubyEntry[], spelling: string, lexicon: Lexicon): RubyEntry[] {
+  const usual = commonFirst(lexicon.readingsOf(spelling)).flatMap((word) => word.kana);
+  const place = ({ reading, name }: RubyEntry) => {
+    const at = name ? -1 : usual.indexOf(toHiragana(reading));
+    return at < 0 ? usual.length + Number(!!name) : at;
+  };
+  return rubies.toSorted((a, b) => place(a) - place(b));
+}
+
+/** Dictionary rubies per spelling, from `dict.furigana` (the most usual first). */
+async function rubiesFor(
+  dataSource: DataSource,
+  spellings: string[],
+  lexicon: Lexicon,
+): Promise<Map<string, RubyEntry[]>> {
   const out = new Map<string, RubyEntry[]>();
   if (spellings.length === 0) return out;
 
@@ -86,19 +105,19 @@ async function rubiesFor(dataSource: DataSource, spellings: string[]): Promise<M
 
   if (missing.length > 0) {
     const fetched = new Map<string, RubyEntry[]>();
-    const rows: Array<{ text: string; reading: string; segments: RubySegment[] }> = await dataSource.query(
-      `SELECT text, reading, segments FROM dict.furigana
+    const rows: Array<RubyEntry & { text: string }> = await dataSource.query(
+      `SELECT text, reading, segments, source <> 'jmdict-furigana' AS name FROM dict.furigana
         WHERE text = ANY($1::varchar[])
-        ORDER BY text, source = 'jmdict-furigana' DESC`,
+        ORDER BY text, name, reading`,
       [missing],
     );
     for (const row of rows) {
       const list = fetched.get(row.text) ?? [];
-      list.push({ reading: row.reading, segments: row.segments });
+      list.push({ reading: row.reading, segments: row.segments, name: row.name });
       fetched.set(row.text, list);
     }
     for (const spelling of missing) {
-      const entries = fetched.get(spelling) ?? EMPTY_RUBIES;
+      const entries = usualFirst(fetched.get(spelling) ?? EMPTY_RUBIES, spelling, lexicon);
       cacheSet(cache, spelling, entries);
       if (entries.length > 0) out.set(spelling, entries);
     }
@@ -106,21 +125,44 @@ async function rubiesFor(dataSource: DataSource, spellings: string[]): Promise<M
   return out;
 }
 
-/** Order a spelling's rubies so the one the sentence actually reads comes first: the reading of its leading kanji
- * run must start the token's own reading (開く: ひら for 開いた read ひらいた, あ for あいた). */
-function byReading(candidates: Array<{ reading: string; segments: RubySegment[] }>, reading: string): RubySegment[][] {
-  const read = toHiragana(reading);
-  const fits = (segments: RubySegment[]) => {
-    let prefix = '';
-    for (const segment of segments) {
-      if (!segment.ruby) break;
-      prefix += segment.ruby;
+/** How far a reading is from another: the part of its kana to change, so 0 for the same and 1 for any with nothing in
+ * common. A dakuten counts as a kana: 杯, which is ばい after a number, is near はい. */
+function readingDistance(reading: string, said: string): number {
+  if (reading === said) return 0;
+  const [from, to] = [reading.normalize('NFD'), said.normalize('NFD')];
+  let row = Array.from({ length: to.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= from.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= to.length; j++) {
+      const swap = (row[j - 1] as number) + (from[i - 1] === to[j - 1] ? 0 : 1);
+      next.push(Math.min(swap, (row[j] as number) + 1, (next[j - 1] as number) + 1));
     }
-    return prefix !== '' && read.startsWith(prefix);
-  };
-  return [...candidates]
-    .sort((a, b) => Number(fits(b.segments)) - Number(fits(a.segments)))
-    .map((candidate) => candidate.segments);
+    row = next;
+  }
+  return (row[to.length] as number) / Math.max(from.length, to.length);
+}
+
+/**
+ * The furigana of a group: the dictionary ruby that spells what the sentence reads. A spelling has many (お前 is also
+ * おまい, 口 also く, 来る also きたる), and one that only starts like the reading may say another word.
+ */
+function groupFurigana(group: Group, candidates: readonly RubyEntry[], trailing: string): FuriganaPiece[] | undefined {
+  const read = toHiragana(group.r);
+  const said = (pieces: FuriganaPiece[]) => toHiragana(pieces.map((piece) => piece.r ?? piece.t).join(''));
+
+  const rubies = candidates.flatMap(({ segments, name }) => {
+    const pieces = surfaceFurigana(group.s, { rubies: [segments], trailing });
+    return pieces ? [{ pieces, name, distance: readingDistance(said(pieces), read) }] : [];
+  });
+  const same = rubies.find(({ distance }) => distance === 0);
+  if (same) return same.pieces;
+
+  const own = !hasKanji(group.r) ? surfaceFurigana(group.s, { reading: group.r, trailing }) : undefined;
+  // The dictionary only writes the plain form, and 汚え (きたねえ) no longer reads like 汚い.
+  if (own && (rubies.length === 0 || (group.kind === 'inflected' && said(own) === read))) return own;
+  // Otherwise our reading may be the one that is off (数日 read そうじつ), so the nearest word that the dictionary has.
+  const words = rubies.some(({ name }) => !name) ? rubies.filter(({ name }) => !name) : rubies;
+  return words.toSorted((a, b) => a.distance - b.distance)[0]?.pieces;
 }
 
 /**
@@ -176,7 +218,7 @@ export function toSlimToken(
   if (hasKanji(group.s)) {
     const candidates = [...(rubies.get(group.d) ?? []), ...(group.n !== group.d ? (rubies.get(group.n) ?? []) : [])];
     const trailing = text.chars.slice(group.e, group.e + 3).join('');
-    const f = surfaceFurigana(group.s, { rubies: byReading(candidates, group.r), reading: group.r, trailing });
+    const f = groupFurigana(group, candidates, trailing);
     if (f) token.f = f;
   }
 
@@ -203,7 +245,7 @@ export async function parseWithNadeshiko(dataSource: DataSource, texts: string[]
       if (group.n) spellings.add(group.n);
     }
   }
-  const rubies = await rubiesFor(dataSource, [...spellings]);
+  const rubies = await rubiesFor(dataSource, [...spellings], lexicon);
 
   return sentences.map((groups, index) => {
     const text = sentenceText(texts[index] ?? '');

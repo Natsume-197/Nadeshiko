@@ -270,6 +270,13 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
   return detailed;
 }
 
+/** Words that the sentences had under another entry until revision 8 of our parser: 私 as わたくし, now わたし, and the 何 of
+ * 何してる as なん, now なに. Whoever marked them in a sentence said so of the old entry. */
+const READ_BEFORE_AS: ReadonlyArray<readonly [before: number, now: number]> = [
+  [2_842_390, 1_311_110],
+  [2_846_738, 1_577_100],
+];
+
 /** Merges all sources into the sorted packed arrays stored in `UserVocabulary`. */
 export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocabularyProfile {
   const effective = resolveEffectiveVocabulary(input);
@@ -299,6 +306,9 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
         if (!effective.has(derivedId)) covered.add(derivedId);
       }
     }
+  }
+  for (const [before, now] of READ_BEFORE_AS) {
+    if (effective.get(before)?.state === VOCAB_STATE.KNOWN && !effective.has(now)) covered.add(now);
   }
   const coveredIds = [...covered].sort((a, b) => a - b);
 

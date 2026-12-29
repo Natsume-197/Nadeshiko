@@ -62,6 +62,10 @@ export interface WordReadings {
   kana: readonly string[];
 }
 
+/** Words as a reader meets them: the common ones first, then the oldest entries. */
+export const commonFirst = (words: readonly WordReadings[]): WordReadings[] =>
+  [...words].sort((a, b) => Number(b.common) - Number(a.common) || a.id - b.id);
+
 /** One JMdict word's forms in index order (`ReadingIndex` is this index), for resolving pins. */
 export interface WordForm {
   text: string;

@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { JMdictDictionaryMetadata } from '@scriptin/jmdict-simplified-types';
+import { loadFixtures } from '../../fixtures/loader';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import type { FormInput, ImportEntry, SenseInput } from '@app/services/dictionary/import/entries';
 import { importDictionary, importFurigana } from '@app/services/dictionary/import/importDictionary';
+import { setNameByHand } from '@app/services/mediaNames/store';
 import type { Morpheme } from '@app/services/parser/sudachi';
 import {
   __testing,
@@ -456,6 +458,46 @@ describe('identifyWord', () => {
 
   it('answers nothing for a word it does not have', async () => {
     expect(await identifyWord(TestDataSource, { lemma: 'ドラミちゃん', locale: 'en' })).toEqual([]);
+  });
+
+  it('answers with the name when a title reads the word as one and no ordinary word reads that way', async () => {
+    const name = (id: number, text: string, reading: string, gloss: string): ImportEntry => ({
+      ...entry(id, [kanji(text), kana(reading)], [meaning('eng', gloss, [], ['given'])]),
+      source: 'jmnedict',
+      common: false,
+    });
+    await importDictionary(
+      TestDataSource,
+      'jmdict',
+      iterate([
+        entry(1255430, [kanji('月'), kana('つき')], [meaning('eng', 'moon', ['n'])]),
+        entry(1272270, [kanji('光'), kana('ひかり')], [meaning('eng', 'light', ['n'])]),
+      ]),
+      () => META,
+    );
+    await importDictionary(
+      TestDataSource,
+      'jmnedict',
+      iterate([
+        name(5245639, '月', 'らいと', 'Raito'),
+        name(5245640, '月', 'るな', 'Runa'),
+        name(5245641, '光', 'ひかり', 'Hikari'),
+      ]),
+      () => META,
+    );
+    const ask = async (lemma: string, reading: string) =>
+      (await identifyWord(TestDataSource, { lemma, surface: lemma, reading, pos: 'noun', locale: 'en' })).map(
+        (candidate) => candidate.sourceId,
+      );
+    expect((await ask('月', 'ライト'))[0]).toBe('1255430');
+
+    const { testShow } = (await loadFixtures(['mediaWithEpisode'])).media;
+    await setNameByHand(TestDataSource, testShow!.id, '月', 'らいと');
+    await setNameByHand(TestDataSource, testShow!.id, '光', 'ひかり');
+
+    expect(await ask('月', 'ライト')).toEqual(['5245639']);
+    expect((await ask('月', 'ツキ'))[0]).toBe('1255430');
+    expect((await ask('光', 'ヒカリ'))[0]).toBe('1272270');
   });
 
   it('carries the pitch of its headword and reading', async () => {

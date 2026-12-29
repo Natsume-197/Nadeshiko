@@ -5,7 +5,7 @@ import {
   resolveEffectiveVocabulary,
   resolveEffectiveVocabularyDetailed,
 } from '@app/services/vocabulary/merge';
-import { VOCAB_STATE } from '@app/services/vocabulary/types';
+import { type ManualMarkEntry, VOCAB_STATE } from '@app/services/vocabulary/types';
 
 const links = (...pairs: Array<[number, number]>) => pairs.map(([derivedId, category]) => ({ derivedId, category }));
 
@@ -81,6 +81,22 @@ describe('vocabulary merge rule', () => {
     expect(result.knownIds).toEqual([1, 2]);
     expect(result.coveredIds).toEqual([10, 11]);
     expect(result.knownCount).toBe(2);
+  });
+
+  it.each([
+    ['わたし', 'わたくし', 1_311_110, 2_842_390],
+    ['なに', 'なん', 1_577_100, 2_846_738],
+  ])('has %s as known for whoever knew it as %s, unless they say otherwise', (_now, _before, now, before) => {
+    const knows = (...marks: ManualMarkEntry[]) =>
+      mergeVocabularyProfile({
+        marks: [{ wordId: before, state: VOCAB_STATE.KNOWN, updatedAtMs: 10 }, ...marks],
+        sources: [],
+        wordSets: [],
+        bootstrapWordIds: [],
+      }).coveredIds;
+
+    expect(knows()).toEqual([now]);
+    expect(knows({ wordId: now, state: VOCAB_STATE.UNKNOWN, updatedAtMs: 20 })).toEqual([]);
   });
 
   it('a word marked as not known is known by no source, word set or bootstrap', () => {

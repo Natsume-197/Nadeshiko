@@ -1,6 +1,7 @@
 /**
- * Our parser reads every 私 as わたくし, so the subtitles count it under that entry. The actors say わたし, and that is
- * the word to learn. Only this one is common enough to matter among the first 3,000 words (checked 2026-12-22).
+ * Up to its revision 7 our parser read every 私 as わたくし, so sentences, marks and cards from then have that entry. The
+ * actors say わたし, and that is the word to learn. Only this one is common enough to matter among the first 3,000 words
+ * (checked 2026-12-22).
  */
 const SPOKEN = new Map([[2_842_390, 1_311_110]]);
 const COUNTED_AS = new Map([...SPOKEN].map(([counted, spoken]) => [spoken, counted]));

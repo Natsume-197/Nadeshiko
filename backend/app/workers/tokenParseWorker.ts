@@ -3,10 +3,13 @@ import { In } from 'typeorm';
 import { Segment, SegmentStatus } from '@app/models';
 import { segmentParser } from '@app/services/parser';
 import { loadLexicon } from '@app/services/parser/combine';
+import { applyNames } from '@app/services/mediaNames/apply';
+import { loadTitleNames } from '@app/services/mediaNames/store';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
 import { sendBulkEsSyncJobs } from './esSyncQueue';
+import { requestMediaNamesRefresh } from './mediaNamesQueue';
 import { sendBulkTokenParseJobs, type TokenParseJobData } from './tokenParseQueue';
 import { TOKEN_PARSE_QUEUE, TOKEN_SWEEP_QUEUE } from './queueNames';
 import { instrumentedHandler } from './workerInstrumentation';
@@ -48,7 +51,7 @@ async function handleTokenParse(jobs: Job<TokenParseJobData>[]): Promise<void> {
 
   const segments = await Segment.find({
     where: { id: In(segmentIds) },
-    select: { id: true, uuid: true, contentJa: true },
+    select: { id: true, uuid: true, contentJa: true, contentEn: true, contentEs: true, mediaId: true },
     order: { id: 'ASC' },
   });
 
@@ -60,7 +63,14 @@ async function handleTokenParse(jobs: Job<TokenParseJobData>[]): Promise<void> {
   if (segments.length === 0) return;
 
   const texts = segments.map((segment) => segment.contentJa ?? '');
-  const tokenLists = await segmentParser.parse(texts);
+  const mediaIds = segments.map((segment) => segment.mediaId);
+  const [parsed, namesOf] = await Promise.all([
+    segmentParser.parse(texts),
+    loadTitleNames(Segment.getRepository(), mediaIds),
+  ]);
+  const tokenLists = segments.map((segment, i) =>
+    applyNames(parsed[i] ?? [], namesOf(segment.mediaId), { english: segment.contentEn, spanish: segment.contentEs }),
+  );
 
   // Guard the update by both id and current text so stale analysis cannot overwrite an edit; use a CTE/SELECT because
   // TypeORM raw UPDATE RETURNING has a different result shape.
@@ -100,6 +110,9 @@ async function handleTokenParse(jobs: Job<TokenParseJobData>[]): Promise<void> {
     // re-parse of the same text is harmless.
     if (!queued) throw new Error(`Could not enqueue the search update for ${updated.length} parsed segment(s)`);
   }
+
+  // New sentences may make a name clear, for them and for the title's earlier ones.
+  await requestMediaNamesRefresh(mediaIds);
 }
 
 /** Nightly parsing repairs rows missed by writes, restores, or failed enqueueing; skip deleted segments because they

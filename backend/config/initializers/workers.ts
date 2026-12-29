@@ -28,6 +28,7 @@ import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerQueueMetrics } from '@app/workers/workerInstrumentation';
 import { MEDIA_SIMILARITY_QUEUE_OPTIONS } from '@app/workers/mediaSimilarityQueue';
 import { EPISODE_FIGURES_NIGHTLY_CRON, EPISODE_FIGURES_QUEUE_OPTIONS } from '@app/workers/episodeFiguresQueue';
+import { MEDIA_NAMES_NIGHTLY_CRON, MEDIA_NAMES_QUEUE_OPTIONS } from '@app/workers/mediaNamesQueue';
 import {
   ALL_QUEUES,
   ACTIVITY_RETENTION_QUEUE,
@@ -54,6 +55,7 @@ import {
   VOCABULARY_ANKI_IMPORT_DLQ,
   MEDIA_SIMILARITY_QUEUE,
   MEDIA_EPISODE_FIGURES_QUEUE,
+  MEDIA_NAMES_QUEUE,
   STUDY_IMPORT_QUEUE,
   STUDY_MEMORY_QUEUE,
   STUDY_REMINDER_QUEUE,
@@ -322,6 +324,7 @@ export const workersInitializer: RuntimeInitializer = {
       { name: MEDIA_SIMILARITY_QUEUE, options: MEDIA_SIMILARITY_QUEUE_OPTIONS },
       // Likewise worked only by the `jobs` role.
       { name: MEDIA_EPISODE_FIGURES_QUEUE, options: EPISODE_FIGURES_QUEUE_OPTIONS },
+      { name: MEDIA_NAMES_QUEUE, options: MEDIA_NAMES_QUEUE_OPTIONS },
       { name: STUDY_VOCABULARY_QUEUE, options: STUDY_VOCABULARY_QUEUE_OPTIONS },
       { name: STUDY_IMPORT_QUEUE, options: STUDY_IMPORT_QUEUE_OPTIONS },
       { name: STUDY_REMINDER_QUEUE, options: STUDY_REMINDER_QUEUE_OPTIONS },
@@ -358,6 +361,8 @@ export const workersInitializer: RuntimeInitializer = {
     // after the daily sweep has run.
     await boss.schedule(WORD_WATCH_FIRST_QUEUE, '30 5 * * *', {});
     await boss.schedule(WORD_WATCH_DIGEST_QUEUE, '15 6 * * 1', {});
+    // The names of every title with new sentences. Worked by the `jobs` role.
+    await boss.schedule(MEDIA_NAMES_QUEUE, MEDIA_NAMES_NIGHTLY_CRON, { changed: true });
     // Every title's stored episode figures, after the dictionary refresh and out of search's busy hours. Worked by the
     // `jobs` role.
     await boss.schedule(MEDIA_EPISODE_FIGURES_QUEUE, EPISODE_FIGURES_NIGHTLY_CRON, { reason: 'nightly', all: true });

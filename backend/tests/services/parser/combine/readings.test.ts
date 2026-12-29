@@ -275,6 +275,19 @@ describe('LinkReadings (ours, after FormReading)', () => {
     expect(unknown[0]?.r).not.toBe('フツカヨイ');
   });
 
+  it('does not read a が that the sentence leaves out (お腹すいた)', () => {
+    const lexicon = new InMemoryLexicon([]);
+    lexicon.addWord(2021520, [
+      { text: 'お腹すく', kana: false },
+      { text: 'おなかがすく', kana: true },
+      { text: 'おなかすく', kana: true },
+    ]);
+    const groups = run('イクラが気に入ったんだな').filter((group) => group.s === '気に入った');
+    const hungry = groups.map((group) => ({ ...group, s: 'お腹すいた', d: 'お腹すく', r: 'オナカスイタ' }));
+
+    expect(read(linkReadings(hungry, { ...ctx, lexicon }))).toEqual(['お腹すいた:オナカスイタ']);
+  });
+
   it('aligns dictionary ruby along an inflected surface', () => {
     expect(readAs('気に入らない', '気に入る', 'きにいる')).toBe('きにいらない');
     expect(readAs('来ない', '来る', 'くる')).toBe('こない');

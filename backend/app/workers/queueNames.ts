@@ -25,6 +25,8 @@ export const VOCABULARY_ANKI_IMPORT_DLQ = 'vocabulary-anki-import-dlq';
 export const MEDIA_SIMILARITY_QUEUE = 'media-similarity';
 /** Stored episode and title figures. The web sends to it and schedules the nightly pass; the `jobs` role works it. */
 export const MEDIA_EPISODE_FIGURES_QUEUE = 'media-episode-figures';
+/** Each title's names and the sentences they correct. The web sends to it; the `jobs` role works it. */
+export const MEDIA_NAMES_QUEUE = 'media-names';
 /** Brings a reader's vocabulary up to date with their study cards (`studyVocabularyQueue.ts`). */
 export const STUDY_VOCABULARY_QUEUE = 'study-vocabulary';
 /** Finds the words of a study import, then brings its cards in (`studyImportQueue.ts`). */
@@ -61,6 +63,7 @@ export const ALL_QUEUES = [
   VOCABULARY_ANKI_IMPORT_DLQ,
   MEDIA_SIMILARITY_QUEUE,
   MEDIA_EPISODE_FIGURES_QUEUE,
+  MEDIA_NAMES_QUEUE,
   STUDY_VOCABULARY_QUEUE,
   STUDY_IMPORT_QUEUE,
   STUDY_REMINDER_QUEUE,

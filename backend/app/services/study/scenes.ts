@@ -579,8 +579,8 @@ export function tokensSaying(
   return sure.length > 0 ? sure : saying;
 }
 
-/** These tokens with the word of a card read as the card says. The parser can only guess: for it 私 is わたくし, 明日 あす
- * and 日本 にっぽん. */
+/** These tokens with the word of a card read as the card says. The parser can only guess: for it 明日 is あす and
+ * 日本 にっぽん. */
 export function readAsCard<T extends Pick<SlimToken, 's' | 'd' | 'r' | 'f'>>(
   tokens: readonly T[],
   saying: readonly number[],

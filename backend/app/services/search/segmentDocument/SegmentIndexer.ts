@@ -12,6 +12,7 @@ import { loadSegmentGrammarMatches } from './grammarLookup';
 import { extractGrammarWordKeys } from './grammarWords';
 import { extractWordForms, extractWordPieces, extractWordSurfaces } from './wordForms';
 import type { GrammarMatch } from '@app/services/grammar/matcher';
+import { withoutRaw } from '@app/services/mediaNames/apply';
 
 interface BulkResult {
   succeeded: number;
@@ -338,7 +339,7 @@ export class SegmentIndexer {
       externalVideoId: segment.externalVideoId ?? null,
       mediaId: segment.mediaId,
       storageBasePath: segment.storageBasePath,
-      tokens: segment.tokens?.length ? segment.tokens : undefined,
+      tokens: segment.tokens?.length ? withoutRaw(segment.tokens) : undefined,
       recurringRepeat: segment.recurringRepeat ?? false,
       difficulty: computeDifficulty(segment.tokens, lookup),
       quality: sentenceQuality(segment.tokens, segment.contentJa),

@@ -208,6 +208,25 @@ describe('episode_figures dataset', () => {
   });
 });
 
+describe('media_names dataset', () => {
+  const names = dataset('media_names');
+
+  it('is stale while a title was never looked at, and then only looks at those', async () => {
+    await TestDataSource.query('DELETE FROM "MediaNameBuild"');
+    const [{ count }] = await TestDataSource.query<Array<{ count: string }>>('SELECT count(*) FROM "Media"');
+    expect(await names.isStale!(context())).toBe(
+      Number(count) > 0 ? `${count} title(s) whose names were never looked for` : null,
+    );
+    expect(await names.commands(context(), { ...neverBuilt, full: false })).toEqual([['npm', 'run', 'media:names']]);
+  });
+
+  it('looks at every title again after new tokens, before grammar and the index read them', async () => {
+    expect(await names.commands(context(), afterNewTokens)).toEqual([['npm', 'run', 'media:names', '--', '--all']]);
+    expect(dataset('grammar').dependsOn).toContain('media_names');
+    expect(dataset('segment_index').dependsOn).toContain('media_names');
+  });
+});
+
 describe('title_figures dataset', () => {
   const figures = dataset('title_figures');
 

@@ -6,6 +6,8 @@ import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadP
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
 import { hasMissingTags } from '@app/services/media/tags';
+import { NAME_RULES_VERSION } from '@app/services/mediaNames/deduce';
+import { pendingMediaNames } from '@app/services/mediaNames/refresh';
 import { pendingEpisodeFigures } from '@app/services/media/episodeFigures';
 import { pendingStoredFigures } from '@app/services/media/storedFigures';
 import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
@@ -141,11 +143,25 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     commands: () => [npm('tokens:reparse', '--stale')],
   },
   {
+    // How each title reads its names, found in its translations and applied to its sentences. After them, because it
+    // changes words that grammar and the index read. Between releases the `jobs` role does it when a title gets new
+    // sentences.
+    name: 'media_names',
+    version: async () => String(NAME_RULES_VERSION),
+    dependsOn: ['segment_tokens'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "MediaNameBuild" WHERE built_at IS NOT NULL'),
+    async isStale({ ds }) {
+      const pending = await pendingMediaNames(ds);
+      return pending.length > 0 ? `${pending.length} title(s) whose names were never looked for` : null;
+    },
+    commands: (_ctx, { full }) => [full ? npm('media:names', '--all') : npm('media:names')],
+  },
+  {
     // Grammar points from `app/services/grammar/points/` and the sentences tagged with them. The version is the
     // files' content, and tagging is incremental (only the points whose rule changed), unless the tokens changed.
     name: 'grammar',
     version: async () => (await grammarFiles()).hash,
-    dependsOn: ['segment_tokens'],
+    dependsOn: ['segment_tokens', 'media_names'],
     hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM grammar.point'),
     async isStale({ ds }) {
       const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
@@ -180,11 +196,12 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
   {
     // The search index. Bump when a document gains or changes a field older documents need (like `wordIds`):
     // adding the field to the mapping alone leaves every existing document without it.
-    // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed. A new
-    // count of word frequency, also one made by hand, can change the words of any sentence: that is a full reindex.
+    // When only `segment_tokens` or `media_names` is newer (same version), sync in place only the segments whose tokens
+    // changed. A new count of word frequency, also one made by hand, can change the words of any sentence: that is a
+    // full reindex.
     name: 'segment_index',
     version: 2,
-    dependsOn: ['segment_tokens'],
+    dependsOn: ['segment_tokens', 'media_names'],
     sources: [
       'app/services/search/SegmentDocument.ts',
       'app/services/search/segmentDocument',

@@ -64,7 +64,15 @@ import { processSpecialCases } from './stages/specialCases';
 import { combineSuffix, reclassifyOrphanedSuffixes } from './stages/suffix';
 import type { CombineContext, Feature, Group, Stage } from './types';
 
-export { InMemoryLexicon, loadLexicon, type Lexicon, type LexClass, type WordForm, type WordReadings } from './lexicon';
+export {
+  commonFirst,
+  InMemoryLexicon,
+  loadLexicon,
+  type Lexicon,
+  type LexClass,
+  type WordForm,
+  type WordReadings,
+} from './lexicon';
 export { fromMorpheme, toGroups } from './group';
 export type { CombineContext, Group, GroupKind, Stage, WordClass } from './types';
 

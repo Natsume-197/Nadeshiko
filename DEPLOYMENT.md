@@ -310,7 +310,7 @@ with no stamp is adopted as current. With everything current it changes nothing.
   apart).
 - **See what it would do:** `npm run data:sync -- --dry-run`.
 
-## The `jobs` role: similar titles and stored title figures
+## The `jobs` role: similar titles, stored title figures and title names
 
 The backend has two Kamal roles on the same host: `web` (the API, behind
 kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
@@ -323,7 +323,7 @@ out-of-memory kill there never touches the API.
   or deleted, or when the ES sync worker indexes a title's sentences (one job per
   ten minutes covers a whole upload). Each job runs `npm run media:similar` in a
   child process and does nothing in between. The same process also works the
-  `media-episode-figures` queue (see below). It answers `/up` for the image's
+  `media-episode-figures` and `media-names` queues (see below). It answers `/up` for the image's
   Docker healthcheck only.
 - **Every `kamal app exec` names a role.** Without `-r`, Kamal runs the command
   once per role on the host. Use `-r web` for commands against the API's
@@ -336,6 +336,17 @@ out-of-memory kill there never touches the API.
   `MediaSimilarity`, which is all the API reads. With no pairs for a title the
   API ranks it by genres, tags and studio. If the vector index cannot be reached,
   the rebuild ranks without the embedding signal.
+- **Title names:** `MediaName` holds how each title reads its names (月 is らいと in
+  DEATH NOTE) and which spellings are one name (照橋), found in the title's own
+  translations and its AniList characters. They are applied to its sentences when
+  these are parsed. The web asks for a title to be looked at again after parsing
+  new sentences (one job per title per five minutes) and schedules a pass at 07:30
+  UTC over the titles that changed, so a name that a later episode makes clear is
+  corrected in the earlier ones too. `data:sync` does every title when the rules or
+  the parser change (`media_names`). A doubtful name is not applied: list them with
+  `npm run media:names -- --review`, and correct one with
+  `npm run media:names -- --media 83 --set 月=らいと` (also `--reject`, `--forget`).
+  What is set by hand wins and stays.
 - **Episode figures:** every episode's figures on the title page (speech
   time, words, coverage estimates, difficulty, thumbnail) are stored per title
   in `MediaEpisodeFigures`, which is all a visit reads. A title with none is

@@ -12,10 +12,10 @@
 
 import { HOUR_PINS, TEMPORAL_ANCHOR_TEXTS, TEMPORAL_DURATION_PINS } from '../data/numeralPins';
 import { PIN } from '../data/pins';
-import { deconj, hasSection, isNounClass, known, knownVerbOrAdjective, prepend } from '../group';
+import { deconj, hasSection, isNounClass, isSymbolClass, known, knownVerbOrAdjective, prepend } from '../group';
 import { recut } from '../recut';
 import { isNumeralChar, takesOrdinalMeAfterTsu, toKatakana, widenDigits } from '../kana';
-import type { CombineContext, Group } from '../types';
+import type { CombineContext, Group, WordClass } from '../types';
 import { isNumeralToken } from './rewrite';
 
 const isNounLike = (group: Group | undefined) => !!group && isNounClass(group.cls);
@@ -365,6 +365,22 @@ function anyIn(groups: readonly Group[], from: number, to: number, test: (group:
   return false;
 }
 
+const NANI_BEFORE = new Set<WordClass>(['Verb', 'Pronoun', 'PrenounAdjectival']);
+const NANI_PARTICLES = new Set(['を', 'が', 'も', 'に', 'よ', 'より']);
+
+/** Whether 何 is なに here. Sudachi says ナン nearly everywhere, which is right before だ, で, と, の, な and what is
+ * counted (何だ, 何の, 何人), and in 何つった. */
+function isNani(groups: readonly Group[], i: number): boolean {
+  let n = i + 1;
+  // Subtitles leave a blank or dots inside a sentence: 何 言ってんの is なに, 何...だと is still なん.
+  while (groups[n]?.cls === 'BlankSpace' || /^[.…・]+$/.test(groups[n]?.s ?? '')) n++;
+  const next = groups[n];
+  if (!next || isSymbolClass(next.cls) || NANI_PARTICLES.has(next.s)) return true;
+  if (next.cls === 'Verb') return !/^(?:つ[うーっわ]|ちゅ)/.test(next.s);
+  if (NANI_BEFORE.has(next.cls)) return true;
+  return n > i + 1 && !['Particle', 'Auxiliary', 'Expression', 'Counter', 'Suffix', 'Numeral'].includes(next.cls);
+}
+
 /**
  * `FixReadingAmbiguity`: fixes Sudachi readings of kanji homographs from context (directional 表へ → おもて,
  * not ひょう), with `FixNumeralReadings` inside it as upstream. Ported: 何, 張り, 寒気, the numeral readings, 素振り,
@@ -372,6 +388,7 @@ function anyIn(groups: readonly Group[], from: number, to: number, test: (group:
  * はじける) and 来 read キタ. Left out, as they choose a JMdict word or lemma without changing a reading: よう, たった, the
  * っ lemma fix, the ichidan-stem noun, あり, イキる, いける, ツイて and よって. Also left out: 弾く→はじく without a music word within a few
  * tokens, which misreads talk about an instrument named further away (ふだんは何弾くの?); Sudachi's ひく stands.
+ * Ours: 私, and 何 beyond the end of the sentence, を, が and も.
  */
 export function fixReadingAmbiguity(groups: Group[], ctx: CombineContext): Group[] {
   const out = [...groups];
@@ -382,10 +399,10 @@ export function fixReadingAmbiguity(groups: Group[], ctx: CombineContext): Group
       out[i] = word;
     };
 
-    if (word.s === '何' && word.r === 'ナン') {
-      const next = out[i + 1];
-      if (!next || ['を', 'が', 'も'].includes(next.s)) set({ r: 'ナニ' });
-    }
+    // Sudachi reads every 私 as the formal ワタクシ. 私ども and 私め read as the dictionary has them, in LinkReadings.
+    if (word.members[0]?.s === '私' && word.r.startsWith('ワタクシ')) set({ r: `ワタシ${word.r.slice(4)}` });
+
+    if (word.s === '何' && word.r === 'ナン' && word.flags.pin === undefined && isNani(out, i)) set({ r: 'ナニ' });
 
     // Suffix ばり binds to an adjacent nominal (漱石張り); after a particle or clause start it is はり (声に張りがある).
     if (word.s === '張り' && word.r === 'バリ') {
