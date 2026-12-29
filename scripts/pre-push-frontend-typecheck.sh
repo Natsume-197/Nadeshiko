@@ -13,4 +13,7 @@ if [ ! -f frontend/.nuxt/tsconfig.json ]; then
   npm exec --workspace frontend -- nuxi prepare
 fi
 
+# vue-tsc needs more than the 2 GB heap Node picks on a 16 GB machine, and dies
+# with "JavaScript heap out of memory". A limit already in NODE_OPTIONS wins.
+export NODE_OPTIONS="--max-old-space-size=4096${NODE_OPTIONS:+ $NODE_OPTIONS}"
 npm run typecheck --workspace frontend
