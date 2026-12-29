@@ -21,3 +21,18 @@ export const START_LEVELS: readonly StartLevelKnowledge[] = [
 ];
 
 export const isStartLevel = (value: unknown): value is StartLevel => START_LEVELS.some(({ id }) => id === value);
+
+/** All that they can answer: a level, or that they start from nothing. Nothing is a rank of 0, and no answer has none. */
+export type StartAnswer = StartLevel | 'zero';
+
+export const isStartAnswer = (value: unknown): value is StartAnswer => value === 'zero' || isStartLevel(value);
+
+const JLPT_LISTS = ['jlpt-n5', 'jlpt-n4', 'jlpt-n3', 'jlpt-n2', 'jlpt-n1'];
+
+/** What an answer marks as known, and the JLPT lists past it. The last level goes on to N1, so nothing is past that. */
+export function knowledgeOf(answer: StartAnswer): { rank: number; lists: readonly string[]; past: readonly string[] } {
+  const level = START_LEVELS.find(({ id }) => id === answer);
+  if (!level) return { rank: 0, lists: [], past: JLPT_LISTS };
+  const { rank, lists } = level;
+  return { rank, lists, past: level === START_LEVELS.at(-1) ? [] : JLPT_LISTS.filter((list) => !lists.includes(list)) };
+}

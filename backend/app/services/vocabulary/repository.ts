@@ -1,4 +1,5 @@
 import { EntityManager, type DataSource } from 'typeorm';
+import { knowledgeOf, type StartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import {
   derivationCategoriesFor,
@@ -354,6 +355,36 @@ export async function setFrequencyBootstrap(
   const clamped = rank === null ? null : Math.max(0, Math.min(50_000, Math.round(rank)));
   await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, clamped]);
   return recomputeUserVocabulary(dataSource, userId);
+}
+
+/**
+ * Saves how much Japanese a reader says they know, in place of what they said before: the most common words and the JLPT
+ * lists of that level. The lists past it go, or whoever corrects their level would keep the words of the old one. Their
+ * marks, their cards and what other apps say stay, and so does a list that they do not want to see.
+ */
+export async function setStartLevel(
+  dataSource: DataSource,
+  userId: number,
+  answer: StartAnswer,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  const { rank, lists, past } = knowledgeOf(answer);
+  const sets = [...(await loadWordSetsMap(dataSource)).values()];
+  const idsOf = (slugs: readonly string[]) => sets.filter(({ slug }) => slugs.includes(slug)).map(({ id }) => id);
+  return changeStudy(dataSource, userId, async (db) => {
+    await db.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, rank]);
+    await db.query(`DELETE FROM "UserWordSet" WHERE user_id = $1 AND set_id = ANY($2::int[]) AND state = $3`, [
+      userId,
+      idsOf(past),
+      VOCAB_STATE.KNOWN,
+    ]);
+    await db.query(
+      `INSERT INTO "UserWordSet" (user_id, set_id, state, created_at)
+       SELECT $1, id, $3, now() FROM unnest($2::int[]) AS id
+       ON CONFLICT (user_id, set_id) DO NOTHING`,
+      [userId, idsOf(lists), VOCAB_STATE.KNOWN],
+    );
+    return recomputeUserVocabulary(db, userId);
+  });
 }
 
 /** Saves the derivation families a reader has on (`DERIVATION_GROUPS` keys) and merges the profile again. */

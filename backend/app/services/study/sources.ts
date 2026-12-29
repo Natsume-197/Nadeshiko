@@ -479,6 +479,13 @@ export async function loadSources(db: Db, userId: number, activeOnly = false): P
   return rows.map((row) => ({ ...row, options: readSourceOptions(row.options).options }));
 }
 
+/** The words of the lists that the reader's decks are for. */
+export async function wordsOfLists(db: DataSource, userId: number): Promise<ReadonlySet<number>> {
+  const lists = (await loadSources(db, userId)).filter(({ kind }) => kind === 'word_set');
+  const words = await Promise.all(lists.map((list) => sourceWords(db, list)));
+  return new Set(words.flatMap(({ ids }) => [...ids]));
+}
+
 /** Words the reader has in another tool (Anki, jpdb…), which no list offers again: the ones that they are `learning`
  * there, or have there as new. And the ones that the deck of their Anki will bring one day. */
 export async function studiedElsewhere(

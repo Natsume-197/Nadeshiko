@@ -67,7 +67,7 @@ export function useFeatureNudges() {
     if (!overview.enabled || smartSearchAlreadyUsed(storage, overview.quota)) return showCardHealth();
     // Mining itself adds unreviewed words. Those alone cannot personalize an i+1 search.
     const { known, learning, activeWordSets } = overview.counts;
-    if (known || learning || activeWordSets || overview.frequencyBootstrapRank !== null || overview.ankiConfig) {
+    if (known || learning || activeWordSets || overview.frequencyBootstrapRank || overview.ankiConfig) {
       if (isSmartSearchFilterAllowed(overview.access)) return showCardHealth();
       return showSmartSearch(known + learning + activeWordSets + (overview.frequencyBootstrapRank ?? 0));
     }

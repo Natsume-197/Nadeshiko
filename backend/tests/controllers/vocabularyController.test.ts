@@ -286,6 +286,8 @@ describe('vocabularyController', () => {
     );
     vi.spyOn(AppDataSource, 'query')
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
+      // No decks.
+      .mockResolvedValueOnce([])
       .mockResolvedValueOnce([
         { word_id: 10, headword: '猫', reading: 'ねこ', gloss: 'cat', rank: 120, jlpt: 5, total_count: 1 },
       ]);

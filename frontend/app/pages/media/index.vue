@@ -238,7 +238,7 @@ const {
             (ov.counts.known > 0 ||
               ov.counts.learning > 0 ||
               ov.counts.ignored > 0 ||
-              ov.frequencyBootstrapRank !== null);
+              Boolean(ov.frequencyBootstrapRank));
           if (hasProf) {
             const compRes = await requestFetch<{ media: Record<string, (typeof mediaComprehension.value)[string]> }>(
               '/v1/search/comprehension/media',

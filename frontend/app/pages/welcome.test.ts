@@ -63,6 +63,8 @@ const shows = Array.from({ length: 12 }, (_, i) => ({ publicId: `show-${i + 1}`,
 let destination: string;
 let deck: unknown[];
 let saved: Record<string, unknown> | null;
+/** That they start from nothing, as it was sent. */
+let zero: Record<string, unknown> | null;
 /** What counts after taking the test back, or that it cannot be. */
 let left: number | Error;
 const play = vi.fn();
@@ -189,6 +191,10 @@ vi.stubGlobal('$fetch', async (path: string, options: { method?: string; body: R
     saved = options.body;
     return { ...result, undo: changed };
   }
+  if (path.endsWith('/zero')) {
+    zero = options.body;
+    return;
+  }
   if (path.endsWith('/undo')) {
     if (left instanceof Error) throw left;
     saved = null;
@@ -205,6 +211,7 @@ beforeEach(() => {
   known = 1462;
   deck = [];
   saved = null;
+  zero = null;
   made = null;
   added = [];
   refusesWords = false;
@@ -845,6 +852,23 @@ test('says what still counts after undoing, and what the last test changed goes 
   await click('N4');
   await click('Saltar');
   expect(saved).toMatchObject({ level: 'n4', undo: changed });
+});
+
+test('starting from nothing is kept, and takes back what the last test changed', async () => {
+  const first = await render();
+  await first.click('Empiezo de cero');
+  expect(zero).toEqual({ reader: 12, undo: undefined });
+  first.page.unmount();
+  sessionStorage.clear();
+
+  const { page, click } = await render();
+  await click('N5');
+  await click('Saltar');
+  await click('Continuar');
+  await click('Listo');
+  page.unmount();
+  await (await render()).click('Empiezo de cero');
+  expect(zero).toEqual({ reader: 12, undo: changed });
 });
 
 test('going back from the result works even when it cannot be undone', async () => {

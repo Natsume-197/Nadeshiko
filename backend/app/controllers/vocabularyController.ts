@@ -3,6 +3,7 @@ import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
 import { wordPlaces } from '@app/services/study/places';
+import { wordsOfLists } from '@app/services/study/sources';
 import { spokenWord } from '@app/services/study/spokenWords';
 import {
   DERIVATION_GROUP_KEYS,
@@ -23,6 +24,7 @@ import {
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
+  setStartLevel,
   setDerivationGroups,
   setManualMark,
   setManualMarksBulk,
@@ -63,6 +65,7 @@ import {
   type VocabStateName,
   type WordSetStateCode,
 } from '@app/services/vocabulary/types';
+import { isStartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
 
 function vocabCounts(merged: MergedVocabularyProfile) {
@@ -208,6 +211,21 @@ export async function updateFrequencyBootstrap(req: Request, res: Response): Pro
   });
 }
 
+/** How much Japanese they know, as the welcome, a first deck and the vocabulary page ask it. */
+export async function updateStartLevel(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const level: unknown = req.body?.level;
+  if (!isStartAnswer(level)) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'level must be zero, n5, n4, n3 or n2.' });
+    return;
+  }
+
+  const merged = await setStartLevel(AppDataSource, userId, level);
+  res.json({ revision: merged.revision, counts: vocabCounts(merged) });
+}
+
 function derivationGroupsPayload(saved: readonly string[] | null) {
   const enabled = new Set<string>(effectiveDerivationGroups(saved));
   return DERIVATION_GROUPS.map((group) => ({
@@ -321,6 +339,9 @@ export async function bulkUpsertManualMarks(req: Request, res: Response): Promis
   });
 }
 
+/** Of a list, how much their decks teach for it to be one that they are learning. */
+const LEARNING_SHARE = 0.1;
+
 export async function listWordSets(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
@@ -336,6 +357,9 @@ export async function listWordSets(req: Request, res: Response): Promise<void> {
     [userId],
   );
   const subBySet = new Map(subs.map((s) => [s.set_id, VOCAB_STATE_TO_NAME[s.state]]));
+  const taught = await wordsOfLists(AppDataSource, userId);
+  const isLearning = (wordIds: readonly number[]) =>
+    wordIds.filter((id) => taught.has(id)).length > wordIds.length * LEARNING_SHARE;
 
   res.json({
     wordSets: [...setsMap.values()].map((ws) => ({
@@ -345,6 +369,7 @@ export async function listWordSets(req: Request, res: Response): Promise<void> {
       description: ws.description,
       wordCount: ws.wordCount,
       subscriptionState: subBySet.get(ws.id) ?? null,
+      learning: isLearning(ws.wordIds),
     })),
   });
 }

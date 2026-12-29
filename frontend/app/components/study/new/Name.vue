@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { mdiPencilOutline } from '@mdi/js';
 import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
-import { START_LEVELS, type StartLevel } from '~/utils/studyStart';
+import { START_LEVELS, type StartAnswer } from '~/utils/studyStart';
 
 /** What the deck is called. With `decks`, the words can go to one of those instead. */
 const props = defineProps<{
@@ -14,14 +14,14 @@ const props = defineProps<{
 const name = defineModel<string>('name', { required: true });
 /** The deck that they go to. Null for a new one. */
 const into = defineModel<number | null>('into', { required: true });
-const level = defineModel<StartLevel | 'none'>('level', { required: true });
+const level = defineModel<StartAnswer>('level', { required: true });
 const emit = defineEmits<{ done: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 
 const levels = computed(() => [
-  { value: 'none' as const, label: t('study.new.level.none') },
+  { value: 'zero' as const, label: t('study.new.level.none') },
   ...START_LEVELS.map(({ id, rank, name: label }) => ({
     value: id,
     label,

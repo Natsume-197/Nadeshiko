@@ -162,7 +162,7 @@ const { data: personalEpisode } = await useAsyncData(
         (ov.counts.known > 0 ||
           ov.counts.learning > 0 ||
           ov.counts.ignored > 0 ||
-          ov.frequencyBootstrapRank !== null);
+          Boolean(ov.frequencyBootstrapRank));
       if (!hasProf) return { ov, states: null, impact: null };
       const ids = [...list.value.words.map((w) => w.id), ...list.value.unlisted.map((w) => w.id)].slice(0, 5000);
       const [statesRes, impactRes] = await Promise.all([

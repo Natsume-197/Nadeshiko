@@ -218,6 +218,7 @@ import {
   resetUserVocabulary,
   searchUserVocabulary,
   updateFrequencyBootstrap,
+  updateStartLevel,
   updateDerivationGroups,
   updateWordSetSubscription,
   upsertManualMark,
@@ -294,7 +295,13 @@ import {
   undoStudyDates,
 } from '@app/controllers/studyWorkloadController';
 import { getStudyAhead } from '@app/controllers/studyOfflineController';
-import { getWelcome, getWordsBrought, saveWelcomeTest, undoWelcomeTest } from '@app/controllers/welcomeController';
+import {
+  getWelcome,
+  getWordsBrought,
+  saveWelcomeTest,
+  saveWelcomeZero,
+  undoWelcomeTest,
+} from '@app/controllers/welcomeController';
 import { getStudyListen } from '@app/controllers/studyListenController';
 import { getStudyReminder, patchStudyReminder } from '@app/controllers/studyReminderController';
 import {
@@ -865,6 +872,13 @@ router.patch(
   updateFrequencyBootstrap,
 );
 router.put(
+  '/v1/user/vocabulary/level',
+  noCache,
+  setRouteTemplate('/v1/user/vocabulary/level'),
+  requireSessionAuth,
+  updateStartLevel,
+);
+router.put(
   '/v1/user/vocabulary/marks/bulk',
   noCache,
   setRouteTemplate('/v1/user/vocabulary/marks/bulk'),
@@ -1122,6 +1136,7 @@ study('delete', '/files', deleteStudyFiles);
 const welcome = routesUnder('/v1/user/welcome', requireSessionAuth, searchInFlightLimit);
 welcome('get', '', getWelcome);
 welcome('post', '/test', saveWelcomeTest);
+welcome('post', '/zero', saveWelcomeZero);
 welcome('post', '/undo', undoWelcomeTest);
 welcome('get', '/brought', getWordsBrought);
 

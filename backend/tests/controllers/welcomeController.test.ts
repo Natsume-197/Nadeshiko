@@ -1,14 +1,15 @@
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppDataSource } from '@config/database';
 import { buildApplication } from '@config/application';
 import { router } from '@config/routes';
 import { AuthType } from '@app/models/ApiPermission';
-import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
+import { resetStudySourceCaches } from '@app/services/study/sources';
+import * as wordSets from '@app/services/vocabulary/wordSets';
 import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
 import { setupTestSuite, TestDataSource } from '../helpers/setup';
-import { seedWords, TABERU } from '../helpers/studyFixtures';
+import { NOMU, seedDeck, seedWords, TABERU } from '../helpers/studyFixtures';
 
 vi.mock('@app/services/study/scenes', () => ({ pickScenes: async () => new Map() }));
 setupTestSuite();
@@ -36,7 +37,7 @@ const post = (path: string, body: object) =>
 beforeEach(async () => {
   vi.spyOn(AppDataSource, 'transaction').mockImplementation(((run: Parameters<typeof TestDataSource.transaction>[0]) =>
     TestDataSource.transaction(run as never)) as never);
-  resetWordSetCache();
+  wordSets.resetWordSetCache();
   app.locals.reader = (await seedCoreFixtures()).users.regular;
   await seedWords([
     { ...TABERU, rank: 100 },
@@ -135,4 +136,97 @@ it('takes back nothing that it did not write', async () => {
     { turned: 'all' },
   ])
     await post('/undo', { undo: { ...body.undo, ...wrong } }).expect(400);
+});
+
+describe('how much Japanese they know', () => {
+  const rankNow = async () => {
+    const [user] = await TestDataSource.query('SELECT frequency_bootstrap_rank AS rank FROM "User" WHERE id = $1', [
+      app.locals.reader.id,
+    ]);
+    return user.rank;
+  };
+  const level = (answer: unknown) => request(app).put('/v1/user/vocabulary/level').send({ level: answer });
+  /** Each list, with what the reader says of it. */
+  const listsNow = async (): Promise<Record<string, string>> => {
+    const said = await TestDataSource.query(
+      `SELECT w.slug, u.state FROM "UserWordSet" u JOIN "WordSet" w ON w.id = u.set_id WHERE u.user_id = $1 ORDER BY w.id`,
+      [app.locals.reader.id],
+    );
+    return Object.fromEntries(
+      said.map(({ slug, state }: { slug: string; state: number }) => [slug, state === 1 ? 'known' : 'ignored']),
+    );
+  };
+  beforeEach(async () => {
+    resetStudySourceCaches();
+    await seedWords([{ ...NOMU, rank: 3_000 }]);
+    await TestDataSource.query(`DELETE FROM "WordSet"`);
+    for (const [slug, words] of [
+      ['jlpt-n5', [TABERU.id]],
+      ['jlpt-n4', [SHIGOTO]],
+      ['jlpt-n3', [NOMU.id]],
+      ['jlpt-n2', []],
+      ['jlpt-n1', []],
+      ['slang', []],
+    ] as const)
+      await TestDataSource.query(
+        `INSERT INTO "WordSet" (slug, name, rule_json, word_ids, word_count) VALUES ($1, $1, '{}', $2::int[], $3)`,
+        [slug, words, words.length],
+      );
+    wordSets.resetWordSetCache();
+  });
+  const say = (slug: string, state: number) =>
+    TestDataSource.query(
+      `INSERT INTO "UserWordSet" (user_id, set_id, state) SELECT $1, id, $3 FROM "WordSet" WHERE slug = $2`,
+      [app.locals.reader.id, slug, state],
+    );
+
+  it('starting from nothing is kept, and leaves a level that they have said since', async () => {
+    const { body } = await post('/test', { level: 'n5', answers: [] }).expect(200);
+    await post('/zero', { undo: body.undo }).expect(204);
+    expect(await rankNow()).toBe(0);
+    expect(await listsNow()).toEqual({});
+    expect((await request(app).get(`${base}/brought`).expect(200)).body.known).toBe(0);
+
+    await level('n4').expect(200);
+    await post('/zero', {}).expect(204);
+    expect(await rankNow()).toBe(1_500);
+    await post('/zero', { undo: { at: 'yesterday' } }).expect(400);
+  });
+
+  it('a lower level takes the place of the one before, lists included', async () => {
+    expect((await level('n3').expect(200)).body.counts.known).toBe(3);
+    expect(await listsNow()).toEqual({ 'jlpt-n5': 'known', 'jlpt-n4': 'known', 'jlpt-n3': 'known' });
+    expect((await level('n5').expect(200)).body.counts.known).toBe(2);
+    expect([await rankNow(), await listsNow()]).toEqual([800, { 'jlpt-n5': 'known' }]);
+    expect((await level('zero').expect(200)).body.counts.known).toBe(0);
+    expect([await rankNow(), await listsNow()]).toEqual([0, {}]);
+  });
+
+  it('leaves their marks, the other lists, and one that they do not want to see', async () => {
+    await mark(NOMU.id, 1);
+    await say('slang', 1);
+    await say('jlpt-n4', 4);
+    await level('n5').expect(200);
+    expect(await listsNow()).toEqual({ 'jlpt-n5': 'known', 'jlpt-n4': 'ignored', slang: 'known' });
+    await level('n4').expect(200);
+    expect(await listsNow()).toMatchObject({ 'jlpt-n4': 'ignored' });
+    expect(await rows('mark')).toMatchObject([{ word_id: NOMU.id, state: 1 }]);
+  });
+
+  it('takes no other answer', async () => {
+    await level('n1').expect(400);
+    await level(undefined).expect(400);
+    expect(await rankNow()).toBeNull();
+  });
+
+  it('says which lists their decks teach', async () => {
+    const taught = async () => {
+      const { body } = await request(app).get('/v1/user/vocabulary/word-sets').expect(200);
+      return body.wordSets.flatMap((set: { slug: string; learning: boolean }) => (set.learning ? [set.slug] : []));
+    };
+    vi.spyOn(wordSets, 'ensureInitialWordSets').mockResolvedValue(undefined);
+    expect(await taught()).toEqual([]);
+    await seedDeck(app.locals.reader.id, [{ kind: 'word_set', list: 'jlpt-n4' }]);
+    expect(await taught()).toEqual(['jlpt-n4']);
+  });
 });

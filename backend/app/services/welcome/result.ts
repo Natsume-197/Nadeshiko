@@ -160,6 +160,19 @@ export async function undoWordTest(dataSource: DataSource, userId: number, undo:
   });
 }
 
+/** Keeps that they start from nothing, so that nobody asks it again. What an earlier test said goes, and a level that they
+ * have said somewhere else stays. */
+export async function saveZero(dataSource: DataSource, userId: number, earlier?: WelcomeUndo): Promise<void> {
+  await changeStudy(dataSource, userId, async (db) => {
+    if (earlier) await putBack(dataSource, db, userId, earlier);
+    await db.query(
+      `UPDATE "User" SET frequency_bootstrap_rank = 0 WHERE id = $1 AND frequency_bootstrap_rank IS NULL`,
+      [userId],
+    );
+    await recomputeUserVocabulary(db, userId);
+  });
+}
+
 /** The ranks that each bar stands for: up to this one, from the one before. */
 const BANDS = [500, 1_000, 2_000, 3_500, 6_000, 10_000];
 

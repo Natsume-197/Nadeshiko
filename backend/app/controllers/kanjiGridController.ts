@@ -153,7 +153,7 @@ export async function kanjiGrid(req: Request, res: Response) {
    SELECT source,CASE WHEN source='anki' THEN note_ids ELSE NULL END AS notes FROM "UserVocabularySource" WHERE user_id=$1
    UNION ALL SELECT 'manual',NULL WHERE EXISTS(SELECT FROM "UserVocabularyMark" WHERE user_id=$1)
    UNION ALL SELECT 'word_set',NULL WHERE EXISTS(SELECT FROM "UserWordSet" WHERE user_id=$1)
-   UNION ALL SELECT 'frequency',NULL WHERE EXISTS(SELECT FROM "User" WHERE id=$1 AND frequency_bootstrap_rank IS NOT NULL)`,
+   UNION ALL SELECT 'frequency',NULL WHERE EXISTS(SELECT FROM "User" WHERE id=$1 AND frequency_bootstrap_rank > 0)`,
       [user.id],
     ),
     catalog(db),

@@ -34,7 +34,7 @@ const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 
 import { setPageLeavingForTest } from '~/utils/pageLeave';
-import { useVocabulary, type VocabularyOverview } from './useVocabulary';
+import { hasVocabularyProfile, useVocabulary, type VocabularyOverview } from './useVocabulary';
 
 function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOverview {
   return {
@@ -327,6 +327,30 @@ describe('useVocabulary', () => {
     await vocab.setBootstrapRank(2000);
     expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank: 2000 } });
     expect(posthogCapture).toHaveBeenCalledWith('vocabulary_bootstrap_changed', { rank: 2000 });
+
+    // setLevel brings the lists too, and says whether it was saved
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce({ wordSets: [] });
+    expect(await vocab.setLevel('n4')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/level', { method: 'PUT', body: { level: 'n4' } });
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/word-sets');
+    fetchMock.mockRejectedValueOnce(new Error('net'));
+    expect(await vocab.setLevel('zero')).toBe(false);
+
+    // Starting from nothing says nothing of the words they know
+    expect(
+      hasVocabularyProfile({
+        ...ov,
+        counts: { known: 0, learning: 0, ignored: 0 },
+        frequencyBootstrapRank: 0,
+      } as never),
+    ).toBe(false);
+    expect(
+      hasVocabularyProfile({
+        ...ov,
+        counts: { known: 0, learning: 0, ignored: 0 },
+        frequencyBootstrapRank: 800,
+      } as never),
+    ).toBe(true);
 
     // markWord sets optimistic override and captures analytics
     await vocab.markWord(42, 'known', 'card');

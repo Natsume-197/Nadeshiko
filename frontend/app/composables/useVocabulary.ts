@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { knowledgeOf, type StartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
 import { userStore } from '~/stores/auth';
 import { apiErrorFields, handleApiError } from '~/utils/apiError';
@@ -7,6 +8,7 @@ import { authIntentStorage } from '~/utils/authAnalytics';
 import { guessWordValue } from '~/utils/ankiVocabField';
 import { markSmartSearchUsed } from '~/utils/featureNudges';
 import { isPageLeaving, isUnansweredRequest } from '~/utils/pageLeave';
+import { markLevel } from '~/utils/studyStart';
 
 export type ComprehensionLevel = 0 | 1 | 2 | 3;
 export type ComprehensionMode = 'exact' | 'at_most';
@@ -69,7 +71,8 @@ export interface WordStateInfo extends WordPlace {
 /** As many words as `GET /v1/user/vocabulary/states` takes at once. */
 const MAX_STATE_IDS = 50;
 
-/** Whether the reader has told Nadeshiko anything about the words they know: a word in any state, or a level. */
+/** Whether the reader has told Nadeshiko anything about the words they know: a word in any state, or a level. To start
+ * from nothing is an answer too, but it leaves nothing to compare a sentence with. */
 export function hasVocabularyProfile(overview: VocabularyOverview | null): boolean {
   if (!overview) return false;
   const { known, learning, ignored } = overview.counts;
@@ -78,7 +81,7 @@ export function hasVocabularyProfile(overview: VocabularyOverview | null): boole
     learning > 0 ||
     (overview.counts.new ?? 0) > 0 ||
     ignored > 0 ||
-    overview.frequencyBootstrapRank !== null
+    Boolean(overview.frequencyBootstrapRank)
   );
 }
 
@@ -100,6 +103,8 @@ export interface WordSetItem {
   description: string | null;
   wordCount: number;
   subscriptionState: 'known' | 'ignored' | null;
+  /** Their decks teach a good part of it. */
+  learning: boolean;
 }
 
 export interface UnmatchedCandidateDetail {
@@ -360,14 +365,33 @@ export function useVocabulary() {
     }
   }
 
-  async function setBootstrapRank(rank: number | null): Promise<void> {
+  /** Whether it was saved, as in `setLevel`. */
+  async function setBootstrapRank(rank: number | null): Promise<boolean> {
     working.value = true;
     try {
       await $fetch('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank } });
       captureVocabEvent('vocabulary_bootstrap_changed', { rank });
       await loadOverview(true);
+      return true;
     } catch (error) {
       handleApiError('vocabulary.setBootstrap', error);
+      return false;
+    } finally {
+      working.value = false;
+    }
+  }
+
+  /** How much Japanese they know, in place of what they said before. */
+  async function setLevel(answer: StartAnswer): Promise<boolean> {
+    working.value = true;
+    try {
+      await markLevel(answer);
+      captureVocabEvent('vocabulary_bootstrap_changed', { level: answer, rank: knowledgeOf(answer).rank });
+      await Promise.all([loadWordSets(), loadOverview(true)]);
+      return true;
+    } catch (error) {
+      handleApiError('vocabulary.setLevel', error);
+      return false;
     } finally {
       working.value = false;
     }
@@ -1306,6 +1330,7 @@ export function useVocabulary() {
     loadMediaComprehension,
     seedTitleComprehension,
     setBootstrapRank,
+    setLevel,
     setDerivationGroup,
     markWord,
     markWordsBulk,

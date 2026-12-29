@@ -8,7 +8,7 @@ import { AppDataSource } from '@config/database';
 import { InvalidRequestError } from '@app/errors';
 import { assertUser } from '@app/middleware/authentication';
 import { assertReader, bodyOf, localeOf, readId } from '@app/controllers/studyRequest';
-import { saveWordTest, undoWordTest, welcomeResult, wordsKnown } from '@app/services/welcome/result';
+import { saveWordTest, saveZero, undoWordTest, welcomeResult, wordsKnown } from '@app/services/welcome/result';
 import { welcomeWords } from '@app/services/welcome/words';
 
 /** The welcome of a new account (`/welcome`): a short word test and what it changes in their vocabulary. */
@@ -84,6 +84,14 @@ export async function saveWelcomeTest(req: Request, res: Response): Promise<void
     undo === undefined ? undefined : readUndo(undo),
   );
   res.json(await welcomeResult(AppDataSource, user, saved, answers, localeOf(locale)));
+}
+
+/** For a reader who starts from nothing: there is no test to take. */
+export async function saveWelcomeZero(req: Request, res: Response): Promise<void> {
+  const user = assertReader(req);
+  const { undo } = bodyOf(req);
+  await saveZero(AppDataSource, user.id, undo === undefined ? undefined : readUndo(undo));
+  res.status(204).end();
 }
 
 export async function undoWelcomeTest(req: Request, res: Response): Promise<void> {

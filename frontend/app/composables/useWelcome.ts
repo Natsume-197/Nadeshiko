@@ -272,8 +272,7 @@ export function useWelcome() {
   }
   function choose(id?: StartLevel) {
     begin(id ? 'test' : 'result', id);
-    // Somebody who starts from nothing does not keep what an earlier test said.
-    if (!id) void takeBack();
+    if (!id) void saveZero();
   }
 
   /** To bring words from another app. From their deck, or on the way to it, what they have answered stays. */
@@ -341,6 +340,21 @@ export function useWelcome() {
       void loadOverview(true);
     } catch (error) {
       handleApiError('welcome.save', error);
+    } finally {
+      busy.value = false;
+    }
+  }
+  /** They start from nothing: their vocabulary does not ask it again, and what an earlier test said does not stay. */
+  async function saveZero() {
+    if (busy.value) return;
+    busy.value = true;
+    try {
+      await $fetch(`${API}/zero`, { method: 'POST', body: { reader, undo: changed.value } });
+      if (changed.value) analytics?.capture('welcome_undone');
+      changed.value = undefined;
+      void loadOverview(true);
+    } catch (error) {
+      handleApiError('welcome.zero', error);
     } finally {
       busy.value = false;
     }

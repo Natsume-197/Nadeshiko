@@ -69,8 +69,12 @@ const percents = ref<Record<string, number>>({});
 const percentOf = ({ publicId }: { publicId: string }) => percents.value[publicId] ?? null;
 const ideas = ref<object[]>([]);
 vi.stubGlobal('useShowIdeas', () => ({ ideas, percentOf, failed: ref(false), load: vi.fn() }));
-const overview = ref({ enabled: true, ankiConfig: { decks_query: 'deck:Mining' } });
-vi.stubGlobal('useVocabulary', () => ({ overview, loadMediaComprehension: vi.fn() }));
+const overview = ref<{ enabled: boolean; ankiConfig: { decks_query: string }; frequencyBootstrapRank: number | null }>({
+  enabled: true,
+  ankiConfig: { decks_query: 'deck:Mining' },
+  frequencyBootstrapRank: null,
+});
+vi.stubGlobal('useVocabulary', () => ({ overview, loadOverview: vi.fn(), loadMediaComprehension: vi.fn() }));
 
 /** The text that they read, once its words are found. */
 const reading = {
@@ -164,7 +168,7 @@ beforeEach(() => {
   door.isSynced.value = true;
   isLinked.value = true;
   options.value.words = true;
-  overview.value = { enabled: true, ankiConfig: { decks_query: 'deck:Mining' } };
+  overview.value = { enabled: true, ankiConfig: { decks_query: 'deck:Mining' }, frequencyBootstrapRank: null };
   route.path = '/study';
   study.settings.value = settings();
   study.summary.value = summary({ known: 812, cards: 150, decks: [studyDeck()] });
@@ -512,15 +516,23 @@ test('the first deck asks what they know, and marks it before it is made', async
   expect(levels).toEqual(['Start from zero', 'N5', 'N4', 'N3', 'N2+']);
   await it.choose('study-new-level', 'N4');
   await it.finish();
-  expect(marked).toEqual([
-    ['/bootstrap', { rank: 1_500 }],
-    ['/word-sets', {}],
-    ['/word-sets/3', { state: 'known' }],
-    ['/word-sets/4', { state: 'known' }],
-  ]);
+  expect(marked).toEqual([['/level', { level: 'n4' }]]);
   expect(study.createDeck).toHaveBeenCalledOnce();
   // The page behind says that it is ready.
   expect(said).toEqual([]);
+});
+
+test('to start from zero is kept too, and is not asked when they have already said it', async () => {
+  study.summary.value = summary();
+  const it = await open({ way: 'show' });
+  await it.press('study-show-bocchi', 'study-new-next', 'study-new-next');
+  await it.finish();
+  expect(marked).toEqual([['/level', { level: 'zero' }]]);
+
+  overview.value.frequencyBootstrapRank = 0;
+  const again = await open({ way: 'show' });
+  await again.press('study-show-bocchi', 'study-new-next', 'study-new-next');
+  expect(again.at('study-new-level').exists()).toBe(false);
 });
 
 describe('more to learn from, for a deck that is there', () => {

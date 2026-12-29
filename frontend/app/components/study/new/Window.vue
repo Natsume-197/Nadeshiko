@@ -6,7 +6,7 @@ import { handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
 import { type SourceName, sourceKey } from '~/utils/study';
 import { handOverImport } from '~/utils/studyImport/handOver';
-import { markLevel, type StartLevel } from '~/utils/studyStart';
+import { markLevel, type StartAnswer } from '~/utils/studyStart';
 import type { KanjiGroupKind } from './Kanji.vue';
 
 /** How a deck is made, or gets more to learn from: what it learns from, which of its words, and its name. One thing at a
@@ -41,6 +41,7 @@ const localePath = useLocalePath();
 const start = useNewDeck();
 const study = useStudy();
 const { settings, summary } = study;
+const { overview: vocabulary, loadOverview } = useVocabulary();
 const open = useOpenDecks(() => summary.value?.decks.map(({ id }) => id) ?? []);
 const offer = useActionToast();
 const { sourceName, sourceTitle } = useStudySourceName();
@@ -66,7 +67,7 @@ const name = computed({
   },
 });
 const isNamed = ref(false);
-const level = ref<StartLevel | 'none'>('none');
+const level = ref<StartAnswer>('zero');
 /** Which of their decks the words go to, null for a new one. What they were looking at goes to the first, unless they say
  * another. */
 const wantedDeck = ref<number | null>();
@@ -91,7 +92,7 @@ watch(
     draft.clear();
     [way.value, group.value, kanjiGroup.value, customKanji.value, editableCharsKey.value, editing.value, pasted.value, typedName.value] =
       [null, null, null, '', '', '', '', ''];
-    [isNamed.value, level.value, busy.value] = [false, 'none', false];
+    [isNamed.value, level.value, busy.value] = [false, 'zero', false];
     order.value = settings.value?.options.newOrder ?? 'list';
     wantedDeck.value = undefined;
     if (now.way === 'anki') {
@@ -116,6 +117,7 @@ watch(
     } else trail.value = ['ways'];
     if (now.way) choose(now.way);
     if (!summary.value) void study.load();
+    void loadOverview();
   },
   { immediate: true },
 );
@@ -135,7 +137,11 @@ const orderNow = computed({
 });
 /** Nothing is known of what they know. */
 const fromZero = computed(() => summary.value?.known === 0);
-const asksLevel = computed(() => way.value !== 'kanji' && fromZero.value && summary.value?.decks.length === 0 && draft.sources.value.length > 0);
+/** They have said it in the welcome or in their vocabulary, even if it was that they start from nothing. */
+const hasSaidLevel = computed(() => typeof vocabulary.value?.frequencyBootstrapRank === 'number');
+const asksLevel = computed(
+  () => way.value !== 'kanji' && fromZero.value && !hasSaidLevel.value && summary.value?.decks.length === 0 && draft.sources.value.length > 0,
+);
 
 function go(next: Step) {
   trail.value = [...trail.value, next];
@@ -281,7 +287,10 @@ async function create() {
   const isFirst = summary.value?.decks.length === 0;
   const sources = draft.asked.value;
   try {
-    if (asksLevel.value && level.value !== 'none') await markLevel(level.value);
+    if (asksLevel.value) {
+      await markLevel(level.value);
+      void loadOverview(true);
+    }
   } catch (error) {
     busy.value = false;
     return handleApiError('study:level-failed', error);
@@ -290,7 +299,7 @@ async function create() {
   const id = await study.createDeck({ name: deckName, sources, ...(isOwnOrder ? { settings: { newOrder: order.value } } : {}) });
   busy.value = false;
   if (id === null) return;
-  if (isFirst) posthog.capture('study_started', { source: way.value ?? 'source', level: level.value });
+  if (isFirst) posthog.capture('study_started', { source: way.value ?? 'source', level: level.value === 'zero' ? 'none' : level.value });
   open.show(id, true);
   close();
   // The page behind says it, for the first one.

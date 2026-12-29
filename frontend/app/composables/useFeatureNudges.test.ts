@@ -89,7 +89,8 @@ describe('Contextual discovery', () => {
       counts: { known: 0, learning: 0, new: 3, activeWordSets: 0 },
     });
   });
-  test('unreviewed exports alone offer import, and dismissing ends it', () => {
+  test.each([null, 0])('unreviewed exports alone offer import, with a level of %s, and dismissing ends it', (rank) => {
+    Object.assign(overview.value!, { frequencyBootstrapRank: rank });
     exportCard();
     exportCard();
     exportCard();
