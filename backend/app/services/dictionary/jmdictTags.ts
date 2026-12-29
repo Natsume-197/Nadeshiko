@@ -43,6 +43,8 @@ export const NAME_TYPES = new Set([
 
 export const SEARCH_ONLY = new Set(['sK', 'sk']);
 export const RARE = new Set(['rK', 'rk', 'oK', 'ok', 'iK', 'ik', 'io', 'ateji', 'gikun']);
+/** Spellings that nobody writes today. 素晴らしい and 今日 are written every day, only their kanji are read in their own way. */
+export const UNUSUAL: readonly string[] = [...RARE, ...SEARCH_ONLY].filter((tag) => tag !== 'ateji' && tag !== 'gikun');
 
 /** Short token tags, in the bit order `AttributionWord.flags` uses. Bit 0 is the first entry. */
 export const POS_FAMILY_ORDER = [

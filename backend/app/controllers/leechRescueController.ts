@@ -8,6 +8,7 @@ import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt
 import { toSearchResponseDTO } from '@app/controllers/mappers/searchMapper';
 import { AppDataSource } from '@config/database';
 import { logger } from '@config/log';
+import { writtenSql } from '@app/services/dictionary/vocabulary';
 import { SegmentDocument } from '@app/services/search/SegmentDocument';
 import { DEFAULT_FILTERS } from '@app/services/search/segmentDocument/searchInputs';
 import {
@@ -397,10 +398,7 @@ export async function listLeechRescue(req: Request, res: Response): Promise<void
     jlpt: number | null;
   }> = await AppDataSource.query(
     `SELECT w.id AS word_id,
-            COALESCE(
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-            ) AS headword,
+            ${writtenSql('w.id')} AS headword,
             (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
             (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
             fr.rank,
@@ -523,13 +521,9 @@ export async function getLeechClips(req: Request, res: Response): Promise<void> 
   let headword = typeof body.headword === 'string' ? body.headword.trim().slice(0, 64) : '';
 
   if (!headword && wordId) {
-    const rows = (await AppDataSource.query(
-      `SELECT COALESCE(
-         (SELECT f.text FROM dict.form f WHERE f.word_id = $1 AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-         (SELECT f.text FROM dict.form f WHERE f.word_id = $1 AND f.active = true ORDER BY f.idx LIMIT 1)
-       ) AS headword`,
-      [wordId],
-    )) as Array<{ headword: string | null }>;
+    const rows = (await AppDataSource.query(`SELECT ${writtenSql('$1')} AS headword`, [wordId])) as Array<{
+      headword: string | null;
+    }>;
     headword = rows[0]?.headword ?? '';
   }
 

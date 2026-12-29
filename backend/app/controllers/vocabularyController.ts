@@ -12,6 +12,7 @@ import {
   DERIVATION_GROUPS,
   effectiveDerivationGroups,
 } from '@app/services/dictionary/derivations';
+import { headwordSql, writtenSql } from '@app/services/dictionary/vocabulary';
 import {
   checkSmartSearchQuota,
   isComprehensionLevelAllowed,
@@ -419,10 +420,7 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
   }> = await AppDataSource.query(
     `WITH resolved AS (
        SELECT w.id AS word_id,
-              COALESCE(
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-              ) AS headword,
+              ${headwordSql('w.id')} AS headword,
               (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
               (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
               fr.rank,
@@ -436,8 +434,8 @@ export async function getWordSetWords(req: Request, res: Response): Promise<void
        SELECT *
          FROM resolved
         WHERE ($4::text IS NULL
-               OR headword ILIKE $4 ESCAPE '\\'
-               OR COALESCE(reading, '') ILIKE $4 ESCAPE '\\'
+               OR EXISTS (SELECT 1 FROM dict.form f
+                           WHERE f.word_id = resolved.word_id AND f.active AND f.text ILIKE $4 ESCAPE '\\')
                OR COALESCE(gloss, '') ILIKE $4 ESCAPE '\\')
      )
      SELECT *, COUNT(*) OVER()::int AS total_count
@@ -664,10 +662,7 @@ export async function listUnmatchedItems(req: Request, res: Response): Promise<v
       rank: number | null;
     }> = await AppDataSource.query(
       `SELECT w.id AS word_id,
-              COALESCE(
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-              ) AS headword,
+              ${writtenSql('w.id')} AS headword,
               (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
               (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
               fr.rank
@@ -776,10 +771,7 @@ export async function searchUserVocabulary(req: Request, res: Response): Promise
     rank: number | null;
   }> = await AppDataSource.query(
     `SELECT DISTINCT w.id AS word_id,
-            COALESCE(
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-              (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-            ) AS headword,
+            ${writtenSql('w.id')} AS headword,
             (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
             (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
             fr.rank
@@ -1017,10 +1009,7 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   }> = await AppDataSource.query(
     `WITH resolved AS (
        SELECT w.id AS word_id,
-              COALESCE(
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-              ) AS headword,
+              ${writtenSql('w.id')} AS headword,
               (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = true ORDER BY f.idx LIMIT 1) AS reading,
               (SELECT (s.glosses->0->>'text') FROM dict.sense s WHERE s.word_id = w.id AND s.lang = 'eng' ORDER BY s.idx LIMIT 1) AS gloss,
               fr.rank,
@@ -1118,10 +1107,7 @@ export async function exportUserVocabulary(req: Request, res: Response): Promise
   let lines: string[] = [];
   if (wordIds.length > 0) {
     const rows: Array<{ headword: string | null }> = await AppDataSource.query(
-      `SELECT COALESCE(
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true AND f.kana = false ORDER BY f.idx LIMIT 1),
-                (SELECT f.text FROM dict.form f WHERE f.word_id = w.id AND f.active = true ORDER BY f.idx LIMIT 1)
-              ) AS headword
+      `SELECT ${writtenSql('w.id')} AS headword
          FROM dict.word w
          LEFT JOIN dict.frequency fr ON fr.word_id = w.id
         WHERE w.id = ANY($1::int[])

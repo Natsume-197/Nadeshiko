@@ -1,13 +1,20 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
-import { glossSummary, jlptVocabulary, jlptVocabularyCounts } from '@app/services/dictionary/vocabulary';
+import {
+  glossSummary,
+  headwordSql,
+  jlptVocabulary,
+  jlptVocabularyCounts,
+  wordSummaries,
+  writtenSql,
+} from '@app/services/dictionary/vocabulary';
 
 setupTestSuite();
 
 interface SeedWord {
   id: number;
   level: number;
-  forms: Array<{ text: string; kana?: boolean; common?: boolean; appliesToKanji?: string[] }>;
+  forms: Array<{ text: string; kana?: boolean; common?: boolean; appliesToKanji?: string[]; tags?: string[] }>;
   en?: string[];
   es?: string[];
   usuallyKana?: boolean;
@@ -20,8 +27,9 @@ async function seedWord({ id, level, forms, en = [], es = [], usuallyKana = fals
   await TestDataSource.query(`INSERT INTO dict.jlpt (word_id, level) VALUES ($1, $2)`, [id, level]);
   for (const [idx, form] of forms.entries()) {
     await TestDataSource.query(
-      `INSERT INTO dict.form (word_id, idx, text, kana, common, applies_to_kanji) VALUES ($1, $2, $3, $4, $5, $6)`,
-      [id, idx, form.text, form.kana ?? false, form.common ?? false, form.appliesToKanji ?? []],
+      `INSERT INTO dict.form (word_id, idx, text, kana, common, applies_to_kanji, tags)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, idx, form.text, form.kana ?? false, form.common ?? false, form.appliesToKanji ?? [], form.tags ?? []],
     );
   }
   for (const [lang, glosses] of [
@@ -139,6 +147,54 @@ describe('jlptVocabulary', () => {
     const words = await jlptVocabulary(TestDataSource, 4, 'en');
 
     expect(words.map((word) => word.headword)).toEqual(['会議']);
+  });
+});
+
+describe('wordSummaries', () => {
+  const shown = async (id: number) => {
+    const [word] = await wordSummaries(TestDataSource, [id], 'en');
+    return [word?.headword, word?.reading];
+  };
+
+  it('does not show the kanji that JMdict has only to be searched', async () => {
+    await seedWord({
+      id: 6,
+      level: 5,
+      forms: [
+        { text: '咖哩', tags: ['sK'] },
+        { text: 'カレー', kana: true, common: true },
+      ],
+    });
+    await seedWord({
+      id: 7,
+      level: 5,
+      forms: [
+        { text: '珈琲屋', tags: ['sK'] },
+        { text: 'コーヒー屋', common: true },
+        { text: 'コーヒーや', kana: true },
+      ],
+    });
+    expect(await shown(6)).toEqual(['カレー', null]);
+    expect(await shown(7)).toEqual(['コーヒー屋', 'コーヒーや']);
+    // Where a list tells words apart, the kanji of one that is usually in kana are of use.
+    const asked = `SELECT ${headwordSql('w.id')} AS card, ${writtenSql('w.id')} AS list
+                     FROM dict.word w WHERE w.id IN (2, 6, 7) ORDER BY w.id`;
+    expect(await TestDataSource.query(asked)).toEqual([
+      { card: 'する', list: '為る' },
+      { card: 'カレー', list: 'カレー' },
+      { card: 'コーヒー屋', list: 'コーヒー屋' },
+    ]);
+  });
+
+  it('reads 四 and 七 as they are said', async () => {
+    for (const [id, kanji, ...kana] of [
+      [1579470, '四', 'し', 'よん', 'よ'],
+      [1319210, '七', 'しち', 'なな', 'な'],
+    ] as const) {
+      const forms = kana.map((text) => ({ text, kana: true, common: text !== 'な' && text !== 'よ' }));
+      await seedWord({ id, level: 5, forms: [{ text: kanji, common: true }, ...forms] });
+      expect(await shown(id)).toEqual([kanji, kana[1]]);
+    }
   });
 });
 

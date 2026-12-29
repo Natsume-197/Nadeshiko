@@ -21,6 +21,7 @@ import { logger } from '@config/log';
 import { Collection, CollectionVisibility, Episode, Media } from '@app/models';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { Cache, createCacheNamespace } from '@lib/cache';
+import { kanjiFormSql, usuallyKanaSql } from '@app/services/dictionary/vocabulary';
 import { loadWordSetsMap, ensureInitialWordSets, type WordSetRecord } from '@app/services/vocabulary/wordSets';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
@@ -221,9 +222,7 @@ async function inStudyOrder(db: Db, counts: ReadonlyMap<number, number>, keepAll
               WHERE s.word_id = w.id AND s.lang = 'eng') AS pos,
             (SELECT s.pos[1] FROM dict.sense s
               WHERE s.word_id = w.id AND s.lang = 'eng' AND cardinality(s.pos) > 0 ORDER BY s.idx LIMIT 1) AS first,
-            NOT EXISTS (SELECT 1 FROM dict.form k WHERE k.word_id = w.id AND NOT k.kana AND k.active)
-              OR EXISTS (SELECT 1 FROM dict.sense s
-                          WHERE s.word_id = w.id AND s.lang = 'eng' AND s.idx = 0 AND 'uk' = ANY (s.misc)) AS kana
+            ${kanjiFormSql('w.id')} IS NULL OR ${usuallyKanaSql('w.id')} AS kana
        FROM dict.word w
        LEFT JOIN dict.jlpt j ON j.word_id = w.id
        LEFT JOIN dict.frequency f ON f.word_id = w.id

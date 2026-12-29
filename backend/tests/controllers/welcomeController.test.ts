@@ -219,6 +219,24 @@ describe('how much Japanese they know', () => {
     expect(await rankNow()).toBeNull();
   });
 
+  it('writes the words of a list as their cards do, and finds them by any spelling', async () => {
+    await seedWords([{ id: 1628530, kanji: ['此れ'], kana: ['これ'], gloss: 'this' }]);
+    await TestDataSource.query(`UPDATE dict.sense SET misc = '{uk}' WHERE word_id = 1628530`);
+    await TestDataSource.query(`UPDATE "WordSet" SET word_ids = $1::int[] WHERE slug = 'jlpt-n5'`, [
+      [TABERU.id, 1628530],
+    ]);
+    wordSets.resetWordSetCache();
+    const [{ id }] = await TestDataSource.query(`SELECT id FROM "WordSet" WHERE slug = 'jlpt-n5'`);
+    const words = async (q = '') => {
+      const { body } = await request(app).get(`/v1/user/vocabulary/word-sets/${id}/words`).query({ q }).expect(200);
+      return body.words.map(({ headword }: { headword: string }) => headword).toSorted();
+    };
+    expect(await words()).toEqual(['これ', '食べる'].toSorted());
+    expect(await words('此れ')).toEqual(['これ']);
+    expect(await words('たべ')).toEqual(['食べる']);
+    expect(await words('this')).toEqual(['これ']);
+  });
+
   it('says which lists their decks teach', async () => {
     const taught = async () => {
       const { body } = await request(app).get('/v1/user/vocabulary/word-sets').expect(200);

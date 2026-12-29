@@ -1,4 +1,5 @@
 import type { DataSource } from 'typeorm';
+import { SEARCH_ONLY } from './jmdictTags';
 
 /**
  * The JLPT vocabulary lists (task 57): every word of one JLPT level, as learners study it, sorted by how often our own
@@ -39,15 +40,39 @@ export function glossSummary(glosses: Array<{ text: string }> | null): string | 
   return texts.length > 0 ? texts.slice(0, GLOSSES_PER_WORD).join('; ') : null;
 }
 
+/** The kanji a word is written with, or null. JMdict has some that nobody writes, only so that they can be searched: 咖哩
+ * for カレー. `word` is the SQL of its id, here and below. */
+export const kanjiFormSql = (word: string): string =>
+  `(SELECT f.text FROM dict.form f
+     WHERE f.word_id = ${word} AND NOT f.kana AND f.active AND NOT f.tags && '{${[...SEARCH_ONLY].join()}}'
+     ORDER BY f.common DESC, f.idx LIMIT 1)`;
+/** Whether it is usually written in kana, though it has kanji. */
+export const usuallyKanaSql = (word: string): string =>
+  `EXISTS (SELECT 1 FROM dict.sense s
+            WHERE s.word_id = ${word} AND s.lang = 'eng' AND s.idx = 0 AND 'uk' = ANY (s.misc))`;
+const kanaFormSql = (word: string): string =>
+  `(SELECT f.text FROM dict.form f
+     WHERE f.word_id = ${word} AND f.kana AND f.active ORDER BY f.common DESC, f.idx LIMIT 1)`;
+/** A word with its kanji whenever it has them, to tell it from others that sound the same. */
+export const writtenSql = (word: string): string => `COALESCE(${kanjiFormSql(word)}, ${kanaFormSql(word)})`;
+/** A word as its card writes it. */
+export const headwordSql = (word: string): string =>
+  `COALESCE(CASE WHEN NOT ${usuallyKanaSql(word)} THEN ${kanjiFormSql(word)} END, ${kanaFormSql(word)})`;
+
+/** How the scenes say these numbers. The dictionary has し and しち first, which are left for some counters. */
+const SAID_NUMBERS: ReadonlyArray<readonly [wordId: number, reading: string]> = [
+  [1_579_470, 'よん'],
+  [1_319_210, 'なな'],
+];
+const SAID_FIRST = SAID_NUMBERS.map(([id, reading]) => `(k.word_id = ${id} AND k.text = '${reading}')`).join(' OR ');
+
 /** The spelling, reading, furigana, meaning and rank query shared by the JLPT lists and the episode word lists.
  * `wordsCte` selects the `word_id`s to describe; `$2` is the sense language. Names keep their kana-only spellings. */
 function summarySql(wordsCte: string, orderBy: string, episode = false): string {
   return `WITH picked AS (${wordsCte}), words AS MATERIALIZED (
        SELECT p.word_id, w.source,
-              (SELECT f.text FROM dict.form f WHERE f.word_id = p.word_id AND NOT f.kana AND f.active
-                ORDER BY f.common DESC, f.idx LIMIT 1) AS kanji_form,
-              EXISTS (SELECT 1 FROM dict.sense s
-                       WHERE s.word_id = p.word_id AND s.lang = 'eng' AND s.idx = 0 AND 'uk' = ANY (s.misc)) AS usually_kana
+              ${kanjiFormSql('p.word_id')} AS kanji_form,
+              ${usuallyKanaSql('p.word_id')} AS usually_kana
          FROM picked p
          JOIN dict.word w ON w.id = p.word_id AND w.active
      ), spelled AS MATERIALIZED (
@@ -55,7 +80,8 @@ function summarySql(wordsCte: string, orderBy: string, episode = false): string 
               (SELECT k.text FROM dict.form k
                 WHERE k.word_id = x.word_id AND k.kana AND k.active
                 -- The reading of the shown spelling first (a kana form can apply to some kanji forms only).
-                ORDER BY (x.kanji_form IS NULL OR k.applies_to_kanji = '{}' OR '*' = ANY (k.applies_to_kanji)
+                ORDER BY (${SAID_FIRST}) DESC,
+                         (x.kanji_form IS NULL OR k.applies_to_kanji = '{}' OR '*' = ANY (k.applies_to_kanji)
                           OR x.kanji_form = ANY (k.applies_to_kanji)) DESC,
                          k.common DESC, k.idx LIMIT 1) AS kana
          FROM words x
