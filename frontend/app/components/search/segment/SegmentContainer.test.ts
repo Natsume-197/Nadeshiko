@@ -52,9 +52,13 @@ vi.stubGlobal('useYoutubeSegmentPlayer', () => ({
   stop: vi.fn(),
 }));
 vi.stubGlobal('useLocalePath', () => (p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p)));
-vi.stubGlobal('useRoute', () => ({ params: {}, query: {} }));
+const routeQuery = ref<Record<string, string>>({});
+vi.stubGlobal('useRoute', () => ({ params: {}, query: routeQuery.value }));
 const routerPush = vi.fn();
-vi.stubGlobal('useRouter', () => ({ push: routerPush }));
+const routerResolve = vi.fn((to: { path: string; query: Record<string, string> }) => ({
+  href: `${to.path}?${new URLSearchParams(to.query)}`,
+}));
+vi.stubGlobal('useRouter', () => ({ push: routerPush, resolve: routerResolve }));
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
 vi.stubGlobal('useNadeshikoSdk', () => ({}));
 
@@ -105,9 +109,9 @@ function render(results: unknown[], props: Record<string, unknown> = {}) {
         NuxtLink: { props: ['to'], template: '<a><slot /></a>' },
         NuxtImg: true,
         SearchSegmentTokenText: {
-          props: ['result'],
+          props: ['result', 'quickSearch'],
           emits: ['token-click'],
-          template: `<span>{{ result?.segment?.textJa?.content }}<i data-testid="word" @click="$emit('token-click', '本当')" /><i data-testid="kanji" @click="$emit('token-click', '本', { contains: true })" /></span>`,
+          template: `<span>{{ result?.segment?.textJa?.content }}<i data-testid="word" @click="$emit('token-click', '本当')" /><i data-testid="kanji" @click="$emit('token-click', '本', { contains: true })" /><i v-if="quickSearch" data-testid="new-tab" @click="$emit('token-click', '本当', { newTab: true })" /></span>`,
         },
         SearchSegmentActionsContainer: true,
         SearchModalSegmentEdit: true,
@@ -132,6 +136,7 @@ const covered = (w: ReturnType<typeof render>) =>
   w.findAll('[data-testid="translation-content"]').map((n) => n.classes().includes('nd-translation-spoiler'));
 
 beforeEach(() => {
+  routeQuery.value = {};
   shouldBlur.mockReturnValue(false);
   englishMode.value = 'visible';
   spanishMode.value = 'visible';
@@ -232,6 +237,28 @@ describe('searching from the word card', () => {
       { path: `/search/${encodeURIComponent('本当')}`, query: {} },
       { path: `/search/${encodeURIComponent('本')}`, query: { match: 'contains' } },
     ]);
+  });
+});
+
+describe('quick word search navigation', () => {
+  test('opens a scoped word search in another tab without navigating the current one', async () => {
+    routerPush.mockClear();
+    routeQuery.value = { media: 'bocchi', category: 'ANIME', page: '3' };
+    const tokens = [{ s: '本当', d: '本当', r: 'ホントウ', b: 0, e: 2, p: '名詞' }];
+    const result = segment('a');
+    result.segment.textJa = { content: '本当', highlight: null, tokens } as never;
+    const wrapper = render([result]);
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      await wrapper.get('[data-testid="new-tab"]').trigger('click');
+
+      expect(open.mock.calls).toEqual([
+        [`/search/${encodeURIComponent('本当')}?media=bocchi&category=ANIME`, '_blank', 'noopener,noreferrer'],
+      ]);
+      expect(routerPush).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+    }
   });
 });
 

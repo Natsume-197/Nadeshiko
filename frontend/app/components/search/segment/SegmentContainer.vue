@@ -314,11 +314,16 @@ const route = useRoute();
  * already in -- see `searchScopeQuery`; typing the same word in the box has
  * always kept it, and the two have to agree.
  */
-const handleTokenSearch = (query: string, options?: { contains?: boolean }) => {
-  router.push({
+const handleTokenSearch = (query: string, options?: { contains?: boolean; newTab?: boolean }) => {
+  const destination = {
     path: localePath(buildWordSearchPath(query)),
     query: { ...searchScopeQuery(route.query), ...(options?.contains ? { match: 'contains' } : {}) },
-  });
+  };
+  if (options?.newTab) {
+    window.open(router.resolve(destination).href, '_blank', 'noopener,noreferrer');
+  } else {
+    router.push(destination);
+  }
 };
 
 /**
@@ -502,6 +507,7 @@ watch(playingVideoId, (id) => {
                     :highlight="result.segment.textJa.highlight"
                     :result="result"
                     class="leading-snug"
+                    :quick-search="!picking"
                     @token-click="handleTokenSearch"
                   />
                   <template v-else-if="result.segment.textJa.matchSpans?.length">

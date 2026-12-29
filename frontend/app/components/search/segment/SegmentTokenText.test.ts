@@ -252,6 +252,80 @@ describe('which tokens a reader can press', () => {
   });
 });
 
+describe('quick word search', () => {
+  const modifier = () => (/Mac/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
+
+  test('a modified left-click searches the dictionary form in a new tab without opening the card', async () => {
+    const wrapper = render([token('食べました', { d: '食べる', p: '動詞' })]);
+    await wrapper.setProps({ quickSearch: true });
+    await clickableTokens(wrapper)[0]!.trigger('click', modifier());
+
+    expect(wrapper.emitted('token-click')).toEqual([['食べる', { newTab: true }]]);
+    expect(cardEl()).toBeNull();
+    expect(fetchWord).not.toHaveBeenCalled();
+  });
+
+  test('only a modified right-click on a word claims the context menu and searches in place', async () => {
+    const wrapper = render([token('猫'), token('。')]);
+    await wrapper.setProps({ quickSearch: true });
+    const [word, punctuation] = wrapper.findAll('.token');
+    const plain = new MouseEvent('contextmenu', { button: 2, bubbles: true, cancelable: true });
+    const modified = new MouseEvent('contextmenu', {
+      ...modifier(),
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    const nonWord = new MouseEvent('contextmenu', {
+      ...modifier(),
+      button: 2,
+      bubbles: true,
+      cancelable: true,
+    });
+    word!.element.dispatchEvent(plain);
+    punctuation!.element.dispatchEvent(nonWord);
+    word!.element.dispatchEvent(modified);
+    await nextTick();
+
+    expect(plain.defaultPrevented).toBe(false);
+    expect(nonWord.defaultPrevented).toBe(false);
+    expect(modified.defaultPrevented).toBe(true);
+    expect(wrapper.emitted('token-click')).toEqual([['猫']]);
+    expect(cardEl()).toBeNull();
+  });
+
+  test('a modified left-click closes a card left open on another word', async () => {
+    peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
+    const wrapper = render([token('猫'), token('犬')]);
+    await wrapper.setProps({ quickSearch: true });
+    await clickableTokens(wrapper)[0]!.trigger('click');
+    expect(cardEl()).not.toBeNull();
+    await clickableTokens(wrapper)[1]!.trigger('click', modifier());
+
+    expect(wrapper.emitted('token-click')).toEqual([['犬', { newTab: true }]]);
+    expect(cardEl()).toBeNull();
+  });
+
+  test('a plain click still opens the dictionary with the shortcuts enabled', async () => {
+    peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
+    const wrapper = render([token('猫')]);
+    await wrapper.setProps({ quickSearch: true });
+    await clickableTokens(wrapper)[0]!.trigger('click');
+
+    expect(cardEl()?.textContent).toContain('猫');
+    expect(wrapper.emitted('token-click')).toBeUndefined();
+  });
+
+  test('a modified click still opens the dictionary when shortcuts are disabled', async () => {
+    peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
+    const wrapper = render([token('猫')]);
+    await clickableTokens(wrapper)[0]!.trigger('click', modifier());
+
+    expect(cardEl()?.textContent).toContain('猫');
+    expect(wrapper.emitted('token-click')).toBeUndefined();
+  });
+});
+
 describe('opening the card', () => {
   test('a press opens it on that word', async () => {
     peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
