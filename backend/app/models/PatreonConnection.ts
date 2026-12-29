@@ -65,7 +65,7 @@ export class PatreonConnection extends BaseEntity {
 
   toJSON() {
     return {
-      linked: true,
+      linked: true as const,
       fullName: this.fullName ?? null,
       active: this.active,
       patronStatus: this.patronStatus ?? null,

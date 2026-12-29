@@ -1040,7 +1040,7 @@ export type t_PatreonConnection = {
   active: boolean;
   entitledAmountCents: number;
   fullName: string | null;
-  linked: boolean;
+  linked: true;
   linkedAt: string;
   membershipCheckedAt: string;
   patronStatus: string | null;

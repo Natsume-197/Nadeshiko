@@ -13,6 +13,10 @@ export const PermissiveBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean());
 
+export const PermissiveLiteralTrue = z.preprocess((value) => {
+  return PermissiveBoolean.parse(value);
+}, z.literal(true));
+
 export const s_AccountQuotaState = z.object({
   userId: z.coerce.number(),
   tierId: z.string().nullable(),
@@ -506,7 +510,7 @@ export const s_Error400 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(400),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(400)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -516,7 +520,7 @@ export const s_Error401 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(401),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(401)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -526,7 +530,7 @@ export const s_Error403 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(403),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(403)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -536,7 +540,7 @@ export const s_Error404 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(404),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(404)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -546,7 +550,7 @@ export const s_Error409 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(409),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(409)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -556,7 +560,7 @@ export const s_Error429 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(429),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(429)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -566,7 +570,7 @@ export const s_Error500 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(500),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(500)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -576,7 +580,7 @@ export const s_Error503 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(503),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(503)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -647,7 +651,7 @@ export const s_Notification = z.object({
 });
 
 export const s_PatreonConnection = z.object({
-  linked: PermissiveBoolean,
+  linked: PermissiveLiteralTrue,
   fullName: z.string().nullable(),
   active: PermissiveBoolean,
   patronStatus: z.string().nullable(),
@@ -1483,7 +1487,12 @@ export const s_UserPreferences = z.object({
           .array(z.string().min(1).max(100).regex(new RegExp('^\\S+$')))
           .max(20)
           .optional(),
-        exportVolume: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
+        exportVolume: z
+          .preprocess(
+            (it) => z.coerce.number().parse(it),
+            z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]),
+          )
+          .optional(),
       }),
     )
     .optional(),
