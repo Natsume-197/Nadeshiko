@@ -439,7 +439,7 @@ export async function cardDetail(
     describeStudyCards(db, reader, [row], locale),
     cardHistories(db, [row.id]),
     loadOwn(db, reader.id, [row.id]),
-    card.wordId < 0 ? 0 : countScenes(db, reader, card.wordId),
+    card.wordId < 0 ? 0 : countScenes(db, reader, card),
     placeOf(db, reader.id, settings, row),
   ]);
   if (!described) return null;

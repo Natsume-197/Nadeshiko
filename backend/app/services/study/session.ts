@@ -308,14 +308,17 @@ export async function slotsByEar(
 export async function scenesForEar(
   db: DataSource,
   context: SceneReader,
-  words: ReadonlyArray<{ wordId: number }>,
+  words: ReadonlyArray<{ wordId: number; reading: string }>,
   seed = 0,
 ): Promise<Map<number, StudyScene>> {
-  const ids = words.map((word) => word.wordId);
-  const read = await readingCards(db, context.user.id, ids);
-  const requests = ids.map(
-    (wordId): SceneRequest => ({
-      key: String(wordId),
+  const read = await readingCards(
+    db,
+    context.user.id,
+    words.map((word) => word.wordId),
+  );
+  const requests = words.map(
+    ({ wordId, reading }): SceneRequest => ({
+      key: studyCardKey(wordId, reading, 'listening'),
       wordId,
       seed: wordId + seed,
       byEar: 'only',
@@ -323,7 +326,12 @@ export async function scenesForEar(
     }),
   );
   const scenes = await pickScenes(db, requests, context);
-  return new Map([...scenes].flatMap(([key, [scene]]) => (scene ? [[Number(key), scene] as const] : [])));
+  return new Map(
+    requests.flatMap(({ key, wordId }) => {
+      const [scene] = scenes.get(key) ?? [];
+      return scene ? [[wordId, scene] as const] : [];
+    }),
+  );
 }
 
 /** The dictionary side of these cards: the same entry the word card shows, under the card's own reading. */

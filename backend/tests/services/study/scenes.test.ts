@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import { type SeedWord, seedWords, YABAI } from '../../helpers/studyFixtures';
 
-const { msearch, search, attribute, watched } = vi.hoisted(() => ({
+const { count, msearch, search, attribute, watched } = vi.hoisted(() => ({
+  count: vi.fn(),
   msearch: vi.fn(),
   search: vi.fn(),
   attribute: vi.fn(),
@@ -11,7 +12,7 @@ const { msearch, search, attribute, watched } = vi.hoisted(() => ({
 }));
 vi.mock('@config/elasticsearch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@config/elasticsearch')>()),
-  client: { msearch, search },
+  client: { count, msearch, search },
 }));
 vi.mock('@app/services/search/segmentDocument/wordAttributionLookup', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@app/services/search/segmentDocument/wordAttributionLookup')>()),
@@ -21,7 +22,14 @@ vi.mock('@app/services/media/watchedMedia', () => ({ loadWatchedMediaContext: wa
 
 import { Media } from '@app/models';
 import { SegmentResponse } from '@app/services/search/segmentDocument/SegmentResponse';
-import { pickScenes, readAsCard, sceneCost, type SceneReader, type SceneRequest } from '@app/services/study/scenes';
+import {
+  countScenes,
+  pickScenes,
+  readAsCard,
+  sceneCost,
+  type SceneReader,
+  type SceneRequest,
+} from '@app/services/study/scenes';
 
 setupTestSuite();
 
@@ -130,7 +138,12 @@ describe('picking scenes', () => {
     msearch.mockReset();
     search.mockReset();
     watched.mockReset().mockResolvedValue({ watchedMediaIds: new Set(), spoilerMustNot: [] });
-    db.query.mockReset().mockResolvedValue([{ word_id: TABERU, forms: ['食べる', 'たべる'] }]);
+    // The rest of what is asked is whether the word is a number or an interjection, and it is not.
+    db.query
+      .mockReset()
+      .mockImplementation(async (sql: string) =>
+        sql.includes('glosses') ? [] : [{ word_id: TABERU, forms: ['食べる', 'たべる'] }],
+      );
   });
 
   it('can use a compound for writing, but refuses a scene without the character', async () => {
@@ -421,6 +434,79 @@ describe('picking scenes', () => {
     const scenes = (await pickScenes(db, [request({ key, wordId: 1160820 })], reader())).get(key) ?? [];
     expect(scenes).toHaveLength(1);
     expect(scenes[0]?.wordTokens).toEqual([0]);
+  });
+
+  describe('for a word that no sentence counts', () => {
+    const HAI = { id: 1010080, pos: ['int'], forms: ['はい'], glosses: [{ text: 'yes' }] };
+    const YON = { id: 1579470, pos: ['num'], forms: ['四', 'よん'], glosses: [{ text: 'four' }] };
+    const yes = { s: 'はい', d: 'はい', r: 'ハイ', b: 0, e: 2, kind: 'word', pt: 'intj' };
+    const four = (s: string, r: string) => ({ s, d: s, r, b: 0, e: s.length, kind: 'counter', pt: 'noun' });
+
+    /** The usual search finds nothing, and the one for these words finds the sentences with these tokens. */
+    const said = (word: typeof HAI, sentences: Record<number, object[]>) => {
+      const all = Object.entries(sentences);
+      db.query.mockImplementation(async (sql: string) =>
+        sql.includes('glosses') ? [word] : [{ word_id: word.id, forms: word.forms }],
+      );
+      const found = sampled(all.map(([id]) => ({ id: Number(id), wordIds: [] })));
+      for (const [i, hit] of found.hits.hits.entries()) Object.assign(hit._source, { tokens: all[i]?.[1] });
+      msearch.mockResolvedValueOnce({ responses: [sampled([])] }).mockResolvedValueOnce({ responses: [found] });
+      vi.spyOn(Media, 'getMediaInfoMap').mockResolvedValue({ results: new Map() } as never);
+      search.mockResolvedValue({ hits: { hits: all.map(([id]) => ({ _id: id, _source: {} })) } });
+      vi.spyOn(SegmentResponse, 'buildSearchResultSegments').mockReturnValue({
+        segments: all.map(([id, tokens]) => ({
+          id: Number(id),
+          publicId: `s${id}`,
+          mediaPublicId: 'm',
+          textJa: { content: 'x', tokens },
+        })),
+        mediaMap: { m: { publicId: 'm' } },
+      } as never);
+      attribute.mockResolvedValue(new Map());
+    };
+    const pick = async (key: string, more: Partial<SceneRequest> = {}) =>
+      (await pickScenes(db, [request({ key, wordId: Number(key.split(':')[0]), ...more })], reader())).get(key);
+
+    it('is one where it is said, with it marked', async () => {
+      said(HAI, { 1: [{ ...yes, pt: 'noun' }], 2: [{ ...yes, s: 'え' }, yes] });
+      expect(await pick(`${HAI.id}:はい:reading`)).toMatchObject([{ segment: { publicId: 's2' }, wordTokens: [1] }]);
+      const { filter } = msearch.mock.calls[1]![0].searches[1].query.function_score.query.bool;
+      expect(filter).toContainEqual({ terms: { wordSurfaces: ['はい'] } });
+    });
+
+    it('has a number with what it counts, and leaves how both are read', async () => {
+      const years = four('四歳', 'ヨンサイ');
+      const guess = [
+        { ...four('四', 'ヨン'), kind: 'word', posLabel: 'Numeric' },
+        { ...yes, s: '年間', r: 'ネンカン', b: 1, e: 3, pt: 'suf' },
+      ];
+      said(YON, { 1: [four('四人', 'ヨニン')], 2: guess, 3: [years] });
+      const [scene] = (await pick(`${YON.id}:よん:reading`)) ?? [];
+      expect(scene).toMatchObject({ segment: { publicId: 's3', textJa: { tokens: [years] } }, wordTokens: [0] });
+    });
+
+    it('has it marked too in the scene that its card has already', async () => {
+      said(HAI, { 5: [yes] });
+      expect(await pick(`${HAI.id}:はい:reading`, { segmentId: 5 })).toMatchObject([{ wordTokens: [0] }]);
+      expect(msearch).not.toHaveBeenCalled();
+    });
+
+    it('is not looked for like this to write it', async () => {
+      said(YON, { 1: [four('四歳', 'ヨンサイ')] });
+      msearch.mockReset().mockResolvedValue({ responses: [sampled([])] });
+      expect(await pick(`${YON.id}:よん:writing`)).toBeUndefined();
+      expect(msearch).toHaveBeenCalledTimes(2);
+    });
+
+    it('is counted like this only when the sentences do not count it', async () => {
+      said(HAI, {});
+      const scenes = () => countScenes(db, reader().user, { wordId: HAI.id, reading: 'はい' });
+      count.mockReset().mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 628 });
+      expect(await scenes()).toBe(628);
+      count.mockReset().mockResolvedValue({ count: 12 });
+      expect(await scenes()).toBe(12);
+      expect(count).toHaveBeenCalledTimes(1);
+    });
   });
 });
 

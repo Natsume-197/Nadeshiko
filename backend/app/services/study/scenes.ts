@@ -4,7 +4,7 @@ import { client, INDEX_NAME } from '@config/elasticsearch';
 import { CategoryType, Media, type User } from '@app/models';
 import type { SlimToken } from '@app/models/Segment';
 import { hasKanji, toHiragana, toKatakana } from '@app/services/dictionary/import/entries';
-import { RARE, SEARCH_ONLY } from '@app/services/dictionary/jmdictTags';
+import { UNUSUAL } from '@app/services/dictionary/jmdictTags';
 import { loadWatchedMediaContext } from '@app/services/media/watchedMedia';
 import { surfaceFurigana } from '@app/services/parser/furigana';
 import { readerViewExclusions, type SegmentDocumentShape } from '@app/services/search/SegmentDocument';
@@ -23,6 +23,7 @@ import { readerFilters } from '@app/services/wordWatches/counting';
 import type { MediaOutput, SegmentOutput } from 'generated/outputTypes';
 import { countedAs, spokenWord } from './spokenWords';
 import { type Db } from './db';
+import { isGuess, sayingUncounted, tokensOfUncounted, type UncountedWord, uncountedWords } from './uncountedWords';
 
 /**
  * Which scene a card shows. Elasticsearch gives a random handful of good sentences that say the word; the choice among
@@ -38,8 +39,6 @@ const FINALISTS = 3;
 export const RECENT_SCENES = 5;
 /** Written forms searched per word. */
 const MAX_FORMS = 6;
-/** Spellings that nobody writes today. 素晴らしい and 今日 are written every day, only their kanji are read in their own way. */
-const UNUSUAL = [...RARE, ...SEARCH_ONLY].filter((tag) => tag !== 'ateji' && tag !== 'gikun');
 const TEXT_FIELDS = ['textJa.baseform', 'textJa.normalized', 'textJa'] as const;
 /** What it costs that the kanji of the word are not in the sentence: more than one unknown word. The index finds 姉 in
  * ねえ too, which is rarely her. */
@@ -205,19 +204,21 @@ const sayingWord = (
   },
 });
 
+/** The same for a word that `wordIds` never has. */
+const sayingAsWritten = (word: UncountedWord, filters: Filters, reading?: string): estypes.QueryDslQueryContainer => ({
+  bool: { filter: [...filters.filter, ...sayingUncounted(word, reading)], must_not: filters.must_not },
+});
+
 function sampleQuery(
-  wordId: number,
-  forms: readonly string[],
+  saying: estypes.QueryDslQueryContainer,
   seed: number,
-  filters: Filters,
   watched: ReadonlySet<number>,
   first: boolean,
   meanings: string[] = [],
-  requireWordId = true,
 ): estypes.QueryDslQueryContainer {
   return {
     function_score: {
-      query: sayingWord(wordId, forms, filters, requireWordId),
+      query: saying,
       functions: [
         { random_score: { seed, field: '_seq_no' } },
         { filter: { term: { quality: 0 } }, weight: 1 },
@@ -245,6 +246,24 @@ function sampleQuery(
     },
   };
 }
+
+/** A handful of the sentences of `query`, with what it takes to choose one of them. */
+const sampleSearch = (query: estypes.QueryDslQueryContainer, ...more: string[]) => ({
+  size: SAMPLE_SIZE,
+  track_total_hits: false,
+  _source: ['textJa', ...more],
+  docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
+  query,
+});
+
+/** The scene that a card has already, whatever else there is. */
+const chosenPick = (request: SceneRequest, id: number): Picked => ({ request, ids: [id], unknown: new Map() });
+
+const pickOf = (request: SceneRequest, best: ReadonlyArray<Pick<Candidate, 'id'> & { unknown: number }>): Picked => ({
+  request,
+  ids: best.map(({ id }) => id),
+  unknown: new Map(best.map(({ id, unknown }) => [id, unknown])),
+});
 
 const numbers = (fields: Record<string, unknown> | undefined, name: string): number[] => {
   const value = fields?.[name];
@@ -334,13 +353,17 @@ async function scenesFor(
 export async function countScenes(
   db: Parameters<typeof writtenForms>[0],
   user: SceneReader['user'],
-  wordId: number,
+  { wordId, reading }: { wordId: number; reading: string },
 ): Promise<number> {
   const [forms, watched] = await Promise.all([writtenForms(db, [wordId]), loadWatchedMediaContext(user.id)]);
   const written = forms.get(wordId) ?? [];
   if (written.length === 0) return 0;
-  const query = sayingWord(wordId, written, await scenesFor(user, watched));
-  return (await client.count({ index: INDEX_NAME, query })).count;
+  const filters = await scenesFor(user, watched);
+  const count = async (query: estypes.QueryDslQueryContainer) =>
+    (await client.count({ index: INDEX_NAME, query })).count;
+  const counted = await count(sayingWord(wordId, written, filters));
+  const word = counted > 0 ? undefined : (await uncountedWords(db, [wordId])).get(wordId);
+  return word ? count(sayingAsWritten(word, filters, reading)) : counted;
 }
 
 async function writingMeanings(db: Parameters<typeof writtenForms>[0], requests: readonly SceneRequest[]) {
@@ -394,21 +417,15 @@ export async function pickScenes(
           index: INDEX_NAME,
           searches: sampled.flatMap((request) => [
             {},
-            {
-              size: SAMPLE_SIZE,
-              track_total_hits: false,
-              _source: ['textJa'],
-              docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
-              query: sampleQuery(
-                request.wordId,
-                forms.get(request.wordId) ?? [],
+            sampleSearch(
+              sampleQuery(
+                sayingWord(request.wordId, forms.get(request.wordId) ?? [], exclusions),
                 request.seed,
-                exclusions,
                 shows,
                 own !== undefined,
                 meanings.get(request.wordId),
               ),
-            },
+            ),
           ]),
         });
 
@@ -418,16 +435,20 @@ export async function pickScenes(
     wordIds.filter((id) => spokenWord(id) !== wordId && !isKnown(id) && !isKnown(spokenWord(id))).length;
 
   const picked: Picked[] = requests.flatMap((request) =>
-    request.segmentId ? [{ request, ids: [request.segmentId], unknown: new Map() }] : [],
+    request.segmentId ? [chosenPick(request, request.segmentId)] : [],
   );
-  const rankHits = (request: SceneRequest, item: estypes.MsearchResponseItem | undefined) => {
+  const rankHits = (
+    request: SceneRequest,
+    item: estypes.MsearchResponseItem | undefined,
+    uncounted?: UncountedWord,
+  ) => {
     if (!isSuccessfulMsearchItem(item)) return [] as Array<Candidate & { unknown: number; cost: number }>;
     const recent = request.recent ?? [];
     const written = forms.get(request.wordId) ?? [];
     const isAsWritten = asWritten(written);
     const writing = parseStudyCardKey(request.key)?.kind === 'writing';
     const word = writing && request.wordId > 0 ? written.find(hasKanji) : undefined;
-    const candidates = (item as estypes.SearchResponseBody).hits.hits.map((hit) => {
+    const candidates = (item as estypes.SearchResponseBody).hits.hits.flatMap((hit) => {
       const candidate: Candidate = {
         id: Number(hit._id),
         wordIds: numbers(hit.fields, 'wordIds'),
@@ -437,7 +458,9 @@ export async function pickScenes(
         durationMs: numbers(hit.fields, 'durationMs')[0] ?? 0,
       };
       const unknown = unknownIn(candidate.wordIds, request.wordId);
-      const text = (hit._source as Pick<SegmentDocumentShape, 'textJa'> | undefined)?.textJa ?? '';
+      const { textJa: text = '', tokens = [] } = (hit._source ?? {}) as Partial<SegmentDocumentShape>;
+      const saying = uncounted && tokensOfUncounted(tokens, uncounted, parseStudyCardKey(request.key)?.reading);
+      if (saying?.length === 0) return [];
       const cost =
         sceneCost(
           { ...candidate, unknown: reader.personalized ? unknown : 0 },
@@ -448,14 +471,37 @@ export async function pickScenes(
         ) +
         (Array.isArray(hit.matched_queries) && hit.matched_queries.includes('writingMeaning') ? -9 : 0) +
         (isAsWritten(text) ? 0 : NOT_AS_WRITTEN) +
+        (uncounted && isGuess(tokens, uncounted, saying ?? []) ? NOT_AS_WRITTEN : 0) +
         (word ? writingContextCost(text, word, candidate.durationMs) : 0);
-      return { ...candidate, unknown, cost };
+      return [{ ...candidate, unknown, cost }];
     });
     candidates.sort((a, b) => a.cost - b.cost);
     return (request.byEar ? forEar(candidates, request, !!reader.personalized) : candidates).slice(
       0,
       Math.max(word ? 2 * FINALISTS : FINALISTS, (request.count ?? 1) + 2),
     );
+  };
+
+  const picksAsWritten = async (cards: ReadonlyArray<{ request: SceneRequest; word: UncountedWord }>) => {
+    const chosen = cards.flatMap(({ request }) => (request.segmentId ? [chosenPick(request, request.segmentId)] : []));
+    const open = cards.filter(({ request }) => !request.segmentId);
+    if (open.length === 0) return chosen;
+    const { responses } = await client.msearch({
+      index: INDEX_NAME,
+      searches: open.flatMap(({ request, word }) => [
+        {},
+        sampleSearch(
+          sampleQuery(
+            sayingAsWritten(word, exclusions, parseStudyCardKey(request.key)?.reading),
+            request.seed,
+            shows,
+            own !== undefined,
+          ),
+          'tokens',
+        ),
+      ]),
+    });
+    return [...chosen, ...open.map(({ request, word }, i) => pickOf(request, rankHits(request, responses[i], word)))];
   };
 
   // Writing cards for numerals/counters (e.g. 一つ, 十) may have zero `wordIds` hits because the
@@ -472,11 +518,7 @@ export async function pickScenes(
       missedWriting.push(request);
       return;
     }
-    picked.push({
-      request,
-      ids: best.map((candidate) => candidate.id),
-      unknown: new Map(best.map((candidate) => [candidate.id, candidate.unknown])),
-    });
+    picked.push(pickOf(request, best));
   });
 
   if (missedWriting.length) {
@@ -484,36 +526,46 @@ export async function pickScenes(
       index: INDEX_NAME,
       searches: missedWriting.flatMap((request) => [
         {},
-        {
-          size: SAMPLE_SIZE,
-          track_total_hits: false,
-          _source: ['textJa'],
-          docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
-          query: sampleQuery(
-            request.wordId,
-            [(forms.get(request.wordId) ?? []).find(hasKanji) ?? ''].filter(Boolean),
+        sampleSearch(
+          sampleQuery(
+            sayingWord(
+              request.wordId,
+              [(forms.get(request.wordId) ?? []).find(hasKanji) ?? ''].filter(Boolean),
+              exclusions,
+              false,
+            ),
             request.seed,
-            exclusions,
             shows,
             own !== undefined,
             meanings.get(request.wordId),
-            false,
           ),
-        },
+        ),
       ]),
     });
     missedWriting.forEach((request, i) => {
       const best = rankHits(request, fallback?.responses?.[i]);
-      if (!best.length) return;
-      picked.push({
-        request,
-        ids: best.map((candidate) => candidate.id),
-        unknown: new Map(best.map((candidate) => [candidate.id, candidate.unknown])),
-      });
+      if (best.length) picked.push(pickOf(request, best));
     });
   }
 
   const scenes = await readScenes(picked, exclusions, unknownIn, forms);
+
+  // A number, or what is said on its own, is not among the words that a sentence has. In the scene that its card has
+  // already it was not marked either.
+  const unmarked = requests.filter(
+    ({ key, wordId }) =>
+      wordId > 0 && !scenes.get(key)?.[0]?.wordTokens.length && parseStudyCardKey(key)?.kind !== 'writing',
+  );
+  if (unmarked.length > 0) {
+    const uncounted = await uncountedWords(db, [...new Set(unmarked.map(({ wordId }) => wordId))]);
+    const lines = await picksAsWritten(
+      unmarked.flatMap((request) => {
+        const word = uncounted.get(request.wordId);
+        return word ? [{ request, word }] : [];
+      }),
+    );
+    for (const [key, list] of await readScenes(lines, exclusions, unknownIn, forms, uncounted)) scenes.set(key, list);
+  }
 
   // A word taken from a title was found in one of its lines, but maybe only in kana (カメ for 亀) or cut in another way by
   // the index. That line is where the word comes from, so it is shown before saying that there is none.
@@ -534,32 +586,19 @@ export async function pickScenes(
     index: INDEX_NAME,
     searches: unseen.flatMap(({ wordId }) => [
       {},
-      {
-        size: SAMPLE_SIZE,
-        track_total_hits: false,
-        _source: ['textJa'],
-        docvalue_fields: ['wordIds', 'characterCount', 'quality', 'mediaId', 'durationMs'],
-        query: {
-          bool: {
-            filter: [
-              ...exclusions.filter,
-              { terms: { mediaId: [...studied] } },
-              { terms: { wordIds: countedAs(wordId) } },
-            ],
-            must_not: exclusions.must_not,
-          },
+      sampleSearch({
+        bool: {
+          filter: [
+            ...exclusions.filter,
+            { terms: { mediaId: [...studied] } },
+            { terms: { wordIds: countedAs(wordId) } },
+          ],
+          must_not: exclusions.must_not,
         },
-      },
+      }),
     ]),
   });
-  const lines = unseen.map((request, i): Picked => {
-    const best = rankHits(request, responses[i]);
-    return {
-      request,
-      ids: best.map((candidate) => candidate.id),
-      unknown: new Map(best.map((candidate) => [candidate.id, candidate.unknown])),
-    };
-  });
+  const lines = unseen.map((request, i) => pickOf(request, rankHits(request, responses[i])));
   for (const [key, list] of await readScenes(lines, exclusions, unknownIn, forms)) scenes.set(key, list);
   return scenes;
 }
@@ -599,6 +638,7 @@ async function readScenes(
   exclusions: Filters,
   unknownIn: (wordIds: readonly number[], wordId: number) => number,
   forms: ReadonlyMap<number, string[]>,
+  uncounted?: ReadonlyMap<number, UncountedWord>,
 ): Promise<Map<string, StudyScene[]>> {
   const ids = [...new Set(picked.flatMap((pick) => pick.ids))];
   if (ids.length === 0) return new Map();
@@ -633,9 +673,12 @@ async function readScenes(
       if (!segment || !media) continue;
       const glyph = request.wordId < 0 ? targetCharacter(request.wordId) : null;
       if (glyph && !segment.textJa.content.includes(glyph)) continue;
+      const uncountedWord = uncounted?.get(request.wordId);
       let wordTokens = glyph
         ? (segment.textJa.tokens ?? []).flatMap((token, i) => (token.s.includes(glyph) ? [i] : []))
-        : tokensSaying(tokensOf(segment), attributed, request.wordId);
+        : uncountedWord
+          ? tokensOfUncounted(segment.textJa.tokens ?? [], uncountedWord, reading)
+          : tokensSaying(tokensOf(segment), attributed, request.wordId);
       if (wordWriting && word && reading && !wordTokens.length) {
         wordTokens = (segment.textJa.tokens ?? []).flatMap((token, i) =>
           token.s === word && toHiragana(token.r) === reading ? [i] : [],
@@ -652,7 +695,7 @@ async function readScenes(
       if (!glyph && wordTokens.length === 0 && !request.segmentId) continue;
       const { textJa } = segment;
       const tokens =
-        !wordWriting && !glyph && reading && textJa.tokens
+        !wordWriting && !glyph && !uncountedWord && reading && textJa.tokens
           ? readAsCard(textJa.tokens, wordTokens, reading)
           : textJa.tokens;
       list.push({
