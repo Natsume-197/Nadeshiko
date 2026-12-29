@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiAlertCircleOutline, mdiImageOffOutline } from '@mdi/js';
+import { mdiAlertCircleOutline, mdiImageOffOutline, mdiInformationOutline } from '@mdi/js';
 import type { ImportProblem } from '~/composables/useStudyImport';
 import type { AnkiChoice, AnkiDeck, AnkiOverview } from '~/utils/studyImport/anki';
 import { APP_NAMES } from '~/utils/studyImport/apps';
@@ -11,6 +11,8 @@ const props = defineProps<{
   problem: ImportProblem | null;
   /** Only the words they have studied are of use, and nothing else of their cards. */
   onlyStudied?: boolean;
+  /** Someone else made the deck, so it has no history to bring. */
+  downloaded?: boolean;
 }>();
 const emit = defineEmits<{ next: [choice: AnkiChoice]; cancel: [] }>();
 
@@ -80,8 +82,8 @@ const next = () =>
     <p v-if="decks.length === 0" class="import-choice__notice" role="alert">{{ t('study.import.problem.empty') }}</p>
     <template v-else>
       <p v-if="overview.noHistory" class="import-choice__notice" data-testid="study-import-no-history">
-        <UiBaseIcon :path="mdiAlertCircleOutline" w="w-5" h="h-5" :size="20" />
-        {{ t('study.import.choose.noHistory') }}
+        <UiBaseIcon :path="downloaded ? mdiInformationOutline : mdiAlertCircleOutline" w="w-5" h="h-5" :size="20" />
+        {{ t(downloaded ? 'study.import.downloaded.noHistory' : 'study.import.choose.noHistory') }}
       </p>
       <p v-if="overview.noMedia && !onlyStudied" class="import-choice__notice" data-testid="study-import-no-media">
         <UiBaseIcon :path="mdiImageOffOutline" w="w-5" h="h-5" :size="20" />

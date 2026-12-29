@@ -7,6 +7,7 @@ import {
   mdiStar,
   mdiSyllabaryHiragana,
   mdiTextBox,
+  mdiTrayArrowDown,
 } from '@mdi/js';
 import { DECK_WAYS, type DeckWay } from '~/composables/useNewDeck';
 
@@ -15,16 +16,19 @@ const props = defineProps<{ onlySources?: boolean }>();
 const emit = defineEmits<{ choose: [way: DeckWay] }>();
 
 const { t } = useI18n();
+/** They bring cards of their own, in decks of their own. */
+const NOT_SOURCES: readonly DeckWay[] = ['downloaded', 'anki', 'empty'];
 const LOOKS = {
   show: { icon: mdiMovieOpen, tone: 'red' },
   list: { icon: mdiFormatListBulletedSquare, tone: 'green' },
   text: { icon: mdiTextBox, tone: 'yellow' },
+  downloaded: { icon: mdiTrayArrowDown, tone: 'yellow' },
   kana: { icon: mdiSyllabaryHiragana, tone: 'green' },
   kanji: { icon: mdiPencilOutline, tone: 'blue' },
   anki: { icon: mdiStar, tone: 'blue' },
   empty: { icon: mdiPlusBox, tone: 'plain' },
 } as const;
-const ways = computed(() => (props.onlySources ? DECK_WAYS.filter((way) => way !== 'empty' && way !== 'anki') : DECK_WAYS));
+const ways = computed(() => (props.onlySources ? DECK_WAYS.filter((way) => !NOT_SOURCES.includes(way)) : DECK_WAYS));
 </script>
 
 <template>

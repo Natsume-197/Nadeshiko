@@ -1,7 +1,7 @@
 import type { SourceName } from '~/utils/study';
 
 /** The ways to have a deck. */
-export const DECK_WAYS = ['show', 'list', 'text', 'kana', 'kanji', 'anki', 'empty'] as const;
+export const DECK_WAYS = ['show', 'list', 'text', 'downloaded', 'kana', 'kanji', 'anki', 'empty'] as const;
 export type DeckWay = (typeof DECK_WAYS)[number];
 
 /** What the lists of words are for. */

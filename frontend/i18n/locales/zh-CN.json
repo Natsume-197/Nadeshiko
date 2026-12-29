@@ -5015,6 +5015,10 @@
         "nadeshiko": "你在这里保存的备份",
         "others": "能导出 Anki 牌组的其他应用也可以：请选择 Anki。"
       },
+      "downloaded": {
+        "about": "直接选择你下载的文件。我们词典中有的单词会被导入；语法卡片或整句卡片可能不会导入。",
+        "noHistory": "这些单词会作为新单词开始。你已经在这里学习的单词会保留进度。"
+      },
       "file": {
         "title": "来自 {app} 的文件",
         "other": "其他应用",
@@ -5476,6 +5480,8 @@
         "listAbout": "学习日语中最常用的单词，或某个 JLPT 等级的单词。",
         "text": "你自己的文本",
         "textAbout": "粘贴文本或打开文件：字幕、书籍、歌词。",
+        "downloaded": "下载的牌组",
+        "downloadedAbout": "打开 .apkg 文件，例如 AnkiWeb 上分享的牌组。",
         "anki": "Anki",
         "ankiAbout": "导入单词、同步牌组或导入文件。",
         "empty": "空牌组",

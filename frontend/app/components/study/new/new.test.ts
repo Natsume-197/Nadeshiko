@@ -364,6 +364,7 @@ describe('a new deck', () => {
       'Show or film',
       'Word list',
       'Your own text',
+      'Downloaded deck',
       'Kana',
       'Kanji',
       'Anki',
@@ -639,6 +640,25 @@ describe('with Anki', () => {
     // It is taken once.
     expect(takeImport()).toBeNull();
     expect(isOpen()).toBe(false);
+  });
+
+  test('a deck that someone else made says so to the page that brings it in', async () => {
+    const it = await open();
+    await it.press('study-way-downloaded');
+    expect(it.title()).toBe('Downloaded deck');
+    expect(it.page.text()).not.toContain('Include scheduling information');
+    const file = new File(['x'], 'shared.apkg');
+    const input = it.at('study-new-file');
+    Object.defineProperty(input.element, 'files', { value: [file] });
+    await input.trigger('change');
+    expect(push).toHaveBeenCalledWith('/study/import?from=anki&deck=downloaded');
+    expect(takeImport()).toBe(file);
+  });
+
+  test('a deck that is there already does not get one', async () => {
+    const it = await open({ deck: { id: 1, name: 'Mine' } });
+    expect(it.at('study-way-text').exists()).toBe(true);
+    expect(it.at('study-way-downloaded').exists()).toBe(false);
   });
 
   test('words open the vocabulary picker without creating a deck', async () => {

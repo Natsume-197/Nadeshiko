@@ -5015,6 +5015,10 @@
         "nadeshiko": "A backup you saved here",
         "others": "Any other app that saves decks for Anki works too: choose Anki."
       },
+      "downloaded": {
+        "about": "Choose the file just as you downloaded it. The words that are in our dictionary come in; cards for grammar or whole sentences may be left out.",
+        "noHistory": "The words start as new. The ones you already study here keep their progress."
+      },
       "file": {
         "title": "Your file from {app}",
         "other": "Another app",
@@ -5476,6 +5480,8 @@
         "listAbout": "Study the most common words in Japanese, or the ones of a JLPT level.",
         "text": "Your own text",
         "textAbout": "Paste a text or open a file: subtitles, a book, a song.",
+        "downloaded": "Downloaded deck",
+        "downloadedAbout": "Open an .apkg file, like the ones shared on AnkiWeb.",
         "anki": "Anki",
         "ankiAbout": "Bring in words, sync decks or import a file.",
         "empty": "Empty deck",

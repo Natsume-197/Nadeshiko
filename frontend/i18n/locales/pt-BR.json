@@ -5015,6 +5015,10 @@
         "nadeshiko": "Uma cópia de segurança salva aqui",
         "others": "Qualquer outro app que salve baralhos para o Anki também serve: escolha Anki."
       },
+      "downloaded": {
+        "about": "Escolha o arquivo do jeito que você baixou. Entram as palavras que estão no nosso dicionário; cartões de gramática ou de frases inteiras podem ficar de fora.",
+        "noHistory": "As palavras começam como novas. As que você já estuda aqui mantêm o progresso."
+      },
       "file": {
         "title": "Seu arquivo do {app}",
         "other": "Outro app",
@@ -5476,6 +5480,8 @@
         "listAbout": "Estude as palavras mais comuns do japonês, ou as de um nível do JLPT.",
         "text": "Seu próprio texto",
         "textAbout": "Cole um texto ou abra um arquivo: legendas, um livro, uma música.",
+        "downloaded": "Baralho baixado",
+        "downloadedAbout": "Abra um arquivo .apkg, como os compartilhados no AnkiWeb.",
         "anki": "Anki",
         "ankiAbout": "Traga palavras, sincronize baralhos ou importe um arquivo.",
         "empty": "Baralho vazio",

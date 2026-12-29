@@ -5015,6 +5015,10 @@
         "nadeshiko": "Cadangan yang kamu simpan di sini",
         "others": "Aplikasi lain yang bisa menyimpan dek untuk Anki juga bisa: pilih Anki."
       },
+      "downloaded": {
+        "about": "Pilih berkas persis seperti saat kamu mengunduhnya. Kata yang ada di kamus kami akan masuk; kartu tata bahasa atau kalimat utuh mungkin tidak ikut.",
+        "noHistory": "Semua kata mulai sebagai kata baru. Kata yang sudah kamu pelajari di sini tetap menyimpan kemajuannya."
+      },
       "file": {
         "title": "File dari {app}",
         "other": "Aplikasi lain",
@@ -5476,6 +5480,8 @@
         "listAbout": "Pelajari kata paling umum dalam bahasa Jepang, atau kata dari satu level JLPT.",
         "text": "Teksmu sendiri",
         "textAbout": "Tempel teks atau buka berkas: subtitle, buku, lagu.",
+        "downloaded": "Dek unduhan",
+        "downloadedAbout": "Buka berkas .apkg, seperti yang dibagikan di AnkiWeb.",
         "anki": "Anki",
         "ankiAbout": "Ambil kata, sinkronkan dek, atau impor berkas.",
         "empty": "Dek kosong",

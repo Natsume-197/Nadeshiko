@@ -385,6 +385,21 @@ test('a file without its history says so before anything is sent', async () => {
   expect(at('reviews').text()).toBe('with no reviews');
 });
 
+test('a downloaded deck asks for no export, and its words start as new', async () => {
+  const overview = liveAnki.overview as AnkiOverview;
+  opened = { ...liveAnki, overview: { ...overview, noHistory: true } };
+  await visit();
+  await at('downloaded').trigger('click');
+  await settle();
+  expect(router.currentRoute.value.query).toEqual({ from: 'anki', deck: 'downloaded' });
+  expect(heading()).toBe('Downloaded deck');
+  expect(at('about-downloaded').exists()).toBe(true);
+  expect(at('live').exists()).toBe(false);
+  await choose(new File(['PK'], 'shared.apkg'), 'next');
+  expect(at('no-history').text()).toContain('keep their progress');
+  expect(page.text()).not.toContain('Include scheduling information');
+});
+
 describe('the pictures and sounds of a deck', () => {
   /** What the file has, once its cards say which ones they want. */
   const media = (): OwnFiles => ({

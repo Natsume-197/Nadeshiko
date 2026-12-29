@@ -5015,6 +5015,10 @@
         "nadeshiko": "Una copia de seguridad que guardaste aquí",
         "others": "Cualquier otra app que guarde mazos para Anki también sirve: elige Anki."
       },
+      "downloaded": {
+        "about": "Elige el archivo tal como lo descargaste. Entran las palabras que estén en nuestro diccionario; las tarjetas de gramática o de frases completas pueden quedarse fuera.",
+        "noHistory": "Las palabras empiezan como nuevas. Las que ya estudias aquí conservan su progreso."
+      },
       "file": {
         "title": "Tu archivo de {app}",
         "other": "Otra app",
@@ -5476,6 +5480,8 @@
         "listAbout": "Estudia las palabras más comunes del japonés, o las de un nivel del JLPT.",
         "text": "Tu propio texto",
         "textAbout": "Pega un texto o abre un archivo: subtítulos, un libro, una canción.",
+        "downloaded": "Mazo descargado",
+        "downloadedAbout": "Abre un archivo .apkg, como los que se comparten en AnkiWeb.",
         "anki": "Anki",
         "ankiAbout": "Trae tus palabras, sincroniza mazos o importa un archivo.",
         "empty": "Mazo vacío",
