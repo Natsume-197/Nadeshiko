@@ -152,6 +152,15 @@
     else requestAnimationFrame(tellSize);
   }
 
+  /** The last one that was drawn by a community template, until it gives up. */
+  let drawnTurn = null;
+  // One may give up after it was drawn: when its files do not load, it wipes the page to say so. Ours goes in its place.
+  const giveUps = new MutationObserver(() => {
+    if (drawnTurn === null || document.getElementById('qa')) return;
+    send({ type: 'failed', turn: drawnTurn });
+    drawnTurn = null;
+  });
+
   /** Says when the card is drawn. A template may finish by itself after the card is in, or give up and wipe the page. */
   function report(turn, isOwn, tries = 0) {
     // The site has gone on to another one: this only tells it that the page is alive.
@@ -161,12 +170,17 @@
     else if (isOwn || card.getBoundingClientRect().height >= MIN_HEIGHT) {
       scenery = overTheMiddle();
       send({ type: 'shown', turn });
+      if (!isOwn) {
+        drawnTurn = turn;
+        giveUps.observe(document.body, { childList: true });
+      }
       tellSize();
     } else if (tries < TRIES) requestAnimationFrame(() => report(turn, isOwn, tries + 1));
   }
 
   function show({ turn, html, bodyClass, night, phone, back, isOwn, keys = KEYS, still = false }) {
     current = turn;
+    drawnTurn = null;
     revealed = back;
     siteKeys = keys;
     isStill = still;

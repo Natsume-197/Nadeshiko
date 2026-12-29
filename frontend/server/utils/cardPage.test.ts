@@ -119,6 +119,20 @@ describe('drawing', () => {
     words.mockRestore();
   });
 
+  test('says so when a template that was drawn gives up and wipes the page, and leaves the reader’s own alone', async () => {
+    const giveUp = async () => {
+      document.body.replaceChildren('Failed to render card.');
+      await new Promise((resolve) => setTimeout(resolve));
+      document.body.innerHTML = '<div id="qa"></div>';
+    };
+    await show('<p>1</p>');
+    await giveUp();
+    expect(last('failed')).toEqual({ type: 'failed', turn });
+    await show('<p>1</p>', false, { isOwn: true });
+    await giveUp();
+    expect(last('failed')).toBeUndefined();
+  });
+
   test('lets a script write where it is, and nothing wipe the page', async () => {
     await show(`<i>1</i><script>document.write('<i>2</i>', '<i>3</i>')</script><i>4</i>`);
     document.open();
