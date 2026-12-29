@@ -81,16 +81,16 @@ WORKDIR /deps
 RUN npm init -y >/dev/null \
   && npm install --omit=dev --no-audit --no-fund --save-exact \
     @opentelemetry/api@1.10.0 \
-    @opentelemetry/sdk-node@0.301.0 \
-    @opentelemetry/sdk-trace@3.1.0 \
-    @opentelemetry/exporter-trace-otlp-http@0.301.0 \
-    @opentelemetry/exporter-metrics-otlp-http@0.301.0 \
-    @opentelemetry/resources@3.1.0 \
-    @opentelemetry/sdk-metrics@3.1.0 \
-    @opentelemetry/instrumentation-http@0.301.0 \
-    @opentelemetry/instrumentation-undici@0.35.0 \
-    @opentelemetry/instrumentation-runtime-node@0.38.0 \
-    @opentelemetry/instrumentation-pino@0.71.0
+    @opentelemetry/sdk-node@0.303.0 \
+    @opentelemetry/sdk-trace@3.2.0 \
+    @opentelemetry/exporter-trace-otlp-http@0.303.0 \
+    @opentelemetry/exporter-metrics-otlp-http@0.303.0 \
+    @opentelemetry/resources@3.2.0 \
+    @opentelemetry/sdk-metrics@3.2.0 \
+    @opentelemetry/instrumentation-http@0.303.0 \
+    @opentelemetry/instrumentation-undici@0.37.0 \
+    @opentelemetry/instrumentation-runtime-node@0.40.0 \
+    @opentelemetry/instrumentation-pino@0.73.0
 
 FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 WORKDIR /app
