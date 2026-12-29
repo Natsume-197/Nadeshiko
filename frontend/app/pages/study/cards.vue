@@ -352,7 +352,7 @@ const brought = computed(() => {
           <p>{{ t('study.review.loadFailed') }}</p>
           <div><button type="button" class="nd-btn nd-study-btn" @click="load">{{ t('study.review.retry') }}</button></div>
         </div>
-        <div v-else-if="!found" class="cards-none is-tall"><span class="nd-spinner" role="status" :aria-label="t('study.loading')" /></div>
+        <StudyCardsSkeleton v-else-if="!found" />
         <div v-else-if="found.cards.length === 0" class="cards-none" data-testid="study-cards-none">
           <p>{{ t('study.cards.none.title') }}</p>
           <div v-if="filtered">
@@ -439,10 +439,6 @@ const brought = computed(() => {
   padding: 32px 20px;
   text-align: center;
   color: var(--ink-muted);
-}
-
-.cards-none.is-tall {
-  min-height: 60dvh;
 }
 
 .cards-none h2 {

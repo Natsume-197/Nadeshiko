@@ -125,6 +125,31 @@ describe('the statistics', () => {
     expect(study.load).toHaveBeenCalled();
   });
 
+  test('have their shape until the main ones come, and the slower ones keep theirs', async () => {
+    const waiting: Record<string, () => void> = {};
+    vi.stubGlobal('$fetch', async (path: string, options: Parameters<typeof serve>[1]) => {
+      const kind = path.endsWith('/known') || path.endsWith('/answers') ? 'slow' : 'main';
+      await new Promise<void>((resolve) => {
+        const before = waiting[kind];
+        waiting[kind] = () => {
+          before?.();
+          resolve();
+        };
+      });
+      return serve(path, options);
+    });
+    await visit();
+    expect(at('skeleton').attributes('aria-label')).toBe('Loading');
+    waiting.main?.();
+    await flushPromises();
+    expect(at('skeleton').exists()).toBe(false);
+    expect(at('known').find('[role="status"]').exists()).toBe(true);
+    expect(at('answers').find('[role="status"]').exists()).toBe(true);
+    waiting.slow?.();
+    await flushPromises();
+    expect(page.find('[role="status"]').exists()).toBe(false);
+  });
+
   test('look further back when asked, and the address remembers it', async () => {
     await visit('/study/stats?deck=2');
     expect(

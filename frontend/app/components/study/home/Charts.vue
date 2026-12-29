@@ -11,15 +11,22 @@ const props = defineProps<{
   due: boolean;
 }>();
 
-const { data, load } = useStatsRequest('study:calendar-failed', (signal) => studyStatsApi.calendar(signal));
+const { data, failed, load } = useStatsRequest('study:calendar-failed', (signal) => studyStatsApi.calendar(signal));
 onMounted(load);
 watch(() => props.revision, load);
 </script>
 
 <template>
-  <div v-if="data && (days || due)" class="charts" :class="{ 'is-one': !days || !due }">
-    <StudyHomeDays v-if="days" :calendar="data" :wide="!due" />
-    <StudyHomeDue v-if="due" :calendar="data" :today="today" />
+  <!-- With nothing to draw and no answer to wait for, it leaves no room. -->
+  <div v-if="(data || !failed) && (days || due)" class="charts" :class="{ 'is-one': !days || !due }">
+    <template v-if="data">
+      <StudyHomeDays v-if="days" :calendar="data" :wide="!due" />
+      <StudyHomeDue v-if="due" :calendar="data" :today="today" />
+    </template>
+    <template v-else>
+      <StudyHomeChartSkeleton v-if="days" />
+      <StudyHomeChartSkeleton v-if="due" />
+    </template>
   </div>
 </template>
 

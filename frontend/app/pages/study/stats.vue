@@ -105,7 +105,7 @@ const isEmpty = computed(() => {
 <template>
   <StudyArea :page="t('study.nav.stats')">
     <StudyStatsRetry v-if="failed" @retry="loadAll" />
-    <div v-else-if="!history || !cards || !stats" class="stats__wait"><span class="nd-spinner" role="status" :aria-label="t('study.loading')" /></div>
+    <StudyStatsSkeleton v-else-if="!history || !cards || !stats" />
 
     <div v-else-if="isEmpty" class="stats__wait" data-testid="study-stats-empty">
       <h2>{{ t('study.stats.empty.title') }}</h2>

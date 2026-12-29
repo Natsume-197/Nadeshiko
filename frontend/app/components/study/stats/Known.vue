@@ -28,7 +28,7 @@ const picked = ref<number | null>(null);
   <StudyStatsCard :title="t('study.stats.known')" :picked="picked === null ? null : texts[picked]" :empty="words !== null && points.every(({ known }) => known === 0)" data-testid="study-stats-known">
     <template v-if="words" #side>{{ now }}</template>
     <StudyStatsRetry v-if="failed" @retry="$emit('retry')" />
-    <span v-else-if="!words" class="nd-spinner known__wait" role="status" :aria-label="t('study.loading')" />
+    <span v-else-if="!words" class="nd-study-bone known__wait" role="status" :aria-label="t('study.loading')" />
     <StudyBars
       v-else
       v-model:picked="picked"
@@ -43,6 +43,6 @@ const picked = ref<number | null>(null);
 
 <style scoped>
 .known__wait {
-  margin: 56px auto;
+  height: 132px;
 }
 </style>

@@ -124,6 +124,28 @@ describe('the charts of the start page', () => {
     expect(asked).toBe(2);
   });
 
+  test('keep their room until they are read, only those that the reader wants, and leave it if they cannot be', async () => {
+    const answers: Array<{ give: (value: unknown) => void; fail: (reason: Error) => void }> = [];
+    vi.stubGlobal('$fetch', () => new Promise((give, fail) => answers.push({ give, fail })));
+    const { page } = await charts({ days: false });
+    const rooms = () => page.findAll('[data-testid="study-chart-skeleton"]').length;
+    expect(rooms()).toBe(1);
+    answers[0]?.give(calendar);
+    await flushPromises();
+    expect(rooms()).toBe(0);
+    expect(page.find('[data-testid="study-due"]').exists()).toBe(true);
+
+    const { page: lost } = await charts();
+    expect(lost.findAll('[data-testid="study-chart-skeleton"]')).toHaveLength(2);
+    answers[1]?.fail(new Error('down'));
+    await flushPromises();
+    expect(lost.find('.charts').exists()).toBe(false);
+    vi.stubGlobal('$fetch', async () => {
+      asked++;
+      return calendar;
+    });
+  });
+
   test('a day without study does not hide that there were none in a row', async () => {
     calendar = { ...calendar, streak: 0, days: [] };
     const { chart } = await charts();

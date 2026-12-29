@@ -1004,8 +1004,11 @@ describe('the start page on a device that keeps cards', () => {
     const page = open(StudyPage);
     await settle(4_900);
     expect(at(page, 'study-start-offline').exists()).toBe(false);
+    // The page has its shape from the start.
+    expect(at(page, 'study-skeleton').attributes('aria-label')).toBe('Loading');
     await settle(200);
     expect(at(page, 'study-start-offline').exists()).toBe(true);
+    expect(at(page, 'study-skeleton').exists()).toBe(false);
     await settle(5_000);
     expect([at(page, 'study-start-offline').exists(), at(page, 'study-day').exists()]).toEqual([false, true]);
   });

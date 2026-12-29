@@ -45,10 +45,10 @@ useLeaveOnSignOut();
 
 <template>
   <StudyArea :page="t('study.settings.title')">
-    <div v-if="!settings" class="study-settings__wait">
-      <button v-if="failed" type="button" class="nd-btn nd-study-btn" @click="study.load()">{{ t('study.review.retry') }}</button>
-      <span v-else class="nd-spinner" role="status" :aria-label="t('study.loading')" />
+    <div v-if="!settings && failed" class="study-settings__wait">
+      <button type="button" class="nd-btn nd-study-btn" @click="study.load()">{{ t('study.review.retry') }}</button>
     </div>
+    <StudySettingsSkeleton v-else-if="!settings" />
     <template v-else>
       <StudySettingsGroups :settings="settings" :decks="decks" :files="files" @save="study.saveSettings" @open="open" />
       <StudySettingsWindows ref="windows" :study="study" :settings="settings" :decks="decks" :cards="summary?.cards ?? 0" :studied="summary !== null && summary.since !== null" :files="files" />

@@ -284,6 +284,14 @@
     }
   }
 
+  /* Where a line of theirs is going to be. It stays still. */
+  .nd-study-bone {
+    display: block;
+    height: 14px;
+    border-radius: 6px;
+    background: var(--study-track);
+  }
+
   /* A button of theirs that is only its icon. */
   .nd-study-icon {
     display: grid;

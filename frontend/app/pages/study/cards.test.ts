@@ -360,6 +360,19 @@ describe('the list', () => {
     expect(rows()).toBe(2);
   });
 
+  test('has its shape until the cards come', async () => {
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    vi.stubGlobal('$fetch', async (path: string, options = {}) => held.then(() => serve(path, options)));
+    await visit('/study/cards');
+    expect(at('study-cards-skeleton').attributes('aria-label')).toBe('Loading');
+    answer();
+    await flushPromises();
+    expect([at('study-cards-skeleton').exists(), rows()]).toEqual([false, 50]);
+  });
+
   test('when it can not be loaded, trying again brings it', async () => {
     broken = '/cards';
     await visit('/study/cards');

@@ -65,7 +65,9 @@ async function showMore() {
       </li>
     </ul>
     <StudyStatsRetry v-if="failed" @retry="load" />
-    <span v-else-if="!data" class="nd-spinner answers__wait" role="status" :aria-label="t('study.loading')" />
+    <div v-else-if="!data" class="answers__wait" role="status" :aria-label="t('study.loading')">
+      <span v-for="n in 6" :key="n" class="nd-study-bone" aria-hidden="true" />
+    </div>
     <button v-else-if="data.more" type="button" class="answers__more" :disabled="loading" data-testid="study-stats-more" @click="showMore">
       {{ t('study.stats.latest.more') }}
     </button>
@@ -152,7 +154,9 @@ async function showMore() {
 }
 
 .answers__wait {
-  margin: 32px auto;
+  display: grid;
+  gap: 34px;
+  padding: 17px 20px;
 }
 
 .answers__more {

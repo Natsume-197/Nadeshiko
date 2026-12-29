@@ -120,8 +120,7 @@ watch(() => account.userId, load);
   <StudyArea :alone="!account.isLoggedIn" :titled="!account.isLoggedIn">
     <StudyHomeWelcome v-if="!account.isLoggedIn" @start="openLoginModal('study')" />
 
-    <div v-else-if="!settings || !summary || isSettling" class="study__wait">
-      <template v-if="isOutOfReach">
+    <div v-else-if="(!settings || !summary || isSettling) && isOutOfReach" class="study__wait">
         <p v-if="kept">{{ kept === 'cards' ? t('study.offline.home') : t('study.offline.done') }}</p>
         <p v-else>{{ t('study.review.loadFailed') }}</p>
         <NuxtLink v-if="kept === 'cards'" :to="localePath('/study/review')" class="nd-btn-accent study__start" data-testid="study-start-offline">
@@ -129,9 +128,8 @@ watch(() => account.userId, load);
           {{ t('study.today.start') }}
         </NuxtLink>
         <button type="button" class="nd-btn" @click="load">{{ t('study.review.retry') }}</button>
-      </template>
-      <span v-else class="nd-spinner study__spinner" role="status" :aria-label="t('study.loading')" />
     </div>
+    <StudyHomeSkeleton v-else-if="!settings || !summary || isSettling" />
 
     <StudyHomeFirstVisit v-else-if="isFirstVisit" />
 
@@ -202,11 +200,6 @@ watch(() => account.userId, load);
   padding-block: 80px;
   text-align: center;
   color: var(--ink-muted);
-}
-
-.study__spinner {
-  width: 28px;
-  height: 28px;
 }
 
 .study__start {

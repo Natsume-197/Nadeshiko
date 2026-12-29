@@ -59,7 +59,7 @@ vi.stubGlobal('$fetch', async (_url: string, { method = 'GET', body = {} as Part
 const IMMERSION = studyDeck({ id: 3, name: 'Immersion', settings: { newPerDay: 25, retention: 0.9 } });
 const JLPT = studyDeck({ id: 4 });
 
-async function open() {
+async function open(loaded = true) {
   const page = mount(Settings, {
     attachTo: document.body,
     global: {
@@ -74,7 +74,7 @@ async function open() {
       },
     },
   });
-  await flushPromises();
+  if (loaded) await flushPromises();
   return page;
 }
 type Page = Awaited<ReturnType<typeof open>>;
@@ -93,6 +93,14 @@ beforeEach(() => {
   sent = [];
   isDown = false;
   vi.clearAllMocks();
+});
+
+test('have their shape until the reader’s come', async () => {
+  const page = await open(false);
+  expect(at(page, 'study-settings-skeleton').attributes('aria-label')).toBe('Loading');
+  await flushPromises();
+  expect(at(page, 'study-settings-skeleton').exists()).toBe(false);
+  expect(newWords(page)).toBe('10');
 });
 
 test('a change shows at once, and goes back when it could not be saved', async () => {
