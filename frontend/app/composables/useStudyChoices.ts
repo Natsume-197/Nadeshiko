@@ -142,6 +142,11 @@ export function useStudyChoices() {
       ['hint', 'frontHint'],
       ['sentence', 'frontSentence'],
     ]),
+    /** Our own design always has the sentence, which says which of its meanings the word has. */
+    ourFronts: listed<'front'>([
+      ['both', 'frontBoth'],
+      ['sentence', 'frontSentence'],
+    ]),
     readings: listed<'frontReading'>([
       ['never', 'neverShown'],
       ['new', 'frontReadingNew'],

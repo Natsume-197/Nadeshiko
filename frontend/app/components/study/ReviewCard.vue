@@ -60,6 +60,8 @@ onMounted(() => face.value?.focus({ preventScroll: true }));
 
 /** With a picture in it, the front takes the room it needs. */
 const isTall = computed(() => !!props.card.kanji || props.look.picture === 'front' || props.look.picture === 'covered');
+/** Our own front is as tall as what it says. */
+const isFit = computed(() => !props.card.kanji && !props.card.byEar);
 </script>
 
 <template>
@@ -67,7 +69,7 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
   <article
     ref="face"
     class="review-card"
-    :class="{ 'is-dragging': dragging, 'is-front': !revealed, 'is-tall': isTall }"
+    :class="{ 'is-dragging': dragging, 'is-front': !revealed, 'is-tall': isTall, 'is-fit': isFit }"
     :style="offset ? { transform: `translateX(${offset}px) rotate(${offset / 40}deg)` } : undefined"
     tabindex="-1"
     :aria-label="label"
@@ -141,13 +143,18 @@ const isTall = computed(() => !!props.card.kanji || props.look.picture === 'fron
   cursor: pointer;
 }
 
-.review-card.is-front.is-tall {
+.review-card.is-front.is-fit {
+  flex: none;
+  max-height: none;
+}
+
+.review-card.is-front.is-tall:not(.is-fit) {
   flex: 1 0 auto;
   max-height: none;
 }
 
 @media (min-width: 760px) {
-  .review.is-compact .review-card.is-front:not(.is-tall) {
+  .review.is-compact .review-card.is-front:not(.is-tall, .is-fit) {
     max-height: 340px;
   }
 }

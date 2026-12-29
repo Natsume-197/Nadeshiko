@@ -67,6 +67,12 @@ describe('settings', () => {
     ['a chart neither shown nor hidden', { options: { forecast: null } }],
     ['a paused deck that waits a little', { options: { pausedWait: 1 } }],
     ['a drag to a side that answers nothing known', { options: { swipeLeft: 'maybe' } }],
+    ['an order of dictionaries without its ids', { options: { dictionaries: [{ on: true }] } }],
+    ['the same dictionary twice', { options: { dictionaries: [1, 2].map(() => ({ id: 'jmdict', on: true })) } }],
+    [
+      'more dictionaries than anybody can have',
+      { options: { dictionaries: Array.from({ length: 51 }, (_, i) => ({ id: `custom:${i}`, on: true })) } },
+    ],
     ['a sound nobody has', { options: { frontSound: 'song' } }],
     ['a key for something that is not done with one', { options: { keys: { explode: 'x' } } }],
     ['a key that is a whole sentence', { options: { keys: { undo: 'press this' } } }],

@@ -15,6 +15,7 @@ const props = defineProps<{
   revealed: boolean;
   front: StudyOptions['front'];
   hideTranslation: boolean;
+  dictionaries?: StudyOptions['dictionaries'];
   dark: boolean;
   label: string;
   ahead?: readonly string[];
@@ -35,6 +36,10 @@ const emit = defineEmits<{
 
 const { folder, load } = useCardTemplates();
 const { faceContext, cardTags } = useStudyFace();
+const { theirPages } = useCardDictionaries(
+  () => props.card,
+  () => ({ dictionaries: props.dictionaries ?? null }),
+);
 const frame = ref<InstanceType<typeof CardFrame> | null>(null);
 const text = shallowRef<CardTemplate | null>(null);
 
@@ -46,6 +51,8 @@ const side = computed<CardSide & { sounds: string[] }>(() => {
     faceContext(props.hideTranslation),
     asksWith(front, card.ambiguous),
     (file) => file.url,
+    // They can come while the front is in sight, which would be drawn again for nothing.
+    revealed ? theirPages.value : [],
   );
   for (const [name, value] of ankiFields(card.key, cardTags(card))) fields.set(name, value);
   const drawn = text.value ? templateSide(text.value, fields, revealed) : { html: null, sounds: [] };

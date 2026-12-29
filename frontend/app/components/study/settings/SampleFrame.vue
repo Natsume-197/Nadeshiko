@@ -31,6 +31,7 @@ const isDrawn = ref(false);
         :revealed="back"
         :front="look.front"
         :hide-translation="look.hideTranslation"
+        :dictionaries="look.dictionaries"
         :dark="isDark"
         :zoom="TEXT_SCALE[look.textSize]"
         :label="label"

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ref } from 'vue';
 import { cardOfTheirs, ownScene, reviewSchedule, scene, studyCard, TABERU } from '../../../test/study-fixtures';
 import { studyI18n } from '../../../test/study-i18n';
+import { useCardDictionaries } from '~/composables/useCardDictionaries';
 import { type CardLook, OPEN_LOOK, type StudyCard } from '~/utils/study';
 
 const englishMode = ref('show');
@@ -14,6 +15,20 @@ const blurs = ref(false);
 const heard: string[] = [];
 const speeds: unknown[] = [];
 vi.stubGlobal('useI18n', () => studyI18n);
+const user = { customDictionariesFingerprint: null as string | null };
+vi.stubGlobal('userStore', () => user);
+/** What the search answers with the reader's dictionaries. */
+let found: unknown[] = [];
+const wordsAsked: string[] = [];
+vi.mock('~/utils/wordLookup', () => ({
+  fetchWord: async ({ lemma }: { lemma: string }) => {
+    wordsAsked.push(lemma);
+    return { candidates: found };
+  },
+}));
+vi.mock('~/components/search/segment/YomitanContent.vue', () => ({
+  default: { props: ['content'], template: '<em class="yomitan">{{ content }}</em>' },
+}));
 vi.stubGlobal('useFormat', () => ({ formatNumber: String }));
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('useMediaName', () => ({ mediaName: (media: { nameEn: string }) => media.nameEn }));
@@ -33,20 +48,28 @@ const kanjiAsked: string[] = [];
 vi.mock('~/utils/kanjiLookup', () => ({
   fetchKanji: async (character: string, language: string) => {
     kanjiAsked.push(character);
-    const card = { character, meanings: ['one', 'two', 'three', 'four'], meaningsLanguage: language };
+    const card = {
+      character,
+      meanings: ['one', 'two', 'three', 'four'],
+      meaningsLanguage: language,
+      jlpt: 5,
+      readings: ['ショク', 'く.う', 'た.べる', 'は.む', 'く.らう'].map((reading) => ({ reading })),
+      components: [{ character: '人', meaning: 'person' }],
+      strokes: ['M1,1', 'M2,2'],
+      words: [
+        { headword: '食べる', reading: 'たべる', gloss: 'to eat' },
+        { headword: '食事', reading: 'しょくじ', gloss: 'meal' },
+      ],
+    };
     return { card: character === '払' ? null : card };
   },
 }));
-vi.mock('~/components/search/segment/PitchPattern.vue', () => ({
-  default: {
-    props: ['pattern'],
-    emits: ['play'],
-    template: '<button class="pitch" @click="$emit(\'play\', pattern.audioUrl)">[{{ pattern.downstep }}]</button>',
-  },
-}));
+vi.stubGlobal('useCardDictionaries', useCardDictionaries);
 
-import CardKanji from './CardKanji.vue';
+import CardAccent from './CardAccent.vue';
+import CardMeanings from './CardMeanings.vue';
 import CardPicture from './CardPicture.vue';
+import KanjiRows from './KanjiRows.vue';
 import NadeshikoCard from './NadeshikoCard.vue';
 
 type Props = { revealed?: boolean; playing?: boolean; heard?: boolean; look?: Partial<CardLook> };
@@ -54,7 +77,12 @@ function render(card: StudyCard = studyCard(), { look, ...props }: Props = {}) {
   return mount(NadeshikoCard, {
     props: { card, revealed: true, playing: false, ...props, look: { ...OPEN_LOOK, ...look } },
     global: {
-      components: { StudyCardPicture: CardPicture, StudyCardKanji: CardKanji },
+      components: {
+        StudyCardAccent: CardAccent,
+        StudyCardMeanings: CardMeanings,
+        StudyCardPicture: CardPicture,
+        StudyKanjiRows: KanjiRows,
+      },
       stubs: {
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         UiBaseIcon: true,
@@ -71,6 +99,8 @@ function render(card: StudyCard = studyCard(), { look, ...props }: Props = {}) {
   });
 }
 const at = (page: ReturnType<typeof render>, id: string) => page.find(`[data-testid="${id}"]`);
+const isCovered = (page: ReturnType<typeof render>, language: string) =>
+  at(page, `study-translation-${language}`).find('button[aria-label="Show translation"]').exists();
 
 beforeEach(() => {
   englishMode.value = 'show';
@@ -80,6 +110,9 @@ beforeEach(() => {
   heard.length = 0;
   speeds.length = 0;
   kanjiAsked.length = 0;
+  wordsAsked.length = 0;
+  user.customDictionariesFingerprint = null;
+  found = [];
 });
 
 describe('the front', () => {
@@ -87,11 +120,14 @@ describe('the front', () => {
     render(card, { revealed: false, look: { ...look, front: side } });
   const known = (more: Partial<StudyCard> = {}) => studyCard(undefined, { schedule: reviewSchedule(), ...more });
 
-  test('asks with the word alone, and says when it is new', () => {
-    const page = front(studyCard());
-    expect(page.text()).toBe('New word食べる');
-    expect(front(studyCard(undefined, { schedule: reviewSchedule() })).text()).toBe('食べる');
-  });
+  test.each(['word', 'both', 'hint'] as const)(
+    'asks with the word and its sentence, and gives no other hint: %s',
+    (side) => {
+      expect(front(studyCard(), side).text()).toBe('食べる毎日パンを食べる');
+      expect(front(known(), side).text()).toBe('食べる毎日パンを食べる');
+      expect(front(known(), side).find('button').exists()).toBe(false);
+    },
+  );
 
   test('asks with the sentence, with the word marked in it', () => {
     const page = front(studyCard(undefined, { schedule: reviewSchedule() }), 'sentence');
@@ -99,29 +135,9 @@ describe('the front', () => {
     expect(page.find('.nd-word-hit').text()).toBe('食べる');
   });
 
-  test('a word written like another shows its sentence too', () => {
-    const page = front(studyCard(undefined, { schedule: reviewSchedule(), ambiguous: true }));
-    expect(page.text()).toBe('食べる毎日パンを食べる');
-  });
-
   test('without a scene, it asks with the word even for a reader who prefers sentences', () => {
     for (const side of ['sentence', 'both', 'hint'] as const)
       expect(front(known({ scene: null }), side).text()).toBe('食べる');
-  });
-
-  test('asks with the word and its sentence', () => {
-    expect(front(known(), 'both').text()).toBe('食べる毎日パンを食べる');
-  });
-
-  test('keeps the sentence covered until it is asked for, and covers the next one', async () => {
-    const page = front(known(), 'hint');
-    expect(page.text()).toBe('食べるShow sentence');
-    await at(page, 'study-front-hint').trigger('click');
-    expect(page.text()).toBe('食べる毎日パンを食べる');
-    await page.setProps({ card: known({ scene: scene('scene-2') }) });
-    expect(page.text()).toBe('食べるShow sentence');
-    // Nobody could tell this one from the other without it.
-    expect(front(known({ ambiguous: true }), 'hint').text()).toBe('食べる毎日パンを食べる');
   });
 
   test.each([
@@ -183,10 +199,15 @@ describe('the back', () => {
     ).toBe(false);
   });
 
-  test('has the word with its reading, its meaning, the scene and where it is from', () => {
+  test('has the word with its reading, its meaning and the scene, and not where that is from', () => {
     const page = render();
-    expect(at(page, 'study-answer-word').text()).toBe('食たべる');
-    expect(at(page, 'study-answer-word').find('ruby rt').text()).toBe('た');
+    expect(at(page, 'study-answer-word').text()).toBe('食べる');
+    expect(at(page, 'study-accent').text()).toBe('たべる');
+    expect(
+      at(page, 'study-accent')
+        .findAll('.is-high')
+        .map((mora) => mora.text()),
+    ).toEqual(['べ']);
     expect(
       at(page, 'study-senses')
         .findAll('li')
@@ -195,7 +216,7 @@ describe('the back', () => {
     expect(at(page, 'study-picture').attributes('src')).toBe('https://cdn.test/scene-1.webp');
     expect(at(page, 'study-sentence').text()).toBe('毎日パンを食べる');
     expect(at(page, 'study-translation-EN').text()).toBe('I eat bread every day.');
-    expect(at(page, 'study-source').text()).toBe('Bread & Co · Episode 1 · 0:01:23');
+    expect(page.text()).not.toContain('Bread & Co');
   });
 
   test('past three meanings the rest open on demand, and close again on the next card', async () => {
@@ -218,23 +239,39 @@ describe('the back', () => {
 
   test('a reader without a scene sees the word and is told so', () => {
     const page = render(studyCard(undefined, { scene: null }));
-    expect(at(page, 'study-answer-word').text()).toBe('食たべる');
+    expect(at(page, 'study-answer-word').text()).toBe('食べる');
     expect(at(page, 'study-no-scene').exists()).toBe(true);
     expect(at(page, 'study-picture').exists()).toBe(false);
   });
 
   test('says of the word what the reader wants to know of it, and nothing else', async () => {
     const usual = render();
-    expect([usual.find('.pitch').exists(), at(usual, 'study-rank').exists()]).toEqual([true, false]);
+    expect([at(usual, 'study-accent').exists(), at(usual, 'study-rank').exists()]).toEqual([true, false]);
     expect(kanjiAsked).toEqual([]);
 
     const word = { ...TABERU, frequency: 155 };
     const page = render(studyCard(undefined, { word }), { look: { pitch: false, rank: true, kanji: true } });
     await flushPromises();
-    expect(page.find('.pitch').exists()).toBe(false);
+    expect(at(page, 'study-accent').exists()).toBe(false);
+    expect(at(page, 'study-reading').text()).toBe('たべる');
     expect(at(page, 'study-rank').text()).toContain('155');
-    expect(at(page, 'study-kanji').text()).toBe('食one, two, three');
-    expect(at(page, 'study-kanji').find('a').attributes('href')).toBe('/kanji/食');
+    expect(at(page, 'study-kanji').text()).toBe('食たべるショクくうはむone, two, threeN5');
+    expect(at(page, 'study-kanji-used').text()).toBe('たべる');
+  });
+
+  test('a kanji opens in its place, with how it is written, its parts and another word, and closes again', async () => {
+    const page = render(undefined, { look: { kanji: true } });
+    await flushPromises();
+    const head = at(page, 'study-kanji').find('button');
+    await head.trigger('click');
+    const more = at(page, 'study-kanji-more');
+    expect(more.findAll('path')).toHaveLength(2);
+    expect(more.text()).toContain('人person');
+    expect(more.text()).toContain('食事しょくじmeal');
+    expect(more.find('a').attributes('href')).toBe('/kanji/食');
+    expect(at(page, 'study-kanji').text()).toContain('four');
+    await head.trigger('click');
+    expect(at(page, 'study-kanji-more').exists()).toBe(false);
   });
 
   test.each([
@@ -281,7 +318,7 @@ describe('the back', () => {
 
   test('the word and the scene can be heard, one at a time', async () => {
     const page = render(undefined, { playing: true });
-    await page.find('.pitch').trigger('click');
+    await at(page, 'study-accent').trigger('click');
     expect(heard).toEqual(['https://cdn.test/pitch/taberu-2.opus']);
     expect(page.emitted('wordPlay')).toHaveLength(1);
     await page.setProps({ playing: false });
@@ -292,11 +329,114 @@ describe('the back', () => {
   });
 
   test('the word is said as slowly as the reader wants', async () => {
-    await render().find('.pitch').trigger('click');
-    await render(undefined, { look: { soundSpeed: 0.75 } })
-      .find('.pitch')
-      .trigger('click');
+    await at(render(), 'study-accent').trigger('click');
+    await at(render(undefined, { look: { soundSpeed: 0.75 } }), 'study-word-sound').trigger('click');
     expect(speeds).toEqual([1, 0.75]);
+  });
+});
+
+describe('the reader’s dictionaries', () => {
+  const says = (id: string, name: string, ...texts: string[]) => ({
+    dictionary: id,
+    dictionaryName: name,
+    senses: texts.map((text) => ({ definitions: [{ lang: 'ja', text }] })),
+  });
+  const jmdict = { dictionary: 'jmdict', dictionaryName: 'JMdict', senses: TABERU.entries?.[0]?.senses };
+  const many = (count: number) =>
+    Array.from({ length: count }, (_, i) => says(`custom:${i}`, `Dictionary ${i}`, `meaning ${i}`));
+  const answer = (entries: unknown[]) => {
+    user.customDictionariesFingerprint = 'stack';
+    found = [
+      { ...TABERU, id: 'another' },
+      { ...TABERU, entries },
+    ];
+  };
+  const shown = (page: ReturnType<typeof render>) => at(page, 'study-senses').text();
+
+  test('nobody is asked for a reader who has none, a kept card, or one with its own meaning', async () => {
+    render();
+    user.customDictionariesFingerprint = 'stack';
+    render({ ...studyCard(), kept: true });
+    render(studyCard(undefined, { meaning: 'comer' }));
+    await flushPromises();
+    expect(wordsAsked).toEqual([]);
+  });
+
+  test('one dictionary has no line to move between them', () => {
+    expect(at(render(), 'study-dictionary').exists()).toBe(false);
+  });
+
+  test('are asked for with the front, and show one at a time in the order of the search', async () => {
+    answer([says('custom:1', '国語辞典', '口に入れる'), jmdict]);
+    const page = render(undefined, { revealed: false });
+    await flushPromises();
+    expect(wordsAsked).toEqual(['食べる']);
+    await page.setProps({ revealed: true });
+    expect([at(page, 'study-dictionary').text(), at(page, 'study-dictionary-count').text()]).toEqual([
+      '国語辞典',
+      '1 / 2',
+    ]);
+    expect(shown(page)).toBe('口に入れる');
+    await at(page, 'study-dictionary-next').trigger('click');
+    expect(shown(page)).toContain('to eat');
+    // The kind of word is said again: it is another dictionary.
+    expect(shown(page)).toContain('Ichidan verb');
+    await at(page, 'study-dictionary-next').trigger('click');
+    expect(shown(page)).toBe('口に入れる');
+  });
+
+  test('with twenty of them there is as much on the card as with two, and the list goes to any', async () => {
+    answer(many(20));
+    const page = render();
+    await flushPromises();
+    expect(at(page, 'study-meanings').findAll('li')).toHaveLength(1);
+    await at(page, 'study-dictionary-previous').trigger('click');
+    expect(at(page, 'study-dictionary-count').text()).toBe('20 / 20');
+    await at(page, 'study-dictionary').trigger('click');
+    const list = at(page, 'study-dictionary-list').findAll('button');
+    expect(list).toHaveLength(20);
+    await list[7]?.trigger('click');
+    expect(shown(page)).toBe('meaning 7');
+    expect(at(page, 'study-dictionary-list').exists()).toBe(false);
+  });
+
+  test('go in the order of the cards, without those that are out, and a new one goes last', async () => {
+    answer(many(4));
+    const dictionaries = [
+      { id: 'custom:2', on: true },
+      { id: 'custom:1', on: false },
+      { id: 'custom:0', on: true },
+    ];
+    const page = render(undefined, { look: { dictionaries } });
+    await flushPromises();
+    await at(page, 'study-dictionary').trigger('click');
+    expect(
+      at(page, 'study-dictionary-list')
+        .findAll('b')
+        .map((name) => name.text()),
+    ).toEqual(['Dictionary 2', 'Dictionary 0', 'Dictionary 3']);
+  });
+
+  test('a word that is only in one that is out still has its meaning', async () => {
+    answer(many(1));
+    const page = render(undefined, { look: { dictionaries: [{ id: 'custom:0', on: false }] } });
+    await flushPromises();
+    expect(shown(page)).toBe('meaning 0');
+  });
+
+  test('what the card came with stays when they do not answer', async () => {
+    user.customDictionariesFingerprint = 'stack';
+    const page = render();
+    await flushPromises();
+    expect(shown(page)).toContain('to eat');
+  });
+
+  test('what a dictionary wrote with its own layout keeps it', async () => {
+    const definitions = [{ lang: 'ja', text: 'plain', structuredContent: 'laid out' }];
+    answer([{ dictionary: 'custom:1', senses: [{ definitions }] }]);
+    const page = render();
+    await flushPromises();
+    expect(page.find('.yomitan').text()).toBe('laid out');
   });
 });
 
@@ -309,7 +449,6 @@ describe('what the card brought from Anki', () => {
       alt: 'Picture of your card',
     });
     expect(at(page, 'study-translation-own').text()).toBe('The cat ate <the bread>.');
-    expect(at(page, 'study-source').text()).toBe('From your card');
     expect(at(page, 'study-translation-EN').exists()).toBe(false);
   });
 
@@ -346,11 +485,11 @@ describe('what the card brought from Anki', () => {
 
   test('its translation is covered, or out, as the reader has theirs', async () => {
     const page = render(cardOfTheirs(), { look: { hideTranslation: true } });
-    expect(at(page, 'study-translation-own').text()).toBe('Show translation');
+    expect(isCovered(page, 'own')).toBe(true);
     await at(page, 'study-translation-own').find('button').trigger('click');
     expect(at(page, 'study-translation-own').text()).toBe('The cat ate <the bread>.');
     englishMode.value = 'spoiler';
-    expect(at(render(cardOfTheirs()), 'study-translation-own').text()).toBe('Show translation');
+    expect(isCovered(render(cardOfTheirs()), 'own')).toBe(true);
     englishMode.value = 'hidden';
     spanishMode.value = 'hidden';
     expect(at(render(cardOfTheirs()), 'study-translation-own').exists()).toBe(false);
@@ -378,12 +517,17 @@ describe('a word that no scene says', () => {
 
   test('its translation follows the same rules as a scene’s', async () => {
     const page = render(card, { look: { hideTranslation: true } });
-    expect(page.text()).not.toContain('refund <now>');
+    expect(isCovered(page, 'EN')).toBe(true);
     await at(page, 'study-translation-EN').find('button').trigger('click');
     expect(at(page, 'study-translation-EN').text()).toBe('She asked for a refund <now>.');
     englishMode.value = 'hidden';
     expect(at(render(card), 'study-translation-EN').exists()).toBe(false);
     expect(at(render(card), 'study-example').exists()).toBe(true);
+  });
+
+  test('asks with that sentence too', () => {
+    const page = render(card, { revealed: false });
+    expect(at(page, 'study-front-sentence').text()).toBe('払い戻してもらう事を要求した。');
   });
 
   test('without any sentence it still has its meaning', () => {
@@ -411,12 +555,13 @@ describe('translations', () => {
 
   test('covered ones show when asked, one at a time, and cover again on the next scene', async () => {
     const page = render(studyCard(), { look: { hideTranslation: true } });
-    expect(at(page, 'study-translation-EN').text()).toBe('Show translation');
+    expect(isCovered(page, 'EN')).toBe(true);
     await at(page, 'study-translation-EN').find('button').trigger('click');
+    expect(isCovered(page, 'EN')).toBe(false);
     expect(at(page, 'study-translation-EN').text()).toBe('I eat bread every day.');
-    expect(at(page, 'study-translation-ES').text()).toBe('Show translation');
+    expect(isCovered(page, 'ES')).toBe(true);
     await page.setProps({ card: studyCard(undefined, { scene: scene('scene-2') }) });
-    expect(at(page, 'study-translation-EN').text()).toBe('Show translation');
+    expect(isCovered(page, 'EN')).toBe(true);
   });
 });
 

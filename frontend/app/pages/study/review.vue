@@ -452,6 +452,7 @@ watch(isOver, (over) => {
           :revealed="revealed && template !== null"
           :front="look.front"
           :hide-translation="look.hideTranslation"
+          :dictionaries="look.dictionaries"
           :label="cardLabel"
           :next="nextToDraw"
           :keys="keys"

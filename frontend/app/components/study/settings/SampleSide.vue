@@ -28,12 +28,6 @@ const isCovered = computed(
 const hasSentence = computed(() => sentenceRuns.value.length > 0);
 const isWordAsked = computed(() => props.back || props.look.front !== 'sentence' || !hasSentence.value);
 const isRead = computed(() => props.back || props.look.frontReading === 'always');
-const says = computed((): 'sentence' | 'covered' | null => {
-  if (!hasSentence.value) return null;
-  if (props.back) return 'sentence';
-  if (props.look.front === 'word') return null;
-  return props.look.front === 'hint' ? 'covered' : 'sentence';
-});
 const isHeard = computed(() => (props.back ? props.look.backSound : props.look.frontSound) !== 'none');
 
 const facts = computed(() => {
@@ -70,12 +64,10 @@ const translation = computed(() => {
         </p>
         <p v-if="meaning" class="sample-side__meaning">{{ meaning }}</p>
       </template>
-      <p v-if="says === 'covered'" class="sample-side__covered">{{ t('study.review.showSentence') }}</p>
-      <p v-else-if="says === 'sentence'" class="sample-side__sentence nd-sentence-ja" :class="{ 'ph-no-capture': own }" lang="ja"><span v-for="(run, i) in sentenceRuns" :key="i" :class="run.classes">{{ run.text }}</span></p>
+      <p v-if="hasSentence" class="sample-side__sentence nd-sentence-ja" :class="{ 'ph-no-capture': own }" lang="ja"><span v-for="(run, i) in sentenceRuns" :key="i" :class="run.classes">{{ run.text }}</span></p>
       <template v-if="back">
-        <p v-if="translation?.covered" class="sample-side__covered">{{ t('study.review.showTranslation') }}</p>
-        <p v-else-if="translation?.html" class="sample-side__translation" v-html="translation.html" />
-        <p v-else-if="translation" class="sample-side__translation ph-no-capture">{{ translation.text }}</p>
+        <p v-if="translation?.html" class="sample-side__translation" :class="{ 'is-covered': translation.covered }" v-html="translation.html" />
+        <p v-else-if="translation" class="sample-side__translation ph-no-capture" :class="{ 'is-covered': translation.covered }">{{ translation.text }}</p>
         <p v-if="kanji.length > 0" class="sample-side__facts">
           <span v-for="one in kanji" :key="one.character"><b lang="ja">{{ one.character }}</b> {{ one.meanings[0] }}</span>
         </p>
@@ -201,17 +193,14 @@ const translation = computed(() => {
   color: var(--ink);
 }
 
-.sample-side__translation,
-.sample-side__covered {
+.sample-side__translation {
   font-size: 13px;
   line-height: 20px;
   color: var(--ink-muted);
 }
 
-.sample-side__covered {
-  padding-inline: 10px;
-  border-radius: 6px;
-  background: var(--surface-lift);
+.sample-side__translation.is-covered {
+  filter: blur(4px);
 }
 
 @media (max-width: 640px) {

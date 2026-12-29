@@ -12,6 +12,7 @@ import * as paceItems from '~/composables/usePaceItems';
 import * as sourceChoices from '~/composables/useSourceChoices';
 import * as studyChoices from '~/composables/useStudyChoices';
 import * as studyDevice from '~/composables/useStudyDevice';
+import * as cardDictionaries from '~/composables/useCardDictionaries';
 import * as studyFace from '~/composables/useStudyFace';
 import * as studyRounds from '~/composables/useStudyRounds';
 import * as studyView from '~/composables/useStudyView';
@@ -36,7 +37,7 @@ vi.mock('@vueuse/core', async (original) => ({
   useElementSize: () => ({ width: ref(195), height: ref(300) }),
 }));
 importedByNuxt(catchUpPaces, ownWays, paceItems, sourceChoices, studyChoices, studyDevice);
-importedByNuxt(studyFace, studyRounds, studyView);
+importedByNuxt(cardDictionaries, studyFace, studyRounds, studyView);
 vi.stubGlobal('useI18n', () => studyI18n);
 vi.stubGlobal('useFormat', () => ({
   formatNumber: (value: number) => value.toLocaleString('en'),
@@ -48,6 +49,18 @@ const newDeck = ref(null);
 vi.stubGlobal('useNewDeck', () => newDeck);
 vi.stubGlobal('useLocalePath', () => (path: string) => path);
 vi.stubGlobal('userStore', () => ({ userId: '7' }));
+/** The reader's dictionaries, in the order of the search. */
+const dictionary = (id: number, more: object = {}) => ({
+  stackId: `custom:${id}`,
+  title: `Dictionary ${id}`,
+  enabled: true,
+  hasTerms: true,
+  ...more,
+});
+let uploaded: object[] = [];
+vi.stubGlobal('useNadeshikoSdk', () => ({
+  listUserDictionaries: async () => ({ dictionaries: uploaded, builtin: { id: 'jmdict', enabled: true, position: 1 } }),
+}));
 vi.stubGlobal('usePhone', () => ref(false));
 vi.stubGlobal('useIsDark', () => ref(true));
 const push = vi.fn();
@@ -501,9 +514,11 @@ describe('the windows', () => {
       sample();
       const { page, open } = render();
       await open('shows');
-      expect(sides(page)).toEqual(['食べる', '食たべるたべる [2]to eat毎日パンを食べるI eat bread every day.']);
+      expect(sides(page)).toEqual([
+        '食べる毎日パンを食べる',
+        '食たべるたべる [2]to eat毎日パンを食べるI eat bread every day.',
+      ]);
       const all: Partial<StudyOptions> = {
-        front: 'hint',
         frontReading: 'always',
         hideTranslation: true,
         pitch: false,
@@ -513,9 +528,10 @@ describe('the windows', () => {
       };
       await page.setProps({ settings: withOptions(all) });
       expect(sides(page)).toEqual([
-        '食たべるShow sentence',
-        '食たべる#512Matureto eat毎日パンを食べるShow translation',
+        '食たべる毎日パンを食べる',
+        '食たべる#512Matureto eat毎日パンを食べるI eat bread every day.',
       ]);
+      expect(at(page, 'study-sample-answer').find('.sample-side__translation').classes()).toContain('is-covered');
       expect(at(page, 'study-sample-front').attributes('style')).toContain('--card-text: 1.15');
       await page.setProps({ settings: withOptions({ front: 'sentence', picture: 'front' }) });
       expect(sides(page)[0]).toBe('毎日パンを食べる');
@@ -528,7 +544,7 @@ describe('the windows', () => {
       await open('look');
       await open('shows');
       expect(sent).toEqual([['GET sample', null]]);
-      expect(sides(page)[0]).toBe('食べる');
+      expect(sides(page)[0]).toBe('食べる毎日パンを食べる');
     });
 
     test('is in the design that they choose, with who made it', async () => {
@@ -549,6 +565,7 @@ describe('the windows', () => {
       expect(page.findAll('.study-line__name').map((name) => name.text())).toEqual([
         'What you see first',
         'Cover the translation',
+        'Manage custom dictionaries Upload your own dictionaries to see them on your cards.',
       ]);
     });
 
@@ -560,7 +577,7 @@ describe('the windows', () => {
       page.getComponent(Design).vm.$emit('failed');
       await nextTick();
       expect(at(page, 'study-sample').text()).toContain('This design could not be loaded.');
-      expect(sides(page)[0]).toBe('食べる');
+      expect(sides(page)[0]).toBe('食べる毎日パンを食べる');
       await page.setProps({ settings: withOptions({ template: 'lapis' }) });
       expect(page.findAll('.design')).toHaveLength(2);
     });
@@ -595,6 +612,60 @@ describe('the windows', () => {
     const { page, open } = render();
     await open('look');
     expect(at(page, 'study-set-width').exists()).toBe(false);
+  });
+
+  describe('the dictionaries of the cards', () => {
+    const names = (page: VueWrapper) =>
+      page.findAll('[data-testid="study-set-dictionary"] .study-line__name').map((name) => name.text());
+    afterEach(() => {
+      uploaded = [];
+    });
+
+    test('whoever has only ours is told how to have more', async () => {
+      const { page, open } = render();
+      await open('shows');
+      expect(at(page, 'study-set-dictionaries-same').exists()).toBe(false);
+      expect(at(page, 'study-manage-dictionaries').attributes('href')).toBe('/user/dictionaries');
+    });
+
+    test('go as in the search until the reader wants an order of their own', async () => {
+      uploaded = [dictionary(1), dictionary(2), dictionary(3, { hasTerms: false })];
+      const { page, open, patches } = render();
+      await open('shows');
+      await flushPromises();
+      expect(names(page)).toEqual([]);
+      await change(page, 'study-set-dictionaries-same', null);
+      const own = ['custom:1', 'jmdict', 'custom:2'].map((id) => ({ id, on: true }));
+      expect(patches()).toEqual([{ options: { dictionaries: own } }]);
+
+      await page.setProps({ settings: withOptions({ dictionaries: own }) });
+      // One that only says how common a word is has no meanings to show.
+      expect(names(page)).toEqual(['Dictionary 1', 'Nadeshiko JMdict', 'Dictionary 2']);
+      await page.find('[aria-label="Move up: Dictionary 2"]').trigger('click');
+      expect(patches().at(-1)).toEqual({
+        options: { dictionaries: ['custom:1', 'custom:2', 'jmdict'].map((id) => ({ id, on: true })) },
+      });
+      await page.find('[role="switch"][aria-label="Dictionary 1"]').trigger('click');
+      expect(patches().at(-1)).toEqual({ options: { dictionaries: [{ id: 'custom:1', on: false }, ...own.slice(1)] } });
+      await change(page, 'study-set-dictionaries-same', null);
+      expect(patches().at(-1)).toEqual({ options: { dictionaries: null } });
+    });
+
+    test('the last one stays, and one that is off in the search cannot be on here', async () => {
+      uploaded = [dictionary(1, { enabled: false }), dictionary(2)];
+      const dictionaries = [{ id: 'jmdict', on: false }];
+      const { page, open } = render(withOptions({ dictionaries }));
+      await open('shows');
+      await flushPromises();
+      const isStuck = (name: string) =>
+        page.find(`[role="switch"][aria-label="${name}"]`).attributes('disabled') !== undefined;
+      expect([isStuck('Dictionary 1'), isStuck('Dictionary 2'), isStuck('Nadeshiko JMdict')]).toEqual([
+        true,
+        true,
+        false,
+      ]);
+      expect(page.text()).toContain('Off in the search');
+    });
   });
 
   describe('the easy days', () => {

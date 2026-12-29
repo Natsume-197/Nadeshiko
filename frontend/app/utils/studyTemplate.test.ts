@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { ownScene, studyCard, TABERU } from '../../test/study-fixtures';
+import { dictionaryPages } from './cardDictionaries';
 import type { FaceContext } from './studyCardFace';
 import type { CardFront } from './studyNoteType';
 import { ankiFields, type CardTemplate, templateFields, templateSide } from './studyTemplate';
@@ -99,6 +100,59 @@ describe('the fields of a card', () => {
       );
     expect(spoken(['en'])).not.toContain('nd-gloss-lang');
     expect(spoken(['en', 'es'])).toContain('nd-gloss-lang');
+  });
+});
+
+describe('the dictionaries of the reader', () => {
+  const page = (id: number, more: object = {}) => {
+    const definitions = [{ lang: 'ja', text: `meaning <${id}>`, ...more }];
+    const entry = { dictionary: `custom:${id}`, dictionaryName: `Dictionary "${id}"`, senses: [{ definitions }] };
+    return dictionaryPages({ ...TABERU, entries: [entry] }, context.preference, 12);
+  };
+  const withPages = (id: 'kiku' | 'lapis' | 'senren', count: number, overrides = {}) => {
+    const pages = Array.from({ length: count }, (_, i) => page(i + 1)).flat();
+    return Object.fromEntries(templateFields(id, card(overrides), context, 'word', undefined, pages));
+  };
+  const namesIn = (html = '') =>
+    [...html.matchAll(/data-dictionary="Dictionary &quot;(\d+)&quot;"/g)].map(([, name]) => name);
+
+  test.each([
+    ['kiku', 'MainDefinition', 'Glossary'],
+    ['lapis', 'MainDefinition', 'Glossary'],
+    ['senren', 'definition', 'glossary'],
+  ] as const)('%s has the first as its main one and the rest after it, once each', (id, main, glossary) => {
+    const fields = withPages(id, 20);
+    expect(namesIn(fields[main])).toEqual(['1']);
+    expect(namesIn(fields[glossary])).toEqual(Array.from({ length: 19 }, (_, i) => String(i + 2)));
+    expect(fields[main]).toContain('meaning &lt;1&gt;');
+    expect(withPages(id, 1)).not.toHaveProperty(glossary);
+  });
+
+  test('what the reader wrote themself goes before all of them', () => {
+    const fields = withPages('kiku', 3, { meaning: 'comer' });
+    expect(fields.MainDefinition).toBe('<div class="nd-own">comer</div>');
+    expect(fields).not.toHaveProperty('Glossary');
+  });
+
+  test('keep their own layout, by the names Yomitan gives it, and nothing that does something', () => {
+    const structuredContent = [
+      {
+        tag: 'div',
+        data: { content: 'glossary', scClass: 'tag', 使い分け: 'x' },
+        style: { fontWeight: 'bold', color: 'red;top:0' },
+        content: 'a\nb',
+      },
+      { tag: 'script', content: '<x>' },
+      { tag: 'a', href: 'javascript:alert(1)', content: 'one' },
+      { tag: 'a', href: 'https://a.test/?a="b', content: 'two' },
+    ];
+    const html = templateFields('kiku', card(), context, 'word', undefined, page(1, { structuredContent })).get(
+      'MainDefinition',
+    );
+    expect(html).toContain(
+      '<div style="font-weight:bold" data-sc-content="glossary" data-sc-sc-class="tag" data-sc使い分け="x">a<br>b</div>',
+    );
+    expect(html).toContain('<span>&lt;x&gt;</span><a>one</a><a href="https://a.test/?a=&quot;b">two</a>');
   });
 });
 

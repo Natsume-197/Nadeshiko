@@ -69,11 +69,12 @@ const DEFAULT_OPTIONS: StudyOptions = {
   picture: 'back',
   frontSound: 'none',
   backSound: 'scene',
-  hideTranslation: false,
+  hideTranslation: true,
   pitch: true,
   rank: false,
-  kanji: false,
+  kanji: true,
   standing: false,
+  dictionaries: null,
   textSize: 'normal',
   soundSpeed: 1,
   scenes: 'best',
@@ -149,6 +150,16 @@ const isRounds = (value: unknown): boolean =>
   isOneOf(ROUND_LATE)(value.late) &&
   (value.extra === null || isSpan(value.extra));
 
+/** More than any account can have. */
+const MOST_DICTIONARIES = 50;
+const isDictionaryOrder = (value: unknown): boolean =>
+  Array.isArray(value) &&
+  value.length <= MOST_DICTIONARIES &&
+  value.every(
+    (one) => isRecord(one) && typeof one.id === 'string' && /^[\w:-]{1,64}$/.test(one.id) && isBoolean(one.on),
+  ) &&
+  new Set(value.map((one) => one.id)).size === value.length;
+
 const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } = {
   buttons: isOneOf([2, 4]),
   front: isOneOf(STUDY_FRONTS),
@@ -162,6 +173,7 @@ const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } 
   rank: isBoolean,
   kanji: isBoolean,
   standing: isBoolean,
+  dictionaries: (value) => value === null || isDictionaryOrder(value),
   textSize: isOneOf(TEXT_SIZES),
   soundSpeed: isOneOf(SOUND_SPEEDS),
   scenes: isOneOf(SCENE_CHOICES),

@@ -6,6 +6,7 @@ import { nextTick, ref } from 'vue';
 import { cardTemplatePath } from '#shared/utils/cardTemplates';
 import { reviewSchedule, scene, studyCard } from '../../../test/study-fixtures';
 import { studyI18n } from '../../../test/study-i18n';
+import { useCardDictionaries } from '~/composables/useCardDictionaries';
 import { useCardTemplates } from '~/composables/useCardTemplates';
 import { useStudyFace } from '~/composables/useStudyFace';
 import TemplateCard from './TemplateCard.vue';
@@ -24,6 +25,11 @@ vi.stubGlobal('useTranslationLanguages', () => ({ languages: ref(['EN']), dictio
 vi.stubGlobal('useRuntimeConfig', () => ({ public: { cardOrigin: 'https://cards.test' } }));
 vi.stubGlobal('useCardTemplates', useCardTemplates);
 vi.stubGlobal('useStudyFace', useStudyFace);
+vi.stubGlobal('useCardDictionaries', useCardDictionaries);
+const user = { customDictionariesFingerprint: null as string | null };
+vi.stubGlobal('userStore', () => user);
+let found: unknown[] = [];
+vi.mock('~/utils/wordLookup', () => ({ fetchWord: async () => ({ candidates: found }) }));
 const dark = ref(true);
 vi.stubGlobal('useIsDark', () => dark);
 const play = vi.fn();
@@ -211,6 +217,37 @@ describe('the frame of a template', () => {
     await plain.say({ type: 'ready' });
     expect(plain.last('show')).toMatchObject({ keys: undefined, still: true, mouse: false });
     plain.wrapper.unmount();
+  });
+
+  test('has the reader’s dictionaries on the back, in the order of the cards, and the front stays as it was drawn', async () => {
+    user.customDictionariesFingerprint = 'stack';
+    const says = (id: number) => ({
+      dictionary: `custom:${id}`,
+      dictionaryName: `Dictionary ${id}`,
+      senses: [{ definitions: [{ lang: 'ja', text: `meaning ${id}` }] }],
+    });
+    found = [{ ...studyCard().word, entries: [says(1), says(2), says(3)] }];
+    texts[`https://cards.test${cardTemplatePath('senren')}site.json`] = {
+      ...TEXT,
+      front: '{{definition}}',
+      back: '{{definition}}|{{glossary}}',
+    };
+    const dictionaries = [
+      { id: 'custom:3', on: true },
+      { id: 'custom:1', on: false },
+    ];
+    const { wrapper, say, last } = await render({ template: 'senren', dictionaries });
+    await say({ type: 'ready' });
+    await flushPromises();
+    expect(last('show')?.html).toContain('to eat');
+    await wrapper.setProps({ revealed: true });
+    const [main, glossary] = String(last('show')?.html).split('|');
+    expect(main).toContain('<li data-dictionary="Dictionary 3">');
+    expect(glossary).toContain('meaning 2');
+    expect(`${main}${glossary}`).not.toContain('meaning 1');
+    wrapper.unmount();
+    user.customDictionariesFingerprint = null;
+    found = [];
   });
 
   test('has the pictures of the next cards fetched', async () => {

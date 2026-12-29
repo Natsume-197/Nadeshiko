@@ -15,6 +15,7 @@ const props = defineProps<{
   revealed: boolean;
   front: StudyOptions['front'];
   hideTranslation: boolean;
+  dictionaries?: StudyOptions['dictionaries'];
   label: string;
   next: readonly StudyCard[];
   /** The keys of the review. */
@@ -84,6 +85,7 @@ function answer(to: DragSide) {
       :revealed="revealed"
       :front="front"
       :hide-translation="hideTranslation"
+      :dictionaries="dictionaries"
       :dark="dark"
       :label="label"
       :ahead="ahead"

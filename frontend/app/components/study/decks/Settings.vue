@@ -32,7 +32,6 @@ const pauseNewAbove = own('pauseNewAbove');
 const slipPause = own('slipPause');
 const newOrder = own('newOrder');
 const order = own('order');
-const front = own('front');
 const backSound = own('backSound');
 const hideTranslation = own('hideTranslation');
 const picture = own('picture');
@@ -40,6 +39,15 @@ const designs = computed(() => choices.designs.value);
 const template = computed({
   get: () => (designs.value.some(({ value }) => value === nowOf('template')) ? nowOf('template') : OUR_DESIGN),
   set: (value: string) => set('template', value),
+});
+/** Our own design always has the sentence. */
+const isOurs = computed(() => template.value === OUR_DESIGN);
+const fronts = computed(() => (isOurs.value ? choices.ourFronts.value : choices.fronts.value));
+const frontOf = (value: Of<'front'>) => (isOurs.value && value !== 'sentence' ? 'both' : value);
+const front = computed({
+  get: () => frontOf(nowOf('front')),
+  // What our design shows the same is no choice of the deck.
+  set: (value) => set('front', value === frontOf(general.value.front) ? null : value),
 });
 const steps = computed({
   get: () => choices.stepsKey(nowOf('learningSteps')),
@@ -70,7 +78,7 @@ const usual = computed((): Record<Key, string> => {
     newOrder: nameIn(orders.value, now.newOrder),
     order: nameIn(choices.reviewOrders.value, now.order),
     template: nameIn(designs.value, now.template) || 'Nadeshiko',
-    front: nameIn(choices.fronts.value, now.front),
+    front: nameIn(fronts.value, frontOf(now.front)),
     backSound: nameIn(choices.backSounds.value, now.backSound),
     hideTranslation: onOff(now.hideTranslation),
     picture: nameIn(choices.pictures.value, now.picture),
@@ -141,7 +149,7 @@ const isOnlyAnki = computed(() => props.deck.anki !== null && props.deck.sources
         </StudyLine>
         <StudyLine :name="t('study.settings.front')">
           <template v-if="isOwn('front')" #note><StudyDefault :value="usual.front" @back="set('front', null)" /></template>
-          <StudySelect v-model="front" :options="choices.fronts.value" :name="t('study.settings.front')" test-id="study-deck-front" />
+          <StudySelect v-model="front" :options="fronts" :name="t('study.settings.front')" test-id="study-deck-front" />
         </StudyLine>
         <StudyLine :name="t('study.settings.backSound')">
           <template v-if="isOwn('backSound')" #note><StudyDefault :value="usual.backSound" @back="set('backSound', null)" /></template>

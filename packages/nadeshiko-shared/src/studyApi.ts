@@ -72,6 +72,9 @@ export interface StudyOptions {
   kanji: boolean;
   /** The card says how well its word is known: new, learning, young or mature. */
   standing: boolean;
+  /** The dictionaries of the answer, by their id in the stack of the reader, in the order they show and whether they do.
+   * Null goes as in the search. */
+  dictionaries: Array<{ id: string; on: boolean }> | null;
   textSize: (typeof TEXT_SIZES)[number];
   soundSpeed: (typeof SOUND_SPEEDS)[number];
   scenes: (typeof SCENE_CHOICES)[number];

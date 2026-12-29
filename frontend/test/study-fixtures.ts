@@ -44,6 +44,7 @@ export function settings(overrides: Partial<StudySettings> = {}): StudySettings 
       rank: false,
       kanji: false,
       standing: false,
+      dictionaries: null,
       textSize: 'normal',
       soundSpeed: 1,
       scenes: 'best',

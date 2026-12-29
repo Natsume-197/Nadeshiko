@@ -5,7 +5,9 @@ import { definitionHtml, escapeHtml, minedWord } from '~/utils/ankiWord';
 import { replayButton } from '~/utils/cardFrame';
 import { cardFace, type FaceCard, faceFiles, type FaceContext, type FilePlace } from '~/utils/studyCardFace';
 import type { CardFront } from '~/utils/studyNoteType';
+import type { DictionaryPage } from '~/utils/cardDictionaries';
 import { cardSenses } from '~/utils/wordCard';
+import { yomitanHtml } from '~/utils/yomitanHtml';
 
 /** The reader's cards in the templates of the Anki community. */
 
@@ -30,6 +32,8 @@ interface Parts {
   reading: string;
   wordAudio: string;
   definition: string;
+  /** What the other dictionaries say. */
+  glossary: string;
   note: string;
   sentence: string;
   sentenceFurigana: string;
@@ -54,6 +58,7 @@ const LAPIS = {
   reading: 'ExpressionReading',
   wordAudio: 'ExpressionAudio',
   definition: 'MainDefinition',
+  glossary: 'Glossary',
   sentence: 'Sentence',
   sentenceFurigana: 'SentenceFurigana',
   sentenceAudio: 'SentenceAudio',
@@ -77,6 +82,7 @@ const FIELDS: Record<CardTemplateId, Partial<Record<keyof Parts, string>>> = {
     reading: 'reading',
     wordAudio: 'wordAudio',
     definition: 'definition',
+    glossary: 'glossary',
     note: 'notes',
     sentence: 'sentence',
     sentenceFurigana: 'sentenceFurigana',
@@ -118,6 +124,25 @@ function definition(card: FaceCard, context: FaceContext): string {
   );
 }
 
+/** Dictionaries as Yomitan writes them: by this the templates tell one from another, and give them their pages. */
+function glossaryHtml(pages: readonly DictionaryPage[]): string {
+  if (pages.length === 0) return '';
+  const items = pages.map(({ name, senses }) => {
+    const written = senses.map((sense) => {
+      const kinds = sense.partsOfSpeech.map(({ label }) => label).join(', ');
+      const texts = sense.glosses.map(
+        ({ lang, text, structuredContent }) =>
+          `<div lang="${lang}">${structuredContent === undefined ? escapeHtml(text) : yomitanHtml(structuredContent)}</div>`,
+      );
+      return `${kinds ? `<small>${escapeHtml(kinds)}</small>` : ''}${texts.join('')}`;
+    });
+    const [only = ''] = written;
+    const says = written.length === 1 ? only : `<ol>${written.map((one) => `<li>${one}</li>`).join('')}</ol>`;
+    return `<li data-dictionary="${escapeHtml(name)}"><i>(${escapeHtml(name)})</i> <div>${says}</div></li>`;
+  });
+  return `<div style="text-align: left;" class="yomitan-glossary"><ol>${items.join('')}</ol></div>`;
+}
+
 /** Senren draws the accent over the reading, so a word already in kana that has one brings itself as its reading. */
 function kanaOf({ headword, reading }: FaceCard['word'], hasAccent: boolean): string {
   if (reading && toHiragana(reading) !== toHiragana(headword)) return escapeHtml(reading);
@@ -131,6 +156,8 @@ export function templateFields(
   context: FaceContext,
   front: CardFront,
   place?: FilePlace,
+  /** What the reader's dictionaries say, in their order. Without any of theirs, ours goes as always. */
+  pages: readonly DictionaryPage[] = [],
 ): Map<string, string> {
   const fields = FIELDS[id];
   const face = cardFace(card, context, place);
@@ -145,7 +172,8 @@ export function templateFields(
     reading: face.reading || (id === 'senren' ? kanaOf(card.word, mined.pitchPositions !== '') : ''),
     // The recording the reader already had goes before the dictionary's.
     wordAudio: face.wordAudio || (recordingPlace ? `[sound:${recordingPlace}]` : ''),
-    definition: card.meaning ? face.meaning : definition(card, context),
+    definition: card.meaning ? face.meaning : glossaryHtml(pages.slice(0, 1)) || definition(card, context),
+    glossary: card.meaning ? '' : glossaryHtml(pages.slice(1)),
     note: face.note,
     sentence: face.sentence,
     sentenceFurigana: face.sentenceFurigana,
@@ -166,7 +194,8 @@ export function templateFields(
   for (const part of ['translation', 'note'] as const) {
     if (!fields[part] && parts[part]) parts.definition += under(parts[part]);
   }
-  return new Map((Object.keys(fields) as Array<keyof Parts>).map((part) => [fields[part] as string, parts[part]]));
+  const named = (Object.keys(fields) as Array<keyof Parts>).filter((part) => part !== 'glossary' || parts.glossary);
+  return new Map(named.map((part) => [fields[part] as string, parts[part]]));
 }
 
 /** One side of a card as Anki would hand it to its page, and the sounds its buttons play, in order. */

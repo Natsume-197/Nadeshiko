@@ -7,10 +7,9 @@ const props = defineProps<{ settings: StudySettings; card: StudyCard | null }>()
 const emit = defineEmits<{ save: [patch: StudySettingsPatch] }>();
 
 const { t } = useI18n();
-const { fronts, readings, pictures } = useStudyChoices();
+const { fronts, ourFronts, readings, pictures } = useStudyChoices();
 const { templateOf } = useCardTemplates();
 const option = optionsOf(props, emit);
-const front = option('front');
 const frontReading = option('frontReading');
 const picture = option('picture');
 const hideTranslation = option('hideTranslation');
@@ -18,16 +17,24 @@ const pitch = option('pitch');
 const rank = option('rank');
 const kanji = option('kanji');
 const standing = option('standing');
+const dictionaries = option('dictionaries');
 
 /** The designs of the community decide the rest by themselves. */
 const isOurs = computed(() => templateOf(props.settings.options.template) === null);
+const asked = option('front');
+const front = computed({
+  get: () => (isOurs.value && asked.value !== 'sentence' ? 'both' : asked.value),
+  set: (value) => {
+    asked.value = value;
+  },
+});
 </script>
 
 <template>
   <StudySettingsSample :card="card" :look="settings.options" />
   <StudySettingsList :title="t('study.settings.frontSide')">
     <StudySettingsRow of="front" :name="t('study.settings.front')">
-      <StudySelect v-model="front" :options="fronts" :name="t('study.settings.front')" test-id="study-set-front" />
+      <StudySelect v-model="front" :options="isOurs ? ourFronts : fronts" :name="t('study.settings.front')" test-id="study-set-front" />
     </StudySettingsRow>
     <StudySettingsRow v-if="isOurs && front !== 'sentence'" :name="t('study.settings.frontReading')">
       <StudySelect v-model="frontReading" :options="readings" :name="t('study.settings.frontReading')" test-id="study-set-front-reading" />
@@ -55,4 +62,5 @@ const isOurs = computed(() => templateOf(props.settings.options.template) === nu
       </StudySettingsRow>
     </template>
   </StudySettingsList>
+  <StudySettingsDictionaries v-model="dictionaries" />
 </template>

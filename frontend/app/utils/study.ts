@@ -111,6 +111,7 @@ export type CardLook = Pick<
   | 'rank'
   | 'kanji'
   | 'standing'
+  | 'dictionaries'
   | 'textSize'
   | 'soundSpeed'
 >;
@@ -124,6 +125,7 @@ export const OPEN_LOOK: CardLook = {
   rank: false,
   kanji: false,
   standing: false,
+  dictionaries: null,
   textSize: 'normal',
   soundSpeed: 1,
 };
