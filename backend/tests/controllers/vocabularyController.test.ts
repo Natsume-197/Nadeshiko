@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
+import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { AppDataSource } from '@config/database';
 import { PatreonConnection, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
@@ -879,14 +880,19 @@ describe('lookupVocabularyWordStates', () => {
     expect(query.mock.calls.map(([, given]) => given)).toEqual([[[1, 7, 8], 10_000]]);
   });
 
-  it.each([undefined, [], ['1'], [0], [1.5], [3e9], Array.from({ length: 5001 }, (_, i) => i + 1)])(
-    'rejects ids %#',
-    async (ids) => {
-      const { state, res } = makeRes();
-      await lookupVocabularyWordStates(makeReq({ body: { ids } }), res);
-      expect(state.statusCode).toBe(400);
-    },
-  );
+  it.each([
+    undefined,
+    [],
+    ['1'],
+    [0],
+    [1.5],
+    [3e9],
+    Array.from({ length: VOCABULARY_LOOKUP_MAX_IDS + 1 }, (_, i) => i + 1),
+  ])('rejects ids %#', async (ids) => {
+    const { state, res } = makeRes();
+    await lookupVocabularyWordStates(makeReq({ body: { ids } }), res);
+    expect(state.statusCode).toBe(400);
+  });
 
   it('asks for a session', async () => {
     const { state, res } = makeRes();

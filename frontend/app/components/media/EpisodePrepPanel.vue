@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import MinuteChart from './MinuteChart.vue';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
+import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import type { Media, Segment } from '@brigadasos/nadeshiko-sdk';
 import {
   mdiCards,
@@ -477,7 +478,10 @@ async function loadStates() {
     states.value = null;
     return;
   }
-  const ids = [...props.list.words.map((word) => word.id), ...props.list.unlisted.map((word) => word.id)].slice(0, 5000);
+  const ids = [...props.list.words.map((word) => word.id), ...props.list.unlisted.map((word) => word.id)].slice(
+    0,
+    VOCABULARY_LOOKUP_MAX_IDS,
+  );
   if (ids.length === 0) return;
   loadingStates.value = true;
   try {

@@ -11,6 +11,7 @@
     "./logRedaction": "./src/logRedaction.ts",
     "./wordQuery": "./src/wordQuery.ts",
     "./accountLimits": "./src/accountLimits.ts",
+    "./vocabularyLookup": "./src/vocabularyLookup.ts",
     "./serverKeepAlive": "./src/serverKeepAlive.ts",
     "./smartSearchAccess": "./src/smartSearchAccess.ts",
     "./eachOf": "./src/eachOf.ts",
@@ -40,7 +41,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run && node --test ../../scripts/check-smart-search-access.test.mjs && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs && node --test ../../scripts/check-env-access.test.mjs && node --test ../../scripts/check-fake-timers.test.mjs && node --test ../../scripts/check-request-ints.test.mjs && node --test ../../scripts/check-api-error-class.test.mjs && node --test ../../scripts/check-pooled-supertest.test.mjs"
+    "test": "vitest run && node --test ../../scripts/check-smart-search-access.test.mjs && node --test ../../scripts/check-account-limits.test.mjs && node --test ../../scripts/check-server-keepalive.test.mjs && node --test ../../scripts/check-vocabulary-lookup.test.mjs && node --test ../../scripts/check-env-access.test.mjs && node --test ../../scripts/check-fake-timers.test.mjs && node --test ../../scripts/check-request-ints.test.mjs && node --test ../../scripts/check-api-error-class.test.mjs && node --test ../../scripts/check-pooled-supertest.test.mjs"
   },
   "devDependencies": {
     "ts-fsrs": "^6.0.1",

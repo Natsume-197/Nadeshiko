@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
@@ -868,8 +869,6 @@ export async function getVocabularyWordStates(req: Request, res: Response): Prom
   res.json({ states });
 }
 
-/** One episode's words at most (task 72); a feature film has about 2,500. */
-const MAX_LOOKUP_IDS = 5_000;
 const MAX_WORD_ID = 2_147_483_647;
 /** How far down the frequency list a word may be to get its rank in a lookup. */
 const MAX_LOOKUP_RANK = 10_000;
@@ -886,10 +885,12 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
   if (
     !Array.isArray(raw) ||
     raw.length === 0 ||
-    raw.length > MAX_LOOKUP_IDS ||
+    raw.length > VOCABULARY_LOOKUP_MAX_IDS ||
     raw.some((id) => !Number.isInteger(id) || (id as number) <= 0 || (id as number) > MAX_WORD_ID)
   ) {
-    res.status(400).json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${MAX_LOOKUP_IDS} word ids.` });
+    res
+      .status(400)
+      .json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${VOCABULARY_LOOKUP_MAX_IDS} word ids.` });
     return;
   }
   const ids = [...new Set(raw as number[])];
