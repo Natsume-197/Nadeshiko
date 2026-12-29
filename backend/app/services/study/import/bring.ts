@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { setImmediate } from 'node:timers/promises';
 import type { DataSource, EntityManager } from 'typeorm';
 import { parseStudyCardKey, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
@@ -7,7 +6,8 @@ import type { ImportedCard, ImportFound, ImportSource } from '@brigadasos/nadesh
 import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
 import {
   CARD_COLUMNS,
-  isFree,
+  FOUND_COLUMNS,
+  type FoundCard as CardHere,
   keyOfRow,
   kindCode,
   loadCardsByKey,
@@ -20,7 +20,10 @@ import { type ByDeck, byDeck, type DeckRow, insertDeck, loadDecks } from '../dec
 import { bringScenes, comingScenes, countComing } from '../own/bring';
 import { originCode } from '../reviews';
 import { loadStudySettings, todayOf, type StudySettings } from '../settings';
-import { takeImport, type FilledCard, type ImportJob } from './batches';
+import { sceneCounts } from '../sources';
+import { countedAs } from '../spokenWords';
+import { takeImport, type ImportJob } from './batches';
+import { type CardTexts, countChanged, fillCards, textsWith } from './fill';
 import { addLateRows, fillRows, leaveAnki } from './keep';
 import { historyOf, joinHistories, keepDate, type AddedEvent, type JoinedEvent, type StoredEvent } from './plan';
 import { bringSettings } from './settings';
@@ -135,7 +138,7 @@ interface CardPlan {
   n: number;
   key: string;
   /** The card here, when there is one already. */
-  row: StudyCardRow | undefined;
+  row: CardHere | undefined;
   cards: ImportedCard[];
   added: AddedEvent[];
   schedule: StudySchedule;
@@ -144,7 +147,7 @@ interface CardPlan {
 /** What the reader has already of some cards of the file. */
 interface Here {
   /** The card of each, by its place in the file. */
-  cards: Map<number, StudyCardRow>;
+  cards: Map<number, CardHere>;
   /** The card that each of their answers is on. */
   cardOf: Map<string, string>;
 }
@@ -164,17 +167,17 @@ async function cardsHere(db: Db, userId: number, files: readonly FileCard[]): Pr
     [userId, files.flatMap((file) => file.history.map((event) => event.id))],
   );
   const cardOf = new Map(answers.map((answer) => [answer.client_id, answer.card_id]));
-  const byId = new Map([...byKey.values()].map((row): [string, StudyCardRow] => [row.id, row]));
+  const byId = new Map([...byKey.values()].map((row): [string, CardHere] => [row.id, row]));
   const others = [...new Set(cardOf.values())].filter((id) => !byId.has(id));
   if (others.length > 0) {
-    const rows: StudyCardRow[] = await db.query(
-      `SELECT ${CARD_COLUMNS} FROM "StudyCard" c WHERE c.id = ANY($1::bigint[])`,
+    const rows: CardHere[] = await db.query(
+      `SELECT ${FOUND_COLUMNS} FROM "StudyCard" c WHERE c.id = ANY($1::bigint[])`,
       [others],
     );
     for (const row of rows) byId.set(row.id, row);
   }
-  const cards = new Map<number, StudyCardRow>();
-  const movedFrom = new Map<string, StudyCardRow>();
+  const cards = new Map<number, CardHere>();
+  const movedFrom = new Map<string, CardHere>();
   for (const { n, key, history } of files) {
     const known = history.find((event) => cardOf.has(event.id));
     const row = known && byId.get(cardOf.get(known.id) ?? '');
@@ -211,7 +214,7 @@ async function historiesHere(db: Db, cards: readonly StudyCardRow[]): Promise<Ma
   return histories;
 }
 
-/** Works out what these cards of the file would do. */
+/** Works out what these cards of the file would do. A word that the reader took out, and stays out, has no part in it. */
 async function planStep(db: Db, job: ImportJob, step: Step, settings: StudySettings): Promise<CardPlan[]> {
   const decks = await loadDecks(db, job.user_id);
   const named = byName(decks);
@@ -227,7 +230,8 @@ async function planStep(db: Db, job: ImportJob, step: Step, settings: StudySetti
     }),
   );
   const deckOf = (cards: readonly ImportedCard[]) => job.summary.into ?? named.get(deckNameOf(job, cards)) ?? null;
-  return planCards(db, job.user_id, found, byDeck(settings, decks), deckOf);
+  const plans = await planCards(db, job.user_id, found, byDeck(settings, decks), deckOf);
+  return plans.filter((plan) => !plan.row || isHere(plan) || comesBack(plan, job));
 }
 
 /** Works out what these cards would do to the ones here, by the rules of the deck that each one is in, or that `deckOf`
@@ -268,11 +272,34 @@ export async function planCards(
   return plans;
 }
 
-/** Whether a card that was deleted comes back: with new answers, because a backup is there to restore it, or with the deck
- * of their Anki where it still was. */
+const isHere = ({ row }: CardPlan): boolean => row?.removed_at === null;
+
+/** Whether a card that was deleted comes back: when its deck is gone too, with new answers, because a backup is there to
+ * restore it, or with the deck of their Anki where it still was. */
 const comesBack = ({ row, cards, added }: CardPlan, { summary }: Pick<ImportJob, 'summary'>): boolean =>
-  row?.removed_at != null &&
-  (added.length > 0 || summary.leaves !== undefined || cards.some((card) => card.key !== undefined));
+  row?.free === true ||
+  added.length > 0 ||
+  summary.leaves !== undefined ||
+  cards.some((card) => card.key !== undefined);
+
+/** The first of the cards of a word that has this. */
+const firstOf = <T>(cards: readonly ImportedCard[], pick: (card: ImportedCard) => T | undefined): T | null =>
+  cards.map(pick).find((value) => value !== undefined) ?? null;
+
+/** Whether what a card has is of a deck that is gone: what the one that brings it now has takes its place. A backup, or a
+ * deck whose notes come later, takes nothing away. */
+const isOver = ({ row }: CardPlan, { summary }: Pick<ImportJob, 'summary'>): boolean =>
+  row?.free === true && summary.source !== 'nadeshiko' && summary.leaves === undefined;
+
+/** What the card of a word says once it is in. Of a deck that is gone, only what the reader wrote stays. */
+const textsOf = (plan: CardPlan, job: Pick<ImportJob, 'summary'>): CardTexts =>
+  textsWith(isOver(plan, job) && plan.row?.brought ? undefined : plan.row, plan.cards);
+
+const scenesOf = (db: Db, job: Pick<ImportJob, 'summary'>, plans: readonly CardPlan[]) =>
+  comingScenes(
+    db,
+    plans.map((plan) => ({ ...plan, isOver: isOver(plan, job) })),
+  );
 
 /** Looks at the cards of an import and says what bringing them in would do. */
 export async function checkImport(
@@ -295,27 +322,37 @@ export async function checkImport(
   );
   const found = {
     ...{ words: 0, merged: 0, reviews: 0, vocabulary: said.size, paused: 0, due: waiting?.due ?? 0 },
-    ...{ pictures: 0, sounds: 0, bytes: 0 },
+    ...{ pictures: 0, sounds: 0, bytes: 0, scenes: 0, notes: 0, back: 0, texts: 0 },
     ...left,
   };
+  const scenes = await sceneCounts();
+  const hasScenes = (key: string) => countedAs(parseStudyCardKey(key)?.wordId ?? 0).some((id) => scenes.has(id));
   let done = 0;
   for (const step of stepsOf(cards)) {
     const plans = await planStep(dataSource, job, step, settings);
-    const { pictures, sounds, bytes } = countComing((await comingScenes(dataSource, plans)).values());
+    const { pictures, sounds, bytes } = countComing((await scenesOf(dataSource, job, plans)).values());
     found.pictures += pictures;
     found.sounds += sounds;
     found.bytes += bytes;
     for (const plan of plans) {
       const { row, added, schedule } = plan;
       const paused = row ? row.suspended_at !== null : isPaused(plan);
-      const counted = row !== undefined && row.removed_at === null && !paused && waits(scheduleOfRow(row));
-      const isHere = row === undefined || row.removed_at === null || comesBack(plan, job);
-      const counts = isHere && !paused && waits(schedule);
-      if (row) found.merged += 1;
-      else found.words += 1;
-      if (!row && paused) found.paused += 1;
+      const counts = (of: StudySchedule) => Number(!paused && waits(of));
       found.reviews += added.filter((event) => event.rating > 0).length;
-      found.due += Number(counts) - Number(counted);
+      found.due += counts(schedule);
+      if (row?.removed_at === null) {
+        found.merged += 1;
+        found.texts += countChanged(row, textsOf(plan, job));
+        found.due -= counts(scheduleOfRow(row));
+        continue;
+      }
+      // One that comes back without having been begun is as new as the ones that never were here.
+      const isNew = !row || row.state === 0;
+      if (isNew) found.words += 1;
+      else found.back += 1;
+      if (isNew && hasScenes(plan.key)) found.scenes += 1;
+      if (textsOf(plan, job).note) found.notes += 1;
+      if (paused) found.paused += 1;
     }
     done += step.size;
     if (!(await takeImport(dataSource, importId, 'checking', { progress: done / cards.size }))) return;
@@ -329,10 +366,6 @@ export async function checkImport(
 
 /** A word that was paused in only some of its cards was still being asked. */
 const isPaused = ({ cards }: CardPlan): boolean => cards.every((card) => card.paused === true);
-
-/** The first of the cards of a word that has this. */
-const firstOf = <T>(cards: readonly ImportedCard[], pick: (card: ImportedCard) => T | undefined): T | null =>
-  cards.map(pick).find((value) => value !== undefined) ?? null;
 
 /** The deck for the cards of each app that do not say one. */
 const DECK_OF: Record<ImportSource, string> = {
@@ -389,7 +422,7 @@ async function createCards(
 ): Promise<StudyCardRow[]> {
   const parts = plans.flatMap((plan) => {
     const word = parseStudyCardKey(plan.key);
-    return word ? [{ ...plan, word, deck: deckOf(plan) }] : [];
+    return word ? [{ ...plan, ...textsOf(plan, job), word, deck: deckOf(plan) }] : [];
   });
   if (parts.length === 0) return [];
   const from = job.summary.source === 'anki' ? 'anki' : 'import';
@@ -413,8 +446,8 @@ async function createCards(
       parts.map(({ cards }) => firstOf(cards, (card) => card.addedFrom) ?? from),
       parts.map(({ cards }) => segments.get(firstOf(cards, (card) => card.segment) ?? '') ?? null),
       parts.map(({ cards }) => firstOf(cards, (card) => card.pinned) ?? false),
-      parts.map(({ cards }) => firstOf(cards, (card) => card.meaning)),
-      parts.map(({ cards }) => firstOf(cards, (card) => card.note)),
+      parts.map(({ meaning }) => meaning),
+      parts.map(({ note }) => note),
       parts.map(isPaused),
       parts.map(({ cards }) => {
         const added = cards.flatMap((card) => card.addedAt ?? []);
@@ -424,47 +457,6 @@ async function createCards(
       parts.map(({ deck }) => deck),
     ],
   );
-}
-
-/** A mark of a text, to know later whether it is still the one that came in. */
-const markOf = (text: string): string => createHash('md5').update(text).digest('hex').slice(0, 8);
-
-/** Fills in what the cards here did not have, and says what that changed. One that comes back and whose deck is gone goes in
- * the one of the file. */
-async function fillCards(
-  db: Db,
-  job: ImportJob,
-  plans: readonly CardPlan[],
-  deckOf: (plan: CardPlan) => number | null,
-): Promise<FilledCard[]> {
-  const filled = plans.flatMap((plan) => {
-    const { row, cards } = plan;
-    if (!row) return [];
-    const meaning = row.meaning ? null : firstOf(cards, (card) => card.meaning);
-    const note = row.note ? null : firstOf(cards, (card) => card.note);
-    const back = comesBack(plan, job);
-    return meaning || note || back ? [{ row, meaning, note, back, deck: deckOf(plan) }] : [];
-  });
-  if (filled.length === 0) return [];
-  await db.query(
-    `UPDATE "StudyCard" c
-        SET meaning = COALESCE(v.meaning, c.meaning), note = COALESCE(v.note, c.note),
-            deck_id = CASE WHEN v.back AND ${isFree()} THEN v.deck_id ELSE c.deck_id END,
-            removed_at = CASE WHEN v.back THEN NULL ELSE c.removed_at END
-       FROM unnest($1::bigint[], $2::text[], $3::text[], $4::boolean[], $5::int[]) AS v(id, meaning, note, back, deck_id)
-      WHERE c.id = v.id`,
-    [
-      filled.map(({ row }) => row.id),
-      filled.map(({ meaning }) => meaning),
-      filled.map(({ note }) => note),
-      filled.map(({ back }) => back),
-      filled.map(({ deck }) => deck),
-    ],
-  );
-  return filled.map(({ row, meaning, note, back }): FilledCard => {
-    const marks = [meaning && markOf(meaning), note && markOf(note)] as const;
-    return back ? [row.id, ...marks, row.removed_at?.toISOString() ?? null, row.deck_id] : [row.id, ...marks, null];
-  });
 }
 
 /** Writes answers down, for an import to be able to take them back when they come with one. */
@@ -508,12 +500,30 @@ async function bringStep(db: EntityManager, importId: string, step: Step): Promi
     db,
     plans.flatMap(({ cards, added }) => [...cards, ...added].flatMap((scene) => scene.segment ?? [])),
   );
-  const fresh = plans.filter((plan) => !plan.row);
-  const deckOf = await decksFor(db, job, [...fresh, ...plans.filter((plan) => comesBack(plan, job))]);
-  const created = await createCards(db, job, fresh, segments, deckOf);
+  const deckOf = await decksFor(
+    db,
+    job,
+    plans.filter((plan) => !isHere(plan)),
+  );
+  const created = await createCards(
+    db,
+    job,
+    plans.filter((plan) => !plan.row),
+    segments,
+    deckOf,
+  );
   const rows = new Map(created.map((row) => [keyOfRow(row), row]));
   for (const { key, row } of plans) if (row) rows.set(key, row);
-  const filled = await fillCards(db, job, plans, deckOf);
+  await fillCards(
+    db,
+    job.id,
+    plans.flatMap((plan) => {
+      const { row } = plan;
+      if (!row) return [];
+      const [texts, back] = [textsOf(plan, job), !isHere(plan)];
+      return back || countChanged(row, texts) > 0 ? [{ row, texts, back, deck: deckOf(plan) }] : [];
+    }),
+  );
   const answered = plans.filter((plan) => plan.added.length > 0);
   await insertAnswers(
     db,
@@ -532,7 +542,7 @@ async function bringStep(db: EntityManager, importId: string, step: Step): Promi
       return id ? [{ id, schedule }] : [];
     }),
   );
-  const scenes = job.summary.withMedia ? await comingScenes(db, plans) : new Map();
+  const scenes = job.summary.withMedia ? await scenesOf(db, job, plans) : new Map();
   await bringScenes(
     db,
     job,
@@ -545,13 +555,6 @@ async function bringStep(db: EntityManager, importId: string, step: Step): Promi
     job.id,
     [...step.values()].flat(),
   ]);
-  if (filled.length > 0) {
-    await db.query(
-      `UPDATE "StudyBatch" SET before = jsonb_set(before, '{cards}', COALESCE(before->'cards', '[]') || $2::jsonb)
-        WHERE id = $1`,
-      [job.id, JSON.stringify(filled)],
-    );
-  }
   return true;
 }
 

@@ -5025,7 +5025,7 @@
         "open": "Buka {app}",
         "choose": "Pilih file",
         "drop": "atau lepaskan di sini",
-        "private": "File dibaca di perangkat ini. Yang dikirim adalah kata-katamu, riwayatnya, dan kalimat di kartumu; gambar dan suara hanya jika kamu mau."
+        "private": "File dibaca di perangkat ini. Yang dikirim adalah kata-katamu, riwayatnya, serta arti, catatan, dan kalimat di kartumu; gambar dan suara hanya jika kamu mau."
       },
       "how": {
         "anki1": "Di Anki, pilih Ekspor. Di komputer ada di menu File.",
@@ -5071,6 +5071,8 @@
         "others": "{count} dek tanpa kata bahasa Jepang tidak ditampilkan. | {count} dek tanpa kata bahasa Jepang tidak ditampilkan.",
         "field": "Di mana katanya pada kartu “{kind}”?",
         "skip": "Jangan bawa yang ini",
+        "meaning": "Di mana artinya pada kartu “{kind}”?",
+        "ours": "Pakai kamus kami",
         "fresh": "Kata yang belum kamu pelajari",
         "freshAbout": "{count} kata. Menunggu giliran sebagai kata baru. | {count} kata. Menunggu giliran sebagai kata baru.",
         "next": "Lanjutkan dengan {count} kata | Lanjutkan dengan {count} kata",
@@ -5089,7 +5091,13 @@
       "found": {
         "title": "Inilah yang masuk",
         "reviews": "dengan {count} tinjauan | dengan {count} tinjauan",
+        "back": "{count} yang pernah kamu hapus kembali lagi bersama kemajuannya. | {count} yang pernah kamu hapus kembali lagi bersama kemajuannya.",
         "merged": "{count} sudah kamu pelajari di sini: kedua riwayatnya digabung. | {count} sudah kamu pelajari di sini: kedua riwayatnya digabung.",
+        "texts": "{count} arti dan catatan yang belum kamu punya. | {count} arti dan catatan yang belum kamu punya.",
+        "newTexts": "{count} arti dan catatan | {count} arti dan catatan",
+        "untouched": "{count} sudah kamu pelajari di sini: kemajuannya tetap. | {count} sudah kamu pelajari di sini: kemajuannya tetap.",
+        "scenes": "{count} punya adegan nyata di sini, lengkap dengan gambar dan suaranya. | {count} punya adegan nyata di sini, lengkap dengan gambar dan suaranya.",
+        "notes": "{count} punya catatan, yang tampil bersama jawabannya. | {count} punya catatan, yang tampil bersama jawabannya.",
         "vocabulary": "{count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu. | {count} lagi yang sudah kamu kuasai atau abaikan. Masuk ke {vocabulary}, tanpa kartu.",
         "paused": "{count} datang dalam keadaan dijeda, seperti semula. | {count} datang dalam keadaan dijeda, seperti semula.",
         "due": "{count} menunggumu hari ini. | {count} menunggumu hari ini.",
@@ -5767,7 +5775,7 @@
       "busy": "Kartu lain sedang masuk. Coba lagi setelah semuanya datang.",
       "stuck": "Sekarang dek ini tidak bisa kembali ke Anki: tidak ada Anki terhubung yang punya dek ini, atau dek ini ada di dalam dek lain yang sudah ada di sini.",
       "undo": "Deknya kembali selaras dengan Anki-mu. Yang sudah kamu tinjau di sini sejak saat itu tetap ada.",
-      "own": "Kalimat, gambar, dan suaramu ikut juga, selama Anki terbuka di komputermu"
+      "own": "Arti, catatan, kalimat, gambar, dan suaramu ikut juga, selama Anki terbuka di komputermu"
     },
     "alone": {
       "title": "Sekarang tidak ada Anki yang terhubung",

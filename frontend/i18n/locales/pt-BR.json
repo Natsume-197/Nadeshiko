@@ -5025,7 +5025,7 @@
         "open": "Abrir o {app}",
         "choose": "Escolher o arquivo",
         "drop": "ou solte-o aqui",
-        "private": "Ele é lido neste dispositivo. São enviadas suas palavras, o histórico delas e as frases dos seus cartões; as imagens e os sons, só se você quiser."
+        "private": "Ele é lido neste dispositivo. São enviadas suas palavras, o histórico delas e os significados, notas e frases dos seus cartões; as imagens e os sons, só se você quiser."
       },
       "how": {
         "anki1": "No Anki, escolha Exportar. No computador, fica no menu Arquivo.",
@@ -5071,6 +5071,8 @@
         "others": "{count} baralho sem palavras em japonês não aparece. | {count} baralhos sem palavras em japonês não aparecem.",
         "field": "Onde está a palavra nos cartões “{kind}”?",
         "skip": "Não trazer estes",
+        "meaning": "Onde está o significado nos cartões “{kind}”?",
+        "ours": "Usar nosso dicionário",
         "fresh": "Palavras que você ainda não estudou",
         "freshAbout": "{count} palavra. Espera a vez dela como palavra nova. | {count} palavras. Esperam a vez delas como palavras novas.",
         "next": "Continuar com {count} palavra | Continuar com {count} palavras",
@@ -5089,7 +5091,13 @@
       "found": {
         "title": "Isto é o que vem",
         "reviews": "com {count} revisão | com {count} revisões",
+        "back": "{count} que você tinha excluído volta com o progresso dela. | {count} que você tinha excluído voltam com o progresso delas.",
         "merged": "{count} você já estuda aqui: os dois históricos se juntam. | {count} você já estuda aqui: os dois históricos se juntam.",
+        "texts": "{count} significado ou nota que você não tinha. | {count} significados e notas que você não tinha.",
+        "newTexts": "{count} significado ou nota | {count} significados e notas",
+        "untouched": "{count} você já estuda aqui: o progresso dela não muda. | {count} você já estuda aqui: o progresso delas não muda.",
+        "scenes": "{count} tem cenas reais aqui, com imagem e som. | {count} têm cenas reais aqui, com imagem e som.",
+        "notes": "{count} vem com uma nota, que aparece com a resposta. | {count} vêm com uma nota, que aparece com a resposta.",
         "vocabulary": "Mais {count} que você já sabe ou ignora. Vai para o {vocabulary}, sem cartão. | Mais {count} que você já sabe ou ignora. Vão para o {vocabulary}, sem cartão.",
         "paused": "{count} vem em pausa, como estava. | {count} vêm em pausa, como estavam.",
         "due": "{count} espera você hoje. | {count} esperam você hoje.",
@@ -5767,7 +5775,7 @@
       "busy": "Outros cartões estão entrando agora. Tente de novo quando chegarem.",
       "stuck": "Ele não pode voltar ao Anki agora: nenhum Anki conectado tem este baralho, ou ele está dentro de outro que já está aqui.",
       "undo": "O baralho volta a ficar em dia com o seu Anki. O que você revisou aqui desde então fica.",
-      "own": "Suas frases, imagens e sons vêm também, enquanto o Anki está aberto no seu computador"
+      "own": "Seus significados, notas, frases, imagens e sons vêm também, enquanto o Anki está aberto no seu computador"
     },
     "alone": {
       "title": "Nenhum Anki está conectado agora",

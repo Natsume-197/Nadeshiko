@@ -625,7 +625,7 @@ describe('taking it back', () => {
 describe('what its cards had of their own there', () => {
   const PNG = Buffer.from('\x89PNG\r\n\x1a\ncontent', 'latin1');
   const MP3 = Buffer.from('ID3content', 'latin1');
-  const FIELDS = ['Word', 'Sentence', 'Translation', 'Picture', 'SentenceAudio', 'WordAudio'];
+  const FIELDS = ['Word', 'Sentence', 'Translation', 'Picture', 'SentenceAudio', 'WordAudio', 'Meaning', 'Notes'];
   type Note = { card: number; guid: string; fields: string[] };
   /** A note as people mine them, with all that it can have. */
   const mined = (word: Word, more: Partial<Record<string, string>> = {}): Note => {
@@ -637,6 +637,7 @@ describe('what its cards had of their own there', () => {
       Picture: `<img src="${n}.png">`,
       SentenceAudio: `[sound:${n}.mp3]`,
       WordAudio: `[sound:word-${n}.mp3]`,
+      Meaning: `thing ${n}`,
     };
     return { card: cardOf(word), guid: `guid${n}`, fields: FIELDS.map((name) => more[name] ?? usual[name] ?? '') };
   };
@@ -737,13 +738,65 @@ describe('what its cards had of their own there', () => {
     });
   });
 
-  it('waits for the Anki that has the files', async () => {
+  /** What is written on the card of a word. */
+  const textsOf = async (word: Word) => {
+    const { meaning, note } = (await cards())[word.text] ?? {};
+    return [meaning, note];
+  };
+
+  it('says what its words mean, but for what they wrote here', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { timeZone: 'UTC' });
+    await seedDeck(reader.id, []);
+    const here = [KNOWN, DUE].map((word) => reviewOf({ id: word.id, kana: [word.kana] }, 3, noon(90)));
+    await saveReviews(TestDataSource, reader.id, here);
+    await sql(`UPDATE "StudyCard" SET meaning = 'mine' WHERE user_id = $1 AND word_id = $2`, [reader.id, KNOWN.id]);
+    // One that comes back with its deck, and gets its meaning later.
+    await actOnCards(TestDataSource, reader.id, 'remove', [`${DUE.id}:${DUE.kana}:reading`]);
+    const before = await everythingOf(reader.id);
+
+    const id = await keepIt();
+    await sendNotes(anki, id, [mined(KNOWN, { Notes: 'from a show' }), mined(DUE), mined(LATER, { Meaning: '' })]);
+    expect(await textsOf(KNOWN)).toEqual(['mine', 'from a show']);
+    expect(await textsOf(DUE)).toEqual(['thing 1', null]);
+    expect(await textsOf(LATER)).toEqual([null, null]);
+
+    await undo(id);
+    expect(await everythingOf(reader.id)).toEqual(before);
+  });
+
+  it('says all that a word means when it was on several cards, which can come apart', async () => {
+    const again = MADE + 200 * 60_000;
+    const row = fresh(LATER, 10).row.with(0, again) as AnkiDeckRow;
+    await bring(anki, {}, [...DECK(), { ...fresh(LATER, 10), row }]);
+    const id = await keepIt();
+    await sendNotes(anki, id, [mined(LATER, { Meaning: 'to hear', Notes: 'of sounds' })]);
+    await sendNotes(anki, id, [{ ...mined(LATER, { Meaning: 'to ask; to hear' }), card: again }]);
+    expect(await textsOf(LATER)).toEqual(['to hear; to ask', 'of sounds']);
+  });
+
+  it('leaves what they have written or taken out since', async () => {
+    const id = await keepIt();
+    const notes = [mined(KNOWN, { Notes: 'from a show' }), mined(DUE)];
+    // It comes again with an Anki that has the files.
+    await sendNotes(await linkAnki(reader), id, notes, { files: [] });
+    expect(await textsOf(KNOWN)).toEqual(['thing 0', 'from a show']);
+    await sql(`UPDATE "StudyCard" SET meaning = NULL, note = 'mine' WHERE user_id = $1 AND word_id = $2`, [
+      reader.id,
+      KNOWN.id,
+    ]);
+    await sendNotes(anki, id, notes);
+    expect(await textsOf(KNOWN)).toEqual([null, 'mine']);
+    expect(await textsOf(DUE)).toEqual(['thing 1', null]);
+  });
+
+  it('waits for the Anki that has the files, but not for what the notes say', async () => {
     const id = await keepIt();
     const notes = SIX.map((word) => mined(word));
     const phone = await linkAnki(reader);
     expect((await sendNotes(phone, id, notes, { files: [] })).status).toBe(204);
     expect((await end(phone, id)).status).toBe(204);
     expect(await waits()).toBe(6);
+    expect(await textsOf(LATER)).toEqual(['thing 2', null]);
     await sendNotes(anki, id, notes);
     await end(anki, id);
     expect((await wanted()).files).toHaveLength(18);
@@ -774,19 +827,22 @@ describe('what its cards had of their own there', () => {
     );
   });
 
-  it('is not asked for a card that has something of its own here', async () => {
+  it('is not asked for a card that has something of its own here, unless nothing says what it means', async () => {
     const first = await keepIt();
-    await sendNotes(anki, first, [mined(KNOWN)]);
-    await end(anki, first, SIX.slice(1).map(cardOf));
+    await sendNotes(anki, first, [mined(KNOWN), mined(DUE, { Meaning: '' })]);
+    await end(anki, first, SIX.slice(2).map(cardOf));
     await sendFiles((await wanted()).files.map((one) => [one, contentOf(one)]));
-    const core = { ...studied(KNOWN, [30, 3, 9]), row: studied(KNOWN, [30, 3, 9]).row.with(1, 55) as AnkiDeckRow };
+    const inCore = (one: Theirs) => ({ ...one, row: one.row.with(1, 55) as AnkiDeckRow });
     await site.put({ name: 'Core' });
     deck = await bring(anki, { name: 'Core', ankiId: 55 }, [
-      core,
-      { ...fresh(OTHER, 1), row: fresh(OTHER, 1).row.with(1, 55) as AnkiDeckRow },
+      ...[KNOWN, DUE].map((word) => inCore(studied(word, [30, 3, 9]))),
+      inCore(fresh(OTHER, 1)),
     ]);
     const second = await keepIt();
-    expect((await wanted()).decks).toEqual([{ id: Number(second), cards: [cardOf(OTHER)] }]);
+    expect((await wanted()).decks).toEqual([{ id: Number(second), cards: [DUE, OTHER].map(cardOf) }]);
+    await sendNotes(anki, String(second), [mined(DUE, { Meaning: 'a thing', Sentence: `${DUE.text}だ、これが。` })]);
+    expect(await textsOf(DUE)).toEqual(['a thing', null]);
+    expect((await own())[DUE.text]).toMatchObject({ sentence: `昨日は${DUE.text}を見たよ` });
   });
 
   it('goes when the deck is taken back, and nothing more comes', async () => {

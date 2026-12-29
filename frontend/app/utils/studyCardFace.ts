@@ -9,6 +9,7 @@ import { PITCH_DOT_RADIUS, PITCH_TEXT_Y, pitchDrawing } from '~/utils/pitchGraph
 import { buildSentencePath } from '~/utils/routes';
 import { segmentTextHtml } from '~/utils/safeHighlight';
 import { shownScene, type StudyCard, type StudyOptions } from '~/utils/study';
+import { linkParts } from '~/utils/textLinks';
 import {
   type FuriganaSegment,
   furiganaNotation,
@@ -105,6 +106,10 @@ export function wordReading({ headword, reading }: Pick<StudyCard['word'], 'head
 }
 
 const lines = (text: string) => escapeHtml(text).replace(/\r?\n/g, '<br>');
+const noteHtml = (note: string) =>
+  linkParts(note)
+    .map(({ text, href }) => (href ? `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>` : lines(text)))
+    .join('');
 
 function wordAudio(card: FaceCard, pattern: PitchPatternView): FaceFile | null {
   if (!pattern.audioUrl) return null;
@@ -274,7 +279,7 @@ export function cardFace(card: FaceCard, context: FaceContext, place: FilePlace 
     reading: escapeHtml(reading),
     pitch: pitchHtml(card, place),
     meaning: meaningHtml(card, context),
-    note: card.note ? lines(card.note) : '',
+    note: noteHtml(card.note ?? ''),
     sentence: matchRuns(sentence?.content ?? '', 0, sentence?.matchSpans ?? [])
       .map((run) => (run.classes['nd-word-hit'] ? `<b>${escapeHtml(run.text)}</b>` : escapeHtml(run.text)))
       .join(''),

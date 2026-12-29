@@ -47,6 +47,8 @@ import type { SlimToken } from '@app/models/Segment';
 import { sweepTrash } from '@app/services/anki/deck/files';
 import { ownPassFor, passFor } from '@app/services/anki/deck/pass';
 import { tokenAttributionCacheKey } from '@app/services/search/segmentDocument/wordAttribution';
+import { deleteDeck } from '@app/services/study/deckChanges';
+import { loadDecks } from '@app/services/study/decks';
 import { cleanOwn } from '@app/services/study/own/files';
 import type { StudySessionCard } from '@app/services/study/session';
 import { updateStudySettings } from '@app/services/study/settings';
@@ -256,6 +258,35 @@ describe('an import with pictures and sounds', () => {
     await sendAll();
     expect((await sessionCard(TABERU)).own?.sentence?.content).toBe(FULL.sentence);
     expect((await sessionCard(NOMU)).own).toEqual(before.own);
+  });
+
+  it('brings the ones of another deck for the words of one that is gone, and keeps the same ones', async () => {
+    const first = await bring([card(TABERU, FULL), card(NOMU, { ...FULL, sentence: '飲む' })]);
+    await sendAll();
+    const [deck] = await loadDecks(TestDataSource, reader.id);
+    const before = await sessionCard(TABERU);
+    await deleteDeck(TestDataSource, reader.id, deck?.id ?? 0, { moveTo: null, lose: false });
+
+    const another: ImportedScene = { sentence: '毎日 飲む', picture: ['another.png', PNG.length] };
+    const id = await sendFile(reader.id, [card(TABERU, FULL), card(NOMU, another)], LOOKUP);
+    const [found] = await sql(`SELECT summary->'found' AS found FROM "StudyBatch" WHERE id = $1`, [id]);
+    expect(found.found).toMatchObject({ back: 2, merged: 0, pictures: 1, sounds: 0, bytes: PNG.length });
+    await bringIn(reader.id, id, LOOKUP, { media: true });
+    expect((await missing()).map(([, , name]) => name)).toEqual(['another.png']);
+    await sendAll();
+    const shown = async () => [(await sessionCard(TABERU)).own, (await sessionCard(NOMU)).own];
+    const now = await shown();
+    expect(now).toMatchObject([
+      before.own,
+      { sentence: { content: another.sentence }, translation: null, sound: null },
+    ]);
+
+    // They are of the last deck, and go with it.
+    await undoImport(TestDataSource, reader.id, first);
+    expect(await shown()).toEqual(now);
+    await undoImport(TestDataSource, reader.id, id);
+    await sweepTrash(TestDataSource);
+    expect(stored()).toBe(0);
   });
 
   it('takes them from the file that comes last while none is here', async () => {

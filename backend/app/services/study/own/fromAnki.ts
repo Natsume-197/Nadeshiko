@@ -9,15 +9,18 @@ import type {
 } from '@brigadasos/nadeshiko-shared/ankiKept';
 import { wordOf } from '@brigadasos/nadeshiko-shared/ankiCards';
 import { filesOfNote, MOST_NOTES, sceneReader, type SizeOf } from '@brigadasos/nadeshiko-shared/ankiScenes';
+import { meaningField, textsReader } from '@brigadasos/nadeshiko-shared/ankiTexts';
 import { type ImportedScene, MAX_OWN_FILES_BYTES } from '@brigadasos/nadeshiko-shared/studyImport';
 import { NotFoundError } from '@app/errors';
 import { changeStudy, type Db } from '../db';
+import { type CardTexts, countChanged, fillCards, putOn, textsWith } from '../import/fill';
 import { bringScenes, lackingScenes } from './bring';
 
 /**
- * What the cards of a deck that left the reader's Anki had of their own there: their sentences, pictures and sounds. The
- * deck leaves at once, with what the site has of it, and this comes whenever that Anki is open: first the notes, which say
- * what each card has, and then its files. It can be cut anywhere. Until a card has its own, it shows a scene of ours.
+ * What the cards of a deck that left the reader's Anki had of their own there: what their words mean and what was noted
+ * about them, their sentences, pictures and sounds. The deck leaves at once, with what the site has of it, and this comes
+ * whenever that Anki is open: first the notes, which say what each card has, and then its files. It can be cut anywhere.
+ * Until a card has its own, it shows a scene and a meaning of ours.
  */
 
 /** With an import as `b`: it has a deck that left, and nobody has taken it back. */
@@ -43,7 +46,8 @@ export async function awaitNotes(db: Db, userId: number, batch: string, ankiDeck
      SELECT DISTINCT ON (e.card_id) $2::bigint, e.card_id, c.id, $1::int
        FROM "AnkiEntry" e JOIN "StudyCard" c ON c.user_id = $1 AND c.word_id = e.word_id AND c.kind = 0
       WHERE e.deck_id = $3 AND e.main AND c.removed_at IS NULL
-        AND NOT EXISTS (SELECT 1 FROM "StudyOwnFile" f WHERE f.card_id = c.id AND f.key IS NOT NULL)
+        AND (c.meaning IS NULL
+             OR NOT EXISTS (SELECT 1 FROM "StudyOwnFile" f WHERE f.card_id = c.id AND f.key IS NOT NULL))
       ORDER BY e.card_id, c.reading = e.reading DESC, c.id
      ON CONFLICT DO NOTHING`,
     [userId, batch, ankiDeck],
@@ -78,13 +82,16 @@ export async function keptWanted(db: Db, userId: number): Promise<AddonKept> {
 /** Notes that are read before anybody else has a turn. */
 const AT_ONCE = 20;
 
-/** Takes what some notes have. One that names files and has none of them here waits for an Anki that does. */
+/** Takes what some notes have. One that names files and has none of them here waits for an Anki that does, but for what it
+ * says, which comes at once. */
 export async function takeNotes(dataSource: DataSource, userId: number, sent: AddonKeptNotes): Promise<void> {
   const { deck, word: wordAt, notes } = sent;
   const sizes = new Map(sent.files);
   const sizeOf: SizeOf = (name) => sizes.get(name);
-  const sceneOf = sceneReader(sent, wordAt);
-  const read: Array<{ card: number; scene: ImportedScene | undefined }> = [];
+  const meaningAt = meaningField(sent, wordAt);
+  const sceneOf = sceneReader(sent, wordAt, meaningAt);
+  const textsOf = textsReader(sent.fields, meaningAt);
+  const read = new Map<number, { texts: CardTexts; scene: ImportedScene | undefined; isLacking: boolean }>();
   for (const [n, { card, guid, fields }] of notes.entries()) {
     if (n % AT_ONCE === 0) await setImmediate();
     const { word } = wordOf(fields[wordAt] ?? '');
@@ -96,23 +103,37 @@ export async function takeNotes(dataSource: DataSource, userId: number, sent: Ad
         word,
         filesOfNote(guid, () => 0),
       ) !== undefined;
-    if (!isLacking) read.push({ card, scene });
+    const { meaning = null, note = null } = textsOf(fields, word, guid);
+    read.set(card, { texts: { meaning, note }, scene, isLacking });
   }
 
   await changeStudy(dataSource, userId, async (db) => {
     // The ones that are no longer waited for change nothing.
-    const waiting: Array<{ card: number; cardId: string }> = await db.query(
-      `SELECT k.card::float8 AS card, k.card_id AS "cardId" FROM ${NOTES} AND k.batch_id = $2 AND k.card = ANY($3::bigint[])
-        ORDER BY k.card`,
-      [userId, deck, read.map(({ card }) => card)],
+    const waiting: Array<{ card: number; cardId: string } & CardTexts> = await db.query(
+      `SELECT k.card::float8 AS card, k.card_id AS "cardId", c.meaning, c.note
+         FROM ${NOTES} AND k.batch_id = $2 AND k.card = ANY($3::bigint[]) ORDER BY k.card`,
+      [userId, deck, [...read.keys()]],
     );
-    const scenes = new Map(read.map(({ card, scene }) => [card, scene]));
-    // Several cards can have been of one word: the first with something stays.
+    // Several cards can have been of one word, and come at different times: what they say goes together, and the first
+    // scene stays.
     const coming = new Map<string, ImportedScene>();
-    for (const { card, cardId } of waiting) {
-      const scene = scenes.get(card);
+    const said = new Map<string, { here: CardTexts; texts: CardTexts[] }>();
+    for (const { card, cardId, ...here } of waiting) {
+      const { scene, texts } = read.get(card) ?? {};
       if (scene && !coming.has(cardId)) coming.set(cardId, scene);
+      if (texts) said.set(cardId, { here, texts: [...(said.get(cardId)?.texts ?? []), texts] });
     }
+    const put = await putOn(db, String(deck), [...said.keys()]);
+    await fillCards(
+      db,
+      String(deck),
+      [...said].flatMap(([id, { here, texts }]) => {
+        const already = put.filter(([cardId]) => cardId === id);
+        const all = textsWith(here, texts, already);
+        const row = { id, ...here, removed_at: null, deck_id: null };
+        return countChanged(here, all) > 0 ? [{ row, texts: all, back: false, deck: null }] : [];
+      }),
+    );
     const lacking = await lackingScenes(
       db,
       [...coming].map(([cardId, scene]) => ({ cardId, scene })),
@@ -122,7 +143,7 @@ export async function takeNotes(dataSource: DataSource, userId: number, sent: Ad
     await db.query('DELETE FROM "AnkiKeptCard" WHERE user_id = $1 AND batch_id = $2 AND card = ANY($3::bigint[])', [
       userId,
       deck,
-      waiting.map(({ card }) => card),
+      waiting.flatMap(({ card }) => (read.get(card)?.isLacking ? [] : card)),
     ]);
   });
 }

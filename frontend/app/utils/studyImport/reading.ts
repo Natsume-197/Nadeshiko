@@ -1,5 +1,5 @@
 import type { ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
-import type { AnkiChoice, AnkiOverview } from '~/utils/studyImport/anki';
+import { type AnkiChoice, type AnkiOverview, NOTHING } from '~/utils/studyImport/anki';
 import { type AskAnki, readLiveAnki } from '~/utils/studyImport/ankiLive';
 import { chunkOf, type ReadCards, UnusableFileError } from '~/utils/studyImport/cards';
 import { type FileWork, type ReadSummary, summaryOf } from '~/utils/studyImport/openFile';
@@ -89,9 +89,7 @@ export async function openLiveAnki(ask: AskAnki, timeZone: string): Promise<Othe
     source: 'anki',
     overview: live.overview,
     async read(choice, progress) {
-      const read = await live.read(choice ?? { decks: [], fields: {}, fresh: false }, (done, total) =>
-        progress(done / total),
-      );
+      const read = await live.read(choice ?? NOTHING, (done, total) => progress(done / total));
       cards = read.cards;
       return summaryOf(read);
     },

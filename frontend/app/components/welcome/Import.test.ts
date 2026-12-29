@@ -71,8 +71,15 @@ function from(source: OtherApp['source'], decks = DECKS): OtherApp {
   const overview = {
     decks,
     kinds: [
-      { id: 'a', name: 'Lapis', fields: FIELDS, guess: 'Word' },
-      { id: 'b', name: 'Kanji', fields: FIELDS, guess: null },
+      {
+        id: 'a',
+        name: 'Lapis',
+        fields: FIELDS,
+        guess: 'Word',
+        texts: [{ name: 'Meaning', examples: ['gato'] }],
+        meaning: 'Meaning',
+      },
+      { id: 'b', name: 'Kanji', fields: FIELDS, guess: null, texts: [], meaning: null },
     ],
     noHistory: false,
     noMedia: true,
@@ -123,9 +130,13 @@ test('a file from Anki: its decks, and then the words that have been studied', a
   expect(page.text()).toContain('3 palabras, 2 con repasos');
   expect(page.text()).not.toContain('Palabras que aún no has estudiado');
   expect(page.text()).not.toContain('no trae las imágenes');
+  expect(page.text()).not.toContain('significado');
   expect(document.activeElement?.tagName).toBe('H1');
   await click('Seguir con 2 palabras');
-  expect(app.read).toHaveBeenCalledWith({ decks: ['1'], fields: { a: 'Word' }, fresh: false }, expect.anything());
+  expect(app.read).toHaveBeenCalledWith(
+    { decks: ['1'], fields: { a: 'Word' }, meanings: {}, fresh: false },
+    expect.anything(),
+  );
   expect(vocabulary.importAnkiFile).toHaveBeenCalledExactlyOnceWith([
     expect.objectContaining({ rawWord: '猫', rawReading: 'ねこ', intervalDays: 40, reps: 1, suspended: false }),
     expect.objectContaining({ rawWord: '犬', intervalDays: 0, reps: 1, suspended: true }),

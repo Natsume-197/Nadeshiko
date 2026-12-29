@@ -74,12 +74,24 @@ describe('the search for the words studied of what they chose', () => {
       deck('Core::Kanji', 'Kanji'),
       deck('Otro', 'Lapis'),
     ],
-    kinds: ['Lapis', 'Frases', 'Kanji'].map((name) => ({ id: name, name, fields: [], guess: null })),
+    kinds: ['Lapis', 'Frases', 'Kanji'].map((name) => ({
+      id: name,
+      name,
+      fields: [],
+      guess: null,
+      texts: [],
+      meaning: null,
+    })),
     noHistory: false,
     noMedia: false,
   };
   const search = (decks: string[], ...kinds: string[]) =>
-    studiedSearch(overview, { decks, fields: Object.fromEntries(kinds.map((kind) => [kind, 'Word'])), fresh: false });
+    studiedSearch(overview, {
+      decks,
+      fields: Object.fromEntries(kinds.map((kind) => [kind, 'Word'])),
+      meanings: {},
+      fresh: false,
+    });
 
   test('leaves out the decks inside one that were not chosen', () => {
     expect(search(['Core'], 'Lapis')).toBe(

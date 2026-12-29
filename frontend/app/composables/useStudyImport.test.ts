@@ -42,7 +42,7 @@ vi.stubGlobal('useAnkiAddon', () => ({ history: ref(null), load: vi.fn() }));
 const cards = (count: number): ImportedCard[] =>
   Array.from({ length: count }, (_, index) => ({ word: `語${index}`, state: 'review', reviews: [[index, 3, 0, 1]] }));
 const OVERVIEW: AnkiOverview = { decks: [], kinds: [], noHistory: false, noMedia: false };
-const CHOICE = { decks: ['1'], fields: { 1: 'Word' }, fresh: true };
+const CHOICE = { decks: ['1'], fields: { 1: 'Word' }, meanings: {}, fresh: true };
 
 /** An app with these cards, as `reading.ts` opens it. */
 function app(count: number, more: Partial<OtherApp> = {}): OtherApp {

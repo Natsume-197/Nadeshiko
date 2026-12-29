@@ -104,7 +104,7 @@ test('the open Anki gives its cards in parts like a file', async () => {
   answers.getMediaFilesNames = ['taberu.mp3'];
   const progress = vi.fn();
   answers.multi = found([8]);
-  const read = await app.read({ decks: ['Japanese'], fields: { Core: 'Word' }, fresh: true }, progress);
+  const read = await app.read({ decks: ['Japanese'], fields: { Core: 'Word' }, meanings: {}, fresh: true }, progress);
   expect(read).toEqual({ cards: 1, answers: 0, settings: null, left: {} });
   expect(progress).toHaveBeenLastCalledWith(1);
   expect(JSON.parse((await app.chunk(0)).body)).toEqual({

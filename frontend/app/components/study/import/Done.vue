@@ -23,6 +23,9 @@ const localePath = useLocalePath();
         <p v-else-if="one.found.reviews > 0">
           <b>{{ t('study.import.found.newReviews', { count: formatNumber(one.found.reviews) }, one.found.reviews) }}</b>
         </p>
+        <template v-for="what in ['scenes', 'notes', 'back', 'texts'] as const" :key="what">
+          <p v-if="one.found[what]">{{ t(`study.import.found.${what}`, { count: formatNumber(one.found[what]) }, one.found[what]) }}</p>
+        </template>
         <!-- The words that need no card are in My vocabulary now, one click away. -->
         <i18n-t v-if="one.found.vocabulary" keypath="study.import.found.vocabulary" :plural="one.found.vocabulary" tag="p" scope="global">
           <template #count>{{ formatNumber(one.found.vocabulary) }}</template>

@@ -119,6 +119,10 @@ describe('cardFace', () => {
     const face = cardFace(studyCard(undefined, { meaning: 'comer\n<b>rico</b>', note: 'a & b' }), context);
     expect(face.meaning).toBe('<div class="nd-own">comer<br>&lt;b&gt;rico&lt;/b&gt;</div>');
     expect(face.note).toBe('a &amp; b');
+    const note = 'See <this> (https://a.test/?v=1&t=2).\nIt is short.';
+    expect(cardFace(studyCard(undefined, { note }), context).note).toBe(
+      'See &lt;this&gt; (<a href="https://a.test/?v=1&amp;t=2">https://a.test/?v=1&amp;t=2</a>).<br>It is short.',
+    );
   });
 
   test('what could not be downloaded is left out', () => {

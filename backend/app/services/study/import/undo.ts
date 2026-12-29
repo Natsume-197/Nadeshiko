@@ -35,6 +35,44 @@ async function beginUndo(
 }
 
 /**
+ * What this import had given to the cards that a later one has brought back since is of that one from now on, and goes
+ * with it. Returns the import that each of those cards is of.
+ */
+async function handOver(db: EntityManager, userId: number, id: number): Promise<Map<string, string>> {
+  const back: Array<{ id: string; batch_id: string }> = await db.query(
+    `WITH back AS (
+       SELECT (f->>0)::bigint AS id, max(b.id) AS batch_id
+         FROM "StudyBatch" b, jsonb_array_elements(b.before->'cards') f
+        WHERE b.user_id = $1 AND b.id > $2 AND b.kind = 'import' AND b.status <> 'undone' AND f->>3 IS NOT NULL
+        GROUP BY 1
+     ), answers AS (
+       UPDATE "StudyReview" r SET batch_id = back.batch_id FROM back WHERE r.card_id = back.id AND r.batch_id = $2
+     ), scenes AS (
+       UPDATE "StudyOwnScene" o SET batch_id = back.batch_id FROM back WHERE o.card_id = back.id AND o.batch_id = $2
+     ), cards AS (
+       UPDATE "StudyCard" c SET batch_id = back.batch_id FROM back WHERE c.id = back.id AND c.batch_id = $2
+     ) SELECT id, batch_id FROM back`,
+    [userId, id],
+  );
+  return new Map(back.map((card) => [card.id, card.batch_id]));
+}
+
+/** The same with what it wrote down to take them back, which goes before what that one did. */
+async function handOverFilled(
+  db: EntityManager,
+  cards: ReadonlyArray<[batch: string, card: FilledCard]>,
+): Promise<void> {
+  if (cards.length === 0) return;
+  await db.query(
+    `UPDATE "StudyBatch" b SET before = jsonb_set(b.before, '{cards}', v.cards || (b.before->'cards'))
+       FROM (SELECT batch_id, jsonb_agg(card ORDER BY n) AS cards
+               FROM unnest($1::bigint[], $2::jsonb[]) WITH ORDINALITY AS f(batch_id, card, n) GROUP BY batch_id) v
+      WHERE b.id = v.batch_id`,
+    [cards.map(([batch]) => batch), cards.map(([, card]) => JSON.stringify(card))],
+  );
+}
+
+/**
  * Takes the import's answers off these cards. The ones that only it had brought go with them, and the others are left
  * where the rest of their history says.
  */
@@ -45,6 +83,7 @@ async function takeBackCards(
   cardIds: readonly string[],
   rules: ByDeck,
 ): Promise<void> {
+  await handOver(db, userId, id);
   await db.query('DELETE FROM "StudyReview" WHERE batch_id = $1 AND card_id = ANY($2::bigint[])', [id, cardIds]);
   // Two imports can meet in a card: the last one to be taken back takes it away.
   await db.query(
@@ -69,17 +108,29 @@ async function takeBackCards(
   );
 }
 
-/** Empties the texts the import filled in, unless the reader has written others, and deletes what it brought back. */
+/** Empties the texts the import filled in, unless the reader has written others, and deletes what it brought back, which
+ * says again what it did. A card can have been filled in more than once: when it came, with what its deck had of its own,
+ * and by an earlier import that was taken back before. The first time says what there was. */
 async function takeBackFilled(db: EntityManager, cards: readonly FilledCard[]): Promise<void> {
   if (cards.length === 0) return;
   await db.query(
     `UPDATE "StudyCard" c
-        SET meaning = CASE WHEN left(md5(c.meaning), 8) = v.meaning THEN NULL ELSE c.meaning END,
-            note = CASE WHEN left(md5(c.note), 8) = v.note THEN NULL ELSE c.note END,
+        SET meaning = CASE WHEN c.meaning IS NULL OR left(md5(c.meaning), 8) = ANY(v.meanings) THEN v.meaning_before
+                           ELSE c.meaning END,
+            note = CASE WHEN c.note IS NULL OR left(md5(c.note), 8) = ANY(v.notes) THEN v.note_before ELSE c.note END,
             removed_at = COALESCE(c.removed_at, v.removed_at),
             deck_id = CASE WHEN v.moved THEN (SELECT d.id FROM "StudyDeck" d WHERE d.id = v.deck_id) ELSE c.deck_id END
-       FROM unnest($1::bigint[], $2::text[], $3::text[], $4::timestamptz[], $5::boolean[], $6::int[])
-              AS v(id, meaning, note, removed_at, moved, deck_id)
+       FROM (SELECT id, array_agg(meaning) AS meanings, array_agg(note) AS notes, bool_or(moved) AS moved,
+                    (array_agg(removed_at ORDER BY n) FILTER (WHERE removed_at IS NOT NULL))[1] AS removed_at,
+                    (array_agg(deck_id ORDER BY n) FILTER (WHERE moved))[1] AS deck_id,
+                    (array_agg(meaning_before ORDER BY n)
+                       FILTER (WHERE COALESCE(meaning, meaning_before) IS NOT NULL))[1] AS meaning_before,
+                    (array_agg(note_before ORDER BY n)
+                       FILTER (WHERE COALESCE(note, note_before) IS NOT NULL))[1] AS note_before
+               FROM unnest($1::bigint[], $2::text[], $3::text[], $4::timestamptz[], $5::boolean[], $6::int[],
+                           $7::text[], $8::text[]) WITH ORDINALITY
+                      AS f(id, meaning, note, removed_at, moved, deck_id, meaning_before, note_before, n)
+              GROUP BY id) v
       WHERE c.id = v.id`,
     [
       cards.map(([id]) => id),
@@ -88,6 +139,8 @@ async function takeBackFilled(db: EntityManager, cards: readonly FilledCard[]): 
       cards.map((card) => card[3]),
       cards.map((card) => card[4] !== undefined),
       cards.map((card) => card[4] ?? null),
+      cards.map((card) => card[5] ?? null),
+      cards.map((card) => card[6] ?? null),
     ],
   );
 }
@@ -120,9 +173,21 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
     await changeStudy(dataSource, userId, (db) => takeBackCards(db, userId, id, cardIds, rules));
   }
   await changeStudy(dataSource, userId, async (db) => {
+    const { cards = [] } = before;
+    const since = await handOver(db, userId, id);
+    await handOverFilled(
+      db,
+      cards.flatMap((card) => {
+        const batch = since.get(card[0]);
+        return batch === undefined ? [] : [[batch, card]];
+      }),
+    );
     // Of the cards that stay.
     await db.query('DELETE FROM "StudyOwnScene" WHERE batch_id = $1', [id]);
-    await takeBackFilled(db, before.cards ?? []);
+    await takeBackFilled(
+      db,
+      cards.filter(([card]) => !since.has(card)),
+    );
     await takeBackWords(db, userId, source, before.words ?? []);
     await db.query(
       `DELETE FROM "StudyDeck" d WHERE d.user_id = $1 AND d.id = ANY($2::int[])

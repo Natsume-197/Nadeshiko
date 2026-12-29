@@ -127,8 +127,18 @@ const liveAnki: OtherApp = {
       { id: '2', name: 'Other', kinds: [{ kind: 'b', notes: 5, fresh: 5 }] },
     ],
     kinds: [
-      { id: 'a', name: 'Words', fields: [{ name: 'Expression', examples: ['犬', '猫'] }], guess: 'Expression' },
-      { id: 'b', name: 'Notes', fields: [{ name: 'Front', examples: ['x'] }], guess: null },
+      {
+        id: 'a',
+        name: 'Words',
+        fields: [{ name: 'Expression', examples: ['犬', '猫'] }],
+        guess: 'Expression',
+        texts: [
+          { name: 'Meaning', examples: ['perro', 'gato'] },
+          { name: 'Hint', examples: ['woof'] },
+        ],
+        meaning: 'Meaning',
+      },
+      { id: 'b', name: 'Notes', fields: [{ name: 'Front', examples: ['x'] }], guess: null, texts: [], meaning: null },
     ],
   },
   read,
@@ -341,7 +351,12 @@ test('Anki: only the decks with a known word field are chosen, and the settings 
   expect(at('next').text()).toContain('6');
   await at('next').trigger('click');
   await settle();
-  expect(read.mock.calls[0]?.[0]).toEqual({ decks: ['1'], fields: { a: 'Expression' }, fresh: false });
+  expect(read.mock.calls[0]?.[0]).toEqual({
+    decks: ['1'],
+    fields: { a: 'Expression' },
+    meanings: { a: 'Meaning' },
+    fresh: false,
+  });
   expect(at('settings').attributes('aria-checked')).toBe('true');
   expect(page.text()).toContain('88%');
   expect(page.text()).toContain('1 minute, 1.5 hours, 1 day');
@@ -350,6 +365,91 @@ test('Anki: only the decks with a known word field are chosen, and the settings 
   settings.value = { started: true };
   await flushPromises();
   expect(at('settings').attributes('aria-checked')).toBe('false');
+});
+
+describe('what the words of a deck mean', () => {
+  /** The two things that are asked of a kind of card. */
+  const select = (what: 'field' | 'meaning') => page.findComponent(`[test-id="study-import-${what}-a"]`) as VueWrapper;
+  const pick = async (what: 'field' | 'meaning', value: string | null) => {
+    select(what).vm.$emit('update:modelValue', value);
+    await flushPromises();
+  };
+  const sent = async () => {
+    await at('next').trigger('click');
+    await settle();
+    return read.mock.calls[0]?.[0]?.meanings;
+  };
+  beforeEach(async () => {
+    await visit('/study/import?from=anki');
+    await at('live').trigger('click');
+    await settle();
+  });
+
+  test('is shown before it comes, and can be somewhere else', async () => {
+    expect(page.text()).toContain('Where is the meaning in “Words” cards?');
+    expect(page.text()).toContain('perro · gato');
+    expect(select('meaning').attributes('name')).toBe('Where is the meaning in “Words” cards?');
+    await pick('meaning', 'Hint');
+    expect(page.text()).toContain('woof');
+    expect(await sent()).toEqual({ a: 'Hint' });
+  });
+
+  test('can be what our dictionary says', async () => {
+    await pick('meaning', null);
+    expect(page.text()).not.toContain('perro');
+    expect(await sent()).toEqual({});
+  });
+
+  test('is not in the field of the word, nor asked for cards that stay', async () => {
+    await pick('field', null);
+    expect(select('meaning').exists()).toBe(false);
+    await pick('field', 'Meaning');
+    expect(page.text()).not.toContain('perro · gato');
+    expect(await sent()).toEqual({});
+  });
+});
+
+test('says how many of the words our scenes have, and how many bring a note, before and after they come', async () => {
+  serve({ found: { scenes: 2, notes: 1 } });
+  await visit('/study/import?from=jpdb');
+  await choose(jpdb(['犬', '猫', '鳥']));
+  expect(page.text()).toContain('2 have real scenes here, with their picture and sound.');
+  expect(page.text()).toContain('1 comes with a note, shown with the answer.');
+  await at('bring').trigger('click');
+  await settle();
+  expect(heading()).toBe('Your words are here');
+  expect(page.text()).toContain('2 have real scenes here, with their picture and sound.');
+  expect(page.text()).toContain('1 comes with a note, shown with the answer.');
+});
+
+test('says which words come back after they were deleted', async () => {
+  serve({ found: { words: 0, back: 2 } });
+  await visit('/study/import?from=jpdb');
+  await choose(jpdb(['犬', '猫']));
+  expect(at('nothing').exists()).toBe(false);
+  expect(page.text()).toContain('2 you had deleted come back with their progress.');
+  await at('bring').trigger('click');
+  await settle();
+  expect(page.text()).toContain('2 you had deleted come back with their progress.');
+  await at('more').trigger('click');
+  await settle();
+  expect(at('recent').text()).toContain('· 2 words');
+});
+
+test('a file can bring only what the words here mean', async () => {
+  serve({ found: { words: 0, merged: 2, reviews: 0, texts: 3 } });
+  await visit('/study/import?from=jpdb');
+  await choose(jpdb(['犬', '猫']));
+  expect(at('nothing').exists()).toBe(false);
+  // Nothing of the file goes with their own history.
+  expect(page.text()).toContain('2 you already study here keep their progress.');
+  expect(page.text()).toContain('3 meanings and notes you were missing.');
+  await at('bring').trigger('click');
+  await settle();
+  expect(page.text()).toContain('3 meanings and notes you were missing.');
+  await at('more').trigger('click');
+  await settle();
+  expect(at('recent').text()).toContain('· 3 meanings and notes');
 });
 
 test.each([

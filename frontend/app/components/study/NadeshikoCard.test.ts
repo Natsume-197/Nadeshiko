@@ -68,6 +68,7 @@ vi.stubGlobal('useCardDictionaries', useCardDictionaries);
 
 import CardAccent from './CardAccent.vue';
 import CardMeanings from './CardMeanings.vue';
+import CardNote from './CardNote.vue';
 import CardPicture from './CardPicture.vue';
 import KanjiRows from './KanjiRows.vue';
 import NadeshikoCard from './NadeshikoCard.vue';
@@ -80,6 +81,7 @@ function render(card: StudyCard = studyCard(), { look, ...props }: Props = {}) {
       components: {
         StudyCardAccent: CardAccent,
         StudyCardMeanings: CardMeanings,
+        StudyCardNote: CardNote,
         StudyCardPicture: CardPicture,
         StudyKanjiRows: KanjiRows,
       },
@@ -235,6 +237,22 @@ describe('the back', () => {
     expect(at(page, 'study-own-meaning').text()).toBe('comer');
     expect(at(page, 'study-note').text()).toBe('irregular no');
     expect(at(page, 'study-senses').exists()).toBe(false);
+  });
+
+  test('the note says that it is one, only where there is one, and its links can be pressed', () => {
+    expect(render().find('.card-note').exists()).toBe(false);
+    const note = 'See this video (https://a.test/watch?v=1).\nIt is short.';
+    const page = render(studyCard(undefined, { note }));
+    expect(at(page, 'study-senses').exists()).toBe(true);
+    expect(page.find('.card-note').text()).toBe(`Note${note}`);
+    const [link, ...others] = page.findAll('.card-note a');
+    expect(others).toEqual([]);
+    expect(link?.text()).toBe('https://a.test/watch?v=1');
+    expect(link?.attributes()).toMatchObject({
+      href: 'https://a.test/watch?v=1',
+      target: '_blank',
+      rel: 'noopener noreferrer',
+    });
   });
 
   test('a reader without a scene sees the word and is told so', () => {

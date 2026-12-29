@@ -196,11 +196,14 @@ export function useStudyImport() {
     posthog.capture('study_imported', {
       source: one.source,
       words: found?.words,
+      back: found?.back,
       merged: found?.merged,
       reviews: found?.reviews,
       vocabulary: found?.vocabulary,
       unknown: found?.unknown,
       ambiguous: found?.ambiguous,
+      scenes: found?.scenes,
+      texts: found?.texts,
       pictures: found?.pictures,
       sounds: found?.sounds,
     });

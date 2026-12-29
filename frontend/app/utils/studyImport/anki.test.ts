@@ -25,6 +25,11 @@ describe('which field has the word', () => {
       { name: 'Word Reading', examples: ['ねこ', 'いぬ'] },
       { name: 'Word', examples: ['猫', '犬小屋'] },
     ]);
+    expect(choice.meaning).toBe('Meaning');
+    expect(choice.texts).toEqual([
+      { name: 'Sentence', examples: ['猫がいる。', '犬'] },
+      { name: 'Meaning', examples: ['cat', 'dog'] },
+    ]);
   });
 
   test('goes by what is in them when their names say nothing', () => {
@@ -49,6 +54,11 @@ describe('which field has the word', () => {
       name: 'Mine',
       fields: [],
       guess: null,
+      texts: [
+        { name: 'Front', examples: ['dog'] },
+        { name: 'Back', examples: ['perro'] },
+      ],
+      meaning: null,
     });
   });
 });

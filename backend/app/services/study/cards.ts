@@ -116,14 +116,18 @@ export const isFree = (card: 'c' | 'e' = 'c'): string => `(${card}.removed_at IS
 export interface FoundCard extends StudyCardRow {
   /** See `isFree`. */
   free: boolean;
+  /** An import brought it, and the reader has written nothing on it since. */
+  brought: boolean;
 }
+
+export const FOUND_COLUMNS = `${CARD_COLUMNS}, ${isFree()} AS free, c.batch_id IS NOT NULL AS brought`;
 
 /** The cards with these keys that exist, removed ones included. */
 export async function loadCardsByKey(db: Db, userId: number, keys: readonly string[]): Promise<Map<string, FoundCard>> {
   const parsed = keys.flatMap((key) => parseStudyCardKey(key) ?? []);
   if (parsed.length === 0) return new Map();
   const rows: FoundCard[] = await db.query(
-    `SELECT ${CARD_COLUMNS}, ${isFree()} AS free
+    `SELECT ${FOUND_COLUMNS}
        FROM unnest($2::int[], $3::text[], $4::smallint[]) AS k(word_id, reading, kind)
        JOIN "StudyCard" c ON c.user_id = $1 AND c.word_id = k.word_id AND c.reading = k.reading AND c.kind = k.kind`,
     [userId, parsed.map((k) => k.wordId), parsed.map((k) => k.reading), parsed.map((k) => kindCode(k.kind))],

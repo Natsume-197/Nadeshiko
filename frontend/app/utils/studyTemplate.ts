@@ -190,24 +190,38 @@ export function templateFields(
     // The one without it opens the sentence with a tap on the word in all its cards.
     asksHint: asks === 'hint' ? 'x' : '',
   };
-  // What the template has no place for goes under the meaning instead of getting lost.
-  for (const part of ['translation', 'note'] as const) {
-    if (!fields[part] && parts[part]) parts.definition += under(parts[part]);
+  // What the template has no place for goes under the meaning instead of getting lost. The note by its name, or it would
+  // read as one more thing that the word means.
+  if (!fields.translation && parts.translation) parts.definition += under(parts.translation);
+  if (!fields.note && parts.note) {
+    const name = `<div style="font-size:0.8em;opacity:0.7">${escapeHtml(context.t('study.edit.note'))}</div>`;
+    parts.definition += under(name + parts.note);
   }
   const named = (Object.keys(fields) as Array<keyof Parts>).filter((part) => part !== 'glossary' || parts.glossary);
   return new Map(named.map((part) => [fields[part] as string, parts[part]]));
 }
 
+/**
+ * Senren folds the note away behind a small button, where nobody looks for the one that came with a deck, and once open it
+ * goes over the meaning without saying that it is a note. So here it is open, however many lines it takes, and says so.
+ * Whoever wants it folded still has that in the settings of Senren, which go before this.
+ */
+const openNote = (name: string) =>
+  `:root{--notes-default-expanded:true}.notes{display:block}.notes:not(.is-collapsed){max-height:none!important}.notes::before{content:${JSON.stringify(name)};display:block;padding-bottom:10px;font-size:var(--dict-size);line-height:1;opacity:0.7}.notes a{text-decoration:underline}`;
+
 /** One side of a card as Anki would hand it to its page, and the sounds its buttons play, in order. */
 export function templateSide(
+  id: CardTemplateId,
   template: CardTemplate,
   fields: ReadonlyMap<string, string>,
   back: boolean,
+  t: FaceContext['t'],
 ): { html: string; sounds: string[] } {
   const sounds: string[] = [];
   const html = renderCardSide(back ? template.back : template.front, new Map(fields), back).replace(
     /\[sound:([^\]]+)\]/g,
     (_, sound: string) => replayButton(back ? 'a' : 'q', sounds.push(sound) - 1),
   );
-  return { html: `<style>${template.css}</style>${html}`, sounds };
+  const more = id === 'senren' ? openNote(t('study.edit.note')) : '';
+  return { html: `<style>${template.css}${more}</style>${html}`, sounds };
 }

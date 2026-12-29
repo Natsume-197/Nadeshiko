@@ -30,8 +30,10 @@ export type ImportedReview = [
   origin?: string,
 ];
 
-/** The longest sentence that a card keeps, and the longest name of a file on most computers. */
+/** The longest sentence, meaning and note that a card keeps, and the longest name of a file on most computers. */
 export const MAX_SENTENCE = 500;
+export const MAX_MEANING = 500;
+export const MAX_NOTE = 1000;
 export const MAX_FILE_NAME = 255;
 
 /** Text of at most `max` letters, or nothing. */
@@ -157,6 +159,15 @@ export interface ImportFound {
   pictures: number;
   sounds: number;
   bytes: number;
+  /** Of the words that get a card, the ones that our scenes say. The imports from before this was counted do not have it,
+   * nor the next ones. */
+  scenes?: number;
+  /** Cards that come with a note, which says something else than what their words mean. */
+  notes?: number;
+  /** Words that had been deleted here, which come back with the progress they had. */
+  back?: number;
+  /** Meanings and notes for cards that were here without them. */
+  texts?: number;
   /** Cards left out because the dictionary does not have the word, or has several and the file does not say which. */
   unknown: number;
   ambiguous: number;

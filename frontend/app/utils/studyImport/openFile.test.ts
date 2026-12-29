@@ -63,7 +63,7 @@ describe('a file from Anki', () => {
       decks: [{ id: '1', name: 'Japanese' }],
       kinds: [{ guess: 'Word' }],
     });
-    const choice = { decks: ['1'], fields: { 2: 'Word' }, fresh: true };
+    const choice = { decks: ['1'], fields: { 2: 'Word' }, meanings: {}, fresh: true };
     await expect(work.read({ ...choice, decks: [] })).rejects.toMatchObject({ problem: 'empty' });
     expect(await work.read(choice)).toMatchObject({ cards: 2, answers: 0, left: {} });
     expect(JSON.parse((await work.chunk(1)).body)).toEqual({
@@ -78,7 +78,7 @@ describe('a file from Anki', () => {
       [10, 2, 'other.mp3', 6],
     ];
     const { work } = await open(await package_());
-    await work.read({ decks: ['1'], fields: { 2: 'Word' }, fresh: true });
+    await work.read({ decks: ['1'], fields: { 2: 'Word' }, meanings: {}, fresh: true });
     expect(JSON.parse((await work.chunk(0)).body).cards[0].own).toEqual({ wordSound: ['taberu.mp3', 6] });
     await work.keepFiles();
     // Its cards are not needed any more, and take no room.

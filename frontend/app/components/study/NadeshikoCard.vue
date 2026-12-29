@@ -177,7 +177,7 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
     <section class="study-tile study-back__meaning">
       <p v-if="card.meaning" class="study-back__own" data-testid="study-own-meaning">{{ card.meaning }}</p>
       <StudyCardMeanings v-else :key="card.key" :pages="pages" />
-      <p v-if="card.note" class="study-back__note" data-testid="study-note">{{ card.note }}</p>
+      <StudyCardNote v-if="card.note" :note="card.note" />
     </section>
     <StudyKanjiRows v-if="kanji.length > 0" :kanji="kanji" :furigana="furigana" :headword="word.headword" />
   </div>
@@ -439,21 +439,11 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
   padding: 12px;
 }
 
-.study-back__own,
-.study-back__note {
-  overflow-wrap: anywhere;
-  white-space: pre-line;
-}
-
 .study-back__own {
   font-size: calc(17px * var(--card-text));
   color: var(--ink);
-}
-
-.study-back__note {
-  margin-top: 12px;
-  font-size: calc(14px * var(--card-text));
-  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 @media (min-width: 760px) {

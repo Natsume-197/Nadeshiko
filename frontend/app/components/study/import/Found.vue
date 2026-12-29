@@ -25,9 +25,10 @@ const MANY = 100;
 const found = computed(() => props.one.found);
 const isNothing = computed(() => {
   if (!found.value) return true;
-  const { words, reviews, vocabulary, merged, pictures, sounds } = found.value;
-  // Our own backup also brings back the cards that were deleted here, which count as joined.
-  return words + reviews + vocabulary + pictures + sounds + (props.one.source === 'nadeshiko' ? merged : 0) === 0;
+  const { words, back = 0, reviews, vocabulary, merged, texts = 0, pictures, sounds } = found.value;
+  // With all its words here, our own backup still has how they had it set up.
+  const settings = props.one.source === 'nadeshiko' ? merged : 0;
+  return words + back + reviews + vocabulary + texts + pictures + sounds + settings === 0;
 });
 
 // Before they say yes, My vocabulary is only named: a link would take them out of the import half way.
@@ -39,9 +40,11 @@ const say = (key: string, count: number) =>
   );
 
 const lines = computed(() =>
-  (['merged', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {
+  (['scenes', 'notes', 'back', 'merged', 'texts', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {
     const count = found.value?.[what] ?? 0;
-    return count > 0 ? [say(`found.${what}`, count)] : [];
+    // Without a review that they do not have, there is no history to join to theirs.
+    const isUntouched = what === 'merged' && found.value?.reviews === 0;
+    return count > 0 ? [say(`found.${isUntouched ? 'untouched' : what}`, count)] : [];
   }),
 );
 

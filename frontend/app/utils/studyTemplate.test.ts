@@ -63,6 +63,9 @@ describe('the fields of a card', () => {
     expect(Object.keys(fields)).not.toContain('SentenceTranslation');
     expect(MainDefinition.indexOf('to eat')).toBeLessThan(MainDefinition.indexOf('I eat bread every day.'));
     expect(MainDefinition.indexOf('I eat bread every day.')).toBeLessThan(MainDefinition.indexOf('like a horse'));
+    // By its name, or it would read as one more thing that the word means.
+    expect(MainDefinition).toMatch(/>study\.edit\.note<\/div>like a horse<\/div>$/);
+    expect(fieldsOf('lapis').MainDefinition).not.toContain('study.edit.note');
   });
 
   test('Senren calls them by other names, and has a place for the note', () => {
@@ -198,15 +201,23 @@ describe('a side, as Anki hands it to its page', () => {
   for (const [name, value] of ankiFields('1358280:たべる:reading', ['nadeshiko', 'NSFW'])) fields.set(name, value);
 
   test('the front has its styles and no sounds', () => {
-    expect(templateSide(template, fields, false)).toEqual({ html: '<style>.a{}</style>食べる', sounds: [] });
+    const front = templateSide('kiku', template, fields, false, context.t);
+    expect(front).toEqual({ html: '<style>.a{}</style>食べる', sounds: [] });
   });
 
   test('the back has a button for each sound, in the order it shows them', () => {
-    const { html, sounds } = templateSide(template, fields, true);
+    const { html, sounds } = templateSide('kiku', template, fields, true, context.t);
     expect(sounds).toEqual(['https://cdn.test/scene-1.mp3', 'https://cdn.test/pitch/taberu-2.opus']);
     expect(html).toContain(`onclick="pycmd('play:a:0'); return false;"`);
     expect(html).toContain('<p class="nadeshiko NSFW" id="1358280"><ruby><rb>食</rb><rt>た</rt></ruby>べる</p>');
     expect(html.indexOf('play:a:0')).toBeLessThan(html.indexOf('play:a:1'));
     expect(html).not.toContain('[sound:');
+  });
+
+  test('Senren has the note open and by its name, after what its own styles say', () => {
+    const css = ':root { --notes-default-expanded: false; }';
+    const { html } = templateSide('senren', { ...template, css }, fields, true, () => 'Nota');
+    expect(html).toContain(`<style>${css}:root{--notes-default-expanded:true}`);
+    expect(html).toContain('.notes::before{content:"Nota";');
   });
 });

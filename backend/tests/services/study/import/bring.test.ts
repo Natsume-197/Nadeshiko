@@ -1,11 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/** How many of our scenes say each word. */
+const { sceneCounts } = vi.hoisted(() => ({ sceneCounts: vi.fn(async () => new Map<number, number>()) }));
+vi.mock('@app/services/study/sources', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@app/services/study/sources')>()),
+  sceneCounts,
+}));
+
 import type { User } from '@app/models';
 import { FSRS6_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs6';
 import { FSRS7_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs7';
 import type { ImportedCard } from '@brigadasos/nadeshiko-shared/studyImport';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
-import { actOnCards, moveCard } from '@app/services/study/actions';
+import { actOnCards, editCard, moveCard } from '@app/services/study/actions';
 import { addCards, CARD_COLUMNS, type StudyCardRow } from '@app/services/study/cards';
+import { deleteDeck } from '@app/services/study/deckChanges';
 import { loadDecks } from '@app/services/study/decks';
 import { beginApply, failImport, findImport } from '@app/services/study/import/batches';
 import { applyImport } from '@app/services/study/import/bring';
@@ -84,12 +93,14 @@ describe('looking at a file', () => {
     await study(reader, FIRST, 3, now - MINUTE);
     const before = await everythingOf(reader);
     const [due, later] = [now - DAY, now + 9 * DAY];
+    // The first is here already, and the sixth gets no card.
+    sceneCounts.mockResolvedValueOnce(new Map([FIRST, SECOND, WORDS[4], WORDS[5]].map((word) => [word?.id ?? 0, 3])));
 
     const id = await sendFile(
       reader.id,
       [
-        { word: FIRST.text, state: 'review', dueAt: due, days: 5, reviews: [[now - 6 * DAY, 3, 0, 5]] },
-        { word: SECOND.text, state: 'review', dueAt: due, days: 5, reviews: [[now - 6 * DAY, 3, 0, 5]] },
+        { word: FIRST.text, state: 'review', dueAt: due, days: 5, reviews: [[now - 6 * DAY, 3, 0, 5]], meaning: 'one' },
+        { word: SECOND.text, state: 'review', dueAt: due, days: 5, reviews: [[now - 6 * DAY, 3, 0, 5]], note: 'two' },
         { word: THIRD.text, state: 'review', paused: true, dueAt: due, days: 5 },
         { word: WORDS[3]?.text ?? '', state: 'review', dueAt: later, days: 10 },
         { word: WORDS[4]?.text ?? '', state: 'new' },
@@ -113,6 +124,11 @@ describe('looking at a file', () => {
       pictures: 0,
       sounds: 0,
       bytes: 0,
+      scenes: 2,
+      notes: 1,
+      back: 0,
+      // Those of the words that get a card are not missing anywhere.
+      texts: 1,
       unknown: 1,
       ambiguous: 0,
       examples: [{ word: 'ぽぽぽぽ', reading: 'ぽぽぽぽ', why: 'unknown' }],
@@ -405,9 +421,10 @@ describe('a reader who already studied here', () => {
     expect(await everythingOf(reader)).toEqual(before);
   });
 
-  it('keeps their texts, their pause and their deleted cards', async () => {
-    await study(reader, FIRST, 3, now - MINUTE);
-    await study(reader, SECOND, 3, now - MINUTE);
+  it('keeps their texts, their pause and the cards that they took out of a deck', async () => {
+    const { deck: deckId } = await seedDeck(reader.id, []);
+    const answers = [FIRST, SECOND].map(({ id, kana }) => review({ id, kana: [kana] }, 3, now - MINUTE, { deckId }));
+    await saveReviews(TestDataSource, reader.id, answers);
     await TestDataSource.query('UPDATE "StudyCard" SET meaning = $2 WHERE user_id = $1 AND word_id = $3', [
       reader.id,
       'my own',
@@ -415,26 +432,92 @@ describe('a reader who already studied here', () => {
     ]);
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(FIRST)]);
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(SECOND)]);
+    const [, out] = await cardsOf(reader);
 
     const texts = { meaning: 'from the file', note: 'also from it' };
-    const quiet = { state: 'new' as const, ...texts };
-    await bringIn(
-      reader.id,
-      await sendFile(
+    const quiet = { state: 'new', ...texts, own: { picture: ['a.jpg', 1_000] } } satisfies Partial<ImportedCard>;
+    const send = () =>
+      sendFile(
         reader.id,
         [
           { word: FIRST.text, ...quiet },
           { word: SECOND.text, ...quiet },
         ],
         LOOKUP,
-      ),
-      LOOKUP,
-    );
+      );
+    const id = await send();
+    const foundBy = async (one: number) => (await findImport(TestDataSource, reader.id, one)).found;
+    expect(await foundBy(id)).toMatchObject({ words: 0, back: 0, merged: 1, texts: 1, pictures: 1 });
+    await bringIn(reader.id, id, LOOKUP);
 
     const cards = await cardsOf(reader);
     expect(cards[0]).toMatchObject({ meaning: 'my own', note: 'also from it' });
     expect(cards[0]?.suspended_at).not.toBeNull();
     expect(cards[1]?.removed_at).not.toBeNull();
+    expect(cards[1]).toEqual(out);
+    // The same file has nothing more for them.
+    expect(await foundBy(await send())).toMatchObject({ words: 0, merged: 1, texts: 0 });
+  });
+
+  it('brings back the words of a deck that is gone, with the progress they had and what the file says now', async () => {
+    const four = WORDS.slice(0, 4);
+    const theirs = (texts: Pick<ImportedCard, 'meaning' | 'note'>): ImportedCard[] =>
+      four.map((word) => ({ word: word.text, state: 'new', deck: 'Theirs', ...texts }));
+    const first = await sendFile(reader.id, theirs({ meaning: 'by mistake', note: 'old' }), LOOKUP);
+    await bringIn(reader.id, first, LOOKUP);
+    await study(reader, FIRST, 3, now - 3 * DAY);
+    await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(SECOND)]);
+    await editCard(TestDataSource, reader.id, keyOf(THIRD), { meaning: 'my own' });
+    const [deck] = await loadDecks(TestDataSource, reader.id);
+    await deleteDeck(TestDataSource, reader.id, deck?.id ?? 0, { moveTo: null, lose: false });
+    const before = await everythingOf(reader);
+    expect(before.cards.every((card) => card.removed_at !== null)).toBe(true);
+    sceneCounts.mockResolvedValueOnce(new Map([FIRST, SECOND].map((word) => [word.id, 3])));
+
+    const id = await sendFile(reader.id, theirs({ meaning: 'as it is' }), LOOKUP);
+    expect((await findImport(TestDataSource, reader.id, id)).found).toMatchObject({
+      // The note is the one of the card that they have written on.
+      ...{ words: 3, back: 1, merged: 0, reviews: 0, due: 1, paused: 1, scenes: 1, notes: 1, texts: 0 },
+    });
+    await bringIn(reader.id, id, LOOKUP);
+    const [studied, paused] = before.cards;
+    const card = { removed_at: null, state: 0, suspended_at: null, meaning: 'as it is', note: null };
+    expect(await cardsOf(reader)).toMatchObject([
+      { ...card, state: studied?.state, reps: 1, due_at: studied?.due_at },
+      { ...card, suspended_at: paused?.suspended_at },
+      // One that they have written on is theirs.
+      { ...card, meaning: 'my own', note: 'old' },
+      card,
+    ]);
+    expect(await decksOf(reader)).toEqual({
+      decks: ['Theirs'],
+      of: new Map(four.map((word) => [word.id, 'Theirs'])),
+    });
+    expect(await answersOf(reader)).toEqual(before.answers);
+
+    await undoImport(TestDataSource, reader.id, id);
+    expect(await everythingOf(reader)).toEqual(before);
+  });
+
+  it('says all that a word means in a deck that has it more than once', async () => {
+    await study(reader, FIRST, 3, now - MINUTE);
+    const before = await everythingOf(reader);
+    const saying = ({ text }: { text: string }): ImportedCard[] => [
+      { word: text, state: 'new', meaning: 'to hear', note: 'of sounds' },
+      { word: text, state: 'new', meaning: 'to ask; to hear', note: 'of people\nof sounds' },
+      // There is no room for this one.
+      { word: text, state: 'new', meaning: 'x'.repeat(490) },
+      { word: text, state: 'new', meaning: 'to listen' },
+    ];
+
+    const id = await sendFile(reader.id, [...saying(FIRST), ...saying(SECOND)], LOOKUP);
+    expect((await findImport(TestDataSource, reader.id, id)).found).toMatchObject({ words: 1, merged: 1, texts: 2 });
+    await bringIn(reader.id, id, LOOKUP);
+    const texts = { meaning: 'to hear; to ask; to listen', note: 'of sounds\nof people' };
+    expect(await cardsOf(reader)).toMatchObject([texts, texts]);
+
+    await undoImport(TestDataSource, reader.id, id);
+    expect(await everythingOf(reader)).toEqual(before);
   });
 
   it('follows a card that was moved to the right word after an earlier import, and not a new one of the old word', async () => {

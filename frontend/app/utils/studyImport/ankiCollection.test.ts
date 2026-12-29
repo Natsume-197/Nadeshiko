@@ -130,6 +130,7 @@ const COLLECTION: AnkiSpec = {
 const EVERYTHING: AnkiChoice = {
   decks: [String(STUDIED), String(SMALL)],
   fields: { [CORE]: 'Word', [MINING]: 'Expression', [BASIC]: 'Front' },
+  meanings: {},
   fresh: true,
 };
 
@@ -221,6 +222,25 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
     expect(left).toEqual({ otherCards: 1, pausedNew: 1, noWord: 1, practice: 1 });
   });
 
+  test('gives what the words mean from the field that was chosen, and what was noted of them', async () => {
+    const collection = await open(layout, {
+      kinds: COLLECTION.kinds.map((kind) =>
+        kind.id === CORE ? { ...kind, fields: ['Word', 'Notes', 'Meaning'] } : kind,
+      ),
+    });
+    const said = (meanings: AnkiChoice['meanings']) =>
+      collection
+        .read({ ...EVERYTHING, meanings, fresh: false })
+        .cards.map(({ word, meaning, note }) => [word, meaning, note]);
+    expect(said({ [CORE]: 'Meaning' })).toEqual([
+      ['食べる', 'to eat', 'たべる'],
+      ['飲む', 'to drink', 'のむ'],
+      ['猫', undefined, undefined],
+      ['一ヶ月', undefined, undefined],
+    ]);
+    expect(said({})[0]).toEqual(['食べる', undefined, 'たべる']);
+  });
+
   test('gives only the decks, kinds and words that were asked for', async () => {
     const collection = await open(layout);
     const words = (choice: Partial<AnkiChoice>) =>
@@ -295,7 +315,12 @@ describe('the pictures and sounds of its cards', () => {
       { name: 'taberu.mp3', data: 'taberu' },
     ],
   };
-  const choice: AnkiChoice = { decks: [String(STUDIED)], fields: { [MINING]: 'Word' }, fresh: true };
+  const choice: AnkiChoice = {
+    decks: [String(STUDIED)],
+    fields: { [MINING]: 'Word' },
+    meanings: { [MINING]: 'Meaning' },
+    fresh: true,
+  };
 
   test.each(['old', 'new'] as const)('are named with the sentence they are of: %s layout', async (layout) => {
     const { read, overview } = await open(layout, mined);
@@ -305,6 +330,7 @@ describe('the pictures and sounds of its cards', () => {
         word: '食べる',
         reading: 'たべる',
         state: 'new',
+        meaning: 'to eat',
         own: {
           sentence: '猫はパンを食べた。',
           marked: [5, 8],
@@ -316,7 +342,7 @@ describe('the pictures and sounds of its cards', () => {
         deck: 'Japanese',
       },
       // Its sound did not come with the file, and a sentence alone is less than a scene of ours.
-      { word: '飲む', reading: 'のむ', state: 'new', deck: 'Japanese' },
+      { word: '飲む', reading: 'のむ', state: 'new', meaning: 'to drink', deck: 'Japanese' },
     ]);
   });
 
@@ -383,7 +409,7 @@ test('of a deck of ours, says which cards are heard', async () => {
   const { read } = readCollection(await openAnkiFile(file, { SQL, unzstd }), 'America/Bogota');
   const [kind] = [String(noteType.id)];
   const eaten = { word: '食べる', reading: 'たべる', wordId: 1_358_280, state: 'new', deck: 'Nadeshiko' };
-  expect(read({ decks: ['20'], fields: { [kind]: 'Word' }, fresh: true }).cards).toEqual([
+  expect(read({ decks: ['20'], fields: { [kind]: 'Word' }, meanings: {}, fresh: true }).cards).toEqual([
     eaten,
     { ...eaten, byEar: true },
   ]);

@@ -45,17 +45,20 @@ const text = shallowRef<CardTemplate | null>(null);
 
 const side = computed<CardSide & { sounds: string[] }>(() => {
   const { card, revealed, front } = props;
+  const context = faceContext(props.hideTranslation);
   const fields = templateFields(
     props.template,
     card,
-    faceContext(props.hideTranslation),
+    context,
     asksWith(front, card.ambiguous),
     (file) => file.url,
     // They can come while the front is in sight, which would be drawn again for nothing.
     revealed ? theirPages.value : [],
   );
   for (const [name, value] of ankiFields(card.key, cardTags(card))) fields.set(name, value);
-  const drawn = text.value ? templateSide(text.value, fields, revealed) : { html: null, sounds: [] };
+  const drawn = text.value
+    ? templateSide(props.template, text.value, fields, revealed, context.t)
+    : { html: null, sounds: [] };
   return { ...drawn, bodyClass: 'card card1', back: revealed };
 });
 

@@ -20,6 +20,8 @@ import {
   type ImportedScene,
   type ImportedSettings,
   type ImportStart,
+  MAX_MEANING,
+  MAX_NOTE,
   MAX_OWN_FILE_BYTES,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 import { InvalidRequestError } from '@app/errors';
@@ -106,8 +108,8 @@ function cardOf(raw: unknown): ImportedCard {
     days: integerIn(raw.days, 1, MAX_INTERVAL_DAYS),
     addedAt: dateOf(raw.addedAt),
     reviews: answers.sort((a, b) => a[0] - b[0]).slice(-IMPORT_MAX_REVIEWS),
-    meaning: textOf(raw.meaning, 500),
-    note: textOf(raw.note, 1000),
+    meaning: textOf(raw.meaning, MAX_MEANING),
+    note: textOf(raw.note, MAX_NOTE),
     deck: textOf(raw.deck, DECK_NAME_LENGTH),
     own: sceneOf(raw.own),
     key: parseStudyCardKey(key) ? key : undefined,

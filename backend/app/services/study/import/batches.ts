@@ -52,13 +52,15 @@ export interface LeftDeck {
 }
 
 /** What an import filled in on a card that was here: marks of the meaning and the note, and when one that it brought back
- * had been deleted, with the deck it was in. */
+ * had been deleted, with the deck it was in and the texts that went from it. */
 export type FilledCard = [
   id: string,
   meaning: string | null,
   note: string | null,
   removedAt: string | null,
   deck?: number | null,
+  meaningBefore?: string | null,
+  noteBefore?: string | null,
 ];
 
 /** `StudyBatch.before` of an import, from the moment it begins to bring cards in: what taking it back needs. */

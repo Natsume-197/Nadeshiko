@@ -166,7 +166,7 @@ const facts = computed(() =>
         <p v-else class="card-face__none">{{ t('study.review.noMeaning') }}</p>
         <button v-if="senses.length > SENSES && !allSenses" type="button" class="card-face__more" data-testid="study-more-senses" @click="allSenses = true">{{ t('study.review.moreMeanings', { count: senses.length - SENSES }) }}</button>
       </template>
-      <p v-if="card.note" class="card-face__note" data-testid="study-note">{{ card.note }}</p>
+      <StudyCardNote v-if="card.note" :note="card.note" />
       <p v-if="facts" class="card-face__facts" data-testid="study-rank">{{ facts }}</p>
       <!-- The one of a word with a single kanji says what the word does. -->
       <StudyCardKanji v-if="kanji.length > 1" :kanji="kanji" class="card-face__kanji" />
@@ -363,8 +363,7 @@ const facts = computed(() =>
   overflow-wrap: anywhere;
 }
 
-.card-face__meaning,
-.card-face__note {
+.card-face__meaning {
   white-space: pre-line;
 }
 
@@ -397,18 +396,20 @@ const facts = computed(() =>
   color: var(--ink);
 }
 
-.card-face__none,
-.card-face__note {
+.card-face__none {
   margin-top: 4px;
   font-size: 14px;
   color: var(--ink-muted);
-  overflow-wrap: anywhere;
 }
 
 .card-face__facts {
   margin-top: 4px;
   font-size: 13px;
   color: var(--ink-faint);
+}
+
+.card-note + .card-face__facts {
+  margin-top: 12px;
 }
 
 .card-face__kanji {

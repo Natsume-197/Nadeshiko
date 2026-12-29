@@ -5025,7 +5025,7 @@
         "open": "Open {app}",
         "choose": "Choose the file",
         "drop": "or drop it here",
-        "private": "It is read on this device. Your words, their history and the sentences of your cards are sent; the pictures and sounds, only if you want."
+        "private": "It is read on this device. Your words, their history and the meanings, notes and sentences of your cards are sent; the pictures and sounds, only if you want."
       },
       "how": {
         "anki1": "In Anki, choose Export. On a computer it is in the File menu.",
@@ -5071,6 +5071,8 @@
         "others": "{count} deck without Japanese words is not shown. | {count} decks without Japanese words are not shown.",
         "field": "Where is the word in “{kind}” cards?",
         "skip": "Don’t bring these",
+        "meaning": "Where is the meaning in “{kind}” cards?",
+        "ours": "Use our dictionary",
         "fresh": "Words you haven’t studied yet",
         "freshAbout": "{count} word. It waits its turn as a new word. | {count} words. They wait their turn as new words.",
         "next": "Continue with {count} word | Continue with {count} words",
@@ -5089,7 +5091,13 @@
       "found": {
         "title": "This is what comes in",
         "reviews": "with {count} review | with {count} reviews",
+        "back": "{count} you had deleted comes back with its progress. | {count} you had deleted come back with their progress.",
         "merged": "{count} you already study here: both histories are joined. | {count} you already study here: both histories are joined.",
+        "texts": "{count} meaning or note you were missing. | {count} meanings and notes you were missing.",
+        "newTexts": "{count} meaning or note | {count} meanings and notes",
+        "untouched": "{count} you already study here keeps its progress. | {count} you already study here keep their progress.",
+        "scenes": "{count} has real scenes here, with their picture and sound. | {count} have real scenes here, with their picture and sound.",
+        "notes": "{count} comes with a note, shown with the answer. | {count} come with a note, shown with the answer.",
         "vocabulary": "{count} more you know or ignore. It goes to {vocabulary}, without a card. | {count} more you know or ignore. They go to {vocabulary}, without a card.",
         "paused": "{count} comes paused, as it was. | {count} come paused, as they were.",
         "due": "{count} waits for you today. | {count} wait for you today.",
@@ -5767,7 +5775,7 @@
       "busy": "Other cards are coming in now. Try again when they are here.",
       "stuck": "It can’t go back to Anki now: no connected Anki has this deck, or it is inside another one that is here.",
       "undo": "The deck goes on in step with your Anki again. What you have reviewed here since then stays.",
-      "own": "Your sentences, pictures and sounds come too, while Anki is open on your computer"
+      "own": "Your meanings, notes, sentences, pictures and sounds come too, while Anki is open on your computer"
     },
     "alone": {
       "title": "No Anki is connected now",

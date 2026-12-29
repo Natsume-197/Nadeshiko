@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { mdiAlertCircleOutline, mdiImageOffOutline, mdiInformationOutline } from '@mdi/js';
 import type { ImportProblem } from '~/composables/useStudyImport';
-import type { AnkiChoice, AnkiDeck, AnkiOverview } from '~/utils/studyImport/anki';
+import type { AnkiChoice, AnkiDeck, AnkiOverview, FieldChoice } from '~/utils/studyImport/anki';
 import { APP_NAMES } from '~/utils/studyImport/apps';
 import { deckName } from '~/utils/ankiDeck';
 
-/** What to bring from Anki: the decks, and where the word is in each kind of card. */
+/** What to bring from Anki: the decks, and where the word and what it means are in each kind of card. */
 const props = defineProps<{
   overview: AnkiOverview;
   problem: ImportProblem | null;
@@ -28,6 +28,13 @@ const hidden = computed(() => props.overview.decks.length - decks.value.length);
 const fields = ref<Record<string, string | null>>(
   Object.fromEntries([...kinds.value.values()].map(({ id, guess }) => [id, guess])),
 );
+
+/** The field with what the word means by kind; none where our dictionary says it. */
+const meanings = ref<Record<string, string | null>>(
+  Object.fromEntries([...kinds.value.values()].map(({ id, meaning }) => [id, meaning])),
+);
+/** The one of the word cannot be the other one too. */
+const meaningOf = (id: string) => (meanings.value[id] !== fields.value[id] ? (meanings.value[id] ?? null) : null);
 
 const counts = (deck: AnkiDeck) =>
   deck.kinds
@@ -53,12 +60,27 @@ const total = computed(() =>
 );
 const words = computed(() => total.value.words - (withFresh.value ? 0 : total.value.fresh));
 
-const options = (id: string) => [
-  ...(kinds.value.get(id)?.fields ?? []).map(({ name }) => ({ value: name, label: name })),
-  { value: null, label: t('study.import.choose.skip') },
+const options = (of: readonly FieldChoice[], none: string) => [
+  ...of.map(({ name }) => ({ value: name, label: name })),
+  { value: null, label: none },
 ];
-const examples = (id: string) =>
-  kinds.value.get(id)?.fields.find(({ name }) => name === fields.value[id])?.examples ?? [];
+/** For each kind, what there is to say of it: where its word is and, unless it stays, what says what that means. */
+const questions = computed(() =>
+  chosenKinds.value.map(({ id, name, fields: words, texts }) => {
+    const [field, meaning] = [fields.value[id] ?? null, meaningOf(id)];
+    const others = texts.filter((text) => text.name !== field);
+    return {
+      id,
+      name,
+      field,
+      words: options(words, t('study.import.choose.skip')),
+      examples: words.find((word) => word.name === field)?.examples.join('、'),
+      meaning,
+      meanings: !props.onlyStudied && field && others.length > 0 ? options(others, t('study.import.choose.ours')) : [],
+      means: others.find((text) => text.name === meaning)?.examples.join(' · '),
+    };
+  }),
+);
 
 /** `Japanese::Core` is Core inside Japanese. */
 const deckAbout = (deck: AnkiDeck) => {
@@ -67,12 +89,19 @@ const deckAbout = (deck: AnkiDeck) => {
   return t('study.import.choose.deck', { count: formatNumber(notes), studied: formatNumber(notes - fresh) }, notes);
 };
 
+/** By kind, for the ones that have it. */
+const named = (fieldOf: (kind: string) => string | null | undefined) =>
+  Object.fromEntries(
+    [...kinds.value.keys()].flatMap((kind): Array<[string, string]> => {
+      const field = fieldOf(kind);
+      return field ? [[kind, field]] : [];
+    }),
+  );
 const next = () =>
   emit('next', {
     decks: [...chosen.value],
-    fields: Object.fromEntries(
-      Object.entries(fields.value).flatMap(([kind, field]): Array<[string, string]> => (field ? [[kind, field]] : [])),
-    ),
+    fields: named((kind) => fields.value[kind]),
+    meanings: named((kind) => (fields.value[kind] && !props.onlyStudied ? meaningOf(kind) : null)),
     fresh: withFresh.value,
   });
 </script>
@@ -101,16 +130,28 @@ const next = () =>
         <p v-if="hidden > 0">{{ t('study.import.choose.others', { count: formatNumber(hidden) }, hidden) }}</p>
       </fieldset>
 
-      <StudyLine v-for="{ id, name } in chosenKinds" :key="id" :name="t('study.import.choose.field', { kind: name })">
-        <template v-if="examples(id).length > 0" #note><small class="nd-sentence-ja" lang="ja">{{ examples(id).join('、') }}</small></template>
-        <StudySelect
-          :model-value="fields[id] ?? null"
-          :name="t('study.import.choose.field', { kind: name })"
-          :options="options(id)"
-          :test-id="`study-import-field-${id}`"
-          @update:model-value="fields[id] = $event"
-        />
-      </StudyLine>
+      <template v-for="kind in questions" :key="kind.id">
+        <StudyLine :name="t('study.import.choose.field', { kind: kind.name })">
+          <template v-if="kind.examples" #note><small class="nd-sentence-ja" lang="ja">{{ kind.examples }}</small></template>
+          <StudySelect
+            :model-value="kind.field"
+            :name="t('study.import.choose.field', { kind: kind.name })"
+            :options="kind.words"
+            :test-id="`study-import-field-${kind.id}`"
+            @update:model-value="fields[kind.id] = $event"
+          />
+        </StudyLine>
+        <StudyLine v-if="kind.meanings.length > 0" :name="t('study.import.choose.meaning', { kind: kind.name })">
+          <template v-if="kind.means" #note><small>{{ kind.means }}</small></template>
+          <StudySelect
+            :model-value="kind.meaning"
+            :name="t('study.import.choose.meaning', { kind: kind.name })"
+            :options="kind.meanings"
+            :test-id="`study-import-meaning-${kind.id}`"
+            @update:model-value="meanings[kind.id] = $event"
+          />
+        </StudyLine>
+      </template>
       <StudyLine
         v-if="!onlyStudied && !overview.noHistory && total.fresh > 0"
         :name="t('study.import.choose.fresh')"

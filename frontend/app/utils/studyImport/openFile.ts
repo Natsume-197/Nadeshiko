@@ -1,6 +1,6 @@
 import type { ImportedSettings, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import { type AnkiFileTools, NotAnAnkiFileError, openAnkiFile, openAnkiMedia } from '~/utils/ankiFile';
-import type { AnkiChoice, AnkiOverview } from '~/utils/studyImport/anki';
+import { type AnkiChoice, type AnkiOverview, NOTHING } from '~/utils/studyImport/anki';
 import { readCollection } from '~/utils/studyImport/ankiCollection';
 import { isBackup, readBackup } from '~/utils/studyImport/backup';
 import {
@@ -101,7 +101,7 @@ export function fileWork(tools: () => Promise<AnkiFileTools>): FileWork {
       forget = anki.close;
       files = packageFiles(anki.media);
       const collection = readCollection(anki, timeZone);
-      readCards = (choice) => collection.read(choice ?? { decks: [], fields: {}, fresh: false });
+      readCards = (choice) => collection.read(choice ?? NOTHING);
       return { source: 'anki', overview: collection.overview };
     },
     async read(choice) {

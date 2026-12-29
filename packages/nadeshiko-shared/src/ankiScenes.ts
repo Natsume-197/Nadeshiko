@@ -126,8 +126,8 @@ function withoutInside(html: string, tag: string): string {
 /** What is not read as part of a text. */
 const HIDDEN = ['rp', 'rt', 'style', 'script'];
 
-/** The lines of a field as they are read, without what is written over the words. */
-const linesOf = (html: string): string[] =>
+/** The lines of a field as they are read, without what is written over the words, and with the marks of its word. */
+const markedLines = (html: string): string[] =>
   withoutEntities(
     HIDDEN.reduce(
       withoutInside,
@@ -144,15 +144,22 @@ const linesOf = (html: string): string[] =>
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
+/** A line without the marks of its word. */
+const unmarked = (line: string) => line.replace(BEGINS, '').replace(ENDS, '');
+/** The lines of a field as they are read, without what is written over the words. */
+export const linesOf = (html: string): string[] => markedLines(html).map(unmarked);
+
 const NOT_JAPANESE = /[^\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー々]/gu;
 const HAS_KANA = /[\p{Script=Hiragana}\p{Script=Katakana}]/u;
 /** Not a translation that quotes a word. */
 const isJapanese = (text: string) =>
   HAS_JAPANESE.test(text) && (text.match(/\p{Script=Latin}/gu)?.length ?? 0) <= text.replace(NOT_JAPANESE, '').length;
+/** Whether a text can be in the reader's language: Chinese is written like Japanese, but without kana. */
+export const isForeign = (text: string): boolean => !(HAS_KANA.test(text) && isJapanese(text));
 
-/** Whether a line only says the word again, or how it is read. */
-function isOnlyWord(line: string, word: string): boolean {
-  const bare = withoutExtras(line.replace(BEGINS, '').replace(ENDS, ''));
+/** Whether a line only says the word again, or how it is read, inside brackets or without them. */
+export function isOnlyWord(line: string, word: string): boolean {
+  const bare = withoutExtras(line.replace(/^[（(【]([^（(【】)）]+)[）)】]$/, '$1'));
   return bare === word || (bare.length <= 5 * word.length && canRead(word, bare));
 }
 
@@ -160,12 +167,12 @@ type Sentence = Required<Pick<ImportedScene, 'sentence'>> & Pick<ImportedScene, 
 
 /** The sentence in a field, whatever else is in it, and where its word is when that is marked. */
 function sentenceIn(html: string, word: string): Sentence | undefined {
-  const lines = linesOf(html).filter((line) => isJapanese(line) && !isOnlyWord(line, word));
+  const lines = markedLines(html).filter((line) => isJapanese(line) && !isOnlyWord(unmarked(line), word));
   const whole = lines.join(' ');
   const hasWord = (line: string) => line.includes(BEGINS) || (word !== '' && line.includes(word));
   const line = whole.length > LONG_FIELD ? (lines.find(hasWord) ?? lines[0] ?? '') : whole;
   const [from, to] = [line.indexOf(BEGINS), line.indexOf(ENDS) - 1];
-  const bare = line.replace(BEGINS, '').replace(ENDS, '');
+  const bare = unmarked(line);
   const sentence = textOf(bare, MAX_SENTENCE);
   if (!sentence) return undefined;
   // Not when all of it is in bold, nor when it lost its beginning or the word on the way.
@@ -174,7 +181,7 @@ function sentenceIn(html: string, word: string): Sentence | undefined {
 }
 
 /** What the names of fields say, in small letters and with nothing between their words. */
-const ABOUT = {
+export const ABOUT = {
   sentence:
     /sentence|^sent(?!iment)|context|phrase|example|^line|frase|ora[cç]|ejemplo|exemplo|kalimat|例文|文脈|^文$|例句|句子/,
   reading: /furigana|kana|reading|yomi|romaji|ruby|cloze|読み|よみ|ふりがな/,
@@ -188,7 +195,7 @@ const ABOUT = {
   word: /word|vocab|term|target|expression|単語|語彙|单词|單詞|palabra|palavra|kosakata/,
 };
 type About = keyof typeof ABOUT;
-const plainName = (name: string) =>
+export const plainName = (name: string): string =>
   name
     .normalize('NFKC')
     .toLowerCase()
@@ -235,15 +242,23 @@ function firstOf<T>(places: readonly number[], look: (at: number) => T): T | und
   }
 }
 
-/** Reads what the notes of a kind have besides the word, which is in the field number `wordAt`. */
-export function sceneReader(
-  { fields, samples }: { fields: readonly string[]; samples: ReadonlyArray<readonly string[]> },
-  wordAt: number,
-): (values: readonly string[], word: string, sizeOf: SizeOf) => ImportedScene | undefined {
+export interface NotesOfKind {
+  fields: readonly string[];
+  /** The fields of some of its notes. */
+  samples: ReadonlyArray<readonly string[]>;
+}
+
+/** To look for fields by what their names say. */
+function namesOf(fields: readonly string[]) {
   const names = fields.map(plainName);
   const says = (at: number, ...about: About[]) => about.some((one) => ABOUT[one].test(names[at] ?? ''));
   const where = (is: (at: number) => boolean) => names.map((_, at) => at).filter(is);
+  return { names, says, where };
+}
 
+/** The fields that have a sentence with the word, which is in the field number `wordAt`. */
+export function sentenceFields({ fields, samples }: NotesOfKind, wordAt: number): number[] {
+  const { says, where } = namesOf(fields);
   /** In how many of the notes a field has a sentence with its word. */
   const shareOf = (at: number, isGood: (found: Sentence, word: string) => boolean) => {
     const filled = samples.flatMap((values) => {
@@ -265,24 +280,40 @@ export function sceneReader(
   const withReadings = where(
     (at) => isText(at) && says(at, 'sentence') && says(at, 'reading') && !says(at, 'onlyKana'),
   );
-  let sentences = [...marked, ...named, ...withReadings];
-  if (sentences.length === 0) {
-    const hasStem = ({ sentence }: Sentence, word: string) =>
-      sentence.length <= LONG_FIELD && sentence.includes(stemOf(word));
-    // It can be under the word too.
-    sentences = where((at) => isText(at) && !says(at, 'definition', 'reading'))
-      .map((at) => ({ at, share: shareOf(at, hasStem) }))
-      .filter(({ share }) => share >= 0.6)
-      .sort((a, b) => b.share - a.share)
-      .slice(0, 1)
-      .map(({ at }) => at);
-  }
-  const translations = where(
-    (at) =>
-      !says(at, 'sound', 'picture') &&
-      says(at, 'translation') &&
-      (says(at, 'sentence') || /^(?:trans|tradu|terjemah|[訳譯译翻])/.test(names[at] ?? '')),
-  );
+  const sentences = [...marked, ...named, ...withReadings];
+  if (sentences.length > 0) return sentences;
+  const hasStem = ({ sentence }: Sentence, word: string) =>
+    sentence.length <= LONG_FIELD && sentence.includes(stemOf(word));
+  // It can be under the word too.
+  return where((at) => isText(at) && !says(at, 'definition', 'reading'))
+    .map((at) => ({ at, share: shareOf(at, hasStem) }))
+    .filter(({ share }) => share >= 0.6)
+    .sort((a, b) => b.share - a.share)
+    .slice(0, 1)
+    .map(({ at }) => at);
+}
+
+/** The fields with what that sentence says in another language. Without one that is said to be of the sentence, any
+ * translation is. */
+export function translationFields(fields: readonly string[]): number[] {
+  const { names, says, where } = namesOf(fields);
+  const translations = where((at) => !says(at, 'sound', 'picture') && says(at, 'translation'));
+  const ofSentence = translations.filter((at) => says(at, 'sentence'));
+  return ofSentence.length > 0
+    ? ofSentence
+    : translations.filter((at) => /^(?:trans|tradu|terjemah|[訳譯译翻])/.test(names[at] ?? ''));
+}
+
+/** Reads what the notes of a kind have besides the word, which is in the field number `wordAt`, and what it means, which is
+ * in the one `meaningAt`. */
+export function sceneReader(
+  kind: NotesOfKind,
+  wordAt: number,
+  meaningAt = -1,
+): (values: readonly string[], word: string, sizeOf: SizeOf) => ImportedScene | undefined {
+  const { names, says, where } = namesOf(kind.fields);
+  const sentences = sentenceFields(kind, wordAt);
+  const translations = translationFields(kind.fields).filter((at) => at !== meaningAt);
   const pictures = [
     ...where((at) => says(at, 'picture') && !says(at, 'definition')),
     ...sentences,
@@ -310,9 +341,9 @@ export function sceneReader(
     const own: ImportedScene = { ...(picture && { picture }), ...tellApart(sounds, Boolean(found)) };
     // A sentence alone is less than any scene of ours.
     if (!own.picture && !own.sound) return own.wordSound && own;
-    const translation = firstOf(translations, (at) => {
+    const translation = firstOf(found ? translations : [], (at) => {
       const text = textOf(linesOf(values[at] ?? '').join(' '), MAX_SENTENCE);
-      return text && HAS_KANA.test(text) && isJapanese(text) ? undefined : text;
+      return text && isForeign(text) ? text : undefined;
     });
     return { ...found, ...(translation && { translation }), ...own };
   };
@@ -321,8 +352,8 @@ export function sceneReader(
 /** The same scenes without the files that are on so many notes that they are about none of them. */
 export function withoutCommon(scenes: ReadonlyArray<ImportedScene | undefined>): Array<ImportedScene | undefined> {
   const uses = new Map<string, number>();
-  const namesOf = (scene?: ImportedScene) => new Set(OWN_FILES.flatMap((file) => scene?.[file]?.[0] ?? []));
-  for (const name of scenes.flatMap((scene) => [...namesOf(scene)])) uses.set(name, (uses.get(name) ?? 0) + 1);
+  const filesOf = (scene?: ImportedScene) => new Set(OWN_FILES.flatMap((file) => scene?.[file]?.[0] ?? []));
+  for (const name of scenes.flatMap((scene) => [...filesOf(scene)])) uses.set(name, (uses.get(name) ?? 0) + 1);
   return scenes.map((scene) => {
     if (!scene) return undefined;
     const kept = { ...scene };

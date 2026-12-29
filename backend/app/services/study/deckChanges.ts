@@ -213,9 +213,11 @@ export async function restoreDeck(
       id,
       deck.at,
     ]);
+    // To the millisecond: that is how an import that was taken back says when a card had gone.
     await db.query(
       `UPDATE "StudyCard" SET removed_at = NULL
-        WHERE user_id = $1 AND deck_id = $2 AND removed_at = $3::timestamptz`,
+        WHERE user_id = $1 AND deck_id = $2
+          AND date_trunc('milliseconds', removed_at) = date_trunc('milliseconds', $3::timestamptz)`,
       [userId, id, deck.at],
     );
     await db.query(`UPDATE "StudyCard" SET deck_id = $2 WHERE user_id = $1 AND id = ANY($3::bigint[])`, [

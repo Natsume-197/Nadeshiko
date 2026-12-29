@@ -1,9 +1,10 @@
 import type { ImportedFile, MissingFile } from './studyImport';
 
 /**
- * What the cards of a deck that left their Anki (`StudyImport.kept`) had of their own there: their sentences, pictures and
- * sounds. They come after the cards, whenever that Anki is open. The add-on sends the notes as they are, and what is in
- * them is worked out here (`ankiScenes.ts`), where it can be corrected.
+ * What the cards of a deck that left their Anki (`StudyImport.kept`) had of their own there: what their words mean and what
+ * was noted about them, their sentences, pictures and sounds. They come after the cards, whenever that Anki is open. The
+ * add-on sends the notes as they are, and what is in them is worked out here (`ankiScenes.ts`, `ankiTexts.ts`), where it
+ * can be corrected.
  */
 
 /** Notes of one delivery, some more of the same type that show what its fields have, and letters of a field. */

@@ -20,10 +20,34 @@ interface Plan {
   /** The card here, when there is one already. */
   row: { id: string } | undefined;
   cards: readonly ImportedCard[];
+  /** What the card has is of a deck that is gone: it leaves its place to what this one brings, unless it is the same. */
+  isOver: boolean;
 }
 
 const filesOf = (scene: ImportedScene): ImportedFile[] =>
   OWN_FILES.flatMap((file) => (scene[file] ? [scene[file]] : []));
+
+/** A sentence with its files, to know whether two are the same. */
+const markOf = ({ sentence, translation }: Pick<ImportedScene, 'sentence' | 'translation'>, files: ImportedFile[]) =>
+  JSON.stringify([sentence ?? null, translation ?? null, files]);
+
+/** Of these cards, the ones that have something else of their own than what is brought for them. */
+async function cardsWithOthers(
+  db: Db,
+  bringing: ReadonlyArray<{ id: string; scene: ImportedScene }>,
+): Promise<Set<string>> {
+  if (bringing.length === 0) return new Set();
+  const rows: Array<Pick<ImportedScene, 'sentence' | 'translation'> & { id: string; files: ImportedFile[] }> =
+    await db.query(
+      `SELECT card_id AS id, sentence, translation,
+              (SELECT COALESCE(jsonb_agg(jsonb_build_array(f.name, f.size) ORDER BY f.file), '[]')
+                 FROM "StudyOwnFile" f WHERE f.card_id = o.card_id) AS files
+         FROM "StudyOwnScene" o WHERE card_id = ANY($1::bigint[])`,
+      [bringing.map(({ id }) => id)],
+    );
+  const here = new Map(rows.map(({ id, files, ...scene }) => [id, markOf(scene, files)]));
+  return new Set(bringing.flatMap(({ id, scene }) => (here.get(id) === markOf(scene, filesOf(scene)) ? [] : id)));
+}
 
 /** Of these scenes, the ones whose card does not have one of its own. One whose files never came gives its place to these,
  * unless it is of the import `but`. A card that is not here yet has no number. */
@@ -53,11 +77,19 @@ export async function lackingScenes<Of extends { cardId: string | undefined; sce
 
 /** What each of these words brings that its card here does not have, by key. */
 export async function comingScenes(db: Db, plans: readonly Plan[]): Promise<Map<string, ComingScene>> {
-  const bringing = plans.flatMap(({ key, row, cards }) => {
+  const bringing = plans.flatMap(({ key, row, cards, isOver }) => {
     const scene = cards.map(({ own }) => own).find((own) => own && filesOf(own).length > 0);
-    return scene && parseStudyCardKey(key)?.kind === 'reading' ? [{ key, cardId: row?.id, scene }] : [];
+    return scene && parseStudyCardKey(key)?.kind === 'reading' ? [{ key, cardId: row?.id, scene, isOver }] : [];
   });
-  return new Map((await lackingScenes(db, bringing)).map(({ key, scene }) => [key, scene]));
+  const others = await cardsWithOthers(
+    db,
+    bringing.flatMap(({ cardId, scene, isOver }) => (cardId && isOver ? { id: cardId, scene } : [])),
+  );
+  const lacking = await lackingScenes(
+    db,
+    bringing.map((one) => (others.has(one.cardId ?? '') ? { ...one, cardId: undefined } : one)),
+  );
+  return new Map(lacking.map(({ key, scene }) => [key, scene]));
 }
 
 /** What there is to tell the reader about these before they say yes. */

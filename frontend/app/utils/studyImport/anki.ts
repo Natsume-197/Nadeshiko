@@ -23,6 +23,7 @@ import {
   type SizeOf,
   withoutCommon,
 } from '@brigadasos/nadeshiko-shared/ankiScenes';
+import { meaningField, meaningIn, textsReader } from '@brigadasos/nadeshiko-shared/ankiTexts';
 import type { ImportedCard, ImportedScene, ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
 import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
 import { dictionaryNumber, finish, leave, MAX_WORD, type ReadCards, textOf } from '~/utils/studyImport/cards';
@@ -47,14 +48,24 @@ export interface AnkiDeck {
   kinds: Array<{ kind: string; notes: number; fresh: number }>;
 }
 
-/** A kind of note, for the reader to say where the word is. */
+/** A field of a kind of note, and some of what there is in it. */
+export interface FieldChoice {
+  name: string;
+  examples: string[];
+}
+
+/** A kind of note, for the reader to say where the word is, and what it means. */
 export interface KindChoice {
   id: string;
   name: string;
-  /** The fields with words in Japanese, and some of them. */
-  fields: Array<{ name: string; examples: string[] }>;
+  /** The fields with words in Japanese. */
+  fields: FieldChoice[];
   /** The field that most likely has the word; null when none looks like it. */
   guess: string | null;
+  /** The fields with something as short as what a word means. */
+  texts: FieldChoice[];
+  /** The field that most likely says it; null when none looks like it. */
+  meaning: string | null;
 }
 
 export interface AnkiOverview {
@@ -70,9 +81,14 @@ export interface AnkiChoice {
   decks: string[];
   /** The field with the word by kind of note. Notes of any other kind stay behind. */
   fields: Record<string, string>;
+  /** The field that says what it means by kind of note. In the others our dictionary does. */
+  meanings: Record<string, string>;
   /** Brings the words that were never studied too. */
   fresh: boolean;
 }
+
+/** For who has not chosen anything. */
+export const NOTHING: AnkiChoice = { decks: [], fields: {}, meanings: {}, fresh: false };
 
 /** A card with its note, as Anki keeps them. */
 export interface AnkiRow extends AnkiPlace {
@@ -104,6 +120,7 @@ const WORD_FIELDS = [
   '単語',
 ];
 const EXAMPLES = 5;
+const MEANING_EXAMPLES = 3;
 
 /** What one field has in the notes that were looked at. */
 interface Column {
@@ -142,7 +159,8 @@ function wordColumn(columns: readonly Column[]): Column | undefined {
 }
 
 /** What the fields of a kind of note have, seen in some of its notes. */
-export function describeKind({ id, name, fields, samples }: NoteKind): KindChoice {
+export function describeKind(kind: NoteKind): KindChoice {
+  const { id, name, fields, samples } = kind;
   const columns = fields
     .map((field, at) =>
       columnOf(
@@ -152,6 +170,14 @@ export function describeKind({ id, name, fields, samples }: NoteKind): KindChoic
     )
     .filter(({ words }) => words.length > 0);
   const written = ({ word, reading }: FieldWord) => (reading ? `${word} (${reading})` : word);
+  const guess = wordColumn(columns)?.name ?? null;
+  const wordAt = guess === null ? -1 : fields.indexOf(guess);
+  const meanings = fields.map((field, at) => ({
+    name: field,
+    examples: [
+      ...new Set(samples.flatMap((values) => meaningIn(values[at] ?? '', wordIn(values[wordAt] ?? '').word) ?? [])),
+    ].slice(0, MEANING_EXAMPLES),
+  }));
   return {
     id,
     name,
@@ -159,7 +185,10 @@ export function describeKind({ id, name, fields, samples }: NoteKind): KindChoic
       name: column.name,
       examples: [...new Set(column.words.map(written))].slice(0, EXAMPLES),
     })),
-    guess: wordColumn(columns)?.name ?? null,
+    guess,
+    texts: meanings.filter(({ examples }) => examples.length > 0),
+    // What our own notes say is what our dictionary does.
+    meaning: (wordAt >= 0 && !isOurs(kind) && fields[meaningField(kind, wordAt)]) || null,
   };
 }
 
@@ -206,6 +235,7 @@ interface ChosenCard {
   wordId?: number;
   byEar: boolean;
   own?: ImportedScene;
+  texts: Pick<ImportedCard, 'meaning' | 'note'>;
 }
 
 /**
@@ -222,8 +252,10 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
       if (field === undefined || wordAt < 0) return [];
       const showsWord = kind.fronts.map((front) => shows(front, field));
       const earAt = isOurs(kind) ? kind.fields.indexOf('IsAudioCard') : -1;
-      const sceneOf = sceneReader(kind, wordAt);
-      return [[kind.id, { wordAt, readingAt: readingField(kind, wordAt), earAt, showsWord, sceneOf }]];
+      const meaningAt = kind.fields.indexOf(choice.meanings[kind.id] ?? '');
+      const sceneOf = sceneReader(kind, wordAt, meaningAt);
+      const textsOf = textsReader(kind.fields, meaningAt);
+      return [[kind.id, { wordAt, readingAt: readingField(kind, wordAt), earAt, showsWord, sceneOf, textsOf }]];
     }),
   );
 
@@ -250,6 +282,7 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
         // Without a sound it asks with the word, but it is still the one that is heard.
         byEar: Boolean(ours?.[3] || values[place.earAt]),
         own: place.sceneOf(values, word, filesOfNote(card.guid, sizeOf)),
+        texts: place.textsOf(values, word, card.guid),
       });
     },
 
@@ -271,7 +304,7 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
       const all = [...chosen.values()];
       const owns = withoutCommon(all.map(({ own }) => own));
       const areFew = new Set(all.map(({ row }) => topDeck(row.deck))).size <= MOST_DECKS;
-      for (const [at, { row, word, reading, wordId, byEar }] of all.entries()) {
+      for (const [at, { row, word, reading, wordId, byEar, texts }] of all.entries()) {
         if (row.type === NEW && !choice.fresh) continue;
         if (row.type === NEW && row.queue === SUSPENDED) {
           leave(left, 'pausedNew');
@@ -286,7 +319,7 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
         const own = owns[at];
         const deck = areFew ? topDeck(row.deck) : undefined;
         const card = {
-          ...{ word, reading, wordId, ...studiedOf(row, log, dayAt) },
+          ...{ word, reading, wordId, ...texts, ...studiedOf(row, log, dayAt) },
           ...(byEar ? { byEar } : {}),
           ...(own ? { own } : {}),
           ...(deck ? { deck } : {}),

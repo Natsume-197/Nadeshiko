@@ -6,7 +6,13 @@ import {
   type ImportedSettings,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 
-export { MAX_FILE_NAME, MAX_SENTENCE, textOf } from '@brigadasos/nadeshiko-shared/studyImport';
+export {
+  MAX_FILE_NAME,
+  MAX_MEANING,
+  MAX_NOTE,
+  MAX_SENTENCE,
+  textOf,
+} from '@brigadasos/nadeshiko-shared/studyImport';
 
 /** What the readers of every app's files share. Nothing in a file is trusted: a value of another kind is not there. */
 
@@ -41,10 +47,8 @@ export const recordsOf = (value: unknown): Record<string, unknown>[] =>
 export const numberOf = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 
-/** Longer than any word, and the longest meaning and note a card keeps. */
+/** Longer than any word. */
 export const MAX_WORD = 80;
-export const MAX_MEANING = 500;
-export const MAX_NOTE = 1000;
 
 /** From here on, numbers belong to names or to words an app made up, not to the dictionary. */
 const DICTIONARY_END = 5_000_000;

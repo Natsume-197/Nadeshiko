@@ -58,7 +58,7 @@ describe('the decks readers have', () => {
           'Word Meaning': 'I, me',
           'Word Audio': '[sound:a.mp3]',
           Sentence: '<b>私</b>はアンです。',
-          'Sentence Meaning': 'I am <i>Ann</i>.',
+          'Sentence Meaning': '<b>I</b> am <i>Ann</i>.',
           'Sentence Furigana': '<b> 私[わたし]</b>はアンです。',
           'Sentence Audio': '[sound:b.mp3]',
           Picture: '',
@@ -211,7 +211,8 @@ describe('the decks readers have', () => {
 
   test('what a sentence means can quote it, and be in a language written like Japanese', () => {
     const meant = (translation: string) =>
-      read([{ Word: '猫', Translation: translation, Picture: image('a.jpg') }], 'Word')[0]?.translation;
+      read([{ Word: '猫', Sentence: '猫がいる。', Translation: translation, Picture: image('a.jpg') }], 'Word')[0]
+        ?.translation;
     expect(meant('The word 「ねこ」 means a cat.')).toBe('The word 「ねこ」 means a cat.');
     expect(meant('猫吃了面包。')).toBe('猫吃了面包。');
     expect(meant('ねこのこと。')).toBeUndefined();

@@ -34,6 +34,7 @@
     "./ankiFields": "./src/ankiFields.ts",
     "./ankiCards": "./src/ankiCards.ts",
     "./ankiScenes": "./src/ankiScenes.ts",
+    "./ankiTexts": "./src/ankiTexts.ts",
     "./ankiDeck": "./src/ankiDeck.ts",
     "./ankiHistory": "./src/ankiHistory.ts",
     "./ankiKept": "./src/ankiKept.ts",

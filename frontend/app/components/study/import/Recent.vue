@@ -14,10 +14,11 @@ const finished = computed(() => props.imports.filter(({ status }) => status === 
 const nameOf = ({ source, kept }: StudyImport) => (kept === null ? APP_NAMES[source] : `${APP_NAMES[source]} · ${deckName(kept)}`);
 /** The first thing it brought, by what matters most. */
 const about = ({ createdAt, found }: StudyImport) => {
-  const { words = 0, vocabulary = 0, reviews = 0, pictures = 0, sounds = 0 } = found ?? {};
+  const { words = 0, back = 0, vocabulary = 0, reviews = 0, texts = 0, pictures = 0, sounds = 0 } = found ?? {};
   const brought: Array<[text: string, count: number]> = [
-    ['study.words', words + vocabulary],
+    ['study.words', words + back + vocabulary],
     ['study.import.found.newReviews', reviews],
+    ['study.import.found.newTexts', texts],
     ['study.import.media.pictures', pictures],
     ['study.import.media.sounds', sounds],
   ];

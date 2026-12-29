@@ -4,7 +4,8 @@ import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import type { ImportedCard, ImportedReview } from '@brigadasos/nadeshiko-shared/studyImport';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { actOnCards, editCard } from '@app/services/study/actions';
-import { deleteDeck } from '@app/services/study/deckChanges';
+import { deleteDeck, restoreDeck } from '@app/services/study/deckChanges';
+import { loadDecks } from '@app/services/study/decks';
 import { exportStudyPage } from '@app/services/study/export';
 import { beginApply, findImport } from '@app/services/study/import/batches';
 import { applyImport } from '@app/services/study/import/bring';
@@ -146,6 +147,10 @@ describe('taking an import back', () => {
     expect((await cardOf(THIRD))?.deck_id).toBe((await cardOf(FIRST))?.deck_id);
     await undo(id);
     expect(await everything()).toEqual(before);
+
+    // And it still comes back with that one.
+    await restoreDeck(TestDataSource, reader.id, mine, null);
+    expect(await cardOf(THIRD)).toMatchObject({ deck_id: mine, removed_at: null });
   });
 
   it('leaves a reader who had never studied here as if they had just come', async () => {
@@ -274,6 +279,33 @@ describe('taking an import back', () => {
     expect((await everything()).answers).toHaveLength(2);
     await undo(third);
     expect(await everything()).toMatchObject({ cards: [], answers: [] });
+  });
+
+  it('leaves what a later one brought back since, which goes with that one', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { timeZone: ZONE });
+    await study(THIRD, 3, now - 200 * DAY);
+    await deleteDeck(TestDataSource, reader.id, mine, { moveTo: null, lose: false });
+    const start = await everything();
+    const cards: ImportedCard[] = [
+      ...file.slice(0, 1),
+      ...[SECOND, THIRD].map((word): ImportedCard => ({ word: word.text, state: 'new' })),
+    ].map((card) => ({ ...card, meaning: 'from the file' }));
+    const first = await bring(cards);
+    const [deck] = await loadDecks(TestDataSource, reader.id);
+    await deleteDeck(TestDataSource, reader.id, deck?.id ?? 0, { moveTo: null, lose: false });
+    const second = await bring(cards);
+    const before = await everything();
+    expect(before.cards.map((card) => card.removed_at)).toEqual([null, null, null]);
+
+    await undo(first);
+    const ofSecond = <T extends object>(rows: T[]) =>
+      rows.map((row) => ('batch_id' in row && row.batch_id !== null ? { ...row, batch_id: String(second) } : row));
+    const after = await everything();
+    expect(after.cards).toEqual(ofSecond(before.cards));
+    expect(after.answers).toEqual(ofSecond(before.answers));
+
+    await undo(second);
+    expect(await everything()).toEqual(start);
   });
 
   it('can be brought in again afterwards', async () => {

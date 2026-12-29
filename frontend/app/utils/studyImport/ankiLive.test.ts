@@ -137,7 +137,7 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
 const read = async (ask: AskAnki, progress = vi.fn()) => {
   vi.setSystemTime(NOW);
   const live = await readLiveAnki(ask, 'America/Bogota');
-  const choice = { decks: ['Japanese', 'Japanese::Core'], fields: { Core: 'Word' }, fresh: true };
+  const choice = { decks: ['Japanese', 'Japanese::Core'], fields: { Core: 'Word' }, meanings: {}, fresh: true };
   return { overview: live.overview, ...(await live.read(choice, progress)) };
 };
 
@@ -158,8 +158,20 @@ describe('the Anki open on this computer', () => {
           { name: 'Kana', examples: ['たべる', 'のむ', 'みる'] },
         ],
         guess: 'Word',
+        texts: [],
+        meaning: null,
       },
-      { id: 'English', name: 'English', fields: [], guess: null },
+      {
+        id: 'English',
+        name: 'English',
+        fields: [],
+        guess: null,
+        texts: [
+          { name: 'Front', examples: ['dog'] },
+          { name: 'Back', examples: ['perro'] },
+        ],
+        meaning: null,
+      },
     ]);
   });
 
@@ -216,7 +228,7 @@ describe('the Anki open on this computer', () => {
       { id: 3, note: 13, deck: 'Japanese', kind: 'Sentences', fields: ['見る', 'x'], due: 3 },
     ];
     const live = await readLiveAnki(anki({ cards }).ask, 'America/Bogota');
-    const choice = { decks: ['Japanese'], fields: { Nadeshiko: 'Word', Sentences: 'Word' }, fresh: true };
+    const choice = { decks: ['Japanese'], fields: { Nadeshiko: 'Word', Sentences: 'Word' }, meanings: {}, fresh: true };
     const found = (await live.read(choice, vi.fn())).cards;
     expect(found.map(({ word, byEar }) => [word, byEar])).toEqual([
       ['食べる', true],
@@ -229,7 +241,10 @@ describe('the Anki open on this computer', () => {
     const [card] = CARDS;
     const cards = [{ ...(card as Card), kind: 'Mined', fields: ['食べる', '猫が<b>食べる</b>。', '[sound:a.mp3]'] }];
     const live = await readLiveAnki(anki({ cards }).ask, 'America/Bogota');
-    const found = await live.read({ decks: ['Japanese'], fields: { Mined: 'Word' }, fresh: true }, vi.fn());
+    const found = await live.read(
+      { decks: ['Japanese'], fields: { Mined: 'Word' }, meanings: {}, fresh: true },
+      vi.fn(),
+    );
     expect(found.cards[0]?.own).toEqual({ sentence: '猫が食べる。', marked: [2, 5], sound: ['a.mp3', 0] });
   });
 
