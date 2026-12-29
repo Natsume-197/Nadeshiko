@@ -29,6 +29,7 @@ const { defaultCategorySlug } = useDefaultSearchCategory();
 const searchRecents = useSearchRecents();
 const grammarCatalog = useSearchGrammarCatalog();
 const {
+  ready: trackerReady,
   searchFilters: trackerSearchFilters,
   filterMode: trackerFilterMode,
   promptDismissed: trackerPromptDismissed,
@@ -1170,22 +1171,37 @@ onMounted(async () => {
   }
 });
 
+/**
+ * Whether the reader's own state (vocabulary profile, tracker, level) may reload this list when it changes. Not a
+ * collection or a single sentence: those are shown as they were asked for. `/sentence/<id>` names its sentence in the
+ * path, not in `?uuid=`, and has no word to search for, so a reload there swaps the shared sentence for the corpus.
+ */
+const canReloadForReader = () =>
+  import.meta.client && !props.collectionId && !uuid.value && !isSingleSentenceView.value;
+
 const forceSearchCounter = useState('force-search-counter', () => 0);
 
 watch(forceSearchCounter, () => {
+  if (isSingleSentenceView.value) return;
   loadStats();
   loadSentences({ append: false });
 });
 
-watch(trackerFilterFingerprint, () => {
-  if (!import.meta.client || props.collectionId || uuid.value) return;
-  loadStats();
-  loadSentences({ append: false });
-});
+// The page asks for the tracker before its sentences, so this list usually comes already filtered. What the server could
+// not know (a slow answer, the filter kept in this browser) reloads it once, over the sentences already shown. A later
+// change is the reader's own, and starts the list over.
+watch(
+  [trackerFilterFingerprint, trackerReady],
+  ([fingerprint], [previousFingerprint, wasReady]) => {
+    if (fingerprint === previousFingerprint || !canReloadForReader()) return;
+    loadStats();
+    loadSentences({ append: false, keepResults: !wasReady });
+  },
+);
 
 watch([comprehensionLevel, comprehensionMode], () => {
   if (comprehensionLevel.value === null) smartSearchBusy.value = false;
-  if (!import.meta.client || props.collectionId || uuid.value) return;
+  if (!canReloadForReader()) return;
   loadSentences({ append: false });
 });
 
@@ -1195,7 +1211,7 @@ watch([comprehensionLevel, comprehensionMode], () => {
 watch(
   () => vocabEnabled.value && vocabHasProfile.value,
   (ready, wasReady) => {
-    if (!ready || wasReady || !import.meta.client || props.collectionId || uuid.value) return;
+    if (!ready || wasReady || !canReloadForReader()) return;
     loadSentences({ append: false, keepResults: true });
   },
 );
@@ -1203,7 +1219,7 @@ watch(
 watch(
   [query, matchMode, category, media, episode, trackerFilterFingerprint, vocabEnabled, vocabHasProfile],
   () => {
-    if (!import.meta.client || props.collectionId || uuid.value) return;
+    if (!canReloadForReader()) return;
     if (!vocabEnabled.value || !vocabHasProfile.value) return;
     void loadClassCounts({
       query: query.value ? { search: query.value, ...(matchMode.value ? { matchMode: matchMode.value } : {}) } : undefined,

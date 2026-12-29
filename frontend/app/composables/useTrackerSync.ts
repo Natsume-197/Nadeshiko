@@ -1,4 +1,6 @@
 import { computed } from 'vue';
+import { TRACKER_FILTER_COOKIE } from '#shared/utils/preferenceCookies';
+import { PREFERENCE_COOKIE_OPTIONS } from '~/composables/useCookiePreference';
 import { userStore } from '~/stores/auth';
 import { handleApiError } from '~/utils/apiError';
 import {
@@ -15,6 +17,8 @@ import {
 const FILTER_STORAGE_KEY = 'nd-tracker-filter';
 // Titles shown in full despite the spoiler guard or Plan to Watch hiding, per browser like the filter.
 const UNLOCKED_STORAGE_KEY = 'nd-tracker-unlocked';
+/** How long a server render waits for the tracker before going on without it, as the title page does. */
+const SERVER_TIMEOUT_MS = 1_000;
 
 function readStoredUnlocked(): string[] {
   if (!import.meta.client) return [];
@@ -51,8 +55,31 @@ function readStoredFilterMode(): TrackerFilterMode {
   }
 }
 
+/** Copies the filter to a cookie: a server render cannot read this browser's storage. Encoded for custom list names. */
+function shareFilterModeWithServer(mode: TrackerFilterMode): void {
+  const { maxAge, path, sameSite } = PREFERENCE_COOKIE_OPTIONS;
+  const [value, age] = mode === 'all' ? ['', 0] : [encodeURIComponent(mode), maxAge];
+  // biome-ignore lint/suspicious/noDocumentCookie: runs outside setup, and the Cookie Store API is not in every browser
+  document.cookie = `${TRACKER_FILTER_COOKIE}=${value}; path=${path}; max-age=${age}; samesite=${sameSite}`;
+}
+
+function parseFilterCookie(raw: string | null | undefined): TrackerFilterMode {
+  try {
+    return parseTrackerFilterMode(decodeURIComponent(raw ?? ''));
+  } catch {
+    return 'all';
+  }
+}
+
+/** Whether the tracker still offers this filter: a custom list needs the membership, and the list to exist. */
+function isFilterAvailable(data: TrackerState, mode: TrackerFilterMode): boolean {
+  if (!mode.startsWith('custom:')) return true;
+  return data.canUsePatronPerks && data.customLists.includes(mode.slice('custom:'.length));
+}
+
 function storeFilterMode(mode: TrackerFilterMode): void {
   if (!import.meta.client) return;
+  shareFilterModeWithServer(mode);
   try {
     if (mode === 'all') window.localStorage.removeItem(FILTER_STORAGE_KEY);
     else window.localStorage.setItem(FILTER_STORAGE_KEY, mode);
@@ -66,8 +93,11 @@ function storeFilterMode(mode: TrackerFilterMode): void {
  */
 export function useTrackerSync() {
   const user = userStore();
+  const requestFetch = import.meta.server ? useRequestFetch() : undefined;
   const state = useState<TrackerState | null>('tracker-sync-state', () => null);
   const loadedForUser = useState<string | null>('tracker-sync-loaded-user', () => null);
+  /** The tracker is here and so are the choices kept in this browser, which a server render cannot read. */
+  const ready = useState<boolean>('tracker-sync-ready', () => false);
   const loading = useState<boolean>('tracker-sync-loading', () => false);
   const working = useState<boolean>('tracker-sync-working', () => false);
   const filterMode = useState<TrackerFilterMode>('tracker-search-filter', () => 'all');
@@ -90,9 +120,47 @@ export function useTrackerSync() {
     return user.isLoggedIn ? trackerTitleStatus(state.value, mediaPublicId, unlockedTitles.value) : null;
   }
 
+  /** Puts back the list filter and the unlocked titles this browser remembers. */
+  function applyStoredChoices(data: TrackerState): void {
+    if (!data.connection) {
+      filterMode.value = 'all';
+    } else if (filterMode.value === 'all') {
+      filterMode.value = readStoredFilterMode();
+    }
+    unlockedIds.value = data.connection ? readStoredUnlocked() : [];
+    // Reset a custom-list filter if the reader's membership lapsed or the list disappeared.
+    if (!isFilterAvailable(data, filterMode.value)) setFilterMode('all');
+    // Also for the filters chosen before the server could read them.
+    if (data.connection) shareFilterModeWithServer(filterMode.value);
+    ready.value = true;
+  }
+
+  /**
+   * The tracker, before a page asks for its sentences: they are then asked for once and arrive already filtered, instead
+   * of drawn whole and drawn again without the titles the reader hides. A server render that gets no answer in time goes
+   * on without it, and the browser asks after mount. Hydration does nothing: the page has to match what the server sent.
+   */
+  async function loadBeforeSearch(): Promise<void> {
+    if (!user.isLoggedIn) return;
+    if (!requestFetch) {
+      if (!useNuxtApp().isHydrating) await load();
+      return;
+    }
+    const chosen = parseFilterCookie(useCookie<string | null>(TRACKER_FILTER_COOKIE, PREFERENCE_COOKIE_OPTIONS).value);
+    try {
+      const data = await requestFetch<TrackerState>('/v1/user/connections/tracker', { timeout: SERVER_TIMEOUT_MS });
+      state.value = data;
+      loadedForUser.value = String(user.userId ?? 'signed-in');
+      filterMode.value = data.connection && isFilterAvailable(data, chosen) ? chosen : 'all';
+    } catch {
+      state.value = null;
+    }
+  }
+
   async function load(force = false): Promise<TrackerState | null> {
     if (!user.isLoggedIn) {
       state.value = null;
+      ready.value = false;
       loadedForUser.value = null;
       filterMode.value = 'all';
       return null;
@@ -100,6 +168,7 @@ export function useTrackerSync() {
 
     const userKey = String(user.userId ?? 'signed-in');
     if (!force && loadedForUser.value === userKey && state.value !== null) {
+      if (!ready.value) applyStoredChoices(state.value);
       return state.value;
     }
 
@@ -108,19 +177,7 @@ export function useTrackerSync() {
       const data = await $fetch<TrackerState>('/v1/user/connections/tracker');
       state.value = data;
       loadedForUser.value = userKey;
-      if (!data.connection) {
-        filterMode.value = 'all';
-      } else if (filterMode.value === 'all') {
-        filterMode.value = readStoredFilterMode();
-      }
-      unlockedIds.value = data.connection ? readStoredUnlocked() : [];
-      // Reset a custom-list filter if the reader's membership lapsed or the list disappeared.
-      if (filterMode.value.startsWith('custom:')) {
-        const listName = filterMode.value.slice('custom:'.length);
-        if (!data.canUsePatronPerks || !data.customLists.includes(listName)) {
-          setFilterMode('all');
-        }
-      }
+      applyStoredChoices(data);
       return data;
     } catch (error) {
       handleApiError('trackerConnection.load', error, { toastKey: false });
@@ -260,6 +317,7 @@ export function useTrackerSync() {
 
   return {
     state,
+    ready,
     isConnected,
     loading,
     working,
@@ -267,6 +325,7 @@ export function useTrackerSync() {
     promptDismissed,
     searchFilters,
     load,
+    loadBeforeSearch,
     startLink,
     completeLink,
     syncNow,

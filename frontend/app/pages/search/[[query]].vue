@@ -34,7 +34,11 @@ const { includedLanguages } = useTranslationVisibility();
 const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
 const { defaultCategorySlug } = useDefaultSearchCategory();
-const { searchFilters: trackerSearchFilters, filterMode: trackerFilterMode } = useTrackerSync();
+const {
+  searchFilters: trackerSearchFilters,
+  filterMode: trackerFilterMode,
+  loadBeforeSearch: loadTrackerBeforeSearch,
+} = useTrackerSync();
 const {
   level: comprehensionLevel,
   mode: comprehensionMode,
@@ -47,11 +51,13 @@ const {
 // profile arrives after mount. Kept in state after the first load: later searches do not wait for it.
 // Preload the grammar catalog during SSR whenever the URL carries a grammar filter so
 // Japanese names in `?grammar=` resolve to backend slugs before fetching and chips never flash romaji.
-// Neither depends on the other, so both are asked at once.
+// The anime tracker decides which titles the search leaves out, so it is read first too.
+// None depends on the others, so all are asked at once.
 const routeFilters = computed(() => readSearchRouteFilters(route.query));
 const grammarCatalog = useSearchGrammarCatalog();
 await Promise.all([
   userStore().isLoggedIn ? loadVocabOverview() : null,
+  loadTrackerBeforeSearch(),
   routeFilters.value.grammar.length > 0 || routeFilters.value.grammarExclude.length > 0 ? grammarCatalog.load() : null,
 ]);
 const resolvedGrammar = computed(() => routeFilters.value.grammar.map((value) => grammarCatalog.toSearchSlug(value)));

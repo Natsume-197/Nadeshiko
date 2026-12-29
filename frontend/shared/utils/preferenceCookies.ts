@@ -6,6 +6,7 @@ export const RENDER_FORKING_PREFERENCE_COOKIES = [
   'nd_dict_links',
   'nd-motion',
   'nd_media_sort',
+  'nd_tracker_filter',
   'nd_theme',
   'nd_custom_theme',
 ] as const;
@@ -22,6 +23,9 @@ export const MOTION_COOKIE = 'nd-motion' satisfies RenderForkingPreferenceCookie
 
 // SSR sorts the search media filter by it, so the list arrives in the reader's order.
 export const MEDIA_SORT_COOKIE = 'nd_media_sort' satisfies RenderForkingPreferenceCookie;
+
+// The anime tracker's list filter, so a signed-in reader's search is served with it on.
+export const TRACKER_FILTER_COOKIE = 'nd_tracker_filter' satisfies RenderForkingPreferenceCookie;
 
 // SSR stamps data-theme so the first paint is already in the reader's theme.
 export const THEME_COOKIE = 'nd_theme' satisfies RenderForkingPreferenceCookie;

@@ -577,6 +577,178 @@ describe('the vocabulary profile arriving after the first render', () => {
   });
 });
 
+describe('the anime tracker', () => {
+  const rows = {
+    results: [{ segment: { publicId: 'a' } }, { segment: { publicId: 'b' } }],
+    pagination: { cursor: null, hasMore: false },
+  };
+  const trackerState = () => useState<unknown>('tracker-sync-state', () => null);
+  /** Set once the browser has the tracker and its own stored choices. */
+  const trackerReady = () => useState<boolean>('tracker-sync-ready', () => false);
+  const watching = (progress: number) => ({
+    connection: { effectiveSettings: { spoilerGuardEnabled: true, hidePlanToWatch: true } },
+    customLists: [],
+    entries: [{ mediaPublicId: 'm9', status: 'WATCHING', progress, title: 'm9', customLists: [] }],
+  });
+  const shownCount = (wrapper: ReturnType<typeof render>) => wrapper.get('[data-testid="search-results"]').text();
+
+  /** Leaves the next search unanswered, and hands back the way to answer it. */
+  const holdNextSearch = () => {
+    let finish!: (value: unknown) => void;
+    fetchSentences.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    return () => finish({ status: 'ok', data: rows });
+  };
+
+  beforeEach(() => {
+    trackerState().value = null;
+    trackerReady().value = false;
+    userStore().isLoggedIn = true;
+  });
+
+  afterEach(() => {
+    trackerState().value = null;
+    trackerReady().value = false;
+    userStore().isLoggedIn = false;
+  });
+
+  test('arriving after the first render reloads the list without clearing it', async () => {
+    const wrapper = render({ sentenceData: rows });
+    await flushPromises();
+    expect(fetchSentences).not.toHaveBeenCalled();
+
+    const finish = holdNextSearch();
+    trackerState().value = watching(2);
+    trackerReady().value = true;
+    await flushPromises();
+
+    expect(fetchSentences).toHaveBeenCalledTimes(1);
+    expect(shownCount(wrapper)).toBe('2');
+    finish();
+    await flushPromises();
+    expect(shownCount(wrapper)).toBe('2');
+  });
+
+  test('already read by the page asks for nothing again when the browser confirms it', async () => {
+    trackerState().value = watching(2);
+    const wrapper = render({ sentenceData: rows });
+    await flushPromises();
+    trackerReady().value = true;
+    await flushPromises();
+
+    expect(fetchSentences).not.toHaveBeenCalled();
+    expect(shownCount(wrapper)).toBe('2');
+  });
+
+  test('changing once it is loaded starts the list over, as any other filter does', async () => {
+    trackerState().value = watching(2);
+    trackerReady().value = true;
+    const wrapper = render({ sentenceData: rows });
+    await flushPromises();
+
+    const finish = holdNextSearch();
+    trackerState().value = watching(3);
+    await flushPromises();
+
+    expect(fetchSentences).toHaveBeenCalledTimes(1);
+    expect(shownCount(wrapper)).toBe('0');
+    finish();
+    await flushPromises();
+    expect(shownCount(wrapper)).toBe('2');
+  });
+});
+
+/**
+ * `/sentence/<id>` shows the one sentence its page loaded. It has no word to search for, so any reload here asks for
+ * the whole corpus and puts strangers where the shared sentence was, about a second after it showed.
+ */
+describe('a shared sentence stays on screen', () => {
+  const shared = {
+    results: [{ segment: { publicId: 'seg-1' } }],
+    pagination: { cursor: null, hasMore: false },
+  };
+  const corpus = {
+    results: [{ segment: { publicId: 'x' } }, { segment: { publicId: 'y' } }],
+    pagination: { cursor: null, hasMore: false },
+  };
+
+  const readerState = () => ({
+    vocabulary: useState<unknown>('vocab-overview', () => null),
+    tracker: useState<unknown>('tracker-sync-state', () => null),
+    level: useState<number | null>('smart-search-level', () => null),
+    forced: useState<number>('force-search-counter', () => 0),
+  });
+
+  beforeEach(() => {
+    route.path = '/en/sentence/seg-1';
+    route.params = { id: 'seg-1' } as never;
+    fetchSentences.mockResolvedValue({ status: 'ok', data: corpus });
+    userStore().isLoggedIn = false;
+    readerState().vocabulary.value = null;
+    readerState().tracker.value = null;
+    readerState().level.value = null;
+  });
+
+  afterEach(() => {
+    userStore().isLoggedIn = false;
+    readerState().vocabulary.value = null;
+    readerState().tracker.value = null;
+    readerState().level.value = null;
+  });
+
+  test.each<[string, () => void]>([
+    [
+      'the vocabulary profile arrives',
+      () => {
+        readerState().vocabulary.value = {
+          enabled: true,
+          revision: 1,
+          frequencyBootstrapRank: null,
+          counts: { known: 0, learning: 7, new: 0, ignored: 0 },
+        };
+        userStore().isLoggedIn = true;
+      },
+    ],
+    [
+      'the anime tracker arrives with a title to guard',
+      () => {
+        readerState().tracker.value = {
+          connection: { effectiveSettings: { spoilerGuardEnabled: true, hidePlanToWatch: true } },
+          customLists: [],
+          entries: [{ mediaPublicId: 'm9', status: 'WATCHING', progress: 2, title: 'm9', customLists: [] }],
+        };
+        userStore().isLoggedIn = true;
+      },
+    ],
+    [
+      'the level filter changes',
+      () => {
+        readerState().level.value = 1;
+      },
+    ],
+    [
+      'a title or category is hidden',
+      () => {
+        readerState().forced.value += 1;
+      },
+    ],
+  ])('when %s', async (_name, arrive) => {
+    const wrapper = render({ sentenceData: shared });
+    await flushPromises();
+    arrive();
+    await flushPromises();
+
+    const shown = wrapper.findComponent({ name: 'SearchSegmentContainer' }).props('searchData').results;
+    expect(shown.map((result: { segment: { publicId: string } }) => result.segment.publicId)).toEqual(['seg-1']);
+    expect(fetchSentences).not.toHaveBeenCalled();
+    expect(fetchStats).not.toHaveBeenCalled();
+  });
+});
+
 describe('client-side retry outcomes', () => {
   test('restores category tabs after a successful stats retry', async () => {
     const wrapper = render({ initialStatsOutcome: { status: 'error', failure: { kind: 'unavailable' } } });

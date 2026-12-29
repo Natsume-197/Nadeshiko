@@ -68,6 +68,7 @@ vi.stubGlobal('useHiddenMedia', () => ({
 vi.stubGlobal('useTrackerSync', () => ({
   filterMode: ref('all'),
   searchFilters: ref({ include: [], exclude: [], emptyIncludeMatch: false }),
+  loadBeforeSearch: vi.fn(async () => {}),
 }));
 vi.stubGlobal('useHiddenCategories', () => ({
   hiddenCategories: ref([]),

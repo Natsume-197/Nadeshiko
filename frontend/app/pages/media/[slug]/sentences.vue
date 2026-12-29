@@ -22,7 +22,7 @@ const { contentRating } = useContentRating();
 const { includedLanguages } = useTranslationVisibility();
 const { hiddenMediaExcludeFilter } = useHiddenMedia();
 const { hiddenCategories } = useHiddenCategories();
-const { searchFilters: trackerSearchFilters } = useTrackerSync();
+const { searchFilters: trackerSearchFilters, loadBeforeSearch: loadTrackerBeforeSearch } = useTrackerSync();
 const {
   level: comprehensionLevel,
   mode: comprehensionMode,
@@ -48,6 +48,8 @@ const routeFilters = computed(() => readSearchRouteFilters({
 }));
 const episodeNumberParam = computed(() => routeFilters.value.episode);
 
+// Decides what the sentences below leave out; it does not depend on the title, so both are asked at once.
+const trackerLoad = loadTrackerBeforeSearch();
 const { data: media, error: mediaError } = await useAsyncData<Media | null>(
   () => `media-by-slug-${slug.value}`,
   (nuxtApp) =>
@@ -123,6 +125,7 @@ const comprehensionCacheSuffix = computed(() =>
       : '',
 );
 
+await trackerLoad;
 const [
   { data: initialSentenceOutcome, refresh: refreshSentences },
   { data: initialStatsOutcome, refresh: refreshStats },
