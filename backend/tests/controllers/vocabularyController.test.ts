@@ -6,6 +6,7 @@ import { PatreonConnection, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
 import * as wordAttributionLookup from '@app/services/search/segmentDocument/wordAttributionLookup';
 import * as studyPlaces from '@app/services/study/places';
+import * as studyVocabulary from '@app/services/study/vocabulary';
 import * as repoSvc from '@app/services/vocabulary/repository';
 import * as ankiImportSvc from '@app/services/vocabulary/ankiImport';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
@@ -101,6 +102,7 @@ describe('vocabularyController', () => {
   });
 
   function mockOverviewQueries() {
+    vi.spyOn(studyVocabulary, 'leechesOf').mockResolvedValue(new Map([[1, 7]]));
     const query = vi.spyOn(AppDataSource, 'query');
     query.mockReset();
     query
@@ -115,7 +117,9 @@ describe('vocabularyController', () => {
       .mockResolvedValueOnce([
         { known_count: 100, learning_count: 5, ignored_count: 2, revision: 2, updated_at: new Date() },
       ])
-      .mockResolvedValueOnce([{ source: 'anki', count: 80, updated_at: new Date('2026-01-01T00:00:00Z') }])
+      .mockResolvedValueOnce([
+        { source: 'anki', count: 80, updated_at: new Date('2026-01-01T00:00:00Z'), leeches: [1, 2] },
+      ])
       .mockResolvedValueOnce([{ count: 4 }])
       .mockResolvedValueOnce([{ set_id: 1, state: 1 }])
       .mockResolvedValueOnce([{ reason: 'no_match', count: 3 }])
@@ -163,7 +167,8 @@ describe('vocabularyController', () => {
       enabled: true,
       revision: 2,
       frequencyBootstrapRank: 1500,
-      counts: { known: 100, learning: 5, ignored: 2, manualMarks: 4, activeWordSets: 1 },
+      // A leech in both places is one word.
+      counts: { known: 100, learning: 5, ignored: 2, leeches: 2, manualMarks: 4, activeWordSets: 1 },
       access: { unlimited: false },
       quota: { remaining: 10, limit: 10, used: 0 },
     });

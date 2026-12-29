@@ -163,7 +163,8 @@ function serve(
       new: 0,
       learning: 0,
       young: count('young'),
-      mature: count('mature') + count('known'),
+      mature: count('mature'),
+      known: count('known'),
       paused: count('paused'),
       next: count('next'),
       removed: count('removed'),
@@ -414,6 +415,17 @@ describe('what it is narrowed to', () => {
     expect(query()).toEqual({ filter: 'mature' });
     expect(rows()).toBe(1);
     expect(at('study-filter-mature').attributes('aria-pressed')).toBe('true');
+  });
+
+  test('has the words they knew already apart from the ones they learned', async () => {
+    cards[0] = { key: '1:かな:reading', standing: 'mature' };
+    cards[1] = { key: '2:かな:reading', standing: 'known' };
+    await visit('/study/cards');
+    expect(at('study-filter-mature').text()).toMatch(/^Mature\s*1$/);
+    expect(at('study-filter-known').text()).toMatch(/^Already knew\s*1$/);
+    await press('study-filter-known');
+    expect(query()).toEqual({ filter: 'known' });
+    expect(rows()).toBe(1);
   });
 
   test('is also what the menu of filters says, in sight and one press from going away', async () => {

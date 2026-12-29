@@ -9,7 +9,7 @@ import {
   isNewStopped,
   leftInAnki,
   listMark,
-  shareKnown,
+  shareDone,
   sourceKind,
   toGo,
   wordsPath,
@@ -69,12 +69,13 @@ test('new words wait while they catch up, or have more reviews than they want wi
 });
 
 test('of a source, what is known and what is to go', () => {
-  const words = { all: 3_276, total: 3_276, mature: 1_372, young: 96, left: 1_700 };
+  const words = { all: 3_276, total: 3_276, known: 300, mature: 1_000, young: 96, left: 1_700, out: 72 };
   expect(toGo(words)).toBe(1_808);
-  expect(shareKnown(words)).toBeCloseTo(0.4188, 3);
-  expect(shareKnown({ ...words, total: 0 })).toBe(0);
+  expect(shareDone(words)).toBeCloseTo(0.4188, 3);
+  expect(shareDone({ ...words, total: 0 })).toBe(0);
   expect(wordsPath(studySource({ id: 4 }))).toBe('/study/cards?source=4');
-  const none = { all: 700, total: 700, mature: 0, young: 0, left: 700 };
+  // One with words that are known and no card yet has only the ones to come to show.
+  const none = { all: 700, total: 700, known: 40, mature: 0, young: 0, left: 660, out: 0 };
   expect(wordsPath(studySource({ id: 4, words: none }))).toBe('/study/cards?filter=next&source=4');
 });
 

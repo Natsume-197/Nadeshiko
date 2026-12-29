@@ -67,9 +67,9 @@ const BOCCHI = studySource({
   kind: 'media',
   list: undefined,
   media,
-  words: { all: 3_276, total: 3_276, mature: 1_372, young: 96, left: 1_700 },
+  words: { all: 3_276, total: 3_276, known: 300, mature: 1_000, young: 96, left: 1_700, out: 72 },
 });
-const N5 = studySource({ id: 22, words: { all: 700, total: 313, mature: 0, young: 0, left: 313 } });
+const N5 = studySource({ id: 22, words: { all: 700, total: 313, known: 0, mature: 0, young: 0, left: 313, out: 0 } });
 const IMMERSION = studyDeck({ id: 3, name: 'Immersion', sources: [BOCCHI, N5] });
 
 const HIRAGANA = studySource({
@@ -137,10 +137,10 @@ describe('the table', () => {
     const page = table([IMMERSION]);
     const [show, list] = [at(page, 'study-source-21'), at(page, 'study-source-22')];
     expect(show.get('.source__facts').text()).toBe('Anime12 episodes3,276 words42%');
-    expect(show.get('.source__counts').text()).toBe('1,372 mature96 young1,808 to go');
+    expect(show.get('.source__counts').text()).toBe('1,000 mature96 young300 you already knew72 left out1,808 to go');
     expect(show.get('.source__name a').attributes('href')).toBe('/media/bocchi-the-rock');
     expect(list.get('.source__facts').text()).toBe('Word list313 of 700 words0%');
-    // Without young ones they are not said.
+    // Without young ones they are not said, nor the ones known without a card.
     expect(list.get('.source__counts').text()).toBe('0 mature313 to go');
     expect(list.get('.source__name a').attributes('href')).toBe('/study/cards?filter=next&source=22');
   });

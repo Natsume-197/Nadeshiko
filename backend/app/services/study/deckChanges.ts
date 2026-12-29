@@ -349,7 +349,7 @@ export async function countSources(
       all,
       total: ids.length,
       left: how.filter((one) => one === 'left').length,
-      known: how.filter((one) => one === 'known').length,
+      known: how.filter((one) => one === 'out' || one === 'known' || one === 'mature').length,
       kinds,
       understood: show && ((await understoodShow(db, userId, vocabulary, show))?.now ?? null),
     });

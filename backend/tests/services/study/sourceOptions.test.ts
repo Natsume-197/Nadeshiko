@@ -209,7 +209,7 @@ describe('the words of a source', () => {
     await choose(source, { what: 'cover', amount: 70 });
     expect(await next(9)).toEqual([]);
     expect(await views()).toMatchObject([
-      { options: { what: 'cover', amount: 70 }, words: { all: 4, total: 1, mature: 1, left: 0 } },
+      { options: { what: 'cover', amount: 70 }, words: { all: 4, total: 1, known: 1, mature: 0, left: 0 } },
     ]);
   });
 

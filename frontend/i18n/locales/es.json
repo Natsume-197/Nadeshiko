@@ -134,8 +134,8 @@
     "redo": "Volver a contarlas",
     "brought": "{count} palabra en tu vocabulario | {count} palabras en tu vocabulario",
     "counted": "Ya cuentan como conocidas.",
-    "countedSome": "{count} ya cuenta como conocida. Las demás las estás aprendiendo. | {count} ya cuentan como conocidas. Las demás las estás aprendiendo.",
-    "stillLearning": "Todavía las estás aprendiendo.",
+    "countedSome": "{count} ya cuenta como conocida. Las demás las estás estudiando. | {count} ya cuentan como conocidas. Las demás las estás estudiando.",
+    "stillLearning": "Todavía las estás estudiando.",
     "reviewsToo": "Traer también mis repasos",
     "familiar": "Seguro que estas ya te suenan",
     "voices": "Aquí las oyes en la voz de quien las dice.",
@@ -4245,7 +4245,7 @@
     "meaning": "Significado",
     "count": "Veces",
     "frequency": "Frecuencia",
-    "known": "Sabida",
+    "known": "Conocida",
     "toLearn": "Por aprender",
     "allWords": "Todas",
     "viewLabel": "Mostrar",
@@ -4470,7 +4470,7 @@
       "loadFailed": "No se pudieron cargar tus tarjetas",
       "retry": "Reintentar",
       "did": {
-        "known": "{word}: marcada como aprendida",
+        "known": "{word}: marcada como conocida",
         "suspend": "{word}: en pausa",
         "restart": "{word}: empieza de cero",
         "remove": "{word}: borrada",
@@ -4606,7 +4606,7 @@
       "learnAhead": "Adelantar palabras",
       "learnAheadAbout": "Cuando ya no queda nada más",
       "slipAt": "Ofrecer ayuda tras",
-      "slipPause": "Pausar las que se te escapan",
+      "slipPause": "Pausar los leeches",
       "failsToday": "Dejarla para mañana tras",
       "failsTodayAbout": "En un mismo día",
       "fsrs": "Cómo se calculan las fechas",
@@ -4636,7 +4636,7 @@
       "cards": "Tarjetas",
       "default": "Por defecto: {value}",
       "session": "Mientras repasas",
-      "slipping": "Palabras que se te resisten",
+      "slipping": "Leeches",
       "other": "Otro…",
       "usesOwn": "{name} tiene su propio ajuste",
       "useOwn": "{count} mazos tienen su propio ajuste",
@@ -4754,12 +4754,13 @@
         "next": "Por venir",
         "due": "Para hoy",
         "young": "Jóvenes",
-        "mature": "Maduras"
+        "mature": "Maduras",
+        "known": "Ya las sabías"
       },
       "standing": {
         "new": "Nueva",
         "learning": "Aprendiendo",
-        "known": "Ya la sabes",
+        "known": "Ya la sabías",
         "paused": "En pausa",
         "removed": "Borrada",
         "next": "Sin empezar",
@@ -4797,7 +4798,7 @@
       "did": {
         "suspend": "{count} tarjeta en pausa | {count} tarjetas en pausa",
         "resume": "{count} tarjeta vuelve a tus repasos | {count} tarjetas vuelven a tus repasos",
-        "known": "{count} palabra marcada como sabida | {count} palabras marcadas como sabidas",
+        "known": "{count} palabra marcada como conocida | {count} palabras marcadas como conocidas",
         "restart": "{count} tarjeta empieza de cero | {count} tarjetas empiezan de cero",
         "remove": "{count} tarjeta borrada | {count} tarjetas borradas",
         "restore": "{count} tarjeta recuperada | {count} tarjetas recuperadas",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "No estudiarla | No estudiarlas",
       "leeches": "Leeches",
+      "leechAbout": "Se olvidan a menudo",
       "mark": {
-        "slipping": "Se olvidan a menudo",
+        "slipping": "Leech",
         "byEar": "De oído"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "Adelantar 1 palabra de mañana | Adelantar {count} palabras de mañana"
     },
     "slipping": {
-      "title": "Esta palabra se te resiste",
+      "title": "Leech: esta palabra se te resiste",
       "scene": "Elegir su escena",
       "note": "Escribir una nota",
       "kept": "Desde ahora saldrá esta escena"
@@ -5276,7 +5278,7 @@
       "fromAnki": "Por ahora, sus palabras vienen de Anki",
       "delete": "Eliminar mazo",
       "deleteTitle": "¿Eliminar «{name}»?",
-      "knownStay": "La palabra que ya sabes se queda como sabida | Las {count} palabras que ya sabes se quedan como sabidas",
+      "knownStay": "La palabra que ya sabes se queda como conocida | Las {count} palabras que ya sabes se quedan como conocidas",
       "ankiStays": "Tu mazo en Anki se queda como está",
       "others": "La otra | Las otras {count}",
       "itsWords": "Su palabra | Sus {count} palabras",
@@ -5366,6 +5368,8 @@
       "wordsOf": "{count} de {all} palabra | {count} de {all} palabras",
       "mature": "{count} madura | {count} maduras",
       "young": "{count} joven | {count} jóvenes",
+      "known": "{count} ya la sabías | {count} ya las sabías",
+      "out": "{count} descartada | {count} descartadas",
       "toGo": "{count} por ver",
       "move": "Mover {name}, {number} de {count}",
       "didPause": "Por ahora no hay palabras nuevas de {name}",

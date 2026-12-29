@@ -133,7 +133,7 @@ describe('a row', () => {
   test('says its word, what it means, when it comes back and how it is going', () => {
     const said = (more: Partial<ListedCard> = {}) => render(more).find('a').text();
     expect(said()).toMatch(/^食べる\s*たべる\s*to eat\s*in 3 days\s*Young$/);
-    expect(said({ standing: 'known', dueIn: null })).toMatch(/—\s*Known$/);
+    expect(said({ standing: 'known', dueIn: null })).toMatch(/—\s*Already knew it$/);
     // Once, where the others say when they come back.
     expect(said({ standing: 'paused', dueIn: null })).toMatch(/to eat\s*Paused$/);
     // A reading that is the word says nothing.
@@ -142,7 +142,7 @@ describe('a row', () => {
 
   test('marks one that is forgotten often, and one that is heard', () => {
     expect(marks(render())).toEqual([]);
-    expect(marks(render({ slipping: true, key: '1:たべる:listening' }))).toEqual(['Often forgotten', 'By ear']);
+    expect(marks(render({ slipping: true, key: '1:たべる:listening' }))).toEqual(['Leech', 'By ear']);
   });
 
   test('can be picked, unless it is of their Anki, where it is changed', () => {
@@ -279,7 +279,7 @@ describe('how well it is remembered', () => {
 
   test('offers another scene for one that is forgotten often', async () => {
     const panel = show({ slipping: true });
-    expect(at(panel, 'slipping').text()).toContain('Often forgotten');
+    expect(at(panel, 'slipping').text()).toContain('Leech');
     await at(panel, 'change-scene').trigger('click');
     expect(panel.emitted('scenes')).toHaveLength(1);
     expect(at(show({ slipping: true, standing: 'removed' }), 'change-scene').exists()).toBe(false);
@@ -373,7 +373,7 @@ describe('a card of their Anki', () => {
     expect(at(dialog, 'history').find('[role="img"]').exists()).toBe(false);
     expect(dialog.text()).toContain('Edit, suspend or delete this card in Anki');
     // Nothing of what is done with a card of here, also when it is often forgotten.
-    expect(at(dialog, 'slipping').text()).toBe('Often forgotten');
+    expect(at(dialog, 'slipping').text()).toBe('Leech');
     for (const name of ['edit', 'suspend', 'known', 'remove', 'move', 'restart', 'more', 'change-scene']) {
       expect(at(dialog, name).exists()).toBe(false);
     }

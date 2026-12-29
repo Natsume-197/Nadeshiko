@@ -3,6 +3,7 @@ import type { User } from '@app/models';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
 import {
+  DAY,
   failed,
   KAO,
   keyOf,
@@ -39,7 +40,9 @@ import {
   resetStudySourceCaches,
   sourceWords,
 } from '@app/services/study/sources';
+import { syncStudyVocabulary } from '@app/services/study/vocabulary';
 import { getCachedUserVocabulary, setManualMark } from '@app/services/vocabulary/repository';
+import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
 
 setupTestSuite();
@@ -519,8 +522,30 @@ describe('progress through a source', () => {
       kind: 'episode',
       episode: 2,
       active: true,
-      words: { all: 4, total: 4, mature: 1, young: 1, left: 1 },
+      words: { all: 4, total: 4, known: 1, mature: 0, young: 1, left: 1, out: 0 },
     });
+  });
+
+  it('tells the words that were learned on a card from the ones that were known without it', async () => {
+    const words = async () => {
+      await syncStudyVocabulary(TestDataSource, reader.id);
+      const vocabulary = await getCachedUserVocabulary(TestDataSource, reader.id, Date.now());
+      return (await describeSources(TestDataSource, reader.id, vocabulary)).at(-1)?.words;
+    };
+    await wordSet('jlpt-n5', {}, [TABERU, NOMU, KAO, KININARU]);
+    await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
+    await saveReviews(TestDataSource, reader.id, [knew(TABERU, Date.now() - DAY), knew(NOMU, Date.now() - DAY)]);
+    await TestDataSource.query(`UPDATE "StudyCard" SET interval_days = 30 WHERE word_id = $1`, [TABERU.id]);
+    await setManualMark(TestDataSource, reader.id, NOMU.id, VOCAB_STATE.KNOWN);
+    await setManualMark(TestDataSource, reader.id, KAO.id, VOCAB_STATE.IGNORED);
+    expect(await words()).toEqual({ all: 4, total: 4, known: 1, mature: 1, young: 0, left: 1, out: 1 });
+
+    // Said not to know, it is not learned either, however long its card waits.
+    await setManualMark(TestDataSource, reader.id, TABERU.id, VOCAB_STATE.UNKNOWN);
+    expect(await words()).toEqual({ all: 4, total: 4, known: 1, mature: 0, young: 1, left: 1, out: 1 });
+    // And said to know, it is one of those, as in the list of cards.
+    await setManualMark(TestDataSource, reader.id, TABERU.id, VOCAB_STATE.KNOWN);
+    expect(await words()).toEqual({ all: 4, total: 4, known: 2, mature: 0, young: 0, left: 1, out: 1 });
   });
 
   it('is done with a word the reader took out of it, and has it still to come once the deck it was in is gone', async () => {
@@ -536,8 +561,8 @@ describe('progress through a source', () => {
     await saveReviews(TestDataSource, reader.id, [knew(TABERU, Date.now(), { sourceId: other.sources[0] })]);
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(TABERU)]);
 
-    expect(await progress()).toEqual({ all: 2, total: 2, mature: 1, young: 0, left: 1 });
+    expect(await progress()).toEqual({ all: 2, total: 2, known: 0, mature: 0, young: 0, left: 1, out: 1 });
     await deleteDeck(TestDataSource, reader.id, other.deck, { moveTo: null, lose: false });
-    expect(await progress()).toEqual({ all: 2, total: 2, mature: 0, young: 0, left: 2 });
+    expect(await progress()).toEqual({ all: 2, total: 2, known: 0, mature: 0, young: 0, left: 2, out: 0 });
   });
 });

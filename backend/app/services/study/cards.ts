@@ -131,8 +131,9 @@ export async function loadCardsByKey(db: Db, userId: number, keys: readonly stri
   return new Map(rows.map((row) => [keyOfRow(row), row]));
 }
 
-/** What the cards of a word say of it: the reader took it out, they have begun with it, or it comes back after days. */
-export type OnCard = 'out' | 'begun' | 'young';
+/** What the cards of a word say of it: the reader took it out, they have begun with it, it comes back after days, or
+ * after weeks. */
+export type OnCard = 'out' | 'begun' | 'young' | 'mature';
 
 /** The words that no source has to give, because of a card of the reader. */
 export async function wordsOnCards(
@@ -140,7 +141,7 @@ export async function wordsOnCards(
   userId: number,
 ): Promise<{ reading: Map<number, OnCard>; writing: Map<number, OnCard> }> {
   const rows: Array<{ word_id: number; writing: boolean; says: OnCard }> = await db.query(
-    `SELECT word_id, (kind=2 AND word_id>0) AS writing, CASE WHEN bool_or(kind >= 2 AND removed_at IS NULL AND state = 2 AND interval_days >= ${KNOWN_INTERVAL_DAYS}) THEN 'out'
+    `SELECT word_id, (kind=2 AND word_id>0) AS writing, CASE WHEN bool_or(removed_at IS NULL AND state = 2 AND interval_days >= ${KNOWN_INTERVAL_DAYS}) THEN 'mature'
                           WHEN bool_or(removed_at IS NULL AND state >= 2) THEN 'young'
                           WHEN bool_or(removed_at IS NULL) THEN 'begun' ELSE 'out' END AS says
        FROM "StudyCard" c WHERE user_id = $1 AND kind <> 1 AND NOT ${isFree()} GROUP BY word_id, (kind=2 AND word_id>0)`,

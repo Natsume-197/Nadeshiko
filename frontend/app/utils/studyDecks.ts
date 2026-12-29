@@ -115,9 +115,11 @@ export function isNewStopped(
 }
 
 /** Words of a source that are still to be finished: the ones in their first steps, and the ones to come. */
-export const toGo = ({ total, mature, young }: SourceWordsView): number => Math.max(0, total - mature - young);
-/** How much of it is known, from 0 to 1. */
-export const shareKnown = ({ total, mature }: SourceWordsView): number => (total > 0 ? mature / total : 0);
+export const toGo = ({ total, known, mature, young, out }: SourceWordsView): number =>
+  Math.max(0, total - known - mature - young - out);
+/** How much of it is done, from 0 to 1: learned here, known already, or not wanted. */
+export const shareDone = ({ total, known, mature, out }: SourceWordsView): number =>
+  total > 0 ? (known + mature + out) / total : 0;
 
 /** The letters that stand for a list where a show has its cover: its level, or how many thousand words it has. */
 export function listMark(list: string): string {

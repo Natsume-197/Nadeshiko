@@ -1374,6 +1374,7 @@
     --study-young: light-dark(#5b9b74, #8fc7a3);
     --study-mature: light-dark(#2f6146, #5b9b74);
     --study-mature-ink: light-dark(#2f6146, #6fae88);
+    --study-known: light-dark(#7f9c8b, #5f7568);
     --study-paused: light-dark(#857427, #d9cf8a);
     --study-buried: #77777a;
     /* The steps of its charts, for `toneOf`: three hues from the lightest step on, and one from hard to easy. */

@@ -8,7 +8,7 @@ import {
 } from '@app/services/dictionary/derivations';
 import { changeStudy, type Db } from '@app/services/study/db';
 import { spokenWord } from '@app/services/study/spokenWords';
-import { syncStudyVocabulary } from '@app/services/study/vocabulary';
+import { leechesOf, syncStudyVocabulary } from '@app/services/study/vocabulary';
 import { mergeVocabularyProfile, resolveEffectiveVocabulary, resolveEffectiveVocabularyDetailed } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
@@ -541,6 +541,15 @@ export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId
  * for `/user/vocabulary` browsing.
  */
 export async function loadUserDetailedVocabulary(dataSource: DataSource, userId: number) {
-  const input = await loadUserMergeInput(dataSource, userId);
-  return resolveEffectiveVocabularyDetailed(input);
+  const [input, leeches] = await Promise.all([loadUserMergeInput(dataSource, userId), leechesOf(dataSource, userId)]);
+  const sources = input.sources.map((entries) =>
+    entries.source === 'nadeshiko'
+      ? {
+          ...entries,
+          lapses: entries.wordIds.map((id, i) => leeches.get(id) ?? entries.lapses?.[i] ?? 0),
+          isLeech: entries.wordIds.map((id) => leeches.has(id)),
+        }
+      : entries,
+  );
+  return resolveEffectiveVocabularyDetailed({ ...input, sources });
 }

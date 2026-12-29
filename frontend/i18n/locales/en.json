@@ -134,8 +134,8 @@
     "redo": "Count them again",
     "brought": "{count} word in your vocabulary | {count} words in your vocabulary",
     "counted": "They now count as known.",
-    "countedSome": "{count} now counts as known. You’re still learning the rest. | {count} now count as known. You’re still learning the rest.",
-    "stillLearning": "You’re still learning them.",
+    "countedSome": "{count} now counts as known. You’re still studying the rest. | {count} now count as known. You’re still studying the rest.",
+    "stillLearning": "You’re still studying them.",
     "reviewsToo": "Bring my reviews too",
     "familiar": "These might sound familiar",
     "voices": "Hear how people say them.",
@@ -4606,7 +4606,7 @@
       "learnAhead": "Bring words forward",
       "learnAheadAbout": "With nothing else left to do",
       "slipAt": "Offer help after",
-      "slipPause": "Pause words that slip away",
+      "slipPause": "Pause leeches",
       "failsToday": "Leave it for tomorrow after",
       "failsTodayAbout": "In the same day",
       "fsrs": "How the dates are worked out",
@@ -4636,7 +4636,7 @@
       "cards": "Cards",
       "default": "Default: {value}",
       "session": "While you review",
-      "slipping": "Words that slip away",
+      "slipping": "Leeches",
       "other": "Other…",
       "usesOwn": "{name} uses its own",
       "useOwn": "{count} decks use their own",
@@ -4754,12 +4754,13 @@
         "next": "Coming next",
         "due": "Due",
         "young": "Young",
-        "mature": "Mature"
+        "mature": "Mature",
+        "known": "Already knew"
       },
       "standing": {
         "new": "New",
         "learning": "Learning",
-        "known": "Known",
+        "known": "Already knew it",
         "paused": "Paused",
         "removed": "Deleted",
         "next": "Not started",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "Don’t study it | Don’t study them",
       "leeches": "Leeches",
+      "leechAbout": "Often forgotten",
       "mark": {
-        "slipping": "Often forgotten",
+        "slipping": "Leech",
         "byEar": "By ear"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "Go ahead with 1 word from tomorrow | Go ahead with {count} words from tomorrow"
     },
     "slipping": {
-      "title": "This word keeps slipping away",
+      "title": "Leech: this word keeps slipping away",
       "scene": "Choose its scene",
       "note": "Write a note",
       "kept": "This scene from now on"
@@ -5366,6 +5368,8 @@
       "wordsOf": "{count} of {all} word | {count} of {all} words",
       "mature": "{count} mature",
       "young": "{count} young",
+      "known": "{count} you already knew",
+      "out": "{count} left out",
       "toGo": "{count} to go",
       "move": "Move {name}, {number} of {count}",
       "didPause": "No new words from {name} for now",

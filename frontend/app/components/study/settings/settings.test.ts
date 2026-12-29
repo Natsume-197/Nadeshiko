@@ -333,7 +333,7 @@ describe('the page', () => {
     const doors = page.findAll('.door').map((door) => door.findAll('span').map((part) => part.text()));
     expect(doors).toEqual([
       ['Easy days', 'Sat, Sun'],
-      ['Words that slip away', 'After 1 miss'],
+      ['Leeches', 'After 1 miss'],
       ['Advanced'],
       ['Design', 'Kiku'],
       ['What they show', 'Word, sentence covered'],

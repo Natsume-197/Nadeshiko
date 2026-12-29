@@ -112,7 +112,8 @@ export const CHANGES_FOR: Record<CardFilter, readonly CardChange[]> = {
   new: ['suspend', 'known', 'later', 'remove'],
   learning: ANSWERED,
   young: ANSWERED,
-  mature: ANY,
+  mature: ANSWERED,
+  known: ['resume', 'restart', 'remove'],
   paused: ['resume', 'known', 'restart', 'remove'],
   removed: ['restore'],
 };

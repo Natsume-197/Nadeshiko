@@ -440,7 +440,7 @@ describe('what is done with the deck', () => {
       ],
       memory: { young: { asked: 5, remembered: 4 }, mature: { asked: 0, remembered: 0 } },
       // 食べる has more days than before, and the other two are being learned.
-      cards: { new: 0, learning: 1, relearning: 1, young: 0, mature: 1, paused: 0, buried: 0 },
+      cards: { new: 0, learning: 1, relearning: 1, young: 0, mature: 1, known: 0, paused: 0, buried: 0 },
       day: [day(), 6],
       done: {
         answers: 6,

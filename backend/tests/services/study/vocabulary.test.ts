@@ -1,14 +1,20 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { User } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
+import { listCards } from '@app/services/study/browse';
 import { addCards } from '@app/services/study/cards';
 import { saveReviews } from '@app/services/study/reviews';
-import { syncStudyVocabulary } from '@app/services/study/vocabulary';
-import { replaceSourceVocabulary, setManualMark } from '@app/services/vocabulary/repository';
+import { updateStudySettings } from '@app/services/study/settings';
+import { leechesOf, syncStudyVocabulary } from '@app/services/study/vocabulary';
+import {
+  loadUserDetailedVocabulary,
+  replaceSourceVocabulary,
+  setManualMark,
+} from '@app/services/vocabulary/repository';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { seedCoreFixtures } from '../../fixtures/core';
 import { setupTestSuite, TestDataSource } from '../../helpers/setup';
-import { DAY, failed, KAO, keyOf, knew, NOMU, seedWords, TABERU } from '../../helpers/studyFixtures';
+import { DAY, EVERY_CARD, failed, KAO, keyOf, knew, NOMU, seedWords, TABERU } from '../../helpers/studyFixtures';
 
 setupTestSuite();
 
@@ -102,6 +108,58 @@ describe('the vocabulary profile', () => {
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(TABERU), keyOf(NOMU)]);
 
     expect(await sync()).toMatchObject({ knownIds: [TABERU.id], learningCount: 0 });
+  });
+});
+
+describe('the leeches', () => {
+  const failedTimes = (word: typeof TABERU, lapses: number) =>
+    TestDataSource.query(`UPDATE "StudyCard" SET lapses = $2 WHERE word_id = $1`, [word.id, lapses]);
+  const slipAt = (slipAt: number) => updateStudySettings(TestDataSource, reader.id, { options: { slipAt } });
+  const leeches = async () => Object.fromEntries(await leechesOf(TestDataSource, reader.id));
+  const inProfile = async () =>
+    [...(await loadUserDetailedVocabulary(TestDataSource, reader.id))].flatMap(([id, { isLeech, lapses }]) =>
+      isLeech ? [[id, lapses]] : [],
+    );
+
+  beforeEach(async () => {
+    await saveReviews(TestDataSource, reader.id, [knew(TABERU, now), knew(NOMU, now), knew(KAO, now)]);
+    await sync();
+    await failedTimes(TABERU, 4);
+    await failedTimes(NOMU, 7);
+  });
+
+  it('are the words failed as many times as the reader chose, without the profile being written', async () => {
+    const before = await revision();
+    expect(await leeches()).toEqual({ [NOMU.id]: 7 });
+    expect(await inProfile()).toEqual([[NOMU.id, 7]]);
+
+    await slipAt(4);
+    expect(await leeches()).toEqual({ [TABERU.id]: 4, [NOMU.id]: 7 });
+    expect((await inProfile()).toSorted()).toEqual(
+      [
+        [TABERU.id, 4],
+        [NOMU.id, 7],
+      ].toSorted(),
+    );
+    await slipAt(8);
+    expect(await inProfile()).toEqual([]);
+    // Without help they are still listed, by the usual number, as among the cards.
+    await slipAt(0);
+    expect(await leeches()).toEqual({ [NOMU.id]: 7 });
+    expect(await sync()).toBeNull();
+    expect(await revision()).toBe(before);
+  });
+
+  it('are the same ones that the cards list', async () => {
+    await slipAt(3);
+    await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(NOMU)]);
+    await actOnCards(TestDataSource, reader.id, 'known', [keyOf(TABERU)]);
+    const { cards } = await listCards(TestDataSource, reader.id, { ...EVERY_CARD, mark: 'slipping' }, 1, 'en');
+
+    expect(cards.map(({ key }) => key)).toEqual([keyOf(NOMU)]);
+    expect(await leeches()).toEqual({ [NOMU.id]: 7 });
+    await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(NOMU)]);
+    expect(await leeches()).toEqual({});
   });
 });
 

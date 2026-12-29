@@ -3609,7 +3609,7 @@
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
-      "leechBadge": "リーチ",
+      "leechBadge": "Leech",
       "partialSuspended": "{total}枚中{suspended}枚一時停止"
     },
     "addModal": {
@@ -4606,7 +4606,7 @@
       "learnAhead": "学習中の単語を早めに出す",
       "learnAheadAbout": "ほかに残りがないとき",
       "slipAt": "手助けを出すまでに忘れる回数",
-      "slipPause": "覚えにくい単語を休止する",
+      "slipPause": "Leechを休止する",
       "failsToday": "明日に回すまでに忘れる回数",
       "failsTodayAbout": "同じ日のうちに",
       "fsrs": "日付の計算方法",
@@ -4636,7 +4636,7 @@
       "cards": "カード",
       "default": "標準：{value}",
       "session": "復習中の操作",
-      "slipping": "なかなか覚えられない単語",
+      "slipping": "Leeches",
       "other": "その他…",
       "usesOwn": "「{name}」は個別に設定",
       "useOwn": "{count}個のデッキは個別に設定",
@@ -4754,12 +4754,13 @@
         "next": "これから学ぶ",
         "due": "今日の分",
         "young": "未習熟",
-        "mature": "習熟"
+        "mature": "習熟",
+        "known": "元から知っていた"
       },
       "standing": {
         "new": "新規",
         "learning": "習得中",
-        "known": "知っている",
+        "known": "元から知っていた",
         "paused": "休止中",
         "removed": "削除済み",
         "next": "未学習",
@@ -4797,7 +4798,7 @@
       "did": {
         "suspend": "{count}枚のカードを休止しました",
         "resume": "{count}枚のカードを復習に戻しました",
-        "known": "{count}語を「知っている」にしました",
+        "known": "{count}語を既知にしました",
         "restart": "{count}枚のカードを最初からやり直します",
         "remove": "{count}枚のカードを削除しました",
         "restore": "{count}枚のカードを復元しました",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "学習しない | 学習しない",
       "leeches": "Leeches",
+      "leechAbout": "忘れやすい",
       "mark": {
-        "slipping": "忘れやすい",
+        "slipping": "Leech",
         "byEar": "聞き取り"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "明日の分から{count}語を先に復習する"
     },
     "slipping": {
-      "title": "なかなか覚えられない単語ですね",
+      "title": "Leech：なかなか覚えられない単語ですね",
       "scene": "シーンを選ぶ",
       "note": "メモを書く",
       "kept": "これからはこのシーンを表示します"
@@ -5366,6 +5368,8 @@
       "wordsOf": "{all}語中{count}語",
       "mature": "習熟 {count}",
       "young": "未習熟 {count}",
+      "known": "元から知っていた {count}",
+      "out": "除外 {count}",
       "toGo": "残り {count}",
       "move": "{name}を移動、{count}件中{number}番目",
       "didPause": "{name}からの新しい単語を止めました",

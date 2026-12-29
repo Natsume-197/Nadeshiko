@@ -134,8 +134,8 @@
     "redo": "Contar de novo",
     "brought": "{count} palavra no seu vocabulário | {count} palavras no seu vocabulário",
     "counted": "Agora contam como conhecidas.",
-    "countedSome": "{count} já conta como conhecida. As outras você ainda está aprendendo. | {count} já contam como conhecidas. As outras você ainda está aprendendo.",
-    "stillLearning": "Você ainda está aprendendo essas palavras.",
+    "countedSome": "{count} já conta como conhecida. As outras você ainda está estudando. | {count} já contam como conhecidas. As outras você ainda está estudando.",
+    "stillLearning": "Você ainda está estudando essas palavras.",
     "reviewsToo": "Trazer também minhas revisões",
     "familiar": "Talvez você já tenha ouvido estas",
     "voices": "Ouça como as pessoas falam.",
@@ -4245,7 +4245,7 @@
     "meaning": "Significado",
     "count": "Vezes",
     "frequency": "Frequência",
-    "known": "Sabida",
+    "known": "Conhecida",
     "toLearn": "Para aprender",
     "allWords": "Todas",
     "viewLabel": "Mostrar",
@@ -4606,7 +4606,7 @@
       "learnAhead": "Adiantar palavras",
       "learnAheadAbout": "Quando não resta mais nada",
       "slipAt": "Oferecer ajuda após",
-      "slipPause": "Pausar as que escapam",
+      "slipPause": "Pausar os leeches",
       "failsToday": "Deixá-la para amanhã após",
       "failsTodayAbout": "No mesmo dia",
       "fsrs": "Como as datas são calculadas",
@@ -4636,7 +4636,7 @@
       "cards": "Cartões",
       "default": "Padrão: {value}",
       "session": "Durante a revisão",
-      "slipping": "Palavras difíceis de fixar",
+      "slipping": "Leeches",
       "other": "Outro…",
       "usesOwn": "{name} tem ajuste próprio",
       "useOwn": "{count} baralhos têm ajuste próprio",
@@ -4754,12 +4754,13 @@
         "next": "A seguir",
         "due": "Para hoje",
         "young": "Recentes",
-        "mature": "Maduros"
+        "mature": "Maduros",
+        "known": "Já sabia"
       },
       "standing": {
         "new": "Novo",
         "learning": "Aprendendo",
-        "known": "Você já sabe",
+        "known": "Você já sabia",
         "paused": "Em pausa",
         "removed": "Excluído",
         "next": "Não iniciado",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "Não estudar | Não estudar",
       "leeches": "Leeches",
+      "leechAbout": "Sempre esquecidos",
       "mark": {
-        "slipping": "Sempre esquecidos",
+        "slipping": "Leech",
         "byEar": "De ouvido"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "Adiantar 1 palavra de amanhã | Adiantar {count} palavras de amanhã"
     },
     "slipping": {
-      "title": "Esta palavra está difícil de fixar",
+      "title": "Leech: esta palavra está difícil de fixar",
       "scene": "Escolher a cena",
       "note": "Escrever uma nota",
       "kept": "A partir de agora, sempre esta cena"
@@ -5366,6 +5368,8 @@
       "wordsOf": "{count} de {all} palavra | {count} de {all} palavras",
       "mature": "{count} madura | {count} maduras",
       "young": "{count} recente | {count} recentes",
+      "known": "{count} você já sabia",
+      "out": "{count} descartada | {count} descartadas",
       "toGo": "{count} pela frente",
       "move": "Mover {name}, {number} de {count}",
       "didPause": "Por enquanto, sem palavras novas de {name}",

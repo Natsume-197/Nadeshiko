@@ -731,8 +731,8 @@ test('words from another app are brought without leaving, and their previous mar
 });
 
 test.each([
-  [1200, '1.500 palabras en tu vocabulario', '1.200 ya cuentan como conocidas. Las demás las estás aprendiendo.', true],
-  [0, '300 palabras en tu vocabulario', 'Todavía las estás aprendiendo.', false],
+  [1200, '1.500 palabras en tu vocabulario', '1.200 ya cuentan como conocidas. Las demás las estás estudiando.', true],
+  [0, '300 palabras en tu vocabulario', 'Todavía las estás estudiando.', false],
 ])('the words they are still learning there are told apart: %i known', async (count, brought, told, hasChart) => {
   known = count;
   counts.value = { counts: { learning: 300 } };

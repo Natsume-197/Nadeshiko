@@ -31,9 +31,12 @@ defineProps<{ standing: CardStanding }>();
   background: var(--study-young);
 }
 
-.is-mature,
-.is-known {
+.is-mature {
   background: var(--study-mature);
+}
+
+.is-known {
+  background: var(--study-known);
 }
 
 .is-paused {

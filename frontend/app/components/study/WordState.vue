@@ -15,11 +15,11 @@ const { choose } = useStudyWords();
 const { placeOf } = useWordPlace();
 
 const DOTS: Record<WordStanding, string> = {
-  unknown: 'bg-ink-faint',
-  known: 'bg-emerald-400',
-  covered: 'bg-emerald-400',
-  studying: 'bg-sky-400',
-  ignored: 'bg-ink-faint',
+  unknown: 'var(--ink-faint)',
+  known: 'var(--study-mature)',
+  covered: 'var(--study-mature)',
+  studying: 'var(--study-young)',
+  ignored: 'var(--ink-faint)',
 };
 const standing = computed(() => standingOf(props.word.state));
 const place = computed(() => placeOf(props.word));
@@ -35,12 +35,12 @@ const place = computed(() => placeOf(props.word));
     <SearchDropdownMainButton
       :show-chevron="false"
       test-id="word-state-button"
-      dropdown-button-class="group -mx-2 inline-flex flex-wrap items-center gap-x-2 rounded-md px-2 py-1 text-start text-sm text-ink transition-colors hover:bg-lift cursor-pointer"
+      dropdown-button-class="word-state group -mx-2 inline-flex max-w-full items-center gap-x-2 rounded-md px-2 py-1 text-start text-sm text-ink transition-colors hover:bg-lift cursor-pointer"
     >
-      <span class="size-1.5 shrink-0 rounded-full" :class="DOTS[standing]" />
-      <span>{{ t(`vocabulary.wordState.${standing}`) }}</span>
-      <small v-if="place" class="word-place text-xs text-ink-faint" data-testid="word-place">{{ place }}</small>
-      <UiBaseIcon :path="mdiChevronDown" :size="14" class="word-chevron text-ink-faint opacity-60 group-hover:opacity-100" />
+      <span class="size-2 shrink-0 rounded-full" :style="{ background: DOTS[standing] }" />
+      <span class="shrink-0 whitespace-nowrap">{{ t(`vocabulary.wordState.${standing}`) }}</span>
+      <small v-if="place" class="word-place min-w-0 truncate text-[13px] text-ink-faint" :title="place" data-testid="word-place">{{ place }}</small>
+      <UiBaseIcon :path="mdiChevronDown" :size="14" class="word-chevron shrink-0 text-ink-faint opacity-60 group-hover:opacity-100" />
     </SearchDropdownMainButton>
     <template #content>
       <StudyWordMenu :info="word" @choose="choose($event, word, word, where)" />
@@ -52,6 +52,9 @@ const place = computed(() => placeOf(props.word));
 <style scoped>
 /* Where the list has no room for columns, the place goes under the state. */
 @container (max-width: 48rem) {
+  :deep(.word-state:has(.word-place)) {
+    flex-wrap: wrap;
+  }
   .word-place {
     flex-basis: 100%;
     padding-inline-start: 0.875rem;

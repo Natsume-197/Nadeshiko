@@ -70,7 +70,7 @@ const stats = async (deck: number | null = null) =>
     await loadStudySettings(TestDataSource, reader.id),
     await onlyDeck(TestDataSource, reader.id, deck),
   );
-const NONE = { new: 0, learning: 0, relearning: 0, young: 0, mature: 0, paused: 0, buried: 0 };
+const NONE = { new: 0, learning: 0, relearning: 0, young: 0, mature: 0, known: 0, paused: 0, buried: 0 };
 /** The percents that have something. */
 const at = (percents: readonly number[]) => percents.flatMap((cards, percent) => (cards > 0 ? [[percent, cards]] : []));
 
@@ -98,7 +98,7 @@ describe('how the cards are', () => {
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(NEKO)]);
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(KAO)]);
     await actOnCards(TestDataSource, reader.id, 'known', [keyOf(TABERU)]);
-    expect((await stats()).counts).toEqual({ ...NONE, learning: 1, young: 1, mature: 2, paused: 1 });
+    expect((await stats()).counts).toEqual({ ...NONE, learning: 1, young: 1, mature: 1, known: 1, paused: 1 });
   });
 
   it('counts apart the ones that wait for another day', async () => {

@@ -207,7 +207,7 @@ describe('the statistics', () => {
   });
 
   test('of someone who never studied lead to the start', async () => {
-    const none = { learning: 0, relearning: 0, young: 0, mature: 0, paused: 0, buried: 0 };
+    const none = { learning: 0, relearning: 0, young: 0, mature: 0, known: 0, paused: 0, buried: 0 };
     cards = cardStats({ counts: { new: 3, ...none } });
     history = studyHistory({ since: null, days: [], streak: 0 });
     await visit();
@@ -318,7 +318,7 @@ describe('another account in the same tab', () => {
     await visit();
     history = studyHistory({ since: null, days: [] });
     cards = cardStats({
-      counts: { new: 0, learning: 0, relearning: 0, young: 0, mature: 0, paused: 0, buried: 0 },
+      counts: { new: 0, learning: 0, relearning: 0, young: 0, mature: 0, known: 0, paused: 0, buried: 0 },
     });
     user.userId = '8';
     await flushPromises();

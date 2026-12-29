@@ -219,8 +219,6 @@ function filterSql(filter: CardFilter, settings: StudySettings, param: (value: u
       return `c.standing <> 'removed'`;
     case 'due':
       return dueSql(settings, param(startOfDay(settings, todayOf(settings) + 1)));
-    case 'mature':
-      return `c.standing IN ('mature', 'known')`;
     default:
       return `c.standing = '${filter}'`;
   }
@@ -295,7 +293,7 @@ const countOf = <T extends string>(names: readonly T[], count: (name: T) => numb
 const isShown = (filter: CardFilter, { standing, due }: Alike): boolean => {
   if (standing === 'removed' || filter === 'removed') return standing === filter;
   if (filter === 'all') return true;
-  return filter === 'due' ? due : (standing === 'known' ? 'mature' : standing) === filter;
+  return filter === 'due' ? due : standing === filter;
 };
 
 /** What a list says of all that was found, for what it shows of it. */

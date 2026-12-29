@@ -5,6 +5,7 @@ import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/
 import { wordPlaces } from '@app/services/study/places';
 import { wordsOfLists } from '@app/services/study/sources';
 import { spokenWord } from '@app/services/study/spokenWords';
+import { leechesOf } from '@app/services/study/vocabulary';
 import {
   DERIVATION_GROUP_KEYS,
   DERIVATION_GROUPS,
@@ -94,55 +95,58 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   if (!userId || !req.user) return;
 
   const reader = req.user;
-  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] = await Promise.all([
-    AppDataSource.query(
-      `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups
+  const [ownLeeches, userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] =
+    await Promise.all([
+      leechesOf(AppDataSource, userId),
+      AppDataSource.query(
+        `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups
            FROM "User" WHERE id = $1`,
-      [userId],
-    ) as Promise<
-      Array<{
-        vocabulary_revision: number;
-        frequency_bootstrap_rank: number | null;
-        derivation_groups: string[] | null;
-      }>
-    >,
-    AppDataSource.query(
-      `SELECT known_count, learning_count, new_count, ignored_count, revision, updated_at
+        [userId],
+      ) as Promise<
+        Array<{
+          vocabulary_revision: number;
+          frequency_bootstrap_rank: number | null;
+          derivation_groups: string[] | null;
+        }>
+      >,
+      AppDataSource.query(
+        `SELECT known_count, learning_count, new_count, ignored_count, revision, updated_at
            FROM "UserVocabulary" WHERE user_id = $1`,
-      [userId],
-    ) as Promise<
-      Array<{
-        known_count: number;
-        learning_count: number;
-        new_count?: number;
-        ignored_count: number;
-        revision: number;
-        updated_at: Date;
-      }>
-    >,
-    AppDataSource.query(
-      `SELECT source, array_length(word_ids, 1) AS count, updated_at,
-                (SELECT count(*)::int FROM unnest(is_leech) AS l WHERE l = true) AS leech_count
+        [userId],
+      ) as Promise<
+        Array<{
+          known_count: number;
+          learning_count: number;
+          new_count?: number;
+          ignored_count: number;
+          revision: number;
+          updated_at: Date;
+        }>
+      >,
+      AppDataSource.query(
+        `SELECT source, array_length(word_ids, 1) AS count, updated_at,
+                ARRAY(SELECT w.id FROM unnest(word_ids, is_leech) AS w(id, leech)
+                       WHERE w.leech AND source <> 'nadeshiko') AS leeches
            FROM "UserVocabularySource" WHERE user_id = $1`,
-      [userId],
-    ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
-    AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
-      userId,
-    ]) as Promise<Array<{ count: number }>>,
-    AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
-      Array<{ set_id: number; state: WordSetStateCode }>
-    >,
-    AppDataSource.query(
-      `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
-      [userId],
-    ) as Promise<Array<{ reason: string; count: number }>>,
-    AppDataSource.query(
-      `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
+        [userId],
+      ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leeches?: number[] }>>,
+      AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
+        userId,
+      ]) as Promise<Array<{ count: number }>>,
+      AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
+        Array<{ set_id: number; state: WordSetStateCode }>
+      >,
+      AppDataSource.query(
+        `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
+        [userId],
+      ) as Promise<Array<{ reason: string; count: number }>>,
+      AppDataSource.query(
+        `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
-      [userId],
-    ),
-    resolveUserSmartSearchAccess(reader),
-  ]);
+        [userId],
+      ),
+      resolveUserSmartSearchAccess(reader),
+    ]);
 
   const u = userRows[0];
   const v = vocabRows[0];
@@ -176,7 +180,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
       learning: v?.learning_count ?? 0,
       new: v?.new_count ?? 0,
       ignored: v?.ignored_count ?? 0,
-      leeches: sourceRows.reduce((sum, s) => sum + (s.leech_count ?? 0), 0),
+      leeches: new Set([...ownLeeches.keys(), ...sourceRows.flatMap((s) => s.leeches ?? [])]).size,
       manualMarks: markCountRows[0]?.count ?? 0,
       activeWordSets: subRows.length,
     },

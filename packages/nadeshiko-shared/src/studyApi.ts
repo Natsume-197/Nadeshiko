@@ -447,13 +447,16 @@ export interface WordPlace {
 }
 
 /** The words of a source: the ones it has, the ones of those that its reader wants (`total`) and how far they are with
- * them. The rest of the total is still to go, and `left` are the ones that no card has yet. */
+ * them. `mature` are the ones they learned on a card, `known` the ones they knew already, and `out` the ones they ignore or
+ * took out. The rest of the total is still to go, and `left` are the ones that no card has yet. */
 export interface SourceWordsView {
   all: number;
   total: number;
+  known: number;
   mature: number;
   young: number;
   left: number;
+  out: number;
 }
 
 /** What one source of a deck gives its new words from. */
@@ -614,10 +617,9 @@ export type CardAction = (typeof CARD_ACTIONS)[number];
 export const CARDS_PER_REQUEST = 500;
 
 /** Where a card stands. Each is in exactly one of these; `next` are the words of the decks that have none yet. A `known` one
- * is mature because the reader said that they know its word, and it does not come back. */
+ * does not come back because the reader said that they know its word. */
 export type CardStanding = 'next' | 'new' | 'learning' | 'young' | 'mature' | 'known' | 'paused' | 'removed';
-/** What a list shows: everything but the removed ones, the ones of today, or one standing. The known ones go with the
- * mature. */
+/** What a list shows: everything but the removed ones, the ones of today, or one standing. */
 export const CARD_FILTERS = [
   'all',
   'due',
@@ -626,6 +628,7 @@ export const CARD_FILTERS = [
   'learning',
   'young',
   'mature',
+  'known',
   'paused',
   'removed',
 ] as const satisfies ReadonlyArray<CardStanding | 'all' | 'due'>;
@@ -764,8 +767,8 @@ export interface StudyStats extends Charted {
   buttons: Record<(typeof BUTTON_KINDS)[number], ByButton>;
 }
 
-/** Where a card stands, as Anki counts them. One that the reader knows is mature. */
-export const CARD_COUNTS = ['new', 'learning', 'relearning', 'young', 'mature', 'paused', 'buried'] as const;
+/** Where a card stands, as Anki counts them, with the ones that the reader said they know apart from the mature. */
+export const CARD_COUNTS = ['new', 'learning', 'relearning', 'young', 'mature', 'known', 'paused', 'buried'] as const;
 export type CardCount = (typeof CARD_COUNTS)[number];
 
 /** So many cards at each number of days, from the fewest on. */

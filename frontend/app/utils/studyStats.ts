@@ -66,6 +66,7 @@ export const KINDS: Record<CardCount, { colour: string; name: string }> = {
   relearning: { colour: 'var(--study-relearn)', name: 'study.stats.relearning' },
   young: { colour: 'var(--study-young)', name: 'study.cards.filter.young' },
   mature: { colour: 'var(--study-mature)', name: 'study.cards.filter.mature' },
+  known: { colour: 'var(--study-known)', name: 'study.cards.filter.known' },
   paused: { colour: 'var(--study-paused)', name: 'study.cards.filter.paused' },
   buried: { colour: 'var(--study-buried)', name: 'study.stats.buried' },
 };

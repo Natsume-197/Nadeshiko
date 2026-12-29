@@ -101,7 +101,7 @@ export function studySource(overrides: Partial<StudySource> = {}): StudySource {
     kind: 'word_set',
     active: true,
     list: 'jlpt-n5',
-    words: { all: 700, total: 700, mature: 100, young: 50, left: 550 },
+    words: { all: 700, total: 700, known: 0, mature: 100, young: 50, left: 550, out: 0 },
     options: { ...DEFAULT_SOURCE_OPTIONS },
     ...overrides,
   };
@@ -149,7 +149,7 @@ export const TODAY = 20_522;
 export function cardStats(overrides: Partial<CardStats> = {}): CardStats {
   return {
     day: TODAY,
-    counts: { new: 4, learning: 2, relearning: 1, young: 30, mature: 60, paused: 3, buried: 0 },
+    counts: { new: 4, learning: 2, relearning: 1, young: 30, mature: 60, known: 0, paused: 3, buried: 0 },
     due: [
       [-20, 2],
       [0, 10],

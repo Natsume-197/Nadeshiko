@@ -86,7 +86,7 @@ const facts = computed(() => {
 
     <div v-if="detail.slipping" class="card-memory__slipping" data-testid="study-card-slipping">
       <UiBaseIcon :path="mdiAlertOutline" w="w-[18px]" h="h-[18px]" :size="18" class="card-memory__alert" />
-      <span>{{ t('study.cards.mark.slipping') }}</span>
+      <span :title="t('study.cards.leechAbout')">{{ t('study.cards.mark.slipping') }}</span>
       <button v-if="!inAnki && detail.standing !== 'removed'" type="button" :disabled="busy" data-testid="study-card-change-scene" @click="emit('scenes')">{{ t('study.cards.memory.change') }}</button>
     </div>
 

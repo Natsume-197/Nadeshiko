@@ -12,10 +12,13 @@ const { formatNumber, formatPercent } = useFormat();
 const localePath = useLocalePath();
 const NuxtLink = resolveComponent('NuxtLink');
 
+/** Said only when there are some. */
+const RARE: readonly CardCount[] = ['known', 'buried'];
+
 const total = computed(() => CARD_COUNTS.reduce((sum, kind) => sum + props.counts[kind], 0));
 const kinds = computed(() => {
   let before = 0;
-  return CARD_COUNTS.filter((kind) => kind !== 'buried' || props.counts.buried > 0).map((kind) => {
+  return CARD_COUNTS.filter((kind) => !RARE.includes(kind) || props.counts[kind] > 0).map((kind) => {
     const count = props.counts[kind];
     const share = total.value > 0 ? count / total.value : 0;
     const filter = LISTED[kind] === undefined ? kind : LISTED[kind];

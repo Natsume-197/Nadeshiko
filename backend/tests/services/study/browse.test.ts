@@ -86,7 +86,8 @@ describe('where each card stands', () => {
       new: 1,
       learning: 1,
       young: 1,
-      mature: 2,
+      mature: 1,
+      known: 1,
       paused: 1,
       removed: 1,
     });
@@ -99,7 +100,8 @@ describe('where each card stands', () => {
       ['木', 'paused'],
       ['聞く', 'known'],
     ]);
-    expect(await words({ filter: 'mature' })).toEqual(['やばい', '聞く']);
+    expect(await words({ filter: 'mature' })).toEqual(['やばい']);
+    expect(await words({ filter: 'known' })).toEqual(['聞く']);
     expect(await words({ filter: 'paused' })).toEqual(['木']);
     expect(await words({ filter: 'removed' })).toEqual(['何']);
   });

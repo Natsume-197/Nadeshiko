@@ -34,6 +34,7 @@ import { spokenWord } from './spokenWords';
 import { textSentences } from './texts';
 import { wordsInAnki } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
+import { wordsSaid } from './actions';
 import { wordsOnCards } from './cards';
 import { HOUR_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 
@@ -509,20 +510,27 @@ export async function studiedElsewhere(
   return { words, learning, coming: new Set(coming) };
 }
 
-/** How far the reader is with a word of a source: they know it, it comes back after days, they have just begun with it or
- * it waits for its turn on a card, or no card has it yet. */
-export type WordStanding = 'known' | 'young' | 'begun' | 'left';
+/** How far the reader is with a word of a source: they do not want it, they knew it already, they learned it on a card, it
+ * comes back after days, they have just begun with it or it waits for its turn on a card, or no card has it yet. */
+export type WordStanding = 'out' | 'known' | 'mature' | 'young' | 'begun' | 'left';
 
-/** Tells it of each word. The ones they do not want count with the ones they know: their sources are done with them. */
+/** Tells it of each word. One they learned here and then said they know is known, as in the list of cards. */
 export async function wordStandings(
   db: Db,
   userId: number,
   vocabulary: Pick<CachedUserVocabulary, 'knownSet' | 'ignoredSet'>,
 ): Promise<(id: number, practice?: KanjiSelection['skill']) => WordStanding> {
-  const [onCard, elsewhere] = await Promise.all([wordsOnCards(db, userId), studiedElsewhere(db, userId)]);
+  const [onCard, elsewhere, said] = await Promise.all([
+    wordsOnCards(db, userId),
+    studiedElsewhere(db, userId),
+    wordsSaid(db, userId, VOCAB_STATE.KNOWN).then((ids) => new Set(ids)),
+  ]);
   const recognition = (id: number): WordStanding => {
     const says = onCard.reading.get(id);
-    if (vocabulary.knownSet.has(id) || vocabulary.ignoredSet.has(id) || says === 'out') return 'known';
+    if (vocabulary.ignoredSet.has(id)) return 'out';
+    if (vocabulary.knownSet.has(id)) return says === 'mature' && !said.has(id) ? says : 'known';
+    // They said that they do not know it, whatever its card says. The profile has no kanji.
+    if (says === 'mature' && id > 0) return 'young';
     if (says) return says;
     if (elsewhere.learning.has(id)) return 'young';
     // What their Anki will bring is not left for a source.
@@ -531,12 +539,14 @@ export async function wordStandings(
   return (id, practice) => {
     if (id < 0 || !practice || practice === 'recognition') return recognition(id);
     const mark = onCard.writing.get(id);
-    const writing = vocabulary.ignoredSet.has(id) || mark === 'out' ? 'known' : (mark ?? 'left');
+    const writing = vocabulary.ignoredSet.has(id) ? 'out' : (mark ?? 'left');
     if (practice === 'writing') return writing;
     // A combined source is finished with a word only when both skills are settled.
     const reading = recognition(id);
-    for (const stage of ['left', 'begun', 'young'] as const) if (reading === stage || writing === stage) return stage;
-    return 'known';
+    for (const stage of ['left', 'begun', 'young', 'mature'] as const) {
+      if (reading === stage || writing === stage) return stage;
+    }
+    return reading;
   };
 }
 
@@ -588,11 +598,10 @@ export async function nameSources(
 
 /** How far a reader is through the words of a source that they want. */
 export function viewOfWords(all: number, ids: readonly number[], standing: (id: number) => WordStanding) {
-  const words: SourceWordsView = { all, total: ids.length, mature: 0, young: 0, left: 0 };
+  const words: SourceWordsView = { all, total: ids.length, known: 0, mature: 0, young: 0, left: 0, out: 0 };
   for (const id of ids) {
     const how = standing(id);
-    if (how === 'known') words.mature += 1;
-    else if (how !== 'begun') words[how] += 1;
+    if (how !== 'begun') words[how] += 1;
   }
   return words;
 }
@@ -601,7 +610,7 @@ export function viewOfWords(all: number, ids: readonly number[], standing: (id: 
 function viewOfKana(ids: readonly number[], standing: (id: number) => WordStanding) {
   const first = new Map<string, number>();
   for (const id of ids) if (isKanaTarget(id) && !first.has(targetCharacter(id))) first.set(targetCharacter(id), id);
-  const learned = [...first.values()].filter((id) => ['known', 'young'].includes(standing(id))).length;
+  const learned = [...first.values()].filter((id) => !['begun', 'left'].includes(standing(id))).length;
   return { learned, total: first.size };
 }
 

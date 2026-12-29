@@ -304,7 +304,7 @@ describe('deleting a deck', () => {
   });
 
   it('stops its cards: the words they know stay known, and another deck can teach the others again', async () => {
-    expect([await standing(TABERU), await standing(NOMU), await standing(KAO)]).toEqual(['known', 'young', 'known']);
+    expect([await standing(TABERU), await standing(NOMU), await standing(KAO)]).toEqual(['mature', 'young', 'out']);
     expect(await remove(deck)).toEqual({ anki: null });
     expect(await decks()).toEqual([]);
     expect(await sources()).toEqual([]);

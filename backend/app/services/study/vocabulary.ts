@@ -1,9 +1,11 @@
 import type { DataSource } from 'typeorm';
-import { KNOWN_INTERVAL_DAYS, STRUGGLING_LAPSES, vocabularyStateOf } from '@brigadasos/nadeshiko-shared/study';
+import { KNOWN_INTERVAL_DAYS, vocabularyStateOf } from '@brigadasos/nadeshiko-shared/study';
 import { deleteSourceVocabulary, replaceSourceVocabulary } from '@app/services/vocabulary/repository';
 import { type MergedVocabularyProfile, VOCAB_STATE, type VocabStateCode } from '@app/services/vocabulary/types';
-import { stateName } from './cards';
+import { wordsSaid } from './actions';
+import { leechSql, stateName } from './cards';
 import type { Db } from './db';
+import { loadStudySettings } from './settings';
 import { spokenWord } from './spokenWords';
 
 interface WordState {
@@ -72,6 +74,21 @@ async function wordStates(db: DataSource, userId: number): Promise<WordState[]> 
   return [...words.values()];
 }
 
+/** The reader's leeches, with how many times they failed each: the ones that the study pages list, by the number of
+ * failures the reader chose. They are not in the profile: that number may change without a word changing state. */
+export async function leechesOf(db: Db, userId: number): Promise<Map<number, number>> {
+  const [settings, known] = await Promise.all([
+    loadStudySettings(db, userId),
+    wordsSaid(db, userId, VOCAB_STATE.KNOWN),
+  ]);
+  const rows: Array<{ word_id: number; lapses: number }> = await db.query(
+    `SELECT c.word_id, max(c.lapses)::int AS lapses FROM "StudyCard" c
+      WHERE c.user_id = $1 AND c.kind = 0 AND ${leechSql(settings)} GROUP BY c.word_id`,
+    [userId, known],
+  );
+  return new Map(rows.map((row) => [row.word_id, row.lapses]));
+}
+
 /**
  * Brings the reader's vocabulary up to date with their cards, as the `nadeshiko` source. Writes only when some word
  * changed state: every write rebuilds the packed profile and starts its searches and recommendations over, so
@@ -99,7 +116,8 @@ export async function syncStudyVocabulary(
     words.map((word) => word.state),
     words.map((word) => word.observedAt),
     words.map((word) => Math.min(word.lapses, 32_767)),
-    words.map((word) => word.lapses >= STRUGGLING_LAPSES),
+    // Which ones are leeches is asked of the cards: `leechesOf`.
+    words.map(() => false),
     words.map((word) => word.cards),
     words.map((word) => word.suspended),
     words.map(() => 0),

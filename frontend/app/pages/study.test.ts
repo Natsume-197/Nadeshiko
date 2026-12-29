@@ -747,7 +747,7 @@ describe('a review', () => {
 
     test('offers help under the answer, and "×" puts it away', async () => {
       const page = await forgotten();
-      expect(at(page, 'study-slipping').text()).toContain('This word keeps slipping away');
+      expect(at(page, 'study-slipping').text()).toContain('Leech: this word keeps slipping away');
       expect(at(page, 'study-answer-3').exists()).toBe(true);
       await at(page, 'study-slipping-close').trigger('click');
       expect(at(page, 'study-slipping').exists()).toBe(false);

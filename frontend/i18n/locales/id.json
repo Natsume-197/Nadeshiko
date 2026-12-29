@@ -133,8 +133,8 @@
     "later": "Kamu bisa mengatur level nanti di Kosakataku.",
     "redo": "Hitung lagi",
     "brought": "{count} kata di kosakatamu",
-    "counted": "Sekarang dihitung sebagai kata yang diketahui.",
-    "countedSome": "{count} sudah dihitung sebagai kata yang diketahui. Sisanya masih kamu pelajari. | {count} sudah dihitung sebagai kata yang diketahui. Sisanya masih kamu pelajari.",
+    "counted": "Sekarang dihitung sebagai dikenal.",
+    "countedSome": "{count} sudah dihitung sebagai dikenal. Sisanya masih kamu pelajari. | {count} sudah dihitung sebagai dikenal. Sisanya masih kamu pelajari.",
     "stillLearning": "Kamu masih mempelajarinya.",
     "reviewsToo": "Bawa juga tinjauanku",
     "familiar": "Mungkin ini terdengar akrab",
@@ -4176,7 +4176,7 @@
       "updateFailed": "Gagal memperbarui catatan di Anki.",
       "revertSuccess": "Mengembalikan \"{word}\" di Anki",
       "revertFailed": "Gagal mengembalikan catatan di Anki.",
-      "markedKnown": "Ditandai diketahui",
+      "markedKnown": "Ditandai sebagai dikenal",
       "markedIgnored": "Kata diabaikan",
       "doneTitle": "Feed selesai",
       "doneDesc": "Kamu sudah melihat semua leech di filter ini.",
@@ -4245,7 +4245,7 @@
     "meaning": "Arti",
     "count": "Kali",
     "frequency": "Frekuensi",
-    "known": "Dikuasai",
+    "known": "Dikenal",
     "toLearn": "Untuk dipelajari",
     "allWords": "Semua",
     "viewLabel": "Tampilkan",
@@ -4470,7 +4470,7 @@
       "loadFailed": "Kartumu tidak bisa dimuat",
       "retry": "Coba lagi",
       "did": {
-        "known": "{word}: ditandai sudah dikuasai",
+        "known": "{word}: ditandai sebagai dikenal",
         "suspend": "{word}: dijeda",
         "restart": "{word}: mulai dari awal",
         "remove": "{word}: dihapus",
@@ -4606,7 +4606,7 @@
       "learnAhead": "Majukan kata",
       "learnAheadAbout": "Saat tidak ada lagi yang tersisa",
       "slipAt": "Tawarkan bantuan setelah lupa",
-      "slipPause": "Jeda kata yang terus terlupa",
+      "slipPause": "Jeda leech",
       "failsToday": "Tunda ke besok setelah lupa",
       "failsTodayAbout": "Dalam hari yang sama",
       "fsrs": "Cara tanggal dihitung",
@@ -4636,7 +4636,7 @@
       "cards": "Kartu",
       "default": "Bawaan: {value}",
       "session": "Saat meninjau",
-      "slipping": "Kata yang terus terlupa",
+      "slipping": "Leeches",
       "other": "Lainnya…",
       "usesOwn": "{name} punya setelan sendiri",
       "useOwn": "{count} dek punya setelan sendiri",
@@ -4697,7 +4697,7 @@
       "pickFailed": "Kata-kata dalam kalimat ini tidak bisa dimuat",
       "noWords": "Kalimat ini tidak punya kata untuk dipelajari",
       "studying": "Dipelajari",
-      "known": "Dikuasai",
+      "known": "Dikenal",
       "go": "Pelajari",
       "sourceList": "Pelajari daftar ini",
       "sourceEpisode": "Pelajari kata-kata ini",
@@ -4754,7 +4754,8 @@
         "next": "Berikutnya",
         "due": "Jatuh tempo",
         "young": "Belum matang",
-        "mature": "Matang"
+        "mature": "Matang",
+        "known": "Sudah tahu"
       },
       "standing": {
         "new": "Baru",
@@ -4797,7 +4798,7 @@
       "did": {
         "suspend": "{count} kartu dijeda",
         "resume": "{count} kartu kembali ke tinjauanmu",
-        "known": "{count} kata ditandai sudah tahu",
+        "known": "{count} kata ditandai sebagai dikenal",
         "restart": "{count} kartu mulai dari awal",
         "remove": "{count} kartu dihapus",
         "restore": "{count} kartu dikembalikan",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "Jangan pelajari | Jangan pelajari",
       "leeches": "Leeches",
+      "leechAbout": "Sering terlupa",
       "mark": {
-        "slipping": "Sering terlupa",
+        "slipping": "Leech",
         "byEar": "Dengan telinga"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "Kerjakan {count} kata untuk besok sekarang"
     },
     "slipping": {
-      "title": "Kata ini terus terlupa",
+      "title": "Leech: kata ini terus terlupa",
       "scene": "Pilih adegannya",
       "note": "Tulis catatan",
       "kept": "Mulai sekarang selalu adegan ini"
@@ -5276,7 +5278,7 @@
       "fromAnki": "Untuk saat ini, katanya berasal dari Anki",
       "delete": "Hapus dek",
       "deleteTitle": "Hapus “{name}”?",
-      "knownStay": "{count} kata yang sudah kamu tahu tetap dikuasai",
+      "knownStay": "{count} kata yang sudah kamu tahu tetap dikenal",
       "ankiStays": "Dekmu di Anki tetap seperti semula",
       "others": "{count} kata lainnya",
       "itsWords": "{count} katanya",
@@ -5366,6 +5368,8 @@
       "wordsOf": "{count} dari {all} kata",
       "mature": "{count} matang",
       "young": "{count} belum matang",
+      "known": "{count} sudah kamu tahu",
+      "out": "{count} disisihkan",
       "toGo": "{count} tersisa",
       "move": "Pindahkan {name}, {number} dari {count}",
       "didPause": "Untuk sementara tidak ada kata baru dari {name}",

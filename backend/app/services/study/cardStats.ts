@@ -118,7 +118,7 @@ export async function cardStats(
     const learning = state === 3 ? 'relearning' : 'learning';
     if (buried.has(nameOf(card.id, card.source_id))) counts.buried += 1;
     else if (standing === 'learning') counts[learning] += 1;
-    else counts[standing === 'known' ? 'mature' : (standing as CardCount)] += 1;
+    else counts[standing as CardCount] += 1;
     added.add(Math.max(0, today - dayOf(settings, card.created_at.getTime())));
     if (state < 2) continue;
     if (card.interval_days > 0) intervals.add(card.interval_days);

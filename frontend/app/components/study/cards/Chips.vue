@@ -65,7 +65,7 @@ const chosen = computed(() => {
           type="button"
           class="cards-chips__state"
           :aria-pressed="leeches"
-          :title="t('study.cards.mark.slipping')"
+          :title="t('study.cards.leechAbout')"
           data-testid="study-mark-slipping"
           @click="emit('change', { mark: leeches ? null : 'slipping' })"
         >

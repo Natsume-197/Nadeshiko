@@ -146,7 +146,7 @@ describe('a text of the reader’s', () => {
           {
             kind: 'text',
             text: { id, name: '猫' },
-            words: { all: 3, total: 3, mature: 0, young: 0, left: 3 },
+            words: { all: 3, total: 3, known: 0, mature: 0, young: 0, left: 3, out: 0 },
           },
         ],
       },

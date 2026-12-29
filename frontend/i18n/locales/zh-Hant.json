@@ -133,8 +133,8 @@
     "later": "稍後可在我的詞彙中設定程度。",
     "redo": "重新統計",
     "brought": "你的詞彙中有 {count} 個單字",
-    "counted": "已標記為認識。",
-    "countedSome": "其中 {count} 個已標記為認識，其餘的還在學習。 | 其中 {count} 個已標記為認識，其餘的還在學習。",
+    "counted": "已標記為已知。",
+    "countedSome": "其中 {count} 個已標記為已知，其餘的還在學習。 | 其中 {count} 個已標記為已知，其餘的還在學習。",
     "stillLearning": "這些單字你還在學習。",
     "reviewsToo": "也匯入我的複習",
     "familiar": "這些你可能聽過",
@@ -3609,7 +3609,7 @@
       "emptySearch": "No words match this filter.",
       "leeches": "Leeches",
       "lapsesCount": "{n} lapses",
-      "leechBadge": "難點詞",
+      "leechBadge": "Leech",
       "partialSuspended": "{total} 張卡片中有 {suspended} 張已暫停"
     },
     "addModal": {
@@ -4176,7 +4176,7 @@
       "updateFailed": "無法更新 Anki 筆記。",
       "revertSuccess": "已在 Anki 中還原「{word}」",
       "revertFailed": "無法復原 Anki 筆記修改。",
-      "markedKnown": "已標記為掌握",
+      "markedKnown": "已標記為已知",
       "markedIgnored": "已忽略該詞",
       "doneTitle": "全部清空！",
       "doneDesc": "你已看完此篩選中的所有難記卡。",
@@ -4245,7 +4245,7 @@
     "meaning": "釋義",
     "count": "次數",
     "frequency": "詞頻",
-    "known": "已掌握",
+    "known": "已知",
     "toLearn": "待學習",
     "allWords": "全部",
     "viewLabel": "顯示",
@@ -4470,7 +4470,7 @@
       "loadFailed": "無法載入你的卡片",
       "retry": "再試一次",
       "did": {
-        "known": "{word}：已標記為認識",
+        "known": "{word}：已標記為已知",
         "suspend": "{word}：已暫停",
         "restart": "{word}：從頭開始",
         "remove": "{word}：已刪除",
@@ -4606,7 +4606,7 @@
       "learnAhead": "提前出現學習中的單字",
       "learnAheadAbout": "沒有其他內容時",
       "slipAt": "忘記幾次後提供協助",
-      "slipPause": "暫停總是忘記的單字",
+      "slipPause": "暫停 Leech",
       "failsToday": "忘記幾次後留到明天",
       "failsTodayAbout": "同一天內",
       "fsrs": "日期的計算方式",
@@ -4636,7 +4636,7 @@
       "cards": "卡片",
       "default": "預設：{value}",
       "session": "複習時",
-      "slipping": "總是記不住的單字",
+      "slipping": "Leeches",
       "other": "其他…",
       "usesOwn": "{name} 有自己的設定",
       "useOwn": "{count} 個牌組有自己的設定",
@@ -4754,12 +4754,13 @@
         "next": "即將學習",
         "due": "今天到期",
         "young": "未熟練",
-        "mature": "熟練"
+        "mature": "熟練",
+        "known": "原本就認識"
       },
       "standing": {
         "new": "新卡片",
         "learning": "學習中",
-        "known": "已認識",
+        "known": "原本就認識",
         "paused": "已暫停",
         "removed": "已刪除",
         "next": "未開始",
@@ -4797,7 +4798,7 @@
       "did": {
         "suspend": "已暫停 {count} 張卡片",
         "resume": "{count} 張卡片已恢復複習",
-        "known": "已將 {count} 個單字標記為認識",
+        "known": "已將 {count} 個單字標記為已知",
         "restart": "{count} 張卡片從頭開始",
         "remove": "已刪除 {count} 張卡片",
         "restore": "已還原 {count} 張卡片",
@@ -4853,8 +4854,9 @@
       },
       "ignore": "不學這個單字 | 不學這些單字",
       "leeches": "Leeches",
+      "leechAbout": "經常忘記",
       "mark": {
-        "slipping": "經常忘記",
+        "slipping": "Leech",
         "byEar": "聽力"
       },
       "reviews": {
@@ -5171,7 +5173,7 @@
       "ahead": "提前複習明天的 {count} 個單字"
     },
     "slipping": {
-      "title": "這個單字總是記不住",
+      "title": "Leech：這個單字總是記不住",
       "scene": "選定一個場景",
       "note": "寫條筆記",
       "kept": "以後都顯示這個場景"
@@ -5366,6 +5368,8 @@
       "wordsOf": "{all} 個單字中的 {count} 個",
       "mature": "熟練 {count}",
       "young": "未熟練 {count}",
+      "known": "原本就認識 {count}",
+      "out": "已排除 {count}",
       "toGo": "還剩 {count}",
       "move": "移動 {name}，第 {number} 個，共 {count} 個",
       "didPause": "暫時不再從 {name} 出新單字",

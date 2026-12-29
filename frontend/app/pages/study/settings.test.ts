@@ -141,7 +141,7 @@ test('a line leads to its window, and a deck with its own way to its settings', 
   const page = await open();
   const title = () => page.get('[role="dialog"] h2').text();
   await press(page, 'study-open-slipping');
-  expect(title()).toBe('Words that slip away');
+  expect(title()).toBe('Leeches');
   await press(page, 'study-window-close');
   // What it has the same as everybody is not its own way.
   expect(page.findAll('[data-testid="study-own-way"]').map((one) => one.text())).toEqual(['Immersion uses its own']);

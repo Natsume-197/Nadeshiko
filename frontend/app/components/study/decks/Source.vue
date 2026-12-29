@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { StudySource } from '~/utils/study';
 import { mediaBrowsePath } from '~/utils/routes';
-import { shareKnown, toGo, wordsPath } from '~/utils/studyDecks';
+import { shareDone, toGo, wordsPath } from '~/utils/studyDecks';
 
 /** A source of a deck: what it is, and how far its words are. */
 const props = defineProps<{
@@ -18,7 +18,7 @@ const localePath = useLocalePath();
 const { kanaRead, sourceTitle, sourcePart, sourceName, sourceFacts } = useStudySourceName();
 
 const name = computed(() => sourceName(props.source));
-const known = computed(() => formatPercent(Math.round(shareKnown(props.source.words) * 100) / 100));
+const done = computed(() => formatPercent(Math.round(shareDone(props.source.words) * 100) / 100));
 /** A show opens its own page, and the rest their words. */
 const to = computed(() => {
   const { media, episode } = props.source;
@@ -34,11 +34,13 @@ const facts = computed(() => {
   return [...sourceFacts(props.source), words];
 });
 const counts = computed(() => {
-  const { mature, young } = props.source.words;
+  const { known, mature, young, out } = props.source.words;
   const left = toGo(props.source.words);
   return [
     { id: 'mature', text: t('study.source.mature', { count: formatNumber(mature) }, mature) },
     ...(young > 0 ? [{ id: 'young', text: t('study.source.young', { count: formatNumber(young) }, young) }] : []),
+    ...(known > 0 ? [{ id: 'known', text: t('study.source.known', { count: formatNumber(known) }, known) }] : []),
+    ...(out > 0 ? [{ id: 'out', text: t('study.source.out', { count: formatNumber(out) }, out) }] : []),
     ...(left > 0 ? [{ id: 'left', text: t('study.source.toGo', { count: formatNumber(left) }, left) }] : []),
   ];
 });
@@ -53,9 +55,9 @@ const counts = computed(() => {
         <template v-if="sourcePart(source)"> · {{ sourcePart(source) }}</template>
         <span v-if="!source.active" class="source__tag">{{ t('study.source.paused') }}</span>
       </p>
-      <p class="source__facts"><span><span v-for="fact in facts" :key="fact">{{ fact }}</span></span><strong v-if="!source.kana">{{ known }}</strong></p>
+      <p class="source__facts"><span><span v-for="fact in facts" :key="fact">{{ fact }}</span></span><strong v-if="!source.kana">{{ done }}</strong></p>
       <StudySourceBar v-if="source.kana" :total="source.kana.total" :mature="0" :young="source.kana.learned" class="source__bar" />
-      <StudySourceBar v-else :total="source.words.total" :mature="source.words.mature" :young="source.words.young" class="source__bar" />
+      <StudySourceBar v-else :total="source.words.total" :mature="source.words.mature" :young="source.words.young" :rest="source.words.known + source.words.out" class="source__bar" />
       <p v-if="!source.kana" class="source__counts"><span v-for="{ id, text } in counts" :key="id" :class="`is-${id}`">{{ text }}</span></p>
     </div>
     <StudyDecksSourceMenu
