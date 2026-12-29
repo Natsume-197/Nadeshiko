@@ -2030,6 +2030,10 @@
     "toggleAutoplay": "Toggle autoplay",
     "toggleImmersive": "Toggle listening mode",
     "actions": "Actions",
+    "click": "Click",
+    "rightClick": "Right-click",
+    "searchWordNewTab": "Search a word in a new tab",
+    "searchWord": "Search a word in this tab",
     "openAnki": "Add to Anki",
     "openContext": "Open context",
     "hint": "Shortcuts are disabled while typing in the search bar. Press ? to toggle this panel."

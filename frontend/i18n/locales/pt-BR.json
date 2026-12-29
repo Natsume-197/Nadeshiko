@@ -2030,6 +2030,10 @@
     "toggleAutoplay": "Ativar ou desativar reprodução automática",
     "toggleImmersive": "Alternar modo escuta",
     "actions": "Ações",
+    "click": "Clique",
+    "rightClick": "Clique direito",
+    "searchWordNewTab": "Buscar uma palavra em uma nova aba",
+    "searchWord": "Buscar uma palavra nesta aba",
     "openAnki": "Adicionar ao Anki",
     "openContext": "Abrir contexto",
     "hint": "Os atalhos ficam desativados enquanto você digita na barra de busca. Pressione ? para abrir ou fechar este painel."

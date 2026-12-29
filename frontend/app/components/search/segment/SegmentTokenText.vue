@@ -32,6 +32,7 @@ import {
 import { watchVisibleSentence } from '~/utils/visibleSentences';
 import { buildKanjiPath } from '~/utils/routes';
 import { isMobileBrowser } from '~/utils/ankiAddress';
+import { usesCommandKey } from '~/utils/platform';
 import { useKanjiView } from '~/composables/useKanjiView';
 import type { KanjiCardWordRef } from '~/utils/kanjiLookup';
 import WordCardKanji from './WordCardKanji.vue';
@@ -535,9 +536,8 @@ const onTokenHoverEnd = () => {
   prefetchTimer = null;
 };
 
-// On macOS Control-click is a system right-click, so use Command there.
 function hasSearchModifier(event: MouseEvent): boolean {
-  return event.metaKey || (event.ctrlKey && !/Mac/.test(navigator.platform));
+  return event.metaKey || (event.ctrlKey && !usesCommandKey());
 }
 
 // The left button opens a new tab, as a modified click on a link does. The right one searches in place.

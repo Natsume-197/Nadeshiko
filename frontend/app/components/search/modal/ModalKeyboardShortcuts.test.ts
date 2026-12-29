@@ -17,6 +17,10 @@ function render() {
       stubs: {
         CommonBaseModal: { props: ['open'], template: '<div v-if="open" data-testid="shortcuts-modal"><slot /></div>' },
         UiBaseIcon: true,
+        SearchModalShortcutRow: {
+          props: ['keys', 'description'],
+          template: '<p :data-row="description">{{ keys.join("+") }}</p>',
+        },
       },
     },
     attachTo: document.body,
@@ -38,6 +42,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
   document.body.replaceChildren();
 });
@@ -123,6 +128,23 @@ describe('while the reader is typing', () => {
     await press({ key: '?' }, editable);
 
     expect(isOpen(wrapper)).toBe(false);
+  });
+});
+
+describe('the word search shortcuts', () => {
+  const rows = (w: ReturnType<typeof render>) =>
+    ['shortcuts.searchWordNewTab', 'shortcuts.searchWord'].map((name) => w.get(`[data-row="${name}"]`).text());
+
+  test.each([
+    ['Linux x86_64', 'Ctrl'],
+    ['MacIntel', '⌘'],
+  ])('on %s they are held with %s', async (platform, modifier) => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue(platform);
+    const wrapper = render();
+
+    await press({ key: '?' });
+
+    expect(rows(wrapper)).toEqual([`${modifier}+shortcuts.click`, `${modifier}+shortcuts.rightClick`]);
   });
 });
 

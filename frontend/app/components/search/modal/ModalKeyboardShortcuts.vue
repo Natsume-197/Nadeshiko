@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { usesCommandKey } from '~/utils/platform';
+
 const showModal = ref(false);
+// The server cannot know the platform, so this settles once mounted.
+const searchModifier = ref('Ctrl');
 
 const open = () => {
   showModal.value = true;
@@ -22,6 +26,7 @@ const handleKeydown = (event: KeyboardEvent) => {
 };
 
 onMounted(() => {
+  if (usesCommandKey()) searchModifier.value = '⌘';
   window.addEventListener('keydown', handleKeydown, true);
 });
 
@@ -80,6 +85,8 @@ defineExpose({ open });
           <div>
             <h4 class="text-sm font-semibold text-ink-muted uppercase tracking-wide mb-3">{{ $t('shortcuts.actions') }}</h4>
             <div class="space-y-2">
+              <SearchModalShortcutRow :keys="[searchModifier, $t('shortcuts.click')]" :description="$t('shortcuts.searchWordNewTab')" />
+              <SearchModalShortcutRow :keys="[searchModifier, $t('shortcuts.rightClick')]" :description="$t('shortcuts.searchWord')" />
               <SearchModalShortcutRow :keys="['A']" :description="$t('shortcuts.openAnki')" />
               <SearchModalShortcutRow :keys="['C']" :description="$t('shortcuts.openContext')" />
             </div>

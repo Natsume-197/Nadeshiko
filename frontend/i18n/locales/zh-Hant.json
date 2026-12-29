@@ -2030,6 +2030,10 @@
     "toggleAutoplay": "開啟或關閉自動播放",
     "toggleImmersive": "切換聽力模式",
     "actions": "操作",
+    "click": "點擊",
+    "rightClick": "右鍵點擊",
+    "searchWordNewTab": "在新分頁中搜尋單字",
+    "searchWord": "在目前分頁中搜尋單字",
     "openAnki": "新增到 Anki",
     "openContext": "檢視上下文",
     "hint": "在搜尋欄中輸入時，快捷鍵不會生效。按 ? 可開啟或關閉此面板。"

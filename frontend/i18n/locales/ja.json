@@ -2030,6 +2030,10 @@
     "toggleAutoplay": "自動再生の切り替え",
     "toggleImmersive": "リスニングモードの切り替え",
     "actions": "操作",
+    "click": "クリック",
+    "rightClick": "右クリック",
+    "searchWordNewTab": "単語を新しいタブで検索",
+    "searchWord": "単語をこのタブで検索",
     "openAnki": "Ankiに追加",
     "openContext": "前後の会話を表示",
     "hint": "検索バーへの入力中はショートカットを使えません。「?」キーでこの一覧を開いたり閉じたりできます。"
