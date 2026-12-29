@@ -615,6 +615,8 @@ export const CARD_ACTIONS = [
 export type CardAction = (typeof CARD_ACTIONS)[number];
 /** Cards one request can change. */
 export const CARDS_PER_REQUEST = 500;
+/** Cards a session request may say are already in hand. The review page slices to this; the API truncates to it. */
+export const STUDY_SESSION_MAX_HELD = 200;
 
 /** Where a card stands. Each is in exactly one of these; `next` are the words of the decks that have none yet. A `known` one
  * does not come back because the reader said that they know its word. */

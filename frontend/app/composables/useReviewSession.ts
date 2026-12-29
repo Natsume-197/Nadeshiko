@@ -9,6 +9,7 @@ import {
   type StudyRating,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
+import { STUDY_SESSION_MAX_HELD } from '@brigadasos/nadeshiko-shared/studyApi';
 import { until } from '@vueuse/core';
 import { apiErrorStatus } from '~/utils/apiError';
 import { reportError } from '~/utils/reportError';
@@ -23,8 +24,6 @@ const PATIENCE_MS = 5_000;
 /** Out of sight for longer than this, they may have gone on with another device. */
 const AWAY_MS = 5 * 60_000;
 const UNDO_LIMIT = 30;
-/** The most cards a request may say are in hand. */
-const MAX_HELD = 200;
 
 type Status = 'loading' | 'card' | 'waiting' | 'rest' | 'done' | 'error';
 
@@ -387,7 +386,7 @@ export function useReviewSession<Card extends ReviewCard, Summary, Action = neve
   async function ask(line: Line, { here, all }: Held, wanted = () => true): Promise<void> {
     line.owed = 0;
     try {
-      const session = await line.source.ask({ here, all: all.slice(0, MAX_HELD) });
+      const session = await line.source.ask({ here, all: all.slice(0, STUDY_SESSION_MAX_HELD) });
       if (wanted()) take(line, session);
     } catch (error) {
       line.missed = true;
