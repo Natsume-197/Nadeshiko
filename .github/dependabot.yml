@@ -38,24 +38,15 @@ updates:
       # package is never resolved from the registry.
       - dependency-name: '@brigadasos/nadeshiko-sdk'
 
-      # These four publish a `latest` dist-tag that is OLDER than what is
-      # installed, so Dependabot reads them as upgrades and proposes a rollback.
-      # Verified 2026-08-12; drop an entry once its registry `latest` passes the
-      # installed version again.
-      #   nuxt              4.5.2      -> latest 4.4.5
-      #   node-gyp          13.0.1     -> latest 12.4.0
-      #   @types/pino       7.0.5      -> latest 7.0.4
-      #   vue-toastification 2.0.0-rc.5 -> latest 1.7.14 (running a prerelease)
-      - dependency-name: 'nuxt'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'node-gyp'
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@types/pino'
-        update-types: ['version-update:semver-major']
+      # Its `latest` dist-tag is the Vue 2 line (1.7.14), OLDER than the 2.0.0-rc.5
+      # installed, so Dependabot reads it as an upgrade and proposes a rollback.
+      # Verified 2026-12-29; drop the entry once `latest` passes the installed version.
       - dependency-name: 'vue-toastification'
 
+  # `/` covers only `.github/workflows`. The composite actions need their own entry
+  # here: without it their pins fell behind the workflows' without a single PR.
   - package-ecosystem: github-actions
-    directory: /
+    directories: ['/', '/.github/actions/*']
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
