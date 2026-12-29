@@ -1,4 +1,5 @@
 import type { DictionaryMessage } from 'nanahoshi-reader-app';
+import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import type { VocabStateName } from '~/composables/useVocabulary';
 import { userStore } from '~/stores/auth';
 
@@ -9,9 +10,6 @@ const COLORS = {
   new: { dark: '#b9a3ff', light: '#6d3fd1' },
 } as const;
 type Colored = keyof typeof COLORS;
-
-/** What `/v1/user/vocabulary/states/lookup` takes at once. */
-const LOOKUP_MAX = 5_000;
 
 /**
  * The colours of the words of an open book (`reader/WordCard.vue`): it finds the words of the sentences the reader
@@ -94,8 +92,8 @@ export function useReaderColors(tell: (message: DictionaryMessage) => void, comm
     const ranked = common.value > 0;
     const missing = [...keys].filter((id) => !states.has(id) || (ranked && !ranks.has(id)));
     try {
-      for (let from = 0; from < missing.length; from += LOOKUP_MAX) {
-        const part = missing.slice(from, from + LOOKUP_MAX);
+      for (let from = 0; from < missing.length; from += VOCABULARY_LOOKUP_MAX_IDS) {
+        const part = missing.slice(from, from + VOCABULARY_LOOKUP_MAX_IDS);
         const answer = await $fetch<
           Record<'known' | 'ignored' | 'learning' | 'new', number[]> & { ranks?: Record<number, number> }
         >('/v1/user/vocabulary/states/lookup', { method: 'POST', body: { ids: part, ranks: ranked } });

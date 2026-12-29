@@ -9,6 +9,7 @@ import type { EpisodeWordList } from '~/utils/episodePrep';
 import { apiErrorStatus, isMissing } from '~/utils/apiError';
 import { buildDefaultMetaTags } from '~/utils/metaTags';
 import { episodeLabel } from '~/utils/media';
+import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { buildMediaPath, buildMediaSentencesPath, mediaEpisodePrepPath } from '~/utils/routes';
 
 // /media/<slug>/episodes/<n>: one episode's vocabulary and study page.
@@ -164,7 +165,10 @@ const { data: personalEpisode } = await useAsyncData(
           ov.counts.ignored > 0 ||
           Boolean(ov.frequencyBootstrapRank));
       if (!hasProf) return { ov, states: null, impact: null };
-      const ids = [...list.value.words.map((w) => w.id), ...list.value.unlisted.map((w) => w.id)].slice(0, 5000);
+      const ids = [...list.value.words.map((w) => w.id), ...list.value.unlisted.map((w) => w.id)].slice(
+        0,
+        VOCABULARY_LOOKUP_MAX_IDS,
+      );
       const [statesRes, impactRes] = await Promise.all([
         ids.length
           ? requestFetch<{ known: number[]; ignored: number[]; learning: number[] }>('/v1/user/vocabulary/states/lookup', {
