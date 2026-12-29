@@ -1,7 +1,12 @@
 import type { Request, Response } from 'express';
+import { VOCABULARY_LOOKUP_MAX_IDS, VOCABULARY_LOOKUP_MAX_RANK } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
+import { wordPlaces } from '@app/services/study/places';
+import { wordsOfLists } from '@app/services/study/sources';
+import { spokenWord } from '@app/services/study/spokenWords';
+import { leechesOf } from '@app/services/study/vocabulary';
 import {
   DERIVATION_GROUP_KEYS,
   DERIVATION_GROUPS,
@@ -13,6 +18,7 @@ import {
   resolveUserSmartSearchAccess,
 } from '@app/services/vocabulary/quota';
 import {
+  clearManualMarks,
   deleteSourceVocabulary,
   getCachedUserVocabulary,
   loadUserDetailedVocabulary,
@@ -20,11 +26,14 @@ import {
   recomputeUserVocabulary,
   replaceSourceVocabulary,
   setFrequencyBootstrap,
+  setStartLevel,
   setDerivationGroups,
   setManualMark,
   setManualMarksBulk,
   setWordSetSubscription,
 } from '@app/services/vocabulary/repository';
+import { HAS_CARDS, type EffectiveEntry } from '@app/services/vocabulary/merge';
+import { wordsOfSentences } from '@app/services/vocabulary/sentenceWords';
 import { ensureInitialWordSets, INITIAL_WORD_SET_SEEDS, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
 import {
   buildWaniKaniImportItems,
@@ -53,9 +62,13 @@ import {
   VOCAB_STATE,
   VOCAB_STATE_TO_NAME,
   type MergedVocabularyProfile,
+  type VocabSourceName,
+  type VocabStateCode,
   type VocabStateName,
   type WordSetStateCode,
 } from '@app/services/vocabulary/types';
+import { isStartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
+import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
 
 function vocabCounts(merged: MergedVocabularyProfile) {
   return {
@@ -83,55 +96,58 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
   if (!userId || !req.user) return;
 
   const reader = req.user;
-  const [userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] = await Promise.all([
-    AppDataSource.query(
-      `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups
+  const [ownLeeches, userRows, vocabRows, sourceRows, markCountRows, subRows, unmatchedRows, ankiRows, access] =
+    await Promise.all([
+      leechesOf(AppDataSource, userId),
+      AppDataSource.query(
+        `SELECT vocabulary_revision, frequency_bootstrap_rank, derivation_groups
            FROM "User" WHERE id = $1`,
-      [userId],
-    ) as Promise<
-      Array<{
-        vocabulary_revision: number;
-        frequency_bootstrap_rank: number | null;
-        derivation_groups: string[] | null;
-      }>
-    >,
-    AppDataSource.query(
-      `SELECT known_count, learning_count, new_count, ignored_count, revision, updated_at
+        [userId],
+      ) as Promise<
+        Array<{
+          vocabulary_revision: number;
+          frequency_bootstrap_rank: number | null;
+          derivation_groups: string[] | null;
+        }>
+      >,
+      AppDataSource.query(
+        `SELECT known_count, learning_count, new_count, ignored_count, revision, updated_at
            FROM "UserVocabulary" WHERE user_id = $1`,
-      [userId],
-    ) as Promise<
-      Array<{
-        known_count: number;
-        learning_count: number;
-        new_count?: number;
-        ignored_count: number;
-        revision: number;
-        updated_at: Date;
-      }>
-    >,
-    AppDataSource.query(
-      `SELECT source, array_length(word_ids, 1) AS count, updated_at,
-                (SELECT count(*)::int FROM unnest(is_leech) AS l WHERE l = true) AS leech_count
+        [userId],
+      ) as Promise<
+        Array<{
+          known_count: number;
+          learning_count: number;
+          new_count?: number;
+          ignored_count: number;
+          revision: number;
+          updated_at: Date;
+        }>
+      >,
+      AppDataSource.query(
+        `SELECT source, array_length(word_ids, 1) AS count, updated_at,
+                ARRAY(SELECT w.id FROM unnest(word_ids, is_leech) AS w(id, leech)
+                       WHERE w.leech AND source <> 'nadeshiko') AS leeches
            FROM "UserVocabularySource" WHERE user_id = $1`,
-      [userId],
-    ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leech_count?: number }>>,
-    AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
-      userId,
-    ]) as Promise<Array<{ count: number }>>,
-    AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
-      Array<{ set_id: number; state: WordSetStateCode }>
-    >,
-    AppDataSource.query(
-      `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
-      [userId],
-    ) as Promise<Array<{ reason: string; count: number }>>,
-    AppDataSource.query(
-      `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
+        [userId],
+      ) as Promise<Array<{ source: string; count: number | null; updated_at: Date; leeches?: number[] }>>,
+      AppDataSource.query(`SELECT count(*)::int AS count FROM "UserVocabularyMark" WHERE user_id = $1`, [
+        userId,
+      ]) as Promise<Array<{ count: number }>>,
+      AppDataSource.query(`SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`, [userId]) as Promise<
+        Array<{ set_id: number; state: WordSetStateCode }>
+      >,
+      AppDataSource.query(
+        `SELECT reason, count(*)::int AS count FROM "UserVocabularyUnmatched" WHERE user_id = $1 GROUP BY reason`,
+        [userId],
+      ) as Promise<Array<{ reason: string; count: number }>>,
+      AppDataSource.query(
+        `SELECT decks_query, note_type, word_field, reading_field, mature_interval_days, include_suspended, last_refresh_at, last_full_read_at
            FROM "AnkiSyncConfig" WHERE user_id = $1`,
-      [userId],
-    ),
-    resolveUserSmartSearchAccess(reader),
-  ]);
+        [userId],
+      ),
+      resolveUserSmartSearchAccess(reader),
+    ]);
 
   const u = userRows[0];
   const v = vocabRows[0];
@@ -165,7 +181,7 @@ export async function getVocabularyOverview(req: Request, res: Response): Promis
       learning: v?.learning_count ?? 0,
       new: v?.new_count ?? 0,
       ignored: v?.ignored_count ?? 0,
-      leeches: sourceRows.reduce((sum, s) => sum + (s.leech_count ?? 0), 0),
+      leeches: new Set([...ownLeeches.keys(), ...sourceRows.flatMap((s) => s.leeches ?? [])]).size,
       manualMarks: markCountRows[0]?.count ?? 0,
       activeWordSets: subRows.length,
     },
@@ -198,6 +214,21 @@ export async function updateFrequencyBootstrap(req: Request, res: Response): Pro
     revision: merged.revision,
     counts: vocabCounts(merged),
   });
+}
+
+/** How much Japanese they know, as the welcome, a first deck and the vocabulary page ask it. */
+export async function updateStartLevel(req: Request, res: Response): Promise<void> {
+  const userId = requireUserId(req, res);
+  if (!userId) return;
+
+  const level: unknown = req.body?.level;
+  if (!isStartAnswer(level)) {
+    res.status(400).json({ code: 'INVALID_REQUEST', detail: 'level must be zero, n5, n4, n3 or n2.' });
+    return;
+  }
+
+  const merged = await setStartLevel(AppDataSource, userId, level);
+  res.json({ revision: merged.revision, counts: vocabCounts(merged) });
 }
 
 function derivationGroupsPayload(saved: readonly string[] | null) {
@@ -313,6 +344,9 @@ export async function bulkUpsertManualMarks(req: Request, res: Response): Promis
   });
 }
 
+/** Of a list, how much their decks teach for it to be one that they are learning. */
+const LEARNING_SHARE = 0.1;
+
 export async function listWordSets(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
@@ -328,6 +362,9 @@ export async function listWordSets(req: Request, res: Response): Promise<void> {
     [userId],
   );
   const subBySet = new Map(subs.map((s) => [s.set_id, VOCAB_STATE_TO_NAME[s.state]]));
+  const taught = await wordsOfLists(AppDataSource, userId);
+  const isLearning = (wordIds: readonly number[]) =>
+    wordIds.filter((id) => taught.has(id)).length > wordIds.length * LEARNING_SHARE;
 
   res.json({
     wordSets: [...setsMap.values()].map((ws) => ({
@@ -337,6 +374,7 @@ export async function listWordSets(req: Request, res: Response): Promise<void> {
       description: ws.description,
       wordCount: ws.wordCount,
       subscriptionState: subBySet.get(ws.id) ?? null,
+      learning: isLearning(ws.wordIds),
     })),
   });
 }
@@ -699,8 +737,9 @@ export async function resetUserVocabulary(req: Request, res: Response): Promise<
   if (!userId) return;
 
   await Promise.all([
-    AppDataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1`, [userId]),
-    AppDataSource.query(`DELETE FROM "UserVocabularySource" WHERE user_id = $1`, [userId]),
+    clearManualMarks(AppDataSource, userId),
+    // The words of the reader's study cards stay: the cards do, and would bring them back at the next session.
+    AppDataSource.query(`DELETE FROM "UserVocabularySource" WHERE user_id = $1 AND source <> 'nadeshiko'`, [userId]),
     AppDataSource.query(`DELETE FROM "UserWordSet" WHERE user_id = $1`, [userId]),
     AppDataSource.query(`DELETE FROM "UserVocabularyUnmatched" WHERE user_id = $1`, [userId]),
     AppDataSource.query(`DELETE FROM "UserVocabularyAlias" WHERE user_id = $1`, [userId]),
@@ -714,7 +753,7 @@ export async function resetUserVocabulary(req: Request, res: Response): Promise<
   res.json({
     reset: true,
     revision: merged.revision,
-    counts: { known: 0, learning: 0, ignored: 0 },
+    counts: { known: merged.knownCount, learning: merged.learningCount, ignored: merged.ignoredCount },
   });
 }
 
@@ -768,45 +807,74 @@ export async function searchUserVocabulary(req: Request, res: Response): Promise
 /** At most this many ids per `GET /v1/user/vocabulary/states`. */
 const MAX_STATE_IDS = 50;
 
+/** A word with a card in some app, reviewed or not. */
+const isStudied = (state: VocabStateCode) => state === VOCAB_STATE.LEARNING || state === VOCAB_STATE.NEW;
+
+/** Which words a list has: the ones of a state, or the ones that are being studied. All of them by any other name. */
+function statesWanted(name: string): (state: VocabStateCode) => boolean {
+  if (name === 'studying') return isStudied;
+  const code = NAME_TO_VOCAB_STATE[name as VocabStateName];
+  return (state) => !code || state === code;
+}
+
+/** In which app the reader studies a word that has no card here, if anywhere. A word is marked as new when they send it
+ * to their Anki. */
+function studiedApart(entry: EffectiveEntry | undefined): { app?: VocabSourceName } {
+  if (!entry || !isStudied(entry.state)) return {};
+  if (entry.source === 'manual') return entry.state === VOCAB_STATE.NEW ? { app: 'anki' } : {};
+  return HAS_CARDS.has(entry.source) ? { app: entry.source } : {};
+}
+
 /**
- * The reader's state for a few words, for the word card and the definition box: `known`, `learning`, `ignored`, or
- * `covered` (known through a base word, see derivations.ts), else `unknown`. `manual` says a manual mark decides it,
- * so clearing the mark can change the state.
+ * The reader's state for a few words, for the word card and the definition box: `known`, `learning`, `new`, `ignored`,
+ * or `covered` (known through a base word, see derivations.ts), else `unknown`. `manual` says a manual mark decides it,
+ * so clearing the mark can change the state. The rest is where they study it: here (`WordPlace`), or in another app.
  */
 export async function getVocabularyWordStates(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
   const raw = typeof req.query.ids === 'string' ? req.query.ids.split(',') : [];
   const ids = [...new Set(raw.map((x) => Number(x)))];
-  if (ids.length === 0 || ids.length > MAX_STATE_IDS || ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+  const isId = (id: number) => Number.isInteger(id) && id > 0 && id <= 2_147_483_647;
+  if (ids.length === 0 || ids.length > MAX_STATE_IDS || !ids.every(isId)) {
     res.status(400).json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${MAX_STATE_IDS} word ids.` });
     return;
   }
 
-  const [detailed, vocab] = await Promise.all([
-    loadUserDetailedVocabulary(AppDataSource, userId),
+  const [effective, vocab, places] = await Promise.all([
+    loadUserEffectiveVocabulary(AppDataSource, userId),
     getCachedUserVocabulary(AppDataSource, userId, req.user?.vocabularyRevision ?? 0),
+    wordPlaces(AppDataSource, userId, ids.map(spokenWord)),
   ]);
   const covered = new Set(vocab.coveredIds);
-  const states: Record<number, { state: VocabStateName | 'covered'; manual: boolean }> = {};
+  const states: Record<
+    number,
+    WordPlace & { state: VocabStateName | 'covered'; manual: boolean; app?: VocabSourceName }
+  > = {};
   for (const id of ids) {
-    const entry = detailed.get(id);
-    const manual = Boolean(entry?.contributors.some((c) => c.source === 'manual'));
-    if (entry && entry.state !== VOCAB_STATE.UNKNOWN) {
-      states[id] = { state: VOCAB_STATE_TO_NAME[entry.state], manual };
-    } else {
-      states[id] = { state: covered.has(id) ? 'covered' : 'unknown', manual };
-    }
+    const entry = effective.get(id);
+    const state =
+      entry && entry.state !== VOCAB_STATE.UNKNOWN
+        ? VOCAB_STATE_TO_NAME[entry.state]
+        : covered.has(id)
+          ? 'covered'
+          : 'unknown';
+    states[id] = {
+      state,
+      manual: entry?.source === 'manual',
+      ...studiedApart(entry),
+      ...places.get(spokenWord(id)),
+    };
   }
   res.json({ states });
 }
 
-/** One episode's words at most (task 72); a feature film has about 2,500. */
-const MAX_LOOKUP_IDS = 5_000;
+const MAX_WORD_ID = 2_147_483_647;
 
 /**
  * Which of these words the reader knows (covered ones included, as in coverage), ignores, or has on an Anki card
- * still being learned or not studied yet, for the episode preparation panel. Ids in none of the lists are unknown.
+ * still being learned or not studied yet, for the episode preparation panel and the book reader. Ids in none of the
+ * lists are unknown. With `ranks: true`, also the frequency rank of the ones that are common.
  */
 export async function lookupVocabularyWordStates(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
@@ -815,30 +883,71 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
   if (
     !Array.isArray(raw) ||
     raw.length === 0 ||
-    raw.length > MAX_LOOKUP_IDS ||
-    raw.some((id) => !Number.isInteger(id) || (id as number) <= 0)
+    raw.length > VOCABULARY_LOOKUP_MAX_IDS ||
+    raw.some((id) => !Number.isInteger(id) || (id as number) <= 0 || (id as number) > MAX_WORD_ID)
   ) {
-    res.status(400).json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${MAX_LOOKUP_IDS} word ids.` });
+    res
+      .status(400)
+      .json({ code: 'INVALID_REQUEST', detail: `ids must be 1 to ${VOCABULARY_LOOKUP_MAX_IDS} word ids.` });
     return;
   }
   const ids = [...new Set(raw as number[])];
 
-  const [detailed, vocab] = await Promise.all([
+  const [detailed, vocab, ranks] = await Promise.all([
     loadUserDetailedVocabulary(AppDataSource, userId),
     getCachedUserVocabulary(AppDataSource, userId, req.user?.vocabularyRevision ?? 0),
+    req.body.ranks === true ? commonRanks(ids) : undefined,
   ]);
   const known: number[] = [];
   const ignored: number[] = [];
   const learning: number[] = [];
+  /** Of `learning`, the ones whose card was never studied. */
+  const fresh: number[] = [];
   for (const id of ids) {
     if (vocab.ignoredSet.has(id)) ignored.push(id);
     else if (vocab.knownSet.has(id)) known.push(id);
     else {
-      const state = detailed.get(id)?.state;
-      if (state === VOCAB_STATE.LEARNING || state === VOCAB_STATE.NEW) learning.push(id);
+      const state = detailed.get(id)?.state ?? VOCAB_STATE.UNKNOWN;
+      if (isStudied(state)) learning.push(id);
+      if (state === VOCAB_STATE.NEW) fresh.push(id);
     }
   }
-  res.json({ known, ignored, learning, revision: vocab.revision });
+  res.json({ known, ignored, learning, new: fresh, revision: vocab.revision, ranks });
+}
+
+async function commonRanks(ids: number[]): Promise<Record<number, number>> {
+  const rows: Array<{ word_id: number; rank: number }> = await AppDataSource.query(
+    `SELECT word_id, rank FROM dict.frequency WHERE word_id = ANY($1::int[]) AND rank <= $2`,
+    [ids, VOCABULARY_LOOKUP_MAX_RANK],
+  );
+  return Object.fromEntries(rows.map(({ word_id, rank }) => [word_id, rank]));
+}
+
+/** What the reader sends at once: a page first, then a piece of the book at a time. */
+const MAX_SENTENCES = 1_000;
+const MAX_SENTENCES_CHARS = 24_000;
+
+/**
+ * The dictionary words of the sentences of a book, for the reader to colour by the reader's vocabulary. Signed-in only and
+ * limited per account: a whole book is seconds of parsing. The text is the reader's, so it is not stored or logged.
+ */
+export async function findSentenceWords(req: Request, res: Response): Promise<void> {
+  if (!requireUserId(req, res)) return;
+  const sentences: unknown = req.body?.sentences;
+  if (
+    !Array.isArray(sentences) ||
+    sentences.length === 0 ||
+    sentences.length > MAX_SENTENCES ||
+    !sentences.every((sentence): sentence is string => typeof sentence === 'string') ||
+    sentences.reduce((chars, sentence) => chars + sentence.length, 0) > MAX_SENTENCES_CHARS
+  ) {
+    res.status(400).json({
+      code: 'INVALID_REQUEST',
+      detail: `sentences must be 1 to ${MAX_SENTENCES} strings of ${MAX_SENTENCES_CHARS} characters in all.`,
+    });
+    return;
+  }
+  res.json(await wordsOfSentences(sentences));
 }
 
 export async function listUserVocabularyWords(req: Request, res: Response): Promise<void> {
@@ -858,17 +967,14 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   }
 
   const leechesOnly = stateParam === 'leeches';
-  const targetStateCode =
-    stateParam === 'all' || leechesOnly
-      ? null
-      : (NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? VOCAB_STATE.KNOWN);
+  const isWanted = statesWanted(stateParam);
 
   const detailed = await loadUserDetailedVocabulary(AppDataSource, userId);
   const matchingIds: number[] = [];
   for (const [wordId, entry] of detailed.entries()) {
     if (entry.state === VOCAB_STATE.UNKNOWN) continue;
     if (leechesOnly && !entry.isLeech) continue;
-    if (targetStateCode !== null && entry.state !== targetStateCode) continue;
+    if (!isWanted(entry.state)) continue;
     if (sourceParam) {
       if (sourceParam.startsWith('word_set:')) {
         const slug = sourceParam.slice('word_set:'.length);
@@ -940,6 +1046,11 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
   );
 
   const total = rows[0]?.total_count ?? 0;
+  const places = await wordPlaces(
+    AppDataSource,
+    userId,
+    rows.map((r) => spokenWord(r.word_id)),
+  );
 
   res.json({
     total,
@@ -960,6 +1071,8 @@ export async function listUserVocabularyWords(req: Request, res: Response): Prom
         source: entry?.source ?? 'manual',
         sourceLabel: entry?.wordSetName ?? null,
         sources: entry?.contributors ?? [],
+        ...studiedApart(entry),
+        ...places.get(spokenWord(r.word_id)),
       };
     }),
   });
@@ -971,13 +1084,13 @@ export async function exportUserVocabulary(req: Request, res: Response): Promise
 
   const format = req.query.format === 'txt' ? 'txt' : 'json';
   const stateParam = typeof req.query.state === 'string' ? req.query.state : 'all';
-  const targetStateCode = stateParam === 'all' ? null : (NAME_TO_VOCAB_STATE[stateParam as VocabStateName] ?? null);
+  const isWanted = statesWanted(stateParam);
 
   const effective = await loadUserEffectiveVocabulary(AppDataSource, userId);
   const selected: Array<{ wordId: number; state: VocabStateName; source: string }> = [];
   for (const [wordId, entry] of effective.entries()) {
     if (entry.state === VOCAB_STATE.UNKNOWN) continue;
-    if (targetStateCode !== null && entry.state !== targetStateCode) continue;
+    if (!isWanted(entry.state)) continue;
     selected.push({
       wordId,
       state: VOCAB_STATE_TO_NAME[entry.state],

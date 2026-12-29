@@ -176,6 +176,21 @@ function computeBaseScore(
   return score;
 }
 
+/** The active spellings of a word. `usual` is false for a rare, outdated or search-only one. */
+export function writtenForms(word: AttributionWord): Array<{ text: string; kana: boolean; usual: boolean }> {
+  return word.formTexts.flatMap((text, i) => {
+    const flags = word.formFlags[i] ?? 0;
+    if ((flags & FORM_FLAG_ACTIVE) === 0) return [];
+    return [
+      {
+        text,
+        kana: (flags & FORM_FLAG_KANA) !== 0,
+        usual: (flags & (FORM_FLAG_SEARCH_ONLY | FORM_FLAG_RARE)) === 0,
+      },
+    ];
+  });
+}
+
 /** Converts a `StoredWord` into its compact `AttributionWord` equivalent (identical scoring to `identify.scoreWord`). */
 export function toAttributionWord(word: StoredWord): AttributionWord {
   const formTexts: string[] = [];

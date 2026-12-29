@@ -1,4 +1,4 @@
-import { Client, HttpConnection } from '@elastic/elasticsearch';
+import { Client, HttpConnection, type ClientOptions } from '@elastic/elasticsearch';
 import { config, type AppConfig } from '@config/config';
 import { logger } from '@config/log';
 import { ELASTICSEARCH_CLIENT_DEFAULTS } from '@config/elasticsearch-client';
@@ -17,13 +17,17 @@ const indexSchema: { settings: IndicesIndexSettings; mappings: MappingTypeMappin
 
 export const INDEX_NAME = config.ELASTICSEARCH_INDEX;
 
+// The client types `Connection` from the transport's `lib` declarations and exports `HttpConnection` from its `esm`
+// ones, which stopped being assignable to each other in transport 9.6. At runtime both are the same class.
+const Connection = HttpConnection as unknown as ClientOptions['Connection'];
+
 export const client = new Client({
   node: config.ELASTICSEARCH_HOST,
   auth: {
     username: config.ELASTICSEARCH_USER,
     password: config.ELASTICSEARCH_PASSWORD,
   },
-  Connection: HttpConnection,
+  Connection,
   ...ELASTICSEARCH_CLIENT_DEFAULTS,
 });
 
@@ -45,7 +49,7 @@ export function createAdminClient(configValues: AppConfig): Client {
       username: adminUser,
       password: adminPassword,
     },
-    Connection: HttpConnection,
+    Connection,
     ...ELASTICSEARCH_CLIENT_DEFAULTS,
   });
 }
@@ -202,7 +206,15 @@ export async function initializeElasticsearchIndex(esClient: Client = client): P
  * new field filled (as i+N needed `wordIds`), also bump `segment_index` in `app/services/derivedData/registry.ts`:
  * the next release's `data:sync` then reindexes.
  */
-const ADDITIVE_MAPPING_FIELDS = ['recurringRepeat', 'difficulty', 'quality', 'wordIds'] as const;
+const ADDITIVE_MAPPING_FIELDS = [
+  'recurringRepeat',
+  'difficulty',
+  'quality',
+  'wordIds',
+  'wordForms',
+  'wordSurfaces',
+  'wordPieces',
+] as const;
 
 async function addNewMappingFields(esClient: Client): Promise<void> {
   const properties = indexSchema.mappings.properties as Record<string, unknown>;

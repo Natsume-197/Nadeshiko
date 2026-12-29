@@ -141,6 +141,15 @@ describe('SegmentResponse', () => {
       expect(segments[0].textJa.tokens).toEqual([{ ...tokens[0] }]);
     });
 
+    it('leaves out what the parser said of a name before its title corrected it', () => {
+      const parser = token('月', '月', 0, 1, '名詞');
+      const hit = makeEsHit('1', { tokens: [{ ...parser, r: 'ライト', raw: [parser] }] });
+
+      const { segments } = SegmentResponse.buildSearchResultSegments(makeEsResponse([hit]), makeMediaInfoMap(1));
+
+      expect(segments[0].textJa.tokens).toEqual([{ ...parser, r: 'ライト' }]);
+    });
+
     it('omits tokens from textJa when not present in source', () => {
       const hit = makeEsHit('1', {});
       const esResponse = makeEsResponse([hit]);

@@ -36,6 +36,28 @@ Quando você resgata um cartão do Anki, salvamos na sua conta os valores origin
 
 Você pode desfazer um resgate por 7 dias. Os valores originais ficam salvos por tempo indeterminado, mesmo se você excluir a nota no Anki. Nós os excluímos quando você apaga os originais salvos, todos os dados do Card Health ou sua conta.
 
+### Revisar
+
+Quando você aprende palavras em Revisar, sua conta guarda essas palavras, cada uma das suas respostas (o que você respondeu, quando, quanto tempo levou e qual cena viu), os significados e as notas que você escreve, seus baralhos e de onde vêm as palavras deles, os episódios que marca como vistos e suas configurações, incluindo seu fuso horário. Usamos esses dados para decidir quando cada palavra volta, para ajustar essas datas ao jeito como você se lembra e para mostrar suas estatísticas. O histórico que você traz do Jiten, do jpdb ou do Anki é guardado da mesma forma. A cópia de trabalho que fazemos enquanto você decide o que trazer é apagada após 7 dias.
+
+Se você também trouxer as imagens e os sons dos seus cartões, nós os guardamos junto com a frase e a tradução que cada um tinha, para mostrá-los quando você revisa. Ninguém mais pode abri-los. Você pode apagar todos de uma vez nas configurações de Revisar, e eles também são apagados se você desfizer a importação ou excluir sua conta. Os de um cartão que você exclui ficam por mais 30 dias.
+
+Se você ativar a revisão sem conexão, seus próximos cartões, com as imagens e o áudio, ficam nesse navegador até você desativá-la ou sair da conta. Se você pedir um lembrete diário, usamos o horário que escolher.
+
+Se você estudar com um texto seu, seu navegador abre o arquivo e nos envia as frases, que usamos apenas para encontrar as palavras. Guardamos o nome do texto (o título, ou como ele começa) e quais palavras há em cada frase, nunca o texto em si, até 30 dias depois de você removê-lo dos seus baralhos.
+
+Você pode baixar tudo em Revisar quando quiser. Tudo é apagado quando você exclui sua conta.
+
+### Extensão do Nadeshiko para o Anki
+
+A extensão é opcional e não faz nada até você aprová-la na sua conta. Ela nos envia as versões do Anki e da extensão, seu sistema operacional, os nomes dos seus baralhos, tipos de nota e campos, qual baralho você mais revisa e se o FSRS está ativado, para que você possa escolhê-los aqui. Dos baralhos que você escolher, ela também envia as palavras com a leitura, quando cada cartão deve ser revisado e suas respostas. Você pode desativar as palavras e as respostas separadamente. Ela não envia seus outros campos, seus arquivos nem nada sobre o AnkiWeb, exceto no caso de um baralho que você decida revisar aqui (veja abaixo).
+
+Uma nota que você salva com o Anki fechado espera na sua conta até a extensão buscá-la, e então nós a esvaziamos. Se ninguém a buscar, nós a apagamos depois de um ano. Ao desconectar um Anki, ele perde o acesso na hora.
+
+### Um baralho do Anki que você revisa aqui
+
+Se você escolher um baralho do Anki para revisar no Nadeshiko, a extensão nos envia os cartões como o Anki os mostra, as imagens, os áudios e as fontes que eles usam, quando cada um deve ser revisado e as configurações desse baralho. Ela também envia as palavras do baralho inteiro, com o andamento de cada uma, todas as respostas que você já deu aos cartões dele e quanto você revisou nele a cada dia. Usamos tudo isso apenas para mostrar seus cartões, suas palavras e o histórico delas, calcular as datas e fazer suas estatísticas. Suas respostas vão para o seu Anki, e nós as guardamos como parte do seu histórico. Ninguém mais pode abrir esse conteúdo. Apagamos os cartões e os arquivos quando você remove o baralho, quando seu Anki fica 60 dias sem se conectar ou quando você exclui sua conta. As palavras, as respostas e os dias ficam até você remover o baralho ou excluir sua conta. Se você continuar com o baralho só aqui, apagamos os cartões e os arquivos, e as palavras e as respostas passam a fazer parte do seu histórico em Revisar. A extensão então nos envia as notas desses cartões, com suas imagens e sons. Delas guardamos apenas a frase, a tradução, as imagens e os sons de cada cartão, da mesma forma que os que você traz de um arquivo.
+
 ### Informações de serviços de redes sociais de terceiros
 
 O Nadeshiko permite que você crie uma conta e faça login para usar o serviço por meio dos seguintes serviços de redes sociais de terceiros:

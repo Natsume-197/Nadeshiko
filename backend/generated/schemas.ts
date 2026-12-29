@@ -13,6 +13,10 @@ export const PermissiveBoolean = z.preprocess((value) => {
   return value;
 }, z.boolean());
 
+export const PermissiveLiteralTrue = z.preprocess((value) => {
+  return PermissiveBoolean.parse(value);
+}, z.literal(true));
+
 export const s_AccountQuotaState = z.object({
   userId: z.coerce.number(),
   tierId: z.string().nullable(),
@@ -167,6 +171,7 @@ export const s_AdminOverview = z.object({
   announcement: z.object({ active: PermissiveBoolean }),
   emails: z.object({ failed: z.coerce.number(), bounced: z.coerce.number() }),
   feedback: z.object({ open: z.coerce.number() }),
+  anki: z.object({ onHold: PermissiveBoolean }),
 });
 
 export const s_AdminPatreonCampaignMember = z.object({
@@ -505,7 +510,7 @@ export const s_Error400 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(400),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(400)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -515,7 +520,7 @@ export const s_Error401 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(401),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(401)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -525,7 +530,7 @@ export const s_Error403 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(403),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(403)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -535,7 +540,7 @@ export const s_Error404 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(404),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(404)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -545,7 +550,7 @@ export const s_Error409 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(409),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(409)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -555,7 +560,7 @@ export const s_Error429 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(429),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(429)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -565,7 +570,7 @@ export const s_Error500 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(500),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(500)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -575,7 +580,7 @@ export const s_Error503 = z.object({
   detail: z.string().min(1),
   type: z.string().min(1).optional(),
   instance: z.string().min(1).optional(),
-  status: z.literal(503),
+  status: z.preprocess((it) => z.coerce.number().parse(it), z.literal(503)),
   errors: z.record(z.string(), z.string()).optional(),
 });
 
@@ -634,6 +639,7 @@ export const s_Notification = z.object({
     'word-digest',
     'request-update',
     'report-resolved',
+    'study-reminder',
     'site-announcement',
     'admin-message',
   ]),
@@ -645,7 +651,7 @@ export const s_Notification = z.object({
 });
 
 export const s_PatreonConnection = z.object({
-  linked: PermissiveBoolean,
+  linked: PermissiveLiteralTrue,
   fullName: z.string().nullable(),
   active: PermissiveBoolean,
   patronStatus: z.string().nullable(),
@@ -762,6 +768,21 @@ export const s_SegmentRevision = z.object({
 });
 
 export const s_SegmentStatus = z.enum(['ACTIVE', 'HIDDEN', 'DELETED']);
+
+export const s_SentenceToken = z.object({
+  s: z.string(),
+  d: z.string(),
+  r: z.string(),
+  b: z.coerce.number(),
+  e: z.coerce.number(),
+  p: z.string(),
+  kind: z.string().optional(),
+  posLabel: z.string().optional(),
+  pt: z.string().optional(),
+  parts: z.array(z.object({ s: z.string(), b: z.coerce.number(), e: z.coerce.number() })).optional(),
+  f: z.array(z.object({ t: z.string(), r: z.string().optional() })).optional(),
+  inflection: z.object({ labels: z.array(z.string()), base: z.string() }).optional(),
+});
 
 export const s_Tier = z.object({
   id: z.string(),
@@ -1466,10 +1487,16 @@ export const s_UserPreferences = z.object({
           .array(z.string().min(1).max(100).regex(new RegExp('^\\S+$')))
           .max(20)
           .optional(),
-        exportVolume: z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]).optional(),
+        exportVolume: z
+          .preprocess(
+            (it) => z.coerce.number().parse(it),
+            z.union([z.literal(25), z.literal(50), z.literal(75), z.literal(100)]),
+          )
+          .optional(),
       }),
     )
     .optional(),
+  ankiAddon: z.object({ words: PermissiveBoolean.optional(), reviews: PermissiveBoolean.optional() }).optional(),
   defaultSearchCategory: z.enum(['ALL', 'ANIME', 'JDRAMA', 'YOUTUBE', 'AUDIOBOOK']).optional(),
   mediaCardDefault: z.enum(['OPEN', 'CLOSED']).optional(),
   hiddenCategories: z.array(s_Category).optional(),
@@ -1486,6 +1513,7 @@ export const s_UserPreferences = z.object({
       updates: PermissiveBoolean.optional(),
       requests: PermissiveBoolean.optional(),
       words: PermissiveBoolean.optional(),
+      study: PermissiveBoolean.optional(),
     })
     .optional(),
   siteNotifications: z
@@ -1493,6 +1521,7 @@ export const s_UserPreferences = z.object({
       words: PermissiveBoolean.optional(),
       requests: PermissiveBoolean.optional(),
       reports: PermissiveBoolean.optional(),
+      study: PermissiveBoolean.optional(),
     })
     .optional(),
   theme: z.enum(['dark', 'light', 'system', 'custom']).optional(),
@@ -1680,6 +1709,7 @@ export const s_UserExportResponse = z.object({
     collectionSegments: PermissiveBoolean,
     reports: PermissiveBoolean,
     mediaAffinity: PermissiveBoolean,
+    study: PermissiveBoolean,
   }),
   profile: z.object({
     id: z.coerce.number(),
@@ -1700,6 +1730,18 @@ export const s_UserExportResponse = z.object({
       shareCount: z.coerce.number(),
     }),
   ),
+  study: z.object({
+    settings: z.record(z.string(), z.unknown()),
+    decks: z.array(z.record(z.string(), z.unknown())),
+    watched: z.array(z.record(z.string(), z.unknown())),
+    cards: z.array(z.record(z.string(), z.unknown())),
+    anki: z.object({
+      links: z.array(z.record(z.string(), z.unknown())),
+      notes: z.array(z.record(z.string(), z.unknown())),
+      decks: z.array(z.record(z.string(), z.unknown())),
+      answers: z.array(z.record(z.string(), z.unknown())),
+    }),
+  }),
 });
 
 export const s_CreateContentRequestRequestBody = z.object({
@@ -1733,6 +1775,8 @@ export const s_UpdateWordWatchRequestBody = z.object({
   mode: z.enum(['FIRST', 'NEW_SENTENCES']).optional(),
   paused: PermissiveBoolean.optional(),
 });
+
+export const s_ParseDictionarySentenceRequestBody = z.object({ sentence: z.string().min(1).max(500) });
 
 export const s_CreateUserApiKeyRequestBody = z.object({
   name: z.string().min(1).max(100),
@@ -1777,6 +1821,7 @@ export const s_UpdateEmailPreferencesByTokenRequestBody = z.object({
   updates: PermissiveBoolean.optional(),
   requests: PermissiveBoolean.optional(),
   words: PermissiveBoolean.optional(),
+  study: PermissiveBoolean.optional(),
 });
 
 export const s_UpdateAdminFeedbackRequestBody = z.object({ handled: PermissiveBoolean });

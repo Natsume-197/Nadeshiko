@@ -2,6 +2,7 @@
 import { defineComponent, h, type PropType, type VNodeChild } from 'vue';
 import type { YomitanElementNode, YomitanNode } from '~/utils/wordCard';
 import { buildWordSearchPath } from '~/utils/routes';
+import { YOMITAN_TAGS } from '~/utils/yomitanHtml';
 
 /**
  * Renders a custom dictionary's Yomitan `structured-content` (task 48) as real elements, never `v-html`. The backend
@@ -9,36 +10,13 @@ import { buildWordSearchPath } from '~/utils/routes';
  * bad node renders as a `span` rather than anything else.
  */
 
-const ALLOWED_TAGS = new Set([
-  'span',
-  'div',
-  'ol',
-  'ul',
-  'li',
-  'table',
-  'thead',
-  'tbody',
-  'tfoot',
-  'tr',
-  'td',
-  'th',
-  'ruby',
-  'rt',
-  'rp',
-  'br',
-  'a',
-  'details',
-  'summary',
-  'p',
-]);
-
 function isElement(node: YomitanNode): node is YomitanElementNode {
   return typeof node === 'object' && node !== null && typeof node.tag === 'string';
 }
 
 function safeTag(node: YomitanElementNode): string {
   const lower = node.tag.toLowerCase();
-  return ALLOWED_TAGS.has(lower) ? lower : 'span';
+  return YOMITAN_TAGS.has(lower) ? lower : 'span';
 }
 
 /** A word's search page in the page's locale (`/es/search/見る`): where a cross-reference leads. */

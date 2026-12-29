@@ -28,6 +28,7 @@ import SimilarMedia from './SimilarMedia.vue';
 import { buildTitleOverviewMetaTags } from '~/utils/metaTags';
 import { mediaDifficultyBand } from '~/utils/mediaDifficulty';
 import { episodeLabel } from '~/utils/media';
+import { sourceOfShow } from '~/utils/study';
 import { buildMediaPath, buildMediaSentencesPath, mediaEpisodePrepPath } from '~/utils/routes';
 
 const props = defineProps<{ statistics?: boolean }>();
@@ -362,6 +363,10 @@ function selectTab(tab: OverviewTab) {
 
 const orderedEpisodes = computed(() => [...allEpisodes.value].sort((a, b) => a.number - b.number));
 const isSeries = computed(() => orderedEpisodes.value.length > 1);
+/** A film is its only episode, which can be watched too. */
+const film = computed(() =>
+  current.value.airingFormat === 'MOVIE' && !isSeries.value ? orderedEpisodes.value[0]?.number : undefined,
+);
 const chartBlockSize = 12;
 const chartStart = ref(0);
 const episodeChartRanges = computed(() =>
@@ -575,7 +580,11 @@ useSchemaOrg(
           </div>
         </div>
 
-        <div class="mt-4 mb-2.5 flex items-center justify-end">
+        <div class="mt-4 mb-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap gap-2">
+            <StudySourceButton :source="sourceOfShow(current, film)" :label="$t(isSeries ? 'study.add.sourceTitle' : 'study.add.sourceEpisode')" />
+            <StudyWatchedButton v-if="film !== undefined" :media="publicId" :episode="film" />
+          </div>
           <UiSelectMenu
             :model-value="sortKey"
             test-id="media-episodes-sort"

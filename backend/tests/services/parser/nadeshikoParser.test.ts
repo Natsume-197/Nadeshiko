@@ -99,6 +99,35 @@ describe('parseWithNadeshiko', () => {
     });
   });
 
+  it('takes the usual word, never a name, when no ruby is like the reading (夢 read む, 兎 read と)', async () => {
+    mocks.analyse.mockResolvedValue([
+      [m('夢', 0, '名詞,普通名詞', '夢', 'ム')],
+      [m('兎', 0, '名詞,普通名詞', '兎', 'ト')],
+    ]);
+    const row = (text: string, reading: string, name: boolean) => ({
+      text,
+      reading,
+      segments: [{ text, ruby: reading }],
+      name,
+    });
+    const { source } = dataSource([
+      row('兎', 'う', false),
+      row('兎', 'うさぎ', false),
+      row('夢', 'いめ', false),
+      row('夢', 'ゆめ', false),
+      row('夢', 'むう', true),
+    ]);
+    const words = new InMemoryLexicon([]);
+    const kana = (...texts: string[]) => texts.map((text) => ({ text, kana: true }));
+    words.addWord(1, [{ text: '夢', kana: false }, ...kana('ゆめ', 'いめ')]);
+    words.addWord(2, [{ text: '兎', kana: false }, ...kana('うさぎ', 'う')]);
+    mocks.loadLexicon.mockResolvedValue(words);
+
+    const out = await parseWithNadeshiko(source, ['夢', '兎']);
+
+    expect(out.map(([token]) => token?.f?.[0]?.r)).toEqual(['ゆめ', 'うさぎ']);
+  });
+
   it('returns one token list per text, in order, and drops empty-surface groups', async () => {
     mocks.analyse.mockResolvedValue([
       [m('犬', 0, '名詞,普通名詞', '犬', 'イヌ'), m('', 1, '補助記号,一般')],
@@ -136,6 +165,55 @@ describe('toSlimToken', () => {
   it('guesses furigana from the reading when neither spelling has a ruby (遣り)', () => {
     const group = fromMorpheme(m('遣り', 0, '動詞,一般', 'やる', 'ヤリ', { n: '遣る' }));
     expect(toSlimToken(group, '遣り', new Map()).f).toEqual([{ t: '遣', r: 'や' }, { t: 'り' }]);
+  });
+
+  describe('takes the ruby that spells what the sentence reads', () => {
+    /** Rubies as `dict.furigana` has them, written 来[く]る. */
+    const ruby = (...written: string[]) =>
+      written.map((text) => ({
+        reading: text.replace(/[^[\]]\[|\]/g, ''),
+        segments: [...text.matchAll(/([^[\]])\[([^\]]+)\]|([^[\]]+?)(?=[^[\]]\[|$)/gu)].map(([, base, over, kana]) =>
+          base ? { text: base, ruby: over } : { text: kana ?? '' },
+        ),
+      }));
+    const furigana = (surface: string, reading: string, lemma: string, written: string[], inflected = false) => {
+      const group = fromMorpheme(m(surface, 0, inflected ? '動詞,一般' : '名詞,普通名詞', lemma, reading));
+      const rubies = new Map([[lemma, ruby(...written)]]);
+      return toSlimToken({ ...group, kind: inflected ? 'inflected' : 'word' }, surface, rubies)
+        .f?.map((piece) => (piece.r ? `${piece.t}[${piece.r}]` : piece.t))
+        .join('');
+    };
+
+    it.each([
+      ['お前', 'オマエ', ['お前[まい]', 'お前[まえ]'], 'お前[まえ]'],
+      ['口', 'クチ', ['口[く]', '口[くち]'], '口[くち]'],
+      ['男', 'オトコ', ['男[お]', '男[おとこ]'], '男[おとこ]'],
+      ['煙', 'ケムリ', ['煙[けむ]', '煙[けむり]'], '煙[けむり]'],
+    ])('%s read %s', (surface, reading, written, expected) => {
+      expect(furigana(surface, reading, surface, written)).toBe(expected);
+      expect(furigana(surface, reading, surface, written.toReversed())).toBe(expected);
+    });
+
+    it.each([
+      ['来た', 'キタ', '来[き]た'],
+      ['来て', 'キテ', '来[き]て'],
+      ['来ない', 'コナイ', '来[こ]ない'],
+    ])('%s, though 来る is also きたる', (surface, reading, expected) => {
+      expect(furigana(surface, reading, '来る', ['来[きた]る', '来[く]る'], true)).toBe(expected);
+    });
+
+    it('an inflected form that no longer reads like its plain one (汚え)', () => {
+      expect(furigana('汚え', 'キタネエ', '汚い', ['汚[きたな]い'], true)).toBe('汚[きたね]え');
+    });
+
+    it('the nearest one in the dictionary when it has none like our reading (数日, 三|杯)', () => {
+      expect(furigana('数日', 'ソウジツ', '数日', ['数[すう]日[じつ]'])).toBe('数日[すうじつ]');
+      expect(furigana('杯', 'バイ', '杯', ['杯[さかずき]', '杯[はい]', '杯[はた]'])).toBe('杯[はい]');
+    });
+
+    it('and nothing over a word that Sudachi could not read (魅上)', () => {
+      expect(furigana('魅上', '魅上', '魅上', [])).toBeUndefined();
+    });
   });
 
   it('guesses furigana from the reading when no ruby is known (猫)', () => {

@@ -42,7 +42,7 @@ function groupHasDot(group: NavMenuGroup) {
       <template #content>
         <div v-for="section in menuSections(group)" :key="section.title ?? group.key" :class="{ contents: !section.title }">
           <h3 v-if="section.title" class="nd-menu-header uppercase tracking-wide">{{ t(`navbar.menu.${section.title}`) }}</h3>
-          <template v-for="item in section.items" :key="item.key">
+          <template v-for="(item, index) in section.items" :key="item.key">
             <button
               v-if="item.requiresAuth && !account.isLoggedIn"
               type="button"
@@ -77,6 +77,7 @@ function groupHasDot(group: NavMenuGroup) {
                 <span class="block text-xs text-ink-muted">{{ t(`navbar.descriptions.${item.key}`) }}</span>
               </span>
             </NuxtLink>
+            <LayoutVocabularyMoved v-if="section.notice?.after === index && account.isLoggedIn" variant="dropdown" />
           </template>
         </div>
       </template>

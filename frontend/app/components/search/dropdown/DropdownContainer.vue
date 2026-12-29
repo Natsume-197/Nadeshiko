@@ -5,14 +5,18 @@
              aria-controls requires closed content; Transition supports v-if.
              -->
         <Teleport to="body" :disabled="!teleport">
-            <Transition name="nd-dropdown">
+            <Transition name="nd-menu-veil">
+                <!-- A press on it is a press outside the menu, which closes it. -->
+                <div v-if="isOpen && isSheet" class="nd-menu-veil" aria-hidden="true" />
+            </Transition>
+            <Transition :name="isSheet ? 'nd-menu-sheet' : 'nd-dropdown'">
                 <!-- biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: closes the menu after a child item is picked -->
                 <div
                     v-if="isOpen"
                     ref="menuRef"
                     data-testid="dropdown-menu"
-                    :class="['nd-menu', dropdownContainerClass]"
-                    :style="resolvedMenuStyle"
+                    :class="['nd-menu', isSheet ? 'nd-menu-sheet' : dropdownContainerClass]"
+                    :style="isSheet ? undefined : resolvedMenuStyle"
                     :aria-labelledby="resolvedDropdownId"
                     @click="onMenuClick"
                 >
@@ -31,6 +35,7 @@ import {
   type DropdownContext,
 } from '~/composables/useDropdownState';
 import { DROPDOWN_MARGIN, placeDropdownMenu, type DropdownAlign } from '~/utils/dropdownPlacement';
+import { usePhone } from '~/composables/usePhone';
 
 const props = withDefaults(
   defineProps<{
@@ -46,6 +51,8 @@ const props = withDefaults(
     /** Horizontal edge of the trigger the teleported menu lines up with. */
     teleportAlign?: DropdownAlign;
     menuStyle?: StyleValue;
+    /** On a phone it rises from the bottom of the screen. It has to be a teleported one. */
+    sheet?: boolean;
   }>(),
   {
     dropdownId: 'nd-dropdown',
@@ -69,6 +76,8 @@ const nestedInTokenTooltip = inject(NESTED_IN_TOKEN_TOOLTIP_KEY, false);
 const route = useRoute();
 
 const isOpen = computed(() => openDropdownId.value === resolvedDropdownId.value);
+const isPhone = usePhone();
+const isSheet = computed(() => props.sheet && isPhone.value);
 
 const placedStyle = ref<Record<string, string>>({});
 const resolvedMenuStyle = computed<StyleValue | undefined>(() => {
@@ -79,20 +88,14 @@ const resolvedMenuStyle = computed<StyleValue | undefined>(() => {
 const isRecord = (value: StyleValue | undefined): value is Record<string, string> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
-
-const placeMenu = (menuSize: { width: number; height: number }) => {
-  const trigger = rootRef.value?.getBoundingClientRect();
-  if (!trigger) return;
-  const vp = viewport();
-  const pos = placeDropdownMenu(trigger, menuSize, vp, props.teleportAlign);
+const putMenuAt = ({ top, left }: { top: number; left: number }) => {
   // Cap width after positioning: shrink-to-fit can otherwise grow at the new location and undo the viewport
   // clamp.
   placedStyle.value = {
     position: 'fixed',
-    top: `${pos.top}px`,
-    left: `${pos.left}px`,
-    maxWidth: `${Math.max(0, vp.width - pos.left - DROPDOWN_MARGIN)}px`,
+    top: `${top}px`,
+    left: `${left}px`,
+    maxWidth: `${Math.max(0, window.innerWidth - left - DROPDOWN_MARGIN)}px`,
     // Above every modal, because teleporting takes the menu out of the one it
     // was opened from. Inside a dialog the class's `z-50` used to sit in that
     // dialog's own stacking context and simply worked; against `body` it lands
@@ -103,7 +106,15 @@ const placeMenu = (menuSize: { width: number; height: number }) => {
   };
 };
 
+const placeMenu = (menuSize: { width: number; height: number }) => {
+  const trigger = rootRef.value?.getBoundingClientRect();
+  if (!trigger) return;
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  putMenuAt(placeDropdownMenu(trigger, menuSize, viewport, props.teleportAlign));
+};
+
 const close = () => closeDropdown(resolvedDropdownId.value);
+const focusTrigger = () => rootRef.value?.querySelector<HTMLElement>('button')?.focus();
 // A click pins a hover preview. Allow crossing the gap between the trigger and panel.
 let preview = false;
 let leaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -135,8 +146,6 @@ const toggle = () => {
     close();
     return;
   }
-  // Pin before the menu mounts so a teleported panel does not flash at 0,0.
-  if (props.teleport) placeMenu({ width: 176, height: 0 });
   openDropdown(resolvedDropdownId.value, { preserveTokenTooltip: nestedInTokenTooltip });
 };
 
@@ -165,13 +174,23 @@ const isCurrentPageLink = (link: HTMLAnchorElement): boolean => {
 
 // Links that navigate and action buttons dismiss the menu unless their control
 // explicitly opts into a multi-step interaction with [data-nd-keep-open].
-const onMenuClick = (event: MouseEvent) => {
+const dismisses = (event: MouseEvent): boolean => {
   const target = event.target as HTMLElement | null;
   const control = target?.closest('a, button');
-  if (!control) return;
-  if (target?.closest('[data-nd-keep-open]')) return;
-  if (control instanceof HTMLAnchorElement && isCurrentPageLink(control)) return;
-  close();
+  if (!control || target?.closest('[data-nd-keep-open]')) return false;
+  return !(control instanceof HTMLAnchorElement && isCurrentPageLink(control));
+};
+
+const onMenuClick = (event: MouseEvent) => {
+  if (dismisses(event)) close();
+};
+
+/** The item is about to go: without this the keyboard would start again from the top of the page. It goes before what the
+ * item does, because a window that it opens gives the focus back to whatever had it. */
+const beforeMenuClick = (event: MouseEvent) => {
+  const menu = menuRef.value;
+  if (!menu?.contains(event.target as Node | null) || !menu.contains(document.activeElement)) return;
+  if (dismisses(event)) focusTrigger();
 };
 
 /** Use the snapshotted composedPath: Vue may replace an item before this document listener runs, making
@@ -192,9 +211,37 @@ const onDocumentClick = (event: MouseEvent) => {
   close();
 };
 
+/** Where an arrow, Home or End leads from here: the chosen item first, then up and down the list. */
+const nextItem = (key: string): HTMLElement | undefined => {
+  const items = [...(menuRef.value?.querySelectorAll<HTMLElement>('.nd-menu-item:not(:disabled)') ?? [])];
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  if (key === 'Home') return items[0];
+  if (key === 'End') return items.at(-1);
+  if (at < 0) return items.find((item) => item.classList.contains('is-selected')) ?? items.at(key === 'ArrowUp' ? -1 : 0);
+  return items[Math.min(items.length - 1, Math.max(0, at + (key === 'ArrowUp' ? -1 : 1)))];
+};
+
 const onDocumentKeydown = (event: KeyboardEvent) => {
-  if (event.key !== 'Escape') return;
-  close();
+  const target = event.target instanceof HTMLElement ? event.target : null;
+  const inMenu = Boolean(target && menuRef.value?.contains(target));
+  if (event.key === 'Escape') {
+    if (inMenu) focusTrigger();
+    close();
+    return;
+  }
+  // A teleported menu is at the end of the page: Tab goes on from its trigger instead.
+  if (event.key === 'Tab' && inMenu && props.teleport) {
+    focusTrigger();
+    close();
+    return;
+  }
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+  if (!inMenu && !(target && rootRef.value?.contains(target))) return;
+  if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+  const item = nextItem(event.key);
+  if (!item) return;
+  event.preventDefault();
+  item.focus();
 };
 
 /** Page scrolling invalidates viewport placement for teleported menus. Ignore scrolling within the menu itself. */
@@ -208,15 +255,19 @@ const onWindowScroll = (event: Event) => {
 watch(isOpen, async (open) => {
   if (!import.meta.client) return;
   if (open) {
+    document.addEventListener('click', beforeMenuClick, true);
     document.addEventListener('click', onDocumentClick);
     document.addEventListener('keydown', onDocumentKeydown);
-    if (props.teleport) {
+    if (props.teleport && !isSheet.value) {
       window.addEventListener('scroll', onWindowScroll, true);
+      // Measured where its longest item has the whole width of the screen, and put in its place before it is painted.
+      putMenuAt({ top: 0, left: DROPDOWN_MARGIN });
       await nextTick();
       const box = menuRef.value?.getBoundingClientRect();
       if (box) placeMenu({ width: box.width, height: box.height });
     }
   } else {
+    document.removeEventListener('click', beforeMenuClick, true);
     document.removeEventListener('click', onDocumentClick);
     document.removeEventListener('keydown', onDocumentKeydown);
     window.removeEventListener('scroll', onWindowScroll, true);
@@ -226,6 +277,7 @@ watch(isOpen, async (open) => {
 onBeforeUnmount(() => {
   clearTimeout(leaveTimer);
   if (!import.meta.client) return;
+  document.removeEventListener('click', beforeMenuClick, true);
   document.removeEventListener('click', onDocumentClick);
   document.removeEventListener('keydown', onDocumentKeydown);
   window.removeEventListener('scroll', onWindowScroll, true);

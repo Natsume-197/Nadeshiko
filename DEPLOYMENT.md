@@ -40,7 +40,7 @@ the Discord bot are separate Kamal services on that host.
 - **Semver is API metadata, not a deployment trigger.** Use
   `release:set-version` only when the backend/OpenAPI contract changes. E2E,
   frontend, infrastructure and release fixes can ship under the same API
-  version and are grouped in the dated changelog.
+  version.
 - **The OpenAPI spec drives the SDK, and the SDK lives in this repo.** The
   TypeScript SDK is a workspace package at `packages/nadeshiko-sdk`, generated
   from the spec by `npm run sdk:codegen`. The frontend and the Discord bot
@@ -301,12 +301,16 @@ with no stamp is adopted as current. With everything current it changes nothing.
   (`scripts/check-derived-versions.mjs`) warns when a dataset's `sources` changed
   and its version did not. A new index field older documents need (as i+N needed
   `wordIds`) is a `segment_index` bump.
+- **Word frequency and the index:** frequency decides which word a kana one is
+  (いる is 居る, not 炒る), so an index created before the current count is
+  reindexed whole by the next `data:sync`, also after counting by hand
+  (`npm run dictionary:frequency`).
 - **Where stamps live:** the `DerivedData` table, except the search index, which
   keeps its stamp in its own `_meta` (Postgres and Elasticsearch can be restored
   apart).
 - **See what it would do:** `npm run data:sync -- --dry-run`.
 
-## The `jobs` role: similar titles and stored title figures
+## The `jobs` role: similar titles, stored title figures and title names
 
 The backend has two Kamal roles on the same host: `web` (the API, behind
 kamal-proxy) and `jobs` (`servers.jobs` in `backend/config/deploy.<env>.yml`),
@@ -319,7 +323,7 @@ out-of-memory kill there never touches the API.
   or deleted, or when the ES sync worker indexes a title's sentences (one job per
   ten minutes covers a whole upload). Each job runs `npm run media:similar` in a
   child process and does nothing in between. The same process also works the
-  `media-episode-figures` queue (see below). It answers `/up` for the image's
+  `media-episode-figures` and `media-names` queues (see below). It answers `/up` for the image's
   Docker healthcheck only.
 - **Every `kamal app exec` names a role.** Without `-r`, Kamal runs the command
   once per role on the host. Use `-r web` for commands against the API's
@@ -332,6 +336,17 @@ out-of-memory kill there never touches the API.
   `MediaSimilarity`, which is all the API reads. With no pairs for a title the
   API ranks it by genres, tags and studio. If the vector index cannot be reached,
   the rebuild ranks without the embedding signal.
+- **Title names:** `MediaName` holds how each title reads its names (月 is らいと in
+  DEATH NOTE) and which spellings are one name (照橋), found in the title's own
+  translations and its AniList characters. They are applied to its sentences when
+  these are parsed. The web asks for a title to be looked at again after parsing
+  new sentences (one job per title per five minutes) and schedules a pass at 07:30
+  UTC over the titles that changed, so a name that a later episode makes clear is
+  corrected in the earlier ones too. `data:sync` does every title when the rules or
+  the parser change (`media_names`). A doubtful name is not applied: list them with
+  `npm run media:names -- --review`, and correct one with
+  `npm run media:names -- --media 83 --set 月=らいと` (also `--reject`, `--forget`).
+  What is set by hand wins and stays.
 - **Episode figures:** every episode's figures on the title page (speech
   time, words, coverage estimates, difficulty, thumbnail) are stored per title
   in `MediaEpisodeFigures`, which is all a visit reads. A title with none is
@@ -342,6 +357,12 @@ out-of-memory kill there never touches the API.
   catches sentences removed one at a time. `data:sync` fills titles with none
   (`episode_figures`, `npm run media:episode-figures`; `-- --all` rebuilds
   every title).
+- **Memory of each reader (`/study`):** once an hour the web schedules a look at
+  who has enough new answers for their own scheduling weights. If anybody does, a
+  child process (`npm run study:fit`, up to about 300 MB beside whatever else runs
+  here, 45 minutes at most) works them out one reader at a time. It uses a native
+  library of the backend's own dependencies: an image installed without optional
+  packages would not have it, and the job would fail with a clear error.
 - **Other stored figures:** a title's grammar counts and distinct kanji, its
   vocabulary charts for the reference reader (the anonymous insights), and, per
   episode someone opened, its minute chart and its word list (per language),
@@ -1282,3 +1303,71 @@ Production Docker builds run `scripts/verify-sitemap-snapshot.mjs` against a
 fixture backend and two serving workers. This covers persistent reuse,
 conditional GET/HEAD, unavailable storage, worker replacement and explicit
 refresh, even though staging's development build disables sitemaps.
+
+## Anki add-on
+
+The add-on of `anki-addon/` is published by hand (its README says how), and the site only offers it once it knows where
+it is: `NUXT_PUBLIC_ANKI_ADDON`, in `clear` of `frontend/config/deploy.*.yml`, is its number in AnkiWeb or the address of
+its `.ankiaddon` file. Without it nobody is told to install anything, and Ankis already connected go on as they are.
+
+`OLDEST_ADDON` in `packages/nadeshiko-shared/src/ankiAddon.ts` is the oldest add-on that still works with the server: an
+older one asks its reader to update it. Raise it only when the server can no longer talk to that version.
+
+A reader can also review their own decks here (`/study`). Their pictures and sounds, up to 2 GB each reader, go
+to the private store of the custom dictionaries, under `<prefix>/anki/`; there is nothing to set up. A row that leaves
+`AnkiFile`, even with the whole account, leaves its key in `AnkiTrash`, and the file is deleted then or that night. Keys
+that stay there for days mean that the store refuses to delete:
+
+```sql
+SELECT count(*), min(after) FROM "AnkiTrash";
+```
+
+## Card designs (`cards.nadeshiko.co`)
+
+Readers of `/study` can pick a community card design (Kiku, Lapis, Senren). Each one is a program that somebody else
+wrote, so it never runs on the site's own address: it runs in a frame without an origin, served by
+`cards.nadeshiko.co` (`cards-stg.nadeshiko.co` on staging). The frontend container answers that host too:
+`frontend/server/plugins/08-card-host.ts` takes every request for it before the site does and serves two folders of the
+image, `/app/cards/page` (ours) and `/app/cards/files` (the designs).
+
+**Order the first time.** Until the address works, a reader who picks a design waits two seconds and sees our own card.
+
+1. In `nadeshiko-infra/terraform/`, add both hostnames to the zone and to the `nadeshiko-origin` tunnel, pointing at the
+   same place as `nadeshiko.co`. Keep them proxied, so text travels compressed. They need a single level
+   (`cards-stg`, not `cards.stg`): the zone's certificate covers no more.
+2. Check that no zone rule touches them: no locale redirect, no HTML rule, no challenge. A frame cannot solve one.
+3. Deploy the frontend. `proxy.hosts` in `frontend/config/deploy.*.yml` has both names, and `NUXT_PUBLIC_CARD_ORIGIN`
+   turns the designs on. Remove that variable to offer only our own card again, together with the two checks below;
+   nothing else depends on it.
+
+**A release checks it.** `verify-card-host` in `release.yml` stops a production release before anything is deployed when
+`cards.nadeshiko.co` does not answer, and `verify-card-designs` asks it for a file of a real design afterwards. If that
+one fails the release turns red, and the site stays up.
+
+**In development there is nothing to do.** `frontend/modules/card-designs` downloads the missing designs into
+`frontend/cards/files` (about 18 MB, the first time and after a change of version) when Nuxt starts, and serves them at
+`http://cards.localhost:<port>`. Without a connection the site starts with only our own card, and the log says so.
+
+```bash
+curl -sI https://cards.nadeshiko.co/t/lapis/1.7.0-1/card.html | grep -iE '^HTTP|content-security-policy'
+#   HTTP/2 200
+#   content-security-policy: sandbox allow-scripts; default-src 'none'; …
+curl -s -o /dev/null -w '%{http_code}\n' https://cards.nadeshiko.co/        # 404: that host has no site
+```
+
+**The image build downloads the designs** in a stage of its own (`cards` in `frontend/Dockerfile`), from the fixed
+releases in `frontend/cards/packages.ts`, each with its checksum. The layer is cached, so a normal build downloads
+nothing. If a release disappears, that stage stops the build and names the address: point the entry at another version,
+or take the design out of `CARD_TEMPLATE_IDS`. Review a new version before pinning it, as any other dependency.
+
+**The readers' own Anki decks** are served by this host too, at `/d/<pass>/…`: the same page, and files that it asks the
+backend for (`POST /internal/anki/file`). The pass is signed with a key made from `BETTER_AUTH_SECRET`, opens the files of
+one deck and lasts a week. They go out as `private`: no rule of the zone may cache them.
+
+**The pictures and sounds of imported cards** are in the same store, under `own/`, up to 5 GB a reader
+(`MAX_OWN_FILES_BYTES`). Their addresses are of the same kind, with a pass of the reader's own. This host gives them to
+the designs, and the site itself to its own pages (`server/routes/d/`): on both, no rule of the zone may cache `/d/`.
+
+What keeps a design away from an account, and must not be relaxed: the frame's `sandbox="allow-scripts"` without
+`allow-same-origin`, the `Content-Security-Policy` of the card host, and `server/middleware/02-card-host-guard.ts`, which
+refuses `/v1` and `/api` to anything that comes from a card.

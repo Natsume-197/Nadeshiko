@@ -27,6 +27,9 @@ export interface SlimToken {
   f?: Array<{ t: string; r?: string }>;
   /** Store inflection steps outermost-first; Japanese may have a chain or an explicitly ambiguous step. */
   inflection?: { labels: string[]; base: string };
+  /** The parser's own tokens, on a token that is a name of its title (`mediaNames/apply.ts`): what a new list of names
+   * starts from. Stored only: neither the index nor the API has it. */
+  raw?: SlimToken[];
 }
 
 export interface TokenPart {

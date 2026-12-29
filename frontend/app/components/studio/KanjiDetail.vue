@@ -3,6 +3,8 @@ import {mdiClose,mdiArrowRight} from '@mdi/js';
 import {buildKanjiPath,buildWordSearchPath} from '~/utils/routes';
 import {glossLanguageFor} from '~/utils/wordCard';
 import {useKanjiView} from '~/composables/useKanjiView';
+import type {VocabStateName} from '~/composables/useVocabulary';
+import {standingOf} from '~/utils/wordMenu';
 import {resolveSearchResponse} from '~/utils/resolvers';
 import type {SdkSearchResponse,SearchResponse} from '~/types/search';
 
@@ -14,7 +16,7 @@ const {t,locale}=useI18n();
 const localePath=useLocalePath();
 const {card,show,state,clear}=useKanjiView(()=>glossLanguageFor(locale.value));
 const {contentRating}=useContentRating();
-type Word={headword:string;reading:string|null;state:string;wordId:number;trouble:boolean;metrics:{interval:number;retention:number|null;stable:boolean|null}[]};
+type Word={headword:string;reading:string|null;state:VocabStateName;wordId:number;trouble:boolean;metrics:{interval:number;retention:number|null;stable:boolean|null}[]};
 const words=ref<Word[]>([]);
 const known=computed(()=>words.value.filter(word=>word.state==='known').length);
 const pending=ref(true);
@@ -108,7 +110,7 @@ async function examples(){
       <p v-else-if="!words.length" class="text-sm text-ink-muted">{{t('myKanji.noWords')}}</p>
       <div v-else class="mb-3 flex flex-wrap gap-4 text-xs text-ink-muted">
         <span>{{t('vocabulary.counts.known')}} · {{known}}</span>
-        <span>{{t('vocabulary.counts.learning')}} · {{words.length-known}}</span>
+        <span>{{t('vocabulary.counts.studying')}} · {{words.length-known}}</span>
       </div>
       <NuxtLink v-for="word in words.slice(0,100)" :key="word.wordId" :to="{path:localePath('/tools/vocabulary'),query:{q:word.headword}}" class="flex min-h-12 items-center gap-3 border-b border-subtle py-2 hover:underline">
         <div class="min-w-0">
@@ -119,7 +121,7 @@ async function examples(){
             <span v-if="metric.stable!=null"> · FSRS {{metric.stable?'≥':'<'}} 21 d</span>
           </div>
         </div>
-        <small class="ms-auto">{{t('vocabulary.counts.'+word.state)}}</small>
+        <small class="ms-auto">{{t(`vocabulary.wordState.${standingOf(word.state)}`)}}</small>
         <i class="size-2 shrink-0 rounded-full" :style="{background:word.trouble?palette.struggling:word.state==='known'?palette.familiar:palette.learning}"/>
       </NuxtLink>
       <NuxtLink v-if="words.length>100" class="nd-btn mt-3" :to="{path:localePath('/tools/vocabulary'),query:{q:glyph}}">{{t('tokenTooltip.kanjiAllWords',{count:words.length})}}</NuxtLink>

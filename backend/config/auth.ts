@@ -2,6 +2,7 @@ import { ApiPermission, User, UserRoleType } from '@app/models';
 import { captureAccountCreated } from '@app/services/analytics/posthog';
 import { config, type AppConfig } from '@config/config';
 import { isProdEnvironment } from '@config/environment';
+import { AppDataSource } from '@config/database';
 import { getAppPostgresConfig } from '@config/postgresConfig';
 import { sendWelcomeEmail, sendVerifyNewEmail, sendMagicLinkEmail } from '@app/mailers/email';
 import { ensureDefaultCollections } from '@app/controllers/collectionController';
@@ -21,6 +22,7 @@ import { isSuppressed } from '@app/services/email/suppression';
 import { countryFromAuthContext } from '@app/services/auth/requestCountry';
 import { recordLastSeen, resolveUserId, shouldRecordLastSeen } from '@app/services/auth/lastSeen';
 import { Cache, createCacheNamespace } from '@lib/cache';
+import { sweepTrashSoon } from '@app/services/anki/deck/files';
 import { gcOrphanArtifacts, getSessionCustomDictionaries } from '@app/services/dictionary/custom/service';
 import { tryAutoLinkPatreonByEmail } from '@app/services/patreon/autoLink';
 import { withUnlockedCustomTheme } from '@app/services/themes/customTheme';
@@ -400,8 +402,9 @@ export function buildAuthOptions(dependencies: BuildAuthOptionsDependencies = {}
         enabled: true,
         beforeDelete: async (_user, request) => requireRecentDeleteAuthentication(request),
         // The cascade drops the account's custom dictionary links, not the files; delete the ones nobody else uses
-        // (task 48). Fire-and-forget: the nightly maintenance job retries whatever this misses.
+        // (task 48), and those of its Anki deck. Fire-and-forget: the nightly jobs retry whatever this misses.
         afterDelete: async () => {
+          sweepTrashSoon(AppDataSource);
           void gcOrphanArtifacts().catch((error) =>
             logger.warn({ err: error }, 'Could not delete custom dictionaries after an account deletion'),
           );

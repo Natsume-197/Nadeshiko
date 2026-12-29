@@ -15,7 +15,6 @@ export const CRAWL_GUARD_PATH = new RegExp(
 const STATIC_PAGES = new Set([
   '/',
   '/blog',
-  '/changelog',
   '/media',
   '/kanji',
   '/grammar',
@@ -39,8 +38,17 @@ const STATIC_PAGES = new Set([
   '/studio/kanji',
   '/studio/anki',
   '/vocabulary',
+  '/welcome',
+  '/study',
+  '/study/review',
+  '/study/cards',
+  '/study/stats',
+  '/study/settings',
+  '/study/import',
+  '/study/listen',
   '/requests',
   '/polls',
+  '/reader',
   '/plus',
   '/stats',
   '/stats/words',
@@ -84,6 +92,7 @@ const STATIC_PAGES = new Set([
   '/admin/usage',
   '/admin/dictionaries',
   '/admin/audit',
+  '/admin/anki',
   '/admin/preview',
   '/user/admin',
   '/user/admin/announcement',
@@ -92,6 +101,7 @@ const STATIC_PAGES = new Set([
   '/user/admin/requests',
   '/settings',
   '/auth/callback',
+  '/link/anki',
   '/link/patreon/callback',
   '/link/anilist/callback',
   '/link/mal/callback',
@@ -126,7 +136,8 @@ const ROUTE_PATTERNS = [
   [/^\/settings\//, '/settings/:slug'],
 ];
 
-const IGNORED_PREFIXES = ['/_nuxt/', '/_i18n/', '/__nuxt'];
+// The last one has files of the readers' own cards, here and on the card host, with what opens them in the address.
+const IGNORED_PREFIXES = ['/_nuxt/', '/_i18n/', '/__nuxt', '/d/'];
 const IGNORED_PATHS = ['/up', '/favicon.ico'];
 
 function isIdSegment(seg) {

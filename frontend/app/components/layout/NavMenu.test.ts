@@ -32,18 +32,20 @@ function render(signedIn = false) {
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
         ClientOnly: { template: '<slot />' },
         UiBaseIcon: true,
+        LayoutVocabularyMoved: {
+          props: ['variant'],
+          template: '<p data-testid="vocabulary-moved" :data-variant="variant" />',
+        },
       },
     },
   });
 }
 
 describe('NavMenu', () => {
-  test.each([true, false])('marks only Card Health and Vocabulary as beta (signed in: %s)', (signedIn) => {
+  test.each([true, false])('marks Card Health as beta (signed in: %s)', (signedIn) => {
     const wrapper = render(signedIn);
-    expect(wrapper.findAll('.nd-beta')).toHaveLength(2);
-    for (const id of ['nav-tools-vocabulary', 'nav-tools-health']) {
-      expect(wrapper.get(`[data-testid="${id}"] .nd-beta`).text()).toBe('Beta');
-    }
+    expect(wrapper.findAll('.nd-beta')).toHaveLength(1);
+    expect(wrapper.get('[data-testid="nav-tools-health"] .nd-beta').text()).toBe('Beta');
   });
 
   test('all desktop categories with dropdowns support mouse hover', () => {
@@ -58,19 +60,19 @@ describe('NavMenu', () => {
     expect(
       wrapper.findAll('button[data-testid^="nav-menu-"]').map((button) => button.attributes('data-testid')),
     ).toEqual(['nav-menu-explore', 'nav-menu-tools', 'nav-menu-community']);
-    await wrapper.get('[data-testid="nav-tools-vocabulary"]').trigger('click');
+    await wrapper.get('[data-testid="nav-dictionaries"]').trigger('click');
     expect(openLoginModal).toHaveBeenCalledWith('mining');
     expect(wrapper.get('[data-testid="nav-tools-kanji"]').attributes('href')).toBe('/es/kanji?view=progress');
     expect(wrapper.find('a[href="/docs/api/index.html"]').exists()).toBe(false);
     expect(wrapper.find('a[href*="discord.gg"]').exists()).toBe(false);
     const links = wrapper.findAll('.group a').map((link) => link.attributes('href'));
-    expect(links.slice(0, 2)).toEqual(['/es/media', '/es/stats']);
-    expect(links.slice(2, 4)).toEqual(['/es/kanji', '/es/learn']);
+    expect(links.slice(0, 4)).toEqual(['/es/media', '/es/stats', '/es/kanji', '/es/learn']);
+    expect(links).not.toContain('/es/reader');
     expect(links).not.toContain('/es/grammar');
     expect(links).not.toContain('/es/vocabulary');
     expect(links).toContain('/es/polls');
     expect(links).toContain('/es/blog');
-    expect(links).toContain('/es/about');
+    expect(links).not.toContain('/es/about');
     expect(wrapper.text()).toContain('navbar.descriptions.learn');
   });
 
@@ -86,16 +88,24 @@ describe('NavMenu', () => {
     expect(menu.get('button').attributes('data-testid')).toBe('nav-menu-tools');
     expect(menu.findAll('h3').map((title) => title.text())).toEqual(['navbar.menu.library', 'navbar.menu.anki']);
     expect(menu.findAll('h3').map((title) => title.element.parentElement?.querySelectorAll('a').length)).toEqual([
-      4, 2,
+      3, 2,
     ]);
     expect(menu.findAll('a').map((link) => link.attributes('href'))).toEqual([
-      '/es/tools/vocabulary',
       '/es/kanji?view=progress',
       '/es/tools/dictionaries',
       '/es/tools/collections',
       '/es/tools/anki',
       '/es/tools/card-health',
     ]);
+  });
+
+  test('My vocabulary left Tools, and where it was a signed-in reader may find a notice that says where it went', () => {
+    const library = render(true).findAll('.group')[1]!.get('h3').element.parentElement!;
+    const order = [...library.children].map((child) => child.getAttribute('data-testid'));
+    expect(order.slice(1, 3)).toEqual(['nav-tools-kanji', 'vocabulary-moved']);
+    expect(library.querySelector('[data-testid="vocabulary-moved"]')?.getAttribute('data-variant')).toBe('dropdown');
+    expect(render(false).find('[data-testid="vocabulary-moved"]').exists()).toBe(false);
+    expect(render(true).find('[data-testid="nav-tools-vocabulary"]').exists()).toBe(false);
   });
 
   test('keeps public menus working across auth state changes', async () => {

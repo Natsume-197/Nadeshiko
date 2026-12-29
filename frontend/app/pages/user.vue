@@ -80,7 +80,7 @@ const searchableToolsGroup = computed(() => ({
   tabs: [
     { name: t('accountSettings.tabs.dictionaries'), icon: mdiBookOpenVariantOutline, route: '/tools/dictionaries', trailingChevron: true },
     { name: t('accountSettings.tabs.collections'), icon: mdiFolderMultipleOutline, route: '/tools/collections', trailingChevron: true },
-    { name: t('accountSettings.tabs.vocabulary'), icon: mdiBookCheckOutline, route: '/tools/vocabulary', trailingChevron: true },
+    { name: t('navbar.buttons.myVocabulary'), icon: mdiBookCheckOutline, route: '/tools/vocabulary', trailingChevron: true },
     { name: t('mining.tabs.leeches'), icon: mdiHeartPulse, route: '/tools/card-health', trailingChevron: true },
     { name: 'Anki', icon: mdiSync, route: '/tools/anki', trailingChevron: true },
   ],
@@ -204,7 +204,7 @@ watch(activeTabRoute, () => {
               class="inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:border-white/40 hover:bg-white/20"
             >
               <UiBaseIcon :path="mdiBookCheckOutline" size="16" w="w-4" h="h-4" />
-              {{ t('accountSettings.tabs.vocabulary') }}
+              {{ t('navbar.buttons.myVocabulary') }}
             </NuxtLink>
           </div>
         </UiCallout>

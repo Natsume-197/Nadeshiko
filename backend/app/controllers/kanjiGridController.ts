@@ -1,3 +1,4 @@
+import { practiceGrid } from '@app/services/study/kanji';
 import type { Request, Response } from 'express';
 import { promisify } from 'node:util';
 import { gunzip } from 'node:zlib';
@@ -88,6 +89,8 @@ export async function kanjiGrid(req: Request, res: Response) {
   if (!user) return res.sendStatus(401);
   const profile = req.query.profile ?? '';
   if (typeof profile !== 'string' || !hasAnkiProfile(user, profile)) return res.sendStatus(404);
+  // The deck builder only needs the index. Avoid loading or recording a daily snapshot.
+  if (req.query.catalog === '1') return res.json({ index: await catalog(db) });
   if (req.query.media !== undefined) {
     if (typeof req.query.media !== 'string' || !/^[\w-]{1,64}$/.test(req.query.media)) return res.sendStatus(400);
     const [row] = await db.query<{ characters: string }[]>(
@@ -133,7 +136,7 @@ export async function kanjiGrid(req: Request, res: Response) {
   const filtered = Boolean(filter.source);
   // A valid daily grid only needs spellings for the review timeline.
   const replayOnly = !filtered && !!state.grid;
-  const [words, history, sources, index] = await Promise.all([
+  const [words, history, sources, index, practice] = await Promise.all([
     !replayOnly || filter.archive.some((card) => card.changes.length)
       ? loadGridWords(db, user.id, profile, { ...filter, replayOnly })
       : [],
@@ -150,10 +153,11 @@ export async function kanjiGrid(req: Request, res: Response) {
    SELECT source,CASE WHEN source='anki' THEN note_ids ELSE NULL END AS notes FROM "UserVocabularySource" WHERE user_id=$1
    UNION ALL SELECT 'manual',NULL WHERE EXISTS(SELECT FROM "UserVocabularyMark" WHERE user_id=$1)
    UNION ALL SELECT 'word_set',NULL WHERE EXISTS(SELECT FROM "UserWordSet" WHERE user_id=$1)
-   UNION ALL SELECT 'frequency',NULL WHERE EXISTS(SELECT FROM "User" WHERE id=$1 AND frequency_bootstrap_rank IS NOT NULL)`,
+   UNION ALL SELECT 'frequency',NULL WHERE EXISTS(SELECT FROM "User" WHERE id=$1 AND frequency_bootstrap_rank > 0)`,
       [user.id],
     ),
     catalog(db),
+    practiceGrid(db, user.id),
   ]);
   const grid = (!filtered && state.grid) || classify(words);
   if (!state.grid && !filtered) {
@@ -173,6 +177,7 @@ export async function kanjiGrid(req: Request, res: Response) {
   res.json({
     days: [...history, { day: state.day, grid }],
     index,
+    practice,
     replay,
     sources: sources.map((s) => s.source),
     decks: [...new Set(filter.archive.map((c) => c.deck))].sort(),

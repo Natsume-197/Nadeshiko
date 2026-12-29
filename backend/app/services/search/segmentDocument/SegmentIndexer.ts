@@ -10,7 +10,9 @@ import { extractSegmentWordIds, type WordAttributionLookup } from './wordAttribu
 import { loadWordAttributionLookup } from './wordAttributionLookup';
 import { loadSegmentGrammarMatches } from './grammarLookup';
 import { extractGrammarWordKeys } from './grammarWords';
+import { extractWordForms, extractWordPieces, extractWordSurfaces } from './wordForms';
 import type { GrammarMatch } from '@app/services/grammar/matcher';
+import { withoutRaw } from '@app/services/mediaNames/apply';
 
 interface BulkResult {
   succeeded: number;
@@ -337,11 +339,14 @@ export class SegmentIndexer {
       externalVideoId: segment.externalVideoId ?? null,
       mediaId: segment.mediaId,
       storageBasePath: segment.storageBasePath,
-      tokens: segment.tokens?.length ? segment.tokens : undefined,
+      tokens: segment.tokens?.length ? withoutRaw(segment.tokens) : undefined,
       recurringRepeat: segment.recurringRepeat ?? false,
       difficulty: computeDifficulty(segment.tokens, lookup),
       quality: sentenceQuality(segment.tokens, segment.contentJa),
       wordIds: extractSegmentWordIds(segment.tokens, wordLookup),
+      wordForms: extractWordForms(segment.tokens, wordLookup),
+      wordSurfaces: extractWordSurfaces(segment.tokens, wordLookup),
+      wordPieces: extractWordPieces(segment.tokens, wordLookup),
       ...(grammarMatches?.length
         ? {
             grammarPoints: [...new Set(grammarMatches.map((match) => match.slug))].sort(),

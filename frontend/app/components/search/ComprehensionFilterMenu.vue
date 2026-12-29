@@ -2,6 +2,7 @@
 import { mdiArrowRight, mdiBookCheckOutline, mdiClose, mdiCogOutline, mdiHeart, mdiLock } from '@mdi/js';
 import { isSmartSearchFilterAllowed } from '@brigadasos/nadeshiko-shared/smartSearchAccess';
 import { OPERATOR_HUES } from '~/utils/searchPopover';
+import { vocabularyPath } from '~/utils/vocabularyDoor';
 import { useVocabulary, type ComprehensionLevel } from '~/composables/useVocabulary';
 import { freeSmartSearchQuota, LOW_FREE_SMART_SEARCHES } from '~/utils/smartSearchQuota';
 import { SUPPORT_TIERS } from '~/utils/supportTiers';
@@ -55,7 +56,7 @@ function personalize() {
   usePostHog()?.capture('smart_search_setup_clicked', { signed_in: user.isLoggedIn });
   if (!user.isLoggedIn) return openLoginModal('smart_search');
   emit('selected');
-  void navigateTo({ path: localePath('/tools/vocabulary'), query: { from: 'smart_search' } });
+  void navigateTo({ path: localePath('/tools/vocabulary'), query: { from: 'smart_search', via: 'search' } });
 }
 
 const showCounts = computed(() => Boolean(overview.value && classCounts.value));
@@ -193,7 +194,7 @@ function trackPaywallCta(source: 'search-chip' | 'search-dialog') {
         </div>
         <NuxtLink
           v-if="overview"
-          :to="localePath('/tools/vocabulary')"
+          :to="localePath(vocabularyPath('search'))"
           :title="manageTitle"
           :aria-label="t('comprehensionFilter.manage')"
           class="flex shrink-0 items-center border-l border-hairline px-3 max-[360px]:px-2 text-ink-muted hover:text-ink hover:bg-surface-hover rounded-tr-lg"

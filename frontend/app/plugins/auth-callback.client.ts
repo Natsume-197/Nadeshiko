@@ -1,5 +1,7 @@
 import {
   AUTH_CALLBACK_PARAM,
+  AUTH_GATE_PARAM,
+  startWelcome,
   authEventProperties,
   authIntentStorage,
   authReturnToStorage,
@@ -56,6 +58,7 @@ export default defineNuxtPlugin({
     // `route` is the live current route: once the query is stripped below there is
     // nothing left to branch on, so the outcome has to be read out first.
     const callbackError = Array.isArray(route.query.error) ? route.query.error[0] : route.query.error;
+    const fromAnki = route.query[AUTH_GATE_PARAM] === 'anki_addon';
     const isStableCallback = isAuthCallbackPath(route.path);
     const returnTo = isStableCallback ? consumeAuthReturnTo(authReturnToStorage()) : null;
     const locale = route.path.match(/^\/(en|es|ja|zh|zh-hant|id|pt-BR)(?:\/|$)/)?.[1];
@@ -83,6 +86,10 @@ export default defineNuxtPlugin({
         useToastSuccess($i18n.t('modalauth.labels.successfullogin'));
         // Reconcile identity with callback evidence; an already-reported transition remains a no-op.
         reconcileAnalyticsIdentity({ viaCallback: true });
+        if (startWelcome(store, returnTo ?? fallbackPath, fromAnki)) {
+          await router.replace(`${fallbackPath}/welcome`);
+          return;
+        }
       } else {
         reportEvent('auth_callback_session_failed', { 'auth.callback_path': route.path });
         useToastError($i18n.t('modalauth.labels.errorlogin400'));

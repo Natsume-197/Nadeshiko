@@ -2,7 +2,7 @@
 
 # Build from the repository root for workspace manifests, lockfile and SDK sources:
 #   docker build -f frontend/Dockerfile .
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS deps
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS deps
 WORKDIR /build
 # ca-certificates: the PostHog CLI that uploads sourcemaps in production builds is a Rust binary that reads the system
 # trust store, and the slim image ships without one.
@@ -26,6 +26,15 @@ RUN npm ci --ignore-scripts
 # see install-linux-native-bindings.mjs for the workaround.
 COPY scripts/install-linux-native-bindings.mjs scripts/
 RUN node scripts/install-linux-native-bindings.mjs
+
+# Community card designs, from the fixed releases listed in cards/packages.ts. A stage of its own, so they are only
+# downloaded again when that list or the script changes, not with every build of the site.
+FROM deps AS cards
+COPY frontend/cards/packages.ts frontend/cards/tsconfig.json frontend/cards/
+COPY frontend/shared/utils/cardTemplates.ts frontend/shared/utils/
+COPY frontend/app/utils/ankiFile.ts frontend/app/utils/protobuf.ts frontend/app/utils/unzip.ts frontend/app/utils/
+COPY frontend/scripts/fetchCardTemplates.ts frontend/scripts/fontSlices.ts frontend/scripts/
+RUN npm run cards:fetch --workspace frontend
 
 FROM deps AS build
 # .dockerignore drops every node_modules, so these copies merge source into the
@@ -65,29 +74,32 @@ RUN if [ "$NUXT_PUBLIC_ENVIRONMENT" = "production" ]; then \
   fi
 
 # --import loads OpenTelemetry before Nitro's bundle, so ship its SDK separately.
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS otel-deps
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS otel-deps
 WORKDIR /deps
 # Pinned to the lockfile's versions: unpinned, every build resolved whatever was newest, so an upstream release
 # could break the image (api 1.10.0 did, against sdk-trace-node's peer range) or ship code nobody reviewed.
 RUN npm init -y >/dev/null \
   && npm install --omit=dev --no-audit --no-fund --save-exact \
     @opentelemetry/api@1.10.0 \
-    @opentelemetry/sdk-node@0.301.0 \
-    @opentelemetry/sdk-trace@3.1.0 \
-    @opentelemetry/exporter-trace-otlp-http@0.301.0 \
-    @opentelemetry/exporter-metrics-otlp-http@0.301.0 \
-    @opentelemetry/resources@3.1.0 \
-    @opentelemetry/sdk-metrics@3.1.0 \
-    @opentelemetry/instrumentation-http@0.301.0 \
-    @opentelemetry/instrumentation-undici@0.35.0 \
-    @opentelemetry/instrumentation-runtime-node@0.38.0 \
-    @opentelemetry/instrumentation-pino@0.71.0
+    @opentelemetry/sdk-node@0.303.0 \
+    @opentelemetry/sdk-trace@3.2.0 \
+    @opentelemetry/exporter-trace-otlp-http@0.303.0 \
+    @opentelemetry/exporter-metrics-otlp-http@0.303.0 \
+    @opentelemetry/resources@3.2.0 \
+    @opentelemetry/sdk-metrics@3.2.0 \
+    @opentelemetry/instrumentation-http@0.303.0 \
+    @opentelemetry/instrumentation-undici@0.37.0 \
+    @opentelemetry/instrumentation-runtime-node@0.40.0 \
+    @opentelemetry/instrumentation-pino@0.73.0
 
-FROM node:26.15.0-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818
+FROM node:26.15.1-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
 WORKDIR /app
 COPY --from=build /build/frontend/.output ./.output
 RUN rm -rf .output/server/node_modules/@opentelemetry/api
 COPY --from=otel-deps /deps/node_modules ./node_modules
+# What cards.nadeshiko.co answers with (server/plugins/08-card-host.ts looks for both in the working directory).
+COPY frontend/cards/page ./cards/page
+COPY --from=cards /build/frontend/cards/files ./cards/files
 COPY frontend/instrumentation.mjs frontend/route-normalization.mjs frontend/sentence-shadow.mjs ./
 COPY frontend/scripts/warm-sitemaps.mjs ./warm-sitemaps.mjs
 COPY frontend/scripts/publish-sitemaps.mjs ./publish-sitemaps.mjs

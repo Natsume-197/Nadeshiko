@@ -1,0 +1,50 @@
+post:
+  tags:
+    - Search
+  x-internal: true
+  # Server-only: the frontend proxy blocks browsers and the controller re-checks the internal secret.
+  x-server-only: true
+  operationId: parseDictionarySentence
+  summary: The words of a sentence, for our own server only
+  description: |
+    Splits any sentence into words, in the shape a stored sentence's tokens have. For text that is not ours, such as
+    a book open in the reader: nothing is stored.
+
+  security: []
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          required:
+            - sentence
+          properties:
+            sentence:
+              type: string
+              minLength: 1
+              maxLength: 500
+              example: 夜の駅で傘を忘れた。
+  responses:
+    "200":
+      description: OK
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - tokens
+            properties:
+              tokens:
+                type: array
+                description: In order; empty when the sentence has no Japanese.
+                items:
+                  $ref: "../../components/schemas/SentenceToken.yaml"
+    "400":
+      $ref: "../../components/responses/BadRequest.yaml"
+    "403":
+      $ref: "../../components/responses/Forbidden.yaml"
+    "429":
+      $ref: "../../components/responses/TooManyRequests.yaml"
+    "500":
+      $ref: "../../components/responses/InternalServerError.yaml"

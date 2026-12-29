@@ -30,12 +30,22 @@ function mockRes() {
 }
 
 beforeEach(() => {
-  query.mockReset();
+  query.mockReset().mockResolvedValue([]);
   txQuery.mockReset();
   loadGridWords.mockReset();
   readingProgress.mockReset();
   replayWords.mockReset();
   catalog.mockReset();
+});
+
+test('the deck builder can get the catalog without computing vocabulary progress', async () => {
+  const res = mockRes();
+  const index = [{ character: '食', kanken: '9級' }];
+  catalog.mockResolvedValueOnce(index);
+  await kanjiGrid({ user: signedUser, query: { catalog: '1' } } as unknown as Request, res as unknown as Response);
+  expect(res.json).toHaveBeenCalledWith({ index });
+  expect(loadGridWords).not.toHaveBeenCalled();
+  expect(txQuery).not.toHaveBeenCalled();
 });
 
 test('saveKanjiStudy enforces auth, profile ownership, appearance and gzipped archive validation', async () => {
@@ -178,7 +188,12 @@ test('kanjiGrid handles media, character, unfiltered cache-miss and filtered req
       { token: '1:0:0:0', day: '2026-12-13', grid: null, archive, appearance: null, synced: '2026-12-12T00:00:00Z' },
     ])
     .mockResolvedValueOnce([{ day: '2026-12-12', grid: { familiar: '食', learning: '', weak: '', struggling: '' } }])
-    .mockResolvedValueOnce([{ source: 'anki', notes: [1, 1, 0] }]);
+    .mockResolvedValueOnce([{ source: 'anki', notes: [1, 1, 0] }])
+    .mockResolvedValueOnce([
+      { word_id: -2 * '食'.charCodeAt(0), kind: 2, state: 2, interval_days: 30 },
+      { word_id: 1, kind: 2, state: 1, interval_days: 0 },
+    ])
+    .mockResolvedValueOnce([{ word_id: 1, text: '食事' }]);
   txQuery.mockResolvedValue([]);
   loadGridWords.mockResolvedValueOnce([
     { id: 1, text: '食事', reading: 'しょくじ', parts: null, cards: [], known: true, trouble: false },
@@ -194,6 +209,10 @@ test('kanjiGrid handles media, character, unfiltered cache-miss and filtered req
         expect.objectContaining({ day: '2026-12-12' }),
         expect.objectContaining({ day: '2026-12-13' }),
       ]),
+      practice: expect.objectContaining({
+        writing: expect.objectContaining({ familiar: '食', learning: '事' }),
+        recognition: expect.objectContaining({ familiar: '' }),
+      }),
       sources: ['anki'],
       decks: ['Core'],
       notes: [1],

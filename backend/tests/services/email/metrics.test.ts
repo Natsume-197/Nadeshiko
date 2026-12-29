@@ -60,6 +60,7 @@ describe('the email metric contract', () => {
       'magic-link',
       'recap',
       'request-update',
+      'study-reminder',
       'unknown',
       'verify-new-email',
       'welcome',

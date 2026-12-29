@@ -7,9 +7,10 @@ const accountBenefits = [
   { key: 'collections', icon: mdiBookmarkMultipleOutline },
   { key: 'sync', icon: mdiHistory },
 ] as const;
-import { type AuthProvider, authIntentStorage, updateAuthIntent } from '~/utils/authAnalytics';
+import { type AuthProvider, startWelcome, authIntentStorage, updateAuthIntent } from '~/utils/authAnalytics';
 
 const store = userStore();
+const localePath = useLocalePath();
 const { $i18n } = useNuxtApp();
 const posthog = usePostHog();
 const magicLinkEmail = ref('');
@@ -118,6 +119,9 @@ const handleLoginCode = async () => {
     resetMagicLinkState();
     closeLoginModal();
     useToastSuccess($i18n.t('modalauth.labels.successfullogin'));
+    if (startWelcome(store, window.location.href, loginModalSource.value === 'anki_addon')) {
+      await navigateTo(localePath('/welcome'));
+    }
     return;
   }
 

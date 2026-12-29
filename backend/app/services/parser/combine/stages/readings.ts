@@ -1,6 +1,6 @@
 import { align, guessRubyText } from '../../furigana';
 import { HOUR_PINS } from '../data/numeralPins';
-import type { WordReadings } from '../lexicon';
+import { commonFirst, type WordReadings } from '../lexicon';
 import { isSymbolClass } from '../group';
 import {
   hasKanji,
@@ -66,7 +66,7 @@ function pickWord(
   read: (kana: string) => string | undefined,
   sudachi: string | undefined,
 ): WordReadings | undefined {
-  const ordered = [...words].sort((a, b) => Number(b.common) - Number(a.common) || a.id - b.id);
+  const ordered = commonFirst(words);
   if (!sudachi) return ordered[0];
   const agreeing = ordered.find((word) => word.kana.some((kana) => read(kana) === sudachi));
   if (agreeing) return agreeing;
@@ -81,6 +81,13 @@ function pickWord(
   }
   return best;
 }
+
+/** Whether a reading has a が or を that the spelling leaves out: JMdict reads お腹すく as both おなかがすく and おなかすく. */
+const addsParticle = (kana: string, spelling: string, readings: readonly string[]) =>
+  ['が', 'を'].some(
+    (particle) =>
+      !spelling.includes(particle) && readings.includes(kana.replace(particle, '')) && kana.includes(particle),
+  );
 
 /** The part of a Sudachi reading we can trust: katakana up to its first copied surface character (セン手 → せん). */
 const trustedReading = (reading: string) => {
@@ -128,6 +135,7 @@ export function linkReadings(groups: Group[], ctx: CombineContext): Group[] {
     if (!word) return;
     let reading: string | undefined;
     for (const kana of word.kana) {
+      if (addsParticle(kana, group.d, word.kana)) continue;
       reading = read(kana);
       if (reading) break;
     }

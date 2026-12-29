@@ -2,6 +2,8 @@ import '@config/boot';
 import { logger } from '@config/log';
 import { AppDataSource } from '@config/database';
 import type { SlimToken } from '@app/models/Segment';
+import { applyNames } from '@app/services/mediaNames/apply';
+import { loadTitleNames } from '@app/services/mediaNames/store';
 import { segmentParser } from '@app/services/parser';
 import { formatEta, runPipelined, SentenceParseCache } from '@app/services/parser/reparsePipeline';
 import { runWithDatabase } from './lib/runWithDatabase';
@@ -88,6 +90,9 @@ function parseArgs(): { after: number; stale: boolean } {
 interface PageRow {
   id: number;
   content: string;
+  media_id: number;
+  content_english: string;
+  content_spanish: string;
 }
 
 async function main(): Promise<void> {
@@ -120,7 +125,7 @@ async function main(): Promise<void> {
     prefetch: PREFETCH,
     readNext: async (): Promise<PageRow[] | null> => {
       const rows: PageRow[] = await AppDataSource.query(
-        `SELECT id, content
+        `SELECT id, content, media_id, content_english, content_spanish
            FROM "Segment"
           WHERE id > $1
             AND ($3::text IS NULL OR parser_version IS DISTINCT FROM $3)
@@ -138,7 +143,19 @@ async function main(): Promise<void> {
         rows.map((row) => row.content),
         async (misses) => (await parseWithRetry(misses)).map((tokens) => JSON.stringify(tokens)),
       );
-      return { payloads: batch.values, cacheHits: batch.cacheHits, batchDedupes: batch.batchDedupes, started };
+      // After the cache, which one line of several titles shares: each title reads its names its own way.
+      const namesOf = await loadTitleNames(
+        AppDataSource,
+        rows.map((row) => row.media_id),
+      );
+      const payloads = rows.map((row, i) => {
+        const parsed = batch.values[i] as string;
+        const names = namesOf(row.media_id);
+        if (names.size === 0) return parsed;
+        const translations = { english: row.content_english, spanish: row.content_spanish };
+        return JSON.stringify(applyNames(JSON.parse(parsed) as SlimToken[], names, translations));
+      });
+      return { payloads, cacheHits: batch.cacheHits, batchDedupes: batch.batchDedupes, started };
     },
     writePage: async (rows, parsed) => {
       const [res]: Array<{ changed_count: number }> = await AppDataSource.query(

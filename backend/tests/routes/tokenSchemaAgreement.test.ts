@@ -5,8 +5,8 @@ import { s_Token } from '../../generated/schemas';
 import type { SlimToken } from '../../app/models/Segment';
 
 /** Use every field emitted by `toSlimToken`, with realistic values, and type the fixture as `SlimToken` so
- * model/schema drift fails to compile. */
-const FULL_TOKEN: Required<Omit<SlimToken, 'parts' | 'f' | 'inflection'>> &
+ * model/schema drift fails to compile. `raw` is left out: it is stored for the title's names and never served. */
+const FULL_TOKEN: Required<Omit<SlimToken, 'parts' | 'f' | 'inflection' | 'raw'>> &
   Pick<SlimToken, 'parts' | 'f' | 'inflection'> = {
   s: '食べました',
   d: '食べる',

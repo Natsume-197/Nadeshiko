@@ -5,7 +5,8 @@ import { loadFixtures, type LoadedFixtures } from '../fixtures/loader';
 import { Segment, SegmentStatus, type SlimToken } from '@app/models/Segment';
 import { setBossInstance } from '@app/workers/pgBossClient';
 import { registerTokenParseWorker } from '@app/workers/tokenParseWorker';
-import { TOKEN_PARSE_QUEUE, TOKEN_SWEEP_QUEUE } from '@app/workers/queueNames';
+import { MEDIA_NAMES_QUEUE, TOKEN_PARSE_QUEUE, TOKEN_SWEEP_QUEUE } from '@app/workers/queueNames';
+import { setNameByHand } from '@app/services/mediaNames/store';
 import { NADESHIKO_PARSER_REVISION, parseWithNadeshiko } from '@app/services/parser/nadeshiko';
 
 vi.mock('@app/services/parser/nadeshiko', async (importOriginal) => {
@@ -93,6 +94,24 @@ describe('token parse worker', () => {
     // The UPDATE is a raw statement, so no subscriber fires — the worker owning
     // the reindex is what keeps this path from needing a second command.
     expect(insert).toHaveBeenCalledWith('es-sync-update', [{ data: { segmentId: segment.id, operation: 'UPDATE' } }]);
+  });
+
+  it('reads the names of the sentence’s title its own way, and asks for the title to be looked at again', async () => {
+    const segment = await buildSegment({ contentJa: '月', contentEn: 'Light', contentEs: 'Light' });
+    await setNameByHand(Segment.getRepository(), segment.mediaId, '月', 'らいと');
+    parseWithNadeshikoMock.mockResolvedValue([tokensFor('月')]);
+
+    await handlers[TOKEN_PARSE_QUEUE]([{ data: { segmentId: segment.id } } as Job<any>]);
+
+    const reloaded = await Segment.findOneByOrFail({ id: segment.id });
+    expect(reloaded.tokens).toMatchObject([{ s: '月', r: 'ライト', raw: tokensFor('月') }]);
+    expect(sendDebounced).toHaveBeenCalledWith(
+      MEDIA_NAMES_QUEUE,
+      { mediaId: segment.mediaId },
+      null,
+      expect.any(Number),
+      `${segment.mediaId}`,
+    );
   });
 
   it('refuses to write an analysis of a sentence that has since been edited', async () => {

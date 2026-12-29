@@ -1,4 +1,5 @@
 import { mediaSummary } from '#shared/utils/mediaSummary';
+import { isCacheableEpisodeStats } from '~~/server/utils/episodeStatsCache';
 import type { MediaEpisodeRow } from '../episodes/[publicId].get';
 import type { EpisodeStats } from '../episode-stats/[publicId].get';
 
@@ -11,6 +12,7 @@ export default defineEventHandler(async (event) => {
     $fetch<EpisodeStats[]>(`/api/media/episode-stats/${id}`).catch(() => []),
   ]);
   if (!rows.length && !stats.length) throw createError({ statusCode: 503, statusMessage: 'Media figures unavailable' });
-  if (rows.length && stats.length) setResponseHeader(event, 'Cache-Control', 'public, max-age=300');
+  const cacheable = rows.length > 0 && isCacheableEpisodeStats(stats);
+  setResponseHeader(event, 'Cache-Control', cacheable ? 'public, max-age=300' : 'no-store');
   return mediaSummary(rows, stats);
 });

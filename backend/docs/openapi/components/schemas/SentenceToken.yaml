@@ -1,0 +1,62 @@
+type: object
+description: One word of a parsed sentence. Offsets count UTF-16 units, as JavaScript strings do.
+required: [s, d, r, b, e, p]
+properties:
+  s:
+    type: string
+    description: As written in the sentence.
+  d:
+    type: string
+    description: Dictionary form.
+  r:
+    type: string
+    description: Reading, in katakana.
+  b:
+    type: integer
+    description: Where it starts.
+  e:
+    type: integer
+    description: Where it ends.
+  p:
+    type: string
+    description: UniDic part of speech.
+  kind:
+    type: string
+  posLabel:
+    type: string
+  pt:
+    type: string
+    description: Short part of speech, for the word lookup.
+  parts:
+    type: array
+    items:
+      type: object
+      required: [s, b, e]
+      properties:
+        s:
+          type: string
+        b:
+          type: integer
+        e:
+          type: integer
+  f:
+    type: array
+    description: Ruby aligned to the word as written.
+    items:
+      type: object
+      required: [t]
+      properties:
+        t:
+          type: string
+        r:
+          type: string
+  inflection:
+    type: object
+    required: [labels, base]
+    properties:
+      labels:
+        type: array
+        items:
+          type: string
+      base:
+        type: string

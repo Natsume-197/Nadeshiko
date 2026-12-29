@@ -278,11 +278,13 @@ const [DefineLevelRow, ReuseLevelRow] = createReusableTemplate();
       <div class="kanji-index__box-head">
         <b class="truncate">{{ query || currentLabel }}</b>
         <template v-if="progress && panel?.summary">
-          <span class="ms-auto h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift">
-            <span class="block h-full rounded-full" :style="{ background: panel.summary.color, width: `${100 * panel.summary.familiar / panel.summary.total}%` }" />
+          <span class="ms-auto flex h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift" :title="`${panel.summary.familiarLabel}: ${panel.summary.familiar} · ${panel.summary.learningLabel}: ${panel.summary.inProgress}`">
+            <span class="h-full" :style="{ background: panel.summary.color, width: `${100 * panel.summary.familiar / panel.summary.total}%` }" />
+            <span v-if="panel.summary.inProgress" class="h-full" :style="{ background: panel.summary.learningColor, width: `${100 * panel.summary.inProgress / panel.summary.total}%` }" />
           </span>
-          <span class="shrink-0 text-sm tabular-nums">{{ panel.summary.familiar }} / {{ panel.summary.total }}</span>
-          <span class="w-12 text-end text-xs text-ink-muted">{{ Math.round(100 * panel.summary.familiar / panel.summary.total) }}%</span>
+          <span class="shrink-0 text-sm tabular-nums" :title="panel.summary.familiarLabel">{{ panel.summary.familiar }} / {{ panel.summary.total }}</span>
+          <span v-if="panel.summary.inProgress" class="shrink-0 text-xs font-medium tabular-nums" :style="{ color: panel.summary.learningColor }" :title="panel.summary.learningLabel">+{{ panel.summary.inProgress }}</span>
+          <span class="w-10 text-end text-xs tabular-nums text-ink-muted">{{ Math.round(100 * panel.summary.familiar / panel.summary.total) }}%</span>
         </template>
         <span v-else class="ms-auto text-sm tabular-nums text-ink-muted">{{ tiles.length }}</span>
       </div>

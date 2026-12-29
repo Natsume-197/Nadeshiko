@@ -471,7 +471,7 @@ describe('definition box settings popover', () => {
     await wrapper.get('[data-testid="word-entry-pref-collapsed"]').setValue(true);
     expect(wrapper.find('[data-testid="word-entry-senses"]').exists()).toBe(false);
 
-    await wrapper.get('[data-testid="word-entry-collapse"]').trigger('click');
+    await wrapper.get('[data-testid="word-entry-pref-collapsed"]').setValue(false);
     expect(wrapper.find('[data-testid="word-entry-senses"]').exists()).toBe(true);
   });
 

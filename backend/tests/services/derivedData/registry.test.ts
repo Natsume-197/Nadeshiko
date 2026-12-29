@@ -29,7 +29,11 @@ const unavailable = Object.assign(new Error('cluster unavailable'), { meta: { st
 function fakeEs(over: Record<string, unknown> = {}) {
   const es = {
     count: vi.fn(async () => ({ count: 0 })),
-    indices: { getMapping: vi.fn(async () => ({})), putMapping: vi.fn(async () => ({ acknowledged: true })) },
+    indices: {
+      getMapping: vi.fn(async () => ({})),
+      getSettings: vi.fn(async () => ({})),
+      putMapping: vi.fn(async () => ({ acknowledged: true })),
+    },
     ...over,
   };
   return es as typeof es & Client;
@@ -204,6 +208,25 @@ describe('episode_figures dataset', () => {
   });
 });
 
+describe('media_names dataset', () => {
+  const names = dataset('media_names');
+
+  it('is stale while a title was never looked at, and then only looks at those', async () => {
+    await TestDataSource.query('DELETE FROM "MediaNameBuild"');
+    const [{ count }] = await TestDataSource.query<Array<{ count: string }>>('SELECT count(*) FROM "Media"');
+    expect(await names.isStale!(context())).toBe(
+      Number(count) > 0 ? `${count} title(s) whose names were never looked for` : null,
+    );
+    expect(await names.commands(context(), { ...neverBuilt, full: false })).toEqual([['npm', 'run', 'media:names']]);
+  });
+
+  it('looks at every title again after new tokens, before grammar and the index read them', async () => {
+    expect(await names.commands(context(), afterNewTokens)).toEqual([['npm', 'run', 'media:names', '--', '--all']]);
+    expect(dataset('grammar').dependsOn).toContain('media_names');
+    expect(dataset('segment_index').dependsOn).toContain('media_names');
+  });
+});
+
 describe('title_figures dataset', () => {
   const figures = dataset('title_figures');
 
@@ -315,6 +338,42 @@ describe('segment_index dataset', () => {
     expect(await segmentIndex.commands(context(), neverBuilt)).toEqual([
       ['npm', 'run', 'es:reindex', '--', '--allow-prod-destructive'],
     ]);
+  });
+
+  it('reindexes everything when the word frequencies were counted after the index was made', async () => {
+    const countedAt = (when: string) =>
+      TestDataSource.query(
+        `INSERT INTO dict.source (name, version, imported_at) VALUES ('corpus-frequency', 'test', $1)
+         ON CONFLICT (name) DO UPDATE SET imported_at = excluded.imported_at`,
+        [when],
+      );
+    const es = fakeEs();
+    es.indices.getSettings.mockResolvedValue({
+      nadedb_test_v3: { settings: { index: { creation_date: String(Date.parse('2026-12-22T03:16:29Z')) } } },
+    } as never);
+
+    await countedAt('2026-12-22T03:49:57Z');
+    expect(await segmentIndex.isStale!(context(es))).toBe('words told apart before the current word frequency');
+    // Even if an incremental sync has moved its stamp forward since.
+    expect(await segmentIndex.commands(context(es), afterNewTokens)).toEqual([
+      ['npm', 'run', 'es:reindex', '--', '--allow-prod-destructive'],
+    ]);
+
+    await countedAt('2026-12-22T03:00:00Z');
+    expect(await segmentIndex.isStale!(context(es))).toBeNull();
+  });
+
+  it('does not call an index that does not exist stale, but does not hide an outage', async () => {
+    await TestDataSource.query(
+      `INSERT INTO dict.source (name, version) VALUES ('corpus-frequency', 'test') ON CONFLICT (name) DO NOTHING`,
+    );
+    const missing = fakeEs();
+    missing.indices.getSettings.mockRejectedValue(notFound);
+    expect(await segmentIndex.isStale!(context(missing))).toBeNull();
+
+    const down = fakeEs();
+    down.indices.getSettings.mockRejectedValue(unavailable);
+    await expect(segmentIndex.isStale!(context(down))).rejects.toBe(unavailable);
   });
 
   it('has data only when the index holds documents', async () => {

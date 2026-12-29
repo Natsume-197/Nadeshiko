@@ -21,8 +21,13 @@ vi.mock('h3', async (importOriginal) => ({
   },
 }));
 
+let cacheOptions: { getKey: (event: FakeEvent) => Promise<string> } | undefined;
+
 vi.stubGlobal('defineEventHandler', (fn: unknown) => fn);
-vi.stubGlobal('defineCachedEventHandler', (fn: unknown) => fn);
+vi.stubGlobal('defineCachedEventHandler', (fn: unknown, options: typeof cacheOptions) => {
+  cacheOptions = options;
+  return fn;
+});
 vi.stubGlobal('useRuntimeConfig', () => ({}));
 vi.stubGlobal('createError', (input: { statusCode: number }) => Object.assign(new Error('error'), input));
 vi.stubGlobal('$fetch', fetchMock);
@@ -34,6 +39,8 @@ const EPISODE = {
   episode: 1,
   segments: 229,
   durationMs: 1_277_690,
+  speechMs: 800_000,
+  words: 1_200,
   uniqueWords: 450,
   charsPerMinute: 294,
   averageSegmentChars: 14.8,
@@ -54,6 +61,43 @@ describe('GET /api/media/episode-stats/:publicId', () => {
     await expect(handler(e)).resolves.toEqual([EPISODE]);
     expect(fetchMock).toHaveBeenCalledWith('http://backend/v1/media/SPZaYublW7Xu/episode-stats', expect.anything());
     expect(e.headers['cache-control']).toBe('public, max-age=3600');
+  });
+
+  test('marks empty stats as no-store so Nitro does not freeze an unindexed title for an hour', async () => {
+    fetchMock.mockResolvedValueOnce({ episodes: [] });
+    const e = event('SPZaYublW7Xu');
+    await expect(handler(e)).resolves.toEqual([]);
+    expect(e.headers['cache-control']).toBe('no-store');
+  });
+
+  test('marks untokenized episodes (words === 0) as no-store during ingestion', async () => {
+    const untokenized = { ...EPISODE, segments: 100, words: 0, uniqueWords: 0 };
+    fetchMock.mockResolvedValueOnce({ episodes: [untokenized] });
+    const e = event('SPZaYublW7Xu');
+    await expect(handler(e)).resolves.toEqual([untokenized]);
+    expect(e.headers['cache-control']).toBe('no-store');
+  });
+
+  test('rolls the cache key over when the episode list gains segments or episodes', async () => {
+    fetchMock.mockResolvedValueOnce([{ episodeNumber: 1, segmentCount: 100 }]);
+    const firstKey = await cacheOptions!.getKey(event('SPZaYublW7Xu'));
+
+    fetchMock.mockResolvedValueOnce([
+      { episodeNumber: 1, segmentCount: 486 },
+      { episodeNumber: 2, segmentCount: 355 },
+    ]);
+    const secondKey = await cacheOptions!.getKey(event('SPZaYublW7Xu'));
+
+    expect(firstKey).not.toBe(secondKey);
+    expect(fetchMock).toHaveBeenCalledWith('/api/media/episodes/SPZaYublW7Xu');
+  });
+
+  test('skips fetching episode list in getKey for invalid ids and falls back on lookup failure', async () => {
+    await cacheOptions!.getKey(event('../admin'));
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    fetchMock.mockRejectedValueOnce(new Error('offline'));
+    await expect(cacheOptions!.getKey(event('SPZaYublW7Xu'))).resolves.toMatch(/^[0-9a-f]{64}$/);
   });
 
   test('rejects a malformed id without calling the backend', async () => {

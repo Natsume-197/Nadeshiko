@@ -115,7 +115,7 @@ describe('search, unhandled reports and preferences', () => {
 
     expect(query.function_score).toBeUndefined();
     expect(query.bool.filter).toContainEqual({ terms: { status: ['ACTIVE'] } });
-    expect(query.bool.must[0].function_score.query.dis_max.queries[0].bool.must[0].query_string.query).toBe('ねこ');
+    expect(JSON.stringify(query.bool.must[0].function_score.query)).toContain('"ねこ"');
     // Only the recurring opening/ending repeats, which the reader view always leaves out.
     expect(query.bool.must_not).toEqual([HIDE_REPEATS]);
   });

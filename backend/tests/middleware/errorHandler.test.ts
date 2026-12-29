@@ -467,6 +467,27 @@ describe('handleErrors', () => {
     });
   });
 
+  describe('a body that a parser could not take', () => {
+    const app = express();
+    app.use(express.json({ limit: 20 }));
+    app.post('/test', (_req, res) => res.json({}));
+    app.use(handleErrors as ErrorRequestHandler);
+
+    it.each([
+      ['over the limit', 'identity', JSON.stringify({ word: 'x'.repeat(20) }), 'request entity too large'],
+      ['not packed as it claims', 'gzip', '{}', 'incorrect header check'],
+      ['packed in a way nobody knows', 'zip', '{}', 'unsupported content encoding "zip"'],
+    ])('is a 400 when it is %s', async (_, encoding, body, why) => {
+      const res = await request(app)
+        .post('/test')
+        .set({ 'Content-Type': 'application/json', 'Content-Encoding': encoding })
+        .send(body);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toMatchObject({ code: 'INVALID_REQUEST', detail: `Could not read the body: ${why}` });
+    });
+  });
+
   describe('unknown errors', () => {
     it('returns 500 INTERNAL_SERVER_EXCEPTION', async () => {
       const app = createErrorApp(() => {

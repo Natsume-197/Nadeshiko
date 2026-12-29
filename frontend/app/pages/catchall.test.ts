@@ -137,12 +137,6 @@ describe('what kind of thing the page claims to be', () => {
     expect(article()).toBeUndefined();
   });
 
-  test('the changelog is not either', async () => {
-    await render(doc(), '/en/changelog');
-
-    expect(article()).toBeUndefined();
-  });
-
   test('a blog post with no title claims no Article', async () => {
     await render(doc({ title: '' }), '/en/blog/hello');
 

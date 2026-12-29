@@ -3,7 +3,14 @@ import { apiErrorStatus } from '~/utils/apiError';
 import { lruRecall, lruRemember } from '~/utils/lruMap';
 import type { DictionaryCandidate } from '~/utils/wordCard';
 import type { WordRef } from '~/utils/tokenEnrichment';
-import { WORDS_PER_PREDICTION } from '#shared/utils/wordPrediction';
+import {
+  PREDICTION_LEMMA_MAX,
+  PREDICTION_POS_MAX,
+  PREDICTION_READING_MAX,
+  PREDICTION_SURFACE_MAX,
+  PREDICTIONS_PER_MINUTE,
+  WORDS_PER_PREDICTION,
+} from '#shared/utils/wordPrediction';
 
 /**
  * Share lookups across component instances. Cache in-flight promises to deduplicate simultaneous hovers and
@@ -199,8 +206,6 @@ export function predictingWord(ref: WordRef, locale: string): boolean {
   return prediction?.keys.has(cacheKey(ref, locale, readerStack())) ?? false;
 }
 
-/** Prediction requests a minute, one under the route's limit: going over it pauses them all. */
-const PREDICTIONS_PER_MINUTE = 14;
 let predictionTimes: number[] = [];
 
 /** Whether something nobody has clicked may cost this reader a request now. */
@@ -215,7 +220,10 @@ export function mayPredict(): boolean {
 
 /** Within the length limits the prediction route accepts: one word over them would refuse the whole batch. */
 const fitsPrediction = (ref: WordRef) =>
-  ref.lemma.length <= 100 && ref.surface.length <= 100 && ref.reading.length <= 200 && ref.pos.length <= 16;
+  ref.lemma.length <= PREDICTION_LEMMA_MAX &&
+  ref.surface.length <= PREDICTION_SURFACE_MAX &&
+  ref.reading.length <= PREDICTION_READING_MAX &&
+  ref.pos.length <= PREDICTION_POS_MAX;
 
 /** Ask about `words` in one request and keep the answers. Returns how many of them, from the first, the server got to. */
 async function predictWords(words: Array<[string, WordRef]>, locale: string, signal?: AbortSignal): Promise<number> {

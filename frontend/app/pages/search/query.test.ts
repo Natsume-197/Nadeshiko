@@ -95,6 +95,7 @@ vi.stubGlobal('useSearchGrammarCatalog', () => ({
 const defaultTrackerSync = () => ({
   filterMode: ref('all'),
   searchFilters: ref({ include: [], exclude: [], emptyIncludeMatch: false }),
+  loadBeforeSearch: vi.fn(async () => {}),
 });
 vi.stubGlobal('useTrackerSync', defaultTrackerSync);
 vi.stubGlobal('useTranslationVisibility', () => ({
@@ -663,6 +664,7 @@ describe('route-to-scope priming', () => {
             exclude: [{ mediaPublicId: 'm-plan' }],
             emptyIncludeMatch: false,
           }),
+          loadBeforeSearch: vi.fn(async () => {}),
         })),
       scope: {
         query: 'dog',
@@ -716,5 +718,24 @@ describe('route-to-scope priming', () => {
     expect(probe.sentenceScopes).toEqual([expect.objectContaining({ query: 'cat', annotateComprehension: true })]);
     expect(probe.asyncKeys[0]).toBe('search-sentence-outcomes-cat-all-comp-annotated');
     expect(sdkHttp.search).not.toHaveBeenCalled();
+  });
+
+  test('the anime tracker is read first, so the first page is fetched once, already without the hidden titles', async () => {
+    const searchFilters = ref({ include: [], exclude: [] as { mediaPublicId: string }[], emptyIncludeMatch: false });
+    vi.stubGlobal('useTrackerSync', () => ({
+      filterMode: ref('all'),
+      searchFilters,
+      loadBeforeSearch: async () => {
+        await Promise.resolve();
+        searchFilters.value = { ...searchFilters.value, exclude: [{ mediaPublicId: 'm-plan' }] };
+      },
+    }));
+    const probe = probePage();
+    await render(null, '/en/search/cat');
+
+    const filtered = expect.objectContaining({ query: 'cat', trackerMediaExclude: [{ mediaPublicId: 'm-plan' }] });
+    expect(probe.sentenceScopes).toEqual([filtered]);
+    expect(probe.statsScopes).toEqual([filtered]);
+    expect(probe.asyncKeys[0]).toBe('search-sentence-outcomes-cat-all-tracker-all-0-1-0');
   });
 });

@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "server": { "$ref": "#/definitions/address" },
+    "files": { "$ref": "#/definitions/address" }
+  },
+  "definitions": {
+    "address": {
+      "type": "string",
+      "pattern": "^\\s*(https://[^\\s/?#@]+|http://(localhost|127\\.0\\.0\\.1)(:\\d{1,5})?)/?\\s*$",
+      "error_msg": "{path}: it has to begin with https://, or with http://localhost if it is on this computer, and have nothing after the name and the port."
+    }
+  }
+}

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiChevronUp, mdiDotsHorizontal, mdiTable } from '@mdi/js';
+import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiDotsHorizontal, mdiTable } from '@mdi/js';
 import {
   cardForms,
   cardSenses,
@@ -134,12 +134,9 @@ const shownChoices = computed(() =>
 const hiddenChips = computed(() => choices.value.length - shownChoices.value.length);
 
 const shown = computed<DictionaryWord>(() => choices.value[selected.value]?.word ?? props.entry);
-const { isEnabled: vocabEnabled } = useVocabulary();
-/** The JMdict word the reader can mark from the header, when Smart Search is on. */
+/** The JMdict word whose state the header shows. */
 const stateWordId = computed<number | null>(() => {
-  const w = shown.value;
-  if (!vocabEnabled.value || w.dictionary !== 'jmdict') return null;
-  const id = Number(w.sourceId);
+  const id = shown.value.dictionary === 'jmdict' ? Number(shown.value.sourceId) : 0;
   return Number.isInteger(id) && id > 0 ? id : null;
 });
 const isPrimary = computed(() => selected.value === 0);
@@ -256,14 +253,12 @@ const { prefs, setPref } = useWordEntryPreferences();
 const settingsOpen = ref(false);
 const conjugationsOpen = ref(false);
 const settingsEl = ref<HTMLElement | null>(null);
-const localCollapsed = ref<boolean | null>(null);
-const isCollapsed = computed(() => localCollapsed.value ?? prefs.collapsed);
+const isCollapsed = computed(() => prefs.collapsed);
 const conjugations = computed(() => buildConjugationTable(shown.value));
 
 watch(
   () => props.entry,
   () => {
-    localCollapsed.value = null;
     conjugationsOpen.value = false;
     entryOpen.value = false;
   },
@@ -333,9 +328,8 @@ function toggleEntryOpen() {
   posthog.capture('word_entry_interacted', { action: entryOpen.value ? 'entry_opened' : 'entry_closed' });
 }
 
-function toggleCollapsed() {
-  const next = !isCollapsed.value;
-  localCollapsed.value = next;
+function setCollapsed(next: boolean) {
+  setPref('collapsed', next);
   posthog.capture('word_entry_interacted', { action: next ? 'collapsed' : 'expanded' });
 }
 
@@ -540,7 +534,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
         </button>
       </fieldset>
 
-      <div class="word-entry__header" :class="{ 'is-collapsed': isCollapsed }">
+      <div class="word-entry__header">
         <div class="word-entry__title">
           <span class="word-entry__word" lang="ja">
             <template v-if="furigana.length > 0">
@@ -614,7 +608,14 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
         </div>
 
         <div class="word-entry__header-actions">
-          <SearchWordStateControl v-if="stateWordId" :word-id="stateWordId" where="word-entry" size="entry" />
+          <StudyWordButton
+            v-if="stateWordId"
+            :word-id="stateWordId"
+            :headword="shown.headword"
+            :reading="shown.reading"
+            where="word-entry"
+            size="entry"
+          />
           <SearchWordWatchButton v-if="watchQuery" :query="watchQuery" mode="NEW_SENTENCES" />
           <span v-if="stateWordId || watchQuery" class="word-entry__actions-sep" aria-hidden="true" />
 
@@ -664,10 +665,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
                   class="word-entry__switch"
                   :checked="prefs.collapsed"
                   data-testid="word-entry-pref-collapsed"
-                  @change="
-                    setPref('collapsed', ($event.target as HTMLInputElement).checked);
-                    localCollapsed = null;
-                  "
+                  @change="setCollapsed(($event.target as HTMLInputElement).checked)"
                 />
               </label>
 
@@ -686,20 +684,6 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            class="word-entry__icon-btn"
-            :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :aria-expanded="!isCollapsed"
-            data-testid="word-entry-collapse"
-            @click="toggleCollapsed"
-          >
-            <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
-            </svg>
-          </button>
         </div>
 
         <!-- A conjugated search (食べた) says what the conjugation does, as the card does for a word met in a
@@ -1025,36 +1009,50 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
 <style scoped>
 /* Colours and chips are the word card's (SegmentTokenText.vue, `.token-tooltip__*`); sizes are larger, for a page. */
-/* The chips above, then the entry's card. */
+/* The chips above, then the entry. Below `md` the page column is full-bleed, and the entry with it. */
 .word-entry-wrap {
   min-width: 0;
   max-width: 100%;
-  margin: 4px 12px 18px;
-}
-
-@media (min-width: 640px) {
-  .word-entry-wrap {
-    margin: 4px 16px 22px;
-  }
+  margin: 0 0 16px;
 }
 
 @media (min-width: 768px) {
   .word-entry-wrap {
-    margin: 4px 0 24px;
+    margin: 0 0 24px;
   }
 }
 
+/* A panel with its header as a band from edge to edge, in the fill, line and corners of the filter panels beside it:
+   the panel carries the band's tone and the body and footer paint the page's over it. Below `md` it runs the width of
+   the screen, so it has no line or corners, and its text sits on the search box's edge. Nothing is clipped, so the
+   settings menu can hang out of a collapsed panel. */
 .word-entry {
+  --pad: 16px;
+  --radius: 0px;
+
   position: relative;
   display: flex;
   flex-direction: column;
   min-width: 0;
   max-width: 100%;
-  background: transparent;
-  border: 0;
-  border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
-  border-radius: 0;
+  background: var(--surface);
   color: var(--ink);
+}
+
+@media (min-width: 768px) {
+  .word-entry {
+    --pad: 20px;
+    --radius: 8px;
+
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+}
+
+.word-entry__body-wrap,
+.word-entry__footer {
+  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  background: var(--background);
 }
 
 /* Homograph / reverse-search switcher: single horizontal row of hairline chip buttons. */
@@ -1065,7 +1063,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   gap: 6px;
   min-width: 0;
   margin: 0;
-  padding: 4px 0 10px;
+  padding: 12px var(--pad) 10px;
   border: 0;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
   overflow-x: auto;
@@ -1152,11 +1150,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  padding: 8px 0 6px;
-}
-
-.word-entry__header.is-collapsed {
-  padding-bottom: 12px;
+  padding: 12px var(--pad);
 }
 
 .word-entry__title {
@@ -1228,7 +1222,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
     grid-template-columns: auto auto minmax(0, 1fr) auto;
     align-items: center;
     gap: 8px 12px;
-    padding: 10px 0 6px;
+    padding: 14px var(--pad);
   }
 
   .word-entry__title {
@@ -1277,16 +1271,6 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 @media (min-width: 640px) {
   .word-entry__actions-sep {
     display: block;
-  }
-}
-
-@media (min-width: 768px) {
-  .word-entry__header {
-    padding: 10px 0 6px;
-  }
-
-  .word-entry__header.is-collapsed {
-    padding-bottom: 12px;
   }
 }
 
@@ -1530,11 +1514,12 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 .word-entry__content {
   display: flex;
   flex-direction: column;
+  padding: 0 var(--pad);
 }
 
 .word-entry__main {
   min-width: 0;
-  padding: 10px 0 14px;
+  padding: 14px 0;
 }
 
 .word-entry__kanji-aside {
@@ -1552,7 +1537,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   }
 
   .word-entry__kanji-aside {
-    padding: 10px 0 14px;
+    padding: 14px 0;
     border-top: 0;
   }
 }
@@ -1570,14 +1555,19 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   flex-wrap: nowrap;
   align-items: center;
   gap: 12px;
-  padding: 10px 0 12px;
-  border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  padding: 10px var(--pad) 12px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 
 .word-entry__footer::-webkit-scrollbar {
   display: none;
+}
+
+/* Whichever comes last follows the panel's corners. */
+.word-entry__footer,
+.word-entry__body-wrap:not(:has(+ .word-entry__footer)) {
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
 }
 
 .word-entry__footer.has-open-pill {
@@ -1588,7 +1578,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   .word-entry__footer {
     flex-wrap: wrap;
     gap: 10px 24px;
-    padding: 10px 0 14px;
+    padding: 10px var(--pad) 14px;
     overflow-x: visible;
   }
 

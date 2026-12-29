@@ -28,6 +28,7 @@ const KINDS = [
   'request-update',
   'word-available',
   'word-digest',
+  'study-reminder',
   'broadcast',
   'recap',
   'unknown',

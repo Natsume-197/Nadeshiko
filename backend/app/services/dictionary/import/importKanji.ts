@@ -1,9 +1,10 @@
+import { KANKEN_LEVELS } from '@brigadasos/nadeshiko-shared/kanjiGrid';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Kanjidic2, Kanjidic2Character, Kradfile } from '@scriptin/jmdict-simplified-types';
 import type { DataSource } from 'typeorm';
 import { inTransaction, recordSource } from './db';
-import { hasKanji } from './entries';
+import { hasKanji, isKana } from './entries';
 
 /**
  * The kanji card's data (task 44), one importer per upstream source. Each replaces its own table in one transaction
@@ -94,8 +95,8 @@ export function kanjiVgCharacter(fileName: string): string | null {
   const match = /^([0-9a-f]{5})\.svg$/.exec(fileName);
   if (!match?.[1]) return null;
   const character = String.fromCodePoint(Number.parseInt(match[1], 16));
-  // Only CJK ideographs; KanjiVG also draws kana, Latin letters and punctuation.
-  return hasKanji(character) ? character : null;
+  // Kanji and Japanese kana (plus 々, 〆, ー); skip Latin letters, digits and punctuation.
+  return hasKanji(character) || isKana(character) ? character : null;
 }
 
 async function replaceTable(
@@ -373,26 +374,14 @@ export async function importRadicals(
 }
 
 /** Kanji Kentei levels, easiest first. */
-export const KANKEN_LEVELS = [
-  '10級',
-  '9級',
-  '8級',
-  '7級',
-  '6級',
-  '5級',
-  '4級',
-  '3級',
-  '準2級',
-  '2級',
-  '準1級',
-  '1級',
-] as const;
+export { KANKEN_LEVELS };
 
 /**
  * The Kanji Kentei (漢検) level of each kanji in mimneko/kanji-data's `漢検漢字辞典漢字.csv`, after the official
  * 漢検漢字辞典: a row per character form (the current form and old ones), whose `漢字テキスト` may be empty where the
  * form exists only as an image. `1/準1級` (an old form tested at both top levels) counts as 準1級, `配当外` (not
- * tested) is left out, and a character listed twice keeps its easiest level.
+ * tested) is left out, canonical CJK Compatibility Ideographs (e.g. `海`→`海`, `屮`→`屮`) are normalized to NFC so they
+ * do not duplicate stroke-less codepoints, and a character listed twice keeps its easiest level.
  */
 export function kankenLevels(csv: string): Array<{ character: string; level: string }> {
   const lines = csv
@@ -407,7 +396,7 @@ export function kankenLevels(csv: string): Array<{ character: string; level: str
   const easiest = new Map<string, number>();
   for (const line of lines.slice(1)) {
     const fields = csvFields(line);
-    const character = fields[textAt]?.trim() ?? '';
+    const character = (fields[textAt]?.trim() ?? '').normalize('NFC');
     const raw = fields[levelAt]?.trim() ?? '';
     const level = raw === '1/準1級' ? '準1級' : raw;
     const rank = (KANKEN_LEVELS as readonly string[]).indexOf(level);

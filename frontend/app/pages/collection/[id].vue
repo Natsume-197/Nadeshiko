@@ -124,7 +124,13 @@ if (import.meta.client) {
               :initial-stats-outcome="initialStatsOutcome"
               :collection-id="collectionId"
               :collection-name="collectionDetails?.name ?? undefined"
-            />
+            >
+              <template #below-tabs>
+                <div class="mb-3 flex justify-end">
+                  <StudySourceButton :source="{ collection: { publicId: collectionId, name: collectionDetails?.name ?? '' } }" :label="t('study.add.sourceEpisode')" />
+                </div>
+              </template>
+            </SearchContainer>
           </div>
       </div>
     </div>

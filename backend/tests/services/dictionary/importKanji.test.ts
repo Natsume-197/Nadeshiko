@@ -212,13 +212,18 @@ describe('Kanken levels', () => {
     '3,CT-3,CE-4,丂,,親字,配当外,https://example,,,',
     '4,CT-4,CE-5,食,,親字,9級,https://example,,,',
     '4,CT-4,CE-6,食,,その他,2級,https://example,,,',
+    '5,CT-5,CE-7,海,,親字,9級,https://example,,,',
+    '5,CT-5,CE-8,\uFA45,,旧字,1/準1級,https://example,,,',
+    '6,CT-6,CE-9,\uFA3C,,親字,1級,https://example,,,',
   ].join('\n');
 
-  it('reads each character once at its easiest level, 1/準1級 as 準1級, and skips untested or image-only forms', () => {
+  it('reads each character once at its easiest level, normalizes CJK compatibility ideographs to NFC, and skips untested or image-only forms', () => {
     expect(kankenLevels(CSV)).toEqual([
       { character: '亜', level: '準2級' },
       { character: '亞', level: '準1級' },
       { character: '食', level: '9級' },
+      { character: '海', level: '9級' },
+      { character: '屮', level: '1級' },
     ]);
   });
 
@@ -226,7 +231,7 @@ describe('Kanken levels', () => {
     const path = join(dir, 'kanken.csv');
     writeFileSync(path, CSV, 'utf8');
 
-    expect((await importKanken(TestDataSource, path, '0be3577')).rows).toBe(3);
+    expect((await importKanken(TestDataSource, path, '0be3577')).rows).toBe(5);
     expect(await TestDataSource.query(`SELECT level FROM dict.kanji_kanken WHERE character = '食'`)).toEqual([
       { level: '9級' },
     ]);
@@ -234,10 +239,15 @@ describe('Kanken levels', () => {
 });
 
 describe('kanjiVgCharacter', () => {
-  it('names the kanji of a main file and skips variants and non-kanji', () => {
+  it('names kanji and Japanese kana main files and skips variants, Latin letters and punctuation', () => {
     expect(kanjiVgCharacter('0672c.svg')).toBe('本');
+    expect(kanjiVgCharacter('03005.svg')).toBe('々');
+    expect(kanjiVgCharacter('03042.svg')).toBe('あ');
+    expect(kanjiVgCharacter('03079.svg')).toBe('べ');
+    expect(kanjiVgCharacter('030fc.svg')).toBe('ー');
     expect(kanjiVgCharacter('0672c-Kaisho.svg')).toBeNull();
-    expect(kanjiVgCharacter('03042.svg')).toBeNull(); // あ
+    expect(kanjiVgCharacter('00041.svg')).toBeNull(); // A
+    expect(kanjiVgCharacter('03002.svg')).toBeNull(); // 。
   });
 });
 
@@ -278,7 +288,7 @@ describe('importing', () => {
     ]);
   });
 
-  it('replaces dict.kanji_strokes from a KanjiVG folder', async () => {
+  it('replaces dict.kanji_strokes from a KanjiVG folder including kana', async () => {
     const folder = join(dir, 'kanji');
     mkdirSync(folder);
     writeFileSync(
@@ -286,12 +296,21 @@ describe('importing', () => {
       '<path id="kvg:04e00-s1" d="M11,54"/><text transform="matrix(1 0 0 1 5.00 50.00)">1</text>',
       'utf8',
     );
+    writeFileSync(
+      join(folder, '03066.svg'),
+      '<path id="kvg:03066-s1" d="M20,26"/><text transform="matrix(1 0 0 1 12.00 22.00)">1</text>',
+      'utf8',
+    );
     writeFileSync(join(folder, '04e00-Kaisho.svg'), '<path id="kvg:04e00-Kaisho-s1" d="M0,0"/>', 'utf8');
+    writeFileSync(join(folder, '00041.svg'), '<path id="kvg:00041-s1" d="M0,0"/>', 'utf8');
 
     const report = await importKanjiVg(TestDataSource, folder, 'r20260714');
 
-    expect(report.rows).toBe(1);
-    expect(await TestDataSource.query(`SELECT character, paths, numbers FROM dict.kanji_strokes`)).toEqual([
+    expect(report.rows).toBe(2);
+    expect(
+      await TestDataSource.query(`SELECT character, paths, numbers FROM dict.kanji_strokes ORDER BY character`),
+    ).toEqual([
+      { character: 'て', paths: ['M20,26'], numbers: [[12, 22]] },
       { character: '一', paths: ['M11,54'], numbers: [[5, 50]] },
     ]);
     expect(await TestDataSource.query(`SELECT version FROM dict.source WHERE name = 'kanjivg'`)).toEqual([

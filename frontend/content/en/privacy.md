@@ -31,6 +31,28 @@ When you rescue an Anki card, we save the original values of the fields you repl
 
 You can undo a rescue for 7 days. The original fields have no expiration date, even if you delete the note in Anki. We delete them when you delete your saved originals, clear all Card Health data or delete your account.
 
+### Review
+
+When you learn words in Review, your account keeps those words, each of your answers (what you answered, when, how long it took and which scene you saw), the notes and meanings you write, your decks and where their words come from, the episodes you mark as watched, and your settings, including your time zone. We use them to decide when each word comes back, to fit those dates to how you remember, and to show you your statistics. A history you bring from Jiten, jpdb or Anki is kept in the same way. The working copy we make of it while you decide what to bring is deleted after 7 days.
+
+If you also bring the pictures and sounds of your cards, we keep them with the sentence and the translation each card had, to show them to you while you review. Nobody else can open them. You can delete them all at once in the settings of Review, and they are also deleted when you undo the import or delete your account. Those of a card you delete stay for 30 more days.
+
+If you turn on reviewing without a connection, your next cards, with their pictures and sound, stay in that browser until you turn it off or sign out. If you ask for a daily reminder, we use the hour you choose for it.
+
+If you study from a text of your own, your browser opens the file and sends us its sentences, which we use only to find their words. We keep the name of the text (its title, or how it begins) and which words are in each sentence, never the text itself, until 30 days after you remove it from your decks.
+
+You can download all of it from Review at any time. It is deleted when you delete your account.
+
+### Nadeshiko add-on for Anki
+
+The add-on is optional and does nothing until you approve it from your account. It sends us the versions of Anki and of the add-on, your operating system, the names of your decks, note types and fields, which deck you review the most, and whether FSRS is on, so you can choose them here. From the decks you choose, it also sends the words with their readings, when each card is due, and your answers. You can turn off the words and the answers separately. It does not send your other fields, your files or anything about AnkiWeb, except for a deck you decide to review here (see below).
+
+A note you save while Anki is closed waits in your account until the add-on collects it, and then we empty it. One that nobody collects is deleted after a year. Disconnecting an Anki takes its access away at once.
+
+### An Anki deck you review here
+
+If you choose an Anki deck to review on Nadeshiko, the add-on sends us its cards as Anki shows them, the pictures, sounds and fonts they use, when each card is due, and the settings of that deck. It also sends the words of the whole deck with how each one is going, every answer you have given to its cards, and how much you reviewed in it each day. We use all of it only to show you your cards, your words and their history, to work out their dates and to make your statistics. Your answers go to your Anki, and we keep them as part of your history. Nobody else can open this content. We delete the cards and their files when you remove the deck, when your Anki has not connected for 60 days, or when you delete your account. The words, the answers and the days stay until you remove the deck or delete your account. If you keep the deck only here, we delete its cards and their files, and its words and answers become part of your history in Review. The add-on then sends us the notes of those cards, with their pictures and sounds. From them we keep only each card’s sentence, translation, pictures and sounds, in the same way as those you bring from a file.
+
 ### Information from Third-Party Social Media Services
 Nadeshiko allows you to create an account and log in to use the service through the following third-party social media services:
 

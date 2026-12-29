@@ -4,7 +4,7 @@
  */
 
 import type { IdentifyQuery } from '@app/services/dictionary/identify';
-import { lookupKeys, toHiragana } from '@app/services/dictionary/import/entries';
+import { hasKanji, lookupKeys, toHiragana } from '@app/services/dictionary/import/entries';
 import {
   addCandidatesForKey,
   scoreAttributionWord,
@@ -246,6 +246,84 @@ export interface AnkiMatchResult {
   skipped: number;
 }
 
+export type WordMatch = { wordId: number } | { cleaned: string; candidates: number[] } | { reason: UnmatchedReason };
+
+/** The dictionary word that a text of the reader's cards is, by its spelling and its reading. */
+export function matchWord(rawWord: string, rawReading: string | undefined, lookup: WordAttributionLookup): WordMatch {
+  const { cleaned } = cleanAnkiFieldValue(rawWord);
+  if (!cleaned) return { reason: 'empty' };
+  if (!HAS_JAPANESE.test(cleaned)) return { reason: 'non_word' };
+  if (cleaned.length > 16 || SENTENCE_PUNCT.test(cleaned)) return { reason: 'sentence' };
+
+  const readingClean = rawReading ? toHiragana(cleanAnkiFieldValue(rawReading).cleaned) : undefined;
+  const findCandidates = (term: string): Set<number> => {
+    const ids = new Set<number>();
+    for (const k of lookupKeys(term)) {
+      addCandidatesForKey(lookup, k, ids, true);
+    }
+    return ids;
+  };
+
+  let matchedTerm = cleaned;
+  let candidateIds = findCandidates(cleaned);
+  // Common Anki pattern: suru-verbs stored with する attached (e.g. 勉強する -> 勉強) or trailing な on na-adjectives.
+  if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('する')) {
+    const stem = cleaned.slice(0, -2);
+    const stemIds = findCandidates(stem);
+    if (stemIds.size > 0) {
+      matchedTerm = stem;
+      candidateIds = stemIds;
+    }
+  }
+  if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('な')) {
+    const stem = cleaned.slice(0, -1);
+    const stemIds = findCandidates(stem);
+    if (stemIds.size > 0) {
+      matchedTerm = stem;
+      candidateIds = stemIds;
+    }
+  }
+
+  const query: IdentifyQuery = {
+    lemma: matchedTerm,
+    surface: matchedTerm,
+    reading: readingClean || undefined,
+    locale: 'en',
+  };
+
+  const scored = [...candidateIds]
+    .map((id) => {
+      const word = lookup.words.get(id);
+      return word ? { id, word, score: scoreAttributionWord(word, query) } : null;
+    })
+    .filter((x) => x !== null)
+    .sort((a, b) => b.score - a.score);
+  type Candidate = (typeof scored)[number];
+
+  const best = scored[0];
+  if (!best) return { reason: 'not_in_dict' };
+
+  const isDominant = (one: Candidate, next?: Candidate) =>
+    one.word.perMillion >= 5 && one.word.perMillion >= (next?.word.perMillion ?? 0) * 3;
+  // The score prefers words that have a kanji, which says nothing against one that has none and is said far more: a card
+  // for はい is yes, and not ash.
+  const close = scored.filter(({ score }) => best.score - score < 15);
+  const plain = hasKanji(matchedTerm) ? undefined : close.find(({ word }) => !word.formTexts.some(hasKanji));
+  if (plain && close.every((other) => other === plain || isDominant(plain, other))) return { wordId: plain.id };
+  // Only flag as ambiguous when the top two candidates are BOTH common or closely tied in frequency.
+  // If one candidate is clearly dominant in corpus frequency (>= 3x more frequent), pick it automatically.
+  const second = scored[1];
+  if (second && !isDominant(best, second) && best.score - second.score < 10) {
+    // Of the words that can be written 撃つ, only one is written so first.
+    const [first, ...others] = scored.filter(
+      ({ word, score }) => best.score - score < 10 && word.formTexts[0] === matchedTerm,
+    );
+    if (first && others.length === 0) return { wordId: first.id };
+    return { cleaned, candidates: scored.slice(0, 5).map((s) => s.id) };
+  }
+  return { wordId: best.id };
+}
+
 export function matchAnkiItems(
   items: readonly AnkiNoteItem[],
   lookup: WordAttributionLookup,
@@ -339,94 +417,10 @@ export function matchAnkiItems(
       continue;
     }
 
-    const { cleaned } = cleanAnkiFieldValue(item.rawWord);
-    if (!cleaned) {
-      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'empty' });
-      continue;
-    }
-    if (!HAS_JAPANESE.test(cleaned)) {
-      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'non_word' });
-      continue;
-    }
-    if (cleaned.length > 16 || SENTENCE_PUNCT.test(cleaned)) {
-      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'sentence' });
-      continue;
-    }
-
-    const readingClean = item.rawReading ? toHiragana(cleanAnkiFieldValue(item.rawReading).cleaned) : undefined;
-    const findCandidates = (term: string): Set<number> => {
-      const ids = new Set<number>();
-      for (const k of lookupKeys(term)) {
-        addCandidatesForKey(lookup, k, ids, true);
-      }
-      return ids;
-    };
-
-    let matchedTerm = cleaned;
-    let candidateIds = findCandidates(cleaned);
-    // Common Anki pattern: suru-verbs stored with する attached (e.g. 勉強する -> 勉強) or trailing な on na-adjectives.
-    if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('する')) {
-      const stem = cleaned.slice(0, -2);
-      const stemIds = findCandidates(stem);
-      if (stemIds.size > 0) {
-        matchedTerm = stem;
-        candidateIds = stemIds;
-      }
-    }
-    if (candidateIds.size === 0 && cleaned.length > 2 && cleaned.endsWith('な')) {
-      const stem = cleaned.slice(0, -1);
-      const stemIds = findCandidates(stem);
-      if (stemIds.size > 0) {
-        matchedTerm = stem;
-        candidateIds = stemIds;
-      }
-    }
-
-    if (candidateIds.size === 0) {
-      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'not_in_dict' });
-      continue;
-    }
-
-    const query: IdentifyQuery = {
-      lemma: matchedTerm,
-      surface: matchedTerm,
-      reading: readingClean || undefined,
-      locale: 'en',
-    };
-
-    const scored = [...candidateIds]
-      .map((id) => {
-        const word = lookup.words.get(id);
-        return word ? { id, word, score: scoreAttributionWord(word, query) } : null;
-      })
-      .filter(
-        (x): x is { id: number; word: NonNullable<ReturnType<typeof lookup.words.get>>; score: number } => x !== null,
-      )
-      .sort((a, b) => b.score - a.score);
-
-    const best = scored[0];
-    if (!best) {
-      unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: 'not_in_dict' });
-      continue;
-    }
-
-    // Only flag as ambiguous when the top two candidates are BOTH common or closely tied in frequency.
-    // If one candidate is clearly dominant in corpus frequency (>= 3x more frequent), pick it automatically.
-    const second = scored[1];
-    const bestPm = best.word.perMillion;
-    const secondPm = second?.word.perMillion ?? 0;
-    const clearlyDominant = bestPm >= 5 && bestPm >= secondPm * 3;
-    if (second && !clearlyDominant && best.score - second.score < 10) {
-      ambiguous.push({
-        noteId: item.noteId,
-        raw: item.rawWord,
-        cleaned,
-        candidates: scored.slice(0, 5).map((s) => s.id),
-      });
-      continue;
-    }
-
-    recordMatch(best.id);
+    const found = matchWord(item.rawWord, item.rawReading, lookup);
+    if ('wordId' in found) recordMatch(found.wordId);
+    else if ('candidates' in found) ambiguous.push({ noteId: item.noteId, raw: item.rawWord, ...found });
+    else unmatched.push({ noteId: item.noteId, raw: item.rawWord, reason: found.reason });
   }
 
   return {

@@ -4,7 +4,30 @@ import type { SearchFiltersOutput } from 'generated/outputTypes';
 
 const filters = { status: ['ACTIVE'], category: ['ANIME'] } as unknown as SearchFiltersOutput;
 
-const LENGTH_GAUSS = [{ gauss: { characterCount: { origin: 27, offset: 10, scale: 15, decay: 0.5 } } }];
+const HOLD_BACK_FRAGMENTS = { filter: { term: { quality: 2 } }, weight: 0.5 };
+
+/** A search without a length range: ordinary length first, and lines that are no good as an example held back. */
+function scored(query: unknown) {
+  return {
+    function_score: {
+      query,
+      functions: [
+        { gauss: { characterCount: { origin: 27, offset: 10, scale: 15, decay: 0.5 } } },
+        { filter: { term: { quality: 1 } }, weight: 0.8 },
+        HOLD_BACK_FRAGMENTS,
+      ],
+      score_mode: 'multiply',
+      boost_mode: 'multiply',
+    },
+  };
+}
+
+/** With a length range of the reader's own, only fragments are held back. */
+function scoredInRange(query: unknown) {
+  return {
+    function_score: { query, functions: [HOLD_BACK_FRAGMENTS], score_mode: 'multiply', boost_mode: 'multiply' },
+  };
+}
 
 /** The DSL `buildContains` should emit for one term: wildcard, or the Japanese exact phrase. */
 function containsClause(term: string) {
@@ -80,46 +103,31 @@ describe('resolveMatchMode', () => {
 });
 
 describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
-  it('wraps a wildcard or the Japanese phrase in the length scoring', () => {
-    expect(mustFor({ search: '糊', matchMode: 'CONTAINS' })).toEqual([
-      {
-        function_score: {
-          query: containsClause('糊'),
-          functions: LENGTH_GAUSS,
-          score_mode: 'sum',
-          boost_mode: 'multiply',
-        },
-      },
-    ]);
+  it('wraps a wildcard or the Japanese phrase in the sentence scoring', () => {
+    expect(mustFor({ search: '糊', matchMode: 'CONTAINS' })).toEqual([scored(containsClause('糊'))]);
   });
 
-  it('skips the length scoring when the reader set a length range', () => {
-    expect(mustFor({ search: '糊', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 5 } } as never)).toEqual([
-      containsClause('糊'),
+  it.each([{ min: 5 }, { max: 12 }])('leaves length out of the scoring when the reader set a range: %o', (range) => {
+    expect(mustFor({ search: '糊', matchMode: 'CONTAINS' }, { segmentLengthChars: range } as never)).toEqual([
+      scoredInRange(containsClause('糊')),
     ]);
   });
 
   it('requires every space-separated term, dropping quotes', () => {
     expect(
       mustFor({ search: '"糊"  血 ', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never),
-    ).toEqual([
-      {
-        bool: {
-          must: [containsClause('糊'), containsClause('血')],
-        },
-      },
-    ]);
+    ).toEqual([scoredInRange({ bool: { must: [containsClause('糊'), containsClause('血')] } })]);
   });
 
   it('escapes the reader wildcard characters and backslash', () => {
     expect(mustFor({ search: 'a*b?c\\d', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never)).toEqual(
-      [containsClause('a*b?c\\d')],
+      [scoredInRange(containsClause('a*b?c\\d'))],
     );
   });
 
   it('applies NFKC like the index analyzer (half-width katakana, full-width digits)', () => {
     expect(mustFor({ search: 'ﾉﾘ１', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never)).toEqual([
-      containsClause('ノリ1'),
+      scoredInRange(containsClause('ノリ1')),
     ]);
   });
 
@@ -128,12 +136,12 @@ describe('SegmentQuery.buildSearchMust in CONTAINS mode', () => {
     expect(must).toHaveLength(2);
     expect(JSON.stringify(must[0])).toContain('must_not');
     expect(JSON.stringify(must[0])).toContain('血糊');
-    expect(must[1]).toEqual(containsClause('糊'));
+    expect(must[1]).toEqual(scoredInRange(containsClause('糊')));
   });
 
   it('matches nothing when only quotes are left', () => {
     expect(mustFor({ search: '""', matchMode: 'CONTAINS' }, { segmentLengthChars: { min: 1 } } as never)).toEqual([
-      { match_none: {} },
+      scoredInRange({ match_none: {} }),
     ]);
   });
 
@@ -153,18 +161,20 @@ describe('a leading-wildcard Japanese query (`*憬*`)', () => {
     ['**憬**', '憬'],
     ['＊憬＊', '憬'],
   ])('reads %s in word search as contains', (search, term) => {
-    expect(mustFor({ search }, ranged)).toEqual([containsClause(term)]);
+    expect(mustFor({ search }, ranged)).toEqual([scoredInRange(containsClause(term))]);
   });
 
   it('requires every leading-wildcard term', () => {
     expect(mustFor({ search: '*憬* *血*' }, ranged)).toEqual([
-      { bool: { must: [containsClause('憬'), containsClause('血')] } },
+      scoredInRange({ bool: { must: [containsClause('憬'), containsClause('血')] } }),
     ]);
   });
 
   it('drops the end stars in contains mode too, but keeps inner ones literal', () => {
-    expect(mustFor({ search: '*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([containsClause('憬')]);
-    expect(mustFor({ search: '*憧*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([containsClause('憧*憬')]);
+    expect(mustFor({ search: '*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([scoredInRange(containsClause('憬'))]);
+    expect(mustFor({ search: '*憧*憬*', matchMode: 'CONTAINS' }, ranged)).toEqual([
+      scoredInRange(containsClause('憧*憬')),
+    ]);
   });
 
   it.each([
@@ -184,7 +194,7 @@ describe('a leading-wildcard Japanese query (`*憬*`)', () => {
     const must = mustFor({ search: '*憬* -憧憬' }, ranged);
     expect(must).toHaveLength(2);
     expect(JSON.stringify(must[0])).toContain('must_not');
-    expect(must[1]).toEqual(containsClause('憬'));
+    expect(must[1]).toEqual(scoredInRange(containsClause('憬')));
   });
 });
 
@@ -236,22 +246,15 @@ describe('a query of only exclusions', () => {
     expect(Object.keys(must[0] as object)).toEqual(['bool']);
     expect(JSON.stringify(must[0])).toContain('must_not');
     expect(JSON.stringify(must[0])).toContain('血糊');
-    expect(must[1]).toEqual({ match_all: {} });
+    expect(must[1]).toEqual(scoredInRange({ match_all: {} }));
   });
 
-  it('keeps the length preference when no bound is set', () => {
+  it('keeps the sentence scoring when no bound is set', () => {
     const must = mustFor({ search: '-血糊 -糊' });
 
     expect(must).toHaveLength(2);
     expect(JSON.stringify(must[0])).toContain('血糊');
     expect(JSON.stringify(must[0])).toContain('"糊"');
-    expect(must[1]).toEqual({
-      function_score: {
-        query: { match_all: {} },
-        functions: LENGTH_GAUSS,
-        score_mode: 'sum',
-        boost_mode: 'multiply',
-      },
-    });
+    expect(must[1]).toEqual(scored({ match_all: {} }));
   });
 });

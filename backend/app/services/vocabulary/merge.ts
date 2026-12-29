@@ -2,7 +2,8 @@
  * Pure vocabulary merge engine (task 56).
  *
  * Precedence for any JMdict `wordId`:
- * 1. Manual mark (`UserVocabularyMark`): always wins; re-importing never overwrites it.
+ * 1. Manual mark (`UserVocabularyMark`): "I know it", "Ignore it" and "I don't know it" always win; re-importing never
+ *    overwrites them. After the last one a word is only known by its reviews here (`deniedWords`).
  * 2. Most recent observation among imported/synced sources (`anki`, `jiten`, `export`, `text`, ...):
  *    a fresher Anki lapse (`learning`) beats an older Jiten `known`.
  * 3. Subscribed Word Sets (`UserWordSet`): `known` beats `ignored` when multiple sets contain the word.
@@ -45,7 +46,7 @@ export interface MergeVocabularyInput {
   derivationCategories?: ReadonlySet<number>;
 }
 
-interface EffectiveEntry {
+export interface EffectiveEntry {
   state: VocabStateCode;
   source: VocabSourceName;
   observedAtMs: number;
@@ -71,15 +72,46 @@ function newObservationWins(prev: EffectiveEntry, state: VocabStateCode, observe
   return prev.observedAtMs <= observedAtMs;
 }
 
+/** Apps where a word has a card. */
+export const HAS_CARDS: ReadonlySet<VocabSourceName> = new Set(['anki', 'jiten', 'jpdb', 'wanikani']);
+
+/** The words the reader said they do not know. Not the ones that our own cards have as known: those take the mark into
+ * account (`syncStudyVocabulary`), so the word was reviewed after it. */
+function deniedWords({ marks, sources }: MergeVocabularyInput): Set<number> {
+  const denied = new Set(marks.flatMap((mark) => (mark.state === VOCAB_STATE.UNKNOWN ? mark.wordId : [])));
+  const own = denied.size > 0 ? sources.find(({ source }) => source === 'nadeshiko') : undefined;
+  own?.wordIds.forEach((wordId, i) => {
+    if (own.states[i] === VOCAB_STATE.KNOWN) denied.delete(wordId);
+  });
+  return denied;
+}
+
+/** What a source still says of one of those words, if anything: that they study it, in an app that has it as known. */
+function deniedState(source: VocabSourceName, state: VocabStateCode): VocabStateCode | null {
+  if (state !== VOCAB_STATE.KNOWN && state !== VOCAB_STATE.IGNORED) return state;
+  return state === VOCAB_STATE.KNOWN && HAS_CARDS.has(source) ? VOCAB_STATE.LEARNING : null;
+}
+
+/** Whether a source says better than the mark how a word goes: a mark that says it is being studied yields to what came
+ * after it, from anywhere if mining set it, or from the cards here. */
+function yieldsTo(mark: ManualMarkEntry, prev: EffectiveEntry): boolean {
+  if (mark.state === VOCAB_STATE.UNKNOWN) return true;
+  if (prev.priority !== 2 || prev.observedAtMs < mark.updatedAtMs) return false;
+  if (mark.state === VOCAB_STATE.NEW) return prev.state !== VOCAB_STATE.NEW && prev.state !== VOCAB_STATE.UNKNOWN;
+  return mark.state === VOCAB_STATE.LEARNING && prev.source === 'nadeshiko';
+}
+
 /**
  * Computes the effective per-word map obeying the 5-level merge rule.
  * Used both to produce the packed `UserVocabulary` snapshot and to explain any word's state in `/user/vocabulary`.
  */
 export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<number, EffectiveEntry> {
   const effective = new Map<number, EffectiveEntry>();
+  const denied = deniedWords(input);
 
   // Level 4: Frequency bootstrap (lowest explicit priority)
   for (const wordId of input.bootstrapWordIds) {
+    if (denied.has(wordId)) continue;
     effective.set(wordId, {
       state: VOCAB_STATE.KNOWN,
       source: 'frequency',
@@ -91,6 +123,7 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
   // Level 3: Subscribed Word Sets (`known` beats `ignored` when overlapping)
   for (const ws of input.wordSets) {
     for (const wordId of ws.wordIds) {
+      if (denied.has(wordId)) continue;
       const prev = effective.get(wordId);
       if (prev && prev.priority < 3) continue;
       if (prev && prev.priority === 3 && prev.state === VOCAB_STATE.KNOWN && ws.state === VOCAB_STATE.IGNORED) {
@@ -111,7 +144,8 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
     const len = Math.min(src.wordIds.length, src.states.length);
     for (let i = 0; i < len; i++) {
       const wordId = src.wordIds[i]!;
-      const state = src.states[i]!;
+      const state = denied.has(wordId) ? deniedState(src.source, src.states[i]!) : src.states[i]!;
+      if (state === null) continue;
       const observedAtMs = src.observedAt[i] ?? 0;
       const prev = effective.get(wordId);
       if (prev && prev.priority < 2) continue;
@@ -125,19 +159,10 @@ export function resolveEffectiveVocabulary(input: MergeVocabularyInput): Map<num
     }
   }
 
-  // Level 1: Manual marks (always win), except a provisional `new` mark (set when a word is mined) that a later
-  // Anki/other source observation of a studied state replaces: the reader's sync says how the card is going.
+  // Level 1: Manual marks
   for (const mark of input.marks) {
     const prev = effective.get(mark.wordId);
-    if (
-      mark.state === VOCAB_STATE.NEW &&
-      prev?.priority === 2 &&
-      prev.state !== VOCAB_STATE.NEW &&
-      prev.state !== VOCAB_STATE.UNKNOWN &&
-      prev.observedAtMs >= mark.updatedAtMs
-    ) {
-      continue;
-    }
+    if (prev && yieldsTo(mark, prev)) continue;
     effective.set(mark.wordId, {
       state: mark.state,
       source: 'manual',
@@ -245,6 +270,13 @@ export function resolveEffectiveVocabularyDetailed(input: MergeVocabularyInput):
   return detailed;
 }
 
+/** Words that the sentences had under another entry until revision 8 of our parser: 私 as わたくし, now わたし, and the 何 of
+ * 何してる as なん, now なに. Whoever marked them in a sentence said so of the old entry. */
+const READ_BEFORE_AS: ReadonlyArray<readonly [before: number, now: number]> = [
+  [2_842_390, 1_311_110],
+  [2_846_738, 1_577_100],
+];
+
 /** Merges all sources into the sorted packed arrays stored in `UserVocabulary`. */
 export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocabularyProfile {
   const effective = resolveEffectiveVocabulary(input);
@@ -274,6 +306,9 @@ export function mergeVocabularyProfile(input: MergeVocabularyInput): MergedVocab
         if (!effective.has(derivedId)) covered.add(derivedId);
       }
     }
+  }
+  for (const [before, now] of READ_BEFORE_AS) {
+    if (effective.get(before)?.state === VOCAB_STATE.KNOWN && !effective.has(now)) covered.add(now);
   }
   const coveredIds = [...covered].sort((a, b) => a - b);
 

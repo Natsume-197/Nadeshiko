@@ -42,7 +42,11 @@ export function useFormat() {
    * Falls back to an absolute date past a month, where "34 days ago" stops
    * being the useful answer.
    */
-  const formatRelativeTime = (value: Date | string | number | null | undefined): string => {
+  /** `inSentence`: it goes after other words. */
+  const formatRelativeTime = (
+    value: Date | string | number | null | undefined,
+    { inSentence = false }: { inSentence?: boolean } = {},
+  ): string => {
     const date = toDate(value);
     if (date === null) return '-';
 
@@ -51,7 +55,8 @@ export function useFormat() {
 
     if (Math.abs(diffMinutes) < 1) {
       // Intl would render "in 0 minutes"; every locale has a better phrase.
-      return t('common.justNow');
+      const now = t('common.justNow');
+      return inSentence ? now.charAt(0).toLocaleLowerCase(locale.value) + now.slice(1) : now;
     }
 
     const relative = new Intl.RelativeTimeFormat(locale.value, { numeric: 'auto' });

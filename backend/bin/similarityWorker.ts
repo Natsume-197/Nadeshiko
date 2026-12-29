@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
+import type { MediaNamesJobData } from '@app/workers/mediaNamesQueue';
 
 /**
- * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works two queues:
+ * The `jobs` role's process (`config/deploy.<env>.yml`). It does nothing between jobs. It works four queues:
  *
  * - similar titles, which the web fills when a title is added, reindexed, edited or deleted. Each job runs
  *   `npm run media:similar` in a child process (`app/services/media/similarity/worker.ts`), inside this container's
@@ -11,7 +12,11 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
  * - a title's stored figures (`app/services/media/episodeFigures.ts` and `storedFigures.ts`), which the web fills
  *   when a title's sentences are indexed or a stored row is out of date, plus a nightly pass over every title that
  *   also rebuilds every kanji page's sentences (`app/services/dictionary/kanjiSentences.ts`). Each job is
- *   Elasticsearch queries, run in this process.
+ *   Elasticsearch queries, run in this process;
+ * - a title's names (`app/services/mediaNames/refresh.ts`), which the web fills when its sentences are parsed, plus a
+ *   nightly pass over the titles that changed. The sentences they correct go back to the web's search queue;
+ * - the study weights of the readers with enough new answers (`app/services/study/memoryFit.ts`), once an hour. When
+ *   there is anybody, one child process looks at them all: it trains with native code.
  *
  * `/up` answers the image's Docker HEALTHCHECK, and starts before anything else loads.
  *
@@ -20,11 +25,15 @@ import type { EpisodeFiguresJobData } from '@app/workers/episodeFiguresQueue';
 const startedAt = new Date().toISOString();
 let lastJob: { at: string; outcome: 'rebuilt' | 'failed' } | null = null;
 let lastFiguresJob: { at: string; outcome: 'refreshed' | 'failed' } | null = null;
+let lastNamesJob: { at: string; outcome: 'refreshed' | 'failed' } | null = null;
+let lastFitJob: { at: string; outcome: 'fitted' | 'failed' } | null = null;
 
 const server = createServer((req, res) => {
   if (req.url === '/up') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob, lastFiguresJob }));
+    res.end(
+      JSON.stringify({ status: 'ok', role: 'jobs', startedAt, lastJob, lastFiguresJob, lastNamesJob, lastFitJob }),
+    );
     return;
   }
   res.writeHead(404).end();
@@ -45,6 +54,21 @@ const { refreshAllStoredFigures, refreshStoredFigures } = await import('@app/ser
 const { refreshAllKanjiSentences } = await import('@app/services/dictionary/kanjiSentences');
 const { MEDIA_EPISODE_FIGURES_QUEUE } = await import('@app/workers/queueNames');
 const { EPISODE_FIGURES_QUEUE_OPTIONS } = await import('@app/workers/episodeFiguresQueue');
+const { pendingMediaNames, refreshAllMediaNames } = await import('@app/services/mediaNames/refresh');
+const { MEDIA_NAMES_QUEUE } = await import('@app/workers/queueNames');
+const { MEDIA_NAMES_QUEUE_OPTIONS } = await import('@app/workers/mediaNamesQueue');
+const { sendBulkEsSyncJobs } = await import('@app/workers/esSyncQueue');
+const { setBossInstance } = await import('@app/workers/pgBossClient');
+const { readersToFit } = await import('@app/services/study/memoryFit');
+const { STUDY_MEMORY_QUEUE } = await import('@app/workers/queueNames');
+const { STUDY_MEMORY_QUEUE_OPTIONS } = await import('@app/workers/studyMemoryQueue');
+const { runNode } = await import('./lib/runNode');
+
+/** What `npm run study:fit` runs. */
+const FIT_STUDY_MEMORY = ['--max-old-space-size=512', '--import', 'tsx', 'bin/fitStudyMemory.ts'];
+/** Less than the time its job has (`STUDY_MEMORY_QUEUE_OPTIONS`), so that there are never two. */
+const FIT_LIMIT_MS = 45 * 60_000;
+const stopping = new AbortController();
 
 let child: ReturnType<typeof spawn> | null = null;
 
@@ -75,6 +99,7 @@ const boss = new PgBoss({
 });
 boss.on('error', (error: Error) => logger.error({ err: error }, 'PgBoss error'));
 await boss.start();
+setBossInstance(boss);
 // The web creates it too; whichever boots first in a deploy makes it.
 await boss.createQueue(MEDIA_SIMILARITY_QUEUE, MEDIA_SIMILARITY_QUEUE_OPTIONS);
 await boss.work(MEDIA_SIMILARITY_QUEUE, { batchSize: 1 }, async ([job]) => {
@@ -112,11 +137,42 @@ await boss.work<EpisodeFiguresJobData>(MEDIA_EPISODE_FIGURES_QUEUE, { batchSize:
     throw error;
   }
 });
-logger.info('jobs worker waiting for similar-titles and title figures jobs');
+await boss.createQueue(MEDIA_NAMES_QUEUE, MEDIA_NAMES_QUEUE_OPTIONS);
+await boss.work<MediaNamesJobData>(MEDIA_NAMES_QUEUE, { batchSize: 1 }, async ([job]) => {
+  try {
+    const titles = job?.data.mediaId ? [job.data.mediaId] : await pendingMediaNames(AppDataSource, { changed: true });
+    const result = await refreshAllMediaNames(AppDataSource, titles, {
+      onChanged: async (ids) => {
+        const queued = await sendBulkEsSyncJobs(ids.map((segmentId) => ({ segmentId, operation: 'UPDATE' as const })));
+        if (!queued) throw new Error(`Could not enqueue the search update for ${ids.length} sentence(s)`);
+      },
+    });
+    if (result.failed > 0) throw new Error(`the names of ${result.failed} title(s) could not be refreshed`);
+    logger.info({ jobId: job?.id, ...result }, 'title names refreshed');
+    lastNamesJob = { at: new Date().toISOString(), outcome: 'refreshed' };
+  } catch (error) {
+    lastNamesJob = { at: new Date().toISOString(), outcome: 'failed' };
+    throw error;
+  }
+});
+await boss.createQueue(STUDY_MEMORY_QUEUE, STUDY_MEMORY_QUEUE_OPTIONS);
+await boss.work(STUDY_MEMORY_QUEUE, { batchSize: 1 }, async () => {
+  try {
+    if ((await readersToFit(AppDataSource)).length === 0) return;
+    await runNode(FIT_STUDY_MEMORY, { timeoutMs: FIT_LIMIT_MS, signal: stopping.signal });
+    lastFitJob = { at: new Date().toISOString(), outcome: 'fitted' };
+  } catch (error) {
+    lastFitJob = { at: new Date().toISOString(), outcome: 'failed' };
+    logger.error({ err: error }, 'study weights could not be fitted');
+    throw error;
+  }
+});
+logger.info('jobs worker waiting for similar-titles, title figures, title names and study weights jobs');
 
 async function shutdown(signal: NodeJS.Signals) {
   logger.info({ signal }, 'similar-titles worker stopping');
   child?.kill(signal);
+  stopping.abort();
   await boss.stop({ graceful: false }).catch(() => undefined);
   server.close();
   await AppDataSource.destroy().catch(() => undefined);

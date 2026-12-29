@@ -40,6 +40,8 @@ import {
   buildMediaComprehensionAgg,
   type PackedWordIdSet,
 } from './segmentDocument/comprehensionFilter';
+import type { WordMatcher } from './segmentDocument/wordForms';
+import { loadWordSearch, type WordSearch } from './segmentDocument/wordSearch';
 import { loadSegmentGrammarSpans, mergeHighlightSpans, searchMatchSpans } from './segmentDocument/grammarLookup';
 import type { SlimToken } from '@app/models/Segment';
 
@@ -89,6 +91,13 @@ export interface SegmentDocumentShape {
   /** Distinct sorted JMdict word ids of the segment's countable tokens (`doc_values` only, unindexed). Absent when
    * the segment has no tokens or no countable JMdict words. See `wordAttribution.ts`. */
   wordIds?: number[];
+  /** How each token can be searched: as written, dictionary form, other spellings. One entry per token, which
+   * Elasticsearch indexes as one flat list and returns as written. See `wordForms.ts`. */
+  wordForms?: string[][];
+  /** The distinct words as written, for exact search. */
+  wordSurfaces?: string[];
+  /** The dictionary words that are only a piece of a longer one here: 交通 in 交通事故. Exact search leaves them out. */
+  wordPieces?: string[];
   /** Distinct sorted slugs of searchable grammar points matching this segment. Indexed as `keyword` so search can
    * filter by one or more grammar points with AND semantics. */
   grammarPoints?: string[];
@@ -126,9 +135,9 @@ function hidesRecurringRepeats(filters: ResolvedFilters): boolean {
 
 /**
  * What the reader view leaves out beyond the request's filters: reported sentences and recurring repeats. Shared by
- * the search and the word-alert counts. Kept apart from the hidden-media `must_not`, whose length other code reads.
+ * the search, the word-alert counts and study cards. Kept apart from the hidden-media `must_not`, whose length other code reads.
  */
-async function readerViewExclusions(filters: ResolvedFilters): Promise<estypes.QueryDslQueryContainer[]> {
+export async function readerViewExclusions(filters: ResolvedFilters): Promise<estypes.QueryDslQueryContainer[]> {
   // Reports change the query; the result is cached, so normal requests pay only a lookup.
   const reports = await getUnhandledReports();
   return [
@@ -175,6 +184,7 @@ export class SegmentDocument {
   ): Promise<Array<Array<{ publicId: string; textJa: string }> | null>> {
     if (!words.length) return [];
     const exclusions = [...(await readerViewExclusions(filters)), ...spoilerMustNot];
+    const wordSearch = await loadWordSearch();
     const [response, media] = await Promise.all([
       client.msearch({
         index: INDEX_NAME,
@@ -185,7 +195,7 @@ export class SegmentDocument {
             track_total_hits: false,
             sort: ['_doc'],
             _source: ['publicId', 'textJa', 'mediaId'],
-            query: wordMatchQuery(word, 'WORD', filters, 'strict', [], exclusions),
+            query: wordMatchQuery(word, 'WORD', filters, 'strict', [], exclusions, wordSearch),
           },
         ]),
       }),
@@ -231,7 +241,12 @@ export class SegmentDocument {
   ): Promise<{ 0: number; 1: number; 2: number; 3: number }> {
     const filters = resolveSearchFilters(request.filters);
     const excludedLanguages = excludedSearchLanguages(filters.languages);
-    const { must } = SegmentQuery.buildSearchMust({ query: request.query, filters }, parserMode, excludedLanguages);
+    const { must } = SegmentQuery.buildSearchMust(
+      { query: request.query, filters },
+      parserMode,
+      excludedLanguages,
+      await loadWordSearch(),
+    );
     const { filter, must_not } = SegmentQuery.buildCommonFilters(filters);
     const coreQuery: estypes.QueryDslQueryContainer = {
       bool: {
@@ -483,10 +498,12 @@ export class SegmentDocument {
     const filters = resolveSearchFilters(request.filters);
 
     const excludedLanguages = excludedSearchLanguages(filters.languages);
+    const wordSearch = await loadWordSearch();
     const { must, isMatchAll, hasQuery } = SegmentQuery.buildSearchMust(
       { query: request.query, filters },
       parserMode,
       excludedLanguages,
+      wordSearch,
     );
 
     const { filter, must_not } = SegmentQuery.buildCommonFilters(filters);
@@ -527,7 +544,13 @@ export class SegmentDocument {
     // site maps `<em>` offsets onto the tokens, so a trimmed start shifted the mark onto another word.
     const highlightFields: Record<string, estypes.SearchHighlightField> = {
       textJa: {
-        matched_fields: ['textJa', 'textJa.kana', 'textJa.baseform', 'textJa.normalized'],
+        matched_fields: [
+          'textJa',
+          'textJa.kana',
+          'textJa.baseform',
+          'textJa.normalized',
+          ...(wordSearch ? ['textJa.whole'] : []),
+        ],
         type: 'fvh',
         number_of_fragments: 0,
       },
@@ -558,6 +581,7 @@ export class SegmentDocument {
     const sharedQuery = SegmentQuery.applyMediaScoreWeights(coreQuery, { demoted: reports.mediaWeights });
 
     const mediaInfo = Media.getMediaInfoMap();
+    const matchWords = wordSearch && SegmentQuery.wordMatcher(request.query);
 
     return withSafeQueryFallback(
       async () => {
@@ -615,7 +639,7 @@ export class SegmentDocument {
             keysetPage(baseQuery, request.take, searchAfter),
             mediaInfo,
           ]);
-          return SegmentResponse.buildSearch(finalResponse as estypes.SearchResponse, mediaResult);
+          return SegmentResponse.buildSearch(finalResponse as estypes.SearchResponse, mediaResult, matchWords);
         };
 
         if (varietyCursor === 'keyset') return attachGrammarHighlights(await plainPage());
@@ -631,6 +655,7 @@ export class SegmentDocument {
             keysetPage: (size, after, restrict) => keysetPage(sharedQuery, size, after, restrict),
             plainPage,
             mediaInfo,
+            matchWords,
           }),
         );
       },
@@ -654,6 +679,7 @@ export class SegmentDocument {
       { query: request.query, filters },
       parserMode,
       excludedSearchLanguages(filters.languages),
+      await loadWordSearch(),
     );
     const mediaInfo = Media.getMediaInfoMap();
 
@@ -681,12 +707,14 @@ export class SegmentDocument {
 
     const hasHiddenMediaExclusion = must_not.length > 0;
 
+    const wordSearch = await loadWordSearch();
     const searches: estypes.MsearchRequestItem[] = words.flatMap((word) => {
       const baseQuery = SegmentQuery.buildTermQuery(
         word,
         matchMode,
         parserMode,
         excludedSearchLanguages(filters?.languages),
+        wordSearch,
       );
       const filteredBody: estypes.MsearchRequestItem = {
         size: 0,
@@ -729,12 +757,14 @@ export class SegmentDocument {
       ? SegmentQuery.buildCommonFilters(filters)
       : { filter: [] as estypes.QueryDslQueryContainer[], must_not: [] as estypes.QueryDslQueryContainer[] };
 
+    const wordSearch = await loadWordSearch();
     const searches: estypes.MsearchRequestItem[] = words.flatMap((word) => {
       const baseQuery = SegmentQuery.buildMultiLanguage(
         word,
         false,
         parserMode,
         excludedSearchLanguages(filters?.languages),
+        wordSearch,
       );
       return [
         {},
@@ -778,7 +808,8 @@ export class SegmentDocument {
     parserMode: QueryParserMode = 'strict',
     extraFilters: estypes.QueryDslQueryContainer[] = [],
   ): Promise<estypes.QueryDslQueryContainer> {
-    return wordMatchQuery(word, matchMode, filters, parserMode, extraFilters, await readerViewExclusions(filters));
+    const [exclusions, wordSearch] = await Promise.all([readerViewExclusions(filters), loadWordSearch()]);
+    return wordMatchQuery(word, matchMode, filters, parserMode, extraFilters, exclusions, wordSearch);
   }
 
   /**
@@ -792,7 +823,7 @@ export class SegmentDocument {
   ): Promise<Array<number | null>> {
     if (words.length === 0) return [];
     // Built once for the batch: the reported-id list is the same for every word.
-    const exclusions = await readerViewExclusions(filters);
+    const [exclusions, wordSearch] = await Promise.all([readerViewExclusions(filters), loadWordSearch()]);
     const response = await client.msearch({
       index: INDEX_NAME,
       searches: words.flatMap((word) => [
@@ -800,7 +831,7 @@ export class SegmentDocument {
         {
           size: 0,
           track_total_hits: true,
-          query: wordMatchQuery(word.query, word.matchMode, filters, parserMode, [], exclusions),
+          query: wordMatchQuery(word.query, word.matchMode, filters, parserMode, [], exclusions, wordSearch),
         },
       ]),
     });
@@ -825,11 +856,20 @@ function wordMatchQuery(
   parserMode: QueryParserMode,
   extraFilters: estypes.QueryDslQueryContainer[],
   exclusions: estypes.QueryDslQueryContainer[],
+  wordSearch: WordSearch | undefined,
 ): estypes.QueryDslQueryContainer {
   const { filter, must_not } = SegmentQuery.buildCommonFilters(filters);
   return {
     bool: {
-      must: [SegmentQuery.buildTermQuery(word, matchMode, parserMode, excludedSearchLanguages(filters.languages))],
+      must: [
+        SegmentQuery.buildTermQuery(
+          word,
+          matchMode,
+          parserMode,
+          excludedSearchLanguages(filters.languages),
+          wordSearch,
+        ),
+      ],
       filter: [...filter, ...extraFilters],
       must_not: [...must_not, ...exclusions],
     },
@@ -928,8 +968,9 @@ async function varietyPage(args: {
   /** The plain order, for a first page whose rounds could not be computed. */
   plainPage: () => Promise<SearchResponseOutput>;
   mediaInfo: ReturnType<typeof Media.getMediaInfoMap>;
+  matchWords?: WordMatcher;
 }): Promise<SearchResponseOutput> {
-  const { take, cursor, query, favorites, sort, highlightFields, keysetPage, mediaInfo } = args;
+  const { take, cursor, query, favorites, sort, highlightFields, keysetPage, mediaInfo, matchWords } = args;
 
   let round1: RoundList;
   try {
@@ -1042,7 +1083,7 @@ async function varietyPage(args: {
   });
 
   const combined = { hits: { total: round1.total, hits } } as estypes.SearchResponse;
-  const { segments, mediaMap } = SegmentResponse.buildSearchResultSegments(combined, mediaResult);
+  const { segments, mediaMap } = SegmentResponse.buildSearchResultSegments(combined, mediaResult, matchWords);
   return {
     segments,
     includes: { media: mediaMap },

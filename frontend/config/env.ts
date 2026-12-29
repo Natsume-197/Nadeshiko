@@ -28,6 +28,9 @@ const envSchema = z.object({
     z.enum(['local', 'development', 'production']).default('production'),
   ),
   NUXT_BACKEND_INTERNAL_URL: z.string().trim().default(''),
+  // Where community card templates run, away from the site: https://cards.nadeshiko.co. Empty offers only our card.
+  NUXT_PUBLIC_CARD_ORIGIN: z.string().trim().default(''),
+  NUXT_PUBLIC_ANKI_ADDON: z.string().trim().default(''),
   NUXT_NADESHIKO_API_KEY: z.string().trim().default(''),
   // Exempts proxied backend requests from its per-IP limiter; match INTERNAL_PROXY_SECRET.
   NUXT_INTERNAL_PROXY_SECRET: z.string().trim().default(''),

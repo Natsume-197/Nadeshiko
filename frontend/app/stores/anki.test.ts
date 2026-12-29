@@ -64,6 +64,12 @@ vi.stubGlobal('useToastInfo', (...a: unknown[]) => toasts.info(...a));
 vi.stubGlobal('useToastSuccess', (...a: unknown[]) => toasts.success(...a));
 const afterAnkiExport = vi.fn();
 vi.stubGlobal('useFeatureNudges', () => ({ afterAnkiExport }));
+const addon = {
+  phoneMessage: { value: 'ankiAddon.phone' },
+  onHold: { value: false },
+  send: vi.fn().mockResolvedValue('sent'),
+};
+vi.stubGlobal('useAnkiAddon', () => addon);
 vi.stubGlobal('window', { location: { origin: 'https://nadeshiko.co' } });
 // `formatMs` reaches the store through Nuxt's auto-import of `~/utils`, which
 // vitest does not perform. The real one, so `{sentence-info}` renders the
@@ -1067,7 +1073,7 @@ describe('addResultToAnki: choosing what to write to', () => {
       // The export says it failed, so the word card records nothing.
       expect(await store.addResultToAnki(asResult(sentence), {})).toBe(false);
 
-      expect(toasts.error).toHaveBeenCalledWith('anki.mobileUnreachable');
+      expect(toasts.error).toHaveBeenCalledWith('ankiAddon.phone');
       expect(posthog.capture).toHaveBeenCalledWith(
         'anki_export_failed',
         expect.objectContaining({ reason: 'anki_unavailable', 'anki.reason': 'unreachable' }),
@@ -1330,6 +1336,135 @@ describe('addResultToAnki: choosing what to write to', () => {
   });
 });
 
+/**
+ * Node lacks FileReader; provide it so blob-audio exports reach the write rather than failing
+ * during conversion.
+ */
+class FakeFileReader {
+  result: string | null = null;
+  onloadend: (() => void) | null = null;
+  readAsDataURL(blob: Blob) {
+    void blob.text().then((text) => {
+      this.result = `data:audio/wav;base64,${Buffer.from(text).toString('base64')}`;
+      this.onloadend?.();
+    });
+  }
+}
+vi.stubGlobal('FileReader', FakeFileReader);
+
+describe('addResultToAnki: a note for when Anki opens', () => {
+  const word = {
+    word: '食べる',
+    reading: 'たべる',
+    definition: 'to eat',
+    sentenceHighlight: '<b>食べ</b>たい',
+    audioUrl: 'https://cdn.test/taberu.mp3',
+    audioFilename: 'nadeshiko-taberu.mp3',
+  } as never;
+  const fields = [
+    { key: 'Expression', value: '{word}' },
+    { key: 'Sentence', value: '{content_jp_highlight}' },
+    { key: 'Picture', value: '{image}' },
+    { key: 'Audio', value: '{word-audio}{sentence-audio}' },
+    { key: 'Frequency', value: '{word-frequency}' },
+  ];
+  const later = { create: true, later: true, word, method: 'word_card_create' };
+
+  test('goes whole to the add-on, and nothing is asked of the Anki that is not here', async () => {
+    const asked = queueFetch();
+    const store = withProfile(makeProfile({ fields, tags: ['anime'] }));
+
+    expect(await store.addResultToAnki(asResult(sentence), later)).toBe(true);
+
+    expect(asked).not.toHaveBeenCalled();
+    expect(addon.send).toHaveBeenCalledExactlyOnceWith({
+      deck: 'Mining',
+      model: 'Lapis',
+      fields: {
+        Expression: '食べる',
+        Sentence: '<b>食べ</b>たい',
+        Picture: '<img src="seg-1.webp">',
+        Audio: '[sound:nadeshiko-taberu.mp3][sound:seg-1.mp3]',
+      },
+      tags: ['nadeshiko', 'anime'],
+      media: [
+        { name: 'seg-1.webp', url: 'https://cdn.test/seg-1.webp' },
+        { name: 'seg-1.mp3', url: 'https://cdn.test/seg-1.mp3' },
+        { name: 'nadeshiko-taberu.mp3', url: 'https://cdn.test/taberu.mp3' },
+      ],
+      word: '食べる',
+    });
+    expect(toasts.success).toHaveBeenCalledExactlyOnceWith('ankiAddon.sent');
+    expect(toasts.info).not.toHaveBeenCalled();
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'anki_export_completed',
+      expect.objectContaining({ through: 'addon', export_method: 'word_card_create' }),
+    );
+  });
+
+  test('is kept while nothing goes into Anki, and says so instead of when it will be there', async () => {
+    addon.onHold.value = true;
+    try {
+      const store = withProfile(makeProfile({ fields }));
+      expect(await store.addResultToAnki(asResult(sentence), later)).toBe(true);
+      expect(toasts.success).toHaveBeenCalledExactlyOnceWith('ankiAddon.hold.sent');
+      addon.send.mockResolvedValueOnce('full');
+      expect(await store.addResultToAnki(asResult(sentence), later)).toBe(false);
+      expect(toasts.error).toHaveBeenCalledExactlyOnceWith('ankiAddon.hold.full');
+    } finally {
+      addon.onHold.value = false;
+    }
+  });
+
+  test('carries a sound made in this page, which weighs half in mono', async () => {
+    fetchAttenuatedAudio.mockResolvedValue(new Blob([new Uint8Array([1, 2, 3])]));
+    const store = withProfile(makeProfile({ fields }));
+    const joined = new Blob([new Uint8Array(9)]);
+
+    await store.addResultToAnki(asResult({ ...sentence, blobAudio: joined, blobAudioUrl: 'blob:x' }), later);
+
+    expect(fetchAttenuatedAudio).toHaveBeenCalledExactlyOnceWith(joined, 1);
+    expect(addon.send.mock.calls[0]![0].media).toContainEqual({ name: 'seg-1.wav', data: 'AQID' });
+  });
+
+  test.each([
+    ['there is no room for one more', 'full', 'ankiAddon.full'],
+    ['their Anki was disconnected', 'unlinked', 'accountSettings.anki.connectFailure.unreachable.title'],
+  ])('says so when %s', async (_, answer, message) => {
+    addon.send.mockResolvedValueOnce(answer);
+    const store = withProfile(makeProfile({ fields }));
+
+    expect(await store.addResultToAnki(asResult(sentence), later)).toBe(false);
+
+    expect(toasts.error).toHaveBeenCalledExactlyOnceWith(message);
+    expect(toasts.success).not.toHaveBeenCalled();
+    expect(sdk.addSegmentToCollection).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [new Error('offline'), 'errors.generic'],
+    [Object.assign(new Error('slower'), { statusCode: 429 }), 'errors.rateLimited'],
+  ])('is not taken for added when our server did not get it: %s', async (error, message) => {
+    addon.send.mockRejectedValueOnce(error);
+    const store = withProfile(makeProfile({ fields }));
+
+    expect(await store.addResultToAnki(asResult(sentence), later)).toBe(false);
+
+    expect(toasts.error).toHaveBeenCalledExactlyOnceWith(message);
+    expect(toasts.success).not.toHaveBeenCalled();
+  });
+
+  test('is only ever a new one: a note of Anki, or the last one added, can only change there', async () => {
+    queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk('a'), ankiOk('b'), ankiOk('c'), ankiOk(null));
+    const store = withProfile(makeProfile({ fields, openBrowserOnExport: false }));
+
+    await store.addResultToAnki(asResult(sentence), { ...later, noteId: 77 });
+
+    expect(addon.send).not.toHaveBeenCalled();
+    expect(ankiCall('updateNoteFields')).toBeTruthy();
+  });
+});
+
 describe('addResultToAnki: media uploads', () => {
   test('does not fetch a still when no field asks for one', async () => {
     queueFetch(ankiOk([{ noteId: 77, fields: {} }]), ankiOk(null));
@@ -1525,25 +1660,6 @@ describe('addResultToAnki: the rest of the word placeholders', () => {
 });
 
 describe('addResultToAnki: audio that came from the page', () => {
-  /**
-   * Node lacks FileReader; provide it so blob-audio exports reach the write rather than failing
-   * during conversion.
-   */
-  class FakeFileReader {
-    result: string | null = null;
-    onloadend: (() => void) | null = null;
-    readAsDataURL(blob: Blob) {
-      void blob.text().then((text) => {
-        this.result = `data:audio/wav;base64,${Buffer.from(text).toString('base64')}`;
-        this.onloadend?.();
-      });
-    }
-  }
-
-  beforeEach(() => {
-    vi.stubGlobal('FileReader', FakeFileReader);
-  });
-
   /** A sentence whose audio the reader trimmed in the browser, as a blob. */
   const withBlobAudio = {
     ...sentence,

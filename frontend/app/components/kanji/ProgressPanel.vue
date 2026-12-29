@@ -2,7 +2,7 @@
 import {mdiPaletteOutline,mdiChevronDown,mdiDownloadOutline,mdiMagnify} from '@mdi/js';
 import type {Media} from '@brigadasos/nadeshiko-sdk';
 import {levels,type GridResponse,type KanjiLevel} from '@brigadasos/nadeshiko-shared/kanjiGrid';
-import {colors,decode,groupsFor,modes,type Mode,type KanjiGroup} from '~/utils/kanjiGrid';
+import {kanjiFiles as filenames,loadKanjiGroups,colors,decode,groupsFor,modes,type Mode,type KanjiGroup} from '~/utils/kanjiGrid';
 import KanjiDetail from '~/components/studio/KanjiDetail.vue';
 import {ankiStore} from '~/stores/anki';
 
@@ -46,27 +46,17 @@ const style=ref(defaults());
 const draft=ref(defaults());
 const work=ref<number>();
 let task:AbortController|undefined;
-const filenames={rtk:'remembering_the_kanji',klc:'the_kodansha_kanji_learners_course_klc',jpdb:'jpdbv2_kanji_frequency_list'};
 const lists=shallowRef<Partial<Record<Mode,KanjiGroup[]>>>({});
 const listFailed=ref(false);
 const listPending=ref(false);
-const sourceLabels=computed<Record<string,string>>(()=>({anki:'Anki',jpdb:'JPDB',wanikani:'WaniKani',jiten:'Jiten',frequency:t('vocabulary.sources.frequency'),manual:t('vocabulary.sources.manual'),word_set:t('vocabulary.wordSets.title'),text:t('vocabulary.sources.text')}));
+const sourceLabels=computed<Record<string,string>>(()=>({anki:'Anki',jpdb:'JPDB',wanikani:'WaniKani',jiten:'Jiten',frequency:t('vocabulary.sources.frequency'),manual:t('vocabulary.sources.manual'),nadeshiko:t('study.title'),word_set:t('vocabulary.wordSets.title'),text:t('vocabulary.sources.text')}));
 async function loadLists(){
  listFailed.value=false;listPending.value=false;
  const which=mode.value;
  if(!(which in filenames)||lists.value[which])return;
  listPending.value=true;
  try{
-   const data=await $fetch<{groups:{name:string;characters:string}[]}>('/data/kanji-groups/'+filenames[which as keyof typeof filenames]+'.json');
-   const seen=new Set<string>();
-   const rows=data.groups.map(g=>{
-     const glyphs=Array.from(g.characters).filter(c=>{
-       if(seen.has(c)||!c.trim())return false;
-       seen.add(c);return true;
-     });
-     return {label:g.name,glyphs};
-   }).filter(g=>g.glyphs.length);
-   lists.value={...lists.value,[which]:rows};
+   lists.value={...lists.value,[which]:await loadKanjiGroups(which as keyof typeof filenames)};
  }catch{if(mode.value===which)listFailed.value=true;}
  finally{if(mode.value===which)listPending.value=false;}
 }
@@ -105,8 +95,15 @@ function open(kind:'appearance'|'export'){
  dialog.value=kind;
 }
 
-const days=computed(()=>withReplay(response.value));
-const current=computed(()=>response.value?.days.at(-1));
+const newDeck=useNewDeck();
+const skill=ref<'vocabulary'|'writing'|'recognition'>('vocabulary');
+const current=computed(()=>{
+ const day=response.value?.days.at(-1);
+ if(!day||skill.value==='vocabulary')return day;
+ const grid=response.value?.practice?.[skill.value];
+ return grid?{day:day.day,grid}:undefined;
+});
+const days=computed(()=>skill.value==='vocabulary'?withReplay(response.value):current.value?[current.value]:[]);
 const states=computed(()=>decode(current.value?.grid));
 const legend=computed(()=>Object.fromEntries(levels.map(k=>[k,t(`myKanji.${k}`)])) as Record<KanjiLevel,string>);
 const options=computed(()=>({jlpt:'JLPT',joyo:'Jōyō',grade:t('kanjiIndex.byGrade'),frequency:t('myKanji.frequency'),wk:'WaniKani',rtk:'RTK',klc:'KLC',jpdb:'JPDB',kanken:t('kanjiIndex.byKanken'),strokes:t('kanjiIndex.byStrokes'),media:t('myKanji.media')}));
@@ -114,8 +111,9 @@ const extraKanji=computed(()=>{
  const index=response.value?.index??[];
  const known=new Set(index.filter(row=>row.jlpt!=null||row.rank!=null||(row.grade!=null&&row.grade<=8)).map(k=>k.character));
  const extra=new Set<string>();
- for(const day of response.value?.days??[])for(const glyphs of Object.values(day.grid))for(const glyph of glyphs)if(!known.has(glyph))extra.add(glyph);
- for(const word of response.value?.replay??[])for(const glyph of word.text.match(/\p{Unified_Ideograph}/gu)??[])if(!known.has(glyph))extra.add(glyph);
+ const history=skill.value==='vocabulary'?response.value?.days??[]:days.value;
+ for(const day of history)for(const glyphs of Object.values(day.grid))for(const glyph of glyphs)if(!known.has(glyph))extra.add(glyph);
+ if(skill.value==='vocabulary')for(const word of response.value?.replay??[])for(const glyph of word.text.match(/\p{Unified_Ideograph}/gu)??[])if(!known.has(glyph))extra.add(glyph);
  return [...extra];
 });
 const groups=computed(()=>{
@@ -132,11 +130,52 @@ const counts=computed(()=>{
  for(const group of groups.value)for(const glyph of group.glyphs)result[level(glyph)]++;
  return result;
 });
-const visible=computed(()=>groups.value.map(group=>{
+const troubleGlyphs=computed(()=>{
+ const struggling:string[]=[];
+ const weak:string[]=[];
+ const seen=new Set<string>();
+ for(const group of groups.value)for(const glyph of group.glyphs){
+  if(seen.has(glyph))continue;
+  const s=level(glyph);
+  if(s==='struggling'){seen.add(glyph);struggling.push(glyph);}
+  else if(s==='weak'){seen.add(glyph);weak.push(glyph);}
+ }
+ return [...struggling,...weak];
+});
+function studyTrouble(){
+ if(!troubleGlyphs.value.length)return;
+ newDeck.value={source:{kanji:{characters:troubleGlyphs.value.join(''),name:t('myKanji.troubleDeck'),skill:skill.value==='vocabulary'?'writing':skill.value,unit:'word'}}};
+}
+const RANKED_MODES = new Set<Mode>(['kanken', 'jlpt', 'grade', 'joyo', 'frequency', 'wk', 'rtk', 'klc', 'jpdb']);
+const visible=computed(()=>groups.value.map((group,index)=>{
  const full=group.glyphs;
  const glyphs=full.filter(c=>(!filter.value||level(c)===filter.value)&&(props.selection||!query.value||query.value.includes(c)));
- return {label:group.label,glyphs,total:full.length,familiar:full.filter(c=>level(c)==='familiar').length};
+ const familiar=full.filter(c=>level(c)==='familiar').length;
+ const inProgress=full.filter(c=>{const s=level(c);return s==='learning'||s==='weak'||s==='struggling';}).length;
+ return {index,label:group.label,glyphs,total:full.length,familiar,inProgress};
 }).filter(group=>group.glyphs.length));
+function studyGroup(groupIndex:number){
+ const target=groups.value[groupIndex];
+ if(!target)return;
+ const filtered=Boolean(filter.value||query.value);
+ const matching=visible.value.find(group=>group.index===groupIndex);
+ const characters=(filtered&&matching?matching.glyphs:target.glyphs).join('');
+ if(!characters)return;
+ const modeTitle=options.value[mode.value];
+ const name=mode.value==='media'||target.label.startsWith(modeTitle)?target.label:`${modeTitle} ${target.label}`;
+ const previous=!filtered&&RANKED_MODES.has(mode.value)?groups.value.slice(0,groupIndex).flatMap(g=>g.glyphs).join(''):undefined;
+ newDeck.value={source:{kanji:{characters,name:name||t('study.new.ways.kanji'),skill:skill.value==='vocabulary'?'writing':skill.value,unit:'word',...(previous!==undefined&&{previous})}}};
+}
+function studyVisible(){
+ if(!props.selection&&visible.value.length===1&&visible.value[0]){
+  studyGroup(visible.value[0].index);
+  return;
+ }
+ const characters=[...new Set(visible.value.flatMap(group=>group.glyphs))].join('');
+ if(!characters)return;
+ const name=visible.value.length===1 ? visible.value[0]?.label : options.value[mode.value];
+ newDeck.value={source:{kanji:{characters,name:name||t('study.new.ways.kanji'),skill:skill.value==='vocabulary'?'writing':skill.value}}};
+}
 // The public index owns the tiles. Only compute annotations for the selected group or search.
 const annotations = computed(() => {
  if (!props.selection || !response.value) return;
@@ -148,7 +187,15 @@ const annotations = computed(() => {
 const summary = computed(() => {
  const first = visible.value[0];
  if (!response.value || !props.selection || !first) return;
- return { total: first.total, familiar: first.familiar, color: style.value.colors.familiar };
+ return {
+  total: first.total,
+  familiar: first.familiar,
+  inProgress: first.inProgress,
+  color: style.value.colors.familiar,
+  learningColor: style.value.colors.learning,
+  familiarLabel: legend.value.familiar,
+  learningLabel: legend.value.learning,
+ };
 });
 function inspect(glyph: string) {
  selected.value = glyph;
@@ -230,20 +277,25 @@ onBeforeUnmount(()=>{cancel();request?.abort();mediaGeneration++;clearTimeout(de
         <select v-if="anki.profiles.length>1" class="nd-select max-w-40" :value="anki.activeProfile?.id" :aria-label="t('accountSettings.anki.profile')" @change="anki.setActiveProfileId(($event.target as HTMLSelectElement).value)">
           <option v-for="profile in anki.profiles" :key="profile.id" :value="profile.id">{{profile.name}}</option>
         </select>
+        <button v-if="!selection&&troubleGlyphs.length" type="button" class="nd-btn-accent" data-testid="study-trouble-kanji" @click="studyTrouble">{{t('myKanji.studyTrouble',{count:troubleGlyphs.length})}}</button>
+        <button type="button" class="nd-btn" data-testid="study-visible-kanji" :disabled="!response||!visible.length" @click="studyVisible">{{t('study.title')}}</button>
         <button type="button" class="nd-btn" :disabled="!response" :title="t('myKanji.appearance')" :aria-label="t('myKanji.appearance')" @click="open('appearance')"><UiBaseIcon :path="mdiPaletteOutline" size="18"/></button>
         <button type="button" class="nd-btn" :disabled="!current||!visible.length" :title="t('myKanji.export')" :aria-label="t('myKanji.export')" @click="open('export')"><UiBaseIcon :path="mdiDownloadOutline" size="18"/><span class="hidden lg:inline">{{t('myKanji.export')}}</span></button>
       </div>
     </header>
     <div class="filters flex flex-wrap items-center gap-2">
       <slot name="filters" />
+      <select v-model="skill" class="nd-select" :aria-label="t('study.kanji.skill')" data-testid="kanji-skill">
+        <option v-for="s in ['vocabulary','recognition','writing']" :key="s" :value="s">{{ t('study.kanji.'+s) }}</option>
+      </select>
       <select v-if="!selection" v-model="mode" class="nd-select" :aria-label="t('kanjiIndex.groupBy')">
         <option v-for="kind in modes" :key="kind" :value="kind">{{options[kind]}}</option>
       </select>
-      <select v-if="response?.sources?.length" :value="source" class="nd-select" :aria-label="t('vocabulary.browse.allSources')" @change="deck='';source=($event.target as HTMLSelectElement).value">
+      <select v-if="skill==='vocabulary' && response?.sources?.length"  :value="source" class="nd-select" :aria-label="t('vocabulary.browse.allSources')" @change="deck='';source=($event.target as HTMLSelectElement).value">
         <option value="">{{t('vocabulary.browse.allSources')}}</option>
         <option v-for="item in response.sources" :key="item" :value="item">{{sourceLabels[item]??item}}</option>
       </select>
-      <select v-if="response?.decks?.length && (!source||source==='anki')" :value="deck" class="nd-select" :aria-label="t('mining.leeches.allDecks')" @change="deck=($event.target as HTMLSelectElement).value;if(deck)source='anki'">
+      <select v-if="skill==='vocabulary' && response?.decks?.length && (!source||source==='anki')" :value="deck" class="nd-select" :aria-label="t('mining.leeches.allDecks')" @change="deck=($event.target as HTMLSelectElement).value;if(deck)source='anki'">
         <option value="">{{t('mining.leeches.allDecks')}}</option>
         <option v-for="item in response.decks" :key="item" :value="item">{{item}}</option>
       </select>
@@ -294,20 +346,27 @@ onBeforeUnmount(()=>{cancel();request?.abort();mediaGeneration++;clearTimeout(de
           </button>
         </div>
         <UiCallout v-if="!states.size" variant="tip" class="mb-4">
-          <p class="max-w-prose">{{ t('myKanji.hint') }}</p>
+          <p class="max-w-prose">{{ t(skill==='vocabulary'?'myKanji.hint':'study.kanji.grid') }}</p>
           <template #actions>
-            <NuxtLink class="nd-btn-accent shrink-0" :to="localePath('/tools/vocabulary?tab=sources')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
+            <NuxtLink v-if="skill==='vocabulary'" class="nd-btn-accent shrink-0" :to="localePath('/tools/vocabulary?tab=sources')">{{t('mediaBrowse.coverageHookCta')}}</NuxtLink>
           </template>
         </UiCallout>
         <p v-if="!visible.length&&(!selection||selection.glyphs.length)" class="py-5 text-sm text-ink-muted">{{t('myKanji.empty')}}</p>
         <section v-for="group in selection ? [] : visible" :key="group.label" class="group-box">
-          <button type="button" class="flex w-full items-center gap-3 p-4 text-start" :aria-expanded="expanded(group.label)" :disabled="!!(query||filter)" @click="toggle(group.label)">
-            <b class="truncate">{{group.label}}</b>
-            <span class="ms-auto h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift"><span class="block h-full rounded-full" :style="{background:style.colors.familiar,width:100*group.familiar/group.total+'%'}"/></span>
-            <span class="shrink-0 text-sm tabular-nums" :title="legend.familiar">{{group.familiar}} / {{group.total}}</span>
-            <span class="w-12 text-end text-xs text-ink-muted">{{Math.round(100*group.familiar/group.total)}}%</span>
-            <UiBaseIcon v-if="!query&&!filter" :path="mdiChevronDown" size="18" :class="{'rotate-180':expanded(group.label)}"/>
-          </button>
+          <div class="flex items-center gap-2 p-2 ps-4 pe-3">
+            <button type="button" class="flex min-w-0 flex-1 items-center gap-3 py-2 text-start" :aria-expanded="expanded(group.label)" :disabled="!!(query||filter)" @click="toggle(group.label)">
+              <b class="truncate">{{group.label}}</b>
+              <span class="ms-auto flex h-1.5 w-1/4 shrink-0 overflow-hidden rounded-full bg-surface-lift" :title="`${legend.familiar}: ${group.familiar} · ${legend.learning}: ${group.inProgress}`">
+                <span class="h-full" data-testid="progress-familiar" :style="{background:style.colors.familiar,width:100*group.familiar/group.total+'%'}"/>
+                <span v-if="group.inProgress" class="h-full" data-testid="progress-learning" :style="{background:style.colors.learning,width:100*group.inProgress/group.total+'%'}"/>
+              </span>
+              <span class="shrink-0 text-sm tabular-nums" :title="legend.familiar">{{group.familiar}} / {{group.total}}</span>
+              <span v-if="group.inProgress" class="shrink-0 text-xs font-medium tabular-nums" data-testid="progress-learning-count" :style="{color:style.colors.learning}" :title="legend.learning">+{{group.inProgress}}</span>
+              <span class="w-10 text-end text-xs tabular-nums text-ink-muted">{{Math.round(100*group.familiar/group.total)}}%</span>
+              <UiBaseIcon v-if="!query&&!filter" :path="mdiChevronDown" size="18" :class="{'rotate-180':expanded(group.label)}"/>
+            </button>
+            <button type="button" class="nd-btn shrink-0 px-3 py-1.5 text-xs" :data-testid="`study-group-${group.label}`" :aria-label="`${t('study.title')} · ${group.label}`" @click="studyGroup(group.index)">{{t('study.title')}}</button>
+          </div>
           <div v-if="expanded(group.label)" class="tiles" :style="{'--size':style.size+'px'}">
             <button type="button" v-for="glyph in group.glyphs" :key="glyph" :style="{'--tone':style.colors[level(glyph)]}" :data-level="level(glyph)" :aria-label="glyph+' · '+legend[level(glyph)]" :title="legend[level(glyph)]" @click="inspect(glyph)"><span lang="ja">{{glyph}}</span></button>
           </div>

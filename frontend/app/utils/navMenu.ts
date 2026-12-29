@@ -1,5 +1,4 @@
 import {
-  mdiBookCheckOutline,
   mdiBookOpenVariantOutline,
   mdiFolderMultipleOutline,
   mdiHeartPulse,
@@ -7,7 +6,6 @@ import {
   mdiSync,
   mdiChartBar,
   mdiChartBoxOutline,
-  mdiInformationOutline,
   mdiMovieOpenOutline,
   mdiNewspaperVariantOutline,
   mdiSchoolOutline,
@@ -32,6 +30,8 @@ export interface NavMenuItem {
 interface NavSection {
   title?: string;
   items: NavMenuItem[];
+  /** A temporary signpost after the item at this index, for a page that left the section. */
+  notice?: { after: number; kind: 'vocabularyMoved' };
 }
 
 export type NavMenuGroup = {
@@ -77,10 +77,7 @@ const community: NavMenuGroup = {
     },
     {
       title: 'project',
-      items: [
-        { key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' },
-        { key: 'about', icon: mdiInformationOutline, to: '/about', testId: 'nav-about' },
-      ],
+      items: [{ key: 'blog', icon: mdiNewspaperVariantOutline, to: '/blog', testId: 'nav-blog' }],
     },
   ],
 };
@@ -90,15 +87,9 @@ const tools: NavMenuGroup = {
   sections: [
     {
       title: 'library',
+      // My vocabulary moved to the profile menu; for a few weeks its old place says so.
+      notice: { after: 0, kind: 'vocabularyMoved' },
       items: [
-        {
-          key: 'myVocabulary',
-          beta: true,
-          icon: mdiBookCheckOutline,
-          to: '/tools/vocabulary',
-          testId: 'nav-tools-vocabulary',
-          requiresAuth: true,
-        },
         { key: 'myKanji', icon: mdiIdeogramCjkVariant, to: '/kanji?view=progress', testId: 'nav-tools-kanji' },
         {
           key: 'dictionaries',

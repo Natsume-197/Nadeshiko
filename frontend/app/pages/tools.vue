@@ -30,8 +30,9 @@ provide('cardHealthSession', session);
 useSeoMeta({
   title: () => {
     const path = splitLocalePrefix(route.path).localizedPath.replace(/\/+$/, '');
+    // My vocabulary lives here but is not one of the Tools any more: it is in the profile menu.
+    if (path === '/tools/vocabulary') return t('navbar.buttons.myVocabulary');
     const titles: Record<string, string> = {
-      '/tools/vocabulary': t('accountSettings.tabs.vocabulary'),
       '/tools/card-health': t('mining.tabs.leeches'),
       '/tools/anki': 'Anki',
       '/tools/dictionaries': t('accountSettings.tabs.dictionaries'),

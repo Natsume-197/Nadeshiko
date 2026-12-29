@@ -10,7 +10,13 @@ vi.mock('~/utils/reportError', () => ({ reportEvent: vi.fn() }));
  * Use a DOM for real localStorage-backed attribution. Cover callback cleanup and rejection reporting without
  * claiming account-link callbacks; read errors before clearing the live route query.
  */
-const store = reactive({ isLoggedIn: false, getBasicInfo: vi.fn() });
+const store = reactive({
+  isLoggedIn: false,
+  userId: '',
+  userCreatedAt: '',
+  sessionCreatedAt: '',
+  getBasicInfo: vi.fn(),
+});
 const capture = vi.fn();
 const toastError = vi.fn();
 const toastSuccess = vi.fn();
@@ -56,7 +62,36 @@ beforeEach(() => {
   store.getBasicInfo = vi.fn(async () => {
     store.isLoggedIn = true;
   });
+  store.userId = '';
+  sessionStorage.clear();
   localStorage.clear();
+});
+
+test('a first session goes through welcome once, preserving the original destination', async () => {
+  Object.assign(store, {
+    userId: '42',
+    userCreatedAt: '2026-09-01T10:00:00Z',
+    sessionCreatedAt: '2026-09-01T10:00:01Z',
+  });
+  const { rememberAuthReturnTo, consumeAuthReturnTo } = await import('~/utils/authAnalytics');
+  rememberAuthReturnTo(sessionStorage, '/es/media?q=abc', location.origin);
+  await land({ nd_auth: '1' }, '/es/auth/callback');
+  expect(replace).toHaveBeenLastCalledWith('/es/welcome');
+  expect(consumeAuthReturnTo(sessionStorage)).toBe('/es/media?q=abc');
+  await land({ nd_auth: '1' }, '/es/auth/callback');
+  expect(replace).toHaveBeenLastCalledWith('/es');
+});
+test('the Anki link and existing accounts go straight back', async () => {
+  Object.assign(store, {
+    userId: '52',
+    userCreatedAt: '2026-09-01T10:00:00Z',
+    sessionCreatedAt: '2026-09-01T10:00:01Z',
+  });
+  await land({ nd_auth: '1', nd_gate: 'anki_addon' }, '/es');
+  expect(replace).toHaveBeenLastCalledWith('/es');
+  Object.assign(store, { userId: '55', sessionCreatedAt: '2026-09-02T10:00:01Z' });
+  await land({ nd_auth: '1' }, '/ja/auth/callback');
+  expect(replace).toHaveBeenLastCalledWith('/ja');
 });
 
 describe('an ordinary page load', () => {

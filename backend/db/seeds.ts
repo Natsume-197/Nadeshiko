@@ -171,6 +171,8 @@ export async function seedE2ETestUsers() {
           isActive: true,
           isVerified: true,
           role: testUser.role,
+          // A first session right after signing up opens the welcome instead of the page that a test asked for.
+          createdAt: new Date(Date.now() - 24 * 60 * 60_000),
         });
       user.username = testUser.username;
       user.isActive = true;

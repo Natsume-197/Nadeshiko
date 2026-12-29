@@ -510,6 +510,40 @@ export function asciiVariants(text: string): string[] {
   return [...new Set([wide, numerals].filter((variant) => variant !== text))];
 }
 
+/**
+ * The names a token is when its title reads it as one (`mediaNames`): 月 read らいと in DEATH NOTE is Light, not the
+ * moon. Only when no ordinary word reads that way, so 光 read ひかり is still the word, whoever is called that.
+ */
+async function titleNameWords(
+  dataSource: DataSource,
+  query: IdentifyQuery,
+  words: readonly StoredWord[],
+): Promise<StoredWord[]> {
+  const surface = query.surface || query.lemma;
+  if (!query.reading || surface !== query.lemma || !hasKanji(surface)) return [];
+  const reading = toHiragana(query.reading);
+  const isRead = (word: StoredWord) => word.forms.some((form) => form.kana && toHiragana(form.text) === reading);
+  if (words.some((word) => !isName(word) && isRead(word))) return [];
+
+  // Asked for by reading: a common name has more entries than `loadWords` takes.
+  const rows: Array<{ id: number }> = await dataSource.query(
+    `SELECT DISTINCT w.id
+       FROM dict.form written
+       JOIN dict.form read ON read.word_id = written.word_id AND read.kana AND read.text = $2
+       JOIN dict.word w ON w.id = written.word_id AND w.source = 'jmnedict'
+      WHERE written.text = $1 AND NOT written.kana AND written.active
+        AND EXISTS (SELECT 1 FROM "MediaName" WHERE surface = $1 AND reading = $2 AND status = 'active')
+      ORDER BY w.id
+      LIMIT $3`,
+    [surface, reading, MAX_CANDIDATES],
+  );
+  if (rows.length === 0) return [];
+  return loadWordsById(
+    dataSource,
+    rows.map((row) => row.id),
+  );
+}
+
 /** Ranked candidates for one token, best first; empty when nothing matches. */
 export async function identifyWord(dataSource: DataSource, query: IdentifyQuery): Promise<DictionaryCandidate[]> {
   // The words the surface may be an inflection of depend only on the query, so they load alongside the rest.
@@ -518,6 +552,9 @@ export async function identifyWord(dataSource: DataSource, query: IdentifyQuery)
     query.surface && query.surface !== query.lemma ? loadWords(dataSource, lookupKeys(query.surface)) : [],
     baseFormWords(dataSource, query),
   ]);
+  const names = await titleNameWords(dataSource, query, [...lemmaWords, ...surfaceWords]);
+  if (names.length > 0) return describeWords(dataSource, names, query, () => query, new Set());
+
   let words = lemmaWords;
   // A lemma the dictionary does not know (Sudachi's lemma for a merged token, say) can still be found by surface.
   if (words.length === 0) words = surfaceWords;

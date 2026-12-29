@@ -94,14 +94,14 @@ describe('the per-category email switches', () => {
     expect(emailToggle(wrapper, 'requests').attributes('aria-pressed')).toBe('true');
   });
 
-  test('sends only the key that changed, merged over what is stored', async () => {
+  test('sends only the key that changed: an older copy would undo what the link in an email did', async () => {
     const wrapper = await render({ productEmails: { enabled: true, recap: false } });
 
     await emailToggle(wrapper, 'checkins').trigger('click');
     await flushPromises();
 
     expect(updateUserPreferences).toHaveBeenCalledWith({
-      productEmails: { enabled: true, recap: false, checkins: false },
+      productEmails: { checkins: false },
     });
   });
 
@@ -154,7 +154,7 @@ describe('the master email switch', () => {
     await flushPromises();
 
     expect(updateUserPreferences).toHaveBeenCalledWith({
-      productEmails: { recap: false, enabled: false },
+      productEmails: { enabled: false },
     });
   });
 
@@ -194,5 +194,17 @@ describe('site notification switches', () => {
     expect(updateUserPreferences).toHaveBeenCalledWith({
       siteNotifications: { requests: false, words: false },
     });
+  });
+
+  test('the review reminder by email is off until asked for', async () => {
+    const wrapper = await render();
+    updateUserPreferences.mockResolvedValue(undefined);
+    expect(emailToggle(wrapper, 'study').attributes('aria-pressed')).toBe('false');
+    expect(wrapper.get('[data-testid="channel-study-site"]').attributes('aria-pressed')).toBe('true');
+
+    await emailToggle(wrapper, 'study').trigger('click');
+    await flushPromises();
+    expect(updateUserPreferences).toHaveBeenCalledWith({ productEmails: { study: true } });
+    expect(emailToggle(wrapper, 'study').attributes('aria-pressed')).toBe('true');
   });
 });

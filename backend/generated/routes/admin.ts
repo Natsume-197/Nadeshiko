@@ -846,7 +846,7 @@ export type ListAdminNotificationSettingsResponder = {
     items: {
       allowedVariables?: string[];
       alwaysEnabled: boolean;
-      area: 'official' | 'words' | 'community' | 'lifecycle' | 'transactional';
+      area: 'official' | 'words' | 'study' | 'community' | 'lifecycle' | 'transactional';
       bodyOverride?: string | null;
       channels: {
         email: boolean;
@@ -3497,7 +3497,7 @@ export function createAdminRouter(
               kind: z.string(),
               label: z.string(),
               description: z.string(),
-              area: z.enum(['official', 'words', 'community', 'lifecycle', 'transactional']),
+              area: z.enum(['official', 'words', 'study', 'community', 'lifecycle', 'transactional']),
               trigger: z.enum(['realtime', 'cron', 'admin']),
               schedule: z.string().nullable().optional(),
               channels: z.object({ site: PermissiveBoolean, email: PermissiveBoolean }),
@@ -3561,7 +3561,7 @@ export function createAdminRouter(
             items: {
               allowedVariables?: string[];
               alwaysEnabled: boolean;
-              area: 'official' | 'words' | 'community' | 'lifecycle' | 'transactional';
+              area: 'official' | 'words' | 'study' | 'community' | 'lifecycle' | 'transactional';
               bodyOverride?: string | null;
               channels: {
                 email: boolean;

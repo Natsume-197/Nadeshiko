@@ -38,8 +38,11 @@ assert!(backend_staging.dig("proxy", "host") == "api-stg.nadeshiko.co", "staging
   assert!(jobs.dig("options", "memory"), "#{name} backend jobs role must set its own memory limit")
   assert!(jobs["cmd"].to_s.include?("bin/similarityWorker.ts"), "#{name} backend jobs role must run the similar-titles worker")
 end
-assert!(frontend_prod.dig("proxy", "host") == "nadeshiko.co", "production frontend host must be nadeshiko.co")
-assert!(frontend_staging.dig("proxy", "host") == "stg.nadeshiko.co", "staging frontend host must be stg.nadeshiko.co")
+# The site first: kamal-proxy answers with the certificate of the first one when the tunnel names none.
+[[frontend_prod, "production", %w[nadeshiko.co cards.nadeshiko.co]], [frontend_staging, "staging", %w[stg.nadeshiko.co cards-stg.nadeshiko.co]]].each do |frontend, name, hosts|
+  assert!(frontend.dig("proxy", "hosts") == hosts, "#{name} frontend hosts must be #{hosts.join(" and ")}, in that order")
+  assert!(frontend.dig("env", "clear", "NUXT_PUBLIC_CARD_ORIGIN") == "https://#{hosts.last}", "#{name} card designs must come from #{hosts.last}")
+end
 assert!(frontend_prod.dig("env", "clear", "NUXT_PUBLIC_ENVIRONMENT") == "production", "production frontend environment must be production")
 assert!(frontend_staging.dig("env", "clear", "NUXT_PUBLIC_ENVIRONMENT") == "development", "staging frontend environment must be development")
 assert!(!Array(frontend_prod.dig("env", "secret")).include?("NUXT_RATE_LIMIT_BYPASS_SECRET"), "production must not accept the staging rate-limit bypass")
@@ -58,6 +61,11 @@ assert!(production_workflow.include?('posthog_cli_api_key=${{ secrets.POSTHOG_CL
 production_jobs = YAML.safe_load(production_workflow).fetch("jobs")
 frontend_build = production_jobs.fetch("build-frontend").fetch("steps").find { |step| step["uses"].to_s.start_with?("docker/build-push-action@") }
 assert!(frontend_build.fetch("with").fetch("build-args").lines.map(&:strip).include?("NITRO_PRESET=node_cluster"), "the GitHub production image build must enable clustering; Kamal builder args do not reach it")
+assert!(Array(production_jobs.fetch("release-backend").fetch("needs")).include?("verify-card-host"), "production must not deploy before the address of the card designs answers")
+[["verify-card-host", "before"], ["verify-card-designs", "after"]].each do |job, moment|
+  steps = production_jobs.fetch(job).fetch("steps")
+  assert!(steps.any? { |step| step["run"].to_s.include?(frontend_prod.dig("env", "clear", "NUXT_PUBLIC_CARD_ORIGIN")) }, "#{job} must check the address of the card designs #{moment} the deploy")
+end
 assert!(production_workflow.include?('node verify-runtime.mjs'), "production must verify its serving workers before warming and purging the cache")
 assert!(frontend_dockerfile.include?("COPY frontend/scripts/verify-runtime.mjs"), "the frontend image must contain its runtime verification script")
 staging_jobs = YAML.safe_load(staging_workflow).fetch("jobs")

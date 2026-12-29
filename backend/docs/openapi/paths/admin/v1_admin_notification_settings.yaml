@@ -39,7 +39,7 @@ get:
                     kind: { type: string }
                     label: { type: string }
                     description: { type: string }
-                    area: { type: string, enum: [official, words, community, lifecycle, transactional] }
+                    area: { type: string, enum: [official, words, study, community, lifecycle, transactional] }
                     trigger: { type: string, enum: [realtime, cron, admin] }
                     schedule: { type: [string, "null"] }
                     channels:

@@ -2,6 +2,7 @@
 import { mount, flushPromises } from '@vue/test-utils';
 import { expect, test, vi } from 'vitest';
 import { ref } from 'vue';
+import { studyComponents } from '../../../test/study-components';
 import Preferences from './VocabularyPreferences.vue';
 const unlimited = ref(false);
 const setDerivationGroup = vi.fn();
@@ -25,7 +26,7 @@ vi.mock('~/composables/useVocabulary', () => ({
 }));
 vi.stubGlobal('useI18n', () => ({ t: (key: string) => key }));
 test('shows both groups of forms and enables an optional rule', async () => {
-  const wrapper = mount(Preferences);
+  const wrapper = mount(Preferences, { global: { components: studyComponents } });
   await flushPromises();
   expect(wrapper.text()).toContain('茶 → お茶');
   expect(wrapper.findAll('[role="switch"]')).toHaveLength(2);
@@ -35,7 +36,7 @@ test('shows both groups of forms and enables an optional rule', async () => {
 });
 
 test('shows the daily allowance in preferences only for free accounts', async () => {
-  const wrapper = mount(Preferences);
+  const wrapper = mount(Preferences, { global: { components: studyComponents } });
   await flushPromises();
   expect(wrapper.get('[data-testid="smart-search-daily-quota"]').text()).toContain('comprehensionFilter.dailyQuota');
   unlimited.value = true;

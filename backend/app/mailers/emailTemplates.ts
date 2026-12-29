@@ -507,6 +507,48 @@ export async function buildWordAlertEmail(
   return { subject, html };
 }
 
+export interface StudyReminderEmailInput {
+  username: string;
+  /** The day, e.g. `study-reminder-2027-01-08`: tags the link and names the send. */
+  campaign: string;
+  /** What waits today. Null after a break, when the total would only weigh on the reader. */
+  today: { cards: number; minutes: number } | null;
+  unsubscribeUrl: string;
+}
+
+/** The daily study reminder (task 73): how much waits, about how long it takes, and the way there. */
+export async function buildStudyReminderEmail(
+  input: StudyReminderEmailInput,
+  overrides?: { subject?: string | null; body?: string | null },
+): Promise<{ subject: string; html: string }> {
+  const { username, today } = input;
+  const waiting = today
+    ? `${today.cards === 1 ? '1 word is' : `${today.cards} words are`} waiting for you today, about ${
+        today.minutes === 1 ? '1 minute' : `${today.minutes} minutes`
+      } of review.`
+    : 'Some words are waiting for you. Take them a little at a time, at the pace you like.';
+  const subject = await resolveSubject(
+    'study-reminder',
+    'Your words for today',
+    { username, waiting },
+    overrides?.subject,
+  );
+
+  const html = await renderTemplate('study-reminder', {
+    ...(await loadCopy('study-reminder', overrides?.body)),
+    subject,
+    username,
+    waiting,
+    ctaUrl: withCampaignTags('/study/review', input.campaign, 'cta'),
+    ctaLabel: 'Review now',
+    unsubscribeUrl: input.unsubscribeUrl,
+    logoUrl: getLogoUrl(),
+    year: getCurrentYear(),
+  });
+
+  return { subject, html };
+}
+
 export interface BroadcastEmailInput {
   subject: string;
   previewText?: string | null;

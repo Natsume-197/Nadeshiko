@@ -1,3 +1,4 @@
+import { getSentenceMappedFields, rescueFields } from '@brigadasos/nadeshiko-shared/ankiFields';
 import { firstNonBlank } from '~/utils/strings';
 import { trackActivity } from '~/utils/userActivity';
 import { fieldDigest, type LeechUndoRecord } from '~/utils/leechUndoStore';
@@ -20,21 +21,6 @@ export interface AnkiNoteSnapshot {
   suspendedCardIds: number[];
 }
 
-const SENTENCE_FIELD_PLACEHOLDERS = [
-  'sentence-jp',
-  'content_jp_highlight',
-  'sentence-furigana',
-  'sentence-es',
-  'sentence-en',
-  'sentence-audio',
-  'sentence-info',
-  'image',
-] as const;
-
-const SENTENCE_ONLY_PATTERN = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`);
-const ANY_WORD_PATTERN =
-  /\{(?:definition|definition:[^}]+|definition-first|word|word-reading|word-reading-hiragana|word-reading-katakana|word-furigana|word-audio|word-pitch|word-pitch-num|word-pitch-categories|word-frequency|word-jlpt|word-info|word-surface|word-dictionary)\}/;
-
 const ANKI_MEDIA_MIME: Record<string, string> = {
   webp: 'image/webp',
   png: 'image/png',
@@ -56,82 +42,6 @@ const ANKI_MEDIA_MIME: Record<string, string> = {
 function ankiMediaMimeType(filename: string): string {
   const ext = filename.split('.').pop()?.toLowerCase() ?? '';
   return ANKI_MEDIA_MIME[ext] ?? 'application/octet-stream';
-}
-
-/** Returns the profile's field mappings that populate sentence/media context without touching word/glossary fields. */
-export function getSentenceMappedFields(profile: AnkiProfile | null | undefined): IField[] {
-  if (!profile?.fields?.length) return [];
-  return profile.fields.filter(
-    (field) =>
-      Boolean(field.key?.trim()) &&
-      Boolean(field.value?.trim()) &&
-      SENTENCE_ONLY_PATTERN.test(field.value) &&
-      !ANY_WORD_PATTERN.test(field.value),
-  );
-}
-
-export function rescueFields(
-  original: Record<string, string>,
-  targetFields: readonly IField[],
-  sentence: SearchResult,
-  mediaResults: { image: { result?: string | null } | null; audio: { result?: string | null } | null },
-  mediaTitle: string,
-) {
-  const PLACEHOLDER = new RegExp(`\\{(?:${SENTENCE_FIELD_PLACEHOLDERS.join('|')})\\}`, 'g');
-  const resolvePlaceholder = (token: string): string | undefined => {
-    const key = token.slice(1, -1);
-    switch (key) {
-      case 'sentence-jp':
-      case 'content_jp_highlight':
-        return `<div>${escapeHtml(sentence.segment.textJa.content)}</div>`;
-      case 'sentence-furigana':
-        return escapeHtml(tokensToAnkiFurigana(sentence.segment.textJa.content, sentence.segment.textJa.tokens ?? []));
-      case 'sentence-es': {
-        const text = sentence.segment.textEs?.content;
-        return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-      }
-      case 'sentence-en': {
-        const text = sentence.segment.textEn?.content;
-        return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-      }
-      case 'image':
-        return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
-      case 'sentence-audio':
-        return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
-      case 'sentence-info': {
-        const isMovie = sentence.media.airingFormat === 'MOVIE';
-        const unit = episodeUnitName(sentence.media);
-        const episodePart = isMovie
-          ? 'Movie'
-          : withChapterTitle(`${unit} ${sentence.segment.episode}`, sentence.media, sentence.segment.episodeTitle);
-        const sentenceUrl = `${window.location.origin}${buildSentencePath(sentence.segment.publicId)}`;
-        return (
-          `<hr><small>${escapeHtml(mediaTitle)}・${escapeHtml(episodePart)}, Timestamp: ${formatMs(sentence.segment.startTimeMs)}` +
-          `<br><a href="${escapeHtml(sentenceUrl)}">View on Nadeshiko</a></small>`
-        );
-      }
-      default:
-        return undefined;
-    }
-  };
-
-  const fieldsNew: Record<string, string> = {};
-  const previousFields: Record<string, string> = {};
-  for (const field of targetFields) {
-    let resolvedAny = false;
-    const next = field.value.replace(PLACEHOLDER, (token) => {
-      const val = resolvePlaceholder(token);
-      if (val === undefined) return '';
-      resolvedAny = true;
-      return val;
-    });
-    if (resolvedAny) {
-      fieldsNew[field.key] = next;
-      previousFields[field.key] = original[field.key] ?? '';
-    }
-  }
-
-  return { fieldsNew, previousFields };
 }
 
 interface AnkiNote {
@@ -269,17 +179,15 @@ interface NotesInfoResponse {
 }
 
 import type { SearchResult } from '~/types/search';
-import { escapeHtml, type MinedWord } from '~/utils/ankiWord';
+import { type FileKind, noteFields, noteFiles, type NoteFiles, sentenceAudio, siteValues } from '~/utils/ankiNote';
+import type { MinedWord } from '~/utils/ankiWord';
 import { deckNotesQuery, mostCommonModel } from '~/utils/ankiMining';
 import { defineStore } from 'pinia';
-import { tokensToAnkiFurigana } from '~/utils/tokenEnrichment';
 import { userStore } from '@/stores/auth';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
-import { attenuatedFilename, episodeUnitName, exportGain, fetchAttenuatedAudio, withChapterTitle } from '~/utils/media';
 import { reportError, reportEvent } from '~/utils/reportError';
 import { cspViolationLog, installCspViolationLog } from '~/utils/cspViolations';
 import { classifyAnkiAddress, isMobileBrowser } from '~/utils/ankiAddress';
-import { buildSentencePath } from '~/utils/routes';
 
 /** Sample enough recent notes to tolerate strays without fetching every note's full card HTML. */
 const MODEL_SAMPLE_SIZE = 100;
@@ -709,6 +617,8 @@ export const ankiStore = defineStore('anki', {
         wordFields?: boolean;
         /** Batch sends report their own progress: no "adding" and "added" toasts per card. Errors still show. */
         quiet?: boolean;
+        /** Anki is not here: the new note waits on our server for the reader's add-on (task 73). */
+        later?: boolean;
       } = {},
     ): Promise<boolean> {
       const { noteId: id, method, word: minedWord } = options;
@@ -718,6 +628,7 @@ export const ankiStore = defineStore('anki', {
        */
       const withWordFields = options.wordFields !== false;
       const creating = !id && options.create === true;
+      const later = creating && options.later === true;
       if (!import.meta.client) return false;
       const { $i18n } = useNuxtApp();
       const locale = $i18n.locale.value;
@@ -744,6 +655,7 @@ export const ankiStore = defineStore('anki', {
       const vocab = useVocabulary();
       const hasVocabularyProfile = vocab.overview.value ? vocab.hasProfile.value : null;
       const exportMethod = method ?? (id ? 'search_by_id' : 'last_card');
+      const addon = useAnkiAddon();
 
       // Count ordinary early-return failures too, so attempted exports are not missing from the
       // failure rate.
@@ -761,7 +673,7 @@ export const ankiStore = defineStore('anki', {
       // answer", which sends them looking for a problem with Anki.
       const unavailableMessage = (reason: string) =>
         (reason === 'unreachable' || reason === 'connect_error') && isMobileBrowser(navigator.userAgent)
-          ? $i18n.t('anki.mobileUnreachable')
+          ? $i18n.t(addon.phoneMessage.value)
           : $i18n.t(`accountSettings.anki.connectFailure.${reason}.title`);
 
       const profile = this.activeProfile;
@@ -772,7 +684,7 @@ export const ankiStore = defineStore('anki', {
       }
 
       try {
-        if (!options.quiet) useToastInfo($i18n.t('anki.toast.miningCard'));
+        if (!options.quiet && !later) useToastInfo($i18n.t('anki.toast.miningCard'));
 
         let cardID = id;
 
@@ -849,310 +761,53 @@ export const ankiStore = defineStore('anki', {
           infoCard = infoResponse.result;
         }
 
-        const needsImage = profile.fields.some((f) => f.value?.includes('{image}'));
-        const needsAudio = profile.fields.some((f) => f.value?.includes('{sentence-audio}'));
-        // Both halves have to be true: the reader mapped a field to it, AND this
-        // word has a recording. Coverage is per clip, so asking for one that was
-        // never generated would spend a round trip to be told nothing.
-        const needsWordAudio =
-          withWordFields && profile.fields.some((f) => f.value?.includes('{word-audio}')) && !!minedWord?.audioUrl;
+        const content = {
+          sentence,
+          word: withWordFields ? (minedWord ?? null) : null,
+          highlight: minedWord?.sentenceHighlight,
+          mediaTitle: mediaName(sentence.media),
+        };
+        // Before anything is written: without the volume the reader asked for there is no card.
+        let files: NoteFiles;
+        try {
+          files = await noteFiles(profile, content, later);
+        } catch (error) {
+          reportError('anki:lower-audio-failed', error, { 'segment.publicId': sentence.segment.publicId });
+          trackExportFailed('audio_volume_failed');
+          useToastError($i18n.t('anki.toast.cardAddError', { error: 'could not lower the audio volume' }));
+          return false;
+        }
+        const names = later
+          ? { image: files.image?.name, audio: files.audio?.name, 'word-audio': files['word-audio']?.name }
+          : await this.storeFiles(files, { 'segment.publicId': sentence.segment.publicId });
 
-        // A lowered volume is converted before anything is written, so a failed conversion stops the export
-        // instead of sending the louder original or a card without its audio.
-        const gain = exportGain(profile.exportVolume);
-        let loweredAudio: Blob | null = null;
-        if (needsAudio && gain < 1) {
-          try {
-            loweredAudio = await fetchAttenuatedAudio(
-              sentence.blobAudioUrl && sentence.blobAudio ? sentence.blobAudio : sentence.segment.urls.audioUrl,
-              gain,
-            );
-          } catch (error) {
-            reportError('anki:lower-audio-failed', error, { 'segment.publicId': sentence.segment.publicId });
-            trackExportFailed('audio_volume_failed');
-            useToastError($i18n.t('anki.toast.cardAddError', { error: 'could not lower the audio volume' }));
+        const opensNote = !later && profile.openBrowserOnExport !== false;
+        if (opensNote) await this.guiBrowse('nid:1 nid:2');
+
+        const fieldsNew = noteFields(profile.fields, content, names);
+
+        // Findable as a group later, and the thing that tells a reader months from now where a card came from.
+        const newTags = [...new Set(['nadeshiko', ...(profile.tags ?? [])])];
+        let writtenNoteId = 0;
+
+        if (later) {
+          const media = [files.image, files.audio, files['word-audio']].filter((file) => !!file);
+          const note = {
+            deck: profile.deck ?? '',
+            model: profile.model ?? '',
+            fields: fieldsNew,
+            tags: newTags,
+            media,
+            word: minedWord?.word,
+          };
+          const answer = await addon.send(note);
+          if (answer !== 'sent') {
+            trackExportFailed(answer === 'full' ? 'outbox_full' : 'addon_unlinked');
+            const full = addon.onHold.value ? 'ankiAddon.hold.full' : 'ankiAddon.full';
+            useToastError(answer === 'full' ? $i18n.t(full) : unavailableMessage('unreachable'));
             return false;
           }
-        }
-
-        type StoreMediaResult = { result?: string | null } | null;
-        const mediaResults: {
-          image: StoreMediaResult;
-          audio: StoreMediaResult;
-          wordAudio: StoreMediaResult;
-        } = {
-          image: null,
-          audio: null,
-          wordAudio: null,
-        };
-
-        const mediaRequests: Promise<void>[] = [];
-
-        // A failed still or clip must not abort the rest of the note: the
-        // sentence text can still land, and a missing file is the same
-        // situation as a field the reader never mapped.
-        const ignoreMediaFailure = (error: unknown, kind: string) => {
-          reportError(`anki:store-${kind}-failed`, error, { 'segment.publicId': sentence.segment.publicId });
-        };
-
-        if (needsImage) {
-          const req = this.executeAction('storeMediaFile', {
-            filename: `${sentence.segment.publicId}.webp`,
-            url: sentence.segment.urls.imageUrl,
-          }).then((r) => {
-            mediaResults.image = r as StoreMediaResult;
-          });
-          mediaRequests.push(req.catch((error: unknown) => ignoreMediaFailure(error, 'image')));
-        }
-
-        if (needsAudio) {
-          let req;
-          if (loweredAudio) {
-            const blob64 = await blobToBase64(loweredAudio);
-            const expanded = sentence.blobAudioUrl && sentence.blobAudio ? '.expanded' : '';
-            req = this.executeAction('storeMediaFile', {
-              filename: attenuatedFilename(`${sentence.segment.publicId}${expanded}.mp3`, gain),
-              data: blob64.substring(blob64.indexOf(',') + 1),
-            });
-          } else if (sentence.blobAudioUrl && sentence.blobAudio) {
-            const blob64 = await blobToBase64(sentence.blobAudio);
-            const raw = blob64.substring(blob64.indexOf(',') + 1);
-            req = this.executeAction('storeMediaFile', {
-              filename: `${sentence.segment.publicId}.wav`,
-              data: raw,
-            });
-          } else {
-            req = this.executeAction('storeMediaFile', {
-              filename: `${sentence.segment.publicId}.mp3`,
-              url: sentence.segment.urls.audioUrl,
-            });
-          }
-          mediaRequests.push(
-            req
-              .then((r) => {
-                mediaResults.audio = r as StoreMediaResult;
-              })
-              .catch((error: unknown) => ignoreMediaFailure(error, 'audio')),
-          );
-        }
-
-        if (needsWordAudio && minedWord?.audioUrl && minedWord.audioFilename) {
-          // By URL, like the still: the clip is at a public URL and
-          // AnkiConnect fetches it itself, so nothing has to come through the
-          // page and there is no CORS to satisfy.
-          mediaRequests.push(
-            this.executeAction('storeMediaFile', {
-              filename: minedWord.audioFilename,
-              url: minedWord.audioUrl,
-            })
-              .then((r) => {
-                mediaResults.wordAudio = r as StoreMediaResult;
-              })
-              .catch((error: unknown) => ignoreMediaFailure(error, 'word-audio')),
-          );
-        }
-
-        await Promise.all(mediaRequests);
-
-        if (profile.openBrowserOnExport !== false) {
-          await this.guiBrowse('nid:1 nid:2');
-        }
-
-        // Keep word after the longer word-* alternatives to avoid prefix ambiguity if the
-        // placeholder pattern changes.
-        const allowedFields = [
-          'sentence-jp',
-          'content_jp_highlight',
-          'sentence-es',
-          'sentence-en',
-          'sentence-audio',
-          'sentence-info',
-          'word-furigana',
-          'word-reading-hiragana',
-          'word-reading-katakana',
-          'word-reading',
-          'word-audio',
-          'word-pitch-num',
-          'word-pitch',
-          'word-info',
-          'word-frequency',
-          'word-jlpt',
-          'word-pitch-categories',
-          'word-surface',
-          'word-dictionary',
-          'sentence-furigana',
-          'definition',
-          'definition-first',
-          'image',
-          'empty',
-          'word',
-        ];
-        const fieldsNew: Record<string, string> = {};
-
-        /**
-         * Sentence furigana and highlighting are line context, not word fields, so they remain
-         * eligible for context-only exports.
-         */
-        const WORD_PLACEHOLDER =
-          /^\{(?:definition|definition:[^}]+|definition-first|word|word-reading|word-reading-hiragana|word-reading-katakana|word-furigana|word-audio|word-pitch|word-pitch-num|word-pitch-categories|word-frequency|word-jlpt|word-info|word-surface|word-dictionary)\}$/;
-
-        /**
-         * undefined supplies no replacement; an empty string deliberately clears. Missing word
-         * content or media uploads must not erase existing fields. Only named definitions and
-         * {empty} explicitly clear.
-         */
-        const resolvePlaceholder = (token: string): string | undefined => {
-          /**
-           * Match dynamic dictionary slugs before fixed placeholders. A missing or deselected
-           * named dictionary clears its definition to avoid retaining another word's text;
-           * context-only exports leave it untouched.
-           */
-          const named = /^\{definition:([^}]+)\}$/.exec(token);
-          if (named) {
-            if (!withWordFields) return undefined;
-            return minedWord?.definitionsByDictionary?.[named[1] as string] ?? '';
-          }
-
-          const key = token.slice(1, -1);
-          /** A word-level value: absent unless the word card supplied one, and
-           *  never written by the paths that have no word. */
-          const word = (value: string | undefined) => (withWordFields ? value || undefined : undefined);
-          /** MinedWord's plain-text fields, which reach an HTML field unescaped otherwise. */
-          const plain = (value: string | undefined) => (value === undefined ? undefined : escapeHtml(value));
-
-          switch (key) {
-            case 'empty':
-              return '';
-            // Anki renders fields as HTML, so plain corpus text and titles are escaped here; fields that
-            // already carry markup (definitions, pitch, info, highlight) were escaped where they were built.
-            case 'sentence-jp':
-              return `<div>${escapeHtml(sentence.segment.textJa.content)}</div>`;
-            /*
-             * Sentence furigana comes from the line's tokens and is not gated by wordFields,
-             * including on context-only exports.
-             */
-            case 'sentence-furigana':
-              // Escape after: token offsets index the raw text, and the notation adds only brackets and spaces.
-              return escapeHtml(
-                tokensToAnkiFurigana(sentence.segment.textJa.content, sentence.segment.textJa.tokens ?? []),
-              );
-            case 'sentence-es': {
-              const text = sentence.segment.textEs.content;
-              return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-            }
-            case 'sentence-en': {
-              const text = sentence.segment.textEn.content;
-              return text ? `<div>${escapeHtml(text)}</div>` : undefined;
-            }
-            case 'image':
-              return mediaResults.image?.result ? `<img src="${escapeHtml(mediaResults.image.result)}">` : undefined;
-            case 'sentence-audio':
-              return mediaResults.audio?.result ? `[sound:${mediaResults.audio.result}]` : undefined;
-            case 'word-audio':
-              return mediaResults.wordAudio?.result ? `[sound:${mediaResults.wordAudio.result}]` : undefined;
-            case 'sentence-info': {
-              const isMovie = sentence.media.airingFormat === 'MOVIE';
-              const unit = episodeUnitName(sentence.media);
-              const episodePart = isMovie
-                ? 'Movie'
-                : withChapterTitle(
-                    `${unit} ${sentence.segment.episode}`,
-                    sentence.media,
-                    sentence.segment.episodeTitle,
-                  );
-              const sentenceUrl = `${window.location.origin}${buildSentencePath(sentence.segment.publicId)}`;
-              return (
-                `<hr><small>${escapeHtml(mediaName(sentence.media))}・${escapeHtml(episodePart)}, Timestamp: ${formatMs(sentence.segment.startTimeMs)}` +
-                `<br><a href="${escapeHtml(sentenceUrl)}">View on Nadeshiko</a></small>`
-              );
-            }
-            case 'word':
-              return word(plain(minedWord?.word));
-            case 'word-reading':
-              return word(plain(minedWord?.reading));
-            case 'word-reading-hiragana':
-              return word(plain(minedWord?.readingHiragana));
-            case 'word-reading-katakana':
-              return word(plain(minedWord?.readingKatakana));
-            case 'word-surface':
-              return word(plain(minedWord?.surface));
-            case 'word-dictionary':
-              return word(plain(minedWord?.dictionaryForm));
-            case 'word-furigana':
-              return word(plain(minedWord?.furigana));
-            case 'definition':
-              return word(minedWord?.definition);
-            /**
-             * Use the first definition from the selected dictionaries. Absent content leaves
-             * the field untouched, unlike a missing named-dictionary definition.
-             */
-            case 'definition-first':
-              return word(minedWord?.definitionFirst);
-            case 'word-pitch':
-              return word(minedWord?.pitch);
-            case 'word-pitch-num':
-              return word(plain(minedWord?.pitchPositions));
-            case 'word-frequency':
-              return word(plain(minedWord?.frequency));
-            case 'word-jlpt':
-              return word(plain(minedWord?.jlpt));
-            case 'word-pitch-categories':
-              return word(plain(minedWord?.pitchCategories));
-            case 'word-info':
-              return word(minedWord?.info);
-            /**
-             * Keep highlighting separate from sentence-jp so existing plain sentence mappings
-             * retain their format.
-             */
-            case 'content_jp_highlight':
-              return minedWord?.sentenceHighlight || undefined;
-            default:
-              return undefined;
-          }
-        };
-
-        /**
-         * Replace every placeholder. Dynamic definitions lead the alternation, and word follows
-         * its longer word-* variants.
-         */
-        const PLACEHOLDER = new RegExp(`\\{(?:definition:[^}]+|${allowedFields.join('|')})\\}`, 'g');
-
-        /** Whether this export has word content to write at all: the word card
-         *  supplied some, and the reader did not ask for the sentence alone. */
-        const wordFieldsUsable = withWordFields && !!minedWord;
-
-        profile.fields.forEach((field) => {
-          if (!field.value) return;
-
-          /**
-           * Write only if at least one placeholder resolves; unresolved parts become empty. A
-           * wholly unresolved field stays untouched.
-           */
-          let resolvedAny = false;
-          /**
-           * Without usable word content, any word placeholder blocks the entire field,
-           * including composites. Otherwise sentence-only exports could blank a Yomitan
-           * glossary.
-           */
-          let blockedWordField = false;
-
-          const next = field.value.replace(PLACEHOLDER, (token) => {
-            if (!wordFieldsUsable && WORD_PLACEHOLDER.test(token)) {
-              blockedWordField = true;
-              return '';
-            }
-            const value = resolvePlaceholder(token);
-            if (value === undefined) return '';
-            resolvedAny = true;
-            return value;
-          });
-
-          if (resolvedAny && !blockedWordField) fieldsNew[field.key] = next;
-        });
-
-        let writtenNoteId: number;
-
-        if (creating) {
+        } else if (creating) {
           /**
            * Create only after a negative probe; callers unable to check the collection keep the
            * last-card fallback rather than guessing.
@@ -1162,9 +817,7 @@ export const ankiStore = defineStore('anki', {
               deckName: profile.deck,
               modelName: profile.model,
               fields: fieldsNew,
-              // Findable as a group later, and the thing that tells a reader
-              // months from now where a card came from.
-              tags: [...new Set(['nadeshiko', ...(profile.tags ?? [])])],
+              tags: newTags,
               // Keep Anki's duplicate check as a backstop: it scopes by note type rather than
               // the probe's deck. Refusing is safer than duplicating.
               options: { allowDuplicate: false },
@@ -1198,9 +851,7 @@ export const ankiStore = defineStore('anki', {
           writtenNoteId = noteInfo.noteId;
         }
 
-        if (profile.openBrowserOnExport !== false) {
-          await this.guiBrowse(`nid:${writtenNoteId}`);
-        }
+        if (opensNote) await this.guiBrowse(`nid:${writtenNoteId}`);
         await this.addSegmentToAnkiExportsCollection(sentence);
 
         if (user.isLoggedIn) {
@@ -1225,19 +876,21 @@ export const ankiStore = defineStore('anki', {
           media_id: sentence.media.publicId,
           media_category: sentence.media.category ?? null,
           export_method: exportMethod,
+          through: later ? 'addon' : 'ankiconnect',
           // Measure dictionary-pick usage separately from context-only exports.
           picked_dictionaries: withWordFields ? (minedWord?.pickedDictionaries ?? 0) : 0,
           // Which word-card button made it (#541): the dictionary form or the
           // sentence's own form. Null when no word fields were written.
           word_form: withWordFields ? (minedWord?.form ?? null) : null,
-          has_pitch_audio: Boolean(mediaResults.wordAudio?.result),
+          has_pitch_audio: Boolean(names['word-audio']),
           // Profile options from 3.1.0, read at export time so adoption shows where it matters.
           custom_tag_count: profile.tags?.length ?? 0,
           export_volume: profile.exportVolume ?? 100,
           reading_script: readingScriptOf(profile.fields),
         });
 
-        if (!options.quiet) useToastSuccess($i18n.t('anki.toast.cardAdded'));
+        const sent = addon.onHold.value ? 'ankiAddon.hold.sent' : 'ankiAddon.sent';
+        if (!options.quiet) useToastSuccess($i18n.t(later ? sent : 'anki.toast.cardAdded'));
         // After the toast, not instead of it. A throw here must not report the export as failed.
         try {
           if (!options.quiet) useFeatureNudges().afterAnkiExport();
@@ -1250,9 +903,33 @@ export const ankiStore = defineStore('anki', {
         trackExportFailed('error', {
           error_message: error instanceof Error ? error.message : String(error),
         });
-        useToastError($i18n.t('anki.toast.cardAddError', { error: error }));
+        const ours = apiErrorStatus(error) === 429 ? 'errors.rateLimited' : 'errors.generic';
+        useToastError($i18n.t(later ? ours : 'anki.toast.cardAddError', { error: error }));
         return false;
       }
+    },
+
+    /**
+     * Puts the files of a note in Anki's folder and says what they are called there. One that Anki does not take is only
+     * reported: the rest of the note is worth having without it.
+     */
+    async storeFiles(files: NoteFiles, context: Record<string, string>): Promise<NoteFiles<string>> {
+      const names: NoteFiles<string> = {};
+      const store = async (kind: FileKind) => {
+        const file = files[kind];
+        if (!file) return;
+        const { name: filename, ...source } = file;
+        try {
+          const stored = (await this.executeAction('storeMediaFile', { filename, ...source })) as {
+            result?: string | null;
+          } | null;
+          names[kind] = stored?.result;
+        } catch (error) {
+          reportError(`anki:store-${kind}-failed`, error, context);
+        }
+      };
+      await Promise.all([store('image'), store('audio'), store('word-audio')]);
+      return names;
     },
 
     async guiBrowse(query: string): Promise<number[]> {
@@ -1390,108 +1067,30 @@ export const ankiStore = defineStore('anki', {
 
       const needsImage = targetFields.some((f) => f.value.includes('{image}'));
       const needsAudio = targetFields.some((f) => f.value.includes('{sentence-audio}'));
-      const gain = exportGain(profile.exportVolume);
-      // An expanded sentence (picked with "expand left/right") carries its built audio; saving the
-      // single clip would put audio on the card that no longer matches its text.
-      const expandedAudio =
-        options.sentence.blobAudioUrl && options.sentence.blobAudio ? options.sentence.blobAudio : null;
-
-      const loweredAudio =
-        needsAudio && gain < 1
-          ? await fetchAttenuatedAudio(expandedAudio ?? options.sentence.segment.urls.audioUrl, gain).catch(
-              (error: unknown) => {
-                reportError('anki:lower-audio-failed', error, {
-                  'segment.publicId': options.sentence.segment.publicId,
-                });
-                return null;
-              },
-            )
-          : null;
-
-      type StoreMediaResult = { result?: string | null } | null;
-      const mediaResults: { image: StoreMediaResult; audio: StoreMediaResult } = {
-        image: null,
-        audio: null,
-      };
-      const mediaRequests: Promise<void>[] = [];
-      let storedWordAudio: string | null = null;
-      if (wordAudio) {
-        // By URL, like an export: AnkiConnect fetches the public recording itself.
-        mediaRequests.push(
-          this.executeAction('storeMediaFile', { filename: wordAudio.filename, url: wordAudio.url })
-            .then((r) => {
-              storedWordAudio = (r as StoreMediaResult)?.result ?? null;
-            })
-            .catch((error: unknown) => {
-              reportError('anki:store-word-audio-failed', error, { headword: options.headword });
-            }),
-        );
-      }
-
-      if (needsImage && options.sentence.segment.urls.imageUrl) {
-        mediaRequests.push(
-          this.executeAction('storeMediaFile', {
-            filename: `${options.sentence.segment.publicId}.webp`,
-            url: options.sentence.segment.urls.imageUrl,
-          })
-            .then((r) => {
-              mediaResults.image = r as StoreMediaResult;
-            })
-            .catch((error: unknown) => {
-              reportError('anki:store-image-failed', error, {
-                'segment.publicId': options.sentence.segment.publicId,
-              });
-            }),
-        );
-      }
-
-      if (needsAudio && options.sentence.segment.urls.audioUrl) {
-        let req: Promise<unknown>;
-        if (loweredAudio) {
-          const blob64 = await blobToBase64(loweredAudio);
-          req = this.executeAction('storeMediaFile', {
-            filename: attenuatedFilename(
-              `${options.sentence.segment.publicId}${expandedAudio ? '.expanded' : ''}.mp3`,
-              gain,
-            ),
-            data: blob64.substring(blob64.indexOf(',') + 1),
-          });
-        } else if (expandedAudio) {
-          const blob64 = await blobToBase64(expandedAudio);
-          req = this.executeAction('storeMediaFile', {
-            filename: `${options.sentence.segment.publicId}.wav`,
-            data: blob64.substring(blob64.indexOf(',') + 1),
-          });
-        } else {
-          req = this.executeAction('storeMediaFile', {
-            filename: `${options.sentence.segment.publicId}.mp3`,
-            url: options.sentence.segment.urls.audioUrl,
-          });
-        }
-        mediaRequests.push(
-          req
-            .then((r) => {
-              mediaResults.audio = r as StoreMediaResult;
-            })
-            .catch((error: unknown) => {
-              reportError('anki:store-audio-failed', error, {
-                'segment.publicId': options.sentence.segment.publicId,
-              });
-            }),
-        );
-      }
-
-      await Promise.all(mediaRequests);
+      const { sentence } = options;
+      const { publicId, urls } = sentence.segment;
+      const context = { 'segment.publicId': publicId };
+      const names = await this.storeFiles(
+        {
+          image: needsImage && urls.imageUrl ? { name: `${publicId}.webp`, url: urls.imageUrl } : null,
+          audio: needsAudio
+            ? await sentenceAudio(sentence, profile.exportVolume).catch((error: unknown) => {
+                reportError('anki:lower-audio-failed', error, context);
+                return sentenceAudio(sentence, undefined);
+              })
+            : null,
+          'word-audio': wordAudio ? { name: wordAudio.filename, url: wordAudio.url } : null,
+        },
+        { ...context, headword: options.headword },
+      );
 
       const { fieldsNew, previousFields } = rescueFields(
         snapshot.fields,
         targetFields,
-        options.sentence,
-        mediaResults,
-        options.mediaTitle,
+        siteValues(sentence, options.mediaTitle, names),
       );
-      if (wordAudio && storedWordAudio) {
-        fieldsNew[wordAudio.fieldKey] = `[sound:${storedWordAudio}]`;
+      if (wordAudio && names['word-audio']) {
+        fieldsNew[wordAudio.fieldKey] = `[sound:${names['word-audio']}]`;
         previousFields[wordAudio.fieldKey] = snapshot.fields[wordAudio.fieldKey] ?? '';
       }
       if (Object.keys(fieldsNew).length === 0) return null;
@@ -1635,11 +1234,3 @@ export const ankiStore = defineStore('anki', {
     },
   },
 });
-
-async function blobToBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, _) => {
-    const reader = new FileReader();
-    reader.onloadend = () => resolve(reader.result as string);
-    reader.readAsDataURL(blob);
-  });
-}

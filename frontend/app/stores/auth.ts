@@ -6,6 +6,7 @@ import { MAGIC_LINK_HOLD_BACKS } from '~/utils/magicLinkHoldBack';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { reportEvent } from '~/utils/reportError';
 import { splitLocalePrefix } from '~/utils/routes';
+import { forgetOfflineStudy } from '~/utils/studyDevice';
 import { isCustomTheme } from '~/utils/customTheme';
 import {
   ANALYTICS_DELIBERATE_SIGN_OUT_KEY,
@@ -376,6 +377,7 @@ export const userStore = defineStore('user', {
       }
 
       this.resetAuthState();
+      await forgetOfflineStudy();
 
       // Keep the reader's place on public pages. Redirect only /user routes, whose auth guard
       // would redirect anyway; legacy settings and admin routes already redirect there.
@@ -444,14 +446,15 @@ export const userStore = defineStore('user', {
       }
     },
 
-    async getBasicInfo(): Promise<void> {
+    /** False when nobody could say who is reading: what was known before stays. */
+    async getBasicInfo(): Promise<boolean> {
       try {
         const response = await useNadeshikoSdk().getSession();
 
         // applySession handles customSession fields beyond the generated base schema.
         // identity-auth owns signup/login reconciliation on every load, including sessions
         // already resolved by SSR.
-        if (!this.applySession(response)) return;
+        if (!this.applySession(response)) return true;
 
         let loaded = true;
         this.preferences = await useNadeshikoSdk()
@@ -464,6 +467,7 @@ export const userStore = defineStore('user', {
             return {} as UserPreferences;
           });
         if (loaded) this.syncThemePreference();
+        return true;
       } catch (error: unknown) {
         // Only a 401 means the session is really gone. Backend 5xx, a network
         // blip or a rate limit must not silently log out a valid session.
@@ -475,6 +479,7 @@ export const userStore = defineStore('user', {
           toastKey: false,
           context: { recovered: status === 401 ? 'reset' : 'kept-session' },
         });
+        return status === 401;
       }
     },
 
@@ -545,6 +550,7 @@ export const userStore = defineStore('user', {
         }
 
         this.resetAuthState();
+        await forgetOfflineStudy();
         return true;
       } catch (error) {
         // The caller renders `deleteAccountError` inline in the danger-zone panel.

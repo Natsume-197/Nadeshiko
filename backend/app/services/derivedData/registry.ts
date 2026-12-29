@@ -6,6 +6,8 @@ import { loadGrammarPoints, loadGrammarUnits } from '@app/services/grammar/loadP
 import { importGrammar } from '@app/services/grammar/store';
 import { hasMissingSynopses } from '@app/services/media/synopsis';
 import { hasMissingTags } from '@app/services/media/tags';
+import { NAME_RULES_VERSION } from '@app/services/mediaNames/deduce';
+import { pendingMediaNames } from '@app/services/mediaNames/refresh';
 import { pendingEpisodeFigures } from '@app/services/media/episodeFigures';
 import { pendingStoredFigures } from '@app/services/media/storedFigures';
 import { type PendingVectorChanges, pendingVectorChanges } from '@app/services/media/similarity/rebuild';
@@ -60,6 +62,26 @@ export function indexStamps(es: Client, index: string): StampStore {
       });
     },
   };
+}
+
+/**
+ * Whether the words of the index (`wordIds`) were told apart before the word frequencies in use were counted. Frequency
+ * decides between homographs in kana: without it, いる is 炒る (to roast) and not 居る. Compared with when the index was
+ * created and not with its stamp, which an incremental sync moves forward without looking at the other sentences.
+ */
+async function indexPredatesFrequency({ ds, es, index }: DerivedDataContext): Promise<boolean> {
+  const [row]: Array<{ at: Date | null }> = await ds.query(
+    `SELECT max(imported_at) AS at FROM dict.source WHERE name = 'corpus-frequency'`,
+  );
+  if (!row?.at) return false;
+  try {
+    const settings = Object.values(await es.indices.getSettings({ index }))[0]?.settings;
+    const createdAt = Number(settings?.index?.creation_date);
+    return createdAt > 0 && createdAt < new Date(row.at).getTime();
+  } catch (error) {
+    if (isElasticsearchNotFound(error)) return false;
+    throw error;
+  }
 }
 
 async function grammarFiles() {
@@ -121,11 +143,25 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     commands: () => [npm('tokens:reparse', '--stale')],
   },
   {
+    // How each title reads its names, found in its translations and applied to its sentences. After them, because it
+    // changes words that grammar and the index read. Between releases the `jobs` role does it when a title gets new
+    // sentences.
+    name: 'media_names',
+    version: async () => String(NAME_RULES_VERSION),
+    dependsOn: ['segment_tokens'],
+    hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM "MediaNameBuild" WHERE built_at IS NOT NULL'),
+    async isStale({ ds }) {
+      const pending = await pendingMediaNames(ds);
+      return pending.length > 0 ? `${pending.length} title(s) whose names were never looked for` : null;
+    },
+    commands: (_ctx, { full }) => [full ? npm('media:names', '--all') : npm('media:names')],
+  },
+  {
     // Grammar points from `app/services/grammar/points/` and the sentences tagged with them. The version is the
     // files' content, and tagging is incremental (only the points whose rule changed), unless the tokens changed.
     name: 'grammar',
     version: async () => (await grammarFiles()).hash,
-    dependsOn: ['segment_tokens'],
+    dependsOn: ['segment_tokens', 'media_names'],
     hasData: ({ ds }) => exists(ds, 'SELECT 1 FROM grammar.point'),
     async isStale({ ds }) {
       const untagged = await exists(ds, 'SELECT 1 FROM grammar.point WHERE tagged_hash IS DISTINCT FROM rule_hash');
@@ -160,10 +196,12 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
   {
     // The search index. Bump when a document gains or changes a field older documents need (like `wordIds`):
     // adding the field to the mapping alone leaves every existing document without it.
-    // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed.
+    // When only `segment_tokens` or `media_names` is newer (same version), sync in place only the segments whose tokens
+    // changed. A new count of word frequency, also one made by hand, can change the words of any sentence: that is a
+    // full reindex.
     name: 'segment_index',
-    version: 1,
-    dependsOn: ['segment_tokens'],
+    version: 2,
+    dependsOn: ['segment_tokens', 'media_names'],
     sources: [
       'app/services/search/SegmentDocument.ts',
       'app/services/search/segmentDocument',
@@ -178,8 +216,10 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
       }
     },
     stamps: ({ es, index }) => indexStamps(es, index),
-    commands: (_ctx, { previousStamp, versionChanged }) =>
-      !versionChanged && previousStamp
+    isStale: async (ctx) =>
+      (await indexPredatesFrequency(ctx)) ? 'words told apart before the current word frequency' : null,
+    commands: async (ctx, { previousStamp, versionChanged }) =>
+      !versionChanged && previousStamp && !(await indexPredatesFrequency(ctx))
         ? [npm('es:sync-changed', '--since', previousStamp.builtAt.toISOString())]
         : [npm('es:reindex', '--allow-prod-destructive')],
   },

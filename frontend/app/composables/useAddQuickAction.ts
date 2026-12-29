@@ -1,8 +1,8 @@
-export type AddQuickAction = 'menu' | 'anki-last' | 'anki-search' | 'collection-last';
+export type AddQuickAction = 'menu' | 'study' | 'anki-last' | 'anki-search' | 'collection-last';
 
 const ADD_QUICK_ACTION_KEY = 'nd-add-quick-action';
 
-const VALID_ACTIONS = new Set<AddQuickAction>(['menu', 'anki-last', 'anki-search', 'collection-last']);
+const VALID_ACTIONS = new Set<AddQuickAction>(['menu', 'study', 'anki-last', 'anki-search', 'collection-last']);
 
 /** Whether the persisted choice has been read back from localStorage yet. */
 let restored = false;

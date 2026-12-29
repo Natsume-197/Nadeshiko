@@ -61,6 +61,35 @@ function renderPair() {
   return wrapper;
 }
 
+/** A teleported menu of three items, open, with the second one chosen. */
+async function openMenu() {
+  const wrapper = mount(DropdownContainer, {
+    props: { teleport: true },
+    slots: {
+      default: `<template #default="params"><button class="trigger" @click="params.toggle()">open</button></template>`,
+      content: `<div><input class="field"><button class="nd-menu-item">One</button>
+        <button class="nd-menu-item is-selected">Two</button><button class="nd-menu-item" disabled>Off</button>
+        <button class="nd-menu-item">Three</button></div>`,
+    },
+    global: { stubs: { teleport: false } },
+    attachTo: document.body,
+  });
+  mounted.push(wrapper);
+  const trigger = wrapper.get<HTMLElement>('.trigger').element;
+  trigger.focus();
+  trigger.click();
+  await nextTick();
+  return {
+    trigger,
+    focused: () => document.activeElement?.textContent,
+    press(target: Element | null, key: string) {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      target?.dispatchEvent(event);
+      return event;
+    },
+  };
+}
+
 /** Every menu currently in the document, teleported or not. */
 const menus = () => document.querySelectorAll('[data-testid="dropdown-menu"]');
 
@@ -166,6 +195,68 @@ describe('dismissing', () => {
     await nextTick();
 
     expect(menus()).toHaveLength(0);
+  });
+
+  test('arrows, Home and End walk a menu drawn at the end of the page, from the chosen item', async () => {
+    const { trigger, press, focused } = await openMenu();
+
+    expect(press(trigger, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(focused()).toBe('Two');
+    press(document.activeElement, 'ArrowDown');
+    expect(focused()).toBe('Three');
+    press(document.activeElement, 'ArrowDown');
+    expect(focused()).toBe('Three');
+    press(document.activeElement, 'Home');
+    expect(focused()).toBe('One');
+    press(document.activeElement, 'End');
+    expect(focused()).toBe('Three');
+    press(document.activeElement, 'ArrowUp');
+    expect(focused()).toBe('Two');
+  });
+
+  test.each(['Escape', 'Tab'])('%s in the menu closes it and goes back to its button', async (key) => {
+    const { trigger, press } = await openMenu();
+    press(trigger, 'ArrowDown');
+
+    expect(press(document.activeElement, key).defaultPrevented).toBe(false);
+    await nextTick();
+
+    expect(menus()).toHaveLength(0);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  test('choosing with the keyboard goes back to its button', async () => {
+    const { trigger, press } = await openMenu();
+    press(trigger, 'End');
+
+    clickOn(document.activeElement ?? document.body);
+    await nextTick();
+
+    expect(menus()).toHaveLength(0);
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  test('and is there already when the item acts, for a window that gives the focus back at its end', async () => {
+    const { trigger, press } = await openMenu();
+    press(trigger, 'End');
+    const item = document.activeElement ?? document.body;
+    const focused = vi.fn<(element: Element | null) => void>();
+    item.addEventListener('click', () => focused(document.activeElement));
+
+    clickOn(item);
+
+    expect(focused).toHaveBeenCalledExactlyOnceWith(trigger);
+  });
+
+  test('arrows stay with the page and with a field inside the menu', async () => {
+    const { press } = await openMenu();
+    const field = document.querySelector<HTMLInputElement>('.field');
+    field?.focus();
+
+    expect(press(field, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(field);
+    expect(press(document.body, 'ArrowDown').defaultPrevented).toBe(false);
+    expect(document.activeElement).toBe(field);
   });
 
   test('another key does not', async () => {
@@ -315,6 +406,29 @@ describe('a teleported menu', () => {
     const style = document.querySelector<HTMLElement>('[data-testid="dropdown-menu"]')!.style;
     expect(style.position).toBe('fixed');
     expect(Number(style.zIndex)).toBeGreaterThan(80);
+  });
+
+  test('is as wide as its longest item, at the end of a phone too', async () => {
+    const wrapper = render({ teleport: true, teleportAlign: 'end' });
+    const { innerWidth } = window;
+    window.innerWidth = 390;
+    // What an item of 300 pixels takes where it is, and a trigger 40 pixels from the right edge.
+    const box = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const isMenu = this.dataset.testid === 'dropdown-menu';
+      const width = isMenu ? Math.min(300, Number.parseFloat(this.style.maxWidth)) : 40;
+      return new DOMRect(isMenu ? 0 : 310, 100, width, 40);
+    });
+    try {
+      await wrapper.find('.trigger').trigger('click');
+      await nextTick();
+      await nextTick();
+      expect(document.querySelector<HTMLElement>('[data-testid="dropdown-menu"]')?.style.left).toBe('50px');
+    } finally {
+      box.mockRestore();
+      window.innerWidth = innerWidth;
+    }
   });
 
   test('closes when the PAGE scrolls, because it no longer matches its trigger', async () => {

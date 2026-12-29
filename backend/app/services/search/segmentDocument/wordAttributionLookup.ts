@@ -169,6 +169,11 @@ export function loadWordAttributionLookup(): Promise<WordAttributionLookup> {
   return pending;
 }
 
+/** The snapshot if it is already in memory, else an empty one: a search does not wait for the dictionary to load. */
+export function loadedWordAttributionLookup(): WordAttributionLookup {
+  return cached?.lookup ?? EMPTY_WORD_ATTRIBUTION_LOOKUP;
+}
+
 /**
  * Attributes a batch of tokens for live Smart Search without loading all of JMdict into V8 heap.
  * Uses a bounded in-memory token LRU (~50k tuples) and resolves only cache misses via targeted Postgres batch
@@ -219,11 +224,13 @@ export async function attributeTokensOnDemand(
 
   try {
     const keys = [...lookupKeySet];
+    // In the order of the full snapshot: of two words with the same score the first one is taken.
     const lookupRes = (await AppDataSource.query(
       `SELECT l.key, l.word_id
          FROM dict.lookup l
          JOIN dict.word w ON w.id = l.word_id
-        WHERE l.key = ANY($1::text[]) AND w.source = 'jmdict' AND w.active = true`,
+        WHERE l.key = ANY($1::text[]) AND w.source = 'jmdict' AND w.active = true
+        ORDER BY l.word_id, l.form_idx`,
       [keys],
     )) as LookupRow[];
 

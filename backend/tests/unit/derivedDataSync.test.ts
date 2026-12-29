@@ -59,6 +59,22 @@ describe('syncDerivedData', () => {
     expect(stamps.data.get('a')?.version).toBe('1');
   });
 
+  it('does not adopt data made from something that this pass rebuilt', async () => {
+    const stamps = memoryStamps({ tokens: { version: '1', builtAt: at('2026-12-01T00:00:00Z') } });
+    const hasData = async () => true;
+    const { ran, actions } = await sync(
+      [
+        dataset('tokens', { version: 2 }),
+        dataset('index', { dependsOn: ['tokens'], hasData }),
+        dataset('checked', { version: undefined, dependsOn: ['tokens'], isStale: async () => null }),
+      ],
+      stamps,
+    );
+    expect(ran).toEqual(['build tokens', 'build index']);
+    expect(actions[1]).toMatchObject({ reasons: ['tokens is newer'], full: true });
+    expect(actions[2]).toMatchObject({ action: 'adopt' });
+  });
+
   it('leaves a current dataset alone', async () => {
     const stamps = memoryStamps({ a: { version: '1', builtAt: at('2026-12-01T00:00:00Z') } });
     const { ran, actions } = await sync([dataset('a')], stamps);

@@ -9,7 +9,8 @@ import { ref } from 'vue';
 const activeProfile = ref<Record<string, unknown> | null>(null);
 const connectReachable = ref<boolean | null>(null);
 const isLoggedIn = ref(true);
-const quickAction = ref<'menu' | 'anki-last' | 'anki-search' | 'collection-last'>('menu');
+const quickAction = ref<'menu' | 'study' | 'anki-last' | 'anki-search' | 'collection-last'>('menu');
+const pickFrom = vi.fn();
 const addSentenceToAnki = vi.fn();
 const routerPush = vi.fn();
 
@@ -18,6 +19,7 @@ vi.stubGlobal('useRouter', () => ({ push: routerPush }));
 vi.stubGlobal('useLocalePath', () => (p: string) => `/en${p}`);
 vi.stubGlobal('usePostHog', () => ({ capture: vi.fn() }));
 vi.stubGlobal('useToastSuccess', vi.fn());
+vi.stubGlobal('useAnkiAddon', () => ({ phoneMessage: ref('ankiAddon.phone') }));
 vi.stubGlobal('useToastError', vi.fn());
 vi.stubGlobal('useNadeshikoSdk', () => ({ addSegmentToCollection: vi.fn() }));
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal: vi.fn(), isLoginModalOpen: ref(false) }));
@@ -42,6 +44,7 @@ vi.stubGlobal('useCollectionOptions', () => ({
   rememberLast: vi.fn(),
   restoreLastCollection: vi.fn(),
 }));
+vi.stubGlobal('useStudyWords', () => ({ pickFrom }));
 vi.stubGlobal('useAddQuickAction', () => ({
   quickAction,
   restoreQuickAction: vi.fn(),
@@ -344,6 +347,19 @@ describe('Add button quick action', () => {
 
     await wrapper.find('[data-testid="quick-add-button"]').trigger('click');
     expect(wrapper.emitted('open-anki-modal')).toHaveLength(1);
+  });
+
+  test('studying a word of the sentence is in the menu, and can be the 1-click action', async () => {
+    const menu = render();
+    await item(menu, 'study.add.fromScene').trigger('click');
+    expect(pickFrom).toHaveBeenLastCalledWith(expect.objectContaining({ segment: content().segment }));
+    expect(item(menu, 'study.add.fromScene').attributes('data-badge')).toBe('');
+
+    quickAction.value = 'study';
+    const quick = render();
+    expect(item(quick, 'study.add.fromScene').attributes('data-badge')).toBe('searchpage.main.quickAction.badge');
+    await quick.find('[data-testid="quick-add-button"]').trigger('click');
+    expect(pickFrom).toHaveBeenCalledTimes(2);
   });
 
   test('stays a regular dropdown when signed out even if a quick action is stored', () => {

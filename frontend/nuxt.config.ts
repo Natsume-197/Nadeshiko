@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { env } from './config/env';
 import { INDEXED_LOCALES as APP_INDEXED_LOCALES } from './app/utils/i18n';
 import { PRIVATE_PATH_SEGMENTS } from './shared/utils/privatePaths';
@@ -58,6 +59,12 @@ const CF_INSIGHTS_ORIGIN = 'https://static.cloudflareinsights.com';
 const frontendPackageJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version?: string;
 };
+
+// The book reader (app/pages/reader.vue) is a package that comes already built. Its files are served as they are, from
+// an address that names their version, so they can be cached for good.
+const readerPackage = createRequire(import.meta.url).resolve('nanahoshi-reader-app/package.json');
+const readerPackageJson = JSON.parse(readFileSync(readerPackage, 'utf8')) as { version: string };
+const READER_BASE = `/_reader/${readerPackageJson.version}/`;
 
 const SITEMAP_STATIC_PATHS = [
   '/about',
@@ -151,11 +158,12 @@ export default defineNuxtConfig({
         { rel: 'search', type: 'application/opensearchdescription+xml', title: 'Nadeshiko', href: '/opensearch.xml' },
         { rel: 'preconnect', href: CDN_ORIGIN },
         // Zen Maru Gothic, the light theme's face for Japanese sentences and headwords. The browser only fetches its
-        // font files where a rendered element uses it, so the dark theme pays for the small stylesheet alone.
+        // font files where a rendered element uses it, so the dark theme pays for the small stylesheet alone. Klee One is
+        // the Japanese of the study cards.
         { rel: 'preconnect', href: GOOGLE_FONTS_STATIC_ORIGIN, crossorigin: '' },
         {
           rel: 'stylesheet',
-          href: `${GOOGLE_FONTS_ORIGIN}/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap`,
+          href: `${GOOGLE_FONTS_ORIGIN}/css2?family=Klee+One:wght@600&family=Zen+Maru+Gothic:wght@500;700&display=swap`,
         },
         ...(isProd ? [{ rel: 'preconnect' as const, href: POSTHOG_ORIGIN }] : []),
       ],
@@ -185,6 +193,11 @@ export default defineNuxtConfig({
     public: {
       appVersion: frontendPackageJson.version,
       environment: env.NUXT_PUBLIC_ENVIRONMENT,
+      // The host that draws community card templates. Read by server/plugins/08-card-host.ts; in development
+      // modules/card-designs sets it.
+      cardOrigin: env.NUXT_PUBLIC_CARD_ORIGIN,
+      ankiAddon: env.NUXT_PUBLIC_ANKI_ADDON,
+      readerApp: `${READER_BASE}app.js`,
     },
   },
   // Restrict scanning to Vue SFCs so colocated TypeScript helpers do not become phantom components.
@@ -217,6 +230,8 @@ export default defineNuxtConfig({
     nonce: true,
     headers: {
       referrerPolicy: 'strict-origin-when-cross-origin',
+      // For every page: the headers are those of the first one that was loaded, and the reader may come later.
+      permissionsPolicy: { fullscreen: ['self'] },
       contentSecurityPolicy: isLocal
         ? false
         : {
@@ -284,6 +299,8 @@ export default defineNuxtConfig({
               'https://discord.com',
               'https://www.youtube-nocookie.com',
               'https://www.youtube.com',
+              // The book reader prints a PDF from a frame of its own.
+              'blob:',
             ],
             'frame-ancestors': ["'none'"],
             'base-uri': ["'self'"],
@@ -561,6 +578,8 @@ export default defineNuxtConfig({
       },
     }),
     ...PRIVATE_ROUTE_RULES,
+    // A browser has to see the one of each deploy at once.
+    '/study-sw.js': { headers: { 'Cache-Control': 'no-cache' } },
     '/ja/**': { robots: false },
     // Cloudflare rules own HTML edge caching. Fingerprinted static assets can be immutable.
     '/_nuxt/**': {
@@ -633,6 +652,7 @@ export default defineNuxtConfig({
         dir: '../content',
       },
     ],
+    publicAssets: [{ baseURL: READER_BASE, dir: join(dirname(readerPackage), 'app'), maxAge: 60 * 60 * 24 * 365 }],
     rollupConfig: {
       output: {
         sourcemapExcludeSources: false,

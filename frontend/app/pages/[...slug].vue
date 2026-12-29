@@ -27,8 +27,6 @@ const slug = computed(() => {
 });
 
 const isBlogPost = computed(() => slug.value.startsWith('blog/'));
-// Smaller headings keep the dense release history readable.
-const isChangelog = computed(() => slug.value === 'changelog');
 
 const { data, error } = await useAsyncData(
   () => `content-${locale.value}-${route.path}`,
@@ -153,7 +151,7 @@ useHead(() => ({
 <template>
   <div class="min-h-screen">
       <div v-if="data" class="nd-page-narrow px-4 pb-6 pt-5 md:px-0 sm:pt-7">
-        <div class="content-markdown" :class="{ 'is-blog-post': isBlogPost, 'is-changelog': isChangelog }">
+        <div class="content-markdown" :class="{ 'is-blog-post': isBlogPost }">
           <template v-if="isBlogPost">
             <h1 class="blog-title" :lang="contentLang">{{ title }}</h1>
             <time v-if="contentDate" class="blog-date" :datetime="contentDate">
@@ -326,26 +324,6 @@ useHead(() => ({
   }
 }
 
-/* Dense release headings run smaller than prose headings. */
-.content-markdown.is-changelog :deep(h2) {
-  font-size: 1.375rem;
-  margin-top: 2.75rem;
-  margin-bottom: 1rem;
-  text-underline-offset: 0.35rem;
-  text-decoration-thickness: 3px;
-}
-
-@media (min-width: 768px) {
-  .content-markdown.is-changelog :deep(h2) {
-    font-size: 1.5rem;
-  }
-}
-
-.content-markdown.is-changelog :deep(p em:only-child) {
-  color: rgb(var(--c-gray-400));
-  font-size: 1rem;
-}
-
 .content-markdown :deep(h3) {
   font-size: 1.625rem;
   font-weight: 600;
@@ -353,15 +331,6 @@ useHead(() => ({
   margin-bottom: 1rem;
   color: var(--button-color-accent);
   line-height: 1.4;
-}
-
-.content-markdown.is-changelog :deep(h3) {
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  margin-top: 1.5rem;
-  margin-bottom: 0.625rem;
 }
 
 @media (min-width: 768px) {

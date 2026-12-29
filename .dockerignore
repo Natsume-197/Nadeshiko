@@ -33,6 +33,7 @@ backend/scripts/.jpdb-cache
 backend/scripts/.jiten-cache
 frontend/public/docs/api
 frontend/public/docs/api-internal
+frontend/cards/files
 
 Dockerfile
 **/Dockerfile

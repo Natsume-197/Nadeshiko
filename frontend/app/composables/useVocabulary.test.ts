@@ -34,7 +34,7 @@ const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
 
 import { setPageLeavingForTest } from '~/utils/pageLeave';
-import { useVocabulary, type VocabularyOverview } from './useVocabulary';
+import { hasVocabularyProfile, useVocabulary, type VocabularyOverview } from './useVocabulary';
 
 function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOverview {
   return {
@@ -52,6 +52,7 @@ function makeOverview(overrides: Partial<VocabularyOverview> = {}): VocabularyOv
 
 beforeEach(() => {
   vi.clearAllMocks();
+  fetchMock.mockReset();
   stateStore.clear();
   isLoggedIn.value = true;
   localStorage.clear();
@@ -82,6 +83,122 @@ describe('useVocabulary', () => {
     finish({ states: { 42: { state: 'unknown', manual: false } } });
     await pending;
     expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true });
+  });
+
+  test('the words of a list are asked about fifty at a time, and a mark saved meanwhile stays', async () => {
+    const vocab = useVocabulary();
+    const asked: string[] = [];
+    let finish!: () => void;
+    const waiting = new Promise<void>((resolve) => (finish = resolve));
+    fetchMock.mockImplementation(async (url: string, options?: { query?: { ids: string } }) => {
+      if (!url.includes('/states')) return url.includes('/marks/') ? {} : makeOverview();
+      const ids = (options?.query?.ids ?? '').split(',').map(Number);
+      asked.push(`${ids[0]}-${ids.at(-1)} (${ids.length})`);
+      if (ids[0] === 1) await waiting;
+      return {
+        states: Object.fromEntries(ids.map((id) => [id, { state: 'learning', manual: false, deck: 'My deck' }])),
+      };
+    });
+    const ids = Array.from({ length: 60 }, (_, i) => i + 1);
+    const pending = vocab.loadWordStates([...ids, 3]);
+    await vocab.markWord(3, 'known');
+    finish();
+    await pending;
+    expect(asked).toEqual(['1-50 (50)', '51-60 (10)']);
+    expect(vocab.wordStates.value[3]).toEqual({ state: 'known', manual: true });
+    expect(vocab.wordStates.value[60]).toEqual({ state: 'learning', manual: false, deck: 'My deck' });
+  });
+
+  test('a list whose words cannot be asked about still shows, and nobody signed in asks nothing', async () => {
+    const vocab = useVocabulary();
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    await vocab.loadWordStates([1, 2]);
+    expect(vocab.wordStates.value).toEqual({});
+    expect(handleApiError).toHaveBeenCalledWith('vocabulary.loadWordStates', expect.any(Error), { toastKey: false });
+    isLoggedIn.value = false;
+    fetchMock.mockClear();
+    await vocab.loadWordStates([1]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  test('a word they know stops coming up as on the server, which says how it stands without the mark', async () => {
+    const vocab = useVocabulary();
+    const card = '42:たべる:reading';
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/states') ? { states: { 42: { state: 'learning', manual: false, card } } } : makeOverview(),
+    );
+    await vocab.loadWordState(42);
+    expect(await vocab.markWord(42, 'known')).toBe(true);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(vocab.sessionOverrides.value).toEqual({ 42: 'known' });
+
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect(await vocab.markWord(42, 'unknown')).toBe(false);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'known', manual: true, card, paused: true });
+    expect(await vocab.markWord(42, 'unknown')).toBe(true);
+    expect(vocab.wordStates.value[42]).toEqual({ state: 'learning', manual: false, card });
+    expect(vocab.sessionOverrides.value).toEqual({});
+  });
+
+  test('a mark that fails on a word nobody had asked about leaves nothing behind', async () => {
+    const vocab = useVocabulary();
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect(await vocab.markWord(42, 'known')).toBe(false);
+    expect([vocab.wordStates.value, vocab.sessionOverrides.value]).toEqual([{}, {}]);
+  });
+
+  test('words changed elsewhere are asked again if they are on the page, and the lists read theirs again', async () => {
+    const vocab = useVocabulary();
+    const asked: string[] = [];
+    fetchMock.mockImplementation(async (url: string, options?: { query?: { ids: string } }) => {
+      if (!url.includes('/states')) return makeOverview();
+      const ids = options?.query?.ids ?? '';
+      asked.push(ids);
+      return { states: { [ids]: { state: 'learning', manual: false } } };
+    });
+    await vocab.loadWordState(1);
+    vocab.sessionOverrides.value = { 1: 'known', 2: 'ignored', 3: 'known' };
+    const before = vocab.wordChanges.value;
+
+    await vocab.refreshWords([1, 2]);
+    expect(asked).toEqual(['1', '1']);
+    expect(vocab.sessionOverrides.value).toEqual({ 3: 'known' });
+    expect(vocab.wordChanges.value).toBe(before + 1);
+
+    // What is said of many at once is asked when each of them is opened.
+    await vocab.markWordsBulk([1, 2], 'known');
+    expect(vocab.wordStates.value).toEqual({});
+    expect(vocab.sessionOverrides.value).toEqual({ 1: 'known', 2: 'known', 3: 'known' });
+    expect(vocab.wordChanges.value).toBe(before + 2);
+  });
+
+  test('a word card that opens asks again, once for everybody on it, and the newest answer stays', async () => {
+    const vocab = useVocabulary();
+    const answers: Array<(value: unknown) => void> = [];
+    fetchMock.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const states = (card: string) => ({ states: { 42: { state: 'learning', manual: false, card } } });
+
+    const opened = [vocab.loadWordState(42), vocab.loadWordState(42)];
+    expect(answers).toHaveLength(1);
+    answers[0]?.(states('first'));
+    await Promise.all(opened);
+    expect(vocab.wordStates.value[42]?.card).toBe('first');
+
+    // Opened again: what is known shows meanwhile, and a slow answer never replaces a later one.
+    const slow = vocab.loadWordState(42, true);
+    const fast = vocab.loadWordState(42, true);
+    expect(vocab.wordStates.value[42]?.card).toBe('first');
+    answers[2]?.(states('third'));
+    await fast;
+    answers[1]?.(states('second'));
+    await slow;
+    expect(vocab.wordStates.value[42]?.card).toBe('third');
+  });
+
+  test('signed out, no word has a state to ask for', async () => {
+    isLoggedIn.value = false;
+    await useVocabulary().loadWordState(42, true);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   test("keeps a title's server-rendered comprehension instead of asking again after hydration", async () => {
@@ -210,6 +327,30 @@ describe('useVocabulary', () => {
     await vocab.setBootstrapRank(2000);
     expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/bootstrap', { method: 'PATCH', body: { rank: 2000 } });
     expect(posthogCapture).toHaveBeenCalledWith('vocabulary_bootstrap_changed', { rank: 2000 });
+
+    // setLevel brings the lists too, and says whether it was saved
+    fetchMock.mockResolvedValueOnce({}).mockResolvedValueOnce({ wordSets: [] });
+    expect(await vocab.setLevel('n4')).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/level', { method: 'PUT', body: { level: 'n4' } });
+    expect(fetchMock).toHaveBeenCalledWith('/v1/user/vocabulary/word-sets');
+    fetchMock.mockRejectedValueOnce(new Error('net'));
+    expect(await vocab.setLevel('zero')).toBe(false);
+
+    // Starting from nothing says nothing of the words they know
+    expect(
+      hasVocabularyProfile({
+        ...ov,
+        counts: { known: 0, learning: 0, ignored: 0 },
+        frequencyBootstrapRank: 0,
+      } as never),
+    ).toBe(false);
+    expect(
+      hasVocabularyProfile({
+        ...ov,
+        counts: { known: 0, learning: 0, ignored: 0 },
+        frequencyBootstrapRank: 800,
+      } as never),
+    ).toBe(true);
 
     // markWord sets optimistic override and captures analytics
     await vocab.markWord(42, 'known', 'card');
@@ -422,6 +563,75 @@ describe('useVocabulary', () => {
               suspended: false,
             }),
           ]),
+        }),
+      }),
+    );
+  });
+
+  test('the words of a file from Anki take the place of the ones before, with nothing to read again later', async () => {
+    const vocab = useVocabulary();
+    const applied = { importId: 6, chunkTotal: 1, chunksReceived: 1, totalItems: 1, matched: 1, ambiguous: 0 };
+    fetchMock
+      .mockResolvedValueOnce({ ...applied, unmatched: 0, skipped: 0, status: 'applied', durationMs: 9, error: null })
+      .mockResolvedValueOnce(makeOverview())
+      .mockResolvedValueOnce({ items: [] });
+    const note = {
+      noteId: 0,
+      rawWord: '猫',
+      intervalDays: 40,
+      reps: 5,
+      lapses: 0,
+      isLeech: false,
+      cardCount: 1,
+      suspendedCount: 0,
+      suspended: false,
+    };
+    expect(await vocab.importAnkiFile([note])).toEqual({ matched: 1, ambiguous: 0, unmatched: 0 });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({ body: expect.objectContaining({ items: [note], config: null, replace: true }) }),
+    );
+  });
+
+  test('each type of note has its word in its own field', async () => {
+    const vocab = useVocabulary();
+    const answers: Record<string, unknown> = {
+      findCards: [1, 2],
+      cardsInfo: [
+        { note: 1, modelName: 'A', interval: 40, reps: 5, queue: 2, fields: { Palabra: { value: '猫' } } },
+        {
+          note: 2,
+          modelName: 'B',
+          interval: 40,
+          reps: 5,
+          queue: 2,
+          fields: { Palabra: { value: '鳥が飛ぶ' }, Clave: { value: '鳥' } },
+        },
+      ],
+      notesInfo: [],
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init: { body: string }) => ({
+        json: async () => ({ result: answers[JSON.parse(init.body).action], error: null }),
+      })),
+    );
+    fetchMock
+      .mockResolvedValueOnce({ importId: 7, status: 'applied', matched: 2, ambiguous: 0, unmatched: 0 })
+      .mockResolvedValueOnce(makeOverview())
+      .mockResolvedValueOnce({ items: [] });
+    await vocab.importFromAnkiConnect({
+      serverAddress: 'http://127.0.0.1:8765',
+      decksQuery: 'deck:Core',
+      wordField: 'Palabra',
+      wordFields: { A: 'Palabra', B: 'Clave' },
+      matureIntervalDays: 21,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      '/v1/user/vocabulary/import/anki',
+      expect.objectContaining({
+        body: expect.objectContaining({
+          items: [expect.objectContaining({ rawWord: '猫' }), expect.objectContaining({ rawWord: '鳥' })],
         }),
       }),
     );

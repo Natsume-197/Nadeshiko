@@ -1,21 +1,26 @@
 import { EntityManager, type DataSource } from 'typeorm';
+import { knowledgeOf, type StartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import { invalidateUserCache } from '@app/middleware/authCacheStore';
 import {
   derivationCategoriesFor,
   effectiveDerivationGroups,
   loadDerivationIndex,
 } from '@app/services/dictionary/derivations';
+import { changeStudy, type Db } from '@app/services/study/db';
+import { spokenWord } from '@app/services/study/spokenWords';
+import { leechesOf, syncStudyVocabulary } from '@app/services/study/vocabulary';
 import { mergeVocabularyProfile, resolveEffectiveVocabulary, resolveEffectiveVocabularyDetailed } from './merge';
 import { vocabularyProfileCache } from './profileCache';
 import { loadWordSetsMap } from './wordSets';
-import type {
-  CachedUserVocabulary,
-  ManualMarkEntry,
-  MergedVocabularyProfile,
-  PackedSourceEntries,
-  SubscribedWordSetInput,
-  VocabStateCode,
-  WordSetStateCode,
+import {
+  VOCAB_STATE,
+  type CachedUserVocabulary,
+  type ManualMarkEntry,
+  type MergedVocabularyProfile,
+  type PackedSourceEntries,
+  type SubscribedWordSetInput,
+  type VocabStateCode,
+  type WordSetStateCode,
 } from './types';
 
 const MAX_CAS_RETRIES = 4;
@@ -217,49 +222,110 @@ export async function recomputeUserVocabulary(
   throw new Error(`Could not update vocabulary for user ${userId} after ${MAX_CAS_RETRIES} concurrent retries`);
 }
 
+/** A word the reader says they know or do not want stops coming up in their reviews (task 73); any other mark, or none,
+ * brings it back. One they say they do not know comes now: only its date moves, and how it goes says the rest. */
+async function pauseStudyCards(
+  db: Db,
+  userId: number,
+  wordIds: readonly number[],
+  state: VocabStateCode | null,
+): Promise<void> {
+  const paused = state === VOCAB_STATE.KNOWN || state === VOCAB_STATE.IGNORED;
+  const words = [userId, wordIds.map(spokenWord)];
+  await db.query(
+    `UPDATE "StudyCard" SET suspended_at = ${paused ? 'COALESCE(suspended_at, now())' : 'NULL'}
+      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND kind IN (0,1)`,
+    words,
+  );
+  if (state !== VOCAB_STATE.UNKNOWN) return;
+  await db.query(
+    `UPDATE "StudyCard" SET due_at = now()
+      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND kind = 0 AND state = 2 AND due_at > now()`,
+    words,
+  );
+}
+
 export async function setManualMark(
   dataSource: DataSource,
   userId: number,
   wordId: number,
   state: VocabStateCode | null,
 ): Promise<MergedVocabularyProfile & { revision: number }> {
-  if (state === null) {
-    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1 AND word_id = $2`, [userId, wordId]);
-  } else {
-    await dataSource.query(
-      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
-       VALUES ($1, $2, $3, now())
-       ON CONFLICT (user_id, word_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
-      [userId, wordId, state],
-    );
-  }
-  return recomputeUserVocabulary(dataSource, userId);
+  return setManualMarksBulk(dataSource, userId, [wordId], state);
 }
 
+/** What the reader says of these words, or null for nothing. That they do not know one, or no longer ignore it, takes
+ * back what they had said, and is only written down where something else still has it as known or ignored. */
 export async function setManualMarksBulk(
   dataSource: DataSource,
   userId: number,
   wordIds: readonly number[],
   state: VocabStateCode | null,
 ): Promise<MergedVocabularyProfile & { revision: number }> {
-  const uniqueIds = [...new Set(wordIds)];
+  let uniqueIds = [...new Set(wordIds)];
   if (uniqueIds.length === 0) {
     return recomputeUserVocabulary(dataSource, userId);
   }
-  if (state === null) {
-    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1 AND word_id = ANY($2::int[])`, [
-      userId,
-      uniqueIds,
-    ]);
-  } else {
-    await dataSource.query(
-      `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
-       SELECT $1, id, $3, now() FROM unnest($2::int[]) AS id
-       ON CONFLICT (user_id, word_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
-      [userId, uniqueIds, state],
-    );
+  if (state === VOCAB_STATE.UNKNOWN) {
+    const left = await setManualMarksBulk(dataSource, userId, uniqueIds, null);
+    const claimed = new Set([...left.knownIds, ...left.ignoredIds, ...left.coveredIds]);
+    uniqueIds = uniqueIds.filter((id) => claimed.has(id));
+    if (uniqueIds.length === 0) return left;
   }
-  return recomputeUserVocabulary(dataSource, userId);
+  await changeStudy(dataSource, userId, async (db) => {
+    if (state === null) {
+      await db.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1 AND word_id = ANY($2::int[])`, [
+        userId,
+        uniqueIds,
+      ]);
+    } else {
+      await db.query(
+        `INSERT INTO "UserVocabularyMark" (user_id, word_id, state, updated_at)
+         SELECT $1, id, $3, now() FROM unnest($2::int[]) AS id
+         ON CONFLICT (user_id, word_id) DO UPDATE SET state = EXCLUDED.state, updated_at = now()`,
+        [userId, uniqueIds, state],
+      );
+    }
+    await pauseStudyCards(db, userId, uniqueIds, state);
+  });
+  // What the cards say of a word depends on its mark.
+  return (await syncStudyVocabulary(dataSource, userId)) ?? recomputeUserVocabulary(dataSource, userId);
+}
+
+/** Takes back what the reader said of these words, where it was one of `states`, and tells what it was. */
+export async function takeBackMarks(
+  dataSource: DataSource,
+  userId: number,
+  wordIds: readonly number[],
+  states: readonly VocabStateCode[],
+): Promise<Array<{ wordId: number; state: VocabStateCode }>> {
+  const marks: Array<{ wordId: number; state: VocabStateCode }> = await dataSource.query(
+    `SELECT word_id AS "wordId", state FROM "UserVocabularyMark"
+      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND state = ANY($3::smallint[]) ORDER BY word_id`,
+    [userId, wordIds, states],
+  );
+  const marked = marks.map(({ wordId }) => wordId);
+  if (marked.length > 0) await setManualMarksBulk(dataSource, userId, marked, null);
+  return marks;
+}
+
+/** Takes back every mark, and with the ones that paused a word's cards, the pause. The profile is merged by the caller. */
+export async function clearManualMarks(dataSource: DataSource, userId: number): Promise<void> {
+  await changeStudy(dataSource, userId, async (db) => {
+    const marks: Array<{ word_id: number; state: VocabStateCode }> = await db.query(
+      `WITH d AS (DELETE FROM "UserVocabularyMark" WHERE user_id = $1 RETURNING word_id, state)
+       SELECT word_id, state FROM d`,
+      [userId],
+    );
+    const paused = marks.filter(({ state }) => state === VOCAB_STATE.KNOWN || state === VOCAB_STATE.IGNORED);
+    await pauseStudyCards(
+      db,
+      userId,
+      paused.map((mark) => mark.word_id),
+      null,
+    );
+  });
+  await syncStudyVocabulary(dataSource, userId);
 }
 
 export async function setWordSetSubscription(
@@ -289,6 +355,36 @@ export async function setFrequencyBootstrap(
   const clamped = rank === null ? null : Math.max(0, Math.min(50_000, Math.round(rank)));
   await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, clamped]);
   return recomputeUserVocabulary(dataSource, userId);
+}
+
+/**
+ * Saves how much Japanese a reader says they know, in place of what they said before: the most common words and the JLPT
+ * lists of that level. The lists past it go, or whoever corrects their level would keep the words of the old one. Their
+ * marks, their cards and what other apps say stay, and so does a list that they do not want to see.
+ */
+export async function setStartLevel(
+  dataSource: DataSource,
+  userId: number,
+  answer: StartAnswer,
+): Promise<MergedVocabularyProfile & { revision: number }> {
+  const { rank, lists, past } = knowledgeOf(answer);
+  const sets = [...(await loadWordSetsMap(dataSource)).values()];
+  const idsOf = (slugs: readonly string[]) => sets.filter(({ slug }) => slugs.includes(slug)).map(({ id }) => id);
+  return changeStudy(dataSource, userId, async (db) => {
+    await db.query(`UPDATE "User" SET frequency_bootstrap_rank = $2 WHERE id = $1`, [userId, rank]);
+    await db.query(`DELETE FROM "UserWordSet" WHERE user_id = $1 AND set_id = ANY($2::int[]) AND state = $3`, [
+      userId,
+      idsOf(past),
+      VOCAB_STATE.KNOWN,
+    ]);
+    await db.query(
+      `INSERT INTO "UserWordSet" (user_id, set_id, state, created_at)
+       SELECT $1, id, $3, now() FROM unnest($2::int[]) AS id
+       ON CONFLICT (user_id, set_id) DO NOTHING`,
+      [userId, idsOf(lists), VOCAB_STATE.KNOWN],
+    );
+    return recomputeUserVocabulary(db, userId);
+  });
 }
 
 /** Saves the derivation families a reader has on (`DERIVATION_GROUPS` keys) and merges the profile again. */
@@ -341,7 +437,7 @@ export async function deleteSourceVocabulary(
   if (source === 'frequency') {
     await dataSource.query(`UPDATE "User" SET frequency_bootstrap_rank = NULL WHERE id = $1`, [userId]);
   } else if (source === 'manual') {
-    await dataSource.query(`DELETE FROM "UserVocabularyMark" WHERE user_id = $1`, [userId]);
+    await clearManualMarks(dataSource, userId);
   } else {
     await dataSource.query(`DELETE FROM "UserVocabularySource" WHERE user_id = $1 AND source = $2`, [userId, source]);
     if (source === 'anki') {
@@ -445,6 +541,15 @@ export async function loadUserEffectiveVocabulary(dataSource: DataSource, userId
  * for `/user/vocabulary` browsing.
  */
 export async function loadUserDetailedVocabulary(dataSource: DataSource, userId: number) {
-  const input = await loadUserMergeInput(dataSource, userId);
-  return resolveEffectiveVocabularyDetailed(input);
+  const [input, leeches] = await Promise.all([loadUserMergeInput(dataSource, userId), leechesOf(dataSource, userId)]);
+  const sources = input.sources.map((entries) =>
+    entries.source === 'nadeshiko'
+      ? {
+          ...entries,
+          lapses: entries.wordIds.map((id, i) => leeches.get(id) ?? entries.lapses?.[i] ?? 0),
+          isLeech: entries.wordIds.map((id) => leeches.has(id)),
+        }
+      : entries,
+  );
+  return resolveEffectiveVocabularyDetailed({ ...input, sources });
 }

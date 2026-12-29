@@ -36,6 +36,28 @@ Saat Anda menyelamatkan kartu Anki, kami menyimpan nilai asli bidang yang Anda g
 
 Anda dapat membatalkan penyelamatan selama 7 hari. Nilai asli disimpan tanpa batas waktu meskipun Anda menghapus catatan di Anki. Kami menghapusnya saat Anda menghapus salinan asli yang tersimpan, semua data Card Health atau akun Anda.
 
+### Tinjau
+
+Saat Anda mempelajari kata di Tinjau, akun Anda menyimpan kata-kata itu, setiap jawaban Anda (apa jawabannya, kapan, berapa lama, dan adegan mana yang Anda lihat), arti dan catatan yang Anda tulis, dek Anda dan asal kata-katanya, episode yang Anda tandai sudah ditonton, dan pengaturan Anda, termasuk zona waktu. Kami memakainya untuk menentukan kapan setiap kata muncul lagi, menyesuaikan tanggalnya dengan daya ingat Anda, dan menampilkan statistik Anda. Riwayat yang Anda bawa dari Jiten, jpdb, atau Anki disimpan dengan cara yang sama. Salinan kerja yang kami buat selama Anda memilih apa yang dibawa dihapus setelah 7 hari.
+
+Jika Anda juga membawa gambar dan suara kartu Anda, kami menyimpannya bersama kalimat dan terjemahan yang dimiliki setiap kartu, untuk ditampilkan kepada Anda saat meninjau. Tidak ada orang lain yang dapat membukanya. Anda dapat menghapus semuanya sekaligus di pengaturan Tinjau, dan semuanya juga dihapus jika Anda mengurungkan impor atau menghapus akun. Gambar dan suara dari kartu yang Anda hapus tetap ada selama 30 hari lagi.
+
+Jika Anda mengaktifkan peninjauan tanpa koneksi, kartu Anda berikutnya, beserta gambar dan suaranya, tersimpan di browser itu sampai Anda menonaktifkannya atau keluar dari akun. Jika Anda meminta pengingat harian, kami memakai jam yang Anda pilih.
+
+Jika Anda belajar dari teks milik Anda sendiri, peramban Anda membuka berkasnya dan mengirimkan kalimat-kalimatnya kepada kami, yang hanya kami pakai untuk menemukan kata-katanya. Kami menyimpan nama teks itu (judulnya, atau bagian awalnya) dan kata apa saja yang ada di setiap kalimat, tidak pernah teksnya sendiri, sampai 30 hari setelah Anda menghapusnya dari dek Anda.
+
+Anda dapat mengunduh semuanya dari Tinjau kapan saja. Semuanya dihapus saat Anda menghapus akun.
+
+### Add-on Nadeshiko untuk Anki
+
+Add-on ini opsional dan tidak melakukan apa pun sampai Anda menyetujuinya dari akun Anda. Add-on mengirimkan kepada kami versi Anki dan add-on, sistem operasi Anda, nama dek, jenis catatan, dan kolom Anda, dek yang paling sering Anda tinjau, serta apakah FSRS aktif, agar Anda dapat memilihnya di sini. Dari dek yang Anda pilih, add-on juga mengirimkan kata beserta cara bacanya, kapan setiap kartu harus ditinjau, dan jawaban Anda. Anda dapat menonaktifkan kata dan jawaban secara terpisah. Add-on tidak mengirimkan kolom Anda yang lain, berkas Anda, atau apa pun tentang AnkiWeb, kecuali untuk dek yang Anda putuskan untuk ditinjau di sini (lihat di bawah).
+
+Catatan yang Anda simpan saat Anki tertutup menunggu di akun Anda sampai diambil oleh add-on, lalu kami mengosongkannya. Jika tidak pernah diambil, kami menghapusnya setelah satu tahun. Memutus sambungan sebuah Anki langsung mencabut aksesnya.
+
+### Dek Anki yang Anda tinjau di sini
+
+Jika Anda memilih dek Anki untuk ditinjau di Nadeshiko, add-on mengirimkan kepada kami kartu-kartunya seperti yang ditampilkan Anki, gambar, suara, dan font yang dipakainya, kapan setiap kartu harus ditinjau, dan pengaturan dek tersebut. Add-on juga mengirimkan kata-kata dari seluruh dek beserta perkembangan masing-masing, semua jawaban yang pernah Anda berikan pada kartunya, dan seberapa banyak Anda meninjaunya setiap hari. Kami memakai semuanya hanya untuk menampilkan kartu, kata, dan riwayatnya kepada Anda, menghitung tanggalnya, dan membuat statistik Anda. Jawaban Anda dikirim ke Anki Anda, dan kami menyimpannya sebagai bagian dari riwayat Anda. Tidak ada orang lain yang dapat membuka konten ini. Kami menghapus kartu dan berkasnya saat Anda menghapus dek itu, saat Anki Anda tidak tersambung selama 60 hari, atau saat Anda menghapus akun. Kata-kata, jawaban, dan catatan harian itu tetap ada sampai Anda menghapus dek itu atau akun Anda. Jika Anda melanjutkan dek itu hanya di sini, kami menghapus kartu dan berkasnya, sedangkan kata dan jawabannya menjadi bagian dari riwayat Anda di Tinjau. Add-on lalu mengirimkan kepada kami catatan (note) dari kartu-kartu itu, beserta gambar dan suaranya. Dari situ kami hanya menyimpan kalimat, terjemahan, gambar, dan suara setiap kartu, dengan cara yang sama seperti yang Anda bawa dari berkas.
+
 ### Informasi dari Layanan Media Sosial Pihak Ketiga
 
 Nadeshiko memungkinkan Anda membuat akun dan masuk untuk menggunakan layanan melalui layanan media sosial pihak ketiga berikut:

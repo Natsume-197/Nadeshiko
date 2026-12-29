@@ -159,4 +159,5 @@ test('readingProgress tallies per-reading evidence and catalog delegates query',
 
   query.mockResolvedValueOnce([{ character: '食', grade: 2, strokes: 9, kanken: 9, jlpt: 5, rank: 100 }]);
   expect(await catalog(db)).toHaveLength(1);
+  expect(query).toHaveBeenLastCalledWith(expect.stringContaining('normalize(k.character, NFC) = k.character'));
 });

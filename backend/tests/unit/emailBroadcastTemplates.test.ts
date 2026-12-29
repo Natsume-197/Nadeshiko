@@ -49,7 +49,16 @@ describe('broadcast email templates, admin template previews, and notification g
       updatedBy: null,
     });
 
-    for (const kind of ['welcome', 'feedback-ask', 'dormant-30', 'request-update', 'word-available', 'broadcast']) {
+    const kinds = [
+      'welcome',
+      'feedback-ask',
+      'dormant-30',
+      'request-update',
+      'word-available',
+      'study-reminder',
+      'broadcast',
+    ];
+    for (const kind of kinds) {
       const preview = await renderAdminTemplatePreview(kind, {
         subject: kind === 'welcome' ? 'Hi {{username}}' : 'Custom {{username}}',
         body: kind === 'broadcast' ? 'Hello **{{username}}**' : undefined,

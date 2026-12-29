@@ -560,6 +560,13 @@
         "sudachi_reading_katakana": {
           "type": "sudachi_readingform"
         },
+        "sudachi_normalizedform_safe": {
+          "type": "condition",
+          "filter": ["sudachi_normalizedform"],
+          "script": {
+            "source": "for (int i = 0; i < token.term.length(); i++) { char c = token.term.charAt(i); if (c >= (char) 0x3400 && c <= (char) 0x9fff) { return true; } } if (token.term.length() < 2) { return false; } char first = token.term.charAt(0); return token.term.length() > 2 || (first >= (char) 0x30a1 && first <= (char) 0x30fa);"
+          }
+        },
         "kana_no_empty": {
           "type": "length",
           "min": 1
@@ -598,8 +605,7 @@
             "sudachi_baseform",
             "sudachi_pos_filter",
             "cjk_width",
-            "sudachi_normalizedform",
-            "sudachi_ja_stop"
+            "sudachi_normalizedform_safe"
           ]
         },
         "ja_baseform_search_analyzer": {
@@ -611,9 +617,14 @@
             "sudachi_baseform",
             "sudachi_pos_filter",
             "cjk_width",
-            "sudachi_normalizedform",
-            "sudachi_ja_stop"
+            "sudachi_normalizedform_safe"
           ]
+        },
+        "ja_whole_word_analyzer": {
+          "type": "custom",
+          "char_filter": ["normalize"],
+          "tokenizer": "ja_sudachi_tokenizer",
+          "filter": ["cjk_width"]
         },
         "ja_surface_index_analyzer": {
           "type": "custom",
@@ -631,13 +642,13 @@
           "type": "custom",
           "char_filter": ["normalize"],
           "tokenizer": "ja_sudachi_tokenizer",
-          "filter": ["sudachi_split_search", "sudachi_normalizedform", "cjk_width"]
+          "filter": ["sudachi_split_search", "sudachi_normalizedform_safe", "cjk_width"]
         },
         "ja_normalized_search_analyzer": {
           "type": "custom",
           "char_filter": ["normalize"],
           "tokenizer": "ja_sudachi_tokenizer",
-          "filter": ["sudachi_split_search", "sudachi_normalizedform", "cjk_width"]
+          "filter": ["sudachi_split_search", "sudachi_normalizedform_safe", "cjk_width"]
         },
         "spanish_custom": {
           "tokenizer": "standard",
@@ -725,6 +736,11 @@
             "search_analyzer": "ja_normalized_search_analyzer",
             "analyzer": "ja_normalized_index_analyzer",
             "term_vector": "with_positions_offsets"
+          },
+          "whole": {
+            "type": "text",
+            "analyzer": "ja_whole_word_analyzer",
+            "term_vector": "with_positions_offsets"
           }
         }
       },
@@ -797,6 +813,18 @@
         "type": "integer",
         "index": false,
         "doc_values": true
+      },
+      "wordForms": {
+        "type": "keyword",
+        "doc_values": false
+      },
+      "wordSurfaces": {
+        "type": "keyword",
+        "doc_values": false
+      },
+      "wordPieces": {
+        "type": "keyword",
+        "doc_values": false
       },
       "grammarWordKeys": {
         "type": "keyword"

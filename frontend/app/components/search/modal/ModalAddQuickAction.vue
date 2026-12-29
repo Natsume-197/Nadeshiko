@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   mdiCardSearchOutline,
+  mdiCardsOutline,
   mdiFileDocumentPlusOutline,
   mdiFormatListBulletedSquare,
   mdiMenuDown,
@@ -39,6 +40,12 @@ const options: OptionItem[] = [
     icon: mdiMenuDown,
     labelKey: 'searchpage.main.quickAction.options.menu.label',
     descriptionKey: 'searchpage.main.quickAction.options.menu.description',
+  },
+  {
+    value: 'study',
+    icon: mdiCardsOutline,
+    labelKey: 'searchpage.main.quickAction.options.study.label',
+    descriptionKey: 'searchpage.main.quickAction.options.study.description',
   },
   {
     value: 'anki-last',

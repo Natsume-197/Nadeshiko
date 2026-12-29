@@ -297,6 +297,38 @@ describe('FixReadingAmbiguity: 何, 張り, 寒気', () => {
     expect(ambiguity(...specs)[0]?.r).toBe(reading);
   });
 
+  const [BLANK, MARK, AUXILIARY] = ['空白', '補助記号,句点', '助動詞'];
+  it.each([
+    ['ナニ', ['してる', VERB]],
+    ['ナニ', ['言ってんの', VERB]],
+    ['ナニ', ['?', MARK]],
+    ['ナニ', ['よ', '助詞,終助詞']],
+    ['ナニ', ['に', CASE]],
+    ['ナニ', ['その', '連体詞'], ['格好', NOUN]],
+    ['ナニ', [' ', BLANK], ['言ってんの', VERB]],
+    ['ナニ', [' ', BLANK], ['この', '連体詞']],
+    ['ナン', ['つった', VERB]],
+    ['ナン', ['の', CASE]],
+    ['ナン', ['です', AUXILIARY]],
+    ['ナン', ['本', NOUN]],
+    ['ナン', [' ', BLANK], ['だ', AUXILIARY]],
+    ['ナン', ['...', MARK], ['だ', AUXILIARY]],
+  ] as Array<[string, ...Spec[]]>)('reads 何 as %s before %s', (reading, ...after) => {
+    expect(ambiguity(['何', '代名詞', 'ナン'], ...after)[0]?.r).toBe(reading);
+  });
+
+  it('leaves 何 as a pin read it (何人)', () => {
+    const [nan, ...rest] = line(['何', '代名詞', 'ナン'], ['する', VERB]);
+    const pinned = { ...(nan as Group), flags: { pin: 2846738 } };
+    expect(fixReadingAmbiguity([pinned, ...rest], ctx)[0]?.r).toBe('ナン');
+  });
+
+  it('reads 私 as わたし, and not the words that only start like it', () => {
+    expect(read(ambiguity(['私', '代名詞', 'ワタクシ'], ['は', '助詞,係助詞', 'ハ']))).toEqual(['私:ワタシ', 'は:ハ']);
+    expect(read(ambiguity(['私事', NOUN, 'ワタクシゴト']))).toEqual(['私事:ワタクシゴト']);
+    expect(read(ambiguity(['私立', NOUN, 'シリツ']))).toEqual(['私立:シリツ']);
+  });
+
   it.each([
     [
       'after a particle (声に張り)',

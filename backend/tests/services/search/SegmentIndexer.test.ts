@@ -149,6 +149,17 @@ describe('bulkIndex', () => {
     expect(esClient.bulk.mock.calls[0]![0].operations).toHaveLength(4);
   });
 
+  it('indexes a name as its title reads it, without what the parser said before', async () => {
+    const parser = { s: '月', d: '月', r: 'ツキ', b: 0, e: 1, p: '名詞' };
+    const segment = await seedSegment({ tokens: [{ ...parser, r: 'ライト', raw: [parser] }] });
+    esClient.bulk.mockResolvedValue(bulkOk(1));
+
+    await SegmentIndexer.bulkIndex([segment]);
+
+    const [, document] = esClient.bulk.mock.calls[0]![0].operations;
+    expect(document.tokens).toEqual([{ ...parser, r: 'ライト' }]);
+  });
+
   it('splits succeeded from failed when only some documents were rejected', async () => {
     // The case the HTTP status cannot tell you about: ES answers 200 with the
     // failures inside the body.

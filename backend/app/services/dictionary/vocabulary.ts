@@ -127,7 +127,7 @@ export interface WordSummary extends Omit<VocabularyWord, 'id'> {
 /** The words with these dictionary ids as a list shows them; ids that are inactive or have no kana form are left
  * out. Order is not kept. */
 export async function wordSummaries(
-  dataSource: DataSource,
+  dataSource: Pick<DataSource, 'query'>,
   wordIds: readonly number[],
   locale: 'en' | 'es',
 ): Promise<WordSummary[]> {

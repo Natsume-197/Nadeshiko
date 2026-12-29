@@ -229,6 +229,30 @@ describe('vocabulary/ankiImport', () => {
     expect(await getAnkiImportStatus(TestDataSource, userId, importId)).toMatchObject({ status: 'failed' });
   });
 
+  it('leaves the decks that the reader chose while it was on its way', async () => {
+    const config = async (): Promise<{ decks_query: string; refreshed: boolean }> =>
+      (
+        await TestDataSource.query(
+          `SELECT decks_query, last_refresh_at IS NOT NULL AS refreshed FROM "AnkiSyncConfig" WHERE user_id = $1`,
+          [userId],
+        )
+      )[0];
+    const choose = (decksQuery: string, ago: string) =>
+      TestDataSource.query(
+        `INSERT INTO "AnkiSyncConfig" (user_id, decks_query, updated_at) VALUES ($1, $2, now() + $3::interval)
+         ON CONFLICT (user_id) DO UPDATE SET decks_query = $2, updated_at = now() + $3::interval, last_refresh_at = NULL`,
+        [userId, decksQuery, ago],
+      );
+
+    await choose('deck:Other', '1 minute');
+    await runImport([[note(1, '猫', 30, 9)]]);
+    expect(await config()).toEqual({ decks_query: 'deck:Other', refreshed: true });
+
+    await choose('deck:Other', '-1 minute');
+    await runImport([[note(1, '猫', 30, 9)]]);
+    expect(await config()).toEqual({ decks_query: 'deck:Mining', refreshed: true });
+  });
+
   it('merges an incremental read without letting a new card downgrade a studied word', async () => {
     await runImport([[note(1, '猫', 30, 9), note(2, '犬', 3, 2)]]);
     // Incremental: a fresh note for 猫 (never reviewed) and a brand-new word.

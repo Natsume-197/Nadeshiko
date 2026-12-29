@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { InMemoryLexicon, loadLexicon } from '@app/services/parser/combine';
 import { invalidateLexicon } from '@app/services/parser/combine/lexicon';
-import { classMask, readingOfForm } from '@app/services/parser/combine/lexicon';
+import { classMask, kanaAppliesTo, readingOfForm } from '@app/services/parser/combine/lexicon';
 
 describe('InMemoryLexicon', () => {
   it('matches katakana against hiragana keys and keeps kanji as written', () => {
@@ -83,6 +83,20 @@ describe('readingsOf and formReading', () => {
       ),
     ).toBe('ひとつき');
   });
+
+  it('packs the same restricted reading onto only the spellings it applies to', () => {
+    const restricted = new InMemoryLexicon([]);
+    restricted.addWord(100, [
+      { text: '一月', kana: false },
+      { text: 'ひと月', kana: false },
+      { text: 'ひとつき', kana: true, appliesTo: ['*'] },
+      { text: 'いちげつ', kana: true, appliesTo: ['一月'] },
+    ]);
+    expect(restricted.readingsOf('ひと月')[0]?.kana).toEqual(['ひとつき']);
+    expect(restricted.readingsOf('一月')[0]?.kana).toEqual(['ひとつき', 'いちげつ']);
+    expect(kanaAppliesTo({ appliesTo: ['一月'] }, 'ひと月')).toBe(false);
+    expect(kanaAppliesTo({ appliesTo: ['一月'] }, '一月')).toBe(true);
+  });
 });
 
 describe('loadLexicon', () => {
@@ -90,32 +104,34 @@ describe('loadLexicon', () => {
     const query = vi.fn(async (sql: string) =>
       sql.includes('dict.collocation')
         ? [{ noun: 'ピアノ', particle: 'を', verb_kana: 'ひく', verb: '弾く' }]
-        : sql.includes('dict.frequency')
-          ? [{ key: 'する' }]
-          : sql.includes("'uk'")
-            ? [{ key: 'うさぎ', kana: true, common: true }]
-            : sql.includes('json_agg')
-              ? [
-                  {
-                    id: 1307230,
-                    common: true,
-                    forms: [
-                      ['４時', false, []],
-                      ['四時', false, []],
-                      ['よじ', true, ['*']],
-                    ],
-                  },
-                ]
-              : [
-                  { key: '手に入る', pos: ['exp', 'v5r'] },
-                  { key: 'ウサギ', pos: ['n'] },
-                  { key: '何', pos: null },
-                ],
+        : sql.includes('ORDER BY w.id LIMIT')
+          ? [{ id: 1307230 }]
+          : sql.includes('dict.frequency')
+            ? [{ key: 'する' }]
+            : sql.includes("'uk'")
+              ? [{ key: 'うさぎ', kana: true, common: true }]
+              : sql.includes('json_agg')
+                ? [
+                    {
+                      id: 1307230,
+                      common: true,
+                      forms: [
+                        ['４時', false, []],
+                        ['四時', false, []],
+                        ['よじ', true, ['*']],
+                      ],
+                    },
+                  ]
+                : [
+                    { key: '手に入る', pos: ['exp', 'v5r'] },
+                    { key: 'ウサギ', pos: ['n'] },
+                    { key: '何', pos: null },
+                  ],
     );
     const dataSource = { query } as unknown as DataSource;
     const lexicon = await loadLexicon(dataSource);
     expect(await loadLexicon(dataSource)).toBe(lexicon);
-    expect(query).toHaveBeenCalledTimes(6);
+    expect(query).toHaveBeenCalledTimes(7);
     expect(query.mock.calls.some(([sql]) => String(sql).includes("w.source = 'jmdict' AND w.active"))).toBe(true);
     expect(lexicon.hasClass('手に入る', 'exp')).toBe(true);
     expect(lexicon.has('うさぎ')).toBe(true);
@@ -137,16 +153,60 @@ describe('loadLexicon', () => {
   });
 });
 
+describe('reading it in slices', () => {
+  it('asks for a slice of words at a time and joins what they say of the same spelling', async () => {
+    const ids = Array.from({ length: 5_001 }, (_, index) => index + 1);
+    const slices: unknown[][] = [];
+    const query = vi.fn(async (sql: string, parameters: number[] = []) => {
+      if (sql.includes('dict.source')) return [{ version: 'v1' }];
+      const [after = 0, last = 0] = parameters;
+      if (sql.includes('ORDER BY w.id LIMIT'))
+        return ids
+          .filter((id) => id > after)
+          .slice(0, last)
+          .map((id) => ({ id }));
+      if (sql.includes('json_agg'))
+        return [
+          {
+            id: last,
+            common: after > 0,
+            forms: [
+              ['生', false, []],
+              [after > 0 ? 'なま' : 'せい', true, ['*']],
+            ],
+          },
+        ];
+      if (sql.includes('dict.lookup')) {
+        slices.push(parameters);
+        return [{ key: '生', pos: [after > 0 ? 'exp' : 'n'] }];
+      }
+      return [];
+    });
+    const lexicon = await loadLexicon({ query } as unknown as DataSource);
+    expect(slices).toEqual([
+      [0, 5_000],
+      [5_000, 5_001],
+    ]);
+    expect(lexicon.hasClass('生', 'noun') && lexicon.hasClass('生', 'exp')).toBe(true);
+    expect(lexicon.readingsOf('生')).toEqual([
+      { id: 5_000, common: false, kana: ['せい'] },
+      { id: 5_001, common: true, kana: ['なま'] },
+    ]);
+  });
+});
+
 describe('invalidateLexicon', () => {
   it('re-reads the lexicon in the background after an import, serving the old copy until the new one lands', async () => {
     let round = 0;
     const query = vi.fn(async (sql: string) =>
-      sql.includes('json_agg') ||
-      sql.includes('dict.collocation') ||
-      sql.includes('dict.frequency') ||
-      sql.includes("'uk'")
-        ? []
-        : [{ key: round === 0 ? '古い' : '新しい', pos: ['n'] }],
+      sql.includes('ORDER BY w.id LIMIT')
+        ? [{ id: 1 }]
+        : sql.includes('json_agg') ||
+            sql.includes('dict.collocation') ||
+            sql.includes('dict.frequency') ||
+            sql.includes("'uk'")
+          ? []
+          : [{ key: round === 0 ? '古い' : '新しい', pos: ['n'] }],
     );
     const dataSource = { query } as unknown as DataSource;
     const first = await loadLexicon(dataSource);
@@ -157,7 +217,7 @@ describe('invalidateLexicon', () => {
     // The call that notices the invalidation still gets the old copy, and starts the re-read.
     expect(await loadLexicon(dataSource)).toBe(first);
     await vi.waitFor(async () => expect((await loadLexicon(dataSource)).has('新しい')).toBe(true));
-    expect(query).toHaveBeenCalledTimes(12);
+    expect(query).toHaveBeenCalledTimes(14);
   });
 });
 
@@ -172,24 +232,25 @@ describe('daily check', () => {
     let version = 'v1';
     const query = vi.fn(async (sql: string) => {
       if (sql.includes('dict.source')) return [{ version }];
+      if (sql.includes('ORDER BY w.id LIMIT')) return [{ id: 1 }];
       if (/json_agg|dict\.collocation|dict\.frequency|'uk'/.test(sql)) return [];
       return [{ key: version === 'v1' ? '古い' : '新しい', pos: ['n'] }];
     });
     const dataSource = { query } as unknown as DataSource;
     const first = await loadLexicon(dataSource);
-    expect(query).toHaveBeenCalledTimes(6);
+    expect(query).toHaveBeenCalledTimes(7);
 
     vi.setSystemTime(Date.now() + day);
     expect(await loadLexicon(dataSource)).toBe(first);
     await new Promise((resolve) => setImmediate(resolve));
     expect(await loadLexicon(dataSource)).toBe(first);
     // Only the version was asked for.
-    expect(query).toHaveBeenCalledTimes(7);
+    expect(query).toHaveBeenCalledTimes(8);
 
     version = 'v2';
     vi.setSystemTime(Date.now() + day);
     expect(await loadLexicon(dataSource)).toBe(first);
     await vi.waitFor(async () => expect((await loadLexicon(dataSource)).has('新しい')).toBe(true));
-    expect(query).toHaveBeenCalledTimes(13);
+    expect(query).toHaveBeenCalledTimes(15);
   });
 });

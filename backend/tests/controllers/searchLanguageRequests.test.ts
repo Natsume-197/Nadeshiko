@@ -44,6 +44,7 @@ app.use(
     getDictionaryKanji: (() => undefined) as any,
     getDictionaryKanjiIndex: (() => undefined) as any,
     reverseDictionaryLookup: (() => undefined) as any,
+    parseDictionarySentence: (() => undefined) as any,
     getDictionaryKanjiCustom: (() => undefined) as any,
     getDictionaryVocabulary: (() => undefined) as any,
     getGrammarIndex: (() => undefined) as any,
@@ -81,10 +82,10 @@ function wordExactTranslationFields(body: any): string[][] {
   return queries.filter((clause: any) => clause.match_phrase).map(phraseFields);
 }
 
-async function postSearch(filters?: Record<string, unknown>) {
+async function postSearch(filters?: Record<string, unknown>, search = '猫') {
   return request(app)
     .post('/v1/search')
-    .send({ query: { search: '猫', exactMatch: true }, ...(filters === undefined ? {} : { filters }) });
+    .send({ query: { search, exactMatch: true }, ...(filters === undefined ? {} : { filters }) });
 }
 
 async function postStats(languages: unknown) {
@@ -193,7 +194,8 @@ describe('search language HTTP characterization', () => {
     });
     esSearch.mockRejectedValueOnce(parseFailure).mockResolvedValue(emptySearchResponse as any);
 
-    const response = await postSearch({ languages: { exclude: ['es'] } });
+    // An operator, because a plain Japanese word is looked up whole and never parsed.
+    const response = await postSearch({ languages: { exclude: ['es'] } }, '猫 OR 犬');
 
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
