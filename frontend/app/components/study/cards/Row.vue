@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiAlertOutline, mdiEarHearing } from '@mdi/js';
+import { mdiAlertOutline, mdiEarHearing, mdiPause } from '@mdi/js';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { canSelectCard, formatDueIn, type ListedCard } from '~/utils/studyCards';
 
@@ -21,6 +21,7 @@ const canPick = computed(() => canSelectCard(props.card.key, props.card.standing
 const reading = computed(() => (props.card.reading === props.card.headword ? null : props.card.reading));
 const kind = computed(() => parseStudyCardKey(props.card.key)?.kind);
 const isByEar = computed(() => kind.value === 'listening');
+const isPaused = computed(() => props.card.standing === 'paused');
 const due = computed(() => (props.card.dueIn === null ? '—' : formatDueIn(props.card.dueIn, locale.value)));
 
 // With a finger, staying on a card begins to pick, and from there on every one that is touched is picked.
@@ -61,8 +62,14 @@ const { clickCapture, ...touch } = useLongPress(
         <UiBaseIcon v-if="isByEar" :path="mdiEarHearing" w="w-4" h="h-4" :size="15" class="card-row__ear" role="img" :aria-label="t('study.listening.label')" :title="t('study.listening.label')" />
       </span>
       <span class="card-row__meaning">{{ kind === 'writing' || kind === 'recognition' ? t('study.kanji.' + kind) : card.meaning }}</span>
-      <span class="card-row__due">{{ due }}</span>
-      <span class="sr-only">{{ t(`study.cards.standing.${card.standing}`) }}</span>
+      <span v-if="isPaused" class="card-row__due is-paused">
+        <UiBaseIcon :path="mdiPause" w="w-4" h="h-4" :size="15" />
+        {{ t('study.cards.standing.paused') }}
+      </span>
+      <template v-else>
+        <span class="card-row__due">{{ due }}</span>
+        <span class="sr-only">{{ t(`study.cards.standing.${card.standing}`) }}</span>
+      </template>
     </NuxtLink>
   </li>
 </template>
@@ -172,6 +179,13 @@ const { clickCapture, ...touch } = useLongPress(
   text-align: end;
   white-space: nowrap;
   color: var(--ink-muted);
+}
+
+.card-row__due.is-paused {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
 }
 
 @media (hover: none) {

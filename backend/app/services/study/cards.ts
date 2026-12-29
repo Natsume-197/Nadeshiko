@@ -5,6 +5,7 @@ import {
   targetCharacter,
   KNOWN_INTERVAL_DAYS,
   RATING_FAILED,
+  STRUGGLING_LAPSES,
   studyCardKey,
   type DayLoad,
   type StudyKind,
@@ -77,6 +78,16 @@ export const isNotPaused = ({ options }: Pick<StudySettings, 'options'>): string
  * in the deck of their Anki. */
 export const comesUp = (settings: Pick<StudySettings, 'options'>): string =>
   `c.suspended_at IS NULL AND c.removed_at IS NULL AND ${isNotPaused(settings)} AND NOT ${askedInAnki()}`;
+
+/** `$2` are the words the reader said they know. That pauses the card, but to them it is known, not paused. */
+export const KNOWN_SQL = 'c.suspended_at IS NOT NULL AND c.word_id = ANY($2::int[])';
+/** The words that keep slipping away, by as many failures as the reader said. The list is there for whoever wants no
+ * help with them too. A paused one is still one of them: that is what `slipPause` does with it. */
+export const slippingSql = ({ options }: Pick<StudySettings, 'options'>): string =>
+  `(c.lapses >= ${options.slipAt || STRUGGLING_LAPSES} AND c.removed_at IS NULL)`;
+/** The leeches, the same ones wherever they are listed: a word the reader said they know is not one. */
+export const leechSql = (settings: Pick<StudySettings, 'options'>): string =>
+  `(${slippingSql(settings)} AND (${KNOWN_SQL}) IS NOT TRUE)`;
 
 export const keyOfRow = (row: Pick<StudyCardRow, 'word_id' | 'reading' | 'kind'>): string =>
   studyCardKey(row.word_id, row.reading, KINDS[row.kind] ?? 'reading');

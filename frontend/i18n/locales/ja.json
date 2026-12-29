@@ -4841,6 +4841,7 @@
         "action": "デッキを変更"
       },
       "ignore": "学習しない | 学習しない",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "忘れやすい",
         "byEar": "聞き取り"

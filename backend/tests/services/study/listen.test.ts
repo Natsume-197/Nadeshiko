@@ -198,6 +198,8 @@ it('gives the words that keep being forgotten, the worst first', async () => {
   await settled(TABERU, 2, 9, { lapses: 6 });
   await settled(NOMU, 2, 9, { lapses: 11 });
   await settled(KAO, 2, 9, { lapses: 5 });
+  await settled(YABAI, 2, 9, { lapses: 12 });
+  await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(YABAI)]);
 
   expect(await heard('slipping')).toEqual([keyOf(NOMU), keyOf(TABERU)]);
 });

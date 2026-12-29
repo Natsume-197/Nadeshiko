@@ -152,6 +152,24 @@ describe('what a card is besides', () => {
     expect((await list({ from: 'list' })).marks).toEqual({ slipping: 1, byEar: 0 });
   });
 
+  it('is still one that keeps being forgotten while it is paused, and not once the reader knows it', async () => {
+    await act('suspend', NOMU);
+    const { cards, counts } = await list({ mark: 'slipping' });
+    expect(cards.map((card) => [card.headword, card.standing, card.slipping]).toSorted()).toEqual(
+      [
+        ['顔', 'young', true],
+        ['飲む', 'paused', true],
+      ].toSorted(),
+    );
+    expect(counts).toMatchObject({ all: 2, young: 1, paused: 1 });
+    expect(await words({ mark: 'slipping', filter: 'paused' })).toEqual(['飲む']);
+    expect(await listCardKeys(TestDataSource, reader.id, { ...EVERY_CARD, mark: 'slipping' })).toHaveLength(2);
+
+    await act('known', KAO);
+    await act('remove', NOMU);
+    expect(await words({ mark: 'slipping' })).toEqual([]);
+  });
+
   it('is of the decks when an episode or a collection gave it', async () => {
     expect((await words({ from: 'list' })).toSorted()).toEqual(['食べる', '飲む', '木'].toSorted());
     expect((await list()).origins).toEqual({ scene: 2, word: 1, list: 3, import: 0, anki: 0 });

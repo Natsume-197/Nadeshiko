@@ -4841,6 +4841,7 @@
         "action": "變更牌組"
       },
       "ignore": "不學這個單字 | 不學這些單字",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "經常忘記",
         "byEar": "聽力"

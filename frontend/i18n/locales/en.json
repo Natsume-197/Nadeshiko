@@ -4841,6 +4841,7 @@
         "action": "Change deck"
       },
       "ignore": "Don’t study it | Don’t study them",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "Often forgotten",
         "byEar": "By ear"

@@ -133,7 +133,9 @@ describe('a row', () => {
   test('says its word, what it means, when it comes back and how it is going', () => {
     const said = (more: Partial<ListedCard> = {}) => render(more).find('a').text();
     expect(said()).toMatch(/^食べる\s*たべる\s*to eat\s*in 3 days\s*Young$/);
-    expect(said({ standing: 'paused', dueIn: null })).toMatch(/—\s*Paused$/);
+    expect(said({ standing: 'known', dueIn: null })).toMatch(/—\s*Known$/);
+    // Once, where the others say when they come back.
+    expect(said({ standing: 'paused', dueIn: null })).toMatch(/to eat\s*Paused$/);
     // A reading that is the word says nothing.
     expect(said({ headword: 'そんな', reading: 'そんな' })).toMatch(/^そんな\s*to eat/);
   });

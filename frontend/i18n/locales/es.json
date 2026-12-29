@@ -4841,6 +4841,7 @@
         "action": "Cambiar de mazo"
       },
       "ignore": "No estudiarla | No estudiarlas",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "Se olvidan a menudo",
         "byEar": "De oído"

@@ -4841,6 +4841,7 @@
         "action": "更改牌组"
       },
       "ignore": "不学这个词 | 不学这些词",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "经常忘记",
         "byEar": "听力"

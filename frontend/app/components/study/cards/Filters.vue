@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { mdiArrowDown, mdiArrowUp, mdiChevronDown, mdiFilterVariant, mdiMagnify, mdiSort } from '@mdi/js';
+import {
+  mdiAlertOutline,
+  mdiArrowDown,
+  mdiArrowUp,
+  mdiChevronDown,
+  mdiFilterVariant,
+  mdiMagnify,
+  mdiSort,
+} from '@mdi/js';
 import type { CardDeck } from '~/composables/useCardDecks';
 import {
   CARD_FILTERS,
@@ -59,9 +67,11 @@ const state = computed(() => ({
   count: countOf(props.found?.counts[props.listing.filter]),
 }));
 
+const leeches = computed(() => props.listing.mark === 'slipping');
 const removed = computed(() => props.listing.filter === 'removed');
+/** The leeches are with the states. */
 const marks = computed(() => [
-  ...CARD_MARKS.map((mark) => ({
+  ...CARD_MARKS.filter((mark) => mark !== 'slipping').map((mark) => ({
     name: t(`study.cards.mark.${mark}`),
     count: countOf(props.found?.marks[mark]),
     chosen: props.listing.mark === mark,
@@ -84,7 +94,9 @@ const origins = computed(() =>
     chosen: props.listing.from === from,
   })),
 );
-const filtered = computed(() => props.listing.mark !== null || props.listing.from !== null || removed.value);
+const filtered = computed(
+  () => (props.listing.mark !== null && !leeches.value) || props.listing.from !== null || removed.value,
+);
 
 /** The one there is, chosen again, turns it round. */
 const orders = computed(() =>
@@ -129,6 +141,10 @@ const orders = computed(() =>
           </template>
           <StudyMenuItem v-for="one in states" :key="one.filter" :text="one.name" :end="one.chosen ? undefined : one.count" :chosen="one.chosen" @click="emit('change', { filter: one.filter })">
             <span class="cards-search__dot"><StudyCardsDot v-if="isStanding(one.filter)" :standing="one.filter" /></span>
+          </StudyMenuItem>
+          <hr class="nd-menu-divider" />
+          <StudyMenuItem :text="t('study.cards.leeches')" :end="leeches ? undefined : countOf(found?.marks.slipping)" :chosen="leeches" data-testid="study-state-slipping" @click="emit('change', { mark: leeches ? null : 'slipping' })">
+            <span class="cards-search__dot"><UiBaseIcon :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="cards-search__alert" /></span>
           </StudyMenuItem>
         </StudyMoreMenu>
       </div>
@@ -266,6 +282,12 @@ const orders = computed(() =>
   width: 8px;
   flex-shrink: 0;
   place-items: center;
+  /* What is wider, such as the icon of the leeches, goes over both sides. */
+  justify-content: center;
+}
+
+.cards-search__alert {
+  color: var(--study-learn);
 }
 
 .cards-search__group {

@@ -4841,6 +4841,7 @@
         "action": "Mudar de baralho"
       },
       "ignore": "Não estudar | Não estudar",
+      "leeches": "Leeches",
       "mark": {
         "slipping": "Sempre esquecidos",
         "byEar": "De ouvido"

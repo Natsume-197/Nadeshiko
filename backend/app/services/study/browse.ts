@@ -6,7 +6,6 @@ import {
   KNOWN_INTERVAL_DAYS,
   parseStudyCardKey,
   recallOf,
-  STRUGGLING_LAPSES,
   type StudyRules,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
@@ -41,6 +40,8 @@ import {
   isNotPaused,
   keyOfRow,
   kindCode,
+  KNOWN_SQL,
+  leechSql,
   scheduleOfRow,
   type StudyCardRow,
 } from './cards';
@@ -98,19 +99,14 @@ interface ListedRow extends StudyCardRow {
   slipping: boolean;
 }
 
-/** `$2` are the words the reader said they know. That pauses the card, but to them it is known, not paused. */
 const STANDING_SQL = `CASE
   WHEN c.removed_at IS NOT NULL THEN 'removed'
-  WHEN c.suspended_at IS NOT NULL AND c.word_id = ANY($2::int[]) THEN 'known'
+  WHEN ${KNOWN_SQL} THEN 'known'
   WHEN c.suspended_at IS NOT NULL THEN 'paused'
   WHEN c.state = 0 THEN 'new'
   WHEN c.state <> 2 THEN 'learning'
   WHEN c.interval_days < ${KNOWN_INTERVAL_DAYS} THEN 'young'
   ELSE 'mature' END`;
-/** The words that keep slipping away, by as many failures as the reader said. The list is there for whoever wants no
- * help with them too. */
-export const slippingSql = ({ options }: StudySettings): string =>
-  `(c.lapses >= ${options.slipAt || STRUGGLING_LAPSES} AND c.suspended_at IS NULL AND c.removed_at IS NULL)`;
 
 /** What each order goes by, and whether it begins with the most of it. */
 const SORTS: Record<CardSort, { by: string; most?: true }> = {
@@ -195,7 +191,7 @@ export function searchSql({ q, kana }: CardSearch, param: (value: string) => str
 
 /** The ones of these cards for which `test` holds, with where each stands, as a table to select from. */
 export const cardsWhere = (settings: StudySettings, cards: string, test: string, whole = 'false') =>
-  `(SELECT c.*, ${STANDING_SQL} AS standing, ${slippingSql(settings)} AS slipping, ${whole} AS whole
+  `(SELECT c.*, ${STANDING_SQL} AS standing, ${leechSql(settings)} AS slipping, ${whole} AS whole
       FROM ${cards} c WHERE ${test}) c`;
 
 async function foundCards(

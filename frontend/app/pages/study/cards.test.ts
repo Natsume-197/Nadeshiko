@@ -408,16 +408,37 @@ describe('what it is narrowed to', () => {
     // Only the places that some card came from.
     expect(at('study-from-list').exists()).toBe(true);
     expect(at('study-from-anki').exists()).toBe(false);
-    await press('study-mark-slipping');
+    await press('study-mark-byEar');
     await press('study-from-list');
-    expect(query()).toEqual({ filter: 'young', mark: 'slipping', from: 'list' });
-    expect(at('study-without-slipping').text()).toBe('Often forgotten');
-    await press('study-without-slipping');
+    expect(query()).toEqual({ filter: 'young', mark: 'byEar', from: 'list' });
+    expect(at('study-without-byEar').text()).toBe('By ear');
+    await press('study-without-byEar');
     expect(query()).toEqual({ filter: 'young', from: 'list' });
     // The deleted ones are apart.
     await press('study-mark-removed');
     expect(query()).toEqual({ filter: 'removed' });
     await press('study-without-removed');
+    expect(query()).toEqual({});
+  });
+
+  test('can be the leeches of any state, with a button in sight or in the menu of states', async () => {
+    await visit('/study/cards?filter=paused');
+    const pressed = () => at('study-mark-slipping').attributes('aria-pressed');
+    expect(at('study-mark-slipping').text()).toMatch(/^Leeches\s*2$/);
+    expect(pressed()).toBe('false');
+    await press('study-mark-slipping');
+    expect(query()).toEqual({ filter: 'paused', mark: 'slipping' });
+    expect(pressed()).toBe('true');
+    expect(at('study-filter-paused').attributes('aria-pressed')).toBe('true');
+    // On a phone the button is not there, and this is.
+    expect(at('study-without-slipping').text()).toBe('Leeches');
+    await press('study-filter-all');
+    expect(query()).toEqual({ mark: 'slipping' });
+    await press('study-mark-slipping');
+    expect(query()).toEqual({});
+    await press('study-state-slipping');
+    expect(query()).toEqual({ mark: 'slipping' });
+    await press('study-state-slipping');
     expect(query()).toEqual({});
   });
 

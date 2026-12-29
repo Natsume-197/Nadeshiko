@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { mdiClose } from '@mdi/js';
+import { mdiAlertOutline, mdiClose } from '@mdi/js';
 import { CARD_FILTERS, type CardListing, type CardPage, isStanding } from '~/utils/studyCards';
 
-/** The states a card can be in, each with how many there are, and under them what else the list is narrowed to. */
+/** The states a card can be in, each with how many there are, the leeches among them, and under them what else the list is
+ * narrowed to. */
 const props = defineProps<{
   listing: CardListing;
   found: CardPage | null;
@@ -17,6 +18,7 @@ const { formatNumber } = useFormat();
 /** The lists there are and the states of a card, which stay together when there is no room for both in a line. */
 const lists = CARD_FILTERS.filter((filter) => !isStanding(filter) && filter !== 'removed');
 const standings = CARD_FILTERS.filter(isStanding);
+const leeches = computed(() => props.listing.mark === 'slipping');
 
 const chosen = computed(() => {
   const { filter, mark, from, source } = props.listing;
@@ -24,7 +26,15 @@ const chosen = computed(() => {
     ...(filter === 'removed'
       ? [{ id: 'removed', name: t('study.cards.filter.removed'), without: { filter: 'all' as const } }]
       : []),
-    ...(mark ? [{ id: mark as string, name: t(`study.cards.mark.${mark}`), without: { mark: null } }] : []),
+    ...(mark
+      ? [
+          {
+            id: mark as string,
+            name: t(mark === 'slipping' ? 'study.cards.leeches' : `study.cards.mark.${mark}`),
+            without: { mark: null },
+          },
+        ]
+      : []),
     ...(from ? [{ id: from as string, name: t(`study.cards.from.${from}`), without: { from: null } }] : []),
     ...(source === null || !props.source ? [] : [{ id: 'source', name: props.source, without: { source: null } }]),
   ];
@@ -49,6 +59,21 @@ const chosen = computed(() => {
           <small v-if="found">{{ formatNumber(found.counts[filter]) }}</small>
         </button>
       </div>
+      <!-- Not one more state: it goes with any of them. -->
+      <div class="cards-chips__group cards-chips__leeches">
+        <button
+          type="button"
+          class="cards-chips__state"
+          :aria-pressed="leeches"
+          :title="t('study.cards.mark.slipping')"
+          data-testid="study-mark-slipping"
+          @click="emit('change', { mark: leeches ? null : 'slipping' })"
+        >
+          <UiBaseIcon :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="cards-chips__alert" />
+          {{ t('study.cards.leeches') }}
+          <small v-if="found">{{ formatNumber(found.marks.slipping) }}</small>
+        </button>
+      </div>
     </fieldset>
     <div v-if="chosen.length > 0" class="cards-chips__chosen">
       <button
@@ -56,6 +81,7 @@ const chosen = computed(() => {
         :key="one.id"
         type="button"
         class="cards-chips__one"
+        :class="{ 'is-above': one.id === 'slipping' }"
         :aria-label="t('study.cards.without', { name: one.name })"
         :title="t('study.cards.without', { name: one.name })"
         :data-testid="`study-without-${one.id}`"
@@ -78,12 +104,35 @@ const chosen = computed(() => {
   flex-wrap: wrap;
   gap: 4px 2px;
   padding-top: 12px;
+  clip-path: inset(-4px);
 }
 
 .cards-chips__group {
   display: flex;
   flex-wrap: wrap;
   gap: 4px 2px;
+}
+
+.cards-chips__group:has(+ .cards-chips__leeches) {
+  margin-inline-end: 11px;
+}
+
+.cards-chips__leeches {
+  position: relative;
+}
+
+/* The line between them. In a row of their own it falls outside of what `clip-path` lets see. */
+.cards-chips__leeches::before {
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: -7px;
+  width: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.cards-chips__alert {
+  color: var(--study-learn);
 }
 
 /* Their numbers would move them when they come. */
@@ -158,6 +207,14 @@ const chosen = computed(() => {
 .cards-chips__off {
   flex-shrink: 0;
   color: var(--ink-faint);
+}
+
+/* Its button is in sight, and says it already. */
+@media (min-width: 721px) {
+  .cards-chips__one.is-above,
+  .cards-chips__chosen:has(> .is-above:only-child) {
+    display: none;
+  }
 }
 
 /* There they are in a menu. */
