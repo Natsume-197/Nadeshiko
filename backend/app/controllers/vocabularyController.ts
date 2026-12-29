@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
+import { VOCABULARY_LOOKUP_MAX_IDS, VOCABULARY_LOOKUP_MAX_RANK } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { readBoundedInt, readPositiveInt } from '@app/controllers/readRequestInt';
 import { AppDataSource } from '@config/database';
 import { loadWordAttributionLookup } from '@app/services/search/segmentDocument/wordAttributionLookup';
@@ -870,8 +870,6 @@ export async function getVocabularyWordStates(req: Request, res: Response): Prom
 }
 
 const MAX_WORD_ID = 2_147_483_647;
-/** How far down the frequency list a word may be to get its rank in a lookup. */
-const MAX_LOOKUP_RANK = 10_000;
 
 /**
  * Which of these words the reader knows (covered ones included, as in coverage), ignores, or has on an Anki card
@@ -920,7 +918,7 @@ export async function lookupVocabularyWordStates(req: Request, res: Response): P
 async function commonRanks(ids: number[]): Promise<Record<number, number>> {
   const rows: Array<{ word_id: number; rank: number }> = await AppDataSource.query(
     `SELECT word_id, rank FROM dict.frequency WHERE word_id = ANY($1::int[]) AND rank <= $2`,
-    [ids, MAX_LOOKUP_RANK],
+    [ids, VOCABULARY_LOOKUP_MAX_RANK],
   );
   return Object.fromEntries(rows.map(({ word_id, rank }) => [word_id, rank]));
 }

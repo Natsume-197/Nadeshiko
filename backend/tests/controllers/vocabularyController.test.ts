@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Request, Response } from 'express';
 import type { WordPlace } from '@brigadasos/nadeshiko-shared/studyApi';
-import { VOCABULARY_LOOKUP_MAX_IDS } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
+import { VOCABULARY_LOOKUP_MAX_IDS, VOCABULARY_LOOKUP_MAX_RANK } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { AppDataSource } from '@config/database';
 import { PatreonConnection, Tier } from '@app/models';
 import { invalidatePatreonQuotaCache, invalidateTierCache } from '@app/services/quota/effectiveQuota';
@@ -877,7 +877,7 @@ describe('lookupVocabularyWordStates', () => {
     const { state, res } = makeRes();
     await lookupVocabularyWordStates(makeReq({ body: { ids: [1, 7, 8], ranks: true } }), res);
     expect(state.body).toMatchObject({ known: [1], ranks: { 1: 12, 7: 9_800 } });
-    expect(query.mock.calls.map(([, given]) => given)).toEqual([[[1, 7, 8], 10_000]]);
+    expect(query.mock.calls.map(([, given]) => given)).toEqual([[[1, 7, 8], VOCABULARY_LOOKUP_MAX_RANK]]);
   });
 
   it.each([
