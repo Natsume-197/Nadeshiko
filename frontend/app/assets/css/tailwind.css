@@ -284,6 +284,131 @@
     }
   }
 
+  /* The pages of one place, over all of them. */
+  .nd-study-tabs {
+    display: flex;
+    gap: 28px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .nd-study-tabs > * {
+    margin-bottom: -1px;
+    padding: 10px 0 12px;
+    border-bottom: 2px solid transparent;
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.45;
+    color: var(--ink-muted);
+  }
+
+  .nd-study-tabs > :hover {
+    color: var(--ink);
+  }
+
+  .nd-study-tabs > :is([aria-current], [aria-pressed="true"]) {
+    border-color: var(--accent);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  /* From one side of the screen to the other, each as wide as the rest while its name fits. */
+  @media (max-width: 640px) {
+    .nd-study-tabs {
+      gap: 0;
+      margin-inline: -16px;
+      padding-inline: 8px;
+    }
+
+    .nd-study-tabs > * {
+      min-width: max-content;
+      flex: 1 1 0;
+      padding: 14px 4px 13px;
+      text-align: center;
+    }
+  }
+
+  /* One of the states that a list can be narrowed to, with how many there are. */
+  .nd-study-state {
+    display: flex;
+    height: 32px;
+    align-items: center;
+    gap: 6px;
+    padding-inline: 9px;
+    border-radius: 8px;
+    font-size: 14px;
+    white-space: nowrap;
+    color: var(--ink-muted);
+  }
+
+  .nd-study-state:hover {
+    color: var(--ink);
+  }
+
+  .nd-study-state small {
+    font-size: 13px;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-faint);
+  }
+
+  .nd-study-state[aria-pressed="true"] {
+    background: var(--lift-strong);
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .nd-study-state[aria-pressed="true"] small {
+    color: var(--ink-muted);
+  }
+
+  /* A list of theirs that is a table. */
+  .nd-study-table {
+    width: 100%;
+    font-size: 14px;
+    text-align: start;
+    color: var(--ink);
+  }
+
+  .nd-study-table > thead > tr > th {
+    height: 40px;
+    padding: 0 20px 0 0;
+    font-size: 13px;
+    font-weight: 400;
+    text-align: start;
+    color: var(--ink-muted);
+  }
+
+  .nd-study-table > tbody > tr > td {
+    height: 49px;
+    padding: 6px 20px 6px 0;
+    border-top: 1px solid var(--study-line);
+    vertical-align: middle;
+  }
+
+  .nd-study-table > thead > tr > th.text-right {
+    text-align: end;
+  }
+
+  .nd-study-table > thead + tbody > tr:first-child > td {
+    border-color: var(--line);
+  }
+
+  .nd-study-table > * > tr > :is(th, td):first-child {
+    padding-inline-start: 20px;
+  }
+
+  .nd-study-table > tbody > tr.is-clickable {
+    cursor: pointer;
+  }
+
+  .nd-study-table > tbody > tr:hover {
+    background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+  }
+
+  .nd-study-table > tbody > tr.is-active {
+    background: var(--surface-lift);
+  }
+
   /* Where a line of theirs is going to be. It stays still. */
   .nd-study-bone {
     display: block;

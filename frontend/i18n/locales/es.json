@@ -3387,6 +3387,10 @@
       "title": "¿Cuánto japonés sabes aproximadamente?",
       "desc": "Elige un nivel de partida en un clic; luego puedes afinarlo con Word Sets, Anki o marcas manuales.",
       "applied": "Tu vocabulario inicial incluye las {n} palabras más frecuentes.",
+      "zeroApplied": "Anotado: empiezas de cero. Aquí aparecerán las palabras que estudies.",
+      "lowerTitle": "¿Cambiar a «{level}»?",
+      "lowerDesc": "Las palabras de {sets} dejarán de contar como conocidas. Tus marcas y lo que estudias no cambian.",
+      "lowerButton": "Cambiar nivel",
       "n5": {
         "title": "Principiante · JLPT N5",
         "desc": "Reconozco saludos y palabras básicas."
@@ -3399,7 +3403,7 @@
         "title": "Intermedio · JLPT N3",
         "desc": "Sigo conversaciones cotidianas."
       },
-      "advanced": {
+      "n2": {
         "title": "Intermedio-alto / Avanzado",
         "desc": "Entiendo diálogos sobre temas variados."
       }
@@ -3437,7 +3441,7 @@
       "button": "Activar en 1 clic",
       "applied": "¡Word Sets base activados! Ahora tus resultados i+1 serán mucho más precisos.",
       "title": "Sets iniciales recomendados",
-      "desc": "Activa Expresiones comunes, JLPT N5 y Préstamos en katakana en un clic para resultados i+1 más limpios."
+      "desc": "Activa {sets} en un clic para resultados i+1 más limpios."
     },
     "wordSearch": {
       "placeholder": "Comprueba o marca una palabra (ej. 卒業, ちょっと)…",
@@ -3602,7 +3606,6 @@
       "colState": "Estado",
       "colSource": "Fuente",
       "selectedCount": "{n} seleccionadas",
-      "markAs": "Marcar como",
       "notKnown": "No conocidas",
       "clearSelection": "Cancelar",
       "sourcesTooltipTitle": "Fuentes de esta palabra",
@@ -3646,9 +3649,6 @@
     "derivations": {
       "title": "Formas relacionadas",
       "intro": "Cuenta estas formas como conocidas cuando conoces la palabra de la que vienen.",
-      "colForm": "Forma",
-      "colExample": "Ejemplo",
-      "colEnabled": "Contar como conocida",
       "offByDefault": "Desactivadas por defecto: a menudo cambian el significado",
       "groups": {
         "honorific": "Prefijo cortés お〜 / ご〜",

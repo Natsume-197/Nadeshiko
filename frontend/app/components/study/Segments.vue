@@ -5,6 +5,7 @@ defineProps<{
   label: string;
   /** For the head of a box. */
   small?: boolean;
+  disabled?: boolean;
   testId?: string;
 }>();
 const model = defineModel<T>({ required: true });
@@ -14,7 +15,7 @@ const group = useId();
 <template>
   <div class="segments" :class="{ 'is-small': small }" role="radiogroup" :aria-label="label" :data-testid="testId">
     <label v-for="option in options" :key="option.value" :class="{ 'is-chosen': option.value === model }">
-      <input v-model="model" type="radio" :name="group" :value="option.value" class="sr-only" :data-testid="testId ? `${testId}-${option.value}` : undefined" />
+      <input v-model="model" type="radio" :name="group" :disabled="disabled" :value="option.value" class="sr-only" :data-testid="testId ? `${testId}-${option.value}` : undefined" />
       {{ option.label }}
     </label>
   </div>

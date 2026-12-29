@@ -25,58 +25,13 @@ const isCurrent = (to: string) => {
 </script>
 
 <template>
-  <nav class="study-nav" :aria-label="t('study.title')">
+  <nav class="study-nav nd-study-tabs" :aria-label="t('study.title')">
     <NuxtLink
       v-for="page in pages"
       :key="page.id"
       :to="page.to"
-      class="study-nav__link"
       :aria-current="isCurrent(page.to) ? 'page' : undefined"
       :data-testid="`study-nav-${page.id}`"
     >{{ page.name }}</NuxtLink>
   </nav>
 </template>
-
-<style scoped>
-.study-nav {
-  display: flex;
-  gap: 28px;
-  border-bottom: 1px solid var(--line);
-}
-
-.study-nav__link {
-  margin-bottom: -1px;
-  padding: 10px 0 12px;
-  border-bottom: 2px solid transparent;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.45;
-  color: var(--ink-muted);
-}
-
-.study-nav__link:hover {
-  color: var(--ink);
-}
-
-.study-nav__link[aria-current] {
-  border-color: var(--accent);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-/* From one side of the screen to the other, each as wide as the rest while its name fits. */
-@media (max-width: 640px) {
-  .study-nav {
-    gap: 0;
-    margin-inline: -16px;
-    padding-inline: 8px;
-  }
-
-  .study-nav__link {
-    min-width: max-content;
-    flex: 1 1 0;
-    padding: 14px 4px 13px;
-    text-align: center;
-  }
-}
-</style>

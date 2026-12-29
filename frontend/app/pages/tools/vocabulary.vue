@@ -13,7 +13,6 @@ import {
   mdiConnection,
   mdiContentCopy,
   mdiCreationOutline,
-  mdiDatabaseOutline,
   mdiDeleteOutline,
   mdiDownloadOutline,
   mdiFileDocumentOutline,
@@ -35,10 +34,10 @@ import type { AnkiProfile } from '~/stores/anki';
 import VocabularyPreferences from '~/components/user/VocabularyPreferences.vue';
 import AdminUiBadge from '~/components/admin/ui/Badge.vue';
 import AdminUiEmpty from '~/components/admin/ui/Empty.vue';
-import AdminUiPagination from '~/components/admin/ui/Pagination.vue';
 import SearchDropdownContainer from '~/components/search/dropdown/DropdownContainer.vue';
 import { useVocabulary, type VocabStateName, type WordSetItem, type WordStateInfo } from '~/composables/useVocabulary';
 import type { AnkiCardsQuery } from '@brigadasos/nadeshiko-shared/ankiAddon';
+import { knowledgeOf, START_LEVELS, type StartAnswer } from '@brigadasos/nadeshiko-shared/startLevels';
 import { ankiSearch, readAnkiSearch } from '~/utils/ankiSearch';
 import { standingOf } from '~/utils/wordMenu';
 import { vocabularyDoorOf } from '~/utils/vocabularyDoor';
@@ -50,7 +49,7 @@ import {
   sampleFieldNames,
 } from '~/utils/ankiVocabField';
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
 const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const {
@@ -66,6 +65,7 @@ const {
   loadWordSets,
   loadUnmatched,
   setBootstrapRank,
+  setLevel,
   subscribeWordSet,
   wordChanges,
   wordStates,
@@ -129,6 +129,7 @@ const banner = ref<{
   offerSearch?: boolean;
   setupDone?: boolean;
   reviewsFrom?: AppWithReviews;
+  undo?: () => Promise<void>;
 } | null>(null);
 const appWithReviews = computed(() => (['anki', 'jpdb', 'jiten'] as const).find((app) => app === activeImport.value));
 const bringReviewsPath = (app: AppWithReviews) => localePath(`/study/import?from=${app}`);
@@ -141,8 +142,11 @@ const showAddModal = ref(false);
 const addModalTab = ref<'lookup' | 'import'>('lookup');
 const showExportModal = ref(false);
 
-// Show the focused first-time onboarding whenever the user has 0 words and hasn't skipped it.
-const showOnboarding = computed(() => activeTab.value === 'words' && Boolean(overview.value) && !hasProfile.value && !skippedOnboarding.value);
+/** They said, here or in the welcome, that they start from nothing: they are not asked again. */
+const isFromZero = computed(() => overview.value?.frequencyBootstrapRank === 0);
+const isSettled = computed(() => hasProfile.value || isFromZero.value || skippedOnboarding.value);
+// Show the focused first-time onboarding whenever the user has 0 words and hasn't said or skipped it.
+const showOnboarding = computed(() => activeTab.value === 'words' && Boolean(overview.value) && !isSettled.value);
 
 
 const studyingCount = computed(() => {
@@ -208,12 +212,13 @@ async function copyOrigin() {
 // ============================================================
 const bootstrapSlider = ref(0);
 
-const LEVEL_PRESETS = [
-  { key: 'n5', rank: 800, setSlug: 'jlpt-n5' },
-  { key: 'n4', rank: 1500, setSlug: 'jlpt-n4' },
-  { key: 'n3', rank: 3500, setSlug: 'jlpt-n3' },
-  { key: 'advanced', rank: 6000, setSlug: null },
-] as const;
+/** What they can say that they know. A search has nothing to go by for somebody who starts from nothing. */
+const LEVELS: readonly StartAnswer[] = ['zero', ...START_LEVELS.map(({ id }) => id)];
+const rankOf = (level: StartAnswer) => knowledgeOf(level).rank;
+const levelName = (level: StartAnswer) => t(level === 'zero' ? 'welcome.zero' : `vocabulary.presets.${level}.title`);
+const levelAbout = (level: StartAnswer) => t(level === 'zero' ? 'welcome.zeroHint' : `vocabulary.presets.${level}.desc`);
+const namesOf = (sets: readonly WordSetItem[]) =>
+  new Intl.ListFormat(locale.value, { type: 'conjunction' }).format(sets.map(({ name }) => name));
 
 async function showImportedWords(matched = 1) {
   activeImport.value = null;
@@ -236,22 +241,37 @@ function backToMedia() {
   void navigateTo(target.path);
 }
 
-async function applyPreset(preset: (typeof LEVEL_PRESETS)[number]) {
+/** A lower level takes away the lists past it, so it says which ones before it does. */
+async function chooseLevel(level: StartAnswer) {
+  const { past } = knowledgeOf(level);
+  const sets = wordSets.value.length > 0 ? wordSets.value : await loadWordSets();
+  const leaving = sets.filter(({ slug, subscriptionState }) => past.includes(slug) && subscriptionState === 'known');
+  if (leaving.length === 0) return applyLevel(level);
+  pendingConfirm.value = {
+    title: t('vocabulary.presets.lowerTitle', { level: levelName(level) }),
+    description: t('vocabulary.presets.lowerDesc', { sets: namesOf(leaving) }),
+    confirmLabel: t('vocabulary.presets.lowerButton'),
+    onConfirm: () => applyLevel(level),
+  };
+}
+
+async function applyLevel(level: StartAnswer) {
   banner.value = null;
-  bootstrapSlider.value = preset.rank;
-  await setBootstrapRank(preset.rank);
-  if (fromSearch && overview.value?.frequencyBootstrapRank !== preset.rank) return;
-  if (preset.setSlug) {
-    const ws = wordSets.value.find((w) => w.slug === preset.setSlug);
-    if (ws && ws.subscriptionState !== 'known') await subscribeWordSet(ws.id, 'known');
-  }
+  if (!(await setLevel(level))) return;
+  const rank = rankOf(level);
+  bootstrapSlider.value = rank;
   await showImportedWords();
-  banner.value = { kind: 'ok', setupDone: true, text: t('vocabulary.presets.applied', { n: formatNumber(preset.rank) }) };
+  banner.value = {
+    kind: 'ok',
+    setupDone: true,
+    text: rank > 0 ? t('vocabulary.presets.applied', { n: formatNumber(rank) }) : t('vocabulary.presets.zeroApplied'),
+  };
 }
 
 async function applyCustomSlider() {
   banner.value = null;
-  await setBootstrapRank(bootstrapSlider.value > 0 ? bootstrapSlider.value : null);
+  // To start from nothing is an answer, and it stays while they add no words.
+  if (!(await setBootstrapRank(bootstrapSlider.value || (isFromZero.value ? 0 : null)))) return;
   void loadMyWords();
   banner.value = {
     kind: 'ok',
@@ -755,7 +775,11 @@ const importTiles = computed(() => {
       title: t('vocabulary.options.frequencyTitle'),
       desc: t('vocabulary.tiles.frequencyDesc'),
       active: freqRank > 0,
-      statusText: freqRank > 0 ? t('vocabulary.sourcesTable.statusActive') : t('vocabulary.sourcesTable.statusInactive'),
+      statusText: isFromZero.value
+        ? t('welcome.zero')
+        : freqRank > 0
+          ? t('vocabulary.sourcesTable.statusActive')
+          : t('vocabulary.sourcesTable.statusInactive'),
       countLabel: freqRank > 0 ? `Top ${formatNumber(freqRank)}` : '—',
       icon: mdiChartBar,
     },
@@ -785,8 +809,10 @@ const activeImportTile = computed(() => importTiles.value.find((tile) => tile.ke
 // ============================================================
 // TAB: WORD SETS (Grouped into JLPT / Frequency / Categories)
 // ============================================================
-const RECOMMENDED_BASE_SLUGS = ['expressions', 'jlpt-n5', 'english-loanwords'] as const;
-// An Anki import usually leaves out the words learned before Anki; each one counts as new in every sentence.
+const LOANWORDS = 'english-loanwords';
+const RECOMMENDED_BASE_SLUGS = ['expressions', 'jlpt-n5', LOANWORDS];
+// An import usually leaves out the words learned before that app; each one counts as new in every sentence.
+const APPS_WITH_WORDS = ['anki', 'jpdb', 'wanikani', 'jiten', 'text'];
 const COMMON_WORDS_HINT_KEY = 'nadeshiko.vocabulary.commonWordsHintDismissed';
 const COMMON_WORDS_SUGGESTED_RANK = 2000;
 const commonWordsHintDismissed = ref(false);
@@ -796,8 +822,10 @@ onMounted(() => {
 });
 const showCommonWordsHint = computed(() => {
   const common = overview.value?.commonWords;
+  // Whoever only studies here is learning those words, and their deck would lose them.
+  const hasBrought = overview.value?.sources.some(({ source, count }) => APPS_WITH_WORDS.includes(source) && count > 0);
   return (
-    hasProfile.value &&
+    hasBrought &&
     !commonWordsHintDismissed.value &&
     overview.value?.frequencyBootstrapRank === null &&
     Boolean(common && common.total > 0 && common.known / common.total < 0.5)
@@ -808,9 +836,32 @@ function dismissCommonWordsHint(): void {
   localStorage.setItem(COMMON_WORDS_HINT_KEY, '1');
 }
 
+async function markCommonWords() {
+  banner.value = null;
+  if (!(await setBootstrapRank(COMMON_WORDS_SUGGESTED_RANK))) return;
+  bootstrapSlider.value = COMMON_WORDS_SUGGESTED_RANK;
+  void loadMyWords();
+  banner.value = {
+    kind: 'ok',
+    setupDone: true,
+    text: t('vocabulary.presets.applied', { n: formatNumber(COMMON_WORDS_SUGGESTED_RANK) }),
+    undo: async () => {
+      if (!(await setBootstrapRank(null))) return;
+      bootstrapSlider.value = 0;
+      banner.value = null;
+      void loadMyWords();
+    },
+  };
+}
+
+/** Those that they are likely to know: not what their decks teach, and only words from English for a beginner. */
 const missingRecommendedSets = computed(() =>
   wordSets.value.filter(
-    (ws) => (RECOMMENDED_BASE_SLUGS as readonly string[]).includes(ws.slug) && ws.subscriptionState === null,
+    ({ slug, subscriptionState, learning }) =>
+      RECOMMENDED_BASE_SLUGS.includes(slug) &&
+      subscriptionState === null &&
+      !learning &&
+      (slug === LOANWORDS || !isFromZero.value),
   ),
 );
 
@@ -829,12 +880,6 @@ function wordSetCategoryKey(ws: WordSetItem): Exclude<WordSetGroupKey, 'all'> {
   if (ws.slug.startsWith('jlpt-')) return 'jlpt';
   if (ws.slug.startsWith('core-') || ws.slug.startsWith('kaishi-')) return 'frequency';
   return 'categories';
-}
-
-function wordSetCategoryTone(key: Exclude<WordSetGroupKey, 'all'>): 'violet' | 'info' | 'neutral' {
-  if (key === 'jlpt') return 'violet';
-  if (key === 'frequency') return 'info';
-  return 'neutral';
 }
 
 const wordSetGroups = computed(() => {
@@ -1037,6 +1082,25 @@ const sourcesOf = ({ sources, source, sourceLabel, state }: UserVocabWord): Word
 const PAGE_SIZE = 20;
 /** The lists by state. What is studied was two of them once, and old links ask for either. */
 const LISTS = ['all', 'known', 'studying', 'ignored'] as const;
+const exportLists = computed(() =>
+  LISTS.map((value) => ({
+    value,
+    label: value === 'all' ? t('vocabulary.export.all') : t(`vocabulary.counts.${value}`),
+  })),
+);
+const exportFiles = computed(() =>
+  (
+    [
+      ['json', 'Json'],
+      ['txt', 'Txt'],
+    ] as const
+  ).map(([type, name]) => ({
+    type,
+    name: t(`vocabulary.export.${type}Title`),
+    about: t(`vocabulary.export.${type}Desc`),
+    action: t(`vocabulary.export.download${name}`),
+  })),
+);
 type WordList = (typeof LISTS)[number];
 const listAsked = standingOf(route.query.state as VocabStateName);
 const browseState = ref<WordList | 'leeches'>(LISTS.find((list) => list === listAsked) ?? 'all');
@@ -1056,9 +1120,73 @@ watch(() => route.query.add,handleStudioAction);
 const browseSort = ref<'default' | 'word:asc' | 'word:desc' | 'meaning:asc' | 'meaning:desc'>('default');
 const currentPage = ref(1);
 
+/** The lists of words there are, each in the colour that it has in the study pages. */
+const states = computed(() => {
+  const counts = overview.value?.counts;
+  return [
+    { value: 'all' as const, label: t('vocabulary.wordsTable.allWords'), count: totalWordsCount.value },
+    { value: 'known' as const, label: t('vocabulary.counts.known'), count: counts?.known ?? 0, colour: 'var(--study-mature)' },
+    { value: 'studying' as const, label: t('vocabulary.counts.studying'), count: studyingCount.value, colour: 'var(--study-young)' },
+    { value: 'ignored' as const, label: t('vocabulary.counts.ignored'), count: counts?.ignored ?? 0, colour: 'var(--ink-faint)' },
+    ...((counts?.leeches ?? 0) > 0 || browseState.value === 'leeches'
+      ? [{ value: 'leeches' as const, label: t('vocabulary.wordsTable.leeches'), count: counts?.leeches ?? 0, colour: 'var(--study-learn)' }]
+      : []),
+  ];
+});
+const sources = computed(() => [
+  { value: 'all', label: t('vocabulary.browse.allSources') },
+  { value: 'manual', label: t('vocabulary.sources.manual') },
+  { value: 'nadeshiko', label: t('study.title') },
+  { value: 'anki', label: 'Anki' },
+  { value: 'jpdb', label: 'JPDB' },
+  { value: 'wanikani', label: 'WaniKani' },
+  { value: 'jiten', label: 'Jiten' },
+  { value: 'text', label: t('vocabulary.sources.text') },
+  { value: 'frequency', label: t('vocabulary.sources.frequency') },
+  { value: 'word_set', label: t('vocabulary.wordSets.title') },
+  ...subscribedWordSets.value.map(({ slug, name }) => ({ value: `word_set:${slug}`, label: `↳ ${name}` })),
+]);
+const orders = computed(() => [
+  { value: 'default' as const, label: t('vocabulary.wordsTable.sortDefault') },
+  { value: 'word:asc' as const, label: t('vocabulary.wordsTable.sortWordAsc') },
+  { value: 'word:desc' as const, label: t('vocabulary.wordsTable.sortWordDesc') },
+  { value: 'meaning:asc' as const, label: t('vocabulary.wordsTable.sortMeaningAsc') },
+  { value: 'meaning:desc' as const, label: t('vocabulary.wordsTable.sortMeaningDesc') },
+]);
+const rangeOf = (page: number, size: number, shown: number, total: number) =>
+  t('study.cards.range', {
+    from: formatNumber((page - 1) * size + 1),
+    to: formatNumber((page - 1) * size + shown),
+    total: formatNumber(total),
+  });
+/** What the words of a Word Set count as. */
+const subscriptions = computed(() => [
+  { value: 'off' as const, label: t('vocabulary.wordSets.off') },
+  { value: 'known' as const, label: t('vocabulary.counts.known') },
+  { value: 'ignored' as const, label: t('vocabulary.counts.ignored') },
+]);
+const addWays = computed(() => [
+  { value: 'lookup' as const, label: t('vocabulary.addModal.lookupTab') },
+  { value: 'import' as const, label: t('vocabulary.addModal.importTab') },
+]);
+function openTab(tab: typeof activeTab.value) {
+  activeTab.value = tab;
+  activeImport.value = null;
+}
+function setInspected(state: 'off' | 'known' | 'ignored') {
+  if (inspectedSet.value) void subscribeWordSet(inspectedSet.value.id, state === 'off' ? null : state);
+}
+
 const myWords = ref<UserVocabWord[]>([]);
 const myWordsTotal = ref(0);
 const myWordsLoading = ref(false);
+const myWordsAsked = ref(false);
+/** Until they come, nobody can say that there are none. */
+const myWordsAwaited = computed(
+  () =>
+    myWords.value.length === 0 &&
+    (myWordsLoading.value || !overview.value || (hasProfile.value && !myWordsAsked.value)),
+);
 const showReviewQueue = ref(false);
 
 // Selection for bulk actions
@@ -1093,6 +1221,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(myWordsTotal.value / PAG
 
 async function loadMyWords() {
   myWordsLoading.value = true;
+  myWordsAsked.value = true;
   try {
     const offset = (currentPage.value - 1) * PAGE_SIZE;
     const [sortField, sortDir] = browseSort.value === 'default' ? ['default', 'asc'] : browseSort.value.split(':');
@@ -1300,35 +1429,37 @@ onMounted(async () => {
     <!-- ============================================================ -->
     <!-- PAGE HEADER (Title + Global Export / Add words actions)      -->
     <!-- ============================================================ -->
-    <header v-if="!showSearchSetup" class="mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 class="text-balance text-2xl font-semibold tracking-tight text-ink">
+    <header v-if="!showSearchSetup" class="vocabulary-head">
+      <h1>
         {{ t('navbar.buttons.myVocabulary') }} <span class="nd-beta ms-1">Beta</span>
       </h1>
 
-      <button v-if="showOnboarding" type="button" class="nd-btn" @click="activeTab = 'preferences'">
+      <button v-if="showOnboarding" type="button" class="nd-btn nd-study-btn" @click="activeTab = 'preferences'">
         <UiBaseIcon :path="mdiTuneVariant" size="15" />
         {{ t('mining.menu.preferences') }}
       </button>
-      <div v-else-if="activeTab !== 'preferences' && (hasProfile || skippedOnboarding)" class="flex flex-wrap items-center gap-2">
+      <div v-else-if="activeTab !== 'preferences' && isSettled" class="flex shrink-0 items-center gap-2">
         <button
           type="button"
           :disabled="!hasProfile"
-          class="nd-btn"
+          class="nd-btn nd-study-btn"
+          :aria-label="t('vocabulary.header.export')"
           @click="showExportModal = true"
         >
-          <UiBaseIcon :path="mdiDownloadOutline" size="15" />
-          {{ t('vocabulary.header.export') }}
+          <UiBaseIcon :path="mdiDownloadOutline" w="w-[18px]" h="h-[18px]" :size="18" />
+          <span class="vocabulary-head__text">{{ t('vocabulary.header.export') }}</span>
         </button>
         <button
           type="button"
-          :class="highlightSearchReturn ? 'nd-btn' : 'nd-btn-accent'"
+          :class="highlightSearchReturn ? 'nd-btn nd-study-btn' : 'nd-btn-accent'"
+          :aria-label="t('vocabulary.header.addWords')"
           @click="
             addModalTab = 'lookup';
             showAddModal = true;
           "
         >
-          <UiBaseIcon :path="mdiPlus" size="16" />
-          {{ t('vocabulary.header.addWords') }}
+          <UiBaseIcon :path="mdiPlus" w="w-[18px]" h="h-[18px]" :size="18" />
+          <span class="vocabulary-head__text">{{ t('vocabulary.header.addWords') }}</span>
         </button>
       </div>
     </header>
@@ -1350,7 +1481,7 @@ onMounted(async () => {
         <p class="mt-1 text-sm text-ink-muted">{{ t('searchSetup.intro') }}</p>
         <div class="mt-6 grid gap-4 sm:grid-cols-2">
           <button v-for="option in (['level','import'] as const)" :key="option" :data-testid="`setup-${option}`"
-            type="button" class="flex flex-col items-start rounded-lg border border-hairline bg-card-background p-5 text-start hover:bg-surface-hover"
+            type="button" class="flex flex-col items-start nd-study-box p-5 text-start hover:bg-surface-hover"
             @click="chooseSetup(option)">
             <span class="mb-4 grid size-10 place-items-center rounded-lg border border-hairline bg-surface-lift text-ink">
               <UiBaseIcon :path="option === 'level' ? mdiSchoolOutline : mdiTrayArrowDown" size="22" />
@@ -1366,19 +1497,19 @@ onMounted(async () => {
         <p class="mt-4 text-sm text-ink-muted">{{ t('searchSetup.saved') }}</p>
       </template>
       <div v-else-if="setupStep === 'level'" class="mt-5 grid gap-3 sm:grid-cols-2">
-        <button v-for="preset in LEVEL_PRESETS" :key="preset.key" type="button" :disabled="working || loading"
-          :data-testid="`setup-${preset.key}`" class="rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover disabled:opacity-50"
-          @click="applyPreset(preset)">
+        <button v-for="{ id, rank } in START_LEVELS" :key="id" type="button" :disabled="working || loading"
+          :data-testid="`setup-${id}`" class="nd-study-box p-4 text-start hover:bg-surface-hover disabled:opacity-50"
+          @click="chooseLevel(id)">
           <span class="flex items-center justify-between gap-2 font-semibold text-ink">
-            {{ t(`vocabulary.presets.${preset.key}.title`) }}
-            <span class="text-xs font-normal text-ink-muted">~{{ formatNumber(preset.rank) }}</span>
+            {{ levelName(id) }}
+            <span class="text-xs font-normal text-ink-muted">~{{ formatNumber(rank) }}</span>
           </span>
-          <span class="mt-1 block text-sm text-ink-muted">{{ t(`vocabulary.presets.${preset.key}.desc`) }}</span>
+          <span class="mt-1 block text-sm text-ink-muted">{{ levelAbout(id) }}</span>
         </button>
       </div>
       <div v-else class="mt-5 grid gap-3">
         <button v-for="tile in importTiles.filter(item => item.key !== 'frequency')" :key="tile.key"
-          type="button" :data-testid="`setup-source-${tile.key}`" class="flex items-center gap-3 rounded-lg border border-hairline bg-card-background p-4 text-start hover:bg-surface-hover"
+          type="button" :data-testid="`setup-source-${tile.key}`" class="flex items-center gap-3 nd-study-box p-4 text-start hover:bg-surface-hover"
           @click="openImportSource(tile.key)">
           <UiBaseIcon :path="tile.icon" size="19" />
           <span class="flex-1 text-sm font-semibold text-ink">{{ tile.title }}</span>
@@ -1392,16 +1523,16 @@ onMounted(async () => {
           {{ t('vocabulary.onboarding.subtitle') }}
         </p>
 
-        <div class="mt-4 flex flex-wrap gap-2">
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-card border border-line-subtle px-3 py-1 text-xs text-ink-muted">
+        <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2">
+          <span class="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
             <span class="size-1.5 rounded-full bg-emerald-400" />
             {{ t('vocabulary.onboarding.benefitCoverage') }}
           </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-card border border-line-subtle px-3 py-1 text-xs text-ink-muted">
+          <span class="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
             <span class="size-1.5 rounded-full bg-sky-400" />
             {{ t('vocabulary.onboarding.benefitBadges') }}
           </span>
-          <span class="inline-flex items-center gap-1.5 rounded-full bg-card border border-line-subtle px-3 py-1 text-xs text-ink-muted">
+          <span class="inline-flex items-center gap-1.5 text-[13px] text-ink-muted">
             <span class="size-1.5 rounded-full bg-brand-solid" />
             {{ t('vocabulary.onboarding.benefitSearch') }}
           </span>
@@ -1410,7 +1541,7 @@ onMounted(async () => {
 
       <!-- Path 1: Primary Featured Option — AnkiConnect -->
       <section class="nd-settings-section">
-        <div class="nd-settings-group">
+        <div class="nd-study-box">
           <div class="nd-settings-item p-5 sm:p-6">
             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div class="flex items-start gap-3.5 min-w-0">
@@ -1444,7 +1575,7 @@ onMounted(async () => {
 
       <!-- Path 2: Instant 1-Click Start — Pick your approximate level -->
       <section class="nd-settings-section">
-        <div class="nd-settings-group">
+        <div class="nd-study-box">
           <div class="nd-settings-item p-5 sm:p-6">
             <div class="flex items-start gap-3.5 mb-4">
               <div class="flex size-11 shrink-0 items-center justify-center rounded-xl border border-line-subtle bg-surface-lift text-ink-muted">
@@ -1460,21 +1591,23 @@ onMounted(async () => {
 
             <div class="grid gap-2.5 sm:grid-cols-2">
               <button
-                v-for="preset in LEVEL_PRESETS"
-                :key="preset.key"
+                v-for="level in LEVELS"
+                :key="level"
                 type="button"
                 :disabled="working || loading"
+                :data-testid="`level-${level}`"
+                :class="{ 'sm:col-span-2': level === 'zero' }"
                 class="group flex flex-col justify-between rounded-xl border border-line-subtle bg-background p-4 text-left transition-colors hover:border-hairline hover:bg-lift disabled:opacity-50 cursor-pointer"
-                @click="applyPreset(preset)"
+                @click="chooseLevel(level)"
               >
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-sm font-semibold text-ink group-hover:text-brand transition-colors">
-                    {{ t(`vocabulary.presets.${preset.key}.title`) }}
+                    {{ levelName(level) }}
                   </span>
-                  <span class="text-xs text-ink-faint tabular-nums">~{{ formatNumber(preset.rank) }}</span>
+                  <span v-if="rankOf(level) > 0" class="text-xs text-ink-faint tabular-nums">~{{ formatNumber(rankOf(level)) }}</span>
                 </div>
                 <p class="mt-1 text-xs text-ink-muted leading-relaxed">
-                  {{ t(`vocabulary.presets.${preset.key}.desc`) }}
+                  {{ levelAbout(level) }}
                 </p>
               </button>
             </div>
@@ -1484,7 +1617,7 @@ onMounted(async () => {
 
       <!-- Path 3: Migrating from Jiten / Text / Word Sets -->
       <section class="nd-settings-section">
-        <div class="nd-settings-group">
+        <div class="nd-study-box">
           <div class="nd-settings-item">
             <div class="nd-settings-row">
               <div class="min-w-0">
@@ -1492,23 +1625,23 @@ onMounted(async () => {
                 <p class="nd-settings-row-desc">{{ t('vocabulary.onboarding.otherDesc') }}</p>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <button type="button" class="nd-btn" @click="openImportSource('jpdb')">
+                <button type="button" class="nd-btn nd-study-btn" @click="openImportSource('jpdb')">
                   <UiBaseIcon :path="mdiKeyOutline" size="15" />
                   JPDB
                 </button>
-                <button type="button" class="nd-btn" @click="openImportSource('wanikani')">
+                <button type="button" class="nd-btn nd-study-btn" @click="openImportSource('wanikani')">
                   <UiBaseIcon :path="mdiKeyOutline" size="15" />
                   WaniKani
                 </button>
-                <button type="button" class="nd-btn" @click="openImportSource('jiten')">
+                <button type="button" class="nd-btn nd-study-btn" @click="openImportSource('jiten')">
                   <UiBaseIcon :path="mdiCloudUploadOutline" size="15" />
                   Jiten JSON
                 </button>
-                <button type="button" class="nd-btn" @click="openImportSource('text')">
+                <button type="button" class="nd-btn nd-study-btn" @click="openImportSource('text')">
                   <UiBaseIcon :path="mdiFileDocumentOutline" size="15" />
                   .txt / CSV
                 </button>
-                <button type="button" class="nd-btn" @click="jumpToWordSets()">
+                <button type="button" class="nd-btn nd-study-btn" @click="jumpToWordSets()">
                   <UiBaseIcon :path="mdiPlaylistCheck" size="15" />
                   {{ t('vocabulary.wordSets.title') }}
                 </button>
@@ -1525,7 +1658,7 @@ onMounted(async () => {
     <template v-else>
       <!-- Status banner -->
       <div v-if="banner?.setupDone && banner.kind === 'ok'" role="status" data-testid="vocabulary-setup-success"
-        class="mb-4 flex items-start gap-3 rounded-lg border border-hairline bg-card-background px-4 py-3"
+        class="mb-4 flex items-start gap-3 nd-study-box px-4 py-3"
         :class="{ 'sm:items-center': highlightSearchReturn }">
         <span class="mt-0.5 inline-flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/15" style="color: light-dark(#2e7d63,#52b788)">
           <UiBaseIcon :path="mdiCheck" :size="15" w="w-4" h="h-4" />
@@ -1550,6 +1683,8 @@ onMounted(async () => {
             {{ t('featureNudge.importResult.search') }}
             <UiBaseIcon :path="mdiArrowRight" :size="16" w="w-4" h="h-4" class="shrink-0" />
           </button>
+          <button v-if="banner.undo" type="button" data-testid="vocabulary-undo" :disabled="working"
+            class="font-medium text-brand hover:underline" @click="banner.undo()">{{ t('study.review.undo') }}</button>
           <NuxtLink v-if="banner.reviewsFrom" :to="bringReviewsPath(banner.reviewsFrom)" data-testid="bring-reviews"
             class="inline-flex items-center gap-1.5 text-start font-medium text-brand hover:underline">
             {{ t('vocabulary.imports.bringReviews') }}
@@ -1574,71 +1709,14 @@ onMounted(async () => {
       </UiCallout>
 
       <nav
-        v-if="hasProfile || skippedOnboarding || activeTab !== 'words'"
+        v-if="!overview || isSettled || activeTab !== 'words'"
         :aria-label="t('vocabulary.tabs.ariaLabel')"
-        class="nd-settings-segments mb-5 flex-wrap"
+        class="nd-study-tabs vocabulary-tabs"
       >
-        <button
-          type="button"
-          :aria-pressed="activeTab === 'words'"
-          class="!min-h-8 !px-3 !text-sm"
-          @click="
-            activeTab = 'words';
-            activeImport = null;
-          "
-        >
-          <UiBaseIcon
-            :path="mdiBookOpenPageVariantOutline"
-            size="15"
-            class="opacity-80"
-          />
-          {{ t('vocabulary.tabs.myWords') }}
-        </button>
-
-        <button
-          type="button"
-          :aria-pressed="activeTab === 'sets'"
-          class="!min-h-8 !px-3 !text-sm"
-          @click="
-            activeTab = 'sets';
-            activeImport = null;
-          "
-        >
-          <UiBaseIcon :path="mdiLayersOutline" size="15" class="opacity-80" />
-          {{ t('vocabulary.tabs.wordSets') }}
-          <span
-            v-if="overview && overview.counts.activeWordSets > 0"
-            class="rounded-full bg-lift-strong px-1.5 py-0.2 text-xs text-ink-muted tabular-nums"
-          >
-            {{ overview.counts.activeWordSets }}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          :aria-pressed="activeTab === 'sources'"
-          class="!min-h-8 !px-3 !text-sm"
-          @click="
-            activeTab = 'sources';
-            activeImport = null;
-          "
-        >
-          <UiBaseIcon :path="mdiDatabaseOutline" size="15" class="opacity-80" />
-          {{ t('vocabulary.tabs.sources') }}
-        </button>
-
-        <button
-          type="button"
-          :aria-pressed="activeTab === 'preferences'"
-          class="!min-h-8 !px-3 !text-sm"
-          @click="
-            activeTab = 'preferences';
-            activeImport = null;
-          "
-        >
-          <UiBaseIcon :path="mdiTuneVariant" size="15" class="opacity-80" />
-          {{ t('mining.menu.preferences') }}
-        </button>
+        <button type="button" :aria-pressed="activeTab === 'words'" @click="openTab('words')">{{ t('vocabulary.tabs.myWords') }}</button>
+        <button type="button" :aria-pressed="activeTab === 'sets'" @click="openTab('sets')">{{ t('vocabulary.tabs.wordSets') }}<small v-if="overview && overview.counts.activeWordSets > 0">{{ overview.counts.activeWordSets }}</small></button>
+        <button type="button" :aria-pressed="activeTab === 'sources'" @click="openTab('sources')">{{ t('vocabulary.tabs.sources') }}</button>
+        <button type="button" :aria-pressed="activeTab === 'preferences'" @click="openTab('preferences')">{{ t('mining.menu.preferences') }}</button>
       </nav>
 
       <VocabularyPreferences v-if="activeTab === 'preferences'" />
@@ -1648,7 +1726,7 @@ onMounted(async () => {
       <!-- ============================================================ -->
       <template v-else-if="activeTab === 'words'">
         <section v-if="showCommonWordsHint" class="mb-4" data-testid="common-words-hint">
-          <div class="nd-settings-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="nd-study-box vocabulary-hint">
             <div class="min-w-0">
               <p class="nd-settings-row-title">{{ t('vocabulary.commonWords.title') }}</p>
               <p class="nd-settings-row-desc">
@@ -1664,14 +1742,14 @@ onMounted(async () => {
               <button
                 type="button"
                 :disabled="working"
-                class="nd-btn-accent"
-                @click="setBootstrapRank(COMMON_WORDS_SUGGESTED_RANK)"
+                class="nd-btn nd-study-btn"
+                @click="markCommonWords()"
               >
                 {{ t('vocabulary.commonWords.button', { count: formatNumber(COMMON_WORDS_SUGGESTED_RANK) }) }}
               </button>
               <button
                 type="button"
-                class="nd-btn !px-2"
+                class="nd-study-icon"
                 :aria-label="t('vocabulary.commonWords.dismiss')"
                 :title="t('vocabulary.commonWords.dismiss')"
                 @click="dismissCommonWordsHint()"
@@ -1682,217 +1760,38 @@ onMounted(async () => {
           </div>
         </section>
 
-        <!-- Sub-filter chips + Needs review trigger -->
-        <div class="mb-4 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'all'
-                  ? 'border-hairline bg-lift-strong text-ink font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-              "
-              @click="browseState = 'all'"
-            >
-              <span>{{ t('vocabulary.wordsTable.allWords') }}</span>
-              <span class="tabular-nums text-xs" :class="browseState === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
-                {{ formatNumber(totalWordsCount) }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'known'
-                  ? 'border-emerald-500/35 bg-emerald-500/12 text-emerald-400 font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-              "
-              @click="browseState = 'known'"
-            >
-              <span class="size-1.5 rounded-full bg-emerald-400" />
-              <span>{{ t('vocabulary.counts.known') }}</span>
-              <span class="tabular-nums text-xs opacity-80">
-                {{ formatNumber(overview?.counts.known ?? 0) }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'studying'
-                  ? 'border-sky-500/35 bg-sky-500/12 text-sky-400 font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-              "
-              @click="browseState = 'studying'"
-            >
-              <span class="size-1.5 rounded-full bg-sky-400" />
-              <span>{{ t('vocabulary.counts.studying') }}</span>
-              <span class="tabular-nums text-xs opacity-80">
-                {{ formatNumber(studyingCount) }}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'ignored'
-                  ? 'border-hairline bg-lift-strong text-ink font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-              "
-              @click="browseState = 'ignored'"
-            >
-              <span class="size-1.5 rounded-full bg-ink-faint" />
-              <span>{{ t('vocabulary.counts.ignored') }}</span>
-              <span class="tabular-nums text-xs" :class="browseState === 'ignored' ? 'text-ink-muted' : 'text-ink-faint'">
-                {{ formatNumber(overview?.counts.ignored ?? 0) }}
-              </span>
-            </button>
-
-            <button
-              v-if="(overview?.counts.leeches ?? 0) > 0 || browseState === 'leeches'"
-              type="button"
-              class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                browseState === 'leeches'
-                  ? 'border-amber-500/35 bg-amber-500/12 text-amber-400 font-medium'
-                  : 'border-line-subtle bg-background text-ink-muted hover:text-amber-400 hover:bg-lift'
-              "
-              @click="browseState = 'leeches'"
-            >
-              <span class="size-1.5 rounded-full bg-amber-400" />
-              <span>{{ t('vocabulary.wordsTable.leeches') }}</span>
-              <span class="tabular-nums text-xs opacity-80">
-                {{ formatNumber(overview?.counts.leeches ?? 0) }}
-              </span>
-            </button>
-          </div>
-
-          <button
-            v-if="totalUnmatched > 0"
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
-            @click="showReviewQueue = true"
-          >
-            <UiBaseIcon :path="mdiAlertCircleOutline" size="15" />
-            <span>{{ t('vocabulary.wordsTable.needsReview') }}</span>
-            <span class="tabular-nums font-semibold">{{ formatNumber(totalUnmatched) }}</span>
-          </button>
-        </div>
-
-        <!-- Controls Row: Search + Source filter (left) | Sort (right) -->
-        <div class="word-filters mb-3 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[240px]">
-            <div class="relative w-full sm:w-72">
-              <UiBaseIcon
-                :path="mdiMagnify"
-                :size="15"
-                w="w-4"
-                h="h-4"
-                class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-              />
-              <input
-                v-model="browseQuery"
-                :aria-label="t('vocabulary.wordsTable.searchPlaceholder')"
-                type="search"
-                :placeholder="t('vocabulary.wordsTable.searchPlaceholder')"
-                class="nd-input !h-9 !rounded-full !bg-surface !pl-8 !text-sm"
-              />
-            </div>
-
-            <select v-model="browseSource" :aria-label="t('vocabulary.wordsTable.colSource')" class="nd-select !h-9 min-w-0 max-w-full truncate !text-sm">
-              <option value="all">{{ t('vocabulary.browse.allSources') }}</option>
-              <option value="manual">{{ t('vocabulary.sources.manual') }}</option>
-              <option value="nadeshiko">{{ t('study.title') }}</option>
-              <option value="anki">Anki</option>
-              <option value="jpdb">JPDB</option>
-              <option value="wanikani">WaniKani</option>
-              <option value="jiten">Jiten</option>
-              <option value="text">{{ t('vocabulary.sources.text') }}</option>
-              <option value="frequency">{{ t('vocabulary.sources.frequency') }}</option>
-              <option value="word_set">{{ t('vocabulary.wordSets.title') }}</option>
-              <option v-for="ws in subscribedWordSets" :key="ws.slug" :value="`word_set:${ws.slug}`">
-                ↳ {{ ws.name }}
-              </option>
-            </select>
-          </div>
-
-          <select v-model="browseSort" :aria-label="t('mining.leeches.order')" class="nd-select !h-9 max-w-full truncate !text-sm">
-            <option value="default">{{ t('vocabulary.wordsTable.sortDefault') }}</option>
-            <option value="word:asc">{{ t('vocabulary.wordsTable.sortWordAsc') }}</option>
-            <option value="word:desc">{{ t('vocabulary.wordsTable.sortWordDesc') }}</option>
-            <option value="meaning:asc">{{ t('vocabulary.wordsTable.sortMeaningAsc') }}</option>
-            <option value="meaning:desc">{{ t('vocabulary.wordsTable.sortMeaningDesc') }}</option>
-          </select>
-        </div>
-
-        <!-- Bulk Action Bar (shown when rows are selected) -->
-        <div
-          v-if="selectedWordIds.length > 0"
-          class="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-solid/35 bg-card px-4 py-2 text-xs"
+        <VocabularyFilters
+          v-model:query="browseQuery"
+          v-model:state="browseState"
+          v-model:source="browseSource"
+          v-model:order="browseSort"
+          :states="states"
+          :sources="sources"
+          :orders="orders"
         >
-          <span class="font-medium text-ink tabular-nums">
-            {{ t('vocabulary.wordsTable.selectedCount', { n: formatNumber(selectedWordIds.length) }) }}
-          </span>
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="text-ink-faint mr-1">{{ t('vocabulary.wordsTable.markAs') }}:</span>
-            <button
-              type="button"
-              :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs"
-              @click="applyBulkState('known')"
-            >
-              <span class="size-1.5 rounded-full bg-emerald-400" />
-              {{ t('vocabulary.counts.known') }}
-            </button>
-            <button
-              type="button"
-              :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs"
-              @click="applyBulkState('ignored')"
-            >
-              <span class="size-1.5 rounded-full bg-ink-faint" />
-              {{ t('vocabulary.counts.ignored') }}
-            </button>
-            <button
-              type="button"
-              :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs text-ink-muted"
-              @click="applyBulkState('unknown')"
-            >
-              {{ t('vocabulary.wordsTable.notKnown') }}
-            </button>
-            <button
-              type="button"
-              class="ml-1 text-xs text-ink-faint hover:text-ink cursor-pointer"
-              @click="selectedWordIds = []"
-            >
-              {{ t('vocabulary.wordsTable.clearSelection') }}
-            </button>
-          </div>
-        </div>
+          <button v-if="totalUnmatched > 0" type="button" class="nd-study-state vocabulary-review" @click="showReviewQueue = true">
+            <UiBaseIcon :path="mdiAlertCircleOutline" w="w-4" h="h-4" :size="16" />
+            <span>{{ t('vocabulary.wordsTable.needsReview') }}</span>
+            <small>{{ formatNumber(totalUnmatched) }}</small>
+          </button>
+        </VocabularyFilters>
 
-        <!-- ADMIN DATA TABLE -->
-        <div class="nd-settings-group nd-settings-table-wrap">
-          <table class="nd-settings-table word-table">
+        <section class="nd-study-box vocabulary-list">
+          <!-- What can be done with the words that are picked. -->
+          <div v-if="selectedWordIds.length > 0" class="vocabulary-picked">
+            <span>{{ t('vocabulary.wordsTable.selectedCount', { n: formatNumber(selectedWordIds.length) }) }}</span>
+            <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('known')">{{ t('vocabulary.counts.known') }}</button>
+            <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('ignored')">{{ t('vocabulary.counts.ignored') }}</button>
+            <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="applyBulkState('unknown')">{{ t('vocabulary.wordsTable.notKnown') }}</button>
+            <button type="button" class="vocabulary-picked__clear" @click="selectedWordIds = []">{{ t('vocabulary.wordsTable.clearSelection') }}</button>
+          </div>
+          <table class="nd-study-table word-table">
             <thead>
               <tr>
-                <th class="w-7 !pe-2">
-                  <label class="inline-flex cursor-pointer items-center gap-2 align-middle">
-                    <input
-                      type="checkbox"
-                      :checked="allPageSelected"
-                      :indeterminate="somePageSelected"
-                      class="size-3.5 cursor-pointer align-middle accent-brand"
-                      @change="toggleSelectAllPage()"
-                    />
-                    <span class="select-page">{{ t('tokenTooltip.pickSelectAll') }}</span>
-                  </label>
+                <th>
+                  <StudyCardsTick :checked="allPageSelected" :some="somePageSelected" :label="t('tokenTooltip.pickSelectAll')" test-id="vocabulary-select-page" @pick="toggleSelectAllPage()" />
                 </th>
-                <th class="min-w-[150px]">
+                <th>
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 hover:text-ink transition-colors cursor-pointer"
@@ -1902,7 +1801,7 @@ onMounted(async () => {
                     <UiBaseIcon :path="mdiUnfoldMoreHorizontal" :size="14" class="opacity-65" />
                   </button>
                 </th>
-                <th class="min-w-[200px]">
+                <th>
                   <button
                     type="button"
                     class="inline-flex items-center gap-1 hover:text-ink transition-colors cursor-pointer"
@@ -1912,19 +1811,16 @@ onMounted(async () => {
                     <UiBaseIcon :path="mdiUnfoldMoreHorizontal" :size="14" class="opacity-65" />
                   </button>
                 </th>
-                <th class="w-80">{{ t('vocabulary.wordsTable.colState') }}</th>
+                <th>{{ t('vocabulary.wordsTable.colState') }}</th>
               </tr>
             </thead>
 
-            <tbody v-if="myWordsLoading && myWords.length === 0" role="status">
+            <tbody v-if="myWordsAwaited" role="status">
               <tr v-for="n in 8" :key="n">
-                <td class="w-7 !pe-2"><span class="block size-3.5 animate-pulse rounded bg-surface-lift" /></td>
-                <td>
-                  <span class="block h-3.5 w-20 animate-pulse rounded bg-surface-lift" />
-                  <span class="mt-1.5 block h-2.5 w-14 animate-pulse rounded bg-surface-lift" />
-                </td>
-                <td><span class="block h-3 w-48 animate-pulse rounded bg-surface-lift" /></td>
-                <td><span class="block h-3 w-32 animate-pulse rounded bg-surface-lift" /></td>
+                <td />
+                <td><span class="nd-study-bone w-20" /></td>
+                <td><span class="nd-study-bone w-40" /></td>
+                <td><span class="nd-study-bone w-32" /></td>
               </tr>
             </tbody>
 
@@ -1952,46 +1848,30 @@ onMounted(async () => {
                 :class="{ 'is-active': selectedWordIds.includes(w.wordId) }"
               >
                 <!-- Checkbox -->
-                <td class="w-7 !pe-2">
-                  <input
-                    type="checkbox"
-                    :aria-label="w.headword"
-                    :checked="selectedWordIds.includes(w.wordId)"
-                    class="size-3.5 cursor-pointer align-middle accent-brand"
-                    @change="toggleSelectRow(w.wordId)"
-                  />
+                <td>
+                  <StudyCardsTick :checked="selectedWordIds.includes(w.wordId)" :label="w.headword" test-id="vocabulary-select" @pick="toggleSelectRow(w.wordId)" />
                 </td>
 
-                <!-- Word + Reading stacked (links to real clips in Search) -->
+                <!-- It leads to where it is said. -->
                 <td>
-                  <div class="leading-tight">
-                    <div class="flex flex-wrap items-center gap-1.5">
-                      <NuxtLink
-                        :to="localePath({ path: '/search', query: { q: w.headword } })"
-                        class="text-base font-medium text-ink hover:text-brand hover:underline"
-                        lang="ja"
-                      >
-                        {{ w.headword }}
-                      </NuxtLink>
-                      <AdminUiBadge v-if="w.isLeech" tone="warning">
-                        {{ (w.lapses ?? 0) > 0 ? t('vocabulary.wordsTable.lapsesCount', { n: w.lapses }) : t('vocabulary.wordsTable.leechBadge') }}
-                      </AdminUiBadge>
-                      <AdminUiBadge
-                        v-if="(w.cardCount ?? 0) > 1 && (w.suspendedCount ?? 0) > 0 && (w.suspendedCount ?? 0) < (w.cardCount ?? 0)"
-                        tone="neutral"
-                      >
-                        {{ t('vocabulary.wordsTable.partialSuspended', { suspended: w.suspendedCount, total: w.cardCount }) }}
-                      </AdminUiBadge>
-                    </div>
-                    <div v-if="w.reading && w.reading !== w.headword" class="mt-0.5 text-xs text-ink-muted" lang="ja">
-                      {{ w.reading }}
-                    </div>
+                  <div class="word-name">
+                    <NuxtLink :to="localePath({ path: '/search', query: { q: w.headword } })" lang="ja">{{ w.headword }}</NuxtLink>
+                    <small v-if="w.reading && w.reading !== w.headword" lang="ja">{{ w.reading }}</small>
+                    <AdminUiBadge v-if="w.isLeech" tone="warning">
+                      {{ (w.lapses ?? 0) > 0 ? t('vocabulary.wordsTable.lapsesCount', { n: w.lapses }) : t('vocabulary.wordsTable.leechBadge') }}
+                    </AdminUiBadge>
+                    <AdminUiBadge
+                      v-if="(w.cardCount ?? 0) > 1 && (w.suspendedCount ?? 0) > 0 && (w.suspendedCount ?? 0) < (w.cardCount ?? 0)"
+                      tone="neutral"
+                    >
+                      {{ t('vocabulary.wordsTable.partialSuspended', { suspended: w.suspendedCount, total: w.cardCount }) }}
+                    </AdminUiBadge>
                   </div>
                 </td>
 
                 <!-- Meaning -->
-                <td class="max-w-md text-ink-muted">
-                  <span class="line-clamp-2">{{ w.gloss || '—' }}</span>
+                <td>
+                  <span class="block truncate" :title="w.gloss || undefined">{{ w.gloss || '—' }}</span>
                 </td>
 
                 <!-- How it stands and where it is studied. Its menu says where the state comes from too. -->
@@ -2015,14 +1895,8 @@ onMounted(async () => {
               </tr>
             </tbody>
           </table>
-        </div>
-
-        <AdminUiPagination
-          :page="currentPage"
-          :page-size="PAGE_SIZE"
-          :total="myWordsTotal"
-          @update:page="goToPage"
-        />
+          <StudyCardsFoot v-if="myWords.length > 0" :range="rangeOf(currentPage, PAGE_SIZE, myWords.length, myWordsTotal)" :page="currentPage" :pages="totalPages" @go="goToPage" />
+        </section>
       </template>
 
       <!-- ============================================================ -->
@@ -2030,15 +1904,15 @@ onMounted(async () => {
       <!-- ============================================================ -->
       <template v-else-if="activeTab === 'sets'">
         <section v-if="missingRecommendedSets.length > 0" class="mb-4">
-          <div class="nd-settings-card flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="nd-study-box vocabulary-hint">
             <div class="min-w-0">
               <p class="nd-settings-row-title">{{ t('vocabulary.recommendedSets.title') }}</p>
-              <p class="nd-settings-row-desc">{{ t('vocabulary.recommendedSets.desc') }}</p>
+              <p class="nd-settings-row-desc">{{ t('vocabulary.recommendedSets.desc', { sets: namesOf(missingRecommendedSets) }) }}</p>
             </div>
             <button
               type="button"
               :disabled="working"
-              class="nd-btn-accent shrink-0"
+              class="nd-btn nd-study-btn shrink-0"
               @click="activateRecommendedBaseSets()"
             >
               {{ t('vocabulary.recommendedSets.button') }}
@@ -2046,49 +1920,20 @@ onMounted(async () => {
           </div>
         </section>
 
-        <!-- Category Filter Chips -->
-        <div class="mb-4 flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-            :class="
-              activeWordSetGroup === 'all'
-                ? 'border-hairline bg-lift-strong text-ink font-medium'
-                : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-            "
-            @click="activeWordSetGroup = 'all'"
-          >
+        <div class="vocabulary-groups">
+          <button type="button" class="nd-study-state" :aria-pressed="activeWordSetGroup === 'all'" @click="activeWordSetGroup = 'all'">
             <span>{{ t('vocabulary.wordSets.all') }}</span>
-            <span class="tabular-nums text-xs" :class="activeWordSetGroup === 'all' ? 'text-ink-muted' : 'text-ink-faint'">
-              {{ formatNumber(wordSets.length) }}
-            </span>
+            <small>{{ formatNumber(wordSets.length) }}</small>
           </button>
-
-          <button
-            v-for="group in wordSetGroups"
-            :key="group.key"
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer"
-            :class="
-              activeWordSetGroup === group.key
-                ? 'border-hairline bg-lift-strong text-ink font-medium'
-                : 'border-line-subtle bg-background text-ink-muted hover:text-ink hover:bg-lift'
-            "
-            @click="activeWordSetGroup = group.key"
-          >
+          <button v-for="group in wordSetGroups" :key="group.key" type="button" class="nd-study-state" :aria-pressed="activeWordSetGroup === group.key" @click="activeWordSetGroup = group.key">
             <span>{{ group.title }}</span>
-            <span
-              class="tabular-nums text-xs"
-              :class="activeWordSetGroup === group.key ? 'text-ink-muted' : 'text-ink-faint'"
-            >
-              {{ formatNumber(group.items.length) }}
-            </span>
+            <small>{{ formatNumber(group.items.length) }}</small>
           </button>
         </div>
 
         <!-- Word Sets Admin Table -->
-        <div class="nd-settings-group nd-settings-table-wrap">
-          <table class="nd-settings-table source-table">
+        <div class="nd-study-box vocabulary-list">
+          <table class="nd-study-table source-table">
             <thead>
               <tr>
                 <th class="min-w-[240px]">{{ t('vocabulary.wordSets.colSet') }}</th>
@@ -2116,56 +1961,23 @@ onMounted(async () => {
                 @click="openWordSetModal(ws.id)"
               >
                 <td>
-                  <div class="flex items-center gap-2">
-                    <button
-                      type="button"
-                      class="text-left font-medium text-ink hover:text-brand hover:underline cursor-pointer"
-                      @click.stop="openWordSetModal(ws.id)"
-                    >
-                      {{ ws.name }}
-                    </button>
-                    <span class="text-xs text-ink-faint">· {{ t('vocabulary.wordSets.viewWords') }}</span>
-                  </div>
-                  <div v-if="ws.description" class="mt-0.5 text-xs text-ink-muted line-clamp-1">
+                  <button type="button" class="source-name" :title="t('vocabulary.wordSets.viewWords')" @click.stop="openWordSetModal(ws.id)">{{ ws.name }}</button>
+                  <div v-if="ws.description" class="source-about line-clamp-1">
                     {{ ws.description }}
                   </div>
                 </td>
 
                 <td>
-                  <AdminUiBadge :tone="wordSetCategoryTone(wordSetCategoryKey(ws))">
-                    {{ t(`vocabulary.wordSets.groups.${wordSetCategoryKey(ws)}`) }}
-                  </AdminUiBadge>
+                  <span class="text-ink-muted">{{ t(`vocabulary.wordSets.groups.${wordSetCategoryKey(ws)}`) }}</span>
                 </td>
 
-                <td class="text-right tabular-nums text-xs text-ink-muted">
+                <td class="text-right tabular-nums text-ink-muted">
                   <span class="source-count-label">{{ t('vocabulary.wordSets.colWords') }} · </span>{{ formatNumber(ws.wordCount) }}
                 </td>
 
                 <!-- biome-ignore lint/a11y/useKeyWithClickEvents: keeps status buttons from opening the modal -->
                 <td class="text-right" @click.stop>
-                  <fieldset class="inline-flex rounded-lg border border-hairline bg-background p-0.5">
-                    <button
-                      v-for="opt in ([null, 'known', 'ignored'] as const)"
-                      :key="String(opt)"
-                      type="button"
-                      :disabled="working"
-                      class="rounded-md px-2.5 py-1 text-xs transition-colors disabled:opacity-50 cursor-pointer"
-                      :class="
-                        ws.subscriptionState === opt
-                          ? 'bg-lift-strong text-ink font-medium shadow-sm'
-                          : 'text-ink-muted hover:text-ink'
-                      "
-                      @click="subscribeWordSet(ws.id, opt)"
-                    >
-                      {{
-                        opt === null
-                          ? t('vocabulary.wordSets.off')
-                          : opt === 'known'
-                            ? t('vocabulary.counts.known')
-                            : t('vocabulary.counts.ignored')
-                      }}
-                    </button>
-                  </fieldset>
+                  <StudySegments small class="inline-flex" :model-value="ws.subscriptionState ?? 'off'" :options="subscriptions" :label="t('vocabulary.wordSets.colStatus')" :disabled="working" @update:model-value="subscribeWordSet(ws.id, $event === 'off' ? null : $event)" />
                 </td>
               </tr>
             </tbody>
@@ -2200,8 +2012,8 @@ onMounted(async () => {
         </div>
 
         <!-- Connected sources -->
-        <div class="nd-settings-group nd-settings-table-wrap">
-            <table class="nd-settings-table source-table">
+        <div class="nd-study-box vocabulary-list">
+            <table class="nd-study-table source-table is-sources">
               <thead>
                 <tr>
                   <th class="min-w-[260px]">{{ t('vocabulary.sourcesTable.colSource') }}</th>
@@ -2223,8 +2035,8 @@ onMounted(async () => {
                         <UiBaseIcon :path="tile.icon" :size="16" />
                       </div>
                       <div class="min-w-0">
-                        <div class="font-medium text-ink">{{ tile.title }}</div>
-                        <div class="text-xs text-ink-muted" :class="{ 'line-clamp-1': tile.key !== 'anki' }">
+                        <div class="source-name">{{ tile.title }}</div>
+                        <div class="source-about" :class="{ 'line-clamp-1': tile.key !== 'anki' }">
                           {{ tile.desc }}
                           <button
                             v-if="tile.key === 'anki'"
@@ -2238,11 +2050,11 @@ onMounted(async () => {
                     </div>
                   </td>
                   <td>
-                    <AdminUiBadge :tone="tile.active ? 'success' : 'neutral'" dot>
+                    <span class="source-status" :class="{ 'is-on': tile.active }">
                       {{ tile.statusText }}
-                    </AdminUiBadge>
+                    </span>
                   </td>
-                  <td class="text-right tabular-nums text-xs text-ink-muted">
+                  <td class="text-right tabular-nums text-ink-muted">
                     <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ tile.countLabel }}
                   </td>
                   <td class="text-right">
@@ -2251,7 +2063,7 @@ onMounted(async () => {
                         v-if="tile.key === 'anki' && overview?.ankiConfig?.decks_query"
                         type="button"
                         :disabled="working"
-                        class="nd-btn !h-7 !px-2.5 text-xs"
+                        class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs"
                         @click.stop="quickSyncAnki()"
                       >
                         <UiBaseIcon :path="mdiRefresh" :size="14" :class="{ 'animate-spin': working && Boolean(ankiProgress) }" />
@@ -2263,14 +2075,14 @@ onMounted(async () => {
                         :disabled="working"
                         :title="t('vocabulary.sourcesTable.clearSource')"
                         :aria-label="t('vocabulary.sourcesTable.clearSource')"
-                        class="nd-btn !h-7 !px-2 text-xs text-ink-muted hover:text-red-400"
+                        class="nd-btn nd-study-btn !h-7 !px-2 text-xs text-ink-muted hover:text-red-400"
                         @click.stop="confirmClearSource(tile.key, tile.title)"
                       >
                         <UiBaseIcon :path="mdiDeleteOutline" :size="14" />
                       </button>
                       <button
                         type="button"
-                        class="nd-btn !h-7 !px-2.5 text-xs"
+                        class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs"
                         @click.stop="chooseSource(tile.key)"
                       >
                         {{ t('vocabulary.tiles.configure') }}
@@ -2287,29 +2099,29 @@ onMounted(async () => {
                         <UiBaseIcon :path="mdiLayersOutline" :size="16" />
                       </div>
                       <div class="min-w-0">
-                        <div class="font-medium text-ink">{{ t('vocabulary.wordSets.title') }}</div>
-                        <div class="text-xs text-ink-muted line-clamp-1">
+                        <div class="source-name">{{ t('vocabulary.wordSets.title') }}</div>
+                        <div class="source-about line-clamp-1">
                           {{ t('vocabulary.sourcesTable.wordSetsDesc') }}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <AdminUiBadge :tone="(overview?.counts.activeWordSets ?? 0) > 0 ? 'success' : 'neutral'" dot>
+                    <span class="source-status" :class="{ 'is-on': (overview?.counts.activeWordSets ?? 0) > 0 }">
                       {{
                         (overview?.counts.activeWordSets ?? 0) > 0
                           ? t('vocabulary.sourcesTable.activeSetsCount', { n: overview?.counts.activeWordSets ?? 0 })
                           : t('vocabulary.sourcesTable.statusInactive')
                       }}
-                    </AdminUiBadge>
+                    </span>
                   </td>
-                  <td class="text-right tabular-nums text-xs text-ink-muted">
+                  <td class="text-right tabular-nums text-ink-muted">
                     <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ (overview?.counts.activeWordSets ?? 0) > 0 ? overview?.counts.activeWordSets : '—' }}
                   </td>
                   <td class="text-right">
                     <button
                       type="button"
-                      class="nd-btn !h-7 !px-2.5 text-xs"
+                      class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs"
                       @click.stop="activeTab = 'sets'"
                     >
                       {{ t('vocabulary.sourcesTable.manage') }}
@@ -2325,23 +2137,23 @@ onMounted(async () => {
                         <UiBaseIcon :path="mdiBookOpenPageVariantOutline" :size="16" />
                       </div>
                       <div class="min-w-0">
-                        <div class="font-medium text-ink">{{ t('vocabulary.sources.manual') }}</div>
-                        <div class="text-xs text-ink-muted line-clamp-1">
+                        <div class="source-name">{{ t('vocabulary.sources.manual') }}</div>
+                        <div class="source-about line-clamp-1">
                           {{ t('vocabulary.sourcesTable.manualDesc') }}
                         </div>
                       </div>
                     </div>
                   </td>
                   <td>
-                    <AdminUiBadge :tone="(overview?.counts.manualMarks ?? 0) > 0 ? 'success' : 'neutral'" dot>
+                    <span class="source-status" :class="{ 'is-on': (overview?.counts.manualMarks ?? 0) > 0 }">
                       {{
                         (overview?.counts.manualMarks ?? 0) > 0
                           ? t('vocabulary.sourcesTable.statusActive')
                           : t('vocabulary.sourcesTable.statusInactive')
                       }}
-                    </AdminUiBadge>
+                    </span>
                   </td>
-                  <td class="text-right tabular-nums text-xs text-ink-muted">
+                  <td class="text-right tabular-nums text-ink-muted">
                     <span class="source-count-label">{{ t('vocabulary.sourcesTable.colWords') }} · </span>{{ (overview?.counts.manualMarks ?? 0) > 0 ? formatNumber(overview?.counts.manualMarks ?? 0) : '—' }}
                   </td>
                   <td class="text-right">
@@ -2352,14 +2164,14 @@ onMounted(async () => {
                         :disabled="working"
                         :title="t('vocabulary.sourcesTable.clearSource')"
                         :aria-label="t('vocabulary.sourcesTable.clearSource')"
-                        class="nd-btn !h-7 !px-2 text-xs text-ink-muted hover:text-red-400"
+                        class="nd-btn nd-study-btn !h-7 !px-2 text-xs text-ink-muted hover:text-red-400"
                         @click.stop="confirmClearSource('manual', t('vocabulary.sources.manual'))"
                       >
                         <UiBaseIcon :path="mdiDeleteOutline" :size="14" />
                       </button>
                       <button
                         type="button"
-                        class="nd-btn !h-7 !px-2.5 text-xs"
+                        class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs"
                         @click.stop="jumpToManualWords()"
                       >
                         {{ t('vocabulary.sourcesTable.viewWords') }}
@@ -2371,159 +2183,69 @@ onMounted(async () => {
             </table>
           </div>
 
-          <p class="mt-3 text-xs text-ink-faint leading-relaxed">
+          <p class="mt-3 text-[13px] text-ink-muted leading-relaxed">
             {{ t('vocabulary.overview.nexusHint') }}
           </p>
 
-          <!-- Export & Backup -->
-          <section v-if="hasProfile" class="mt-8">
-            <h2 class="nd-settings-section-label">{{ t('vocabulary.exportModal.title') }}</h2>
-            <div class="nd-settings-group">
-              <div class="nd-settings-item">
-                <div class="nd-settings-row">
-                  <div class="min-w-0 flex-1">
-                    <p class="nd-settings-row-title">{{ t('vocabulary.export.filterLabel') }}</p>
-                    <p class="nd-settings-row-desc">{{ t('vocabulary.export.filterDesc') }}</p>
-                  </div>
-                  <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-background p-0.5">
-                    <button
-                      v-for="st in LISTS"
-                      :key="st"
-                      type="button"
-                      class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
-                      :class="
-                        exportState === st
-                          ? 'bg-lift-strong text-ink font-medium shadow-sm'
-                          : 'text-ink-muted hover:text-ink'
-                      "
-                      @click="exportState = st"
-                    >
-                      {{ st === 'all' ? t('vocabulary.export.all') : t(`vocabulary.counts.${st}`) }}
-                    </button>
-                  </fieldset>
-                </div>
-              </div>
+          <StudyGroup v-if="hasProfile" page :title="t('vocabulary.exportModal.title')" class="mt-5">
+            <StudyLine class="export-lists" :name="t('vocabulary.export.filterLabel')" :about="t('vocabulary.export.filterDesc')">
+              <StudySegments v-model="exportState" small :options="exportLists" :label="t('vocabulary.export.filterLabel')" />
+            </StudyLine>
+            <StudyLine :name="t('vocabulary.export.jsonTitle')" :about="t('vocabulary.export.jsonDesc')">
+              <button type="button" class="nd-btn nd-study-btn shrink-0" @click="downloadExport('json')">
+                <UiBaseIcon :path="mdiDownloadOutline" size="15" />
+                {{ t('vocabulary.export.downloadJson') }}
+              </button>
+            </StudyLine>
+            <StudyLine :name="t('vocabulary.export.txtTitle')" :about="t('vocabulary.export.txtDesc')">
+              <button type="button" class="nd-btn nd-study-btn shrink-0" @click="downloadExport('txt')">
+                <UiBaseIcon :path="mdiDownloadOutline" size="15" />
+                {{ t('vocabulary.export.downloadTxt') }}
+              </button>
+            </StudyLine>
+          </StudyGroup>
 
-              <div class="nd-settings-item">
-                <div class="nd-settings-row">
-                  <div class="min-w-0 flex-1">
-                    <p class="nd-settings-row-title">{{ t('vocabulary.export.jsonTitle') }}</p>
-                    <p class="nd-settings-row-desc">{{ t('vocabulary.export.jsonDesc') }}</p>
-                  </div>
-                  <button type="button" class="nd-btn shrink-0" @click="downloadExport('json')">
-                    <UiBaseIcon :path="mdiDownloadOutline" size="15" />
-                    {{ t('vocabulary.export.downloadJson') }}
-                  </button>
-                </div>
-              </div>
-
-              <div class="nd-settings-item">
-                <div class="nd-settings-row">
-                  <div class="min-w-0 flex-1">
-                    <p class="nd-settings-row-title">{{ t('vocabulary.export.txtTitle') }}</p>
-                    <p class="nd-settings-row-desc">{{ t('vocabulary.export.txtDesc') }}</p>
-                  </div>
-                  <button type="button" class="nd-btn shrink-0" @click="downloadExport('txt')">
-                    <UiBaseIcon :path="mdiDownloadOutline" size="15" />
-                    {{ t('vocabulary.export.downloadTxt') }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- Compact Danger Zone -->
-          <section v-if="hasProfile" class="mt-8">
-            <h2 class="nd-settings-section-label">{{ t('vocabulary.reset.dangerZone') }}</h2>
-            <div class="nd-settings-group">
-              <div class="nd-settings-item">
-                <div class="nd-settings-row">
-                  <div class="min-w-0 flex-1">
-                    <p class="nd-settings-row-title">{{ t('vocabulary.reset.title') }}</p>
-                    <p class="nd-settings-row-desc">{{ t('vocabulary.reset.desc') }}</p>
-                  </div>
-                  <button
-                    type="button"
-                    :disabled="working"
-                    class="nd-btn-danger shrink-0"
-                    @click="confirmReset()"
-                  >
-                    <UiBaseIcon :path="mdiDeleteOutline" size="16" />
-                    {{ t('vocabulary.reset.button') }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+          <StudyGroup v-if="hasProfile" page :title="t('vocabulary.reset.dangerZone')" class="mt-5">
+            <StudyLine :name="t('vocabulary.reset.title')" :about="t('vocabulary.reset.desc')">
+              <button type="button" :disabled="working" class="nd-btn-danger shrink-0" @click="confirmReset()">
+                <UiBaseIcon :path="mdiDeleteOutline" size="16" />
+                {{ t('vocabulary.reset.button') }}
+              </button>
+            </StudyLine>
+          </StudyGroup>
       </template>
     </template>
 
     <!-- ============================================================ -->
     <!-- MODAL: SOURCE CONFIGURATION (Anki / JPDB / WK / Freq / Jiten / Text) -->
     <!-- ============================================================ -->
-    <CommonBaseModal
-      :open="Boolean(activeImport)"
-      :label="activeImportTile?.title"
-      overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-xl max-h-[85dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
-      @close="activeImport = null"
-    >
+    <StudyWindow :open="Boolean(activeImport)" :title="activeImportTile?.title ?? ''" @close="activeImport = null">
+      <template v-if="activeImport === 'anki'" #side>
+        <AdminUiBadge
+          :tone="ankiStatus === 'connected' || ankiStatus === 'addon' ? 'success' : ankiStatus === 'offline' ? 'warning' : 'neutral'"
+          dot
+        >
+          {{
+            ankiStatus === 'connected'
+              ? t('vocabulary.ankiDetect.connected')
+              : ankiStatus === 'addon'
+                ? t('ankiAddon.linked', { system: addon.newest.value?.about.system })
+              : ankiStatus === 'offline'
+                ? t('vocabulary.ankiDetect.offline')
+                : t('vocabulary.ankiDetect.checking')
+          }}
+        </AdminUiBadge>
+        <button type="button" class="nd-btn nd-study-btn" :title="t('vocabulary.ankiDetect.redetect')" @click="detectAnki()">
+          <UiBaseIcon :path="mdiConnection" :size="14" />
+          <span class="max-sm:sr-only">{{ t('vocabulary.ankiDetect.redetect') }}</span>
+        </button>
+      </template>
       <template v-if="activeImportTile">
-        <!-- Normalized Modal Header -->
-        <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
-          <div class="flex items-center gap-3 min-w-0">
-            <div class="flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-subtle bg-surface-lift text-ink-muted">
-              <UiBaseIcon :path="activeImportTile.icon" :size="18" />
-            </div>
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-base font-semibold text-ink truncate">{{ activeImportTile.title }}</h2>
-                <AdminUiBadge
-                  v-if="activeImport === 'anki'"
-                  :tone="ankiStatus === 'connected' || ankiStatus === 'addon' ? 'success' : ankiStatus === 'offline' ? 'warning' : 'neutral'"
-                  dot
-                >
-                  {{
-                    ankiStatus === 'connected'
-                      ? t('vocabulary.ankiDetect.connected')
-                      : ankiStatus === 'addon'
-                        ? t('ankiAddon.linked', { system: addon.newest.value?.about.system })
-                      : ankiStatus === 'offline'
-                        ? t('vocabulary.ankiDetect.offline')
-                        : t('vocabulary.ankiDetect.checking')
-                  }}
-                </AdminUiBadge>
-              </div>
-              <p class="mt-0.5 break-words text-xs text-ink-muted">
-                <template v-if="activeImport !== 'anki'">{{ activeImportTile.desc }}</template>
-                <template v-else>{{ t(ankiStatus === 'addon' ? 'ankiAddon.title' : 'vocabulary.imports.readOnly') }}</template>
-              </p>
-            </div>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <button
-              v-if="activeImport === 'anki'"
-              type="button"
-              class="nd-btn !h-7 !px-2.5 text-xs"
-              @click="detectAnki()"
-            >
-              <UiBaseIcon :path="mdiConnection" :size="14" />
-              {{ t('vocabulary.ankiDetect.redetect') }}
-            </button>
-            <button
-              type="button"
-              class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
-              :aria-label="t('common.close')"
-              @click="activeImport = null"
-            >
-              <UiBaseIcon :path="mdiClose" size="18" />
-            </button>
-          </div>
-        </div>
-
-        <!-- Normalized Modal Body -->
-        <div class="flex-1 overflow-y-auto p-5 space-y-4">
+        <div class="space-y-4">
+          <p class="break-words text-sm text-ink-muted">
+            <template v-if="activeImport !== 'anki'">{{ activeImportTile.desc }}</template>
+            <template v-else>{{ t(ankiStatus === 'addon' ? 'ankiAddon.title' : 'vocabulary.imports.readOnly') }}</template>
+          </p>
           <p v-if="appWithReviews" class="text-sm text-ink" data-testid="words-only">
             {{ t('vocabulary.imports.wordsOnly') }}
             <NuxtLink :to="bringReviewsPath(appWithReviews)" class="inline-block py-1 font-medium text-brand underline">{{ t('vocabulary.imports.bringReviews') }}</NuxtLink>
@@ -2540,7 +2262,7 @@ onMounted(async () => {
               </ol>
               <div class="flex items-center justify-between gap-2 rounded-lg border border-line-subtle bg-surface-lift/40 px-3 py-2">
                 <code class="text-xs text-ink select-all truncate">"{{ currentOrigin }}"</code>
-                <button type="button" class="nd-btn !h-7 !px-2.5 text-xs shrink-0" @click="copyOrigin()">
+                <button type="button" class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs shrink-0" @click="copyOrigin()">
                   <UiBaseIcon :path="copiedOrigin ? mdiCheck : mdiContentCopy" :size="14" />
                   {{ copiedOrigin ? t('vocabulary.ankiDetect.copied') : t('vocabulary.ankiDetect.copy') }}
                 </button>
@@ -2778,24 +2500,27 @@ onMounted(async () => {
 
               <div class="mt-3 grid gap-2 sm:grid-cols-2">
                 <button
-                  v-for="preset in LEVEL_PRESETS"
-                  :key="preset.key"
+                  v-for="level in LEVELS"
+                  :key="level"
                   type="button"
                   :disabled="working || loading"
+                  :data-testid="`level-${level}`"
+                  :aria-pressed="overview?.frequencyBootstrapRank === rankOf(level)"
                   class="flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors disabled:opacity-50 cursor-pointer"
-                  :class="
-                    overview?.frequencyBootstrapRank === preset.rank
+                  :class="[
+                    level === 'zero' && 'sm:col-span-2',
+                    overview?.frequencyBootstrapRank === rankOf(level)
                       ? 'border-hairline bg-lift-strong'
-                      : 'border-line-subtle bg-surface-lift/30 hover:bg-lift'
-                  "
-                  @click="applyPreset(preset)"
+                      : 'border-line-subtle bg-surface-lift/30 hover:bg-lift',
+                  ]"
+                  @click="chooseLevel(level)"
                 >
                   <div class="flex items-center justify-between gap-2">
-                    <span class="text-xs font-semibold text-ink">{{ t(`vocabulary.presets.${preset.key}.title`) }}</span>
-                    <AdminUiBadge tone="neutral">~{{ formatNumber(preset.rank) }}</AdminUiBadge>
+                    <span class="text-xs font-semibold text-ink">{{ levelName(level) }}</span>
+                    <AdminUiBadge v-if="rankOf(level) > 0" tone="neutral">~{{ formatNumber(rankOf(level)) }}</AdminUiBadge>
                   </div>
                   <p class="mt-1 text-xs text-ink-muted leading-relaxed">
-                    {{ t(`vocabulary.presets.${preset.key}.desc`) }}
+                    {{ levelAbout(level) }}
                   </p>
                 </button>
               </div>
@@ -2843,7 +2568,7 @@ onMounted(async () => {
           <template v-else-if="activeImport === 'text'">
             <div class="flex items-start justify-between gap-3">
               <p class="text-xs text-ink-muted">{{ t('vocabulary.imports.textDesc') }}</p>
-              <label class="nd-btn !h-7 !px-2.5 text-xs cursor-pointer shrink-0">
+              <label class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs cursor-pointer shrink-0">
                 <UiBaseIcon :path="mdiCloudUploadOutline" :size="14" />
                 {{ t('vocabulary.imports.loadFile') }}
                 <input
@@ -2892,130 +2617,84 @@ onMounted(async () => {
             </div>
           </template>
         </div>
-
-        <!-- Normalized Modal Footer (for sources with a submit action) -->
-        <div
-          v-if="activeImport === 'anki' || activeImport === 'jpdb' || activeImport === 'wanikani' || activeImport === 'text'"
-          class="border-t border-line-subtle bg-surface-lift/30 px-5 py-3.5 space-y-2.5"
-        >
-          <div v-if="activeImport === 'anki' && ankiProgress" class="flex flex-col gap-1.5">
-            <div class="flex justify-between text-xs text-ink-muted font-medium">
-              <span class="capitalize">{{ ankiProgress.phase }}</span>
-              <span class="tabular-nums">
-                {{ formatNumber(ankiProgress.done) }} / {{ formatNumber(ankiProgress.total) }}
-              </span>
-            </div>
-            <div class="h-1.5 w-full overflow-hidden rounded-full bg-background">
-              <div
-                class="h-full w-full origin-left bg-brand-solid transition-transform duration-200 ease-out"
-                :style="{
-                  transform: `scaleX(${ankiProgress.total > 0 ? ankiProgress.done / ankiProgress.total : 0.15})`,
-                }"
-              />
-            </div>
+        <div v-if="activeImport === 'anki' && ankiProgress" class="mt-4 flex flex-col gap-1.5">
+          <div class="flex justify-between text-xs text-ink-muted font-medium">
+            <span class="capitalize">{{ ankiProgress.phase }}</span>
+            <span class="tabular-nums">
+              {{ formatNumber(ankiProgress.done) }} / {{ formatNumber(ankiProgress.total) }}
+            </span>
           </div>
-
-          <div class="flex items-center justify-end gap-2">
-            <button type="button" class="nd-btn !h-8 text-xs" @click="activeImport = null">
-              {{ t('common.cancel') }}
-            </button>
-            <button
-              v-if="activeImport === 'anki' && ankiStatus === 'addon'"
-              type="button"
-              :disabled="!addonCards"
-              class="nd-btn-accent !h-8 text-xs"
-              data-testid="vocab-addon-save"
-              @click="saveAddonWords()"
-            >
-              {{ t('ankiAddon.vocabulary.save') }}
-            </button>
-            <button
-              v-else-if="activeImport === 'anki'"
-              type="button"
-              :disabled="working || ankiStatus !== 'connected' || ankiSelectionEmpty"
-              class="nd-btn-accent !h-8 text-xs"
-              @click="runAnkiImport()"
-            >
-              <UiBaseIcon :path="mdiRefresh" :size="15" :class="{ 'animate-spin': working && Boolean(ankiProgress) }" />
-              {{ t('vocabulary.imports.syncAnki') }}
-            </button>
-            <button
-              v-else-if="activeImport === 'jpdb'"
-              type="button"
-              :disabled="working || (!jpdbApiKey.trim() && !jpdbReviewsFile)"
-              class="nd-btn-accent !h-8 text-xs"
-              @click="runJpdbImport()"
-            >
-              {{ t('vocabulary.imports.importJpdbButton') }}
-            </button>
-            <button
-              v-else-if="activeImport === 'wanikani'"
-              type="button"
-              :disabled="working || !wanikaniApiKey.trim()"
-              class="nd-btn-accent !h-8 text-xs"
-              @click="runWaniKaniImport()"
-            >
-              {{ t('vocabulary.imports.importWaniKaniButton') }}
-            </button>
-            <button
-              v-else-if="activeImport === 'text'"
-              type="button"
-              :disabled="working || !textImportContent.trim()"
-              class="nd-btn-accent !h-8 text-xs"
-              @click="runTextImport()"
-            >
-              {{ t('vocabulary.imports.importTextButton') }}
-            </button>
+          <div class="h-1.5 w-full overflow-hidden rounded-full bg-background">
+            <div
+              class="h-full w-full origin-left bg-brand-solid transition-transform duration-200 ease-out"
+              :style="{
+                transform: `scaleX(${ankiProgress.total > 0 ? ankiProgress.done / ankiProgress.total : 0.15})`,
+              }"
+            />
           </div>
         </div>
       </template>
-    </CommonBaseModal>
+      <template v-if="activeImport === 'anki' || activeImport === 'jpdb' || activeImport === 'wanikani' || activeImport === 'text'" #foot>
+        <button type="button" class="nd-btn nd-study-btn" @click="activeImport = null">
+          {{ t('common.cancel') }}
+        </button>
+        <button
+          v-if="activeImport === 'anki' && ankiStatus === 'addon'"
+          type="button"
+          :disabled="!addonCards"
+          class="nd-btn-accent"
+          data-testid="vocab-addon-save"
+          @click="saveAddonWords()"
+        >
+          {{ t('ankiAddon.vocabulary.save') }}
+        </button>
+        <button
+          v-else-if="activeImport === 'anki'"
+          type="button"
+          :disabled="working || ankiStatus !== 'connected' || ankiSelectionEmpty"
+          class="nd-btn-accent"
+          @click="runAnkiImport()"
+        >
+          <UiBaseIcon :path="mdiRefresh" :size="15" :class="{ 'animate-spin': working && Boolean(ankiProgress) }" />
+          {{ t('vocabulary.imports.syncAnki') }}
+        </button>
+        <button
+          v-else-if="activeImport === 'jpdb'"
+          type="button"
+          :disabled="working || (!jpdbApiKey.trim() && !jpdbReviewsFile)"
+          class="nd-btn-accent"
+          @click="runJpdbImport()"
+        >
+          {{ t('vocabulary.imports.importJpdbButton') }}
+        </button>
+        <button
+          v-else-if="activeImport === 'wanikani'"
+          type="button"
+          :disabled="working || !wanikaniApiKey.trim()"
+          class="nd-btn-accent"
+          @click="runWaniKaniImport()"
+        >
+          {{ t('vocabulary.imports.importWaniKaniButton') }}
+        </button>
+        <button
+          v-else-if="activeImport === 'text'"
+          type="button"
+          :disabled="working || !textImportContent.trim()"
+          class="nd-btn-accent"
+          @click="runTextImport()"
+        >
+          {{ t('vocabulary.imports.importTextButton') }}
+        </button>
+      </template>
+    </StudyWindow>
 
     <!-- ============================================================ -->
     <!-- MODAL: + ADD WORDS (Quick lookup + Import shortcuts)         -->
     <!-- ============================================================ -->
-    <CommonBaseModal
-      :open="showAddModal"
-      :label="t('vocabulary.addModal.title')"
-      overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-xl mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
-      @close="showAddModal = false"
-    >
-      <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
-        <div>
-          <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.addModal.title') }}</h2>
-          <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.addModal.subtitle') }}</p>
-        </div>
-        <button
-          type="button"
-          class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
-          :aria-label="t('common.close')"
-          @click="showAddModal = false"
-        >
-          <UiBaseIcon :path="mdiClose" size="18" />
-        </button>
-      </div>
-
-      <div class="flex border-b border-line-subtle px-5 gap-4 text-xs">
-        <button
-          type="button"
-          class="border-b-2 py-2.5 font-medium transition-colors cursor-pointer -mb-px"
-          :class="addModalTab === 'lookup' ? 'border-brand-solid text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
-          @click="addModalTab = 'lookup'"
-        >
-          {{ t('vocabulary.addModal.lookupTab') }}
-        </button>
-        <button
-          type="button"
-          class="border-b-2 py-2.5 font-medium transition-colors cursor-pointer -mb-px"
-          :class="addModalTab === 'import' ? 'border-brand-solid text-ink' : 'border-transparent text-ink-muted hover:text-ink'"
-          @click="addModalTab = 'import'"
-        >
-          {{ t('vocabulary.addModal.importTab') }}
-        </button>
-      </div>
-
-      <div class="p-5">
+    <StudyWindow size="list" :open="showAddModal" :title="t('vocabulary.addModal.title')" @close="showAddModal = false">
+      <p class="mb-4 text-sm text-ink-muted">{{ t('vocabulary.addModal.subtitle') }}</p>
+      <StudySegments v-model="addModalTab" :options="addWays" :label="t('vocabulary.addModal.title')" class="mb-4 w-fit max-sm:w-full" test-id="vocabulary-add" />
+      <div>
         <template v-if="addModalTab === 'lookup'">
           <form class="flex gap-2" @submit.prevent="runWordSearch()">
             <input
@@ -3076,182 +2755,58 @@ onMounted(async () => {
           </button>
         </div>
       </div>
-    </CommonBaseModal>
+    </StudyWindow>
 
     <!-- ============================================================ -->
     <!-- MODAL: EXPORT VOCABULARY                                     -->
     <!-- ============================================================ -->
-    <CommonBaseModal
-      :open="showExportModal"
-      :label="t('vocabulary.exportModal.title')"
-      overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-lg mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
-      @close="showExportModal = false"
-    >
-      <div class="flex items-center justify-between gap-3 border-b border-line-subtle px-5 py-4">
-        <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.exportModal.title') }}</h2>
-        <button
-          type="button"
-          class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
-          :aria-label="t('common.close')"
-          @click="showExportModal = false"
-        >
-          <UiBaseIcon :path="mdiClose" size="18" />
+    <StudyWindow size="list" :open="showExportModal" :title="t('vocabulary.exportModal.title')" @close="showExportModal = false">
+      <p class="mb-3 text-sm text-ink-muted">{{ t('vocabulary.export.filterDesc') }}</p>
+      <StudySegments v-model="exportState" :options="exportLists" :label="t('vocabulary.export.filterLabel')" class="mb-5" />
+      <div v-for="file in exportFiles" :key="file.type" class="export-file">
+        <div class="min-w-0">
+          <p class="source-name">{{ file.name }}</p>
+          <p class="source-about">{{ file.about }}</p>
+        </div>
+        <button type="button" class="nd-btn nd-study-btn shrink-0" @click="downloadExport(file.type)">
+          <UiBaseIcon :path="mdiDownloadOutline" size="15" />
+          {{ file.action }}
         </button>
       </div>
-
-      <div class="p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="text-sm font-medium text-ink">{{ t('vocabulary.export.filterLabel') }}</p>
-            <p class="text-xs text-ink-muted">{{ t('vocabulary.export.filterDesc') }}</p>
-          </div>
-          <fieldset class="inline-flex shrink-0 rounded-lg border border-hairline bg-surface-lift/40 p-0.5">
-            <button
-              v-for="st in LISTS"
-              :key="st"
-              type="button"
-              class="rounded-md px-2.5 py-1 text-xs transition-colors cursor-pointer"
-              :class="
-                exportState === st
-                  ? 'bg-lift-strong text-ink font-medium shadow-sm'
-                  : 'text-ink-muted hover:text-ink'
-              "
-              @click="exportState = st"
-            >
-              {{ st === 'all' ? t('vocabulary.export.all') : t(`vocabulary.counts.${st}`) }}
-            </button>
-          </fieldset>
-        </div>
-
-        <div class="divide-y divide-line-subtle rounded-xl border border-line-subtle bg-surface-lift/30">
-          <div class="flex items-center justify-between gap-3 p-3.5">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-ink">{{ t('vocabulary.export.jsonTitle') }}</p>
-              <p class="text-xs text-ink-muted">{{ t('vocabulary.export.jsonDesc') }}</p>
-            </div>
-            <button type="button" class="nd-btn shrink-0" @click="downloadExport('json')">
-              <UiBaseIcon :path="mdiDownloadOutline" size="15" />
-              {{ t('vocabulary.export.downloadJson') }}
-            </button>
-          </div>
-
-          <div class="flex items-center justify-between gap-3 p-3.5">
-            <div class="min-w-0">
-              <p class="text-sm font-medium text-ink">{{ t('vocabulary.export.txtTitle') }}</p>
-              <p class="text-xs text-ink-muted">{{ t('vocabulary.export.txtDesc') }}</p>
-            </div>
-            <button type="button" class="nd-btn shrink-0" @click="downloadExport('txt')">
-              <UiBaseIcon :path="mdiDownloadOutline" size="15" />
-              {{ t('vocabulary.export.downloadTxt') }}
-            </button>
-          </div>
-        </div>
-      </div>
-    </CommonBaseModal>
+    </StudyWindow>
 
     <!-- ============================================================ -->
     <!-- MODAL: WORD SET WORDS INSPECTOR                              -->
     <!-- ============================================================ -->
-    <CommonBaseModal
-      :open="!!inspectedSet"
-      :label="inspectedSet?.name"
-      overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-2xl max-h-[82dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
-      @close="closeWordSetModal()"
-    >
+    <StudyWindow size="wide" :open="!!inspectedSet" :title="inspectedSet?.name ?? ''" @close="closeWordSetModal()">
       <template v-if="inspectedSet">
-        <!-- Modal Header -->
-        <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <h2 class="text-base font-semibold text-ink truncate">{{ inspectedSet.name }}</h2>
-              <AdminUiBadge :tone="wordSetCategoryTone(wordSetCategoryKey(inspectedSet))">
-                {{ t(`vocabulary.wordSets.groups.${wordSetCategoryKey(inspectedSet)}`) }}
-              </AdminUiBadge>
-              <span class="text-xs text-ink-faint tabular-nums">
-                {{ formatNumber(inspectedSet.wordCount) }}
-              </span>
-            </div>
-            <p v-if="inspectedSet.description" class="mt-0.5 text-xs text-ink-muted">
-              {{ inspectedSet.description }}
-            </p>
-          </div>
-
-          <div class="flex items-center gap-2 shrink-0">
-            <fieldset class="inline-flex rounded-lg border border-hairline bg-surface-lift/40 p-0.5">
-              <button
-                v-for="opt in ([null, 'known', 'ignored'] as const)"
-                :key="String(opt)"
-                type="button"
-                :disabled="working"
-                class="rounded-md px-2.5 py-1 text-xs transition-colors disabled:opacity-50 cursor-pointer"
-                :class="
-                  inspectedSet.subscriptionState === opt
-                    ? 'bg-lift-strong text-ink font-medium shadow-sm'
-                    : 'text-ink-muted hover:text-ink'
-                "
-                @click="subscribeWordSet(inspectedSet.id, opt)"
-              >
-                {{
-                  opt === null
-                    ? t('vocabulary.wordSets.off')
-                    : opt === 'known'
-                      ? t('vocabulary.counts.known')
-                      : t('vocabulary.counts.ignored')
-                }}
-              </button>
-            </fieldset>
-
-            <button
-              type="button"
-              class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
-              :aria-label="t('common.close')"
-              @click="closeWordSetModal()"
-            >
-              <UiBaseIcon :path="mdiClose" size="18" />
-            </button>
-          </div>
+        <p v-if="inspectedSet.description" class="mb-4 text-sm text-ink-muted">{{ inspectedSet.description }}</p>
+        <div class="set-top">
+          <input
+            v-model="inspectedQuery"
+            type="search"
+            :aria-label="t('vocabulary.wordsTable.searchPlaceholder')"
+            :placeholder="t('vocabulary.wordsTable.searchPlaceholder')"
+            class="nd-input !h-9 min-w-0 flex-1 !text-sm"
+          />
+          <StudySegments small :model-value="inspectedSet.subscriptionState ?? 'off'" :options="subscriptions" :label="t('vocabulary.wordSets.colStatus')" :disabled="working" @update:model-value="setInspected" />
         </div>
 
-        <!-- Modal Search Bar -->
-        <div class="border-b border-line-subtle px-5 py-2.5">
-          <div class="relative">
-            <UiBaseIcon
-              :path="mdiMagnify"
-              :size="15"
-              w="w-4"
-              h="h-4"
-              class="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted"
-            />
-            <input
-              v-model="inspectedQuery"
-              type="search"
-              :placeholder="t('vocabulary.wordsTable.searchPlaceholder')"
-              class="nd-input !h-9 !rounded-full !bg-surface w-full !pl-8 !text-sm"
-            />
-          </div>
-        </div>
-
-        <!-- Word list -->
-        <div class="flex-1 overflow-y-auto bg-card-background px-4 md:px-5">
-          <table class="nd-settings-table">
-            <thead class="sticky top-0 z-10 bg-card-background">
+        <div>
+          <table class="nd-study-table set-table">
+            <thead>
               <tr>
-                <th class="min-w-[130px]">{{ t('vocabulary.wordsTable.colWord') }}</th>
+                <th>{{ t('vocabulary.wordsTable.colWord') }}</th>
                 <th>{{ t('vocabulary.wordsTable.colMeaning') }}</th>
-                <th class="w-56">{{ t('vocabulary.wordsTable.colState') }}</th>
+                <th>{{ t('vocabulary.wordsTable.colState') }}</th>
               </tr>
             </thead>
 
             <tbody v-if="inspectingLoading && inspectedWords.length === 0" role="status">
               <tr v-for="n in 8" :key="n">
-                <td>
-                  <span class="block h-3.5 w-16 animate-pulse rounded bg-surface-lift" />
-                  <span class="mt-1.5 block h-2.5 w-12 animate-pulse rounded bg-surface-lift" />
-                </td>
-                <td><span class="block h-3 w-44 animate-pulse rounded bg-surface-lift" /></td>
-                <td><span class="block h-6 w-24 animate-pulse rounded bg-surface-lift" /></td>
+                <td><span class="nd-study-bone w-20" /></td>
+                <td><span class="nd-study-bone w-40" /></td>
+                <td><span class="nd-study-bone w-24" /></td>
               </tr>
             </tbody>
 
@@ -3269,20 +2824,12 @@ onMounted(async () => {
             <tbody v-else class="transition-opacity duration-150" :class="{ 'opacity-55': inspectingLoading }">
               <tr v-for="w in inspectedWords" :key="w.wordId">
                 <td>
-                  <div class="leading-tight">
-                    <NuxtLink
-                      :to="localePath({ path: '/search', query: { q: w.headword } })"
-                      class="font-medium text-ink hover:text-brand hover:underline"
-                      lang="ja"
-                    >
-                      {{ w.headword }}
-                    </NuxtLink>
-                    <div v-if="w.reading && w.reading !== w.headword" class="mt-0.5 text-xs text-ink-muted" lang="ja">
-                      {{ w.reading }}
-                    </div>
+                  <div class="word-name">
+                    <NuxtLink :to="localePath({ path: '/search', query: { q: w.headword } })" lang="ja">{{ w.headword }}</NuxtLink>
+                    <small v-if="w.reading && w.reading !== w.headword" lang="ja">{{ w.reading }}</small>
                   </div>
                 </td>
-                <td class="text-ink-muted">
+                <td>
                   <span class="line-clamp-2">{{ w.gloss || '—' }}</span>
                 </td>
                 <!-- As in the list of words: how it stands, where it is studied, and its menu. -->
@@ -3293,64 +2840,25 @@ onMounted(async () => {
             </tbody>
           </table>
         </div>
-
-        <!-- Modal Footer: Pagination -->
-        <div
-          v-if="inspectedTotal > WORD_SET_PAGE_SIZE"
-          class="border-t border-line-subtle bg-surface-lift/40 px-5 pb-3"
-        >
-          <AdminUiPagination
-            :page="inspectedPage"
-            :page-size="WORD_SET_PAGE_SIZE"
-            :total="inspectedTotal"
-            @update:page="goToWordSetPage"
-          />
-        </div>
       </template>
-    </CommonBaseModal>
+      <template v-if="inspectedTotal > WORD_SET_PAGE_SIZE" #foot>
+        <StudyCardsFoot
+          class="set-foot"
+          :range="rangeOf(inspectedPage, WORD_SET_PAGE_SIZE, inspectedWords.length, inspectedTotal)"
+          :page="inspectedPage"
+          :pages="Math.ceil(inspectedTotal / WORD_SET_PAGE_SIZE)"
+          @go="goToWordSetPage"
+        />
+      </template>
+    </StudyWindow>
 
     <!-- ============================================================ -->
     <!-- MODAL: NEEDS REVIEW (Unmatched & Ambiguous Resolver)         -->
     <!-- ============================================================ -->
-    <CommonBaseModal
-      :open="showReviewQueue && totalUnmatched > 0"
-      :label="t('vocabulary.review.title')"
-      overlay-class="items-center justify-center bg-fixed-scrim/70 p-4"
-      panel-class="w-full max-w-2xl max-h-[82dvh] mx-auto flex flex-col bg-background border border-hairline shadow-2xl rounded-xl overflow-hidden"
-      @close="showReviewQueue = false"
-    >
-      <div class="flex items-start justify-between gap-3 border-b border-line-subtle px-5 py-4">
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <h2 class="text-balance text-base font-semibold text-ink">{{ t('vocabulary.review.title') }}</h2>
-            <AdminUiBadge tone="danger">{{ formatNumber(totalUnmatched) }}</AdminUiBadge>
-          </div>
-          <p class="mt-0.5 text-xs text-ink-muted">{{ t('vocabulary.review.desc') }}</p>
-        </div>
-
-        <div class="flex items-center gap-2 shrink-0">
-          <button
-            v-if="hasDismissableNonWords"
-            type="button"
-            :disabled="working"
-            class="nd-btn !h-7 !px-2.5 text-xs"
-            @click="handleDismissNonWords()"
-          >
-            {{ t('vocabulary.review.dismissNonWords') }}
-          </button>
-          <button
-            type="button"
-            class="text-ink-faint hover:text-ink transition-colors cursor-pointer"
-            :aria-label="t('common.close')"
-            @click="showReviewQueue = false"
-          >
-            <UiBaseIcon :path="mdiClose" size="18" />
-          </button>
-        </div>
-      </div>
-
-      <div class="flex-1 overflow-y-auto divide-y divide-line-subtle">
-        <div v-for="item in unmatched.slice(0, 100)" :key="item.id" class="px-5 py-3.5">
+    <StudyWindow :open="showReviewQueue && totalUnmatched > 0" :title="`${t('vocabulary.review.title')} · ${formatNumber(totalUnmatched)}`" @close="showReviewQueue = false">
+      <p class="mb-2 text-sm text-ink-muted">{{ t('vocabulary.review.desc') }}</p>
+      <div class="divide-y divide-line-subtle">
+        <div v-for="item in unmatched.slice(0, 100)" :key="item.id" class="py-3.5">
           <div class="flex flex-wrap items-start justify-between gap-3 text-sm">
             <div class="min-w-0 flex-1">
               <div class="flex flex-wrap items-center gap-2">
@@ -3384,7 +2892,7 @@ onMounted(async () => {
             <button
               type="button"
               :disabled="working"
-              class="nd-btn !h-7 !px-2.5 text-xs shrink-0"
+              class="nd-btn nd-study-btn !h-7 !px-2.5 text-xs shrink-0"
               @click="saveAlias(item.raw, null)"
             >
               {{ t('vocabulary.review.notAWord') }}
@@ -3392,7 +2900,10 @@ onMounted(async () => {
           </div>
         </div>
       </div>
-    </CommonBaseModal>
+      <template v-if="hasDismissableNonWords" #foot>
+        <button type="button" :disabled="working" class="nd-btn nd-study-btn" @click="handleDismissNonWords()">{{ t('vocabulary.review.dismissNonWords') }}</button>
+      </template>
+    </StudyWindow>
 
     <!-- ============================================================ -->
     <!-- MODAL: CONFIRMATION (Clear source / Reset all)               -->
@@ -3410,66 +2921,461 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.select-page {
-  position: absolute;
-  clip-path: inset(50%);
+.vocabulary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
 }
-.source-count-label { display: none; }
+
+.vocabulary-head h1 {
+  min-width: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.vocabulary-tabs {
+  margin-bottom: 20px;
+}
+
+.vocabulary-tabs small {
+  margin-inline-start: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+
+.vocabulary-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 14px 14px 14px 20px;
+}
+
+.vocabulary-review {
+  color: var(--study-learn);
+}
+
+.vocabulary-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2px;
+  margin-bottom: 12px;
+}
+
+/* Its corners cut what it holds, and its last line stays in sight with the page. */
+.vocabulary-list {
+  overflow: clip;
+}
+
+.vocabulary-picked {
+  position: sticky;
+  z-index: 3;
+  top: 0;
+  display: flex;
+  min-height: 52px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--study-panel);
+  font-size: 14px;
+}
+
+.vocabulary-picked > :first-child {
+  margin-inline-end: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.vocabulary-picked .nd-btn {
+  height: 32px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.vocabulary-picked__clear {
+  padding: 4px 6px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.vocabulary-picked__clear:hover {
+  color: var(--ink);
+}
+
+.word-table {
+  table-layout: fixed;
+}
+
+.word-table th:first-child {
+  width: 48px;
+}
+
+.word-table th:nth-child(2) {
+  width: 25%;
+}
+
+.word-table th:last-child {
+  width: 45%;
+}
+
+.word-table tr > :is(th, td):first-child {
+  padding: 0;
+}
+
+.word-name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 4px 10px;
+  white-space: nowrap;
+}
+
+.word-name a {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.word-name a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--line-hover);
+  text-underline-offset: 4px;
+}
+
+.word-name small {
+  min-width: 0;
+  overflow: hidden;
+  flex: 0 1000 auto;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  color: var(--ink-faint);
+}
+
+.source-table td {
+  height: 60px;
+}
+
+.source-name {
+  font-size: 15px;
+  font-weight: 600;
+  text-align: start;
+  color: var(--ink);
+}
+
+.source-about {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+}
+
+.source-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-muted);
+}
+
+.source-status::before {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--ink-faint);
+  content: '';
+}
+
+.source-status.is-on {
+  color: var(--ink);
+}
+
+.source-status.is-on::before {
+  background: var(--study-mature);
+}
+
+.source-count-label {
+  display: none;
+}
+
+.export-file {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 14px;
+  border-top: 1px solid var(--study-line);
+}
+
+.set-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.set-table {
+  table-layout: fixed;
+}
+
+.set-table tr > :is(th, td):first-child {
+  padding-inline-start: 0;
+}
+
+.set-table th:last-child {
+  width: 46%;
+}
+
+.set-foot.set-foot {
+  position: static;
+  min-height: 0;
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
 @container (max-width: 48rem) {
-  .source-table, .source-table tbody { display: block; }
-  .source-table thead { display: none; }
-  .source-count-label { display: inline; }
+  .source-table,
+  .source-table tbody {
+    display: block;
+  }
+
+  .source-table thead {
+    display: none;
+  }
+
+  .source-count-label {
+    display: inline;
+  }
+
   .source-table tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.625rem;
+    gap: 10px;
     align-items: center;
-    padding-block: 0.875rem;
+    padding: 14px 16px;
   }
-  .source-table tr + tr { border-top: 1px solid color-mix(in srgb, var(--ink) 8%, transparent); }
+
+  .source-table tr + tr {
+    border-top: 1px solid var(--study-line);
+  }
+
   .source-table tr > td {
+    height: auto;
     min-width: 0;
-    padding: 0 !important;
-    border: 0 !important;
+    padding: 0;
+    border: 0;
     overflow-wrap: anywhere;
   }
-  .source-table td:first-child, .source-table td:nth-child(4) { grid-column: 1 / -1; text-align: start; }
-  .source-table td:nth-child(4) > :is(div, fieldset) { max-width: 100%; flex-wrap: wrap; }
-  .word-filters {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem;
+
+  .source-table td:first-child,
+  .source-table td:nth-child(4) {
+    grid-column: 1 / -1;
+    text-align: start;
   }
-  .word-filters > div { display: contents; }
-  .word-filters .relative { grid-column: 1 / -1; width: 100%; }
-  .word-filters select { width: 100%; min-width: 0; }
-  .word-table, .word-table :is(thead, tbody) { display: block; }
+
+  .source-table td:nth-child(4) > div {
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  /* What it has in one line, and what can be done at its end. */
+  .is-sources tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+  }
+
+  .is-sources td:first-child {
+    flex-basis: 100%;
+  }
+
+  .is-sources td:nth-child(4) {
+    margin-inline-start: auto;
+  }
+
+  .word-table,
+  .word-table :is(thead, tbody) {
+    display: block;
+  }
+
   .word-table tr {
     display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr) minmax(0, 40%);
+    grid-template-columns: 40px minmax(0, 1fr) minmax(0, 42%);
     align-items: center;
-    padding: 0.875rem 0;
-    gap: 0.375rem;
+    gap: 2px 0;
   }
-  .word-table tr + tr, .word-table tbody { border-top: 1px solid var(--line-subtle); }
+
+  .word-table tbody tr {
+    padding: 11px 16px 12px 0;
+    border-top: 1px solid var(--study-line);
+  }
+
   .word-table tr > :is(th, td) {
-    min-width: 0;
+    display: flex;
     width: auto;
-    max-width: 100%;
-    padding: 0 !important;
-    border: 0 !important;
-    overflow-wrap: anywhere;
+    height: auto;
+    min-width: 0;
+    align-items: center;
+    padding: 0;
+    border: 0;
   }
-  .word-table th:first-child { grid-column: 1 / -1; }
-  .word-table th:not(:first-child) { display: none; }
-  .select-page { position: static; clip-path: none; }
-  .word-table td:first-child { grid-area: 1 / 1 / 3 / 2; }
-  .word-table td:nth-child(3) { grid-area: 2 / 2; }
-  .word-table td:nth-child(4) { grid-area: 1 / 3 / 3 / 4; }
-  .word-table td[colspan] { grid-area: 1 / 1 / 2 / -1; }
-  .word-table [role="status"] td { overflow: hidden; }
+
+  .word-table th {
+    min-height: 43px;
+  }
+
+  .word-table th:nth-child(n + 3) {
+    display: none;
+  }
+
+  .word-table td > * {
+    min-width: 0;
+  }
+
+  .word-table td:first-child {
+    height: 100%;
+    grid-area: 1 / 1 / 3 / 2;
+  }
+
+  .word-table td:nth-child(3) {
+    grid-area: 2 / 2;
+    color: var(--ink-muted);
+  }
+
+  .word-table td:nth-child(4) {
+    grid-area: 1 / 3 / 3 / 4;
+    padding-inline-start: 12px;
+  }
+
+  .word-table td[colspan] {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-content: center;
+  }
+
+  .word-name {
+    flex-wrap: wrap;
+  }
+
+  .word-name a {
+    font-size: 19px;
+    font-weight: 500;
+  }
 }
-@container (max-width: 20rem) {
-  .word-filters select { grid-column: 1 / -1; }
+
+@media (max-width: 640px) {
+  .vocabulary-head {
+    margin-bottom: 0;
+  }
+
+  /* Only their icons, beside the name of the page. */
+  .vocabulary-head :is(.nd-btn, .nd-btn-accent):has(.vocabulary-head__text) {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .vocabulary-head__text {
+    display: none;
+  }
+
+  .vocabulary-hint {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 16px;
+  }
+
+  .vocabulary-hint .nd-btn {
+    height: auto;
+    min-height: 40px;
+    flex: 1;
+    white-space: normal;
+  }
+
+  .vocabulary-picked {
+    padding-inline: 16px;
+  }
+
+  /* The way out goes beside how many there are, and what can be done under both. */
+  .vocabulary-picked::after {
+    flex-basis: 100%;
+    content: '';
+  }
+
+  .vocabulary-picked__clear,
+  .vocabulary-picked::after {
+    order: 1;
+  }
+
+  .vocabulary-picked .nd-btn {
+    order: 2;
+  }
+
+  .export-lists :deep(.study-line__row) {
+    flex-wrap: wrap;
+  }
+
+  .export-lists :deep(:is(.study-line__name, .segments)) {
+    flex-basis: 100%;
+  }
+
+  .export-lists :deep(.segments label) {
+    padding-inline: 4px;
+  }
+
+  .set-table :deep(.word-place) {
+    display: none;
+  }
+
+  .set-top > .nd-input {
+    flex-basis: 100%;
+  }
+
+  .set-top > :last-child {
+    width: 100%;
+  }
+
+  .set-table,
+  .set-table tbody {
+    display: block;
+  }
+
+  .set-table thead {
+    display: none;
+  }
+
+  .set-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+    gap: 2px 12px;
+    padding-block: 11px;
+    border-top: 1px solid var(--study-line);
+  }
+
+  .set-table tbody tr > td {
+    height: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .set-table td:nth-child(2) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    color: var(--ink-muted);
+  }
 }
 </style>

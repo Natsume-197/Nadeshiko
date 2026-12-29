@@ -3387,6 +3387,10 @@
       "title": "Roughly how much Japanese do you know?",
       "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
       "applied": "Saved! Top {n} words marked as your starting baseline.",
+      "zeroApplied": "ゼロから始めることを記録しました。学習した語はここに表示されます。",
+      "lowerTitle": "「{level}」に変更しますか？",
+      "lowerDesc": "{sets}の語は既知として数えられなくなります。自分で付けた印と学習中の内容は変わりません。",
+      "lowerButton": "レベルを変更",
       "n5": {
         "title": "Beginner · JLPT N5",
         "desc": "I recognize greetings and basic words."
@@ -3399,7 +3403,7 @@
         "title": "Intermediate · JLPT N3",
         "desc": "I can follow everyday conversations."
       },
-      "advanced": {
+      "n2": {
         "title": "Upper-intermediate / Advanced",
         "desc": "I understand dialogue on a wide range of topics."
       }
@@ -3437,7 +3441,7 @@
       "button": "Activate in 1 click",
       "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner.",
       "title": "Recommended starter sets",
-      "desc": "Enable Common Expressions, JLPT N5, and Katakana Loanwords in one click for cleaner i+1 results."
+      "desc": "Enable {sets} in one click for cleaner i+1 results."
     },
     "wordSearch": {
       "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
@@ -3602,7 +3606,6 @@
       "colState": "State",
       "colSource": "Source",
       "selectedCount": "{n} selected",
-      "markAs": "Mark as",
       "notKnown": "未知",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
@@ -3646,9 +3649,6 @@
     "derivations": {
       "title": "関連する形",
       "intro": "元の語を知っていれば、これらの形も既知として数えます。",
-      "colForm": "形",
-      "colExample": "例",
-      "colEnabled": "既知に数える",
       "offByDefault": "既定ではオフ：意味が変わることが多い形",
       "groups": {
         "honorific": "丁寧の接頭辞 お〜・ご〜",

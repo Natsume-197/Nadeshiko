@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  mdiAlertOutline,
-  mdiArrowDown,
-  mdiArrowUp,
-  mdiChevronDown,
-  mdiFilterVariant,
-  mdiMagnify,
-  mdiSort,
-} from '@mdi/js';
+import { mdiAlertOutline, mdiArrowDown, mdiArrowUp, mdiChevronDown, mdiFilterVariant, mdiSort } from '@mdi/js';
 import type { CardDeck } from '~/composables/useCardDecks';
 import {
   CARD_FILTERS,
@@ -113,23 +105,8 @@ const orders = computed(() =>
 </script>
 
 <template>
-  <div class="cards-search nd-study-box">
-    <label class="cards-search__text">
-      <UiBaseIcon :path="mdiMagnify" w="w-5" h="h-5" :size="20" class="cards-search__icon" />
-      <span class="sr-only">{{ t('study.cards.search') }}</span>
-      <input
-        v-model="text"
-        type="search"
-        :placeholder="t('study.cards.searchHint')"
-        maxlength="100"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-        enterkeyhint="search"
-        data-testid="study-cards-search"
-      />
-    </label>
-    <div class="cards-search__picks">
+  <StudySearchBox v-model="text" :label="t('study.cards.search')" :placeholder="t('study.cards.searchHint')" test-id="study-cards-search">
+    <template #picks>
       <div class="cards-search__state">
         <StudyMoreMenu id="nd-study-cards-state" :label="`${t('study.cards.show')}: ${state.name}`" button-class="nd-study-select" test-id="study-cards-state">
           <template #button>
@@ -151,8 +128,8 @@ const orders = computed(() =>
       <div v-if="decks.length > 1" class="cards-search__deck">
         <StudySelect v-model="deck" :name="t('study.decks.deck')" :options="places" test-id="study-cards-deck" />
       </div>
-    </div>
-    <div class="cards-search__menus">
+    </template>
+    <template #menus>
       <StudyMoreMenu
         id="nd-study-cards-filters"
         :label="t('study.cards.filters')"
@@ -171,61 +148,11 @@ const orders = computed(() =>
       <StudyMoreMenu v-if="listing.filter !== 'next'" id="nd-study-cards-order" :label="t('study.cards.sort.label')" :icon="mdiSort" button-class="nd-study-icon" test-id="study-cards-sort">
         <StudyMenuItem v-for="one in orders" :key="one.sort" :text="one.name" :chosen="one.chosen" :mark="listing.back ? mdiArrowDown : mdiArrowUp" :data-testid="`study-sort-${one.sort}`" @click="emit('change', one.change)" />
       </StudyMoreMenu>
-    </div>
-  </div>
+    </template>
+  </StudySearchBox>
 </template>
 
 <style scoped>
-.cards-search {
-  display: flex;
-  min-height: 54px;
-  align-items: center;
-  gap: 8px;
-  padding: 0 14px 0 20px;
-}
-
-.cards-search__text {
-  display: flex;
-  min-width: 0;
-  height: 44px;
-  flex: 1;
-  align-items: center;
-  gap: 12px;
-  color: var(--ink-faint);
-}
-
-.cards-search__text:focus-within {
-  color: var(--ink);
-}
-
-.cards-search__text input {
-  min-width: 0;
-  flex: 1;
-  outline: none;
-  background: none;
-  font-size: 15px;
-  color: var(--ink);
-}
-
-.cards-search__text input::placeholder {
-  color: var(--ink-faint);
-}
-
-.cards-search__text input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.cards-search__icon {
-  flex-shrink: 0;
-}
-
-.cards-search__picks,
-.cards-search__menus {
-  display: flex;
-  min-width: 0;
-  gap: 8px;
-}
-
 .cards-search__state {
   display: none;
 }
@@ -234,16 +161,6 @@ const orders = computed(() =>
   display: flex;
   max-width: 260px;
   min-width: 0;
-}
-
-.cards-search__picks :deep(.nd-study-select) {
-  border-color: transparent;
-  background: none;
-}
-
-.cards-search__picks :deep(.nd-study-select:hover),
-.cards-search__picks :deep([aria-expanded='true']) {
-  background: var(--surface-lift);
 }
 
 /* Where both do not fit, how many there are goes to a second line that nobody sees. */
@@ -272,11 +189,6 @@ const orders = computed(() =>
   color: var(--ink-faint);
 }
 
-.cards-search :deep(.is-on) {
-  background: var(--lift-strong);
-  color: var(--ink);
-}
-
 .cards-search__dot {
   display: grid;
   width: 8px;
@@ -297,21 +209,6 @@ const orders = computed(() =>
 }
 
 @media (max-width: 720px) {
-  .cards-search {
-    flex-wrap: wrap;
-    gap: 0 8px;
-    padding: 4px 14px 8px;
-  }
-
-  .cards-search__text {
-    flex-basis: 100%;
-  }
-
-  .cards-search__picks {
-    flex: 1 1 50%;
-    margin-inline-start: -12px;
-  }
-
   .cards-search__state {
     display: flex;
     min-width: min-content;
@@ -323,53 +220,9 @@ const orders = computed(() =>
   }
 }
 
-/* On a phone each of them is a surface of its own. */
 @media (max-width: 640px) {
-  .cards-search {
-    min-height: 0;
-    padding: 0;
-    border-radius: 0;
-    background: none;
-  }
-
-  .cards-search__text {
-    height: 48px;
-    margin-bottom: 10px;
-    padding-inline: 16px;
-    border-radius: 14px;
-    background: var(--study-panel);
-  }
-
-  .cards-search__text input {
-    font-size: 16px;
-  }
-
-  .cards-search__picks {
-    margin-inline-start: 0;
-  }
-
-  .cards-search__picks :deep(.nd-study-select) {
-    height: 42px;
-    padding-inline: 14px 10px;
-    border-radius: 12px;
-    background: var(--study-panel);
-    font-weight: 500;
-    color: var(--ink);
-  }
-
-  .cards-search :deep(.nd-study-icon) {
-    width: 42px;
-    height: 42px;
-  }
-
   .cards-search__group {
     padding: 8px 16px 6px;
-  }
-}
-
-@media (max-width: 350px) {
-  .cards-search :deep(.nd-study-icon) {
-    width: 38px;
   }
 }
 </style>

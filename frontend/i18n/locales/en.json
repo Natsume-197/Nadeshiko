@@ -3387,6 +3387,10 @@
       "title": "Roughly how much Japanese do you know?",
       "desc": "Pick a starting level in one click — you can refine it anytime with Word Sets, Anki, or manual marks.",
       "applied": "Saved! Top {n} words marked as your starting baseline.",
+      "zeroApplied": "Noted: you’re starting from scratch. The words you study will show up here.",
+      "lowerTitle": "Change to “{level}”?",
+      "lowerDesc": "The words of {sets} will no longer count as known. Your marks and what you study stay the same.",
+      "lowerButton": "Change level",
       "n5": {
         "title": "Beginner · JLPT N5",
         "desc": "I recognize greetings and basic words."
@@ -3399,7 +3403,7 @@
         "title": "Intermediate · JLPT N3",
         "desc": "I can follow everyday conversations."
       },
-      "advanced": {
+      "n2": {
         "title": "Upper-intermediate / Advanced",
         "desc": "I understand dialogue on a wide range of topics."
       }
@@ -3437,7 +3441,7 @@
       "button": "Activate in 1 click",
       "applied": "Base Word Sets activated! Your i+1 results will now be much cleaner.",
       "title": "Recommended starter sets",
-      "desc": "Enable Common Expressions, JLPT N5, and Katakana Loanwords in one click for cleaner i+1 results."
+      "desc": "Enable {sets} in one click for cleaner i+1 results."
     },
     "wordSearch": {
       "placeholder": "Check or mark a word (e.g. 卒業, ちょっと)…",
@@ -3602,7 +3606,6 @@
       "colState": "State",
       "colSource": "Source",
       "selectedCount": "{n} selected",
-      "markAs": "Mark as",
       "notKnown": "Not known",
       "clearSelection": "Cancel",
       "sourcesTooltipTitle": "Sources for this word",
@@ -3646,9 +3649,6 @@
     "derivations": {
       "title": "Related forms",
       "intro": "Count these forms as known when you know the word they come from.",
-      "colForm": "Form",
-      "colExample": "Example",
-      "colEnabled": "Count as known",
       "offByDefault": "Off by default: these often change the meaning",
       "groups": {
         "honorific": "Polite prefix お〜 / ご〜",

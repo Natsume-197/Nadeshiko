@@ -18,43 +18,52 @@ const sections = computed(() => [true, false].map(recommended => ({
 </script>
 
 <template>
-  <p v-if="quota" class="nd-settings-row-desc mb-4" data-testid="smart-search-daily-quota">
-    {{ t('comprehensionFilter.dailyQuota', quota) }}
-  </p>
-  <section class="nd-settings-section" data-testid="derivation-groups">
-    <h2 class="nd-settings-section-label">{{ t('vocabulary.derivations.title') }}</h2>
-    <p class="nd-settings-row-desc mb-4 max-w-prose">{{ t('vocabulary.derivations.intro') }}</p>
-    <div v-if="sections.length" class="space-y-6">
-      <div v-for="section in sections" :key="String(section.recommended)">
-        <p v-if="!section.recommended" class="mb-2.5 text-sm font-medium text-ink-muted">
-          {{ t('vocabulary.derivations.offByDefault') }}
-        </p>
-        <div class="nd-settings-group">
-          <label v-for="group in section.items" :key="group.key" class="nd-settings-item flex cursor-pointer items-center justify-between gap-4">
-            <span class="min-w-0">
-              <span class="nd-settings-row-title block">
-                <span class="sr-only">{{ t('vocabulary.derivations.colForm') }} </span>
-                {{ t(`vocabulary.derivations.groups.${group.key}`) }}
-              </span>
-              <span class="nd-settings-row-desc block">
-                <span class="sr-only">{{ t('vocabulary.derivations.colExample') }} </span>
-                <span lang="ja">{{ group.base }} → {{ group.derived }}</span>
-              </span>
-            </span>
-            <button type="button" class="nd-settings-switch" role="switch"
-              :aria-checked="group.enabled"
-              :aria-label="t(`vocabulary.derivations.groups.${group.key}`)"
-              :title="t('vocabulary.derivations.colEnabled')"
-              :disabled="working"
-              @click="setDerivationGroup(group.key, !group.enabled)" />
-          </label>
-        </div>
+  <div class="preferences" data-testid="derivation-groups">
+    <p v-if="quota" class="preferences__about" data-testid="smart-search-daily-quota">{{ t('comprehensionFilter.dailyQuota', quota) }}</p>
+    <p class="preferences__about">{{ t('vocabulary.derivations.intro') }}</p>
+    <StudyGroup
+      v-for="section in sections"
+      :key="String(section.recommended)"
+      page
+      :title="section.recommended ? t('vocabulary.derivations.title') : t('vocabulary.derivations.offByDefault')"
+    >
+      <StudyLine v-for="group in section.items" :key="group.key" :name="t(`vocabulary.derivations.groups.${group.key}`)">
+        <template #note><small lang="ja">{{ group.base }} → {{ group.derived }}</small></template>
+        <StudySwitch
+          :model-value="group.enabled"
+          :label="t(`vocabulary.derivations.groups.${group.key}`)"
+          :disabled="working"
+          @update:model-value="setDerivationGroup(group.key, $event)"
+        />
+      </StudyLine>
+    </StudyGroup>
+    <template v-if="sections.length === 0">
+      <p v-if="loading || !requested" role="status" class="preferences__about">{{ t('accountSettings.anki.loading') }}</p>
+      <div v-else role="status" class="preferences__about preferences__failed">
+        {{ t('errors.generic') }}
+        <button type="button" class="nd-btn nd-study-btn" @click="loadOverview(true)">{{ t('searchErrors.retry') }}</button>
       </div>
-    </div>
-    <p v-else-if="loading || !requested" role="status" class="text-sm text-ink-muted">{{ t('accountSettings.anki.loading') }}</p>
-    <div v-else role="status" class="flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-      {{ t('errors.generic') }}
-      <button type="button" class="nd-btn" @click="loadOverview(true)">{{ t('searchErrors.retry') }}</button>
-    </div>
-  </section>
+    </template>
+  </div>
 </template>
+
+<style scoped>
+.preferences {
+  display: grid;
+  gap: 20px;
+}
+
+.preferences__about {
+  max-width: 65ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.preferences__failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+</style>

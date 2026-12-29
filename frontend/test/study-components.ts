@@ -5,7 +5,7 @@ import { vi } from 'vitest';
  * lines of a menu are a double: they lead to pages of Nuxt. */
 const files = import.meta.glob<Component>(
   [
-    '../app/components/study/{Amount,Area,Bars,Default,Group,Heat,Line,MovedDays,Panel,Radio,Segments,SelectOther}.vue',
+    '../app/components/study/{Amount,Area,Bars,Default,Group,Heat,Line,MovedDays,Panel,Radio,SearchBox,Segments,SelectOther}.vue',
     '../app/components/study/{Slider,Stepper,Switch,Window}.vue',
     '../app/components/study/{cards,decks,home,import,new,rounds,settings,source,stats}/*.vue',
   ],

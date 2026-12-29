@@ -49,7 +49,7 @@ const chosen = computed(() => {
           v-for="filter in group"
           :key="filter"
           type="button"
-          class="cards-chips__state"
+          class="nd-study-state"
           :aria-pressed="filter === listing.filter"
           :data-testid="`study-filter-${filter}`"
           @click="emit('change', { filter })"
@@ -63,7 +63,7 @@ const chosen = computed(() => {
       <div class="cards-chips__group cards-chips__leeches">
         <button
           type="button"
-          class="cards-chips__state"
+          class="nd-study-state"
           :aria-pressed="leeches"
           :title="t('study.cards.leechAbout')"
           data-testid="study-mark-slipping"
@@ -138,39 +138,6 @@ const chosen = computed(() => {
 /* Their numbers would move them when they come. */
 .cards-chips__states.is-waiting {
   visibility: hidden;
-}
-
-.cards-chips__state {
-  display: flex;
-  height: 32px;
-  align-items: center;
-  gap: 6px;
-  padding-inline: 9px;
-  border-radius: 8px;
-  font-size: 14px;
-  white-space: nowrap;
-  color: var(--ink-muted);
-}
-
-.cards-chips__state:hover {
-  color: var(--ink);
-}
-
-.cards-chips__state small {
-  font-size: 13px;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink-faint);
-}
-
-.cards-chips__state[aria-pressed='true'] {
-  background: var(--lift-strong);
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.cards-chips__state[aria-pressed='true'] small {
-  color: var(--ink-muted);
 }
 
 .cards-chips__chosen {

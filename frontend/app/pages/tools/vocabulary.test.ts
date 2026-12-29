@@ -4,6 +4,8 @@ import { afterEach, describe, test, expect, beforeEach, vi } from 'vitest';
 import { reactive, ref } from 'vue';
 import type { AnkiLink, AnkiNames } from '@brigadasos/nadeshiko-shared/ankiAddon';
 import { ankiLink } from '../../../test/anki-addon-server';
+import { studyComponents, studyStubs } from '../../../test/study-components';
+import VocabularyFilters from '~/components/vocabulary/Filters.vue';
 import WordMenu from '~/components/study/WordMenu.vue';
 import WordState from '~/components/study/WordState.vue';
 import AnkiAddonCards from '~/components/user/AnkiAddonCards.vue';
@@ -35,9 +37,13 @@ const historyState = { back: '' as string | null };
 vi.stubGlobal('useRouter', () => ({ replace, options: { history: { state: historyState } } }));
 const fetchMock = vi.fn();
 vi.stubGlobal('$fetch', fetchMock);
-vi.stubGlobal('useI18n', () => ({ t: (k: string, values?: { title?: string }) => k + (values?.title ?? '') }));
+vi.stubGlobal('useI18n', () => ({
+  locale: ref('en'),
+  t: (k: string, values?: { title?: string; sets?: string }) => k + (values?.title ?? values?.sets ?? ''),
+}));
 vi.stubGlobal('useFormat', () => ({ formatNumber: (n: number) => String(n) }));
 vi.stubGlobal('useLocalePath', () => (p: string) => p);
+vi.stubGlobal('usePhone', () => ref(false));
 const capture = vi.fn();
 vi.stubGlobal('usePostHog', () => ({ capture }));
 vi.stubGlobal('definePageMeta', vi.fn());
@@ -80,7 +86,8 @@ let serverStates: Record<number, any> = {};
 const loadOverview = vi.fn();
 const loadWordSets = vi.fn();
 const loadUnmatched = vi.fn();
-const setBootstrapRank = vi.fn();
+const setBootstrapRank = vi.fn(async (_rank: number | null) => true);
+const setLevel = vi.fn(async (_level: string) => true);
 const subscribeWordSet = vi.fn();
 const markWord = vi.fn();
 const markWordsBulk = vi.fn();
@@ -108,6 +115,7 @@ vi.mock('~/composables/useVocabulary', () => ({
     loadWordSets,
     loadUnmatched,
     setBootstrapRank,
+    setLevel,
     subscribeWordSet,
     wordChanges,
     wordStates,
@@ -159,8 +167,15 @@ function mountPage() {
   const page = mount(VocabularyPage, {
     global: {
       mocks: { $t: (k: string) => k },
-      components: { UserAnkiAddonCards: AnkiAddonCards, StudyWordState: WordState, StudyWordMenu: WordMenu },
+      components: {
+        ...studyComponents,
+        VocabularyFilters,
+        UserAnkiAddonCards: AnkiAddonCards,
+        StudyWordState: WordState,
+        StudyWordMenu: WordMenu,
+      },
       stubs: {
+        ...studyStubs,
         UiCallout: { template: '<div><slot /></div>' },
         UiBaseIcon: true,
         NuxtLink: { props: ['to'], template: '<a :href="to"><slot /></a>' },
@@ -294,7 +309,7 @@ describe('studio/vocabulary.vue', () => {
     expect(presetBtn).toBeDefined();
     await presetBtn?.trigger('click');
     await flushPromises();
-    expect(setBootstrapRank).toHaveBeenCalledWith(800);
+    expect(setLevel).toHaveBeenCalledWith('n5');
   });
 
   test('names the words that come from the reviews, and filters by them', async () => {
@@ -305,7 +320,7 @@ describe('studio/vocabulary.vue', () => {
     expect(wrapper.get('table').text()).toContain('study.title');
     expect(wrapper.text()).not.toContain('nadeshiko');
     fetchMock.mockClear();
-    await wrapper.get('select:has(option[value="nadeshiko"])').setValue('nadeshiko');
+    await wrapper.get('[data-testid="vocabulary-source"]').setValue('study.title');
     await flushPromises();
     expect(fetchMock.mock.calls[0]?.[0]).toContain('source=nadeshiko');
     wrapper.unmount();
@@ -416,6 +431,30 @@ describe('the list of words', () => {
       expect.objectContaining({ manual: true }),
       'vocabulary-browse',
     );
+    page.unmount();
+  });
+
+  test('does not say that there are none until they come', async () => {
+    const theirs = overview.value;
+    overview.value = null;
+    let arrive = () => {};
+    loadOverview.mockReturnValueOnce(
+      new Promise((done) => {
+        arrive = () => {
+          overview.value = theirs;
+          done(theirs);
+        };
+      }),
+    );
+    const page = mountPage();
+    await flushPromises();
+    expect(page.findAll('nav button')).toHaveLength(4);
+    expect(page.find('tbody[role="status"]').exists()).toBe(true);
+    expect(page.text()).not.toContain('vocabulary.browse.empty');
+    arrive();
+    await flushPromises();
+    expect(page.find('tbody[role="status"]').exists()).toBe(false);
+    expect(page.findAll('[data-testid="word-state-button"]')).toHaveLength(2);
     page.unmount();
   });
 
@@ -580,8 +619,9 @@ test.each([
   historyState.back = back;
   titleContext.value = { path: back, title: 'Sousou no Frieren' };
   hasProfile.value = false;
-  setBootstrapRank.mockImplementationOnce(async () => {
+  setLevel.mockImplementationOnce(async () => {
     hasProfile.value = true;
+    return true;
   });
   const wrapper = mountPage();
   await flushPromises();
@@ -747,13 +787,16 @@ describe('personalize a search', () => {
     await wrapper.get('[data-testid="setup-level"]').trigger('click');
     const target = historyState.back;
     historyState.back = '/unrelated';
-    setBootstrapRank.mockImplementationOnce(async () => {
+    // A search has nothing to go by for somebody who starts from nothing.
+    expect(wrapper.find('[data-testid="setup-zero"]').exists()).toBe(false);
+    setLevel.mockImplementationOnce(async () => {
       overview.value.frequencyBootstrapRank = 800;
       hasProfile.value = true;
+      return true;
     });
     await wrapper.get('[data-testid="setup-n5"]').trigger('click');
     await flushPromises();
-    expect(setBootstrapRank).toHaveBeenCalledWith(800);
+    expect(setLevel).toHaveBeenCalledWith('n5');
     expect(navigateTo).not.toHaveBeenCalled();
     expect(setComprehensionFilter).not.toHaveBeenCalled();
     await wrapper.get('[data-testid="try-search-setup"]').trigger('click');
@@ -763,6 +806,7 @@ describe('personalize a search', () => {
   });
 
   test('stays on the picker if saving the level failed', async () => {
+    setLevel.mockResolvedValueOnce(false);
     const wrapper = mountPage();
     await flushPromises();
     await wrapper.get('[data-testid="setup-level"]').trigger('click');
@@ -927,5 +971,111 @@ describe('which way the reader came in', () => {
     mountPage();
     await flushPromises();
     expect(opened()).toEqual([{ via, from: null }]);
+  });
+});
+
+describe('what they say that they know', () => {
+  const button = (page: VueWrapper, text: string) => page.findAll('button').find((b) => b.text().includes(text));
+  const openLevels = async () => {
+    route.query = { tab: 'sources' };
+    const page = mountPage();
+    await flushPromises();
+    const row = page.findAll('tr').find((one) => one.text().includes('vocabulary.options.frequencyTitle'));
+    await row!.findAll('button').at(-1)!.trigger('click');
+    await flushPromises();
+    return page;
+  };
+  const jlpt = (state: Record<string, string | null>) =>
+    Object.entries(state).map(([name, subscriptionState], i) => ({
+      id: i + 1,
+      slug: `jlpt-${name}`,
+      name: name.toUpperCase(),
+      wordCount: 1,
+      subscriptionState,
+      learning: false,
+    }));
+
+  test('starting from nothing is an answer, and is not asked again', async () => {
+    hasProfile.value = false;
+    overview.value = makeOverview({ frequencyBootstrapRank: null, sources: [], ankiConfig: null });
+    wordSets.value = jlpt({ n5: null, n4: null });
+    const page = mountPage();
+    await flushPromises();
+    setLevel.mockImplementationOnce(async () => {
+      overview.value = { ...overview.value, frequencyBootstrapRank: 0 };
+      return true;
+    });
+    await page.get('[data-testid="level-zero"]').trigger('click');
+    await flushPromises();
+    expect(setLevel).toHaveBeenCalledWith('zero');
+    expect(page.find('[data-testid="level-zero"]').exists()).toBe(false);
+    expect(page.text()).toContain('vocabulary.presets.zeroApplied');
+
+    page.unmount();
+    const again = mountPage();
+    await flushPromises();
+    expect(again.text()).not.toContain('vocabulary.onboarding.subtitle');
+    expect(again.find('table').exists()).toBe(true);
+  });
+
+  test('a lower level says which lists go, and changes nothing until they agree', async () => {
+    wordSets.value = jlpt({ n5: 'known', n4: 'known', n3: 'known', n2: 'ignored', n1: null });
+    const page = await openLevels();
+    await page.get('[data-testid="level-n5"]').trigger('click');
+    await flushPromises();
+    const dialog = page.findComponent({ name: 'CommonConfirmModal' });
+    expect(dialog.attributes('description')).toBe('vocabulary.presets.lowerDescN4 and N3');
+    expect(setLevel).not.toHaveBeenCalled();
+    dialog.vm.$emit('confirm');
+    await flushPromises();
+    expect(setLevel).toHaveBeenCalledWith('n5');
+  });
+
+  test('a higher level takes nothing away, so it is not asked', async () => {
+    wordSets.value = jlpt({ n5: 'known', n4: null, n3: null, n2: null, n1: 'known' });
+    const page = await openLevels();
+    await page.get('[data-testid="level-n2"]').trigger('click');
+    await flushPromises();
+    expect(setLevel).toHaveBeenCalledWith('n2');
+  });
+
+  test.each([
+    ['anki', true],
+    ['nadeshiko', false],
+  ])('with words from %s, the common words are offered: %s', async (source, offered) => {
+    overview.value = makeOverview({
+      frequencyBootstrapRank: null,
+      commonWords: { known: 7, total: 2000 },
+      sources: [{ source, count: 7, updatedAt: '2026-12-05T00:00:00Z' }],
+    });
+    const page = mountPage();
+    await flushPromises();
+    expect(page.find('[data-testid="common-words-hint"]').exists()).toBe(offered);
+    if (!offered) return;
+    await button(page, 'vocabulary.commonWords.button')!.trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenLastCalledWith(2000);
+    await page.get('[data-testid="vocabulary-undo"]').trigger('click');
+    await flushPromises();
+    expect(setBootstrapRank).toHaveBeenLastCalledWith(null);
+    expect(page.find('[data-testid="vocabulary-undo"]').exists()).toBe(false);
+  });
+
+  test.each([
+    ['somebody with a level', 800, false, 'JLPT N5, Expressions, and Loanwords'],
+    ['somebody whose deck teaches N5', 800, true, 'Expressions and Loanwords'],
+    ['somebody who starts from nothing', 0, false, 'Loanwords'],
+  ])('to %s, only sets that they are likely to know are recommended', async (_, rank, learning, names) => {
+    route.query = { tab: 'sets' };
+    overview.value = makeOverview({ frequencyBootstrapRank: rank });
+    const set = { wordCount: 1, subscriptionState: null };
+    wordSets.value = [
+      { ...set, id: 1, slug: 'jlpt-n5', name: 'JLPT N5', learning },
+      { ...set, id: 2, slug: 'expressions', name: 'Expressions', learning: false },
+      { ...set, id: 3, slug: 'english-loanwords', name: 'Loanwords', learning: false },
+    ];
+    const page = mountPage();
+    await flushPromises();
+    expect(page.text()).toContain(`vocabulary.recommendedSets.desc${names}vocabulary`);
   });
 });
