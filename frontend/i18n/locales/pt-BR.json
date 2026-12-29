@@ -352,7 +352,7 @@
   "home": {
     "supportOnPatreon": "Apoie no Patreon",
     "version": "v{version}",
-    "nadeDbDescription": "Busque mais de um milhão de frases em japonês de animes, doramas e vídeos do YouTube, com áudio, imagem e traduções disponíveis em inglês e espanhol. Feito para {sentenceMining}.",
+    "nadeDbDescription": "Busque mais de um milhão de frases em japonês de animes, doramas, vídeos do YouTube e audiolivros, com áudio, imagem e traduções disponíveis em inglês e espanhol. Feito para {sentenceMining}: encontre uma palavra em uma cena real, salve e revise aqui ou no Anki.",
     "sentenceMiningLabel": "mineração de frases",
     "nadeDbDescriptionJpSearch": "Busque em japonês",
     "nadeDbDescriptionOtherSearch": "Busque em inglês ou espanhol",

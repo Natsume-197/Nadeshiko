@@ -352,7 +352,7 @@
   "home": {
     "supportOnPatreon": "Patreonで支援する",
     "version": "v{version}",
-    "nadeDbDescription": "アニメ・ドラマ・YouTubeの日本語例文を100万件以上収録。音声や画像、翻訳で使い方を確認し、Ankiの学習カードに取り込めます。{sentenceMining}に最適です。",
+    "nadeDbDescription": "アニメ・ドラマ・YouTube・オーディオブックの日本語例文を100万件以上収録。音声や画像、翻訳で使い方を確認できます。気になった単語は実際のシーンと一緒に保存して、NadeshikoでもAnkiでも復習できます。{sentenceMining}に最適です。",
     "sentenceMiningLabel": "例文採集（センテンスマイニング）",
     "nadeDbDescriptionJpSearch": "日本語で検索",
     "nadeDbDescriptionOtherSearch": "英語で検索",

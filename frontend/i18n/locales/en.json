@@ -352,7 +352,7 @@
   "home": {
     "supportOnPatreon": "Support us on Patreon",
     "version": "v{version}",
-    "nadeDbDescription": "Search over a million Japanese sentences from anime, J-drama, YouTube and audiobooks, each with audio, screenshot, translations and Anki export. Built for {sentenceMining}.",
+    "nadeDbDescription": "Search over a million Japanese sentences from anime, J-drama, YouTube and audiobooks, with audio, screenshots and translations. Built for {sentenceMining}: find a word in a real scene, save it, and review it here or in Anki.",
     "sentenceMiningLabel": "sentence mining",
     "nadeDbDescriptionJpSearch": "Search in Japanese",
     "nadeDbDescriptionOtherSearch": "Search in English",

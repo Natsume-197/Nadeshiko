@@ -352,7 +352,7 @@
   "home": {
     "supportOnPatreon": "Apóyanos en Patreon",
     "version": "v{version}",
-    "nadeDbDescription": "Busca entre más de un millón de frases en japonés de anime, series y YouTube. Consulta el audio, las imágenes y las traducciones al español, y crea tarjetas de estudio en Anki: ideal para la {sentenceMining}.",
+    "nadeDbDescription": "Busca entre más de un millón de frases en japonés de anime, series, YouTube y audiolibros, con audio, imágenes y traducciones al español. Ideal para la {sentenceMining}: encuentra una palabra en una escena real, guárdala y repásala aquí o en Anki.",
     "sentenceMiningLabel": "minería de frases",
     "nadeDbDescriptionJpSearch": "Buscar en japonés",
     "nadeDbDescriptionOtherSearch": "Buscar en español",
