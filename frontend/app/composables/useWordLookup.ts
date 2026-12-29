@@ -1,16 +1,10 @@
 import { computed, ref, shallowRef } from 'vue';
+import type { WordRef } from '~/utils/tokenEnrichment';
 import { fetchWord, peekWord, type WordLookup } from '~/utils/wordLookup';
 import { lookupState, type DictionaryCandidate, type DictionaryWord } from '~/utils/wordCard';
 
-/** A word the card can ask about. The shape `peekWord`/`fetchWord` key on: two
- *  tokens for the same word in the same shape are interchangeable, two
- *  spellings of it are not. */
-export interface LookupRef {
-  lemma: string;
-  surface: string;
-  reading: string;
-  pos: string;
-}
+/** A word the card can ask about. The same shape prefetch caches as `WordRef`. */
+export type LookupRef = WordRef;
 
 /** What the card SAYS when it has no senses to print. 'missing' is specifically
  *  "we asked and there is no entry"; a lookup that could not be made stays
