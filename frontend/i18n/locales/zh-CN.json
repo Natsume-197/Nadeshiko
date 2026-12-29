@@ -5467,19 +5467,24 @@
       "chosen": "已选 {count} 个",
       "ways": {
         "kana": "假名",
-        "kanaAbout": "逐行学习平假名和片假名，并配合只用已学假名写成的场景词语。",
+        "kanaAbout": "平假名和片假名",
         "kanji": "汉字",
-        "kanjiAbout": "用列表、影视作品或自己的文本练习书写和识别汉字。",
+        "kanjiAbout": "练习书写或识别",
         "show": "剧集或电影",
-        "showAbout": "学习动画、日剧或电影里的单词。",
+        "showAbout": "动画或真人影视",
         "list": "单词表",
-        "listAbout": "学习日语中最常用的单词，或某个 JLPT 等级的单词。",
+        "listAbout": "最初的 1,500 个、JLPT 或主题",
         "text": "你自己的文本",
-        "textAbout": "粘贴文本或打开文件：字幕、书籍、歌词。",
+        "textAbout": "字幕、书籍、歌词",
         "anki": "Anki",
-        "ankiAbout": "导入单词、同步牌组或导入文件。",
+        "ankiAbout": "同步牌组或打开 .apkg",
         "empty": "空牌组",
-        "emptyAbout": "从零开始，从任何句子添加单词。"
+        "emptyAbout": "从任意例句添加单词"
+      },
+      "wayGroups": {
+        "words": "单词",
+        "characters": "假名和汉字",
+        "other": "其他开始方式"
       },
       "results": "搜索结果",
       "easiest": "从最简单的开始",

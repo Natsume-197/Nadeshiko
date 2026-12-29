@@ -5467,19 +5467,24 @@
       "chosen": "{count} dipilih",
       "ways": {
         "kana": "Kana",
-        "kanaAbout": "Pelajari hiragana dan katakana baris demi baris, dengan kata dari adegan yang sudah bisa kamu baca.",
+        "kanaAbout": "Hiragana dan katakana",
         "kanji": "Kanji",
-        "kanjiAbout": "Latih tulisan atau pengenalan kanji dari daftar, tayangan, atau teks sendiri.",
+        "kanjiAbout": "Menulis atau mengenali",
         "show": "Serial atau film",
-        "showAbout": "Pelajari kata dari anime, drama, atau film.",
+        "showAbout": "Anime atau live action",
         "list": "Daftar kata",
-        "listAbout": "Pelajari kata paling umum dalam bahasa Jepang, atau kata dari satu level JLPT.",
+        "listAbout": "1.500 kata pertama, JLPT, tema",
         "text": "Teksmu sendiri",
-        "textAbout": "Tempel teks atau buka berkas: subtitle, buku, lagu.",
+        "textAbout": "Subtitle, buku, lagu",
         "anki": "Anki",
-        "ankiAbout": "Ambil kata, sinkronkan dek, atau impor berkas.",
+        "ankiAbout": "Sinkronkan atau buka .apkg",
         "empty": "Dek kosong",
-        "emptyAbout": "Mulai dari kosong dan tambahkan kata dari kalimat mana pun."
+        "emptyAbout": "Tambahkan kata dari kalimat"
+      },
+      "wayGroups": {
+        "words": "Kata",
+        "characters": "Aksara",
+        "other": "Cara lain untuk mulai"
       },
       "results": "Hasil",
       "easiest": "Yang paling mudah dulu",

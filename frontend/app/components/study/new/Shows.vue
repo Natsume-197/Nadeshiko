@@ -11,8 +11,13 @@ const props = defineProps<{
   fromZero: boolean;
   /** Only shows of this kind, when they said what they like to watch. */
   category?: string | null;
+  /** What the reader has is not here yet. */
+  waiting?: boolean;
 }>();
 const emit = defineEmits<{ toggle: [source: SourceName] }>();
+
+/** As many as the window shows at once. */
+const PLACES = 12;
 
 const { t } = useI18n();
 const { formatPercent } = useFormat();
@@ -47,7 +52,7 @@ const what = ({ media }: SourceName) =>
       <input v-model="query" type="search" :placeholder="t('study.new.search')" :aria-label="t('study.new.search')" autocomplete="off" spellcheck="false" data-testid="study-show-search" />
     </div>
     <p class="shows__label" role="status">{{ label }}</p>
-    <ul v-if="shows.length > 0" class="shows__all">
+    <ul v-if="!waiting && shows.length > 0" class="shows__all">
       <li v-for="{ source, percent } in shows" :key="source.media?.publicId">
         <button type="button" class="show" :aria-pressed="has(source)" :data-testid="`study-show-${source.media?.publicId}`" @click="emit('toggle', source)">
           <span class="show__cover">
@@ -60,11 +65,13 @@ const what = ({ media }: SourceName) =>
         </button>
       </li>
     </ul>
-    <p v-else-if="isSearching ? failed : noIdeas" class="shows__none">
+    <p v-else-if="!waiting && (isSearching ? failed : noIdeas)" class="shows__none">
       {{ t(isSearching ? 'study.new.searchFailed' : 'study.new.noIdeas') }}
     </p>
-    <p v-else-if="searched && !loading" class="shows__none">{{ t('study.new.noShows') }}</p>
-    <span v-else class="nd-spinner shows__wait" role="status" :aria-label="t('study.loading')" />
+    <p v-else-if="!waiting && searched && !loading" class="shows__none">{{ t('study.new.noShows') }}</p>
+    <div v-else class="shows__all animate-pulse" role="status" :aria-label="t('study.loading')" data-testid="study-shows-loading">
+      <div v-for="place in PLACES" :key="place" class="place" aria-hidden="true"><span class="show__cover" /><span /><span /></div>
+    </div>
   </div>
 </template>
 
@@ -122,8 +129,20 @@ const what = ({ media }: SourceName) =>
   color: var(--ink-muted);
 }
 
-.shows__wait {
-  margin: 48px auto;
+/* Where a show will be: its cover, its name and what it is. */
+.place > :not(.show__cover) {
+  display: block;
+  width: 85%;
+  height: 12px;
+  margin-top: 13px;
+  border-radius: 4px;
+  background: var(--study-track);
+}
+
+.place > :last-child {
+  width: 55%;
+  height: 10px;
+  margin-top: 10px;
 }
 
 .show {

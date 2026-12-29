@@ -5467,19 +5467,24 @@
       "chosen": "{count} escolhido | {count} escolhidos",
       "ways": {
         "kana": "Kana",
-        "kanaAbout": "Aprenda hiragana e katakana linha por linha, com palavras de cenas que você já consegue ler.",
+        "kanaAbout": "Hiragana e katakana",
         "kanji": "Kanji",
-        "kanjiAbout": "Pratique a escrita ou o reconhecimento com listas, séries ou textos próprios.",
+        "kanjiAbout": "Escrever ou reconhecer",
         "show": "Série ou filme",
-        "showAbout": "Estude as palavras de um anime, um dorama ou um filme.",
+        "showAbout": "Anime ou live-action",
         "list": "Lista de palavras",
-        "listAbout": "Estude as palavras mais comuns do japonês, ou as de um nível do JLPT.",
+        "listAbout": "Primeiras 1.500, JLPT, temas",
         "text": "Seu próprio texto",
-        "textAbout": "Cole um texto ou abra um arquivo: legendas, um livro, uma música.",
+        "textAbout": "Legendas, livros, músicas",
         "anki": "Anki",
-        "ankiAbout": "Traga palavras, sincronize baralhos ou importe um arquivo.",
+        "ankiAbout": "Sincronize ou abra um .apkg",
         "empty": "Baralho vazio",
-        "emptyAbout": "Comece do zero e adicione palavras de qualquer frase."
+        "emptyAbout": "Adicione palavras de frases"
+      },
+      "wayGroups": {
+        "words": "Palavras",
+        "characters": "Caracteres",
+        "other": "Outras formas de começar"
       },
       "results": "Resultados",
       "easiest": "Os mais fáceis primeiro",

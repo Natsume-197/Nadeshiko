@@ -218,6 +218,19 @@ const isOpen = () => newDeck.useNewDeck().value !== null;
 const created = () => study.createDeck.mock.calls.at(-1)?.[0] as { name: string; sources: Asked[]; settings?: object };
 
 describe('a new deck', () => {
+  test('is made in one of the ways, which go by what is learned from them', async () => {
+    const it = await open();
+    const groups = it.page
+      .findAll('.ways section')
+      .map((group) => [group.get('h3').text(), ...group.findAll('.way b').map((name) => name.text())]);
+    expect(groups).toEqual([
+      ['Words', 'Show or film', 'Word list', 'Your own text'],
+      ['Characters', 'Kana', 'Kanji'],
+      ['Other ways to start', 'Anki', 'Empty deck'],
+    ]);
+    // None of them is left out.
+    for (const way of newDeck.DECK_WAYS) expect(it.at(`study-way-${way}`).exists(), way).toBe(true);
+  });
   test('a filtered grid can be edited before adding it to an existing deck', async () => {
     vi.stubGlobal('useNadeshikoSdk', () => ({}));
     const it = await open({ source: { kanji: { name: 'N5', characters: '食月', skill: 'recognition' } } });
@@ -260,13 +273,16 @@ describe('a new deck', () => {
       { kind: 'kanji', kanji: { name: 'Kanken 9級', characters: '雲', skill: 'both', unit: 'word', previous: '雨' } },
     ]);
   });
-  test('a press on hiragana is all it takes: its deck has every kana in order', async () => {
+  test('hiragana alone: its deck has every kana in order', async () => {
     const it = await open();
     await it.press('study-way-kana');
     expect(it.text('study-kana-hiragana')).toBe('あHiragana104 kana');
     expect(it.text('study-kana-katakana')).toBe('アKatakana124 kana');
-    expect(it.at('study-new-next').exists()).toBe(false);
+    expect(it.at('study-new-kana').attributes('disabled')).toBeDefined();
     await it.press('study-kana-hiragana');
+    expect(it.at('study-kana-hiragana').attributes('aria-pressed')).toBe('true');
+    expect(isOpen()).toBe(true);
+    await it.press('study-new-kana');
     expect(isOpen()).toBe(false);
     expect(created()).toMatchObject({
       name: 'Kana',
@@ -274,6 +290,22 @@ describe('a new deck', () => {
     });
     const [{ kanji }] = created().sources as unknown as [{ kanji: { characters: string } }];
     expect(kanji.characters).toBe(kanaCourse('hiragana'));
+  });
+  test('both kana go in one deck, hiragana first, and one can be left out again', async () => {
+    const it = await open();
+    await it.press('study-way-kana', 'study-kana-katakana', 'study-kana-hiragana', 'study-new-kana');
+    expect(study.createDeck).toHaveBeenCalledTimes(1);
+    const names = () => (created().sources as unknown as { kanji: { name: string } }[]).map(({ kanji }) => kanji.name);
+    expect(names()).toEqual(['Hiragana', 'Katakana']);
+    const again = await open();
+    await again.press(
+      'study-way-kana',
+      'study-kana-hiragana',
+      'study-kana-katakana',
+      'study-kana-hiragana',
+      'study-new-kana',
+    );
+    expect(names()).toEqual(['Katakana']);
   });
   test('katakana goes behind hiragana, in the deck of kana that is there', async () => {
     const kanji = { name: 'Hiragana', unit: 'kana', characters: kanaCourse('hiragana'), skill: 'recognition' } as const;
@@ -287,7 +319,7 @@ describe('a new deck', () => {
     });
     study.createDeck.mockClear();
     const it = await open();
-    await it.press('study-way-kana', 'study-kana-katakana');
+    await it.press('study-way-kana', 'study-kana-katakana', 'study-new-kana');
     expect(study.createDeck).not.toHaveBeenCalled();
     expect(study.addSources).toHaveBeenLastCalledWith(3, [
       expect.objectContaining({
@@ -360,15 +392,6 @@ describe('a new deck', () => {
   test('of a show: which of its words, and its name', async () => {
     const it = await open();
     expect(it.title()).toBe('New deck');
-    expect(it.page.findAll('.way__name b').map((way) => way.text())).toEqual([
-      'Show or film',
-      'Word list',
-      'Your own text',
-      'Kana',
-      'Kanji',
-      'Anki',
-      'Empty deck',
-    ]);
     await it.press('study-way-show');
     // The ones that they would understand best go first, with how much of them they know.
     expect(it.text('study-show-bocchi')).toBe('Bocchi the Rock!12 episodes82%');
@@ -558,7 +581,9 @@ describe('more to learn from, for a deck that is there', () => {
   test('is a show, a list or a text, and not what it has', async () => {
     const it = await open(start);
     expect(it.title()).toBe('Add source');
+    expect(it.page.findAll('.ways h3').map((name) => name.text())).toEqual(['Words', 'Characters']);
     expect(it.page.findAll('.way')).toHaveLength(5);
+    expect(it.at('study-way-empty').exists()).toBe(false);
     await it.press('study-way-list', 'study-lists-jlpt');
     expect(it.at('study-list-jlpt-n5').attributes('disabled')).toBeDefined();
     expect(it.text('study-list-jlpt-n5')).toContain('You have it already');
@@ -603,6 +628,23 @@ test('from the page of an episode its words go to a deck of theirs, or to a new 
   await other.at('study-new-into-new').get('input').setValue();
   await other.finish();
   expect(created().name).toBe('Bocchi the Rock!');
+});
+
+test('the places of the shows are there until they come, and until it is known what the reader has', async () => {
+  const [found, has] = [ideas.value, study.summary.value];
+  ideas.value = [];
+  const it = await open({ way: 'show' });
+  expect(it.at('study-shows-loading').findAll('.place')).toHaveLength(12);
+  expect(it.page.find('.nd-spinner').exists()).toBe(false);
+  study.summary.value = null;
+  ideas.value = found;
+  await flushPromises();
+  expect(it.at('study-shows-loading').exists()).toBe(true);
+  expect(it.page.find('.nd-spinner').exists()).toBe(false);
+  study.summary.value = has;
+  await flushPromises();
+  expect(it.at('study-shows-loading').exists()).toBe(false);
+  expect(it.at('study-show-bocchi').exists()).toBe(true);
 });
 
 describe('with Anki', () => {

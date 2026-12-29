@@ -14,8 +14,7 @@ const newDeck = useNewDeck();
 
 <style scoped>
 .first {
-  max-width: 560px;
-  margin: 24px auto 0;
+  margin-top: 24px;
 }
 
 .first h2 {

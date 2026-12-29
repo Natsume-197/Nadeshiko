@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
+import { mdiCheck } from '@mdi/js';
 import { kanaCourse, kanaRows } from '@brigadasos/nadeshiko-shared/studyKana';
 
-/** Hiragana or katakana: each one is a whole course, in its only order, so there is nothing else to choose. */
-const props = defineProps<{ isHere: (characters: string) => boolean; busy: boolean }>();
-const emit = defineEmits<{ choose: [source: SourceName] }>();
+/** Hiragana, katakana or both: each one is a whole course, in its only order, so there is nothing else to choose. */
+const props = defineProps<{ isHere: (characters: string) => boolean; has: (source: SourceName) => boolean; busy: boolean }>();
+const emit = defineEmits<{ toggle: [source: SourceName] }>();
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 
@@ -29,8 +30,9 @@ const courses = computed(() =>
 
 <template>
   <ul class="kana">
-    <li v-for="{ script, letter, name, about, isHere: has, source } in courses" :key="script">
-      <button type="button" class="kana__course" :disabled="has || busy" :data-testid="`study-kana-${script}`" @click="emit('choose', source)">
+    <li v-for="{ script, letter, name, about, isHere: isLearned, source } in courses" :key="script">
+      <button type="button" class="kana__course" :class="{ 'is-on': has(source) }" :aria-pressed="has(source)" :disabled="isLearned || busy" :data-testid="`study-kana-${script}`" @click="emit('toggle', source)">
+        <i v-if="!isLearned"><UiBaseIcon v-if="has(source)" :path="mdiCheck" w="w-[15px]" h="h-[15px]" :size="15" /></i>
         <span lang="ja" aria-hidden="true">{{ letter }}</span>
         <b>{{ name }}</b>
         <small>{{ about }}</small>
@@ -47,6 +49,7 @@ const courses = computed(() =>
 }
 
 .kana__course {
+  position: relative;
   display: grid;
   width: 100%;
   justify-items: center;
@@ -60,8 +63,33 @@ const courses = computed(() =>
 }
 
 .kana__course:hover:not(:disabled) {
-  border-color: var(--line-hover);
   background: var(--surface-lift);
+}
+
+.kana__course:hover:not(:disabled, .is-on) {
+  border-color: var(--line-hover);
+}
+
+.kana__course.is-on {
+  border-color: var(--ink);
+}
+
+.kana__course i {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 1.5px solid var(--ink-faint);
+  border-radius: 50%;
+}
+
+.kana__course.is-on i {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--background);
 }
 
 .kana__course:disabled {
@@ -91,6 +119,10 @@ const courses = computed(() =>
     border-color: transparent;
     border-radius: 16px;
     background: var(--study-panel);
+  }
+
+  .kana__course.is-on {
+    border-color: var(--ink);
   }
 }
 </style>

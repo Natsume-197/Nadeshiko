@@ -5467,19 +5467,24 @@
       "chosen": "{count} chosen",
       "ways": {
         "kana": "Kana",
-        "kanaAbout": "Learn hiragana and katakana row by row, with words from scenes you can already read.",
+        "kanaAbout": "Hiragana and katakana",
         "kanji": "Kanji",
-        "kanjiAbout": "Practise writing or recognition with a list, a show or your own text.",
+        "kanjiAbout": "Write them or recognize them",
         "show": "Show or film",
-        "showAbout": "Study the words of an anime, a drama or a film.",
+        "showAbout": "Anime or live action",
         "list": "Word list",
-        "listAbout": "Study the most common words in Japanese, or the ones of a JLPT level.",
+        "listAbout": "First 1,500, JLPT, themes",
         "text": "Your own text",
-        "textAbout": "Paste a text or open a file: subtitles, a book, a song.",
+        "textAbout": "Subtitles, books, songs",
         "anki": "Anki",
-        "ankiAbout": "Bring in words, sync decks or import a file.",
+        "ankiAbout": "Sync decks or open an .apkg",
         "empty": "Empty deck",
-        "emptyAbout": "Start with nothing and add words from any sentence."
+        "emptyAbout": "Add words from any sentence"
+      },
+      "wayGroups": {
+        "words": "Words",
+        "characters": "Characters",
+        "other": "Other ways to start"
       },
       "results": "Results",
       "easiest": "Easiest first",
