@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { PREDICTIONS_PER_MINUTE } from '#shared/utils/wordPrediction';
 import type { WordRef } from '~/utils/tokenEnrichment';
 
 /**
@@ -396,7 +397,7 @@ describe('sentence predictions', () => {
   it('stays under the route limit whoever asks, so a busy minute never pauses predictions', async () => {
     fetchMock.mockResolvedValue({ answers: [answer('en')] });
     for (let i = 0; i < 20; i++) await predict([ref(`word-${i}`)]);
-    expect(fetchMock).toHaveBeenCalledTimes(14);
+    expect(fetchMock).toHaveBeenCalledTimes(PREDICTIONS_PER_MINUTE);
     expect(await mod.prefetchVisibleWords([ref('犬')], 'en')).toBe('stopped');
     expect(await mod.fetchWord(ref('猫'), 'en')).toMatchObject({ reason: 'missing' });
   });
