@@ -86,7 +86,7 @@
     "@aws-sdk/s3-request-presigner": "^3.1198.0",
     "@better-auth/api-key": "^1.7.32",
     "@brigadasos/nadeshiko-shared": "*",
-    "@elastic/elasticsearch": "^9.5.1",
+    "@elastic/elasticsearch": "^9.6.1",
     "@huggingface/transformers": "^4.4.0",
     "@nahkies/typescript-express-runtime": "0.26.0",
     "@open-spaced-repetition/binding": "^0.6.3",
