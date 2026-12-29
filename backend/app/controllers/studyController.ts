@@ -11,6 +11,7 @@ import {
   CARD_ACTIONS,
   type CardAction,
   DECK_NAME_LENGTH,
+  STUDY_SESSION_MAX_HELD,
 } from '@brigadasos/nadeshiko-shared/studyApi';
 import { AppDataSource } from '@config/database';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
@@ -64,9 +65,6 @@ import { recordOf } from '@brigadasos/nadeshiko-shared/records';
 
 /** Studying words here (task 73). Session-only routes under `/v1/user/study`, for the site; not part of the API. */
 
-/** Cards a page can be holding when it asks for more. */
-const MAX_HELD = 200;
-
 /** Our ids of these scenes, without what is no id. */
 const segmentIds = (publicIds: ReadonlyArray<string | null | undefined>) =>
   segmentIdsOf(AppDataSource, publicIds.filter(isPublicId));
@@ -103,7 +101,7 @@ const readHeldDecks = (raw: unknown, have: readonly string[]): Array<number | nu
 export async function startStudySession(req: Request, res: Response): Promise<void> {
   const user = assertReader(req);
   const body = bodyOf(req);
-  const have = readKeys(body.have ?? [], MAX_HELD);
+  const have = readKeys(body.have ?? [], STUDY_SESSION_MAX_HELD);
   const inDecks = readHeldDecks(body.decks, have);
   const limit = readBoundedInt(body.limit, { fallback: SESSION_BATCH_SIZE, min: 1, max: 30 });
   if (limit === null) throw new InvalidRequestError('limit must be a whole number');
