@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { User } from '@app/models';
 import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import type { ImportedCard, ImportedReview } from '@brigadasos/nadeshiko-shared/studyImport';
@@ -55,12 +55,18 @@ const bring = async (cards: ImportedCard[], start: Parameters<typeof sendFile>[3
 };
 
 beforeEach(async () => {
+  // 08:01Z is 03:01 in America/Bogota: still yesterday if the day starts at 4, already today if it starts at 3.
+  // CI ran this suite at that hour and undo rebuilt under the imported clock, so due_at landed a day late.
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-29T08:01:06.000Z') });
   ({ regular: reader, david: other } = (await seedCoreFixtures()).users);
   await storeWords(WORDS);
   now = Date.now();
   const roll = dice(11);
   file = WORDS.map((word) => studiedCard(word, roll, now, ZONE));
   ({ deck: mine } = await seedDeck(reader.id, [], { name: 'Mine' }));
+});
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe('taking an import back', () => {
