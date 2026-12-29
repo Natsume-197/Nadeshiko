@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import type { DataSource } from 'typeorm';
 import { logger } from '@config/log';
+import starterList from './starter1500.json';
 
 export interface WordSetRule {
   jlptLevels?: number[];
@@ -9,6 +11,9 @@ export interface WordSetRule {
   /** Matches entries whose primary/active forms are katakana-only (e.g. loanwords). */
   katakanaOnly?: boolean;
   maxFrequencyRank?: number;
+  /** The version of our own list of first words, whose words come in the order to learn them (`starter1500.json`). A set
+   * made from another version is out of date. */
+  starter?: string;
 }
 
 export interface WordSetRecord {
@@ -31,11 +36,20 @@ export interface WordSetSeed {
   rule: WordSetRule;
 }
 
+/** Our own first 1,500 words, in the order to learn them. */
+const STARTER_WORDS: readonly number[] = starterList.words.map(([id]) => Number(id));
+
 /**
  * Initial Beta Word Sets (task 56, inspired by Jiten).
  * Unlike Jiten, Particles and 300k Names sets are unnecessary because `wordAttribution.ts` already excludes them.
  */
 export const INITIAL_WORD_SET_SEEDS: readonly WordSetSeed[] = [
+  {
+    slug: 'starter-1500',
+    name: 'First 1,500 words',
+    description: 'What to learn first, in order: the words our scenes say most, with greetings and numbers.',
+    rule: { starter: createHash('sha256').update(STARTER_WORDS.join()).digest('hex').slice(0, 12) },
+  },
   {
     slug: 'jlpt-n5',
     name: 'JLPT N5',
@@ -132,7 +146,8 @@ export function resetWordSetCache(): void {
   cachedAt = 0;
 }
 
-/** Resolves a declarative `WordSetRule` against `dict.*` into a sorted array of active JMdict word ids. */
+/** Resolves a declarative `WordSetRule` against `dict.*` into active JMdict word ids: sorted, or in the order of our own
+ * list. */
 export async function resolveWordSetRule(
   dataSource: DataSource,
   rule: WordSetRule,
@@ -152,6 +167,11 @@ export async function resolveWordSetRule(
     params.push(rule.maxFrequencyRank);
     joins.push(`JOIN dict.frequency f ON f.word_id = w.id`);
     where.push(`f.rank <= $${params.length}::int`);
+  }
+
+  if (rule.starter) {
+    params.push(STARTER_WORDS);
+    where.push(`w.id = ANY($${params.length}::int[])`);
   }
 
   if (rule.includePos?.length || rule.includeMisc?.length) {
@@ -194,41 +214,37 @@ export async function resolveWordSetRule(
   `;
 
   const rows: Array<{ id: number }> = await dataSource.query(sql, params);
-  if (exclusions.length === 0) return rows.map((r) => r.id);
   const excluded = new Set(exclusions);
-  return rows.map((r) => r.id).filter((id) => !excluded.has(id));
+  const ids = rows.map((r) => r.id).filter((id) => !excluded.has(id));
+  if (!rule.starter) return ids;
+  const found = new Set(ids);
+  return STARTER_WORDS.filter((id) => found.has(id));
 }
 
-/** Idempotently seeds or regenerates the initial Word Sets from `dict.*`. */
-export async function ensureInitialWordSets(dataSource: DataSource): Promise<void> {
-  for (const seed of INITIAL_WORD_SET_SEEDS) {
-    const existing: Array<{ id: number; exclusions: number[] }> = await dataSource.query(
+/** Idempotently seeds or regenerates Word Sets from `dict.*`: all the initial ones, or some of them. */
+export async function ensureInitialWordSets(
+  dataSource: DataSource,
+  seeds: readonly WordSetSeed[] = INITIAL_WORD_SET_SEEDS,
+): Promise<void> {
+  for (const seed of seeds) {
+    const [existing]: Array<{ id: number; exclusions: number[] }> = await dataSource.query(
       `SELECT id, exclusions FROM "WordSet" WHERE slug = $1`,
       [seed.slug],
     );
-    const exclusions = existing[0]?.exclusions ?? [];
-    const wordIds = await resolveWordSetRule(dataSource, seed.rule, exclusions);
+    const wordIds = await resolveWordSetRule(dataSource, seed.rule, existing?.exclusions);
 
-    if (existing.length === 0) {
-      await dataSource.query(
-        `INSERT INTO "WordSet" (slug, name, description, rule_json, word_ids, word_count, revision, regenerated_at)
-         VALUES ($1, $2, $3, $4::jsonb, $5::int[], $6, 1, now())`,
-        [seed.slug, seed.name, seed.description, JSON.stringify(seed.rule), wordIds, wordIds.length],
-      );
-    } else {
-      await dataSource.query(
-        `UPDATE "WordSet"
-            SET word_ids = $2::int[],
-                word_count = $3,
-                revision = revision + 1,
-                regenerated_at = now()
-          WHERE slug = $1`,
-        [seed.slug, wordIds, wordIds.length],
-      );
-    }
+    // Two readers can be the first to ask for a new set.
+    await dataSource.query(
+      `INSERT INTO "WordSet" (slug, name, description, rule_json, word_ids, word_count, revision, regenerated_at)
+       VALUES ($1, $2, $3, $4::jsonb, $5::int[], $6, 1, now())
+       ON CONFLICT (slug) DO UPDATE
+          SET rule_json = EXCLUDED.rule_json, word_ids = EXCLUDED.word_ids, word_count = EXCLUDED.word_count,
+              revision = "WordSet".revision + 1, regenerated_at = now()`,
+      [seed.slug, seed.name, seed.description, JSON.stringify(seed.rule), wordIds, wordIds.length],
+    );
   }
   resetWordSetCache();
-  logger.info({ count: INITIAL_WORD_SET_SEEDS.length }, 'Word sets ensured');
+  logger.info({ sets: seeds.map(({ slug }) => slug) }, 'Word sets ensured');
 }
 
 /** Shared in-memory cache of all Word Sets (`word_ids` loaded once for every user). */
@@ -273,4 +289,21 @@ export async function loadWordSetsMap(dataSource: DataSource): Promise<Map<numbe
   cachedSets = map;
   cachedAt = Date.now();
   return map;
+}
+
+/** The word sets, once this has made the ones that a database from before does not have: a new set, or our own list after
+ * it changed. The rest stay as they are, because decks learn from them. With `slugs`, only those are looked at. */
+export async function loadCurrentWordSets(
+  dataSource: DataSource,
+  slugs?: readonly string[],
+): Promise<Map<number, WordSetRecord>> {
+  const sets = await loadWordSetsMap(dataSource);
+  const bySlug = new Map([...sets.values()].map((set) => [set.slug, set]));
+  const missing = INITIAL_WORD_SET_SEEDS.filter(({ slug, rule }) => {
+    const set = bySlug.get(slug);
+    return (!slugs || slugs.includes(slug)) && (!set || set.ruleJson?.starter !== rule.starter);
+  });
+  if (missing.length === 0) return sets;
+  await ensureInitialWordSets(dataSource, missing);
+  return loadWordSetsMap(dataSource);
 }

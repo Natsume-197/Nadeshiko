@@ -5,7 +5,7 @@ description: "Los diccionarios y datos lingüísticos que hay detrás de las tar
 
 # Fuentes
 
-**Última actualización: 18 de noviembre de 2026**
+**Última actualización: 29 de diciembre de 2026**
 
 Las tarjetas de palabras y el análisis de frases de Nadeshiko se basan en datos lingüísticos abiertos. Esta página los reconoce.
 
@@ -32,3 +32,4 @@ Las tarjetas de palabras de Nadeshiko usan, además de JMdict y JMnedict:
 - **Audio de palabras:** VOICEVOX:四国めたん. Las grabaciones ▶ de cada patrón de acento en la tarjeta de palabra se sintetizan con [VOICEVOX](https://voicevox.hiroshiba.jp/) y la voz 四国めたん, según los [términos de uso de la voz](https://zunko.jp/con_ongen_kiyaku.html).
 - **Kanji:** lecturas, significados, número de trazos y curso escolar de KANJIDIC2 (arriba). Las partes de cada kanji vienen de [KRADFILE](https://www.edrdg.org/krad/kradinf.html), de Michael Raine, James Breen y el EDRDG, bajo la [licencia Creative Commons Atribución-CompartirIgual 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es). El orden de trazos viene de [KanjiVG](https://kanjivg.tagaini.net), copyright de Ulrich Apel, bajo la [licencia Creative Commons Atribución-CompartirIgual 3.0](https://creativecommons.org/licenses/by-sa/3.0/deed.es). Los nombres y significados de los radicales vienen de [Kanji alive](https://kanjialive.com), bajo la [licencia Creative Commons Atribución 4.0](https://creativecommons.org/licenses/by/4.0/deed.es). Los niveles del Kanji Kentei (漢検) vienen de [mimneko/kanji-data](https://github.com/mimneko/kanji-data), de dominio público (CC0), según el 漢検漢字辞典 oficial. Los niveles JLPT de los kanji son los de Jonathan Waller (abajo), convertidos por [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) bajo la licencia MIT. Las palabras de cada kanji, y la lectura que usa cada una, se ordenan por lo a menudo que aparecen en los subtítulos de Nadeshiko.
 - **Niveles JLPT:** los [JLPT Resources](http://www.tanos.co.uk/jlpt/) de Jonathan Waller, bajo la licencia Creative Commons Atribución, asociados a las entradas de JMdict por [stephenmk/yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab) bajo la licencia Creative Commons Atribución-CompartirIgual 4.0. No existen listas oficiales de vocabulario del JLPT, así que estos niveles son estimaciones.
+- **Primeras 1500 palabras:** una lista propia de Nadeshiko. Sus palabras y su orden salen de cuántas de nuestras escenas dicen cada palabra, de los niveles JLPT de arriba y de JMdict. La lista está bajo la [licencia Creative Commons Atribución-CompartirIgual 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es).

@@ -5,7 +5,7 @@ description: "The dictionaries and language data behind Nadeshiko's word cards a
 
 # Sources
 
-**Last updated: November 18, 2026**
+**Last updated: December 29, 2026**
 
 Nadeshiko's word cards and sentence analysis are built on open language data. This page credits it.
 
@@ -32,3 +32,4 @@ Nadeshiko's word cards use, besides JMdict and JMnedict:
 - **Word audio:** VOICEVOX:四国めたん. The ▶ recordings of each pitch pattern on the word card are synthesised with [VOICEVOX](https://voicevox.hiroshiba.jp/) and the voice 四国めたん, under the [voice's terms of use](https://zunko.jp/con_ongen_kiyaku.html).
 - **Kanji:** readings, meanings, stroke counts and school grades from KANJIDIC2 (above). The parts each kanji is built from come from [KRADFILE](https://www.edrdg.org/krad/kradinf.html) by Michael Raine, James Breen and the EDRDG, under the [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/). Stroke order comes from [KanjiVG](https://kanjivg.tagaini.net), copyright Ulrich Apel, under the [Creative Commons Attribution-ShareAlike 3.0 licence](https://creativecommons.org/licenses/by-sa/3.0/). Radical names and meanings come from [Kanji alive](https://kanjialive.com), under the [Creative Commons Attribution 4.0 licence](https://creativecommons.org/licenses/by/4.0/). Kanji Kentei (漢検) levels come from [mimneko/kanji-data](https://github.com/mimneko/kanji-data), in the public domain (CC0), after the official 漢検漢字辞典. Kanji JLPT levels are Jonathan Waller's (below), as converted by [davidluzgouveia/kanji-data](https://github.com/davidluzgouveia/kanji-data) under the MIT licence. The words listed for each kanji, and the reading each one uses, are ranked by how often they appear in Nadeshiko's own subtitles.
 - **JLPT levels:** Jonathan Waller's [JLPT Resources](http://www.tanos.co.uk/jlpt/), under the Creative Commons Attribution licence, as mapped to JMdict entries by [stephenmk/yomitan-jlpt-vocab](https://github.com/stephenmk/yomitan-jlpt-vocab) under the Creative Commons Attribution-ShareAlike 4.0 licence. There are no official JLPT vocabulary lists, so these levels are estimates.
+- **First 1,500 words:** Nadeshiko's own list. Its words and their order come from how many of our scenes say each word, the JLPT levels above and JMdict. The list is under the [Creative Commons Attribution-ShareAlike 4.0 licence](https://creativecommons.org/licenses/by-sa/4.0/).

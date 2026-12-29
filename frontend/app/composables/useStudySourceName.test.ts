@@ -11,6 +11,7 @@ const SHOW = { publicId: 'x', slug: null, nameEn: 'Bocchi', nameJa: '', nameRoma
 const media = { ...SHOW, category: 'ANIME', episodes: 12, film: false };
 const film = { ...media, nameEn: 'Suzume', episodes: 1, film: true };
 test.each<[SourceName, string, string[]]>([
+  [{ list: 'starter-1500' }, 'First 1,500 words', ['Word list']],
   [{ list: 'common-2000' }, '2,000 common words', ['Word list']],
   [{ list: 'jlpt-n4' }, 'JLPT N4', ['Word list']],
   [{ list: 'a-later-list' }, 'a-later-list', ['Word list']],

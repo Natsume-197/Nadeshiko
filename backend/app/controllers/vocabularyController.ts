@@ -35,7 +35,7 @@ import {
 } from '@app/services/vocabulary/repository';
 import { HAS_CARDS, type EffectiveEntry } from '@app/services/vocabulary/merge';
 import { wordsOfSentences } from '@app/services/vocabulary/sentenceWords';
-import { ensureInitialWordSets, INITIAL_WORD_SET_SEEDS, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
+import { loadCurrentWordSets, loadWordSetsMap } from '@app/services/vocabulary/wordSets';
 import {
   buildWaniKaniImportItems,
   mapJpdbCardState,
@@ -352,11 +352,7 @@ export async function listWordSets(req: Request, res: Response): Promise<void> {
   const userId = requireUserId(req, res);
   if (!userId) return;
 
-  let setsMap = await loadWordSetsMap(AppDataSource);
-  if (setsMap.size < INITIAL_WORD_SET_SEEDS.length) {
-    await ensureInitialWordSets(AppDataSource);
-    setsMap = await loadWordSetsMap(AppDataSource);
-  }
+  const setsMap = await loadCurrentWordSets(AppDataSource);
 
   const subs: Array<{ set_id: number; state: WordSetStateCode }> = await AppDataSource.query(
     `SELECT set_id, state FROM "UserWordSet" WHERE user_id = $1`,

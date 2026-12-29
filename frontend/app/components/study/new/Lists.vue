@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { mdiSchool, mdiShape, mdiTrendingUp } from '@mdi/js';
-import { COMMON_LISTS, JLPT_LISTS, THEME_LISTS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { COMMON_LISTS, JLPT_LISTS, STARTER_LIST, THEME_LISTS } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { ListGroup } from '~/composables/useNewDeck';
 import { type CountedSource, type SourceName, sourceKey } from '~/utils/study';
 
@@ -18,7 +18,7 @@ const { formatNumber, formatPercent } = useFormat();
 const { listName } = useStudySourceName();
 
 const GROUPS = [
-  { id: 'common', icon: mdiTrendingUp, tone: 'yellow', lists: COMMON_LISTS },
+  { id: 'common', icon: mdiTrendingUp, tone: 'yellow', lists: [STARTER_LIST, ...COMMON_LISTS] },
   { id: 'jlpt', icon: mdiSchool, tone: 'green', lists: JLPT_LISTS },
   { id: 'themes', icon: mdiShape, tone: 'blue', lists: THEME_LISTS },
 ] as const;

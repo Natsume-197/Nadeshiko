@@ -1,5 +1,10 @@
 import type { StartLevel } from '@brigadasos/nadeshiko-shared/startLevels';
-import type { DeckSettings, NewSource, SourceName } from '@brigadasos/nadeshiko-shared/studyApi';
+import {
+  type DeckSettings,
+  type NewSource,
+  type SourceName,
+  STARTER_LIST,
+} from '@brigadasos/nadeshiko-shared/studyApi';
 import { type KanaScript, kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 
 /** Why they learn, as the welcome asks it: more than one can be true. Only anime and the
@@ -14,9 +19,10 @@ export interface DeckPart {
   why: 'hiragana' | 'katakana' | 'show' | 'jlpt' | 'common';
 }
 
-/** The most common words after the ones their level already gives them; none past N2, where they are all known. */
+/** The first words, or the most common ones after those their level already gives them; none past N2, where they are
+ * all known. */
 const COMMON: Record<StartLevel | 'zero', string | null> = {
-  zero: 'common-1000',
+  zero: STARTER_LIST,
   n5: 'common-2000',
   n4: 'common-3000',
   n3: 'common-5000',

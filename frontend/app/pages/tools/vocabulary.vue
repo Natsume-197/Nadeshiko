@@ -878,7 +878,7 @@ const activeWordSetGroup = ref<WordSetGroupKey>('all');
 
 function wordSetCategoryKey(ws: WordSetItem): Exclude<WordSetGroupKey, 'all'> {
   if (ws.slug.startsWith('jlpt-')) return 'jlpt';
-  if (ws.slug.startsWith('core-') || ws.slug.startsWith('kaishi-')) return 'frequency';
+  if (/^(starter|core|kaishi)-/.test(ws.slug)) return 'frequency';
   return 'categories';
 }
 

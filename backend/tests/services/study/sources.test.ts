@@ -25,6 +25,7 @@ vi.mock('@config/elasticsearch', async (importOriginal) => ({
 }));
 
 import { kanjiTarget } from '@brigadasos/nadeshiko-shared/study';
+import { STARTER_LIST } from '@brigadasos/nadeshiko-shared/studyApi';
 import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import { Collection, CollectionVisibility } from '@app/models';
 import { actOnCards } from '@app/services/study/actions';
@@ -43,7 +44,7 @@ import {
 import { syncStudyVocabulary } from '@app/services/study/vocabulary';
 import { getCachedUserVocabulary, setManualMark } from '@app/services/vocabulary/repository';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
-import { resetWordSetCache } from '@app/services/vocabulary/wordSets';
+import { INITIAL_WORD_SET_SEEDS, resetWordSetCache } from '@app/services/vocabulary/wordSets';
 
 setupTestSuite();
 
@@ -351,6 +352,28 @@ describe('the words of a list', () => {
     await seedSource(reader.id, { kind: 'word_set', list: 'jlpt-n5' });
 
     expect((await wordsOf()).ids).toEqual([TABERU.id, NOMU.id]);
+  });
+
+  it('of the first words keep the order they were given, also of those without scenes', async () => {
+    saidByScenes([TABERU, 5], [KININARU, 900]);
+    const { rule } = INITIAL_WORD_SET_SEEDS.find(({ slug }) => slug === STARTER_LIST)!;
+    await wordSet(STARTER_LIST, rule, [NOMU, TABERU, KININARU]);
+    await seedSource(reader.id, { kind: 'word_set', list: STARTER_LIST });
+
+    expect((await wordsOf()).ids).toEqual([NOMU.id, TABERU.id, KININARU.id]);
+  });
+
+  it('are made for a database that does not have them yet', async () => {
+    await seedWords([{ id: 1577100, kanji: ['何'], kana: ['なに'], pos: ['pn'] }]);
+    await wordSet('jlpt-n5', { jlptLevels: [5] }, [TABERU]);
+    await seedSource(reader.id, { kind: 'word_set', list: STARTER_LIST });
+
+    // Of the ones that this dictionary has, the first in our list.
+    expect((await wordsOf()).ids.slice(0, 2)).toEqual([WATASHI.id, 1577100]);
+    expect(await TestDataSource.query(`SELECT slug FROM "WordSet" ORDER BY id`)).toEqual([
+      { slug: 'jlpt-n5' },
+      { slug: STARTER_LIST },
+    ]);
   });
 
   it('teach 私 as わたし, though the subtitles count it as わたくし', async () => {

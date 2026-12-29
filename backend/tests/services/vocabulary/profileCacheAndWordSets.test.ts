@@ -1,9 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
+import { STARTER_LIST } from '@brigadasos/nadeshiko-shared/studyApi';
 import { vocabularyProfileCache } from '@app/services/vocabulary/profileCache';
+import starter from '@app/services/vocabulary/starter1500.json';
 import {
   ensureInitialWordSets,
   INITIAL_WORD_SET_SEEDS,
+  loadCurrentWordSets,
   loadWordSetsMap,
   resetWordSetCache,
   resolveWordSetRule,
@@ -116,5 +119,92 @@ describe('wordSets service', () => {
     const secondMap = await loadWordSetsMap(ds);
     expect(secondMap).toBe(firstMap);
     expect(query.mock.calls.length).toBe(callsBeforeCached);
+  });
+});
+
+describe('our own list of first words', () => {
+  const ids = starter.words.map(([id]) => Number(id));
+  const seed = INITIAL_WORD_SET_SEEDS.find(({ slug }) => slug === STARTER_LIST);
+
+  /** A database with these sets, where the dictionary has every word of the list but `lacking`. */
+  function database(sets: Array<{ slug: string; rule: object }>, lacking: number[] = []) {
+    const rows = sets.map(({ slug, rule }, i) => ({
+      id: i + 1,
+      slug,
+      name: slug,
+      rule_json: rule,
+      word_ids: [1],
+      word_count: 1,
+      revision: 1,
+    }));
+    const made: string[] = [];
+    const query = vi.fn(async (sql: string, params: unknown[] = []) => {
+      if (sql.includes('INSERT INTO "WordSet"')) {
+        const [slug, name, , rule, word_ids, word_count] = params as [string, string, string, string, number[], number];
+        made.push(slug);
+        const old = rows.find((row) => row.slug === slug);
+        const row = { slug, name, rule_json: JSON.parse(rule), word_ids, word_count };
+        if (old) Object.assign(old, row, { revision: old.revision + 1 });
+        else rows.push({ id: rows.length + 1, revision: 1, ...row });
+        return [];
+      }
+      if (sql.includes('SELECT id, exclusions FROM "WordSet"')) return rows.filter(({ slug }) => slug === params[0]);
+      if (sql.includes('FROM "WordSet"')) return structuredClone(rows);
+      const wanted = params.find((param) => Array.isArray(param) && param.length === ids.length) as
+        | number[]
+        | undefined;
+      return (wanted ?? [7])
+        .filter((id) => !lacking.includes(id))
+        .toSorted((a, b) => a - b)
+        .map((id) => ({ id }));
+    });
+    return { ds: { query } as unknown as DataSource, made };
+  }
+
+  afterEach(() => resetWordSetCache());
+
+  it('has 1,500 different words, each with how it is written and read', () => {
+    expect(new Set(ids).size).toBe(1500);
+    expect(ids).toHaveLength(1500);
+    for (const [id, spelling, reading] of starter.words) {
+      expect(id).toBeGreaterThan(1_000_000);
+      expect(spelling).toMatch(/^\S+$/);
+      expect(reading).toMatch(/^[ぁ-ゖァ-ヺー]+$/u);
+    }
+  });
+
+  it('keeps its order, without what the dictionary does not have', async () => {
+    const { ds } = database([], [ids[1]!]);
+    expect(await resolveWordSetRule(ds, seed!.rule)).toEqual([ids[0], ...ids.slice(2)]);
+  });
+
+  it('is added to a database that does not have it, and leaves its other lists as they are', async () => {
+    const others = INITIAL_WORD_SET_SEEDS.filter(({ slug }) => slug !== STARTER_LIST);
+    const { ds, made } = database(others);
+
+    const sets = [...(await loadCurrentWordSets(ds)).values()];
+
+    expect(made).toEqual([STARTER_LIST]);
+    expect(sets.find(({ slug }) => slug === STARTER_LIST)?.wordIds).toEqual(ids);
+    expect(sets.filter(({ slug }) => slug !== STARTER_LIST).map(({ revision }) => revision)).toEqual(
+      others.map(() => 1),
+    );
+    await loadCurrentWordSets(ds);
+    expect(made).toHaveLength(1);
+  });
+
+  it('is made again only after it changes', async () => {
+    const { ds, made } = database([{ slug: STARTER_LIST, rule: { starter: 'before' } }]);
+
+    const [set] = (await loadCurrentWordSets(ds, [STARTER_LIST])).values();
+
+    expect(made).toEqual([STARTER_LIST]);
+    expect(set).toMatchObject({ id: 1, revision: 2, wordIds: ids });
+  });
+
+  it('is not made for whoever asks for another one', async () => {
+    const { ds, made } = database([]);
+    await loadCurrentWordSets(ds, ['jlpt-n5']);
+    expect(made).toEqual(['jlpt-n5']);
   });
 });

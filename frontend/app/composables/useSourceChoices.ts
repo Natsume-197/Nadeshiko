@@ -8,7 +8,7 @@ import {
   mdiSwapHorizontal,
   mdiTrendingUp,
 } from '@mdi/js';
-import type { NEW_WORD_ORDERS, SourceOptions } from '@brigadasos/nadeshiko-shared/studyApi';
+import { type NEW_WORD_ORDERS, type SourceOptions, STARTER_LIST } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { SourceName } from '~/utils/study';
 
 export type NewWordOrder = (typeof NEW_WORD_ORDERS)[number];
@@ -54,7 +54,8 @@ export function useSourceChoices() {
         { value: 'random' as const, label: t('study.source.first.random'), about: t('study.source.first.randomAbout') },
       ];
     }
-    const usual = isShow(source) ? 'useful' : source.list ? 'common' : 'given';
+    const ofList = source.list === STARTER_LIST ? 'listed' : 'common';
+    const usual = isShow(source) ? 'useful' : source.list ? ofList : 'given';
     const rest: First[] = isShow(source)
       ? ['story', 'said', 'common', 'random']
       : source.list

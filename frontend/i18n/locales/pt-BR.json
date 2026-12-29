@@ -4400,6 +4400,7 @@
     "close": "Fechar",
     "minutes": "{count} min",
     "lists": {
+      "starter-1500": "Primeiras 1.500 palavras",
       "kaishi-1500": "Essenciais",
       "core-2000": "Core 2k",
       "core-6000": "Core 6k",
@@ -5423,6 +5424,8 @@
         "saidAbout": "As mais ditas",
         "common": "As mais comuns primeiro",
         "commonAbout": "As mais usadas em japonês",
+        "listed": "Na ordem da lista",
+        "listedAbout": "Primeiro o mais básico",
         "given": "Como você salvou",
         "givenAbout": "Da primeira à última",
         "random": "Aleatório",

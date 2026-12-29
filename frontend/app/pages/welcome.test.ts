@@ -327,11 +327,11 @@ test('anime asks what they watch, and puts the shows they choose first', async (
     katakana,
     { kind: 'media', media: 'show-2' },
     { kind: 'media', media: 'show-3' },
-    { kind: 'word_set', list: 'common-1000' },
+    { kind: 'word_set', list: 'starter-1500' },
   ]);
 });
 
-test('anime with no show of their own takes the easiest, and whoever starts from nothing gets the most common thousand', async () => {
+test('anime with no show of their own takes the easiest, and whoever starts from nothing gets the first 1,500 words', async () => {
   const { page, click, pick } = await render({ greeting: true });
   await click('Empezar');
   await pick('Ver anime');
@@ -346,7 +346,7 @@ test('anime with no show of their own takes the easiest, and whoever starts from
     hiragana,
     katakana,
     { kind: 'media', media: 'show-1' },
-    { kind: 'word_set', list: 'common-1000' },
+    { kind: 'word_set', list: 'starter-1500' },
   ]);
 });
 

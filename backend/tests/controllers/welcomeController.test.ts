@@ -242,7 +242,7 @@ describe('how much Japanese they know', () => {
       const { body } = await request(app).get('/v1/user/vocabulary/word-sets').expect(200);
       return body.wordSets.flatMap((set: { slug: string; learning: boolean }) => (set.learning ? [set.slug] : []));
     };
-    vi.spyOn(wordSets, 'ensureInitialWordSets').mockResolvedValue(undefined);
+    vi.spyOn(wordSets, 'loadCurrentWordSets').mockImplementation((db) => wordSets.loadWordSetsMap(db));
     expect(await taught()).toEqual([]);
     await seedDeck(app.locals.reader.id, [{ kind: 'word_set', list: 'jlpt-n4' }]);
     expect(await taught()).toEqual(['jlpt-n4']);

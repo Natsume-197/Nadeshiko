@@ -458,11 +458,21 @@ describe('a new deck', () => {
     ]);
   });
 
+  test('of the first words, in the order that they have', async () => {
+    const it = await open({ way: 'list' });
+    await it.press('study-lists-common', 'study-list-starter-1500', 'study-new-next');
+    expect(it.text('study-source-first')).toContain("In the list's order");
+    await it.press('study-new-next');
+    await it.finish();
+    expect(created().sources).toMatchObject([{ kind: 'word_set', list: 'starter-1500' }]);
+  });
+
   test('of a list: only one of the common ones, and any of the rest', async () => {
     countOf = ({ list }) => ({ all: 800, total: 800, ...(list === 'jlpt-n5' ? { left: 0, known: 800 } : {}) });
     const it = await open({ way: 'list' });
     await it.press('study-lists-common');
     expect(it.title()).toBe('Essentials');
+    expect(it.at('study-list-starter-1500').text()).toContain('First 1,500 words');
     await it.press('study-list-common-1000', 'study-list-common-2000', 'study-window-back');
     expect(it.at('study-lists-common').get('.way__chosen').text()).toBe('1');
     await it.press('study-lists-jlpt');

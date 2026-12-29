@@ -4400,6 +4400,7 @@
     "close": "Tutup",
     "minutes": "{count} mnt",
     "lists": {
+      "starter-1500": "1.500 kata pertama",
       "kaishi-1500": "Kata dasar",
       "core-2000": "Core 2k",
       "core-6000": "Core 6k",
@@ -5423,6 +5424,8 @@
         "saidAbout": "Yang paling sering diucapkan",
         "common": "Yang paling umum dulu",
         "commonAbout": "Yang paling sering dipakai dalam bahasa Jepang",
+        "listed": "Sesuai urutan daftar",
+        "listedAbout": "Yang paling dasar dulu",
         "given": "Sesuai kamu menyimpannya",
         "givenAbout": "Dari yang pertama sampai terakhir",
         "random": "Acak",

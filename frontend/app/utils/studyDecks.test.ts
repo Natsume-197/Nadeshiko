@@ -82,6 +82,7 @@ test('of a source, what is known and what is to go', () => {
 test.each([
   ['jlpt-n5', 'N5'],
   ['common-2000', '2k'],
+  ['starter-1500', '1.5k'],
   ['kaishi-1500', '1.5k'],
   ['counters', ''],
 ])('the mark of %s is "%s"', (list, mark) => expect(listMark(list)).toBe(mark));

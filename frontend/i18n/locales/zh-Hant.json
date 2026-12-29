@@ -4400,6 +4400,7 @@
     "close": "關閉",
     "minutes": "{count} 分鐘",
     "lists": {
+      "starter-1500": "最初的 1,500 個單字",
       "kaishi-1500": "基礎單字",
       "core-2000": "Core 2k",
       "core-6000": "Core 6k",
@@ -5423,6 +5424,8 @@
         "saidAbout": "其中出現最多的",
         "common": "最常用的優先",
         "commonAbout": "日語中最常用的",
+        "listed": "按單字表順序",
+        "listedAbout": "從最基礎的開始",
         "given": "按儲存順序",
         "givenAbout": "從第一個到最後一個",
         "random": "隨機",

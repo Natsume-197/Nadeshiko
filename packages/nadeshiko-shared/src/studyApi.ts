@@ -350,6 +350,8 @@ export interface DeckNumbers {
   minutes: number;
 }
 
+/** What to learn first, in our own order (`starter1500.json`): the words that are said most, with greetings and numbers. */
+export const STARTER_LIST = 'starter-1500';
 /** The most common words, as many as the name of the list says. */
 export const COMMON_LISTS = ['common-1000', 'common-2000', 'common-3000', 'common-5000'] as const;
 export const commonWordsOf = (list: string): number => Number(/^common-(\d+)$/.exec(list)?.[1] ?? 0);

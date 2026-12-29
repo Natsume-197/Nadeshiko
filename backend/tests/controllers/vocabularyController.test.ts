@@ -286,7 +286,7 @@ describe('vocabularyController', () => {
     };
     const wsMap = new Map([[1, ws]]);
     vi.spyOn(wordSetsSvc, 'loadWordSetsMap').mockResolvedValue(wsMap);
-    vi.spyOn(wordSetsSvc, 'ensureInitialWordSets').mockResolvedValue(undefined);
+    vi.spyOn(wordSetsSvc, 'loadCurrentWordSets').mockResolvedValue(wsMap);
     vi.spyOn(repoSvc, 'loadUserEffectiveVocabulary').mockResolvedValue(
       new Map([[10, { state: 1, source: 'manual', observedAtMs: 1000, priority: 1 }]]),
     );

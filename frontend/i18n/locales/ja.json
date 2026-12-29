@@ -4400,6 +4400,7 @@
     "close": "閉じる",
     "minutes": "{count}分",
     "lists": {
+      "starter-1500": "最初の1,500語",
       "kaishi-1500": "基本の単語",
       "core-2000": "Core 2k",
       "core-6000": "Core 6k",
@@ -5423,6 +5424,8 @@
         "saidAbout": "その中でよく出てくるもの",
         "common": "よく使われる順",
         "commonAbout": "日本語でよく使われるもの",
+        "listed": "リストの順",
+        "listedAbout": "基本的な単語から",
         "given": "保存した順",
         "givenAbout": "最初のものから最後まで",
         "random": "ランダム",

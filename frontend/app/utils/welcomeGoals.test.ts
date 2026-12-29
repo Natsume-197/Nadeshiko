@@ -16,8 +16,8 @@ const show = { media: media('frieren') };
 const lists = (parts: ReturnType<typeof deckParts>) => parts.map(sourceOf);
 
 describe('the first deck', () => {
-  test('the common words of the level come for every goal', () => {
-    expect(lists(deckParts(['fun'], undefined))).toEqual([{ kind: 'word_set', list: 'common-1000' }]);
+  test('the first words, or the common ones of the level, come for every goal', () => {
+    expect(lists(deckParts(['fun'], undefined))).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
     expect(lists(deckParts(['fun'], 'n5'))).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
     expect(lists(deckParts(['fun'], 'n3'))).toEqual([{ kind: 'word_set', list: 'common-5000' }]);
   });
@@ -42,8 +42,8 @@ describe('the first deck', () => {
   });
 
   test('no show for anime while there is none to offer, and none without anime', () => {
-    expect(lists(deckParts(['anime'], undefined, []))).toEqual([{ kind: 'word_set', list: 'common-1000' }]);
-    expect(lists(deckParts(['fun'], undefined, [show]))).toEqual([{ kind: 'word_set', list: 'common-1000' }]);
+    expect(lists(deckParts(['anime'], undefined, []))).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
+    expect(lists(deckParts(['fun'], undefined, [show]))).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
   });
 
   test('whoever cannot read yet has hiragana and katakana before the rest', () => {

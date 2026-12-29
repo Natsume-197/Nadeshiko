@@ -9,6 +9,7 @@ import {
   type KanjiSelection,
   type SourceOptions,
   type SourceWordsView,
+  STARTER_LIST,
   type StudySource,
   type StudySourceKind,
   type StudySourceTarget,
@@ -22,7 +23,7 @@ import { Collection, CollectionVisibility, Episode, Media } from '@app/models';
 import { InvalidRequestError, NotFoundError } from '@app/errors';
 import { Cache, createCacheNamespace } from '@lib/cache';
 import { kanjiFormSql, usuallyKanaSql } from '@app/services/dictionary/vocabulary';
-import { loadWordSetsMap, ensureInitialWordSets, type WordSetRecord } from '@app/services/vocabulary/wordSets';
+import { loadCurrentWordSets, loadWordSetsMap, type WordSetRecord } from '@app/services/vocabulary/wordSets';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { VOCAB_STATE } from '@app/services/vocabulary/types';
 import { episodeTimeline, titleCorpus } from '@app/services/media/titleInsights';
@@ -45,7 +46,7 @@ import { HOUR_MS } from '@brigadasos/nadeshiko-shared/studyDay';
  */
 
 /** The lists offered for study. The rest of the word sets exist to mark words as known. */
-const STUDY_LISTS: readonly string[] = [...COMMON_LISTS, ...JLPT_LISTS, ...THEME_LISTS];
+const STUDY_LISTS: readonly string[] = [STARTER_LIST, ...COMMON_LISTS, ...JLPT_LISTS, ...THEME_LISTS];
 /** The word set that the lists of the most common words are the beginning of. */
 const COMMON_SET = 'core-6000';
 
@@ -249,6 +250,15 @@ async function inStudyOrder(db: Db, counts: ReadonlyMap<number, number>, keepAll
 
 const placesOf = (words: SourceWords): number[] => words.ids.map((_, place) => place);
 
+/** The same words in the order of `ids`. */
+function inOrderOf(words: SourceWords, ids: Iterable<number>): SourceWords {
+  const placeOf = new Map(words.ids.map((id, i) => [id, i]));
+  return wordsAt(
+    words,
+    [...ids].flatMap((id) => placeOf.get(id) ?? []),
+  );
+}
+
 async function wordSetWords(db: Db, set: WordSetRecord): Promise<SourceWords> {
   const said = await sceneCounts();
   // A list made from corpus frequency holds particles and homographs that no scene really says.
@@ -256,6 +266,8 @@ async function wordSetWords(db: Db, set: WordSetRecord): Promise<SourceWords> {
   const all = [...new Set(set.wordIds.map(spokenWord))];
   const ids = byFrequency && said.size > 0 ? all.filter((id) => said.has(id)) : all;
   const words = await inStudyOrder(db, new Map(ids.map((id) => [id, said.get(id) ?? 0])), !byFrequency);
+  // Our own list says what to learn first, also of what the subtitles do not count: はい, 三.
+  if (set.ruleJson?.starter) return inOrderOf(words, ids);
   if (!THEME_LISTS.some((slug) => slug === set.slug)) return words;
   // The dictionary has hundreds of each that nobody says.
   return wordsAt(
@@ -327,10 +339,8 @@ async function collectionWords(db: Db, collectionId: number): Promise<SourceWord
     }
   }
   const words = await inStudyOrder(db, counts, false);
-  const placeOf = new Map(words.ids.map((id, i) => [id, i]));
   // A collection keeps the order its reader gave it, so its words come scene by scene.
-  const places = [...segments.keys()].flatMap((id) => placeOf.get(id) ?? []);
-  return { ...wordsAt(words, places), segments };
+  return { ...inOrderOf(words, segments.keys()), segments };
 }
 
 /** The words worth studying of a show or a text, the ones it says most first. */
@@ -663,13 +673,9 @@ const POINTS_NOWHERE = {
 
 async function findList(db: DataSource, list: string): Promise<Pick<SourceRef, 'word_set_id' | 'first'>> {
   if (!STUDY_LISTS.includes(list)) throw new InvalidRequestError('Unknown list');
-  let sets = await loadWordSetsMap(db);
-  if (sets.size === 0) {
-    await ensureInitialWordSets(db);
-    sets = await loadWordSetsMap(db);
-  }
   const first = commonWordsOf(list) || null;
   const slug = first === null ? list : COMMON_SET;
+  const sets = await loadCurrentWordSets(db, [slug]);
   const set = [...sets.values()].find((one) => one.slug === slug);
   if (!set) throw new NotFoundError('List not found');
   return { word_set_id: set.id, first };
