@@ -540,12 +540,13 @@ function hasSearchModifier(event: MouseEvent): boolean {
   return event.metaKey || (event.ctrlKey && !/Mac/.test(navigator.platform));
 }
 
+// The left button opens a new tab, as a modified click on a link does. The right one searches in place.
 function tryQuickSearch(token: EnrichedToken, event: MouseEvent, newTab: boolean): boolean {
   if (
     !props.quickSearch ||
     !isAskable(token) ||
     !hasSearchModifier(event) ||
-    event.button !== (newTab ? 2 : 0)
+    event.button !== (newTab ? 0 : 2)
   ) {
     return false;
   }
@@ -553,18 +554,16 @@ function tryQuickSearch(token: EnrichedToken, event: MouseEvent, newTab: boolean
   event.preventDefault();
   event.stopPropagation();
   onTokenHoverEnd();
-  if (newTab) {
-    emit('token-click', token.dictForm, { newTab: true });
-  } else {
-    closeAllDropdowns();
-    if (hoveredToken.value) closeTooltip();
-    emit('token-click', token.dictForm);
-  }
+  // The event stops before the document, so nothing else closes these on the page that stays open.
+  closeAllDropdowns();
+  if (hoveredToken.value) closeTooltip();
+  if (newTab) emit('token-click', token.dictForm, { newTab: true });
+  else emit('token-click', token.dictForm);
   return true;
 }
 
 const onTokenEnter = (token: EnrichedToken, event: MouseEvent | KeyboardEvent) => {
-  if (event instanceof MouseEvent && tryQuickSearch(token, event, false)) return;
+  if (event instanceof MouseEvent && tryQuickSearch(token, event, true)) return;
   // Was a `.stop` on the template binding, moved here because a modifier cannot
   // be conditional and this must not swallow a click the card is not going to
   // use: the search dropdowns close on a document click, so stopping one on
@@ -1185,7 +1184,7 @@ function reportDictionaryClick(dictionary: DictionaryId, surface: DictionaryLink
         @pointercancel="onTokenHoverEnd"
         @pointerdown="onTokenPress(token, $event)"
         @click="onTokenEnter(token, $event)"
-        @contextmenu="tryQuickSearch(token, $event, true)"
+        @contextmenu="tryQuickSearch(token, $event, false)"
         @keydown="isLookupable(token) && onTokenKeydown(token, $event)"
         @focus="scheduleWarmup(token)"
         @blur="onTokenHoverEnd"

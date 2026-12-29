@@ -255,17 +255,17 @@ describe('which tokens a reader can press', () => {
 describe('quick word search', () => {
   const modifier = () => (/Mac/.test(navigator.platform) ? { metaKey: true } : { ctrlKey: true });
 
-  test('a modified left-click searches the dictionary form without opening the card', async () => {
+  test('a modified left-click searches the dictionary form in a new tab without opening the card', async () => {
     const wrapper = render([token('食べました', { d: '食べる', p: '動詞' })]);
     await wrapper.setProps({ quickSearch: true });
     await clickableTokens(wrapper)[0]!.trigger('click', modifier());
 
-    expect(wrapper.emitted('token-click')).toEqual([['食べる']]);
+    expect(wrapper.emitted('token-click')).toEqual([['食べる', { newTab: true }]]);
     expect(cardEl()).toBeNull();
     expect(fetchWord).not.toHaveBeenCalled();
   });
 
-  test('only a modified right-click on a word claims the context menu and searches in a new tab', async () => {
+  test('only a modified right-click on a word claims the context menu and searches in place', async () => {
     const wrapper = render([token('猫'), token('。')]);
     await wrapper.setProps({ quickSearch: true });
     const [word, punctuation] = wrapper.findAll('.token');
@@ -290,7 +290,19 @@ describe('quick word search', () => {
     expect(plain.defaultPrevented).toBe(false);
     expect(nonWord.defaultPrevented).toBe(false);
     expect(modified.defaultPrevented).toBe(true);
-    expect(wrapper.emitted('token-click')).toEqual([['猫', { newTab: true }]]);
+    expect(wrapper.emitted('token-click')).toEqual([['猫']]);
+    expect(cardEl()).toBeNull();
+  });
+
+  test('a modified left-click closes a card left open on another word', async () => {
+    peekWord.mockReturnValue({ candidates: [candidate('猫')], reason: null, nameOnly: false });
+    const wrapper = render([token('猫'), token('犬')]);
+    await wrapper.setProps({ quickSearch: true });
+    await clickableTokens(wrapper)[0]!.trigger('click');
+    expect(cardEl()).not.toBeNull();
+    await clickableTokens(wrapper)[1]!.trigger('click', modifier());
+
+    expect(wrapper.emitted('token-click')).toEqual([['犬', { newTab: true }]]);
     expect(cardEl()).toBeNull();
   });
 
