@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "定義ボックスの設定",
       "collapsed": "デフォルトで折りたたむ",
-      "manageDictionaries": "カスタム辞書を管理",
-      "expand": "定義を展開",
-      "collapse": "定義を折りたたむ"
+      "manageDictionaries": "カスタム辞書を管理"
     },
     "conjugations": {
       "button": "活用形",

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiChevronUp, mdiDotsHorizontal, mdiTable } from '@mdi/js';
+import { mdiBookOpenPageVariantOutline, mdiChevronDown, mdiDotsHorizontal, mdiTable } from '@mdi/js';
 import {
   cardForms,
   cardSenses,
@@ -253,14 +253,12 @@ const { prefs, setPref } = useWordEntryPreferences();
 const settingsOpen = ref(false);
 const conjugationsOpen = ref(false);
 const settingsEl = ref<HTMLElement | null>(null);
-const localCollapsed = ref<boolean | null>(null);
-const isCollapsed = computed(() => localCollapsed.value ?? prefs.collapsed);
+const isCollapsed = computed(() => prefs.collapsed);
 const conjugations = computed(() => buildConjugationTable(shown.value));
 
 watch(
   () => props.entry,
   () => {
-    localCollapsed.value = null;
     conjugationsOpen.value = false;
     entryOpen.value = false;
   },
@@ -330,9 +328,8 @@ function toggleEntryOpen() {
   posthog.capture('word_entry_interacted', { action: entryOpen.value ? 'entry_opened' : 'entry_closed' });
 }
 
-function toggleCollapsed() {
-  const next = !isCollapsed.value;
-  localCollapsed.value = next;
+function setCollapsed(next: boolean) {
+  setPref('collapsed', next);
   posthog.capture('word_entry_interacted', { action: next ? 'collapsed' : 'expanded' });
 }
 
@@ -668,10 +665,7 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
                   class="word-entry__switch"
                   :checked="prefs.collapsed"
                   data-testid="word-entry-pref-collapsed"
-                  @change="
-                    setPref('collapsed', ($event.target as HTMLInputElement).checked);
-                    localCollapsed = null;
-                  "
+                  @change="setCollapsed(($event.target as HTMLInputElement).checked)"
                 />
               </label>
 
@@ -690,20 +684,6 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
               </div>
             </div>
           </div>
-
-          <button
-            type="button"
-            class="word-entry__icon-btn"
-            :aria-label="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :title="isCollapsed ? $t('wordEntry.settings.expand') : $t('wordEntry.settings.collapse')"
-            :aria-expanded="!isCollapsed"
-            data-testid="word-entry-collapse"
-            @click="toggleCollapsed"
-          >
-            <svg class="word-entry__icon-svg" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path :d="isCollapsed ? mdiChevronDown : mdiChevronUp" />
-            </svg>
-          </button>
         </div>
 
         <!-- A conjugated search (食べた) says what the conjugation does, as the card does for a word met in a
@@ -1029,17 +1009,11 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 
 <style scoped>
 /* Colours and chips are the word card's (SegmentTokenText.vue, `.token-tooltip__*`); sizes are larger, for a page. */
-/* The chips above, then the entry's card. */
+/* The chips above, then the entry. Below `md` the page column is full-bleed, and the entry with it. */
 .word-entry-wrap {
   min-width: 0;
   max-width: 100%;
-  margin: 4px 12px 18px;
-}
-
-@media (min-width: 640px) {
-  .word-entry-wrap {
-    margin: 4px 16px 22px;
-  }
+  margin: 0 0 16px;
 }
 
 @media (min-width: 768px) {
@@ -1049,11 +1023,12 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
 }
 
 /* A panel with its header as a band from edge to edge, in the fill, line and corners of the filter panels beside it:
-   the panel carries the band's tone and the body and footer paint the page's over it. Nothing is clipped, so the
+   the panel carries the band's tone and the body and footer paint the page's over it. Below `md` it runs the width of
+   the screen, so it has no line or corners, and its text sits on the search box's edge. Nothing is clipped, so the
    settings menu can hang out of a collapsed panel. */
 .word-entry {
-  --pad: 14px;
-  --radius: 8px;
+  --pad: 16px;
+  --radius: 0px;
 
   position: relative;
   display: flex;
@@ -1061,14 +1036,16 @@ function highlightExampleJa(sentence: string, targetText?: string): Array<{ text
   min-width: 0;
   max-width: 100%;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
   color: var(--ink);
 }
 
-@media (min-width: 640px) {
+@media (min-width: 768px) {
   .word-entry {
     --pad: 20px;
+    --radius: 8px;
+
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
   }
 }
 

@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "釋義框設定",
       "collapsed": "預設摺疊",
-      "manageDictionaries": "管理自訂詞典",
-      "expand": "展開釋義",
-      "collapse": "摺疊釋義"
+      "manageDictionaries": "管理自訂詞典"
     },
     "conjugations": {
       "button": "活用變化",

@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "释义框设置",
       "collapsed": "默认折叠",
-      "manageDictionaries": "管理自定义词典",
-      "expand": "展开释义",
-      "collapse": "折叠释义"
+      "manageDictionaries": "管理自定义词典"
     },
     "conjugations": {
       "button": "活用变形",

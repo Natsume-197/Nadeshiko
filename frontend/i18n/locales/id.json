@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "Pengaturan kotak definisi",
       "collapsed": "Ciutkan secara default",
-      "manageDictionaries": "Kelola kamus kustom",
-      "expand": "Perluas definisi",
-      "collapse": "Ciutkan definisi"
+      "manageDictionaries": "Kelola kamus kustom"
     },
     "conjugations": {
       "button": "Konjugasi",

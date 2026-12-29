@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "Definition box settings",
       "collapsed": "Collapse by default",
-      "manageDictionaries": "Manage custom dictionaries",
-      "expand": "Expand definition",
-      "collapse": "Collapse definition"
+      "manageDictionaries": "Manage custom dictionaries"
     },
     "conjugations": {
       "button": "Conjugations",

@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "Configurações da caixa de definição",
       "collapsed": "Recolher por padrão",
-      "manageDictionaries": "Gerenciar dicionários personalizados",
-      "expand": "Expandir definição",
-      "collapse": "Recolher definição"
+      "manageDictionaries": "Gerenciar dicionários personalizados"
     },
     "conjugations": {
       "button": "Conjugações",

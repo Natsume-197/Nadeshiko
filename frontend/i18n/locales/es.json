@@ -1582,9 +1582,7 @@
     "settings": {
       "title": "Ajustes del cuadro de definición",
       "collapsed": "Contraer por defecto",
-      "manageDictionaries": "Gestionar diccionarios propios",
-      "expand": "Expandir definición",
-      "collapse": "Contraer definición"
+      "manageDictionaries": "Gestionar diccionarios propios"
     },
     "conjugations": {
       "button": "Conjugaciones",
