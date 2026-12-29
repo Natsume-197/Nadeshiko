@@ -98,7 +98,8 @@ describe('persistent sitemap publication', () => {
     expect(await readPublished(dir)).toBeNull();
   });
   it('maps only the published sitemap names', () => {
-    expect(sitemapSnapshotFile('/sitemap.xml')).toBe('sitemap.xml');
+    expect(sitemapSnapshotFile('/sitemap.xml')).toBeNull();
+    expect(sitemapSnapshotFile('/sitemap_index.xml')).toBe('sitemap_index.xml');
     expect(sitemapSnapshotFile('/__sitemap__/pt-BR.xml')).toBe('pt-BR.xml');
     expect(sitemapSnapshotFile('/__sitemap__/../../current.json')).toBeNull();
     expect(sitemapSnapshotFile('/__sitemap__/ja.xml')).toBeNull();
