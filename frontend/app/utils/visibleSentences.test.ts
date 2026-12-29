@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { VISIBLE_PREDICTIONS_PER_MINUTE } from '#shared/utils/wordPrediction';
 import type { WordRef } from '~/utils/tokenEnrichment';
 
 const prefetchVisibleWords = vi.fn();
@@ -113,9 +114,9 @@ describe('watchVisibleSentence', () => {
     watchVisibleSentence(shown, sentence('猫'));
     scroll([[shown, true]]);
     await vi.advanceTimersByTimeAsync(50_000);
-    expect(prefetchVisibleWords).toHaveBeenCalledTimes(12);
+    expect(prefetchVisibleWords).toHaveBeenCalledTimes(VISIBLE_PREDICTIONS_PER_MINUTE);
     await vi.advanceTimersByTimeAsync(15_000);
-    expect(prefetchVisibleWords).toHaveBeenCalledTimes(24);
+    expect(prefetchVisibleWords).toHaveBeenCalledTimes(VISIBLE_PREDICTIONS_PER_MINUTE * 2);
   });
 
   it('waits for a prediction already on its way, and gives up when predictions are off', async () => {

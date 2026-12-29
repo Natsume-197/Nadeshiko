@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { H3Event } from 'h3';
+import { PREDICTION_LEMMA_MAX, PREDICTION_POS_MAX, WORDS_PER_PREDICTION } from '#shared/utils/wordPrediction';
 
 const { identify, stack, cookie } = vi.hoisted(() => ({
   identify: vi.fn(),
@@ -70,8 +71,8 @@ describe('sentence prefetch', () => {
       running--;
       return { candidates: [cat] };
     });
-    const { answers } = await run(Array.from({ length: 48 }, (_, i) => word(`w${i}`)));
-    expect(answers).toHaveLength(48);
+    const { answers } = await run(Array.from({ length: WORDS_PER_PREDICTION }, (_, i) => word(`w${i}`)));
+    expect(answers).toHaveLength(WORDS_PER_PREDICTION);
     expect(answers).not.toContain(null);
     expect(most).toBe(1);
   });
@@ -101,10 +102,10 @@ describe('sentence prefetch', () => {
   it('rejects invalid or excessive batches before requesting the dictionary', async () => {
     for (const words of [
       [],
-      Array(49).fill(word('猫')),
+      Array(WORDS_PER_PREDICTION + 1).fill(word('猫')),
       [word('')],
-      [word('猫'.repeat(101))],
-      [{ ...word('猫'), pos: 'x'.repeat(17) }],
+      [word('猫'.repeat(PREDICTION_LEMMA_MAX + 1))],
+      [{ ...word('猫'), pos: 'x'.repeat(PREDICTION_POS_MAX + 1) }],
     ]) {
       await expect(run(words)).rejects.toMatchObject({ statusCode: 400 });
     }

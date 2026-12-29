@@ -4,7 +4,14 @@ import { dictionaryLookupLimit, enforceIpRateLimit } from '~~/server/utils/v1Pro
 import { nadeshikoDictionary } from '~~/server/utils/dictionary/nadeshiko';
 import { customDictionaryStack, readerCookie } from '~~/server/utils/dictionaryReader';
 import { shapeWordAnswer } from '~~/server/utils/dictionaryNames';
-import { WORDS_PER_PREDICTION } from '#shared/utils/wordPrediction';
+import {
+  PREDICTION_LEMMA_MAX,
+  PREDICTION_POS_MAX,
+  PREDICTION_READING_MAX,
+  PREDICTION_SURFACE_MAX,
+  WORDS_PER_PREDICTION,
+  predictionRouteMax,
+} from '#shared/utils/wordPrediction';
 
 const hint = (limit: number) =>
   z
@@ -19,10 +26,10 @@ const batch = z
       .array(
         z
           .object({
-            lemma: hint(100).refine((s) => s.length > 0),
-            surface: hint(100),
-            reading: hint(200),
-            pos: hint(16),
+            lemma: hint(PREDICTION_LEMMA_MAX).refine((s) => s.length > 0),
+            surface: hint(PREDICTION_SURFACE_MAX),
+            reading: hint(PREDICTION_READING_MAX),
+            pos: hint(PREDICTION_POS_MAX),
           })
           .strict(),
       )
@@ -60,7 +67,7 @@ export default defineEventHandler(async (event) => {
   await enforceIpRateLimit(event, {
     ...dictionaryLookupLimit,
     route: 'api.dictionary.prefetch',
-    max: Math.max(1, Math.floor(dictionaryLookupLimit.max / 8)),
+    max: predictionRouteMax(dictionaryLookupLimit.max),
   });
   const parsed = batch.safeParse(await readBody(event));
   if (!parsed.success) throw createError({ statusCode: 400, statusMessage: 'Invalid word batch' });

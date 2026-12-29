@@ -1,3 +1,4 @@
+import { VISIBLE_PREDICTIONS_PER_MINUTE } from '#shared/utils/wordPrediction';
 import type { WordRef } from '~/utils/tokenEnrichment';
 import { prefetchVisibleWords, warmSentence } from '~/utils/wordLookup';
 
@@ -19,8 +20,6 @@ const NEAR_MARGIN = '0px 0px 100% 0px';
 const AHEAD_MARGIN = '0px 0px 300% 0px';
 /** How long a sentence stays near the screen before its words are asked about: one scrolled past costs nothing. */
 const SETTLE_MS = 300;
-/** Requests a minute, under the route's own limit so playing or opening a sentence can still predict. */
-const REQUESTS_PER_MINUTE = 12;
 const MINUTE = 60_000;
 
 const sentences = new Map<Element, VisibleSentence>();
@@ -70,7 +69,7 @@ async function run(): Promise<void> {
       const now = Date.now();
       sent = sent.filter((at) => now - at < MINUTE);
       const [oldest] = sent;
-      if (oldest !== undefined && sent.length >= REQUESTS_PER_MINUTE) return schedule(oldest + MINUTE - now);
+      if (oldest !== undefined && sent.length >= VISIBLE_PREDICTIONS_PER_MINUTE) return schedule(oldest + MINUTE - now);
 
       const outcome = await ask();
       if (outcome === 'busy') return schedule(SETTLE_MS);
