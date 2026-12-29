@@ -46,8 +46,37 @@ const isAsLeft = (left: StudySettings, is: StudySettings): boolean =>
   (is.weightsFrom === 'fit' || isDeepStrictEqual(is.weights, left.weights)) &&
   isDeepStrictEqual({ ...is.options, ...left.options }, is.options);
 
+/** The values of before, of the ones that the import set and are still like that. */
+const back = <T extends object>(before: T, set: T, is: T, keys: ReadonlyArray<keyof T>) =>
+  Object.fromEntries(
+    keys.flatMap((key) =>
+      !isDeepStrictEqual(before[key], set[key]) && isDeepStrictEqual(is[key], set[key]) ? [[key, before[key]]] : [],
+    ),
+  ) as Partial<T>;
+
+/**
+ * The settings undo will leave. Remaining cards have to be rebuilt with these, not with the imported clock still
+ * stored: a last answer at 03:01 in America/Bogota is still yesterday when the day starts at 4, and already today
+ * when it starts at 3.
+ */
+export function settingsAfterImportUndo(current: StudySettings, move: SettingsMove | undefined): StudySettings {
+  if (!move) return current;
+  const { was, now } = move;
+  if (!was.started && isAsLeft(now, current)) return was;
+  const patch = back(was, now, current, ['newPerDay', 'retention', 'dayStartHour', 'weights']);
+  const options = back(was.options, now.options, current.options, ['learningSteps', 'relearningSteps', 'fsrs']);
+  if (Object.keys({ ...patch, ...options }).length === 0) return current;
+  return {
+    ...current,
+    ...patch,
+    ...(patch.weights ? { weightsFrom: was.weightsFrom } : {}),
+    options: { ...current.options, ...options },
+  };
+}
+
 /** Puts back what an import changed and the reader has not changed since. */
-export async function takeBackSettings(db: Db, userId: number, { was, now }: SettingsMove): Promise<void> {
+export async function takeBackSettings(db: Db, userId: number, move: SettingsMove): Promise<void> {
+  const { was, now } = move;
   const current = await loadStudySettings(db, userId);
   if (!was.started && isAsLeft(now, current)) {
     // One who has begun to study here meanwhile goes on.
@@ -59,19 +88,18 @@ export async function takeBackSettings(db: Db, userId: number, { was, now }: Set
     );
     if (!(await loadStudySettings(db, userId)).started) return;
   }
-  /** The values of before, of the ones that the import set and are still like that. */
-  const back = <T extends object>(before: T, set: T, is: T, keys: ReadonlyArray<keyof T>) =>
-    Object.fromEntries(
-      keys.flatMap((key) =>
-        !isDeepStrictEqual(before[key], set[key]) && isDeepStrictEqual(is[key], set[key]) ? [[key, before[key]]] : [],
-      ),
-    ) as Partial<T>;
-  const patch = back(was, now, current, ['newPerDay', 'retention', 'dayStartHour', 'weights']);
-  const options = back(was.options, now.options, current.options, ['learningSteps', 'relearningSteps', 'fsrs']);
-  if (Object.keys({ ...patch, ...options }).length === 0) return;
+  const restored = settingsAfterImportUndo(current, move);
+  if (restored === current) return;
   await saveStudySettings(db, userId, {
-    ...patch,
-    ...(patch.weights ? { weightsFrom: was.weightsFrom } : {}),
-    options,
+    newPerDay: restored.newPerDay,
+    retention: restored.retention,
+    dayStartHour: restored.dayStartHour,
+    weights: restored.weights,
+    ...(restored.weights !== current.weights ? { weightsFrom: restored.weightsFrom } : {}),
+    options: {
+      learningSteps: restored.options.learningSteps,
+      relearningSteps: restored.options.relearningSteps,
+      fsrs: restored.options.fsrs,
+    },
   });
 }

@@ -3,11 +3,13 @@ import type { ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import { InvalidRequestError } from '@app/errors';
 import { CARD_COLUMNS, keyOfRow, saveSchedules, type StudyCardRow } from '../cards';
 import { changeStudy } from '../db';
-import { loadRules, rebuildCards } from '../reviews';
+import { loadByDeck, type ByDeck } from '../decks';
+import { rebuildCards } from '../reviews';
+import { loadStudySettings } from '../settings';
 import { findImport, type FilledCard, type ImportBefore } from './batches';
 import { returnDeck } from './keep';
 import { keepDate } from './plan';
-import { takeBackSettings } from './settings';
+import { settingsAfterImportUndo, takeBackSettings } from './settings';
 import { takeBackWords } from './vocabulary';
 
 /** Taking an import back: everything it brought goes, and what the reader did since stays. */
@@ -36,7 +38,13 @@ async function beginUndo(
  * Takes the import's answers off these cards. The ones that only it had brought go with them, and the others are left
  * where the rest of their history says.
  */
-async function takeBackCards(db: EntityManager, userId: number, id: number, cardIds: readonly string[]): Promise<void> {
+async function takeBackCards(
+  db: EntityManager,
+  userId: number,
+  id: number,
+  cardIds: readonly string[],
+  rules: ByDeck,
+): Promise<void> {
   await db.query('DELETE FROM "StudyReview" WHERE batch_id = $1 AND card_id = ANY($2::bigint[])', [id, cardIds]);
   // Two imports can meet in a card: the last one to be taken back takes it away.
   await db.query(
@@ -50,7 +58,7 @@ async function takeBackCards(db: EntityManager, userId: number, id: number, card
     `SELECT ${CARD_COLUMNS} FROM "StudyCard" c WHERE c.id = ANY($1::bigint[])`,
     [cardIds],
   );
-  const rebuilt = await rebuildCards(db, userId, left, await loadRules(db, userId));
+  const rebuilt = await rebuildCards(db, userId, left, rules);
   await saveSchedules(
     db,
     left.flatMap((row) => {
@@ -99,6 +107,9 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
     throw new InvalidRequestError('This import has brought nothing in');
   }
   const { before, source } = begun;
+  // Rebuild on the clock take-back will restore. The imported dayStartHour is still stored until then.
+  const restored = settingsAfterImportUndo(await loadStudySettings(dataSource, userId), before.settings);
+  const rules = await loadByDeck(dataSource, userId, restored);
   const touched: Array<{ id: string }> = await dataSource.query(
     `SELECT card_id AS id FROM "StudyReview" WHERE batch_id = $1
       UNION SELECT id FROM "StudyCard" WHERE batch_id = $1`,
@@ -106,7 +117,7 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
   );
   for (let from = 0; from < touched.length; from += STEP_CARDS) {
     const cardIds = touched.slice(from, from + STEP_CARDS).map((card) => card.id);
-    await changeStudy(dataSource, userId, (db) => takeBackCards(db, userId, id, cardIds));
+    await changeStudy(dataSource, userId, (db) => takeBackCards(db, userId, id, cardIds, rules));
   }
   await changeStudy(dataSource, userId, async (db) => {
     // Of the cards that stay.
@@ -119,7 +130,7 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
           AND NOT EXISTS (SELECT 1 FROM "StudySource" s WHERE s.deck_id = d.id)`,
       [userId, before.decks ?? []],
     );
-    // After the cards, whose dates were counted with these settings.
+    // After the cards, which were rebuilt on the settings take-back is about to restore.
     if (before.settings) await takeBackSettings(db, userId, before.settings);
     await db.query('UPDATE "StudySettings" SET weights_checked_at = NULL WHERE user_id = $1', [userId]);
     await db.query('DELETE FROM "StudyImportRow" WHERE batch_id = $1', [id]);
