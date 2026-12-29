@@ -572,8 +572,8 @@ jobs:
       - name: Enforce E2E skip budget
         # Production-only sitemap coverage is skipped here because staging does
         # not generate sitemaps. Six indexed locales account for eighteen of
-        # these skips; the remaining four sitemap checks share that same reason.
-        run: node e2e/check-junit-budget.mjs test-results/e2e-results.xml 22
+        # these skips; the remaining five sitemap checks share that same reason.
+        run: node e2e/check-junit-budget.mjs test-results/e2e-results.xml 23
         working-directory: frontend
 
       # Verify live dictionary lookups answer with candidates from our backend dictionary.
