@@ -173,6 +173,11 @@ describe('our own list of first words', () => {
     }
   });
 
+  it('is ours, and no other list has the name of a deck that somebody else made', () => {
+    const texts = INITIAL_WORD_SET_SEEDS.map(({ name, description }) => `${name} ${description}`);
+    expect(texts.filter((text) => /kaishi/i.test(text))).toEqual([]);
+  });
+
   it('keeps its order, without what the dictionary does not have', async () => {
     const { ds } = database([], [ids[1]!]);
     expect(await resolveWordSetRule(ds, seed!.rule)).toEqual([ids[0], ...ids.slice(2)]);

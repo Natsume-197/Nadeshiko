@@ -82,8 +82,8 @@ export const INITIAL_WORD_SET_SEEDS: readonly WordSetSeed[] = [
   },
   {
     slug: 'kaishi-1500',
-    name: 'Starter 1.5k (Kaishi-equivalent)',
-    description: 'The 1,500 most frequent content words in our corpus, matching starter decks like Kaishi 1.5k.',
+    name: 'Core 1.5k',
+    description: 'The 1,500 most frequent words in Nadeshiko.',
     rule: { maxFrequencyRank: 1500 },
   },
   {
