@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { mdiHeadphones, mdiPlus, mdiSkipForwardOutline } from '@mdi/js';
+import { MORE_WORDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { LastDone } from '~/composables/useSessionUndo';
-import { type DeckNumbers, MORE_WORDS, type StudySettings, type StudySummary, whenTheyComeBack } from '~/utils/study';
+import { type DeckNumbers, type StudySettings, type StudySummary, whenTheyComeBack } from '~/utils/study';
 import { canStudyToday, cardsOf, COUNTS, type Deck, isNewStopped } from '~/utils/studyDecks';
 import { formatHour, formatSpan } from '~/utils/studyRounds';
 import { type CatchUpChoice, formatStudyDay } from '~/utils/studyWorkload';

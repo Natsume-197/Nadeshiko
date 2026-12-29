@@ -70,12 +70,14 @@ export interface WaitingCards {
 }
 
 type DeckPart<K extends keyof Waiting> = Pick<Waiting, K> & { deck: number | null };
-type DoneKey = 'reviewed' | 'answered' | 'newDone' | 'earDone' | 'finished';
+type TakenKey = 'reviewed' | 'answered' | 'newDone' | 'earDone';
 
 export async function waitingCards(db: DataSource, userId: number, settings: StudySettings): Promise<WaitingCards> {
   const days = daysOf(settings);
   const turn = inTurn('$2');
-  const [waiting, done] = await Promise.all([
+  const answers = `FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
+        WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 AND NOT ${TAKEN_IN_ANKI}`;
+  const [waiting, taken, finished] = await Promise.all([
     db.query(
       `SELECT deck_id AS deck,
               count(*) FILTER (WHERE state = 2 AND due_at <= now() AND ${turn})::int AS reviews,
@@ -96,22 +98,27 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
         WHERE user_id = $1 AND ${comesUp(settings)}
         GROUP BY deck_id`,
       [userId, ...days],
-    ) as Promise<Array<DeckPart<Exclude<keyof Waiting, DoneKey>>>>,
+    ) as Promise<Array<DeckPart<Exclude<keyof Waiting, TakenKey | 'finished'>>>>,
+    // What today has taken stays in the deck where it was done, as in Anki, wherever its card went after that.
     db.query(
-      `SELECT c.deck_id AS deck, count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
+      `SELECT COALESCE(r.deck_id, c.deck_id) AS deck,
+              count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
               count(*) FILTER (WHERE state_before IN (2, 3))::int AS answered,
               count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind <> 1)::int AS "newDone",
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone",
-              count(DISTINCT card_id) FILTER (WHERE r.forgotten_at IS NULL
-                AND NOT (c.state <> 2 AND c.due_at < $3 AND ${comesUp(settings)}))::int AS finished
-         FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
-        WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 AND NOT ${TAKEN_IN_ANKI}
+              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone"
+         ${answers}
+        GROUP BY COALESCE(r.deck_id, c.deck_id)`,
+      [userId, days[0]],
+    ) as Promise<Array<DeckPart<TakenKey>>>,
+    db.query(
+      `SELECT c.deck_id AS deck, count(DISTINCT card_id)::int AS finished
+         ${answers} AND r.forgotten_at IS NULL AND NOT (c.state <> 2 AND c.due_at < $3 AND ${comesUp(settings)})
         GROUP BY c.deck_id`,
       [userId, days[0], days[1]],
-    ) as Promise<Array<DeckPart<DoneKey>>>,
+    ) as Promise<Array<DeckPart<'finished'>>>,
   ]);
   const decks = new Map<number | null, Waiting>();
-  for (const { deck, ...part } of [...waiting, ...done]) {
+  for (const { deck, ...part } of [...waiting, ...taken, ...finished]) {
     decks.set(deck, { ...(decks.get(deck) ?? NOTHING), ...part });
   }
   return { all: sumOf(decks.values()), of: (deckId) => decks.get(deckId) ?? NOTHING, decks: [...decks.keys()] };
@@ -204,27 +211,26 @@ export const isStopped = (
   { learning, reviews }: Pick<Waiting, 'learning' | 'reviews'>,
 ): boolean => catchUp !== null || (pauseNewAbove > 0 && learning + reviews > pauseNewAbove);
 
-/** New words that today can still have: the ones that each deck brings by itself, and the ones that the reader asked for
- * besides, which come from any of them that is not stopped. */
-export interface Allowed {
-  of: (deckId: number | null) => number;
-  extra: number;
+type NewOfDay = Pick<Day, 'settings' | 'by' | 'waiting'>;
+
+/** New words that a deck brings today by itself when nothing stops it, and how many of the ones begun there or still to
+ * come are beyond its daily amount: on a day without new words, the saved ones too. */
+export function usualNew({ settings, by, waiting }: NewOfDay, deckId: number | null): { left: number; over: number } {
+  const today = todayOf(settings);
+  const [own, { newDone, saved }] = [by.settingsOf(deckId), waiting.of(deckId)];
+  const left = newLeftOf(own, today, newDone, saved);
+  return { left, over: Math.max(0, newDone + left - dailyNew(own, today)) };
 }
 
-export function newToday({ settings, by, waiting }: Pick<Day, 'settings' | 'by' | 'waiting'>): Allowed {
-  const today = todayOf(settings);
-  const of = (deckId: number | null) => {
-    const [own, part] = [by.settingsOf(deckId), waiting.of(deckId)];
-    return isStopped(own, part) ? 0 : newLeftOf(own, today, part.newDone, part.saved);
-  };
-  /** Begun or still to come today beyond the amount of their decks: on a day without new words, the saved ones too. */
-  const over = waiting.decks.reduce<number>(
-    (sum, deckId) =>
-      sum + Math.max(0, waiting.of(deckId).newDone + of(deckId) - dailyNew(by.settingsOf(deckId), today)),
-    0,
-  );
-  return { of, extra: extraLeftOf(settings, today, over) };
+/** Those and the ones that the reader asked for in it besides. Each deck counts only its own, as in Anki. */
+export function newLeftIn(day: NewOfDay, deckId: number | null): number {
+  const { left, over } = usualNew(day, deckId);
+  return left + extraLeftOf(day.settings, todayOf(day.settings), deckId, over);
 }
+
+/** The ones that can come now. */
+export const newToday = (day: NewOfDay, deckId: number | null): number =>
+  isStopped(day.by.settingsOf(deckId), day.waiting.of(deckId)) ? 0 : newLeftIn(day, deckId);
 
 /** Whether a deck that brings no new words because of its reviews will bring them today, once those are done. Without a
  * deck, whether all of them together will. */

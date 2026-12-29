@@ -100,6 +100,7 @@ describe('who can study', () => {
     ['post', '/undo'],
     ['post', '/finish'],
     ['patch', '/settings'],
+    ['post', '/more'],
     ['post', '/decks'],
     ['put', '/decks'],
     ['delete', '/history'],
@@ -136,6 +137,7 @@ describe('what searches the sentences', () => {
     ['post', '/session'],
     ['post', '/ahead'],
     ['post', '/finish'],
+    ['post', '/more'],
     ['post', '/scenes'],
     ['get', '/sentence'],
     ['get', '/export'],
@@ -189,6 +191,31 @@ describe('a first session', () => {
       cards: 1,
       decks: [{ id: deck, name: 'Beginner', today: { fresh: 1, learning: 0, due: 0 }, sources: [{ id: source }] }],
     });
+  });
+});
+
+describe('more words for today', () => {
+  it('come to the deck that has them, and not to the ones made after', async () => {
+    await TestDataSource.query(`DELETE FROM "WordSet"`);
+    await TestDataSource.query(
+      `INSERT INTO "WordSet" (slug, name, rule_json, word_ids, word_count)
+       VALUES ('jlpt-n5', 'N5', '{}', $1::int[], 2), ('jlpt-n4', 'N4', '{}', $2::int[], 1)`,
+      [[TABERU.id, NOMU.id], [KAO.id]],
+    );
+    await call('patch', '/settings', { newPerDay: 0, timeZone: 'America/Bogota' });
+    const make = async (list: string) =>
+      (await call('post', '/decks', { name: list, sources: [{ kind: 'word_set', list }] })).body.id;
+    const id = await make('jlpt-n5');
+
+    const { status, body } = await call('post', '/more', { count: 5, timeZone: 'America/Bogota' });
+    expect(status).toBe(200);
+    expect(body.settings.options.extraNew).toEqual({ day: expect.any(Number), decks: { [id]: 2 } });
+    await make('jlpt-n4');
+    const { decks } = (await call('get', '?timeZone=America/Bogota')).body.summary;
+    expect(decks.map(({ name, today }: { name: string; today: { fresh: number } }) => [name, today.fresh])).toEqual([
+      ['jlpt-n4', 0],
+      ['jlpt-n5', 2],
+    ]);
   });
 });
 
@@ -691,6 +718,9 @@ describe('a request that makes no sense', () => {
     ['post', '/history/restore', {}],
     ['post', '/history/restore', { at: 9e15 }],
     ['post', '/watched', { media: 'x' }],
+    ['post', '/more', {}],
+    ['post', '/more', { count: 7 }],
+    ['post', '/more', { count: '10' }],
     ['post', '/session', { deck: 'x' }],
     ['post', '/session', { heard: 'yes' }],
     ['post', '/session', { heard: HUGE }],

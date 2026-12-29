@@ -12,15 +12,7 @@ import {
   TABERU,
 } from '../../test/study-fixtures';
 import { studyI18n } from '../../test/study-i18n';
-import {
-  formatWait,
-  moreWordsToday,
-  sceneResult,
-  soundsOf,
-  studyApi,
-  whenTheyComeBack,
-  type StudyCounts,
-} from './study';
+import { formatWait, sceneResult, soundsOf, studyApi, whenTheyComeBack, type StudyCounts } from './study';
 import { earlyFor } from './studyDecks';
 import { waitingNow } from '@brigadasos/nadeshiko-shared/study';
 
@@ -115,21 +107,6 @@ describe('what a session would show now', () => {
   ])('%s', (_name, some, nextDueAt, cards) => {
     expect(waitingNow(summary({ counts: counts(some), nextDueAt }), NOON)).toBe(cards);
   });
-});
-
-test.each([
-  ['the first time', 0, null, 10],
-  ['again', 10, { day: 20_522, count: 10 }, 20],
-  ['with some of the last ones still to do', 4, { day: 20_522, count: 10 }, 20],
-  ['after more than the daily amount without asking', 15, null, 25],
-  ['when the last time was another day', 0, { day: 20_521, count: 30 }, 10],
-])('ten more words today, %s', (_name, beyond, extraNew, count) => {
-  const { options } = settings();
-  expect(moreWordsToday(settings({ options: { ...options, extraNew } }), summary({ day: 20_522, beyond }), 10)).toEqual(
-    {
-      options: { extraNew: { day: 20_522, count } },
-    },
-  );
 });
 
 describe('when the cards in their learning minutes come back', () => {

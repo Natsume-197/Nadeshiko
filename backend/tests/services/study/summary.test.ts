@@ -35,6 +35,7 @@ import { actOnCards } from '@app/services/study/actions';
 import { addCards } from '@app/services/study/cards';
 import { addSources, updateDeck } from '@app/services/study/deckChanges';
 import { studyGlance } from '@app/services/study/glance';
+import { askForMoreWords } from '@app/services/study/moreWords';
 import { saveReviews } from '@app/services/study/reviews';
 import { loadStudySettings, updateStudySettings, type StudyOptions } from '@app/services/study/settings';
 import { resetStudySourceCaches } from '@app/services/study/sources';
@@ -196,7 +197,6 @@ describe('the start page', () => {
       known: 0,
       today: { answers: 0, words: 0, seconds: 0 },
       saved: 0,
-      beyond: 0,
       more: false,
       since: null,
       tomorrow: { due: 0, fresh: 0 },
@@ -303,8 +303,8 @@ describe('the start page', () => {
 
       await set(5, restOn(day, day + 1));
       expect(await summary()).toMatchObject({ counts: { newLeft: 1 }, saved: 1, tomorrow: { fresh: 0 } });
-      // One is done and two more were asked for: the saved one and one of the list.
-      await set(5, { ...restOn(day, day + 1), extraNew: { day, count: 3 } });
+      // The saved one, and the only one that the list has left of the two that they ask for.
+      await askForMoreWords(TestDataSource, reader, await loadStudySettings(TestDataSource, reader.id), 2);
       expect(await summary()).toMatchObject({ counts: { newLeft: 2 }, saved: 1, tomorrow: { fresh: 0 } });
     });
 
@@ -352,19 +352,19 @@ describe('the start page', () => {
     expect(result.since).toBe(result.day);
   });
 
-  it('offers more new words while the decks have them, and says how many are over the usual already', async () => {
+  it('offers more new words while the decks have them', async () => {
     const { media } = await seedTitle(['食べる飲む顔']);
     const buckets = [TABERU, NOMU, KAO].map((word, i) => ({ key: word.id, doc_count: 30 - i }));
     search.mockResolvedValue({ aggregations: { words: { buckets } } });
     const { deck: deckId } = await seedDeck(reader.id, [{ kind: 'media', media: media.publicId }]);
     await updateStudySettings(TestDataSource, reader.id, { newPerDay: 1 });
     await saveReviews(TestDataSource, reader.id, [knew(TABERU, now, { deckId })]);
-    expect(await summary()).toMatchObject({ counts: { newLeft: 0 }, beyond: 0, more: true });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 0 }, more: true });
 
     await saveReviews(TestDataSource, reader.id, [knew(NOMU, now, { deckId })]);
-    expect(await summary()).toMatchObject({ counts: { newLeft: 0 }, beyond: 1, more: true });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 0 }, more: true });
     await saveReviews(TestDataSource, reader.id, [knew(KAO, now, { deckId })]);
-    expect(await summary()).toMatchObject({ beyond: 2, more: false });
+    expect(await summary()).toMatchObject({ more: false });
   });
 
   it('offers none of a deck with too many reviews', async () => {

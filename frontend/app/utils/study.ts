@@ -353,6 +353,14 @@ export const studyApi = {
     }),
   settings: (patch: StudySettingsPatch, reader: number) =>
     $fetch<{ settings: StudySettings }>(`${STUDY_API}/settings`, { method: 'PATCH', body: { ...patch, reader } }),
+  /** Lets more new words in today, from the first decks that have them. Asking twice would let in twice as many. */
+  moreWords: (count: number, reader: number) =>
+    $fetch<{ settings: StudySettings }>(`${STUDY_API}/more`, {
+      method: 'POST',
+      body: { count, timeZone: deviceTimeZone(), reader },
+      retry: 0,
+      timeout: TIMEOUT_MS,
+    }),
   createDeck: (deck: { name: string; sources?: NewSource[]; settings?: DeckSettings }, reader: number) =>
     $fetch<{ id: number }>(`${STUDY_API}/decks`, { method: 'POST', body: { ...deck, reader } }),
   updateDeck: (id: number, change: { name?: string; settings?: DeckSettingsPatch }) =>
@@ -457,19 +465,6 @@ export function leftIn({ counts, decks }: Pick<StudySummary, 'counts' | 'decks'>
   if (deck === undefined) return counts.due + counts.newLeft + (counts.earLeft ?? 0);
   const today = decks.find(({ id }) => id === deck)?.today;
   return today ? today.fresh + today.due : 0;
-}
-
-/** New words to add in one go. */
-export const MORE_WORDS = [5, 10, 20] as const;
-
-/** Lets them in today, on top of what was done: the daily amounts may have been lowered since. */
-export function moreWordsToday(
-  { options: { extraNew } }: Pick<StudySettings, 'options'>,
-  { day, beyond }: Pick<StudySummary, 'day' | 'beyond'>,
-  more: number,
-): StudySettingsPatch {
-  const asked = extraNew?.day === day ? extraNew.count : 0;
-  return { options: { extraNew: { day, count: Math.max(asked, beyond) + more } } };
 }
 
 /** "in 12 minutes", "in 3 hours". */

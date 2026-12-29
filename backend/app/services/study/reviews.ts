@@ -255,6 +255,8 @@ async function lastEvents(db: Db, cardIds: readonly string[]): Promise<Map<strin
 
 interface PreparedReview extends IncomingReview {
   cardId: string;
+  /** The deck that its card is in, whose day it takes a place of. */
+  inDeck: number | null;
   stateBefore: number;
   interval: number;
 }
@@ -263,9 +265,9 @@ async function insertReviews(db: Db, userId: number, reviews: readonly PreparedR
   if (reviews.length === 0) return;
   await db.query(
     `INSERT INTO "StudyReview"
-       (user_id, client_id, card_id, reviewed_at, interval, duration_ms, segment_id, rating, state_before, origin)
+       (user_id, client_id, card_id, reviewed_at, interval, duration_ms, segment_id, rating, state_before, origin, deck_id)
      SELECT $1, v.* FROM unnest($2::uuid[], $3::bigint[], $4::timestamptz[], $5::int[], $6::int[], $7::int[],
-                                $8::smallint[], $9::smallint[], $10::smallint[]) AS v`,
+                                $8::smallint[], $9::smallint[], $10::smallint[], $11::int[]) AS v`,
     [
       userId,
       reviews.map((r) => r.clientId),
@@ -277,6 +279,7 @@ async function insertReviews(db: Db, userId: number, reviews: readonly PreparedR
       reviews.map((r) => r.rating),
       reviews.map((r) => r.stateBefore),
       reviews.map(() => REVIEW_ORIGIN.WEB),
+      reviews.map((r) => r.inDeck),
     ],
   );
   await noteOwnAnswers(db, userId, reviews);
@@ -373,6 +376,7 @@ export async function saveReviews(
         ...review,
         reviewedAt,
         cardId: card.id,
+        inDeck: card.deck_id,
         stateBefore: stateCode(schedule.state),
         interval: givenInterval(next),
       };

@@ -106,8 +106,9 @@ export interface StudyOptions {
   longestWait: number;
   /** Follows the clock of the device in use. */
   autoTimeZone: boolean;
-  /** Extra new words asked for on one study day. */
-  extraNew: { day: number; count: number } | null;
+  /** Extra new words asked for on one study day, by the deck that brings them, with 0 for the cards of none. They are of
+   * that deck alone, as in Anki: they go away with it, and a new one begins with its usual amount. */
+  extraNew: { day: number; decks: Record<number, number> } | null;
   /** After a break: at most this many reviews a day until what piled up is gone. */
   catchUp: { perDay: number; since: number } | null;
   /** The study day the last catch-up ended on: said that day, and a calm pace is not offered again for a week. */
@@ -532,8 +533,6 @@ export interface StudySummary {
   decks: StudyDeck[];
   /** Words saved by hand that wait for their first review. */
   saved: number;
-  /** New words of today beyond the daily amounts of the decks, asked for or not. */
-  beyond: number;
   /** There are new words that no day has taken yet, for who asks for more. */
   more: boolean;
   /** What was done on this study day, here or in another app, and in the decks of their Anki. */
@@ -551,6 +550,9 @@ export interface StudySummary {
   /** The study day of their first answer, null before it. */
   since: number | null;
 }
+
+/** New words to ask for in one go, on top of the ones of today. */
+export const MORE_WORDS = [5, 10, 20] as const;
 
 /** What waits for a reader today, in the few numbers that the rest of the site shows. */
 export interface StudyGlance {

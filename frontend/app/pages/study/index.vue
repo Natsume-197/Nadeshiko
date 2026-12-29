@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { mdiPlay } from '@mdi/js';
 import { DECK_WAYS } from '~/composables/useNewDeck';
-import { moreWordsToday } from '~/utils/study';
 import { cardsOf } from '~/utils/studyDecks';
 import { patienceFor } from '~/utils/studyDevice';
 import { keptFor } from '~/utils/studyOffline';
@@ -65,11 +64,9 @@ const answered = computed(() => JSON.stringify([summary.value?.today, summary.va
 
 const { paces, busy: changingPace, isSettling, choose: setPace } = useCatchUpPaces(study);
 
-/** More new words, today only. */
 async function studyMore(count: number) {
-  if (!settings.value || !summary.value) return;
   starting.value = true;
-  const saved = await study.saveSettings(moreWordsToday(settings.value, summary.value, count));
+  const saved = await study.askForMore(count);
   starting.value = false;
   if (saved) await router.push(localePath('/study/review'));
 }

@@ -11,6 +11,7 @@ import {
   CARD_ACTIONS,
   type CardAction,
   DECK_NAME_LENGTH,
+  MORE_WORDS,
   STUDY_SESSION_MAX_HELD,
 } from '@brigadasos/nadeshiko-shared/studyApi';
 import { AppDataSource } from '@config/database';
@@ -41,6 +42,7 @@ import { studyGlance } from '@app/services/study/glance';
 import { nextHeardCards } from '@app/services/study/heard';
 import { writingSceneParts } from '@app/services/study/kanji';
 import { practiseByEar } from '@app/services/study/listening';
+import { askForMoreWords } from '@app/services/study/moreWords';
 import { settleReminder } from '@app/services/study/reminders';
 import { saveReviews, undoReview, undoReviews, type IncomingReview } from '@app/services/study/reviews';
 import { pickScenes, segmentIdsOf } from '@app/services/study/scenes';
@@ -216,6 +218,16 @@ export async function patchStudySettings(req: Request, res: Response): Promise<v
   const patch = readSettingsPatch(change);
   if (!patch) throw new InvalidRequestError('Invalid study settings');
   res.json({ settings: await updateStudySettings(AppDataSource, user.id, patch) });
+}
+
+/** More new words for today, for who is done and wants to go on. */
+export async function askForMoreStudyWords(req: Request, res: Response): Promise<void> {
+  const user = assertReader(req);
+  const body = bodyOf(req);
+  const count = MORE_WORDS.find((one) => one === body.count);
+  if (!count) throw new InvalidRequestError(`count must be one of ${MORE_WORDS.join(', ')}`);
+  const settings = await settingsFor(user.id, body.timeZone);
+  res.json({ settings: await askForMoreWords(AppDataSource, user, settings, count) });
 }
 
 /** A dictionary word as the site names it, under the id its card has. */

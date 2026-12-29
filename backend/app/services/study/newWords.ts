@@ -3,12 +3,12 @@ import type { StudyOptions } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { CARD_COLUMNS, comesUp, type StudyCardRow } from './cards';
 import type { ByDeck, DeckRow } from './decks';
-import { newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
+import { extraNewOn, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
 import { atRandom, inSourceOrder, mostSaid, wantedWords } from './sourceOptions';
 import { loadSources, type SourceRow, wordStandings } from './sources';
 import { TAKEN_IN_ANKI } from './theirAnki';
 import { whatTheyUnderstand } from './unlock';
-import { type Day, daysOf, isStopped, newToday, opensToday } from './waiting';
+import { type Day, daysOf, newLeftIn, newToday, opensToday } from './waiting';
 
 /** Which words come next: the ones that the reader saved by hand, and the ones that the sources of their decks give. */
 
@@ -180,11 +180,17 @@ export interface Supply {
   savedLeft: (deckId: number | null, at: number) => number;
 }
 
-/** The words saved by hand that wait for their first review, by deck: as many as each one can bring in these days. */
-async function savedWords(db: DataSource, userId: number, day: Day, have: readonly number[], days: number) {
+/** The words saved by hand that wait for their first review, by deck: as many as each one can bring in these days, and
+ * `more`. */
+async function savedWords(
+  db: DataSource,
+  userId: number,
+  day: Day,
+  { have, days, more }: { have: readonly number[]; days: number; more: number },
+) {
   const { settings, decks, by } = day;
   const most = Math.max(settings.newPerDay, ...decks.map(({ id }) => by.settingsOf(id).newPerDay)) * days;
-  const extra = settings.options.extraNew?.count ?? 0;
+  const extra = more + Math.max(0, ...Object.values(extraNewOn(settings, todayOf(settings))));
   const rows: StudyCardRow[] = await db.query(
     `SELECT ${CARD_COLUMNS} FROM (
        SELECT c.*, row_number() OVER (PARTITION BY c.deck_id ORDER BY c.due_at > now(), c.created_at, c.id) AS place
@@ -199,17 +205,17 @@ async function savedWords(db: DataSource, userId: number, day: Day, have: readon
   return saved;
 }
 
-/** What there is to begin with in some days, without the words that a page holds already. */
+/** What there is to begin with in some days, and `more`, without the words that a page holds already. */
 export async function loadSupply(
   db: DataSource,
   userId: number,
   vocabulary: CachedUserVocabulary,
   day: Day,
-  { have = [], days = 1 }: { have?: readonly number[]; days?: number } = {},
+  { have = [], days = 1, more = 0 }: { have?: readonly number[]; days?: number; more?: number } = {},
 ): Promise<Supply> {
   const [giving, saved] = await Promise.all([
     loadGiving(db, userId, vocabulary, day.settings),
-    savedWords(db, userId, day, have, days),
+    savedWords(db, userId, day, { have, days, more }),
   ]);
   const taken = new Set(have);
   const waits = (deckId: number | null, at: number) =>
@@ -234,34 +240,23 @@ export async function loadSupply(
 }
 
 /** The decks in the order they give their words. The cards of none go last. */
-const inOrder = (decks: readonly DeckRow[]): Array<number | null> => [...decks.map(({ id }) => id), null];
+export const inOrder = (decks: readonly DeckRow[]): Array<number | null> => [...decks.map(({ id }) => id), null];
 
-/** The new words left for today, deck by deck: as many as each of them brings by itself and then, from the first ones that
- * have more, the ones that the reader asked for besides. `held` are the ones of each deck that a page has already. With
- * `only`, the ones of that deck. */
+/** The new words left for today, deck by deck: as many as each of them brings by itself, and the ones that the reader asked
+ * for in it. `held` are the ones of each deck that a page has already. With `only`, the ones of that deck. */
 export async function newWordsToday(
   supply: Supply,
   day: Day,
   held: ReadonlyMap<number | null, number> = new Map(),
   only: number | null = null,
 ): Promise<NewWord[]> {
-  const allowed = newToday(day);
-  let { extra } = allowed;
   const order = inOrder(day.decks);
-  // The ones after it take no word that it has, but what is asked for besides can come from any of them.
-  const decks = only !== null && extra === 0 ? order.slice(0, order.indexOf(only) + 1) : order;
+  // The ones after it take no word that it has.
+  const decks = only === null ? order : order.slice(0, order.indexOf(only) + 1);
   const words: NewWord[] = [];
   for (const deckId of decks) {
-    const room = allowed.of(deckId) - (held.get(deckId) ?? 0);
+    const room = newToday(day, deckId) - (held.get(deckId) ?? 0);
     if (room > 0) words.push(...(await supply.take(deckId, room)));
-    else extra += room;
-  }
-  for (const deckId of decks) {
-    if (extra <= 0) break;
-    if (isStopped(day.by.settingsOf(deckId), day.waiting.of(deckId))) continue;
-    const more = await supply.take(deckId, extra);
-    extra -= more.length;
-    words.push(...more);
   }
   return only === null ? words : words.filter(({ deckId }) => deckId === only);
 }
@@ -277,8 +272,7 @@ export async function countNewLater(
   let count = 0;
   for (const deckId of only === null ? inOrder(day.decks) : [only]) {
     if (!opensToday(day, deckId)) continue;
-    const { newDone, saved } = day.waiting.of(deckId);
-    const room = newLeftOf(day.by.settingsOf(deckId), todayOf(day.settings), newDone, saved) - (held.get(deckId) ?? 0);
+    const room = newLeftIn(day, deckId) - (held.get(deckId) ?? 0);
     if (room > 0) count += (await supply.take(deckId, room)).length;
   }
   return count;
