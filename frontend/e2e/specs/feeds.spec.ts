@@ -37,6 +37,14 @@ test.describe('sitemap', () => {
     throw new Error(`Unable to fetch sitemap ${path}`);
   };
 
+  test('/sitemap.xml permanently redirects to the index', async ({ request }) => {
+    // Following the hop would still pass on a 307, or if a snapshot served `/sitemap.xml` as 200.
+    const response = await request.get('/sitemap.xml', { maxRedirects: 0 });
+
+    expect(response.status()).toBe(301);
+    expect(response.headers().location).toMatch(/\/sitemap_index\.xml$/);
+  });
+
   test('the index is served as XML', async ({ request }) => {
     // A sitemap served as `text/html` is one Google fetches and discards.
     const response = await getSitemap(request, '/sitemap.xml');

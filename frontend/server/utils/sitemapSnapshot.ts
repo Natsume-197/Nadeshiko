@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { INDEXED_LOCALES } from '~/utils/i18n';
 
 export function sitemapSnapshotFile(path: string): string | null {
-  if (path === '/sitemap.xml' || path === '/sitemap_index.xml') return path.slice(1);
+  // `/sitemap.xml` is a 301 to `/sitemap_index.xml`. Serving the snapshot body here would hide a missing redirect.
+  if (path === '/sitemap_index.xml') return 'sitemap_index.xml';
   for (const locale of INDEXED_LOCALES) {
     if (path === `/__sitemap__/${locale}.xml`) return `${locale}.xml`;
   }
