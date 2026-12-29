@@ -5485,9 +5485,8 @@
       "easiest": "從最簡單的開始",
       "easiestForYou": "從對你最簡單的開始",
       "noIdeas": "搜尋一部作品開始",
+      "starterAbout": "你最常聽到的單字",
       "groups": {
-        "common": "基礎單字",
-        "commonAbout": "你最常聽到的單字",
         "jlpt": "JLPT",
         "jlptAbout": "按考試等級，從 N5 到 N1",
         "themes": "主題",

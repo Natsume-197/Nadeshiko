@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { mdiSchool, mdiShape, mdiTrendingUp } from '@mdi/js';
-import { COMMON_LISTS, JLPT_LISTS, STARTER_LIST, THEME_LISTS } from '@brigadasos/nadeshiko-shared/studyApi';
+import { JLPT_LISTS, STARTER_LIST, THEME_LISTS } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { ListGroup } from '~/composables/useNewDeck';
 import { type CountedSource, type SourceName, sourceKey } from '~/utils/study';
 
-/** The lists of words, by what they are for: a press on a group leads to the lists that it has. */
+/** The lists of words: the first ones to learn, and the rest by what they are for. A press on a group leads to the lists
+ * that it has. */
 const props = defineProps<{
   group: ListGroup | null;
   has: (source: SourceName) => boolean;
@@ -18,7 +19,6 @@ const { formatNumber, formatPercent } = useFormat();
 const { listName } = useStudySourceName();
 
 const GROUPS = [
-  { id: 'common', icon: mdiTrendingUp, tone: 'yellow', lists: [STARTER_LIST, ...COMMON_LISTS] },
   { id: 'jlpt', icon: mdiSchool, tone: 'green', lists: JLPT_LISTS },
   { id: 'themes', icon: mdiShape, tone: 'blue', lists: THEME_LISTS },
 ] as const;
@@ -27,7 +27,7 @@ const EXAMPLES: Record<string, string> = { onomatopoeia: 'ドキドキ, キラ�
 /** So few are left that a number would say that there are none. */
 const ALMOST_ALL = 0.99;
 
-const all = GROUPS.flatMap(({ lists }) => [...lists]);
+const all = [STARTER_LIST, ...GROUPS.flatMap(({ lists }) => [...lists])];
 /** How many words each one has, and how many of them the reader knows. */
 const { counted } = useSourceCount(() => all.map((list) => ({ kind: 'word_set' as const, list })));
 const countOf = (list: string) => counted.value?.of.get(sourceKey({ list }));
@@ -42,13 +42,14 @@ function known({ total, left, known: count }: CountedSource): string {
 function aboutOf(list: string, isHere: boolean): string {
   if (isHere) return t('study.new.here');
   const count = countOf(list);
+  // The name of the first words says how many they are.
+  if (list === STARTER_LIST) return [t('study.new.starterAbout'), count && known(count)].filter(Boolean).join(' · ');
   if (EXAMPLES[list] || !count) return EXAMPLES[list] ?? '';
-  // The name of the common ones says how many they are.
-  const words = props.group === 'common' ? '' : t('study.words', { count: formatNumber(count.total) }, count.total);
-  return [words, known(count)].filter(Boolean).join(' · ');
+  return [t('study.words', { count: formatNumber(count.total) }, count.total), known(count)].filter(Boolean).join(' · ');
 }
+/** The ones to choose from here: the first words beside the groups, and in a group its own. */
 const lists = computed(() =>
-  (GROUPS.find(({ id }) => id === props.group)?.lists ?? []).map((list) => {
+  (props.group ? (GROUPS.find(({ id }) => id === props.group)?.lists ?? []) : [STARTER_LIST]).map((list) => {
     const source = { list };
     const isHere = props.isHere(source);
     return {
@@ -65,12 +66,12 @@ const lists = computed(() =>
 
 <template>
   <ul class="lists">
-    <template v-if="group">
-      <li v-for="{ list, source, name, about, lang, isOut } in lists" :key="list">
-        <StudyNewPick :name="name" :about="about" :about-lang="lang" :chosen="has(source)" :disabled="isOut && !has(source)" :data-testid="`study-list-${list}`" @click="emit('toggle', source)" />
-      </li>
-    </template>
-    <template v-else>
+    <li v-for="{ list, source, name, about, lang, isOut } in lists" :key="list">
+      <StudyNewPick :class="{ lists__first: !group }" :name="name" :about="about" :about-lang="lang" :chosen="has(source)" :disabled="isOut && !has(source)" :data-testid="`study-list-${list}`" @click="emit('toggle', source)">
+        <UiBaseIcon v-if="!group" :path="mdiTrendingUp" w="w-7" h="h-7" :size="28" class="lists__icon" />
+      </StudyNewPick>
+    </li>
+    <template v-if="!group">
       <li v-for="{ id, icon, tone, lists: inside } in GROUPS" :key="id">
         <StudyNewWay :name="t(`study.new.groups.${id}`)" :about="t(`study.new.groups.${id}About`)" :icon="icon" :tone="tone" :chosen="inside.filter((list) => has({ list })).length" :data-testid="`study-lists-${id}`" @click="emit('open', id)" />
       </li>
@@ -84,9 +85,26 @@ const lists = computed(() =>
   gap: 12px;
 }
 
+/* As the groups that it is with. */
+.lists .lists__first {
+  min-height: 80px;
+  gap: 20px;
+}
+
+.lists__icon {
+  flex-shrink: 0;
+  color: var(--study-paused);
+}
+
 @media (max-width: 640px) {
   .lists {
     gap: 10px;
+  }
+
+  .lists .lists__first {
+    min-height: 72px;
+    gap: 14px;
+    padding-block: 16px;
   }
 }
 </style>

@@ -19,21 +19,13 @@ export interface DeckPart {
   why: 'hiragana' | 'katakana' | 'show' | 'jlpt' | 'common';
 }
 
-/** The first words, or the most common ones after those their level already gives them; none past N2, where they are
- * all known. */
-const COMMON: Record<StartLevel | 'zero', string | null> = {
-  zero: STARTER_LIST,
-  n5: 'common-2000',
-  n4: 'common-3000',
-  n3: 'common-5000',
-  n2: null,
-};
 /** The JLPT list after the last one their level is past. */
 const NEXT_JLPT: Record<StartLevel | 'zero', string> = { zero: 'n5', n5: 'n4', n4: 'n3', n3: 'n2', n2: 'n1' };
 
 /** What goes in the first deck, in the order its words come: the shows first, as they are what they came for, then
- * the lists. Nothing twice, and the common words for everyone, as the ground under any goal. Whoever cannot read yet
- * has the courses of `kana`, by their names, before all of them: each one has its own first words. */
+ * the lists. Nothing twice, and a list for everyone, as the ground under any goal: the first words while many of them
+ * are left to learn, then the next one of the JLPT. Whoever cannot read yet has the courses of `kana`, by their names,
+ * before all of them: each one has its own first words. */
 export function deckParts(
   goals: readonly Goal[],
   level: StartLevel | undefined,
@@ -49,11 +41,10 @@ export function deckParts(
     }
   }
   if (goals.includes('anime')) for (const source of shows) parts.push({ source, why: 'show' });
-  if (goals.includes('jlpt')) parts.push({ source: { list: `jlpt-${NEXT_JLPT[at]}` }, why: 'jlpt' });
-  const common = COMMON[at];
-  if (common) parts.push({ source: { list: common }, why: 'common' });
-  // Past N2 the common words are known: the next JLPT list stands for them, if it is not there already.
-  else if (!goals.includes('jlpt')) parts.push({ source: { list: 'jlpt-n1' }, why: 'jlpt' });
+  // From N4 on they know nearly all of the first words.
+  const needsFirst = at === 'zero' || at === 'n5';
+  if (goals.includes('jlpt') || !needsFirst) parts.push({ source: { list: `jlpt-${NEXT_JLPT[at]}` }, why: 'jlpt' });
+  if (needsFirst) parts.push({ source: { list: STARTER_LIST }, why: 'common' });
   return parts;
 }
 

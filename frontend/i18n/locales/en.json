@@ -5485,9 +5485,8 @@
       "easiest": "Easiest first",
       "easiestForYou": "Easiest for you first",
       "noIdeas": "Search for a show to begin",
+      "starterAbout": "The words you hear the most",
       "groups": {
-        "common": "Essentials",
-        "commonAbout": "The words you hear the most",
         "jlpt": "JLPT",
         "jlptAbout": "Words by exam level, from N5 to N1",
         "themes": "Themes",

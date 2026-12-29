@@ -5,7 +5,7 @@ export const DECK_WAYS = ['show', 'list', 'text', 'kana', 'kanji', 'anki', 'empt
 export type DeckWay = (typeof DECK_WAYS)[number];
 
 /** What the lists of words are for. */
-export type ListGroup = 'common' | 'jlpt' | 'themes';
+export type ListGroup = 'jlpt' | 'themes';
 
 /** What the window that makes decks begins with. */
 export interface NewDeckStart {

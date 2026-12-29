@@ -377,7 +377,7 @@ const title = computed(() => {
     case 'kanji-group':
       return kanjiGroup.value ? kanjiGroupTitles.value[kanjiGroup.value] : t('study.new.ways.kanji');
     case 'group':
-      return t(`study.new.groups.${group.value ?? 'common'}`);
+      return group.value ? t(`study.new.groups.${group.value}`) : '';
     case 'one':
       return one.value ? sourceName(one.value.source) : '';
     case 'sync':

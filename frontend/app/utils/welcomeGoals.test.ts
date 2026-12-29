@@ -16,10 +16,9 @@ const show = { media: media('frieren') };
 const lists = (parts: ReturnType<typeof deckParts>) => parts.map(sourceOf);
 
 describe('the first deck', () => {
-  test('the first words, or the common ones of the level, come for every goal', () => {
+  test('the first words come for every goal while many of them are left to learn', () => {
     expect(lists(deckParts(['fun'], undefined))).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
-    expect(lists(deckParts(['fun'], 'n5'))).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
-    expect(lists(deckParts(['fun'], 'n3'))).toEqual([{ kind: 'word_set', list: 'common-5000' }]);
+    expect(lists(deckParts(['fun'], 'n5'))).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
   });
 
   test('the JLPT list after the last one their level is past', () => {
@@ -27,9 +26,13 @@ describe('the first deck', () => {
     expect(deckParts(['jlpt'], 'n4')[0]).toEqual({ source: { list: 'jlpt-n3' }, why: 'jlpt' });
   });
 
-  test('past N2 the common words are known, and N1 stands for them once', () => {
-    expect(lists(deckParts(['fun'], 'n2'))).toEqual([{ kind: 'word_set', list: 'jlpt-n1' }]);
-    expect(lists(deckParts(['jlpt', 'fun'], 'n2'))).toEqual([{ kind: 'word_set', list: 'jlpt-n1' }]);
+  test.each([
+    ['n4', 'jlpt-n3'],
+    ['n3', 'jlpt-n2'],
+    ['n2', 'jlpt-n1'],
+  ] as const)('whoever is past %s knows the first words, and %s stands for them once', (level, list) => {
+    expect(lists(deckParts(['fun'], level))).toEqual([{ kind: 'word_set', list }]);
+    expect(lists(deckParts(['jlpt', 'fun'], level))).toEqual([{ kind: 'word_set', list }]);
   });
 
   test('the shows first, then the lists, taking turns', () => {
@@ -37,7 +40,7 @@ describe('the first deck', () => {
       { kind: 'media', media: 'frieren' },
       { kind: 'media', media: 'mushishi' },
       { kind: 'word_set', list: 'jlpt-n4' },
-      { kind: 'word_set', list: 'common-2000' },
+      { kind: 'word_set', list: 'starter-1500' },
     ]);
   });
 

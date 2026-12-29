@@ -2,8 +2,6 @@ import { isKanaTarget, kanjiTarget, targetCharacter } from '@brigadasos/nadeshik
 import { isKanaUnit, KANA_MARKS, kanaUnits } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DataSource } from 'typeorm';
 import {
-  COMMON_LISTS,
-  commonWordsOf,
   JLPT_LISTS,
   type SourceName,
   type KanjiSelection,
@@ -46,9 +44,7 @@ import { HOUR_MS } from '@brigadasos/nadeshiko-shared/studyDay';
  */
 
 /** The lists offered for study. The rest of the word sets exist to mark words as known. */
-const STUDY_LISTS: readonly string[] = [STARTER_LIST, ...COMMON_LISTS, ...JLPT_LISTS, ...THEME_LISTS];
-/** The word set that the lists of the most common words are the beginning of. */
-const COMMON_SET = 'core-6000';
+const STUDY_LISTS: readonly string[] = [STARTER_LIST, ...JLPT_LISTS, ...THEME_LISTS];
 
 /** Sources worked out at the same time: each one can be a search. */
 const SOURCES_AT_ONCE = 4;
@@ -59,7 +55,7 @@ export interface SourceRef {
   kanji?: SourceName['kanji'];
   kind: StudySourceKind;
   word_set_id: number | null;
-  /** Only so many words of its list: the most common ones of Japanese. */
+  /** Only so many words of its list: the most common ones of Japanese. Only decks of before have it. */
   first: number | null;
   media_id: number | null;
   episode: number | null;
@@ -671,14 +667,12 @@ const POINTS_NOWHERE = {
   text_id: null,
 };
 
-async function findList(db: DataSource, list: string): Promise<Pick<SourceRef, 'word_set_id' | 'first'>> {
+async function findList(db: DataSource, list: string): Promise<number> {
   if (!STUDY_LISTS.includes(list)) throw new InvalidRequestError('Unknown list');
-  const first = commonWordsOf(list) || null;
-  const slug = first === null ? list : COMMON_SET;
-  const sets = await loadCurrentWordSets(db, [slug]);
-  const set = [...sets.values()].find((one) => one.slug === slug);
+  const sets = await loadCurrentWordSets(db, [list]);
+  const set = [...sets.values()].find(({ slug }) => slug === list);
   if (!set) throw new NotFoundError('List not found');
-  return { word_set_id: set.id, first };
+  return set.id;
 }
 
 /** What a target points to, by our own ids. */
@@ -714,7 +708,7 @@ export async function findTarget(
       throw new InvalidRequestError('No matching words for this selection');
     return { ...ref, kanji };
   }
-  if (target.kind === 'word_set') return { ...ref, ...(await findList(db, target.list)) };
+  if (target.kind === 'word_set') return { ...ref, word_set_id: await findList(db, target.list) };
   if (target.kind === 'collection') {
     const collection = await Collection.findOne({
       where: { publicId: target.collection },

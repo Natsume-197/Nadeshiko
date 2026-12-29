@@ -1023,8 +1023,10 @@ describe('taking everything away', () => {
   it('says the decks, and names what gives them words as the site does', async () => {
     const { media } = await seedTitle();
     const episode = { kind: 'episode', media: media.publicId, episode: 1, options: { what: 'times', amount: 4 } };
-    const sources = [episode, { kind: 'word_set', list: 'common-2000' }];
+    const sources = [episode, { kind: 'word_set', list: 'jlpt-n4' }];
     await call('post', '/decks', { name: 'Anime', settings: { newPerDay: 3 }, sources });
+    // Only a deck of before has so many of the most common words.
+    await TestDataSource.query(`UPDATE "StudySource" SET first = 2000 WHERE kind = 'word_set'`);
     await call('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word', name: 'Mine' });
 
     const { body } = await call('get', '/export');

@@ -5485,9 +5485,8 @@
       "easiest": "やさしい順",
       "easiestForYou": "あなたにとってやさしい順",
       "noIdeas": "作品を検索して始めましょう",
+      "starterAbout": "いちばんよく耳にする単語",
       "groups": {
-        "common": "基本の単語",
-        "commonAbout": "いちばんよく耳にする単語",
         "jlpt": "JLPT",
         "jlptAbout": "試験のレベル別、N5からN1まで",
         "themes": "テーマ別",

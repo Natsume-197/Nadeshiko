@@ -5485,9 +5485,8 @@
       "easiest": "Las más fáciles primero",
       "easiestForYou": "Las más fáciles para ti primero",
       "noIdeas": "Busca una serie para empezar",
+      "starterAbout": "Las palabras que más oyes",
       "groups": {
-        "common": "Esenciales",
-        "commonAbout": "Las palabras que más oyes",
         "jlpt": "JLPT",
         "jlptAbout": "Palabras por nivel del examen, de N5 a N1",
         "themes": "Temas",

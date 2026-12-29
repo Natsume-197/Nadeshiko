@@ -5485,9 +5485,8 @@
       "easiest": "Yang paling mudah dulu",
       "easiestForYou": "Yang paling mudah untukmu dulu",
       "noIdeas": "Cari judul untuk mulai",
+      "starterAbout": "Kata yang paling sering kamu dengar",
       "groups": {
-        "common": "Kata dasar",
-        "commonAbout": "Kata yang paling sering kamu dengar",
         "jlpt": "JLPT",
         "jlptAbout": "Kata per level ujian, dari N5 sampai N1",
         "themes": "Tema",

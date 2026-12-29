@@ -352,15 +352,14 @@ export interface DeckNumbers {
 
 /** What to learn first, in our own order (`starter1500.json`): the words that are said most, with greetings and numbers. */
 export const STARTER_LIST = 'starter-1500';
-/** The most common words, as many as the name of the list says. */
-export const COMMON_LISTS = ['common-1000', 'common-2000', 'common-3000', 'common-5000'] as const;
-export const commonWordsOf = (list: string): number => Number(/^common-(\d+)$/.exec(list)?.[1] ?? 0);
 /** The words of each level of the JLPT, easiest first. */
 export const JLPT_LISTS = ['jlpt-n5', 'jlpt-n4', 'jlpt-n3', 'jlpt-n2', 'jlpt-n1'] as const;
 /** Words that go together. */
 export const THEME_LISTS = ['onomatopoeia', 'counters'] as const;
 /** Lists that decks of before can have. They are not offered any more. */
 export const OLD_LISTS = ['kaishi-1500', 'core-2000', 'core-6000'] as const;
+/** So are the most common words, as many as the name of the list says: `common-2000`. */
+export const commonWordsOf = (list: string): number => Number(/^common-(\d+)$/.exec(list)?.[1] ?? 0);
 
 export type StudySourceKind = 'kanji' | 'word_set' | 'episode' | 'media' | 'collection' | 'text';
 

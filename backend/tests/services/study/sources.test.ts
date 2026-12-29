@@ -314,10 +314,21 @@ describe('a kana course', () => {
 });
 
 describe('the words of a list', () => {
+  /** Decks of before can have so many of the most common words. */
+  async function seedCommon(first: number, words: readonly SeedWord[]) {
+    await wordSet('counters', { includePos: ['ctr'] }, []);
+    await wordSet('core-6000', { maxFrequencyRank: 6000 }, words);
+    const id = await seedSource(reader.id, { kind: 'word_set', list: 'counters' });
+    await TestDataSource.query(
+      `UPDATE "StudySource" SET first = $2, word_set_id = (SELECT id FROM "WordSet" WHERE slug = 'core-6000')
+        WHERE id = $1`,
+      [id, first],
+    );
+  }
+
   it('of the most common ones are the ones our scenes say, without grammar and names', async () => {
     saidByScenes([TABERU, 5], [KININARU, 9], [NODA, 900], [HINA, 300]);
-    await wordSet('core-6000', { maxFrequencyRank: 6000 }, [TABERU, NOMU, KININARU, NODA, HINA]);
-    await seedSource(reader.id, { kind: 'word_set', list: 'common-1000' });
+    await seedCommon(1000, [TABERU, NOMU, KININARU, NODA, HINA]);
 
     expect((await wordsOf()).ids).toEqual([KININARU.id, TABERU.id]);
   });
@@ -329,11 +340,8 @@ describe('the words of a list', () => {
       TABERU.id,
       NOMU.id,
     ]);
-    await wordSet('core-6000', { maxFrequencyRank: 6000 }, [KININARU, TABERU, NOMU]);
-    const id = await seedSource(reader.id, { kind: 'word_set', list: 'common-1000' });
-    expect(await loadSources(TestDataSource, reader.id)).toMatchObject([{ first: 1000 }]);
+    await seedCommon(2, [KININARU, TABERU, NOMU]);
 
-    await TestDataSource.query(`UPDATE "StudySource" SET first = 2 WHERE id = $1`, [id]);
     expect((await wordsOf()).ids).toEqual([NOMU.id, TABERU.id]);
   });
 
@@ -519,10 +527,12 @@ describe('what a source points to', () => {
     expect(await findTarget(TestDataSource, reader.id, whole)).toMatchObject({ kind: 'episode', episode: 1 });
   });
 
-  it('is no list made to mark words, not to study them', async () => {
+  it('is no list made to mark words, nor one that only decks of before have', async () => {
     await wordSet('archaic', { includeMisc: ['arch'] }, [TABERU]);
+    await wordSet('core-6000', { maxFrequencyRank: 6000 }, [TABERU]);
 
-    await expect(seedSource(reader.id, { kind: 'word_set', list: 'archaic' })).rejects.toThrow('Unknown list');
+    for (const list of ['archaic', 'core-6000', 'common-2000'])
+      await expect(seedSource(reader.id, { kind: 'word_set', list })).rejects.toThrow('Unknown list');
   });
 });
 

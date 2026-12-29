@@ -280,7 +280,7 @@ test('why they learn makes their first deck, explained before it is made, with t
   expect(page.text()).toContain('Así será tu repaso');
   expect(page.text()).toContain('Rumbo al JLPT N4');
   expect(page.text()).toContain('JLPT N4');
-  expect(page.text()).toContain('2000 palabras comunes');
+  expect(page.text()).toContain('Primeras 1500 palabras');
   expect(page.text()).not.toContain('Lista de palabras');
   expect(page.text()).toContain('La palabra que fallaste en el test');
   expect(page.text()).toContain('Las palabras que ya sabes no se repasan.');
@@ -293,7 +293,7 @@ test('why they learn makes their first deck, explained before it is made, with t
     reader: 12,
     sources: [
       { kind: 'word_set', list: 'jlpt-n4' },
-      { kind: 'word_set', list: 'common-2000' },
+      { kind: 'word_set', list: 'starter-1500' },
     ],
   });
   expect(added).toEqual([{ from: 'scene', deck: 7, words: [{ wordId: 1, reading: 'ゆめ', segment: 'scene-1' }] }]);
@@ -458,7 +458,7 @@ test('with words from another app, their deck is for what they know with them', 
   expect(page.text()).not.toContain('Ya estudio con Anki u otra app');
   await click('Crear mi mazo');
   // 1,462 words are N5, and they can read.
-  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
+  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
 });
 
 test('what they chose is still there after bringing words from the levels, or going on without waiting', async () => {
@@ -498,7 +498,7 @@ test('coming back from the other apps without words keeps the test', async () =>
   await back();
   expect(page.text()).toContain('¿Ya estudias japonés con alguna app?');
   await click('No, empiezo aquí');
-  expect(page.text()).toContain('3000 palabras comunes');
+  expect(page.text()).toContain('JLPT N3');
   expect(page.text()).toContain('La palabra que fallaste en el test');
   await back();
   await back();
@@ -550,15 +550,13 @@ test('changing their answers changes the deck they made, and not what they put i
   made = null;
   await click('Continuar');
   expect(made).toBeNull();
-  // Now they can read: no hiragana, the next lists, and in turns.
+  // Now they can read: no hiragana, the next level, and in turns. The first words stay.
   expect(changes).toEqual([
     'add jlpt-n4',
-    'add common-2000',
     'remove 10',
     'remove 11',
     'remove 12',
-    'remove 13',
-    'order 20,21',
+    'order 20,13',
     'set {"name":"Rumbo al JLPT N4","settings":{"newOrder":"turns"}}',
   ]);
   expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
@@ -595,7 +593,7 @@ test('another reason gets a deck too, of the most common words', async () => {
   await click('Continuar');
   expect(page.text()).toContain('Mi japonés');
   await click('Crear mi mazo');
-  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'common-2000' }]);
+  expect(made?.sources).toEqual([{ kind: 'word_set', list: 'starter-1500' }]);
 });
 
 test('a reload on the deck keeps the show it suggested', async () => {

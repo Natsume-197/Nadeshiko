@@ -460,29 +460,36 @@ describe('a new deck', () => {
 
   test('of the first words, in the order that they have', async () => {
     const it = await open({ way: 'list' });
-    await it.press('study-lists-common', 'study-list-starter-1500', 'study-new-next');
+    await it.press('study-list-starter-1500', 'study-new-next');
     expect(it.text('study-source-first')).toContain("In the list's order");
     await it.press('study-new-next');
     await it.finish();
     expect(created().sources).toMatchObject([{ kind: 'word_set', list: 'starter-1500' }]);
   });
 
-  test('of a list: only one of the common ones, and any of the rest', async () => {
-    countOf = ({ list }) => ({ all: 800, total: 800, ...(list === 'jlpt-n5' ? { left: 0, known: 800 } : {}) });
+  test('of the first words, and of any list of the groups', async () => {
+    countOf = ({ list }) => ({
+      all: 800,
+      total: 800,
+      known: 400,
+      ...(list === 'jlpt-n5' ? { left: 0, known: 800 } : {}),
+    });
     const it = await open({ way: 'list' });
-    await it.press('study-lists-common');
-    expect(it.title()).toBe('Essentials');
-    expect(it.at('study-list-starter-1500').text()).toContain('First 1,500 words');
-    await it.press('study-list-common-1000', 'study-list-common-2000', 'study-window-back');
-    expect(it.at('study-lists-common').get('.way__chosen').text()).toBe('1');
-    await it.press('study-lists-jlpt');
+    const first = () => it.at('study-list-starter-1500');
+    expect(first().get('b').text()).toBe('First 1,500 words');
+    expect(first().get('small').text()).toBe('The words you hear the most · you know 50%');
+    await it.press('study-list-starter-1500', 'study-lists-jlpt');
+    expect(it.title()).toBe('JLPT');
     // They know all of it.
     expect(it.at('study-list-jlpt-n5').attributes('disabled')).toBeDefined();
     expect(it.text('study-list-jlpt-n5')).toContain('you know them all');
-    await it.press('study-list-jlpt-n4', 'study-new-next', 'study-new-next');
-    expect(it.at('study-new-name').element).toHaveProperty('value', '2,000 common words');
+    await it.press('study-list-jlpt-n4', 'study-window-back');
+    expect(first().attributes('aria-pressed')).toBe('true');
+    expect(it.at('study-lists-jlpt').get('.way__chosen').text()).toBe('1');
+    await it.press('study-new-next', 'study-new-next');
+    expect(it.at('study-new-name').element).toHaveProperty('value', 'First 1,500 words');
     await it.finish();
-    expect(created().sources.map(({ list }) => list)).toEqual(['common-2000', 'jlpt-n4']);
+    expect(created().sources.map(({ list }) => list)).toEqual(['starter-1500', 'jlpt-n4']);
   });
 
   test('of a text of theirs, once its words are found', async () => {

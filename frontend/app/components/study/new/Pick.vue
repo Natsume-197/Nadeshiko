@@ -7,6 +7,7 @@ defineProps<{ name: string; about?: string; aboutLang?: string; chosen: boolean;
 
 <template>
   <button type="button" class="pick" :class="{ 'is-on': chosen }" :aria-pressed="chosen" :disabled="disabled">
+    <slot />
     <span class="pick__name"><b>{{ name }}</b><small v-if="about" :lang="aboutLang">{{ about }}</small></span>
     <i><UiBaseIcon v-if="chosen" :path="mdiCheck" w="w-[15px]" h="h-[15px]" :size="15" /></i>
   </button>
