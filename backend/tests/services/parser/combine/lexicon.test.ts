@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DataSource } from 'typeorm';
 import { InMemoryLexicon, loadLexicon } from '@app/services/parser/combine';
 import { invalidateLexicon } from '@app/services/parser/combine/lexicon';
-import { classMask, readingOfForm } from '@app/services/parser/combine/lexicon';
+import { classMask, kanaAppliesTo, readingOfForm } from '@app/services/parser/combine/lexicon';
 
 describe('InMemoryLexicon', () => {
   it('matches katakana against hiragana keys and keeps kanji as written', () => {
@@ -82,6 +82,20 @@ describe('readingsOf and formReading', () => {
         1,
       ),
     ).toBe('ひとつき');
+  });
+
+  it('packs the same restricted reading onto only the spellings it applies to', () => {
+    const restricted = new InMemoryLexicon([]);
+    restricted.addWord(100, [
+      { text: '一月', kana: false },
+      { text: 'ひと月', kana: false },
+      { text: 'ひとつき', kana: true, appliesTo: ['*'] },
+      { text: 'いちげつ', kana: true, appliesTo: ['一月'] },
+    ]);
+    expect(restricted.readingsOf('ひと月')[0]?.kana).toEqual(['ひとつき']);
+    expect(restricted.readingsOf('一月')[0]?.kana).toEqual(['ひとつき', 'いちげつ']);
+    expect(kanaAppliesTo({ appliesTo: ['一月'] }, 'ひと月')).toBe(false);
+    expect(kanaAppliesTo({ appliesTo: ['一月'] }, '一月')).toBe(true);
   });
 });
 
