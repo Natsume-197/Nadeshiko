@@ -81,6 +81,11 @@ Code: `app/services/search/segmentDocument/difficulty.ts`.
    (`mediaId`, `episode`, `position`). Difficulty sorts are explicit sorts, so there is no rounds-by-title
    diversification and `preferMedia` is ignored.
 
+The default relevance order uses `quality` too, as a weight on the score instead of a sort key: a fragment keeps
+half of its score and a quality 1 line 80% (`FRAGMENT_SCORE_WEIGHT` and `MARGINAL_SCORE_WEIGHT` in
+`segmentDocument/SegmentQuery.ts`). A missing `quality` changes nothing there. With a length range set by the reader
+only fragments are held back, since quality 1 is mostly a matter of length.
+
 ## Unscored segments
 
 A segment with no tokens or no content word gets no `difficulty` field, and without tokens no
