@@ -130,6 +130,7 @@ export interface Given {
   reviewLimit?: number;
   newLimit?: number;
   newCardsIgnoreReviewLimit?: boolean;
+  loadBalancerEnabled?: boolean;
   preset?: object;
   /** The preset of a deck inside it, which comes before it. */
   presetInside?: object;
@@ -150,6 +151,7 @@ export function deckOf({
   reviewLimit,
   newLimit,
   newCardsIgnoreReviewLimit,
+  loadBalancerEnabled,
   preset = PRESET,
   presetInside,
   rows,
@@ -185,6 +187,7 @@ export function deckOf({
         { id: ankiId, preset, retention: null, reviewLimit, newLimit },
       ],
       newCardsIgnoreReviewLimit,
+      loadBalancerEnabled,
       cards: rows ?? usual,
       ratings,
     },

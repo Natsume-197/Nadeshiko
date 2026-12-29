@@ -21,7 +21,7 @@ from anki.utils import ids2str
 from .answers import ANSWERED, DAY, IN_STEPS, NEW
 
 DAYS = 7
-OF_PRESET = ('fsrsParams6', 'fsrsParams5', 'fsrsWeights', 'desiredRetention', 'autoplay')
+OF_PRESET = ('fsrsParams6', 'fsrsParams5', 'fsrsWeights', 'desiredRetention', 'easyDaysPercentages', 'autoplay')
 OF_PARTS = {'new': ('delays', 'perDay', 'bury'), 'lapse': ('delays',), 'rev': ('maxIvl', 'perDay', 'bury')}
 """What the site looks at."""
 
@@ -116,6 +116,7 @@ def _today(col: Collection, deck: int) -> dict[str, Any]:
         'dayStartHour': col.get_config('rollover', 4),
         'today': col.sched.today,
         'newCardsIgnoreReviewLimit': bool(col.get_config('newCardsIgnoreReviewLimit', False)),
+        'loadBalancerEnabled': bool(col.get_config('loadBalancerEnabled', True)),
         'ratings': [buttons.get(ease, 0) for ease in (1, 2, 3, 4)],
     }
 

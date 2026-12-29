@@ -138,9 +138,17 @@ export interface AnkiAnswer {
   kind: number;
 }
 
+/** What an answer was given to: a card in its first steps, one learned before, one back in the steps after a failure, or
+ * one of a filtered deck. The last kind is no answer. */
+const LEARNING = 0;
 const REVIEWED = 1;
+const RELEARNING = 2;
 const FILTERED = 3;
 const BY_HAND = 4;
+
+const DAY_SECONDS = 86_400;
+/** Days of the longest step that anybody has. */
+const LONGEST_STEP = 365;
 
 /** Extra practice in a filtered deck, which Anki itself leaves out of the schedule. */
 export const isPractice = ({ ease, factor, kind }: AnkiAnswer) => ease > 0 && kind === FILTERED && factor === 0;
@@ -148,25 +156,36 @@ export const isPractice = ({ ease, factor, kind }: AnkiAnswer) => ease > 0 && ki
 /** Anki's history of a card as answers. What only moves its date is not one. */
 export function answersOf(log: readonly AnkiAnswer[]): ImportedReview[] {
   const reviews: ImportedReview[] = [];
+  /** The kind of what happened to it last. */
+  let before: number | undefined;
   for (const answer of log) {
     const { at, ease, interval, lastInterval, factor, ms, kind } = answer;
     const date = dateOf(at);
     if (date === undefined || isPractice(answer)) continue;
     const given = Math.min(interval, MAX_INTERVAL_DAYS);
+    const last = reviews.at(-1);
     if (ease >= 1 && ease <= 4) {
       // It begins with a review when the older answers are gone: the card came already learned, that many days before.
-      const cameLearned = reviews.length === 0 && lastInterval > 0 && (kind === REVIEWED || kind === FILTERED);
+      const cameLearned = !last && lastInterval > 0 && (kind === REVIEWED || kind === FILTERED);
       const learnedAt = cameLearned ? dateOf(date - lastInterval * DAY_MS) : undefined;
       if (learnedAt) reviews.push([learnedAt, 0, 0, lastInterval]);
+      if (last && last[1] > 0) {
+        // Learned from the start after it had left its steps: older versions do not write down that it was started over.
+        if (kind === LEARNING && before !== LEARNING) reviews.push([date - 1, 0, 0, 0]);
+        // Still in its steps, so the days that it had were one. Anki writes them like the ones of a learned card.
+        else if ((kind === LEARNING || kind === RELEARNING) && last[3] > 0 && last[3] <= LONGEST_STEP) {
+          last[3] *= -DAY_SECONDS;
+        }
+      }
       reviews.push([date, ease, Math.max(0, ms), given]);
     } else if (kind === BY_HAND) {
-      const last = reviews.at(-1);
       const begins = !last || (last[1] === 0 && last[3] === 0);
       // Without a factor it was started over. With one its date was set by hand, and that only counts when it is how
       // the card began: it came already learned.
       if (factor === 0) reviews.push([date, 0, 0, 0]);
       else if (begins && given > 0) reviews.push([date, 0, 0, given]);
     }
+    before = kind;
   }
   return reviews;
 }
@@ -226,6 +245,14 @@ const stepsOf = (raw: unknown): number[] | undefined =>
         .slice(0, 6)
     : undefined;
 
+/** The easy days, Sunday first. Anki has them from Monday on: 1 is a normal day, 0 one with as little as it can, and
+ * anything else one with less. All of them the same is none. */
+export function easyDaysOf(raw: unknown): number[] | undefined {
+  const days = (Array.isArray(raw) ? raw : []).map((share) => (share === 1 || share === 0 ? share : 0.5));
+  if (days.length !== 7 || days.every((share) => share === days[0])) return undefined;
+  return [...days.slice(6), ...days.slice(0, 6)];
+}
+
 /** How a deck is set up there, from its preset as Anki writes it in JSON and from what the deck has of its own. */
 export function ankiSettings(
   preset: unknown,
@@ -235,6 +262,7 @@ export function ankiSettings(
   const fresh = recordOf(all.new);
   const lapse = recordOf(all.lapse);
   const retention = own.retention ?? numberOf(all.desiredRetention);
+  const longest = numberOf(recordOf(all.rev).maxIvl);
   const settings: ImportedSettings = {
     // Those of FSRS-6, 5 and 4.5. A deck that nobody has optimised since still goes by the old ones.
     weights: [all.fsrsParams6, all.fsrsParams5, all.fsrsWeights].map(ankiFsrs6Weights).find(Boolean) ?? undefined,
@@ -243,6 +271,9 @@ export function ankiSettings(
     newPerDay: numberOf(fresh.perDay),
     learningSteps: stepsOf(fresh.delays),
     relearningSteps: stepsOf(lapse.delays),
+    // A hundred years is how Anki says that there is none.
+    longestWait: longest && longest < MAX_INTERVAL_DAYS ? longest : undefined,
+    weekdayLoad: easyDaysOf(all.easyDaysPercentages),
   };
   return Object.values(settings).some((value) => value !== undefined) ? settings : null;
 }

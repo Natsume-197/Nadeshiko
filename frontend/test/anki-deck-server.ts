@@ -2,6 +2,7 @@ import {
   type AnkiDeckAnswer,
   type AnkiDeckCard,
   type AnkiDeckRules,
+  type AnkiDeckSession,
   type AnkiDeckState,
   type AnkiDeckView,
   givesWay,
@@ -90,6 +91,8 @@ export function ankiDeckServer(deck: AnkiDeckView | null = null, cards: AnkiDeck
     main: null as string | null,
     needsFsrs: false,
     rules: [RULES] as AnkiDeckRules[],
+    /** Reviews on each day of each deck. */
+    load: {} as AnkiDeckSession['load'],
     settings: settings({ options: { buttons: 4 } as StudyOptions }),
     answers: [] as AnkiDeckAnswer[],
     /** Answers an Anki has come for. */
@@ -167,6 +170,7 @@ export function ankiDeckServer(deck: AnkiDeckView | null = null, cards: AnkiDeck
             moreByKind: countCards(left.slice(12).map(({ schedule }) => schedule)),
             counts: ready[0] && server.view(ready[0]).counts,
             rules: server.rules,
+            load: server.load,
             settings: server.settings,
             styles: { plain: '.card { color: teal }' },
             now: Date.now(),

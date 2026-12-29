@@ -110,7 +110,8 @@ beforeEach(async () => {
 
 describe('an import from the first request to the last', () => {
   it('receives the cards in pieces, says what it found, brings them in and takes them back', async () => {
-    const started = await post('', { source: 'anki', cards: 6, settings: { retention: 0.99, weights: 'none' } });
+    const settings = { retention: 0.99, weights: 'none', longestWait: 0, weekdayLoad: [0, 0, 0, 0, 0, 0, 0] };
+    const started = await post('', { source: 'anki', cards: 6, settings });
     expect(started.status).toBe(201);
     expect(started.body.import).toEqual({
       id: expect.stringMatching(/^\d+$/),

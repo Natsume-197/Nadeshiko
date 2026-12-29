@@ -108,7 +108,13 @@ const jpdb = (words: string[]) =>
 const read = vi.fn(async (_choice: AnkiChoice | null) => ({
   cards: 1,
   answers: 1,
-  settings: { retention: 0.88, learningSteps: [1, 90, 1440], relearningSteps: [] },
+  settings: {
+    retention: 0.88,
+    learningSteps: [1, 90, 1440],
+    relearningSteps: [],
+    longestWait: 180,
+    weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5],
+  },
   left: { sentences: 4 },
 }));
 const liveAnki: OtherApp = {
@@ -339,6 +345,7 @@ test('Anki: only the decks with a known word field are chosen, and the settings 
   expect(at('settings').attributes('aria-checked')).toBe('true');
   expect(page.text()).toContain('88%');
   expect(page.text()).toContain('1 minute, 1.5 hours, 1 day');
+  expect(page.text()).toContain('Longest wait: 180 days · Easy days: Sat, Sun');
 
   settings.value = { started: true };
   await flushPromises();

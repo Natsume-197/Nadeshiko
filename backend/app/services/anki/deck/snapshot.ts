@@ -130,12 +130,15 @@ export async function saveCards(dataSource: DataSource, userId: number, sent: An
 }
 
 /** The presets of these decks, each one once, and which of them each deck has. */
-function presetsOf(decks: Snapshot['decks']): { presets: PresetRules[]; ofDeck: Map<number, number> } {
+function presetsOf(
+  decks: Snapshot['decks'],
+  balances: boolean,
+): { presets: PresetRules[]; ofDeck: Map<number, number> } {
   const texts: string[] = [];
   const presets: PresetRules[] = [];
   const ofDeck = new Map<number, number>();
   for (const { id, preset, retention } of decks) {
-    const rules = presetRules(preset, retention ?? null);
+    const rules = presetRules(preset, retention ?? null, balances);
     const text = JSON.stringify(rules);
     if (!texts.includes(text)) {
       texts.push(text);
@@ -154,12 +157,13 @@ export async function applySnapshot(
   snapshot: Snapshot,
 ): Promise<void> {
   const { utcOffset, dayStartHour, newCardsIgnoreReviewLimit = false, ratings = [0, 0, 0, 0] } = snapshot;
+  const balances = snapshot.loadBalancerEnabled ?? true;
   const own = snapshot.decks.filter(({ id }) => id === snapshot.ankiId);
-  const { presets, ofDeck } = presetsOf([...own, ...snapshot.decks]);
+  const { presets, ofDeck } = presetsOf([...own, ...snapshot.decks], balances);
   const [again, hard, good, easy] = ratings;
   const isPlain = hard + easy === 0 && again + good >= ENOUGH_ANSWERS;
   const limits = dayLimits(own[0]?.preset, own[0] ?? {}, newCardsIgnoreReviewLimit);
-  const setup: DeckSetup = { utcOffset, dayStartHour, buttons: isPlain ? 2 : 4, limits, presets };
+  const setup: DeckSetup = { utcOffset, dayStartHour, buttons: isPlain ? 2 : 4, limits, presets, balances };
 
   const { timeZone } = await loadStudySettings(dataSource, userId);
   const {

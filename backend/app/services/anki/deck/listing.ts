@@ -2,7 +2,7 @@ import type { DataSource } from 'typeorm';
 import { wordOf } from '@brigadasos/nadeshiko-shared/ankiCards';
 import type { AnkiDeckDone, AnkiDeckListing, AnkiListedCard } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { parseStudyCardKey, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
-import { studyDayIso, DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
+import { studyDayIso, studyDayOf, DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 import { InvalidRequestError } from '@app/errors';
 import { toHiragana } from '@app/services/parser/combine/kana';
 import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
@@ -121,6 +121,38 @@ export async function exportListing(db: Db, { id }: Deck) {
       }),
     ),
   };
+}
+
+/** How far ahead the next review of a card looks for a quiet day. */
+const LOAD_DAYS = 400;
+
+/** Reviews already on each study day of each of these decks, but for those of an Anki that does not look for the quiet
+ * ones. */
+export async function loadDeckLoads(
+  db: Db,
+  decks: readonly Deck[],
+  timeZone: string,
+): Promise<Record<number, Array<[number, number]>>> {
+  const balanced = decks.filter(({ setup }) => setup && setup.balances !== false);
+  if (balanced.length === 0) return {};
+  const rows: Array<{ deck_id: number; due_at: Date; count: number }> = await db.query(
+    `SELECT deck_id, due_at, count(*)::int AS count FROM "AnkiEntry"
+      WHERE deck_id = ANY($1::int[]) AND state = ${stateCode('review')} AND NOT suspended
+        AND due_at > now() AND due_at < now() + make_interval(days => ${LOAD_DAYS})
+      GROUP BY deck_id, due_at`,
+    [balanced.map(({ id }) => id)],
+  );
+  return Object.fromEntries(
+    balanced.map((deck) => {
+      const { timeZone: zone, dayStartHour } = deckClock(deck, timeZone);
+      const load = new Map<number, number>();
+      for (const { due_at, count } of rows.filter(({ deck_id }) => deck_id === deck.id)) {
+        const day = studyDayOf(due_at.getTime(), zone, dayStartHour);
+        load.set(day, (load.get(day) ?? 0) + count);
+      }
+      return [deck.id, [...load]];
+    }),
+  );
 }
 
 /** What was answered here counts at once in the lists too. */

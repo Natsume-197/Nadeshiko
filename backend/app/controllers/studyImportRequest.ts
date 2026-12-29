@@ -121,6 +121,13 @@ function cardOf(raw: unknown): ImportedCard {
 const stepsOf = (value: unknown): number[] | undefined =>
   Array.isArray(value) ? value.filter((step) => numberIn(step, 0.1, 1440) !== undefined).slice(0, 6) : undefined;
 
+/** Not all of them can be of rest. */
+const isWeek = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.length === 7 &&
+  value.every((share) => numberIn(share, 0, 1) !== undefined) &&
+  value.some((share) => share > 0);
+
 /** Kept inside our own limits: 99% of answers right is 97% here. */
 function settingsOf(raw: unknown): ImportedSettings | null {
   if (!isRecord(raw)) return null;
@@ -133,6 +140,8 @@ function settingsOf(raw: unknown): ImportedSettings | null {
     newPerDay: newPerDay && Math.min(MAX_NEW_PER_DAY, newPerDay),
     learningSteps: stepsOf(raw.learningSteps),
     relearningSteps: stepsOf(raw.relearningSteps),
+    longestWait: integerIn(raw.longestWait, 1, MAX_INTERVAL_DAYS),
+    weekdayLoad: isWeek(raw.weekdayLoad) ? raw.weekdayLoad : undefined,
   };
   return Object.values(settings).some((value) => value !== undefined) ? settings : null;
 }

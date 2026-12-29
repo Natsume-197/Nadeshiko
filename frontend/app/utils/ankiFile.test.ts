@@ -90,6 +90,7 @@ test('a file in the older layout, which is also ours', async () => {
       learningSteps: [10],
       relearningSteps: [10],
       newPerDay: 10,
+      maxIntervalDays: 36_500,
     },
     noteType: { id: 10, name: 'Ours', card: 'Mining', fields: ['Word', 'Meaning'], front: 'f', back: 'b', css: 'c' },
     notes: [],

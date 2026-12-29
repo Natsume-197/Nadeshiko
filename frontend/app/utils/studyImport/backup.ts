@@ -47,6 +47,9 @@ function settingsOf(raw: unknown): ImportedSettings | null {
     newPerDay: numberOf(raw.newPerDay),
     learningSteps: numbersOf(options.learningSteps),
     relearningSteps: numbersOf(options.relearningSteps),
+    // Zero is without a limit.
+    longestWait: numberOf(options.longestWait) || undefined,
+    weekdayLoad: numbersOf(options.weekdayLoad),
   };
 }
 

@@ -43,6 +43,8 @@ async function deckOf(notes: AnkiNote[], media = [{ name: 'scene.webp', data: en
       learningSteps: [1, 10],
       relearningSteps: [15],
       newPerDay: 12,
+      maxIntervalDays: 180,
+      weekdayLoad: [0, 1, 1, 0.3, 1, 1, 1],
     },
     noteType: {
       id: 10,
@@ -136,9 +138,13 @@ describe('ankiPackage', () => {
     expect(setting('dconf')[30]).toMatchObject({
       name: 'Nadeshiko',
       desiredRetention: 0.87,
+      sm2Retention: 0.87,
       fsrsParams6: [0.1, 0.2],
+      // From Monday on.
+      easyDaysPercentages: [1, 1, 0.5, 1, 1, 1, 0],
       new: { perDay: 12, delays: [1, 10] },
       lapse: { delays: [15] },
+      rev: { maxIvl: 180 },
     });
   });
 

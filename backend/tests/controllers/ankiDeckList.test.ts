@@ -184,6 +184,38 @@ describe('the list of the words of a deck', () => {
     expect(await numbers()).toEqual([]);
   });
 
+  it('says how many reviews each day has, so that the next ones go where there are few, as in Anki', async () => {
+    const load = async () => (await site.post('session', { have: [] })).body.load;
+    const dayIn = (days: number) => Math.floor((Date.now() - 4 * 3_600_000) / DAY) + days;
+    await sync(anki);
+    // The list comes after the deck.
+    expect(await load()).toEqual({ [deck]: [] });
+    const paused: AnkiDeckRow = [4, 77, 2, -1, TODAY + 5, 30, 0, 9, 1, lastWeek(), 40, 5];
+    await list([
+      card(seen(1), '食べる'),
+      card(seen(2), '飲む'),
+      card(seen(3, TODAY + 9), '顔'),
+      card(paused, 'やばい'),
+      card(fresh(5, 1), 'やばい'),
+    ]);
+    const days = (await load())[deck].sort(([a]: [number], [b]: [number]) => a - b);
+    expect(days).toEqual([
+      [dayIn(5), 2],
+      [dayIn(9), 1],
+    ]);
+
+    // One that is answered here is in its new day at once.
+    const given = await answer(1, 3);
+    await review(given);
+    const after = new Map<number, number>((await load())[deck]);
+    expect(after.get(dayIn(5))).toBe(1 + Number(given.interval === 5));
+    expect(after.get(dayIn(given.interval))).toBeGreaterThanOrEqual(1);
+
+    // That Anki gives any of the days.
+    await sync(anki, { loadBalancerEnabled: false });
+    expect(await load()).toEqual({});
+  });
+
   it('goes with the answers given here, also when Anki does not have them yet', async () => {
     await sync(anki);
     const days = async () => (await entries('interval_days AS days, state'))[0];

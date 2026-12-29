@@ -31,6 +31,8 @@ export interface DeckSetup {
   limits: DayLimits;
   /** Those of the deck, which go first, and of its subdecks. Each card says which are its own. */
   presets: PresetRules[];
+  /** False when that Anki does not look for a quiet day for each review. */
+  balances?: boolean;
 }
 
 interface DeckRow {
@@ -84,7 +86,7 @@ export const deckClock = ({ setup, sentAt }: Deck, timeZone: string): Pick<Study
 
 /** For `applyReview`. With them it gives the days that Anki would, or others that it could. */
 export const deckRules = (deck: Deck, timeZone: string): AnkiDeckRules[] =>
-  (deck.setup?.presets ?? []).map((preset) => ({ ...preset, ...deckClock(deck, timeZone), sameDay: true }));
+  (deck.setup?.presets ?? []).map((preset) => ({ ...preset, ...deckClock(deck, timeZone), asAnki: true }));
 
 /** The answers given here that are not in Anki. */
 export const WAITING = `taken_at IS NULL AND undone_at IS NULL AND refused IS NULL`;

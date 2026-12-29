@@ -44,6 +44,11 @@ export const usualWeights = (version: FsrsVersion): readonly number[] =>
 /** A usable set of either version, or null. */
 export const readWeights = (raw: unknown): number[] | null => readFsrs6Weights(raw) ?? readFsrs7Weights(raw);
 
+/** Whether a second answer on the same day changes the memory. It does not with the weights of an older FSRS, nor with
+ * those of a reader who had no such answers when they were worked out. */
+export const learnsWithinDay = (weights: readonly number[]): boolean =>
+  versionOf(weights) === 7 || ((weights[17] ?? 0) > 0 && (weights[18] ?? 0) > 0);
+
 /** What `stability` is measured at. */
 const RECALL = 0.9;
 /** The least FSRS-6 takes: with FSRS-7 a failed card can be down to seconds. */

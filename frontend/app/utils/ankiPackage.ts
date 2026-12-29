@@ -1,5 +1,6 @@
 import type { SqlJsStatic } from 'sql.js';
 import type { AnkiReview } from '@brigadasos/nadeshiko-shared/ankiHistory';
+import { MAX_INTERVAL_DAYS } from '@brigadasos/nadeshiko-shared/study';
 import { zipParts, type ZipEntry } from '~/utils/zip';
 
 /**
@@ -60,6 +61,9 @@ export interface AnkiPreset {
   learningSteps: readonly number[];
   relearningSteps: readonly number[];
   newPerDay: number;
+  maxIntervalDays: number;
+  /** What each day of the week can have, Sunday first. */
+  weekdayLoad?: readonly number[];
 }
 
 export interface AnkiPackage {
@@ -162,6 +166,10 @@ function deckJson({ id, name, about = '' }: AnkiPackage['deck'], preset: number,
   };
 }
 
+/** From Monday on, as Anki has them: a normal day, one with less, or one with as little as it can. */
+const easyDays = ([sunday = 1, ...rest]: readonly number[]) =>
+  [...rest, sunday].map((share) => (share >= 1 ? 1 : share > 0 ? 0.5 : 0));
+
 function presetJson(preset: Pick<AnkiPreset, 'id' | 'name'> & Partial<AnkiPreset>, seconds: number) {
   return {
     id: preset.id,
@@ -180,11 +188,21 @@ function presetJson(preset: Pick<AnkiPreset, 'id' | 'name'> & Partial<AnkiPreset
       order: 1,
       perDay: preset.newPerDay ?? 20,
     },
-    rev: { bury: false, ease4: 1.3, ivlFct: 1, maxIvl: 36_500, perDay: 9999, hardFactor: 1.2 },
+    rev: {
+      bury: false,
+      ease4: 1.3,
+      ivlFct: 1,
+      maxIvl: preset.maxIntervalDays ?? MAX_INTERVAL_DAYS,
+      perDay: 9999,
+      hardFactor: 1.2,
+    },
     lapse: { delays: preset.relearningSteps ?? [10], leechAction: 1, leechFails: 8, minInt: 1, mult: 0 },
     dyn: false,
     fsrsParams6: preset.weights ?? [],
     desiredRetention: preset.retention ?? 0.9,
+    // The one that gave the intervals of the history. Anki needs it for a card that came here already learned.
+    sm2Retention: preset.retention ?? 0.9,
+    ...(preset.weekdayLoad ? { easyDaysPercentages: easyDays(preset.weekdayLoad) } : {}),
   };
 }
 

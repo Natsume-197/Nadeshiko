@@ -239,6 +239,8 @@ export function readSnapshot(body: Body, now = Date.now()): Snapshot | { deck: n
     days,
     decks,
     newCardsIgnoreReviewLimit: body.newCardsIgnoreReviewLimit === true,
+    // On, unless the reader has turned it off. An older add-on does not say.
+    loadBalancerEnabled: body.loadBalancerEnabled !== false,
     cards: listOf(body.cards, MAX_DECK_CARDS, 'cards').map((raw) => readRow(raw, now)),
     ratings: ratings.length === 4 ? [again, hard, good, easy] : undefined,
   };

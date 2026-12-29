@@ -52,6 +52,9 @@ export function useAnkiCards({
   const onVisibility = () => isAway() && void sayDone();
   if (import.meta.client) document.addEventListener('visibilitychange', onVisibility);
 
+  /** Reviews on each study day of each deck, for the ones that go on the quiet days. */
+  let load = new Map<number, Map<number, number>>();
+
   /** The card of each answer taken back. */
   const undone = new Map<string, string>();
   const outbox = deckOutbox(reader, {
@@ -72,14 +75,20 @@ export function useAnkiCards({
       const { settings, ...dealt } = await ankiDeckApi.session(all, only, reader);
       onSettings(settings);
       isThere.value = dealt.ready;
+      load = new Map(Object.entries(dealt.load ?? {}).map(([deck, days]) => [Number(deck), new Map(days)]));
       return { ...dealt, cards: deckCards(dealt, cardOrigin) };
     },
-    contextOf: ({ rules, key }) => ({ rules, seed: key }),
+    contextOf({ rules, key, deck }) {
+      const days = load.get(deck);
+      return { rules, seed: key, load: days && ((day) => days.get(day) ?? 0) };
+    },
     answered(card, schedule, given) {
       isAtIt = true;
       const { timeZone, dayStartHour } = card.rules;
       const dayOf = (at: number) => studyDayOf(at, timeZone, dayStartHour);
       const isBackToday = schedule.state !== 'review' && dayOf(schedule.dueAt) === dayOf(given.reviewedAt);
+      const days = load.get(card.deck);
+      if (schedule.state === 'review') days?.set(dayOf(schedule.dueAt), (days.get(dayOf(schedule.dueAt)) ?? 0) + 1);
       return {
         answer: { ...given, deck: card.deck, interval: givenInterval(schedule) },
         again: isBackToday ? { ...card, schedule } : null,

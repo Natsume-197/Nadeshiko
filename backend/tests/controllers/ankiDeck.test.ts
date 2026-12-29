@@ -239,7 +239,7 @@ describe('a deck that comes', () => {
         learningSteps: [1, 10],
         timeZone: 'UTC',
         dayStartHour: 4,
-        sameDay: true,
+        asAnki: true,
         autoplay: true,
       }),
     ]);

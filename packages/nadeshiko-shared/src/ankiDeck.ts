@@ -164,6 +164,8 @@ export type AnkiDeckSnapshot =
         newLimit?: number | null;
       }>;
       newCardsIgnoreReviewLimit?: boolean;
+      /** Whether Anki puts each review on a quiet day of the ones it can go on. Without that it has no easy days either. */
+      loadBalancerEnabled?: boolean;
       cards: AnkiDeckRow[];
       /** How many of the deck's last answers were each button, from Again to Easy. */
       ratings?: [number, number, number, number];
@@ -358,6 +360,9 @@ export interface AnkiDeckSession {
   done: number;
   counts: AnkiDeckCounts;
   rules: AnkiDeckRules[];
+  /** Reviews already on each study day of each deck, to put the next ones on the quiet days as Anki does. A deck of an Anki
+   * that does not is not here. */
+  load?: Record<number, Array<[number, number]>>;
   styles: Record<string, string>;
   now: number;
 }

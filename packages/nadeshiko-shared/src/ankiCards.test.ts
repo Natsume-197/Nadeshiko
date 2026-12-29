@@ -132,6 +132,45 @@ describe('the history of a card', () => {
     for (const first of [tomorrow, forgotten, hoursLater]) expect(answersOf([first])).toHaveLength(1);
   });
 
+  test('knows a step of a day from an interval by what comes after it', () => {
+    const [first, step, left] = [
+      row(1, 3, { interval: -600, kind: 0 }),
+      row(1.01, 3, { interval: 1, lastInterval: -600, kind: 0 }),
+      row(2, 3, { interval: 4, lastInterval: 1, kind: 0 }),
+    ];
+    const given = (log: AnkiAnswer[]) => answersOf(log).map(([, , , interval]) => interval);
+    expect(given([first, step, left, row(6, 3, { interval: 9, lastInterval: 4 })])).toEqual([-600, -86_400, 4, 9]);
+    // Until then nobody says it, and where the card is does.
+    expect(given([first, step])).toEqual([-600, 1]);
+    // The same for the steps after a failure, also when that failure had none and was only moved past midnight.
+    const failed = row(6, 1, { interval: 3, lastInterval: 4 });
+    expect(given([left, failed, row(9, 1, { interval: -600, lastInterval: 3, kind: 2 })])).toEqual([4, -259_200, -600]);
+    expect(given([left, failed, row(9, 3, { interval: 5, lastInterval: 3 })])).toEqual([4, 3, 5]);
+    // Nobody has a step of years.
+    const years = row(6, 1, { interval: 9_000, lastInterval: 4 });
+    expect(given([left, years, row(9, 3, { interval: 5, lastInterval: 9_000, kind: 2 })])).toEqual([4, 9_000, 5]);
+  });
+
+  test('begins again when it was learned from the start once more, as an old Anki leaves it', () => {
+    const again = row(40, 1, { interval: -60, lastInterval: -60, kind: 0 });
+    const log = [row(1, 3, { interval: 3, kind: 0 }), row(4, 3, { interval: 30, lastInterval: 3 }), again];
+    expect(answersOf(log)).toEqual([
+      [at(1), 3, 1000, 3],
+      [at(4), 3, 1000, 30],
+      [at(40) - 1, 0, 0, 0],
+      [at(40), 1, 1000, -60],
+    ]);
+    // Once, however many steps it has then, and not twice when Anki said it.
+    expect(answersOf([...log, row(40.01, 3, { interval: 1, kind: 0 })])).toHaveLength(5);
+    const forgotten = row(39, 0, { kind: 4, factor: 0 });
+    expect(answersOf([...log.slice(0, 2), forgotten, again]).map(([when]) => when)).toEqual([
+      at(1),
+      at(4),
+      at(39),
+      at(40),
+    ]);
+  });
+
   test('leaves out practice that Anki does not count', () => {
     const practice = row(5, 3, { kind: 3, factor: 0 });
     const early = row(6, 3, { kind: 3, factor: 2500, interval: 9 });

@@ -36,6 +36,8 @@ const COLLECTION: AnkiSpec = {
       learningSteps: [1.2, 15],
       relearningSteps: [],
       newPerDay: 12,
+      longest: 180,
+      easyDays: [1, 1, 1, 1, 1, 0.5, 0],
     },
   ],
   decks: [
@@ -236,6 +238,8 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
       newPerDay: 12,
       learningSteps: [1.2, 15],
       relearningSteps: [],
+      longestWait: 180,
+      weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5],
     });
   });
 
@@ -367,6 +371,7 @@ test('of a deck of ours, says which cards are heard', async () => {
       learningSteps: [10],
       relearningSteps: [10],
       newPerDay: 10,
+      maxIntervalDays: 36_500,
     },
     noteType,
     // Neither has a sound, so nothing but its number tells the second one.

@@ -3,6 +3,7 @@ import { IMPORT_MAX_CARDS, MAX_OWN_FILES_BYTES, type StudyImport } from '@brigad
 import { formatBytes } from '~/utils/formatBytes';
 import type { LeftBehind } from '~/utils/studyImport/cards';
 import { lengthText } from '~/utils/studyStats';
+import { easyDayNames } from '~/utils/studyWorkload';
 
 /** What an import brings and what stays behind, before the reader says yes. */
 const props = defineProps<{
@@ -79,7 +80,8 @@ const isMediaLarge = computed(() => (found.value?.bytes ?? 0) > MAX_OWN_FILES_BY
 
 const withSettings = ref(!props.started);
 const settings = computed(() => {
-  const { retention, newPerDay, dayStartHour, learningSteps, relearningSteps, weights } = props.one.settings ?? {};
+  const { retention, newPerDay, dayStartHour, learningSteps, relearningSteps, longestWait, weekdayLoad, weights } =
+    props.one.settings ?? {};
   const named = (name: string, value: string | false | undefined) => (value ? [`${t(`study.settings.${name}`)}: ${value}`] : []);
   return [
     ...named('retention', retention !== undefined && formatPercent(retention)),
@@ -87,6 +89,8 @@ const settings = computed(() => {
     ...named('dayStart', dayStartHour !== undefined && `${dayStartHour}:00`),
     ...named('learningSteps', stepsText(learningSteps)),
     ...named('relearningSteps', stepsText(relearningSteps)),
+    ...named('longestWait', longestWait !== undefined && lengthText(longestWait, 'day', locale.value)),
+    ...named('weekdays', easyDayNames(weekdayLoad ?? [], locale.value)),
     ...(weights ? [t('study.import.settings.weights')] : []),
   ];
 });

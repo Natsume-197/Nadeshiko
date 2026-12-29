@@ -275,12 +275,21 @@ export function dealPlan(
 
   const inState = (...states: Array<StudySchedule['state']>) =>
     waiting.filter((card) => states.includes(card.schedule.state));
-  const learning = inState('learning', 'relearning').filter((card) => !isHeld(card));
+  const learning = inState('learning', 'relearning')
+    .filter((card) => !isHeld(card))
+    .sort((a, b) => a.schedule.dueAt - b.schedule.dueAt);
   const reviews = roomFor(inState('review'), placeOf, (place) => {
     const taken = countsEach(place) ? answered(place) + again(place) : reviewed(place);
     return (rooms[place] ?? Number.POSITIVE_INFINITY) - taken;
   });
-  const fresh = roomFor(inState('new'), deckPlace, (deck) => (news[deck] ?? 0) - started(deck));
+  /** Whether so many cards of a deck wait that it gives no new words. The plan only knew of the ones of each day, and the
+   * days before may have left some. */
+  const isStopped = (deck: number) => {
+    const { pauseNewAbove } = optionsOf(deck);
+    const wait = waiting.filter((card) => deckPlace(card) === deck && card.schedule.state !== 'new').length;
+    return pauseNewAbove > 0 && wait > pauseNewAbove;
+  };
+  const fresh = roomFor(inState('new'), deckPlace, (deck) => (isStopped(deck) ? 0 : (news[deck] ?? 0) - started(deck)));
 
   // Match the online queue: a reading and a writing prompt for one word
   // cannot share a hand, since either would give away the other.

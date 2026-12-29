@@ -181,6 +181,12 @@ number:
 MONTHS=100-160 ~/anki-26.11/bin/python -m unittest test_months
 ```
 
+`tests/test_intervals.py` says whether Anki still gives the days that the site expects. The site works out by itself what
+each button does to the cards of their decks, and it has to be what Anki would say. So a real Anki answers cards with all
+kinds of options for years, and `intervals.jsonl` keeps what it offered each time. The tests of the site are held to that
+file. If a new Anki gives other days, this one fails and says how to write the file again, and then the ones of the site
+say what has to change there.
+
 ### To try it against a server of your own
 
 In Anki, Tools → Add-ons → Nadeshiko → Config, set `server` to the address of its API, such as `http://localhost:5000`, and

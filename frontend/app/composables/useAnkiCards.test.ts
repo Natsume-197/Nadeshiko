@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { ankiDeckServer, deckCard, deckView, deckWith } from '../../test/anki-deck-server';
 import { fetchFrom } from '../../test/fetch-from';
 import { DAY, NOON, RULES, reviewSchedule, settings, studyCard, studyDeck } from '../../test/study-fixtures';
@@ -120,6 +121,19 @@ describe('the answers', () => {
     await answer(1, 2 * SECOND);
     // Seconds, below zero, while the card is in its steps.
     expect(server.answers[1]).toMatchObject({ card: 2, rating: 1, interval: -600 });
+  });
+
+  test('go on the quiet days of their deck, and each one counts for the next', async () => {
+    server.cards = reviews(12);
+    const today = studyDayOf(NOON, RULES.timeZone, RULES.dayStartHour);
+    // These cards can go from the 15th to the 20th day.
+    const quiet = [16, 18];
+    server.load = { 5: Array.from({ length: 90 }, (_, days) => [today + days, quiet.includes(days) ? 0 : 40]) };
+    const { answer } = await open();
+    for (let n = 0; n < 12; n++) await answer(3);
+    await settle(3 * SECOND);
+    const given = server.answers.map(({ interval }) => interval);
+    expect(quiet.map((days) => given.filter((one) => one === days).length)).toEqual([6, 6]);
   });
 
   test('a card in a step of minutes comes back today, and one in a step of a day does not', async () => {

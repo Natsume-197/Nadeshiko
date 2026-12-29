@@ -181,7 +181,7 @@ describe('dealing the cards kept here', () => {
     const answers = [said(1, 1), said(2, 1)];
     expect(deal(kept, answers, NOON + 11 * MINUTE)).toEqual([2]);
     expect(deal(kept, [...answers, said(2, 1, NOON + 11 * MINUTE)], NOON + 22 * MINUTE)).toEqual([]);
-    expect(deal(kept, answers, NOON + DAY)).toEqual([1, 2]);
+    expect(deal(kept, answers, NOON + DAY)).toEqual([2, 1]);
     // The count starts again each day.
     expect(deal(kept, [...answers, said(1, 1, NOON + DAY)], NOON + DAY + 11 * MINUTE)).toContain(1);
   });
@@ -206,6 +206,9 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept(20), [said(1, 1)], NOON + MINUTE)).toEqual([1]);
     expect(deal(kept(5), [said(1, 1)], NOON + MINUTE)).toEqual([]);
     expect(deal(kept(5), [said(1, 1)], NOON + 6 * MINUTE)).toEqual([1]);
+    // Of several, the one whose minutes were up before.
+    const failed = [said(2, 1), said(1, 1, NOON + MINUTE)];
+    expect(deal(plan([review(1), review(2), review(3)]), failed, NOON + 20 * MINUTE)).toEqual([2, 1, 3]);
   });
 
   test('gives no more reviews and new words than the day has room for', () => {
@@ -218,6 +221,19 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept, [said(1, 3)], NOON + MINUTE, [key(2), key(5)])).toEqual([3, 6]);
     // After the last day it knows of there are no new words, and what is due still comes.
     expect(deal(kept, [], NOON + 5 * DAY)).toEqual([1, 2, 3, 4]);
+  });
+
+  test('gives no new words while more cards wait than the reader wants, with the ones that other days left', () => {
+    const kept = {
+      ...plan([review(1), review(2), review(3, 1), fresh(4), fresh(5, 1)], [{ fresh: 1 }, { fresh: 1 }]),
+      settings: settings({ options: { pauseNewAbove: 2 } as never }),
+    };
+    expect(deal(kept, [], NOON).sort()).toEqual([1, 2, 4]);
+    // The reviews of today were left for tomorrow.
+    expect(deal(kept, [], NOON + DAY)).toEqual([1, 2, 3]);
+    expect(deal(kept, [said(1, 3, NOON + DAY)], NOON + DAY + MINUTE).sort()).toEqual([2, 3, 4]);
+    // One on the page has not been answered yet.
+    expect(deal(kept, [], NOON + DAY, [key(1)])).toEqual([2, 3]);
   });
 
   test('keeps the place of a failed word each time it comes back, for a reader who wants that', () => {

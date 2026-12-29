@@ -10,8 +10,11 @@ export interface SettingsMove {
   now: StudySettings;
 }
 
+/** The options that an import can change. */
+const OPTIONS = ['learningSteps', 'relearningSteps', 'longestWait', 'weekdayLoad', 'fsrs'] as const;
+
 function patchOf(
-  { learningSteps, relearningSteps, weights, ...rest }: ImportedSettings,
+  { learningSteps, relearningSteps, longestWait, weekdayLoad, weights, ...rest }: ImportedSettings,
   { options }: StudySettings,
 ): StudySettingsPatch {
   // Anki keeps weights for FSRS-6. They do not take a reader off the newer one they chose here.
@@ -19,7 +22,12 @@ function patchOf(
   return {
     ...rest,
     ...(fits ? { weights, weightsFrom: 'import' } : {}),
-    options: { ...(learningSteps ? { learningSteps } : {}), ...(relearningSteps ? { relearningSteps } : {}) },
+    options: {
+      ...(learningSteps ? { learningSteps } : {}),
+      ...(relearningSteps ? { relearningSteps } : {}),
+      ...(longestWait ? { longestWait } : {}),
+      ...(weekdayLoad ? { weekdayLoad } : {}),
+    },
   };
 }
 
@@ -64,7 +72,7 @@ export function settingsAfterImportUndo(current: StudySettings, move: SettingsMo
   const { was, now } = move;
   if (!was.started && isAsLeft(now, current)) return was;
   const patch = back(was, now, current, ['newPerDay', 'retention', 'dayStartHour', 'weights']);
-  const options = back(was.options, now.options, current.options, ['learningSteps', 'relearningSteps', 'fsrs']);
+  const options = back(was.options, now.options, current.options, OPTIONS);
   if (Object.keys({ ...patch, ...options }).length === 0) return current;
   return {
     ...current,
@@ -96,10 +104,6 @@ export async function takeBackSettings(db: Db, userId: number, move: SettingsMov
     dayStartHour: restored.dayStartHour,
     weights: restored.weights,
     ...(restored.weights !== current.weights ? { weightsFrom: restored.weightsFrom } : {}),
-    options: {
-      learningSteps: restored.options.learningSteps,
-      relearningSteps: restored.options.relearningSteps,
-      fsrs: restored.options.fsrs,
-    },
+    options: back(restored.options, current.options, current.options, OPTIONS),
   });
 }

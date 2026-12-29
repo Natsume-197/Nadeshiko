@@ -85,6 +85,17 @@ class Snapshot(DeckCase):
         self.assertEqual((deck['newLimit'], deck['reviewLimit']), (4, None))
         self.assertNotIn('timer', deck['preset'])  # what the site does not look at stays here
 
+    def test_the_easy_days_and_whether_anki_sees_to_them(self) -> None:
+        self.study(self.add('猫'), 5, due=self.col.sched.today)
+        said = self.look()
+        self.assertEqual((said['decks'][0]['preset']['easyDaysPercentages'], said['loadBalancerEnabled']), ([1.0] * 7, True))
+        preset = self.col.decks.config_dict_for_deck_id(self.deck)
+        preset['easyDaysPercentages'] = [1, 1, 1, 1, 1, 0, 0.5]
+        self.col.decks.update_config(preset)
+        self.col.set_config('loadBalancerEnabled', False)
+        said = self.look()
+        self.assertEqual((said['decks'][0]['preset']['easyDaysPercentages'][4:], said['loadBalancerEnabled']), ([1.0, 0.0, 0.5], False))
+
     def test_a_card_lent_to_a_filtered_deck_says_where_it_lives(self) -> None:
         card = self.add('猫').cards()[0]
         self.press(card, 1)

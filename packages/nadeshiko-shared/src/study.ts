@@ -10,6 +10,7 @@ import {
   type FsrsVersion,
   intervalAfter,
   type Memory,
+  learnsWithinDay,
   memoryFromInterval,
   nextMemory,
   type Rating,
@@ -136,8 +137,8 @@ export interface StudyRules {
   dayStartHour: number;
   /** How much of a normal day the reader wants on each weekday, Sunday first: 0 rest, 0.5 light, 1 normal. */
   weekdayLoad?: readonly number[];
-  /** Without steps, a card too weak to last half a day comes back within hours. What Anki does with its own decks. */
-  sameDay?: boolean;
+  /** A deck of the reader's Anki, whose cards get the days that Anki would give them. */
+  asAnki?: boolean;
   /** A card failed this many times in a day waits for the next one. */
   failsToday?: number;
 }
@@ -317,17 +318,40 @@ function placeInterval(ideal: number, floor: number, place: Placement): number {
 /** A week has room for six days in a row that do not take a card. */
 const LONGEST_REST = 7;
 
-/** `days`, or the closest ones on a day that takes the card; of two as close, the quieter. */
+/** `days`, or the closest ones on a day that takes the card; of two as close, the quieter. Under `floor` only when the
+ * longest interval leaves no other. */
 function offRestDays(days: number, floor: number, place: Placement): number {
   const { today, rules, load } = place;
-  for (let away = 0; away < LONGEST_REST; away++) {
-    const [first, second] = [days - away, days + away].filter(
-      (at) => at >= floor && at <= rules.maxIntervalDays && takes(today + at, place),
-    );
-    if (first === undefined) continue;
-    return second !== undefined && (load?.(today + second) ?? 0) < (load?.(today + first) ?? 0) ? second : first;
+  for (const least of [floor, 1]) {
+    for (let away = 0; away < LONGEST_REST; away++) {
+      const [first, second] = [days - away, days + away].filter(
+        (at) => at >= least && at <= rules.maxIntervalDays && takes(today + at, place),
+      );
+      if (first === undefined) continue;
+      return second !== undefined && (load?.(today + second) ?? 0) < (load?.(today + first) ?? 0) ? second : first;
+    }
   }
   return days;
+}
+
+/** The fewest days for a card that had `days` and is remembered: a review never shortens its interval, unless the model
+ * itself asks for a shorter one. */
+function growthFloor(days: number, ideal: number, max: number): number {
+  if (days < 1) return 1;
+  if (Math.round(ideal) > days) return days + 1;
+  return days <= intervalRange(ideal, 1, max)[1] ? days : 1;
+}
+
+const DAY_MINUTES = DAY_MS / 60_000;
+
+/** The wait after "Hard" on a step: the step again. On the first one, halfway to the second, or half as long again with
+ * a single one, a day more at most. In whole days once it is over a day, so that the hour of the answer changes nothing. */
+function hardMinutes(steps: readonly number[], current: number): number {
+  const here = steps[current] as number;
+  if (current > 0) return here;
+  const next = steps[1];
+  const minutes = next === undefined ? Math.min(here * 1.5, here + DAY_MINUTES) : (here + next) / 2;
+  return minutes > DAY_MINUTES ? Math.round(minutes / DAY_MINUTES) * DAY_MINUTES : minutes;
 }
 
 export interface ReviewContext {
@@ -384,52 +408,49 @@ export function applyReview(
       if (!rules.failsToday || failed + 1 < rules.failsToday) return again;
       return { ...again, dueAt: Math.max(again.dueAt, studyDayStart(today + 1, timeZone, dayStartHour)) };
     }
-    if (learning && rating === 2) {
-      const here = steps[current] as number;
-      // On the first step, halfway to the second one; with a single step, half as long again.
-      const minutes = current > 0 ? here : steps.length > 1 ? (here + (steps[1] as number)) / 2 : here * 1.5;
-      return wait(current, minutes);
-    }
+    if (learning && rating === 2) return wait(current, hardMinutes(steps, current));
     if (learning && rating === 3 && current + 1 < steps.length) {
       return wait(current + 1, steps[current + 1] as number);
     }
   }
 
   const idealFor = (grade: number) => intervalAfter(weights, memory, elapsed, grade as StudyRating, retention);
-  if (rules.sameDay && steps.length === 0 && rating < (learning ? 4 : 2) && idealFor(rating) < 0.5) {
-    return wait(0, idealFor(rating) * 24 * 60);
-  }
+  // In Anki, a card without steps that is too weak to last half a day comes back within hours.
+  const canBeHours = rules.asAnki && steps.length === 0 && rating < (learning ? 4 : 2) && learnsWithinDay(weights);
+  if (canBeHours && idealFor(rating) < 0.5) return wait(0, idealFor(rating) * 24 * 60);
   if (undated) return { ...base, state: 'review', step: 0, lapses };
 
-  // Days from here on. Each button gives at least a day more than the one below it; only then is the chosen one taken
-  // off a rest day, because a button that is moved would push the ones above it further. Out of its steps, a card has
-  // no use for "Hard": there it gives minutes.
-  const place = placementOf(today, card.reps, { rules, seed, load });
-  /** A successful review never shortens the interval it had, unless the model itself asks for a shorter one. */
-  const growing = (ideal: number) => {
-    if (!wasReview) return 1;
-    if (Math.round(ideal) > card.intervalDays) return card.intervalDays + 1;
-    return card.intervalDays <= intervalRange(ideal, 1, rules.maxIntervalDays)[1] ? card.intervalDays : 1;
-  };
-  const lowest = learning ? Math.min(rating, 3) : Math.min(rating, 2);
-  let ideal = idealFor(lowest);
-  let floor = rating === 1 ? 1 : growing(ideal);
-  let days = placeInterval(ideal, floor, place);
-  for (let grade = lowest + 1; grade <= rating; grade++) {
-    ideal = idealFor(grade);
-    floor = Math.max(growing(ideal), days + 1);
-    days = placeInterval(ideal, floor, place);
-  }
-  days = offRestDays(days, floor, place);
-
-  return {
+  const inDays = (days: number): StudySchedule => ({
     ...base,
     state: 'review',
     step: 0,
     dueAt: studyDayStart(today + days, timeZone, dayStartHour),
     intervalDays: days,
     lapses,
-  };
+  });
+  // Nor does Anki spread the ones that fail.
+  if (rules.asAnki && wasReview && rating === 1) {
+    return inDays(Math.min(rules.maxIntervalDays, Math.max(1, Math.round(idealFor(1)))));
+  }
+
+  // Days from here on. Each button gives at least a day more than the one below it; only then is the chosen one taken
+  // off a rest day, because a button that is moved would push the ones above it further. Out of its steps, a card has
+  // no use for "Hard": there it gives minutes.
+  const place = placementOf(today, card.reps, { rules, seed, load });
+  const growing = (ideal: number) => (wasReview ? growthFloor(card.intervalDays, ideal, rules.maxIntervalDays) : 1);
+  /** As in Anki, a card that leaves its steps is spread around whole days. */
+  const spreadFrom = (ideal: number, grade: number) => (learning && grade === rating ? Math.round(ideal) : ideal);
+  const lowest = learning ? Math.min(rating, 3) : Math.min(rating, 2);
+  let ideal = idealFor(lowest);
+  let floor = rating === 1 ? 1 : growing(ideal);
+  let days = placeInterval(spreadFrom(ideal, lowest), floor, place);
+  for (let grade = lowest + 1; grade <= rating; grade++) {
+    ideal = idealFor(grade);
+    floor = Math.max(growing(ideal), days + 1);
+    days = placeInterval(spreadFrom(ideal, grade), floor, place);
+  }
+  // Anki leaves a card on a rest day when its range has no other.
+  return inDays(rules.asAnki ? days : offRestDays(days, floor, place));
 }
 
 /** What each button would do now. */
@@ -446,27 +467,37 @@ export function previewReviews(
   };
 }
 
-/** Buttons a day apart from each other, at least, that may push the days of the last one. */
-const OTHER_BUTTONS = 3;
+/** The answer that gave a card the interval it has. */
+export interface LastAnswer {
+  rating: StudyRating;
+  /** Days the card had until then, 0 while it was being learned. */
+  before: number;
+}
 
 /**
  * The days today's settings would give a card at its last review, for a reader who wants a change to reach the cards
  * they already have. The interval it has stays while the settings allow it, so changing nothing moves nothing.
- * `before` is the one it had until that review.
  */
-export function intervalUnder(card: StudySchedule, context: ReviewContext, before = 0): number {
+export function intervalUnder(card: StudySchedule, { rating, before }: LastAnswer, context: ReviewContext): number {
   const memory = memoryOf(card);
   if (card.state !== 'review' || !memory || card.lastReviewAt === null) return card.intervalDays;
   const { rules } = context;
-  const ideal = daysUntil(rules.weights, memory, rules.retention);
+  const max = rules.maxIntervalDays;
+  const exact = daysUntil(rules.weights, memory, rules.retention);
+  // Around whole days for one that came out of its steps.
+  const ideal = before > 0 ? exact : Math.round(exact);
   const reviewed = studyDayOf(card.lastReviewAt, rules.timeZone, rules.dayStartHour);
   const place = placementOf(reviewed, card.reps - 1, context);
-  const rangeOf = (days: number) =>
-    intervalRange(Math.min(rules.maxIntervalDays, Math.max(1, days)), 1, rules.maxIntervalDays);
-  let [lower, upper] = rangeOf(ideal);
-  // An interval that hardly grows starts from the one before it, and so does the range of each button.
-  const held = before + 1 > lower * 0.9;
-  for (let i = 0; i < OTHER_BUTTONS; i++) upper = held ? rangeOf(upper + 1)[1] : upper + 1;
+  const rangeOf = (days: number) => intervalRange(Math.min(max, Math.max(1, days)), 1, max);
+  let [lower] = rangeOf(ideal);
+  let [, upper] = rangeOf(Math.max(ideal, growthFloor(before, exact, max)));
+  // Each button below it pushed it a day further, at least. How much is not known, because the memory the card had is
+  // not: up to a whole range when they come to almost the same, as they do for an interval that hardly grows, and as
+  // "Good" and "Easy" can at any time.
+  const isHeld = before + 1 > lower * 0.7;
+  for (let below = before > 0 ? 2 : 3; below < rating; below++) {
+    upper = isHeld || below === 3 ? rangeOf(upper + 1)[1] : upper + 1;
+  }
   // From a day that does not take the card, the answer went to the closest one that does.
   for (let i = 1; i < LONGEST_REST && !takes(reviewed + lower, place); i++) lower -= 1;
   for (let i = 1; i < LONGEST_REST && !takes(reviewed + upper, place); i++) upper += 1;

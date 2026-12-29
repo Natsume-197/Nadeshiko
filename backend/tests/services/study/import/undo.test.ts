@@ -107,14 +107,29 @@ describe('taking an import back', () => {
 
     const id = await bring(
       cards,
-      { source: 'jiten', settings: { retention: 0.85, newPerDay: 40, dayStartHour: 3, relearningSteps: [1, 5] } },
+      {
+        source: 'jiten',
+        settings: {
+          retention: 0.85,
+          newPerDay: 40,
+          dayStartHour: 3,
+          relearningSteps: [1, 5],
+          longestWait: 180,
+          weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5],
+        },
+      },
       true,
     );
     const during = await everything();
     expect(during.cards).toHaveLength(130);
     expect(during.cards.find((card) => card.word_id === THIRD.id)?.removed_at).toBeNull();
     expect(during.sources[0]).toMatchObject({ word_ids: [FIRST.id, 5, FOURTH.id], states: [1, 1, 4] });
-    expect(during.settings).toMatchObject({ retention: 0.85, newPerDay: 40, dayStartHour: 3 });
+    expect(during.settings).toMatchObject({
+      retention: 0.85,
+      newPerDay: 40,
+      dayStartHour: 3,
+      options: { longestWait: 180, weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5] },
+    });
     await undo(id);
 
     expect(await everything()).toEqual(before);

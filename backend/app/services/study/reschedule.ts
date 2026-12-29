@@ -1,5 +1,5 @@
 import type { DataSource } from 'typeorm';
-import { intervalUnder } from '@brigadasos/nadeshiko-shared/study';
+import { type DayLoad, intervalUnder, type StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { MovedDates } from '@brigadasos/nadeshiko-shared/studyApi';
 import { CARD_COLUMNS, dayLoadOf, keyOfRow, scheduleOfRow, type StudyCardRow } from './cards';
@@ -18,15 +18,15 @@ const PREVIEW_DAYS = 30;
 interface DatedCard extends StudyCardRow {
   /** Its last answer, which is where the interval is written down. */
   client_id: string;
-  /** False for one that arrived already learned: it keeps its date until it is reviewed. */
-  movable: boolean;
+  /** 0 for one that arrived already learned: it keeps its date until it is reviewed. */
+  rating: StudyRating | 0;
   /** Days it had before that answer, 0 while it was being learned. */
   days_before: number;
 }
 
 async function datedCards(db: Db, userId: number): Promise<DatedCard[]> {
   return db.query(
-    `SELECT ${CARD_COLUMNS}, last.client_id, last.rating > 0 AS movable, greatest(previous.interval, 0) AS days_before
+    `SELECT ${CARD_COLUMNS}, last.client_id, last.rating, greatest(previous.interval, 0) AS days_before
        FROM "StudyCard" c
        CROSS JOIN LATERAL (
          SELECT client_id, rating FROM "StudyReview"
@@ -64,14 +64,17 @@ function planMoves(
     const at = Math.max(today, day) - today;
     if (at < PREVIEW_DAYS) days[at] = (days[at] ?? 0) + 1;
   };
+  const daysUnder = (card: DatedCard, ahead?: DayLoad) => {
+    const { rating, days_before, deck_id, interval_days } = card;
+    if (rating === 0) return interval_days;
+    const context = { rules: rulesOf(deck_id), seed: keyOfRow(card), load: ahead };
+    return intervalUnder(scheduleOfRow(card), { rating, before: days_before }, context);
+  };
   // First the ones that stay, so that the others see how full each day is.
   const leaving = cards.filter((card) => {
     const from = dayOf(card.due_at.getTime());
     if (card.suspended_at === null) count(before, from);
-    const days = card.movable
-      ? intervalUnder(scheduleOfRow(card), { rules: rulesOf(card.deck_id), seed: keyOfRow(card) }, card.days_before)
-      : card.interval_days;
-    if (days !== card.interval_days) return true;
+    if (daysUnder(card) !== card.interval_days) return true;
     if (card.suspended_at === null) {
       count(after, from);
       load.set(from, (load.get(from) ?? 0) + 1);
@@ -80,11 +83,10 @@ function planMoves(
   });
   const moves: Move[] = [];
   for (const card of leaving) {
-    const schedule = scheduleOfRow(card);
-    const reviewed = dayOf(schedule.lastReviewAt ?? 0);
-    const from = dayOf(schedule.dueAt);
-    const context = { rules: rulesOf(card.deck_id), seed: keyOfRow(card), load: dayLoadOf(load) };
-    const days = intervalUnder(schedule, context, card.days_before);
+    const { lastReviewAt, dueAt } = scheduleOfRow(card);
+    const reviewed = dayOf(lastReviewAt ?? 0);
+    const from = dayOf(dueAt);
+    const days = daysUnder(card, dayLoadOf(load));
     // One the reader put off does not come back sooner than they said.
     const due = from > reviewed + card.interval_days ? Math.max(from, reviewed + days) : reviewed + days;
     if (card.suspended_at === null) {

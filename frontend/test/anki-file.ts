@@ -34,6 +34,9 @@ export interface AnkiSpec {
     learningSteps?: number[];
     relearningSteps?: number[];
     newPerDay?: number;
+    longest?: number;
+    /** From Monday on. */
+    easyDays?: number[];
   }>;
   /** With its own goal, in percent. */
   decks: Array<{ id: number; name: string; preset?: number; retention?: number }>;
@@ -113,6 +116,8 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
               desiredRetention: preset.retention,
               new: { delays: preset.learningSteps, perDay: preset.newPerDay },
               lapse: { delays: preset.relearningSteps },
+              rev: { maxIvl: preset.longest ?? 36_500 },
+              easyDaysPercentages: preset.easyDays ?? [],
             },
           ]),
         ),
@@ -140,8 +145,10 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
         ...floats(1, preset.learningSteps),
         ...floats(2, preset.relearningSteps),
         ...floats(3, preset.oldWeights),
+        ...floats(4, preset.easyDays),
         ...floats(6, preset.weights),
         ...whole(9, preset.newPerDay ?? 0),
+        ...whole(16, preset.longest ?? 36_500),
         ...float(37, preset.retention ?? 0),
       ]);
       db.run('INSERT INTO deck_config VALUES (?, ?, ?, ?)', [preset.id, 'preset', preset.changed ?? created, config]);

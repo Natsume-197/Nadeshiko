@@ -199,6 +199,8 @@ export function useStudyExport() {
           learningSteps: rules.learningSteps,
           relearningSteps: rules.relearningSteps,
           newPerDay: (settings.all as StudySettings).newPerDay,
+          maxIntervalDays: rules.maxIntervalDays,
+          weekdayLoad: rules.weekdayLoad,
         },
         noteType: look.noteType,
         notes: made,

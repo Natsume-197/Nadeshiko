@@ -5,6 +5,7 @@ import { loadStudySettings } from '@app/services/study/settings';
 import { answersSince, cardsNow, type DeckCard } from './cards';
 import { unpackCard } from './content';
 import { deckRules, loadDecks } from './deck';
+import { loadDeckLoads } from './listing';
 import { passFor } from './pass';
 import { type DeckToday, deckToday, sumOf } from './today';
 
@@ -93,7 +94,11 @@ export async function nextDeckCards(
 ): Promise<AnkiDeckSession> {
   const now = Date.now();
   const decks = await loadDecks(db, userId, only);
-  const days = await Promise.all(decks.map((deck) => deckToday(db, userId, deck, now)));
+  const { timeZone } = await loadStudySettings(db, userId);
+  const [load, ...days] = await Promise.all([
+    loadDeckLoads(db, decks, timeZone),
+    ...decks.map((deck) => deckToday(db, userId, deck, now)),
+  ]);
   const ready = decks.flatMap(({ id }, i) => {
     const today = days[i];
     return today ? [{ deck: id, today }] : [];
@@ -120,6 +125,7 @@ export async function nextDeckCards(
     done: ready.reduce((sum, { today }) => sum + today.finished, 0),
     counts: sumOf(ready.map(({ today }) => today.counts)),
     rules,
+    load,
     styles,
     now,
   };

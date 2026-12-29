@@ -121,6 +121,10 @@ export interface ImportedSettings {
   newPerDay?: number;
   learningSteps?: number[];
   relearningSteps?: number[];
+  /** Days, only of an app that has a limit. */
+  longestWait?: number;
+  /** What each day of the week can have, Sunday first, when they are not all the same. */
+  weekdayLoad?: number[];
 }
 
 /** What starts an import. */

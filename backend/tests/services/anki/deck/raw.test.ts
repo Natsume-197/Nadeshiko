@@ -36,6 +36,17 @@ describe('the rules of a preset', () => {
     expect(rules.weights).toEqual([...old, 0, 0.5]);
   });
 
+  it('have its easy days, from Sunday on, unless that Anki does not look for the quiet ones', () => {
+    // From Monday on.
+    const preset = { easyDaysPercentages: [1, 1, 1, 1, 0.25, 0, 0.5] };
+    expect(presetRules(preset, null).weekdayLoad).toEqual([0.5, 1, 1, 1, 1, 0.5, 0]);
+    expect(presetRules(preset, null, false).weekdayLoad).toBeUndefined();
+    // All of them the same is as if there were none, and so is what is not a week.
+    for (const easyDaysPercentages of [Array(7).fill(1), Array(7).fill(0), Array(7).fill(0.5), [], [0, 1], 'no']) {
+      expect(presetRules({ easyDaysPercentages }, null)).not.toHaveProperty('weekdayLoad');
+    }
+  });
+
   it('are the usual ones for a preset that says nothing', () => {
     expect(presetRules(null, null)).toEqual({
       weights: FSRS6_DEFAULT_WEIGHTS,

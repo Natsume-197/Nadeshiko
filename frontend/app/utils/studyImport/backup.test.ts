@@ -87,14 +87,19 @@ test('a new card has no date, and one relearnt is being learnt', () => {
 });
 
 test('brings the way they had it set up', () => {
-  expect(readBackup(backup([exportedCard()])).settings).toEqual({
+  const file = backup([exportedCard()]);
+  const usual = {
     weights: undefined,
     retention: 0.9,
     dayStartHour: 5,
     newPerDay: 10,
     learningSteps: [10],
     relearningSteps: [10],
-  });
+    weekdayLoad: [1, 1, 1, 1, 1, 1, 1],
+  };
+  expect(readBackup(file).settings).toEqual({ ...usual, longestWait: undefined });
+  Object.assign(file.settings.options, { longestWait: 180, weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5] });
+  expect(readBackup(file).settings).toEqual({ ...usual, longestWait: 180, weekdayLoad: [0, 1, 1, 1, 1, 1, 0.5] });
 });
 
 test('leaves out a card without a word', () => {

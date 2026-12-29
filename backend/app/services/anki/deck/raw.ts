@@ -4,7 +4,7 @@ import {
   type AnkiDeckRow,
   SITE_FONT_AWESOME,
 } from '@brigadasos/nadeshiko-shared/ankiDeck';
-import { ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
+import { ankiSettings, easyDaysOf } from '@brigadasos/nadeshiko-shared/ankiCards';
 import { fsrs6FromInterval, FSRS6_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs6';
 import {
   DEFAULT_RETENTION,
@@ -22,7 +22,7 @@ import { recordOf } from '@brigadasos/nadeshiko-shared/records';
 /** What the preset of a deck decides. The clock is the same for all of them. */
 export type PresetRules = Pick<
   StudyRules,
-  'weights' | 'retention' | 'learningSteps' | 'relearningSteps' | 'maxIntervalDays'
+  'weights' | 'retention' | 'learningSteps' | 'relearningSteps' | 'maxIntervalDays' | 'weekdayLoad'
 > & { autoplay: boolean };
 
 const MAX_STEPS = 50;
@@ -34,9 +34,11 @@ const stepsOf = (raw: unknown): number[] =>
     .filter((step): step is number => typeof step === 'number' && step > 0 && step <= LONGEST_STEP)
     .slice(0, MAX_STEPS);
 
-/** `own` is the retention that the deck has of its own, which Anki writes as a percentage. */
-export function presetRules(preset: unknown, own: number | null): PresetRules {
+/** `own` is the retention that the deck has of its own, which Anki writes as a percentage. `balances`: that Anki looks for
+ * a quiet day, and so sees to the easy ones. */
+export function presetRules(preset: unknown, own: number | null, balances = true): PresetRules {
   const all = recordOf(preset);
+  const weekdayLoad = balances ? easyDaysOf(all.easyDaysPercentages) : undefined;
   const { weights, retention } = ankiSettings(preset, { retention: own ? own / 100 : undefined }) ?? {};
   const longest = Number(recordOf(all.rev).maxIvl);
   return {
@@ -46,6 +48,7 @@ export function presetRules(preset: unknown, own: number | null): PresetRules {
     learningSteps: stepsOf(recordOf(all.new).delays),
     relearningSteps: stepsOf(recordOf(all.lapse).delays),
     maxIntervalDays: longest >= 1 ? Math.min(MAX_INTERVAL_DAYS, Math.floor(longest)) : MAX_INTERVAL_DAYS,
+    ...(weekdayLoad && { weekdayLoad }),
     autoplay: all.autoplay !== false,
   };
 }

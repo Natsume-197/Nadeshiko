@@ -16,12 +16,14 @@ import {
   replayReviews,
   studyCardKey,
   vocabularyStateOf,
+  type LastAnswer,
   type ReviewContext,
   type StudyRating,
   type StudyReview,
   type StudyRules,
   type StudySchedule,
 } from './study';
+import { type FsrsVersion, usualWeights } from './fsrs';
 import { studyDayOf, studyWeekday } from './studyDay';
 
 const MINUTE = 60_000;
@@ -69,6 +71,24 @@ describe('a card between reviews', () => {
     expect(applyReview(second, 3, second.dueAt, ctx).state).toBe('review');
     expect(applyReview(newSchedule(), 2, NOON, ctx).dueAt - NOON).toBe(5.5 * MINUTE);
     expect(applyReview(newSchedule(), 4, NOON, ctx).state).toBe('review');
+  });
+
+  it.each([
+    [[10], 15 / 1440],
+    [[1, 10], 5.5 / 1440],
+    // Halfway to a step of a day is not a day yet.
+    [[10, 1440], 725 / 1440],
+    // From a day on, whole ones. A single step gives half as long again, but not more than a day over it.
+    [[1440], 2],
+    [[2880], 3],
+    [[10_080], 8],
+    [[1440, 4320], 2],
+    [[1440, 5760], 3],
+  ])('repeats the first of the steps %j after "Hard" in %d days', (learningSteps, days) => {
+    const ctx = { ...context, rules: { ...DEFAULT_RULES, learningSteps } };
+    const hard = applyReview(newSchedule(), 2, NOON, ctx);
+    expect(hard).toMatchObject({ state: 'learning', step: 0 });
+    expect((hard.dueAt - NOON) / DAY).toBeCloseTo(days, 6);
   });
 
   it('works without learning steps: a failed new card returns the next day', () => {
@@ -140,11 +160,35 @@ describe('where an interval lands', () => {
       intervalDays: 1,
     });
 
-    const anki = { ...context, rules: { ...rules, sameDay: true } };
+    const anki = { ...context, rules: { ...rules, asAnki: true } };
     const failed = applyReview(newSchedule(), 1, NOON, anki);
     expect(failed).toMatchObject({ state: 'learning', intervalDays: 0 });
     expect((failed.dueAt - NOON) / DAY).toBeCloseTo(0.212, 3);
     expect(applyReview(newSchedule(), 3, NOON, anki)).toMatchObject({ state: 'review', intervalDays: 2 });
+
+    // The weights of an older FSRS say nothing of a second answer on the same day.
+    const weights = DEFAULT_RULES.weights.map((weight, i) => (i === 17 || i === 18 ? 0 : weight));
+    const older = { ...anki, rules: { ...anki.rules, weights } };
+    expect(applyReview(newSchedule(), 1, NOON, older)).toMatchObject({ state: 'review', intervalDays: 1 });
+  });
+
+  it('gives a card that fails without steps the same days in all of their Anki, and spreads those of here', () => {
+    const rules = { ...DEFAULT_RULES, relearningSteps: [], retention: 0.7 };
+    const card = learnedSchedule(400, NOON, rules);
+    const daysOf = (own: Partial<StudyRules>) =>
+      new Set(
+        Array.from({ length: 60 }, (_, i) => {
+          const failed = applyReview(card, 1, card.dueAt, { rules: { ...rules, ...own }, seed: `${i}` });
+          expect(failed).toMatchObject({ state: 'review', lapses: 1 });
+          return failed.intervalDays;
+        }),
+      );
+    expect(daysOf({}).size).toBeGreaterThan(3);
+    const [days = 0, ...others] = daysOf({ asAnki: true });
+    expect(others).toEqual([]);
+    expect(Math.min(...daysOf({}))).toBeLessThan(days);
+    expect(Math.max(...daysOf({}))).toBeGreaterThan(days);
+    expect([...daysOf({ asAnki: true, maxIntervalDays: 5 })]).toEqual([5]);
   });
 
   it('gives cards learned together different days', () => {
@@ -193,6 +237,18 @@ describe('where an interval lands', () => {
     expect([2, 3, 4].map((rating) => next[rating as StudyRating].intervalDays)).toEqual([90, 90, 90]);
   });
 
+  it('keeps a rest day free at the longest interval too', () => {
+    const rules = { ...DEFAULT_RULES, maxIntervalDays: 30, weekdayLoad: [0, 1, 1, 1, 1, 1, 1] };
+    const given = Array.from({ length: 7 }, (_, day) => {
+      const card = learnedSchedule(30, NOON + (day - 30) * DAY, rules);
+      const next = previewReviews(card, NOON + day * DAY, { ...context, rules });
+      const isSunday = studyWeekday(studyDayOf(NOON, 'UTC', 4) + day + 30) === 0;
+      return [isSunday, ...([2, 3, 4] as const).map((rating) => next[rating].intervalDays)];
+    });
+    expect(given.filter(([isSunday]) => isSunday)).toEqual([[true, 29, 29, 29]]);
+    expect(given.filter(([isSunday]) => !isSunday)).toEqual(Array(6).fill([false, 30, 30, 30]));
+  });
+
   it.each([
     ['one rest day', [0, 1, 1, 1, 1, 1, 1]],
     ['a free weekend', [0, 1, 1, 1, 1, 1, 0]],
@@ -219,6 +275,22 @@ describe('where an interval lands', () => {
   });
 
   const SUNDAY = Date.UTC(2026, 11, 20, 12);
+
+  it('leaves a card of their Anki on an easy day when its range has no other', () => {
+    const rules = { ...DEFAULT_RULES, weekdayLoad: [0, 1, 1, 1, 1, 1, 1] };
+    // Two days from Friday is a Sunday.
+    const friday = SUNDAY - 2 * DAY;
+    expect(applyReview(newSchedule(), 3, friday, { ...context, rules }).intervalDays).toBe(1);
+    expect(applyReview(newSchedule(), 3, friday, { ...context, rules: { ...rules, asAnki: true } }).intervalDays).toBe(
+      2,
+    );
+    const card = learnedSchedule(30, NOON, rules);
+    for (let i = 0; i < 60; i++) {
+      const next = applyReview(card, 3, card.dueAt, { rules: { ...rules, asAnki: true }, seed: `${i}` });
+      expect(studyWeekday(studyDayOf(next.dueAt, 'UTC', 4))).not.toBe(0);
+    }
+  });
+
   it.each([
     // The usual two days, whatever happens to the buttons the reader may not even see.
     ['Sunday off', [0, 1, 1, 1, 1, 1, 1], { Sat: 2, Fri: 1, Thu: 2 }],
@@ -300,48 +372,83 @@ describe('moving the cards a reader already has', () => {
   const cards = Array.from({ length: 60 }, (_, i) => {
     const ctx = { ...context, seed: `${i}:あ:reading`, load: (day: number) => (day * 7 + i) % 5 };
     const ratings: StudyRating[] = [3, 2, 4, 3, 1, 3, 3, 4, 2, 3].slice(i % 4, (i % 4) + 2 + (i % 6)) as StudyRating[];
-    return { ctx, card: answer(ratings, newSchedule(), ctx) };
+    const before = answer(ratings.slice(0, -1), newSchedule(), ctx);
+    const last: LastAnswer = { rating: ratings.at(-1) as StudyRating, before: before.intervalDays };
+    return { ctx, last, card: answer([last.rating], before, ctx) };
   }).filter(({ card }) => card.state === 'review');
+  /** One that has just come out of its steps. */
+  const learned: LastAnswer = { rating: 3, before: 0 };
 
   it('moves nothing when nothing changed', () => {
     expect(cards.length).toBeGreaterThan(40);
-    expect(cards.filter(({ card, ctx }) => intervalUnder(card, ctx) !== card.intervalDays)).toEqual([]);
+    const moved = cards.filter(({ card, last, ctx }) => intervalUnder(card, last, ctx) !== card.intervalDays);
+    expect(moved).toEqual([]);
   });
 
-  it.each([
-    ['every day alike', undefined],
-    ['light and rest days', [0.5, 1, 0, 1, 1, 0.5, 1]],
-  ])('moves nothing either after early, late, hard and easy answers: %s', (_, weekdayLoad) => {
-    const rules = { ...DEFAULT_RULES, ...(weekdayLoad && { weekdayLoad }) };
+  /** Answers of all kinds, early and late, each with the card before it and after it. */
+  function* answersUnder(rules: StudyRules) {
     const ratings: StudyRating[] = [3, 2, 3, 4, 3, 2, 1, 3, 3, 2, 4, 3];
-    const moved: unknown[] = [];
-    let given = 0;
     for (let n = 0; n < 300; n++) {
       const seed = `${n}:あ:reading`;
       const busy = (shift: number) => (day: number) => ((day + shift) * 7 + n) % 11;
-      let card = newSchedule();
+      let before = newSchedule();
       let at = NOON;
       for (let i = 0; i < 9; i++) {
-        const before = card.intervalDays;
-        card = applyReview(card, ratings[(n + i * 5) % 12] as StudyRating, at, { rules, seed, load: busy(0) });
-        if (card.state === 'review') {
-          given++;
-          // The other cards are on other days by now.
-          const under = intervalUnder(card, { rules, seed, load: busy(5) }, before);
-          if (under !== card.intervalDays) moved.push({ card, before, under });
-        }
+        const rating = ratings[(n + i * 5) % 12] as StudyRating;
+        const card = applyReview(before, rating, at, { rules, seed, load: busy(0) });
+        // The other cards are on other days by now.
+        if (card.state === 'review') yield { before, rating, at, card, seed, load: busy(5) };
         // Half of them on their day, the rest much sooner or much later.
         const wait = card.dueAt - at;
         at = Math.round(at + wait * ([1, 1, 0.3, 1.8][(n + i) % 4] as number)) + MINUTE;
+        before = card;
       }
+    }
+  }
+  const VERSIONS = [6, 7] as const;
+
+  it.each(
+    VERSIONS.flatMap(
+      (version): Array<[version: number, week: string, more: Partial<StudyRules>]> => [
+        [version, 'every day alike', {}],
+        [version, 'light and rest days', { weekdayLoad: [0.5, 1, 0, 1, 1, 0.5, 1] }],
+        [version, 'a rest day and a longest interval', { weekdayLoad: [0, 1, 1, 1, 1, 1, 1], maxIntervalDays: 30 }],
+      ],
+    ),
+  )('moves nothing either after early, late, hard and easy answers: FSRS-%i, %s', (version, _, more) => {
+    const rules = { ...DEFAULT_RULES, weights: usualWeights(version as FsrsVersion), ...more };
+    const moved: unknown[] = [];
+    let given = 0;
+    for (const { before, rating, card, seed, load } of answersUnder(rules)) {
+      given++;
+      const under = intervalUnder(card, { rating, before: before.intervalDays }, { rules, seed, load });
+      if (under !== card.intervalDays) moved.push({ card, before, rating, under });
     }
     expect(given).toBeGreaterThan(1500);
     expect(moved).toEqual([]);
   });
 
+  it.each(VERSIONS)('brings nearly all the ones a higher retention wants sooner: FSRS-%i', (version) => {
+    const rules = { ...DEFAULT_RULES, weights: usualWeights(version) };
+    const stricter = { ...rules, retention: 0.95 };
+    let late = 0;
+    let left = 0;
+    for (const { before, rating, at, card, seed } of answersUnder(rules)) {
+      // The most that the same answer could give now: with every day quieter than the one before it.
+      const most = applyReview(before, rating, at, { rules: stricter, seed, load: (day) => -day }).intervalDays;
+      if (card.intervalDays <= most) continue;
+      late++;
+      const under = intervalUnder(card, { rating, before: before.intervalDays }, { rules: stricter, seed });
+      if (under >= card.intervalDays) left++;
+    }
+    expect(late).toBeGreaterThan(1500);
+    expect(left / late).toBeLessThan(0.08);
+  });
+
   it('brings cards sooner for a higher retention, later for a lower one', () => {
     const card = learnedSchedule(100, NOON, DEFAULT_RULES);
-    const under = (retention: number) => intervalUnder(card, { ...context, rules: { ...DEFAULT_RULES, retention } });
+    const under = (retention: number) =>
+      intervalUnder(card, learned, { ...context, rules: { ...DEFAULT_RULES, retention } });
     expect(under(0.95)).toBeGreaterThanOrEqual(35);
     expect(under(0.95)).toBeLessThanOrEqual(50);
     expect(under(0.8)).toBeGreaterThan(250);
@@ -350,12 +457,12 @@ describe('moving the cards a reader already has', () => {
 
   it('takes cards off a rest day, and leaves learning cards alone', () => {
     const rules = { ...DEFAULT_RULES, weekdayLoad: [0, 1, 1, 1, 1, 1, 1] };
-    for (const { card, ctx } of cards) {
+    for (const { card, last, ctx } of cards) {
       const reviewed = studyDayOf(card.lastReviewAt ?? 0, 'UTC', 4);
-      expect(studyWeekday(reviewed + intervalUnder(card, { ...ctx, rules }))).not.toBe(0);
+      expect(studyWeekday(reviewed + intervalUnder(card, last, { ...ctx, rules }))).not.toBe(0);
     }
     const learning = answer([1]);
-    expect(intervalUnder(learning, { ...context, rules })).toBe(0);
+    expect(intervalUnder(learning, { rating: 1, before: 0 }, { ...context, rules })).toBe(0);
   });
 
   it('takes a short interval to the quieter side of a rest day', () => {
@@ -364,7 +471,7 @@ describe('moving the cards a reader already has', () => {
     const weekdayLoad = [1, 1, 1, 1, 1, 1, 1];
     weekdayLoad[studyWeekday(today + card.intervalDays)] = 0;
     const under = (busy: number) =>
-      intervalUnder(card, {
+      intervalUnder(card, learned, {
         ...context,
         rules: { ...DEFAULT_RULES, weekdayLoad },
         load: (day) => (day === today + busy ? 30 : 0),

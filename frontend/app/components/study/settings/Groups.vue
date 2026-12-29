@@ -9,6 +9,7 @@ import { deviceTimeZone, type StudySettings, type StudySettingsPatch } from '~/u
 import { decksAhead, followsRetention } from '~/utils/studyAhead/day';
 import type { Deck } from '~/utils/studyDecks';
 import { optionsOf } from '~/utils/studyOption';
+import { easyDayNames } from '~/utils/studyWorkload';
 import type { SettingPart } from '~/utils/studySettingParts';
 
 /** Every setting of the study area, in the groups and the order of Anki. Each one is saved as soon as it changes. The ones
@@ -51,14 +52,7 @@ const maxReviews = option('maxReviews');
 const countFails = option('countFails');
 const pauseNewAbove = option('pauseNewAbove');
 const hasLimit = computed(() => maxReviews.value > 0 || props.decks.some((deck) => deck.settings.maxReviews));
-/** The days that have fewer reviews than the rest, or none. */
-const easyDays = computed(() => {
-  // A Sunday, which is where they begin to be counted, and a week that begins on Monday.
-  const name = new Intl.DateTimeFormat(locale.value, { weekday: 'short', timeZone: 'UTC' });
-  const days = [1, 2, 3, 4, 5, 6, 0].filter((day) => (props.settings.options.weekdayLoad[day] ?? 1) < 1);
-  if (days.length === 0) return t('study.settings.loadNone');
-  return days.map((day) => name.format(Date.UTC(2026, 0, 4 + day))).join(', ');
-});
+const easyDays = computed(() => easyDayNames(props.settings.options.weekdayLoad, locale.value) || t('study.settings.loadNone'));
 
 const learningSteps = steps('learningSteps');
 const relearningSteps = steps('relearningSteps');

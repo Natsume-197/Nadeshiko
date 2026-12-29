@@ -94,10 +94,12 @@ function floatsOf(value: unknown): number[] {
 /** The fields of Anki's `DeckConfig.Config`, `Deck.KindContainer` and `Deck.Normal`. */
 const LEARN_STEPS = 1;
 const RELEARN_STEPS = 2;
+const EASY_DAYS = 4;
 const FSRS_4 = 3;
 const FSRS_5 = 5;
 const FSRS_6 = 6;
 const NEW_PER_DAY = 9;
+const LONGEST_INTERVAL = 16;
 const RETENTION = 37;
 const NORMAL_DECK = 1;
 const PRESET = 1;
@@ -140,6 +142,8 @@ function newerSetup(db: Database): Setup {
             desiredRetention: protoNumber(preset, RETENTION),
             new: { delays: list(LEARN_STEPS), perDay: protoNumber(preset, NEW_PER_DAY) },
             lapse: { delays: list(RELEARN_STEPS) },
+            rev: { maxIvl: protoNumber(preset, LONGEST_INTERVAL) },
+            easyDaysPercentages: list(EASY_DAYS),
           },
         ];
       }),
