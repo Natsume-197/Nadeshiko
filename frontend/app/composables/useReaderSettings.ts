@@ -1,8 +1,9 @@
+import { VOCABULARY_LOOKUP_MAX_RANK } from '@brigadasos/nadeshiko-shared/vocabularyLookup';
 import { useLocalStorage } from '@vueuse/core';
 import type { DictionaryMessage } from 'nanahoshi-reader-app';
 
 /** How many of the most common words may be coloured, when not all are. */
-const LIMITS = [10_000, 5_000];
+const LIMITS = [VOCABULARY_LOOKUP_MAX_RANK, 5_000];
 
 /**
  * The settings of the book reader that only we understand. It shows them in our section, among its own, and says when one
