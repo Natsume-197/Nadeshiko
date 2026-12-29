@@ -91,13 +91,16 @@ export interface Lexicon {
   collocation(noun: string, particle: string, verbKana: string): string | undefined;
 }
 
+/** Whether a kana reading belongs on this kanji spelling. Missing `appliesTo` means every spelling. */
+export function kanaAppliesTo(kana: Pick<WordForm, 'appliesTo'>, kanjiText: string | undefined): boolean {
+  return !kanjiText || !kana.appliesTo || kana.appliesTo.includes('*') || kana.appliesTo.includes(kanjiText);
+}
+
 /** {@link Lexicon.formReading} over one word's forms. */
 export function readingOfForm(forms: readonly WordForm[], formIdx?: number): string | undefined {
   const form = formIdx === undefined ? undefined : forms[formIdx];
   if (form?.kana) return toHiragana(form.text);
-  const applies = (kana: WordForm) =>
-    !form || !kana.appliesTo || kana.appliesTo.includes('*') || kana.appliesTo.includes(form.text);
-  const first = forms.find((candidate) => candidate.kana && applies(candidate));
+  const first = forms.find((candidate) => candidate.kana && kanaAppliesTo(candidate, form?.text));
   return first ? toHiragana(first.text) : undefined;
 }
 
@@ -152,10 +155,7 @@ export class InMemoryLexicon implements Lexicon {
     for (const form of forms) {
       if (form.kana) continue;
       const kana = forms
-        .filter(
-          (other) =>
-            other.kana && (!other.appliesTo || other.appliesTo.includes('*') || other.appliesTo.includes(form.text)),
-        )
+        .filter((other) => other.kana && kanaAppliesTo(other, form.text))
         .map((other) => toHiragana(other.text));
       if (kana.length === 0) continue;
       const list = this.readingsOf(form.text);
