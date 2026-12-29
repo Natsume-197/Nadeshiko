@@ -206,7 +206,15 @@ export async function initializeElasticsearchIndex(esClient: Client = client): P
  * new field filled (as i+N needed `wordIds`), also bump `segment_index` in `app/services/derivedData/registry.ts`:
  * the next release's `data:sync` then reindexes.
  */
-const ADDITIVE_MAPPING_FIELDS = ['recurringRepeat', 'difficulty', 'quality', 'wordIds'] as const;
+const ADDITIVE_MAPPING_FIELDS = [
+  'recurringRepeat',
+  'difficulty',
+  'quality',
+  'wordIds',
+  'wordForms',
+  'wordSurfaces',
+  'wordPieces',
+] as const;
 
 async function addNewMappingFields(esClient: Client): Promise<void> {
   const properties = indexSchema.mappings.properties as Record<string, unknown>;

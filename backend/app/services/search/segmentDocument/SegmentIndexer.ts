@@ -10,6 +10,7 @@ import { extractSegmentWordIds, type WordAttributionLookup } from './wordAttribu
 import { loadWordAttributionLookup } from './wordAttributionLookup';
 import { loadSegmentGrammarMatches } from './grammarLookup';
 import { extractGrammarWordKeys } from './grammarWords';
+import { extractWordForms, extractWordPieces, extractWordSurfaces } from './wordForms';
 import type { GrammarMatch } from '@app/services/grammar/matcher';
 
 interface BulkResult {
@@ -342,6 +343,9 @@ export class SegmentIndexer {
       difficulty: computeDifficulty(segment.tokens, lookup),
       quality: sentenceQuality(segment.tokens, segment.contentJa),
       wordIds: extractSegmentWordIds(segment.tokens, wordLookup),
+      wordForms: extractWordForms(segment.tokens, wordLookup),
+      wordSurfaces: extractWordSurfaces(segment.tokens, wordLookup),
+      wordPieces: extractWordPieces(segment.tokens, wordLookup),
       ...(grammarMatches?.length
         ? {
             grammarPoints: [...new Set(grammarMatches.map((match) => match.slug))].sort(),

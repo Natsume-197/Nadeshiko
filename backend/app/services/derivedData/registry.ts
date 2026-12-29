@@ -183,7 +183,7 @@ export const DERIVED_DATA: readonly RegistryEntry<DerivedDataContext>[] = [
     // When only `segment_tokens` is newer (same version), sync in place only the segments whose tokens changed. A new
     // count of word frequency, also one made by hand, can change the words of any sentence: that is a full reindex.
     name: 'segment_index',
-    version: 1,
+    version: 2,
     dependsOn: ['segment_tokens'],
     sources: [
       'app/services/search/SegmentDocument.ts',

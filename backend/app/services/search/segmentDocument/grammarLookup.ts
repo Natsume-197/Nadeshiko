@@ -112,6 +112,12 @@ export function mergeHighlightSpans(
   return out;
 }
 
+/** The spans the highlight does not mark yet, not even in part. */
+export function unmarkedSpans(highlight: string | null | undefined, spans: readonly GrammarSpan[]): GrammarSpan[] {
+  const marked = highlight ? parseExistingEmSpans(highlight) : [];
+  return spans.filter((span) => !marked.some((range) => range.b < span.e && range.e > span.b));
+}
+
 /** Keep the original word markup for Anki. Display ranges may touch or overlap across kinds. */
 export function searchMatchSpans(
   text: { content: string; highlight?: string | null; tokens?: readonly SlimToken[] | null },

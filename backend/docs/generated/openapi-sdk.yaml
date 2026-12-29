@@ -12338,7 +12338,8 @@ components:
             - `WORD` (default): whole words, in surface, dictionary and
             normalized form, plus EN/ES translations
 
-            - `EXACT`: the exact phrase, surface form only
+            - `EXACT`: the exact phrase as written, on word boundaries (`交通`
+            does not find `交通事故`)
 
             - `CONTAINS`: Japanese text that contains each term, either inside
             one word (`糊` finds `血糊` and `糊付け`) or as a phrase across words (so
@@ -13561,7 +13562,8 @@ components:
             - `WORD` (default): whole words, in surface, dictionary and
             normalized form, plus EN/ES translations
 
-            - `EXACT`: the exact phrase, surface form only
+            - `EXACT`: the exact phrase as written, on word boundaries (`交通`
+            does not find `交通事故`)
 
             - `CONTAINS`: Japanese text that contains the term inside one word
             (`憬` counts `憧憬`) or as a phrase across words (`行っていた`). A word

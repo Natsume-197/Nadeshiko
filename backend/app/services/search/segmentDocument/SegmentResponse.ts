@@ -7,6 +7,8 @@ import { ALL_CATEGORIES, type CategoryType } from '@app/models';
 import type { SegmentDocumentShape } from '../SegmentDocument';
 import type { SlimToken } from '@app/models/Segment';
 import { enhanceHighlight } from './HighlightEnhancer';
+import { mergeHighlightSpans, unmarkedSpans } from './grammarLookup';
+import type { WordMatcher } from './wordForms';
 import { isSuccessfulMsearchItem } from './errors';
 import { toExternalIds } from '@app/controllers/mappers/sharedMapper';
 import type {
@@ -31,8 +33,12 @@ type TermsAggregation = { buckets?: TermsBucket[] };
 type TokenOutput = SegmentOutput['textJa']['tokens'];
 
 export class SegmentResponse {
-  static buildSearch(esResponse: estypes.SearchResponse, mediaInfoResponse: MediaInfoMap): SearchResponseOutput {
-    const { segments, mediaMap } = SegmentResponse.buildSearchResultSegments(esResponse, mediaInfoResponse);
+  static buildSearch(
+    esResponse: estypes.SearchResponse,
+    mediaInfoResponse: MediaInfoMap,
+    matchWords?: WordMatcher,
+  ): SearchResponseOutput {
+    const { segments, mediaMap } = SegmentResponse.buildSearchResultSegments(esResponse, mediaInfoResponse, matchWords);
 
     let cursor: string | undefined;
     const hits = esResponse.hits.hits as SegmentSearchHit[];
@@ -52,6 +58,7 @@ export class SegmentResponse {
   static buildSearchResultSegments(
     esResponse: estypes.SearchResponse,
     mediaInfoResponse: MediaInfoMap,
+    matchWords?: WordMatcher,
   ): { segments: SegmentOutput[]; mediaMap: Record<string, MediaOutput> } {
     const mediaMap: Record<string, MediaOutput> = {};
     const hits = esResponse.hits.hits as SegmentSearchHit[];
@@ -100,7 +107,9 @@ export class SegmentResponse {
 
         const contentRating = SegmentResponse.toContentRating(data.contentRating);
 
-        const textJaHighlight = highlight.textJa?.[0];
+        // Elasticsearch marks only what matched in the text itself, not a match on `wordForms` / `wordSurfaces`.
+        const wordSpans = unmarkedSpans(highlight.textJa?.[0], matchWords?.(data) ?? []);
+        const textJaHighlight = mergeHighlightSpans(data.textJa, highlight.textJa?.[0], wordSpans) ?? undefined;
         const textEnHighlight = highlight.textEn?.[0];
         const textEsHighlight = highlight.textEs?.[0];
 

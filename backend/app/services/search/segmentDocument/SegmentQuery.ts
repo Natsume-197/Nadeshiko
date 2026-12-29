@@ -7,6 +7,9 @@ import type { SearchRequestOutput, SearchFiltersOutput } from 'generated/outputT
 import type { ResolvedSearchFilters } from '@app/controllers/searchFilters';
 import { buildCommonFilters, expandContentRatingTerms } from './filterRegistry';
 import { splitNegatedTerms } from './queryNegation';
+import { toKatakana } from '@app/services/dictionary/import/entries';
+import { plainQueryWords, splitQuotedJapanese, wordMatcher, type WordMatcher } from './wordForms';
+import type { WordSearch } from './wordSearch';
 
 enum InputScript {
   KANJI = 'kanji',
@@ -91,6 +94,7 @@ export class SegmentQuery {
     request: { query?: SearchRequestOutput['query']; filters: SearchFiltersOutput },
     parserMode: QueryParserMode,
     excludeLanguages?: readonly SearchLanguage[],
+    wordSearch?: WordSearch,
   ): { must: estypes.QueryDslQueryContainer[]; isMatchAll: boolean; hasQuery: boolean } {
     const must: estypes.QueryDslQueryContainer[] = [];
     const searchTerm = request.query?.search;
@@ -123,7 +127,7 @@ export class SegmentQuery {
         must.push({
           bool: {
             must_not: negatives.map((term) =>
-              SegmentQuery.buildMultiLanguage(term, false, parserMode, excludeLanguages),
+              SegmentQuery.buildMultiLanguage(term, false, parserMode, excludeLanguages, wordSearch),
             ),
           },
         });
@@ -131,7 +135,7 @@ export class SegmentQuery {
 
       // Nothing left but exclusions: every sentence, minus those (see `splitNegatedTerms`).
       const matched = positive
-        ? SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages)
+        ? SegmentQuery.buildTermQuery(positive, matchMode, parserMode, excludeLanguages, wordSearch)
         : { match_all: {} };
       must.push(SegmentQuery.withLengthScoring(matched, hasLengthConstraints));
     }
@@ -150,10 +154,11 @@ export class SegmentQuery {
     matchMode: MatchMode,
     parserMode: QueryParserMode,
     excludeLanguages?: readonly SearchLanguage[],
+    wordSearch?: WordSearch,
   ): estypes.QueryDslQueryContainer {
     return SegmentQuery.searchesInsideWords(term, matchMode)
       ? SegmentQuery.buildContains(term, parserMode)
-      : SegmentQuery.buildMultiLanguage(term, matchMode === 'EXACT', parserMode, excludeLanguages);
+      : SegmentQuery.buildMultiLanguage(term, matchMode === 'EXACT', parserMode, excludeLanguages, wordSearch);
   }
 
   /** Wrap the assembled query once so every scoring branch gets title weights; group demotions by tier and leave
@@ -344,7 +349,19 @@ export class SegmentQuery {
     exactMatch: boolean,
     parserMode: QueryParserMode = 'strict',
     excludeLanguages?: readonly SearchLanguage[],
+    wordSearch?: WordSearch,
   ): estypes.QueryDslQueryContainer {
+    const quoted = wordSearch && !exactMatch ? splitQuotedJapanese(query) : null;
+    if (quoted) {
+      const build = (text: string, exact: boolean) =>
+        SegmentQuery.buildMultiLanguage(text, exact, parserMode, excludeLanguages, wordSearch);
+      const [first, ...others] = [
+        ...quoted.exact.map((phrase) => build(phrase, true)),
+        ...(quoted.rest ? [build(quoted.rest, false)] : []),
+      ];
+      if (first) return others.length > 0 ? { bool: { must: [first, ...others] } } : first;
+    }
+
     const queryText = exactMatch ? `"${query}"` : query;
     const boosts = SegmentQuery.getScriptBoosts(SegmentQuery.detectInputScript(query));
     const excludeSet = new Set<SearchLanguage>(excludeLanguages ?? []);
@@ -377,9 +394,10 @@ export class SegmentQuery {
           },
         };
 
-    const languageQueries: estypes.QueryDslQueryContainer[] = [japaneseQuery];
+    const japaneseWords = wordSearch && SegmentQuery.buildJapaneseWords(query, exactMatch, parserMode, wordSearch);
+    const languageQueries: estypes.QueryDslQueryContainer[] = [japaneseWords ?? japaneseQuery];
 
-    if (boosts.japaneseKana > 0) {
+    if (!japaneseWords && boosts.japaneseKana > 0) {
       languageQueries.push(
         SegmentQuery.buildStringQuery({
           query: queryText,
@@ -418,6 +436,120 @@ export class SegmentQuery {
     }
 
     return { dis_max: { queries: languageQueries, tie_breaker: 0.1 } };
+  }
+
+  /**
+   * The Japanese side of a search on an index with the parser's words (`wordForms.ts`). Null when the query is not
+   * plain Japanese words, which the analyzed text answers alone.
+   */
+  private static buildJapaneseWords(
+    query: string,
+    exactMatch: boolean,
+    parserMode: QueryParserMode,
+    wordSearch: WordSearch,
+  ): estypes.QueryDslQueryContainer | null {
+    const words = plainQueryWords(query);
+    const [only] = words;
+    if (only === undefined) return null;
+    if (exactMatch) return SegmentQuery.exactJapanese(query, words.length === 1 ? only : undefined, wordSearch);
+
+    const clauses = words.map((word) => SegmentQuery.wholeWord(word, parserMode, wordSearch));
+    return { bool: { must: clauses, should: [{ match_phrase: { textJa: { query, boost: 10 } } }] } };
+  }
+
+  /** The text as typed, on word boundaries: no conjugation, reading or spelling variant, and no piece of a longer word. */
+  private static exactJapanese(
+    query: string,
+    word: string | undefined,
+    wordSearch: WordSearch,
+  ): estypes.QueryDslQueryContainer {
+    const phrase = { match_phrase: { 'textJa.whole': { query, boost: 10 } } };
+    if (word === undefined) return phrase;
+    const written = { term: { wordSurfaces: { value: word, boost: 10 } } };
+    if (wordSearch.typeOf(word) !== 'word') return { dis_max: { queries: [written, phrase] } };
+
+    // The analyzer also finds the word inside what the parser knows is another one (交通事故, いかにも). As in
+    // `wholeWord`, a word in kana is never looked for in pieces.
+    const inKanji = SegmentQuery.detectInputScript(word) === InputScript.KANJI;
+    const found = inKanji ? phrase : { term: { 'textJa.whole': { value: word, boost: 10 } } };
+    return {
+      dis_max: { queries: [written, { bool: { must: [found], must_not: [{ term: { wordPieces: word } }] } }] },
+    };
+  }
+
+  /**
+   * One searched word. It matches the parser's word, or one whole token of the analyzed text. Its pieces, when the
+   * analyzer cuts it, count only as far as they can still mean the word: anywhere for a text the dictionary does not
+   * have (a conjugated form), in a row for a word with kanji or an expression, and not at all for a word in kana, whose
+   * pieces are other words (むんず is not むん ... ず, ばきっと is not なければ きっと).
+   */
+  private static wholeWord(
+    word: string,
+    parserMode: QueryParserMode,
+    wordSearch: WordSearch,
+  ): estypes.QueryDslQueryContainer {
+    const type = wordSearch.typeOf(word);
+    const script = SegmentQuery.detectInputScript(word);
+    const boosts = SegmentQuery.getScriptBoosts(script);
+    const fields = [
+      ['textJa', boosts.japanese],
+      ['textJa.baseform', boosts.japaneseBaseform],
+      ['textJa.normalized', boosts.japaneseNormalized],
+    ] as const;
+    const weighted = fields.map(([field, boost]) => `${field}^${boost}`);
+    const queries: estypes.QueryDslQueryContainer[] = [
+      { term: { wordForms: { value: word, boost: boosts.japaneseBaseform } } },
+    ];
+
+    const inKanji = script === InputScript.KANJI;
+    const anywhere = type === undefined || (type === 'expression' && inKanji);
+    if (anywhere) {
+      queries.push(
+        SegmentQuery.buildStringQuery({ query: word, parserMode, fields: weighted, defaultOperator: 'AND' }),
+      );
+    } else {
+      queries.push(...fields.map(([field, boost]) => ({ term: { [field]: { value: word, boost } } })));
+      if (inKanji || type === 'expression') {
+        // The base forms leave out particles and endings, so ようです there would be any よう: they are only for an
+        // expression that conjugates. The normalized text merges some too (だろう is だ): only for a word with kanji.
+        const [asWritten, baseform, normalized] = weighted;
+        const inARow = [
+          asWritten,
+          inKanji || wordSearch.conjugates(word) ? baseform : undefined,
+          inKanji ? normalized : undefined,
+        ].filter((field) => field !== undefined);
+        queries.push({ multi_match: { query: word, type: 'phrase', fields: inARow } });
+      }
+      // The analyzed text holds the kanji of a word in kana (分かる for わかんない), and the reading of its stem alone.
+      const kanji = inKanji ? [] : wordSearch.kanjiFor(word);
+      if (kanji.length > 0) {
+        for (const [field, boost] of fields.slice(1)) queries.push({ terms: { [field]: kanji, boost } });
+      }
+    }
+
+    if (boosts.japaneseKana > 0) {
+      queries.push(
+        anywhere
+          ? SegmentQuery.buildStringQuery({
+              query: word,
+              parserMode,
+              fields: [`textJa.kana^${boosts.japaneseKana}`],
+              analyzer: 'ja_kana_search_analyzer',
+              defaultOperator: 'AND',
+            })
+          : { term: { 'textJa.kana': { value: toKatakana(word), boost: boosts.japaneseKana } } },
+      );
+    }
+    return { dis_max: { queries, tie_breaker: 0.1 } };
+  }
+
+  /** Marks the words the word fields matched. Contains search never uses them. */
+  static wordMatcher(
+    query: { search?: string; exactMatch?: boolean; matchMode?: MatchMode } | undefined,
+  ): WordMatcher | undefined {
+    const matchMode = resolveMatchMode(query);
+    if (!query?.search || SegmentQuery.searchesInsideWords(query.search, matchMode)) return undefined;
+    return wordMatcher(query.search, matchMode === 'EXACT');
   }
 
   static buildUuidContext(

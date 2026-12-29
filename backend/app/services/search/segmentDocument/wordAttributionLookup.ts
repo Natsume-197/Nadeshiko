@@ -169,6 +169,11 @@ export function loadWordAttributionLookup(): Promise<WordAttributionLookup> {
   return pending;
 }
 
+/** The snapshot if it is already in memory, else an empty one: a search does not wait for the dictionary to load. */
+export function loadedWordAttributionLookup(): WordAttributionLookup {
+  return cached?.lookup ?? EMPTY_WORD_ATTRIBUTION_LOOKUP;
+}
+
 /**
  * Attributes a batch of tokens for live Smart Search without loading all of JMdict into V8 heap.
  * Uses a bounded in-memory token LRU (~50k tuples) and resolves only cache misses via targeted Postgres batch

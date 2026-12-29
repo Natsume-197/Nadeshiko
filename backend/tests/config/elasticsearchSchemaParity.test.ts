@@ -34,6 +34,9 @@ const REPRESENTATIVE_DOCUMENT: Required<SegmentDocumentShape> = {
   difficulty: 0,
   quality: 0,
   wordIds: [],
+  wordForms: [],
+  wordSurfaces: [],
+  wordPieces: [],
   grammarPoints: [],
   grammarWordKeys: [],
 };
