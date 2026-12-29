@@ -34,6 +34,8 @@ export const AUTH_GATES = [
   'anki_addon',
   // Colouring the words of a book in the reader.
   'reader_colors',
+  // Choosing a Patreon tier on /plus before signing in.
+  'plus_tier',
 ] as const;
 
 export type AuthGate = (typeof AUTH_GATES)[number];

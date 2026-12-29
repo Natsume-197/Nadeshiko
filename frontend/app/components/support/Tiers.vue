@@ -63,6 +63,11 @@ function trackTierClick(tier: SupportTier) {
   });
 }
 
+function onTierClickSignedOut(tier: SupportTier) {
+  trackTierClick(tier);
+  openLoginModal('plus_tier');
+}
+
 function trackLinkStripClick(loggedIn: boolean) {
   posthog.capture('supporters_link_clicked', { logged_in: loggedIn });
 }
@@ -232,9 +237,10 @@ const faq = computed(() => [
             </p>
           </div>
 
-          <!-- Row 4: Direct tier checkout CTA -->
+          <!-- Row 4: Direct tier checkout CTA (requires a Nadeshiko account first so Patreon can link cleanly) -->
           <div class="pt-6">
             <a
+              v-if="store.isLoggedIn"
               :href="tierCheckoutUrl(tier)"
               target="_blank"
               rel="noopener"
@@ -249,6 +255,20 @@ const faq = computed(() => [
             >
               {{ t(isFeatured(tier) && !activeSupportTier ? 'support.tryTierFree' : 'support.chooseTier', { tier: tierName(tier) }) }}
             </a>
+            <button
+              v-else
+              type="button"
+              data-testid="support-patreon-link"
+              class="inline-flex h-12 w-full cursor-pointer items-center justify-center rounded-full text-[15px] font-semibold transition"
+              :class="
+                isFeatured(tier)
+                  ? 'bg-brand-solid text-on-accent hover:bg-brand-hover'
+                  : 'bg-surface-lift text-ink hover:bg-surface-hover'
+              "
+              @click="onTierClickSignedOut(tier)"
+            >
+              {{ t(isFeatured(tier) && !activeSupportTier ? 'support.tryTierFree' : 'support.chooseTier', { tier: tierName(tier) }) }}
+            </button>
           </div>
         </li>
       </ul>
