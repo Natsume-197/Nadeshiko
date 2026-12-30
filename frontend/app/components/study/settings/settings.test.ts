@@ -227,6 +227,7 @@ describe('the page', () => {
     ['study-set-new', '15', { newPerDay: 15 }],
     ['study-set-max', '100', { options: { maxReviews: 100 } }],
     ['study-set-pause', 'Over 100', { options: { pauseNewAbove: 100 } }],
+    ['study-set-pause', "If they don't fit in the day", { options: { pauseNewAbove: 'day' } }],
     ['study-set-steps', '1m 10m', { options: { learningSteps: [1, 10] } }],
     ['study-set-relearning', '1d', { options: { relearningSteps: [1440] } }],
     ['study-set-new-order', 'Most common first', { options: { newOrder: 'common' } }],
@@ -253,6 +254,20 @@ describe('the page', () => {
     await nextTick();
     await change(page, id, to);
     expect(saved(page)).toEqual([patch]);
+  });
+
+  test('a number is typed from nothing where a name was chosen', async () => {
+    const page = render(withOptions({ pauseNewAbove: 'day' }));
+    const names = () =>
+      at(page, 'study-set-pause')
+        .findAll('option')
+        .map((one) => one.text());
+    expect(names()).toEqual(['Never', "If they don't fit in the day", 'Over 50', 'Over 100', 'Over 200', 'Other…']);
+    await change(page, 'study-set-pause', 'Other…');
+    const field = at(page, 'study-set-pause-other');
+    expect([(field.element as HTMLInputElement).value, field.attributes('inputmode')]).toEqual(['', 'numeric']);
+    await change(page, 'study-set-pause-other', '80');
+    expect(saved(page)).toEqual([{ options: { pauseNewAbove: 80 } }]);
   });
 
   test('another number than the usual ones is typed, and stays as one of them', async () => {

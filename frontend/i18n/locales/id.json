@@ -4440,7 +4440,8 @@
       "tooMany": "Terlalu banyak untuk sehari?",
       "spread": "Bagi rata",
       "change": "Ubah",
-      "newWait": "Kata baru menunggu sampai tinjauan berkurang",
+      "newWaitDay": "Tidak ada kata baru yang ditambahkan sampai tinjauanmu muat dalam batas harian",
+      "newWaitFewer": "Tidak ada kata baru yang ditambahkan sampai tinjauanmu berkurang",
       "progress": "{done} dari {all} selesai",
       "more": "Belajar lagi"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "Yang paling terlupa dulu",
       "orderRandom": "Acak",
       "pauseNew": "Jeda kata baru jika tinjauan menumpuk",
+      "pauseDay": "Jika tidak muat dalam sehari",
+      "pauseDayAbout": "Mengikuti tinjauan per harimu",
       "weekdays": "Hari santai",
       "loadNormal": "Normal",
       "loadLight": "Lebih sedikit",

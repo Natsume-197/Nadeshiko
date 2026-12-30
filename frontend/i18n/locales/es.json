@@ -4440,7 +4440,8 @@
       "tooMany": "¿Son demasiadas para un día?",
       "spread": "Repartirlas",
       "change": "Cambiar",
-      "newWait": "Las palabras nuevas esperan a que haya menos repasos",
+      "newWaitDay": "No se añadirán palabras nuevas hasta que tus repasos pendientes quepan en el límite diario",
+      "newWaitFewer": "No se añadirán palabras nuevas hasta que tengas menos repasos pendientes",
       "progress": "{done} de {all} hechas",
       "more": "Estudiar más"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "Las más olvidadas primero",
       "orderRandom": "Al azar",
       "pauseNew": "Pausar las nuevas si se acumulan repasos",
+      "pauseDay": "Si no caben en el día",
+      "pauseDayAbout": "Según tus repasos al día",
       "weekdays": "Días fáciles",
       "loadNormal": "Normal",
       "loadLight": "Menos",

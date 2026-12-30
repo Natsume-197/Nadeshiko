@@ -204,14 +204,34 @@ export function reviewsToday(
   return { all: waiting.decks.reduce<number>((sum, deckId) => sum + of(deckId), 0), of };
 }
 
-/** Whether a deck brings no new words today: they catch up after a break, or too many of its reviews wait. All of them
- * count, also the ones over the most of a day: that is what makes new words too many. */
-export const isStopped = (
+/** Whether a deck brings no new words on a day: they catch up after a break, or too many of its reviews wait. All of them
+ * count, also the ones over the most of a day, which are the ones that `canWait`: that is what makes new words too
+ * many. */
+export function isStopped(
   { options: { catchUp, pauseNewAbove } }: StudySettings,
-  { learning, reviews }: Pick<Waiting, 'learning' | 'reviews'>,
-): boolean => catchUp !== null || (pauseNewAbove > 0 && learning + reviews > pauseNewAbove);
+  { learning, reviews, canWait }: Pick<Waiting, 'learning' | 'reviews'> & { canWait: number },
+): boolean {
+  if (catchUp !== null) return true;
+  if (pauseNewAbove === 'day') return canWait > 0;
+  return pauseNewAbove > 0 && learning + reviews > pauseNewAbove;
+}
 
 type NewOfDay = Pick<Day, 'settings' | 'by' | 'waiting'>;
+
+/** What stops the new words of a deck or, without one, of all of them together. */
+function stopping(day: NewOfDay, deckId?: number | null) {
+  const { settings, by, waiting } = day;
+  const today = reviewsToday(day);
+  const [own, part, reviews] =
+    deckId === undefined
+      ? [settings, waiting.all, today.all]
+      : [by.settingsOf(deckId), waiting.of(deckId), today.of(deckId)];
+  return { own, part: { learning: part.learning, reviews: part.reviews, canWait: part.reviews - reviews } };
+}
+export function isStoppedNow(day: NewOfDay, deckId?: number | null): boolean {
+  const { own, part } = stopping(day, deckId);
+  return isStopped(own, part);
+}
 
 /** New words that a deck brings today by itself when nothing stops it, and how many of the ones begun there or still to
  * come are beyond its daily amount: on a day without new words, the saved ones too. */
@@ -230,17 +250,13 @@ export function newLeftIn(day: NewOfDay, deckId: number | null): number {
 
 /** The ones that can come now. */
 export const newToday = (day: NewOfDay, deckId: number | null): number =>
-  isStopped(day.by.settingsOf(deckId), day.waiting.of(deckId)) ? 0 : newLeftIn(day, deckId);
+  isStoppedNow(day, deckId) ? 0 : newLeftIn(day, deckId);
 
 /** Whether a deck that brings no new words because of its reviews will bring them today, once those are done. Without a
  * deck, whether all of them together will. */
 export function opensToday(day: Day, deckId?: number | null): boolean {
-  const { settings, by, waiting } = day;
-  const [own, part] = deckId === undefined ? [settings, waiting.all] : [by.settingsOf(deckId), waiting.of(deckId)];
-  if (own.options.catchUp || !isStopped(own, part)) return false;
-  const today = reviewsToday(day);
-  const reviews = deckId === undefined ? today.all : today.of(deckId);
-  return part.reviews - reviews <= own.options.pauseNewAbove;
+  const { own, part } = stopping(day, deckId);
+  return isStopped(own, part) && !isStopped(own, { ...part, learning: 0, reviews: part.canWait });
 }
 
 /** What waits for the reader now, in all their decks or in one. `newLeft` is given: how many words there are is not known
@@ -258,9 +274,6 @@ export function countsOf(day: Day, newLeft: number, only: number | null = null):
     newLeft,
     newDone,
     // They are of no deck: the words to hear are chosen among all of them.
-    earLeft:
-      only === null && !isStopped(settings, waiting.all)
-        ? byEarLeft(settings, waiting.all.earDone, waiting.all.earSaved)
-        : 0,
+    earLeft: only === null && !isStoppedNow(day) ? byEarLeft(settings, waiting.all.earDone, waiting.all.earSaved) : 0,
   };
 }

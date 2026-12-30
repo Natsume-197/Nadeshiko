@@ -4440,7 +4440,8 @@
       "tooMany": "É muita coisa para um dia?",
       "spread": "Distribuir",
       "change": "Mudar",
-      "newWait": "As palavras novas esperam até haver menos revisões",
+      "newWaitDay": "Nenhuma palavra nova será adicionada até que as revisões pendentes caibam no limite diário",
+      "newWaitFewer": "Nenhuma palavra nova será adicionada até que haja menos revisões pendentes",
       "progress": "{done} de {all} feitas",
       "more": "Estudar mais"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "As mais esquecidas primeiro",
       "orderRandom": "Aleatória",
       "pauseNew": "Pausar as novas se as revisões se acumularem",
+      "pauseDay": "Se não couberem no dia",
+      "pauseDayAbout": "Segundo as suas revisões por dia",
       "weekdays": "Dias de descanso",
       "loadNormal": "Normal",
       "loadLight": "Menos",

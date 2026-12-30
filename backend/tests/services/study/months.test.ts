@@ -175,7 +175,7 @@ class Life {
       weekdayLoad: this.pick([EVERY_DAY, [0, 1, 1, 1, 1, 1, 0.5], [0, 1, 0, 1, 0, 1, 0], [1, 0.3, 1, 1, 1, 1, 1]]),
       maxReviews: this.pick([0, 0, 12, 25]),
       countFails: this.chance(0.3),
-      pauseNewAbove: this.pick([0, 0, 0, 15]),
+      pauseNewAbove: this.pick<StudyOptions['pauseNewAbove']>([0, 0, 15, 'day']),
       slipAt: this.pick([0, 4, 6]),
       slipPause: this.chance(0.3),
       failsToday: this.pick([0, 0, 2, 3]),

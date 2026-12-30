@@ -286,6 +286,9 @@ export function dealPlan(
    * days before may have left some. */
   const isStopped = (deck: number) => {
     const { pauseNewAbove } = optionsOf(deck);
+    if (pauseNewAbove === 'day') {
+      return inState('review').some((card) => deckPlace(card) === deck && !isHeld(card) && !reviews.includes(card));
+    }
     const wait = waiting.filter((card) => deckPlace(card) === deck && card.schedule.state !== 'new').length;
     return pauseNewAbove > 0 && wait > pauseNewAbove;
   };

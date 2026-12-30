@@ -236,6 +236,25 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept, [], NOON + DAY, [key(1)])).toEqual([2, 3]);
   });
 
+  test('gives no new words while there are more reviews than fit in the day, for a reader who wants that', () => {
+    const kept = {
+      ...plan(
+        [review(1), review(2), review(3, 1), fresh(4), fresh(5, 1)],
+        [
+          { reviews: 2, fresh: 1 },
+          { reviews: 2, fresh: 1 },
+        ],
+      ),
+      settings: settings({ options: { maxReviews: 2, pauseNewAbove: 'day' } as never }),
+    };
+    expect(deal(kept, [], NOON).sort()).toEqual([1, 2, 4]);
+    // The ones on the page take their place, and are not left over.
+    expect(deal(kept, [], NOON, [key(1)]).sort()).toEqual([2, 4]);
+    // The reviews of today were left for tomorrow, and one of them does not fit even with the others done.
+    expect(deal(kept, [], NOON + DAY)).toEqual([1, 2]);
+    expect(deal(kept, [said(1, 3, NOON + DAY), said(2, 3, NOON + DAY)], NOON + DAY + MINUTE)).toEqual([]);
+  });
+
   test('keeps the place of a failed word each time it comes back, for a reader who wants that', () => {
     const kept = (countFails: boolean) => ({
       ...plan([review(1), review(2), review(3), review(4)], [{ reviews: 3 }, { reviews: 3 }]),

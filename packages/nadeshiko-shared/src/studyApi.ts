@@ -93,8 +93,9 @@ export interface StudyOptions {
   countFails: boolean;
   /** The cards of a paused source wait for it to go on. Without it, only its new words do. */
   pausedWait: boolean;
-  /** No new words while more than this many reviews wait; 0 never stops them. */
-  pauseNewAbove: number;
+  /** No new words while more than this many reviews wait, or more than the ones that `maxReviews` lets in a `day`; 0
+   * never stops them. */
+  pauseNewAbove: number | 'day';
   newPlace: NewWordsPlace;
   /** Failures from which a word gets help, and again every third one after it; 0 never brings it. */
   slipAt: number;
@@ -602,6 +603,9 @@ export interface StudySummary {
   saved: number;
   /** There are new words that no day has taken yet, for who asks for more. */
   more: boolean;
+  /** What the new words of today wait for, when some deck holds them: that its reviews fit in a `day`, or that there are
+   * `fewer`. */
+  newWait: 'day' | 'fewer' | null;
   /** What was done on this study day, here or in another app, and in the decks of their Anki. */
   today: { answers: number; words: number; seconds: number };
   /** Reviews that come back tomorrow, and new words there will be with them. */

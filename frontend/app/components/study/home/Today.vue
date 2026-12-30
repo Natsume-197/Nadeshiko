@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { mdiHeadphones, mdiPlus, mdiSkipForwardOutline } from '@mdi/js';
+import { mdiHeadphones, mdiPauseCircleOutline, mdiPlus, mdiSkipForwardOutline } from '@mdi/js';
 import { MORE_WORDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { LastDone } from '~/composables/useSessionUndo';
 import { type DeckNumbers, type StudySettings, type StudySummary, whenTheyComeBack } from '~/utils/study';
-import { canStudyToday, cardsOf, COUNTS, type Deck, isNewStopped } from '~/utils/studyDecks';
+import { canStudyToday, cardsOf, COUNTS, type Deck } from '~/utils/studyDecks';
 import { formatHour, formatSpan } from '~/utils/studyRounds';
 import { type CatchUpChoice, formatStudyDay } from '~/utils/studyWorkload';
 
@@ -144,8 +144,13 @@ const note = computed(() => {
   }
   if (caughtUp === summary.day) return t('study.catchUp.done');
   if (paces.length > 0) return t('study.today.tooMany');
-  if (canWait > 0) return t('study.catchUp.canWait', { count: formatNumber(canWait) }, canWait);
-  return props.today.fresh === 0 && summary.counts.newDone === 0 && isNewStopped(summary, settings) ? t('study.today.newWait') : '';
+  return canWait > 0 ? t('study.catchUp.canWait', { count: formatNumber(canWait) }, canWait) : '';
+});
+/** Until when no new words come, said whatever else there is to say. Not while another deck brings its new words. */
+const newWait = computed(() => {
+  const { newWait: until } = props.summary;
+  if (until === null || props.today.fresh > 0) return '';
+  return t(until === 'day' ? 'study.today.newWaitDay' : 'study.today.newWaitFewer');
 });
 
 interface Item {
@@ -249,6 +254,10 @@ useReviewKeys(
             <StudyMenuItem v-for="item in changes" :key="item.id" :text="item.text" :about="item.about" :data-testid="`study-${item.id}`" @click="item.run()" />
           </StudyMoreMenu>
         </p>
+        <p v-if="newWait" class="today__wait" data-testid="study-day-new-wait">
+          <UiBaseIcon :path="mdiPauseCircleOutline" w="w-5" h="h-5" size="18" />
+          <span>{{ newWait }}</span>
+        </p>
         <p v-if="!isFirst || last" class="today__line today__studied">
           <span v-if="!isFirst" data-testid="study-day-studied">{{ studied }}</span>
           <button v-if="last" type="button" class="today__link" :disabled="busy" data-testid="study-undo" @click="emit('undo')">{{ t('study.review.undo') }}</button>
@@ -324,6 +333,26 @@ useReviewKeys(
   align-items: center;
   gap: 0 12px;
   font-size: 14px;
+}
+
+.today__wait {
+  display: flex;
+  width: fit-content;
+  align-items: flex-start;
+  gap: 8px;
+  margin-block: 2px;
+  padding: 7px 14px 7px 10px;
+  border-radius: 8px;
+  background: color-mix(in srgb, #eab308 15%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--ink);
+}
+
+.today__wait :first-child {
+  flex-shrink: 0;
+  color: var(--study-paused);
 }
 
 .today__line :deep(.today__link) {
@@ -439,6 +468,13 @@ useReviewKeys(
     margin-top: 14px;
     font-size: 13px;
     text-align: center;
+  }
+
+  .today__wait {
+    width: auto;
+    grid-column: 1 / -1;
+    margin-block: 16px 0;
+    padding: 10px 14px 10px 12px;
   }
 
   .today__body :deep(.today__go),

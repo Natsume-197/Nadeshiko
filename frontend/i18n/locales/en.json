@@ -4440,7 +4440,8 @@
       "tooMany": "Too many for one day?",
       "spread": "Spread them out",
       "change": "Change",
-      "newWait": "New words wait until there are fewer reviews",
+      "newWaitDay": "No new words will be added until your due reviews fit within the daily limit",
+      "newWaitFewer": "No new words will be added until you have fewer due reviews",
       "progress": "{done} of {all} done",
       "more": "Study more"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "Most forgotten first",
       "orderRandom": "Random",
       "pauseNew": "Pause new words if reviews pile up",
+      "pauseDay": "If they don't fit in the day",
+      "pauseDayAbout": "Goes by your reviews a day",
       "weekdays": "Easy days",
       "loadNormal": "Normal",
       "loadLight": "Fewer",

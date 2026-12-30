@@ -17,6 +17,7 @@ import {
   seedTitle,
   seedWords,
   TABERU,
+  YABAI,
 } from '../../helpers/studyFixtures';
 import { bringIn, lookupOf, manyWords, sendFile, storeWords, type Word } from './import/files';
 
@@ -199,6 +200,7 @@ describe('the start page', () => {
       today: { answers: 0, words: 0, seconds: 0 },
       saved: 0,
       more: false,
+      newWait: null,
       since: null,
       tomorrow: { due: 0, fresh: 0 },
       ahead: 0,
@@ -324,6 +326,11 @@ describe('the start page', () => {
 
       await set(1, { pauseNewAbove: 1 });
       expect(await summary()).toMatchObject({ tomorrow: { due: 2, fresh: 0 } });
+
+      await set(1, { pauseNewAbove: 'day', maxReviews: 1 });
+      expect(await summary()).toMatchObject({ tomorrow: { due: 1, fresh: 0 } });
+      await set(1, { maxReviews: 2 });
+      expect(await summary()).toMatchObject({ tomorrow: { due: 2, fresh: 1 } });
     });
   });
 
@@ -378,6 +385,33 @@ describe('the start page', () => {
     expect(await summary()).toMatchObject({ counts: { due: 2, newLeft: 0 }, more: false });
     await updateDeck(TestDataSource, reader.id, deckId, { own: {}, usual: ['pauseNewAbove'] });
     expect(await summary()).toMatchObject({ counts: { due: 2, newLeft: 0 }, more: true });
+  });
+
+  it('says what the new words of a deck wait for', async () => {
+    await seedWords([YABAI]);
+    const { deck: many } = await seedDeck(reader.id, [], { settings: { pauseNewAbove: 'day', maxReviews: 1 } });
+    const { deck: few } = await seedDeck(reader.id, []);
+    await saveReviews(TestDataSource, reader.id, [
+      knew(TABERU, now - 9 * DAY, { deckId: many }),
+      knew(NOMU, now - 9 * DAY, { deckId: many }),
+    ]);
+    // It has none to give.
+    expect(await summary()).toMatchObject({ newWait: null });
+
+    await addCards(TestDataSource, reader.id, [
+      { wordId: KAO.id, reading: 'かお', origin: 'word', deckId: many },
+      { wordId: YABAI.id, reading: 'やばい', origin: 'word', deckId: few },
+    ]);
+    expect(await summary()).toMatchObject({ counts: { due: 1, canWait: 1, newLeft: 1 }, newWait: 'day' });
+    await updateDeck(TestDataSource, reader.id, many, { own: { newPerDay: 0 }, usual: [] });
+    expect(await summary()).toMatchObject({ newWait: null });
+    await updateDeck(TestDataSource, reader.id, many, { own: { maxReviews: 2 }, usual: ['newPerDay'] });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 2 }, newWait: null });
+    await updateDeck(TestDataSource, reader.id, many, { own: { pauseNewAbove: 1 }, usual: [] });
+    expect(await summary()).toMatchObject({ counts: { newLeft: 1 }, newWait: 'fewer' });
+
+    await updateStudySettings(TestDataSource, reader.id, { options: { catchUp: { perDay: 1, since: 1 } } });
+    expect(await summary()).toMatchObject({ newWait: 'day' });
   });
 
   it('has the decks, the last one made first, with what is in each', async () => {

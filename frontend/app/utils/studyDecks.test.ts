@@ -6,7 +6,6 @@ import {
   canStudy,
   canStudyToday,
   decksOf,
-  isNewStopped,
   leftInAnki,
   listMark,
   shareDone,
@@ -57,15 +56,6 @@ test('all of them make one day, with the new words by ear among the new', () => 
   expect(leftInAnki(anki)).toBe(13);
   expect(canStudyToday(summary(), settings(), anki, NOON)).toBe(true);
   expect(canStudyToday(summary(), settings(), [], NOON)).toBe(false);
-});
-
-test('new words wait while they catch up, or have more reviews than they want with new words', () => {
-  const many = summary({ counts: { ...counts, due: 40, canWait: 30 } });
-  const stopped = (options: object) => isNewStopped(many, settings({ options: options as never }));
-  expect(stopped({})).toBe(false);
-  expect(stopped({ pauseNewAbove: 50 })).toBe(true);
-  expect(stopped({ pauseNewAbove: 100 })).toBe(false);
-  expect(stopped({ catchUp: { perDay: 20, since: 1 } })).toBe(true);
 });
 
 test('of a source, what is known and what is to go', () => {

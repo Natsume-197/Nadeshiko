@@ -3,7 +3,7 @@ import { loadDecks } from './decks';
 import { inOrder, loadSupply, newWordsToday } from './newWords';
 import { type StudyReader, vocabularyOf } from './session';
 import { extraNewOn, type StudySettings, todayOf, updateStudySettings } from './settings';
-import { isStopped, loadDay, usualNew } from './waiting';
+import { isStoppedNow, loadDay, usualNew } from './waiting';
 
 /**
  * Lets `count` more new words in today, from the first decks that have them. Each deck keeps the ones that it gives, as
@@ -25,7 +25,7 @@ export async function askForMoreWords(
   let left = count;
   for (const deckId of inOrder(decks)) {
     if (left === 0) break;
-    if (isStopped(day.by.settingsOf(deckId), day.waiting.of(deckId))) continue;
+    if (isStoppedNow(day, deckId)) continue;
     const { length: given } = await supply.take(deckId, left);
     if (given === 0) continue;
     // On top of what was done: the amount of the deck may have been lowered since.

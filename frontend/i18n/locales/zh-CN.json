@@ -4440,7 +4440,8 @@
       "tooMany": "一天太多了？",
       "spread": "分摊到几天",
       "change": "更改",
-      "newWait": "等复习减少后，才会出现新单词",
+      "newWaitDay": "待复习的内容降到每日上限以内之前，不会添加新单词",
+      "newWaitFewer": "待复习的内容减少之前，不会添加新单词",
       "progress": "已完成 {done} / {all}",
       "more": "再学一些"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "最容易忘的优先",
       "orderRandom": "随机",
       "pauseNew": "复习堆积时暂停新单词",
+      "pauseDay": "当天做不完时",
+      "pauseDayAbout": "按“每天的复习”的数量",
       "weekdays": "轻松日",
       "loadNormal": "正常",
       "loadLight": "减少",

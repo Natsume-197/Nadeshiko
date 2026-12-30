@@ -917,6 +917,24 @@ describe('the start page', () => {
     expect(at(await start({ counts: due }), 'study-day-note').exists()).toBe(false);
   });
 
+  test('says until when no new words come whatever else there is to say, but not while a deck brings some', async () => {
+    const due = { ...counts, due: 200, canWait: 827 };
+    const page = await start({ counts: due, newWait: 'day' });
+    expect(read(page, 'study-day-note')).toBe('827 more can wait');
+    expect(read(page, 'study-day-new-wait')).toBe(
+      'No new words will be added until your due reviews fit within the daily limit',
+    );
+    const fewer = await start({ counts: due, newWait: 'fewer' });
+    expect(read(fewer, 'study-day-new-wait')).toBe('No new words will be added until you have fewer due reviews');
+    // With the reviews of today done, they still wait.
+    const done = await start({ counts: { ...counts, canWait: 827 }, newWait: 'day' });
+    expect(at(done, 'study-day-new-wait').exists()).toBe(true);
+
+    const some = await start({ counts: { ...due, newLeft: 5 }, newWait: 'day' });
+    expect(at(some, 'study-day-new-wait').exists()).toBe(false);
+    expect(at(await start({ counts: due }), 'study-day-new-wait').exists()).toBe(false);
+  });
+
   test('is of whoever is signed in', async () => {
     const page = await start({ counts: { ...counts, due: 4 } });
     expect(numbersOf(page)).toEqual([0, 0, 4]);

@@ -225,7 +225,7 @@ const OPTION_CHECKS: { [K in keyof StudyOptions]: (value: unknown) => boolean } 
   maxReviews: (value) => isInteger(value, 0, OPTION_LIMITS.maxReviews),
   countFails: isBoolean,
   pausedWait: isBoolean,
-  pauseNewAbove: (value) => isInteger(value, 0, OPTION_LIMITS.pauseNewAbove),
+  pauseNewAbove: (value) => value === 'day' || isInteger(value, 0, OPTION_LIMITS.pauseNewAbove),
   newPlace: isOneOf(NEW_WORD_PLACES),
   slipAt: (value) => isInteger(value, 0, OPTION_LIMITS.slipAt),
   slipPause: isBoolean,

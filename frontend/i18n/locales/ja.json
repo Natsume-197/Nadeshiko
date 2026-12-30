@@ -4440,7 +4440,8 @@
       "tooMany": "1日では多すぎますか？",
       "spread": "分けて進める",
       "change": "変更",
-      "newWait": "復習が減るまで、新しい単語はお休みです",
+      "newWaitDay": "たまっている復習が1日の上限に収まるまで、新しい単語は追加されません",
+      "newWaitFewer": "たまっている復習が減るまで、新しい単語は追加されません",
       "progress": "{all}枚中{done}枚が完了",
       "more": "もっと学習する"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "忘れていそうなものから",
       "orderRandom": "ランダム",
       "pauseNew": "復習がたまったら新しい単語を止める",
+      "pauseDay": "1日の分に収まらなかったら",
+      "pauseDayAbout": "「1日の復習」の数で決まります",
       "weekdays": "負荷の軽い曜日",
       "loadNormal": "通常",
       "loadLight": "少なめ",

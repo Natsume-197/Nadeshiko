@@ -755,6 +755,21 @@ describe('the most reviews of a day', () => {
     expect((await next()).counts).toMatchObject({ due: 1, newLeft: 1 });
   });
 
+  it('can stop the new words while there are more reviews than fit in the day', async () => {
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 10 });
+    await limit({ maxReviews: 3, pauseNewAbove: 'day' });
+    expect(await next()).toMatchObject({ counts: { due: 3, canWait: 1, newLeft: 0 }, newLater: 0 });
+    // The one that is left does not fit in today either.
+    await save(knew(TABERU, now), knew(NOMU, now), knew(KAO, now));
+    expect(await next()).toMatchObject({ counts: { due: 0, canWait: 1, newLeft: 0 }, newLater: 0 });
+
+    await limit({ maxReviews: 4 });
+    expect((await next()).counts).toMatchObject({ due: 1, canWait: 0, newLeft: 1 });
+    // Without a most, all of them fit.
+    await limit({ maxReviews: 0 });
+    expect((await next()).counts).toMatchObject({ due: 1, newLeft: 1 });
+  });
+
   it('gives way to the pace of a catch-up', async () => {
     await limit({ maxReviews: 1, catchUp: { perDay: 2, since: 1 } });
     expect((await next()).cards).toHaveLength(2);

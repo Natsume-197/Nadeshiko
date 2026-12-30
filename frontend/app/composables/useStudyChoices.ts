@@ -96,10 +96,17 @@ export function useStudyChoices() {
       named(inOrder([0, 50, 100, 200, 300], now), (value) =>
         value === 0 ? t('study.settings.allReviews') : formatNumber(value),
       ),
-    pauses: (now: number) =>
-      named(inOrder([0, 50, 100, 200], now), (value) =>
+    pauses(now: StudyOptions['pauseNewAbove']): Array<Choice<StudyOptions['pauseNewAbove']>> {
+      const amounts = named(inOrder([0, 50, 100, 200], now === 'day' ? 0 : now), (value) =>
         value === 0 ? t('study.settings.never') : t('study.settings.over', { count: formatNumber(value) }),
-      ),
+      );
+      const day = {
+        value: 'day',
+        label: t('study.settings.pauseDay'),
+        about: t('study.settings.pauseDayAbout'),
+      } as const;
+      return [...amounts.slice(0, 1), day, ...amounts.slice(1)];
+    },
     longestWaits: (now: number) => named(inOrder([0, HALF_A_YEAR, DAYS_A_YEAR, 2 * DAYS_A_YEAR], now), waitText),
     /** What dragging the card to one side can answer, by the names of the buttons. */
     dragAnswers: (buttons: 2 | 4) =>

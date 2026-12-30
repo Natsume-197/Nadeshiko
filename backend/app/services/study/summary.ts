@@ -15,7 +15,16 @@ import { loadSupply, newWordsOn, newWordsToday, type NewWord } from './newWords'
 import { describeSources } from './sources';
 import { comesUp } from './cards';
 import { COUNTED_IN_ANKI } from './theirAnki';
-import { countsOf, type Day, isStopped, loadDay, reviewsToday, roomForReviews } from './waiting';
+import {
+  countsOf,
+  type Day,
+  isStopped,
+  isStoppedNow,
+  loadDay,
+  newLeftIn,
+  reviewsToday,
+  roomForReviews,
+} from './waiting';
 
 /** Answers that the usual pace is worth, before the reader has a history of their own. */
 const USUAL_WEIGHT = 20;
@@ -169,22 +178,24 @@ export async function pictureFor(
   return (await latestPicture(db, reader.id)) ?? firstPicture(db, reader, coming);
 }
 
+/** What each deck does when no catch-up is going on. */
+const withoutCatchUp = ({ settings, decks }: Pick<Day, 'settings' | 'decks'>) =>
+  byDeck({ ...settings, options: { ...settings.options, catchUp: null } }, decks);
+
 /** The reviews of tomorrow, with the ones that do not fit in today, and the decks where they are so many that they stop the
  * new words. */
-function reviewsTomorrow({ settings, decks, by, waiting }: Day, today: ReturnType<typeof reviewsToday>) {
+function reviewsTomorrow(day: Day, today: ReturnType<typeof reviewsToday>) {
+  const { settings, by, waiting } = day;
   const { catchUp } = settings.options;
   const waits = waiting.all.reviews - today.all + waiting.all.reviewsTomorrow;
   // A catch-up ends on the day that everything fits.
   const goesOn = catchUp !== null && waits > catchUp.perDay;
-  const own = goesOn ? by : byDeck({ ...settings, options: { ...settings.options, catchUp: null } }, decks);
+  const own = goesOn ? by : withoutCatchUp(day);
   const waitsIn = (deckId: number | null) =>
     waiting.of(deckId).reviews - today.of(deckId) + waiting.of(deckId).reviewsTomorrow;
-  const reviews = goesOn
-    ? catchUp.perDay
-    : waiting.decks.reduce<number>(
-        (sum, deckId) => sum + Math.min(waitsIn(deckId), roomForReviews(own.settingsOf(deckId), null, false)),
-        0,
-      );
+  const comesIn = (deckId: number | null) =>
+    Math.min(waitsIn(deckId), roomForReviews(own.settingsOf(deckId), null, false));
+  const reviews = goesOn ? catchUp.perDay : waiting.decks.reduce<number>((sum, deckId) => sum + comesIn(deckId), 0);
   return {
     by: own,
     due: waiting.all.learningTomorrow + reviews,
@@ -192,6 +203,7 @@ function reviewsTomorrow({ settings, decks, by, waiting }: Day, today: ReturnTyp
       isStopped(own.settingsOf(deckId), {
         learning: waiting.of(deckId).learningTomorrow,
         reviews: waitsIn(deckId),
+        canWait: waitsIn(deckId) - comesIn(deckId),
       }),
   };
 }
@@ -293,12 +305,25 @@ export async function studySummary(
     }),
   );
   // What tomorrow has already taken could be asked for today too.
+  const hasMore = async (id: number) =>
+    next.some(({ deckId }) => deckId === id) || (await supply.take(id, 1)).length > 0;
   const more = async () => {
     for (const { id } of day.decks) {
-      if (isStopped(day.by.settingsOf(id), day.waiting.of(id))) continue;
-      if (next.some(({ deckId }) => deckId === id) || (await supply.take(id, 1)).length > 0) return true;
+      if (!isStoppedNow(day, id) && (await hasMore(id))) return true;
     }
     return false;
+  };
+  const newWait = async () => {
+    const usual = { ...day, by: withoutCatchUp(day) };
+    let waits: StudySummary['newWait'] = null;
+    for (const { id } of day.decks) {
+      if (!isStoppedNow(day, id) || newLeftIn(usual, id) === 0 || !(await hasMore(id))) continue;
+      const { catchUp, pauseNewAbove } = day.by.settingsOf(id).options;
+      // A catch-up is over too on the day that everything fits.
+      if (catchUp === null && pauseNewAbove !== 'day') return 'fewer';
+      waits = 'day';
+    }
+    return waits;
   };
   const begun = [...inAnki.since, ...(first ? [dayOf(settings, first.at.getTime())] : [])];
   return {
@@ -308,6 +333,7 @@ export async function studySummary(
     decks,
     saved: day.waiting.all.saved,
     more: await more(),
+    newWait: await newWait(),
     today: {
       answers: (today?.answers ?? 0) + (inAnki.today?.answers ?? 0),
       words: (today?.words ?? 0) + (inAnki.today?.words ?? 0),

@@ -4440,7 +4440,8 @@
       "tooMany": "一天太多了？",
       "spread": "分攤到幾天",
       "change": "變更",
-      "newWait": "等複習減少後，才會出現新單字",
+      "newWaitDay": "待複習的內容降到每日上限以內之前，不會加入新單字",
+      "newWaitFewer": "待複習的內容減少之前，不會加入新單字",
       "progress": "已完成 {done} / {all}",
       "more": "再學一些"
     },
@@ -4552,6 +4553,8 @@
       "orderFragile": "最容易忘的優先",
       "orderRandom": "隨機",
       "pauseNew": "複習堆積時暫停新單字",
+      "pauseDay": "當天做不完時",
+      "pauseDayAbout": "依「每天的複習」的數量",
       "weekdays": "放鬆日",
       "loadNormal": "正常",
       "loadLight": "減少",

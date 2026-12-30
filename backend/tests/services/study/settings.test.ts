@@ -58,6 +58,7 @@ describe('settings', () => {
     ['a reminder at an hour no clock has', { options: { reminder: { hour: 24, email: false } } }],
     ['a catch-up of no cards a day', { options: { catchUp: { perDay: 0, since: 20_800 } } }],
     ['fewer than no reviews a day', { options: { maxReviews: -1 } }],
+    ['new words that wait for a week', { options: { pauseNewAbove: 'week' } }],
     ['more than five minutes to answer a card', { options: { failAfter: 301 } }],
     ['a rest after no whole card', { options: { restEvery: 0.5 } }],
     ['more than a hundred years without a word', { options: { longestWait: 36_501 } }],

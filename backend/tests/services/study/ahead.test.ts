@@ -227,6 +227,19 @@ describe('what each day has room for', () => {
   });
 });
 
+it('has no new words on the days that cannot take all the reviews, with the ones that the days before leave', async () => {
+  await have([null, null, null, 0, 0, 0, 0, 1]);
+  await set({ maxReviews: 2, pauseNewAbove: 'day' }, { newPerDay: 1 });
+  const fresh = async () => (await ahead()).days.map((day) => day.fresh);
+  // Four today and one tomorrow: two are left for tomorrow, and one for the day after it.
+  expect(await fresh()).toEqual([{}, {}, { [deck]: 1 }]);
+
+  await set({ maxReviews: 3 });
+  expect(await fresh()).toEqual([{}, { [deck]: 1 }, { [deck]: 1 }]);
+  await set({ maxReviews: 4 });
+  expect(await fresh()).toEqual([{ [deck]: 1 }, { [deck]: 1 }, { [deck]: 1 }]);
+});
+
 it('fits the most cards a device keeps, and new words keep their place among them', async () => {
   await set({}, { newPerDay: 5 });
   await have(Array.from({ length: AHEAD_CARDS + 40 }, (_, i) => i % 2));

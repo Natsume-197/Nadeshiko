@@ -109,15 +109,6 @@ export const decksOf = (
     return { ...deck, view, kept, today: view ? plus(deck.today, ankiToday(view)) : deck.today };
   });
 
-/** Whether new words wait: they are catching up, or they want none with so many reviews. */
-export function isNewStopped(
-  { counts }: Pick<StudySummary, 'counts'>,
-  { options }: Pick<StudySettings, 'options'>,
-): boolean {
-  const { catchUp, pauseNewAbove } = options;
-  return catchUp !== null || (pauseNewAbove > 0 && counts.due + counts.canWait > pauseNewAbove);
-}
-
 /** Words of a source that are still to be finished: the ones in their first steps, and the ones to come. */
 export const toGo = ({ total, known, mature, young, out }: SourceWordsView): number =>
   Math.max(0, total - known - mature - young - out);

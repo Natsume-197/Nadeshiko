@@ -2,7 +2,7 @@
 /** One of the usual ones or, after the last of them, another that is typed. */
 const props = defineProps<{
   name: string;
-  options: ReadonlyArray<{ value: T; label: string }>;
+  options: ReadonlyArray<{ value: T; label: string; about?: string }>;
   /** What is typed, as one of them. Null when it cannot be. */
   read: (typed: string) => T | null;
   /** What it is counted in. */
@@ -24,12 +24,14 @@ const chosen = computed({
 
 const place = useTemplateRef<HTMLElement>('place');
 const field = useTemplateRef<HTMLInputElement>('field');
+/** One of them can have a name among numbers, and that is not typed. */
+const isText = computed(() => props.options.every(({ value }) => typeof value === 'string'));
 /** Null while they choose from the menu. */
 const typed = ref<string | null>(null);
 const isWrong = ref(false);
 
 async function begin() {
-  typed.value = String(model.value);
+  typed.value = !isText.value && typeof model.value === 'string' ? '' : String(model.value);
   isWrong.value = false;
   await nextTick();
   field.value?.focus();
@@ -57,8 +59,8 @@ async function enter() {
       <input
         ref="field"
         v-model="typed"
-        :class="{ 'is-text': typeof model === 'string' }"
-        :inputmode="typeof model === 'string' ? 'text' : 'numeric'"
+        :class="{ 'is-text': isText }"
+        :inputmode="isText ? 'text' : 'numeric'"
         autocomplete="off"
         maxlength="40"
         :aria-label="name"
