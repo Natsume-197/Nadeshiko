@@ -518,7 +518,7 @@ describe('a word failed too many times in a day', () => {
 
 describe('card keys', () => {
   it('schedules the same dictionary entry by word, reading and skill', () => {
-    for (const kind of ['reading', 'listening', 'writing'] as const) {
+    for (const kind of ['reading', 'writing'] as const) {
       expect(parseStudyCardKey(studyCardKey(123, 'がっこう', kind))).toEqual({
         wordId: 123,
         reading: 'がっこう',

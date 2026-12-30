@@ -148,7 +148,6 @@ function cardOf(raw: unknown): ImportedCard {
     word: textOf(raw.word, 80) ?? '',
     reading: textOf(raw.reading, 80),
     wordId: integerIn(raw.wordId, 1, 2_147_483_647),
-    byEar: raw.byEar === true || undefined,
     state,
     paused: raw.paused === true || undefined,
     dueAt: dateOf(raw.dueAt),

@@ -52,8 +52,8 @@ const FILES = {
 const REMOTE = /^(?:[a-z][a-z\d+.-]+:|\/\/)/i;
 export const isPictureName = (name: string): boolean => FILES.picture.name.test(name);
 
-/** Notes made here say so for good, with the word and how it is read, and whether they are heard. */
-export const OUR_NOTE = /^nadeshiko:(\d+):([^:]+)(:listening)?/;
+/** Notes made here say so for good, with the word and how it is read. */
+export const OUR_NOTE = /^nadeshiko:(\d+):([^:]+)/;
 /** What we call in them the pictures and sounds of the reader's own. The rest in our notes is ours, and is here already. */
 const OWN_NAME = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}\.\w+$/;
 /** The files of a note that are worth bringing. */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { mdiAlertOutline, mdiEarHearing, mdiPause } from '@mdi/js';
+import { mdiAlertOutline, mdiPause } from '@mdi/js';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { canSelectCard, formatDueIn, type ListedCard } from '~/utils/studyCards';
 
@@ -20,7 +20,6 @@ const route = useRoute();
 const canPick = computed(() => canSelectCard(props.card.key, props.card.standing === 'next'));
 const reading = computed(() => (props.card.reading === props.card.headword ? null : props.card.reading));
 const kind = computed(() => parseStudyCardKey(props.card.key)?.kind);
-const isByEar = computed(() => kind.value === 'listening');
 const isPaused = computed(() => props.card.standing === 'paused');
 const due = computed(() => (props.card.dueIn === null ? '—' : formatDueIn(props.card.dueIn, locale.value)));
 
@@ -59,7 +58,6 @@ const { clickCapture, ...touch } = useLongPress(
         <b lang="ja">{{ card.headword }}</b>
         <small v-if="reading" lang="ja">{{ reading }}</small>
         <UiBaseIcon v-if="card.slipping" :path="mdiAlertOutline" w="w-4" h="h-4" :size="15" class="card-row__slipping" role="img" :aria-label="t('study.cards.mark.slipping')" :title="t('study.cards.mark.slipping')" />
-        <UiBaseIcon v-if="isByEar" :path="mdiEarHearing" w="w-4" h="h-4" :size="15" class="card-row__ear" role="img" :aria-label="t('study.listening.label')" :title="t('study.listening.label')" />
       </span>
       <span class="card-row__meaning">{{ kind === 'writing' || kind === 'recognition' ? t('study.kanji.' + kind) : card.meaning }}</span>
       <span v-if="isPaused" class="card-row__due is-paused">
@@ -154,19 +152,11 @@ const { clickCapture, ...touch } = useLongPress(
   color: var(--ink-faint);
 }
 
-.card-row__slipping,
-.card-row__ear {
+.card-row__slipping {
   align-self: center;
   flex-shrink: 0;
   margin-inline-start: 8px;
-}
-
-.card-row__slipping {
   color: var(--study-learn);
-}
-
-.card-row__ear {
-  color: var(--ink-faint);
 }
 
 .card-row__meaning {

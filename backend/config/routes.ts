@@ -250,7 +250,6 @@ import {
   saveStudyReviews,
   startStudySession,
   undoStudyReview,
-  practiseStudyCardByEar,
 } from '@app/controllers/studyController';
 import {
   createStudyDeck,
@@ -1092,7 +1091,6 @@ study('post', '/cards', addStudyCards);
 study('patch', '/cards', editStudyCard);
 study('post', '/cards/actions', actOnStudyCards);
 study('post', '/cards/deck', changeStudyDeck);
-study('post', '/cards/by-ear', searchInFlightLimit, practiseStudyCardByEar);
 study('get', '/export', searchInFlightLimit, exportStudy);
 study('post', '/scenes', searchInFlightLimit, getStudyScenes);
 study('get', '/cards', listStudyCards);

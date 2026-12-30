@@ -3,9 +3,8 @@ import { countsEachAnswer } from '@brigadasos/nadeshiko-shared/study';
 import { dailyNew, type StudyCounts } from '@brigadasos/nadeshiko-shared/studyApi';
 import { comesUp } from './cards';
 import { type ByDeck, byDeck, type DeckRow } from './decks';
-import { byEarLeft, inTurn, otherToday } from './listening';
 import { extraLeftOf, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
-import { TAKEN_IN_ANKI } from './theirAnki';
+import { askedInAnki, TAKEN_IN_ANKI } from './theirAnki';
 
 /** What waits for a reader today, in each of their decks and in all. */
 
@@ -14,6 +13,16 @@ export function daysOf(settings: StudySettings): [string, string, string] {
   const today = todayOf(settings);
   return [startOfDay(settings, today), startOfDay(settings, today + 1), startOfDay(settings, today + 2)];
 }
+
+/** Whether the other card of the word of `c`, the one to read or the one to write, takes the study day that began at `today`:
+ * it is still to be begun, it was answered, its day has come, or it had and the reader said "Not today". The shortest day
+ * has 23 hours. */
+const otherToday = (today: string): string => `EXISTS (
+  SELECT 1 FROM "StudyCard" o
+   WHERE o.user_id = c.user_id AND o.word_id = c.word_id AND o.kind <> c.kind
+     AND o.suspended_at IS NULL AND o.removed_at IS NULL AND NOT ${askedInAnki('o')}
+     AND (o.state = 0 OR o.last_review_at >= ${today}
+          OR least(o.due_at, o.last_review_at + o.interval_days * interval '24 hours') < ${today} + interval '23 hours'))`;
 
 /** The reviews of tomorrow that can be brought forward. Not the ones answered today, which would come round again and
  * again, nor the other card of such a word, nor one that the reader put off with "Not today": by its interval, its day
@@ -34,10 +43,7 @@ const NOTHING = {
   /** Words saved by hand that wait for their first review, and all the ones on a card without one. */
   saved: 0,
   unstarted: 0,
-  /** The same by ear: the ones made by hand that wait, and the ones begun today. */
-  earSaved: 0,
-  earDone: 0,
-  /** Of a word with both cards due, only the one to read comes. */
+  /** What tomorrow brings. */
   reviewsTomorrow: 0,
   learningTomorrow: 0,
   /** Reviews of tomorrow that can be brought forward. */
@@ -70,28 +76,23 @@ export interface WaitingCards {
 }
 
 type DeckPart<K extends keyof Waiting> = Pick<Waiting, K> & { deck: number | null };
-type TakenKey = 'reviewed' | 'answered' | 'newDone' | 'earDone';
+type TakenKey = 'reviewed' | 'answered' | 'newDone';
 
 export async function waitingCards(db: DataSource, userId: number, settings: StudySettings): Promise<WaitingCards> {
   const days = daysOf(settings);
-  const turn = inTurn('$2');
   const answers = `FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
         WHERE r.user_id = $1 AND reviewed_at >= $2 AND undone_at IS NULL AND rating > 0 AND NOT ${TAKEN_IN_ANKI}`;
   const [waiting, taken, finished] = await Promise.all([
     db.query(
       `SELECT deck_id AS deck,
-              count(*) FILTER (WHERE state = 2 AND due_at <= now() AND ${turn})::int AS reviews,
-              count(*) FILTER (WHERE state IN (1, 3) AND due_at <= now() AND ${turn})::int AS learning,
-              count(*) FILTER (WHERE state IN (1, 3) AND due_at > now() AND due_at < $3 AND ${turn})::int AS later,
-              count(*) FILTER (WHERE state = 3 AND due_at < $3 AND ${turn})::int AS relearning,
-              count(*) FILTER (WHERE kind <> 1 AND state = 0 AND due_at <= now())::int AS saved,
-              count(*) FILTER (WHERE kind <> 1 AND state = 0)::int AS unstarted,
-              count(*) FILTER (WHERE kind = 1 AND state = 0 AND due_at <= now() AND ${turn})::int AS "earSaved",
-              count(DISTINCT word_id)
-                FILTER (WHERE state = 2 AND due_at < $4 AND (due_at >= $3 OR due_at <= now() AND NOT ${turn}))::int
-                AS "reviewsTomorrow",
-              count(*) FILTER (WHERE state IN (1, 3) AND due_at < $4 AND (due_at >= $3 OR NOT ${turn}))::int
-                AS "learningTomorrow",
+              count(*) FILTER (WHERE state = 2 AND due_at <= now())::int AS reviews,
+              count(*) FILTER (WHERE state IN (1, 3) AND due_at <= now())::int AS learning,
+              count(*) FILTER (WHERE state IN (1, 3) AND due_at > now() AND due_at < $3)::int AS later,
+              count(*) FILTER (WHERE state = 3 AND due_at < $3)::int AS relearning,
+              count(*) FILTER (WHERE state = 0 AND due_at <= now())::int AS saved,
+              count(*) FILTER (WHERE state = 0)::int AS unstarted,
+              count(*) FILTER (WHERE state = 2 AND due_at >= $3 AND due_at < $4)::int AS "reviewsTomorrow",
+              count(*) FILTER (WHERE state IN (1, 3) AND due_at >= $3 AND due_at < $4)::int AS "learningTomorrow",
               count(DISTINCT word_id)
                 FILTER (WHERE ${isEarly('$2::timestamptz', '$3::timestamptz', '$4::timestamptz')})::int AS early
          FROM "StudyCard" c
@@ -104,8 +105,7 @@ export async function waitingCards(db: DataSource, userId: number, settings: Stu
       `SELECT COALESCE(r.deck_id, c.deck_id) AS deck,
               count(DISTINCT card_id) FILTER (WHERE state_before = 2)::int AS reviewed,
               count(*) FILTER (WHERE state_before IN (2, 3))::int AS answered,
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind <> 1)::int AS "newDone",
-              count(DISTINCT card_id) FILTER (WHERE state_before = 0 AND c.kind = 1)::int AS "earDone"
+              count(DISTINCT card_id) FILTER (WHERE state_before = 0)::int AS "newDone"
          ${answers}
         GROUP BY COALESCE(r.deck_id, c.deck_id)`,
       [userId, days[0]],
@@ -262,7 +262,7 @@ export function opensToday(day: Day, deckId?: number | null): boolean {
 /** What waits for the reader now, in all their decks or in one. `newLeft` is given: how many words there are is not known
  * here. */
 export function countsOf(day: Day, newLeft: number, only: number | null = null): StudyCounts {
-  const { settings, waiting } = day;
+  const { waiting } = day;
   const { learning, later, reviews: waits, newDone } = only === null ? waiting.all : waiting.of(only);
   const today = reviewsToday(day);
   const reviews = only === null ? today.all : today.of(only);
@@ -273,7 +273,5 @@ export function countsOf(day: Day, newLeft: number, only: number | null = null):
     canWait: waits - reviews,
     newLeft,
     newDone,
-    // They are of no deck: the words to hear are chosen among all of them.
-    earLeft: only === null && !isStoppedNow(day) ? byEarLeft(settings, waiting.all.earDone, waiting.all.earSaved) : 0,
   };
 }

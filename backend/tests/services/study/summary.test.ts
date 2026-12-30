@@ -191,7 +191,7 @@ describe('the start page', () => {
       // Days start at four in the morning.
       day: Math.floor((now - 4 * 3_600_000) / DAY),
       plus: false,
-      counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0, earLeft: 0 },
+      counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0 },
       minutes: 0,
       pace: USUAL_PACE,
       behind: null,

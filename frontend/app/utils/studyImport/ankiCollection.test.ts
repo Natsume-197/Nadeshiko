@@ -541,15 +541,13 @@ test('a new card whose date was set by hand has the days until it', async () => 
   ]);
 });
 
-test('of a deck of ours, says which cards are heard', async () => {
-  const byEar = { label: 'By ear', question: '' };
+test('of a deck of ours, knows the word of each note by its number', async () => {
   const noteType = nadeshikoNoteType({
     showReadings: true,
     coverTranslation: false,
     showTranslation: '',
     showSentence: '',
     look: OPEN_LOOK,
-    byEar,
   });
   const note = (key: string): AnkiNote => ({
     guid: noteGuid(key),
@@ -572,8 +570,7 @@ test('of a deck of ours, says which cards are heard', async () => {
       maxIntervalDays: 36_500,
     },
     noteType,
-    // Neither has a sound, so nothing but its number tells the second one.
-    notes: [note('1358280:たべる:reading'), note('1358280:たべる:listening')],
+    notes: [note('1358280:たべる:reading')],
     media: [],
     firstDay: { startsAt: FIRST * 1000, minutesWest: 300, dayStartHour: 4 },
     now: day(2),
@@ -581,10 +578,7 @@ test('of a deck of ours, says which cards are heard', async () => {
   const { read } = readCollection(await openAnkiFile(file, { SQL, unzstd }), 'America/Bogota');
   const [kind] = [String(noteType.id)];
   const eaten = { word: '食べる', reading: 'たべる', wordId: 1_358_280, state: 'new', deck: 'Nadeshiko' };
-  expect((await read({ decks: ['20'], fields: { [kind]: 'Word' }, meanings: {}, fresh: true })).cards).toEqual([
-    eaten,
-    { ...eaten, byEar: true },
-  ]);
+  expect((await read({ decks: ['20'], fields: { [kind]: 'Word' }, meanings: {}, fresh: true })).cards).toEqual([eaten]);
 });
 
 test('with more decks than a list can show, the cards go in one', async () => {

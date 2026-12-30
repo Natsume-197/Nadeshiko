@@ -26,9 +26,9 @@ export { writingCue } from './studyWriting';
 
 export type StudyRating = Rating;
 export type StudyState = 'new' | 'learning' | 'review' | 'relearning';
-/** What the card asks: read or hear a word, or write a character. One that came from another app and is of no word asks what
+/** What the card asks: to read a word, or to write a character. One that came from another app and is of no word asks what
  * its own note says. */
-export type StudyKind = 'reading' | 'listening' | KanjiSkill | 'card';
+export type StudyKind = 'reading' | KanjiSkill | 'card';
 
 export type KanjiSkill = 'writing' | 'recognition';
 
@@ -252,7 +252,7 @@ export function parseStudyCardKey(key: unknown): { wordId: number; reading: stri
     const number = Number.parseInt(note, 36);
     return isNoteNumber(number) ? { wordId: noteTarget(number), reading: card, kind: 'card' } : null;
   }
-  const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|listening|writing)$/u.exec(key);
+  const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|writing)$/u.exec(key);
   if (!match) return null;
   const wordId = Number(match[1]);
   return wordId > 0 && wordId <= 2_147_483_647
@@ -618,14 +618,11 @@ export const countsEachAnswer = (options: {
 /** What a session started now would show, on the start page and in the daily reminder. Words still in their learning
  * minutes count only if it would give them. */
 export function waitingNow(
-  {
-    counts,
-    nextDueAt,
-  }: { counts: { due: number; later: number; newLeft: number; earLeft?: number }; nextDueAt: number | null },
+  { counts, nextDueAt }: { counts: { due: number; later: number; newLeft: number }; nextDueAt: number | null },
   now: number,
   learnAheadMs: number = LEARN_AHEAD_MS,
 ): number {
-  const cards = counts.due + counts.newLeft + (counts.earLeft ?? 0);
+  const cards = counts.due + counts.newLeft;
   return cards > 0 || (nextDueAt !== null && nextDueAt <= now + learnAheadMs) ? cards + counts.later : 0;
 }
 

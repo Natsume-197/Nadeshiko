@@ -237,7 +237,7 @@ function shownSql(
   if (deck !== null) tests.push(`c.deck_id = ${param(deck)}`);
   if (filter !== 'removed') {
     if (from !== null) tests.push(`${ORIGIN_SQL} = ${param(from)}`);
-    if (mark !== null) tests.push(mark === 'byEar' ? 'c.kind = 1' : 'c.slipping');
+    if (mark !== null) tests.push(`c.${mark}`);
   }
   return tests.join(' AND ');
 }
@@ -291,7 +291,6 @@ interface Alike {
   due: boolean;
   from: CardOrigin;
   slipping: boolean;
-  byEar: boolean;
   cards: number;
 }
 
@@ -349,9 +348,8 @@ export async function listCards(
   const [found, rows] = await Promise.all([
     db.query(
       `SELECT c.deck_id AS deck, COALESCE(c.source_id < 0, false) AS "inAnki", c.standing, c.slipping,
-              c.kind = 1 AS "byEar", ${ORIGIN_SQL} AS "from", ${dueSql(settings, `$${today.length}`)} AS due,
-              count(*)::int AS cards
-         FROM ${table} GROUP BY 1, 2, 3, 4, 5, 6, 7`,
+              ${ORIGIN_SQL} AS "from", ${dueSql(settings, `$${today.length}`)} AS due, count(*)::int AS cards
+         FROM ${table} GROUP BY 1, 2, 3, 4, 5, 6`,
       today,
     ) as Promise<Alike[]>,
     db.query(
@@ -408,13 +406,13 @@ async function placeOf(
   db: Db,
   userId: number,
   settings: StudySettings,
-  { id, deck_id: deck, state, kind, standing }: ListedRow,
+  { id, deck_id: deck, state, standing }: ListedRow,
 ): Promise<number | null> {
-  if (state !== 0 || kind === kindCode('listening') || standing !== 'new') return null;
+  if (state !== 0 || standing !== 'new') return null;
   const [row]: Array<{ place: number }> = await db.query(
     `SELECT place FROM (
        SELECT c.id, row_number() OVER (ORDER BY c.due_at > now(), c.created_at, c.id)::int AS place FROM "StudyCard" c
-        WHERE c.user_id = $1 AND c.kind <> 1 AND c.state = 0 AND c.deck_id IS NOT DISTINCT FROM $2 AND ${comesUp(settings)}
+        WHERE c.user_id = $1 AND c.state = 0 AND c.deck_id IS NOT DISTINCT FROM $2 AND ${comesUp(settings)}
      ) line WHERE id = $3`,
     [userId, deck, id],
   );

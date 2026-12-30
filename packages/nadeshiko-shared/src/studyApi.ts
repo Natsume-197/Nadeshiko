@@ -31,8 +31,6 @@ export const NEW_WORD_ORDERS = ['list', 'turns', 'common', 'random'] as const;
 export const TEXT_SIZES = ['small', 'normal', 'large', 'largest'] as const;
 /** How fast what is heard is said, once and again. */
 export const SOUND_SPEEDS = [1, 0.75] as const;
-/** Words to practise by ear as well, a day; 0 is off. */
-export const LISTENING_AMOUNTS = [0, 5, 10, 20] as const;
 /** What a key does while reviewing. */
 export const STUDY_KEYS = [
   'reveal',
@@ -124,7 +122,6 @@ export interface StudyOptions {
   /** Fits the scheduling weights to the reader's own answers now and then. */
   autoFit: boolean;
   newOrder: (typeof NEW_WORD_ORDERS)[number];
-  listening: (typeof LISTENING_AMOUNTS)[number];
   /** Cards from another app show the sentence, the picture and the sound they had there, before a scene of ours. */
   own: boolean;
   /** Each button says when it would bring the card back. */
@@ -275,8 +272,6 @@ export interface StudyCounts {
   newLeft: number;
   /** Words met for the first time today, here or in another app, without those of the deck of their Anki. */
   newDone: number;
-  /** Words to begin with by ear today. */
-  earLeft: number;
 }
 
 /** How much of the sentences of a show or a text the reader understands, in percent. */
@@ -735,8 +730,8 @@ export const CARD_FILTERS = [
 ] as const satisfies ReadonlyArray<CardStanding | 'all' | 'due'>;
 export type CardFilter = (typeof CARD_FILTERS)[number];
 
-/** What else a card can be: one that keeps being forgotten, or one by ear. */
-export const CARD_MARKS = ['slipping', 'byEar'] as const;
+/** What else a card can be: one that keeps being forgotten. */
+export const CARD_MARKS = ['slipping'] as const;
 export type CardMark = (typeof CARD_MARKS)[number];
 
 /** Where a card was added from, as the list of them tells it. */

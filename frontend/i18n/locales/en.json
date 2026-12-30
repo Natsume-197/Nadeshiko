@@ -4618,9 +4618,6 @@
       "loadNormal": "Normal",
       "loadLight": "Fewer",
       "loadNone": "None",
-      "listening": "Practise by ear too",
-      "listeningAbout": "You hear the scene, without its text or picture",
-      "listeningAmount": "{count} a day",
       "newOrder": "How new words come",
       "own": "Show the pictures and sounds of my cards",
       "ownRoom": "{count} file, {size} of {limit} | {count} files, {size} of {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "Often forgotten",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "By ear"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "Reviews",
@@ -5353,17 +5349,6 @@
       "home": "No connection. You can still review the cards saved on this device.",
       "none": "There are no cards to save yet",
       "done": "No connection. This device has nothing left to review right now."
-    },
-    "listening": {
-      "label": "By ear",
-      "question": "Do you understand it?",
-      "play": "Play the scene",
-      "slower": "Slower",
-      "action": "Practise it by ear too",
-      "added": "{word}: you will hear it in your reviews too",
-      "already": "{word}: you already practise it by ear",
-      "none": "{word}: there is no scene clear enough to practise it by ear",
-      "failed": "The sound could not be loaded. Try again."
     },
     "listen": {
       "title": "Listen to your words",

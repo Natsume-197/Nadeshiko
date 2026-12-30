@@ -159,7 +159,7 @@ export async function comingCard(
   locale: 'en' | 'es',
 ): Promise<CardDetail | null> {
   const word = parseStudyCardKey(key);
-  if (!word || word.kind === 'listening') return null;
+  if (!word) return null;
   const [reading] = await resolveReadings(db, [word]);
   if (reading !== word.reading) return null;
   const [card] = await completeCards(db, [newSlot(key, word.wordId)], await sceneReader(db, reader), locale);

@@ -84,8 +84,6 @@ vi.stubGlobal('useFormat', () => ({
   formatNumber: String,
   formatPercent: (part: number) => `${Math.round(part * 100)}%`,
 }));
-const practiseByEar = vi.fn(async () => 'You will hear it too');
-vi.stubGlobal('useStudyWords', () => ({ practiseByEar }));
 const said: string[] = [];
 vi.stubGlobal('useActionToast', () => (message: string) => void said.push(message));
 vi.stubGlobal('useDeckActions', () => ({}));
@@ -361,23 +359,6 @@ describe('a review', () => {
     await press('s');
     await settle(1_000);
     expect(read(page, 'study-message')).toBe('There are no other scenes with this word');
-  });
-
-  test('by ear, the scene plays before the answer, whatever design the reader chose', async () => {
-    saved = settings({ options: { ...saved.options, template: 'lapis' } });
-    cards = [studyCard('1:たべる:listening', { byEar: true }), card(2)];
-    const page = open(ReviewPage);
-    await settle();
-    expect(page.find('article').text()).toBe('1:たべる:listening');
-    expect(played()).toEqual([SCENE]);
-    await press('r');
-    expect(played()).toEqual([SCENE, SCENE]);
-    for (const key of [' ', '2']) await press(key);
-    // The next one is read, so nothing is heard before its answer.
-    audio.play.mockReset();
-    await press('r');
-    expect(page.find('article').exists()).toBe(false);
-    expect(played()).toEqual([]);
   });
 
   test('what the reader wants to hear goes with each side', async () => {
@@ -844,11 +825,11 @@ describe('the start page', () => {
 
   test('says what is left by kind, with the time it takes and what was done', async () => {
     const page = await start({
-      counts: { ...counts, due: 30, learning: 4, later: 2, newLeft: 8, earLeft: 5 },
+      counts: { ...counts, due: 30, learning: 4, later: 2, newLeft: 13 },
       minutes: 14.4,
       today: { answers: 24, words: 15, seconds: 372 },
     });
-    // The ones whose minutes are not up yet are being learned too, and the new words by ear are new.
+    // The ones whose minutes are not up yet are being learned too.
     expect(numbersOf(page)).toEqual([13, 6, 26]);
     expect(left(page)).toBe('45to do');
     expect(at(page, 'study-day-left').attributes('aria-label')).toBe('15 of 60 done');

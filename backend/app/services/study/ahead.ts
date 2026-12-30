@@ -3,7 +3,6 @@ import { isNoteTarget } from '@brigadasos/nadeshiko-shared/study';
 import type { DeckSettings } from '@brigadasos/nadeshiko-shared/studyApi';
 import { CARD_COLUMNS, comesUp, kindCode, loadDayLoad, type StudyCardRow } from './cards';
 import { loadDecks, ownSettings } from './decks';
-import { inTurn } from './listening';
 import { inOrder, loadSupply, type NewWord, newWordsOn, newWordsToday } from './newWords';
 import {
   completeCards,
@@ -62,20 +61,19 @@ export interface StudyAhead {
 type ComingRow = StudyCardRow & { n: number; due: number; reviews: number };
 
 /** Everything that comes up in these days, the soonest first, with how many cards its deck has on its day, and how many of
- * them are reviews. A card by ear whose word is read today is for tomorrow; from then on the device tells by itself. Those of
- * no word take the places that are left: what draws them needs a connection, so they are only counted. */
+ * them are reviews. Those of no word take the places that are left: what draws them needs a connection, so they are only
+ * counted. */
 async function comingCards(db: DataSource, userId: number, settings: StudySettings): Promise<ComingRow[]> {
   const today = todayOf(settings);
   const starts = Array.from({ length: AHEAD_DAYS + 1 }, (_, n) => startOfDay(settings, today + n));
   return db.query(
     `SELECT c.*, count(*) OVER own::int AS due, count(*) FILTER (WHERE c.state = 2) OVER own::int AS reviews FROM (
-       SELECT ${CARD_COLUMNS},
-              greatest(width_bucket(c.due_at, $2::timestamptz[]) - 1, (NOT ${inTurn('$4')})::int) AS n
+       SELECT ${CARD_COLUMNS}, greatest(width_bucket(c.due_at, $2::timestamptz[]) - 1, 0) AS n
          FROM "StudyCard" c
         WHERE c.user_id = $1 AND c.state <> 0 AND c.due_at < $3 AND ${comesUp(settings)}
      ) c WINDOW own AS (PARTITION BY n, deck_id)
       ORDER BY c.kind = ${kindCode('card')}, c.n, c.state = 2, ${reviewOrder(settings)} LIMIT ${AHEAD_CARDS}`,
-    [userId, starts, starts.at(-1), starts[0]],
+    [userId, starts, starts.at(-1)],
   );
 }
 

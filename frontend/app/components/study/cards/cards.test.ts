@@ -142,9 +142,9 @@ describe('a row', () => {
     expect(said({ headword: 'そんな', reading: 'そんな' })).toMatch(/^そんな\s*to eat/);
   });
 
-  test('marks one that is forgotten often, and one that is heard', () => {
+  test('marks one that is forgotten often', () => {
     expect(marks(render())).toEqual([]);
-    expect(marks(render({ slipping: true, key: '1:たべる:listening' }))).toEqual(['Leech', 'By ear']);
+    expect(marks(render({ slipping: true }))).toEqual(['Leech']);
   });
 
   test('can be picked, unless it is of their Anki, where it is changed', () => {
@@ -447,12 +447,12 @@ describe('a card', () => {
     [
       'for today',
       detail({ dueIn: 0 }),
-      ['edit', 'scenes', 'suspend', 'known', ...more, 'by-ear', 'later', ...last, 'restart', 'remove'],
+      ['edit', 'scenes', 'suspend', 'known', ...more, 'later', ...last, 'restart', 'remove'],
     ],
     [
       'for another day',
       detail({ dueIn: 3 }),
-      ['edit', 'scenes', 'suspend', 'known', ...more, 'by-ear', ...last, 'restart', 'remove'],
+      ['edit', 'scenes', 'suspend', 'known', ...more, ...last, 'restart', 'remove'],
     ],
     [
       'new',
@@ -568,7 +568,7 @@ describe('a card', () => {
       });
       card.vm.$emit('play', 'https://cards.test/d/look.1/taberu.mp3');
       expect(play).toHaveBeenCalledExactlyOnceWith(['https://cards.test/d/look.1/taberu.mp3']);
-      expect(offers(dialog)).toEqual(['suspend', 'known', ...more, 'by-ear', 'later', ...last, 'restart', 'remove']);
+      expect(offers(dialog)).toEqual(['suspend', 'known', ...more, 'later', ...last, 'restart', 'remove']);
       expect(dialog.find('[data-testid="study-card-change-scene"]').exists()).toBe(false);
       expect(dialog.find('.drawn-card__foot').text()).toBe('YoungImmersion');
     });

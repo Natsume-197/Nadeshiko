@@ -4618,9 +4618,6 @@
       "loadNormal": "正常",
       "loadLight": "减少",
       "loadNone": "无",
-      "listening": "也用听力练习",
-      "listeningAbout": "只听场景，不显示文字和图片",
-      "listeningAmount": "每天 {count} 个",
       "newOrder": "新单词的出现方式",
       "own": "使用卡片原有的图片和声音",
       "ownRoom": "{count} 个文件，已用 {size}，共 {limit} | {count} 个文件，已用 {size}，共 {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "经常忘记",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "听力"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "复习",
@@ -5353,17 +5349,6 @@
       "home": "没有网络连接。你仍然可以复习保存在此设备上的卡片。",
       "none": "还没有可保存的卡片",
       "done": "没有网络连接。此设备上现在没有需要复习的卡片了。"
-    },
-    "listening": {
-      "label": "听力",
-      "question": "听懂了吗？",
-      "play": "播放场景",
-      "slower": "慢一点",
-      "action": "也用听力练习",
-      "added": "{word}：复习时也会听到它",
-      "already": "{word}：已经在用听力练习",
-      "none": "{word}：没有足够清晰的场景可用于听力练习",
-      "failed": "无法加载声音。请再试一次。"
     },
     "listen": {
       "title": "听单词",

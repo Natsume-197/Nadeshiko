@@ -91,8 +91,8 @@ describe('the spreadsheet', () => {
       expect(kanjiNote(kanji).fields).toEqual(['雨', 'rain<br>あめ', skill === 'writing' ? '1' : '']);
     }
   });
-  test('a card by ear says so, as its word may have another one', () => {
-    expect(row(exportedCard({ key: '1358280:たべる:listening' }))).toMatchObject({ word: '食べる', card: 'listening' });
+  test('a word that is written says so, as it may have another card', () => {
+    expect(row(exportedCard({ key: '1358280:たべる:writing' }))).toMatchObject({ word: '食べる', card: 'writing' });
   });
 
   test('a paused word says so, and a new one has no date yet', () => {

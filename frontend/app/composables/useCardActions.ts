@@ -151,27 +151,7 @@ export function useCardActions(moved: (from: string, to: string) => unknown) {
     tell(t('study.cards.did.move', { word: word.headword }), () => takeBack([{ keys: [key] }], undo));
   }
 
-  /** Gives the word of a card a second one, by ear. */
-  async function hear(card: StudyCard): Promise<void> {
-    const reader = readerId();
-    const { headword: word } = card.word;
-    try {
-      const { key, added } = await studyApi.byEar(card.key, reader);
-      if (key === null) return tell(t('study.listening.none', { word }));
-      if (added) posthog.capture('study_card_action', { action: 'by_ear' });
-      tell(
-        t(added ? 'study.listening.added' : 'study.listening.already', { word }),
-        added
-          ? () => takeBack([{ keys: [key] }], () => studyApi.act('remove', [key], reader, { existing: true }))
-          : undefined,
-      );
-      changes.value++;
-    } catch (error) {
-      handleApiError('study:by-ear-failed', error);
-    }
-  }
-
-  return { progress, changes, act, toDeck, edit, move, hear, forget: () => forget() };
+  return { progress, changes, act, toDeck, edit, move, forget: () => forget() };
 }
 
 export type CardActions = ReturnType<typeof useCardActions>;

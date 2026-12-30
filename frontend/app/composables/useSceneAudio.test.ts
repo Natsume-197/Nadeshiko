@@ -67,18 +67,18 @@ describe('play', () => {
     expect(sound.playing.value).toBe(false);
   });
 
-  test('goes as slow as the reader wants all of it, or slower still when asked', () => {
+  test('goes as slow as the reader wants all of it', () => {
     let usual = 0.75;
     mount({ setup: () => void (sound = useSceneAudio(() => usual)), template: '<p />' });
-    const speedOf = (...asked: Parameters<typeof sound.play>) => {
-      sound.play(...asked);
+    const speedOf = (asked: Parameters<typeof sound.play>[0]) => {
+      sound.play(asked);
       return FakeAudio.made[0]?.playbackRate;
     };
     const url = 'https://cdn.test/a.mp3';
     // On top of the 0.75 of the site's player.
-    expect([speedOf(url), speedOf(url, 0.6), speedOf([url, url])]).toEqual([0.5625, 0.75 * 0.6, 0.5625]);
+    expect([speedOf(url), speedOf([url, url])]).toEqual([0.5625, 0.5625]);
     usual = 1;
-    expect([speedOf(url), speedOf(url, 0.75)]).toEqual([0.75, 0.5625]);
+    expect(speedOf(url)).toBe(0.75);
   });
 
   test('one of the reader’s own cards, which is on this site, is loaded once', () => {
@@ -108,7 +108,6 @@ test('several sounds go one after another, past one that is missing, until somet
   element.dispatchEvent(new Event('ended'));
   element.fail();
   expect(element.loads.map((url) => url.at(-5))).toEqual(['a', 'e', 'b']);
-  expect(sound.failed.value).toBe(false);
   sound.stop();
   element.dispatchEvent(new Event('ended'));
   expect(element.loads).toHaveLength(3);
@@ -147,17 +146,17 @@ test('a scene that is still on its way is not taken for the one that sounded bef
   expect(sound.playing.value).toBe(false);
 });
 
-test('a scene that could not be loaded says so, and is loaded again the next time it is asked for', () => {
+test('a scene that could not be loaded is loaded again the next time it is asked for', () => {
   sound.play('https://cdn.test/a.mp3');
   sound.play('https://cdn.test/a.mp3');
   const [element] = FakeAudio.made as [FakeAudio];
   expect(element.loads).toEqual(['https://cdn.test/a.mp3']);
   element.fail();
-  expect([sound.failed.value, sound.playing.value]).toEqual([true, false]);
+  expect(sound.playing.value).toBe(false);
 
   sound.play('https://cdn.test/a.mp3');
   expect(element.loads).toEqual(['https://cdn.test/a.mp3', 'https://cdn.test/a.mp3']);
-  expect([sound.failed.value, sound.playing.value]).toEqual([false, true]);
+  expect(sound.playing.value).toBe(true);
 });
 
 test('the next cards’ sound is ready ahead, once each, and leaving the page stops what plays', () => {

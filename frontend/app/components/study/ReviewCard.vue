@@ -14,8 +14,6 @@ const props = defineProps<{
   playing: boolean;
   /** The front has something to hear. */
   heard?: boolean;
-  /** The scene could not be loaded. */
-  failed?: boolean;
   /** What dragging it aside answers. Without it, nothing. */
   drag?: CardDrag;
   /** "Card 3 of 24", what a screen reader hears when it changes. */
@@ -23,7 +21,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
   reveal: [];
-  play: [speed?: number];
+  play: [];
   /** The word's recording starts, so the scene has to stop. */
   wordPlay: [];
   answer: [rating: StudyRating];
@@ -86,7 +84,7 @@ useMutationObserver(
 /** With a picture in it, the front takes the room it needs. */
 const isTall = computed(() => !!props.card.kanji || props.look.picture === 'front' || props.look.picture === 'covered');
 /** Our own front is as tall as what it says. */
-const isFit = computed(() => !props.card.kanji && !props.card.byEar);
+const isFit = computed(() => !props.card.kanji);
 </script>
 
 <template>
@@ -126,13 +124,6 @@ const isFit = computed(() => !props.card.kanji && !props.card.byEar);
       :playing="playing"
       @play="emit('play')"
       @reveal="emit('reveal')"
-    />
-    <StudyListeningFront
-      v-else-if="card.byEar && !revealed"
-      :playing="playing"
-      :failed="failed"
-      :has-scene="card.scene !== null"
-      @play="(speed) => emit('play', speed)"
     />
     <StudyNadeshikoCard
       v-else

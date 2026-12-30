@@ -23,7 +23,8 @@ import { dayOf, startOfDay, todayOf } from './settings';
 import { sqlTime } from './db';
 
 const STATES: readonly StudyState[] = ['new', 'learning', 'review', 'relearning'];
-export const KINDS: readonly StudyKind[] = ['reading', 'listening', 'writing', 'recognition', 'card'];
+/** Each one is kept by its place. The 1 was of a kind of card that is no more. */
+const KINDS: ReadonlyArray<StudyKind | null> = ['reading', null, 'writing', 'recognition', 'card'];
 export const stateCode = (state: StudyState): number => STATES.indexOf(state);
 export const stateName = (code: number): StudyState => STATES[code] ?? 'new';
 export const kindCode = (kind: StudyKind): number => KINDS.indexOf(kind);
@@ -150,7 +151,7 @@ export async function wordsOnCards(
     `SELECT word_id, (kind=2 AND word_id>0) AS writing, CASE WHEN bool_or(removed_at IS NULL AND state = 2 AND interval_days >= ${KNOWN_INTERVAL_DAYS}) THEN 'mature'
                           WHEN bool_or(removed_at IS NULL AND state >= 2) THEN 'young'
                           WHEN bool_or(removed_at IS NULL) THEN 'begun' ELSE 'out' END AS says
-       FROM "StudyCard" c WHERE user_id = $1 AND kind <> 1 AND NOT ${isFree()} GROUP BY word_id, (kind=2 AND word_id>0)`,
+       FROM "StudyCard" c WHERE user_id = $1 AND NOT ${isFree()} GROUP BY word_id, (kind=2 AND word_id>0)`,
     [userId],
   );
   const result = { reading: new Map<number, OnCard>(), writing: new Map<number, OnCard>() };

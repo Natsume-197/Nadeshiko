@@ -187,12 +187,8 @@ export function dealPlan(
     const last = failures.get(key);
     return last?.day === day ? last.times : 0;
   };
-  /** The words that an answer paused, with their card by ear. */
+  /** The cards that an answer paused. */
   const paused = new Set<string>();
-  const wordAndReading = (key: string) => {
-    const { wordId, reading } = parseStudyCardKey(key) ?? {};
-    return `${wordId}:${reading}`;
-  };
   /** The answers of today, with what their cards were before each one. */
   const done: Array<{ key: string; deck: number | null; state: StudySchedule['state'] }> = [];
   for (const { key, rating, reviewedAt } of [...answers].sort((a, b) => a.reviewedAt - b.reviewedAt)) {
@@ -214,25 +210,19 @@ export function dealPlan(
     if (optionsOf(deck).slipPause && after.lapses > before.lapses && isSlipping(after.lapses, slipAt)) paused.add(key);
     schedules.set(key, after);
   }
-  const pausedWords = new Set([...paused].filter((key) => key.endsWith(':reading')).map(wordAndReading));
 
   const wordOf = (key: string) => parseStudyCardKey(key)?.wordId;
   const held = new Set(have.map(wordOf));
   const cards = plan.cards.flatMap(({ day, ...card }) => {
     const { key } = card;
-    if (day > today || paused.has(key) || (card.byEar && pausedWords.has(wordAndReading(key)))) return [];
+    if (day > today || paused.has(key)) return [];
     const schedule = schedules.get(key) as StudySchedule;
     return [{ ...card, schedule, slipping: false, failed: failedOn(key, today), kept: true as const }];
   });
   const early = earlyFor(settings);
   const isDue = ({ schedule: { state, dueAt } }: StudyCard) =>
     state === 'new' || dueAt <= (state === 'review' ? now : now + early);
-  const isBegun = ({ schedule }: StudyCard) => dayOf(schedule.lastReviewAt ?? 0) === today;
-  /** Words that are read today: their cards by ear wait for another day, but for the ones begun already. */
-  const read = new Set(
-    cards.filter((card) => !card.byEar && (isDue(card) || isBegun(card))).map((card) => wordOf(card.key)),
-  );
-  const waiting = cards.filter((card) => isDue(card) && (!card.byEar || isBegun(card) || !read.has(wordOf(card.key))));
+  const waiting = cards.filter(isDue);
   const isHeld = (card: StudyCard) => held.has(wordOf(card.key));
   /** As many of these as today still takes in each place, counting the ones on the page. */
   function roomFor(cards: StudyCard[], placeOf: (card: StudyCard) => number, roomIn: (place: number) => number) {
@@ -324,7 +314,6 @@ export function dealPlan(
       canWait: 0,
       newLeft: fresh.length,
       newDone: done.filter(({ state }) => state === 'new').length,
-      earLeft: 0,
     },
     decks: plan.decks,
     load: [...load],

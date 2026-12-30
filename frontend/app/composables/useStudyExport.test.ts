@@ -236,15 +236,6 @@ describe('the Anki deck', () => {
     );
   });
 
-  test('a word that is practised by ear too has two notes', async () => {
-    cards = [word(1), { ...word(1), key: '1:たべる:listening' }];
-    await study.save('anki');
-    const notes = await deck(downloads[0]?.content ?? '', 'SELECT guid, flds FROM notes ORDER BY id');
-    expect(notes.map(([guid]) => guid)).toEqual(['nadeshiko:1:たべる', 'nadeshiko:1:たべる:listening']);
-    // The field that makes the front of the second one only a sound.
-    expect(notes.map(([, fields]) => String(fields).split('\u001f').at(-2))).toEqual(['', 'x']);
-  });
-
   test('brings weights that Anki can read, also from FSRS-7', async () => {
     const [six, seven] = [usualWeights(6), usualWeights(7)];
     const own = six.map((weight, i) => (i === 0 ? 0.5 : weight));
@@ -329,22 +320,7 @@ describe('the Anki deck of a reader who studies with a community template', () =
     );
   });
 
-  test('leaves the cards by ear with our own look, in the same deck', async () => {
-    cards = [word(1), { ...word(2), key: '2:たべる:listening' }];
-    await study.save('anki');
-    const file = downloads[0]?.content ?? '';
-    const [[models] = []] = await deck(file, 'SELECT models FROM col');
-    const names = Object.values(JSON.parse(String(models))) as Array<{ id: number; name: string }>;
-    expect(names.map(({ name }) => name).sort()).toEqual(['Kiku', 'Nadeshiko']);
-    const ours = names.find(({ name }) => name === 'Nadeshiko')?.id;
-    expect(await deck(file, 'SELECT guid, mid FROM notes ORDER BY id')).toEqual([
-      ['nadeshiko:1:たべる', 77],
-      ['nadeshiko:2:たべる:listening', ours],
-    ]);
-    expect(await deck(file, 'SELECT count(DISTINCT did) FROM cards')).toEqual([[1]]);
-  });
-
-  test('brings no look of ours when nothing is practised by ear', async () => {
+  test('brings no look of ours', async () => {
     await study.save('anki');
     const [[models] = []] = await deck(downloads[0]?.content ?? '', 'SELECT models FROM col');
     expect(Object.keys(JSON.parse(String(models)))).toEqual(['77']);

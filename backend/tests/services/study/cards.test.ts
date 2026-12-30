@@ -133,46 +133,18 @@ describe('what a reader can do to a card', () => {
     expect(await marks()).toEqual([]);
   });
 
-  describe('with a card by ear too', () => {
-    const ear = keyOf(TABERU).replace('reading', 'listening');
-    const onKeys = (action: Parameters<typeof actOnCards>[2], keys: string[], existing = false) =>
-      actOnCards(TestDataSource, reader.id, action, keys, { existing });
-    /** Which of the two still come up. */
+  it.each([
+    ['suspend', 'resume'],
+    ['remove', 'restore'],
+  ] as const)('%s and %s leave the other card of the word as it is', async (action, opposite) => {
+    await addCards(TestDataSource, reader.id, [cardFor(TABERU, { kind: 'writing' })]);
     const coming = async () =>
       (await cards()).map((card: { suspended: boolean; removed: boolean }) => !card.suspended && !card.removed);
 
-    beforeEach(async () => {
-      await addCards(TestDataSource, reader.id, [cardFor(TABERU, { kind: 'listening' })]);
-    });
-
-    it.each([
-      ['suspend', 'resume'],
-      ['remove', 'restore'],
-    ] as const)('%s stops the word in both ways, and %s brings back what it stopped', async (action, opposite) => {
-      await onKeys(action, [keyOf(TABERU)]);
-      expect(await coming()).toEqual([false, false]);
-      await onKeys(opposite, [keyOf(TABERU)]);
-      expect(await coming()).toEqual([true, true]);
-
-      // Stopped by itself an hour before, it stays like that.
-      await onKeys(action, [ear]);
-      await TestDataSource.query(
-        `UPDATE "StudyCard" SET suspended_at = suspended_at - interval '1 hour', removed_at = removed_at - interval '1 hour'`,
-      );
-      expect(await coming()).toEqual([true, false]);
-      await onKeys(action, [keyOf(TABERU)]);
-      await onKeys(opposite, [keyOf(TABERU)]);
-      expect(await coming()).toEqual([true, false]);
-    });
-
-    it('each one is changed by itself where both are listed', async () => {
-      await onKeys('suspend', [keyOf(TABERU)], true);
-      expect(await coming()).toEqual([false, true]);
-      await onKeys('remove', [ear], true);
-      expect(await coming()).toEqual([false, false]);
-      await onKeys('resume', [keyOf(TABERU)], true);
-      expect(await coming()).toEqual([true, false]);
-    });
+    await act(action, TABERU);
+    expect(await coming()).toEqual([false, true]);
+    await act(opposite, TABERU);
+    expect(await coming()).toEqual([true, true]);
   });
 
   it('works on a word a list was showing, which had no card yet', async () => {
@@ -269,26 +241,6 @@ describe('moving a card to the right word', () => {
       { word_id: YABAI.id, reading: 'やばい', state: 2, note: 'mío', segment_id: null, pinned: false },
     ]);
     expect(await scenes()).toEqual([{ rating: 3, segment_id: null }]);
-  });
-
-  it('takes the card by ear along, whichever of the two is moved', async () => {
-    const ear = (word: SeedWord) => keyOf(word).replace('reading', 'listening');
-    await addCards(TestDataSource, reader.id, [cardFor(TABERU, { kind: 'listening' })]);
-
-    expect(await moveCard(TestDataSource, reader.id, keyOf(TABERU), { wordId: YABAI.id, reading: null })).toBe(
-      keyOf(YABAI),
-    );
-    expect(await cards()).toMatchObject([{ word_id: YABAI.id }, { word_id: YABAI.id }]);
-    expect(await moveCard(TestDataSource, reader.id, ear(YABAI), { wordId: KAO.id, reading: null })).toBe(ear(KAO));
-    expect(await cards()).toMatchObject([
-      { word_id: KAO.id, reading: 'かお' },
-      { word_id: KAO.id, reading: 'かお' },
-    ]);
-
-    await addCards(TestDataSource, reader.id, [cardFor(NOMU, { kind: 'listening' })]);
-    await expect(moveCard(TestDataSource, reader.id, keyOf(KAO), { wordId: NOMU.id, reading: null })).rejects.toThrow(
-      'That word already has a card',
-    );
   });
 
   it('is refused when that word has a card, even a removed one, and when there is no such word or card', async () => {

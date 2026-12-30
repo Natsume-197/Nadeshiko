@@ -14,7 +14,6 @@ import { wordsSaid } from './actions';
 import { cardsWhere } from './browse';
 import { CARD_COLUMNS, comesUp, scheduleOfRow, type StudyCardRow } from './cards';
 import { loadByDeck, type OnlyDeck } from './decks';
-import { inTurn } from './listening';
 import { dayOf, type StudySettings, todayOf } from './settings';
 import { listedCards } from './theirAnki';
 import { daysOf } from './waiting';
@@ -42,10 +41,10 @@ function addAt(all: number[], share: number): void {
   all[percent] = (all[percent] ?? 0) + 1;
 }
 
-/** With a card as `c`, on the study day from `$2` to `$3`, before `$4`: its day has come and it waits for another one, as
- * the buried cards of Anki do. The reader put it off, or the other card of its word is of today. */
-const PUT_OFF = `(CASE WHEN c.due_at < $3::timestamptz THEN NOT ${inTurn('$2')} WHEN c.state = 0 THEN TRUE
-  ELSE c.state = 2 AND c.due_at < $4::timestamptz AND c.last_review_at + c.interval_days * interval '24 hours' < $3::timestamptz END)`;
+/** With a card as `c`, on the study day that ends at `$2`, before `$3`: its day has come and it waits for another one, as the
+ * buried cards of Anki do, because the reader put it off. */
+const PUT_OFF = `(c.due_at >= $2::timestamptz AND (c.state = 0 OR c.state = 2 AND c.due_at < $3::timestamptz
+  AND c.last_review_at + c.interval_days * interval '24 hours' < $2::timestamptz))`;
 
 /** The cards that have a date, and how many of them come back at each moment. */
 async function dated(
@@ -54,21 +53,20 @@ async function dated(
   settings: StudySettings,
   only: OnlyDeck | null,
 ): Promise<Pick<CardStats, 'due' | 'load'>> {
-  const [today, tomorrow] = daysOf(settings);
+  const [, tomorrow] = daysOf(settings);
   type Row = { due_at: Date; waits: boolean; cards: number; load: number };
   const rows: Row[] = await db.query(
-    `SELECT due_at, due_at < $3::timestamptz AND NOT ${inTurn('$2')} AS waits, count(*)::int AS cards,
-            sum(1.0 / greatest(1, interval_days))::float8 AS load
+    `SELECT due_at, FALSE AS waits, count(*)::int AS cards, sum(1.0 / greatest(1, interval_days))::float8 AS load
        FROM "StudyCard" c
       WHERE user_id = $1 AND state <> 0 AND ${comesUp(settings)} AND ${only ? `deck_id = ${only.id}` : 'TRUE'}
-      GROUP BY 1, 2
+      GROUP BY 1
      UNION ALL
-     SELECT due_at, due_at < $3::timestamptz AND COALESCE(buried_until > now(), FALSE), count(*)::int,
+     SELECT due_at, due_at < $2::timestamptz AND COALESCE(buried_until > now(), FALSE), count(*)::int,
             sum(1.0 / greatest(1, interval_days))::float8
        FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
       WHERE d.user_id = $1 AND d.status = 'ready' AND state <> 0 AND NOT suspended AND ${only ? `d.id = ${only.anki}` : 'TRUE'}
       GROUP BY 1, 2`,
-    [userId, today, tomorrow],
+    [userId, tomorrow],
   );
   const now = todayOf(settings);
   const due = new Days();
@@ -101,7 +99,7 @@ export async function cardStats(
        UNION ALL
        SELECT e.card_id, -e.deck_id FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
         WHERE d.user_id = $1 AND e.buried_until > now()`,
-      [userId, ...daysOf(settings)],
+      [userId, ...daysOf(settings).slice(1)],
     ),
     dated(db, userId, settings, only),
   ]);

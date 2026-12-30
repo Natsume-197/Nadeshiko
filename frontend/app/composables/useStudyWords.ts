@@ -137,19 +137,10 @@ export function useStudyWords() {
     picking.value = { publicId, text: textJa.content, matches };
   }
 
-  /** Gives a word of theirs a second card, by ear. Says how it went. */
-  async function practiseByEar(key: string, word: string): Promise<string> {
-    const { key: made, added } = await studyApi.byEar(key, Number(user.userId));
-    if (made === null) return t('study.listening.none', { word });
-    if (added) posthog.capture('study_card_action', { action: 'by_ear' });
-    return t(added ? 'study.listening.added' : 'study.listening.already', { word });
-  }
-
   return {
     signedIn,
     study,
     choose,
     pickFrom,
-    practiseByEar,
   };
 }

@@ -126,32 +126,24 @@ describe('where each card stands', () => {
 });
 
 describe('what a card is besides', () => {
-  const byEar = (word: SeedWord) =>
-    TestDataSource.query(
-      `INSERT INTO "StudyCard" (user_id, word_id, reading, kind, state, interval_days, due_at, added_from)
-       VALUES ($1, $2, $3, 1, 2, 30, now() + interval '30 days', 'word')`,
-      [reader.id, word.id, word.kana[0]],
-    );
-
   beforeEach(async () => {
     await add('list', TABERU, NOMU);
     await add('scene', KAO, YABAI);
+    await add('word', KIKU);
     await add('episode', KI);
     await TestDataSource.query(
       `UPDATE "StudyCard" SET state = 2, interval_days = 5, due_at = now() + interval '5 days', lapses = 6
         WHERE word_id = ANY($1::int[])`,
       [[NOMU.id, KAO.id]],
     );
-    await byEar(NOMU);
   });
 
-  it('is one that keeps being forgotten or one by ear, among those of any filter', async () => {
+  it('is one that keeps being forgotten, among those of any filter', async () => {
     expect((await words({ mark: 'slipping' })).toSorted()).toEqual(['顔', '飲む'].toSorted());
-    expect(await words({ mark: 'byEar' })).toEqual(['飲む']);
-    expect(await words({ mark: 'byEar', filter: 'young' })).toEqual([]);
+    expect(await words({ mark: 'slipping', filter: 'mature' })).toEqual([]);
     expect(await words({ mark: 'slipping', from: 'scene' })).toEqual(['顔']);
-    expect((await list({ filter: 'young' })).marks).toEqual({ slipping: 2, byEar: 0 });
-    expect((await list({ from: 'list' })).marks).toEqual({ slipping: 1, byEar: 0 });
+    expect((await list({ filter: 'young' })).marks).toEqual({ slipping: 2 });
+    expect((await list({ from: 'list' })).marks).toEqual({ slipping: 1 });
   });
 
   it('is still one that keeps being forgotten while it is paused, and not once the reader knows it', async () => {

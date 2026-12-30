@@ -15,8 +15,6 @@ export function useSceneAudio(usual: () => number = () => 1) {
   const sounding = ref<string | null>(null);
   /** How long the one that sounds takes, in seconds. */
   const seconds = ref(0);
-  /** The scene asked for last could not be loaded. */
-  const failed = ref(false);
   let audio: HTMLAudioElement | null = null;
   /** What sounds after this one. */
   let queue: readonly string[] = [];
@@ -33,7 +31,6 @@ export function useSceneAudio(usual: () => number = () => 1) {
       for (const event of ['pause', 'ended', 'error']) {
         audio.addEventListener(event, () => {
           playing.value = false;
-          failed.value = event === 'error';
           if (event !== 'pause') play(queue);
         });
       }
@@ -41,9 +38,8 @@ export function useSceneAudio(usual: () => number = () => 1) {
     return audio;
   }
 
-  /** One sound, or several in a row. `speed` is for this time only, when it is slower than the usual one. Both go on top
-   * of the one of the site's player. */
-  function play(sound: string | readonly string[] | null | undefined, speed = 1) {
+  /** One sound, or several in a row. */
+  function play(sound: string | readonly string[] | null | undefined) {
     const [address, ...rest] = typeof sound === 'string' ? [sound] : (sound ?? []);
     if (!address) return;
     // Those of the reader's own cards are on this site, and the element says them whole.
@@ -51,7 +47,6 @@ export function useSceneAudio(usual: () => number = () => 1) {
     queue = rest;
     sounding.value = address;
     const el = element();
-    failed.value = false;
     // After a failure it only tries again once the address is set again.
     if (el.src !== url || el.error) {
       el.src = url;
@@ -60,7 +55,7 @@ export function useSceneAudio(usual: () => number = () => 1) {
     }
     // Setting a source resets the speed, so both go on every play.
     el.volume = player.volume;
-    el.playbackRate = player.playbackRate * Math.min(speed, usual());
+    el.playbackRate = player.playbackRate * usual();
     el.currentTime = 0;
     // A refused or replaced play is not an error here: the button stays, ready to be pressed.
     el.play().catch(() => {});
@@ -105,5 +100,5 @@ export function useSceneAudio(usual: () => number = () => 1) {
     ahead.clear();
   });
 
-  return { playing, sounding, seconds, failed, play, goOnWith, stop, preload };
+  return { playing, sounding, seconds, play, goOnWith, stop, preload };
 }

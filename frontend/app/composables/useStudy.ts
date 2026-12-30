@@ -91,8 +91,6 @@ export function useStudy() {
       ).settings;
       const template = patch.options?.template;
       if (template) posthog.capture('study_template_chosen', { template });
-      const amount = patch.options?.listening;
-      if (amount !== undefined) posthog.capture('study_listening_set', { amount });
       // The answer to an older change does not know about the newer one.
       if (turn === saves && account.userId === reader) settings.value = saved;
       return true;

@@ -27,8 +27,6 @@ const FIELDS: Record<string, string[]> = {
   Both: ['Word', 'Meaning'],
   Core: ['Word', 'Kana'],
   English: ['Front', 'Back'],
-  Nadeshiko: ['Word', 'IsAudioCard'],
-  Sentences: ['Word', 'IsAudioCard'],
   Mined: ['Word', 'Sentence', 'SentenceAudio'],
 };
 /** The cards of the kinds of note that do not have only one. */
@@ -242,22 +240,6 @@ describe('the Anki open on this computer', () => {
     const paused = CARDS.map((card) => ({ ...card, queue: card.type === 2 ? -1 : 0 }));
     const { cards } = await read(anki({ cards: paused }).ask);
     expect(cards.map(({ dueAt }) => dueAt)).toEqual([NOW - 3 * DAY, NOW + 20 * DAY, undefined]);
-  });
-
-  test('knows which cards of ours are heard, and has nothing to say of the same mark in others', async () => {
-    const cards: Card[] = [
-      { id: 1, note: 11, deck: 'Japanese', kind: 'Nadeshiko', fields: ['食べる', 'x'], due: 1 },
-      { id: 2, note: 12, deck: 'Japanese', kind: 'Nadeshiko', fields: ['飲む', ''], due: 2 },
-      { id: 3, note: 13, deck: 'Japanese', kind: 'Sentences', fields: ['見る', 'x'], due: 3 },
-    ];
-    const live = await readLiveAnki(anki({ cards }).ask, 'America/Bogota');
-    const choice = { decks: ['Japanese'], fields: { Nadeshiko: 'Word', Sentences: 'Word' }, meanings: {}, fresh: true };
-    const found = (await live.read(choice, vi.fn())).cards;
-    expect(found.map(({ word, byEar }) => [word, byEar])).toEqual([
-      ['食べる', true],
-      ['飲む', undefined],
-      ['見る', undefined],
-    ]);
   });
 
   test('names their pictures and sounds, whose size it does not say', async () => {

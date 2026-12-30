@@ -26,15 +26,7 @@ const chosen = computed(() => {
     ...(filter === 'removed'
       ? [{ id: 'removed', name: t('study.cards.filter.removed'), without: { filter: 'all' as const } }]
       : []),
-    ...(mark
-      ? [
-          {
-            id: mark as string,
-            name: t(mark === 'slipping' ? 'study.cards.leeches' : `study.cards.mark.${mark}`),
-            without: { mark: null },
-          },
-        ]
-      : []),
+    ...(mark ? [{ id: mark as string, name: t('study.cards.leeches'), without: { mark: null } }] : []),
     ...(from ? [{ id: from as string, name: t(`study.cards.from.${from}`), without: { from: null } }] : []),
     ...(source === null || !props.source ? [] : [{ id: 'source', name: props.source, without: { source: null } }]),
   ];

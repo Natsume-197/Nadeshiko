@@ -4618,9 +4618,6 @@
       "loadNormal": "通常",
       "loadLight": "少なめ",
       "loadNone": "なし",
-      "listening": "聞き取りでも練習する",
-      "listeningAbout": "シーンを音声だけで聞きます",
-      "listeningAmount": "1日{count}語",
       "newOrder": "新しい単語の出し方",
       "own": "カードに元からあった画像と音声を使う",
       "ownRoom": "{count}個、{limit}のうち{size}を使用 | {count}個、{limit}のうち{size}を使用",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "忘れやすい",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "聞き取り"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "復習",
@@ -5353,17 +5349,6 @@
       "home": "オフラインです。この端末に保存したカードは復習できます。",
       "none": "保存するカードはまだありません",
       "done": "オフラインです。この端末には、いま復習するカードがもうありません。"
-    },
-    "listening": {
-      "label": "聞き取り",
-      "question": "聞き取れましたか？",
-      "play": "シーンを再生",
-      "slower": "ゆっくり",
-      "action": "聞き取りでも練習する",
-      "added": "{word}：復習で聞き取りも出ます",
-      "already": "{word}：すでに聞き取りで練習しています",
-      "none": "{word}：聞き取りに向いたシーンがありません",
-      "failed": "音声を読み込めませんでした。もう一度お試しください。"
     },
     "listen": {
       "title": "単語を聞く",

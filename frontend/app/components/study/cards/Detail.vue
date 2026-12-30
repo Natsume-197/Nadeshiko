@@ -3,13 +3,11 @@ import {
   mdiBookOpenVariant,
   mdiChevronLeft,
   mdiChevronRight,
-  mdiEarHearing,
   mdiFolderMoveOutline,
   mdiMovieOpenOutline,
   mdiPencilOutline,
   mdiSwapHorizontal,
 } from '@mdi/js';
-import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { useAnkiLooks } from '~/composables/useAnkiLooks';
 import type { CardActions } from '~/composables/useCardActions';
 import { useCardChanges } from '~/composables/useCardChanges';
@@ -139,7 +137,6 @@ onMounted(() => document.addEventListener('keydown', step));
 onBeforeUnmount(() => document.removeEventListener('keydown', step));
 
 const standing = computed(() => detail.value?.standing ?? null);
-const isByEar = computed(() => parseStudyCardKey(card.value?.key)?.kind === 'listening');
 const headword = computed(() => card.value?.word.headword ?? theirs.value?.headword);
 const deckName = computed(() => props.decks.find(({ id }) => id === (card.value?.deck ?? props.deck))?.name ?? '');
 /** What its word brings besides the scene it shows. */
@@ -165,9 +162,6 @@ const main = computed(() => {
   ];
 });
 const isLive = computed(() => standing.value !== null && standing.value !== 'removed' && standing.value !== 'next');
-const canHear = computed(
-  () => detail.value !== null && !isByEar.value && !isResting(detail.value) && standing.value !== 'new',
-);
 const canRestart = computed(
   () => detail.value !== null && detail.value.reviews.length > 0 && detail.value.card.schedule.state !== 'new',
 );
@@ -201,9 +195,6 @@ function toDeck(id: number) {
   over.value = null;
   if (card.value) emit('deck', id, card.value.key);
 }
-const hear = async () => {
-  if (card.value) await props.actions.hear(card.value);
-};
 
 const wordPath = (query: string) => localePath(buildWordSearchPath(query));
 const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noopener');
@@ -255,7 +246,6 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
               <StudyMenuItem v-if="!isOfNoWord(card)" :icon="mdiBookOpenVariant" :text="t('study.cards.word.see')" :to="wordPath(card.word.headword)" target="_blank" data-testid="study-card-search" />
               <template v-if="isLive">
                 <StudyMenuItem v-if="decks.length > 1" :icon="mdiFolderMoveOutline" :text="t('study.cards.deck.action')" data-testid="study-card-deck" @click="over = 'deck'" />
-                <StudyMenuItem v-if="(isWord || card.kanji?.parts) && canHear" :icon="mdiEarHearing" :text="t('study.listening.action')" data-testid="study-card-by-ear" @click="hear" />
                 <StudyMenuItem v-if="isForToday(detail) && !isResting(detail)" :icon="lookOf('later').icon" :text="lookOf('later').name" data-testid="study-card-later" @click="act('later')" />
                 <StudyMenuItem v-if="isWord" :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
                 <StudyMenuItem v-if="isWord" :icon="mdiSwapHorizontal" :text="t('study.cards.word.action')" data-testid="study-card-move" @click="over = 'word'" />

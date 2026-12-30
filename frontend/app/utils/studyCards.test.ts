@@ -32,14 +32,14 @@ describe('the address of a list', () => {
       ...everything,
       q: '食べ',
       filter: 'paused',
-      mark: 'byEar',
+      mark: 'slipping',
       from: 'anki',
       deck: 3,
       sort: 'lapses',
       back: true,
       page: 3,
     };
-    const address = { q: '食べ', filter: 'paused', mark: 'byEar', from: 'anki', sort: 'lapses' };
+    const address = { q: '食べ', filter: 'paused', mark: 'slipping', from: 'anki', sort: 'lapses' };
 
     expect(listingQuery(everything)).toEqual({});
     expect(listingQuery(listing)).toEqual({ ...address, deck: 3, back: 1, page: 3 });

@@ -132,13 +132,13 @@ describe("today's words", () => {
 describe('the scenes of a word', () => {
   it('are not the ones that either of its cards showed lately', async () => {
     const { segments } = await seedTitle(['顔だ', '顔か']);
-    const [read, byEar] = segments.map((segment) => segment.id);
+    const [read, written] = segments.map((segment) => segment.id);
     await save(knew(KAO, now - 2 * MINUTE, { segmentId: read }));
-    await save(knew(KAO, now - MINUTE, { key: `${KAO.id}:かお:listening`, segmentId: byEar }));
+    await save(knew(KAO, now - MINUTE, { key: `${KAO.id}:かお:writing`, segmentId: written }));
 
     expect((await listen()).words).toHaveLength(1);
     expect(asked()).toEqual([
-      expect.objectContaining({ wordId: KAO.id, count: 3, recent: expect.arrayContaining([read, byEar]) }),
+      expect.objectContaining({ wordId: KAO.id, count: 3, recent: expect.arrayContaining([read, written]) }),
     ]);
   });
 

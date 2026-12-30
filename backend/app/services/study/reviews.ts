@@ -285,10 +285,8 @@ async function insertReviews(db: Db, userId: number, reviews: readonly PreparedR
   await noteOwnAnswers(db, userId, reviews);
 }
 
-/** The cards that an answer paused: its own and, of a word that is read, the one by ear too. */
-const PAUSED_BY = `FROM unnest($2::bigint[], $3::timestamptz[]) AS v(id, at) JOIN "StudyCard" r ON r.id = v.id
-  WHERE c.user_id = $1 AND r.user_id = $1
-    AND (c.id = r.id OR r.kind = 0 AND c.kind = 1 AND c.word_id = r.word_id AND c.reading = r.reading)`;
+/** The cards that an answer paused, and when it did. */
+const PAUSED_BY = `FROM unnest($2::bigint[], $3::timestamptz[]) AS v(id, at) WHERE c.user_id = $1 AND c.id = v.id`;
 
 /** Pauses the words that keep slipping away, for a reader who wants that. The time is the one of the answer, so taking
  * it back finds what it paused. */

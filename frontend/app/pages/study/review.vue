@@ -5,7 +5,6 @@ import {
   mdiCheckAll,
   mdiCloudOffOutline,
   mdiCogOutline,
-  mdiEarHearing,
   mdiEraser,
   mdiFlagCheckered,
   mdiImageRefreshOutline,
@@ -82,7 +81,6 @@ const session = useStudySession({
 });
 /** Tomorrow's cards are no part of them. */
 const round = computed(() => (ahead !== undefined ? null : rounds.view.value));
-const { practiseByEar } = useStudyWords();
 const { compact } = useStudyView();
 const { status, current, card, ankiCard, settings, cardSettings, summary, ankiDeck, answers, progress, history, tooLate } = session;
 const { lastAction, unsent, offline, busy, isWrappingUp, canWrapUp } = session;
@@ -112,9 +110,7 @@ const folded = ref(false);
 const isChanging = computed(() => wantsChange.value && status.value === 'card' && changeable.value !== null);
 const isBeside = computed(() => isChanging.value && !folded.value);
 /** The page of the front is open for a card that has one to change. */
-const isAtFront = computed(
-  () => isBeside.value && part.value === 'front' && !card.value?.kanji && !card.value?.byEar,
-);
+const isAtFront = computed(() => isBeside.value && part.value === 'front' && !card.value?.kanji);
 /** The answer is in sight. While they change what the front has, it is the front that shows, and the session waits. */
 const revealed = computed(() => session.revealed.value && !isAtFront.value);
 const asItShows = { ...session, revealed };
@@ -151,15 +147,15 @@ function stepBack() {
   else wantsChange.value = false;
 }
 const { templateOf } = useCardTemplates();
-/** The designs of the community come from another site, which the cards of this device do without, and none of them has
- * a front to listen to. A card that came with its own keeps it. */
-const isDrawn = (one: StudyCard) => !one.kanji && !one.kept && !one.byEar && !one.drawn;
+/** The designs of the community come from another site, which the cards of this device do without. A card that came with
+ * its own keeps it. */
+const isDrawn = (one: StudyCard) => !one.kanji && !one.kept && !one.drawn;
 const chosen = computed(() => templateOf(look.value?.template));
 const template = computed(() => (card.value && isDrawn(card.value) ? chosen.value : null));
 /** Our own card on the table: the reader's choice, or because the template they chose did not come out. */
 const ours = ref(false);
 const nextCards = shallowRef<StudyCard[]>([]);
-const nextToDraw = computed(() => nextCards.value.filter((next) => !next.kanji && !next.byEar).map(session.forElsewhere));
+const nextToDraw = computed(() => nextCards.value.filter((next) => !next.kanji).map(session.forElsewhere));
 const keys = computed(() => keysInUse(options.value?.keys));
 const nextFramed = shallowRef<FramedCard[]>([]);
 /** The cards in the frames that draw them, one of the template and one of Anki. While it is another card that is on the
@@ -198,12 +194,12 @@ const framedSounds = computed(() =>
   framed.value ? [...deckSounds(framed.value, 'q'), ...(revealed.value ? deckSounds(framed.value, 'a') : [])] : [],
 );
 
-const playScene = (speed = 1) => audio.play(card.value && sceneSound(card.value), speed);
+const playScene = () => audio.play(card.value && sceneSound(card.value));
 /** Before the answer, only what the front has to say. */
-function replay(speed = 1) {
+function replay() {
   if (framed.value) audio.play(framedSounds.value);
-  else if (revealed.value || card.value?.kanji?.skill === 'writing') playScene(speed);
-  else audio.play(frontSounds.value, speed);
+  else if (revealed.value || card.value?.kanji?.skill === 'writing') playScene();
+  else audio.play(frontSounds.value);
 }
 function playWord() {
   const sound = card.value && !framed.value && wordSound(card.value);
@@ -314,12 +310,6 @@ const act = (action: CardAction) => {
   posthog.capture('study_card_action', { action });
   return run(() => session.act(action));
 };
-
-/** A second card for this word, by ear. */
-const byEar = () =>
-  run(async () => {
-    if (card.value) message.value = await practiseByEar(card.value.key, card.value.word.headword);
-  });
 
 function openContext() {
   const scene = changeable.value?.scene;
@@ -583,7 +573,6 @@ watch(isOver, (over) => {
             :look="look"
             :playing="isPlaying"
             :heard="frontSounds.length > 0"
-            :failed="audio.failed.value"
             :label="cardLabel"
             :drag="drag"
             @reveal="reveal"
@@ -640,7 +629,6 @@ watch(isOver, (over) => {
               <span class="review__tool-name">{{ t('study.review.context') }}</span>
             </button>
             <StudyMoreMenu v-if="!isOfNoWord(card)" id="nd-study-more" :label="t('study.review.more')" button-class="review__tool" test-id="study-more">
-              <SearchDropdownItem v-if="(!card.kanji || card.kanji.parts) && !card.byEar && card.schedule.state !== 'new'" :text="t('study.listening.action')" :icon-path="mdiEarHearing" data-testid="study-by-ear" @click="byEar" />
               <SearchDropdownItem v-if="!card.kanji" :text="t('study.review.known')" :icon-path="mdiCheckAll" data-testid="study-known" @click="act('known')" />
               <SearchDropdownItem v-if="!card.kanji || revealed" :text="t('study.review.openWord')" :icon-path="mdiMagnify" data-testid="study-open-word" @click="openWord(card.word.headword)" />
             </StudyMoreMenu>

@@ -35,7 +35,6 @@ import { listCards } from '@app/services/study/browse';
 import { addCards } from '@app/services/study/cards';
 import { removeSource, updateDeck, updateSource } from '@app/services/study/deckChanges';
 import { wordsToListen } from '@app/services/study/listen';
-import { practiseByEar } from '@app/services/study/listening';
 import { askForMoreWords } from '@app/services/study/moreWords';
 import { saveReviews } from '@app/services/study/reviews';
 import type { SceneRequest } from '@app/services/study/scenes';
@@ -118,7 +117,6 @@ describe('the cards of a paused source', () => {
     updateSource(TestDataSource, reader.id, id, { active: !paused, options: null });
   const wait = (pausedWait: boolean) =>
     updateStudySettings(TestDataSource, reader.id, { options: { pausedWait }, newPerDay: 0 });
-  const ear = (word: SeedWord) => keyOf(word).replace('reading', 'listening');
   /** What comes of all the decks, in each place that says or gives it. */
   async function comes() {
     const wanted = await settings();
@@ -206,7 +204,7 @@ describe('the cards of a paused source', () => {
     expect(await comes()).toMatchObject({ due: 3, tomorrow: 1 });
   });
 
-  it('wait also when they are still new, and give no words to begin with by ear', async () => {
+  it('wait also when they are still new', async () => {
     await pause(firstList);
     await TestDataSource.query(
       `UPDATE "StudyCard" SET due_at = now() + interval '5 days', interval_days = 10 WHERE user_id = $1`,
@@ -216,14 +214,14 @@ describe('the cards of a paused source', () => {
       reader.id,
       NOMU.id,
     ]);
-    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 5, options: { listening: 5 } });
-    const words = async () => (await next()).words.map(([key]) => key).sort();
-    expect(await words()).toEqual([keyOf(NOMU), ...[TABERU, KAO, YABAI].map(ear)].sort());
-    expect(await summary()).toMatchObject({ saved: 1, counts: { newLeft: 1, earLeft: 3 } });
+    await updateStudySettings(TestDataSource, reader.id, { newPerDay: 5 });
+    const words = async () => (await next()).words.map(([key]) => key);
+    expect(await words()).toEqual([keyOf(NOMU)]);
+    expect(await summary()).toMatchObject({ saved: 1, counts: { newLeft: 1 } });
 
     await updateStudySettings(TestDataSource, reader.id, { options: { pausedWait: true } });
-    expect(await words()).toEqual([KAO, YABAI].map(ear).sort());
-    expect(await summary()).toMatchObject({ saved: 0, counts: { newLeft: 0, earLeft: 2 } });
+    expect(await words()).toEqual([]);
+    expect(await summary()).toMatchObject({ saved: 0, counts: { newLeft: 0 } });
   });
 
   it('are not when the next one comes', async () => {
@@ -364,12 +362,6 @@ describe('a card', () => {
     expect(await deckOf(KAO)).toBeNull();
   });
 
-  it('by ear is in the deck of the word', async () => {
-    await save(knew(TABERU, now - 9 * DAY, { sourceId: firstList }));
-    await practiseByEar(TestDataSource, reader.id, keyOf(TABERU));
-    expect(await deckOf(TABERU, 1)).toBe(first);
-  });
-
   it('goes by what its deck remembers of a word and by its steps', async () => {
     await updateDeck(TestDataSource, reader.id, first, {
       own: { retention: 0.75, learningSteps: [3, 10] },
@@ -411,9 +403,10 @@ describe('changing the deck of cards', () => {
   });
 
   it('moves the two cards of a word, whichever was asked for', async () => {
-    await practiseByEar(TestDataSource, reader.id, keyOf(TABERU));
+    const writing = { wordId: TABERU.id, reading: 'たべる', kind: 'writing', origin: 'word', deckId: first } as const;
+    await addCards(TestDataSource, reader.id, [writing]);
     await change(second, keyOf(TABERU));
-    expect([await deckOf(TABERU), await deckOf(TABERU, 1)]).toEqual([second, second]);
+    expect([await deckOf(TABERU), await deckOf(TABERU, 2)]).toEqual([second, second]);
   });
 
   it('takes no deck and no card of somebody else', async () => {

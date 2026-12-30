@@ -31,7 +31,7 @@ import {
   UNWRITABLE,
   type Body,
 } from '@app/controllers/studyRequest';
-import { actOnCards, changeDeck, changeByEar, editCard, moveCard, type CardEdit } from '@app/services/study/actions';
+import { actOnCards, changeDeck, editCard, moveCard, type CardEdit } from '@app/services/study/actions';
 import { addCards, keyOfRow, loadCardsByKey, resolveReadings, STUDY_ORIGINS } from '@app/services/study/cards';
 import type { GivenBy, NewCard, StudyOrigin } from '@app/services/study/cards';
 import { changeStudy } from '@app/services/study/db';
@@ -40,13 +40,12 @@ import { assertDeck } from '@app/services/study/decks';
 import { countStudyCards, exportStudyDecks, exportStudyPage } from '@app/services/study/export';
 import { studyGlance } from '@app/services/study/glance';
 import { writingSceneParts } from '@app/services/study/kanji';
-import { practiseByEar } from '@app/services/study/listening';
 import { askForMoreWords } from '@app/services/study/moreWords';
 import { settleReminder } from '@app/services/study/reminders';
 import { saveReviews, undoReview, undoReviews, type IncomingReview } from '@app/services/study/reviews';
 import { pickScenes, segmentIdsOf } from '@app/services/study/scenes';
 import { sentenceWords } from '@app/services/study/sentenceWords';
-import { nextStudyCards, sampleStudyCard, sceneReader, scenesForEar, vocabularyOf } from '@app/services/study/session';
+import { nextStudyCards, sampleStudyCard, sceneReader, vocabularyOf } from '@app/services/study/session';
 import {
   loadStudySettings,
   readSettingsPatch,
@@ -262,12 +261,6 @@ export async function addStudyCards(req: Request, res: Response): Promise<void> 
   const { added, paused, deck } = await changeStudy(AppDataSource, user.id, async (db) => {
     const before = [...(await loadCardsByKey(db, user.id, keys)).values()];
     const resting = before.filter((row) => row.suspended_at !== null && row.removed_at === null);
-    await changeByEar(
-      db,
-      user.id,
-      'restore',
-      before.map((row) => row.id),
-    );
     const deck = await deckForSaved(db, user.id, asked, textOf(name, DECK_NAME_LENGTH) ?? 'My words');
     const inDeck = cards.map((card) => ({ ...card, deckId: deck.id }));
     return {
@@ -317,20 +310,6 @@ export async function changeStudyDeck(req: Request, res: Response): Promise<void
   const id = readId(deck);
   if (!id) throw new InvalidRequestError('Invalid deck');
   res.json(await changeDeck(AppDataSource, user.id, readKeys(keys, CARDS_PER_REQUEST), id));
-}
-
-/** A card by ear for a word the reader studies. Without a scene that is clear enough there is none to make. */
-export async function practiseStudyCardByEar(req: Request, res: Response): Promise<void> {
-  const user = assertReader(req);
-  const { key } = bodyOf(req);
-  const word = parseStudyCardKey(key);
-  if (typeof key !== 'string' || !word || word.wordId < 0) throw new InvalidRequestError('Invalid card');
-  const scenes = await scenesForEar(AppDataSource, await sceneReader(AppDataSource, user), [word]);
-  if (!scenes.has(word.wordId)) {
-    res.json({ key: null, added: false });
-    return;
-  }
-  res.json(await changeStudy(AppDataSource, user.id, (db) => practiseByEar(db, user.id, key)));
 }
 
 /** Text a reader typed or pasted, without the invisible characters that Postgres or Anki would refuse later. */

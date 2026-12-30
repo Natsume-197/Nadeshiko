@@ -55,8 +55,6 @@ export interface NoteTypeOptions {
   showSentence: string;
   /** What the reader moved to the front or took out. A template knows nothing of how new a card is. */
   look: Pick<CardLook, 'front' | 'frontReading' | 'picture' | 'pitch'>;
-  /** What a card by ear is called, and what it asks. */
-  byEar: { label: string; question: string };
 }
 
 /** What the front of the card asks with. A `hint` is the sentence, covered until it is tapped. */
@@ -84,16 +82,15 @@ const FIELDS = {
 } as const satisfies Record<string, keyof CardFace>;
 
 /** Named as in the community's designs, so that a note that changes to one of them goes on asking the same way. */
-const FIELD_NAMES = [...Object.keys(FIELDS), 'IsSentenceCard', 'IsWordAndSentenceCard', 'IsAudioCard', 'IsClickCard'];
+const FIELD_NAMES = [...Object.keys(FIELDS), 'IsSentenceCard', 'IsWordAndSentenceCard', 'IsClickCard'];
 
 /** The fields of one note, in the note type's order. */
-export function nadeshikoFields(face: CardFace, front: CardFront | 'sound'): string[] {
-  const asks = (front === 'sound' ? face.sentenceAudio : face.sentence) ? front : 'word';
+export function nadeshikoFields(face: CardFace, front: CardFront): string[] {
+  const asks = face.sentence ? front : 'word';
   return [
     ...Object.values(FIELDS).map((part) => face[part]),
     asks === 'sentence' ? 'x' : '',
     asks === 'both' ? 'x' : '',
-    asks === 'sound' ? 'x' : '',
     asks === 'hint' ? 'x' : '',
   ];
 }
@@ -107,17 +104,12 @@ const SHOW_PICTURE = "this.classList.toggle('is-shown')";
 const picture = (isCovered: boolean) =>
   `{{#Picture}}<div class="nd-picture {{Tags}}{{^Link}} is-own{{/Link}}${isCovered ? ' is-asked tappable' : ''}" onclick="${SHOW_PICTURE}">{{Picture}}</div>{{/Picture}}`;
 
-const front = ({ byEar, showSentence, look }: NoteTypeOptions) => `<div class="nd nd-front">
-{{#IsAudioCard}}<p class="nd-ear">${byEar.label}</p>
-{{SentenceAudio}}
-<p class="nd-ask">${byEar.question}</p>{{/IsAudioCard}}
-{{^IsAudioCard}}
+const front = ({ showSentence, look }: NoteTypeOptions) => `<div class="nd nd-front">
 ${look.picture === 'front' || look.picture === 'covered' ? picture(look.picture === 'covered') : ''}
 {{^IsSentenceCard}}<div class="nd-word" lang="ja">${look.frontReading === 'always' ? '{{furigana:WordFurigana}}' : '{{Word}}'}</div>{{/IsSentenceCard}}
 {{#IsSentenceCard}}<div class="nd-sentence" lang="ja">{{Sentence}}</div>{{/IsSentenceCard}}
 {{#IsWordAndSentenceCard}}<div class="nd-sentence ${look.front === 'both' ? 'nd-both' : 'nd-hint'}" lang="ja">{{Sentence}}</div>{{/IsWordAndSentenceCard}}
 {{#IsClickCard}}<div class="is-covered tappable" onclick="${UNCOVER}"><span class="nd-cover">${showSentence}</span><div class="nd-lines nd-sentence nd-hint" lang="ja">{{Sentence}}</div></div>{{/IsClickCard}}
-{{/IsAudioCard}}
 </div>`;
 
 /** What the reader's own card brought can be a sound without its sentence. */
@@ -184,8 +176,6 @@ const CSS = `/* Nadeshiko: https://nadeshiko.co */
 .nd-front .nd-sentence { max-width: 34ch; font-size: clamp(22px, 6vw, 32px); line-height: 1.6; }
 .nd-front .nd-both { font-size: clamp(18px, 5vw, 24px); }
 .nd-front .nd-hint { font-size: clamp(16px, 4.4vw, 20px); color: var(--muted); }
-.nd-ear { font-size: 14px; color: var(--muted); }
-.nd-ask { font-size: 20px; font-weight: 600; }
 .nd-sentence b { font-weight: inherit; color: var(--hit); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 
 .nd-back { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -247,8 +237,6 @@ const CSS = `/* Nadeshiko: https://nadeshiko.co */
 .nd .replay-button, .nd .replaybutton { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 36px; height: 36px; margin: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--button); color: var(--muted); text-decoration: none; }
 .nd .replay-button > *, .nd .replaybutton > * { display: none; }
 .nd .replay-button::before, .nd .replaybutton::before { content: ""; width: 20px; height: 20px; background: currentColor; -webkit-mask: ${SPEAKER} center / contain no-repeat; mask: ${SPEAKER} center / contain no-repeat; }
-.nd-front .replay-button, .nd-front .replaybutton { width: 128px; height: 128px; border: 2px solid var(--hit); border-radius: 50%; background: none; color: var(--hit); }
-.nd-front .replay-button::before, .nd-front .replaybutton::before { width: 48px; height: 48px; }
 
 @media (min-width: 760px) {
   .nd-back.has-picture { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 0 22px; padding: 22px; }

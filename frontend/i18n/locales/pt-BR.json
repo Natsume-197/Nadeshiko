@@ -4618,9 +4618,6 @@
       "loadNormal": "Normal",
       "loadLight": "Menos",
       "loadNone": "Nenhuma",
-      "listening": "Praticar também de ouvido",
-      "listeningAbout": "Você ouve a cena, sem texto nem imagem",
-      "listeningAmount": "{count} por dia",
       "newOrder": "Como as novas aparecem",
       "own": "Mostrar as imagens e os sons dos meus cartões",
       "ownRoom": "{count} arquivo, {size} de {limit} | {count} arquivos, {size} de {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "Sempre esquecidos",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "De ouvido"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "Revisões",
@@ -5353,17 +5349,6 @@
       "home": "Sem conexão. Você ainda pode revisar os cartões salvos neste dispositivo.",
       "none": "Ainda não há cartões para salvar",
       "done": "Sem conexão. Neste dispositivo não há mais nada para revisar agora."
-    },
-    "listening": {
-      "label": "De ouvido",
-      "question": "Você entende?",
-      "play": "Reproduzir a cena",
-      "slower": "Mais devagar",
-      "action": "Praticar também de ouvido",
-      "added": "{word}: você também vai ouvi-la nas revisões",
-      "already": "{word}: você já a pratica de ouvido",
-      "none": "{word}: não há uma cena clara o bastante para praticá-la de ouvido",
-      "failed": "Não foi possível carregar o som. Tente de novo."
     },
     "listen": {
       "title": "Ouça suas palavras",

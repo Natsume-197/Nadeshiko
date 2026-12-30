@@ -374,7 +374,7 @@ async function kanaExercises(db: Db, slots: ReadonlyArray<{ wordId: number; key:
 /** Load one batch for the session. Offline cards carry the same paths as the dictionary. */
 export async function exercises(
   db: Db,
-  slots: readonly { wordId: number; key: string; scene?: StudyScene | null }[],
+  slots: readonly { wordId: number; key: string }[],
   words: Map<string, DictionaryCandidate>,
   locale: 'en' | 'es',
   scenes: ReadonlyMap<string, readonly StudyScene[]> = new Map(),
@@ -390,7 +390,7 @@ export async function exercises(
       const word = words.get(key);
       if (!word) continue;
       const reading = parseStudyCardKey(key)?.reading ?? word.reading ?? '';
-      const scene = slot.scene ?? scenes.get(key)?.[0] ?? null;
+      const scene = scenes.get(key)?.[0];
       const answer =
         (scene &&
           writingCue(

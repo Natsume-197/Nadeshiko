@@ -79,7 +79,6 @@ export function settings(overrides: Partial<StudySettings> = {}): StudySettings 
       reminder: null,
       autoFit: true,
       newOrder: 'list',
-      listening: 0,
       own: true,
       waits: true,
       swipe: true,
@@ -135,7 +134,7 @@ export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
   return {
     day: 20_522,
     plus: true,
-    counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0, earLeft: 0 },
+    counts: { due: 0, learning: 0, later: 0, canWait: 0, newLeft: 0, newDone: 0 },
     minutes: 0,
     pace: USUAL_PACE,
     behind: null,

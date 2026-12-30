@@ -217,40 +217,6 @@ describe('picking scenes', () => {
     expect(scenes.get('k')?.map((scene) => scene.segment.publicId)).toEqual(['s2']);
   });
 
-  it('for the ear is a clear one with nothing else unknown, and not the one the word was read in', async () => {
-    const answers = () =>
-      msearch.mockResolvedValue({
-        responses: [
-          sampled([
-            { id: 1, wordIds: [TABERU] },
-            { id: 2, wordIds: [TABERU, 10] },
-            { id: 3, wordIds: [TABERU], characters: 30 },
-          ]),
-        ],
-      });
-    answers();
-    readable({ 1: TABERU, 2: TABERU, 3: TABERU });
-    const pick = async (more: Partial<SceneRequest>, known: number[] = []) =>
-      (await pickScenes(db, [request(more)], reader(known))).get('k')?.map((scene) => scene.segment.publicId);
-
-    expect(await pick({ byEar: 'only', lastRead: 1 })).toEqual(['s3']);
-    msearch.mockResolvedValue({ responses: [sampled([{ id: 2, wordIds: [TABERU, 10] }])] });
-    expect(await pick({ byEar: 'only' })).toBeUndefined();
-    expect(await pick({ byEar: 'rather' })).toEqual(['s2']);
-    // The one it was read in comes back only when there is no other.
-    msearch.mockResolvedValue({
-      responses: [
-        sampled([
-          { id: 1, wordIds: [TABERU] },
-          { id: 2, wordIds: [TABERU, 10] },
-        ]),
-      ],
-    });
-    expect(await pick({ byEar: 'rather', lastRead: 1 })).toEqual(['s2']);
-    msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [TABERU] }])] });
-    expect(await pick({ byEar: 'rather', lastRead: 1 })).toEqual(['s1']);
-  });
-
   it('keeps out what the spoiler guard says', async () => {
     const guard = { bool: { must: [{ term: { mediaId: 7 } }] } };
     watched.mockResolvedValue({ watchedMediaIds: new Set(), spoilerMustNot: [guard] });
@@ -276,16 +242,11 @@ describe('picking scenes', () => {
     expect(filter).toContainEqual({ terms: { mediaId: [7] } });
     expect(filter).toContainEqual({ terms: { wordIds: [TABERU] } });
 
-    // Not for a word that no title gave, nor to write it or to begin with it by ear.
+    // Not for a word that no title gave, nor to write it.
+    answer();
+    expect((await pickScenes(db, [request()], reader())).size).toBe(0);
+    expect(msearch).toHaveBeenCalledTimes(1);
     const writing = { key: `${TABERU}:たべる:writing` };
-    for (const [ask, studied] of [
-      [request(), undefined],
-      [request({ byEar: 'only' }), new Set([7])],
-    ] as const) {
-      answer();
-      expect((await pickScenes(db, [ask], { ...reader(), studied })).size).toBe(0);
-      expect(msearch).toHaveBeenCalledTimes(1);
-    }
     msearch.mockReset().mockResolvedValue({ responses: [sampled([])] });
     await pickScenes(db, [request(writing)], { ...reader(), studied: new Set([7]) });
     // The search and the one by its exact spelling, and no more.

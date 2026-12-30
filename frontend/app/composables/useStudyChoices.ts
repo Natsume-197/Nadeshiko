@@ -1,5 +1,4 @@
 import { CARD_TEMPLATES } from '#shared/utils/cardTemplates';
-import { LISTENING_AMOUNTS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { dragChoices, sideAnswer } from '~/utils/cardDrag';
 import type { StudyOptions } from '~/utils/study';
 
@@ -120,11 +119,6 @@ export function useStudyChoices() {
       { value: null, label: t('study.settings.off') },
       ...named(now === null ? [8, 12, 18, 20, 22] : inOrder([8, 12, 18, 20, 22], now), hourText),
     ],
-    listenings: computed(() =>
-      named(LISTENING_AMOUNTS, (count) =>
-        count === 0 ? t('study.settings.off') : t('study.settings.listeningAmount', { count: formatNumber(count) }),
-      ),
-    ),
     reviewOrders: listed<'order'>([
       ['due', 'orderDue'],
       ['fragile', 'orderFragile'],

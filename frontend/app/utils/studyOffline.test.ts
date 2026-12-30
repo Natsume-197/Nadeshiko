@@ -143,19 +143,6 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept, answers, NOON + 2 * DAY)).toContain(3);
   });
 
-  test('a card by ear waits for a day on which its word is not read', () => {
-    const ear = (n: number, day = 0) => ({ ...review(n, day), key: `${n}:たべる:listening`, byEar: true });
-    const dealt = (...args: Parameters<typeof dealPlan>) => dealPlan(...args).cards.map((card) => card.key);
-    // The server gives the second one for tomorrow: its word was read before these cards came.
-    const kept = plan([review(1), ear(1), { ...ear(2), day: TODAY + 1 }, ear(3)]);
-
-    expect(dealt(kept, [], NOON)).toEqual([key(1), ear(3).key]);
-    expect(dealt(kept, [said(1, 3)], NOON + MINUTE)).toEqual([ear(3).key]);
-    expect(dealt(kept, [said(1, 3)], NOON + DAY)).toEqual([ear(1).key, ear(2).key, ear(3).key]);
-    // Nor does it come while its word is still to be read.
-    expect(dealt(kept, [], NOON + DAY)).toEqual([key(1), ear(2).key, ear(3).key]);
-  });
-
   test('an answer the kept card has behind it does not count twice', () => {
     const card = review(1);
     const answered = { ...card, schedule: applyReview(card.schedule, 1, NOON, { rules: RULES, seed: card.key }) };
@@ -186,11 +173,10 @@ describe('dealing the cards kept here', () => {
     expect(deal(kept, [...answers, said(1, 1, NOON + DAY)], NOON + DAY + 11 * MINUTE)).toContain(1);
   });
 
-  test('a word that an answer paused is gone, and its card by ear with it', () => {
+  test('a card that an answer paused is gone', () => {
     const slips = { ...review(1), schedule: { ...review(1).schedule, lapses: 5 } };
-    const ear = { ...review(1), key: '1:たべる:listening', byEar: true };
     const kept = (slipPause: boolean) => ({
-      ...plan([slips, ear, review(2)]),
+      ...plan([slips, review(2)]),
       settings: settings({ options: { slipPause } as never }),
     });
     const answers = [said(1, 1)];

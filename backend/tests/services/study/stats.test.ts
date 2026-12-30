@@ -428,22 +428,13 @@ describe('what comes in the next days', () => {
   });
 
   it('leaves out new, paused and removed cards', async () => {
-    await card(TABERU, [], { kind: 1, dueAt: '2026-03-25T04:00:00Z' });
+    await card(TABERU, [], { kind: 2, dueAt: '2026-03-25T04:00:00Z' });
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(TABERU)]);
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(KAO)]);
 
     expect(await days()).toEqual([
       ['2026-03-31', 1],
       ['2026-04-29', 1],
-    ]);
-  });
-
-  it('has a card by ear on the day after its word is read', async () => {
-    await card(TABERU, [{ at: '2026-03-20T12:00:00Z', gave: 5 }], { kind: 1, dueAt: '2026-03-30T04:00:00Z' });
-
-    expect((await days()).slice(0, 2)).toEqual([
-      ['2026-03-31', 2],
-      ['2026-04-01', 2],
     ]);
   });
 
@@ -462,7 +453,7 @@ describe('what comes in the next days', () => {
     const { options } = await settings();
     // The review of today failed, and comes back in a while.
     const failedToday = [{ at: '2026-03-31T09:58:00Z', gave: -600, rating: 1 }];
-    await card(NANI, failedToday, { kind: 1, dueAt: '2026-03-31T10:08:00Z' });
+    await card(NANI, failedToday, { kind: 2, dueAt: '2026-03-31T10:08:00Z' });
 
     expect(await days({ options: { ...options, catchUp: { perDay: 1, since: 20_000 } } })).toEqual([
       ['2026-03-31', 1],
@@ -533,7 +524,7 @@ describe('words known', () => {
       { at: '2026-03-10T12:00:00Z', gave: 25 },
       { at: '2026-03-20T12:00:00Z', gave: -600, rating: 1 },
     ]);
-    await card(TABERU, [{ at: '2026-03-15T12:00:00Z', gave: 25 }], { kind: 1 });
+    await card(TABERU, [{ at: '2026-03-15T12:00:00Z', gave: 25 }], { kind: 2 });
     await card(NOMU, [{ at: '2026-03-18T12:00:00Z', gave: 25 }]);
     await card(KAO, [{ at: '2026-03-19T12:00:00Z', gave: 25 }]);
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(NOMU)]);

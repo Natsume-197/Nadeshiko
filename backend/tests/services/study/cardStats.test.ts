@@ -37,8 +37,6 @@ interface Card {
   created?: string;
   stability?: number | null;
   difficulty?: number | null;
-  /** By ear. */
-  ear?: boolean;
   owner?: User;
   deck?: number | null;
 }
@@ -52,7 +50,6 @@ const card = (
     created = '2026-03-01T12:00:00Z',
     stability = state === 0 ? null : days,
     difficulty = state === 0 ? null : 5.5,
-    ear = false,
     owner = reader,
     deck = null,
   }: Card = {},
@@ -60,8 +57,8 @@ const card = (
   TestDataSource.query(
     `INSERT INTO "StudyCard" (user_id, word_id, reading, kind, state, interval_days, due_at, last_review_at, created_at,
                               stability, difficulty, added_from, deck_id)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'list', $12)`,
-    [owner.id, word.id, word.kana[0], Number(ear), state, days, due, last, created, stability, difficulty, deck],
+     VALUES ($1, $2, $3, 0, $4, $5, $6, $7, $8, $9, $10, 'list', $11)`,
+    [owner.id, word.id, word.kana[0], state, days, due, last, created, stability, difficulty, deck],
   );
 const stats = async (deck: number | null = null) =>
   cardStats(
@@ -105,13 +102,11 @@ describe('how the cards are', () => {
     await card(TABERU, { state: 0, due: '2026-03-30T12:00:00Z' });
     await card(NOMU, { days: 9, due: '2026-03-31T04:00:00Z' });
     await card(KAO, { days: 9, due: '2026-04-01T04:00:00Z', last: '2026-03-23T12:00:00Z' });
-    // Its word is read today, so by ear it waits.
     await card(YABAI, { days: 30, due: '2026-03-31T04:00:00Z' });
-    await card(YABAI, { days: 30, due: '2026-03-31T04:00:00Z', ear: true });
-    expect((await stats()).counts).toEqual({ ...NONE, new: 1, young: 2, mature: 1, buried: 1 });
+    expect((await stats()).counts).toEqual({ ...NONE, new: 1, young: 2, mature: 1 });
 
     await actOnCards(TestDataSource, reader.id, 'later', [keyOf(TABERU), keyOf(NOMU)]);
-    expect((await stats()).counts).toEqual({ ...NONE, young: 1, mature: 1, buried: 3 });
+    expect((await stats()).counts).toEqual({ ...NONE, young: 1, mature: 1, buried: 2 });
   });
 
   it('is told by days, by how hard they are and by how well they are remembered now', async () => {
@@ -198,18 +193,14 @@ describe('when they come back', () => {
     expect(load).toBe(2);
   });
 
-  it('leaves out what does not come by itself, and puts tomorrow what waits', async () => {
+  it('leaves out what does not come by itself', async () => {
     await card(TABERU, { days: 5 });
     await card(NOMU, { days: 5 });
     await card(YABAI, { days: 30, due: '2026-03-31T04:00:00Z' });
-    await card(YABAI, { days: 30, due: '2026-03-31T04:00:00Z', ear: true });
     await actOnCards(TestDataSource, reader.id, 'suspend', [keyOf(TABERU)]);
     await actOnCards(TestDataSource, reader.id, 'remove', [keyOf(NOMU)]);
 
-    expect((await stats()).due).toEqual([
-      [0, 1],
-      [1, 1],
-    ]);
+    expect((await stats()).due).toEqual([[0, 1]]);
   });
 });
 

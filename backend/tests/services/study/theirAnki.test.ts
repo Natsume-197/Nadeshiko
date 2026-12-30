@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
+import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { ListenWords } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { User } from '@app/models';
 import { seedCoreFixtures } from '../../fixtures/core';
@@ -41,7 +41,6 @@ import { ankiCardDetail, type CardListing, listCardKeys, listCards } from '@app/
 import { addCards, studiedWords } from '@app/services/study/cards';
 import { browseCards } from '@app/services/study/comingWords';
 import { wordsToListen } from '@app/services/study/listen';
-import { wordsForEar } from '@app/services/study/listening';
 import { saveReviews } from '@app/services/study/reviews';
 import type { SceneRequest } from '@app/services/study/scenes';
 import { nextStudyCards } from '@app/services/study/session';
@@ -62,8 +61,6 @@ let now: number;
 
 const settings = () => loadStudySettings(TestDataSource, reader.id);
 const today = () => studyDayOf(now, 'UTC', 4);
-/** When a review comes back, as the list of the deck has it: in the middle of a day. */
-const dueOn = (day: number) => studyDayStart(day, 'UTC', 4) + DAY / 2;
 const summary = async () => studySummary(TestDataSource, reader, await settings());
 const save = (...reviews: Parameters<typeof saveReviews>[2]) => saveReviews(TestDataSource, reader.id, reviews);
 /** Saves words by hand in a deck of their own. */
@@ -171,49 +168,6 @@ describe('a word that is in both', () => {
     expect(await summary()).toMatchObject({ saved: 1, counts: { newLeft: 1 } });
   });
 
-  it('can still be practised by ear, on another day than it is read there', async () => {
-    await due(TABERU);
-    await TestDataSource.query(
-      `INSERT INTO "StudyCard" (user_id, word_id, reading, kind, state, interval_days, due_at, last_review_at, added_from)
-       VALUES ($1, $2, $3, 1, 2, 3, now() - interval '1 hour', now() - interval '3 days', 'word')`,
-      [reader.id, TABERU.id, TABERU.kana[0]],
-    );
-    await deck([{ word: TABERU, state: 2, days: 30 }]);
-    const dates = (dueIn: number, seenAgo: number) =>
-      TestDataSource.query(`UPDATE "AnkiEntry" SET due_at = $1, last_review_at = $2`, [
-        new Date(dueOn(today() + dueIn)),
-        new Date(now - seenAgo * DAY),
-      ]);
-
-    await dates(30, 9);
-    expect((await summary()).counts.due).toBe(1);
-    await dates(0, 9);
-    expect((await summary()).counts.due).toBe(0);
-    await dates(30, 0);
-    expect((await summary()).counts.due).toBe(0);
-  });
-
-  it('can begin to be practised by ear', async () => {
-    await due(TABERU, NOMU, KAO);
-    await TestDataSource.query(
-      `UPDATE "StudyCard" SET interval_days = 30, due_at = now() + interval '9 days', last_review_at = now() - interval '21 days'`,
-    );
-    await deck([
-      { word: TABERU, state: 2, days: 30, dueAt: dueOn(today() + 9), last: now - 21 * DAY },
-      { word: NOMU, state: 2, days: 30, dueAt: dueOn(today()), last: now - 30 * DAY },
-    ]);
-
-    // 飲む is read today in Anki.
-    const words = await wordsForEar(
-      TestDataSource,
-      reader.id,
-      await settings(),
-      new Date(today() * DAY + 4 * 60 * MINUTE).toISOString(),
-      5,
-    );
-    expect(words.map(({ wordId }) => wordId).toSorted()).toEqual([TABERU.id, KAO.id].toSorted());
-  });
-
   it('takes no place of the day here when it is answered there', async () => {
     await saveStudySettings(TestDataSource, reader.id, { newPerDay: 1, options: { maxReviews: 1 } });
     await due(NOMU, KAO);
@@ -311,7 +265,7 @@ describe('the list of cards', () => {
     });
     expect(found.get('何')).toMatchObject({ standing: 'paused', dueIn: null });
     expect(counts).toMatchObject({ all: 6, new: 2, learning: 0, young: 2, mature: 1, paused: 1 });
-    expect(marks).toEqual({ slipping: 1, byEar: 0 });
+    expect(marks).toEqual({ slipping: 1 });
     expect(new Map(decks.map((one) => [one.deck, one.cards]))).toEqual(
       new Map([
         [await deckHere(id), 4],

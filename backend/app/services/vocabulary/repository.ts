@@ -234,7 +234,7 @@ async function pauseStudyCards(
   const words = [userId, wordIds.map(spokenWord)];
   await db.query(
     `UPDATE "StudyCard" SET suspended_at = ${paused ? 'COALESCE(suspended_at, now())' : 'NULL'}
-      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND kind IN (0,1)`,
+      WHERE user_id = $1 AND word_id = ANY($2::int[]) AND kind = 0`,
     words,
   );
   if (state !== VOCAB_STATE.UNKNOWN) return;

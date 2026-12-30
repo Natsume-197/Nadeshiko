@@ -119,38 +119,6 @@ it('leaves out what is paused or removed', async () => {
   expect(dealt(await ahead())).toEqual({ [left]: 0 });
 });
 
-it('gives a card by ear from the first day on which its word is not read', async () => {
-  const [asked, readToday, later, late] = (await have([0, 0, 2, 0])) as [string, string, string, string];
-  /** The same word by ear, due that many days from today. */
-  const byEar = async (key: string, due: number) => {
-    await TestDataSource.query(
-      `INSERT INTO "StudyCard" (user_id, word_id, reading, kind, state, stability, difficulty, due_at, last_review_at,
-                                interval_days, reps, added_from, deck_id)
-       VALUES ($1, $2, $3, 1, 2, 10, 5, $4, now() - interval '9 days', 10, 3, 'word', $5)`,
-      [
-        reader.id,
-        Number(key.split(':')[0]),
-        key.split(':')[1],
-        new Date(studyDayStart(today + due, 'UTC', 4)).toISOString(),
-        deck,
-      ],
-    );
-    return key.replace('reading', 'listening');
-  };
-  const ears = [await byEar(asked, 0), await byEar(readToday, -2), await byEar(later, 0), await byEar(late, -3)];
-  await saveReviews(TestDataSource, reader.id, [{ ...knew(KAO, Date.now()), key: readToday }]);
-
-  expect(dealt(await ahead())).toEqual({
-    [asked]: 0,
-    [ears[0] as string]: 1,
-    [ears[1] as string]: 1,
-    [later]: 2,
-    [ears[2] as string]: 0,
-    [late]: 0,
-    [ears[3] as string]: 0,
-  });
-});
-
 describe('what each day has room for', () => {
   it('is the calm pace after a break for all the decks together, less what was done today, and no new words', async () => {
     const { deck: other } = await seedDeck(reader.id, [], { name: 'Other', settings: { maxReviews: 1 } });

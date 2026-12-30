@@ -4618,9 +4618,6 @@
       "loadNormal": "正常",
       "loadLight": "減少",
       "loadNone": "無",
-      "listening": "也用聽力練習",
-      "listeningAbout": "只聽場景，不顯示文字和圖片",
-      "listeningAmount": "每天 {count} 個",
       "newOrder": "新單字的出現方式",
       "own": "使用卡片原有的圖片和聲音",
       "ownRoom": "{count} 個檔案，已用 {size}，共 {limit} | {count} 個檔案，已用 {size}，共 {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "經常忘記",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "聽力"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "複習",
@@ -5353,17 +5349,6 @@
       "home": "沒有網路連線。你仍然可以複習儲存在這部裝置上的卡片。",
       "none": "還沒有可儲存的卡片",
       "done": "沒有網路連線。這部裝置上現在沒有需要複習的卡片了。"
-    },
-    "listening": {
-      "label": "聽力",
-      "question": "聽懂了嗎？",
-      "play": "播放場景",
-      "slower": "慢一點",
-      "action": "也用聽力練習",
-      "added": "{word}：複習時也會聽到它",
-      "already": "{word}：已經在用聽力練習",
-      "none": "{word}：沒有足夠清晰的場景可用於聽力練習",
-      "failed": "無法載入聲音。請再試一次。"
     },
     "listen": {
       "title": "聽單字",

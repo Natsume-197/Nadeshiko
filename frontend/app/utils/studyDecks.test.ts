@@ -49,8 +49,8 @@ describe('a deck', () => {
   });
 });
 
-test('all of them make one day, with the new words by ear among the new', () => {
-  const day = summary({ counts: { ...counts, due: 30, learning: 4, later: 2, newLeft: 8, earLeft: 5 }, minutes: 9 });
+test('all of them make one day', () => {
+  const day = summary({ counts: { ...counts, due: 30, learning: 4, later: 2, newLeft: 13 }, minutes: 9 });
   expect(allToday(day, [])).toEqual({ fresh: 13, learning: 6, due: 26, minutes: 9 });
   const anki = [deckView({ counts: { fresh: 4, learning: 0, due: 9, later: 0, done: 0 }, minutes: 5 })];
   expect(allToday(day, anki)).toEqual({ fresh: 17, learning: 6, due: 35, minutes: 14 });

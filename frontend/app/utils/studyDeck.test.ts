@@ -129,5 +129,5 @@ test('the deck starts on its earliest due day, so no card is due before it', () 
 
 test('noteGuid leaves out the usual kind of card and says the others', () => {
   expect(noteGuid('1358280:たべる:reading')).toBe('nadeshiko:1358280:たべる');
-  expect(noteGuid('1358280:たべる:listening')).toBe('nadeshiko:1358280:たべる:listening');
+  expect(noteGuid('1358280:たべる:writing')).toBe('nadeshiko:1358280:たべる:writing');
 });

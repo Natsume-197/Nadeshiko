@@ -106,8 +106,6 @@ export interface StudyCard {
   /** The reader's own meaning, shown instead of the dictionary's. */
   meaning: string | null;
   note: string | null;
-  /** The scene is heard first, without its text or its picture. */
-  byEar?: boolean;
   /** From the ones this device keeps, dealt without the server. */
   kept?: true;
 }
@@ -405,12 +403,6 @@ export const studyApi = {
   ) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
   removeSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'DELETE' }),
   restoreSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}/restore`, { method: 'POST' }),
-  /** A second card for a word, by ear. Its key is null when no scene of the word is clear enough. */
-  byEar: (key: string, reader: number) =>
-    $fetch<{ key: string | null; added: boolean }>(`${STUDY_API}/cards/by-ear`, {
-      method: 'POST',
-      body: { key, reader },
-    }),
   /** The words of one sentence worth a card. */
   sentence: (segment: string, locale: 'en' | 'es') =>
     $fetch<{ words: SentenceWord[] }>(`${STUDY_API}/sentence`, { query: { segment, locale } }),
@@ -475,7 +467,7 @@ export const studyApi = {
 
 /** Cards to answer now, in one deck or in all of them. */
 export function leftIn({ counts, decks }: Pick<StudySummary, 'counts' | 'decks'>, deck?: number): number {
-  if (deck === undefined) return counts.due + counts.newLeft + (counts.earLeft ?? 0);
+  if (deck === undefined) return counts.due + counts.newLeft;
   const today = decks.find(({ id }) => id === deck)?.today;
   return today ? today.fresh + today.due : 0;
 }
@@ -569,7 +561,7 @@ export function soundsOf(
   side: 'front' | 'back',
   { frontSound, backSound }: Pick<StudyOptions, 'frontSound' | 'backSound'>,
 ): string[] {
-  const said = side === 'back' ? backSound : card.byEar ? 'scene' : frontSound;
+  const said = side === 'back' ? backSound : frontSound;
   const word = said === 'word' || said === 'both' || (said === 'new' && card.schedule.state === 'new');
   const sounds = [word ? wordSound(card) : null, said === 'scene' || said === 'both' ? sceneSound(card) : null];
   return [...new Set(sounds.filter((sound) => sound !== null))];

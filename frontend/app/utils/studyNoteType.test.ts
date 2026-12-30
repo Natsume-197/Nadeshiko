@@ -20,13 +20,12 @@ const OPTIONS = {
   showTranslation: 'Show translation',
   showSentence: 'Show sentence',
   look: OPEN_LOOK,
-  byEar: { label: 'By ear', question: 'Do you understand it?' },
 };
 
 /** The text of a side, as Anki fills it in. */
 function side(
   which: 'front' | 'back',
-  front: CardFront | 'sound',
+  front: CardFront,
   card = face,
   coverTranslation = false,
   look: Partial<CardLook> = {},
@@ -74,8 +73,6 @@ describe('the front', () => {
     expect(side('front', 'word', face, false, { picture: 'covered' })).toMatch(
       /class="nd-picture[^"]* is-asked tappable"/,
     );
-    // Only by ear is the picture nowhere before the answer.
-    expect(side('front', 'sound', face, false, { picture: 'front' })).not.toContain('<img');
   });
 
   test('a card without a scene asks with the word, whatever the reader chose', () => {
@@ -90,14 +87,6 @@ describe('the front', () => {
     expect(text(side('back', 'sentence', bare))).toBe(
       '食べる タ ベ ル 1 Ichidan verb to eat 2 to live on &lt;a salary&gt;',
     );
-    // With nothing to hear, a card by ear would be blank, and Anki has no card without a front.
-    expect(text(side('front', 'sound', bare))).toBe('食べる');
-  });
-
-  test('a card by ear has only the sound, and nothing that gives the answer away', () => {
-    expect(text(side('front', 'sound'))).toBe('By ear [sound:scene-1.mp3] Do you understand it?');
-    expect(side('front', 'sound')).not.toMatch(/<img|食|パン/);
-    expect(side('back', 'sound')).toBe(side('back', 'word'));
   });
 });
 

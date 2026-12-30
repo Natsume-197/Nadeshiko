@@ -76,8 +76,8 @@ export async function roundsState(
       ? doneBetween(db, reader.id, settings, { from: saved.from, until: rounds ? now + MINUTE : endOf(saved) })
       : [],
   ]);
-  const { newLeft, earLeft = 0, due, learning } = here.counts;
-  const cards = newLeft + earLeft + due + inAnki.fresh + inAnki.due;
+  const { newLeft, due, learning } = here.counts;
+  const cards = newLeft + due + inAnki.fresh + inAnki.due;
   return {
     rounds,
     times: rounds ? times : [],

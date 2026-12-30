@@ -1,6 +1,6 @@
 import { usualWeights, versionOf } from '@brigadasos/nadeshiko-shared/fsrs';
 import { ankiStepsLeft } from '@brigadasos/nadeshiko-shared/ankiHistory';
-import { parseStudyCardKey, type StudyRules, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
+import type { StudyRules, StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { ANKI_LEARNING, ANKI_NEW, ANKI_RELEARNING, ANKI_REVIEW, type AnkiCard } from '~/utils/ankiPackage';
 import type { ExportedCard } from '~/utils/study';
@@ -62,5 +62,3 @@ export function firstStudyDay(cards: readonly ExportedCard[], rules: StudyRules,
     day(now),
   );
 }
-
-export const isByEar = ({ key }: Pick<ExportedCard, 'key'>) => parseStudyCardKey(key)?.kind === 'listening';

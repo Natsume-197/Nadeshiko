@@ -94,7 +94,7 @@ export async function wordsToListen(
 ): Promise<ListenList> {
   const today = todayOf(settings);
   const day = await lastDay(db, reader.id, settings);
-  // A word can have two cards, one to read it and one by ear.
+  // A word can have two cards, one to read it and one to write it.
   const byWord = new Map<number, { card: StudyCardRow; cardIds: string[] }>();
   for (const card of await cardsOf(db, reader.id, settings, words, day)) {
     const word = byWord.get(card.word_id) ?? { card, cardIds: [] };

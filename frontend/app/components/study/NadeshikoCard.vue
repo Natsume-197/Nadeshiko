@@ -106,7 +106,7 @@ const textSize = computed(() => ({ '--card-text': TEXT_SCALE[props.look.textSize
       </p>
     </div>
     <p v-if="frontRuns.length > 0" class="study-front__sentence" :class="{ 'is-alone': !asksWord, 'ph-no-capture': own }" lang="ja" data-testid="study-front-sentence"><span v-for="(run, i) in frontRuns" :key="i" :class="run.classes">{{ run.text }}</span></p>
-    <UiAudioButton v-if="heard" class="study-front__play" :playing="playing" :aria-label="t('study.listening.play')" data-testid="study-front-play" @click.stop="emit('play')" />
+    <UiAudioButton v-if="heard" class="study-front__play" :playing="playing" :aria-label="t('segment.playAudio')" data-testid="study-front-play" @click.stop="emit('play')" />
   </div>
 
   <div v-else class="study-back" :style="textSize" data-testid="study-back">

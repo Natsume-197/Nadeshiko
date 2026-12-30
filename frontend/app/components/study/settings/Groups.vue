@@ -89,7 +89,6 @@ watch(isComparing, () => {
 const profiles = computed(() =>
   [t('study.card.usual'), ...(props.settings.options.profiles ?? []).map(({ name }) => name)].join(', '),
 );
-const listening = option('listening');
 
 const buttons = option('buttons');
 const BUTTONS = ([2, 4] as const).map((value) => ({ value, label: String(value) }));
@@ -223,9 +222,6 @@ const anki = computed(() => {
 
     <StudyGroup page :title="t('study.settings.cards')">
       <StudySettingsDoor :name="t('study.card.title')" :value="profiles" data-testid="study-open-card" @click="emit('open', 'card')" />
-      <StudySettingsRow :name="t('study.settings.listening')">
-        <StudySelect v-model="listening" :options="choices.listenings.value" :name="t('study.settings.listening')" test-id="study-set-listening" />
-      </StudySettingsRow>
     </StudyGroup>
 
     <StudyGroup page :title="t('study.settings.session')">

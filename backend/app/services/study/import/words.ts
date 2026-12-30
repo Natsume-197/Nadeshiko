@@ -65,7 +65,7 @@ export async function findWords(
     return {
       wordId: spokenWord(id),
       reading: cleanAnkiFieldValue(card.reading ?? card.word).cleaned,
-      kind: card.byEar ? ('listening' as const) : undefined,
+      kind: 'reading' as const,
     };
   });
   const words = wanted.flatMap((word) => (typeof word === 'string' || word.kind === 'card' ? [] : [word]));

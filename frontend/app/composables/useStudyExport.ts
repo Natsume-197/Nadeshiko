@@ -9,7 +9,7 @@ import { download } from '~/utils/episodeExport';
 import { posthog } from '~/utils/posthogClient';
 import { type ExportedCard, isOfNoWord, studyApi, type StudyExportPage, type StudySettings } from '~/utils/study';
 import { faceFiles, type FaceCard, type FaceFile } from '~/utils/studyCardFace';
-import { ankiCard, ankiReviews, ankiWeights, firstStudyDay, isByEar, noteGuid } from '~/utils/studyDeck';
+import { ankiCard, ankiReviews, ankiWeights, firstStudyDay, noteGuid } from '~/utils/studyDeck';
 import { backupFile, csvFile, csvRow } from '~/utils/studyFiles';
 import { asksWith, kanjiNote, type CardFront } from '~/utils/studyNoteType';
 import { templateFields } from '~/utils/studyTemplate';
@@ -143,9 +143,10 @@ export function useStudyExport() {
   /** How the cards look in Anki: as they look here, in the template the reader studies with. */
   async function lookOf(options: StudySettings['options'], signal: AbortSignal) {
     const { front, hideTranslation, template } = options;
-    const ours = { noteType: notes.noteType(options), fields: notes.fields };
     const id = templateOf(template);
-    if (!id) return { ...ours, ours, front, files: [], notices: [], about: '' };
+    if (!id) {
+      return { noteType: notes.noteType(options), fields: notes.fields, front, files: [], notices: [], about: '' };
+    }
     const context = faceContext(hideTranslation);
     const original = await load(id, true);
     signal.throwIfAborted();
@@ -157,7 +158,6 @@ export function useStudyExport() {
     return {
       noteType: { ...original, borrowed: true },
       fields,
-      ours,
       front,
       files: (original.files ?? []).map((file) => ({ name: file, url: folder(id) + file })),
       // Anki keeps the files whose name starts like this, although no card shows them.
@@ -191,12 +191,7 @@ export function useStudyExport() {
         return {
           guid: noteGuid(card.key),
           addedAt: card.addedAt,
-          // As on the site, a card by ear has our look whatever the reader chose for the rest.
-          ...(content.kanji
-            ? kanjiNote(content.kanji, content.scene)
-            : isByEar(card)
-              ? { noteType: look.ours.noteType, fields: look.ours.fields(face, 'sound', place) }
-              : { fields: look.fields(face, asks, place) }),
+          ...(content.kanji ? kanjiNote(content.kanji, content.scene) : { fields: look.fields(face, asks, place) }),
           tags: cardTags(content),
           card: ankiCard(card, rules, firstDay, position),
           reviews: ankiReviews(card, rules),

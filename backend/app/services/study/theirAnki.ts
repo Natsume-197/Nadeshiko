@@ -11,18 +11,12 @@ export const THEIR_DECKS = `(SELECT id FROM "AnkiDeck" WHERE user_id = $1 AND st
 
 /**
  * With the reader as `$1` and their cards as `c`: the word of a card is asked in their Anki. One that is new here waits for
- * its turn there. One that has begun here goes on until it begins there. What is practised by ear is only here.
+ * its turn there. One that has begun here goes on until it begins there. What is written is only here.
  */
 export const askedInAnki = (card: 'c' | 'o' = 'c'): string => `EXISTS (
   SELECT 1 FROM "AnkiEntry" e
    WHERE e.deck_id IN ${THEIR_DECKS} AND e.word_id = ${card}.word_id AND ${card}.kind = 0 AND NOT e.suspended
      AND (e.state <> 0 OR ${card}.state = 0))`;
-
-/** The word of `c` is read in their Anki on the study day that began at `today`, or could be. */
-export const readInAnki = (today: string): string => `EXISTS (
-  SELECT 1 FROM "AnkiEntry" e
-   WHERE e.deck_id IN ${THEIR_DECKS} AND e.word_id = c.word_id AND e.state <> 0 AND NOT e.suspended
-     AND (e.last_review_at >= ${today}::timestamptz OR e.due_at < ${today}::timestamptz + interval '23 hours'))`;
 
 /** The cards of reader `$1` whose words are counted with their Anki, which has told what was done with them. */
 export const CARDS_IN_ANKI = `SELECT c.id FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id

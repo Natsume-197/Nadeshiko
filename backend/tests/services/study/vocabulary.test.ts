@@ -74,14 +74,14 @@ describe('the vocabulary profile', () => {
     expect(await stored()).toEqual({ [TABERU.id]: 2 });
   });
 
-  it('goes by the card a word is read on, not by the one by ear', async () => {
-    const byEar = (word: typeof TABERU) => ({ key: keyOf(word).replace('reading', 'listening') });
+  it('goes by the card a word is read on, not by the one to write it', async () => {
+    const written = (word: typeof TABERU) => ({ key: keyOf(word).replace('reading', 'writing') });
     await saveReviews(TestDataSource, reader.id, [
       knew(TABERU, now),
-      knew(TABERU, now, byEar(TABERU)),
-      knew(NOMU, now, byEar(NOMU)),
+      knew(TABERU, now, written(TABERU)),
+      knew(NOMU, now, written(NOMU)),
     ]);
-    await TestDataSource.query(`UPDATE "StudyCard" SET interval_days = 25 WHERE kind = 1`);
+    await TestDataSource.query(`UPDATE "StudyCard" SET interval_days = 25 WHERE kind = 2`);
 
     await sync();
 

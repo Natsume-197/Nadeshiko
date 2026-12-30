@@ -4618,9 +4618,6 @@
       "loadNormal": "Normal",
       "loadLight": "Lebih sedikit",
       "loadNone": "Tidak ada",
-      "listening": "Latih juga dengan telinga",
-      "listeningAbout": "Kamu mendengar adegannya, tanpa teks atau gambar",
-      "listeningAmount": "{count} per hari",
       "newOrder": "Cara kata baru muncul",
       "own": "Tampilkan gambar dan suara dari kartuku",
       "ownRoom": "{count} file, {size} dari {limit} | {count} file, {size} dari {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "Sering terlupa",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "Dengan telinga"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "Tinjauan",
@@ -5353,17 +5349,6 @@
       "home": "Tidak ada koneksi. Kamu tetap bisa mengulas kartu yang tersimpan di perangkat ini.",
       "none": "Belum ada kartu untuk disimpan",
       "done": "Tidak ada koneksi. Di perangkat ini tidak ada lagi yang perlu diulas sekarang."
-    },
-    "listening": {
-      "label": "Dengan telinga",
-      "question": "Apakah kamu memahaminya?",
-      "play": "Putar adegan",
-      "slower": "Lebih lambat",
-      "action": "Latih juga dengan telinga",
-      "added": "{word}: kamu juga akan mendengarnya saat mengulang",
-      "already": "{word}: sudah kamu latih dengan telinga",
-      "none": "{word}: tidak ada adegan yang cukup jelas untuk dilatih dengan telinga",
-      "failed": "Suara tidak bisa dimuat. Coba lagi."
     },
     "listen": {
       "title": "Dengarkan kata-katamu",

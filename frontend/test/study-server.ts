@@ -117,7 +117,7 @@ export class StudyServer {
       return {
         summary: summary({
           today: { answers, words: answers, seconds: 60 },
-          counts: { due: this.queue.length, learning: 0, later: 0, canWait: 0, newLeft, newDone: 0, earLeft: 0 },
+          counts: { due: this.queue.length, learning: 0, later: 0, canWait: 0, newLeft, newDone: 0 },
           ahead: this.tomorrow.length,
           decks: this.theirs,
         }),

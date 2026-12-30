@@ -84,7 +84,6 @@ vi.stubGlobal('useDropdownState', () => ({
   isTokenTooltipOpen: ref(false),
   dismissTokenTooltips: () => {},
 }));
-vi.stubGlobal('useStudyWords', () => ({ practiseByEar: vi.fn() }));
 vi.stubGlobal('useOfflineStudy', () => ({ refresh: vi.fn() }));
 vi.stubGlobal('useCardTemplates', () => ({ templateOf: (id?: string) => (id === 'kiku' ? id : null) }));
 vi.stubGlobal('useStudySession', useStudySession);

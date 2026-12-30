@@ -38,7 +38,7 @@ test.each([
 test.each([
   ['note:jg.2', true],
   ['1358280:たべる:reading', false],
-  ['1358280:たべる:listening', false],
+  ['1358280:たべる:writing', false],
   ['kanji:食:writing', false],
   ['kana:あ:recognition', false],
 ])('%s is of no word: %s', (key, expected) => {
@@ -74,8 +74,6 @@ describe('what sounds by itself', () => {
     const options = { ...usual, frontSound };
     expect(soundsOf(studyCard(), 'front', options)).toEqual(ofNew);
     expect(soundsOf(known, 'front', options)).toEqual(ofKnown);
-    // One by ear is its scene, whatever the others have.
-    expect(soundsOf({ ...known, byEar: true }, 'front', options)).toEqual([said]);
   });
 
   test.each([

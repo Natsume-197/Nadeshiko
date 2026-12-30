@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { mdiEarHearing, mdiTranslate, mdiVolumeHigh } from '@mdi/js';
-import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import { mdiTranslate, mdiVolumeHigh } from '@mdi/js';
 import { toHiragana } from '#shared/utils/wordEntry';
 import { useCardFace } from '~/composables/useCardFace';
 import type { StudyCard } from '~/utils/study';
@@ -70,7 +69,6 @@ const inKana = (text: string) => (reading.value || furigana.value.length > 0 ? t
 /** The scenes of the site have room for their sentence. Those of the reader can be of any size, and it goes under them. */
 const isOver = computed(() => sentence.value !== null && scene.value !== null && Boolean(shown.value?.picture));
 const isLong = computed(() => (sentence.value?.content.length ?? 0) > LONG_SENTENCE);
-const isByEar = computed(() => parseStudyCardKey(props.card.key)?.kind === 'listening');
 const facts = computed(() =>
   [
     ...(rank.value === null
@@ -151,7 +149,6 @@ const facts = computed(() =>
         <span class="card-face__state" data-testid="study-card-state">
           <StudyCardsDot :standing="standing" />
           {{ t(`study.cards.standing.${standing}`) }}
-          <UiBaseIcon v-if="isByEar" :path="mdiEarHearing" w="w-4" h="h-4" :size="16" class="card-face__ear" role="img" :aria-label="t('study.listening.label')" :title="t('study.listening.label')" />
         </span>
       </div>
 
@@ -349,10 +346,6 @@ const facts = computed(() =>
   margin-inline-start: auto;
   font-size: 14px;
   font-weight: 500;
-}
-
-.card-face__ear {
-  color: var(--ink-faint);
 }
 
 .card-face__meaning,

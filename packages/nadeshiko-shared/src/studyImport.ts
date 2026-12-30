@@ -143,8 +143,6 @@ export interface ImportedCard {
   reading?: string;
   /** Its JMdict number, when the file has one. */
   wordId?: number;
-  /** A card that is heard. The word may have another one, which is read. */
-  byEar?: boolean;
   /** `known` and `ignored` are words the other app never asks about: they become vocabulary, not cards. */
   state: 'new' | 'learning' | 'review' | 'known' | 'ignored';
   paused?: boolean;

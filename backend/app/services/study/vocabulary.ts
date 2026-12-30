@@ -28,7 +28,7 @@ async function wordsNotKnown(db: Db, userId: number): Promise<Map<number, number
 
 /** What the reader's cards say about each word: known once any of its cards is, learning once reviewed, else new. A word
  * learned well enough stays known without its card. One they said they do not know since its last review is being
- * learned. The cards by ear do not count: a word is known by reading it. */
+ * learned. The ones to write do not count: a word is known by reading it. */
 async function wordStates(db: DataSource, userId: number): Promise<WordState[]> {
   const [rows, notKnown] = await Promise.all([
     db.query(

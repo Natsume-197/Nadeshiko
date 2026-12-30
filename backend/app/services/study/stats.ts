@@ -24,7 +24,6 @@ import { type LatestAnswer, latestInAnki, type LogPlace } from '@app/services/an
 import { describeWords } from './browse';
 import { comesUp } from './cards';
 import { loadByDeck, type OnlyDeck } from './decks';
-import { inTurn } from './listening';
 import { REVIEW_ORIGIN, originName } from './reviews';
 import { mostReviews, roomForReviews, waitingCards } from './waiting';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
@@ -418,12 +417,12 @@ async function forecast(db: DataSource, userId: number, settings: StudySettings)
       [userId, starts, starts.at(-1)],
     ) as Promise<Array<{ n: number; cards: number }>>,
     db.query(
-      `SELECT greatest(width_bucket(due_at, $2::timestamptz[]) - 1, (NOT ${inTurn('$4')})::int) AS n, deck_id AS deck,
+      `SELECT greatest(width_bucket(due_at, $2::timestamptz[]) - 1, 0) AS n, deck_id AS deck,
               count(*) FILTER (WHERE state = 2)::int AS reviews, count(*) FILTER (WHERE state <> 2)::int AS learning
          FROM "StudyCard" c
         WHERE user_id = $1 AND state IN (1, 2, 3) AND due_at < $3 AND ${comesUp(settings)}
         GROUP BY 1, 2`,
-      [userId, starts, starts.at(-1), starts[0]],
+      [userId, starts, starts.at(-1)],
     ) as Promise<Array<{ n: number; deck: number | null; reviews: number; learning: number }>>,
   ]);
   const learning = new Map<number, number>();

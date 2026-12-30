@@ -137,25 +137,6 @@ describe('one card', () => {
   });
 });
 
-it('gives a word a card by ear only with a clear scene, and it stops and comes back with the word', async () => {
-  const heard = (word: typeof TABERU) => keyOf(word).replace('reading', 'listening');
-  const key = heard(TABERU);
-  const hear = (of: string) => send('post', '/cards/by-ear', { key: of });
-  const byEar = async () => (await get({ mark: 'byEar' })).body.total;
-
-  expect((await hear(keyOf(TABERU))).body).toEqual({ key: null, added: false });
-  expect(await byEar()).toBe(0);
-  pickScenes.mockResolvedValue(new Map([TABERU, KAO].map((word) => [heard(word), [{ segment: {} }]])));
-  expect((await hear(keyOf(TABERU))).body).toEqual({ key, added: true });
-  expect((await hear(keyOf(TABERU))).body).toEqual({ key, added: false });
-  expect([(await hear('x')).status, (await hear(keyOf(KAO))).status]).toEqual([400, 404]);
-
-  await send('post', '/cards/actions', { action: 'remove', keys: [keyOf(TABERU)] });
-  expect(await byEar()).toBe(0);
-  await send('post', '/cards', { words: [{ wordId: TABERU.id }], from: 'word' });
-  expect(await byEar()).toBe(1);
-});
-
 it('makes no card for a list that is behind, where a session gets one', async () => {
   const key = keyOf(KAO);
   const cards = async () => (await get({})).body.total;

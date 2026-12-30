@@ -197,15 +197,14 @@ describe('finding the words', () => {
     ).toEqual([`${THIRD.id}:${THIRD.kana}`]);
   });
 
-  it('keeps the card of a word that is heard apart from the one that is read', async () => {
-    const heard = `${SECOND.id}:${SECOND.kana}:listening`;
+  it('keeps the card on which a word is written apart from the one on which it is read', async () => {
+    const written = ({ id, kana }: typeof FIRST) => `${id}:${kana}:writing`;
     const id = await sendFile(
       reader.id,
       [
         { word: FIRST.text, state: 'new' },
-        // From a deck of ours in Anki, and from our own backup.
-        { word: FIRST.text, byEar: true, state: 'learning', reviews: [[Date.now() - DAY, 3, 4000, 4]] },
-        { word: SECOND.text, key: heard, state: 'learning', reviews: [[Date.now() - DAY, 3, 4000, 4]] },
+        { word: FIRST.text, key: written(FIRST), state: 'learning', reviews: [[Date.now() - DAY, 3, 4000, 4]] },
+        { word: SECOND.text, key: written(SECOND), state: 'learning', reviews: [[Date.now() - DAY, 3, 4000, 4]] },
       ],
       LOOKUP,
     );
@@ -218,8 +217,8 @@ describe('finding the words', () => {
       ),
     ).toEqual([
       { word_id: FIRST.id, kind: 0, reps: 0 },
-      { word_id: FIRST.id, kind: 1, reps: 1 },
-      { word_id: SECOND.id, kind: 1, reps: 1 },
+      { word_id: FIRST.id, kind: 2, reps: 1 },
+      { word_id: SECOND.id, kind: 2, reps: 1 },
     ]);
   });
 

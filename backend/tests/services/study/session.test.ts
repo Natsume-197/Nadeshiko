@@ -333,15 +333,7 @@ describe('new words', () => {
 
     expect(keys(session)).toEqual([keyOf(KAO), keyOf(TABERU), keyOf(NOMU)]);
     expect(session.cards[0]).toMatchObject({ word: { headword: '顔' }, schedule: { state: 'new' }, scene: null });
-    expect(session.counts).toEqual({
-      due: 0,
-      learning: 0,
-      later: 0,
-      canWait: 0,
-      newLeft: 3,
-      newDone: 0,
-      earLeft: 0,
-    });
+    expect(session.counts).toEqual({ due: 0, learning: 0, later: 0, canWait: 0, newLeft: 3, newDone: 0 });
   });
 
   it('do not make a card until they are answered', async () => {
@@ -937,10 +929,11 @@ describe('a word that keeps being failed', () => {
     expect(results[0]?.schedule?.dueAt).toBe(now + 10 * MINUTE);
   });
 
-  it('is paused with its card by ear when the reader wants, and taking the answer back brings both back', async () => {
+  it('is paused when the reader wants, and taking the answer back brings it back', async () => {
     await save(knew(TABERU, now - 9 * DAY));
+    // The other card of the word goes on.
     await addCards(TestDataSource, reader.id, [
-      { wordId: TABERU.id, reading: 'たべる', kind: 'listening', origin: 'word' },
+      { wordId: TABERU.id, reading: 'たべる', kind: 'writing', origin: 'word' },
     ]);
     const last = await failing(1, { slipAt: 1, slipPause: true });
     const paused = () =>
@@ -948,7 +941,7 @@ describe('a word that keeps being failed', () => {
         `SELECT kind FROM "StudyCard" WHERE user_id = $1 AND suspended_at IS NOT NULL ORDER BY kind`,
         [reader.id],
       );
-    expect(await paused()).toEqual([{ kind: 0 }, { kind: 1 }]);
+    expect(await paused()).toEqual([{ kind: 0 }]);
 
     await undoReview(TestDataSource, reader.id, last);
     expect(await paused()).toEqual([]);

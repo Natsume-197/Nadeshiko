@@ -160,7 +160,7 @@ describe('taking an import back', () => {
     // What changes without the reader: the search for their weights, and the settings there are.
     await TestDataSource.query('UPDATE "StudySettings" SET weights_reviews = 900 WHERE user_id = $1', [reader.id]);
     await TestDataSource.query(
-      `UPDATE "StudyBatch" SET before = before #- '{settings,now,options,listening}' WHERE id = $1`,
+      `UPDATE "StudyBatch" SET before = before #- '{settings,now,options,clock}' WHERE id = $1`,
       [id],
     );
     await undo(id);

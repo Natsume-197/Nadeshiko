@@ -82,10 +82,10 @@ export function canStudyToday(
   return hasWords(wordsToday(summary), summary, now, early) || anki.some((view) => canStudyAnki(view, now, early));
 }
 
-/** What there is today of all the words here. The new ones by ear are chosen among all of them. */
+/** What there is today of all the words here. */
 export function wordsToday({ counts, minutes }: StudySummary): DeckNumbers {
-  const { due, learning, later, newLeft, earLeft = 0 } = counts;
-  return { fresh: newLeft + earLeft, learning: learning + later, due: due - learning, minutes };
+  const { due, learning, later, newLeft } = counts;
+  return { fresh: newLeft, learning: learning + later, due: due - learning, minutes };
 }
 /** What there is today in a deck of their Anki. */
 export function ankiToday({ status, counts, minutes }: AnkiDeckView): DeckNumbers {

@@ -66,10 +66,6 @@ export interface SceneRequest {
   count?: number;
   /** Days between reviews of the card: the scene grows with the word. */
   days?: number;
-  /** For a card without text: a clear scene (also comprehensible with Smart Search), `only` or `rather`. Not
-   * `lastRead`, the one its word was read in last, while there is another. */
-  byEar?: 'only' | 'rather';
-  lastRead?: number;
 }
 
 export interface SceneReader {
@@ -302,18 +298,6 @@ function asWritten(forms: readonly string[]): (sentence: string) => boolean {
   return (sentence) => stems.some((stem) => sentence.includes(stem));
 }
 
-/** The ones for a card without text. */
-function forEar<T extends Candidate & { unknown: number }>(
-  candidates: T[],
-  { byEar, lastRead }: SceneRequest,
-  personalized: boolean,
-): T[] {
-  const others = candidates.filter(({ id }) => id !== lastRead);
-  const clear = others.filter(({ quality, unknown }) => quality === 0 && (!personalized || unknown === 0));
-  if (clear.length > 0 || byEar === 'only') return clear;
-  return others.length > 0 ? others : candidates;
-}
-
 /** Our ids of the scenes that the site knows by their public one. */
 export async function segmentIdsOf(db: Db, publicIds: Iterable<string>): Promise<Map<string, number>> {
   const wanted = [...new Set(publicIds)];
@@ -470,10 +454,7 @@ export async function pickScenes(
       return [{ ...candidate, unknown, cost }];
     });
     candidates.sort((a, b) => a.cost - b.cost);
-    return (request.byEar ? forEar(candidates, request, !!reader.personalized) : candidates).slice(
-      0,
-      Math.max(word ? 2 * FINALISTS : FINALISTS, (request.count ?? 1) + 2),
-    );
+    return candidates.slice(0, Math.max(word ? 2 * FINALISTS : FINALISTS, (request.count ?? 1) + 2));
   };
 
   const picksAsWritten = async (cards: ReadonlyArray<{ request: SceneRequest; word: UncountedWord }>) => {
@@ -569,7 +550,6 @@ export async function pickScenes(
         (request) =>
           request.wordId > 0 &&
           !request.segmentId &&
-          request.byEar !== 'only' &&
           !scenes.has(request.key) &&
           parseStudyCardKey(request.key)?.kind !== 'writing',
       )

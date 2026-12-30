@@ -4618,9 +4618,6 @@
       "loadNormal": "Normal",
       "loadLight": "Menos",
       "loadNone": "Ninguno",
-      "listening": "Practicar también de oído",
-      "listeningAbout": "Oyes la escena, sin texto ni imagen",
-      "listeningAmount": "{count} al día",
       "newOrder": "Cómo salen las nuevas",
       "own": "Mostrar las imágenes y sonidos de mis tarjetas",
       "ownRoom": "{count} archivo, {size} de {limit} | {count} archivos, {size} de {limit}",
@@ -4968,8 +4965,7 @@
       "leeches": "Leeches",
       "leechAbout": "Se olvidan a menudo",
       "mark": {
-        "slipping": "Leech",
-        "byEar": "De oído"
+        "slipping": "Leech"
       },
       "reviews": {
         "title": "Repasos",
@@ -5353,17 +5349,6 @@
       "home": "Sin conexión. Puedes repasar las tarjetas guardadas en este dispositivo.",
       "none": "Todavía no hay tarjetas que guardar",
       "done": "Sin conexión. En este dispositivo no queda nada que repasar ahora."
-    },
-    "listening": {
-      "label": "De oído",
-      "question": "¿Lo entiendes?",
-      "play": "Reproducir la escena",
-      "slower": "Más despacio",
-      "action": "Practicarla también de oído",
-      "added": "{word}: también la oirás en tus repasos",
-      "already": "{word}: ya la practicas de oído",
-      "none": "{word}: no hay una escena lo bastante clara para practicarla de oído",
-      "failed": "No se pudo cargar el sonido. Inténtalo otra vez."
     },
     "listen": {
       "title": "Escucha tus palabras",

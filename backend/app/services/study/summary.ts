@@ -8,7 +8,7 @@ import { deckDone } from '@app/services/anki/deck/history';
 import { hasPlus } from '@app/services/vocabulary/quota';
 import { countInDecks } from './browse';
 import { pickScenes } from './scenes';
-import { sceneReader, slotsByEar, type StudyReader, vocabularyOf } from './session';
+import { sceneReader, type StudyReader, vocabularyOf } from './session';
 import { todayOf, type StudySettings, dayOf, startOfDay } from './settings';
 import { byDeck, loadDecks } from './decks';
 import { loadSupply, newWordsOn, newWordsToday, type NewWord } from './newWords';
@@ -228,14 +228,11 @@ async function whatWaits(db: DataSource, reader: StudyReader, settings: StudySet
   const tomorrow = reviewsTomorrow(day, today);
   const next = await newWordsOn(supply, { by: tomorrow.by, decks }, todayOf(settings) + 1, tomorrow.willStop);
   const counts = countsOf(day, words.length);
-  // The ones that will come: many words have no scene that is clear enough.
-  const { length: earLeft } =
-    counts.earLeft > 0 ? await slotsByEar(db, await sceneReader(db, reader), settings, [], counts.earLeft) : [];
   const { waiting } = day;
   return {
     day: todayOf(settings),
-    counts: { ...counts, earLeft },
-    minutes: estimateMinutes(pace, counts.due + counts.later + earLeft, words.length),
+    counts,
+    minutes: estimateMinutes(pace, counts.due + counts.later, words.length),
     behind: (await hasPile(db, reader.id, day)) ? { waiting: waiting.all.reviews } : null,
     tomorrow: { due: tomorrow.due, fresh: next.length },
     ahead: reviewsToday(day, true).all - today.all,

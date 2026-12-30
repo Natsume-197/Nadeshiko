@@ -40,7 +40,7 @@ async function countGiven(db: DataSource, userId: number, settings: StudySetting
     `SELECT c.source_id AS source, count(DISTINCT c.id)::int AS words
        FROM "StudyReview" r JOIN "StudyCard" c ON c.id = r.card_id
       WHERE r.user_id = $1 AND r.reviewed_at >= $2 AND r.state_before = 0 AND r.rating > 0 AND r.undone_at IS NULL
-        AND c.kind <> 1 AND c.source_id IS NOT NULL AND NOT ${TAKEN_IN_ANKI} GROUP BY 1`,
+        AND c.source_id IS NOT NULL AND NOT ${TAKEN_IN_ANKI} GROUP BY 1`,
     [userId, daysOf(settings)[0]],
   );
   return new Map(rows.map((row) => [row.source, row.words]));
@@ -222,7 +222,7 @@ async function savedWords(
     `SELECT ${CARD_COLUMNS} FROM (
        SELECT c.*, row_number() OVER (PARTITION BY c.deck_id ORDER BY c.due_at > now(), c.created_at, c.id) AS place
          FROM "StudyCard" c
-        WHERE c.user_id = $1 AND c.kind <> 1 AND c.state = 0 AND c.due_at < $3 AND c.word_id <> ALL($2::int[])
+        WHERE c.user_id = $1 AND c.state = 0 AND c.due_at < $3 AND c.word_id <> ALL($2::int[])
           AND ${comesUp(settings)}
      ) c WHERE c.place <= $4 ORDER BY c.place`,
     [userId, have, startOfDay(settings, todayOf(settings) + days), most + extra],

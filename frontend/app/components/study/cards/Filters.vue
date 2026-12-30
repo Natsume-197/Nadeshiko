@@ -3,7 +3,6 @@ import { mdiAlertOutline, mdiArrowDown, mdiArrowUp, mdiChevronDown, mdiFilterVar
 import type { CardDeck } from '~/composables/useCardDecks';
 import {
   CARD_FILTERS,
-  CARD_MARKS,
   CARD_ORIGINS,
   CARD_SORTS,
   type CardListing,
@@ -61,23 +60,6 @@ const state = computed(() => ({
 
 const leeches = computed(() => props.listing.mark === 'slipping');
 const removed = computed(() => props.listing.filter === 'removed');
-/** The leeches are with the states. */
-const marks = computed(() => [
-  ...CARD_MARKS.filter((mark) => mark !== 'slipping').map((mark) => ({
-    name: t(`study.cards.mark.${mark}`),
-    count: countOf(props.found?.marks[mark]),
-    chosen: props.listing.mark === mark,
-    id: mark as string,
-    change: { mark: props.listing.mark === mark ? null : mark },
-  })),
-  {
-    name: t('study.cards.filter.removed'),
-    count: countOf(props.found?.counts.removed),
-    chosen: removed.value,
-    id: 'removed',
-    change: { filter: removed.value ? ('all' as const) : ('removed' as const) },
-  },
-]);
 const origins = computed(() =>
   CARD_ORIGINS.filter((from) => props.listing.from === from || (props.found?.origins[from] ?? 0) > 0).map((from) => ({
     from,
@@ -86,9 +68,7 @@ const origins = computed(() =>
     chosen: props.listing.from === from,
   })),
 );
-const filtered = computed(
-  () => (props.listing.mark !== null && !leeches.value) || props.listing.from !== null || removed.value,
-);
+const filtered = computed(() => props.listing.from !== null || removed.value);
 
 /** The one there is, chosen again, turns it round. */
 const orders = computed(() =>
@@ -137,7 +117,7 @@ const orders = computed(() =>
         :button-class="filtered ? 'nd-study-icon is-on' : 'nd-study-icon'"
         test-id="study-cards-filters"
       >
-        <StudyMenuItem v-for="one in marks" :key="one.id" :text="one.name" :end="one.chosen ? undefined : one.count" :chosen="one.chosen" :data-testid="`study-mark-${one.id}`" @click="emit('change', one.change)" />
+        <StudyMenuItem :text="t('study.cards.filter.removed')" :end="removed ? undefined : countOf(found?.counts.removed)" :chosen="removed" data-testid="study-mark-removed" @click="emit('change', { filter: removed ? 'all' : 'removed' })" />
         <template v-if="origins.length > 0">
           <hr class="nd-menu-divider" />
           <p class="cards-search__group">{{ t('study.cards.from.label') }}</p>

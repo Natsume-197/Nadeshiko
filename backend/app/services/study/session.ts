@@ -32,12 +32,11 @@ import {
   type StudyCardRow,
   resolveReadings,
 } from './cards';
-import { pickScenes, RECENT_SCENES, type SceneReader, type SceneRequest, type StudyScene } from './scenes';
+import { pickScenes, RECENT_SCENES, type SceneRequest, type StudyScene } from './scenes';
 import { loadLooks } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { byDeck, loadDecks, ownSettings } from './decks';
-import { inTurn, noClearScene, wordsForEar } from './listening';
 import { countNewLater, loadSupply, type NewWord, newWordsToday } from './newWords';
 import { sceneCounts } from './sources';
 import { countedAs } from './spokenWords';
@@ -62,8 +61,6 @@ export interface StudySessionCard {
   look: StudyLook | null;
   /** Address of the sound of the word that it had there. */
   wordSound: string | null;
-  /** Its front is the sound of the scene, without its text or its picture. */
-  byEar: boolean;
   /** Another word our scenes use is written the same (何 なに, なん), so the word alone does not say which one it is. */
   ambiguous: boolean;
   /** It was failed once more, as many times as the reader said or every third one after that: the page offers help with
@@ -85,15 +82,13 @@ export interface Slot {
   segmentId: number | null;
   sourceId: number | null;
   deckId: number | null;
-  /** The scene it was chosen for. */
-  scene?: StudyScene;
 }
 
 /** A word that has no card yet. */
 export const newSlot = (
   key: string,
   wordId: number,
-  from: Partial<Pick<Slot, 'segmentId' | 'sourceId' | 'deckId' | 'scene'>> = {},
+  from: Partial<Pick<Slot, 'segmentId' | 'sourceId' | 'deckId'>> = {},
 ): Slot => ({
   key,
   wordId,
@@ -146,12 +141,6 @@ const NO_DAYS = [null, null, null];
 /** With one, only its cards. */
 const inDeck = (param: string) => `(${param}::int IS NULL OR c.deck_id = ${param})`;
 
-/** Words looked at to begin some by ear. The first few nearly always do, but of the last ones left to a reader who does
- * not know the most said words, one in a hundred has a sentence with everything else known. */
-const LOOKED_FIRST = 20;
-const LOOKED_AFTER = 100;
-const MOST_LOOKED = 1_000;
-
 /** Cards already in the reader's hands are told apart by word: two cards of one word never share a session. */
 export const wordsOf = (have: readonly string[]): number[] =>
   have.flatMap((key) => parseStudyCardKey(key)?.wordId ?? []);
@@ -185,9 +174,9 @@ async function countDue(db: DataSource, userId: number, day: Day, { taken, days,
               WHERE user_id = $1
                 AND (${reviewsNow('$3::timestamptz', '$4::timestamptz', '$5::timestamptz')}
                      OR state IN (1, 3) AND ${learningDue(settings)})
-                AND ${inTurn('$6')} AND ${inDeck('$7')} AND ${comesUp(settings)}) card
+                AND ${inDeck('$6')} AND ${comesUp(settings)}) card
       GROUP BY deck_id`,
-    [userId, taken, ...(days ?? NO_DAYS), daysOf(settings)[0], deck],
+    [userId, taken, ...(days ?? NO_DAYS), deck],
   );
   const total = (of: 'learning' | 'reviews' | 'held') => rows.reduce((sum, row) => sum + row[of], 0);
   const learning = total('learning');
@@ -218,12 +207,10 @@ async function dueSlots(
 ): Promise<Slot[]> {
   const { settings, by } = day;
   const order = reviewOrder(by.settingsOf(deck));
-  const today = daysOf(settings)[0];
   const cards = `"StudyCard" c
-     WHERE c.user_id = $1 AND c.word_id <> ALL($2::int[])
-       AND ${inTurn('$4')} AND ${inDeck('$5')} AND ${comesUp(settings)}`;
-  const reviews = `${cards} AND ${reviewsNow('$6::timestamptz', '$7::timestamptz', '$8::timestamptz')}`;
-  const args = [userId, taken, limit, today, deck];
+     WHERE c.user_id = $1 AND c.word_id <> ALL($2::int[]) AND ${inDeck('$4')} AND ${comesUp(settings)}`;
+  const reviews = `${cards} AND ${reviewsNow('$5::timestamptz', '$6::timestamptz', '$7::timestamptz')}`;
+  const args = [userId, taken, limit, deck];
   const roomForAll = rooms.get(0);
   const inRoom = rooms.size > 0 && roomForAll === undefined;
   const [learning, due]: [StudyCardRow[], StudyCardRow[]] = await Promise.all([
@@ -236,11 +223,11 @@ async function dueSlots(
       ? db.query(
           `SELECT ${CARD_COLUMNS} FROM (
              SELECT c.*, row_number() OVER (PARTITION BY c.deck_id ORDER BY ${order}) AS place FROM ${reviews}
-           ) c LEFT JOIN unnest($9::int[], $10::int[]) AS r(deck, room) ON r.deck IS NOT DISTINCT FROM c.deck_id
+           ) c LEFT JOIN unnest($8::int[], $9::int[]) AS r(deck, room) ON r.deck IS NOT DISTINCT FROM c.deck_id
             WHERE r.room IS NULL OR c.place <= r.room ORDER BY ${order} LIMIT $3`,
           [...args, ...(days ?? NO_DAYS), [...rooms.keys()], [...rooms.values()]],
         )
-      : db.query(`SELECT ${CARD_COLUMNS} FROM ${reviews} ORDER BY ${order} LIMIT LEAST($3, $9::int)`, [
+      : db.query(`SELECT ${CARD_COLUMNS} FROM ${reviews} ORDER BY ${order} LIMIT LEAST($3, $8::int)`, [
           ...args,
           ...(days ?? NO_DAYS),
           roomForAll ?? null,
@@ -264,77 +251,6 @@ export async function newSlots(db: DataSource, words: readonly NewWord[]): Promi
     const reading = readings[i];
     return reading ? newSlot(studyCardKey(wordId, reading, writing ? 'writing' : 'reading'), wordId, from) : [];
   });
-}
-
-/** `limit` words to begin with by ear: the ones the reader asked for, then the ones they know best of those with a clear
- * scene. */
-export async function slotsByEar(
-  db: DataSource,
-  context: SceneReader,
-  settings: StudySettings,
-  have: readonly string[],
-  limit: number,
-): Promise<Slot[]> {
-  if (limit <= 0) return [];
-  const userId = context.user.id;
-  const [today] = daysOf(settings);
-  const taken = wordsOf(have);
-  const saved: StudyCardRow[] = await db.query(
-    `SELECT ${CARD_COLUMNS} FROM "StudyCard" c
-      WHERE c.user_id = $1 AND c.kind = 1 AND c.state = 0 AND c.due_at <= now()
-        AND c.word_id <> ALL($2::int[]) AND ${inTurn('$4')} AND ${comesUp(settings)}
-      ORDER BY c.created_at, c.id LIMIT $3`,
-    [userId, taken, limit, today],
-  );
-  const slots = saved.map(slotOf);
-  for (let looked = 0; slots.length < limit && looked < MOST_LOOKED; ) {
-    const found = [...taken, ...slots.map((slot) => slot.wordId)];
-    const words = await wordsForEar(db, userId, settings, today, looked === 0 ? LOOKED_FIRST : LOOKED_AFTER, found);
-    if (words.length === 0) break;
-    looked += words.length;
-    // Another handful of sentences each day, for a word that had none that is clear.
-    const scenes = await scenesForEar(db, context, words, todayOf(settings));
-    for (const { wordId, reading, ...from } of words) {
-      const scene = scenes.get(wordId);
-      if (scene) slots.push(newSlot(studyCardKey(wordId, reading, 'listening'), wordId, { ...from, scene }));
-    }
-    noClearScene(
-      userId,
-      today,
-      words.flatMap(({ wordId }) => (scenes.has(wordId) ? [] : [wordId])),
-    );
-  }
-  return slots.slice(0, limit);
-}
-
-/** A scene to begin with by ear, for each of these words that has one: clear, and with no other unknowns for Smart Search readers. */
-export async function scenesForEar(
-  db: DataSource,
-  context: SceneReader,
-  words: ReadonlyArray<{ wordId: number; reading: string }>,
-  seed = 0,
-): Promise<Map<number, StudyScene>> {
-  const read = await readingCards(
-    db,
-    context.user.id,
-    words.map((word) => word.wordId),
-  );
-  const requests = words.map(
-    ({ wordId, reading }): SceneRequest => ({
-      key: studyCardKey(wordId, reading, 'listening'),
-      wordId,
-      seed: wordId + seed,
-      byEar: 'only',
-      lastRead: read.get(wordId)?.segmentId,
-    }),
-  );
-  const scenes = await pickScenes(db, requests, context);
-  return new Map(
-    requests.flatMap(({ key, wordId }) => {
-      const [scene] = scenes.get(key) ?? [];
-      return scene ? [[wordId, scene] as const] : [];
-    }),
-  );
 }
 
 /** The dictionary side of these cards: the same entry the word card shows, under the card's own reading. */
@@ -412,29 +328,6 @@ export async function recentScenes(db: DataSource, cardIds: readonly string[]): 
   return new Map(rows.map((row) => [row.card_id, row.segments]));
 }
 
-/** What the card these words are read on has for the one by ear: the last scene it showed and what the reader wrote. */
-async function readingCards(
-  db: DataSource,
-  userId: number,
-  wordIds: readonly number[],
-): Promise<Map<number, { segmentId?: number; meaning: string | null; note: string | null }>> {
-  if (wordIds.length === 0) return new Map();
-  const rows: Array<{ word_id: number; segment_id: number | null; meaning: string | null; note: string | null }> =
-    await db.query(
-      `SELECT DISTINCT ON (c.word_id) c.word_id, r.segment_id, c.meaning, c.note
-         FROM "StudyCard" c LEFT JOIN "StudyReview" r ON r.card_id = c.id AND r.segment_id IS NOT NULL
-        WHERE c.user_id = $1 AND c.word_id = ANY($2::int[]) AND c.kind = 0
-        ORDER BY c.word_id, r.reviewed_at DESC NULLS LAST`,
-      [userId, wordIds],
-    );
-  return new Map(
-    rows.map(({ word_id, segment_id, meaning, note }) => [
-      word_id,
-      { segmentId: segment_id ?? undefined, meaning, note },
-    ]),
-  );
-}
-
 /** The cards, of these, whose last answer was a failure that brings help with the word. */
 async function slippingCards(db: DataSource, slots: readonly Slot[], from: number): Promise<Set<string>> {
   const ids = slots.flatMap(({ row }) => (row && isSlipping(row.lapses, from) ? row.id : []));
@@ -452,7 +345,7 @@ async function slippingCards(db: DataSource, slots: readonly Slot[], from: numbe
 /** Words learned here, or in the deck of their Anki, well enough to lean on in a sentence, before they count as known. */
 async function familiarWords(db: DataSource, userId: number): Promise<Set<number>> {
   const rows: Array<{ word_id: number }> = await db.query(
-    `SELECT word_id FROM "StudyCard" WHERE user_id = $1 AND kind < 2 AND state = 2 AND interval_days >= 3 AND removed_at IS NULL
+    `SELECT word_id FROM "StudyCard" WHERE user_id = $1 AND kind = 0 AND state = 2 AND interval_days >= 3 AND removed_at IS NULL
       UNION SELECT word_id FROM "AnkiDeck" d JOIN "AnkiEntry" e ON e.deck_id = d.id
              WHERE d.user_id = $1 AND state = 2 AND interval_days >= 3 AND word_id IS NOT NULL`,
     [userId],
@@ -546,40 +439,32 @@ export async function nextStudyCards(
   ]);
   const [due, words] = await Promise.all([
     dueSlots(db, reader.id, day, asked, left.rooms, limit),
-    newWordsToday(supply, day, held.words, deck),
+    newWordsToday(supply, day, held, deck),
   ]);
-  const newLater = await countNewLater(supply, day, held.words, deck);
+  const newLater = await countNewLater(supply, day, held, deck);
   const dueLeft = left.learning + left.reviews;
-  const counts = countsOf(day, words.length, deck);
   const newLeft = words.length;
-  const earLeft = Math.max(0, counts.earLeft - held.byEar);
-  const allNew = newLeft + earLeft;
   const { newPlace } = settings.options;
   /** New words among these cards: their share of what is left today, so they are spread through the session, or as many
    * as fit before the reviews or after them. */
-  const share = Math.min(
-    allNew,
+  const wanted = Math.min(
+    newLeft,
     {
-      mixed: Math.max(Math.ceil((limit * allNew) / Math.max(1, allNew + dueLeft)), limit - due.length),
+      mixed: Math.max(Math.ceil((limit * newLeft) / Math.max(1, newLeft + dueLeft)), limit - due.length),
       first: limit - countCards(due.map((slot) => slot.schedule)).learning,
       last: limit - due.length,
     }[newPlace],
   );
-  const wantedByEar = Math.min(earLeft, Math.ceil((share * earLeft) / Math.max(1, allNew)));
-  const wanted = Math.min(newLeft, share - wantedByEar);
   // Two readings of a word are two cards, which never share a session.
   const inHand = new Set(due.map((slot) => slot.wordId));
   const fresh = await newSlots(
     db,
     words.slice(0, wanted).filter(({ wordId }) => !inHand.has(wordId)),
   );
-  const taken = [...have, ...due.map((slot) => slot.key), ...fresh.map((slot) => slot.key)];
-  const byEar = await slotsByEar(db, context, settings, taken, wantedByEar);
-  const reviews = due.slice(0, Math.max(0, limit - fresh.length - byEar.length));
+  const reviews = due.slice(0, Math.max(0, limit - fresh.length));
 
   // Fewer than asked for means there are no more.
   const newAfter = fresh.length < wanted ? 0 : newLeft - fresh.length;
-  const earAfter = byEar.length < wantedByEar ? 0 : earLeft - byEar.length;
   const dueAfter = Math.max(0, dueLeft - reviews.length);
   const learningNow = reviews.filter((slot) => slot.schedule.state !== 'review').length;
   const learningAfter = Math.min(dueAfter, Math.max(0, left.learning - learningNow));
@@ -587,10 +472,10 @@ export async function nextStudyCards(
     (left.reviewsOf.get(deckId) ?? 0) -
     reviews.filter((slot) => slot.deckId === deckId && slot.schedule.state === 'review').length;
   return {
-    cards: await completeCards(db, dealCards(reviews, [...fresh, ...byEar], newPlace), context, locale),
-    counts: { ...counts, earLeft },
-    more: dueAfter + newAfter + earAfter,
-    moreByKind: { fresh: newAfter + earAfter, learning: learningAfter, reviews: dueAfter - learningAfter },
+    cards: await completeCards(db, dealCards(reviews, fresh, newPlace), context, locale),
+    counts: countsOf(day, newLeft, deck),
+    more: dueAfter + newAfter,
+    moreByKind: { fresh: newAfter, learning: learningAfter, reviews: dueAfter - learningAfter },
     // Tomorrow's cards are no part of today.
     done: ahead ? 0 : (deck === null ? day.waiting.all : day.waiting.of(deck)).finished,
     newLater,
@@ -602,28 +487,23 @@ export async function nextStudyCards(
   };
 }
 
-/** The new words that a page holds without an answer, which are part of what today takes: the ones of each deck, and the
- * ones by ear. */
+/** The new words that a page holds without an answer, which are part of what today takes of each deck. */
 async function newHeld(
   db: DataSource,
   userId: number,
   have: readonly string[],
   inDecks: ReadonlyArray<number | null>,
-): Promise<{ words: Map<number | null, number>; byEar: number }> {
+): Promise<Map<number | null, number>> {
   const cards = await loadCardsByKey(db, userId, have);
   const words = new Map<number | null, number>();
-  let byEar = 0;
   for (const [i, key] of have.entries()) {
     const card = cards.get(key);
     const isThere = card && !card.free;
     if (isThere && card.state !== 0) continue;
-    if (parseStudyCardKey(key)?.kind === 'listening') byEar += 1;
-    else {
-      const deck = isThere ? card.deck_id : (inDecks[i] ?? null);
-      words.set(deck, (words.get(deck) ?? 0) + 1);
-    }
+    const deck = isThere ? card.deck_id : (inDecks[i] ?? null);
+    words.set(deck, (words.get(deck) ?? 0) + 1);
   }
-  return { words, byEar };
+  return words;
 }
 
 /** The scene a card keeps, or the last one it showed: what to look at it with outside a session. */
@@ -701,9 +581,8 @@ export async function completeCards(
     const found = await Promise.all([pick(true, false), pick(true, true), pick(false, false), pick(false, true)]);
     return new Map(found.flatMap((scenes) => [...scenes]));
   }
-  const isByEar = (key: string) => parseStudyCardKey(key)?.kind === 'listening';
   const hasItsLook = ({ wordId, deckId }: Slot) => withLooks && (isNoteTarget(wordId) || !context.withOurs.has(deckId));
-  const [looks, own, recent, read] = await Promise.all([
+  const [looks, own, recent] = await Promise.all([
     loadLooks(
       db,
       slots.flatMap((slot) => (slot.row && hasItsLook(slot) ? slot.row.id : [])),
@@ -717,11 +596,6 @@ export async function completeCards(
       db,
       slots.flatMap((slot) => slot.row?.id ?? []),
     ),
-    readingCards(
-      db,
-      context.user.id,
-      slots.filter((slot) => isByEar(slot.key)).map((slot) => slot.wordId),
-    ),
   ]);
   const ownOf = (slot: Slot): OwnRow | undefined => own.get(slot.row?.id ?? '');
   /** The ones that show what they had, and need no scene. */
@@ -732,7 +606,7 @@ export async function completeCards(
   const isOwn = new Set(shown.map(({ slot }) => slot.key));
   const requests = slots.flatMap((slot): SceneRequest[] => {
     // A kana is asked for on its own: any line of any show has it. And no line says a card of no word.
-    if (slot.scene || isOwn.has(slot.key) || isKanaTarget(slot.wordId) || isNoteTarget(slot.wordId)) return [];
+    if (isOwn.has(slot.key) || isKanaTarget(slot.wordId) || isNoteTarget(slot.wordId)) return [];
     const seen = recent.get(slot.row?.id ?? '') ?? [];
     const made = ownOf(slot);
     return [
@@ -743,7 +617,6 @@ export async function completeCards(
         recent: seen,
         seed: slot.wordId + slot.schedule.reps * 7919,
         days: slot.schedule.state === 'review' ? slot.schedule.intervalDays : 0,
-        ...(isByEar(slot.key) ? { byEar: 'rather', lastRead: read.get(slot.wordId)?.segmentId } : {}),
       },
     ];
   });
@@ -795,18 +668,16 @@ export async function completeCards(
         schedule: slot.schedule,
         word,
         ...(kanji && { kanji }),
-        scene: slot.scene ?? scenes.get(slot.key)?.[0] ?? null,
+        scene: scenes.get(slot.key)?.[0] ?? null,
         own: scenesOfTheirs.get(slot.row?.id ?? '') ?? null,
         look: looks.get(slot.row?.id ?? '')?.look ?? null,
         wordSound: ownAddress(context.user.id, ownOf(slot)?.word_sound),
-        byEar: isByEar(slot.key),
         ambiguous: alike.has(slot.wordId),
         slipping: !kanji && slipping.has(slot.row?.id ?? ''),
         failed: failures.of(slot.row?.id ?? '', now),
         pinned: slot.row?.pinned ?? false,
-        // What they wrote for a word is on both of its cards, unless the one by ear has its own.
-        meaning: slot.row?.meaning ?? read.get(slot.wordId)?.meaning ?? null,
-        note: slot.row?.note ?? read.get(slot.wordId)?.note ?? null,
+        meaning: slot.row?.meaning ?? null,
+        note: slot.row?.note ?? null,
       },
     ];
   });

@@ -11,7 +11,6 @@ import * as cardSwipe from '~/composables/useCardSwipe';
 import * as phone from '~/composables/usePhone';
 import EditCard from './EditCard.vue';
 import GradeBar from './GradeBar.vue';
-import ListeningFront from './ListeningFront.vue';
 import RestScreen from './RestScreen.vue';
 import ReviewCard from './ReviewCard.vue';
 import Shortcuts from './Shortcuts.vue';
@@ -48,7 +47,6 @@ describe('ReviewCard', () => {
       global: {
         components: { StudyVerdict: Verdict },
         stubs: {
-          StudyListeningFront: true,
           StudyNadeshikoCard: {
             props: ['revealed'],
             emits: ['play', 'wordPlay', 'search'],
@@ -140,64 +138,12 @@ test('ReviewCard says when the word’s recording starts, so the scene can stop'
     global: {
       stubs: {
         StudyVerdict: true,
-        StudyListeningFront: true,
         StudyNadeshikoCard: { emits: ['wordPlay'], template: `<button @click="$emit('wordPlay')" />` },
       },
     },
   });
   await card.find('button').trigger('click');
   expect(card.emitted('wordPlay')).toHaveLength(1);
-});
-
-describe('ReviewCard by ear', () => {
-  const render = (props: Partial<InstanceType<typeof ReviewCard>['$props']> = {}) =>
-    mount(ReviewCard, {
-      props: {
-        card: studyCard('1:たべる:listening', { byEar: true }),
-        revealed: false,
-        look: OPEN_LOOK,
-        playing: false,
-        label: 'Card 1 of 9',
-        ...props,
-      },
-      global: {
-        components: { StudyListeningFront: ListeningFront },
-        stubs: { UiBaseIcon: true, StudyVerdict: true, StudyNadeshikoCard: { template: '<i class="back" />' } },
-      },
-    });
-  const at = (card: ReturnType<typeof render>, id: string) => card.find(`[data-testid="${id}"]`);
-
-  test('nothing says what is heard before the answer', async () => {
-    const card = render();
-    expect(card.text()).toBe('By earDo you understand it?Slower');
-    const { word, scene } = studyCard();
-    const told = [
-      word.headword,
-      'たべ',
-      scene?.segment.publicId,
-      scene?.segment.urls.imageUrl,
-      scene?.segment.textJa.content,
-    ];
-    for (const secret of told) expect(card.html()).not.toContain(secret);
-
-    await at(card, 'study-listening-play').trigger('click');
-    await at(card, 'study-listening-slower').trigger('click');
-    expect(card.emitted('play')).toEqual([[1], [0.75]]);
-    expect(card.emitted('reveal')).toBeUndefined();
-
-    await card.setProps({ revealed: true });
-    expect([at(card, 'study-listening').exists(), card.find('.back').exists()]).toEqual([false, true]);
-  });
-
-  test('says why there is nothing to hear', async () => {
-    const card = render({ failed: true });
-    expect(card.text()).toBe('By earThe sound could not be loaded. Try again.Slower');
-    expect(at(card, 'study-listening-play').attributes('disabled')).toBeUndefined();
-
-    await card.setProps({ card: studyCard('1:たべる:listening', { byEar: true, scene: null }), failed: false });
-    expect(card.text()).toBe('By earNo scene has this word yetSlower');
-    expect(at(card, 'study-listening-play').attributes('disabled')).toBe('');
-  });
 });
 
 describe('GradeBar', () => {

@@ -197,7 +197,7 @@ export function describeKind(kind: NoteKind): KindChoice {
     guess,
     texts: meanings.filter(({ examples }) => examples.length > 0),
     // What our own notes say is what our dictionary does.
-    meaning: (wordAt >= 0 && !isOurs(kind) && fields[meaningField(kind, wordAt)]) || null,
+    meaning: (wordAt >= 0 && !name.startsWith('Nadeshiko') && fields[meaningField(kind, wordAt)]) || null,
   };
 }
 
@@ -226,8 +226,6 @@ function shows(front: string | undefined, field: string): boolean {
   );
 }
 
-/** Not in anybody else's: a deck of sentences to hear is no reason to have no card that is read. */
-const isOurs = ({ name }: NoteKind) => name.startsWith('Nadeshiko');
 /** Decks made by Jiten keep the number of the word in a comment. */
 const JITEN_NOTE = /<!--\s*jiten:(\d+):\d+\s*-->/i;
 
@@ -244,15 +242,13 @@ interface ChosenCard {
   word: string;
   reading?: string;
   wordId?: number;
-  byEar: boolean;
   own?: ImportedScene;
   texts: Pick<ImportedCard, 'meaning' | 'note'>;
 }
 
 /** What a card says of its word. */
-const wordCard = ({ word, reading, wordId, byEar, own, texts }: ChosenCard) => ({
+const wordCard = ({ word, reading, wordId, own, texts }: ChosenCard) => ({
   ...{ word, reading, wordId, ...texts },
-  ...(byEar ? { byEar } : {}),
   ...(own ? { own } : {}),
 });
 
@@ -285,11 +281,10 @@ export function ankiCards(
       const wordAt = field === undefined ? -1 : kind.fields.indexOf(field);
       if (field === undefined || wordAt < 0) return [];
       const showsWord = kind.type.cards.map((card) => shows(card?.front, field));
-      const earAt = isOurs(kind) ? kind.fields.indexOf('IsAudioCard') : -1;
       const meaningAt = kind.fields.indexOf(choice.meanings[kind.id] ?? '');
       const sceneOf = sceneReader(kind, wordAt, meaningAt);
       const textsOf = textsReader(kind.fields, meaningAt);
-      return [[kind.id, { wordAt, readingAt: readingField(kind, wordAt), earAt, showsWord, sceneOf, textsOf }]];
+      return [[kind.id, { wordAt, readingAt: readingField(kind, wordAt), showsWord, sceneOf, textsOf }]];
     }),
   );
 
@@ -321,8 +316,6 @@ export function ankiCards(
         word: textOf(word, MAX_WORD) ?? '',
         reading: ours?.[2] ?? reading,
         wordId: dictionaryNumber(Number(numbered?.[1])),
-        // Without a sound it asks with the word, but it is still the one that is heard.
-        byEar: Boolean(ours?.[3] || values[place.earAt]),
         own: place.sceneOf(values, word, filesOfNote(card.guid, sizeOf)),
         texts: place.textsOf(values, word, card.guid),
       });

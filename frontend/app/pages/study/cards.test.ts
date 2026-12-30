@@ -169,7 +169,7 @@ function serve(
       next: count('next'),
       removed: count('removed'),
     },
-    marks: { slipping: 2, byEar: 0 },
+    marks: { slipping: 2 },
     origins: { scene: 0, word: 0, list: cards.length, import: 0, anki: 0 },
     decks: [THEIRS, 0, 3].map((deck) => ({ deck, cards: cards.filter((card) => (card.deck ?? 0) === deck).length })),
     cards: found.slice(start, start + 50).map(({ key, standing, deck = 0 }) => ({
@@ -433,12 +433,12 @@ describe('what it is narrowed to', () => {
     // Only the places that some card came from.
     expect(at('study-from-list').exists()).toBe(true);
     expect(at('study-from-anki').exists()).toBe(false);
-    await press('study-mark-byEar');
     await press('study-from-list');
-    expect(query()).toEqual({ filter: 'young', mark: 'byEar', from: 'list' });
-    expect(at('study-without-byEar').text()).toBe('By ear');
-    await press('study-without-byEar');
     expect(query()).toEqual({ filter: 'young', from: 'list' });
+    expect(at('study-without-list').text()).toBe(at('study-from-list').text());
+    await press('study-without-list');
+    expect(query()).toEqual({ filter: 'young' });
+    await press('study-from-list');
     // The deleted ones are apart.
     await press('study-mark-removed');
     expect(query()).toEqual({ filter: 'removed' });

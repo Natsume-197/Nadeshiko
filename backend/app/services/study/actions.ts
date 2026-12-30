@@ -4,7 +4,7 @@ import type { CardAction } from '@brigadasos/nadeshiko-shared/studyApi';
 import { DuplicateKeyError, NotFoundError } from '@app/errors';
 import { setManualMarksBulk, takeBackMarks } from '@app/services/vocabulary/repository';
 import { VOCAB_STATE, type VocabStateCode } from '@app/services/vocabulary/types';
-import { type GivenBy, keyOfRow, KINDS, loadCardsByKey, resolveReadings, type StudyCardRow } from './cards';
+import { type GivenBy, keyOfRow, kindCode, loadCardsByKey, resolveReadings, type StudyCardRow } from './cards';
 import { changeStudy, type Db } from './db';
 import { assertDeck } from './decks';
 import { givenCards, loadRules, rebuildCards, restartCards } from './reviews';
@@ -37,27 +37,6 @@ const ACTION_SQL = {
   remove: 'removed_at = COALESCE(c.removed_at, now())',
   restore: 'removed_at = NULL, suspended_at = NULL',
 };
-
-/** Does to the cards by ear what is about to be done to the reading cards with these ids, where that is about the whole
- * word: to the ones that still come up, or to bring them back, to the ones that stopped at the same time. */
-export async function changeByEar(
-  db: Db,
-  userId: number,
-  action: keyof typeof ACTION_SQL,
-  ids: readonly string[],
-): Promise<void> {
-  const which =
-    action === 'suspend' || action === 'remove'
-      ? 'c.suspended_at IS NULL AND c.removed_at IS NULL'
-      : '(c.suspended_at = r.suspended_at OR c.removed_at = r.removed_at)';
-  await db.query(
-    `UPDATE "StudyCard" c SET ${ACTION_SQL[action]} FROM "StudyCard" r
-      WHERE r.user_id = $1 AND r.id = ANY($2::bigint[]) AND r.kind = 0
-        AND c.user_id = r.user_id AND c.word_id = r.word_id AND c.reading = r.reading AND c.kind = 1
-        AND ${which}`,
-    [userId, ids],
-  );
-}
 
 /** Leaves these cards for the next study day. Only the date moves: the interval and the history stay as they are, so
  * `today`, which plays the history again, takes it back. */
@@ -121,8 +100,7 @@ const GIVES_WAY: Partial<Record<CardAction, readonly VocabStateCode[]>> = {
 };
 
 /** Applies an action to cards. Returns how many there were, for a restart the ids that undo it, and which were
- * resting before. With `existing` they are the cards of a list, each by itself; otherwise a word stops and comes back
- * with its card by ear. */
+ * resting before. */
 export async function actOnCards(
   dataSource: DataSource,
   userId: number,
@@ -150,11 +128,9 @@ export async function actOnCards(
     } else if (action === 'today') {
       await rebuildCards(db, userId, rows, await loadRules(db, userId));
     } else {
-      const ids = rows.map((row) => row.id);
-      if (!which.existing) await changeByEar(db, userId, action, ids);
       await db.query(`UPDATE "StudyCard" c SET ${ACTION_SQL[action]} WHERE user_id = $1 AND id = ANY($2::bigint[])`, [
         userId,
-        ids,
+        rows.map((row) => row.id),
       ]);
     }
     return { cards: rows.length, undo: [], ...resting };
@@ -189,9 +165,9 @@ export async function changeDeck(
 }
 
 /**
- * Puts a card with its history under another word, for one that was saved or imported as the wrong word, and the other
- * card of that word with it. Their scenes say the old one, so they start without them; the one it brought from another
- * app was about the right one all along. Returns its new key.
+ * Puts a card with its history under another word, for one that was saved or imported as the wrong word. Its scenes say
+ * the old one, so it starts without them; the one it brought from another app was about the right one all along. Returns
+ * its new key.
  */
 export async function moveCard(
   dataSource: DataSource,
@@ -202,24 +178,17 @@ export async function moveCard(
   return changeStudy(dataSource, userId, async (db) => {
     const row = (await loadCardsByKey(db, userId, [key])).get(key);
     const [reading] = await resolveReadings(db, [word]);
-    if (!row || row.kind >= 2 || !reading) throw new NotFoundError('Card or word not found');
-    const moved = studyCardKey(word.wordId, reading, parseStudyCardKey(key)?.kind);
+    if (!row || row.kind !== kindCode('reading') || !reading) throw new NotFoundError('Card or word not found');
+    const moved = studyCardKey(word.wordId, reading);
     if (moved === key) return key;
-    const both = KINDS.filter((kind) => kind === 'reading' || kind === 'listening').map((kind) =>
-      studyCardKey(row.word_id, row.reading, kind),
-    );
-    const rows = [...(await loadCardsByKey(db, userId, both)).values()];
-    const taken = rows.map((one) => keyOfRow({ ...one, word_id: word.wordId, reading }));
-    if ((await loadCardsByKey(db, userId, taken)).size > 0) {
+    if ((await loadCardsByKey(db, userId, [moved])).size > 0) {
       throw new DuplicateKeyError('That word already has a card');
     }
-    const ids = rows.map((one) => one.id);
     await db.query(
-      `UPDATE "StudyCard" SET word_id = $3, reading = $4, segment_id = NULL, pinned = false
-        WHERE user_id = $1 AND id = ANY($2::bigint[])`,
-      [userId, ids, word.wordId, reading],
+      `UPDATE "StudyCard" SET word_id = $2, reading = $3, segment_id = NULL, pinned = false WHERE id = $1`,
+      [row.id, word.wordId, reading],
     );
-    await db.query(`UPDATE "StudyReview" SET segment_id = NULL WHERE card_id = ANY($1::bigint[])`, [ids]);
+    await db.query(`UPDATE "StudyReview" SET segment_id = NULL WHERE card_id = $1`, [row.id]);
     return moved;
   });
 }
