@@ -4,6 +4,7 @@ import {
   type CountedSources,
   type DeckSettings,
   type KanjiSelection,
+  MAX_SOURCES,
   type SourceOptions,
   type StudySourceTarget,
   WORD_KINDS,
@@ -35,9 +36,6 @@ export interface AddedSource {
   options: SourceOptions | null;
 }
 
-/** In all the decks of a reader. */
-const MAX_SOURCES = 200;
-
 /** Whether two rows of sources, or one and what is asked for as `v`, point to the same. The name of a kanji selection is only its label: the same characters, unit
  * and skill are the same source. */
 const isSame = (one: string, other: string): string =>
@@ -68,14 +66,21 @@ async function findSources(
 }
 
 /** Puts them after the ones the deck has, in this order. One that it had before comes back, with the cards it gave. */
-async function giveSources(db: Db, userId: number, deckId: number, sources: readonly FoundSource[]): Promise<number[]> {
+async function giveSources(
+  db: Db,
+  userId: number,
+  deckId: number,
+  sources: readonly FoundSource[],
+  plus: boolean,
+): Promise<number[]> {
   const [used]: Array<{ count: number }> = await db.query(
     `SELECT count(*)::int AS count FROM "StudySource" s JOIN "StudyDeck" d ON d.id = s.deck_id AND d.removed_at IS NULL
       WHERE s.user_id = $1 AND s.removed_at IS NULL`,
     [userId],
   );
-  if ((used?.count ?? 0) + sources.length > MAX_SOURCES)
-    throw new InvalidRequestError(`At most ${MAX_SOURCES} sources`);
+  const most = plus ? MAX_SOURCES.plus : MAX_SOURCES.free;
+  if (sources.length > 0 && (used?.count ?? 0) + sources.length > most)
+    throw new InvalidRequestError(`At most ${most} sources`);
   const ids: number[] = [];
   for (const source of sources) {
     const values = [
@@ -123,11 +128,12 @@ export async function createDeck(
   dataSource: DataSource,
   userId: number,
   deck: { name: string; settings: DeckSettings; sources: readonly AddedSource[] },
+  plus = false,
 ): Promise<number> {
   const sources = await findSources(dataSource, userId, deck.sources);
   return changeStudy(dataSource, userId, async (db) => {
     const id = await insertDeck(db, userId, deck);
-    await giveSources(db, userId, id, sources);
+    await giveSources(db, userId, id, sources, plus);
     return id;
   });
 }
@@ -238,11 +244,12 @@ export async function addSources(
   userId: number,
   deckId: number,
   sources: readonly AddedSource[],
+  plus = false,
 ): Promise<number[]> {
   const found = await findSources(dataSource, userId, sources);
   return changeStudy(dataSource, userId, async (db) => {
     await assertDeck(db, userId, deckId);
-    return giveSources(db, userId, deckId, found);
+    return giveSources(db, userId, deckId, found, plus);
   });
 }
 

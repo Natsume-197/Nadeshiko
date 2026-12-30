@@ -280,12 +280,24 @@ describe('the sources of a deck', () => {
 
   it('have a limit in all the decks that are there', async () => {
     const { deck } = await seedDeck(reader.id, [N5]);
-    await TestDataSource.query(
-      `INSERT INTO "StudySource" (user_id, deck_id, kind, position, media_id, episode)
-       SELECT $1, $2, 'episode', n, $3, n FROM generate_series(1, 199) n`,
-      [reader.id, deck, (await seedTitle()).media.id],
-    );
-    await expect(add(deck, { kind: 'word_set', list: 'jlpt-n4' })).rejects.toThrow('At most 200');
+    const { media } = await seedTitle();
+    const episodes = (from: number, to: number) =>
+      TestDataSource.query(
+        `INSERT INTO "StudySource" (user_id, deck_id, kind, position, media_id, episode)
+         SELECT $1, $2, 'episode', n, $3, n FROM generate_series($4::int, $5::int) n`,
+        [reader.id, deck, media.id, from, to],
+      );
+    const show: StudySourceTarget = { kind: 'media', media: media.publicId };
+    const withPlus = () => addSources(TestDataSource, reader.id, deck, [{ target: show, options: null }], true);
+    await episodes(101, 148);
+    await add(deck, { kind: 'word_set', list: 'jlpt-n4' });
+    await expect(add(deck, show)).rejects.toThrow('At most 50');
+    await expect(withPlus()).resolves.toHaveLength(1);
+    // Without Plus again: they keep the 51, and can still make an empty deck.
+    await expect(seedDeck(reader.id)).resolves.toMatchObject({ sources: [] });
+    expect(await sources()).toHaveLength(51);
+    await episodes(201, 349);
+    await expect(withPlus()).rejects.toThrow('At most 200');
     await remove(deck);
     await expect(seedDeck(reader.id, [N4])).resolves.toMatchObject({ sources: [expect.any(Number)] });
   });

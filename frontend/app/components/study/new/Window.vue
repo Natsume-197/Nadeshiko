@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { KanjiSelection } from '@brigadasos/nadeshiko-shared/studyApi';
+import { type KanjiSelection, MAX_SOURCES } from '@brigadasos/nadeshiko-shared/studyApi';
 import { kanaCourse } from '@brigadasos/nadeshiko-shared/studyKana';
 import type { DeckWay, ListGroup } from '~/composables/useNewDeck';
 import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
@@ -130,6 +130,12 @@ function close() {
 const deck = computed(() => summary.value?.decks.find(({ id }) => id === about.value.deck?.id) ?? null);
 const here = computed(() => new Set(deck.value?.sources.map(sourceKey)));
 const isHere = (source: SourceName) => here.value.has(sourceKey(source));
+/** With the chosen ones they would have more sources than there are without Plus, in all their decks. */
+const isOverLimit = computed(() => {
+  const chosen = draft.sources.value.length;
+  if (!summary.value || summary.value.plus || chosen === 0) return false;
+  return summary.value.decks.reduce((all, { sources }) => all + sources.length, chosen) > MAX_SOURCES.free;
+});
 /** How the deck that gets them takes their words. */
 const orderNow = computed({
   get: () => (deck.value ? (deck.value.settings.newOrder ?? settings.value?.options.newOrder ?? 'list') : order.value),
@@ -281,6 +287,7 @@ async function addTo({ id, name: deckName }: { id: number; name: string }) {
   if (!isOnStudy()) offer(t('study.new.added', { name: deckName }), t('study.add.open'), () => router.push(localePath('/study')));
 }
 async function create() {
+  if (isOverLimit.value) return;
   const chosen = summary.value?.decks.find(({ id }) => id === into.value);
   if (chosen) return addTo(chosen);
   const deckName = name.value.trim();
@@ -447,15 +454,24 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
     />
     <StudyNewName v-else-if="step === 'name'" v-model:name="name" v-model:into="into" v-model:level="level" :decks="others" :is-empty="draft.sources.value.length === 0" :asks-level="asksLevel" @done="create" />
 
+    <template v-if="isOverLimit" #note>
+      <StudyPlusNote
+        :title="t('study.plus.sources', { count: MAX_SOURCES.free })"
+        :text="t('study.plus.sourcesMore', { count: MAX_SOURCES.plus })"
+        feature="study_sources"
+        placement="study_new"
+        apart
+      />
+    </template>
     <template v-if="isChoosing && (step === 'shows' || draft.sources.value.length > 0)" #foot>
       <div v-if="draft.sources.value.length > 0" class="new-deck__chosen">
         <StudySourceCover v-for="{ key, source } in draft.sources.value.slice(0, COVERS)" :key="key" :source="source" class="new-deck__cover" />
         <span>{{ t('study.new.chosen', { count: draft.sources.value.length }, draft.sources.value.length) }}</span>
       </div>
-      <button type="button" class="nd-btn-accent" :disabled="draft.sources.value.length === 0" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
+      <button type="button" class="nd-btn-accent" :disabled="isOverLimit || draft.sources.value.length === 0" data-testid="study-new-next" @click="next">{{ t('study.new.next') }}</button>
     </template>
     <template v-else-if="step === 'kana'" #foot>
-      <button type="button" class="nd-btn-accent" :disabled="busy || draft.sources.value.length === 0" data-testid="study-new-kana" @click="learnKana">
+      <button type="button" class="nd-btn-accent" :disabled="busy || isOverLimit || draft.sources.value.length === 0" data-testid="study-new-kana" @click="learnKana">
         {{ t(kanaDeck ? 'study.source.add' : 'study.new.create') }}
       </button>
     </template>
@@ -487,7 +503,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       <button
         type="button"
         class="nd-btn-accent"
-        :disabled="busy || !isReady || Boolean(step === 'one' && one?.source.kanji && !one.source.kanji.characters)"
+        :disabled="busy || isOverLimit || !isReady || Boolean(step === 'one' && one?.source.kanji && !one.source.kanji.characters)"
         data-testid="study-new-next"
         @click="next"
       >
@@ -495,7 +511,7 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       </button>
     </template>
     <template v-else-if="step === 'name'" #foot>
-      <button type="submit" form="nd-study-new-name" class="nd-btn-accent" :disabled="busy || (into === null && !name.trim())" data-testid="study-new-create">
+      <button type="submit" form="nd-study-new-name" class="nd-btn-accent" :disabled="busy || isOverLimit || (into === null && !name.trim())" data-testid="study-new-create">
         {{ t(into === null ? 'study.new.create' : 'study.source.add') }}
       </button>
     </template>

@@ -9,6 +9,7 @@ import { createDeck, deleteDeck, orderDecks, restoreDeck, updateDeck } from '@ap
 import { MAX_DECKS } from '@app/services/study/decks';
 import { readDeckPatch } from '@app/services/study/settings';
 import { syncStudyVocabulary } from '@app/services/study/vocabulary';
+import { hasPlus } from '@app/services/vocabulary/quota';
 
 /** The decks of a reader. */
 
@@ -31,7 +32,7 @@ export async function createStudyDeck(req: Request, res: Response): Promise<void
   const name = textOf(body.name, DECK_NAME_LENGTH);
   if (!name) throw new InvalidRequestError('A deck needs a name');
   const deck = { name, settings: readSettings(body.settings).own, sources: readSources(body.sources ?? []) };
-  res.status(201).json({ id: await createDeck(AppDataSource, user.id, deck) });
+  res.status(201).json({ id: await createDeck(AppDataSource, user.id, deck, await hasPlus(user)) });
 }
 
 export async function updateStudyDeck(req: Request, res: Response): Promise<void> {

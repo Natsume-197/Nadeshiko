@@ -2424,6 +2424,7 @@
       "api": "每月 API 请求",
       "boosts": "每月请求助推",
       "wordAlerts": "进行中的单词提醒",
+      "studySources": "学习来源",
       "allPaidTiers": "所有付费方案",
       "unlimited": "无限制",
       "grammarCombos": "语法搜索",
@@ -2479,6 +2480,61 @@
       "title": "已经在 Patreon 支持我们了吗？",
       "loggedInCta": "前往设置绑定 Patreon",
       "loggedOutCta": "登录并绑定"
+    },
+    "study": {
+      "headline": "用{accent}学单词",
+      "headlineAccent": "真实场景",
+      "body": "每天几分钟，用卡片学习。看一个场景，回想单词，在快要忘记之前再看到它。",
+      "card": {
+        "title": "一个场景，一个单词",
+        "about": "看着场景，试着回想单词的意思。记得，就隔更久再出现；不记得，很快会再看到。",
+        "days": "几天后会再出现",
+        "minutes": "几分钟后会再出现"
+      },
+      "scenes": {
+        "title": "每学一个单词，就多懂几个场景",
+        "about": "先学能打开最多场景的单词。如果你已掌握最常用的 {known} 个单词，再学 {useful} 个新单词就能听懂《{show}》的 {share}，而不是 {said} 个。",
+        "understood": "{total} 个场景中听懂 {count} 个"
+      },
+      "episode": {
+        "title": "为下一集做好准备",
+        "about": "选择你要看的那一集，先学会里面的单词。等角色说到时，你已经认识了。",
+        "play": "听有“{word}”的场景"
+      },
+      "words": {
+        "courage": "勇气",
+        "master": "师父",
+        "neverMiss": "百发百中",
+        "nickname": "绰号",
+        "design": "设计",
+        "super": "超级",
+        "promo": "宣传照",
+        "idea": "想到",
+        "lyrics": "作词",
+        "newSong": "新歌",
+        "audition": "试演",
+        "mean": "坏心眼",
+        "streetShow": "街头演出",
+        "alcohol": "酒",
+        "afterParty": "庆功宴"
+      },
+      "lines": {
+        "notNickname": "那不算绰号吧？",
+        "decideDesign": "那么，来决定 T 恤的设计吧！",
+        "superCool": "超级帅！",
+        "superGood": "感觉超级好。",
+        "weirdNickname": "姐姐也别乱给人起绰号啦。",
+        "goodAtDesign": "我挺擅长设计的。",
+        "promo": "来拍宣传照吧！",
+        "idea": "什么都想不到……",
+        "lyrics": "找到了！初中时写的作词本。",
+        "newSong": "请听我的新歌《再见，谕吉》。",
+        "audition": "试演！好！",
+        "mean": "姐姐真坏心眼。",
+        "streetShow": "现在就在这里办街头演出。",
+        "alcohol": "你、你很喜欢喝酒呢。",
+        "afterParty": "呃……庆功宴是十点开始的，所以……"
+      }
     },
     "smartSearch": {
       "headline": "你{accent}能看懂的句子",
@@ -4307,7 +4363,9 @@
   "study": {
     "plus": {
       "option": "“{name}”是 Plus 的功能",
-      "trial": "可免费试用 7 天。"
+      "trial": "可免费试用 7 天。",
+      "sources": "不开通 Plus 时最多可有 {count} 个来源",
+      "sourcesMore": "开通 Plus 后最多 {count} 个。可免费试用 7 天。"
     },
     "kana": {
       "hiragana": "平假名",

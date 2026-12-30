@@ -2424,6 +2424,7 @@
       "api": "API requests a month",
       "boosts": "Request boosts a month",
       "wordAlerts": "Active word alerts",
+      "studySources": "Sources to study",
       "allPaidTiers": "all paid tiers",
       "unlimited": "Unlimited",
       "grammarCombos": "Grammar search",
@@ -2479,6 +2480,61 @@
       "title": "Already supporting on Patreon?",
       "loggedInCta": "Link Patreon in Settings",
       "loggedOutCta": "Sign in to link"
+    },
+    "study": {
+      "headline": "Learn words with {accent}",
+      "headlineAccent": "real scenes",
+      "body": "A few minutes a day with cards. You watch a scene, remember the word, and see it again just before you’d forget it.",
+      "card": {
+        "title": "One scene, one word",
+        "about": "You see the scene and try to remember the word. If you know it, it takes longer to come back. If not, you see it again soon.",
+        "days": "It will be back in a few days",
+        "minutes": "It will be back in a few minutes"
+      },
+      "scenes": {
+        "title": "Every word opens more scenes",
+        "about": "First you learn the words that open the most scenes. If you know the {known} most common ones, you understand {share} of {show} with {useful} new words instead of {said}.",
+        "understood": "You understand {count} of {total}"
+      },
+      "episode": {
+        "title": "Ready for your next episode",
+        "about": "Choose the one you’re about to watch and learn its words first. When someone says them, you’ll already know them.",
+        "play": "Hear the scene with {word}"
+      },
+      "words": {
+        "courage": "courage",
+        "master": "master",
+        "neverMiss": "never missing",
+        "nickname": "nickname",
+        "design": "design",
+        "super": "super",
+        "promo": "promo photo",
+        "idea": "to come up with",
+        "lyrics": "writing lyrics",
+        "newSong": "new song",
+        "audition": "audition",
+        "mean": "mean",
+        "streetShow": "street concert",
+        "alcohol": "alcohol",
+        "afterParty": "after-party"
+      },
+      "lines": {
+        "notNickname": "That’s not a nickname, is it?",
+        "decideDesign": "Now, let’s design those T-shirts!",
+        "superCool": "That was super cool!",
+        "superGood": "It turned out super great!",
+        "weirdNickname": "Don’t go giving her weird nicknames, Sis!",
+        "goodAtDesign": "I’m pretty good at design stuff!",
+        "promo": "Let’s take a promo photo!",
+        "idea": "I can’t come up with anything...",
+        "lyrics": "Here it is! My lyrics notebook from middle school!",
+        "newSong": "Please listen to my new song, “A Farewell to Yukichi.”",
+        "audition": "An audition?! Yeah!",
+        "mean": "That sister of mine is so mean!",
+        "streetShow": "We’re going to play a street concert, right here and now!",
+        "alcohol": "Y-You really like alcohol, huh?",
+        "afterParty": "Let’s see... The after-party started at ten, so..."
+      }
     },
     "smartSearch": {
       "headline": "Sentences you {accent} understand",
@@ -4307,7 +4363,9 @@
   "study": {
     "plus": {
       "option": "“{name}” is part of Plus",
-      "trial": "Try it free for 7 days."
+      "trial": "Try it free for 7 days.",
+      "sources": "Without Plus you can have up to {count} sources",
+      "sourcesMore": "With Plus, up to {count}. Try it free for 7 days."
     },
     "kana": {
       "hiragana": "Hiragana",

@@ -451,6 +451,31 @@ describe('a new deck', () => {
     expect(created().sources[0]?.options?.order ?? 'usual').toBe('usual');
   });
 
+  describe('the most sources there can be', () => {
+    const having = (count: number, plus: boolean) =>
+      summary({ plus, decks: [studyDeck({ sources: Array.from({ length: count }, () => studySource()) })] });
+    const isOff = () => document.querySelector<HTMLButtonElement>('[data-testid="study-new-next"]')?.disabled;
+
+    test('without Plus, one too many says so and waits', async () => {
+      study.summary.value = having(49, false);
+      const it = await open({ way: 'show' });
+      await it.press('study-show-bocchi');
+      expect([it.at('study-plus-note').exists(), isOff()]).toEqual([false, false]);
+      await it.press('study-show-note');
+      expect(it.text('study-plus-note')).toContain('Without Plus you can have up to 50 sources');
+      expect(isOff()).toBe(true);
+      await it.press('study-show-note');
+      expect([it.at('study-plus-note').exists(), isOff()]).toEqual([false, false]);
+    });
+
+    test('with Plus there is room for more', async () => {
+      study.summary.value = having(50, true);
+      const it = await open({ way: 'show' });
+      await it.press('study-show-bocchi');
+      expect([it.at('study-plus-note').exists(), isOff()]).toEqual([false, false]);
+    });
+  });
+
   test('of several: each with words of its own, in the order that they are put', async () => {
     const it = await open({ way: 'show' });
     await it.press('study-show-bocchi', 'study-show-note', 'study-show-suzume', 'study-new-next');

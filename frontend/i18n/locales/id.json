@@ -2424,6 +2424,7 @@
       "api": "Permintaan API per bulan",
       "boosts": "Boost permintaan per bulan",
       "wordAlerts": "Peringatan kata aktif",
+      "studySources": "Sumber untuk dipelajari",
       "allPaidTiers": "semua tier berbayar",
       "unlimited": "Tak terbatas",
       "grammarCombos": "Pencarian tata bahasa",
@@ -2479,6 +2480,61 @@
       "title": "Sudah menjadi pendukung di Patreon?",
       "loggedInCta": "Tautkan Patreon di Pengaturan",
       "loggedOutCta": "Masuk untuk menautkan"
+    },
+    "study": {
+      "headline": "Belajar kata lewat {accent}",
+      "headlineAccent": "adegan nyata",
+      "body": "Beberapa menit sehari dengan kartu. Kamu melihat adegan, mengingat katanya, lalu melihatnya lagi tepat sebelum lupa.",
+      "card": {
+        "title": "Satu adegan, satu kata",
+        "about": "Kamu melihat adegan dan mencoba mengingat katanya. Kalau tahu, kata itu lebih lama kembali. Kalau tidak, kamu segera melihatnya lagi.",
+        "days": "Akan kembali dalam beberapa hari",
+        "minutes": "Akan kembali dalam beberapa menit"
+      },
+      "scenes": {
+        "title": "Setiap kata membuka lebih banyak adegan",
+        "about": "Kamu mulai dari kata yang membuka paling banyak adegan. Kalau tahu {known} kata paling umum, kamu paham {share} dari {show} dengan {useful} kata baru, bukan {said}.",
+        "understood": "Kamu paham {count} dari {total}"
+      },
+      "episode": {
+        "title": "Siap untuk episode berikutnya",
+        "about": "Pilih yang akan kamu tonton dan pelajari dulu katanya. Saat diucapkan, kamu sudah tahu.",
+        "play": "Dengarkan adegan dengan {word}"
+      },
+      "words": {
+        "courage": "keberanian",
+        "master": "guru",
+        "neverMiss": "tak pernah meleset",
+        "nickname": "nama panggilan",
+        "design": "desain",
+        "super": "banget",
+        "promo": "foto promosi",
+        "idea": "terpikir",
+        "lyrics": "menulis lirik",
+        "newSong": "lagu baru",
+        "audition": "audisi",
+        "mean": "jahat",
+        "streetShow": "konser jalanan",
+        "alcohol": "alkohol",
+        "afterParty": "pesta setelah acara"
+      },
+      "lines": {
+        "notNickname": "Itu bukan nama panggilan, kan?",
+        "decideDesign": "Ayo tentukan desain kausnya!",
+        "superCool": "Keren banget!",
+        "superGood": "Hasilnya bagus banget.",
+        "weirdNickname": "Kak, jangan kasih dia nama panggilan aneh.",
+        "goodAtDesign": "Aku lumayan jago soal desain.",
+        "promo": "Ayo ambil foto promosi!",
+        "idea": "Tidak terpikir apa-apa...",
+        "lyrics": "Ini dia! Buku lirik yang kutulis waktu SMP.",
+        "newSong": "Dengarkan lagu baruku, “Selamat Tinggal, Yukichi”.",
+        "audition": "Audisi?! Ya!",
+        "mean": "Kakakku jahat.",
+        "streetShow": "Kita akan mengadakan konser jalanan, di sini, sekarang.",
+        "alcohol": "K-Kamu suka alkohol, ya?",
+        "afterParty": "Hmm... Pesta setelah acaranya mulai jam sepuluh, jadi..."
+      }
     },
     "smartSearch": {
       "headline": "Kalimat yang {accent} kamu pahami",
@@ -4307,7 +4363,9 @@
   "study": {
     "plus": {
       "option": "“{name}” adalah bagian dari Plus",
-      "trial": "Coba gratis 7 hari."
+      "trial": "Coba gratis 7 hari.",
+      "sources": "Tanpa Plus, kamu bisa punya hingga {count} sumber",
+      "sourcesMore": "Dengan Plus, hingga {count}. Coba gratis 7 hari."
     },
     "kana": {
       "hiragana": "Hiragana",

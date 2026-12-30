@@ -26,6 +26,7 @@ async function render() {
         SupportHero: { template: '<div data-testid="hero-stub" />' },
         SupportSharedPerks: { template: '<div data-testid="perks-stub" />' },
         SupportSmartSearch: { template: '<div data-testid="smart-search-stub" />' },
+        SupportStudy: { template: '<div data-testid="study-stub" />' },
         SupportTiers: { template: '<div data-testid="tiers-stub" />' },
         SupportStickyCta: { template: '<div data-testid="sticky-stub" />' },
         UiBaseIcon: true,
@@ -48,7 +49,8 @@ describe('Supporters page', () => {
     const html = (await render()).html();
 
     expect(html.indexOf('smart-search-stub')).toBeGreaterThan(-1);
-    expect(html.indexOf('smart-search-stub')).toBeLessThan(html.indexOf('perks-stub'));
+    expect(html.indexOf('smart-search-stub')).toBeLessThan(html.indexOf('study-stub'));
+    expect(html.indexOf('study-stub')).toBeLessThan(html.indexOf('perks-stub'));
     expect(html.indexOf('perks-stub')).toBeLessThan(html.indexOf('tiers-stub'));
   });
 

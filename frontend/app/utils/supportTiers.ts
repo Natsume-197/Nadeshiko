@@ -4,6 +4,7 @@ import {
   REQUEST_BOOSTS_PER_MONTH,
   WORD_ALERT_LIMITS,
 } from '@brigadasos/nadeshiko-shared/accountLimits';
+import { MAX_SOURCES } from '@brigadasos/nadeshiko-shared/studyApi';
 import { PATREON_URL } from '#shared/utils/socialLinks';
 
 /**
@@ -44,6 +45,8 @@ export const PATRON_LIMITS = {
   openRequests: { free: OPEN_REQUEST_LIMITS.free, patron: OPEN_REQUEST_LIMITS.patron },
   /** Patrons have no cap. */
   wordAlerts: { free: WORD_ALERT_LIMITS.free },
+  /** Shows, lists and texts to study, in all their decks. */
+  studySources: { free: MAX_SOURCES.free, patron: MAX_SOURCES.plus },
 } as const;
 
 /** The limit every account has without a membership; the backend `free` tier. */

@@ -21,6 +21,7 @@ import {
   updateSource,
 } from '@app/services/study/deckChanges';
 import { readSourceOptions } from '@app/services/study/sourceOptions';
+import { hasPlus } from '@app/services/vocabulary/quota';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 import { recordOf } from '@brigadasos/nadeshiko-shared/records';
 
@@ -125,7 +126,7 @@ export async function addStudySources(req: Request, res: Response): Promise<void
   const user = assertReader(req);
   const sources = readSources(bodyOf(req).sources);
   if (sources.length === 0) throw new InvalidRequestError('Expected study sources');
-  res.status(201).json({ ids: await addSources(AppDataSource, user.id, idIn(req), sources) });
+  res.status(201).json({ ids: await addSources(AppDataSource, user.id, idIn(req), sources, await hasPlus(user)) });
 }
 
 /** The order the sources of a deck give their words in: the ids given first, then the rest as they were. */

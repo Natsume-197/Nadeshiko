@@ -388,6 +388,8 @@ export const withoutPlus = (options: SourceOptions): SourceOptions => ({
   ...(options.order === 'usual' ? { order: 'said' } : {}),
   byEpisode: false,
 });
+/** Sources a reader can have in all their decks. Who has more keeps them, and cannot add another. */
+export const MAX_SOURCES = { free: 50, plus: 200 } as const;
 /** What each way of choosing begins with, and the most it can be. */
 export const SOURCE_AMOUNTS = {
   cover: { usual: 80, most: 100 },

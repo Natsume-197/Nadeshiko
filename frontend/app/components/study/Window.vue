@@ -60,6 +60,8 @@ watch(
       </button>
     </header>
     <div ref="body" class="study-window__body"><slot /></div>
+    <!-- In sight however far down its body they are. -->
+    <div v-if="$slots.note" class="study-window__note"><slot name="note" /></div>
     <footer v-if="$slots.foot" class="study-window__foot"><slot name="foot" /></footer>
   </CommonBaseModal>
 </template>
@@ -163,6 +165,11 @@ watch(
   overscroll-behavior: contain;
 }
 
+.study-window__note {
+  flex-shrink: 0;
+  padding: 0 24px 16px;
+}
+
 .study-window__foot {
   display: flex;
   min-height: 64px;
@@ -225,6 +232,10 @@ watch(
 
   .study-window__body {
     padding: 4px 16px 24px;
+  }
+
+  .study-window__note {
+    padding: 0 16px 12px;
   }
 
   .study-window__foot {

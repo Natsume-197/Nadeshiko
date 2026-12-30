@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import { applyReview } from '@brigadasos/nadeshiko-shared/study';
-import type { User } from '@app/models';
+import { User } from '@app/models';
 import { seedCoreFixtures } from '../fixtures/core';
 import { request } from '../helpers/http';
 import { useRawQueriesAgainstTestDb } from '../helpers/rawQuery';
@@ -89,6 +89,31 @@ beforeEach(async () => {
   reader = (await seedCoreFixtures()).users.regular;
   signedIn = reader;
   await seedWords([TABERU, NOMU, KAO]);
+});
+
+describe('the most sources there can be', () => {
+  it('is higher with Plus, in a new deck and in one of theirs', async () => {
+    const { media } = await seedTitle();
+    const { id } = (await call('post', '/decks', { name: 'Shows' })).body;
+    await TestDataSource.query(
+      `INSERT INTO "StudySource" (user_id, deck_id, kind, position, media_id, episode)
+       SELECT $1, $2, 'episode', n, $3, n FROM generate_series(101, 150) n`,
+      [reader.id, id, media.id],
+    );
+    const sources = [{ kind: 'media', media: media.publicId }];
+    const add = async () => [
+      (await call('post', '/decks', { name: 'More', sources })).status,
+      (await call('post', `/decks/${id}/sources`, { sources })).status,
+    ];
+    for (const [tierId, status] of [
+      ['free', 400],
+      ['plus', 201],
+    ] as const) {
+      await User.update(reader.id, { tierId });
+      await reader.reload();
+      expect(await add(), tierId).toEqual([status, status]);
+    }
+  });
 });
 
 describe('who can study', () => {

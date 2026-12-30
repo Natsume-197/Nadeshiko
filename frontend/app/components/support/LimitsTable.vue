@@ -4,6 +4,7 @@ import {
   mdiBellOutline,
   mdiBookOpenPageVariantOutline,
   mdiBookOpenVariantOutline,
+  mdiBookPlusMultipleOutline,
   mdiChartBar,
   mdiCardsOutline,
   mdiLightbulbOnOutline,
@@ -103,6 +104,14 @@ const rows = computed(() => [
     free: formatNumber(PATRON_LIMITS.wordAlerts.free),
     tiers: null as string[] | null,
     shared: t('support.limits.unlimited'),
+  },
+  {
+    key: 'studySources',
+    icon: mdiBookPlusMultipleOutline,
+    label: t('support.limits.studySources'),
+    free: formatNumber(PATRON_LIMITS.studySources.free),
+    tiers: null as string[] | null,
+    shared: formatNumber(PATRON_LIMITS.studySources.patron),
   },
 ]);
 

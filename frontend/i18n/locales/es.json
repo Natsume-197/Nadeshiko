@@ -2424,6 +2424,7 @@
       "api": "Solicitudes a la API al mes",
       "boosts": "Boosts de pedidos al mes",
       "wordAlerts": "Alertas de palabras activas",
+      "studySources": "Fuentes para estudiar",
       "allPaidTiers": "todos los niveles de pago",
       "unlimited": "Ilimitadas",
       "grammarCombos": "Búsqueda por gramática",
@@ -2479,6 +2480,61 @@
       "title": "¿Ya eres mecenas en Patreon?",
       "loggedInCta": "Vincular Patreon en Ajustes",
       "loggedOutCta": "Iniciar sesión para vincular"
+    },
+    "study": {
+      "headline": "Aprende palabras con {accent}",
+      "headlineAccent": "escenas reales",
+      "body": "Unos minutos al día con tarjetas. Ves una escena, recuerdas la palabra y la vuelves a ver justo antes de olvidarla.",
+      "card": {
+        "title": "Una escena, una palabra",
+        "about": "Ves la escena e intentas recordar la palabra. Si la sabes, tarda más en volver. Si no, la ves otra vez pronto.",
+        "days": "Volverá en unos días",
+        "minutes": "Volverá en unos minutos"
+      },
+      "scenes": {
+        "title": "Cada palabra te abre más escenas",
+        "about": "Primero aprendes las que más escenas te abren. Si sabes las {known} más comunes, entiendes el {share} de {show} con {useful} palabras nuevas en vez de {said}.",
+        "understood": "Entiendes {count} de {total}"
+      },
+      "episode": {
+        "title": "Listo para tu próximo episodio",
+        "about": "Elige el que vas a ver y aprende antes sus palabras. Cuando alguien las diga, ya las sabrás.",
+        "play": "Oír la escena con {word}"
+      },
+      "words": {
+        "courage": "valentía",
+        "master": "maestra",
+        "neverMiss": "no fallar ni una",
+        "nickname": "apodo",
+        "design": "diseño",
+        "super": "súper",
+        "promo": "foto promocional",
+        "idea": "ocurrírsele a uno",
+        "lyrics": "escribir la letra",
+        "newSong": "canción nueva",
+        "audition": "audición",
+        "mean": "malo, cruel",
+        "streetShow": "concierto callejero",
+        "alcohol": "alcohol",
+        "afterParty": "fiesta de después"
+      },
+      "lines": {
+        "notNickname": "Eso no es un apodo, ¿no?",
+        "decideDesign": "¡Decidamos el diseño de las camisetas!",
+        "superCool": "¡Estuvo súper genial!",
+        "superGood": "Quedó súper bien.",
+        "weirdNickname": "No le pongas apodos raros, hermana.",
+        "goodAtDesign": "Se me da bien diseñar cosas.",
+        "promo": "¡Hagamos la foto promocional!",
+        "idea": "No se me ocurre nada...",
+        "lyrics": "¡Aquí está! La libreta de letras que escribí en secundaria.",
+        "newSong": "Escuchen mi canción nueva: «Adiós, Yukichi».",
+        "audition": "¡¿Una audición?! ¡Sí!",
+        "mean": "Qué mala es mi hermana.",
+        "streetShow": "Vamos a dar un concierto callejero, aquí y ahora.",
+        "alcohol": "T-Te gusta el alcohol, ¿eh?",
+        "afterParty": "A ver... La fiesta de después empezó a las diez, así que..."
+      }
     },
     "smartSearch": {
       "headline": "Frases que {accent} entiendes",
@@ -4307,7 +4363,9 @@
   "study": {
     "plus": {
       "option": "«{name}» es parte de Plus",
-      "trial": "Pruébalo gratis 7 días."
+      "trial": "Pruébalo gratis 7 días.",
+      "sources": "Sin Plus puedes tener hasta {count} fuentes",
+      "sourcesMore": "Con Plus, hasta {count}. Pruébalo gratis 7 días."
     },
     "kana": {
       "hiragana": "Hiragana",

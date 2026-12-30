@@ -2424,6 +2424,7 @@
       "api": "月間 API リクエスト",
       "boosts": "月間リクエストブースト",
       "wordAlerts": "有効な単語アラート",
+      "studySources": "学習元の数",
       "allPaidTiers": "全有料プラン共通",
       "unlimited": "無制限",
       "grammarCombos": "文法検索",
@@ -2479,6 +2480,61 @@
       "title": "すでに Patreon で支援中ですか？",
       "loggedInCta": "設定で Patreon を連携",
       "loggedOutCta": "ログインして連携"
+    },
+    "study": {
+      "headline": "{accent}で単語を覚える",
+      "headlineAccent": "本物のシーン",
+      "body": "カードで1日数分。シーンを見て単語を思い出し、忘れる直前にもう一度出てきます。",
+      "card": {
+        "title": "ひとつのシーンで、ひとつの単語",
+        "about": "シーンを見て、単語の意味を思い出します。わかれば次に出るまでの間隔がのび、わからなければすぐにまた出てきます。",
+        "days": "数日後にまた出ます",
+        "minutes": "数分後にまた出ます"
+      },
+      "scenes": {
+        "title": "1語覚えるたびに、わかるシーンが増える",
+        "about": "わかるシーンがいちばん増える単語から覚えます。よく使われる{known}語を知っていれば、{said}語ではなく{useful}語の新しい単語で{show}の{share}がわかります。",
+        "understood": "{total}シーン中{count}シーンがわかる"
+      },
+      "episode": {
+        "title": "次のエピソードの準備に",
+        "about": "これから見るエピソードを選んで、先に単語を覚えましょう。セリフに出てきたとき、もう知っている単語です。",
+        "play": "{word}のシーンを聞く"
+      },
+      "words": {
+        "courage": "勇気",
+        "master": "師匠",
+        "neverMiss": "百発百中",
+        "nickname": "あだ名",
+        "design": "デザイン",
+        "super": "めっちゃ",
+        "promo": "アー写",
+        "idea": "思いつく",
+        "lyrics": "作詞",
+        "newSong": "新曲",
+        "audition": "オーディション",
+        "mean": "意地悪",
+        "streetShow": "路上ライブ",
+        "alcohol": "お酒",
+        "afterParty": "打ち上げ"
+      },
+      "lines": {
+        "notNickname": "それ、あだ名じゃなくない？",
+        "decideDesign": "それじゃ、Tシャツのデザイン決めよう！",
+        "superCool": "めっちゃかっこよかった！",
+        "superGood": "めっちゃいい感じです",
+        "weirdNickname": "お姉ちゃんも適当なあだ名付けないでよ",
+        "goodAtDesign": "あたし、デザインとか得意なのだ",
+        "promo": "アー写を撮ろう！",
+        "idea": "何も思いつかない…",
+        "lyrics": "あった、中学のころ書いた作詞ノート",
+        "newSong": "聞いてください、新曲「さよなら諭吉」",
+        "audition": "オーディション！ ええ！",
+        "mean": "お姉ちゃんの意地悪",
+        "streetShow": "今からここで路上ライブをするんだよ",
+        "alcohol": "お酒、好きなんですね",
+        "afterParty": "えーっと、打ち上げが10時からだったから…"
+      }
     },
     "smartSearch": {
       "headline": "{accent}わかる文",
@@ -4307,7 +4363,9 @@
   "study": {
     "plus": {
       "option": "「{name}」は Plus の機能です",
-      "trial": "7日間無料で試せます。"
+      "trial": "7日間無料で試せます。",
+      "sources": "Plus なしで追加できる学習元は{count}件までです",
+      "sourcesMore": "Plus なら{count}件まで。7日間無料で試せます。"
     },
     "kana": {
       "hiragana": "ひらがな",
