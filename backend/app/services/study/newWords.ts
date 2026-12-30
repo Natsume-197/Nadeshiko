@@ -4,6 +4,7 @@ import { hasPlus } from '@app/services/vocabulary/quota';
 import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import { CARD_COLUMNS, comesUp, type StudyCardRow } from './cards';
 import type { ByDeck, DeckRow } from './decks';
+import { episodesAhead } from './episodes';
 import type { StudyReader } from './session';
 import { extraNewOn, newLeftOf, type StudySettings, startOfDay, todayOf } from './settings';
 import { atRandom, inSourceOrder, mostSaid, optionsFor, wantedWords } from './sourceOptions';
@@ -28,8 +29,8 @@ export interface Giving {
   sources: ReadonlyMap<number, readonly SourceRow[]>;
   /** The words of a source that can be given: they do not know them, ignore them nor study them here or elsewhere. */
   openIn: (source: SourceRow) => Promise<number[]>;
-  /** The same in the order it gives them. */
-  wordsOf: (source: SourceRow) => Promise<readonly SourceWord[]>;
+  /** The same in the order it gives them. A show studied by episode is read no further than it takes to have `enough`. */
+  wordsOf: (source: SourceRow, enough: number) => Promise<readonly SourceWord[]>;
   /** New words begun today of each source. */
   givenToday: () => Promise<ReadonlyMap<number, number>>;
 }
@@ -44,6 +45,9 @@ async function countGiven(db: DataSource, userId: number, settings: StudySetting
   );
   return new Map(rows.map((row) => [row.source, row.words]));
 }
+
+/** A show studied by episode is read as far as this many of them, and then as a whole: nobody has learned so many ahead. */
+const EPISODES_AHEAD = 12;
 
 /** The same work, done once for each of these. */
 function once<K, T>(work: (of: K) => Promise<T>): (of: K) => Promise<T> {
@@ -74,29 +78,41 @@ export async function loadGiving(
   const understood = whatTheyUnderstand(db, userId, vocabulary);
   const wanted = once((source: SourceRow) => wantedWords(db, userId, understood, source));
   const given = once(() => countGiven(db, userId, settings));
+  const givenBy = once(async (source: SourceRow): Promise<SourceWord[]> => {
+    const { ids, segments, practiceOf } = await wanted(source);
+    const ordered = await inSourceOrder(db, userId, understood, source, ids);
+    return ordered.flatMap((wordId, i) => {
+      const practice = practiceOf(wordId);
+      if (standing(wordId, practice) !== 'left') return [];
+      // The queue already separates siblings. Alternate which skill appears first for a new pair.
+      const writing =
+        practice === 'writing' ||
+        (practice === 'both' && standing(wordId, 'writing') === 'left' && (i % 2 === 0 || standing(wordId) !== 'left'));
+      return [
+        { wordId, sourceId: source.id, segmentId: segments?.get(wordId) ?? null, ...(writing && { writing: true }) },
+      ];
+    });
+  });
+  const ahead = once(async (source: SourceRow) => episodesAhead(source)?.slice(0, EPISODES_AHEAD) ?? null);
   return {
     sources,
     openIn: async (source) => {
       const { ids, practiceOf } = await wanted(source);
       return ids.filter((id) => standing(id, practiceOf(id)) === 'left');
     },
-    wordsOf: once(async (source) => {
-      const { ids, segments, practiceOf } = await wanted(source);
-      const ordered = await inSourceOrder(db, userId, understood, source, ids);
-      return ordered.flatMap((wordId, i) => {
-        const practice = practiceOf(wordId);
-        if (standing(wordId, practice) !== 'left') return [];
-        // The queue already separates siblings. Alternate which skill appears first for a new pair.
-        const writing =
-          practice === 'writing' ||
-          (practice === 'both' &&
-            standing(wordId, 'writing') === 'left' &&
-            (i % 2 === 0 || standing(wordId) !== 'left'));
-        return [
-          { wordId, sourceId: source.id, segmentId: segments?.get(wordId) ?? null, ...(writing && { writing: true }) },
-        ];
-      });
-    }),
+    async wordsOf(source, enough) {
+      const words = new Map<number, SourceWord>();
+      const add = (more: readonly SourceWord[]) => {
+        for (const word of more) if (!words.has(word.wordId)) words.set(word.wordId, word);
+      };
+      for (const episode of (await ahead(source)) ?? []) {
+        if (words.size >= enough) return [...words.values()];
+        add(await givenBy(episode));
+      }
+      // Then what is left of the whole show, the episodes before this one too.
+      if (words.size < enough) add(await givenBy(source));
+      return [...words.values()];
+    },
     givenToday: () => given(null),
   };
 }
@@ -139,14 +155,16 @@ export async function wordsOfDeck(
     }
   };
   if (limit <= 0 || sources.length === 0) return out;
+  // Whatever is taken already, there are as many as it needs.
+  const enough = limit + taken.size;
   if (sources.length === 1 || newOrder === 'list') {
     for (const source of sources) {
       if (out.length >= limit) break;
-      add(await giving.wordsOf(source));
+      add(await giving.wordsOf(source, enough));
     }
     return out;
   }
-  const words = await Promise.all(sources.map((source) => giving.wordsOf(source)));
+  const words = await Promise.all(sources.map((source) => giving.wordsOf(source, enough)));
   if (newOrder === 'turns') {
     const given = await giving.givenToday();
     // The ones that a page holds have taken a turn, each of the first source that has it.

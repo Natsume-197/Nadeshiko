@@ -29,6 +29,7 @@ import { episodeTimeline, titleCorpus } from '@app/services/media/titleInsights'
 import { smartSearchSemaphore } from '@app/services/search/segmentDocument/comprehensionFilter';
 import type { Db } from './db';
 import type { StudyReader } from './session';
+import { type ShowEpisodes, studiedNow, viewOfEpisodes, withEpisodes } from './episodes';
 import { optionsFor, readSourceOptions, wantedWords } from './sourceOptions';
 import { selectHomophones, selectVocabulary, writingVocabulary } from './kanjiVocabulary';
 import { kanaVocabulary, selectKana } from './kanaWords';
@@ -68,6 +69,8 @@ export interface SourceRef {
 /** One with which of its words the reader wants, and in what order. */
 export interface WantedSource extends SourceRef {
   options: SourceOptions;
+  /** Of a show with more than one. */
+  episodes?: ShowEpisodes;
 }
 
 export interface SourceRow extends WantedSource {
@@ -484,7 +487,8 @@ export async function loadSources(db: Db, userId: number, activeOnly = false): P
       ORDER BY d.position, d.id DESC, s.position, s.id`,
     [userId],
   );
-  return rows.map((row) => ({ ...row, options: readSourceOptions(row.options).options }));
+  const sources = rows.map((row) => ({ ...row, options: readSourceOptions(row.options).options }));
+  return withEpisodes(db, userId, sources);
 }
 
 /** The words of the lists that the reader's decks are for. */
@@ -639,7 +643,8 @@ export async function describeSources(
   const views: Array<StudySource & { deck: number }> = [];
   for (let from = 0; from < sources.length; from += SOURCES_AT_ONCE) {
     const some = sources.slice(from, from + SOURCES_AT_ONCE).map(async (source) => {
-      const { all, ids, practiceOf } = await wantedWords(db, userId, understood, optionsFor(plus, source));
+      const now = studiedNow(optionsFor(plus, source));
+      const { all, ids, practiceOf } = await wantedWords(db, userId, understood, now);
       const { id, deck_id: deck, kind, active, options } = source;
       return {
         id,
@@ -649,6 +654,7 @@ export async function describeSources(
         options,
         words: viewOfWords(all, ids, (id) => standing(id, practiceOf(id))),
         ...(source.kanji?.unit === 'kana' && { kana: viewOfKana(ids, standing) }),
+        ...viewOfEpisodes(source),
         ...nameOf(source),
       };
     });

@@ -362,6 +362,11 @@ export interface SourceOptions {
   kanjiOnly: boolean;
   /** The kinds of word that do not come. */
   without: WordKind[];
+  /** Of a show: the words of the episode they are at come first, and then the ones of the next. Part of Plus. */
+  byEpisode: boolean;
+  /** The episode they chose, and what their AniList or MyAnimeList said then: once it says another, it decides again. */
+  episode: number | null;
+  listAt: number | null;
 }
 export const DEFAULT_SOURCE_OPTIONS: Readonly<SourceOptions> = {
   what: 'all',
@@ -370,12 +375,17 @@ export const DEFAULT_SOURCE_OPTIONS: Readonly<SourceOptions> = {
   order: 'usual',
   kanjiOnly: false,
   without: [],
+  byEpisode: false,
+  episode: null,
+  listAt: null,
 };
-/** What the options of a show do without Plus, which is what puts the words that open the most sentences first: the ones
- * it says most go first. What the reader chose stays as it is, for when they have Plus. */
+/** What the options of a show do without Plus, which is what puts the words that open the most sentences first and goes
+ * episode by episode: the ones it says most go first, of all of it. What the reader chose stays as it is, for when they
+ * have Plus. */
 export const withoutPlus = (options: SourceOptions): SourceOptions => ({
   ...options,
   ...(options.order === 'usual' ? { order: 'said' } : {}),
+  byEpisode: false,
 });
 /** What each way of choosing begins with, and the most it can be. */
 export const SOURCE_AMOUNTS = {
@@ -504,13 +514,25 @@ export interface SourceWordsView {
   out: number;
 }
 
+/** The episodes of a show, for who studies one at a time: the one they are at, the first and the last there are, and the
+ * one that follows what their list says they have watched, if it says something. */
+export interface SourceEpisodes {
+  now: number;
+  first: number;
+  last: number;
+  list: number | null;
+}
+
 /** What one source of a deck gives its new words from. */
 export interface StudySource extends SourceName {
   id: number;
   kind: StudySourceKind;
   /** False while it is paused. */
   active: boolean;
+  /** Of the episode they are at, when it is studied by episode. */
   words: SourceWordsView;
+  /** Of a show with more than one. */
+  episodes?: SourceEpisodes;
   /** Of a course of kana: how many of its kana the reader reads already. Its words are not among them. */
   kana?: { learned: number; total: number };
   options: SourceOptions;
@@ -555,6 +577,7 @@ export interface CountedSource {
   kinds: Record<WordKind, number>;
   /** How much of its sentences the reader understands; null for a list, and when they cannot be read now. */
   understood: number | null;
+  episodes?: SourceEpisodes;
 }
 /** The same for several of them together, where a word that two have counts once. */
 export interface CountedSources {

@@ -37,6 +37,9 @@ const CHECKS: { [K in keyof SourceOptions]: (value: unknown) => boolean } = {
   skip: (value) => isWhole(value, 0, 99_998),
   order: isOneOf(SOURCE_ORDERS),
   kanjiOnly: (value) => typeof value === 'boolean',
+  byEpisode: (value) => typeof value === 'boolean',
+  episode: (value) => value === null || isWhole(value, 0, 32_767),
+  listAt: (value) => value === null || isWhole(value, 0, 32_767),
   without: (value) => Array.isArray(value) && new Set(value).size === value.length && value.every(isOneOf(WORD_KINDS)),
 };
 
@@ -123,7 +126,7 @@ function unlocking(
   said?: readonly number[],
 ): Promise<Unlocking | null> {
   if (takesAll(options)) return unlockOrder(db, userId, understood, [show], undefined, said);
-  const { order: _order, ...which } = options;
+  const { order: _order, byEpisode: _by, episode: _episode, listAt: _list, ...which } = options;
   return unlockOrder(db, userId, understood, [show], { key: JSON.stringify(which), ids: new Set(ids) }, said);
 }
 

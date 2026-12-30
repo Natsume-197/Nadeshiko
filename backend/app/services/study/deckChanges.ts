@@ -15,6 +15,7 @@ import type { CachedUserVocabulary } from '@app/services/vocabulary/types';
 import type { StudyOrigin } from './cards';
 import { changeStudy, type Db } from './db';
 import { assertDeck, insertDeck } from './decks';
+import { studiedNow, viewOfEpisodes, withEpisodes } from './episodes';
 import { cardsOfAnkiDeck, clearForgotten, forgetDeck, rememberAt } from './forget';
 import { understoodShow } from './opens';
 import type { StudyReader } from './session';
@@ -331,7 +332,7 @@ export async function countSources(
 ): Promise<CountedSources> {
   const { id: userId } = reader;
   const [found, standing, plus] = await Promise.all([
-    findSources(db, userId, sources, true),
+    findSources(db, userId, sources, true).then((all) => withEpisodes(db, userId, all)),
     wordStandings(db, userId, vocabulary),
     hasPlus(reader),
   ]);
@@ -340,7 +341,8 @@ export async function countSources(
   const open = new Set<number>();
   const counted: CountedSource[] = [];
   for (const [i, asked] of sources.entries()) {
-    const source = optionsFor(plus, { ...(found[i] as FoundSource), options: asked.options });
+    const whole = optionsFor(plus, { ...(found[i] as (typeof found)[number]), options: asked.options });
+    const source = studiedNow(whole);
     const { all, ids, practiceOf } = await wantedWords(db, userId, understand, source);
     const kinds = Object.fromEntries(WORD_KINDS.map((kind) => [kind, 0])) as CountedSource['kinds'];
     for (const place of (await sourceWords(db, source)).kinds) kinds[WORD_KINDS[place] ?? 'other'] += 1;
@@ -358,6 +360,7 @@ export async function countSources(
       known: how.filter((one) => one === 'out' || one === 'known' || one === 'mature').length,
       kinds,
       understood: show && ((await understoodShow(db, userId, vocabulary, show))?.now ?? null),
+      ...viewOfEpisodes(whole),
     });
   }
   const left = open.size;
