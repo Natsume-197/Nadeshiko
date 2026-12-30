@@ -266,7 +266,6 @@ import {
   removeStudySource,
   restoreStudySource,
   updateStudySource,
-  watchStudyEpisode,
 } from '@app/controllers/studySourcesController';
 import { listStudyCards, listStudyCardKeys, getStudyCard } from '@app/controllers/studyCardsController';
 import {
@@ -1083,7 +1082,6 @@ study('post', '/sources/count', searchInFlightLimit, countStudySources);
 study('patch', '/sources/:id', updateStudySource);
 study('delete', '/sources/:id', removeStudySource);
 study('post', '/sources/:id/restore', restoreStudySource);
-study('post', '/watched', watchStudyEpisode);
 study('post', '/texts', startStudyText);
 study('get', '/texts/:id', searchInFlightLimit, getStudyText);
 study('post', '/texts/:id', studyTextLimit, addToStudyText);

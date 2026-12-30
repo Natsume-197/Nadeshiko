@@ -35,7 +35,6 @@ export function useStudySession({
   reader,
   locale,
   ahead,
-  heard,
   deck,
   hasAnki = true,
   rounds,
@@ -44,8 +43,6 @@ export function useStudySession({
   locale: () => 'en' | 'es';
   /** The study day they asked for tomorrow's reviews on, if they did. */
   ahead?: number;
-  /** An episode they watched (`studyApi.watched`), to go over its words instead of today's. */
-  heard?: number;
   /** The deck to study, of all they have. */
   deck?: number;
   /** False when it is known that this deck has none of their Anki. */
@@ -77,7 +74,7 @@ export function useStudySession({
   const ankiDeck = shallowRef<AnkiDeckState | null>(null);
   const anki = useAnkiCards({
     reader,
-    isWanted: heard === undefined && (deck === undefined || hasAnki),
+    isWanted: deck === undefined || hasAnki,
     only: deck,
     session: () => session,
     onSettings(read) {
@@ -134,12 +131,12 @@ export function useStudySession({
     sources: [words, anki.source],
     early: () => earlyFor(settings.value),
     restEvery: () => settings.value?.options.restEvery ?? 0,
-    rounds: rounds && { ...rounds, isRoundDone: () => rounds.isRoundDone() && !ahead && !heard },
+    rounds: rounds && { ...rounds, isRoundDone: () => rounds.isRoundDone() && !ahead },
     async finish() {
       const [{ summary: counted }, state] = await Promise.all([studyApi.finish(reader), anki.finish()]);
       ankiDeck.value = state;
       const theirs = deck === undefined ? undefined : (counted.decks.find(({ id }) => id === deck)?.anki ?? null);
-      return { summary: counted, left: [heard ? 0 : leftIn(counted, deck), anki.leftIn(state, theirs)] };
+      return { summary: counted, left: [leftIn(counted, deck), anki.leftIn(state, theirs)] };
     },
     shown(card) {
       const scene = card && !isDeckCard(card) ? card.scene : null;
@@ -179,9 +176,8 @@ export function useStudySession({
   /** The next cards: the server's or, while it is out of reach, the ones this device keeps for that. */
   async function askForCards({ here, all }: Held): Promise<StudySession> {
     const held = { have: all, decks: all.map((key) => deckOf.get(key) ?? null) };
-    const ask = (timeout?: number) => studyApi.session(held, locale(), reader, { ahead, heard, deck, timeout });
-    // The cards kept here are today's, not those of an episode.
-    if (offlineReader() !== reader || heard) return ask();
+    const ask = (timeout?: number) => studyApi.session(held, locale(), reader, { ahead, deck, timeout });
+    if (offlineReader() !== reader) return ask();
     let trouble: unknown;
     try {
       if (patience() === 0) throw new Error('No connection');
@@ -261,8 +257,8 @@ export function useStudySession({
     const away = card.value;
     if (!away || busy.value) return;
     const { key, deck, source } = away;
-    // It takes no place among the new words of today: another comes instead. An episode only has its own.
-    const isReplaced = away.schedule.state === 'new' && action !== 'restart' && heard === undefined;
+    // It takes no place among the new words of today: another comes instead.
+    const isReplaced = away.schedule.state === 'new' && action !== 'restart';
     busy.value = true;
     try {
       // An answer of this card that arrived after the action would bring it back.

@@ -5608,12 +5608,6 @@
       "bringing": "Trayendo {name} de Anki… | Trayendo {count} mazos de Anki…",
       "remove": "Quitar {name}"
     },
-    "watched": {
-      "action": "Ya lo vi",
-      "done": "Visto",
-      "did": "Marcado como visto",
-      "goOver": "Repasarlo"
-    },
     "due": {
       "title": "Pronóstico",
       "tomorrow": "Mañana",

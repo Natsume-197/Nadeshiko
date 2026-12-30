@@ -573,16 +573,6 @@ describe('a review', () => {
     expect(router.replace).toHaveBeenCalledWith('/study');
   });
 
-  test('of the words of an episode asks for those only', async () => {
-    route.query = { heard: '12' };
-    numbers = summary({ cards: 9, counts: { ...summary().counts, due: 4 } });
-    await review(1);
-    expect(sent['POST /session']).toMatchObject({ heard: 12 });
-    expect(captured).toContainEqual(['study_heard_started', { words: 1 }]);
-    for (const key of [' ', '2']) await press(key);
-    expect(router.replace).toHaveBeenCalledWith('/study');
-  });
-
   test('the word’s recording stops the scene', async () => {
     const page = await review(1);
     audio.stop.mockReset();

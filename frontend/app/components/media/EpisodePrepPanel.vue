@@ -617,7 +617,6 @@ watch(
             <UiBaseIcon :path="mdiPlay" size="18" />{{ $t('episodePrep.watch') }}
           </NuxtLink>
           <StudySourceButton :source="sourceOfShow(media, episode)" :label="$t('study.add.sourceEpisode')" />
-          <StudyWatchedButton :media="media.publicId" :episode="episode" />
         </div>
       </div>
     </section>
@@ -696,7 +695,7 @@ watch(
                         ? { background: 'light-dark(#2e7d63,#52b788)', opacity: 1 }
                         : {
                             background: 'light-dark(#527988,#6ea0b5)',
-                            opacity: Number((0.28 + 0.72 * Math.pow(bucket.wordIds.length / densityPeak, 1.3)).toFixed(2)),
+                            opacity: Number((0.28 + 0.72 * (bucket.wordIds.length / densityPeak) ** 1.3).toFixed(2)),
                           }
                       : {}),
                   }"

@@ -23,8 +23,6 @@ export const useStudyPicking = () => useState<StudyPickSentence | null>('nd-stud
 export function useStudyWords() {
   const { t } = useI18n();
   const user = userStore();
-  const router = useRouter();
-  const localePath = useLocalePath();
   const { openLoginModal } = useLoginModal();
   const { markWord, markWordsBulk, refreshWords } = useVocabulary();
   const picking = useStudyPicking();
@@ -139,24 +137,6 @@ export function useStudyWords() {
     picking.value = { publicId, text: textJa.content, matches };
   }
 
-  /** Says they watched an episode, and offers to go over their words in it. */
-  async function watchEpisode(episode: { media: string; episode: number }): Promise<boolean> {
-    if (!signedIn()) return false;
-    try {
-      const { id, heard } = await studyApi.watched(episode, Number(user.userId));
-      if (heard === 0) offer(t('study.watched.did'));
-      else {
-        offer(t('study.watched.did'), t('study.watched.goOver'), () =>
-          router.push(`${localePath('/study/review')}?heard=${id}`),
-        );
-      }
-      return true;
-    } catch (error) {
-      handleApiError('study:watched-failed', error);
-      return false;
-    }
-  }
-
   /** Gives a word of theirs a second card, by ear. Says how it went. */
   async function practiseByEar(key: string, word: string): Promise<string> {
     const { key: made, added } = await studyApi.byEar(key, Number(user.userId));
@@ -170,7 +150,6 @@ export function useStudyWords() {
     study,
     choose,
     pickFrom,
-    watchEpisode,
     practiseByEar,
   };
 }

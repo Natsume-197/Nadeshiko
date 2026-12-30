@@ -57,7 +57,7 @@ const WORDS_AHEAD = 3;
 
 const { t, locale } = useI18n();
 const { fullPath, query } = useRoute();
-const { heard, deck, ahead } = query;
+const { deck, ahead } = query;
 const router = useRouter();
 const localePath = useLocalePath();
 const account = userStore();
@@ -75,13 +75,12 @@ const session = useStudySession({
   reader,
   locale: () => glossLanguageFor(locale.value),
   ahead: Number(ahead) || undefined,
-  heard: Number(heard) || undefined,
   deck: only,
   hasAnki: deckHere?.anki !== null,
   rounds: rounds.session,
 });
-/** An episode and tomorrow's cards are no part of them. */
-const round = computed(() => (heard !== undefined || ahead !== undefined ? null : rounds.view.value));
+/** Tomorrow's cards are no part of them. */
+const round = computed(() => (ahead !== undefined ? null : rounds.view.value));
 const { practiseByEar } = useStudyWords();
 const { compact } = useStudyView();
 const { status, current, card, ankiCard, settings, cardSettings, summary, ankiDeck, answers, progress, history, tooLate } = session;
@@ -420,8 +419,7 @@ watch(status, (value, before) => {
     else if (before === 'rest' && unsent.value === 0) void rounds.refresh();
   }
   if (value === 'card' && before === 'loading') {
-    if (heard !== undefined) posthog.capture('study_heard_started', { words: progress.value.total - progress.value.done });
-    else posthog.capture('study_session_started', { cards: progress.value.total - progress.value.done, anki: session.hasAnki() });
+    posthog.capture('study_session_started', { cards: progress.value.total - progress.value.done, anki: session.hasAnki() });
   }
   const given = answers.value - counted;
   if (value !== 'done' || given <= 0) return;

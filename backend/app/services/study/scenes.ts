@@ -326,23 +326,19 @@ export async function segmentIdsOf(db: Db, publicIds: Iterable<string>): Promise
 }
 
 /** Scenes for a batch of cards. A word with none is left out: its card shows the dictionary's example instead. */
-/** Which scenes a reader can be shown, of all or `within` one episode. */
+/** Which scenes a reader can be shown. */
 async function scenesFor(
   user: SceneReader['user'],
   watched: Awaited<ReturnType<typeof loadWatchedMediaContext>>,
-  within?: { mediaId: number; episode: number },
 ): Promise<Filters> {
   const filters = (await readerFilters(user.preferences)) ?? DEFAULT_FILTERS;
   const common = SegmentQuery.buildCommonFilters(filters);
   return {
-    filter: [
-      ...common.filter,
-      ...(within ? [{ term: { mediaId: within.mediaId } }, { term: { episode: within.episode } }] : []),
-    ],
+    filter: common.filter,
     must_not: [
       ...common.must_not,
       ...(await readerViewExclusions(filters)),
-      ...(within ? [] : watched.spoilerMustNot),
+      ...watched.spoilerMustNot,
       // Their clips are YouTube's player, not a file of ours: too slow for a card and impossible to take away.
       { term: { category: CategoryType.YOUTUBE } },
     ],
@@ -396,8 +392,6 @@ export async function pickScenes(
   db: Parameters<typeof writtenForms>[0],
   requests: readonly SceneRequest[],
   reader: SceneReader,
-  /** Only from this episode, which the reader has watched. */
-  within?: { mediaId: number; episode: number },
 ): Promise<Map<string, StudyScene[]>> {
   if (requests.length === 0) return new Map();
   const [forms, watched, meanings] = await Promise.all([
@@ -405,7 +399,7 @@ export async function pickScenes(
     loadWatchedMediaContext(reader.user.id),
     writingMeanings(db, requests),
   ]);
-  const exclusions = await scenesFor(reader.user, watched, within);
+  const exclusions = await scenesFor(reader.user, watched);
 
   const { own } = reader;
   const shows = own ? new Set([...own, ...watched.watchedMediaIds]) : watched.watchedMediaIds;
@@ -570,17 +564,16 @@ export async function pickScenes(
   // A word taken from a title was found in one of its lines, but maybe only in kana (カメ for 亀) or cut in another way by
   // the index. That line is where the word comes from, so it is shown before saying that there is none.
   const { studied } = reader;
-  const unseen =
-    studied?.size && !within
-      ? requests.filter(
-          (request) =>
-            request.wordId > 0 &&
-            !request.segmentId &&
-            request.byEar !== 'only' &&
-            !scenes.has(request.key) &&
-            parseStudyCardKey(request.key)?.kind !== 'writing',
-        )
-      : [];
+  const unseen = studied?.size
+    ? requests.filter(
+        (request) =>
+          request.wordId > 0 &&
+          !request.segmentId &&
+          request.byEar !== 'only' &&
+          !scenes.has(request.key) &&
+          parseStudyCardKey(request.key)?.kind !== 'writing',
+      )
+    : [];
   if (!studied || unseen.length === 0) return scenes;
   const { responses } = await client.msearch({
     index: INDEX_NAME,

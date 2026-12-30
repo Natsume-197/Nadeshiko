@@ -671,37 +671,32 @@ export async function completeCards(
   locale: 'en' | 'es',
   {
     sceneFor = fixedScene,
-    within,
   }: {
     sceneFor?: (slot: Slot, recent: readonly number[], settings: StudySettings) => number | null;
-    /** The episode the reader has just watched: each word comes by ear, with a line from there. One without a line that
-     * serves comes as on any other day. */
-    within?: { mediaId: number; episode: number };
   } = {},
 ): Promise<StudySessionCard[]> {
   if (slots.length === 0) return [];
   const { settings, by } = context;
   const cardSettings = new Map(slots.map((slot) => [slot.key, by.settingsOf(slot.deckId)]));
   /** Each deck may want its scenes from other places, and may not want them picked by what its reader knows. */
-  async function scenesOf(asked: readonly SceneRequest[], only?: typeof within): Promise<Map<string, StudyScene[]>> {
+  async function scenesOf(asked: readonly SceneRequest[]): Promise<Map<string, StudyScene[]>> {
     const isMine = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes === 'mine';
     const isPersonal = ({ key }: SceneRequest) => cardSettings.get(key)?.options.scenes !== 'new';
     const { own: _own, ...reader } = context;
     const pick = (mine: boolean, personalized: boolean) => {
       const some = asked.filter((request) => isMine(request) === mine && isPersonal(request) === personalized);
       const from = mine ? { own: context.inDecks } : {};
-      return some.length > 0 ? pickScenes(db, some, { ...reader, ...from, personalized }, only) : [];
+      return some.length > 0 ? pickScenes(db, some, { ...reader, ...from, personalized }) : [];
     };
     const found = await Promise.all([pick(true, false), pick(true, true), pick(false, false), pick(false, true)]);
     return new Map(found.flatMap((scenes) => [...scenes]));
   }
   const isByEar = (key: string) => parseStudyCardKey(key)?.kind === 'listening';
   const [own, recent, read] = await Promise.all([
-    // The words of an episode come with a line from there.
     loadOwn(
       db,
       context.user.id,
-      slots.flatMap((slot) => (slot.row && !within ? slot.row.id : [])),
+      slots.flatMap((slot) => slot.row?.id ?? []),
     ),
     recentScenes(
       db,
@@ -729,9 +724,7 @@ export async function completeCards(
       {
         key: slot.key,
         wordId: slot.wordId,
-        segmentId: within
-          ? null
-          : ((made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, by.settingsOf(slot.deckId))),
+        segmentId: (made?.shown ? made.segment_id : null) ?? sceneFor(slot, seen, by.settingsOf(slot.deckId)),
         recent: seen,
         seed: slot.wordId + slot.schedule.reps * 7919,
         days: slot.schedule.state === 'review' ? slot.schedule.intervalDays : 0,
@@ -747,14 +740,13 @@ export async function completeCards(
       slots.filter((s) => s.wordId > 0),
       locale,
     ),
-    scenesOf(requests, within),
+    scenesOf(requests),
     slippingCards(db, slots, settings.options.slipAt),
     // A word failed today is still being learned.
     loadFailures(db, settings, learning, now),
   ]);
-  const heard = within && new Set(scenes.keys());
   // A scene that is gone (deleted, reported) or now hidden is replaced by another one.
-  const missing = requests.filter((request) => (request.segmentId || within) && !scenes.has(request.key));
+  const missing = requests.filter((request) => request.segmentId && !scenes.has(request.key));
   if (missing.length > 0) {
     const others = await scenesOf(missing.map((request) => ({ ...request, segmentId: null })));
     for (const [key, list] of others) scenes.set(key, list);
@@ -785,7 +777,7 @@ export async function completeCards(
         scene: slot.scene ?? scenes.get(slot.key)?.[0] ?? null,
         own: scenesOfTheirs.get(slot.row?.id ?? '') ?? null,
         wordSound: ownAddress(context.user.id, ownOf(slot)?.word_sound),
-        byEar: heard ? heard.has(slot.key) : isByEar(slot.key),
+        byEar: isByEar(slot.key),
         ambiguous: alike.has(slot.wordId),
         slipping: !kanji && slipping.has(slot.row?.id ?? ''),
         failed: failures.of(slot.row?.id ?? '', now),

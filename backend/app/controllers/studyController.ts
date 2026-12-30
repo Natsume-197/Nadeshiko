@@ -39,7 +39,6 @@ import { deckForSaved } from '@app/services/study/deckChanges';
 import { assertDeck } from '@app/services/study/decks';
 import { countStudyCards, exportStudyDecks, exportStudyPage } from '@app/services/study/export';
 import { studyGlance } from '@app/services/study/glance';
-import { nextHeardCards } from '@app/services/study/heard';
 import { writingSceneParts } from '@app/services/study/kanji';
 import { practiseByEar } from '@app/services/study/listening';
 import { askForMoreWords } from '@app/services/study/moreWords';
@@ -108,18 +107,6 @@ export async function startStudySession(req: Request, res: Response): Promise<vo
   const limit = readBoundedInt(body.limit, { fallback: SESSION_BATCH_SIZE, min: 1, max: 30 });
   if (limit === null) throw new InvalidRequestError('limit must be a whole number');
   let settings = await endCatchUp(AppDataSource, user.id, await settingsFor(user.id, body.timeZone));
-  if (body.heard !== undefined) {
-    const source = readId(body.heard);
-    if (!source) throw new InvalidRequestError('Invalid study source');
-    const next = await nextHeardCards(AppDataSource, user, settings, {
-      source,
-      have,
-      limit,
-      locale: localeOf(body.locale),
-    });
-    res.json({ ...next, ...sessionFrame(settings) });
-    return;
-  }
   // The day they asked for the reviews of tomorrow on: a page left open overnight does not bring another day forward.
   const ahead = body.ahead === todayOf(settings);
   const next = await nextStudyCards(AppDataSource, user, settings, {

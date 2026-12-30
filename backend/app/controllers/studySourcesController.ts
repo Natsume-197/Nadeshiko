@@ -20,7 +20,6 @@ import {
   restoreSource,
   updateSource,
 } from '@app/services/study/deckChanges';
-import { watchEpisode } from '@app/services/study/heard';
 import { readSourceOptions } from '@app/services/study/sourceOptions';
 import { getCachedUserVocabulary } from '@app/services/vocabulary/repository';
 import { recordOf } from '@brigadasos/nadeshiko-shared/records';
@@ -173,12 +172,4 @@ export async function countStudySources(req: Request, res: Response): Promise<vo
   }));
   const vocabulary = await getCachedUserVocabulary(AppDataSource, user.id, user.vocabularyRevision ?? 0);
   res.json(await countSources(AppDataSource, user, vocabulary, sources));
-}
-
-/** Says that the reader has just watched an episode, to go over its words. */
-export async function watchStudyEpisode(req: Request, res: Response): Promise<void> {
-  const user = assertReader(req);
-  const target = readTarget({ ...bodyOf(req), kind: 'episode' });
-  if (target.kind !== 'episode') throw new InvalidRequestError('Only an episode can be watched');
-  res.status(201).json(await watchEpisode(AppDataSource, user.id, target));
 }

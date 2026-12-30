@@ -301,22 +301,17 @@ export const studyApi = {
   overview: () =>
     $fetch<{ settings: StudySettings; summary: StudySummary }>(STUDY_API, { query: { timeZone: deviceTimeZone() } }),
   /** `decks` are the ones of the cards in `have`, one for each. `ahead` is the study day the reader asked for tomorrow's
-   * reviews on, which come along until that day is over. `heard` is an episode they watched, to go over its words. `deck`
-   * leaves the cards of one deck. */
+   * reviews on, which come along until that day is over. `deck` leaves the cards
+   * of one deck. */
   session: (
     { have, decks }: { have: string[]; decks: Array<number | null> },
     locale: 'en' | 'es',
     reader: number,
-    {
-      ahead,
-      heard,
-      deck,
-      timeout = TIMEOUT_MS,
-    }: { ahead?: number; heard?: number; deck?: number; timeout?: number } = {},
+    { ahead, deck, timeout = TIMEOUT_MS }: { ahead?: number; deck?: number; timeout?: number } = {},
   ) =>
     $fetch<StudySession>(`${STUDY_API}/session`, {
       method: 'POST',
-      body: { have, decks, locale, timeZone: deviceTimeZone(), reader, ahead, heard, deck },
+      body: { have, decks, locale, timeZone: deviceTimeZone(), reader, ahead, deck },
       timeout,
     }),
   /** The cards of the next days, whole, to keep on this device. */
@@ -391,9 +386,6 @@ export const studyApi = {
   ) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'PATCH', body: change }),
   removeSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}`, { method: 'DELETE' }),
   restoreSource: (id: number) => $fetch(`${STUDY_API}/sources/${id}/restore`, { method: 'POST' }),
-  /** Says they watched an episode. `heard` are their words in it, which go in a session with its `id`. */
-  watched: (episode: { media: string; episode: number }, reader: number) =>
-    $fetch<{ id: number; heard: number }>(`${STUDY_API}/watched`, { method: 'POST', body: { ...episode, reader } }),
   /** A second card for a word, by ear. Its key is null when no scene of the word is clear enough. */
   byEar: (key: string, reader: number) =>
     $fetch<{ key: string | null; added: boolean }>(`${STUDY_API}/cards/by-ear`, {

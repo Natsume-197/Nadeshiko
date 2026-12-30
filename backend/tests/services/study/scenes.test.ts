@@ -251,18 +251,14 @@ describe('picking scenes', () => {
     expect(await pick({ byEar: 'rather', lastRead: 1 })).toEqual(['s1']);
   });
 
-  it('comes from one episode, whatever the spoiler guard says, once it has been watched', async () => {
+  it('keeps out what the spoiler guard says', async () => {
     const guard = { bool: { must: [{ term: { mediaId: 7 } }] } };
     watched.mockResolvedValue({ watchedMediaIds: new Set(), spoilerMustNot: [guard] });
     msearch.mockResolvedValue({ responses: [sampled([{ id: 1, wordIds: [TABERU] }])] });
     readable({ 1: TABERU });
-    const searched = () => JSON.stringify(msearch.mock.lastCall);
 
     await pickScenes(db, [request()], reader());
-    expect(searched()).toContain(JSON.stringify(guard));
-    await pickScenes(db, [request()], reader(), { mediaId: 7, episode: 3 });
-    expect(searched()).not.toContain(JSON.stringify(guard));
-    expect(searched()).toContain('{"term":{"episode":3}}');
+    expect(JSON.stringify(msearch.mock.lastCall)).toContain(JSON.stringify(guard));
   });
 
   it('shows the line a title gave the word for when none writes it as the dictionary does', async () => {

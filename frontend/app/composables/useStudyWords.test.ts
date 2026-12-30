@@ -14,7 +14,6 @@ vi.mock('~/utils/posthogClient', () => ({ posthog: { capture: vi.fn() } }));
 
 const user = reactive({ isLoggedIn: true, userId: '7' });
 const logins: string[] = [];
-const pages: string[] = [];
 const marks: Array<[number | number[], string | null]> = [];
 /** The words whose state is asked again. */
 const refreshed: number[][] = [];
@@ -23,8 +22,6 @@ vi.stubGlobal('useI18n', () => ({
     [key.replace('study.', ''), ...Object.values(values)].join(' '),
 }));
 vi.stubGlobal('userStore', () => user);
-vi.stubGlobal('useRouter', () => ({ push: (path: string) => void pages.push(path) }));
-vi.stubGlobal('useLocalePath', () => (path: string) => `/es${path}`);
 vi.stubGlobal('useLoginModal', () => ({ openLoginModal: (from: string) => void logins.push(from) }));
 vi.stubGlobal('useVocabulary', () => ({
   markWord: async (wordId: number, state: string | null) => void marks.push([wordId, state]),
@@ -38,7 +35,6 @@ let paused: Set<string>;
 let said: Array<{ wordId: number; state: string }>;
 let refuses: boolean;
 /** The words that they study of the episode. */
-let heard: number;
 const calls: Array<[string, unknown]> = [];
 /** The account each change says its page belongs to. */
 const readers = new Set<unknown>();
@@ -63,7 +59,6 @@ vi.stubGlobal('$fetch', async (url: string, options: { method?: string; body?: R
       marks: said,
     };
   }
-  if (call === 'POST /watched') return { id: 9, heard };
   return { cards: 1, undo: [] };
 });
 
@@ -72,9 +67,8 @@ beforeEach(() => {
   paused = new Set();
   said = [];
   refuses = false;
-  heard = 0;
   user.isLoggedIn = true;
-  for (const list of [toasts, failed, logins, pages, calls, marks, refreshed]) list.length = 0;
+  for (const list of [toasts, failed, logins, calls, marks, refreshed]) list.length = 0;
   readers.clear();
 });
 
@@ -230,26 +224,5 @@ describe('pickFrom', () => {
     useStudyWords().pickFrom(result({ content: 'パン' }));
     expect(useStudyPicking().value).toBeNull();
     expect(logins).toEqual(['study']);
-  });
-});
-
-describe('an episode that they watched', () => {
-  const EPISODE = { media: 'bocchi', episode: 3 };
-
-  test('offers to go over the words of it that they study', async () => {
-    heard = 4;
-    expect(await useStudyWords().watchEpisode(EPISODE)).toBe(true);
-    expect(calls).toEqual([['POST /watched', EPISODE]]);
-    expect(toasts).toMatchObject([{ message: 'watched.did', action: 'watched.goOver' }]);
-    toasts[0]?.press?.();
-    expect(pages).toEqual(['/es/study/review?heard=9']);
-  });
-
-  test('says no more when it has none', async () => {
-    expect(await useStudyWords().watchEpisode(EPISODE)).toBe(true);
-    expect(toasts).toEqual([{ message: 'watched.did' }]);
-    refuses = true;
-    expect(await useStudyWords().watchEpisode(EPISODE)).toBe(false);
-    expect(failed).toEqual(['study:watched-failed']);
   });
 });

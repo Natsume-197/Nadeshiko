@@ -5608,12 +5608,6 @@
       "bringing": "正在從 Anki 匯入 {name}… | 正在從 Anki 匯入 {count} 個牌組…",
       "remove": "移除 {name}"
     },
-    "watched": {
-      "action": "我看過了",
-      "done": "已看",
-      "did": "已標為看過",
-      "goOver": "去複習"
-    },
     "due": {
       "title": "將來到期",
       "tomorrow": "明天",

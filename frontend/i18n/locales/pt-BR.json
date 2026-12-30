@@ -5608,12 +5608,6 @@
       "bringing": "Trazendo {name} do Anki… | Trazendo {count} baralhos do Anki…",
       "remove": "Remover {name}"
     },
-    "watched": {
-      "action": "Já assisti",
-      "done": "Assistido",
-      "did": "Marcado como assistido",
-      "goOver": "Revisar"
-    },
     "due": {
       "title": "Previsão",
       "tomorrow": "Amanhã",

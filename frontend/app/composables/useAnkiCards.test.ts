@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 const settle = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-async function open(part: { deck?: number; heard?: number; hasAnki?: boolean } = { deck: deckWith(5) }) {
+async function open(part: { deck?: number; hasAnki?: boolean } = { deck: deckWith(5) }) {
   const session = useStudySession({ reader: 7, locale: () => 'en', ...part });
   pages.push(session);
   void session.start();
@@ -397,12 +397,10 @@ describe('with the words that are studied here', () => {
     expect(asked('/session')).toHaveLength(1);
   });
 
-  test('those of an episode, or of a deck that has none of theirs, come alone', async () => {
+  test('those of a deck that has none of theirs come alone', async () => {
     words.queue = due(1);
-    for (const part of [{ heard: 3 }, { deck: 1, hasAnki: false }]) {
-      const session = await open(part);
-      expect([session.progress.value.total, session.hasAnki()]).toEqual([1, false]);
-    }
+    const alone = await open({ deck: 1, hasAnki: false });
+    expect([alone.progress.value.total, alone.hasAnki()]).toEqual([1, false]);
     expect(asked('/session')).toEqual([]);
     // Who comes straight to the page does not know it yet.
     const session = await open({ deck: 1 });

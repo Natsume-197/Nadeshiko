@@ -5608,12 +5608,6 @@
       "bringing": "Mengambil {name} dari Anki… | Mengambil {count} dek dari Anki…",
       "remove": "Hapus {name}"
     },
-    "watched": {
-      "action": "Sudah kutonton",
-      "done": "Sudah ditonton",
-      "did": "Ditandai sudah ditonton",
-      "goOver": "Ulangi"
-    },
     "due": {
       "title": "Akan jatuh tempo",
       "tomorrow": "Besok",

@@ -114,7 +114,6 @@ describe('who can study', () => {
     ['patch', '/sources/1'],
     ['delete', '/sources/1'],
     ['post', '/sources/1/restore'],
-    ['post', '/watched'],
     ['post', '/cards'],
     ['patch', '/cards'],
     ['post', '/cards/actions'],
@@ -717,13 +716,10 @@ describe('a request that makes no sense', () => {
     ['put', '/decks', { ids: 'all' }],
     ['post', '/history/restore', {}],
     ['post', '/history/restore', { at: 9e15 }],
-    ['post', '/watched', { media: 'x' }],
     ['post', '/more', {}],
     ['post', '/more', { count: 7 }],
     ['post', '/more', { count: '10' }],
     ['post', '/session', { deck: 'x' }],
-    ['post', '/session', { heard: 'yes' }],
-    ['post', '/session', { heard: HUGE }],
     ['post', '/cards/actions', { action: 'suspend', keys: [NUL_KEY] }],
     ['post', '/reviews', { reviews: [{ ...knew(TABERU, Date.now()), key: NUL_KEY }] }],
     ['post', '/session', { have: [NUL_KEY] }],
@@ -917,20 +913,6 @@ describe('decks', () => {
     ] as const) {
       expect((await call(method, path, body)).status, `${method} ${path}`).toBe(404);
     }
-  });
-});
-
-describe('an episode that the reader has just watched', () => {
-  it('is kept to go over its words, and makes no deck', async () => {
-    const { media } = await seedTitle(['食べる'], 2);
-    await seedEpisodes(media.id, [1]);
-    search.mockResolvedValue({ aggregations: {}, hits: { hits: [] } });
-    const watched = await call('post', '/watched', { media: media.publicId, episode: 1 });
-    expect(watched).toMatchObject({ status: 201, body: { id: expect.any(Number), heard: 0 } });
-    expect((await call('get')).body.summary.decks).toEqual([]);
-    expect((await call('post', '/session', { heard: watched.body.id + 1 })).status).toBe(404);
-    expect((await call('post', '/watched', { media: media.publicId, episode: 9 })).status).toBe(404);
-    expect((await call('post', '/watched', { media: 'noexiste', episode: 1 })).status).toBe(404);
   });
 });
 

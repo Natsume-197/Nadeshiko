@@ -5608,12 +5608,6 @@
       "bringing": "Ankiから{name}を取り込んでいます… | Ankiから{count}個のデッキを取り込んでいます…",
       "remove": "{name}を外す"
     },
-    "watched": {
-      "action": "見ました",
-      "done": "視聴済み",
-      "did": "視聴済みにしました",
-      "goOver": "復習する"
-    },
     "due": {
       "title": "今後の復習予定",
       "tomorrow": "明日",

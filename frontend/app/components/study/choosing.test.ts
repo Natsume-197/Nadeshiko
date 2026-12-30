@@ -6,7 +6,6 @@ import { useNewDeck } from '~/composables/useNewDeck';
 import type { SentenceWord } from '~/utils/study';
 import SentencePicker from './SentencePicker.vue';
 import SourceButton from './SourceButton.vue';
-import WatchedButton from './WatchedButton.vue';
 
 const studied: unknown[] = [];
 /** Whether what they press can be done. */
@@ -17,10 +16,6 @@ vi.stubGlobal('useStudyPicking', () => useState('nd-study-picking', () => null))
 vi.stubGlobal('useStudyWords', () => ({
   signedIn: () => accepts,
   study: async (...args: unknown[]) => {
-    studied.push(args);
-    return accepts;
-  },
-  watchEpisode: async (...args: unknown[]) => {
     studied.push(args);
     return accepts;
   },
@@ -48,21 +43,6 @@ test('"Study these words" opens the window of new decks with what they are looki
   accepts = true;
   await page.trigger('click');
   expect(useNewDeck().value).toEqual({ source });
-});
-
-test('an episode is watched once, and the next one is another', async () => {
-  const page = mount(WatchedButton, { props: { media: 'bocchi', episode: 5 }, global });
-  accepts = false;
-  await page.trigger('click');
-  await flushPromises();
-  expect([page.text(), page.attributes('disabled')]).toEqual(['I watched it', undefined]);
-  accepts = true;
-  await page.trigger('click');
-  await flushPromises();
-  expect([page.text(), page.attributes('disabled')]).toEqual(['Watched', '']);
-  expect(studied.at(-1)).toEqual([{ media: 'bocchi', episode: 5 }]);
-  await page.setProps({ episode: 6 });
-  expect(page.text()).toBe('I watched it');
 });
 
 describe('SentencePicker', () => {

@@ -5608,12 +5608,6 @@
       "bringing": "Bringing {name} from Anki… | Bringing {count} decks from Anki…",
       "remove": "Remove {name}"
     },
-    "watched": {
-      "action": "I watched it",
-      "done": "Watched",
-      "did": "Marked as watched",
-      "goOver": "Go over it"
-    },
     "due": {
       "title": "Future due",
       "tomorrow": "Tomorrow",
