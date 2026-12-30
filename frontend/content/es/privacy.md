@@ -35,6 +35,8 @@ Puedes deshacer un rescate durante 7 días. Los campos originales se conservan s
 
 Cuando aprendes palabras en Repasar, guardamos en tu cuenta esas palabras, cada una de tus respuestas (qué respondiste, cuándo, cuánto tardaste y qué escena viste), los significados y las notas que escribes, tus mazos y de dónde salen sus palabras, los episodios que marcas como vistos y tu configuración, incluida tu zona horaria. Los usamos para decidir cuándo vuelve cada palabra, para ajustar esas fechas a cómo recuerdas y para mostrarte tus estadísticas. El historial, los significados y las notas que traigas de Jiten, jpdb o Anki se guardan igual. La copia de trabajo que hacemos mientras decides qué traer se borra a los 7 días.
 
+Si traes un archivo de Anki y dejas sus tarjetas como están en Anki, guardamos también su diseño, todos sus campos y sus etiquetas, para mostrártelas así. Los borramos cuando deshaces la importación o eliminas tu cuenta, y 30 días después de que borres la tarjeta.
+
 Si traes también las imágenes y los sonidos de tus tarjetas, los guardamos junto con la frase y la traducción que tenía cada una, para mostrártelos cuando repasas. Nadie más puede abrirlos. Puedes borrarlos todos de una vez en los ajustes de Repasar, y también se borran si deshaces la importación o eliminas tu cuenta. Los de una tarjeta que borras se quedan 30 días más.
 
 Si activas el repaso sin conexión, tus próximas tarjetas, con sus imágenes y su audio, se quedan en ese navegador hasta que lo desactivas o cierras sesión. Si pides un recordatorio diario, usamos la hora que elijas.

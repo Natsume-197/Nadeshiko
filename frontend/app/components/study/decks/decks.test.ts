@@ -18,7 +18,7 @@ import * as sourceChoices from '~/composables/useSourceChoices';
 import * as counting from '~/composables/useSourceCount';
 import * as studyChoices from '~/composables/useStudyChoices';
 import * as names from '~/composables/useStudySourceName';
-import type { StudyDeck, StudySource } from '~/utils/study';
+import type { StudyDeck, StudyOptions, StudySource } from '~/utils/study';
 import { decksOf } from '~/utils/studyDecks';
 import Table from './Table.vue';
 import Windows from './Windows.vue';
@@ -463,12 +463,18 @@ describe('the windows', () => {
     restoreDeck: vi.fn(async (_deck: number, _anki: string | null) => true),
   } as never as ReturnType<typeof useStudy>;
   const loadAnki = vi.fn(async () => {});
-  function windows(decks: StudyDeck[], anki: AnkiDeckView[] = [], outside = 0) {
+  function windows(decks: StudyDeck[], anki: AnkiDeckView[] = [], outside = 0, options: Partial<StudyOptions> = {}) {
     const shown = shallowRef(decksOf({ decks }, anki));
     const actions = deckActions.useDeckActions(study, loadAnki);
     const page = mount(Windows, {
       attachTo: document.body,
-      props: { study, actions, decks: shown.value, settings: settings({ newPerDay: 10 }), outside: () => outside },
+      props: {
+        study,
+        actions,
+        decks: shown.value,
+        settings: settings({ newPerDay: 10, options: options as StudyOptions }),
+        outside: () => outside,
+      },
       global,
     });
     return {
@@ -600,6 +606,35 @@ describe('the windows', () => {
     expect(study.setDeckSettings).toHaveBeenLastCalledWith(3, { newOrder: 'turns' });
     // There is only one design to choose from.
     expect(at(page, 'study-deck-design').exists()).toBe(false);
+  });
+
+  test('one that came in a file from Anki looks as it did there until they choose another design', async () => {
+    const profiles = [{ id: 4, name: 'Kanji', look: {} }];
+    const design = async (over: Partial<StudyDeck>, options: Partial<StudyOptions> = {}) => {
+      const { page, deck } = windows([studyDeck({ id: 3, looks: true, ...over })], [], 0, options);
+      page.vm.settings(deck(3));
+      await flushPromises();
+      const select = at(page, 'study-deck-profile');
+      const choose = async (at: number) => {
+        (select.element as HTMLSelectElement).selectedIndex = at;
+        await select.trigger('change');
+        return vi.mocked(study.setDeckSettings).mock.lastCall;
+      };
+      return { names: select.findAll('option').map((one) => one.text()), at: select.attributes('data-value'), choose };
+    };
+    const asThere = await design({});
+    expect([asThere.names, asThere.at]).toEqual([['As in Anki', 'Normal'], '-1']);
+    expect(await asThere.choose(1)).toEqual([3, { asInAnki: false, profile: null }]);
+
+    const theirs = await design({ settings: { asInAnki: false, profile: 4 } }, { profiles });
+    expect([theirs.names, theirs.at]).toEqual([['As in Anki', 'Normal', 'Kanji'], '4']);
+    expect(await theirs.choose(0)).toEqual([3, { asInAnki: null }]);
+    expect(await theirs.choose(2)).toEqual([3, { asInAnki: false, profile: 4 }]);
+
+    // Any other only chooses between the designs they made.
+    const other = await design({ looks: false, settings: { profile: 4 } }, { profiles });
+    expect(other.names).toEqual(['Normal', 'Kanji']);
+    expect(await other.choose(0)).toEqual([3, { profile: null }]);
   });
 
   test('a deck that only has cards of Anki has nothing else to set', async () => {

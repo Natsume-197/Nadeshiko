@@ -11,7 +11,8 @@ import { resolveReadings } from '../cards';
 import type { Db } from '../db';
 import { spokenWord } from '../spokenWords';
 
-/** The word a card of the file is about, with the key of its card here, or why it is left out. */
+/** The word a card of the file is about, with the key of its card here, or why it is left out. One of our own backup that is
+ * of no word has the number of its note. */
 export type FoundWord = { wordId: number; key: string } | 'unknown' | 'ambiguous';
 
 type Aliases = ReadonlyMap<string, number | null>;
@@ -56,7 +57,9 @@ export async function findWords(
   const aliases: Aliases = new Map(rules.map((rule) => [rule.raw, rule.word_id]));
   const wanted = cards.map((card) => {
     const kept = parseStudyCardKey(card.key);
-    if (kept) return kept;
+    // Without its note there is nothing to show of one that is of no word.
+    if (kept) return kept.kind === 'card' && !card.look ? 'unknown' : kept;
+    if (!card.word) return 'unknown';
     const id = wordIdOf(card, lookup, aliases);
     if (typeof id === 'string') return id;
     return {
@@ -65,17 +68,17 @@ export async function findWords(
       kind: card.byEar ? ('listening' as const) : undefined,
     };
   });
-  const words = wanted.filter((word) => typeof word !== 'string');
+  const words = wanted.flatMap((word) => (typeof word === 'string' || word.kind === 'card' ? [] : [word]));
   const readings = await resolveReadings(db, words);
-  const keys = new Map(
+  const keys = new Map<(typeof wanted)[number], string>(
     words.flatMap((word, i) => {
       const reading = readings[i];
       return reading ? [[word, studyCardKey(word.wordId, reading, word.kind)] as const] : [];
     }),
   );
-  return wanted.map((word) => {
+  return wanted.map((word, i) => {
     if (typeof word === 'string') return word;
-    const key = keys.get(word);
+    const key = word.kind === 'card' ? cards[i]?.key : keys.get(word);
     return key ? { wordId: word.wordId, key } : 'unknown';
   });
 }

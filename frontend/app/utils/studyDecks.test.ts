@@ -6,6 +6,7 @@ import {
   canStudy,
   canStudyToday,
   decksOf,
+  isAsInAnki,
   leftInAnki,
   listMark,
   shareDone,
@@ -67,6 +68,13 @@ test('of a source, what is known and what is to go', () => {
   // One with words that are known and no card yet has only the ones to come to show.
   const none = { all: 700, total: 700, known: 40, mature: 0, young: 0, left: 660, out: 0 };
   expect(wordsPath(studySource({ id: 4, words: none }))).toBe('/study/cards?filter=next&source=4');
+});
+
+test('looks as in Anki while it has cards that came so, unless the reader wants ours', () => {
+  const looks = (deck: Parameters<typeof studyDeck>[0]) => isAsInAnki(studyDeck(deck));
+  expect(looks({ looks: true })).toBe(true);
+  expect(looks({ looks: true, settings: { asInAnki: false } })).toBe(false);
+  expect(looks({ looks: false })).toBe(false);
 });
 
 test.each([

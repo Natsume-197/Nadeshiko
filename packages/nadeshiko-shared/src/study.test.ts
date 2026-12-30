@@ -5,11 +5,16 @@ import {
   DEFAULT_RULES,
   givenInterval,
   intervalRange,
+  isCharacterTarget,
+  isKanaTarget,
+  isNoteTarget,
   interleave,
   intervalUnder,
   isSlipping,
   learnedSchedule,
   newSchedule,
+  noteCard,
+  noteTarget,
   parseStudyCardKey,
   previewReviews,
   replayReview,
@@ -534,6 +539,32 @@ describe('card keys', () => {
     for (const invalid of ['kanji:山川:writing', 'kanji:山:reading', 'kanji:a:recognition', '123:山:recognition']) {
       expect(parseStudyCardKey(invalid)).toBeNull();
     }
+  });
+
+  it('tells the cards of no word by their note and their place in it', () => {
+    const NOTE = 1_622_548_800_123;
+    const keys = [0, 1, 11].map((ord) => studyCardKey(noteTarget(NOTE), noteCard(NOTE, ord), 'card'));
+    expect(keys).toEqual(['note:kpdznurf.1', 'note:kpdznurf.2', 'note:kpdznurf.12']);
+    const cards = keys.map((key) => parseStudyCardKey(key));
+    expect(cards.map((card) => card?.kind)).toEqual(['card', 'card', 'card']);
+    expect(new Set(cards.map((card) => card?.wordId))).toEqual(new Set([noteTarget(NOTE)]));
+    expect(cards.map((card) => card && studyCardKey(card.wordId, card.reading, card.kind))).toEqual(keys);
+    for (const bad of ['note:', 'note:0.1', 'note:kpdznurf', 'note:kpdznurf.0', 'note:KPD.1', 'note:zzzzzzzzzzz.1']) {
+      expect(parseStudyCardKey(bad)).toBeNull();
+    }
+  });
+
+  it('never takes one of those for a kanji or a kana, nor the other way round', () => {
+    for (const note of [1, 2 ** 24, 2 ** 31, 1_798_648_413_518, Number.MAX_SAFE_INTEGER]) {
+      const id = noteTarget(note);
+      expect(id).toBeGreaterThanOrEqual(-(2 ** 31));
+      expect([isNoteTarget(id), isCharacterTarget(id), isKanaTarget(id)]).toEqual([true, false, false]);
+    }
+    for (const key of ['kanji:𠮷:writing', 'kana:きゃ:recognition', 'kana:ア:writing', 'kanji:一:recognition']) {
+      const { wordId = 0 } = parseStudyCardKey(key) ?? {};
+      expect([isNoteTarget(wordId), isCharacterTarget(wordId)]).toEqual([false, true]);
+    }
+    expect([isNoteTarget(1358280), isCharacterTarget(1358280)]).toEqual([false, false]);
   });
 
   it('round-trips and refuses anything else', () => {

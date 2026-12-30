@@ -109,6 +109,7 @@ export function useStudyImport() {
         cards,
         answers,
         settings,
+        types,
         left: behind,
       } = await read(choice, (part) => {
         if (!signal.aborted) share.value = part;
@@ -121,6 +122,7 @@ export function useStudyImport() {
           cards,
           settings: weights ? { ...settings, weights } : settings,
           timeZone: deviceTimeZone(),
+          types,
         },
         left: behind,
         id: null,
@@ -204,6 +206,7 @@ export function useStudyImport() {
       ambiguous: found?.ambiguous,
       scenes: found?.scenes,
       texts: found?.texts,
+      looks: found?.looks,
       pictures: found?.pictures,
       sounds: found?.sounds,
     });
@@ -236,8 +239,8 @@ export function useStudyImport() {
       current.value?.found ? importApi.apply(id, { settings: false, media: false }) : importApi.check(id),
     );
 
-  /** Takes back the cards of an import, this one or an older one. */
-  async function undo(one: StudyImport): Promise<void> {
+  /** Takes back the cards of an import, this one or an older one. Tells whether it could. */
+  async function undo(one: StudyImport): Promise<boolean> {
     ordering.value = true;
     files.stop();
     const undone = await undoImport(one);
@@ -247,6 +250,7 @@ export function useStudyImport() {
       await refresh();
     }
     ordering.value = false;
+    return undone !== null;
   }
 
   /** Back to the beginning. What had not come in is forgotten. */

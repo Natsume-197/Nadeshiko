@@ -54,7 +54,7 @@ function app(count: number, more: Partial<OtherApp> = {}): OtherApp {
       progress(0.5);
       return { cards: count, answers: count, settings: null, left: { kanji: 2 } };
     }),
-    chunk: vi.fn(async (from) => chunkOf(all, from)),
+    chunk: vi.fn(async (from) => chunkOf({ cards: all }, from)),
     files: null,
     close: vi.fn(),
     ...more,
@@ -120,7 +120,7 @@ describe('a file', () => {
       app(1_000, {
         chunk: async (from) => {
           shares.push(job.share.value);
-          return chunkOf(cards(1_000), from);
+          return chunkOf({ cards: cards(1_000) }, from);
         },
       }),
     );
@@ -250,7 +250,7 @@ describe('coming back to the page', () => {
     expect((await sent('ready')).current.value?.id).toBe('1');
   });
 
-  test.each(['done', 'undone', 'receiving'] as const)('leaves one that is %s in the list', async (status) => {
+  test.each(['done', 'receiving'] as const)('leaves one that is %s in the list', async (status) => {
     const job = await sent(status);
     expect(job.current.value).toBeNull();
     expect(job.recent.value).toMatchObject([{ id: '1', status }]);
@@ -281,7 +281,7 @@ describe('changing their mind', () => {
     const job = visit();
     opened.chunk = vi.fn(async (from) => {
       if (from === 500) void job.leave();
-      return chunkOf(cards(2_000), from);
+      return chunkOf({ cards: cards(2_000) }, from);
     });
     opening.file.mockResolvedValue(opened);
     await job.readFile(FILE);
@@ -299,9 +299,9 @@ describe('changing their mind', () => {
     await job.apply({ settings: false, media: false });
     await settle();
     study.load.mockClear();
-    await job.undo(job.recent.value[0] as StudyImport);
+    expect(await job.undo(job.recent.value[0] as StudyImport)).toBe(true);
     expect(job.current.value?.status).toBe('undone');
-    expect(job.recent.value[0]?.status).toBe('undone');
+    expect(job.recent.value).toEqual([]);
     expect(study.load).toHaveBeenCalled();
     expect(events.at(-1)).toEqual(['study_import_undone', { source: 'jpdb', kept: false }]);
   });

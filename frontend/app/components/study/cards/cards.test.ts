@@ -6,7 +6,9 @@ import { ref } from 'vue';
 import { deckCard } from '../../../../test/anki-deck-server';
 import { importedByNuxt, studyComponents, studyStubs } from '../../../../test/study-components';
 import {
+  ankiLook,
   cardOfTheirs,
+  noteType,
   ownScene,
   reviewSchedule,
   RULES,
@@ -18,7 +20,7 @@ import { studyI18n, studyI18nPlugin } from '../../../../test/study-i18n';
 import { type CardActions, useCardActions } from '~/composables/useCardActions';
 import * as longPress from '~/composables/useLongPress';
 import * as phone from '~/composables/usePhone';
-import type { ExportedReview } from '~/utils/study';
+import type { ExportedReview, StudyCard } from '~/utils/study';
 import type { AnkiCardDetail, CardDetail, CardReview, ListedCard } from '~/utils/studyCards';
 
 vi.mock('~/utils/apiError', async (original) => ({
@@ -286,6 +288,14 @@ describe('how well it is remembered', () => {
   });
 });
 
+/** The frame that draws a card as Anki does. */
+const AnkiCard = {
+  name: 'StudyAnkiCard',
+  props: ['card', 'revealed', 'looking', 'keys'],
+  emits: ['play'],
+  template: '<i />',
+};
+
 describe('a card of their Anki', () => {
   const theirs = (more: Partial<AnkiCardDetail> = {}): AnkiCardDetail => ({
     key: 'anki:77',
@@ -320,12 +330,6 @@ describe('a card of their Anki', () => {
     rules: [RULES],
     styles: { plain: '.card { color: teal }' },
     pass: 'pass-1',
-  };
-  const AnkiCard = {
-    name: 'StudyAnkiCard',
-    props: ['card', 'revealed', 'looking', 'keys'],
-    emits: ['play'],
-    template: '<i />',
   };
   async function open(shown: AnkiCardDetail) {
     answers['cards/detail'] = () => shown;
@@ -421,6 +425,7 @@ describe('a card', () => {
         ...global,
         stubs: {
           ...global.stubs,
+          StudyAnkiCard: AnkiCard,
           StudyEditCard: EditCard,
           StudyCardsScenePicker: Scenes,
           StudyCardsWordPicker: true,
@@ -541,6 +546,47 @@ describe('a card', () => {
       { key: shown.card.key, segment: 'scene-9', pinned: true, reader: 7, existing: true },
       { key: shown.card.key, pinned: false, own: false, reader: 7, existing: true },
     ]);
+  });
+
+  describe('that came in a file from Anki', () => {
+    const cameWith = (card: Partial<StudyCard> = {}, more: Partial<CardDetail> = {}) =>
+      detail({
+        card: studyCard(card.key, { schedule: reviewSchedule(), look: ankiLook(), deck: 2, ...card }),
+        ...more,
+      });
+    beforeEach(() => {
+      answers['note-types/1'] = () => noteType();
+    });
+
+    test('is seen as it was there, with its sounds, and has nothing that changes how it looks', async () => {
+      const dialog = await open(cameWith({}, { slipping: true, own: ownScene() }));
+      const card = dialog.findComponent(AnkiCard);
+      expect(card.props()).toMatchObject({
+        card: { front: '<b>食べる</b>', folder: 'https://cards.test/d/look.1/' },
+        revealed: '',
+        looking: '',
+      });
+      card.vm.$emit('play', 'https://cards.test/d/look.1/taberu.mp3');
+      expect(play).toHaveBeenCalledExactlyOnceWith(['https://cards.test/d/look.1/taberu.mp3']);
+      expect(offers(dialog)).toEqual(['suspend', 'known', ...more, 'by-ear', 'later', ...last, 'restart', 'remove']);
+      expect(dialog.find('[data-testid="study-card-change-scene"]').exists()).toBe(false);
+      expect(dialog.find('.drawn-card__foot').text()).toBe('YoungImmersion');
+    });
+
+    test('has nothing that is done with a word when it is of none', async () => {
+      const dialog = await open(cameWith({ key: 'note:hr3x1kw0.1', scene: null }));
+      expect(dialog.findComponent(AnkiCard).exists()).toBe(true);
+      expect(offers(dialog)).toEqual(['suspend', 'deck', 'later', 'restart', 'remove']);
+    });
+
+    test('is ours when what draws it is gone', async () => {
+      answers['note-types/1'] = () => {
+        throw Object.assign(new Error('gone'), { status: 404 });
+      };
+      const dialog = await open(cameWith());
+      expect(dialog.findComponent(AnkiCard).exists()).toBe(false);
+      expect(offers(dialog)).toContain('edit');
+    });
   });
 
   test('goes back to the scene it brought from Anki', async () => {

@@ -1,4 +1,5 @@
 import { ankiFsrs6Weights, FSRS6_DEFAULT_WEIGHTS } from '@brigadasos/nadeshiko-shared/fsrs6';
+import { unpackText } from '@brigadasos/nadeshiko-shared/packText';
 import initSqlJs, { type SqlJsStatic } from 'sql.js';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { type AnkiSpec, ankiFile, unzstd } from '../../../test/anki-file';
@@ -145,14 +146,18 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
     const { overview } = await open(layout);
     expect(overview.noHistory).toBe(false);
     expect(overview.decks).toEqual([
-      { id: '100', name: 'Japanese::Core', kinds: [{ kind: '10', notes: 5, fresh: 3 }] },
+      {
+        id: '100',
+        name: 'Japanese::Core',
+        kinds: [{ kind: '10', notes: 5, fresh: 3, cards: 7, freshCards: 4 }],
+      },
       {
         id: '101',
         name: 'Other',
         kinds: [
-          { kind: '11', notes: 2, fresh: 0 },
-          { kind: '12', notes: 2, fresh: 1 },
-          { kind: '13', notes: 1, fresh: 1 },
+          { kind: '11', notes: 2, fresh: 0, cards: 2, freshCards: 0 },
+          { kind: '12', notes: 2, fresh: 1, cards: 2, freshCards: 1 },
+          { kind: '13', notes: 1, fresh: 1, cards: 1, freshCards: 1 },
         ],
       },
     ]);
@@ -165,7 +170,7 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
   });
 
   test('gives one card for each word, with its dates and its history', async () => {
-    const { cards, left } = (await open(layout)).read(EVERYTHING);
+    const { cards, left } = await (await open(layout)).read(EVERYTHING);
     expect(cards).toEqual([
       {
         word: '食べる',
@@ -228,30 +233,32 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
         kind.id === CORE ? { ...kind, fields: ['Word', 'Notes', 'Meaning'] } : kind,
       ),
     });
-    const said = (meanings: AnkiChoice['meanings']) =>
-      collection
-        .read({ ...EVERYTHING, meanings, fresh: false })
-        .cards.map(({ word, meaning, note }) => [word, meaning, note]);
-    expect(said({ [CORE]: 'Meaning' })).toEqual([
+    const said = async (meanings: AnkiChoice['meanings']) =>
+      (await collection.read({ ...EVERYTHING, meanings, fresh: false })).cards.map(({ word, meaning, note }) => [
+        word,
+        meaning,
+        note,
+      ]);
+    expect(await said({ [CORE]: 'Meaning' })).toEqual([
       ['食べる', 'to eat', 'たべる'],
       ['飲む', 'to drink', 'のむ'],
       ['猫', undefined, undefined],
       ['一ヶ月', undefined, undefined],
     ]);
-    expect(said({})[0]).toEqual(['食べる', undefined, 'たべる']);
+    expect((await said({}))[0]).toEqual(['食べる', undefined, 'たべる']);
   });
 
   test('gives only the decks, kinds and words that were asked for', async () => {
     const collection = await open(layout);
-    const words = (choice: Partial<AnkiChoice>) =>
-      collection.read({ ...EVERYTHING, ...choice }).cards.map(({ word }) => word);
-    expect(words({ decks: ['100'], fresh: false })).toEqual(['食べる', '飲む']);
-    expect(words({ decks: ['101'], fields: { [MINING]: 'Expression' } })).toEqual(['猫', '一ヶ月']);
+    const words = async (choice: Partial<AnkiChoice>) =>
+      (await collection.read({ ...EVERYTHING, ...choice })).cards.map(({ word }) => word);
+    expect(await words({ decks: ['100'], fresh: false })).toEqual(['食べる', '飲む']);
+    expect(await words({ decks: ['101'], fields: { [MINING]: 'Expression' } })).toEqual(['猫', '一ヶ月']);
   });
 
   test('gives the way they had the deck they study most set up', async () => {
     const fields = { [CORE]: 'Word', [BASIC]: 'Front' };
-    expect((await open(layout)).read({ ...EVERYTHING, fields }).settings).toEqual({
+    expect((await (await open(layout)).read({ ...EVERYTHING, fields })).settings).toEqual({
       weights: FSRS6_DEFAULT_WEIGHTS.map((weight) => expect.closeTo(weight, 5)),
       retention: 0.88,
       dayStartHour: 5,
@@ -270,18 +277,19 @@ describe.each(['old', 'new'] as const)('a file in the %s layout', (layout) => {
     const converted = ankiFsrs6Weights(oldWeights)?.map((weight) => expect.closeTo(weight, 5));
     expect(converted).toHaveLength(21);
     const fields = { [CORE]: 'Word', [BASIC]: 'Front' };
-    expect((await open(layout, { presets })).read({ ...EVERYTHING, fields }).settings?.weights).toEqual(converted);
+    const { settings } = await (await open(layout, { presets })).read({ ...EVERYTHING, fields });
+    expect(settings?.weights).toEqual(converted);
   });
 
   test('says nothing of a deck saved without its options', async () => {
     const [ownOptions] = COLLECTION.presets ?? [];
     const decks = COLLECTION.decks.map(({ id, name }) => ({ id, name }));
     const spec = { ...without('dayStartHour'), decks, presets: ownOptions && [ownOptions] };
-    expect((await open(layout, spec)).read(EVERYTHING).settings).toBeNull();
+    expect((await (await open(layout, spec)).read(EVERYTHING)).settings).toBeNull();
   });
 
   test('counts days from the day it was made here, when it does not say where it was made', async () => {
-    const { cards } = (await open(layout, without('minutesWest'))).read(EVERYTHING);
+    const { cards } = await (await open(layout, without('minutesWest'))).read(EVERYTHING);
     expect(cards[0]?.dueAt).toBe(day(40));
   });
 });
@@ -325,7 +333,7 @@ describe('the pictures and sounds of its cards', () => {
   test.each(['old', 'new'] as const)('are named with the sentence they are of: %s layout', async (layout) => {
     const { read, overview } = await open(layout, mined);
     expect(overview.noMedia).toBe(false);
-    expect(read(choice).cards).toEqual([
+    expect((await read(choice)).cards).toEqual([
       {
         word: '食べる',
         reading: 'たべる',
@@ -349,9 +357,173 @@ describe('the pictures and sounds of its cards', () => {
   test('of a file that was made without them are missed', async () => {
     const { read, overview } = await open('new', { ...mined, media: [] });
     expect(overview.noMedia).toBe(true);
-    expect(read(choice).cards.some((card) => 'own' in card)).toBe(false);
+    expect((await read(choice)).cards.some((card) => 'own' in card)).toBe(false);
     // One whose cards never had any has nothing to miss.
     expect((await open('new', { media: [] })).overview.noMedia).toBe(false);
+  });
+});
+
+describe('a deck that is to look as it does there', () => {
+  const kinds: AnkiSpec['kinds'] = [
+    {
+      id: CORE,
+      name: 'Core',
+      fields: ['Word', 'Kana', 'Meaning', 'Picture'],
+      fronts: ['{{Meaning}}', '{{kanji:Word}}'],
+      backs: ['{{FrontSide}}<hr>{{Word}}', '{{Meaning}}<img src="{{Picture}}"><script src="_look.js"></script>'],
+      css: '.card { background: url(_paper.png) } @import "_more.css";',
+    },
+    {
+      id: ENGLISH,
+      name: 'Gaps',
+      fields: ['Text'],
+      fronts: ['{{cloze:Text}}'],
+      backs: ['{{cloze:Text}}'],
+      isCloze: true,
+    },
+  ];
+  const spec: Partial<AnkiSpec> = {
+    kinds,
+    notes: [
+      {
+        id: 1,
+        kind: CORE,
+        values: ['食べる', 'たべる', 'to eat [sound:eat.mp3]', 'cat 1.jpg'],
+        tags: ['verb', 'N5'],
+        cards: [
+          { id: 1, deck: STUDIED, ord: 0, type: 2, due: 200, interval: 9, log: [good(day(3), 9)] },
+          { id: 2, deck: STUDIED, ord: 1, type: 2, due: 40, interval: 30, log: [good(day(10), 30)] },
+        ],
+      },
+      // Paused before it was ever studied.
+      {
+        id: 2,
+        kind: CORE,
+        values: ['', '', 'Only a <i>picture</i>', ''],
+        cards: [
+          { id: 3, deck: SMALL, ord: 1, due: 4, queue: -1 },
+          { id: 4, deck: SMALL, ord: 0, due: 4 },
+        ],
+      },
+      {
+        id: 3,
+        kind: ENGLISH,
+        values: ['The {{c1::dog}} and the {{c2::cat}}'],
+        cards: [
+          { id: 6, deck: SMALL, ord: 1, due: 3 },
+          { id: 5, deck: SMALL, ord: 0, due: 3 },
+        ],
+      },
+    ],
+    media: [
+      { name: 'cat 1.jpg', data: new Uint8Array(2_500) },
+      { name: 'eat.mp3', data: 'eat' },
+      { name: 'nobody.mp3', data: 'x' },
+      { name: '_paper.png', data: 'paper' },
+      { name: '_look.js', data: 'draw("_drawn.svg", "eat.mp3")' },
+      { name: '_drawn.svg', data: 'svg' },
+      { name: '_more.css', data: '@font-face { src: url("letters.woff2") }' },
+      { name: 'letters.woff2', data: 'letters' },
+    ],
+  };
+  const choice: AnkiChoice = {
+    ...EVERYTHING,
+    asInAnki: true,
+    fields: { [CORE]: 'Word' },
+    meanings: { [CORE]: 'Meaning' },
+  };
+
+  test.each(['old', 'new'] as const)('comes with all its cards: %s layout', async (layout) => {
+    const { cards, left } = await (await open(layout, spec)).read(choice);
+    const deck = 'Japanese::Core';
+    expect(cards).toEqual([
+      // The one that shows the word is of the word, and it is studied here with ours.
+      {
+        ...{ word: '食べる', reading: 'たべる', meaning: 'to eat', state: 'review', dueAt: day(40), days: 30 },
+        ...{ addedAt: day(10), reviews: [[day(10), 3, 2000, 30]], deck: 'Japanese' },
+        own: { wordSound: ['eat.mp3', 3] },
+        look: { type: 0, note: 1, ord: 1, deck },
+      },
+      {
+        ...{ word: '', state: 'review', dueAt: day(200), days: 9, addedAt: day(3) },
+        ...{ reviews: [[day(3), 3, 2000, 9]], deck: 'Japanese', look: { type: 0, note: 1, ord: 0, deck } },
+      },
+      // In the order of their deck, and those of one note in their own.
+      { word: '', state: 'new', deck: 'Other', look: { type: 1, note: 3, ord: 0, deck: 'Other' } },
+      { word: '', state: 'new', deck: 'Other', look: { type: 1, note: 3, ord: 1, deck: 'Other' } },
+      { word: '', state: 'new', deck: 'Other', look: { type: 0, note: 2, ord: 0, deck: 'Other' } },
+      { word: '', state: 'new', paused: true, deck: 'Other', look: { type: 0, note: 2, ord: 1, deck: 'Other' } },
+    ]);
+    expect(left).toEqual({});
+  });
+
+  test.each(['old', 'new'] as const)(
+    'brings its templates, what its notes say and their files: %s layout',
+    async (layout) => {
+      const { types, noteOf } = await (await open(layout, spec)).read(choice);
+      const packed = async (data = '') => JSON.parse((await unpackText(data)) ?? 'null');
+      expect(
+        await Promise.all((types ?? []).map(async ({ data, ...type }) => ({ ...type, is: await packed(data) }))),
+      ).toEqual([
+        {
+          name: 'Core',
+          files: [
+            ['_paper.png', 5],
+            ['_more.css', 40],
+            ['_look.js', 29],
+            ['letters.woff2', 7],
+            // A script can name any file, so only the ones that are of a template count.
+            ['_drawn.svg', 3],
+          ],
+          is: {
+            name: 'Core',
+            isCloze: false,
+            css: kinds[0]?.css,
+            fields: ['Word', 'Kana', 'Meaning', 'Picture'].map((name) => ({ name, font: 'Arial', size: 20 })),
+            cards: [0, 1].map((ord) => ({
+              name: `Card ${ord + 1}`,
+              front: kinds[0]?.fronts[ord],
+              back: kinds[0]?.backs?.[ord],
+            })),
+          },
+        },
+        {
+          name: 'Gaps',
+          files: [],
+          is: {
+            name: 'Gaps',
+            isCloze: true,
+            css: '',
+            fields: [{ name: 'Text', font: 'Arial', size: 20 }],
+            cards: [{ name: 'Card 1', front: '{{cloze:Text}}', back: '{{cloze:Text}}' }],
+          },
+        },
+      ]);
+      const said = async (note: number) => {
+        const { data, ...more } = (await noteOf?.(note)) ?? {};
+        return { ...more, says: await packed(data) };
+      };
+      expect(await said(1)).toEqual({
+        title: '食べる',
+        files: [
+          ['eat.mp3', 3],
+          ['cat 1.jpg', 2_500],
+        ],
+        says: { fields: ['食べる', 'たべる', 'to eat [sound:eat.mp3]', 'cat 1.jpg'], tags: 'verb N5' },
+      });
+      expect(await said(2)).toMatchObject({ title: 'Only a picture', files: [] });
+      expect(await said(3)).toMatchObject({ title: 'The dog and the cat', files: [] });
+    },
+  );
+
+  test('has the words of no kind when none is chosen, and only the studied ones when the others can wait', async () => {
+    const collection = await open('new', spec);
+    const all = await collection.read({ ...choice, fields: {} });
+    expect(all.cards.map(({ word }) => word)).toEqual(['', '', '', '', '', '']);
+    const { cards, types } = await collection.read({ ...choice, decks: [String(STUDIED)], fresh: false });
+    expect(cards.map(({ look }) => look?.ord)).toEqual([1, 0]);
+    // Only the kinds of note of those decks.
+    expect(types?.map(({ name }) => name)).toEqual(['Core']);
   });
 });
 
@@ -364,7 +536,7 @@ test('a new card whose date was set by hand has the days until it', async () => 
   const log = [{ at: day(4), ease: 0, factor: 2500, kind: 4 }];
   const cards = [{ id: 1, deck: STUDIED, type: 2, due: 24, log }];
   const { read } = await open('new', { notes: [{ id: 1, kind: CORE, values: ['猫', '', ''], cards }] });
-  expect(read(EVERYTHING).cards).toEqual([
+  expect((await read(EVERYTHING)).cards).toEqual([
     { word: '猫', state: 'review', dueAt: day(4) + 20 * DAY, days: 20, deck: 'Japanese' },
   ]);
 });
@@ -409,7 +581,7 @@ test('of a deck of ours, says which cards are heard', async () => {
   const { read } = readCollection(await openAnkiFile(file, { SQL, unzstd }), 'America/Bogota');
   const [kind] = [String(noteType.id)];
   const eaten = { word: '食べる', reading: 'たべる', wordId: 1_358_280, state: 'new', deck: 'Nadeshiko' };
-  expect(read({ decks: ['20'], fields: { [kind]: 'Word' }, meanings: {}, fresh: true }).cards).toEqual([
+  expect((await read({ decks: ['20'], fields: { [kind]: 'Word' }, meanings: {}, fresh: true })).cards).toEqual([
     eaten,
     { ...eaten, byEar: true },
   ]);
@@ -420,7 +592,9 @@ test('with more decks than a list can show, the cards go in one', async () => {
     const all = Array.from({ length: count }, (_, i) => ({ id: 500 + i, name: `Deck ${i}` }));
     const notes = all.map(({ id }) => ({ id, kind: CORE, values: ['猫', '', ''], cards: [{ id, deck: id, due: 1 }] }));
     const choice = { ...EVERYTHING, decks: all.map(({ id }) => String(id)) };
-    return open('new', { decks: all, notes }).then(({ read }) => read(choice).cards.map(({ deck }) => deck));
+    return open('new', { decks: all, notes })
+      .then(({ read }) => read(choice))
+      .then(({ cards }) => cards.map(({ deck }) => deck));
   };
   expect(await many(2)).toEqual(['Deck 0', 'Deck 1']);
   expect(new Set(await many(21))).toEqual(new Set([undefined]));

@@ -14,6 +14,7 @@ import {
   startImport,
 } from '@app/services/study/import/batches';
 import { undoImport } from '@app/services/study/import/undo';
+import { findNoteType } from '@app/services/study/own/looks';
 import { sweepTrashSoon } from '@app/services/anki/deck/files';
 import { startImportJob } from '@app/workers/studyImportQueue';
 import { requestStudyVocabulary } from '@app/workers/studyVocabularyQueue';
@@ -39,6 +40,14 @@ export async function listStudyImports(req: Request, res: Response): Promise<voi
 export async function getStudyImport(req: Request, res: Response): Promise<void> {
   const { userId, id } = importOf(req);
   res.json({ import: await findImport(AppDataSource, userId, id) });
+}
+
+/** The templates of some cards, for the page that shows them. They are the same for as long as they are there. */
+export async function getStudyNoteType(req: Request, res: Response): Promise<void> {
+  const { id: userId } = assertUser(req);
+  const id = readId(req.params.id);
+  if (id === null) throw new NotFoundError('Kind of note not found');
+  res.set('Cache-Control', 'private, max-age=604800, immutable').json(await findNoteType(AppDataSource, userId, id));
 }
 
 export async function addStudyImportCards(req: Request, res: Response): Promise<void> {

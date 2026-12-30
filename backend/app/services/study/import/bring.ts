@@ -1,8 +1,15 @@
 import { setImmediate } from 'node:timers/promises';
 import type { DataSource, EntityManager } from 'typeorm';
-import { parseStudyCardKey, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
+import {
+  noteCard,
+  noteTarget,
+  parseStudyCardKey,
+  studyCardKey,
+  type StudyRules,
+  type StudySchedule,
+} from '@brigadasos/nadeshiko-shared/study';
 import { studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
-import type { ImportedCard, ImportFound, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { ImportedCard, ImportedLook, ImportFound, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { WordAttributionLookup } from '@app/services/search/segmentDocument/wordAttribution';
 import {
   CARD_COLUMNS,
@@ -18,6 +25,7 @@ import {
 import { changeStudy, type Db } from '../db';
 import { type ByDeck, byDeck, type DeckRow, insertDeck, loadDecks } from '../decks';
 import { bringScenes, comingScenes, countComing } from '../own/bring';
+import { bringLooks, cardsOfNotes, clearLooks, countLookFiles, loadTitles, placeOfLook } from '../own/looks';
 import { originCode } from '../reviews';
 import { loadStudySettings, todayOf, type StudySettings } from '../settings';
 import { sceneCounts } from '../sources';
@@ -57,7 +65,11 @@ interface SortedCards {
   left: Pick<ImportFound, 'unknown' | 'ambiguous' | 'examples'>;
 }
 
-/** Finds the word of every card that waits. */
+/** The key of a card that is of no word, or of one that is here on another card. */
+const keyOfLook = ({ note, ord }: ImportedLook): string => studyCardKey(noteTarget(note), noteCard(note, ord), 'card');
+
+/** Finds the word of every card that waits. One that is to look as it did comes in any case, by itself: also when another
+ * one before it in the file is the card of its word. */
 async function sortCards(db: Db, job: ImportJob, lookup: WordAttributionLookup): Promise<SortedCards> {
   const sorted: SortedCards = {
     cards: new Map(),
@@ -81,7 +93,9 @@ async function sortCards(db: Db, job: ImportJob, lookup: WordAttributionLookup):
       lookup,
     );
     for (const [i, { n, card, answers }] of page.entries()) {
-      const word = found[i] ?? 'unknown';
+      const its = found[i] ?? 'unknown';
+      const isAlone = typeof its === 'string' || (!card.key && sorted.cards.has(its.key));
+      const word = card.look && isAlone ? { wordId: noteTarget(card.look.note), key: keyOfLook(card.look) } : its;
       if (typeof word === 'string') {
         sorted.left[word] += 1;
         const example = { word: card.word, reading: card.reading ?? null, why: word };
@@ -214,6 +228,54 @@ async function historiesHere(db: Db, cards: readonly StudyCardRow[]): Promise<Ma
   return histories;
 }
 
+/**
+ * Which card here is each one that is to look as it did. The one that it was in an earlier import goes on being it, wherever
+ * the reader has it now, or the one that has its answers. If there is none, it is the card of its word, when that one is of
+ * the deck where these go and does not look like another note already. The card that another deck has for the word is not
+ * this one, as in Anki: a deck comes whole, and takes nothing from the others.
+ */
+async function placeLooks(
+  db: Db,
+  userId: number,
+  found: readonly FoundCard[],
+  rules: StudyRules,
+  deckOf: (cards: readonly ImportedCard[]) => number | null,
+): Promise<FoundCard[]> {
+  const looks = found.flatMap(({ key, card }) => (card.look && !card.key ? [{ key, card, look: card.look }] : []));
+  if (looks.length === 0) return [...found];
+  const now = Date.now();
+  const answersOf = (key: string, card: ImportedCard) => historyOf(key, card, rules, now).map(({ id }) => id);
+  const before = await cardsOfNotes(
+    db,
+    userId,
+    looks.map(({ look }) => look.note),
+  );
+  const words = await loadCardsByKey(
+    db,
+    userId,
+    looks.map(({ key }) => key),
+  );
+  const dressed = await loadTitles(
+    db,
+    [...words.values()].map(({ id }) => id),
+  );
+  const answers: Array<{ id: string }> = await db.query(
+    `SELECT client_id AS id FROM "StudyReview" WHERE user_id = $1 AND client_id = ANY($2::uuid[])`,
+    [userId, looks.flatMap(({ key, card }) => answersOf(key, card))],
+  );
+  const answered = new Set(answers.map(({ id }) => id));
+  return found.map((one) => {
+    const { key, card } = one;
+    if (!card.look || card.key) return one;
+    const was = before.get(placeOfLook(card.look));
+    if (was) return { ...one, key: was };
+    const row = words.get(key);
+    if (!row || row.free || answersOf(key, card).some((id) => answered.has(id))) return one;
+    const isIts = row.deck_id !== null && row.deck_id === deckOf([card]) && !dressed.has(row.id);
+    return isIts ? one : { ...one, key: keyOfLook(card.look) };
+  });
+}
+
 /** Works out what these cards of the file would do. A word that the reader took out, and stays out, has no part in it. */
 async function planStep(db: Db, job: ImportJob, step: Step, settings: StudySettings): Promise<CardPlan[]> {
   const decks = await loadDecks(db, job.user_id);
@@ -230,7 +292,9 @@ async function planStep(db: Db, job: ImportJob, step: Step, settings: StudySetti
     }),
   );
   const deckOf = (cards: readonly ImportedCard[]) => job.summary.into ?? named.get(deckNameOf(job, cards)) ?? null;
-  const plans = await planCards(db, job.user_id, found, byDeck(settings, decks), deckOf);
+  const by = byDeck(settings, decks);
+  const placed = await placeLooks(db, job.user_id, found, by.rulesOf(null), deckOf);
+  const plans = await planCards(db, job.user_id, placed, by, deckOf);
   return plans.filter((plan) => !plan.row || isHere(plan) || comesBack(plan, job));
 }
 
@@ -295,6 +359,9 @@ const isOver = ({ row }: CardPlan, { summary }: Pick<ImportJob, 'summary'>): boo
 const textsOf = (plan: CardPlan, job: Pick<ImportJob, 'summary'>): CardTexts =>
   textsWith(isOver(plan, job) && plan.row?.brought ? undefined : plan.row, plan.cards);
 
+/** How the card of a plan looks from now on. */
+const lookOf = ({ cards }: CardPlan): ImportedLook | null => firstOf(cards, (card) => card.look);
+
 const scenesOf = (db: Db, job: Pick<ImportJob, 'summary'>, plans: readonly CardPlan[]) =>
   comingScenes(
     db,
@@ -325,15 +392,22 @@ export async function checkImport(
     ...{ pictures: 0, sounds: 0, bytes: 0, scenes: 0, notes: 0, back: 0, texts: 0 },
     ...left,
   };
+  let looks = 0;
+  const addFiles = ({ pictures, sounds, bytes }: ReturnType<typeof countComing>) => {
+    found.pictures += pictures;
+    found.sounds += sounds;
+    found.bytes += bytes;
+  };
+  // Of the ones that are to look as they did, these are all that they need.
+  addFiles(await countLookFiles(dataSource, importId));
   const scenes = await sceneCounts();
   const hasScenes = (key: string) => countedAs(parseStudyCardKey(key)?.wordId ?? 0).some((id) => scenes.has(id));
   let done = 0;
   for (const step of stepsOf(cards)) {
     const plans = await planStep(dataSource, job, step, settings);
-    const { pictures, sounds, bytes } = countComing((await scenesOf(dataSource, job, plans)).values());
-    found.pictures += pictures;
-    found.sounds += sounds;
-    found.bytes += bytes;
+    const adapted = plans.filter((plan) => !lookOf(plan));
+    addFiles(countComing((await scenesOf(dataSource, job, adapted)).values()));
+    looks += plans.length - adapted.length;
     for (const plan of plans) {
       const { row, added, schedule } = plan;
       const paused = row ? row.suspended_at !== null : isPaused(plan);
@@ -360,7 +434,7 @@ export async function checkImport(
   await dataSource.query(
     `UPDATE "StudyBatch" SET status = 'ready', summary = summary || $2::jsonb, updated_at = now()
       WHERE id = $1 AND status = 'checking'`,
-    [importId, JSON.stringify({ found })],
+    [importId, JSON.stringify({ found: { ...found, ...(looks > 0 ? { looks } : {}) } })],
   );
 }
 
@@ -551,6 +625,14 @@ async function bringStep(db: EntityManager, importId: string, step: Step): Promi
       return cardId ? [{ cardId, scene }] : [];
     }),
   );
+  await bringLooks(
+    db,
+    job,
+    plans.flatMap((plan) => {
+      const [cardId, look] = [rows.get(plan.key)?.id, lookOf(plan)];
+      return cardId && look ? [{ cardId, look }] : [];
+    }),
+  );
   await db.query('DELETE FROM "StudyImportRow" WHERE batch_id = $1 AND n = ANY($2::int[])', [
     job.id,
     [...step.values()].flat(),
@@ -591,6 +673,7 @@ async function finish(
     job.id,
     JSON.stringify({ words, ...(left ? { left } : {}) }),
   ]);
+  await clearLooks(db, job.user_id);
   return true;
 }
 

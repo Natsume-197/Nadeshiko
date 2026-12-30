@@ -1,3 +1,4 @@
+import { fillTemplate } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import type { AnkiRenderedCard } from '~/stores/anki';
 
 export type AnkiTemplate = { name: string; Front: string; Back: string; rendered?: AnkiRenderedCard };
@@ -42,48 +43,6 @@ export function renderedDesign(cards: AnkiRenderedCard[], design: ReturnType<typ
   };
 }
 
-// Render common Anki substitutions without treating interpolated field values as template code.
-export function renderCardSide(source: string, fields: Map<string, string>, back: boolean, ordinal = 1) {
-  const sections: boolean[] = [true];
-  let html = '';
-  for (const chunk of source.split(/(\{\{[^{}]+\}\})/g)) {
-    if (!chunk.startsWith('{{') || !chunk.endsWith('}}')) {
-      if (sections.at(-1)) html += chunk;
-      continue;
-    }
-    const key = chunk.slice(2, -2).trim();
-    if (key.startsWith('/')) {
-      if (sections.length > 1) sections.pop();
-      continue;
-    }
-    if (key.startsWith('#') || key.startsWith('^')) {
-      const filled = !!fields.get(key.slice(1).trim())?.trim();
-      sections.push(!!sections.at(-1) && (key[0] === '#' ? filled : !filled));
-      continue;
-    }
-    if (!sections.at(-1)) continue;
-    const filters = key.split(':');
-    const name = filters.pop()?.trim() ?? '';
-    let value = fields.get(name) ?? '';
-    for (const filter of filters.reverse()) {
-      if (filter === 'text') value = value.replace(/<[^>]*>/g, '');
-      if (filter === 'hint' && value)
-        value = '<a class="hint">' + escapeCardText(name) + '</a><div class="hint">' + value + '</div>';
-      if (filter === 'cloze')
-        value = value.replace(/\{\{c(\d+)::(.+?)(?:::(.*?))?\}\}/gs, (_, n, answer, hint) =>
-          Number(n) !== ordinal ? answer : `<span class="cloze">${back ? answer : `[${hint || '...'}]`}</span>`,
-        );
-      if (['furigana', 'kanji', 'kana'].includes(filter)) {
-        value = value.replace(/ ?([^\s<>[\]]+)\[([^\]]+)\]/g, (_, word, kana) =>
-          filter === 'kana' ? kana : filter === 'kanji' ? word : `<ruby><rb>${word}</rb><rt>${kana}</rt></ruby>`,
-        );
-      }
-    }
-    html += value;
-  }
-  return html;
-}
-
 const replay =
   '<a class="replay-button soundLink" aria-hidden="true"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="29"/><path d="M25 17v30l24-15z"/></svg></a>';
 
@@ -122,9 +81,9 @@ export function prepareCard(
   } else {
     const fields = new Map(values);
     fields.set('Card', escapeCardText(card.name));
-    const front = renderCardSide(card.Front, fields, false, ordinal);
-    fields.set('FrontSide', front);
-    template.innerHTML = back ? renderCardSide(card.Back, fields, true, ordinal) : front;
+    const ord = ordinal - 1;
+    const front = fillTemplate(card.Front, fields, { isBack: false, ord });
+    template.innerHTML = back ? fillTemplate(card.Back, fields, { isBack: true, front, ord }) : front;
   }
   // BrigadaSOS expands its sentence hint on load. Preserve that presentation
   // declaratively rather than running the template's JavaScript.
@@ -142,7 +101,7 @@ export function prepareCard(
     const details = document.createElement('details');
     const summary = document.createElement('summary');
     details.className = 'anki-hint';
-    summary.textContent = anchor.textContent;
+    summary.textContent = anchor.textContent?.trim() ?? '';
     anchor.replaceWith(details);
     details.append(summary, content);
   }

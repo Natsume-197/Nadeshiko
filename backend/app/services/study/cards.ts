@@ -1,5 +1,6 @@
 import {
   parseStudyCardKey,
+  isCharacterTarget,
   isKanaTarget,
   kanjiTarget,
   targetCharacter,
@@ -22,7 +23,7 @@ import { dayOf, startOfDay, todayOf } from './settings';
 import { sqlTime } from './db';
 
 const STATES: readonly StudyState[] = ['new', 'learning', 'review', 'relearning'];
-export const KINDS: readonly StudyKind[] = ['reading', 'listening', 'writing', 'recognition'];
+export const KINDS: readonly StudyKind[] = ['reading', 'listening', 'writing', 'recognition', 'card'];
 export const stateCode = (state: StudyState): number => STATES.indexOf(state);
 export const stateName = (code: number): StudyState => STATES[code] ?? 'new';
 export const kindCode = (kind: StudyKind): number => KINDS.indexOf(kind);
@@ -34,7 +35,8 @@ export type StudyOrigin = (typeof STUDY_ORIGINS)[number];
 export interface StudyCardRow {
   /** `bigint`, which the driver hands over as text. */
   id: string;
-  /** For kanji the target is the skill-specific negative id and the form is the character itself. */
+  /** For kanji the target is the skill-specific negative id and the form is the character itself. A card of no word has the
+   * one of `noteTarget`, and `noteCard` as its form. */
   word_id: number;
   reading: string;
   kind: number;
@@ -251,7 +253,7 @@ export async function resolveReadings(
     targets.length === ids.length
       ? []
       : await db.query('SELECT character FROM dict.kanji WHERE character = ANY($1::text[])', [
-          targets.filter((id) => id < 0 && !isKanaTarget(id)).map(targetCharacter),
+          targets.filter((id) => isCharacterTarget(id) && !isKanaTarget(id)).map(targetCharacter),
         ]);
   // One after the other: inside a transaction there is a single connection.
   const summaries = await wordSummaries(db, ids, 'en');

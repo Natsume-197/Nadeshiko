@@ -4814,6 +4814,7 @@
       "ready": "Your file is ready.",
       "ankiReady": "Your deck is ready. Open the file with Anki, and turn on “Import any learning progress” to keep your dates.",
       "missing": "{count} picture or sound could not be downloaded. | {count} pictures or sounds could not be downloaded.",
+      "left": "{count} card is not about a word, so it is not in this deck. The backup has it. | {count} cards are not about a word, so they are not in this deck. The backup has them.",
       "failed": "The file could not be made. Try again.",
       "ankiDesign": "Changed the design since your last deck? Anki does not change the cards it already has. Delete the Nadeshiko deck in Anki first: you will lose the reviews you did there, but not the ones you did here."
     },
@@ -4827,6 +4828,7 @@
       "title": "Card settings",
       "profile": "Card profile",
       "usual": "Normal",
+      "asInAnki": "As in Anki",
       "add": "Add",
       "addProfile": "Add a profile",
       "manage": "Manage",
@@ -5103,17 +5105,11 @@
       "lead": "Carry on where you were. Your words come with their history and their dates, and the other app stays as it is.",
       "app": {
         "title": "Where are your cards?",
-        "anki": "Your decks with their history",
+        "anki": "Your decks, or one you downloaded",
         "jiten": "Its complete backup",
         "jpdb": "Its review history",
         "nadeshiko": "A backup you saved here",
         "others": "Any other app that saves decks for Anki works too: choose Anki."
-      },
-      "downloaded": {
-        "about": "Choose the file just as you downloaded it. The words that are in our dictionary come in; cards for grammar or whole sentences may be left out.",
-        "noHistory": "The words start as new. The ones you already study here keep their progress.",
-        "unknown": "This is not an Anki deck. Choose the .apkg file just as you downloaded it.",
-        "tooBig": "This file is too big for this device. Try it on a computer."
       },
       "file": {
         "title": "Your file from {app}",
@@ -5121,7 +5117,9 @@
         "open": "Open {app}",
         "choose": "Choose the file",
         "drop": "or drop it here",
-        "private": "It is read on this device. Your words, their history and the meanings, notes and sentences of your cards are sent; the pictures and sounds, only if you want."
+        "downloaded": "A deck you downloaded, like the ones on AnkiWeb, works just as it is.",
+        "private": "It is read on this device. Your words, their history and the meanings, notes and sentences of your cards are sent; the pictures and sounds, only if you want.",
+        "privateAnki": "It is read on this device. Your cards are sent, with their design and their history; the pictures and sounds, only if you want."
       },
       "how": {
         "anki1": "In Anki, choose Export. On a computer it is in the File menu.",
@@ -5141,7 +5139,7 @@
         "button": "Read from Anki",
         "help": "Help with the connection",
         "asks": "If Anki asks whether this site may come in, answer “Yes” in its window.",
-        "orFile": "A file exported from Anki brings exactly the same."
+        "orFile": "A file exported from Anki also brings the design, the pictures and the sounds of your cards."
       },
       "weights": {
         "title": "Your pace in Jiten (optional)",
@@ -5151,6 +5149,7 @@
       },
       "problem": {
         "unknown": "This is not a file we know. Choose the one that {app} saves with the steps above.",
+        "unknownAnki": "This is not an Anki deck. Choose an .apkg or .colpkg file.",
         "damaged": "This file is incomplete or damaged. Save it again and wait until the download ends.",
         "empty": "No Japanese words were found.",
         "noReadings": "This backup was saved without its words. In Jiten, tick “Include word readings” and save it again.",
@@ -5162,17 +5161,26 @@
       "halfway": "Your last import was cut short. Choose the file again to finish it.",
       "choose": {
         "title": "What do you want to bring?",
+        "look": "How your cards will look",
+        "asInAnkiAbout": "Every card with its design, its fields, its pictures and its sounds. You can change it later in the deck settings.",
+        "asOurs": "With the Nadeshiko design",
+        "asOursAbout": "One card for each word, with real scenes and its meaning.",
         "decks": "Decks",
         "deck": "{count} word, {studied} studied | {count} words, {studied} studied",
+        "deckCards": "{count} card, {studied} studied | {count} cards, {studied} studied",
         "others": "{count} deck without Japanese words is not shown. | {count} decks without Japanese words are not shown.",
         "field": "Where is the word in “{kind}” cards?",
         "skip": "Don’t bring these",
+        "nowhere": "Nowhere",
         "meaning": "Where is the meaning in “{kind}” cards?",
         "ours": "Use our dictionary",
         "fresh": "Words you haven’t studied yet",
+        "freshCards": "Cards you haven’t studied yet",
         "freshAbout": "{count} word. It waits its turn as a new word. | {count} words. They wait their turn as new words.",
+        "freshAboutCards": "{count} card. It waits its turn as new. | {count} cards. They wait their turn as new.",
         "next": "Continue with {count} word | Continue with {count} words",
-        "noHistory": "This file has no history, so every word would start as new. To bring your progress, export it again with “Include scheduling information”.",
+        "nextCards": "Continue with {count} card | Continue with {count} cards",
+        "noHistory": "This file has no history, so its cards start as new. If the deck is yours, export it again with “Include scheduling information” to bring your progress.",
         "noMedia": "This file does not have the pictures and sounds of your cards. To bring them, export it again with “Include media”."
       },
       "wait": {
@@ -5180,13 +5188,16 @@
         "anki": "Looking at your decks in Anki",
         "cards": "Reading your cards",
         "sending": "Sending your words",
+        "sendingCards": "Sending your cards",
         "checking": "Looking up your words in the dictionary",
         "applying": "Bringing in your words",
+        "applyingCards": "Bringing in your cards",
         "leave": "You can leave this page: it goes on by itself."
       },
       "found": {
         "title": "This is what comes in",
         "reviews": "with {count} review | with {count} reviews",
+        "looks": "{count} will look as in Anki. | {count} will look as in Anki.",
         "back": "{count} you had deleted comes back with its progress. | {count} you had deleted come back with their progress.",
         "merged": "{count} you already study here: both histories are joined. | {count} you already study here: both histories are joined.",
         "texts": "{count} meaning or note you were missing. | {count} meanings and notes you were missing.",
@@ -5224,7 +5235,7 @@
         "weights": "Your pace there"
       },
       "done": {
-        "title": "Your words are here",
+        "title": "Your cards are here",
         "start": "Start reviewing",
         "cards": "See my cards",
         "more": "Bring from another app"
@@ -5235,7 +5246,7 @@
         "done": "Undone. Everything is as it was."
       },
       "recent": {
-        "title": "Your last imports"
+        "title": "Undo an import"
       },
       "link": {
         "about": "From Anki, Jiten, jpdb or a backup",
@@ -5258,7 +5269,7 @@
       },
       "addon": {
         "title": "With your connected Anki",
-        "about": "Choose a deck, and your Anki on {system} sends its words and its whole history the next time you open it.",
+        "about": "Choose a deck, and your Anki on {system} sends its words and its whole history the next time you open it. The cards come with the Nadeshiko design; if you want them as in Anki, use a file.",
         "button": "Ask Anki for them",
         "waiting": "Waiting for Anki to send your history",
         "waitingAbout": "Open Anki on your computer or, if it is already open, switch to its window for a moment. You can leave this page: everything will be here when you come back."
@@ -5630,13 +5641,11 @@
         "active": "Already set up",
         "sync": "Review in Nadeshiko and Anki",
         "syncAbout": "Choose your Anki decks. Your answers in Nadeshiko are saved in Anki too.",
-        "file": "Switch to Nadeshiko",
-        "fileAbout": "Import your cards and history once. New reviews are saved only here.",
-        "downloaded": "Downloaded deck",
-        "downloadedAbout": "Open an .apkg file, like the ones shared on AnkiWeb.",
+        "file": "Import a deck file",
+        "fileAbout": "A deck of yours or one you downloaded, just as it is in Anki. New reviews are saved only here.",
         "drop": "Choose the file or drop it here",
         "dropAbout": "An .apkg or .colpkg file",
-        "dropHint": "In Anki, choose File → Export and tick “Include scheduling information”."
+        "dropHint": "If the deck is yours, tick “Include scheduling information” when you export it from Anki, and it comes with your progress."
       },
       "connect": {
         "add": "Add Nadeshiko to Anki",
@@ -5829,6 +5838,7 @@
       "stopped": "This card stopped the page last time, so it is not open.",
       "anyway": "Show it anyway",
       "leave": "Leave it for Anki",
+      "skip": "Go on without it",
       "tooLate": "That answer is already in Anki and can’t be undone here",
       "edit": "Edit, suspend or delete this card in Anki"
     },

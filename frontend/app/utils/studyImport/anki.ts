@@ -24,7 +24,14 @@ import {
   withoutCommon,
 } from '@brigadasos/nadeshiko-shared/ankiScenes';
 import { meaningField, meaningIn, textsReader } from '@brigadasos/nadeshiko-shared/ankiTexts';
-import type { ImportedCard, ImportedScene, ImportedSettings } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { AnkiNoteType } from '@brigadasos/nadeshiko-shared/ankiTemplate';
+import type {
+  ImportedCard,
+  ImportedLook,
+  ImportedScene,
+  ImportedSettings,
+} from '@brigadasos/nadeshiko-shared/studyImport';
+import { isNoteNumber } from '@brigadasos/nadeshiko-shared/study';
 import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
 import { dictionaryNumber, finish, leave, MAX_WORD, type ReadCards, textOf } from '~/utils/studyImport/cards';
 
@@ -34,8 +41,8 @@ export interface NoteKind {
   id: string;
   name: string;
   fields: string[];
-  /** The front of each of its cards. */
-  fronts: string[];
+  /** All that its cards share. */
+  type: AnkiNoteType;
   /** The fields of some of its notes. */
   samples: string[][];
 }
@@ -44,8 +51,8 @@ export interface AnkiDeck {
   id: string;
   /** With `::` between a deck and the ones inside it. */
   name: string;
-  /** Its notes by kind, and how many of those were never studied. */
-  kinds: Array<{ kind: string; notes: number; fresh: number }>;
+  /** What there is of each kind of note, and how much of it was never studied: a note can have several cards. */
+  kinds: Array<{ kind: string; notes: number; fresh: number; cards: number; freshCards: number }>;
 }
 
 /** A field of a kind of note, and some of what there is in it. */
@@ -79,7 +86,9 @@ export interface AnkiOverview {
 
 export interface AnkiChoice {
   decks: string[];
-  /** The field with the word by kind of note. Notes of any other kind stay behind. */
+  /** Every card comes, and looks as it does there. Otherwise only one of each word does, and looks as ours. */
+  asInAnki?: boolean;
+  /** The field with the word by kind of note. Notes of any other kind are of no word: without their look, they stay. */
   fields: Record<string, string>;
   /** The field that says what it means by kind of note. In the others our dictionary does. */
   meanings: Record<string, string>;
@@ -227,8 +236,10 @@ const MOST_DECKS = 20;
 /** The deck that has all the others that one is in. */
 const topDeck = (name: string | undefined) => textOf(name?.split('::')[0], DECK_NAME_LENGTH);
 
+type Placed = Omit<AnkiRow, 'values'>;
+
 interface ChosenCard {
-  row: AnkiRow;
+  row: Placed;
   rank: number;
   word: string;
   reading?: string;
@@ -238,19 +249,42 @@ interface ChosenCard {
   texts: Pick<ImportedCard, 'meaning' | 'note'>;
 }
 
+/** What a card says of its word. */
+const wordCard = ({ word, reading, wordId, byEar, own, texts }: ChosenCard) => ({
+  ...{ word, reading, wordId, ...texts },
+  ...(byEar ? { byEar } : {}),
+  ...(own ? { own } : {}),
+});
+
+/** The most cards that a note can have here. */
+const MOST_OF_NOTE = 9_999;
+
 /**
- * Takes the cards of the chosen decks one by one, without keeping their texts, and leaves one for each note: the one
- * the reader has studied, and rather the one that shows the word. `sizeOf` knows their pictures and sounds.
+ * Takes the cards of the chosen decks one by one, without keeping their texts, and finds the one of each note that is of
+ * its word: the one the reader has studied, and rather the one that shows the word. `sizeOf` knows their pictures and
+ * sounds. The others stay behind, but for the ones of a kind of note that `typeOf` has a place for: those go on looking as
+ * they do there, whatever they ask for.
  */
-export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf: SizeOf) {
+export function ankiCards(
+  kinds: readonly NoteKind[],
+  choice: AnkiChoice,
+  sizeOf: SizeOf,
+  typeOf: (kind: string) => number | undefined = () => undefined,
+) {
   const left: ReadCards['left'] = {};
   const chosen = new Map<number, ChosenCard>();
+  const others: Placed[] = [];
+  const rows = () => [...[...chosen.values()].map(({ row }) => row), ...others];
+  const lookOf = ({ kind, note, ord, deck }: Placed): ImportedLook | undefined => {
+    const type = typeOf(kind);
+    return type !== undefined && isNoteNumber(note) && ord < MOST_OF_NOTE ? { type, note, ord, deck } : undefined;
+  };
   const places = new Map(
     kinds.flatMap((kind) => {
       const field = choice.fields[kind.id];
       const wordAt = field === undefined ? -1 : kind.fields.indexOf(field);
       if (field === undefined || wordAt < 0) return [];
-      const showsWord = kind.fronts.map((front) => shows(front, field));
+      const showsWord = kind.type.cards.map((card) => shows(card?.front, field));
       const earAt = isOurs(kind) ? kind.fields.indexOf('IsAudioCard') : -1;
       const meaningAt = kind.fields.indexOf(choice.meanings[kind.id] ?? '');
       const sceneOf = sceneReader(kind, wordAt, meaningAt);
@@ -261,20 +295,28 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
 
   return {
     add(card: AnkiRow): void {
+      const { values, ...row } = card;
+      const hasLook = lookOf(row) !== undefined;
       const place = places.get(card.kind);
-      if (!place) return;
+      if (!place) {
+        if (hasLook) others.push(row);
+        return;
+      }
       const rank = (card.type === NEW ? 0 : 2) + (place.showsWord[card.ord] ? 1 : 0);
       const other = chosen.get(card.note);
-      // Two studied cards of one word: only one history can come.
-      if (other && other.rank >= 2 && rank >= 2) leave(left, 'otherCards');
-      if (other && (other.rank > rank || (other.rank === rank && other.row.ord < card.ord))) return;
+      if (other) {
+        const isBehind = other.rank > rank || (other.rank === rank && other.row.ord < card.ord);
+        if (hasLook) others.push(isBehind ? row : other.row);
+        // Two studied cards of one word: only one history can come.
+        else if (other.rank >= 2 && rank >= 2) leave(left, 'otherCards');
+        if (isBehind) return;
+      }
 
-      const { values, ...row } = card;
       const { word, reading } = wordOf(values[place.wordAt] ?? '', values[place.readingAt]);
       const ours = OUR_NOTE.exec(card.guid ?? '');
       const numbered = ours ?? JITEN_NOTE.exec(values.join(' '));
       chosen.set(card.note, {
-        row: { ...row, values: [] },
+        row,
         rank,
         word: textOf(word, MAX_WORD) ?? '',
         reading: ours?.[2] ?? reading,
@@ -287,11 +329,10 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
     },
 
     /** The cards whose history is needed. */
-    ids: (): number[] => [...chosen.values()].map(({ row }) => row.card),
+    ids: (): number[] => rows().map((row) => row.card),
 
     /** One whose day is surely its own: reviewed, not set aside and not lent to a filtered deck. */
-    dated: (): AnkiRow | undefined =>
-      [...chosen.values()].find(({ row }) => row.type === REVIEW && row.queue === REVIEW && row.due > 0)?.row,
+    dated: (): Placed | undefined => rows().find((row) => row.type === REVIEW && row.queue === REVIEW && row.due > 0),
 
     /** `dayAt` says when a day of the collection comes, if that can be known. */
     read(
@@ -300,35 +341,40 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
       settings: ImportedSettings | null,
     ): ReadCards {
       const studied: ImportedCard[] = [];
-      const fresh: Array<{ position: number; card: ImportedCard }> = [];
-      const all = [...chosen.values()];
-      const owns = withoutCommon(all.map(({ own }) => own));
+      const fresh: Array<Pick<Placed, 'due' | 'ord'> & { card: ImportedCard }> = [];
+      const words = [...chosen.values()];
+      const owns = withoutCommon(words.map(({ own }) => own));
+      const all: Array<{ row: Placed; ofWord?: ChosenCard }> = [
+        ...words.map((one, at) => ({ row: one.row, ofWord: { ...one, own: owns[at] } })),
+        ...others.map((row) => ({ row })),
+      ];
       const areFew = new Set(all.map(({ row }) => topDeck(row.deck))).size <= MOST_DECKS;
-      for (const [at, { row, word, reading, wordId, byEar, texts }] of all.entries()) {
+      for (const { row, ofWord } of all) {
         if (row.type === NEW && !choice.fresh) continue;
-        if (row.type === NEW && row.queue === SUSPENDED) {
+        const look = lookOf(row);
+        const word = ofWord && HAS_JAPANESE.test(ofWord.word) ? wordCard(ofWord) : undefined;
+        if (!look && row.type === NEW && row.queue === SUSPENDED) {
           leave(left, 'pausedNew');
           continue;
         }
-        if (!HAS_JAPANESE.test(word)) {
+        if (!look && !word) {
           leave(left, 'noWord');
           continue;
         }
         const log = logOf(row.card);
         leave(left, 'practice', log.filter(isPractice).length);
-        const own = owns[at];
         const deck = areFew ? topDeck(row.deck) : undefined;
         const card = {
-          ...{ word, reading, wordId, ...texts, ...studiedOf(row, log, dayAt) },
-          ...(byEar ? { byEar } : {}),
-          ...(own ? { own } : {}),
+          ...(word ?? { word: '' }),
+          ...studiedOf(row, log, dayAt),
           ...(deck ? { deck } : {}),
+          ...(look ? { look } : {}),
         };
-        if (row.type === NEW) fresh.push({ position: row.due, card });
+        if (row.type === NEW) fresh.push({ due: row.due, ord: row.ord, card });
         else studied.push(card);
       }
-      // New words keep the order they had in the deck.
-      fresh.sort((a, b) => a.position - b.position);
+      // New cards keep the order they had in the deck, where those of one note have the same number.
+      fresh.sort((a, b) => a.due - b.due || a.ord - b.ord);
       return finish([...studied, ...fresh.map(({ card }) => card)], left, settings);
     },
   };
@@ -336,7 +382,7 @@ export function ankiCards(kinds: readonly NoteKind[], choice: AnkiChoice, sizeOf
 
 /** The decks that have notes, by name, from how many of each kind there are in each. */
 export function decksWith(
-  groups: ReadonlyArray<{ deck: string; kind: string; notes: number; fresh: number }>,
+  groups: ReadonlyArray<AnkiDeck['kinds'][number] & { deck: string }>,
   nameOf: (deck: string) => string,
 ): AnkiDeck[] {
   const decks = new Map<string, AnkiDeck>();
@@ -356,9 +402,10 @@ export function spread(ids: readonly number[], count: number): number[] {
 /** Notes of each kind that are looked at before choosing. */
 export const SAMPLES = 60;
 
-/** The chosen deck with most words studied, whose settings speak for the reader. */
+/** The chosen deck with most of it studied, whose settings speak for the reader. */
 export function mainDeck({ decks }: AnkiOverview, choice: AnkiChoice): AnkiDeck | undefined {
+  const comes = (kind: string) => choice.asInAnki || choice.fields[kind] !== undefined;
   const studied = ({ kinds }: AnkiDeck) =>
-    kinds.reduce((sum, { kind, notes, fresh }) => sum + (choice.fields[kind] === undefined ? 0 : notes - fresh), 0);
+    kinds.reduce((sum, { kind, notes, fresh }) => sum + (comes(kind) ? notes - fresh : 0), 0);
   return decks.filter(({ id }) => choice.decks.includes(id)).sort((a, b) => studied(b) - studied(a))[0];
 }

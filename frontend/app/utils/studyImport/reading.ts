@@ -1,8 +1,8 @@
 import type { ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import { type AnkiChoice, type AnkiOverview, NOTHING } from '~/utils/studyImport/anki';
 import { type AskAnki, readLiveAnki } from '~/utils/studyImport/ankiLive';
-import { chunkOf, type ReadCards, UnusableFileError } from '~/utils/studyImport/cards';
-import { type FileWork, type ReadSummary, summaryOf } from '~/utils/studyImport/openFile';
+import { chunkOf, UnusableFileError } from '~/utils/studyImport/cards';
+import { type FileWork, NOTHING_READ, type ReadSummary, summaryOf } from '~/utils/studyImport/openFile';
 import { liveFiles, type OwnFiles } from '~/utils/studyImport/ownFiles';
 import type { WorkAnswer, WorkRequest } from '~/utils/studyImport/worker';
 
@@ -84,18 +84,17 @@ export async function openPackageFiles(file: File): Promise<OwnFiles> {
 
 export async function openLiveAnki(ask: AskAnki, timeZone: string): Promise<OtherApp> {
   const live = await readLiveAnki(ask, timeZone);
-  let cards: ReadCards['cards'] = [];
+  let cards = NOTHING_READ;
   return {
     source: 'anki',
     overview: live.overview,
     async read(choice, progress) {
-      const read = await live.read(choice ?? NOTHING, (done, total) => progress(done / total));
-      cards = read.cards;
-      return summaryOf(read);
+      cards = await live.read(choice ?? NOTHING, (done, total) => progress(done / total));
+      return summaryOf(cards);
     },
-    chunk: async (from) => chunkOf(cards, from),
+    chunk: (from) => chunkOf(cards, from),
     files: () => {
-      cards = [];
+      cards = NOTHING_READ;
       return liveFiles(ask);
     },
     close: () => {},

@@ -32,7 +32,7 @@ async function searched(db: DataSource, wordIds: readonly number[], search: Card
   const { found, whole } = searchSql(search, (value) => `$${params.push(value)}`);
   const rows: Array<{ word_id: number }> = await db.query(
     `SELECT c.word_id, ${whole} AS whole FROM (
-       SELECT word_id, at, NULL::text AS meaning, NULL::text AS note,
+       SELECT word_id, at, 0 AS id, 0 AS kind, NULL::text AS meaning, NULL::text AS note,
               CASE WHEN word_id <= -${KANA_PAIR_BASE} THEN chr(12288 + (-word_id - ${KANA_PAIR_BASE}) / 512) || chr(12288 + (-word_id - ${KANA_PAIR_BASE}) / 2 % 256)
                    WHEN word_id < 0 THEN chr(-word_id/2) ELSE (SELECT f.text FROM dict.form f WHERE f.word_id = w.word_id AND f.active AND f.kana
                 ORDER BY f.common DESC, f.idx LIMIT 1) END AS reading

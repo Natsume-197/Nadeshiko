@@ -158,7 +158,8 @@ describe('an import from the first request to the last', () => {
     expect(undone.status).toBe(200);
     expect(undone.body.import).toMatchObject({ id, status: 'undone' });
     expect(await cardCount(reader)).toBe(0);
-    expect((await get()).body.imports).toMatchObject([{ id, status: 'undone' }]);
+    // There is nothing left of it to say.
+    expect((await get()).body.imports).toEqual([]);
   });
 
   it('needs a session, and is nobody else’s', async () => {
@@ -353,5 +354,9 @@ describe('when something goes wrong', () => {
 
     expect((await get()).body.imports).toMatchObject([{ id: done, status: 'done' }]);
     expect(await TestDataSource.query('SELECT 1 FROM "StudyImportRow"')).toEqual([]);
+
+    // After a month nobody takes one back.
+    await age(31);
+    expect((await get()).body.imports).toEqual([]);
   });
 });

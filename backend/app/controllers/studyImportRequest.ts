@@ -1,5 +1,7 @@
 import { readWeights } from '@brigadasos/nadeshiko-shared/fsrs';
+import { isPacked } from '@brigadasos/nadeshiko-shared/packText';
 import {
+  isNoteNumber,
   isStudyRating,
   MAX_INTERVAL_DAYS,
   MAX_NEW_PER_DAY,
@@ -16,13 +18,20 @@ import {
   IMPORT_SOURCES,
   type ImportedCard,
   type ImportedFile,
+  type ImportedLook,
+  type ImportedNoteType,
   type ImportedReview,
   type ImportedScene,
   type ImportedSettings,
   type ImportStart,
   MAX_MEANING,
   MAX_NOTE,
+  MAX_NOTE_CHARS,
+  MAX_NOTE_FILES,
+  MAX_NOTE_TYPE_CHARS,
+  MAX_NOTE_TYPES,
   MAX_OWN_FILE_BYTES,
+  MAX_TITLE,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 import { InvalidRequestError } from '@app/errors';
 import { readFileName } from '@app/controllers/ankiDeckRequest';
@@ -92,6 +101,44 @@ function sceneOf(raw: unknown): ImportedScene | undefined {
   return scene.picture || scene.sound || scene.wordSound ? scene : undefined;
 }
 
+/** The files that a template or a note names. A picture is made smaller on its way, and nothing else is. */
+const filesOf = (raw: unknown, most: number): ImportedFile[] =>
+  (Array.isArray(raw) ? raw.slice(0, most) : [])
+    .map((file: unknown) => fileOf(file, 4 * MAX_OWN_FILE_BYTES))
+    .filter((file) => file !== undefined);
+
+/** How the card looked there. Without the number of its note, or of which one of its cards it is, nobody can tell. */
+function lookOf(raw: unknown): ImportedLook | undefined {
+  if (!isRecord(raw)) return undefined;
+  const type = integerIn(raw.type, 0, MAX_NOTE_TYPES - 1);
+  const ord = integerIn(raw.ord, 0, 9_998);
+  if (type === undefined || ord === undefined || typeof raw.note !== 'number' || !isNoteNumber(raw.note))
+    return undefined;
+  const { text } = raw;
+  const isText = isRecord(text) && isPacked(text.data) && text.data.length <= MAX_NOTE_CHARS;
+  return {
+    type,
+    note: raw.note,
+    ord,
+    deck: textOf(raw.deck, 255),
+    text: isText
+      ? { title: textOf(text.title, MAX_TITLE), data: String(text.data), files: filesOf(text.files, MAX_NOTE_FILES) }
+      : undefined,
+  };
+}
+
+function noteTypesOf(raw: unknown): ImportedNoteType[] {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_NOTE_TYPES) {
+    throw new InvalidRequestError(`Expected up to ${MAX_NOTE_TYPES} kinds of note`);
+  }
+  return raw.map((type: unknown) => {
+    const data = isRecord(type) && isPacked(type.data) && type.data.length <= MAX_NOTE_TYPE_CHARS ? type.data : null;
+    if (!isRecord(type) || data === null) throw new InvalidRequestError('Expected what each kind of note is like');
+    return { name: textOf(type.name, 255) ?? '', data, files: filesOf(type.files, 10 * MAX_NOTE_FILES) };
+  });
+}
+
 function cardOf(raw: unknown): ImportedCard {
   const state = isRecord(raw) ? STATES.find((name) => name === raw.state) : undefined;
   if (!isRecord(raw) || typeof raw.word !== 'string' || !state) throw new InvalidRequestError('Expected cards');
@@ -112,6 +159,7 @@ function cardOf(raw: unknown): ImportedCard {
     note: textOf(raw.note, MAX_NOTE),
     deck: textOf(raw.deck, DECK_NAME_LENGTH),
     own: sceneOf(raw.own),
+    look: lookOf(raw.look),
     key: parseStudyCardKey(key) ? key : undefined,
     addedFrom: STUDY_ORIGINS.find((origin) => origin === raw.addedFrom),
     segment: isPublicId(raw.segment) ? raw.segment : undefined,
@@ -160,6 +208,7 @@ export function readImportStart(body: Body, least = 1): ImportStart {
     settings: settingsOf(body.settings),
     timeZone: isTimeZone(body.timeZone) ? body.timeZone : undefined,
     deck: textOf(body.deck, DECK_NAME_LENGTH),
+    types: noteTypesOf(body.types),
   };
 }
 

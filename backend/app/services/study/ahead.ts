@@ -1,6 +1,7 @@
 import type { DataSource } from 'typeorm';
+import { isNoteTarget } from '@brigadasos/nadeshiko-shared/study';
 import type { DeckSettings } from '@brigadasos/nadeshiko-shared/studyApi';
-import { CARD_COLUMNS, comesUp, loadDayLoad, type StudyCardRow } from './cards';
+import { CARD_COLUMNS, comesUp, kindCode, loadDayLoad, type StudyCardRow } from './cards';
 import { loadDecks, ownSettings } from './decks';
 import { inTurn } from './listening';
 import { inOrder, loadSupply, type NewWord, newWordsOn, newWordsToday } from './newWords';
@@ -61,7 +62,8 @@ export interface StudyAhead {
 type ComingRow = StudyCardRow & { n: number; due: number; reviews: number };
 
 /** Everything that comes up in these days, the soonest first, with how many cards its deck has on its day, and how many of
- * them are reviews. A card by ear whose word is read today is for tomorrow; from then on the device tells by itself. */
+ * them are reviews. A card by ear whose word is read today is for tomorrow; from then on the device tells by itself. Those of
+ * no word take the places that are left: what draws them needs a connection, so they are only counted. */
 async function comingCards(db: DataSource, userId: number, settings: StudySettings): Promise<ComingRow[]> {
   const today = todayOf(settings);
   const starts = Array.from({ length: AHEAD_DAYS + 1 }, (_, n) => startOfDay(settings, today + n));
@@ -71,7 +73,8 @@ async function comingCards(db: DataSource, userId: number, settings: StudySettin
               greatest(width_bucket(c.due_at, $2::timestamptz[]) - 1, (NOT ${inTurn('$4')})::int) AS n
          FROM "StudyCard" c
         WHERE c.user_id = $1 AND c.state <> 0 AND c.due_at < $3 AND ${comesUp(settings)}
-     ) c WINDOW own AS (PARTITION BY n, deck_id) ORDER BY c.n, c.state = 2, ${reviewOrder(settings)} LIMIT ${AHEAD_CARDS}`,
+     ) c WINDOW own AS (PARTITION BY n, deck_id)
+      ORDER BY c.kind = ${kindCode('card')}, c.n, c.state = 2, ${reviewOrder(settings)} LIMIT ${AHEAD_CARDS}`,
     [userId, starts, starts.at(-1), starts[0]],
   );
 }
@@ -132,7 +135,8 @@ export async function studyAhead(
     loadDayLoad(db, reader.id, settings, 120),
   ]);
   const day = await loadDay(db, reader.id, settings, decks);
-  const have = coming.map((row) => slotOf(row));
+  const kept = coming.filter((row) => !isNoteTarget(row.word_id));
+  const have = kept.map((row) => slotOf(row));
   const supply = await loadSupply(db, reader, context.vocabulary, day, {
     have: have.map((slot) => slot.wordId),
     days: AHEAD_DAYS,
@@ -146,9 +150,9 @@ export async function studyAhead(
       n === 0
         ? await newWordsToday(supply, day)
         : await newWordsOn(supply, day, today + n, (deckId) => stopped[n]?.has(deckId) === true);
-    const kept = words.slice(0, AHEAD_NEW - wanted.length);
-    wanted.push(...kept.map((word) => ({ word, day: today + n })));
-    days.push({ day: today + n, rooms: roomsOn(day, n === 0), fresh: countByDeck(kept) });
+    const some = words.slice(0, AHEAD_NEW - wanted.length);
+    wanted.push(...some.map((word) => ({ word, day: today + n })));
+    days.push({ day: today + n, rooms: roomsOn(day, n === 0), fresh: countByDeck(some) });
   }
   const dayOfWord = new Map(wanted.map(({ word, day: when }) => [word.wordId, when]));
   const fresh = await newSlots(
@@ -157,14 +161,14 @@ export async function studyAhead(
   );
 
   const slots = [
-    ...have.slice(0, AHEAD_CARDS - fresh.length).map((slot, i) => ({ slot, day: today + (coming[i]?.n ?? 0) })),
+    ...have.slice(0, AHEAD_CARDS - fresh.length).map((slot, i) => ({ slot, day: today + (kept[i]?.n ?? 0) })),
     ...fresh.map((slot) => ({ slot, day: dayOfWord.get(slot.wordId) ?? today })),
   ];
   const dayOf = new Map(slots.map(({ slot, day: when }) => [slot.key, when]));
   const cards: AheadCard[] = [];
   for (let from = 0; from < slots.length; from += PIECE) {
     const piece = slots.slice(from, from + PIECE).map(({ slot }) => slot);
-    for (const card of await completeCards(db, piece, context, locale)) {
+    for (const card of await completeCards(db, piece, context, locale, { withLooks: false })) {
       cards.push({ ...card, day: dayOf.get(card.key) ?? today });
     }
   }

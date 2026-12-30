@@ -1,6 +1,6 @@
 import type { DataSource } from 'typeorm';
 import type { StudySchedule } from '@brigadasos/nadeshiko-shared/study';
-import type { ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { ImportedLook, ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
 import type {
   DeckSettings,
   KanjiSelection,
@@ -11,6 +11,7 @@ import type {
 import { wordSummaries } from '@app/services/dictionary/vocabulary';
 import { CARD_COLUMNS, keyOfRow, scheduleOfRow, type StudyCardRow } from './cards';
 import type { Db } from './db';
+import { exportLooks, LOOK_CHARS, TITLE_SQL } from './own/looks';
 import { exportOwn } from './own/scenes';
 import { originName } from './reviews';
 import { describeStudyCards, type StudyReader, type StudySessionCard } from './session';
@@ -20,8 +21,10 @@ import { describeStudyCards, type StudyReader, type StudySessionCard } from './s
  * backup, a spreadsheet and a deck for Anki. The heavy part, putting a file together, never happens here.
  */
 
-/** Answers in one page. It ends early when its cards have more: an import can bring thousands with each one. */
+/** Answers in one page, and letters of what the notes of its cards say. It ends early when its cards have more: an import
+ * can bring thousands with each one. */
 const PAGE_ANSWERS = 20_000;
+const PAGE_LOOK_CHARS = 5_000_000;
 
 /** A type and not an interface, so it fits the account export, whose contract leaves these cards open. */
 export type ExportedCard = {
@@ -41,6 +44,8 @@ export type ExportedCard = {
   reviews: ExportedReview[];
   /** What it had in the app it came from, with the names that its files had there. */
   own?: ImportedScene;
+  /** How it looked there. */
+  look?: ImportedLook;
   /** The dictionary entry and the scene, when the file shows them. */
   content?: Pick<StudySessionCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous' | 'kanji'>;
 };
@@ -49,7 +54,9 @@ interface Row extends StudyCardRow {
   created_at: Date;
   deck: string | null;
   segment: string | null;
+  title: string | null;
   answers: number;
+  look_chars: number;
 }
 
 /** The history of these cards, oldest first, by card id. Without what the reader has cleared, unless `all` of it is wanted. */
@@ -183,15 +190,18 @@ export async function exportStudyPage(
     after: string;
     limit: number;
     content: boolean;
+    /** Also how they looked in Anki, with all that their notes say. */
+    looks?: boolean;
     removed?: boolean;
     locale: 'en' | 'es';
     /** A condition on the cards `c` of reader `$1`, to have only those. */
     only?: string;
   },
 ): Promise<{ cards: ExportedCard[]; next: string | null }> {
-  const { after, limit, content, removed = false, locale, only = 'TRUE' } = options;
+  const { after, limit, content, looks = false, removed = false, locale, only = 'TRUE' } = options;
   const rows: Row[] = await db.query(
-    `SELECT ${CARD_COLUMNS}, c.created_at, s.public_id AS segment, d.name AS deck,
+    `SELECT ${CARD_COLUMNS}, c.created_at, s.public_id AS segment, d.name AS deck, ${TITLE_SQL} AS title,
+            ${looks ? LOOK_CHARS : 0}::int AS look_chars,
             (SELECT count(*)::int FROM "StudyReview" r WHERE r.card_id = c.id AND r.undone_at IS NULL
                 AND r.forgotten_at IS NULL) AS answers
        FROM "StudyCard" c
@@ -201,22 +211,25 @@ export async function exportStudyPage(
       ORDER BY c.id LIMIT $3`,
     [reader.id, after, limit + 1],
   );
-  let answers = 0;
+  let [answers, chars] = [0, 0];
   const page = rows.slice(0, limit).filter((row, i) => {
     answers += row.answers;
-    return i === 0 || answers <= PAGE_ANSWERS;
+    chars += row.look_chars;
+    return i === 0 || (answers <= PAGE_ANSWERS && chars <= PAGE_LOOK_CHARS);
   });
   if (page.length === 0) return { cards: [], next: null };
   const ids = page.map((row) => row.id);
-  const [histories, own, summaries, described] = await Promise.all([
+  const [histories, own, look, summaries, described] = await Promise.all([
     cardHistories(db, ids),
     exportOwn(db, ids),
+    looks ? exportLooks(db, ids) : Promise.resolve(new Map<string, ImportedLook>()),
     wordSummaries(
       db,
       page.map((row) => row.word_id).filter((id) => id > 0),
       locale,
     ),
-    content ? describeStudyCards(db, reader, page, locale) : Promise.resolve([]),
+    // The files that show them have our design.
+    content ? describeStudyCards(db, reader, page, locale, false) : Promise.resolve([]),
   ]);
 
   const headwords = new Map(summaries.map((word) => [word.id, word.headword]));
@@ -228,7 +241,7 @@ export async function exportStudyPage(
       const shown = contents.get(key);
       return {
         key,
-        word: headwords.get(row.word_id) ?? row.reading,
+        word: headwords.get(row.word_id) ?? row.title ?? row.reading,
         deck: row.deck,
         schedule: scheduleOfRow(row),
         suspended: row.suspended_at !== null,
@@ -241,6 +254,7 @@ export async function exportStudyPage(
         note: row.note,
         reviews: histories.get(row.id) ?? [],
         own: own.get(row.id),
+        look: look.get(row.id),
         content: shown && {
           word: shown.word,
           kanji: shown.kanji,

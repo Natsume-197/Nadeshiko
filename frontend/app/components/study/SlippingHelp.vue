@@ -2,36 +2,38 @@
 import { mdiClose, mdiMovieOpenCheckOutline, mdiNoteEditOutline, mdiPause } from '@mdi/js';
 import { authIntentStorage } from '~/utils/authAnalytics';
 import { hasVisitedCardHealth } from '~/utils/featureNudges';
-import type { StudyCard } from '~/utils/study';
+import { isOfNoWord, type StudyCard } from '~/utils/study';
 
-/** What could help with a word that is forgotten again and again, under its answer. The session goes on without it. */
-defineProps<{ card: StudyCard; busy: boolean }>();
+/** What could help with a word that is forgotten again and again, under its answer. The session goes on without it. One
+ * that looks as it did in Anki has no place for a scene of ours or a note. */
+const props = defineProps<{ card: StudyCard; busy: boolean }>();
 const emit = defineEmits<{ scene: []; note: []; pause: []; dismiss: [] }>();
 
 const { t } = useI18n();
 const localePath = useLocalePath();
+const title = computed(() => t(isOfNoWord(props.card) ? 'study.cards.mark.slipping' : 'study.slipping.title'));
 /** Card Health does this for Anki. Only for whoever uses it: the site introduces it elsewhere. */
 const hasCardHealth = hasVisitedCardHealth(authIntentStorage());
 </script>
 
 <template>
-  <section class="slipping" :aria-label="t('study.slipping.title')" data-testid="study-slipping">
-    <p class="slipping__title">{{ t('study.slipping.title') }}</p>
+  <section class="slipping" :aria-label="title" data-testid="study-slipping">
+    <p class="slipping__title">{{ title }}</p>
     <button type="button" class="slipping__close" :aria-label="t('study.close')" data-testid="study-slipping-close" @click="emit('dismiss')">
       <UiBaseIcon :path="mdiClose" w="w-5" h="h-5" size="20" />
     </button>
     <div class="slipping__ways">
-      <button v-if="card.scene || card.own" type="button" class="nd-btn" data-testid="study-slipping-scene" @click="emit('scene')">
+      <button v-if="!card.drawn && (card.scene || card.own)" type="button" class="nd-btn" data-testid="study-slipping-scene" @click="emit('scene')">
         <UiBaseIcon :path="mdiMovieOpenCheckOutline" w="w-5" h="h-5" size="18" />
         {{ t('study.slipping.scene') }}
       </button>
-      <button type="button" class="nd-btn" data-testid="study-slipping-note" @click="emit('note')">
+      <button v-if="!card.drawn" type="button" class="nd-btn" data-testid="study-slipping-note" @click="emit('note')">
         <UiBaseIcon :path="mdiNoteEditOutline" w="w-5" h="h-5" size="18" />
         {{ t('study.slipping.note') }}
       </button>
       <button type="button" class="nd-btn" :disabled="busy" data-testid="study-slipping-pause" @click="emit('pause')">
         <UiBaseIcon :path="mdiPause" w="w-5" h="h-5" size="18" />
-        {{ t('study.review.suspend') }}
+        {{ t(isOfNoWord(card) ? 'study.source.pause' : 'study.review.suspend') }}
       </button>
       <NuxtLink v-if="hasCardHealth" :to="localePath('/tools/card-health')" target="_blank" class="slipping__link" data-testid="study-slipping-anki">
         {{ t('navbar.descriptions.cardHealth') }}

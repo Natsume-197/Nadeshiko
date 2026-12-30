@@ -12,6 +12,8 @@ export const optionsOf =
 
 /** The usual profile, which is what the settings of all the decks say. The others have the id they were made with. */
 export const USUAL_PROFILE = 0;
+/** In the place of a profile, for a deck that came in a file from Anki: its cards as they looked there. */
+export const AS_IN_ANKI = -1;
 
 export type DeckSettingValue<K extends keyof DeckSettings> = NonNullable<DeckSettings[K]>;
 type UsualSettings = { [K in keyof DeckSettings]-?: DeckSettingValue<K> };
@@ -21,6 +23,7 @@ export const usualOf = ({ newPerDay, retention, options }: StudySettings): Usual
   newPerDay,
   retention,
   profile: USUAL_PROFILE,
+  asInAnki: true,
   ...options,
 });
 export const isSameSetting = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);

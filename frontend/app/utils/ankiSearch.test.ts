@@ -64,7 +64,7 @@ describe('the search for the words studied of what they chose', () => {
   const deck = (name: string, ...kinds: string[]) => ({
     id: name,
     name,
-    kinds: kinds.map((kind) => ({ kind, notes: 10, fresh: 2 })),
+    kinds: kinds.map((kind) => ({ kind, notes: 10, fresh: 2, cards: 10, freshCards: 2 })),
   });
   const overview = {
     decks: [

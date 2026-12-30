@@ -1,6 +1,13 @@
 import { DEFAULT_RULES, newSchedule, type StudyRules, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
+import type { AnkiNoteType } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import type { DictionaryWord } from '../app/utils/wordCard';
-import { DEFAULT_SOURCE_OPTIONS, pointsFor, type StatsRange } from '@brigadasos/nadeshiko-shared/studyApi';
+import {
+  DEFAULT_SOURCE_OPTIONS,
+  pointsFor,
+  type StatsRange,
+  type StudyLook,
+} from '@brigadasos/nadeshiko-shared/studyApi';
+import type { ImportedNoteType, NoteText } from '@brigadasos/nadeshiko-shared/studyImport';
 import { USUAL_PACE } from '@brigadasos/nadeshiko-shared/studyPace';
 import type { CardStats, StudyHistory, StudyStats, WordsKnown } from '../app/utils/studyStats';
 import type {
@@ -117,6 +124,7 @@ export function studyDeck(overrides: Partial<StudyDeck> = {}): StudyDeck {
     cards: 150,
     known: 100,
     anki: null,
+    looks: false,
     settings: {},
     sources: [studySource()],
     ...overrides,
@@ -148,6 +156,30 @@ export function summary(overrides: Partial<StudySummary> = {}): StudySummary {
 
 /** The study day of `NOON`, a Tuesday. */
 export const TODAY = 20_522;
+
+/** As a browser that cannot make a text small packs it. */
+const packed = (value: unknown) => `t${JSON.stringify(value)}`;
+
+/** A kind of note of a deck that came in a file from Anki, with two cards for each note. */
+export function noteType(overrides: Partial<AnkiNoteType> = {}): ImportedNoteType {
+  const type: AnkiNoteType = {
+    name: 'Mining',
+    isCloze: false,
+    css: '.card { color: teal }',
+    fields: [{ name: 'Word' }, { name: 'Meaning' }, { name: 'Sound' }],
+    cards: [
+      { name: 'Card 1', front: '<b>{{Word}}</b>{{Sound}}', back: '{{FrontSide}}<hr id=answer>{{Meaning}}' },
+      { name: 'Card 2', front: '{{Meaning}}', back: '{{Word}}' },
+    ],
+    ...overrides,
+  };
+  return { name: type.name, data: packed(type) };
+}
+/** How a card of `noteType` looked there, with what its note says. */
+export function ankiLook(note: Partial<NoteText> = {}, overrides: Partial<StudyLook> = {}): StudyLook {
+  const data = packed({ fields: ['食べる', 'to eat', ''], ...note });
+  return { type: 1, note: 1_700_000_000_000, ord: 0, deck: 'Mining', data, pass: 'look.1', ...overrides };
+}
 
 /** Cards of every kind: two late, one of today and one of tomorrow among those that have a date. */
 export function cardStats(overrides: Partial<CardStats> = {}): CardStats {

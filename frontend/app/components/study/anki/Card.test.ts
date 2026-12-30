@@ -33,7 +33,7 @@ const card = (key: string) =>
 /** The frame says what the card does: here, whatever the test wants. */
 const Frame = {
   name: 'CardFrame',
-  props: ['src', 'side'],
+  props: ['src', 'side', 'ahead'],
   emits: ['shown', 'failed', 'ready', 'tap'],
   methods: { focus() {}, press() {} },
   template: '<i class="frame" />',
@@ -84,6 +84,27 @@ test('going on to the next card, or away, leaves nothing behind', async () => {
   await page.setProps({ card: card('8') });
   page.unmount();
   expect(localStorage.getItem(KEPT)).toBeNull();
+});
+
+test('the pictures of the next cards come before, unless they are in another folder', async () => {
+  const next = [
+    { ...card('6'), front: '<img src="b.webp">' },
+    { ...card('7'), front: '<img src="c.webp">', folder: '/d/other/' },
+  ];
+  const { page, frame } = show('5');
+  await page.setProps({ next });
+  expect(frame().props('ahead')).toEqual(['b.webp']);
+});
+
+test('one that is only here says that they can go on without it, and not that Anki has it', async () => {
+  const texts = [];
+  for (const theirs of [{ rules: {} }, {}]) {
+    localStorage.setItem(KEPT, '["5"]');
+    const { page } = show('5');
+    await page.setProps({ card: { ...card('5'), ...theirs } });
+    texts.push(page.get('[data-testid="anki-deck-leave"]').text());
+  }
+  expect(texts).toEqual(['Leave it for Anki', 'Go on without it']);
 });
 
 test('after a stopped card the next one comes as always', async () => {

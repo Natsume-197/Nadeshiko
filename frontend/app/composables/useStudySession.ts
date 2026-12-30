@@ -4,6 +4,7 @@ import { rulesIn, settingsIn, type KanjiExercise } from '@brigadasos/nadeshiko-s
 import { studyDayOf } from '@brigadasos/nadeshiko-shared/studyDay';
 import { isCardTemplate } from '#shared/utils/cardTemplates';
 import { useAnkiCards } from '~/composables/useAnkiCards';
+import { useAnkiLooks } from '~/composables/useAnkiLooks';
 import { type Held, type ReviewSource, type SessionRounds, useReviewSession } from '~/composables/useReviewSession';
 import type { LastDone } from '~/composables/useSessionUndo';
 import { type DeckCard, isDeckCard } from '~/utils/ankiDeck';
@@ -69,6 +70,7 @@ export function useStudySession({
   /** What the pictures and sounds of this device go by on this page. */
   const localUrls: string[] = [];
   const outbox = new StudyOutbox(reader);
+  const { withLook } = useAnkiLooks();
 
   /** How the decks of their Anki are, once today is counted. */
   const ankiDeck = shallowRef<AnkiDeckState | null>(null);
@@ -176,7 +178,10 @@ export function useStudySession({
   /** The next cards: the server's or, while it is out of reach, the ones this device keeps for that. */
   async function askForCards({ here, all }: Held): Promise<StudySession> {
     const held = { have: all, decks: all.map((key) => deckOf.get(key) ?? null) };
-    const ask = (timeout?: number) => studyApi.session(held, locale(), reader, { ahead, deck, timeout });
+    async function ask(timeout?: number): Promise<StudySession> {
+      const dealt = await studyApi.session(held, locale(), reader, { ahead, deck, timeout });
+      return { ...dealt, cards: await Promise.all(dealt.cards.map(withLook)) };
+    }
     if (offlineReader() !== reader) return ask();
     let trouble: unknown;
     try {
@@ -185,6 +190,7 @@ export function useStudySession({
       serverIsBack();
       const decks = new Map(dealt.decks.map((one) => [one.id, one.settings]));
       const isElsewhere = (card: StudyCard) =>
+        card.drawn !== undefined ||
         isCardTemplate(settingsIn(dealt.settings, decks.get(card.deck ?? 0) ?? {}).options.template);
       const cards = dealt.cards.map(async (card) => (isElsewhere(card) ? card : withLocalMedia(card)));
       return { ...dealt, cards: await Promise.all(cards) };

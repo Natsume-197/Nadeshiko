@@ -9,10 +9,11 @@ import {
   RATING_FAILED,
   studyCardKey,
   isKanaTarget,
+  isNoteTarget,
   type StudySchedule,
 } from '@brigadasos/nadeshiko-shared/study';
 import { exercises } from './kanji';
-import type { DeckSettings, StudyCounts, KanjiExercise } from '@brigadasos/nadeshiko-shared/studyApi';
+import type { DeckSettings, KanjiExercise, StudyCounts, StudyLook } from '@brigadasos/nadeshiko-shared/studyApi';
 import { config } from '@config/config';
 import type { User } from '@app/models';
 import { describeWords, loadWordsById, type DictionaryCandidate } from '@app/services/dictionary/identify';
@@ -32,6 +33,7 @@ import {
   resolveReadings,
 } from './cards';
 import { pickScenes, RECENT_SCENES, type SceneReader, type SceneRequest, type StudyScene } from './scenes';
+import { loadLooks } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, ownAddress, type OwnRow, type OwnScene } from './own/scenes';
 import { loadStudySettings, todayOf, type StudySettings } from './settings';
 import { byDeck, loadDecks, ownSettings } from './decks';
@@ -56,6 +58,8 @@ export interface StudySessionCard {
   scene: StudyScene | null;
   /** What the card had in another app, when it shows that in place of a scene. */
   own: OwnScene | null;
+  /** How it looked in Anki, when it looks so here too. One of no word always does: it has nothing else. */
+  look: StudyLook | null;
   /** Address of the sound of the word that it had there. */
   wordSound: string | null;
   /** Its front is the sound of the scene, without its text or its picture. */
@@ -481,6 +485,8 @@ export async function sceneReader(db: DataSource, reader: StudyReader) {
     familiar,
     settings,
     by: byDeck(settings, decks),
+    /** The decks whose cards show our design, also the ones that came with another. */
+    withOurs: new Set<number | null>(decks.flatMap(({ id, own }) => (own.asInAnki === false ? id : []))),
     studied: new Set(shows.map((show) => show.media_id)),
     inDecks,
     ...(settings.options.scenes === 'mine' ? { own: inDecks } : {}),
@@ -630,8 +636,9 @@ export async function describeStudyCards(
   reader: StudyReader,
   rows: readonly StudyCardRow[],
   locale: 'en' | 'es',
+  withLooks = true,
 ): Promise<StudySessionCard[]> {
-  return completeCards(db, rows.map(slotOf), await sceneReader(db, reader), locale, { sceneFor: lastScene });
+  return completeCards(db, rows.map(slotOf), await sceneReader(db, reader), locale, { sceneFor: lastScene, withLooks });
 }
 
 /** 食べる, for a reader who has no words here yet. */
@@ -646,7 +653,7 @@ export async function sampleStudyCard(
   const context = await sceneReader(db, reader);
   const answered: StudyCardRow[] = await db.query(
     `SELECT ${CARD_COLUMNS} FROM "StudyCard" c
-      WHERE c.user_id = $1 AND c.removed_at IS NULL AND c.last_review_at IS NOT NULL
+      WHERE c.user_id = $1 AND c.word_id > 0 AND c.removed_at IS NULL AND c.last_review_at IS NOT NULL
       ORDER BY c.last_review_at DESC, c.id DESC LIMIT 5`,
     [reader.id],
   );
@@ -671,8 +678,11 @@ export async function completeCards(
   locale: 'en' | 'es',
   {
     sceneFor = fixedScene,
+    withLooks = true,
   }: {
     sceneFor?: (slot: Slot, recent: readonly number[], settings: StudySettings) => number | null;
+    /** False for who can only show our design, and none of no word. */
+    withLooks?: boolean;
   } = {},
 ): Promise<StudySessionCard[]> {
   if (slots.length === 0) return [];
@@ -692,7 +702,12 @@ export async function completeCards(
     return new Map(found.flatMap((scenes) => [...scenes]));
   }
   const isByEar = (key: string) => parseStudyCardKey(key)?.kind === 'listening';
-  const [own, recent, read] = await Promise.all([
+  const hasItsLook = ({ wordId, deckId }: Slot) => withLooks && (isNoteTarget(wordId) || !context.withOurs.has(deckId));
+  const [looks, own, recent, read] = await Promise.all([
+    loadLooks(
+      db,
+      slots.flatMap((slot) => (slot.row && hasItsLook(slot) ? slot.row.id : [])),
+    ),
     loadOwn(
       db,
       context.user.id,
@@ -716,8 +731,8 @@ export async function completeCards(
   });
   const isOwn = new Set(shown.map(({ slot }) => slot.key));
   const requests = slots.flatMap((slot): SceneRequest[] => {
-    // A kana is asked for on its own: any line of any show has it.
-    if (slot.scene || isOwn.has(slot.key) || isKanaTarget(slot.wordId)) return [];
+    // A kana is asked for on its own: any line of any show has it. And no line says a card of no word.
+    if (slot.scene || isOwn.has(slot.key) || isKanaTarget(slot.wordId) || isNoteTarget(slot.wordId)) return [];
     const seen = recent.get(slot.row?.id ?? '') ?? [];
     const made = ownOf(slot);
     return [
@@ -762,9 +777,15 @@ export async function completeCards(
       return word ? [{ row, key: slot.key, headword: word.headword }] : [];
     }),
   );
+  /** What a card asks for: a word, a character or what its note says first. */
+  const askedOn = ({ key, wordId, row }: Slot): StudySessionCard['word'] | undefined => {
+    if (wordId > 0) return words.get(key);
+    const headword = isNoteTarget(wordId) ? looks.get(row?.id ?? '')?.title : kanjis.get(key)?.character;
+    return headword === undefined ? undefined : { id: key, headword };
+  };
   return slots.flatMap((slot): StudySessionCard[] => {
     const kanji = kanjis.get(slot.key);
-    const word = kanji && slot.wordId < 0 ? { id: slot.key, headword: kanji.character } : words.get(slot.key);
+    const word = askedOn(slot);
     if (!word) return [];
     return [
       {
@@ -776,6 +797,7 @@ export async function completeCards(
         ...(kanji && { kanji }),
         scene: slot.scene ?? scenes.get(slot.key)?.[0] ?? null,
         own: scenesOfTheirs.get(slot.row?.id ?? '') ?? null,
+        look: looks.get(slot.row?.id ?? '')?.look ?? null,
         wordSound: ownAddress(context.user.id, ownOf(slot)?.word_sound),
         byEar: isByEar(slot.key),
         ambiguous: alike.has(slot.wordId),

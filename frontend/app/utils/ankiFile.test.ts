@@ -35,7 +35,9 @@ function modernFile(): Blob {
     CREATE TABLE templates (ntid integer, ord integer, name text, config blob, PRIMARY KEY (ntid, ord)) WITHOUT ROWID;
     CREATE UNIQUE INDEX idx_fields_name_ntid ON fields (name, ntid);`);
   db.run('INSERT INTO notetypes VALUES (7, ?, ?)', ['Mining', field(3, '.card {}')]);
-  db.run(`INSERT INTO fields VALUES (7, 1, 'Meaning', x''), (7, 0, 'Word', x'')`);
+  db.run(`INSERT INTO fields VALUES (7, 1, 'Meaning', ?), (7, 0, 'Word', x'')`, [
+    join(field(3, 'Meiryo'), Uint8Array.from([4 * 8, 32])),
+  ]);
   db.run('INSERT INTO templates VALUES (7, 0, ?, ?)', ['Card 1', join(field(1, '{{Word}}'), field(2, '{{Meaning}}'))]);
   db.run(`PRAGMA writable_schema = ON;
     UPDATE sqlite_master SET sql = replace(sql, 'name text', 'name text COLLATE unicase') WHERE type = 'table';`);
@@ -61,8 +63,9 @@ describe('a file from today’s Anki', () => {
       {
         id: 7,
         name: 'Mining',
+        isCloze: false,
         css: '.card {}',
-        fields: ['Word', 'Meaning'],
+        fields: [{ name: 'Word' }, { name: 'Meaning', font: 'Meiryo', size: 32 }],
         cards: [{ name: 'Card 1', front: '{{Word}}', back: '{{Meaning}}' }],
       },
     ]);
@@ -101,7 +104,17 @@ test('a file in the older layout, which is also ours', async () => {
   const file = await openAnkiFile(blob, { SQL, unzstd });
   expect(file.schema).toBe(11);
   expect(noteTypes(file)).toEqual([
-    { id: 10, name: 'Ours', css: 'c', fields: ['Word', 'Meaning'], cards: [{ name: 'Mining', front: 'f', back: 'b' }] },
+    {
+      id: 10,
+      name: 'Ours',
+      isCloze: false,
+      css: 'c',
+      fields: [
+        { name: 'Word', font: 'Arial', size: 20 },
+        { name: 'Meaning', font: 'Arial', size: 20 },
+      ],
+      cards: [{ name: 'Mining', front: 'f', back: 'b' }],
+    },
   ]);
   const picture = file.media.get('scene.webp');
   expect(picture?.size).toBe('picture'.length);

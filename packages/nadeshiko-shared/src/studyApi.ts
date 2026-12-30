@@ -297,13 +297,16 @@ export const DECK_SETTINGS = [
   'newOrder',
   'order',
   'profile',
+  'asInAnki',
 ] as const;
 /** What a deck decides for itself. What is not here goes as in the settings of the reader. */
 export type DeckSettings = Partial<
   Pick<StudySettings, 'newPerDay' | 'retention'> &
-    Pick<StudyOptions, Exclude<(typeof DECK_SETTINGS)[number], 'newPerDay' | 'retention' | 'profile'>> & {
+    Pick<StudyOptions, Exclude<(typeof DECK_SETTINGS)[number], 'newPerDay' | 'retention' | 'profile' | 'asInAnki'>> & {
       /** How its cards are, by the id of the profile. Without it, as usual. */
       profile: number;
+      /** False for one that came from Anki whose cards show our design, and not the one they had there. */
+      asInAnki: boolean;
     }
 >;
 
@@ -315,7 +318,7 @@ export const profileOf = (options: Pick<StudyOptions, 'profiles'>, id: number | 
 /** The settings of a reader as one of their decks has them. */
 export function settingsIn<S extends StudySettings>(
   settings: S,
-  { newPerDay = settings.newPerDay, retention = settings.retention, profile, ...options }: DeckSettings,
+  { newPerDay = settings.newPerDay, retention = settings.retention, profile, asInAnki: _, ...options }: DeckSettings,
 ): S {
   const look = profileOf(settings.options, profile)?.look;
   return { ...settings, newPerDay, retention, options: { ...settings.options, ...look, ...options } };
@@ -552,6 +555,8 @@ export interface StudyDeck {
   known: number;
   /** The deck of their Anki that goes in it, whose cards it has besides those. */
   anki: number | null;
+  /** Some of its own came in a file from Anki with the design they had there. */
+  looks: boolean;
   settings: DeckSettings;
   /** In the order they give their words. */
   sources: StudySource[];
@@ -567,6 +572,21 @@ export type StudySourceTarget =
 
 /** A source to add, with what is wanted of it. */
 export type NewSource = StudySourceTarget & { options?: Partial<SourceOptions> };
+
+/** How a card that came in a file from Anki looked there. The browser draws it with the templates of its kind of note, which
+ * it asks for once: `GET /v1/user/study/note-types/:id`. */
+export interface StudyLook {
+  type: number;
+  /** The number of its note in Anki, and which of the cards of that note it is, from 0. */
+  note: number;
+  ord: number;
+  /** Its deck there, after the ones it was inside of. */
+  deck: string;
+  /** A `NoteText`, packed. */
+  data: string;
+  /** What opens its files on the card host, the same for all that came with it. */
+  pass: string;
+}
 
 /** What some options leave of a source, for the reader to see before they save them. */
 export interface CountedSource {

@@ -3,7 +3,7 @@ import type { AnkiDeckSession } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ankiDeckServer, deckCard, deckView } from '../../test/anki-deck-server';
 import { fetchFrom } from '../../test/fetch-from';
-import { NOON } from '../../test/study-fixtures';
+import { NOON, studyCard } from '../../test/study-fixtures';
 import {
   type DeckAnswer,
   type DeckCard,
@@ -14,6 +14,7 @@ import {
   deckSide,
   deckSound,
   deckSounds,
+  framedOf,
 } from './ankiDeck';
 import { deliver } from './studyQueue';
 
@@ -93,6 +94,15 @@ test('its pictures are the ones next to it', () => {
   const front = `<img src="escena%20%231.webp"><IMG class=x src=b.png><img alt='a > b' src='c&amp;d.png'>`;
   const back = `<img src="data:image/png;base64,AA"><img src="https://example.org/a.png"><img src=//x.org/a.png><img data-src="no.png">`;
   expect(deckPictures(card({ front, back }))).toEqual(['escena%20%231.webp', 'b.png']);
+});
+
+test('what goes in the frame is one of these cards, or one of here that is drawn as it was there', () => {
+  const theirs = card();
+  expect(framedOf(theirs)).toBe(theirs);
+  expect(framedOf(studyCard())).toBeNull();
+  const { key: _, rules, schedule, deck, ...drawn } = theirs;
+  const mine = studyCard(undefined, { drawn });
+  expect(framedOf(mine)).toEqual({ ...drawn, key: mine.key, schedule: mine.schedule });
 });
 
 describe('a session', () => {

@@ -1,3 +1,4 @@
+import type { AnkiField, AnkiNoteType } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import type { Database, SqlJsStatic } from 'sql.js';
 import { protoNumber, protoText, readProto } from '~/utils/protobuf';
 import { openZip, type ZipFile } from '~/utils/unzip';
@@ -24,14 +25,6 @@ export interface AnkiFile {
   schema: number;
   media: AnkiMedia;
   close: () => void;
-}
-
-export interface NoteTypeText {
-  id: number;
-  name: string;
-  css: string;
-  fields: string[];
-  cards: Array<{ name: string; front: string; back: string }>;
 }
 
 export class NotAnAnkiFileError extends Error {
@@ -105,57 +98,65 @@ export async function openAnkiFile(file: Blob, { SQL, unzstd }: AnkiFileTools): 
 
 interface JsonNoteType {
   name: string;
+  /** 1 when its cards are the gaps of a text. */
+  type?: number;
   css: string;
-  flds: Array<{ name: string; ord: number }>;
+  flds: Array<{ name: string; ord: number; font?: string; size?: number }>;
   tmpls: Array<{ name: string; ord: number; qfmt: string; afmt: string }>;
 }
 
 const byOrder = (a: { ord: number }, b: { ord: number }) => a.ord - b.ord;
+/** What a field says of how an answer is typed in it, when it says anything. */
+const fieldOf = (name: string, font: string | undefined, size: number | undefined): AnkiField => ({
+  name,
+  ...(font && { font }),
+  ...(size && { size }),
+});
 
-export function noteTypes({ db, schema }: Pick<AnkiFile, 'db' | 'schema'>): NoteTypeText[] {
+/** The fields of Anki's `Notetype.Config`, and of the ones of its fields and of its templates. */
+const [KIND, CSS] = [1, 3];
+const CLOZE = 1;
+const [FONT, FONT_SIZE] = [3, 4];
+const [FRONT, BACK] = [1, 2];
+
+export function noteTypes({ db, schema }: Pick<AnkiFile, 'db' | 'schema'>): Array<AnkiNoteType & { id: number }> {
   if (schema < HAS_TABLES) {
     const models = JSON.parse(String(db.exec('SELECT models FROM col')[0]?.values[0]?.[0] ?? '{}'));
     return Object.entries(models as Record<string, JsonNoteType>).map(([id, type]) => ({
       id: Number(id),
       name: type.name,
+      isCloze: type.type === CLOZE,
       css: type.css,
-      fields: [...type.flds].sort(byOrder).map((field) => field.name),
+      fields: [...type.flds].sort(byOrder).map(({ name, font, size }) => fieldOf(name, font, size)),
       cards: [...type.tmpls].sort(byOrder).map(({ name, qfmt, afmt }) => ({ name, front: qfmt, back: afmt })),
     }));
   }
-  const CSS = 3;
-  const FRONT = 1;
-  const BACK = 2;
   const rows = (sql: string) => db.exec(sql)[0]?.values ?? [];
-  const fields = rows('SELECT ntid, ord, name FROM fields').map(([type, ord, name]) => ({
-    type: Number(type),
-    ord: Number(ord),
-    name: String(name),
-  }));
-  const cards = rows('SELECT ntid, ord, name, config FROM templates').map(([type, ord, name, config]) => {
-    const text = readProto(config as Uint8Array);
-    return {
-      type: Number(type),
-      ord: Number(ord),
-      name: String(name),
-      front: protoText(text, FRONT),
-      back: protoText(text, BACK),
-    };
-  });
-  return rows('SELECT id, name, config FROM notetypes').map(([rawId, name, config]) => {
+  /** The ones of a table that each kind of note has, in their order. */
+  const ofType = (table: 'fields' | 'templates') => {
+    const all = rows(`SELECT ntid, name, config FROM ${table} ORDER BY ntid, ord`);
+    return (id: number) =>
+      all
+        .filter(([type]) => Number(type) === id)
+        .map(([, name, config]) => ({ name: String(name), config: readProto(config as Uint8Array) }));
+  };
+  const [fields, templates] = [ofType('fields'), ofType('templates')];
+  return rows('SELECT id, name, config FROM notetypes').map(([rawId, name, rawConfig]) => {
     const id = Number(rawId);
+    const config = readProto(rawConfig as Uint8Array);
     return {
       id,
       name: String(name),
-      css: protoText(readProto(config as Uint8Array), CSS),
-      fields: fields
-        .filter((field) => field.type === id)
-        .sort(byOrder)
-        .map((field) => field.name),
-      cards: cards
-        .filter((card) => card.type === id)
-        .sort(byOrder)
-        .map(({ name: cardName, front, back }) => ({ name: cardName, front, back })),
+      isCloze: protoNumber(config, KIND) === CLOZE,
+      css: protoText(config, CSS),
+      fields: fields(id).map((field) =>
+        fieldOf(field.name, protoText(field.config, FONT), protoNumber(field.config, FONT_SIZE)),
+      ),
+      cards: templates(id).map((card) => ({
+        name: card.name,
+        front: protoText(card.config, FRONT),
+        back: protoText(card.config, BACK),
+      })),
     };
   });
 }

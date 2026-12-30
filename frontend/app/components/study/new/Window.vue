@@ -6,7 +6,7 @@ import { isMixed, type NewWordOrder } from '~/composables/useSourceChoices';
 import { handleApiError } from '~/utils/apiError';
 import { posthog } from '~/utils/posthogClient';
 import { type SourceName, sourceKey } from '~/utils/study';
-import { ANKI_FILE, DOWNLOADED_DECK, handOverImport } from '~/utils/studyImport/handOver';
+import { ANKI_FILE, handOverImport } from '~/utils/studyImport/handOver';
 import { markLevel, type StartAnswer } from '~/utils/studyStart';
 import type { KanjiGroupKind } from './Kanji.vue';
 
@@ -26,7 +26,6 @@ type Step =
   | 'anki'
   | 'sync'
   | 'file'
-  | 'downloaded'
   | 'each'
   | 'one'
   | 'name';
@@ -357,10 +356,9 @@ function useForAll() {
   back();
 }
 async function readFile(file: File) {
-  const address = step.value === 'downloaded' ? DOWNLOADED_DECK : ANKI_FILE;
   handOverImport(file);
   close();
-  await router.push(`${localePath('/study/import')}?${new URLSearchParams(address)}`);
+  await router.push(`${localePath('/study/import')}?${new URLSearchParams(ANKI_FILE)}`);
 }
 
 const kanjiGroupTitles = computed<Record<KanjiGroupKind, string>>(() => ({
@@ -398,8 +396,6 @@ const title = computed(() => {
       return t(sync.value?.step === 'connect' ? 'study.new.titles.connect' : 'study.new.titles.sync');
     case 'ways':
       return t(about.value.deck ? 'study.source.add' : 'study.decks.new');
-    case 'downloaded':
-      return t('study.new.anki.downloaded');
     case 'name':
       return t(way.value === 'empty' ? 'study.new.ways.empty' : about.value.source ? 'study.new.where' : 'study.decks.new');
     case 'anki':
@@ -430,11 +426,11 @@ const others = computed(() => (about.value.source ? (summary.value?.decks.map(({
       />
     </KeepAlive>
     <StudyNewKana v-if="step === 'kana' && summary && settings" :is-here="hasKana" :has="draft.has" :busy="busy" @toggle="draft.toggle" />
-    <StudyNewAnki v-else-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" @downloaded="go('downloaded')" />
+    <StudyNewAnki v-else-if="step === 'anki'" class="new-deck__ways" @words="chooseWords" @sync="go('sync')" @file="go('file')" />
     <StudyNewSync v-else-if="step === 'sync'" ref="sync" />
-    <div v-else-if="step === 'file' || step === 'downloaded'" class="new-deck__ways">
+    <div v-else-if="step === 'file'" class="new-deck__ways">
       <StudyNewDrop :title="t('study.new.anki.drop')" :about="t('study.new.anki.dropAbout')" accept=".apkg,.colpkg" test-id="study-new-file" class="new-deck__file" @file="readFile" />
-      <p class="new-deck__hint">{{ t(step === 'downloaded' ? 'study.import.downloaded.about' : 'study.new.anki.dropHint') }}</p>
+      <p class="new-deck__hint">{{ t('study.new.anki.dropHint') }}</p>
     </div>
     <div v-else-if="step !== 'shows' && (!summary || !settings)" class="nd-spinner new-deck__wait" role="status" :aria-label="t('study.loading')" />
     <StudyNewWays v-else-if="step === 'ways'" :only-sources="Boolean(about.deck)" @choose="choose" />

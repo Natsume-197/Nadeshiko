@@ -4814,6 +4814,7 @@
       "ready": "Seu arquivo está pronto.",
       "ankiReady": "Seu baralho está pronto. Abra o arquivo com o Anki e ative “Importar também qualquer progresso de aprendizagem” para manter as suas datas.",
       "missing": "Não foi possível baixar {count} imagem ou som. | Não foi possível baixar {count} imagens ou sons.",
+      "left": "{count} cartão não é de uma palavra, então não está neste baralho. A cópia de segurança o inclui. | {count} cartões não são de uma palavra, então não estão neste baralho. A cópia de segurança os inclui.",
       "failed": "Não foi possível criar o arquivo. Tente novamente.",
       "ankiDesign": "Mudou o visual desde o último baralho? O Anki não altera os cartões que já tem. Exclua antes o baralho Nadeshiko no Anki: você perderá as revisões que fez lá, mas não as que fez aqui."
     },
@@ -4827,6 +4828,7 @@
       "title": "Ajustes do cartão",
       "profile": "Perfil do cartão",
       "usual": "Normal",
+      "asInAnki": "Como no Anki",
       "add": "Adicionar",
       "addProfile": "Adicionar perfil",
       "manage": "Gerenciar",
@@ -5103,17 +5105,11 @@
       "lead": "Continue de onde parou. Suas palavras vêm com o histórico e as datas, e o outro app fica como está.",
       "app": {
         "title": "Onde estão seus cartões?",
-        "anki": "Seus baralhos com o histórico",
+        "anki": "Seus baralhos, ou um que você baixou",
         "jiten": "A cópia de segurança completa",
         "jpdb": "O histórico de revisões",
         "nadeshiko": "Uma cópia de segurança salva aqui",
         "others": "Qualquer outro app que salve baralhos para o Anki também serve: escolha Anki."
-      },
-      "downloaded": {
-        "about": "Escolha o arquivo do jeito que você baixou. Entram as palavras que estão no nosso dicionário; cartões de gramática ou de frases inteiras podem ficar de fora.",
-        "noHistory": "As palavras começam como novas. As que você já estuda aqui mantêm o progresso.",
-        "unknown": "Este arquivo não é um baralho do Anki. Escolha o .apkg do jeito que você baixou.",
-        "tooBig": "Este arquivo é grande demais para este dispositivo. Tente em um computador."
       },
       "file": {
         "title": "Seu arquivo do {app}",
@@ -5121,7 +5117,9 @@
         "open": "Abrir o {app}",
         "choose": "Escolher o arquivo",
         "drop": "ou solte-o aqui",
-        "private": "Ele é lido neste dispositivo. São enviadas suas palavras, o histórico delas e os significados, notas e frases dos seus cartões; as imagens e os sons, só se você quiser."
+        "downloaded": "Um baralho que você baixou, como os do AnkiWeb, serve do jeito que está.",
+        "private": "Ele é lido neste dispositivo. São enviadas suas palavras, o histórico delas e os significados, notas e frases dos seus cartões; as imagens e os sons, só se você quiser.",
+        "privateAnki": "Ele é lido neste dispositivo. São enviados seus cartões, com o design e o histórico deles; as imagens e os sons, só se você quiser."
       },
       "how": {
         "anki1": "No Anki, escolha Exportar. No computador, fica no menu Arquivo.",
@@ -5141,7 +5139,7 @@
         "button": "Ler do Anki",
         "help": "Ajuda com a conexão",
         "asks": "Se o Anki perguntar se este site pode entrar, responda “Sim” na janela dele.",
-        "orFile": "Um arquivo exportado do Anki traz exatamente o mesmo."
+        "orFile": "Um arquivo exportado do Anki traz também o design, as imagens e os sons dos seus cartões."
       },
       "weights": {
         "title": "Seu ritmo no Jiten (opcional)",
@@ -5151,6 +5149,7 @@
       },
       "problem": {
         "unknown": "Não conhecemos este arquivo. Escolha o que o {app} salva com as etapas acima.",
+        "unknownAnki": "Este arquivo não é um baralho do Anki. Escolha um arquivo .apkg ou .colpkg.",
         "damaged": "Este arquivo está incompleto ou danificado. Salve-o de novo e espere o download terminar.",
         "empty": "Nenhuma palavra em japonês foi encontrada.",
         "noReadings": "Esta cópia foi salva sem as palavras. No Jiten, marque “Include word readings” e salve de novo.",
@@ -5162,17 +5161,26 @@
       "halfway": "Sua última importação ficou pela metade. Escolha o arquivo de novo para terminá-la.",
       "choose": {
         "title": "O que você quer trazer?",
+        "look": "Como seus cartões vão aparecer",
+        "asInAnkiAbout": "Cada cartão com seu design, seus campos, suas imagens e seus sons. Você pode mudar isso depois nos ajustes do baralho.",
+        "asOurs": "Com o design do Nadeshiko",
+        "asOursAbout": "Um cartão por palavra, com cenas reais e o significado.",
         "decks": "Baralhos",
         "deck": "{count} palavra, {studied} com revisões | {count} palavras, {studied} com revisões",
+        "deckCards": "{count} cartão, {studied} com revisões | {count} cartões, {studied} com revisões",
         "others": "{count} baralho sem palavras em japonês não aparece. | {count} baralhos sem palavras em japonês não aparecem.",
         "field": "Onde está a palavra nos cartões “{kind}”?",
         "skip": "Não trazer estes",
+        "nowhere": "Em lugar nenhum",
         "meaning": "Onde está o significado nos cartões “{kind}”?",
         "ours": "Usar nosso dicionário",
         "fresh": "Palavras que você ainda não estudou",
+        "freshCards": "Cartões que você ainda não estudou",
         "freshAbout": "{count} palavra. Espera a vez dela como palavra nova. | {count} palavras. Esperam a vez delas como palavras novas.",
+        "freshAboutCards": "{count} cartão. Espera a vez dele como novo. | {count} cartões. Esperam a vez deles como novos.",
         "next": "Continuar com {count} palavra | Continuar com {count} palavras",
-        "noHistory": "Este arquivo não traz histórico, então todas as palavras começariam como novas. Para trazer seu progresso, exporte de novo com “Incluir informações de agendamento”.",
+        "nextCards": "Continuar com {count} cartão | Continuar com {count} cartões",
+        "noHistory": "Este arquivo não traz histórico, então os cartões começam como novos. Se o baralho for seu, exporte de novo com “Incluir informações de agendamento” para trazer seu progresso.",
         "noMedia": "Este arquivo não traz as imagens nem os sons dos seus cartões. Para trazê-los, exporte de novo com “Incluir mídia”."
       },
       "wait": {
@@ -5180,13 +5188,16 @@
         "anki": "Vendo seus baralhos no Anki",
         "cards": "Lendo seus cartões",
         "sending": "Enviando suas palavras",
+        "sendingCards": "Enviando seus cartões",
         "checking": "Procurando suas palavras no dicionário",
         "applying": "Trazendo suas palavras",
+        "applyingCards": "Trazendo seus cartões",
         "leave": "Você pode sair desta página: continua sozinho."
       },
       "found": {
         "title": "Isto é o que vem",
         "reviews": "com {count} revisão | com {count} revisões",
+        "looks": "{count} vai aparecer como no Anki. | {count} vão aparecer como no Anki.",
         "back": "{count} que você tinha excluído volta com o progresso dela. | {count} que você tinha excluído voltam com o progresso delas.",
         "merged": "{count} você já estuda aqui: os dois históricos se juntam. | {count} você já estuda aqui: os dois históricos se juntam.",
         "texts": "{count} significado ou nota que você não tinha. | {count} significados e notas que você não tinha.",
@@ -5224,7 +5235,7 @@
         "weights": "Seu ritmo de lá"
       },
       "done": {
-        "title": "Suas palavras já estão aqui",
+        "title": "Seus cartões já estão aqui",
         "start": "Começar a revisar",
         "cards": "Ver meus cartões",
         "more": "Trazer de outro app"
@@ -5235,7 +5246,7 @@
         "done": "Desfeita. Tudo está como antes."
       },
       "recent": {
-        "title": "Suas últimas importações"
+        "title": "Desfazer uma importação"
       },
       "link": {
         "about": "Do Anki, do Jiten, do jpdb ou de um backup",
@@ -5258,7 +5269,7 @@
       },
       "addon": {
         "title": "Com o seu Anki conectado",
-        "about": "Escolha um baralho, e o seu Anki no {system} envia as palavras e todo o histórico na próxima vez que você abrir.",
+        "about": "Escolha um baralho, e o seu Anki no {system} envia as palavras e todo o histórico na próxima vez que você abrir. Os cartões chegam com o design do Nadeshiko; se os quiser como no Anki, use um arquivo.",
         "button": "Pedir ao Anki",
         "waiting": "Esperando o Anki enviar seu histórico",
         "waitingAbout": "Abra o Anki no computador ou, se já estiver aberto, vá até a janela dele por um momento. Você pode sair desta página: tudo vai estar aqui quando voltar."
@@ -5630,13 +5641,11 @@
         "active": "Já configurado",
         "sync": "Revisar no Nadeshiko e no Anki",
         "syncAbout": "Escolha seus baralhos do Anki. Suas respostas no Nadeshiko também ficam salvas no Anki.",
-        "file": "Migrar para o Nadeshiko",
-        "fileAbout": "Importe seus cartões e o histórico uma única vez. As novas revisões ficam salvas só aqui.",
-        "downloaded": "Baralho baixado",
-        "downloadedAbout": "Abra um arquivo .apkg, como os compartilhados no AnkiWeb.",
+        "file": "Importar um arquivo",
+        "fileAbout": "Um baralho seu ou um que você baixou, do jeito que está no Anki. As novas revisões ficam salvas só aqui.",
         "drop": "Escolha o arquivo ou solte-o aqui",
         "dropAbout": "Um arquivo .apkg ou .colpkg",
-        "dropHint": "No Anki, escolha Arquivo → Exportar e marque “Incluir informações de agendamento”."
+        "dropHint": "Se o baralho for seu, marque “Incluir informações de agendamento” ao exportá-lo do Anki, e ele virá com o seu progresso."
       },
       "connect": {
         "add": "Adicione o Nadeshiko ao Anki",
@@ -5829,6 +5838,7 @@
       "stopped": "Este cartão travou a página da última vez, por isso não foi aberto.",
       "anyway": "Mostrar mesmo assim",
       "leave": "Deixar para o Anki",
+      "skip": "Continuar sem este cartão",
       "tooLate": "Essa resposta já está no Anki e não pode ser desfeita aqui",
       "edit": "Edite, suspenda ou exclua este cartão no Anki"
     },

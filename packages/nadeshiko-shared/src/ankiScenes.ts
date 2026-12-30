@@ -50,6 +50,7 @@ const FILES = {
   },
 };
 const REMOTE = /^(?:[a-z][a-z\d+.-]+:|\/\/)/i;
+export const isPictureName = (name: string): boolean => FILES.picture.name.test(name);
 
 /** Notes made here say so for good, with the word and how it is read, and whether they are heard. */
 export const OUR_NOTE = /^nadeshiko:(\d+):([^:]+)(:listening)?/;

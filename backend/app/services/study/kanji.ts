@@ -1,5 +1,6 @@
 import { isKanaUnit, kanaLookalikes, romajiOf } from '@brigadasos/nadeshiko-shared/studyKana';
 import {
+  isCharacterTarget,
   isKanaTarget,
   parseStudyCardKey,
   targetCharacter,
@@ -384,7 +385,7 @@ export async function exercises(
   for (const slot of slots) {
     const { key, wordId } = slot;
     if (isKanaTarget(wordId)) continue;
-    if (wordId < 0) targets.add(targetCharacter(wordId));
+    if (isCharacterTarget(wordId)) targets.add(targetCharacter(wordId));
     else if (parseStudyCardKey(key)?.kind === 'writing') {
       const word = words.get(key);
       if (!word) continue;
@@ -422,7 +423,7 @@ export async function exercises(
     ),
   ]);
   for (const { key, wordId } of slots) {
-    if (wordId >= 0 || isKanaTarget(wordId)) continue;
+    if (!isCharacterTarget(wordId) || isKanaTarget(wordId)) continue;
     const ch = targetCharacter(wordId);
     const data = byCharacter.get(ch);
     if (data?.isKanji) found.set(key, partOf(data, targetSkill(wordId), similarByChar.get(ch)));

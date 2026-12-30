@@ -7,7 +7,7 @@ import { APP_NAMES, EXPORT_PAGES } from '~/utils/studyImport/apps';
 import { readJitenWeights } from '~/utils/studyImport/jiten';
 
 /** How to get the file of an app, and where to put it. */
-const props = defineProps<{ source: ImportSource; problem: ImportProblem | null; /** A deck of Anki that someone else made. */ downloaded?: boolean }>();
+const props = defineProps<{ source: ImportSource; problem: ImportProblem | null }>();
 const emit = defineEmits<{ file: [file: File, weights?: number[]]; anki: [] }>();
 
 const { t } = useI18n();
@@ -38,12 +38,11 @@ const take = (file: File) =>
 
 <template>
   <div class="import-file">
-    <template v-if="source === 'anki' && names && !downloaded">
+    <template v-if="source === 'anki' && names">
       <StudyImportConnectedAnki />
       <p>{{ t('study.import.live.orFile') }}</p>
     </template>
-    <p v-if="downloaded" data-testid="study-import-about-downloaded">{{ t('study.import.downloaded.about') }}</p>
-    <ol v-else>
+    <ol>
       <li>
         {{ t(`study.import.how.${source}1`) }}
         <a v-if="exportPage" :href="exportPage" target="_blank" rel="noopener noreferrer" class="import-file__link">
@@ -57,6 +56,7 @@ const take = (file: File) =>
       <li>{{ t('study.import.how.last') }}</li>
     </ol>
     <p v-if="source === 'jpdb'">{{ t('study.import.how.jpdbNote') }}</p>
+    <p v-if="source === 'anki'">{{ t('study.import.file.downloaded') }}</p>
 
     <details v-if="source === 'jiten'">
       <summary>{{ t('study.import.weights.title') }}</summary>
@@ -75,14 +75,14 @@ const take = (file: File) =>
     </details>
 
     <StudyNewDrop ref="drop" :title="t('study.import.file.choose')" :about="t('study.import.file.drop')" :accept="accept" test-id="study-import-file" @file="take" />
-    <StudyImportProblem v-if="problem && !isRefusal(problem)" :problem="problem" :app="app" :downloaded="downloaded" />
-    <p v-if="source === 'anki' && !downloaded" data-testid="study-import-copy">
+    <StudyImportProblem v-if="problem && !isRefusal(problem)" :problem="problem" :app="app" />
+    <p v-if="source === 'anki'" data-testid="study-import-copy">
       {{ t('study.import.copy') }}
       <NuxtLink v-if="isOffered" :to="localePath('/study#anki')" class="import-file__link">{{ t('study.import.both') }}</NuxtLink>
     </p>
-    <p>{{ t('study.import.file.private') }}</p>
+    <p>{{ t(source === 'anki' ? 'study.import.file.privateAnki' : 'study.import.file.private') }}</p>
 
-    <section v-if="source === 'anki' && canAsk && !downloaded" class="import-file__live">
+    <section v-if="source === 'anki' && canAsk" class="import-file__live">
       <div>
         <h3>{{ t('study.import.live.title') }}</h3>
         <p>{{ t('study.import.live.about') }}</p>

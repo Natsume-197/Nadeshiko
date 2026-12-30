@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { mdiChevronRight } from '@mdi/js';
 import type { StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
+import { isOnlyOurs, unitOf } from '~/utils/studyImport/found';
 import { vocabularyPath } from '~/utils/vocabularyDoor';
 
 /** How an import ended: in, taken back, or stopped half way. */
@@ -17,14 +18,14 @@ const localePath = useLocalePath();
     <template v-if="one.status === 'done' && one.found">
       <div class="import-done">
         <p v-if="one.found.words > 0">
-          <b>{{ t('study.words', { count: formatNumber(one.found.words) }, one.found.words) }}</b>
+          <b>{{ t(unitOf(one.found), { count: formatNumber(one.found.words) }, one.found.words) }}</b>
           {{ one.found.reviews > 0 ? t('study.import.found.reviews', { count: formatNumber(one.found.reviews) }, one.found.reviews) : '' }}
         </p>
         <p v-else-if="one.found.reviews > 0">
           <b>{{ t('study.import.found.newReviews', { count: formatNumber(one.found.reviews) }, one.found.reviews) }}</b>
         </p>
-        <template v-for="what in ['scenes', 'notes', 'back', 'texts'] as const" :key="what">
-          <p v-if="one.found[what]">{{ t(`study.import.found.${what}`, { count: formatNumber(one.found[what]) }, one.found[what]) }}</p>
+        <template v-for="what in ['looks', 'scenes', 'notes', 'back', 'texts'] as const" :key="what">
+          <p v-if="one.found[what] && !isOnlyOurs(one.found, what)">{{ t(`study.import.found.${what}`, { count: formatNumber(one.found[what]) }, one.found[what]) }}</p>
         </template>
         <!-- The words that need no card are in My vocabulary now, one click away. -->
         <i18n-t v-if="one.found.vocabulary" keypath="study.import.found.vocabulary" :plural="one.found.vocabulary" tag="p" scope="global">

@@ -1,6 +1,5 @@
 import {
   type AnkiDeckAnswer,
-  type AnkiDeckCard,
   type AnkiDeckRules,
   type AnkiDeckSession,
   type AnkiDeckState,
@@ -8,11 +7,12 @@ import {
   type SavedDeckAnswer,
   SITE_FONT_AWESOME,
 } from '@brigadasos/nadeshiko-shared/ankiDeck';
+import type { StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import type { StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import { cardTemplatePath } from '#shared/utils/cardTemplates';
 import { apiErrorStatus } from '~/utils/apiError';
-import { type CardSide, replayButton } from '~/utils/cardFrame';
-import { deviceTimeZone, type StudySettings } from '~/utils/study';
+import { type CardSide, type DrawnCard, replayButton } from '~/utils/cardFrame';
+import { deviceTimeZone, type StudyCard, type StudySettings } from '~/utils/study';
 import { Outbox } from '~/utils/studyQueue';
 
 /** The Anki decks that the reader reviews on the site too: what the server is asked, the answers that wait here, and their
@@ -93,17 +93,25 @@ export const deckOutbox = (
     },
   });
 
-/** A card with all it needs at hand: the next ones may come with other rules, from another day. */
-export interface DeckCard extends Pick<AnkiDeckCard, 'deck' | 'front' | 'back' | 'bodyClass' | 'sounds' | 'schedule'> {
+/** A card that is drawn in a frame, as it goes on the table. */
+export interface FramedCard extends DrawnCard {
   key: string;
-  /** Those of its note type, as HTML. */
-  styles: string;
-  rules: AnkiDeckRules;
-  /** Where its files are, by their names. */
-  folder: string;
+  schedule: StudySchedule;
 }
-/** One of these, and not of the words that are studied here. */
-export const isDeckCard = (card: object): card is DeckCard => 'folder' in card;
+/** One of these decks, with the rules of its day at hand: the next ones may come with others, from another day. */
+export interface DeckCard extends FramedCard {
+  deck: number;
+  rules: AnkiDeckRules;
+}
+/** One of these, and not of the cards that are studied here. */
+export const isDeckCard = (card: object): card is DeckCard => 'rules' in card;
+
+/** What goes in the frame of a card: one of these decks, or one of here that came from Anki and looks as it did there. */
+export function framedOf(card: DeckCard | StudyCard): FramedCard | null {
+  if (isDeckCard(card)) return card;
+  const { drawn, key, schedule } = card;
+  return drawn ? { ...drawn, key, schedule } : null;
+}
 
 // Senren comes with 22 MB of fonts, and a deck has another address every day. The site has them in slices, always in the
 // same place, and its icons too.
@@ -111,7 +119,8 @@ const SENREN = cardTemplatePath('senren');
 const SENREN_FONTS =
   /@font-face\s*\{\s*font-family:\s*(?:klee|notosansjp|notoserifjp);\s*src:\s*url\("_(?:KleeOne-SemiBold|NotoSansJP|NotoSerifJP)\.ttf"\);\s*\}/g;
 
-function stylesOf(css: string): string {
+/** The styles of a note type, as HTML. */
+export function stylesOf(css: string): string {
   const rest = css.replace(SENREN_FONTS, '');
   return `${rest === css ? '' : `<link rel="stylesheet" href="${SENREN}site.css">`}<style>${rest}</style>`;
 }
@@ -143,7 +152,7 @@ const SOUND = /\[anki:play:([qa]):(\d+)\]/g;
 const TYPED = /\[\[type:[^[\]]*\]\]/g;
 
 /** One side as Anki hands it to its page: with its styles and its buttons. */
-export function deckSide({ front, back, styles, bodyClass, sounds }: DeckCard, isBack: boolean): CardSide {
+export function deckSide({ front, back, styles, bodyClass, sounds }: DrawnCard, isBack: boolean): CardSide {
   const html = (isBack ? back : front)
     // Without a file it is a synthetic voice, which there is only in Anki.
     .replace(SOUND, (_, side: 'q' | 'a', index: string) =>
@@ -155,16 +164,16 @@ export function deckSide({ front, back, styles, bodyClass, sounds }: DeckCard, i
 }
 
 /** Where one of its sounds is, or null for one that is not here. */
-export function deckSound({ sounds, folder }: DeckCard, side: 'q' | 'a', index: number): string | null {
+export function deckSound({ sounds, folder }: DrawnCard, side: 'q' | 'a', index: number): string | null {
   const name = sounds[side === 'q' ? 'front' : 'back'][index];
   return name ? folder + encodeURIComponent(name) : null;
 }
 /** The sounds of one side, in order. */
-export const deckSounds = (card: DeckCard, side: 'q' | 'a'): string[] =>
+export const deckSounds = (card: DrawnCard, side: 'q' | 'a'): string[] =>
   card.sounds[side === 'q' ? 'front' : 'back'].flatMap((_, index) => deckSound(card, side, index) ?? []);
 
 /** The pictures of a card, to have them before it shows. */
-export const deckPictures = ({ front, back }: DeckCard): string[] =>
+export const deckPictures = ({ front, back }: DrawnCard): string[] =>
   [...(front + back).matchAll(PICTURE)]
     .map(([, name = '']) => name.replace(/^["']|["']$/g, '').replaceAll('&amp;', '&'))
     .filter((name) => !ELSEWHERE.test(name));

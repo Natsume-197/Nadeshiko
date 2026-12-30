@@ -35,6 +35,8 @@ You can undo a rescue for 7 days. The original fields have no expiration date, e
 
 When you learn words in Review, your account keeps those words, each of your answers (what you answered, when, how long it took and which scene you saw), the notes and meanings you write, your decks and where their words come from, the episodes you mark as watched, and your settings, including your time zone. We use them to decide when each word comes back, to fit those dates to how you remember, and to show you your statistics. The history, meanings and notes you bring from Jiten, jpdb or Anki are kept in the same way. The working copy we make of it while you decide what to bring is deleted after 7 days.
 
+If you bring an Anki file and keep its cards as they are in Anki, we also keep their design, all their fields and their tags, to show them to you that way. We delete them when you undo the import or delete your account, and 30 days after you delete the card.
+
 If you also bring the pictures and sounds of your cards, we keep them with the sentence and the translation each card had, to show them to you while you review. Nobody else can open them. You can delete them all at once in the settings of Review, and they are also deleted when you undo the import or delete your account. Those of a card you delete stay for 30 more days.
 
 If you turn on reviewing without a connection, your next cards, with their pictures and sound, stay in that browser until you turn it off or sign out. If you ask for a daily reminder, we use the hour you choose for it.

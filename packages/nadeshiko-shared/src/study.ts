@@ -26,8 +26,9 @@ export { writingCue } from './studyWriting';
 
 export type StudyRating = Rating;
 export type StudyState = 'new' | 'learning' | 'review' | 'relearning';
-/** What the card asks: read or hear a word, or write a character. */
-export type StudyKind = 'reading' | 'listening' | KanjiSkill;
+/** What the card asks: read or hear a word, or write a character. One that came from another app and is of no word asks what
+ * its own note says. */
+export type StudyKind = 'reading' | 'listening' | KanjiSkill | 'card';
 
 export type KanjiSkill = 'writing' | 'recognition';
 
@@ -48,7 +49,21 @@ export function kanjiTarget(character: string, skill: KanjiSkill): number {
 export const targetCharacter = (id: number): string => kanaPairOf(id) ?? String.fromCodePoint(Math.floor(-id / 2));
 export const targetSkill = (id: number): KanjiSkill => (id % 2 === 0 ? 'writing' : 'recognition');
 /** Whether a target asks for hiragana or katakana rather than a kanji. */
-export const isKanaTarget = (id: number): boolean => id < 0 && isKanaUnit(targetCharacter(id));
+export const isKanaTarget = (id: number): boolean => isCharacterTarget(id) && isKanaUnit(targetCharacter(id));
+
+/** Below every kanji and pair of kana there are. */
+const LAST_CHARACTER = -(2 ** 24);
+const NOTE_TARGETS = 2 ** 31 - 1 + LAST_CHARACTER;
+/** The target of a card that is of no word, by the number that its note has in the other app. All those of a note share it,
+ * as two readings of a word do, so that they never meet in a hand. Two notes can share it too, and nothing comes of it. */
+export const noteTarget = (note: number): number => LAST_CHARACTER - 1 - (note % NOTE_TARGETS);
+export const isNoteTarget = (id: number): boolean => id < LAST_CHARACTER;
+/** Whether a target asks for a kanji or a kana, and not for a word or what a note says. */
+export const isCharacterTarget = (id: number): boolean => id < 0 && !isNoteTarget(id);
+/** What such a card has in the place of a reading: its note, and which one of it is. */
+export const noteCard = (note: number, ord: number): string => `${note.toString(36)}.${ord + 1}`;
+/** A note that the other app numbers in its own way, or not at all, has no card of its own here. */
+export const isNoteNumber = (note: number): boolean => Number.isSafeInteger(note) && note > 0;
 
 /** What "Didn't know" and "Knew it" count as. */
 export const RATING_FAILED = 1;
@@ -217,6 +232,7 @@ export function recallOf(card: StudySchedule, days: number, { weights }: StudyRu
 
 /** A word and reading or a single character has one card per skill, regardless of source. */
 export function studyCardKey(wordId: number, reading: string, kind: StudyKind = 'reading'): string {
+  if (isNoteTarget(wordId)) return `note:${reading}`;
   if (wordId < 0) return `${isKanaTarget(wordId) ? 'kana' : 'kanji'}:${targetCharacter(wordId)}:${targetSkill(wordId)}`;
   return `${wordId}:${reading}:${kind}`;
 }
@@ -230,6 +246,11 @@ export function parseStudyCardKey(key: unknown): { wordId: number; reading: stri
   const [, unit, kanaSkill] = /^kana:([ぁ-ゖァ-ヺー]{1,2}):(writing|recognition)$/u.exec(key) ?? [];
   if (unit && isKanaUnit(unit) && (kanaSkill === 'writing' || kanaSkill === 'recognition')) {
     return { wordId: kanjiTarget(unit, kanaSkill), reading: unit, kind: kanaSkill };
+  }
+  const [, card, note = ''] = /^note:(([1-9a-z][\da-z]{0,10})\.[1-9]\d{0,3})$/.exec(key) ?? [];
+  if (card) {
+    const number = Number.parseInt(note, 36);
+    return isNoteNumber(number) ? { wordId: noteTarget(number), reading: card, kind: 'card' } : null;
   }
   const match = /^(\d{1,10}):([^:\p{Cc}]{1,80}):(reading|listening|writing)$/u.exec(key);
   if (!match) return null;

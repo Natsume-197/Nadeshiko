@@ -272,6 +272,7 @@ import {
   startStudyImport,
   listStudyImports,
   getStudyImport,
+  getStudyNoteType,
   addStudyImportCards,
   checkStudyImport,
   applyStudyImport,
@@ -1117,6 +1118,7 @@ study('post', '/imports/:id/cards', addStudyImportCards);
 study('post', '/imports/:id/check', checkStudyImport);
 study('post', '/imports/:id/apply', applyStudyImport);
 study('post', '/imports/:id/undo', undoStudyImport);
+study('get', '/note-types/:id', getStudyNoteType);
 /** Each delivery is up to 10 MB in memory until it is saved, and a device sends one after another. */
 const ownFilesInFlightLimit = createInFlightLimit({ scope: 'study-files', max: 8 });
 study('get', '/files', getOwnFiles);

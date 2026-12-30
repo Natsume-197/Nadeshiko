@@ -14,6 +14,7 @@ import GradeBar from './GradeBar.vue';
 import ListeningFront from './ListeningFront.vue';
 import RestScreen from './RestScreen.vue';
 import ReviewCard from './ReviewCard.vue';
+import Shortcuts from './Shortcuts.vue';
 import Verdict from './Verdict.vue';
 
 vi.mock('~/composables/useMotionPreference', () => ({
@@ -290,6 +291,38 @@ describe('GradeBar', () => {
     await bar.setProps({ previews: null });
     expect(bar.find('.grade-bar__wait').text()).toBe('Time is up');
   });
+});
+
+test('the keys are the ones of the card that is on the table', () => {
+  const Row = { props: ['description'], template: '<p>{{ description }}</p>' };
+  const keysOf = (props: { anki?: 'there' | 'here'; noWord?: boolean } = {}) =>
+    mount(Shortcuts, {
+      props: { open: true, fourButtons: false, ...props },
+      global: { stubs: { ...global.stubs, SearchModalShortcutRow: Row } },
+    })
+      .findAll('p')
+      .map((row) => row.text());
+  const [ours, here, noWord] = [keysOf(), keysOf({ anki: 'here' }), keysOf({ anki: 'here', noWord: true })];
+  const without = (some: string[], others: string[]) => some.filter((key) => !others.includes(key));
+  const [known, later, replay] = [
+    studyI18n.t('study.review.known'),
+    studyI18n.t('study.later.action'),
+    studyI18n.t('ankiDeck.review.replay'),
+  ];
+  // One that came in a file has no scene nor word of ours, and is still one of here.
+  expect(without(ours, here)).toEqual(
+    [
+      'study.keys.replay',
+      'study.keys.word',
+      'study.review.anotherScene',
+      'study.review.context',
+      'study.review.edit',
+    ].map((key) => studyI18n.t(key)),
+  );
+  expect(here).toEqual(expect.arrayContaining([known, later, replay]));
+  expect(without(here, noWord)).toEqual([known]);
+  // One that is changed only in Anki is just answered.
+  expect(without(here, keysOf({ anki: 'there' }))).toEqual([later, known]);
 });
 
 describe('RestScreen', () => {

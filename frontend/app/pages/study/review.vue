@@ -23,13 +23,14 @@ import { useCardClock } from '~/composables/useCardClock';
 import { useCardProfiles } from '~/composables/useCardProfiles';
 import { useStudyView } from '~/composables/useStudyView';
 import { usePlayerStore } from '~/stores/player';
-import { type DeckCard, deckSounds, isDeckCard } from '~/utils/ankiDeck';
+import { deckSounds, type FramedCard, framedOf, isDeckCard } from '~/utils/ankiDeck';
 import { handleApiError } from '~/utils/apiError';
 import { dragOf } from '~/utils/cardDrag';
 import { posthog } from '~/utils/posthogClient';
 import { buildWordSearchPath } from '~/utils/routes';
 import {
   type CardAction,
+  isOfNoWord,
   sceneResult,
   sceneSound,
   soundsOf,
@@ -87,18 +88,28 @@ const { status, current, card, ankiCard, settings, cardSettings, summary, ankiDe
 const { lastAction, unsent, offline, busy, isWrappingUp, canWrapUp } = session;
 const offlineStudy = useOfflineStudy();
 
+/** The card on the table when Anki says how it looks: one of a deck of theirs there, or one of here that came from it. */
+const framed = computed<FramedCard | null>((before) => {
+  const now = current.value && framedOf(current.value);
+  // Something else about it changed, and its frame would draw it again.
+  return now && before?.key === now.key && before.schedule === now.schedule ? before : now;
+});
+/** The one on the table when what it shows can be changed: not one of those, nor one that this device keeps, which has
+ * nobody to tell. */
+const changeable = computed(() => (card.value?.kept || card.value?.drawn ? null : card.value));
+/** It is of a word, which they may know already. */
+const isWord = computed(() => card.value !== null && !card.value.kanji && !isOfNoWord(card.value));
+
 const options = computed(() => settings.value?.options ?? null);
 /** The same with what the deck of the card changes. */
 const look = computed(() => cardSettings.value?.options ?? null);
 const audio = useSceneAudio(() => look.value?.soundSpeed ?? 1);
 
-/** The settings of the cards, in a window beside the one on the table. Those of their Anki look as they do there, and the
- * ones that this device keeps have nobody to tell. */
-const isChangeable = computed(() => card.value !== null && !card.value.kept);
+/** The settings of the cards, in a window beside the one on the table. */
 const wantsChange = ref(false);
 const part = ref<CardPart | null>(null);
 const folded = ref(false);
-const isChanging = computed(() => wantsChange.value && status.value === 'card' && isChangeable.value);
+const isChanging = computed(() => wantsChange.value && status.value === 'card' && changeable.value !== null);
 const isBeside = computed(() => isChanging.value && !folded.value);
 /** The page of the front is open for a card that has one to change. */
 const isAtFront = computed(
@@ -141,8 +152,8 @@ function stepBack() {
 }
 const { templateOf } = useCardTemplates();
 /** The designs of the community come from another site, which the cards of this device do without, and none of them has
- * a front to listen to. */
-const isDrawn = (one: StudyCard) => !one.kanji && !one.kept && !one.byEar;
+ * a front to listen to. A card that came with its own keeps it. */
+const isDrawn = (one: StudyCard) => !one.kanji && !one.kept && !one.byEar && !one.drawn;
 const chosen = computed(() => templateOf(look.value?.template));
 const template = computed(() => (card.value && isDrawn(card.value) ? chosen.value : null));
 /** Our own card on the table: the reader's choice, or because the template they chose did not come out. */
@@ -150,12 +161,12 @@ const ours = ref(false);
 const nextCards = shallowRef<StudyCard[]>([]);
 const nextToDraw = computed(() => nextCards.value.filter((next) => !next.kanji && !next.byEar).map(session.forElsewhere));
 const keys = computed(() => keysInUse(options.value?.keys));
-const nextAnkiCards = shallowRef<DeckCard[]>([]);
+const nextFramed = shallowRef<FramedCard[]>([]);
 /** The cards in the frames that draw them, one of the template and one of Anki. While it is another card that is on the
  * table, the last one or the first to come: the frame waits for the next one, ready. */
 const templateCard = shallowRef<StudyCard | null>(null);
 const drawnCard = computed(() => templateCard.value && session.forElsewhere(templateCard.value));
-const framedCard = shallowRef<DeckCard | null>(null);
+const framedCard = shallowRef<FramedCard | null>(null);
 const context = shallowRef<SearchResult | null>(null);
 const editing = ref(false);
 const atNote = ref(false);
@@ -175,29 +186,27 @@ const actionMessage = computed(() =>
 
 /** What sounds by itself with a side of the card on the table. */
 function heardOn(side: 'front' | 'back'): string[] {
-  if (ankiCard.value) {
-    return ankiCard.value.rules.autoplay === false ? [] : deckSounds(ankiCard.value, side === 'front' ? 'q' : 'a');
+  if (framed.value) {
+    return ankiCard.value?.rules.autoplay === false ? [] : deckSounds(framed.value, side === 'front' ? 'q' : 'a');
   }
   if (card.value?.kanji && side === 'front') return [];
   return card.value && look.value ? soundsOf(card.value, side, look.value) : [];
 }
 const frontSounds = computed(() => heardOn('front'));
-/** All there is to hear of a card of Anki. With the answer, the question's come first, as there. */
-const ankiSounds = computed(() =>
-  ankiCard.value
-    ? [...deckSounds(ankiCard.value, 'q'), ...(revealed.value ? deckSounds(ankiCard.value, 'a') : [])]
-    : [],
+/** All there is to hear of a card as Anki draws it. With the answer, the question's come first, as there. */
+const framedSounds = computed(() =>
+  framed.value ? [...deckSounds(framed.value, 'q'), ...(revealed.value ? deckSounds(framed.value, 'a') : [])] : [],
 );
 
 const playScene = (speed = 1) => audio.play(card.value && sceneSound(card.value), speed);
 /** Before the answer, only what the front has to say. */
 function replay(speed = 1) {
-  if (ankiCard.value) audio.play(ankiSounds.value);
+  if (framed.value) audio.play(framedSounds.value);
   else if (revealed.value || card.value?.kanji?.skill === 'writing') playScene(speed);
   else audio.play(frontSounds.value, speed);
 }
 function playWord() {
-  const sound = card.value && wordSound(card.value);
+  const sound = card.value && !framed.value && wordSound(card.value);
   if (sound && (revealed.value || frontSounds.value.includes(sound))) audio.play(sound);
 }
 const isPlaying = computed(
@@ -212,7 +221,7 @@ function reveal() {
   if (session.revealed.value) return;
   session.reveal();
   message.value = '';
-  if (!ankiCard.value) return audio.goOnWith(heardOn('back'));
+  if (!framed.value) return audio.goOnWith(heardOn('back'));
   // Anki stops the question to say the answer.
   audio.stop();
   audio.play(heardOn('back'));
@@ -230,16 +239,16 @@ function answer(given: StudyRating) {
 
 watch(current, () => {
   const next = session.nextCards(AHEAD);
-  nextCards.value = next.filter((one): one is StudyCard => !isDeckCard(one)).slice(0, WORDS_AHEAD);
-  nextAnkiCards.value = next.filter(isDeckCard);
+  nextCards.value = next.filter((one): one is StudyCard => !isDeckCard(one) && !one.drawn).slice(0, WORDS_AHEAD);
+  nextFramed.value = next.flatMap((one) => framedOf(one) ?? []);
   const own = [...(card.value ? [card.value] : []), ...nextCards.value].filter(isDrawn);
   if (template.value || !templateCard.value) templateCard.value = own[0] ?? null;
-  framedCard.value = ankiCard.value ?? framedCard.value ?? nextAnkiCards.value[0] ?? null;
+  framedCard.value = framed.value ?? framedCard.value ?? nextFramed.value[0] ?? null;
   const { picture, frontSound, backSound } = look.value ?? {};
   audio.preload(nextCards.value, {
     pictures: chosen.value === null && picture !== 'never',
     words: frontSound === 'new' || frontSound === 'word' || backSound === 'word' || backSound === 'both',
-    others: nextAnkiCards.value.flatMap((one) => [...deckSounds(one, 'q'), ...deckSounds(one, 'a')]),
+    others: nextFramed.value.flatMap((one) => [...deckSounds(one, 'q'), ...deckSounds(one, 'a')]),
   });
   // Refused before the first tap on a phone: the button is there for that.
   if (!revealed.value) audio.play(frontSounds.value);
@@ -276,12 +285,20 @@ function leave() {
   session.leave();
 }
 
+/** A new word can go before its answer: they know it. */
+const canKnowAlready = computed(
+  () => !revealed.value && isWord.value && card.value?.schedule.state === 'new' && !card.value.kept,
+);
+const hasTools = computed(
+  () => framed.value !== null || canKnowAlready.value || (revealed.value && card.value !== null && !card.value.kept),
+);
+
 /** Whether there are scenes of ours to choose from. With one of their own nobody knows until they are asked for. */
 const hasScenes = (card: StudyCard | null) => Boolean(card?.scene || card?.own);
 
 const changeScene = () =>
   run(async () => {
-    if (!revealed.value || !hasScenes(card.value) || card.value?.kept) return;
+    if (!revealed.value || !hasScenes(changeable.value)) return;
     const changed = await session.changeScene();
     if (changed === null) return;
     posthog.capture('study_scene_changed', { found: changed });
@@ -290,7 +307,7 @@ const changeScene = () =>
   });
 
 const act = (action: CardAction) => {
-  if (card.value?.kanji && (action === 'known' || action === 'ignore')) return;
+  if (!isWord.value && (action === 'known' || action === 'ignore')) return;
   if (!card.value || card.value.kept) return;
   audio.stop();
   said.value = null;
@@ -305,8 +322,8 @@ const byEar = () =>
   });
 
 function openContext() {
-  const scene = card.value?.scene;
-  if (!revealed.value || !scene || card.value?.kept) return;
+  const scene = changeable.value?.scene;
+  if (!revealed.value || !scene) return;
   audio.stop();
   context.value = sceneResult(scene);
 }
@@ -316,7 +333,7 @@ function closeContext() {
 }
 
 const openEdit = (note = false) => {
-  if (!revealed.value || !card.value || card.value.kept || card.value.kanji) return;
+  if (!revealed.value || !changeable.value || changeable.value.kanji) return;
   atNote.value = note;
   editing.value = true;
 };
@@ -456,8 +473,8 @@ watch(isOver, (over) => {
       :session="asItShows"
       :title="t('study.title')"
       :buttons="options?.buttons ?? 2"
-      :framed="ankiCard !== null || (template !== null && !ours)"
-      :wide="session.hasAnki()"
+      :framed="framed !== null || (template !== null && !ours)"
+      :wide="session.hasAnki() || framedCard !== null"
       :kept="card?.kept"
       :hide-waits="options?.waits === false"
       :clock="options?.clock"
@@ -470,10 +487,10 @@ watch(isOver, (over) => {
       @undo="undo"
     >
       <template #menu>
-        <StudyMenuItem v-if="revealed && card && !card.kanji && !card.kept" :icon="mdiPencilOutline" :text="t('study.review.edit')" data-testid="study-edit-open" @click="openEdit()" />
+        <StudyMenuItem v-if="revealed && changeable && !changeable.kanji" :icon="mdiPencilOutline" :text="t('study.review.edit')" data-testid="study-edit-open" @click="openEdit()" />
         <StudyMenuItem v-if="card && !card.kept && card.schedule.state !== 'new'" :icon="mdiEraser" :text="t('study.review.restart')" data-testid="study-restart" @click="act('restart')" />
         <StudyMenuItem v-if="card && !card.kept" :icon="mdiCalendarArrowRight" :text="t('study.later.action')" data-testid="study-later" @click="act('later')" />
-        <StudyMenuItem v-if="card && !card.kept" :icon="mdiPauseCircleOutline" :text="t('study.review.suspend')" data-testid="study-suspend" @click="act('suspend')" />
+        <StudyMenuItem v-if="card && !card.kept" :icon="mdiPauseCircleOutline" :text="t(isOfNoWord(card) ? 'study.source.pause' : 'study.review.suspend')" data-testid="study-suspend" @click="act('suspend')" />
         <StudyMenuItem
           v-if="status === 'card'"
           :icon="mdiFlagCheckered"
@@ -483,7 +500,7 @@ watch(isOver, (over) => {
           @click="session.wrapUp()"
         />
         <StudyMenuItem :icon="mdiKeyboardOutline" :text="t('study.review.shortcuts')" data-testid="study-shortcuts" @click="helping = true" />
-        <StudyMenuItem v-if="status === 'card' && isChangeable" :icon="mdiCogOutline" :text="t('study.card.title')" data-testid="study-card-settings" @click="openChange" />
+        <StudyMenuItem v-if="status === 'card' && changeable" :icon="mdiCogOutline" :text="t('study.card.title')" data-testid="study-card-settings" @click="openChange" />
         <StudyMenuItem v-else :icon="mdiCogOutline" :text="t('study.nav.settings')" :to="localePath('/study/settings')" data-testid="study-to-settings" />
         <template v-if="ankiCard">
           <StudyMenuItem :icon="mdiCardsOutline" :text="t('ankiDeck.settings')" :to="localePath('/study/settings#anki')" data-testid="anki-deck-settings" />
@@ -523,10 +540,10 @@ watch(isOver, (over) => {
         <StudyAnkiCard
           v-if="framedCard"
           :card="framedCard"
-          :idle="!ankiCard"
-          :revealed="revealed && ankiCard !== null"
+          :idle="!framed"
+          :revealed="revealed && framed !== null"
           :label="cardLabel"
-          :next="nextAnkiCards"
+          :next="nextFramed"
           :reader="reader"
           :keys="keys"
           :drag="drag"
@@ -557,23 +574,9 @@ watch(isOver, (over) => {
           @answer="answer"
         />
 
-        <div v-if="ankiCard" class="review__tools">
-          <button
-            type="button"
-            class="review__tool"
-            :title="compact ? t('ankiDeck.review.replay') : undefined"
-            :disabled="ankiSounds.length === 0"
-            data-testid="anki-deck-replay"
-            @click="replay()"
-          >
-            <UiBaseIcon :path="mdiVolumeHigh" w="w-5" h="h-5" size="19" />
-            <span class="review__tool-name">{{ t('ankiDeck.review.replay') }}</span>
-          </button>
-        </div>
-
         <template v-if="card">
           <StudyReviewCard
-            v-if="!template || ours"
+            v-if="!framed && (!template || ours)"
             :key="card.key"
             :card="card"
             :revealed="revealed"
@@ -599,18 +602,29 @@ watch(isOver, (over) => {
             @pause="act('suspend')"
             @dismiss="session.dismissHelp"
           />
+        </template>
 
-          <div v-if="!revealed && !card.kanji && card.schedule.state === 'new' && !card.kept" class="review__tools">
-            <button type="button" class="review__tool" :disabled="busy" data-testid="study-known-already" @click="act('known')">
-              <UiBaseIcon :path="mdiCheckAll" w="w-5" h="h-5" size="18" />
-              {{ t('study.review.known') }}
-            </button>
-          </div>
-
+        <div v-if="hasTools" class="review__tools">
+          <button
+            v-if="framed"
+            type="button"
+            class="review__tool"
+            :title="compact ? t('ankiDeck.review.replay') : undefined"
+            :disabled="framedSounds.length === 0"
+            data-testid="anki-deck-replay"
+            @click="replay()"
+          >
+            <UiBaseIcon :path="mdiVolumeHigh" w="w-5" h="h-5" size="19" />
+            <span class="review__tool-name">{{ t('ankiDeck.review.replay') }}</span>
+          </button>
+          <button v-if="canKnowAlready" type="button" class="review__tool" :disabled="busy" data-testid="study-known-already" @click="act('known')">
+            <UiBaseIcon :path="mdiCheckAll" w="w-5" h="h-5" size="18" />
+            {{ t('study.review.known') }}
+          </button>
           <!-- With the cards of this device there is nobody to ask for any of it. -->
-          <div v-if="revealed && !card.kept" class="review__tools">
+          <template v-if="card && revealed && !card.kept">
             <button
-              v-if="hasScenes(card)"
+              v-if="hasScenes(changeable)"
               type="button"
               class="review__tool"
               :title="compact ? t('study.review.anotherScene') : undefined"
@@ -621,17 +635,17 @@ watch(isOver, (over) => {
               <UiBaseIcon :path="mdiImageRefreshOutline" w="w-5" h="h-5" size="19" />
               <span class="review__tool-name">{{ t('study.review.anotherScene') }}</span>
             </button>
-            <button v-if="card.scene" type="button" class="review__tool" :title="compact ? t('study.review.context') : undefined" data-testid="study-context" @click="openContext">
+            <button v-if="changeable?.scene" type="button" class="review__tool" :title="compact ? t('study.review.context') : undefined" data-testid="study-context" @click="openContext">
               <UiBaseIcon :path="mdiMovieOpenOutline" w="w-5" h="h-5" size="19" />
               <span class="review__tool-name">{{ t('study.review.context') }}</span>
             </button>
-            <StudyMoreMenu id="nd-study-more" :label="t('study.review.more')" button-class="review__tool" test-id="study-more">
+            <StudyMoreMenu v-if="!isOfNoWord(card)" id="nd-study-more" :label="t('study.review.more')" button-class="review__tool" test-id="study-more">
               <SearchDropdownItem v-if="(!card.kanji || card.kanji.parts) && !card.byEar && card.schedule.state !== 'new'" :text="t('study.listening.action')" :icon-path="mdiEarHearing" data-testid="study-by-ear" @click="byEar" />
               <SearchDropdownItem v-if="!card.kanji" :text="t('study.review.known')" :icon-path="mdiCheckAll" data-testid="study-known" @click="act('known')" />
               <SearchDropdownItem v-if="!card.kanji || revealed" :text="t('study.review.openWord')" :icon-path="mdiMagnify" data-testid="study-open-word" @click="openWord(card.word.headword)" />
             </StudyMoreMenu>
-          </div>
-        </template>
+          </template>
+        </div>
       </template>
     </StudySessionShell>
     <StudyCardWindow v-if="isChanging" v-model:folded="folded" :title="t(part ? partName(part) : 'study.card.title')" :back="part !== null" @back="part = null" @close="wantsChange = false" @escape="stepBack">
@@ -640,7 +654,7 @@ watch(isOver, (over) => {
 
     <StudyEditCard :open="editing" :card="card" :at-note="atNote" :saving="saving" @close="editing = false" @save="saveEdit" />
     <StudyCardsScenePicker v-if="card" :open="picking" :card="card" :saving="saving" @close="picking = false" @choose="keepScene" />
-    <StudyShortcuts :open="helping" :four-buttons="options?.buttons === 4" :keys="options?.keys" :anki="ankiCard !== null" @close="helping = false" />
+    <StudyShortcuts :open="helping" :four-buttons="options?.buttons === 4" :keys="options?.keys" :anki="ankiCard ? 'there' : framed ? 'here' : undefined" :no-word="card !== null && isOfNoWord(card)" @close="helping = false" />
     <LazySearchModalContext v-if="context" :sentence="context" @close="closeContext" />
     <LazyPlayerAudioPlayer v-if="context" />
   </div>

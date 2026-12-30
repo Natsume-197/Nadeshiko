@@ -1,27 +1,32 @@
 <script setup lang="ts">
-import { mdiAlertCircleOutline, mdiImageOffOutline, mdiInformationOutline } from '@mdi/js';
+import { mdiImageOffOutline, mdiInformationOutline } from '@mdi/js';
 import type { ImportProblem } from '~/composables/useStudyImport';
 import type { AnkiChoice, AnkiDeck, AnkiOverview, FieldChoice } from '~/utils/studyImport/anki';
 import { APP_NAMES } from '~/utils/studyImport/apps';
 import { deckName } from '~/utils/ankiDeck';
 
-/** What to bring from Anki: the decks, and where the word and what it means are in each kind of card. */
+/** What to bring from Anki: the decks, whether their cards go on looking as they do there, and where the word and what it
+ * means are in each kind of card. */
 const props = defineProps<{
   overview: AnkiOverview;
   problem: ImportProblem | null;
   /** Only the words they have studied are of use, and nothing else of their cards. */
   onlyStudied?: boolean;
-  /** Someone else made the deck, so it has no history to bring. */
-  downloaded?: boolean;
 }>();
 const emit = defineEmits<{ next: [choice: AnkiChoice]; cancel: [] }>();
 
 const { t } = useI18n();
 const { formatNumber } = useFormat();
 
+/** Every card as it is there, or one of each word with our design. */
+const asInAnki = ref(!props.onlyStudied);
+
 /** The kinds of card with something in Japanese. */
 const kinds = computed(() => new Map(props.overview.kinds.filter(({ fields }) => fields.length > 0).map((kind) => [kind.id, kind])));
-const decks = computed(() => props.overview.decks.filter((deck) => deck.kinds.some(({ kind }) => kinds.value.has(kind))));
+/** Our cards are of a word in Japanese. */
+const decks = computed(() =>
+  asInAnki.value ? props.overview.decks : props.overview.decks.filter((deck) => deck.kinds.some(({ kind }) => kinds.value.has(kind))),
+);
 const hidden = computed(() => props.overview.decks.length - decks.value.length);
 
 /** The field with the word by kind; none for the ones that stay. */
@@ -36,15 +41,22 @@ const meanings = ref<Record<string, string | null>>(
 /** The one of the word cannot be the other one too. */
 const meaningOf = (id: string) => (meanings.value[id] !== fields.value[id] ? (meanings.value[id] ?? null) : null);
 
-const counts = (deck: AnkiDeck) =>
-  deck.kinds
-    .filter(({ kind }) => fields.value[kind])
-    .reduce((sum, { notes, fresh }) => ({ words: sum.words + notes, fresh: sum.fresh + fresh }), { words: 0, fresh: 0 });
+/** What comes of some kinds of card, and how much of it was never studied. */
+const countOf = (kinds: AnkiDeck['kinds']) =>
+  kinds.reduce(
+    (sum, { notes, fresh, cards, freshCards }) =>
+      asInAnki.value
+        ? { all: sum.all + cards, fresh: sum.fresh + freshCards }
+        : { all: sum.all + notes, fresh: sum.fresh + fresh },
+    { all: 0, fresh: 0 },
+  );
+const hasWord = ({ kind }: AnkiDeck['kinds'][number]) => Boolean(fields.value[kind]);
 
-// The ones they study, or all when they study none.
-const withWords = decks.value.map((deck) => ({ id: deck.id, ...counts(deck) })).filter(({ words }) => words > 0);
-const studied = withWords.filter(({ words, fresh }) => words > fresh);
-const chosen = ref((studied.length > 0 ? studied : withWords).map(({ id }) => id));
+// The ones they study, or all when they study none. A deck without a word waits to be asked for, unless they all are so.
+const withWords = props.overview.decks.filter((deck) => deck.kinds.some(hasWord));
+const likely = withWords.length > 0 ? withWords : decks.value;
+const studied = likely.filter((deck) => deck.kinds.some(({ notes, fresh }) => notes > fresh));
+const chosen = ref((studied.length > 0 ? studied : likely).map(({ id }) => id));
 const chosenDecks = computed(() => decks.value.filter(({ id }) => chosen.value.includes(id)));
 const chosenKinds = computed(() => {
   const inside = new Set(chosenDecks.value.flatMap((deck) => deck.kinds.map(({ kind }) => kind)));
@@ -53,17 +65,18 @@ const chosenKinds = computed(() => {
 
 const withFresh = ref(!props.onlyStudied);
 const total = computed(() =>
-  chosenDecks.value.map(counts).reduce((sum, one) => ({ words: sum.words + one.words, fresh: sum.fresh + one.fresh }), {
-    words: 0,
-    fresh: 0,
-  }),
+  countOf(chosenDecks.value.flatMap((deck) => (asInAnki.value ? deck.kinds : deck.kinds.filter(hasWord)))),
 );
-const words = computed(() => total.value.words - (withFresh.value ? 0 : total.value.fresh));
+const coming = computed(() => total.value.all - (withFresh.value ? 0 : total.value.fresh));
 
 const options = (of: readonly FieldChoice[], none: string) => [
   ...of.map(({ name }) => ({ value: name, label: name })),
   { value: null, label: none },
 ];
+/** Counted in cards when all of them come, and in words when each word has one. */
+const say = (key: 'deck' | 'fresh' | 'freshAbout' | 'next', count = 0, more = {}) =>
+  t(`study.import.choose.${key}${asInAnki.value ? 'Cards' : ''}`, { count: formatNumber(count), ...more }, count);
+
 /** For each kind, what there is to say of it: where its word is and, unless it stays, what says what that means. */
 const questions = computed(() =>
   chosenKinds.value.map(({ id, name, fields: words, texts }) => {
@@ -73,10 +86,13 @@ const questions = computed(() =>
       id,
       name,
       field,
-      words: options(words, t('study.import.choose.skip')),
+      words: options(words, t(asInAnki.value ? 'study.import.choose.nowhere' : 'study.import.choose.skip')),
       examples: words.find((word) => word.name === field)?.examples.join('、'),
       meaning,
-      meanings: !props.onlyStudied && field && others.length > 0 ? options(others, t('study.import.choose.ours')) : [],
+      meanings:
+        !props.onlyStudied && !asInAnki.value && field && others.length > 0
+          ? options(others, t('study.import.choose.ours'))
+          : [],
       means: others.find((text) => text.name === meaning)?.examples.join(' · '),
     };
   }),
@@ -84,9 +100,8 @@ const questions = computed(() =>
 
 /** `Japanese::Core` is Core inside Japanese. */
 const deckAbout = (deck: AnkiDeck) => {
-  const notes = deck.kinds.reduce((sum, kind) => sum + kind.notes, 0);
-  const fresh = deck.kinds.reduce((sum, kind) => sum + kind.fresh, 0);
-  return t('study.import.choose.deck', { count: formatNumber(notes), studied: formatNumber(notes - fresh) }, notes);
+  const { all, fresh } = countOf(deck.kinds);
+  return say('deck', all, { studied: formatNumber(all - fresh) });
 };
 
 /** By kind, for the ones that have it. */
@@ -99,7 +114,8 @@ const named = (fieldOf: (kind: string) => string | null | undefined) =>
   );
 const next = () =>
   emit('next', {
-    decks: [...chosen.value],
+    decks: chosenDecks.value.map(({ id }) => id),
+    asInAnki: asInAnki.value,
     fields: named((kind) => fields.value[kind]),
     meanings: named((kind) => (fields.value[kind] && !props.onlyStudied ? meaningOf(kind) : null)),
     fresh: withFresh.value,
@@ -108,11 +124,16 @@ const next = () =>
 
 <template>
   <div class="import-choice">
+    <fieldset v-if="!onlyStudied && overview.decks.length > 0" class="import-choice__looks">
+      <legend class="sr-only">{{ t('study.import.choose.look') }}</legend>
+      <StudyRadio group="nd-study-import-look" :title="t('study.card.asInAnki')" :about="t('study.import.choose.asInAnkiAbout')" :chosen="asInAnki" data-testid="study-import-as-in-anki" @choose="asInAnki = true" />
+      <StudyRadio group="nd-study-import-look" :title="t('study.import.choose.asOurs')" :about="t('study.import.choose.asOursAbout')" :chosen="!asInAnki" data-testid="study-import-as-ours" @choose="asInAnki = false" />
+    </fieldset>
     <p v-if="decks.length === 0" class="import-choice__notice" role="alert">{{ t('study.import.problem.empty') }}</p>
     <template v-else>
       <p v-if="overview.noHistory" class="import-choice__notice" data-testid="study-import-no-history">
-        <UiBaseIcon :path="downloaded ? mdiInformationOutline : mdiAlertCircleOutline" w="w-5" h="h-5" :size="20" />
-        {{ t(downloaded ? 'study.import.downloaded.noHistory' : 'study.import.choose.noHistory') }}
+        <UiBaseIcon :path="mdiInformationOutline" w="w-5" h="h-5" :size="20" />
+        {{ t('study.import.choose.noHistory') }}
       </p>
       <p v-if="overview.noMedia && !onlyStudied" class="import-choice__notice" data-testid="study-import-no-media">
         <UiBaseIcon :path="mdiImageOffOutline" w="w-5" h="h-5" :size="20" />
@@ -154,18 +175,18 @@ const next = () =>
       </template>
       <StudyLine
         v-if="!onlyStudied && !overview.noHistory && total.fresh > 0"
-        :name="t('study.import.choose.fresh')"
-        :about="t('study.import.choose.freshAbout', { count: formatNumber(total.fresh) }, total.fresh)"
+        :name="say('fresh')"
+        :about="say('freshAbout', total.fresh)"
       >
-        <StudySwitch v-model="withFresh" :label="t('study.import.choose.fresh')" data-testid="study-import-fresh" />
+        <StudySwitch v-model="withFresh" :label="say('fresh')" data-testid="study-import-fresh" />
       </StudyLine>
       <StudyImportProblem v-if="problem" :problem="problem" :app="APP_NAMES.anki" class="import-choice__notice" @file="emit('cancel')" />
     </template>
 
     <StudyImportFoot>
       <button type="button" class="nd-btn nd-study-btn" data-testid="study-import-cancel" @click="emit('cancel')">{{ t('study.edit.cancel') }}</button>
-      <button v-if="decks.length > 0" type="button" class="nd-btn-accent" :disabled="words === 0" data-testid="study-import-next" @click="next">
-        {{ t('study.import.choose.next', { count: formatNumber(words) }, words) }}
+      <button v-if="decks.length > 0" type="button" class="nd-btn-accent" :disabled="coming === 0" data-testid="study-import-next" @click="next">
+        {{ say('next', coming) }}
       </button>
     </StudyImportFoot>
   </div>
@@ -184,6 +205,12 @@ const next = () =>
 .import-choice__notice > :first-child {
   flex-shrink: 0;
   color: var(--study-learn);
+}
+
+.import-choice__looks {
+  display: grid;
+  gap: 8px;
+  padding: 0 20px 18px;
 }
 
 .import-choice__decks > div {
@@ -242,6 +269,7 @@ const next = () =>
 
 @media (max-width: 640px) {
   .import-choice__notice,
+  .import-choice__looks,
   .import-choice__decks > p,
   .import-choice__deck {
     padding-inline: 16px;

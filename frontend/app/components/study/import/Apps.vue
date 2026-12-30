@@ -2,7 +2,6 @@
 import { mdiChevronRight } from '@mdi/js';
 import { IMPORT_SOURCES } from '@brigadasos/nadeshiko-shared/studyImport';
 import { APP_NAMES } from '~/utils/studyImport/apps';
-import { DOWNLOADED_DECK } from '~/utils/studyImport/handOver';
 
 /** The apps that cards can come from. Those of Anki also come without a file, which the window of a new deck tells. */
 const { t } = useI18n();
@@ -18,15 +17,6 @@ const { path: ankiPath } = useAnkiDoor();
           <span>
             <b>{{ APP_NAMES[source] }}</b>
             <small>{{ t(`study.import.app.${source}`) }}</small>
-          </span>
-          <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
-        </NuxtLink>
-      </li>
-      <li>
-        <NuxtLink :to="{ query: DOWNLOADED_DECK }" class="import-apps__app" data-testid="study-import-downloaded">
-          <span>
-            <b>{{ t('study.new.anki.downloaded') }}</b>
-            <small>{{ t('study.new.anki.downloadedAbout') }}</small>
           </span>
           <UiBaseIcon :path="mdiChevronRight" w="w-5" h="h-5" :size="20" />
         </NuxtLink>

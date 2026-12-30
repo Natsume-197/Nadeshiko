@@ -11,6 +11,7 @@ import type {
 import type { DeckSettings } from '@brigadasos/nadeshiko-shared/studyApi';
 import { DuplicateKeyError, InvalidRequestError, NotFoundError } from '@app/errors';
 import { changeStudy, type Db } from '../db';
+import { addNotes, addNoteTypes, clearLooks, dropLostLooks, withoutNoteFiles } from '../own/looks';
 import type { SettingsMove } from './settings';
 import type { WordMove } from './vocabulary';
 
@@ -73,7 +74,8 @@ export interface ImportBefore {
   left?: LeftDeck;
 }
 
-/** Bytes the cards of one import may take while they wait, several times what the largest collections need. */
+/** Bytes the cards of one import may take while they wait, and the ones that its notes may take, several times what the
+ * largest collections need. */
 const MAX_WAITING_BYTES = 300_000_000;
 
 /**
@@ -114,11 +116,13 @@ function viewOf({ id, status, summary, error, created_at, waiting }: ImportRow):
   };
 }
 
-/** The reader's last imports. The ones they gave up say nothing worth keeping. */
+/** The reader's last imports, for them to go on with one or to take it back, which is over a month after it came: what it
+ * took the place of goes then (`cleanLooks`). The ones that they gave up or took back left nothing here. */
 export async function listImports(db: Db, userId: number): Promise<StudyImport[]> {
   const rows: ImportRow[] = await db.query(
     `SELECT ${COLUMNS} FROM "StudyBatch" b
-      WHERE b.user_id = $1 AND b.kind = 'import' AND b.status <> 'cancelled'
+      WHERE b.user_id = $1 AND b.kind = 'import' AND b.status <> 'cancelled' AND b.undone_at IS NULL
+        AND (b.status <> 'done' OR b.updated_at > now() - interval '30 days')
       ORDER BY b.created_at DESC, b.id DESC LIMIT 10`,
     [userId],
   );
@@ -163,6 +167,7 @@ export async function makeRoom(db: Db, userId: number): Promise<void> {
      ) DELETE FROM "StudyImportRow" WHERE batch_id IN (SELECT id FROM u)`,
     [userId],
   );
+  await clearLooks(db, userId);
 }
 
 /** Starts an import, which waits for its cards. With `before` it begins to bring them in at once. */
@@ -181,10 +186,12 @@ export async function insertImport(
 }
 
 export async function startImport(dataSource: DataSource, userId: number, start: ImportStart): Promise<StudyImport> {
-  const { source, cards, settings = null, timeZone = null, deck } = start;
+  const { source, cards, settings = null, timeZone = null, deck, types = [] } = start;
   return changeStudy(dataSource, userId, async (db) => {
     await makeRoom(db, userId);
-    return insertImport(db, userId, { source, cards, settings, timeZone, deck });
+    const begun = await insertImport(db, userId, { source, cards, settings, timeZone, deck });
+    await addNoteTypes(db, userId, begun.id, types);
+    return begun;
   });
 }
 
@@ -202,6 +209,7 @@ export async function addImportCards(
         WHERE b.id = $2 AND b.user_id = $1 AND b.kind = 'import' AND b.status = 'receiving'
           AND (b.summary->>'cards')::int >= $3::int + jsonb_array_length($4::jsonb)
           AND (SELECT COALESCE(sum(pg_column_size(data)), 0) FROM "StudyImportRow" WHERE batch_id = $2) < $5
+          AND (SELECT COALESCE(sum(pg_column_size(data)), 0) FROM "StudyOwnNote" WHERE batch_id = $2) < $5
         FOR SHARE
      ), kept AS (
        INSERT INTO "StudyImportRow" (batch_id, n, data)
@@ -209,18 +217,26 @@ export async function addImportCards(
          FROM import, jsonb_array_elements($4::jsonb) WITH ORDINALITY AS v(data, n)
        ON CONFLICT (batch_id, n) DO UPDATE SET data = EXCLUDED.data
      ) SELECT 1 FROM import`,
-    [userId, id, from, JSON.stringify(cards), MAX_WAITING_BYTES],
+    [userId, id, from, JSON.stringify(cards.map(withoutText)), MAX_WAITING_BYTES],
   );
   const now = await findImport(db, userId, id);
   if (kept.length === 0) throw new InvalidRequestError('This import takes no more cards');
+  await addNotes(db, userId, id, cards);
   return now;
 }
+
+/** What its note says is kept apart, and goes on being there once the card is in. */
+const withoutText = ({ look, ...card }: ImportedCard): ImportedCard =>
+  look ? { ...card, look: { ...look, text: undefined } } : card;
 
 /** Whether a job has to look at the cards now. */
 export async function beginCheck(db: Db, userId: number, id: number): Promise<boolean> {
   const set = `status = 'checking', error = NULL, summary = b.summary || '{"progress": 0}'`;
   const where = `b.before IS NULL AND ${STATUS} IN ('receiving', 'failed') AND ${WAITING} = (b.summary->>'cards')::int`;
-  if (await changeImport(db, userId, id, set, where)) return true;
+  if (await changeImport(db, userId, id, set, where)) {
+    await dropLostLooks(db, id);
+    return true;
+  }
   const { status } = await findImport(db, userId, id);
   if (status === 'checking' || status === 'ready') return false;
   throw new InvalidRequestError(status === 'receiving' ? 'Some cards are still missing' : 'Start the import again');
@@ -235,7 +251,10 @@ export async function beginApply(
 ): Promise<boolean> {
   const first = `status = 'applying', error = NULL, before = '{}',
     summary = b.summary || '{"withSettings": ${settings}, "withMedia": ${media}}'`;
-  if (await changeImport(db, userId, id, first, `b.status = 'ready'`)) return true;
+  if (await changeImport(db, userId, id, first, `b.status = 'ready'`)) {
+    if (!media) await withoutNoteFiles(db, id);
+    return true;
+  }
   const again = `b.before IS NOT NULL AND b.status <> 'undone' AND ${STATUS} = 'failed'
     AND (${WAITING} > 0 OR b.summary ? 'leaves')`;
   // A deck of their Anki has gone on meanwhile: its cards are looked at again.
@@ -250,6 +269,7 @@ export async function beginApply(
 export async function cancelImport(db: Db, userId: number, id: number): Promise<void> {
   if (await changeImport(db, userId, id, `status = 'cancelled'`, UNTOUCHED)) {
     await db.query(`DELETE FROM "StudyImportRow" WHERE batch_id = $1`, [id]);
+    await clearLooks(db, userId);
   } else if ((await findImport(db, userId, id)).status !== 'cancelled') {
     throw new InvalidRequestError('Its cards are here already: undo it instead');
   }

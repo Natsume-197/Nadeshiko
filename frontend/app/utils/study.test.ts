@@ -12,7 +12,7 @@ import {
   TABERU,
 } from '../../test/study-fixtures';
 import { studyI18n } from '../../test/study-i18n';
-import { formatWait, sceneResult, soundsOf, studyApi, whenTheyComeBack, type StudyCounts } from './study';
+import { formatWait, isOfNoWord, sceneResult, soundsOf, studyApi, whenTheyComeBack, type StudyCounts } from './study';
 import { earlyFor } from './studyDecks';
 import { waitingNow } from '@brigadasos/nadeshiko-shared/study';
 
@@ -33,6 +33,16 @@ test.each([
   [review(400), 'es', '1,1 años'],
 ])('a wait of %o reads in %s as %s', (card, locale, text) => {
   expect(plain(formatWait(card, NOON, locale))).toBe(text);
+});
+
+test.each([
+  ['note:jg.2', true],
+  ['1358280:たべる:reading', false],
+  ['1358280:たべる:listening', false],
+  ['kanji:食:writing', false],
+  ['kana:あ:recognition', false],
+])('%s is of no word: %s', (key, expected) => {
+  expect(isOfNoWord({ key })).toBe(expected);
 });
 
 describe('sceneResult', () => {

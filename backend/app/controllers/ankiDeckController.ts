@@ -9,11 +9,12 @@ import { assertReader, bodyOf, isUuid, readId } from '@app/controllers/studyRequ
 import { endAnswering, saveAnswers, undoAnswer } from '@app/services/anki/deck/answers';
 import { chooseDeck, deckState, resumeDeck } from '@app/services/anki/deck/choice';
 import { type DeckFile, findFile, sweepTrashSoon } from '@app/services/anki/deck/files';
-import { deckOfPass, readerOfPass } from '@app/services/anki/deck/pass';
+import { batchOfPass, deckOfPass, readerOfPass } from '@app/services/anki/deck/pass';
 import { nextDeckCards } from '@app/services/anki/deck/session';
 import { ankiDeckIn } from '@app/services/study/decks';
 import { keepDeck } from '@app/services/study/import/keep';
 import { findOwnFile } from '@app/services/study/own/files';
+import { findLookFile } from '@app/services/study/own/looks';
 import { stopWaiting } from '@app/services/study/own/fromAnki';
 import { loadStudySettings } from '@app/services/study/settings';
 import { startImportJob } from '@app/workers/studyImportQueue';
@@ -117,6 +118,8 @@ async function fileOfPass(pass: unknown, name: string | null): Promise<DeckFile 
   if (typeof pass !== 'string' || name === null) return null;
   const deck = deckOfPass(pass);
   if (deck !== null) return findFile(AppDataSource, deck, name);
+  const batch = batchOfPass(pass);
+  if (batch !== null) return findLookFile(AppDataSource, batch, name);
   const reader = readerOfPass(pass);
   return reader === null ? null : findOwnFile(AppDataSource, reader, name);
 }

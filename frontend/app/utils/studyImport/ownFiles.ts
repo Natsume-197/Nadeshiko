@@ -1,4 +1,5 @@
 import {
+  LOOK_FILE,
   MAX_OWN_FILE_BYTES,
   type MissingFile,
   OWN_BATCH_BYTES,
@@ -6,6 +7,7 @@ import {
   OWN_FILES,
   type SentFiles,
 } from '@brigadasos/nadeshiko-shared/studyImport';
+import { isPictureName } from '@brigadasos/nadeshiko-shared/ankiScenes';
 import { smallSound } from '@brigadasos/nadeshiko-shared/smallSound';
 import type { AnkiMedia } from '~/utils/ankiFile';
 import type { AskAnki } from '~/utils/studyImport/ankiLive';
@@ -26,6 +28,13 @@ export interface OwnFiles {
   close: () => void;
 }
 
+/** A file as light as its card allows. What a template brings by itself stays as it is: its design may go by its size. */
+async function lighter(file: number, name: string, whole: Uint8Array<ArrayBuffer>): Promise<Uint8Array<ArrayBuffer>> {
+  const isOfLook = file === LOOK_FILE;
+  if (isOfLook && name.startsWith('_')) return whole;
+  return (isOfLook ? isPictureName(name) : OWN_FILES[file] === 'picture') ? smallPicture(whole) : smallSound(whole);
+}
+
 /** What one request can carry at most: the largest file always fits. */
 const FULL_REQUEST = MAX_OWN_FILE_BYTES;
 
@@ -40,7 +49,7 @@ async function packFiles(
   let [count, bytes] = [0, 0];
   for (const [card, file, name, size] of files.slice(0, OWN_BATCH_FILES)) {
     const whole = await read(name, size);
-    const content = whole && (OWN_FILES[file] === 'picture' ? await smallPicture(whole) : smallSound(whole));
+    const content = whole && (await lighter(file, name, whole));
     // One that cannot be used goes empty, for the card to stop waiting for it.
     const useful = content && content.length <= MAX_OWN_FILE_BYTES ? content : new Uint8Array();
     if (bytes + useful.length > FULL_REQUEST) break;
@@ -78,20 +87,33 @@ export function packageFiles(media: AnkiMedia): Omit<OwnFiles, 'close'> {
   };
 }
 
-/** Those of the Anki open on this computer. */
+async function liveFile(ask: AskAnki, filename: string): Promise<Uint8Array<ArrayBuffer> | null> {
+  const base64 = await ask('retrieveMediaFile', { filename });
+  return typeof base64 === 'string' ? Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0)) : null;
+}
+
+/** Those of the Anki open on this computer, which does not say how much each one weighs. */
+export async function liveMedia(ask: AskAnki): Promise<AnkiMedia> {
+  const names = await ask('getMediaFilesNames', { pattern: '*' });
+  const read = (name: string) => async () => (await liveFile(ask, name)) ?? new Uint8Array();
+  return new Map(
+    (Array.isArray(names) ? names.map(String) : []).map((name) => [
+      name.normalize('NFC'),
+      { size: 0, read: read(name) },
+    ]),
+  );
+}
+
 export function liveFiles(ask: AskAnki): OwnFiles {
   return {
     async here(missing) {
-      const names = await ask('getMediaFilesNames', { pattern: '*' });
-      const there = new Set(Array.isArray(names) ? names.map((name) => String(name).normalize('NFC')) : []);
+      const there = await liveMedia(ask);
       return missing.filter(([, , name]) => there.has(name));
     },
     pack: (files, reader) =>
-      packFiles(files, reader, async (filename, size) => {
-        const base64 = await ask('retrieveMediaFile', { filename });
-        if (typeof base64 !== 'string') return null;
-        const content = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
-        return isSame(content.length, size) ? content : null;
+      packFiles(files, reader, async (name, size) => {
+        const content = await liveFile(ask, name);
+        return content && isSame(content.length, size) ? content : null;
       }),
     close: () => {},
   };

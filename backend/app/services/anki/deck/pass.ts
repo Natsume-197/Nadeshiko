@@ -4,15 +4,16 @@ import { secretEquals } from '@lib/secretBox';
 import { DAY_MS } from '@brigadasos/nadeshiko-shared/studyDay';
 
 /**
- * What lets a browser ask for the files of one deck, or for the ones a reader's cards brought from another app. The page
- * that shows the cards has no account on the card host, so the pass goes in the address, where a relative name of a card
- * finds it. It opens nothing else, and lasts a week.
+ * What lets a browser ask for the files of one deck, or for the ones a reader's cards brought from another app: by the place
+ * they have here, or by the names that the notes of an import give them. The page that shows the cards has no account on
+ * the card host, so the pass goes in the address, where a relative name of a card finds it. It opens nothing else, and
+ * lasts a week.
  */
 
 const LIFE_DAYS = 7;
-const PASS = /^(own\.)?([1-9a-z][0-9a-z]{0,6})\.([1-9a-z][0-9a-z]{0,5})\.([\w-]{22})$/;
-/** Before the number of a reader, and nothing before the number of a deck. */
-type Prefix = 'own.' | '';
+const PASS = /^(own\.|look\.)?([1-9a-z][0-9a-z]{0,6})\.([1-9a-z][0-9a-z]{0,5})\.([\w-]{22})$/;
+/** Before the number of a reader, or of an import, and nothing before the number of a deck. */
+type Prefix = 'own.' | 'look.' | '';
 
 const key = Buffer.from(hkdfSync('sha256', config.BETTER_AUTH_SECRET, '', 'anki-deck-files', 32));
 
@@ -41,3 +42,7 @@ export const deckOfPass = (pass: string, now = Date.now()): number | null => ope
 export const ownPassFor = (userId: number, now = Date.now()): string => passOf('own.', userId, now);
 /** The reader whose own files a pass opens, or null. */
 export const readerOfPass = (pass: string, now = Date.now()): number | null => openedBy('own.', pass, now);
+
+export const lookPassFor = (batchId: number, now = Date.now()): string => passOf('look.', batchId, now);
+/** The import whose files a pass opens, or null. */
+export const batchOfPass = (pass: string, now = Date.now()): number | null => openedBy('look.', pass, now);

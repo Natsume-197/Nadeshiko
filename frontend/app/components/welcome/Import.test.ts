@@ -60,8 +60,8 @@ const FIELDS = [
   { name: 'Sentence', examples: ['猫がいる'] },
 ];
 const DECKS = [
-  { id: '1', name: 'Mining', kinds: [{ kind: 'a', notes: 3, fresh: 1 }] },
-  { id: '2', name: 'Kanji', kinds: [{ kind: 'b', notes: 5, fresh: 5 }] },
+  { id: '1', name: 'Mining', kinds: [{ kind: 'a', notes: 3, fresh: 1, cards: 3, freshCards: 1 }] },
+  { id: '2', name: 'Kanji', kinds: [{ kind: 'b', notes: 5, fresh: 5, cards: 5, freshCards: 5 }] },
 ];
 const CARDS: ImportedCard[] = [
   { word: '猫', reading: 'ねこ', state: 'review', days: 40, reviews: [[1, 3, 0, 40]] },
@@ -89,7 +89,7 @@ function from(source: OtherApp['source'], decks = DECKS): OtherApp {
     overview: source === 'anki' ? overview : null,
     read: vi.fn(async () => ({ cards: CARDS.length, answers: 1, settings: null, left: {} })),
     // One card in each request.
-    chunk: vi.fn(async (at) => chunkOf(CARDS.slice(0, at + 1), at)),
+    chunk: vi.fn(async (at) => chunkOf({ cards: CARDS.slice(0, at + 1) }, at)),
     files: null,
     close: vi.fn(),
   };
@@ -134,7 +134,7 @@ test('a file from Anki: its decks, and then the words that have been studied', a
   expect(document.activeElement?.tagName).toBe('H1');
   await click('Seguir con 2 palabras');
   expect(app.read).toHaveBeenCalledWith(
-    { decks: ['1'], fields: { a: 'Word' }, meanings: {}, fresh: false },
+    { decks: ['1'], asInAnki: false, fields: { a: 'Word' }, meanings: {}, fresh: false },
     expect.anything(),
   );
   expect(vocabulary.importAnkiFile).toHaveBeenCalledExactlyOnceWith([

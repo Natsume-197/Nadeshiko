@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
+  ankiLook,
   cardOfTheirs,
   DAY,
   NOON,
@@ -23,7 +24,8 @@ import { useDayShare } from './useDayShare';
 import { useStudySession } from './useStudySession';
 
 vi.mock('~/utils/reportError', () => ({ reportError: vi.fn() }));
-vi.stubGlobal('useRuntimeConfig', () => ({ public: {} }));
+const site: { cardOrigin?: string } = {};
+vi.stubGlobal('useRuntimeConfig', () => ({ public: site }));
 vi.mock('~/utils/studyOffline', async (importOriginal) => ({
   ...(await importOriginal<typeof import('~/utils/studyOffline')>()),
   // The pictures and the sound have tests of their own.
@@ -1544,6 +1546,78 @@ describe('the card’s scene', () => {
     await session.start();
     expect(await session.changeScene()).toBe(true);
     expect(session.card.value?.kanji?.parts?.map((p) => p.character)).toEqual(['食', 'べ', 'た']);
+  });
+});
+
+describe('cards that came in a file from Anki', () => {
+  const asked = () => server.calls.filter((call) => call.startsWith('GET /note-types'));
+  beforeEach(() => void Object.assign(site, { cardOrigin: 'https://cards.test' }));
+  afterEach(() => void delete site.cardOrigin);
+
+  test('come drawn as they were there, and the templates of all of them are asked for once', async () => {
+    const [first, second] = due(3) as [StudyCard, StudyCard, StudyCard];
+    server.queue = [
+      { ...first, look: ankiLook() },
+      { ...second, look: ankiLook({ fields: ['犬', 'dog', '[sound:犬.mp3]'] }, { ord: 1, pass: 'look.2' }) },
+      ...due(3).slice(2),
+    ];
+    const session = open();
+    await session.start();
+    expect(session.card.value?.drawn).toEqual({
+      front: '<b>食べる</b>',
+      back: '<b>食べる</b><hr id=answer>to eat',
+      bodyClass: 'card card1',
+      sounds: { front: [], back: [] },
+      styles: '<style>.card { color: teal }</style>',
+      folder: 'https://cards.test/d/look.1/',
+    });
+    const [next, last] = session.nextCards(5) as StudyCard[];
+    expect(next?.drawn).toMatchObject({ front: 'dog', back: '犬', folder: 'https://cards.test/d/look.2/' });
+    // One without a look of its own goes in our design.
+    expect(last?.drawn).toBeUndefined();
+    expect(asked()).toEqual(['GET /note-types/1']);
+  });
+
+  test('look the same when they come back in the same session', async () => {
+    server.queue = due(1).map((card) => ({ ...card, look: ankiLook() }));
+    const session = open();
+    await session.start();
+    const { drawn } = session.card.value ?? {};
+    answer(session, 1);
+    await settle(1_000);
+    expect(session.card.value).toMatchObject({ failed: 1 });
+    expect(session.card.value?.drawn).toBe(drawn);
+  });
+
+  test.each([
+    ['is gone', () => delete server.noteTypes[1]],
+    ['is badly made', () => Object.assign(server.noteTypes, { 1: { name: 'Mining', data: 'zAAAA' } })],
+  ])('go in our design when what draws them %s', async (_, spoil) => {
+    spoil();
+    server.queue = due(2).map((card) => ({ ...card, look: ankiLook() }));
+    const session = open();
+    await session.start();
+    expect([session.status.value, session.card.value?.drawn]).toEqual(['card', undefined]);
+    expect(asked()).toHaveLength(1);
+  });
+
+  test('go in our design where nothing opens their files', async () => {
+    delete site.cardOrigin;
+    server.queue = due(1).map((card) => ({ ...card, look: ankiLook() }));
+    const session = open();
+    await session.start();
+    expect([session.status.value, session.card.value?.drawn, asked()]).toEqual(['card', undefined, []]);
+  });
+
+  test('wait for what draws them as for any other answer of the server', async () => {
+    server.queue = due(1).map((card) => ({ ...card, look: ankiLook() }));
+    server.faults['GET /note-types/1'] = 'offline';
+    const session = open();
+    await session.start();
+    expect(session.status.value).toBe('error');
+    server.faults = {};
+    await session.start();
+    expect(session.card.value?.drawn).toBeDefined();
   });
 });
 

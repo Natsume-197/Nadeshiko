@@ -40,8 +40,16 @@ export interface AnkiSpec {
   }>;
   /** With its own goal, in percent. */
   decks: Array<{ id: number; name: string; preset?: number; retention?: number }>;
-  kinds: Array<{ id: number; name: string; fields: string[]; fronts: string[] }>;
-  notes: Array<{ id: number; kind: number; guid?: string; values: string[]; cards: AnkiCardSpec[] }>;
+  kinds: Array<{
+    id: number;
+    name: string;
+    fields: string[];
+    fronts: string[];
+    backs?: string[];
+    css?: string;
+    isCloze?: boolean;
+  }>;
+  notes: Array<{ id: number; kind: number; guid?: string; values: string[]; tags?: string[]; cards: AnkiCardSpec[] }>;
   /** Files that its notes name. One, that none of them does, when it does not say. */
   media?: Array<{ name: string; data: Uint8Array | string }>;
 }
@@ -74,7 +82,7 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
   db.run(`
     CREATE TABLE cards (id integer PRIMARY KEY, nid integer, did integer, ord integer, type integer, queue integer,
       due integer, ivl integer, odue integer, odid integer);
-    CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, flds text);
+    CREATE TABLE notes (id integer PRIMARY KEY, guid text, mid integer, flds text, tags text);
     CREATE TABLE revlog (id integer PRIMARY KEY, cid integer, ease integer, ivl integer, lastIvl integer,
       factor integer, time integer, type integer);`);
   if (layout === 'old') {
@@ -84,14 +92,20 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
       JSON.stringify(config),
       JSON.stringify(
         Object.fromEntries(
-          kinds.map(({ id, name, fields, fronts }) => [
+          kinds.map(({ id, name, fields, fronts, backs, css = '', isCloze }) => [
             id,
             {
               id,
               name,
-              css: '',
-              flds: fields.map((field, ord) => ({ name: field, ord })),
-              tmpls: fronts.map((front, ord) => ({ name: `Card ${ord + 1}`, ord, qfmt: front, afmt: '' })),
+              css,
+              type: isCloze ? 1 : 0,
+              flds: fields.map((field, ord) => ({ name: field, ord, font: 'Arial', size: 20 })),
+              tmpls: fronts.map((front, ord) => ({
+                name: `Card ${ord + 1}`,
+                ord,
+                qfmt: front,
+                afmt: backs?.[ord] ?? '',
+              })),
             },
           ]),
         ),
@@ -153,17 +167,22 @@ export function ankiFile(SQL: SqlJsStatic, spec: AnkiSpec, layout: 'old' | 'new'
       ]);
       db.run('INSERT INTO deck_config VALUES (?, ?, ?, ?)', [preset.id, 'preset', preset.changed ?? created, config]);
     }
-    for (const { id, name, fields, fronts } of kinds) {
-      db.run(`INSERT INTO notetypes VALUES (?, ?, x'')`, [id, name]);
-      for (const [ord, field] of fields.entries()) db.run(`INSERT INTO fields VALUES (?, ?, ?, x'')`, [id, ord, field]);
+    for (const { id, name, fields, fronts, backs, css, isCloze } of kinds) {
+      const kind = Uint8Array.from([...whole(1, isCloze ? 1 : 0), ...(css ? bytes(3, css) : [])]);
+      db.run('INSERT INTO notetypes VALUES (?, ?, ?)', [id, name, kind]);
+      const letters = Uint8Array.from([...bytes(3, 'Arial'), ...whole(4, 20)]);
+      for (const [ord, field] of fields.entries())
+        db.run('INSERT INTO fields VALUES (?, ?, ?, ?)', [id, ord, field, letters]);
       for (const [ord, front] of fronts.entries()) {
-        const config = Uint8Array.from(bytes(1, front));
+        const config = Uint8Array.from([...bytes(1, front), ...bytes(2, backs?.[ord] ?? '')]);
         db.run('INSERT INTO templates VALUES (?, ?, ?, ?)', [id, ord, `Card ${ord + 1}`, config]);
       }
     }
   }
-  for (const { id, kind, guid, values, cards } of notes) {
-    db.run('INSERT INTO notes VALUES (?, ?, ?, ?)', [id, guid ?? `guid${id}`, kind, values.join('\x1f')]);
+  for (const { id, kind, guid, values, tags = [], cards } of notes) {
+    // Anki leaves a space at both ends of them.
+    const marks = tags.length > 0 ? ` ${tags.join(' ')} ` : '';
+    db.run('INSERT INTO notes VALUES (?, ?, ?, ?, ?)', [id, guid ?? `guid${id}`, kind, values.join('\x1f'), marks]);
     for (const { id: card, deck, ord = 0, type = 0, queue = type, due = 0, interval = 0, home, log = [] } of cards) {
       const row = [card, id, deck, ord, type, queue, due, interval, home?.due ?? 0, home?.deck ?? 0];
       db.run('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', row);

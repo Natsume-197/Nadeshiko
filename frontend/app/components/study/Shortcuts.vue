@@ -7,23 +7,30 @@ const props = defineProps<{
   fourButtons: boolean;
   /** The ones the reader changed. */
   keys?: ChangedKeys;
-  /** With a card of Anki on the table, which only sounds. */
-  anki?: boolean;
+  /** With a card as Anki draws it on the table: one that is changed there and here only sounds, or one of here. */
+  anki?: 'there' | 'here';
+  /** What is on the table is of no word, so nobody can know it already. */
+  noWord?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
 const { t } = useI18n();
 const localePath = useLocalePath();
 
-/** What there is to do with a card of Anki. */
-const WITH_ANKI = ['reveal', 'again', 'hard', 'good', 'easy', 'undo', 'replay'];
+const ONLY_THERE = ['reveal', 'again', 'hard', 'good', 'easy', 'undo', 'replay'];
+/** What our design has, and theirs does not. */
+const OF_OURS = ['word', 'scene', 'context', 'edit'];
+const isThere = (action: string) => {
+  if (props.anki === 'there') return ONLY_THERE.includes(action);
+  return (props.anki !== 'here' || !OF_OURS.includes(action)) && !(props.noWord && action === 'known');
+};
 const TEXTS: Record<string, () => string> = {
   reveal: () => t('study.keys.reveal', { button: t(props.fourButtons ? 'study.review.good' : 'study.review.knew') }),
   replay: () => t(props.anki ? 'ankiDeck.review.replay' : 'study.keys.replay'),
 };
 const rows = computed(() => [
   ...keyRows(props.keys, props.fourButtons)
-    .filter(({ action, key }) => key !== '' && action !== 'help' && (!props.anki || WITH_ANKI.includes(action)))
+    .filter(({ action, key }) => key !== '' && action !== 'help' && isThere(action))
     .map(({ action, text, key }) => ({
       keys: [keyLabel(key, t('study.keys.space'))],
       text: TEXTS[action]?.() ?? t(text),

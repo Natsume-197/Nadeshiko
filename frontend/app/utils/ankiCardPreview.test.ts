@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { expect, test } from 'vitest';
-import { cardDocument, prepareCard, readCardDesign, renderCardSide, renderedDesign } from './ankiCardPreview';
+import { cardDocument, prepareCard, readCardDesign, renderedDesign } from './ankiCardPreview';
 
 const template = { name: 'Reading', Front: '{{Word}}', Back: '{{FrontSide}} {{hint:Reading}}' };
 const fields = new Map([
@@ -25,30 +25,6 @@ test('uses real ordinals for cloze siblings and for cards whose template is unav
   ]);
   const [native] = renderedDesign([card], null).cards;
   expect(prepareCard(native!, '', fields, false).html).toBe('Q');
-});
-
-test('nested and inverted sections respect their parent and never evaluate field markup twice', () => {
-  const source = '{{#Missing}}hidden{{#Word}}{{Word}}{{/Word}}{{/Missing}}{{^Missing}}{{Word}}{{/Missing}}{{Absent}}';
-  expect(renderCardSide(source, fields, false)).toBe('猫');
-  expect(renderCardSide('{{^Word}}hidden{{/Word}}{{hint:Missing}}', fields, true)).toBe('');
-  expect(renderCardSide('{{text:Word}}', new Map([['Word', '<i>{{Reading}}</i>']]), false)).toBe('{{Reading}}');
-});
-
-test('renders the question, hint and answer for cloze samples', () => {
-  const cloze = new Map([['Word', '{{c1::猫::動物}}と{{c2::犬}}と{{c1::鳥}}']]);
-  expect(renderCardSide('{{cloze:Word}}', cloze, false)).toBe(
-    '<span class="cloze">[動物]</span>と犬と<span class="cloze">[...]</span>',
-  );
-  expect(renderCardSide('{{cloze:Word}}', cloze, true)).toBe(
-    '<span class="cloze">猫</span>と犬と<span class="cloze">鳥</span>',
-  );
-});
-
-test('converts Anki readings without confusing kana and kanji filters', () => {
-  const word = new Map([['Word', '猫[ねこ]']]);
-  expect(renderCardSide('{{kanji:Word}} / {{kana:Word}} / {{furigana:Word}}', word, false)).toBe(
-    '猫 / ねこ / <ruby><rb>猫</rb><rt>ねこ</rt></ruby>',
-  );
 });
 
 test('converts ordinary hints to accessible disclosures and leaves unrelated links inert', () => {
@@ -101,6 +77,14 @@ test('keeps embedded styling when the model lookup fails and blocks active conte
 });
 
 test('uses the selected sibling for proposed cloze cards', () => {
+  const Front = '{{cloze:Text}}';
   const fields = new Map([['Text', '{{c1::first}} {{c2::second::hint}}']]);
-  expect(renderCardSide('{{cloze:Text}}', fields, false, 2)).toBe('first <span class="cloze">[hint]</span>');
+  const said = (back: boolean, ordinal: number) => {
+    const page = document.createElement('div');
+    page.innerHTML = prepareCard({ name: 'Cloze', Front, Back: Front }, '', fields, back, ordinal).html;
+    return page.textContent;
+  };
+  expect(said(false, 2)).toBe('first [hint]');
+  expect(said(false, 1)).toBe('[...] second');
+  expect(said(true, 2)).toBe('first second');
 });

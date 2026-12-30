@@ -728,6 +728,7 @@ describe('with Anki', () => {
 
   test('a file goes to the page that brings cards in', async () => {
     const it = await open({ way: 'anki' });
+    expect(it.text('study-way-file')).toContain('or one you downloaded');
     await it.press('study-way-file');
     const file = new File(['x'], 'mining.apkg');
     const input = it.at('study-new-file');
@@ -738,19 +739,6 @@ describe('with Anki', () => {
     // It is taken once.
     expect(takeImport()).toBeNull();
     expect(isOpen()).toBe(false);
-  });
-
-  test('a deck that someone else made says so to the page that brings it in', async () => {
-    const it = await open();
-    await it.press('study-way-anki', 'study-way-downloaded');
-    expect(it.title()).toBe('Downloaded deck');
-    expect(it.page.text()).not.toContain('Include scheduling information');
-    const file = new File(['x'], 'shared.apkg');
-    const input = it.at('study-new-file');
-    Object.defineProperty(input.element, 'files', { value: [file] });
-    await input.trigger('change');
-    expect(push).toHaveBeenCalledWith('/study/import?from=anki&deck=downloaded');
-    expect(takeImport()).toBe(file);
   });
 
   test('words open the vocabulary picker without creating a deck', async () => {

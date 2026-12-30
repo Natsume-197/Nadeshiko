@@ -313,6 +313,8 @@ const isDeckSetting = (key: string): key is DeckSetting => DECK_SETTINGS.include
 function suitsDeck(key: DeckSetting, value: unknown): boolean {
   if (key === 'newPerDay') return isNewPerDay(value);
   if (key === 'profile') return isProfileId(value);
+  // Without it they are as they were there, so there is nothing else to say.
+  if (key === 'asInAnki') return value === false;
   return key === 'retention' ? isRetention(value) : OPTION_CHECKS[key](value);
 }
 

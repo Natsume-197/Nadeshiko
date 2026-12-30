@@ -7,6 +7,7 @@ import {
 } from '@brigadasos/nadeshiko-shared/studyImport';
 import { namesOfOurs } from '@app/services/anki/deck/files';
 import type { Db } from '../db';
+import { KEY_OF_OWN } from './looks';
 
 /** What the cards of an import have of their own, on its way to the ones here. */
 
@@ -60,7 +61,7 @@ export async function lackingScenes<Of extends { cardId: string | undefined; sce
   const kept: Array<{ id: string }> = await db.query(
     `SELECT card_id AS id FROM "StudyOwnScene" o WHERE card_id = ANY($1::bigint[]) AND (
        segment_id IS NOT NULL OR batch_id = $2
-         OR EXISTS (SELECT 1 FROM "StudyOwnFile" f WHERE f.card_id = o.card_id AND key IS NOT NULL))`,
+         OR EXISTS (SELECT 1 FROM "StudyOwnFile" f WHERE f.card_id = o.card_id AND ${KEY_OF_OWN} IS NOT NULL))`,
     [bringing.flatMap(({ cardId }) => cardId ?? []), but],
   );
   const has = new Set(kept.map(({ id }) => id));

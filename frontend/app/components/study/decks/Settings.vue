@@ -3,8 +3,8 @@ import { mdiChevronRight } from '@mdi/js';
 import { MAX_NEW_PER_DAY, MAX_RETENTION, MIN_RETENTION } from '@brigadasos/nadeshiko-shared/study';
 import { OPTION_LIMITS, profileOf } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { DeckSettings, DeckSettingsPatch, StudySettings } from '~/utils/study';
-import { type Deck, isOnlyAnki } from '~/utils/studyDecks';
-import { type DeckSettingValue, isOwnWay, isSameSetting, USUAL_PROFILE, usualOf } from '~/utils/studyOption';
+import { type Deck, isAsInAnki, isOnlyAnki } from '~/utils/studyDecks';
+import { AS_IN_ANKI, type DeckSettingValue, isOwnWay, isSameSetting, USUAL_PROFILE, usualOf } from '~/utils/studyOption';
 
 /** What a deck does its own way. The rest is as in the settings, and each thing that is not can go back to that. */
 const props = defineProps<{ deck: Deck; settings: StudySettings }>();
@@ -35,10 +35,18 @@ const newOrder = own('newOrder');
 const order = own('order');
 /** How its cards are. One whose profile is gone goes as usual. */
 const profile = computed({
-  get: () => profileOf(props.settings.options, props.deck.settings.profile)?.id ?? USUAL_PROFILE,
-  set: (id: number) => set('profile', id),
+  get() {
+    if (isAsInAnki(props.deck)) return AS_IN_ANKI;
+    return profileOf(props.settings.options, props.deck.settings.profile)?.id ?? USUAL_PROFILE;
+  },
+  set(id: number) {
+    if (!props.deck.looks) return set('profile', id);
+    const isUsual = id === USUAL_PROFILE;
+    emit('save', id === AS_IN_ANKI ? { asInAnki: null } : { asInAnki: false, profile: isUsual ? null : id });
+  },
 });
 const profiles = computed(() => [
+  ...(props.deck.looks ? [{ value: AS_IN_ANKI, label: t('study.card.asInAnki') }] : []),
   { value: USUAL_PROFILE, label: t('study.card.usual') },
   ...(props.settings.options.profiles ?? []).map(({ id, name }) => ({ value: id, label: name })),
 ]);
@@ -60,7 +68,7 @@ watch(
 const nameIn = <T,>(list: ReadonlyArray<{ value: T; label: string }>, value: T) =>
   list.find((one) => one.value === value)?.label ?? '';
 /** What each thing would be again. */
-const usual = computed((): Record<Exclude<Key, 'profile'>, string> => {
+const usual = computed((): Record<Exclude<Key, 'profile' | 'asInAnki'>, string> => {
   const now = general.value;
   const onOff = (isOn: boolean) => t(isOn ? 'study.settings.on' : 'study.settings.off');
   return {
@@ -131,7 +139,7 @@ const isOwn = (key: Key) => isOwnWay(props.deck.settings, general.value, key);
       </StudyGroup>
       <StudyGroup :title="t('study.settings.cards')">
         <StudyLine :name="t('study.card.profile')">
-          <template #note>
+          <template v-if="profile !== AS_IN_ANKI" #note>
             <NuxtLink :to="localePath('/study/settings#card')" class="deck-settings__profile" data-testid="study-deck-profile-change" @click="looked = profile">
               {{ t('study.card.change') }}<UiBaseIcon :path="mdiChevronRight" w="w-[15px]" h="h-[15px]" :size="15" />
             </NuxtLink>

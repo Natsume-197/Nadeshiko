@@ -38,7 +38,9 @@
     "./ankiDeck": "./src/ankiDeck.ts",
     "./ankiHistory": "./src/ankiHistory.ts",
     "./ankiKept": "./src/ankiKept.ts",
-    "./ankiOwn": "./src/ankiOwn.ts"
+    "./ankiOwn": "./src/ankiOwn.ts",
+    "./ankiTemplate": "./src/ankiTemplate.ts",
+    "./packText": "./src/packText.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json",

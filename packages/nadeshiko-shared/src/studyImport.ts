@@ -60,6 +60,56 @@ export interface ImportedScene {
 
 /** The files of a card, each by its place here. */
 export const OWN_FILES = ['picture', 'sound', 'wordSound'] as const satisfies ReadonlyArray<keyof ImportedScene>;
+/** Past them, a file that the look of its cards names. The number of the card is then the one of the file. */
+export const LOOK_FILE = OWN_FILES.length;
+
+/**
+ * How the cards of a deck of Anki look there, to look the same here: the templates of each kind of note, and what each note
+ * says. Both come as `packText` leaves them, and only the browser that shows the card reads them.
+ */
+export interface ImportedNoteType {
+  name: string;
+  /** An `AnkiNoteType`. */
+  data: string;
+  /** The ones that its templates and its styles name. */
+  files?: ImportedFile[];
+}
+
+/** What a note says, packed inside an `ImportedNote`. */
+export interface NoteText {
+  /** In the order of the fields of its kind. */
+  fields: string[];
+  tags?: string;
+}
+
+export interface ImportedNote {
+  /** What it says first, to call its cards something when they are of no word. */
+  title?: string;
+  /** A `NoteText`. */
+  data: string;
+  files?: ImportedFile[];
+}
+
+export interface ImportedLook {
+  /** Its kind of note, by its place among those that the import began with. */
+  type: number;
+  /** The number of its note in Anki, and which of the cards of that note it is, from 0. */
+  note: number;
+  ord: number;
+  /** Its deck there, after the ones it is inside of. */
+  deck?: string;
+  /** Only the first card of a note to be sent brings it. */
+  text?: ImportedNote;
+}
+
+/** Kinds of note of an import, and letters of the longest one and of the longest note, packed. One that is longer looks as
+ * our cards do. */
+export const MAX_NOTE_TYPES = 200;
+export const MAX_NOTE_TYPE_CHARS = 2_000_000;
+export const MAX_NOTE_CHARS = 700_000;
+/** Files that a note can name. */
+export const MAX_NOTE_FILES = 500;
+export const MAX_TITLE = 120;
 
 /** Bytes of one of them, of all those of a reader, and of the ones that come together; and how many come together. */
 export const MAX_OWN_FILE_BYTES = 10_000_000;
@@ -67,7 +117,8 @@ export const MAX_OWN_FILES_BYTES = 5 * 1024 ** 3;
 export const OWN_BATCH_BYTES = 4_000_000;
 export const OWN_BATCH_FILES = 100;
 
-/** `GET /v1/user/study/files/missing`: one that has yet to come for a card here. `file` is its place in `OWN_FILES`. */
+/** `GET /v1/user/study/files/missing`: one that has yet to come for a card here. `file` is its place in `OWN_FILES`, or
+ * `LOOK_FILE`. */
 export type MissingFile = [card: number, file: number, name: string, size: number];
 
 /** `POST /v1/user/study/files`: a line of JSON with this, and then the files one after another. */
@@ -87,7 +138,7 @@ export interface OwnFilesHere {
 }
 
 export interface ImportedCard {
-  /** The word as the file writes it. */
+  /** The word as the file writes it. Empty on a card with a look of its own that is of no word. */
   word: string;
   reading?: string;
   /** Its JMdict number, when the file has one. */
@@ -108,6 +159,8 @@ export interface ImportedCard {
   /** The name of its deck. */
   deck?: string;
   own?: ImportedScene;
+  /** When it is to look as it did there. Then it comes even if the dictionary does not have its word. */
+  look?: ImportedLook;
   /** Only in our own backup: the card's key, where it was added from and the scene it keeps. */
   key?: string;
   addedFrom?: string;
@@ -139,13 +192,15 @@ export interface ImportStart {
   timeZone?: string;
   /** The name of the deck for the cards that do not say theirs. */
   deck?: string;
+  /** The kinds of note of the cards with a look of their own. */
+  types?: ImportedNoteType[];
 }
 
 export type ImportStatus = 'receiving' | 'checking' | 'ready' | 'applying' | 'done' | 'failed' | 'cancelled' | 'undone';
 
 /** What an import would bring, or brought. */
 export interface ImportFound {
-  /** Words that get a card. */
+  /** Words that get a card, and the cards of no word that come with a look of their own. */
   words: number;
   /** Words already studied here, whose histories are joined. */
   merged: number;
@@ -168,6 +223,8 @@ export interface ImportFound {
   back?: number;
   /** Meanings and notes for cards that were here without them. */
   texts?: number;
+  /** Cards that will look as they did in the other app. */
+  looks?: number;
   /** Cards left out because the dictionary does not have the word, or has several and the file does not say which. */
   unknown: number;
   ambiguous: number;

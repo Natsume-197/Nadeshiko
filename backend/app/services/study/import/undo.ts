@@ -9,6 +9,7 @@ import { loadStudySettings } from '../settings';
 import { findImport, type FilledCard, type ImportBefore } from './batches';
 import { returnDeck } from './keep';
 import { keepDate } from './plan';
+import { clearLooks, takeBackLooks } from '../own/looks';
 import { settingsAfterImportUndo, takeBackSettings } from './settings';
 import { takeBackWords } from './vocabulary';
 
@@ -184,6 +185,7 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
     );
     // Of the cards that stay.
     await db.query('DELETE FROM "StudyOwnScene" WHERE batch_id = $1', [id]);
+    await takeBackLooks(db, id, [...since.keys()]);
     await takeBackFilled(
       db,
       cards.filter(([card]) => !since.has(card)),
@@ -200,5 +202,6 @@ export async function undoImport(dataSource: DataSource, userId: number, id: num
     await db.query('UPDATE "StudySettings" SET weights_checked_at = NULL WHERE user_id = $1', [userId]);
     await db.query('DELETE FROM "StudyImportRow" WHERE batch_id = $1', [id]);
     await db.query(`UPDATE "StudyBatch" SET undone_at = now(), before = '{}' WHERE id = $1`, [id]);
+    await clearLooks(db, userId);
   });
 }

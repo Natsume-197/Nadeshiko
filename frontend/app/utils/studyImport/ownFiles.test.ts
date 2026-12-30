@@ -1,4 +1,9 @@
-import { MAX_OWN_FILE_BYTES, type MissingFile, OWN_BATCH_FILES } from '@brigadasos/nadeshiko-shared/studyImport';
+import {
+  LOOK_FILE,
+  MAX_OWN_FILE_BYTES,
+  type MissingFile,
+  OWN_BATCH_FILES,
+} from '@brigadasos/nadeshiko-shared/studyImport';
 import { describe, expect, test, vi } from 'vitest';
 import type { AnkiMedia } from '../ankiFile';
 import { liveFiles, packageFiles } from './ownFiles';
@@ -81,6 +86,18 @@ describe('the files of a package', () => {
     const files = packageFiles(media({ 'line.wav': 1_234_567 }));
     const { body } = await files.pack([[1, SOUND, 'line.wav', 1_234_567]], 7);
     expect(await open(body)).toEqual({ reader: 7, files: [[1, 1, 5]], content: 'light' });
+  });
+
+  test('of the look of a card are made lighter by what they are, but for those of its template', async () => {
+    const files = packageFiles(media({ 'cat.png': 2_000_000, '_paper.png': 2_000_000, 'line.wav': 1_234_567 }));
+    const wanted = [...['cat.png', 'line.wav', '_paper.png'].entries()].map(
+      ([at, name]): MissingFile => [at, LOOK_FILE, name, 0],
+    );
+    expect((await open((await files.pack(wanted, 7)).body)).files).toEqual([
+      [0, 3, 5],
+      [1, 3, 5],
+      [2, 3, 2_000_000],
+    ]);
   });
 
   test('never make a request that the server refuses, and the largest file goes alone', async () => {

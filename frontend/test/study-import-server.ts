@@ -45,7 +45,8 @@ export function importServer({
     if (failure) return refuse(failure);
     const [, id, step] = /\/imports(?:\/(\w+))?(?:\/(\w+))?$/.exec(path) ?? [];
     if (!id) {
-      if (method === 'GET') return ok({ imports: imports.map((one) => view(one).import).slice(0, 10) });
+      if (method === 'GET')
+        return ok({ imports: imports.filter(({ status }) => status !== 'undone').map((one) => view(one).import) });
       if (imports.some(({ status }) => status === 'applying')) return refuse(409);
       imports = imports.filter(({ status }) => status === 'done' || status === 'undone');
       const { source, cards, settings = null } = body as ImportStart;

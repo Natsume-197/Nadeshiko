@@ -81,7 +81,7 @@ const showPicker = {
 /** The ways of Anki, as Review offers them, have their own tests too. */
 const ankiWays = {
   emits: ['words', 'sync', 'file'],
-  template: `<div><button @click="$emit('words')">Solo traer mis palabras</button><button @click="$emit('sync')">Repasar en Nadeshiko y en Anki</button><button @click="$emit('file')">Pasarme a Nadeshiko</button></div>`,
+  template: `<div><button @click="$emit('words')">Solo traer mis palabras</button><button @click="$emit('sync')">Repasar en Nadeshiko y en Anki</button><button @click="$emit('file')">Importar un archivo</button></div>`,
 };
 const brought: string[] = [];
 const ankiDecks = {
@@ -438,7 +438,7 @@ test('the other two ways of Anki: its decks are chosen here, and a file is broug
   expect(page.text()).toContain('Qué puedes hacer en Nadeshiko');
   await back();
   expect(page.text()).toContain('¿Qué quieres hacer con Anki?');
-  await click('Pasarme a Nadeshiko');
+  await click('Importar un archivo');
   expect(destination).toBe('/es/study/import?from=anki');
 });
 

@@ -1,6 +1,6 @@
 import { applyReview, countCards, type StudyRules, type StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import type { StudyAnswer, StudyCard, StudyDeck, StudyOptions, StudySession } from '../app/utils/study';
-import { RULES, scene, settings, summary } from './study-fixtures';
+import { noteType, RULES, scene, settings, summary } from './study-fixtures';
 
 /** The study API in memory: what it stored for each account, and how it answers while something is wrong. */
 export class StudyServer {
@@ -32,6 +32,8 @@ export class StudyServer {
   /** The decks of the reader, and the ones that decide something for themselves. */
   theirs: StudyDeck[] = [];
   decks: StudySession['decks'] = [];
+  /** What draws the cards that came from Anki, by the number that each kind of note has. */
+  noteTypes: Record<number, ReturnType<typeof noteType>> = { 1: noteType() };
   options: Partial<StudyOptions> = {};
   rules: StudyRules = RULES;
   /** The cards of their Anki that they answered today, which count with the ones here. */
@@ -127,6 +129,11 @@ export class StudyServer {
         this.queue = this.queue.filter((card) => !(body.keys as string[]).includes(card.key));
       }
       return { cards: 1, undo: body.action === 'restart' ? ['restart-1'] : [] };
+    }
+    if (call.startsWith('GET /note-types/')) {
+      const type = this.noteTypes[Number(call.split('/').at(-1))];
+      if (!type) throw Object.assign(new Error('gone'), { status: 404 });
+      return type;
     }
     return {};
   }

@@ -1,3 +1,13 @@
+import type { AnkiDeckCard } from '@brigadasos/nadeshiko-shared/ankiDeck';
+
+/** A card as Anki draws it, with all that its frame needs. */
+export interface DrawnCard extends Pick<AnkiDeckCard, 'front' | 'back' | 'bodyClass' | 'sounds'> {
+  /** Those of its note type, as HTML. */
+  styles: string;
+  /** Where its files are, by their names. */
+  folder: string;
+}
+
 /** One side of a card, as Anki gives it to the page that draws it. */
 export interface CardSide {
   /** Null while it is on its way. */

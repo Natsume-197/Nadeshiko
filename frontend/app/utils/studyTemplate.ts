@@ -1,6 +1,6 @@
+import { fillTemplate } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import type { CardTemplateId } from '#shared/utils/cardTemplates';
 import { toHiragana } from '#shared/utils/wordEntry';
-import { renderCardSide } from '~/utils/ankiCardPreview';
 import { definitionHtml, escapeHtml, minedWord } from '~/utils/ankiWord';
 import { replayButton } from '~/utils/cardFrame';
 import { cardFace, type FaceCard, faceFiles, type FaceContext, type FilePlace } from '~/utils/studyCardFace';
@@ -218,7 +218,7 @@ export function templateSide(
   t: FaceContext['t'],
 ): { html: string; sounds: string[] } {
   const sounds: string[] = [];
-  const html = renderCardSide(back ? template.back : template.front, new Map(fields), back).replace(
+  const html = fillTemplate(back ? template.back : template.front, fields, { isBack: back }).replace(
     /\[sound:([^\]]+)\]/g,
     (_, sound: string) => replayButton(back ? 'a' : 'q', sounds.push(sound) - 1),
   );

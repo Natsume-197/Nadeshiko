@@ -3,6 +3,7 @@ import type { DataSource } from 'typeorm';
 import { ankiCardKey, isAnkiDeck } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import {
   elapsedBetween,
+  isNoteTarget,
   KNOWN_INTERVAL_DAYS,
   parseStudyCardKey,
   recallOf,
@@ -48,6 +49,7 @@ import {
 import type { Db } from './db';
 import { cardHistories } from './export';
 import { memoryOfCard } from './memory';
+import { loadTitles, TITLE_SQL } from './own/looks';
 import { describeOwn, hasOwnScene, loadOwn, type OwnScene } from './own/scenes';
 import { countScenes } from './scenes';
 import { describeStudyCards, type StudyReader, type StudySessionCard } from './session';
@@ -111,7 +113,7 @@ const STANDING_SQL = `CASE
 /** What each order goes by, and whether it begins with the most of it. */
 const SORTS: Record<CardSort, { by: string; most?: true }> = {
   due: { by: 'c.due_at' },
-  reading: { by: 'c.reading COLLATE "ja-x-icu"' },
+  reading: { by: `COALESCE(${TITLE_SQL}, c.reading) COLLATE "ja-x-icu"` },
   reviewed: { by: 'c.last_review_at', most: true },
   added: { by: 'c.created_at', most: true },
   common: { by: '(SELECT f.rank FROM dict.frequency f WHERE f.word_id = c.word_id)' },
@@ -175,14 +177,15 @@ export function searchSql({ q, kana }: CardSearch, param: (value: string) => str
       `(SELECT bool_or(${test}) FROM dict.form f WHERE f.word_id = c.word_id AND f.active)`;
     return {
       found: `(c.reading LIKE ${param(`%${escapeLikePattern(said)}%`)} OR c.meaning ILIKE ${written} OR c.note ILIKE ${written}
-        OR ${forms(`f.text LIKE ${written}`)})`,
-      whole: `(c.reading = ${param(said)} OR ${forms(`f.text = ${param(q)}`)})`,
+        OR ${forms(`f.text LIKE ${written}`)} OR ${TITLE_SQL} ILIKE ${written})`,
+      whole: `(c.reading = ${param(said)} OR ${forms(`f.text = ${param(q)}`)} OR ${TITLE_SQL} = ${param(q)})`,
     };
   }
   const start = param(wordStart(q));
   const spelled = kana ? param(kana) : null;
   return {
     found: `(${spelled ? `starts_with(c.reading, ${spelled}) OR` : ''} c.meaning ~* ${start} OR c.note ~* ${start}
+      OR ${TITLE_SQL} ~* ${start}
       OR (SELECT bool_or(g->>'text' ~* ${start})
             FROM dict.sense s CROSS JOIN LATERAL jsonb_array_elements(s.glosses) g WHERE s.word_id = c.word_id))`,
     whole: spelled ? `c.reading = ${spelled}` : 'false',
@@ -254,8 +257,8 @@ export function wordOfCard(
   };
 }
 
-/** The words of some cards for a list, with the key of each card. Some of their Anki are no word of the dictionary: then
- * it is what their card says. */
+/** The words of some cards for a list, with the key of each card. Some are no word of the dictionary: then it is what their
+ * card says. */
 export async function describeWords(
   db: Db,
   rows: ReadonlyArray<Pick<StudyCardRow, 'id' | 'word_id' | 'reading' | 'kind' | 'meaning' | 'note' | 'source_id'>>,
@@ -263,13 +266,18 @@ export async function describeWords(
 ): Promise<Array<ReturnType<typeof wordOfCard> & Pick<ListedCard, 'key'>>> {
   const ids = rows.map((row) => row.word_id);
   const words = new Map((await wordSummaries(db, ids, locale)).map((word) => [word.id, word]));
+  const titles = await loadTitles(
+    db,
+    rows.flatMap((row) => (isNoteTarget(row.word_id) ? row.id : [])),
+  );
   return rows.map((row) => {
     const word = words.get(row.word_id);
     const inAnki = isAnkiDeck(row.source_id);
+    const headword = inAnki && !word ? (row.note ?? '') : isNoteTarget(row.word_id) && (titles.get(row.id) ?? '');
     return {
       key: inAnki ? ankiCardKey(row.id) : keyOfRow(row),
       ...wordOfCard(row, word),
-      ...(inAnki && !word && { headword: row.note ?? '' }),
+      ...(headword !== false && { headword }),
     };
   });
 }
@@ -402,11 +410,11 @@ async function placeOf(
   settings: StudySettings,
   { id, deck_id: deck, state, kind, standing }: ListedRow,
 ): Promise<number | null> {
-  if (state !== 0 || kind !== 0 || standing !== 'new') return null;
+  if (state !== 0 || kind === kindCode('listening') || standing !== 'new') return null;
   const [row]: Array<{ place: number }> = await db.query(
     `SELECT place FROM (
        SELECT c.id, row_number() OVER (ORDER BY c.due_at > now(), c.created_at, c.id)::int AS place FROM "StudyCard" c
-        WHERE c.user_id = $1 AND c.kind = 0 AND c.state = 0 AND c.deck_id IS NOT DISTINCT FROM $2 AND ${comesUp(settings)}
+        WHERE c.user_id = $1 AND c.kind <> 1 AND c.state = 0 AND c.deck_id IS NOT DISTINCT FROM $2 AND ${comesUp(settings)}
      ) line WHERE id = $3`,
     [userId, deck, id],
   );

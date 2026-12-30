@@ -2,6 +2,7 @@
 import { IMPORT_MAX_CARDS, MAX_OWN_FILES_BYTES, type StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import { formatBytes } from '~/utils/formatBytes';
 import type { LeftBehind } from '~/utils/studyImport/cards';
+import { isOnlyOurs, unitOf } from '~/utils/studyImport/found';
 import { lengthText } from '~/utils/studyStats';
 import { easyDayNames } from '~/utils/studyWorkload';
 
@@ -25,10 +26,10 @@ const MANY = 100;
 const found = computed(() => props.one.found);
 const isNothing = computed(() => {
   if (!found.value) return true;
-  const { words, back = 0, reviews, vocabulary, merged, texts = 0, pictures, sounds } = found.value;
+  const { words, back = 0, reviews, vocabulary, merged, texts = 0, looks = 0, pictures, sounds } = found.value;
   // With all its words here, our own backup still has how they had it set up.
   const settings = props.one.source === 'nadeshiko' ? merged : 0;
-  return words + back + reviews + vocabulary + texts + pictures + sounds + settings === 0;
+  return words + back + reviews + vocabulary + texts + looks + pictures + sounds + settings === 0;
 });
 
 // Before they say yes, My vocabulary is only named: a link would take them out of the import half way.
@@ -40,7 +41,8 @@ const say = (key: string, count: number) =>
   );
 
 const lines = computed(() =>
-  (['scenes', 'notes', 'back', 'merged', 'texts', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {
+  (['looks', 'scenes', 'notes', 'back', 'merged', 'texts', 'vocabulary', 'paused', 'due'] as const).flatMap((what) => {
+    if (isOnlyOurs(found.value, what)) return [];
     const count = found.value?.[what] ?? 0;
     // Without a review that they do not have, there is no history to join to theirs.
     const isUntouched = what === 'merged' && found.value?.reviews === 0;
@@ -109,7 +111,7 @@ const settings = computed(() => {
           <b data-testid="study-import-words">{{ say('found.newReviews', found.reviews) }}</b>
         </p>
         <p v-else-if="found.words > 0">
-          <b data-testid="study-import-words">{{ t('study.words', { count: formatNumber(found.words) }, found.words) }}</b>
+          <b data-testid="study-import-words">{{ t(unitOf(found), { count: formatNumber(found.words) }, found.words) }}</b>
           <span data-testid="study-import-reviews">{{ found.reviews > 0 ? say('found.reviews', found.reviews) : t('study.import.found.noReviews') }}</span>
         </p>
         <ul v-if="lines.length > 0">

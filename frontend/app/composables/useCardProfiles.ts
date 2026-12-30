@@ -1,7 +1,7 @@
 import { CARD_SETTINGS, type CardProfile, PROFILE_LIMITS, profileOf } from '@brigadasos/nadeshiko-shared/studyApi';
 import type { StudyDeck, StudyOptions, StudySettings, StudySettingsPatch } from '~/utils/study';
 import { posthog } from '~/utils/posthogClient';
-import { isOnlyAnki } from '~/utils/studyDecks';
+import { isAsInAnki, isOnlyAnki } from '~/utils/studyDecks';
 import { USUAL_PROFILE } from '~/utils/studyOption';
 
 /** What a change of a profile needs of whoever holds the settings. */
@@ -49,9 +49,11 @@ export function useCardProfiles({ settings, decks, deck, save, assign }: Profile
   });
   const profile = computed(() => profileOf(settings().options, chosen.value));
   const name = computed(() => profile.value?.name ?? t('study.card.usual'));
-  /** The decks that go by it. Those with only cards of their Anki look as they do there. */
+  /** The decks that go by it. Those of their Anki, and the ones that came from it, look as they do there. */
   const users = computed(
-    () => decks()?.filter((one) => !isOnlyAnki(one) && idOf(one.settings.profile) === chosen.value) ?? null,
+    () =>
+      decks()?.filter((one) => !isOnlyAnki(one) && !isAsInAnki(one) && idOf(one.settings.profile) === chosen.value) ??
+      null,
   );
   /** The settings with what this profile says of the cards. */
   const now = computed((): StudySettings => {

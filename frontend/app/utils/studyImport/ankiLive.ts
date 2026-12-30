@@ -1,4 +1,5 @@
 import { type AnkiAnswer, ankiSettings } from '@brigadasos/nadeshiko-shared/ankiCards';
+import type { AnkiNoteType } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import { studyDayOf, studyDayStart } from '@brigadasos/nadeshiko-shared/studyDay';
 import { escapeAnkiTerm } from '~/utils/ankiMining';
 import {
@@ -14,6 +15,8 @@ import {
   spread,
 } from '~/utils/studyImport/anki';
 import { isRecord, numberOf, type ReadCards, recordsOf } from '~/utils/studyImport/cards';
+import { type NoteLooks, noteLooks } from '~/utils/studyImport/looks';
+import { liveMedia } from '~/utils/studyImport/ownFiles';
 
 /** The cards of the Anki open on this computer, through its AnkiConnect add-on. */
 
@@ -46,7 +49,8 @@ async function search(
   return answers.map(({ result }) => idsOf(result));
 }
 
-const inDeck = (name: string) => `"deck:${escapeAnkiTerm(name)}"`;
+/** A search for a deck finds what is inside its own decks too. */
+const onlyIn = (name: string) => `"deck:${escapeAnkiTerm(name)}" -"deck:${escapeAnkiTerm(name)}::*"`;
 const ofKind = (name: string) => `"note:${escapeAnkiTerm(name)}"`;
 
 /** The fields of a note or a card in their order. */
@@ -60,6 +64,33 @@ function fieldsOf(raw: unknown): Array<[name: string, value: string]> {
     .sort((a, b) => (numberOf(a.order) ?? 0) - (numberOf(b.order) ?? 0))
     .map(({ name, value }) => [name, String(value ?? '')]);
 }
+const valuesOf = (raw: unknown): string[] => fieldsOf(raw).map(([, value]) => value);
+
+/** The templates of a kind of note. AnkiConnect does not say when its cards are the gaps of a text, but then it has only one
+ * template, which asks for them. */
+async function typeOf(ask: AskAnki, name: string, fields: readonly string[]): Promise<AnkiNoteType> {
+  const templates = await ask('modelTemplates', { modelName: name });
+  const cards = Object.entries(isRecord(templates) ? templates : {}).map(([card, sides]) => {
+    const { Front = '', Back = '' } = isRecord(sides) ? sides : {};
+    return { name: card, front: String(Front), back: String(Back) };
+  });
+  const isCloze = cards.length === 1 && /\{\{(?:[^{}]*:)?cloze:/.test(cards[0]?.front ?? '');
+  return { name, isCloze, css: '', fields: fields.map((field) => ({ name: field })), cards };
+}
+
+/** The same with its styles, and with the letters that an answer is typed in, which an older AnkiConnect does not say. */
+async function dressed(ask: AskAnki, type: AnkiNoteType): Promise<AnkiNoteType> {
+  const styling = await ask('modelStyling', { modelName: type.name });
+  const fonts = await ask('modelFieldFonts', { modelName: type.name }).catch(() => null);
+  return {
+    ...type,
+    css: String((isRecord(styling) && styling.css) || ''),
+    fields: type.fields.map(({ name }) => {
+      const letter = isRecord(fonts) && isRecord(fonts[name]) ? fonts[name] : {};
+      return { name, ...(typeof letter.font === 'string' && { font: letter.font }), size: numberOf(letter.size) };
+    }),
+  };
+}
 
 async function namesOf(ask: AskAnki, action: 'deckNames' | 'modelNames'): Promise<string[]> {
   const names = await ask(action);
@@ -70,7 +101,7 @@ async function namesOf(ask: AskAnki, action: 'deckNames' | 'modelNames'): Promis
  * The number of today in their collection. AnkiConnect does not say it, but Anki can look for the cards that come back so
  * many days from now or later, and the number of this one's day is known.
  */
-async function todayThere(ask: AskAnki, { card, due }: AnkiRow): Promise<number> {
+async function todayThere(ask: AskAnki, { card, due }: Pick<AnkiRow, 'card' | 'due'>): Promise<number> {
   let [near, far] = [-FURTHEST_DAY, FURTHEST_DAY];
   while (far - near > 1) {
     const days = Math.floor((near + far) / 2);
@@ -93,8 +124,7 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
   const [studied = [], lent = [], ...found] = await search(ask, 'findNotes', [
     '-is:new',
     'deck:filtered',
-    // A search for a deck finds what is inside its own decks too.
-    ...decks.map((name) => `${inDeck(name)} -"deck:${escapeAnkiTerm(name)}::*"`),
+    ...decks.map(onlyIn),
     ...kindNames.map(ofKind),
   ]);
   const isStudied = new Set(studied);
@@ -111,6 +141,17 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
     const setup = await ask('getDeckConfig', { deck });
     if (isRecord(setup) && setup.dyn) filtered.add(deck);
   }
+
+  const kinds: NoteKind[] = [];
+  for (const [index, name] of kindNames.entries()) {
+    const notes = found[decks.length + index] ?? [];
+    if (notes.length === 0) continue;
+    const some = recordsOf(await ask('notesInfo', { notes: spread(notes, SAMPLES) }));
+    const fields = fieldsOf(some[0]?.fields).map(([field]) => field);
+    const samples = some.map((note) => valuesOf(note.fields));
+    kinds.push({ id: name, name, fields, type: await typeOf(ask, name, fields), samples });
+  }
+
   const groups = decks.flatMap((deck, index) => {
     if (filtered.has(deck)) return [];
     const counts = new Map<string, { notes: number; fresh: number }>();
@@ -120,23 +161,17 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
       const count = counts.get(kind) ?? { notes: 0, fresh: 0 };
       counts.set(kind, { notes: count.notes + 1, fresh: count.fresh + (isStudied.has(note) ? 0 : 1) });
     }
-    return [...counts].map(([kind, count]) => ({ deck, kind, ...count }));
+    return [...counts].map(([kind, count]) => ({ deck, kind, ...count, cards: count.notes, freshCards: count.fresh }));
   });
-
-  const kinds: NoteKind[] = [];
-  for (const [index, name] of kindNames.entries()) {
-    const notes = found[decks.length + index] ?? [];
-    if (notes.length === 0) continue;
-    const some = recordsOf(await ask('notesInfo', { notes: spread(notes, SAMPLES) }));
-    const templates = await ask('modelTemplates', { modelName: name });
-    kinds.push({
-      id: name,
-      name,
-      fields: fieldsOf(some[0]?.fields).map(([field]) => field),
-      fronts: Object.values(isRecord(templates) ? templates : {}).map((card) =>
-        String(isRecord(card) ? card.Front : ''),
-      ),
-      samples: some.map((note) => fieldsOf(note.fields).map(([, value]) => value)),
+  // The cards of a note are only counted where it can have more than one.
+  const withSeveral = new Set(kinds.flatMap(({ id, type }) => (type.isCloze || type.cards.length > 1 ? [id] : [])));
+  const several = groups.filter(({ kind }) => withSeveral.has(kind));
+  if (several.length > 0) {
+    const theirs = several.map(({ deck, kind }) => `${onlyIn(deck)} ${ofKind(kind)}`);
+    const counted = await search(ask, 'findCards', [...theirs, ...theirs.map((one) => `${one} is:new`)]);
+    several.forEach((group, at) => {
+      group.cards = counted[at]?.length ?? 0;
+      group.freshCards = counted[several.length + at]?.length ?? 0;
     });
   }
 
@@ -159,16 +194,40 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
     }
   }
 
+  async function looksOf(some: readonly NoteKind[]): Promise<NoteLooks> {
+    const whole: Array<Pick<NoteKind, 'id' | 'type'>> = [];
+    for (const { id, type } of some) whole.push({ id, type: await dressed(ask, type) });
+    return noteLooks(whole, await liveMedia(ask));
+  }
+
+  /** What each note says, asked for with the ones that come after it. */
+  function noteReader({ cards }: ReadCards, looks: NoteLooks): NonNullable<ReadCards['noteOf']> {
+    const notes = [...new Set(cards.flatMap(({ look }) => look?.note ?? []))];
+    let near = new Map<number, Record<string, unknown>>();
+    return async (note) => {
+      if (!near.has(note)) {
+        const from = notes.indexOf(note);
+        const said = recordsOf(await ask('notesInfo', { notes: notes.slice(from, from + BATCH) }));
+        near = new Map(said.map((one) => [Number(one.noteId), one]));
+      }
+      const { modelName, fields, tags } = near.get(note) ?? {};
+      if (!isRecord(fields)) return undefined;
+      return looks.noteOf(String(modelName), valuesOf(fields), Array.isArray(tags) ? tags.join(' ') : '');
+    };
+  }
+
   return {
     overview,
     async read(choice, progress) {
-      // Which files there are is seen when they are asked for.
-      const cards = ankiCards(kinds, choice, () => 0);
-      const wanted = Object.keys(choice.fields).map(ofKind).join(' OR ');
+      const inside = new Set(groups.flatMap(({ deck, kind }) => (choice.decks.includes(deck) ? [kind] : [])));
+      const looks = choice.asInAnki ? await looksOf(kinds.filter(({ id }) => inside.has(id))) : null;
+      // Which files a scene of theirs has is seen when they are asked for.
+      const cards = ankiCards(kinds, choice, () => 0, looks?.placeOf);
+      const wanted = looks ? '' : ` (${Object.keys(choice.fields).map(ofKind).join(' OR ')})`;
       const ofDecks = await search(
         ask,
         'findCards',
-        choice.decks.map((name) => `${inDeck(name)} -"deck:${escapeAnkiTerm(name)}::*" (${wanted})`),
+        choice.decks.map((name) => onlyIn(name) + wanted),
       );
       const deckOf = new Map(ofDecks.flatMap((ids, index) => ids.map((id) => [id, choice.decks[index]] as const)));
       const all = [...deckOf.keys()];
@@ -180,7 +239,7 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
             note: Number(info.note),
             kind: String(info.modelName),
             deck: deckOf.get(Number(info.cardId)),
-            values: fieldsOf(info.fields).map(([, value]) => value),
+            values: valuesOf(info.fields),
             ord: numberOf(info.ord) ?? 0,
             type: numberOf(info.type) ?? 0,
             queue: numberOf(info.queue) ?? 0,
@@ -219,7 +278,8 @@ export async function readLiveAnki(ask: AskAnki, timeZone: string): Promise<Live
       const firstDay = dated && studyDayOf(Date.now(), timeZone, DAY_START) - (await todayThere(ask, dated));
       // At noon it is the same day wherever the reader makes their day begin.
       const dayAt = (day: number) => (firstDay === undefined ? undefined : studyDayStart(firstDay + day, timeZone, 12));
-      return cards.read((card) => history.get(card) ?? [], dayAt, settings);
+      const read = cards.read((card) => history.get(card) ?? [], dayAt, settings);
+      return looks ? { ...read, types: looks.types, noteOf: noteReader(read, looks) } : read;
     },
   };
 }

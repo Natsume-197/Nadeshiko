@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import type { StudyRating } from '@brigadasos/nadeshiko-shared/study';
 import type { CardDrag, DragSide } from '~/utils/cardDrag';
-import { type DeckCard, deckPictures, deckSide, deckSound, unfinishedCards } from '~/utils/ankiDeck';
+import { deckPictures, deckSide, deckSound, type FramedCard, isDeckCard, unfinishedCards } from '~/utils/ankiDeck';
 import CardFrame from '../CardFrame.vue';
 import CardStage from '../CardStage.vue';
 
-/** A card of the reader's Anki deck on the table, as Anki draws it. */
+/** A card on the table as Anki draws it: one of a deck of theirs there, or one that came from it in a file. */
 const props = defineProps<{
-  card: DeckCard;
+  card: FramedCard;
   /** Another kind of card is on the table, and this one only has its frame ready. */
   idle?: boolean;
   revealed: boolean;
   label: string;
-  next: readonly DeckCard[];
+  next: readonly FramedCard[];
   /** Whose deck it is: what they choose inside their cards stays on this device for them. */
   reader: number;
   /** The keys of the review. */
@@ -42,7 +42,10 @@ const side = computed(() => {
   // One that is only looked at is seen from its beginning, and not from where the answer begins.
   return props.looking ? { ...drawn, back: false } : drawn;
 });
-const ahead = computed(() => [...new Set(props.next.flatMap(deckPictures))]);
+/** Another folder is another page in the frame, which would bring them again. */
+const ahead = computed(() => [
+  ...new Set(props.next.filter(({ folder }) => folder === props.card.folder).flatMap(deckPictures)),
+]);
 
 /** Code that a card leaves for later has this long to stop the page. */
 const SAFE_AFTER_MS = 1_000;
@@ -149,6 +152,6 @@ function answer(to: DragSide) {
     <button type="button" class="review__tool" @click="tryAgain">
       {{ t(trouble === 'stopped' ? 'ankiDeck.review.anyway' : 'study.review.retry') }}
     </button>
-    <button v-if="!looking" type="button" class="review__tool" data-testid="anki-deck-leave" @click="emit('leave')">{{ t('ankiDeck.review.leave') }}</button>
+    <button v-if="!looking" type="button" class="review__tool" data-testid="anki-deck-leave" @click="emit('leave')">{{ t(isDeckCard(card) ? 'ankiDeck.review.leave' : 'ankiDeck.review.skip') }}</button>
   </p>
 </template>

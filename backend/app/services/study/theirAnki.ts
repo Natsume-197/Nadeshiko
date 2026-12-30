@@ -66,11 +66,14 @@ export const cardsInAnki = (reviewed = false): string => `
     FROM "AnkiEntry" their LEFT JOIN "StudyDeck" own ON own.anki_deck_id = their.deck_id
    WHERE deck_id IN ${reviewed ? THEIR_DECKS : `(SELECT id FROM "AnkiDeck" WHERE user_id = $1)`}`;
 
+/** With a card as `c`: there is something to show of it. One of no word that was deleted long ago has nothing left. */
+const CAN_BE_SHOWN = '(c.kind <> 4 OR EXISTS (SELECT 1 FROM "StudyCardLook" l WHERE l.card_id = c.id))';
+
 /** All that a list of cards can show, with the same columns: the cards of reader `$1`, and the words of the decks of their
  * Anki, also of a paused one, or only `reviewed`. Of a word that is in both, the one that is asked. */
 export const listedCards = (columns: string, reviewed = false): string => `(
   SELECT ${columns}, c.created_at FROM "StudyCard" c
-   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()})
+   WHERE c.user_id = $1 AND (c.removed_at IS NOT NULL OR NOT ${askedInAnki()}) AND ${CAN_BE_SHOWN}
   UNION ALL
   ${cardsInAnki(reviewed)} AND main
      AND NOT EXISTS (SELECT 1 FROM "StudyCard" c

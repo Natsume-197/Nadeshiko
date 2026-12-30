@@ -40,6 +40,8 @@ Você pode desfazer um resgate por 7 dias. Os valores originais ficam salvos por
 
 Quando você aprende palavras em Revisar, sua conta guarda essas palavras, cada uma das suas respostas (o que você respondeu, quando, quanto tempo levou e qual cena viu), os significados e as notas que você escreve, seus baralhos e de onde vêm as palavras deles, os episódios que marca como vistos e suas configurações, incluindo seu fuso horário. Usamos esses dados para decidir quando cada palavra volta, para ajustar essas datas ao jeito como você se lembra e para mostrar suas estatísticas. O histórico, os significados e as notas que você traz do Jiten, do jpdb ou do Anki são guardados da mesma forma. A cópia de trabalho que fazemos enquanto você decide o que trazer é apagada após 7 dias.
 
+Se você trouxer um arquivo do Anki e deixar os cartões como estão no Anki, também guardamos o design, todos os campos e as etiquetas deles, para mostrá-los assim. Nós os apagamos quando você desfaz a importação ou exclui sua conta, e 30 dias depois de você excluir o cartão.
+
 Se você também trouxer as imagens e os sons dos seus cartões, nós os guardamos junto com a frase e a tradução que cada um tinha, para mostrá-los quando você revisa. Ninguém mais pode abri-los. Você pode apagar todos de uma vez nas configurações de Revisar, e eles também são apagados se você desfizer a importação ou excluir sua conta. Os de um cartão que você exclui ficam por mais 30 dias.
 
 Se você ativar a revisão sem conexão, seus próximos cartões, com as imagens e o áudio, ficam nesse navegador até você desativá-la ou sair da conta. Se você pedir um lembrete diário, usamos o horário que escolher.

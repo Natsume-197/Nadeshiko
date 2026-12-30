@@ -1,7 +1,14 @@
 import type { Media, MediaSummary } from '@brigadasos/nadeshiko-sdk';
-import type { CardsLeft, StudyRating, StudyRules, StudySchedule } from '@brigadasos/nadeshiko-shared/study';
-import type { ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
+import {
+  type CardsLeft,
+  parseStudyCardKey,
+  type StudyRating,
+  type StudyRules,
+  type StudySchedule,
+} from '@brigadasos/nadeshiko-shared/study';
+import type { ImportedLook, ImportedNoteType, ImportedScene } from '@brigadasos/nadeshiko-shared/studyImport';
 import type { AnnotatedSegment, SearchResult } from '~/types/search';
+import type { DrawnCard } from '~/utils/cardFrame';
 import type { MatchSpan, SlimToken } from '~/utils/tokenEnrichment';
 import type { DictionaryWord } from '~/utils/wordCard';
 import type {
@@ -16,6 +23,7 @@ import type {
   SourceOptions,
   StudyCounts,
   StudyGlance,
+  StudyLook,
   StudyOptions,
   StudySettings,
   StudySettingsPatch,
@@ -71,7 +79,7 @@ export interface OwnScene {
 
 export interface StudyCard {
   kanji?: import('@brigadasos/nadeshiko-shared/studyApi').KanjiExercise;
-  /** `wordId:reading:kind`, `kanji:character:skill` or `kana:unit:skill`. */
+  /** `wordId:reading:kind`, `kanji:character:skill`, `kana:unit:skill` or, of a note from Anki, `note:number.place`. */
   key: string;
   /** The deck it is in, or the one it goes to with its first answer. Null for one that is in none. */
   deck: number | null;
@@ -82,6 +90,10 @@ export interface StudyCard {
   /** None while it shows `own`, or when no scene has the word. */
   scene: StudyScene | null;
   own?: OwnScene | null;
+  /** How it looked in Anki, for one that came from there in a file and looks so here. */
+  look?: StudyLook | null;
+  /** The same once it is drawn. A card with this shows nothing of ours. */
+  drawn?: DrawnCard;
   /** The word said alone, when the reader brought that too. */
   wordSound?: string | null;
   /** Another common word is written the same, so the front shows the sentence too. */
@@ -99,6 +111,9 @@ export interface StudyCard {
   /** From the ones this device keeps, dealt without the server. */
   kept?: true;
 }
+
+/** Whether it is of no word: one that came from Anki, and has only what its note says there. */
+export const isOfNoWord = ({ key }: Pick<StudyCard, 'key'>): boolean => parseStudyCardKey(key)?.kind === 'card';
 
 /** What our own card takes from them. */
 export type CardLook = Pick<
@@ -258,6 +273,8 @@ export interface ExportedCard {
   reviews: ExportedReview[];
   /** What it had in the app it came from, as an import brings it. */
   own?: ImportedScene;
+  /** How it looked in Anki, for whoever asked for it: `type` is the number that its kind of note has here. */
+  look?: ImportedLook;
   content?: Pick<StudyCard, 'word' | 'scene' | 'own' | 'wordSound' | 'ambiguous' | 'kanji'>;
 }
 
@@ -321,6 +338,8 @@ export const studyApi = {
       body: { locale, timeZone: deviceTimeZone(), reader },
       timeout: TIMEOUT_MS,
     }),
+  /** The templates of a kind of note, which never change. */
+  noteType: (id: number) => $fetch<ImportedNoteType>(`${STUDY_API}/note-types/${id}`, { timeout: TIMEOUT_MS }),
   /** One of the reader's cards, to see a design on it. */
   sample: (locale: 'en' | 'es') => $fetch<{ card: StudyCard | null }>(`${STUDY_API}/sample`, { query: { locale } }),
   reviews: (reviews: StudyAnswer[], reader: number) =>
@@ -434,9 +453,10 @@ export const studyApi = {
       method: 'PATCH',
       body: { key, ...change, reader, existing, deck: deck ?? undefined, source: source ?? undefined },
     }),
-  exportPage: (after: string, content: boolean, locale: 'en' | 'es', signal?: AbortSignal) =>
+  /** `content` is what they show here, and `looks` how they looked in Anki. */
+  exportPage: (after: string, of: 'content' | 'looks', locale: 'en' | 'es', signal?: AbortSignal) =>
     $fetch<StudyExportPage>(`${STUDY_API}/export`, {
-      query: { after, locale, ...(content ? { content: 1 } : {}) },
+      query: { after, locale, [of]: 1 },
       signal,
       retry: 2,
       retryDelay: 1000,

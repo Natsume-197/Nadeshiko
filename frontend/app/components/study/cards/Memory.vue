@@ -4,12 +4,12 @@ import type { StudySchedule } from '@brigadasos/nadeshiko-shared/study';
 import { type AnkiCardDetail, type CardDetail, formatDays, formatDueIn, formatInterval } from '~/utils/studyCards';
 import { recallAt, recallPaths } from '~/utils/recallCurve';
 
-/** How well a card is remembered: since the first answer, today, and what the next date comes from. One that is `inAnki` is
- * only changed there. */
+/** How well a card is remembered: since the first answer, today, and what the next date comes from. One that is `fixed`
+ * looks as it does in Anki, and has no scene of ours to change. */
 const props = defineProps<{
   detail: CardDetail | AnkiCardDetail;
   schedule: StudySchedule;
-  inAnki?: boolean;
+  fixed?: boolean;
   busy?: boolean;
 }>();
 const emit = defineEmits<{ scenes: [] }>();
@@ -87,7 +87,7 @@ const facts = computed(() => {
     <div v-if="detail.slipping" class="card-memory__slipping" data-testid="study-card-slipping">
       <UiBaseIcon :path="mdiAlertOutline" w="w-[18px]" h="h-[18px]" :size="18" class="card-memory__alert" />
       <span :title="t('study.cards.leechAbout')">{{ t('study.cards.mark.slipping') }}</span>
-      <button v-if="!inAnki && detail.standing !== 'removed'" type="button" :disabled="busy" data-testid="study-card-change-scene" @click="emit('scenes')">{{ t('study.cards.memory.change') }}</button>
+      <button v-if="!fixed && detail.standing !== 'removed'" type="button" :disabled="busy" data-testid="study-card-change-scene" @click="emit('scenes')">{{ t('study.cards.memory.change') }}</button>
     </div>
 
     <p v-if="hint" class="card-memory__hint">{{ hint }}</p>

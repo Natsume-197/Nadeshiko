@@ -10,12 +10,14 @@ import {
   mdiSwapHorizontal,
 } from '@mdi/js';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import { useAnkiLooks } from '~/composables/useAnkiLooks';
 import type { CardActions } from '~/composables/useCardActions';
 import { useCardChanges } from '~/composables/useCardChanges';
 import type { CardDeck } from '~/composables/useCardDecks';
+import { framedOf } from '~/utils/ankiDeck';
 import { apiErrorStatus, handleApiError } from '~/utils/apiError';
 import { buildWordSearchPath } from '~/utils/routes';
-import type { StudyScene } from '~/utils/study';
+import { isOfNoWord, type StudyScene } from '~/utils/study';
 import {
   type AnkiCardDetail,
   type CardChange,
@@ -58,6 +60,7 @@ const { formatNumber } = useFormat();
 const localePath = useLocalePath();
 const { openDropdownId, isTokenTooltipOpen } = useDropdownState();
 const { lookOf } = useCardChanges();
+const { withLook } = useAnkiLooks();
 const { progress, changes } = props.actions;
 
 const detail = shallowRef<CardDetail | null>(null);
@@ -71,6 +74,9 @@ const busy = computed(() => progress.value !== null || loading.value);
 const over = ref<'edit' | 'scenes' | 'word' | 'deck' | null>(null);
 const saving = ref(false);
 const card = computed(() => detail.value?.card ?? null);
+/** As it is in Anki, for one that came from there and looks so. */
+const framed = computed(() => card.value && framedOf(card.value));
+const isWord = computed(() => card.value !== null && !card.value.kanji && !isOfNoWord(card.value));
 let latest = 0;
 
 async function load() {
@@ -89,9 +95,10 @@ async function load() {
       theirs.value = found;
     } else {
       const found = await studyCardsApi.detail(key, language, props.next);
+      const drawn = await withLook(found.card);
       if (turn !== latest) return;
       theirs.value = null;
-      detail.value = found;
+      detail.value = { ...found, card: drawn };
     }
   } catch (error) {
     if (turn !== latest) return;
@@ -154,7 +161,7 @@ const main = computed(() => {
   if (standing.value === 'next') return [lookOf('known'), lookOf('ignore')];
   return [
     lookOf(isResting(detail.value) ? 'resume' : 'suspend'),
-    ...(card.value?.kanji || standing.value === 'known' ? [] : [lookOf('known')]),
+    ...(!isWord.value || standing.value === 'known' ? [] : [lookOf('known')]),
   ];
 });
 const isLive = computed(() => standing.value !== null && standing.value !== 'removed' && standing.value !== 'next');
@@ -232,25 +239,26 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
       <div v-if="detail && card" class="card-window__side is-card">
         <section class="nd-study-box card-window__card" :aria-label="t('study.cards.column.word')">
           <StudyKanjiCard v-if="card.kanji" :exercise="card.kanji" :scene="card.scene" revealed />
+          <StudyCardsDrawn v-else-if="framed" :card="framed" :label="card.word.headword" :standing="detail.standing" :about="deckName" />
           <StudyCardsFace v-else :card="card"  :standing="detail.standing" :deck="deckName" @search="openWord" />
           <div class="card-window__actions">
-            <button v-if="isLive && !card.kanji" type="button" :disabled="busy" data-testid="study-card-edit" @click="over = 'edit'">
+            <button v-if="isLive && !card.kanji && !framed" type="button" :disabled="busy" data-testid="study-card-edit" @click="over = 'edit'">
               <UiBaseIcon :path="mdiPencilOutline" w="w-[18px]" h="h-[18px]" :size="18" />{{ t('study.review.edit') }}
             </button>
-            <button v-if="isLive && !card.kanji && hasScenes" type="button" :disabled="busy" data-testid="study-card-scenes" @click="over = 'scenes'">
+            <button v-if="isLive && !card.kanji && !framed && hasScenes" type="button" :disabled="busy" data-testid="study-card-scenes" @click="over = 'scenes'">
               <UiBaseIcon :path="mdiMovieOpenOutline" w="w-[18px]" h="h-[18px]" :size="18" />{{ scenesText }}
             </button>
             <button v-for="look in main" :key="look.action" type="button" :disabled="busy" :data-testid="`study-card-${look.action}`" @click="act(look.action)">
               <UiBaseIcon :path="look.icon" w="w-[18px]" h="h-[18px]" :size="18" />{{ look.name }}
             </button>
             <StudyMoreMenu id="nd-study-card-more" :label="t('study.review.more')" :disabled="busy" width="min-w-60" test-id="study-card-more">
-              <StudyMenuItem :icon="mdiBookOpenVariant" :text="t('study.cards.word.see')" :to="wordPath(card.word.headword)" target="_blank" data-testid="study-card-search" />
+              <StudyMenuItem v-if="!isOfNoWord(card)" :icon="mdiBookOpenVariant" :text="t('study.cards.word.see')" :to="wordPath(card.word.headword)" target="_blank" data-testid="study-card-search" />
               <template v-if="isLive">
                 <StudyMenuItem v-if="decks.length > 1" :icon="mdiFolderMoveOutline" :text="t('study.cards.deck.action')" data-testid="study-card-deck" @click="over = 'deck'" />
-                <StudyMenuItem v-if="(!card.kanji || card.kanji.parts) && canHear" :icon="mdiEarHearing" :text="t('study.listening.action')" data-testid="study-card-by-ear" @click="hear" />
+                <StudyMenuItem v-if="(isWord || card.kanji?.parts) && canHear" :icon="mdiEarHearing" :text="t('study.listening.action')" data-testid="study-card-by-ear" @click="hear" />
                 <StudyMenuItem v-if="isForToday(detail) && !isResting(detail)" :icon="lookOf('later').icon" :text="lookOf('later').name" data-testid="study-card-later" @click="act('later')" />
-                <StudyMenuItem v-if="!card.kanji" :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
-                <StudyMenuItem v-if="!card.kanji" :icon="mdiSwapHorizontal" :text="t('study.cards.word.action')" data-testid="study-card-move" @click="over = 'word'" />
+                <StudyMenuItem v-if="isWord" :icon="lookOf('ignore').icon" :text="lookOf('ignore').name" data-testid="study-card-ignore-word" @click="act('ignore')" />
+                <StudyMenuItem v-if="isWord" :icon="mdiSwapHorizontal" :text="t('study.cards.word.action')" data-testid="study-card-move" @click="over = 'word'" />
                 <StudyMenuItem v-if="canRestart" :icon="lookOf('restart').icon" :text="lookOf('restart').name" data-testid="study-card-restart" @click="act('restart')" />
                 <hr class="nd-menu-divider" />
                 <StudyMenuItem :icon="lookOf('remove').icon" :text="lookOf('remove').name" danger data-testid="study-card-remove" @click="act('remove')" />
@@ -260,7 +268,7 @@ const openWord = (query: string) => window.open(wordPath(query), '_blank', 'noop
         </section>
       </div>
       <div v-if="detail && detail.standing !== 'next'" class="card-window__side">
-        <StudyCardsMemory :detail="detail" :schedule="detail.card.schedule" :busy="busy" @scenes="over = 'scenes'" />
+        <StudyCardsMemory :detail="detail" :schedule="detail.card.schedule" :fixed="framed !== null" :busy="busy" @scenes="over = 'scenes'" />
         <StudyCardsHistory v-if="detail.reviews.length > 0" :key="detail.card.key" :reviews="detail.reviews" />
       </div>
 

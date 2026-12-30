@@ -15,6 +15,7 @@ import { NotFoundError } from '@app/errors';
 import { changeStudy, type Db } from '../db';
 import { type CardTexts, countChanged, fillCards, putOn, textsWith } from '../import/fill';
 import { bringScenes, lackingScenes } from './bring';
+import { BYTES_HERE } from './looks';
 
 /**
  * What the cards of a deck that left the reader's Anki had of their own there: what their words mean and what was noted
@@ -36,8 +37,7 @@ const FILES = `"StudyOwnFile" f JOIN "StudyOwnScene" o ON o.card_id = f.card_id
   JOIN "StudyBatch" b ON b.id = o.batch_id AND ${IS_KEPT}
   JOIN "StudyCard" c ON c.id = f.card_id AND c.removed_at IS NULL WHERE f.user_id = $1 AND f.key IS NULL`;
 /** Whether there is room for a file. */
-const FITS = `f.size <= ${MAX_OWN_FILES_BYTES} - (
-  SELECT COALESCE(sum(bytes), 0) FROM "StudyOwnFile" WHERE user_id = $1 AND key IS NOT NULL)`;
+const FITS = `f.size <= ${MAX_OWN_FILES_BYTES} - ${BYTES_HERE}`;
 
 /** When a deck leaves, while the site still knows which cards it had: from now on their notes are waited for. */
 export async function awaitNotes(db: Db, userId: number, batch: string, ankiDeck: number): Promise<void> {

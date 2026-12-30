@@ -10,6 +10,7 @@ import { logger } from '@config/log';
 import type { SegmentOutput } from 'generated/outputTypes';
 import type { Db } from '../db';
 import { readAsCard, tokensSaying } from '../scenes';
+import { KEY_OF_OWN } from './looks';
 
 /**
  * What imported cards had of their own: the sentence they were made from, with its picture and its sound, and the word
@@ -46,11 +47,11 @@ export const OWN_FOLDER = 'own/';
 /** What these cards had, by card. Nothing for a reader who prefers our scenes. */
 export async function loadOwn(db: Db, userId: number, cardIds: readonly string[]): Promise<Map<string, OwnRow>> {
   if (cardIds.length === 0) return new Map();
-  const file = (place: number) => `max(f.key) FILTER (WHERE f.file = ${place})`;
+  const file = (place: number) => `max(${KEY_OF_OWN}) FILTER (WHERE f.file = ${place})`;
   const rows: OwnRow[] = await db.query(
     `SELECT o.card_id, o.shown, o.segment_id, o.sentence, o.marked, o.translation,
             ${file(0)} AS picture, ${file(1)} AS sound, ${file(2)} AS word_sound
-       FROM "StudyOwnScene" o LEFT JOIN "StudyOwnFile" f ON f.card_id = o.card_id AND f.key IS NOT NULL
+       FROM "StudyOwnScene" o LEFT JOIN "StudyOwnFile" f ON f.card_id = o.card_id
       WHERE o.card_id = ANY($1::bigint[])
         AND NOT EXISTS (SELECT 1 FROM "StudySettings" WHERE user_id = $2 AND options->>'own' = 'false')
       GROUP BY o.card_id`,

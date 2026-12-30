@@ -1,8 +1,8 @@
 import type { Request, Response } from 'express';
 import {
+  LOOK_FILE,
   MAX_OWN_FILE_BYTES,
   OWN_BATCH_FILES,
-  OWN_FILES,
   type SentFiles,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 import { AppDataSource } from '@config/database';
@@ -34,7 +34,7 @@ export function readSentFiles(body: unknown): { reader: unknown; files: SentFile
   const files = raw.map((sent: unknown): SentFiles['files'][number] => {
     const [card, file, size]: unknown[] = Array.isArray(sent) ? sent : [];
     const isNumber = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
-    if (!isNumber(card) || !isNumber(file) || !isNumber(size) || file >= OWN_FILES.length) {
+    if (!isNumber(card) || !isNumber(file) || !isNumber(size) || file > LOOK_FILE) {
       throw new InvalidRequestError('Expected the card of each file, which of its files it is and its bytes');
     }
     return [card, file, size];

@@ -1,4 +1,4 @@
-import type { ImportedSettings, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
+import type { ImportedNoteType, ImportedSettings, ImportSource } from '@brigadasos/nadeshiko-shared/studyImport';
 import { type AnkiFileTools, NotAnAnkiFileError, openAnkiFile, openAnkiMedia } from '~/utils/ankiFile';
 import { type AnkiChoice, type AnkiOverview, NOTHING } from '~/utils/studyImport/anki';
 import { readCollection } from '~/utils/studyImport/ankiCollection';
@@ -24,6 +24,8 @@ export interface ReadSummary {
   answers: number;
   settings: ImportedSettings | null;
   left: Partial<Record<LeftBehind, number>>;
+  /** What the import begins with, when its cards are to look as they did there. */
+  types?: ImportedNoteType[];
 }
 
 export interface FileWork extends Omit<OwnFiles, 'close'> {
@@ -69,12 +71,14 @@ async function readJson(file: Blob): Promise<{ source: ImportSource; read: ReadC
   throw new UnusableFileError('unknown');
 }
 
-export const summaryOf = ({ cards, settings, left }: ReadCards): ReadSummary => ({
+export const summaryOf = ({ cards, settings, left, types }: ReadCards): ReadSummary => ({
   cards: cards.length,
   answers: cards.reduce((sum, card) => sum + (card.reviews?.length ?? 0), 0),
   settings,
   left,
+  types,
 });
+export const NOTHING_READ: ReadCards = { cards: [], settings: null, left: {} };
 
 export function problemOf(error: unknown): FileProblem {
   if (error instanceof UnusableFileError) return error.problem;
@@ -85,17 +89,17 @@ export function problemOf(error: unknown): FileProblem {
 
 /** `tools` are loaded only for a file from Anki. */
 export function fileWork(tools: () => Promise<AnkiFileTools>): FileWork {
-  let readCards: (choice: AnkiChoice | null) => ReadCards;
-  let cards: ReadCards['cards'] = [];
+  let readCards: (choice: AnkiChoice | null) => ReadCards | Promise<ReadCards>;
+  let read = NOTHING_READ;
   let forget = () => {};
   let files = packageFiles(new Map());
 
   return {
     async open(file, timeZone) {
       if ((await file.slice(0, ZIP_START.length).text()) !== ZIP_START) {
-        const { source, read } = await readJson(file);
-        readCards = () => read;
-        return { source, overview: null };
+        const json = await readJson(file);
+        readCards = () => json.read;
+        return { source: json.source, overview: null };
       }
       const anki = await openAnkiFile(file, await tools());
       forget = anki.close;
@@ -105,13 +109,12 @@ export function fileWork(tools: () => Promise<AnkiFileTools>): FileWork {
       return { source: 'anki', overview: collection.overview };
     },
     async read(choice) {
-      const read = readCards(choice);
-      cards = read.cards;
+      read = await readCards(choice);
       return summaryOf(read);
     },
-    chunk: async (from) => chunkOf(cards, from),
+    chunk: (from) => chunkOf(read, from),
     async keepFiles() {
-      cards = [];
+      read = NOTHING_READ;
       forget();
     },
     async openFiles(file) {

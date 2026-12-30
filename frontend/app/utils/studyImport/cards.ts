@@ -3,6 +3,8 @@ import {
   IMPORT_CHUNK_CHARS,
   IMPORT_MAX_CARDS,
   type ImportedCard,
+  type ImportedNote,
+  type ImportedNoteType,
   type ImportedSettings,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 
@@ -25,6 +27,11 @@ export interface ReadCards {
   /** How the reader had the other app set up, when the file says it. */
   settings: ImportedSettings | null;
   left: Partial<Record<LeftBehind, number>>;
+  /** The kinds of note of the cards that are to look as they did there. */
+  types?: ImportedNoteType[];
+  /** What a note says, for the first of its cards to bring it. It is read when that one is about to go: there is no room
+   * for all of them at once. */
+  noteOf?: (note: number) => Promise<ImportedNote | undefined>;
 }
 
 /** Why nothing can be read from a file. */
@@ -78,12 +85,19 @@ export function finish(
 }
 
 /** The body of the request that sends the cards from `from` on, as many as fit in one, and how many those are. */
-export function chunkOf(cards: readonly ImportedCard[], from: number): { count: number; body: string } {
+export async function chunkOf(
+  { cards, noteOf }: Pick<ReadCards, 'cards' | 'noteOf'>,
+  from: number,
+): Promise<{ count: number; body: string }> {
+  const told = new Set(cards.slice(0, from).map(({ look }) => look?.note));
   const written: string[] = [];
   let size = 2;
   for (const card of cards.slice(from, from + IMPORT_CHUNK_CARDS)) {
-    const json = JSON.stringify(card);
+    const { look } = card;
+    const text = look && !told.has(look.note) ? await noteOf?.(look.note) : undefined;
+    const json = JSON.stringify(text ? { ...card, look: { ...look, text } } : card);
     if (written.length > 0 && size + json.length > IMPORT_CHUNK_CHARS) break;
+    told.add(look?.note);
     written.push(json);
     size += json.length + 1;
   }

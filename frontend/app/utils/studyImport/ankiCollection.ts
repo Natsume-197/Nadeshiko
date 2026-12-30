@@ -17,6 +17,7 @@ import {
 } from '~/utils/studyImport/anki';
 import { isWithoutMedia } from '@brigadasos/nadeshiko-shared/ankiScenes';
 import { isRecord, numberOf, type ReadCards } from '~/utils/studyImport/cards';
+import { noteLooks } from '~/utils/studyImport/looks';
 
 /** The cards of a file that Anki exported, straight from its tables. */
 
@@ -155,7 +156,7 @@ function newerSetup(db: Database): Setup {
 
 export interface AnkiCollection {
   overview: AnkiOverview;
-  read: (choice: AnkiChoice) => ReadCards;
+  read: (choice: AnkiChoice) => Promise<ReadCards>;
 }
 
 /** `timeZone` is the reader's: Anki counts days by the clock of the computer. */
@@ -166,17 +167,15 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
   const groups = [
     ...each(
       db,
-      `SELECT deck, kind, count(*), sum(fresh)
-         FROM (SELECT ${DECK} AS deck, n.mid AS kind, max(c.type) = 0 AS fresh
+      `SELECT deck, kind, count(*), sum(freshCards = cards), sum(cards), sum(freshCards)
+         FROM (SELECT ${DECK} AS deck, n.mid AS kind, count(*) AS cards, sum(c.type = 0) AS freshCards
                  FROM cards c JOIN notes n ON n.id = c.nid GROUP BY c.nid, ${DECK})
         GROUP BY deck, kind`,
     ),
-  ].map(([deck, kind, count, fresh]) => ({
-    deck: String(deck),
-    kind: String(kind),
-    notes: Number(count),
-    fresh: Number(fresh),
-  }));
+  ].map(([deck, kind, ...counts]) => {
+    const [notes = 0, fresh = 0, cards = 0, freshCards = 0] = counts.map(Number);
+    return { deck: String(deck), kind: String(kind), notes, fresh, cards, freshCards };
+  });
 
   const kinds = noteTypes({ db, schema })
     .filter((type) => groups.some(({ kind }) => kind === String(type.id)))
@@ -186,8 +185,8 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
       return {
         id: String(type.id),
         name: type.name,
-        fields: type.fields,
-        fronts: type.cards.map((card) => card.front),
+        fields: type.fields.map((field) => field.name),
+        type,
         samples: some.map(([fields]) => String(fields).split(FIELD_SEPARATOR)),
       };
     });
@@ -219,8 +218,15 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
 
   return {
     overview,
-    read(choice) {
-      const cards = ankiCards(kinds, choice, sizeOf);
+    async read(choice) {
+      const inside = new Set(groups.flatMap(({ deck, kind }) => (choice.decks.includes(deck) ? [kind] : [])));
+      const looks = choice.asInAnki
+        ? await noteLooks(
+            kinds.filter(({ id }) => inside.has(id)),
+            media,
+          )
+        : null;
+      const cards = ankiCards(kinds, choice, sizeOf, looks?.placeOf);
       const chosen = choice.decks.map(Number).filter(Number.isInteger).join(',');
       for (const row of each(
         db,
@@ -254,7 +260,18 @@ export function readCollection({ db, schema, media }: Omit<AnkiFile, 'close'>, t
           row.map(Number);
         history.get(card)?.push({ at, ease, interval, lastInterval, factor, ms, kind });
       }
-      return cards.read((card) => history.get(card) ?? [], dayAt, settingsFor(choice));
+      const read = cards.read((card) => history.get(card) ?? [], dayAt, settingsFor(choice));
+      if (!looks) return read;
+      const noteWith = db.prepare('SELECT mid, flds, tags FROM notes WHERE id = ?');
+      return {
+        ...read,
+        types: looks.types,
+        async noteOf(note) {
+          const [kind, fields, tags] = noteWith.get([note]);
+          noteWith.reset();
+          return looks.noteOf(String(kind), String(fields).split(FIELD_SEPARATOR), String(tags).trim());
+        },
+      };
     },
   };
 }

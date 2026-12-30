@@ -14,6 +14,7 @@ import { byDeck, loadDecks } from './decks';
 import { loadSupply, newWordsOn, newWordsToday, type NewWord } from './newWords';
 import { describeSources } from './sources';
 import { comesUp } from './cards';
+import { decksWithLooks } from './own/looks';
 import { COUNTED_IN_ANKI } from './theirAnki';
 import {
   countsOf,
@@ -270,10 +271,11 @@ export async function studySummary(
 ): Promise<StudySummary> {
   const { from, ...waits } = await whatWaits(db, reader, settings);
   const { vocabulary, day, pace, words, next, supply } = from;
-  const [plus, sources, cards, inAnki, [today], [first]] = await Promise.all([
+  const [plus, sources, cards, withLooks, inAnki, [today], [first]] = await Promise.all([
     hasPlus(reader),
     describeSources(db, reader, vocabulary),
     countInDecks(db, reader.id, settings),
+    decksWithLooks(db, reader.id),
     deckDone(db, reader.id, settings).then((days) => ({
       today: days.find((done) => done.day === waits.day),
       since: days.filter(({ answers }) => answers > 0).map((done) => done.day),
@@ -300,6 +302,7 @@ export async function studySummary(
       today: numbersOf(day, pace, words, reviews, id),
       ...(cards.get(id) ?? { cards: 0, known: 0 }),
       anki: ankiDeckId,
+      looks: withLooks.has(id),
       settings: own,
       sources: sources.filter((source) => source.deck === id).map(({ deck: _deck, ...source }) => source),
     }),

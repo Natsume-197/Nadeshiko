@@ -169,6 +169,26 @@ export type DeckFile =
   | { url: string }
   | { size: number; type: string; tag: string; read: (range: { start: number; end: number }) => Promise<Readable> };
 
+/** The picture or the sound of a scene of ours, by the name that the site gives it, or null. */
+export async function findOurs(db: Db, name: string): Promise<DeckFile | null> {
+  const [, scene, kind] = OURS.exec(name) ?? [];
+  if (!scene) return null;
+  const [segment]: Array<{
+    episode: number;
+    storage: SegmentStorage;
+    hashedId: string;
+    storageBasePath: string;
+    externalVideoId: string | null;
+  }> = await db.query(
+    `SELECT episode, storage, hashed_id AS "hashedId", storage_base_path AS "storageBasePath",
+            external_video_id AS "externalVideoId"
+       FROM "Segment" WHERE lower(public_id) = lower($1) AND status = 'ACTIVE'`,
+    [scene],
+  );
+  if (!segment) return null;
+  return { url: kind === 'mp3' ? getSegmentAudioUrl(segment) : getSegmentImageUrl(segment) };
+}
+
 /** A file by the name that a card gives it, or null. */
 export async function findFile(db: Db, deckId: number, name: string): Promise<DeckFile | null> {
   const [file]: Array<{ size: number; type: string; key: string }> = await db.query(
@@ -179,24 +199,8 @@ export async function findFile(db: Db, deckId: number, name: string): Promise<De
     const { size, type, key } = file;
     return { size, type, tag: key.slice(key.indexOf('/') + 1), read: (range) => readFile(key, range) };
   }
-  const [, scene, kind] = OURS.exec(name) ?? [];
-  const [segment]: Array<{
-    episode: number;
-    storage: SegmentStorage;
-    hashedId: string;
-    storageBasePath: string;
-    externalVideoId: string | null;
-  }> = scene
-    ? await db.query(
-        `SELECT episode, storage, hashed_id AS "hashedId", storage_base_path AS "storageBasePath",
-                external_video_id AS "externalVideoId"
-           FROM "Segment" WHERE lower(public_id) = lower($1) AND status = 'ACTIVE'
-            AND EXISTS (SELECT 1 FROM "AnkiDeck" WHERE id = $2)`,
-        [scene, deckId],
-      )
-    : [];
-  if (!segment) return null;
-  return { url: kind === 'mp3' ? getSegmentAudioUrl(segment) : getSegmentImageUrl(segment) };
+  const [deck]: unknown[] = OURS.test(name) ? await db.query('SELECT 1 FROM "AnkiDeck" WHERE id = $1', [deckId]) : [];
+  return deck ? findOurs(db, name) : null;
 }
 
 /** Files deleted in one go. */

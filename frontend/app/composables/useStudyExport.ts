@@ -1,12 +1,13 @@
 import { CARD_TEMPLATES } from '#shared/utils/cardTemplates';
 import { studyDayIso, studyDayOf, studyDayStart, offsetAt } from '@brigadasos/nadeshiko-shared/studyDay';
 import type { StudyRules } from '@brigadasos/nadeshiko-shared/study';
+import type { ImportedNoteType } from '@brigadasos/nadeshiko-shared/studyImport';
 import { isMobileBrowser } from '~/utils/ankiAddress';
 import { ankiPackage, loadSqlite, type AnkiNote } from '~/utils/ankiPackage';
 import { handleApiError } from '~/utils/apiError';
 import { download } from '~/utils/episodeExport';
 import { posthog } from '~/utils/posthogClient';
-import { studyApi, type ExportedCard, type StudyExportPage, type StudySettings } from '~/utils/study';
+import { type ExportedCard, isOfNoWord, studyApi, type StudyExportPage, type StudySettings } from '~/utils/study';
 import { faceFiles, type FaceCard, type FaceFile } from '~/utils/studyCardFace';
 import { ankiCard, ankiReviews, ankiWeights, firstStudyDay, isByEar, noteGuid } from '~/utils/studyDeck';
 import { backupFile, csvFile, csvRow } from '~/utils/studyFiles';
@@ -73,13 +74,15 @@ export function useStudyExport() {
   const total = ref(0);
   /** Pictures and sounds that could not be downloaded, for the last Anki file. */
   const missing = ref(0);
+  /** Cards that are of no word, which have no card of ours to go into that file. */
+  const left = ref(0);
   let stop: AbortController | null = null;
 
-  /** Every page of the reader's cards, with what their cards show when the file needs it. */
-  async function* pages(content: boolean, signal: AbortSignal): AsyncGenerator<StudyExportPage> {
+  /** Every page of the reader's cards, with what the file needs of them. */
+  async function* pages(of: 'content' | 'looks', signal: AbortSignal): AsyncGenerator<StudyExportPage> {
     let after: string | null = '0';
     while (after !== null) {
-      const page: StudyExportPage = await studyApi.exportPage(after, content, glossLanguageFor(locale.value), signal);
+      const page: StudyExportPage = await studyApi.exportPage(after, of, glossLanguageFor(locale.value), signal);
       signal.throwIfAborted();
       if (page.total !== undefined) total.value = page.total;
       yield page;
@@ -90,7 +93,7 @@ export function useStudyExport() {
   async function saveCsv(signal: AbortSignal, name: (rules: StudyRules) => string): Promise<void> {
     const rows: string[] = [];
     let rules: StudyRules | undefined;
-    for await (const page of pages(true, signal)) {
+    for await (const page of pages('content', signal)) {
       rules ??= page.rules as StudyRules;
       const context = { ...faceContext(false), rules };
       rows.push(...page.cards.map((card) => csvRow(card, context)));
@@ -102,13 +105,22 @@ export function useStudyExport() {
   async function saveBackup(signal: AbortSignal, name: (rules: StudyRules) => string): Promise<void> {
     const cards: ExportedCard[] = [];
     let first: StudyExportPage | undefined;
-    for await (const page of pages(false, signal)) {
+    for await (const page of pages('looks', signal)) {
       first ??= page;
       cards.push(...page.cards);
       words.value += page.cards.length;
     }
     if (!first) return;
-    download(`${name(first.rules as StudyRules)}.json`, backupFile(first, cards, Date.now()), 'application/json');
+    const types = new Map<number, ImportedNoteType>();
+    for (const type of new Set(cards.flatMap(({ look }) => look?.type ?? []))) {
+      types.set(type, await studyApi.noteType(type));
+      signal.throwIfAborted();
+    }
+    download(
+      `${name(first.rules as StudyRules)}.json`,
+      backupFile(first, cards, Date.now(), types),
+      'application/json',
+    );
   }
 
   /** Downloads these files, a few at a time. */
@@ -165,6 +177,7 @@ export function useStudyExport() {
     let position = 0;
 
     const save = async (last: boolean) => {
+      if (files === 0 && batch.length === 0) return;
       const rules = settings.rules as StudyRules;
       const look = settings.look as NonNullable<typeof settings.look>;
       const place = ({ name: file }: FaceFile) => (media.has(file) ? file : null);
@@ -219,7 +232,7 @@ export function useStudyExport() {
       media = new Map();
     };
 
-    for await (const page of pages(true, signal)) {
+    for await (const page of pages('content', signal)) {
       settings.all ??= page.settings;
       settings.rules ??= page.rules;
       if (!settings.look) {
@@ -239,6 +252,7 @@ export function useStudyExport() {
       await fetchFiles(faces.flatMap(cardFiles), media, signal);
       batch.push(...cards);
       words.value += page.cards.length;
+      left.value += page.cards.filter(isOfNoWord).length;
       const bytes = [...media.values()].reduce((sum, { data }) => sum + data.length, 0);
       if (batch.length >= most.words || bytes >= most.bytes || page.next === null) await save(page.next === null);
     }
@@ -254,6 +268,7 @@ export function useStudyExport() {
     words.value = 0;
     total.value = 0;
     missing.value = 0;
+    left.value = 0;
     const name = (rules: StudyRules) =>
       `nadeshiko-${studyDayIso(studyDayOf(Date.now(), rules.timeZone, rules.dayStartHour))}`;
     try {
@@ -276,5 +291,5 @@ export function useStudyExport() {
   const cancel = () => stop?.abort();
   onScopeDispose(cancel);
 
-  return { working, ready, failed, words, total, missing, save, cancel };
+  return { working, ready, failed, words, total, missing, left, save, cancel };
 }

@@ -69,7 +69,8 @@ async function fetchTemplate(id: CardTemplateId, SQL: initSqlJs.SqlJsStatic): Pr
   if (!noteType || !card || noteType.cards.length > 1) {
     throw new Error(`${source.package.url} has no note type "${source.noteType}" with one card`);
   }
-  const { name, css, fields } = noteType;
+  const { name, css } = noteType;
+  const fields = noteType.fields.map((field) => field.name);
   const original = { id: noteType.id, name, card: card.name, fields, front: card.front, back: card.back, css };
   const files = new Map<string, Uint8Array | string>([
     ['LICENSE.txt', license],

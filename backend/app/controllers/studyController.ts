@@ -382,7 +382,8 @@ export async function getStudyScenes(req: Request, res: Response): Promise<void>
   const user = assertUser(req);
   const { key, exclude, seed, deck } = bodyOf(req);
   const card = parseStudyCardKey(key);
-  if (!card || !Array.isArray(exclude) || exclude.length > 100 || !exclude.every(isPublicId)) {
+  // No scene says a card of no word.
+  if (!card || card.kind === 'card' || !Array.isArray(exclude) || exclude.length > 100 || !exclude.every(isPublicId)) {
     throw new InvalidRequestError('Expected a card and the scenes already shown');
   }
   const shown = new Set(exclude as string[]);
@@ -426,7 +427,8 @@ export async function getStudySentence(req: Request, res: Response): Promise<voi
   res.json({ words });
 }
 
-/** A page of the reader's cards with their history. `content=1` adds the entry and the scene, in smaller pages. */
+/** A page of the reader's cards with their history. `content=1` adds the entry and the scene, in smaller pages, and
+ * `looks=1` how those of a deck of Anki looked there. */
 export async function exportStudy(req: Request, res: Response): Promise<void> {
   const user = assertUser(req);
   const after = readBoundedInt(req.query.after, { fallback: 0, min: 0, max: Number.MAX_SAFE_INTEGER });
@@ -436,6 +438,7 @@ export async function exportStudy(req: Request, res: Response): Promise<void> {
     after: String(after),
     limit: content ? 40 : 500,
     content,
+    looks: req.query.looks === '1',
     locale: localeOf(req.query.locale),
   });
   if (after > 0) {

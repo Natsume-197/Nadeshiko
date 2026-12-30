@@ -4814,6 +4814,7 @@
       "ready": "Tu archivo está listo.",
       "ankiReady": "Tu mazo está listo. Abre el archivo con Anki y activa «Importar cualquier progreso de aprendizaje» para conservar tus fechas.",
       "missing": "No se pudo descargar {count} imagen o sonido. | No se pudieron descargar {count} imágenes o sonidos.",
+      "left": "{count} tarjeta no es de una palabra, así que no va en este mazo. La copia de seguridad sí la tiene. | {count} tarjetas no son de una palabra, así que no van en este mazo. La copia de seguridad sí las tiene.",
       "failed": "No se pudo crear el archivo. Inténtalo de nuevo.",
       "ankiDesign": "¿Cambiaste el diseño desde tu último mazo? Anki no cambia las tarjetas que ya tiene. Elimina antes el mazo Nadeshiko en Anki: perderás los repasos que hiciste allí, pero no los que hiciste aquí."
     },
@@ -4827,6 +4828,7 @@
       "title": "Ajustes de la tarjeta",
       "profile": "Perfil de tarjeta",
       "usual": "Normal",
+      "asInAnki": "Como en Anki",
       "add": "Añadir",
       "addProfile": "Añadir perfil",
       "manage": "Gestionar",
@@ -5103,17 +5105,11 @@
       "lead": "Sigue donde ibas. Tus palabras llegan con su historial y sus fechas, y la otra app se queda como está.",
       "app": {
         "title": "¿Dónde están tus tarjetas?",
-        "anki": "Tus mazos con su historial",
+        "anki": "Tus mazos, o uno descargado",
         "jiten": "Su copia de seguridad completa",
         "jpdb": "Su historial de repasos",
         "nadeshiko": "Una copia de seguridad que guardaste aquí",
         "others": "Cualquier otra app que guarde mazos para Anki también sirve: elige Anki."
-      },
-      "downloaded": {
-        "about": "Elige el archivo tal como lo descargaste. Entran las palabras que estén en nuestro diccionario; las tarjetas de gramática o de frases completas pueden quedarse fuera.",
-        "noHistory": "Las palabras empiezan como nuevas. Las que ya estudias aquí conservan su progreso.",
-        "unknown": "Este archivo no es un mazo de Anki. Elige el .apkg tal como lo descargaste.",
-        "tooBig": "Este archivo es demasiado grande para este dispositivo. Prueba en un ordenador."
       },
       "file": {
         "title": "Tu archivo de {app}",
@@ -5121,7 +5117,9 @@
         "open": "Abrir {app}",
         "choose": "Elegir el archivo",
         "drop": "o suéltalo aquí",
-        "private": "Se lee en este dispositivo. Se envían tus palabras, su historial y los significados, notas y frases de tus tarjetas; las imágenes y los sonidos, solo si quieres."
+        "downloaded": "Un mazo descargado, como los de AnkiWeb, sirve tal cual.",
+        "private": "Se lee en este dispositivo. Se envían tus palabras, su historial y los significados, notas y frases de tus tarjetas; las imágenes y los sonidos, solo si quieres.",
+        "privateAnki": "Se lee en este dispositivo. Se envían tus tarjetas, con su diseño y su historial; las imágenes y los sonidos, solo si quieres."
       },
       "how": {
         "anki1": "En Anki, elige Exportar. En el ordenador está en el menú Archivo.",
@@ -5141,7 +5139,7 @@
         "button": "Leer desde Anki",
         "help": "Ayuda con la conexión",
         "asks": "Si Anki pregunta si este sitio puede entrar, responde «Sí» en su ventana.",
-        "orFile": "Un archivo exportado desde Anki trae exactamente lo mismo."
+        "orFile": "Un archivo exportado desde Anki trae también el diseño, las imágenes y los sonidos de tus tarjetas."
       },
       "weights": {
         "title": "Tu ritmo en Jiten (opcional)",
@@ -5151,6 +5149,7 @@
       },
       "problem": {
         "unknown": "Este archivo no lo conocemos. Elige el que guarda {app} con los pasos de arriba.",
+        "unknownAnki": "Este archivo no es un mazo de Anki. Elige uno .apkg o .colpkg.",
         "damaged": "Este archivo está incompleto o dañado. Guárdalo otra vez y espera a que termine la descarga.",
         "empty": "No se encontraron palabras en japonés.",
         "noReadings": "Esta copia se guardó sin las palabras. En Jiten, marca «Include word readings» y guárdala otra vez.",
@@ -5162,17 +5161,26 @@
       "halfway": "Tu última importación quedó a medias. Elige el archivo otra vez para terminarla.",
       "choose": {
         "title": "¿Qué quieres traer?",
+        "look": "Cómo se verán tus tarjetas",
+        "asInAnkiAbout": "Cada tarjeta con su diseño, sus campos, sus imágenes y sus sonidos. Puedes cambiarlo después en los ajustes del mazo.",
+        "asOurs": "Con el diseño de Nadeshiko",
+        "asOursAbout": "Una tarjeta por palabra, con escenas reales y su significado.",
         "decks": "Mazos",
         "deck": "{count} palabra, {studied} con repasos | {count} palabras, {studied} con repasos",
+        "deckCards": "{count} tarjeta, {studied} con repasos | {count} tarjetas, {studied} con repasos",
         "others": "No se muestra {count} mazo sin palabras en japonés. | No se muestran {count} mazos sin palabras en japonés.",
         "field": "¿Dónde está la palabra en las tarjetas «{kind}»?",
         "skip": "No traer estas",
+        "nowhere": "En ninguna parte",
         "meaning": "¿Dónde está el significado en las tarjetas «{kind}»?",
         "ours": "Usar nuestro diccionario",
         "fresh": "Palabras que aún no has estudiado",
+        "freshCards": "Tarjetas que aún no has estudiado",
         "freshAbout": "{count} palabra. Espera su turno como palabra nueva. | {count} palabras. Esperan su turno como palabras nuevas.",
+        "freshAboutCards": "{count} tarjeta. Espera su turno como nueva. | {count} tarjetas. Esperan su turno como nuevas.",
         "next": "Seguir con {count} palabra | Seguir con {count} palabras",
-        "noHistory": "Este archivo no trae historial, así que todas las palabras empezarían como nuevas. Para traer tu progreso, expórtalo otra vez con «Incluir información de programación».",
+        "nextCards": "Seguir con {count} tarjeta | Seguir con {count} tarjetas",
+        "noHistory": "Este archivo no trae historial, así que sus tarjetas empiezan como nuevas. Si el mazo es tuyo, expórtalo otra vez con «Incluir información de programación» para traer tu progreso.",
         "noMedia": "Este archivo no trae las imágenes ni los sonidos de tus tarjetas. Para traerlos, expórtalo otra vez con «Incluir archivos multimedia»."
       },
       "wait": {
@@ -5180,13 +5188,16 @@
         "anki": "Mirando tus mazos en Anki",
         "cards": "Leyendo tus tarjetas",
         "sending": "Enviando tus palabras",
+        "sendingCards": "Enviando tus tarjetas",
         "checking": "Buscando tus palabras en el diccionario",
         "applying": "Trayendo tus palabras",
+        "applyingCards": "Trayendo tus tarjetas",
         "leave": "Puedes salir de esta página: sigue solo."
       },
       "found": {
         "title": "Esto es lo que llega",
         "reviews": "con {count} repaso | con {count} repasos",
+        "looks": "{count} se verá como en Anki. | {count} se verán como en Anki.",
         "back": "{count} que habías eliminado vuelve con su progreso. | {count} que habías eliminado vuelven con su progreso.",
         "merged": "{count} ya la estudias aquí: se unen los dos historiales. | {count} ya las estudias aquí: se unen los dos historiales.",
         "texts": "{count} significado o nota que te faltaba. | {count} significados y notas que te faltaban.",
@@ -5224,7 +5235,7 @@
         "weights": "Tu ritmo de allí"
       },
       "done": {
-        "title": "Tus palabras ya están aquí",
+        "title": "Tus tarjetas ya están aquí",
         "start": "Empezar a repasar",
         "cards": "Ver mis tarjetas",
         "more": "Traer de otra app"
@@ -5235,7 +5246,7 @@
         "done": "Deshecha. Todo está como antes."
       },
       "recent": {
-        "title": "Tus últimas importaciones"
+        "title": "Deshacer una importación"
       },
       "link": {
         "about": "Desde Anki, Jiten, jpdb o una copia de seguridad",
@@ -5258,7 +5269,7 @@
       },
       "addon": {
         "title": "Con tu Anki conectado",
-        "about": "Elige un mazo, y tu Anki en {system} enviará sus palabras y todo su historial la próxima vez que lo abras.",
+        "about": "Elige un mazo, y tu Anki en {system} enviará sus palabras y todo su historial la próxima vez que lo abras. Las tarjetas llegan con el diseño de Nadeshiko; si las quieres como en Anki, usa un archivo.",
         "button": "Pedírselas a Anki",
         "waiting": "Esperando a que Anki envíe tu historial",
         "waitingAbout": "Abre Anki en tu ordenador o, si ya está abierto, pasa un momento a su ventana. Puedes salir de esta página: todo estará aquí cuando vuelvas."
@@ -5630,13 +5641,11 @@
         "active": "Ya lo tienes",
         "sync": "Repasar en Nadeshiko y en Anki",
         "syncAbout": "Elige tus mazos de Anki. Tus respuestas en Nadeshiko también se guardan en Anki.",
-        "file": "Pasarme a Nadeshiko",
-        "fileAbout": "Importa tus tarjetas y su historial una sola vez. Los nuevos repasos se guardan solo aquí.",
-        "downloaded": "Mazo descargado",
-        "downloadedAbout": "Abre un archivo .apkg, como los que se comparten en AnkiWeb.",
+        "file": "Importar un archivo",
+        "fileAbout": "Un mazo tuyo o uno descargado, tal como está en Anki. Los nuevos repasos se guardan solo aquí.",
         "drop": "Elige el archivo o suéltalo aquí",
         "dropAbout": "Un archivo .apkg o .colpkg",
-        "dropHint": "En Anki, elige Archivo → Exportar y marca «Incluir información de programación»."
+        "dropHint": "Si el mazo es tuyo, marca «Incluir información de programación» al exportarlo de Anki y vendrá con tu progreso."
       },
       "connect": {
         "add": "Añade Nadeshiko a Anki",
@@ -5829,6 +5838,7 @@
       "stopped": "Esta tarjeta bloqueó la página la última vez, así que no se ha abierto.",
       "anyway": "Mostrarla de todos modos",
       "leave": "Dejarla para Anki",
+      "skip": "Seguir sin ella",
       "tooLate": "Esa respuesta ya está en Anki y aquí no se puede deshacer",
       "edit": "Edita, suspende o borra esta tarjeta en Anki"
     },

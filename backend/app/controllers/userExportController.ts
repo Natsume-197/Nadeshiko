@@ -12,6 +12,7 @@ import { endOfLog } from '@app/services/anki/deck/log';
 import { listLinks } from '@app/services/anki/links';
 import { allNotes } from '@app/services/anki/outbox';
 import { type ExportedCard, exportStudyDecks, exportStudyPage, exportWatched } from '@app/services/study/export';
+import { noteReader, type ReadNote } from '@app/services/study/own/looks';
 import { loadStudySettings } from '@app/services/study/settings';
 import { toUserExportDTO } from './mappers/userExportMapper';
 import { resolveReportPublicIds } from './mappers/reportMapper';
@@ -28,6 +29,9 @@ const EXPORT_MAX_MEDIA_AFFINITY = 50_000;
 const EXPORT_MAX_STUDY_CARDS = 20_000;
 const EXPORT_MAX_STUDY_ANSWERS = 100_000;
 const EXPORT_STUDY_PAGE = 500;
+/** Letters of what the notes of their decks of Anki say: some are a hundred million. The backup of the study area has all of
+ * them, packed. */
+const EXPORT_MAX_NOTE_CHARS = 10_000_000;
 
 interface Paged<T> {
   items: T[];
@@ -80,8 +84,10 @@ async function loadStudyForExport(user: User): Promise<{ data: t_UserExportRespo
     loadDecks(AppDataSource, user.id),
     allAnswers(AppDataSource, user.id, EXPORT_MAX_STUDY_ANSWERS + 1),
   ]);
-  const cards: ExportedCard[] = [];
+  const cards: Array<Omit<ExportedCard, 'look'> & { inAnki?: ReadNote }> = [];
+  const readNote = noteReader(AppDataSource, user.id, EXPORT_MAX_NOTE_CHARS);
   let answers = 0;
+  let notesLeft = 0;
   let truncated = false;
   let after: string | null = '0';
   while (after !== null && !truncated) {
@@ -89,13 +95,16 @@ async function loadStudyForExport(user: User): Promise<{ data: t_UserExportRespo
       after,
       limit: EXPORT_STUDY_PAGE,
       content: false,
+      looks: true,
       removed: true,
       locale: 'en',
     });
-    for (const card of page.cards) {
+    for (const { look, ...card } of page.cards) {
       truncated = cards.length >= EXPORT_MAX_STUDY_CARDS || answers >= EXPORT_MAX_STUDY_ANSWERS;
       if (truncated) break;
-      cards.push(card);
+      const inAnki = look && (await readNote(look));
+      if (inAnki === null) notesLeft += 1;
+      cards.push({ ...card, ...(inAnki && { inAnki }) });
       answers += card.reviews.length;
     }
     after = page.next;
@@ -109,7 +118,7 @@ async function loadStudyForExport(user: User): Promise<{ data: t_UserExportRespo
   };
   return {
     data: { settings: { ...settings }, decks, watched, cards, anki },
-    truncated: truncated || ankiDecks.truncated || deckAnswers.length > EXPORT_MAX_STUDY_ANSWERS,
+    truncated: truncated || notesLeft > 0 || ankiDecks.truncated || deckAnswers.length > EXPORT_MAX_STUDY_ANSWERS,
   };
 }
 

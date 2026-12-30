@@ -4814,6 +4814,7 @@
       "ready": "你的檔案已準備好。",
       "ankiReady": "你的牌組已準備好。用 Anki 開啟檔案，並勾選「匯入學習進度（如果存在）」，即可保留複習日期。",
       "missing": "{count} 個圖片或聲音無法下載。 | {count} 個圖片或聲音無法下載。",
+      "left": "有 {count} 張卡片不是單字卡片，不在這個牌組裡，但備份裡有。 | 有 {count} 張卡片不是單字卡片，不在這個牌組裡，但備份裡有。",
       "failed": "無法產生檔案，請再試一次。",
       "ankiDesign": "上次匯出後更換過樣式？Anki 不會變更已有的卡片。請先在 Anki 中刪除 Nadeshiko 牌組：在 Anki 中的複習會遺失，在這裡的複習會保留。"
     },
@@ -4827,6 +4828,7 @@
       "title": "卡片設定",
       "profile": "卡片設定檔",
       "usual": "標準",
+      "asInAnki": "和 Anki 一樣",
       "add": "新增",
       "addProfile": "新增設定檔",
       "manage": "管理",
@@ -5103,17 +5105,11 @@
       "lead": "接著之前的進度繼續。單字會連同複習紀錄和日期一起匯入，原本的應用程式不受影響。",
       "app": {
         "title": "你的卡片在哪裡？",
-        "anki": "你的牌組和複習紀錄",
+        "anki": "你的牌組，或下載的牌組",
         "jiten": "它的完整備份",
         "jpdb": "它的複習紀錄",
         "nadeshiko": "你在這裡儲存的備份",
         "others": "能匯出 Anki 牌組的其他應用程式也可以：請選擇 Anki。"
-      },
-      "downloaded": {
-        "about": "直接選擇你下載的檔案。我們詞典中有的單字會匯入；文法卡片或整句卡片可能不會匯入。",
-        "noHistory": "這些單字會作為新單字開始。你已經在這裡學習的單字會保留進度。",
-        "unknown": "這個檔案不是 Anki 牌組。請直接選擇你下載的 .apkg 檔案。",
-        "tooBig": "這個檔案對這台裝置來說太大了。請用電腦試試。"
       },
       "file": {
         "title": "來自 {app} 的檔案",
@@ -5121,7 +5117,9 @@
         "open": "開啟 {app}",
         "choose": "選擇檔案",
         "drop": "或拖放到這裡",
-        "private": "檔案在這台裝置上讀取。會傳送你的單字、複習紀錄，以及卡片上的釋義、筆記和句子；圖片和聲音只在你願意時才傳送。"
+        "downloaded": "下載的牌組（例如 AnkiWeb 上的）可以直接使用。",
+        "private": "檔案在這台裝置上讀取。會傳送你的單字、複習紀錄，以及卡片上的釋義、筆記和句子；圖片和聲音只在你願意時才傳送。",
+        "privateAnki": "檔案在這台裝置上讀取。會傳送你的卡片，以及它們的樣式和複習紀錄；圖片和聲音只在你願意時才傳送。"
       },
       "how": {
         "anki1": "在 Anki 中選擇「匯出」，電腦版在「檔案」選單裡。",
@@ -5141,7 +5139,7 @@
         "button": "從 Anki 讀取",
         "help": "連線說明",
         "asks": "如果 Anki 詢問是否允許本站連線，請在它的視窗中選擇「是」。",
-        "orFile": "從 Anki 匯出的檔案也能帶來完全相同的內容。"
+        "orFile": "從 Anki 匯出的檔案還能帶來卡片的樣式、圖片和聲音。"
       },
       "weights": {
         "title": "你在 Jiten 的節奏（可選）",
@@ -5151,6 +5149,7 @@
       },
       "problem": {
         "unknown": "無法辨識這個檔案。請選擇依上面的步驟由 {app} 儲存的檔案。",
+        "unknownAnki": "這個檔案不是 Anki 牌組。請選擇 .apkg 或 .colpkg 檔案。",
         "damaged": "這個檔案不完整或已損壞。請重新儲存，並等待下載完成。",
         "empty": "沒有找到日文單字。",
         "noReadings": "這個備份儲存時沒有包含單字。請在 Jiten 中勾選「Include word readings」後重新儲存。",
@@ -5162,17 +5161,26 @@
       "halfway": "上次匯入中斷了。請重新選擇檔案來完成。",
       "choose": {
         "title": "你想匯入什麼？",
+        "look": "卡片的樣式",
+        "asInAnkiAbout": "每張卡片都保留自己的樣式、欄位、圖片和聲音。之後可以在牌組設定中變更。",
+        "asOurs": "使用 Nadeshiko 的樣式",
+        "asOursAbout": "每個單字一張卡片，附有真實場景和釋義。",
         "decks": "牌組",
         "deck": "{count} 個單字，已學 {studied} 個 | {count} 個單字，已學 {studied} 個",
+        "deckCards": "{count} 張卡片，已學 {studied} 張 | {count} 張卡片，已學 {studied} 張",
         "others": "有 {count} 個不含日文單字的牌組未顯示。 | 有 {count} 個不含日文單字的牌組未顯示。",
         "field": "「{kind}」卡片的單字在哪個欄位？",
         "skip": "不匯入這些",
+        "nowhere": "沒有單字",
         "meaning": "「{kind}」卡片的釋義在哪個欄位？",
         "ours": "使用我們的字典",
         "fresh": "還沒學過的單字",
+        "freshCards": "還沒學過的卡片",
         "freshAbout": "{count} 個單字，會作為新單字排隊。 | {count} 個單字，會作為新單字排隊。",
+        "freshAboutCards": "{count} 張卡片，會作為新卡片排隊。 | {count} 張卡片，會作為新卡片排隊。",
         "next": "繼續（{count} 個單字） | 繼續（{count} 個單字）",
-        "noHistory": "這個檔案沒有複習紀錄，所有單字都會作為新單字開始。要帶上進度，請勾選「包含排程資訊」後重新匯出。",
+        "nextCards": "繼續（{count} 張卡片） | 繼續（{count} 張卡片）",
+        "noHistory": "這個檔案沒有複習紀錄，其中的卡片會作為新卡片開始。如果是你自己的牌組，請勾選「包含排程資訊」後重新匯出，就能帶上進度。",
         "noMedia": "這個檔案不含卡片的圖片和聲音。要帶上它們，請勾選「包含媒體檔」後重新匯出。"
       },
       "wait": {
@@ -5180,13 +5188,16 @@
         "anki": "正在查看你的 Anki 牌組",
         "cards": "正在讀取卡片",
         "sending": "正在傳送單字",
+        "sendingCards": "正在傳送卡片",
         "checking": "正在字典中查找單字",
         "applying": "正在匯入單字",
+        "applyingCards": "正在匯入卡片",
         "leave": "你可以離開此頁面，處理會自動繼續。"
       },
       "found": {
         "title": "將要匯入的內容",
         "reviews": "含 {count} 次複習 | 含 {count} 次複習",
+        "looks": "其中 {count} 張會和 Anki 裡一樣顯示。 | 其中 {count} 張會和 Anki 裡一樣顯示。",
         "back": "其中 {count} 個你刪除過：會帶著原來的進度回來。 | 其中 {count} 個你刪除過：會帶著原來的進度回來。",
         "merged": "其中 {count} 個你已在這裡學習：兩邊的紀錄會合併。 | 其中 {count} 個你已在這裡學習：兩邊的紀錄會合併。",
         "texts": "{count} 則你先前缺少的釋義和筆記。 | {count} 則你先前缺少的釋義和筆記。",
@@ -5224,7 +5235,7 @@
         "weights": "你在那裡的節奏"
       },
       "done": {
-        "title": "你的單字已匯入",
+        "title": "你的卡片已匯入",
         "start": "開始複習",
         "cards": "查看我的卡片",
         "more": "從其他應用程式匯入"
@@ -5235,7 +5246,7 @@
         "done": "已復原，一切恢復原樣。"
       },
       "recent": {
-        "title": "最近的匯入"
+        "title": "復原匯入"
       },
       "link": {
         "about": "來自 Anki、Jiten、jpdb 或備份",
@@ -5258,7 +5269,7 @@
       },
       "addon": {
         "title": "用已連接的 Anki",
-        "about": "選擇一個牌組，下次開啟 {system} 上的 Anki 時，它會傳送其中的單字和全部歷史紀錄。",
+        "about": "選擇一個牌組，下次開啟 {system} 上的 Anki 時，它會傳送其中的單字和全部歷史紀錄。卡片會使用 Nadeshiko 的樣式；想和 Anki 一樣，請使用檔案。",
         "button": "向 Anki 請求",
         "waiting": "正在等待 Anki 傳送你的歷史紀錄",
         "waitingAbout": "請在電腦上開啟 Anki；如果已經開啟，請切換到它的視窗片刻。你可以離開此頁面，回來時內容就會在這裡。"
@@ -5630,13 +5641,11 @@
         "active": "已設定",
         "sync": "在 Nadeshiko 和 Anki 中複習",
         "syncAbout": "選擇 Anki 牌組。你在 Nadeshiko 的作答也會儲存到 Anki。",
-        "file": "移轉至 Nadeshiko",
-        "fileAbout": "一次匯入卡片和歷史紀錄。之後的複習紀錄只會儲存在這裡。",
-        "downloaded": "下載的牌組",
-        "downloadedAbout": "開啟 .apkg 檔案，例如 AnkiWeb 上分享的牌組。",
+        "file": "匯入牌組檔案",
+        "fileAbout": "你自己的牌組或下載的牌組，和 Anki 裡一模一樣。之後的複習紀錄只會儲存在這裡。",
         "drop": "選擇檔案，或拖放到這裡",
         "dropAbout": ".apkg 或 .colpkg 檔案",
-        "dropHint": "在 Anki 中選擇「檔案」→「匯出」，並勾選「包含排程資訊」。"
+        "dropHint": "如果是你自己的牌組，從 Anki 匯出時勾選「包含排程資訊」，學習進度也會一起帶過來。"
       },
       "connect": {
         "add": "把 Nadeshiko 加到 Anki",
@@ -5829,6 +5838,7 @@
       "stopped": "上次這張卡片讓頁面卡住了，所以沒有開啟。",
       "anyway": "仍要顯示",
       "leave": "留到 Anki 裡複習",
+      "skip": "跳過這張卡片",
       "tooLate": "這個回答已經進入 Anki，不能在這裡復原",
       "edit": "請在 Anki 中編輯、暫停或刪除這張卡片"
     },

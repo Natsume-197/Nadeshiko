@@ -6,6 +6,7 @@ import { buildSentencePath } from '~/utils/routes';
 import type { ExportedCard, StudyExportPage } from '~/utils/study';
 import { wordReading } from '~/utils/studyCardFace';
 import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import type { ImportedNoteType } from '@brigadasos/nadeshiko-shared/studyImport';
 import { cardSenses, type GlossPreference } from '~/utils/wordCard';
 
 /** What the reader studies as a spreadsheet and as a backup. */
@@ -88,15 +89,35 @@ export function csvFile(rows: readonly string[]): string {
   return `\ufeff${[COLUMNS.join(','), ...rows].join('\r\n')}\r\n`;
 }
 
-/** Everything of the reader's study, to keep it or bring it back. */
-export function backupFile(first: StudyExportPage, cards: readonly ExportedCard[], now: number): string {
+/** Everything of the reader's study, to keep it or bring it back. `types` are the kinds of note of the cards that look as
+ * they did in Anki, by the number that each has here: in the file it is their place in the list. */
+export function backupFile(
+  first: StudyExportPage,
+  cards: readonly ExportedCard[],
+  now: number,
+  types: ReadonlyMap<number, ImportedNoteType> = new Map(),
+): string {
   const { settings, decks } = first;
+  // A deck that came twice brought the same ones each time.
+  const noteTypes = [...new Set([...types.values()].map((type) => JSON.stringify(type)))];
+  const places = new Map([...types].map(([id, type]) => [id, noteTypes.indexOf(JSON.stringify(type))]));
+  const told = new Set<string>();
+  const withLook = ({ look, ...card }: ExportedCard) => {
+    if (!look) return card;
+    const { type, text, ...rest } = look;
+    const note = `${places.get(type)}:${look.note}`;
+    // Its cards share what a note says, which goes with the first one.
+    const said = told.has(note) ? undefined : text;
+    told.add(note);
+    return { ...card, look: { type: places.get(type), ...rest, text: said } };
+  };
   return JSON.stringify({
     type: 'nadeshiko-study',
     version: 1,
     exportedAt: new Date(now).toISOString(),
     settings,
     decks,
-    cards,
+    noteTypes: noteTypes.map((type) => JSON.parse(type)),
+    cards: cards.map(withLook),
   });
 }

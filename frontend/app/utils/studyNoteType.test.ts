@@ -1,6 +1,6 @@
+import { fillTemplate } from '@brigadasos/nadeshiko-shared/ankiTemplate';
 import { describe, expect, test } from 'vitest';
 import { cardOfTheirs, ownScene, scene, studyCard } from '../../test/study-fixtures';
-import { renderCardSide } from './ankiCardPreview';
 import { type CardLook, OPEN_LOOK } from './study';
 import { cardFace, type FaceContext } from './studyCardFace';
 import { asksWith, type CardFront, nadeshikoFields, nadeshikoNoteType } from './studyNoteType';
@@ -34,7 +34,7 @@ function side(
   const type = nadeshikoNoteType({ ...OPTIONS, coverTranslation, look: { ...OPEN_LOOK, ...look } });
   const values = nadeshikoFields(card, front);
   const fields = new Map(type.fields.map((name, index) => [name, values[index] ?? '']));
-  return renderCardSide(type[which], fields, which === 'back');
+  return fillTemplate(type[which], fields, { isBack: which === 'back' });
 }
 const text = (html: string) =>
   html
@@ -163,7 +163,9 @@ test('a sensitive picture is covered until it is tapped', () => {
     ['Tags', 'nadeshiko NSFW'],
     ['Link', 'https://nadeshiko.test/sentence/a'],
   ]);
-  const picture = /<div class="(nd-picture[^"]*)" onclick="([^"]*)">/.exec(renderCardSide(type.back, fields, true));
+  const picture = /<div class="(nd-picture[^"]*)" onclick="([^"]*)">/.exec(
+    fillTemplate(type.back, fields, { isBack: true }),
+  );
   expect(picture?.[1]).toBe('nd-picture nadeshiko NSFW');
   expect(picture?.[2]).toBe("this.classList.toggle('is-shown')");
   expect(type.css).toContain('.nd-picture.NSFW img, .nd-picture.is-asked img { filter: blur(28px);');

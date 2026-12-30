@@ -3,7 +3,7 @@ import { RATING_FAILED } from '@brigadasos/nadeshiko-shared/study';
 import { isAnkiDeck } from '@brigadasos/nadeshiko-shared/ankiDeck';
 import { type ListedCard, type ListenWords, MOST_WORDS } from '@brigadasos/nadeshiko-shared/studyApi';
 import { describeWords } from './browse';
-import { CARD_COLUMNS, isNotPaused, slippingSql, type StudyCardRow } from './cards';
+import { CARD_COLUMNS, isNotPaused, kindCode, slippingSql, type StudyCardRow } from './cards';
 import { pickScenes, type StudyScene } from './scenes';
 import { FORGETTING, recentScenes, sceneReader, type StudyReader } from './session';
 import { daysOf } from './waiting';
@@ -27,7 +27,7 @@ export interface ListenList {
   isToday: boolean;
 }
 
-const ACTIVE = 'c.suspended_at IS NULL AND c.removed_at IS NULL AND c.word_id IS NOT NULL';
+const ACTIVE = `c.suspended_at IS NULL AND c.removed_at IS NULL AND c.word_id IS NOT NULL AND c.kind <> ${kindCode('card')}`;
 
 /** The last study day with an answer to a card they still have, or today. */
 async function lastDay(db: DataSource, userId: number, settings: StudySettings): Promise<number> {

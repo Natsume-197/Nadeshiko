@@ -40,6 +40,8 @@ Anda dapat membatalkan penyelamatan selama 7 hari. Nilai asli disimpan tanpa bat
 
 Saat Anda mempelajari kata di Tinjau, akun Anda menyimpan kata-kata itu, setiap jawaban Anda (apa jawabannya, kapan, berapa lama, dan adegan mana yang Anda lihat), arti dan catatan yang Anda tulis, dek Anda dan asal kata-katanya, episode yang Anda tandai sudah ditonton, dan pengaturan Anda, termasuk zona waktu. Kami memakainya untuk menentukan kapan setiap kata muncul lagi, menyesuaikan tanggalnya dengan daya ingat Anda, dan menampilkan statistik Anda. Riwayat, arti, dan catatan yang Anda bawa dari Jiten, jpdb, atau Anki disimpan dengan cara yang sama. Salinan kerja yang kami buat selama Anda memilih apa yang dibawa dihapus setelah 7 hari.
 
+Jika Anda membawa berkas Anki dan membiarkan kartunya tetap seperti di Anki, kami juga menyimpan desain, semua kolom, dan tagnya, untuk menampilkannya kepada Anda seperti itu. Kami menghapusnya saat Anda mengurungkan impor atau menghapus akun, dan 30 hari setelah Anda menghapus kartunya.
+
 Jika Anda juga membawa gambar dan suara kartu Anda, kami menyimpannya bersama kalimat dan terjemahan yang dimiliki setiap kartu, untuk ditampilkan kepada Anda saat meninjau. Tidak ada orang lain yang dapat membukanya. Anda dapat menghapus semuanya sekaligus di pengaturan Tinjau, dan semuanya juga dihapus jika Anda mengurungkan impor atau menghapus akun. Gambar dan suara dari kartu yang Anda hapus tetap ada selama 30 hari lagi.
 
 Jika Anda mengaktifkan peninjauan tanpa koneksi, kartu Anda berikutnya, beserta gambar dan suaranya, tersimpan di browser itu sampai Anda menonaktifkannya atau keluar dari akun. Jika Anda meminta pengingat harian, kami memakai jam yang Anda pilih.

@@ -1,13 +1,18 @@
-import { parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
+import { isPacked } from '@brigadasos/nadeshiko-shared/packText';
+import { isNoteNumber, parseStudyCardKey } from '@brigadasos/nadeshiko-shared/study';
 import { DECK_NAME_LENGTH } from '@brigadasos/nadeshiko-shared/studyApi';
 import {
   dateOf,
   historyOf,
   type ImportedCard,
   type ImportedFile,
+  type ImportedLook,
+  type ImportedNote,
   type ImportedReview,
   type ImportedScene,
   type ImportedSettings,
+  MAX_NOTE_CHARS,
+  MAX_TITLE,
   OWN_FILES,
 } from '@brigadasos/nadeshiko-shared/studyImport';
 import {
@@ -24,6 +29,7 @@ import {
   recordsOf,
   textOf,
 } from '~/utils/studyImport/cards';
+import { noteTypeList } from '~/utils/studyImport/looks';
 
 /** Our own backup (`backupFile` in `~/utils/studyFiles`). */
 
@@ -65,13 +71,21 @@ function answersOf(card: Record<string, unknown>): ImportedReview[] {
   });
 }
 
-/** What the card had in the app it came from. Its files are not in the backup, but in that app or in its own file. */
+/** A file is not in the backup, but in the app that it came from or in its own file. */
+function fileOf(raw: unknown): ImportedFile | undefined {
+  const [name, size] = Array.isArray(raw) ? raw : [];
+  const called = textOf(name, MAX_FILE_NAME);
+  return called ? [called, numberOf(size) ?? 0] : undefined;
+}
+const filesOf = (raw: unknown): ImportedFile[] =>
+  (Array.isArray(raw) ? raw : []).map(fileOf).filter((file) => file !== undefined);
+
+/** What the card had in the app it came from. */
 function ownOf(raw: unknown): ImportedScene | undefined {
   if (!isRecord(raw)) return undefined;
   const files = OWN_FILES.flatMap((what): Array<[string, ImportedFile]> => {
-    const [name, size] = Array.isArray(raw[what]) ? raw[what] : [];
-    const called = textOf(name, MAX_FILE_NAME);
-    return called ? [[what, [called, numberOf(size) ?? 0]]] : [];
+    const file = fileOf(raw[what]);
+    return file ? [[what, file]] : [];
   });
   if (files.length === 0) return undefined;
   const marked = numbersOf(raw.marked);
@@ -83,8 +97,39 @@ function ownOf(raw: unknown): ImportedScene | undefined {
   };
 }
 
+/** How the cards looked in Anki: their kinds of note, and what each note says, which comes with the first of its cards. */
+function looksIn(file: Record<string, unknown>) {
+  const { types, add } = noteTypeList();
+  const places = (Array.isArray(file.noteTypes) ? file.noteTypes : []).map((type: unknown) =>
+    isRecord(type) && isPacked(type.data)
+      ? add({ name: textOf(type.name, MAX_FILE_NAME) ?? '', data: type.data, files: filesOf(type.files) })
+      : undefined,
+  );
+  const notes = new Map<number, { type: number; text: ImportedNote }>();
+  return {
+    types,
+    noteOf: async (note: number) => notes.get(note)?.text,
+    lookOf(raw: unknown): ImportedLook | undefined {
+      if (!isRecord(raw)) return undefined;
+      const { type: place, note, ord, deck, text } = raw;
+      if (typeof note !== 'number' || !isNoteNumber(note) || typeof ord !== 'number') return undefined;
+      const type = places[numberOf(place) ?? -1];
+      if (!notes.has(note) && type !== undefined && isRecord(text) && isPacked(text.data)) {
+        const { title, data, files } = text;
+        if (data.length <= MAX_NOTE_CHARS) {
+          notes.set(note, { type, text: { title: textOf(title, MAX_TITLE), data, files: filesOf(files) } });
+        }
+      }
+      // Two imports can have brought the same note in two ways. All of its cards go by the one that is told.
+      const told = notes.get(note);
+      return told && { type: told.type, note, ord, deck: textOf(deck, MAX_FILE_NAME) };
+    },
+  };
+}
+
 export function readBackup(file: Record<string, unknown>): ReadCards {
   const left: ReadCards['left'] = {};
+  const { types, noteOf, lookOf } = looksIn(file);
   const cards: ImportedCard[] = [];
   for (const card of recordsOf(file.cards)) {
     const parts = parseStudyCardKey(card.key);
@@ -94,7 +139,7 @@ export function readBackup(file: Record<string, unknown>): ReadCards {
     }
     const { schedule } = card;
     const state = stateOf(schedule.state);
-    const [own, deck] = [ownOf(card.own), textOf(card.deck, DECK_NAME_LENGTH)];
+    const [own, look, deck] = [ownOf(card.own), lookOf(card.look), textOf(card.deck, DECK_NAME_LENGTH)];
     cards.push({
       word: textOf(card.word, MAX_WORD) ?? parts.reading,
       reading: parts.reading,
@@ -112,8 +157,10 @@ export function readBackup(file: Record<string, unknown>): ReadCards {
       segment: textOf(card.segment, MAX_WORD),
       ...(card.pinned === true ? { pinned: true } : {}),
       ...(own ? { own } : {}),
+      ...(look ? { look } : {}),
       ...(deck ? { deck } : {}),
     });
   }
-  return finish(cards, left, settingsOf(file.settings));
+  const read = finish(cards, left, settingsOf(file.settings));
+  return types.length > 0 ? { ...read, types, noteOf } : read;
 }

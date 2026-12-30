@@ -7,10 +7,12 @@ import { ankiDeckServer, deckCard, deckView, deckWith } from '../../../test/anki
 import { fetchFrom } from '../../../test/fetch-from';
 import { studyStubs } from '../../../test/study-components';
 import {
+  ankiLook,
   DAY,
   NOON,
   RULES,
   reviewSchedule,
+  scene,
   settings,
   studyCard,
   studyDeck,
@@ -22,6 +24,7 @@ import AnkiCard from '~/components/study/anki/Card.vue';
 import EndScreen from '~/components/study/EndScreen.vue';
 import GradeBar from '~/components/study/GradeBar.vue';
 import SessionShell from '~/components/study/SessionShell.vue';
+import SlippingHelp from '~/components/study/SlippingHelp.vue';
 import { useKnownAnkiDeck } from '~/composables/useAnkiDeck';
 import { useAnswerTimer } from '~/composables/useAnswerTimer';
 import { useReviewKeys } from '~/composables/useReviewKeys';
@@ -29,7 +32,7 @@ import { useSessionUndo } from '~/composables/useSessionUndo';
 import { useStudy } from '~/composables/useStudy';
 import { useStudyRounds } from '~/composables/useStudyRounds';
 import { useStudySession } from '~/composables/useStudySession';
-import type { StudyOptions } from '~/utils/study';
+import type { StudyCard, StudyOptions } from '~/utils/study';
 
 /** The cards of the reader's Anki on the review page, alone and among the words that are studied here, with the real
  * state, buttons and texts of the page. The servers and the page inside the frame are doubles. */
@@ -162,7 +165,7 @@ async function open(deck: AnkiDeckView | null, cards: AnkiDeckCard[] = [], query
         StudyCardsScenePicker: true,
         StudyRestScreen: true,
         StudyShortcuts: true,
-        StudySlippingHelp: true,
+        StudySlippingHelp: SlippingHelp,
         LazySearchModalContext: true,
         LazyPlayerAudioPlayer: true,
         StudyVerdict: { props: ['side'], template: '<i data-testid="verdict">{{ side }}</i>' },
@@ -429,6 +432,136 @@ describe('a session of that deck', () => {
     await nextTick();
     expect(router.replace).toHaveBeenCalledExactlyOnceWith('/study');
     account.userId = '7';
+  });
+});
+
+describe('a card that came in a file from Anki', () => {
+  const SOUND = 'https://cards.test/d/look.1/taberu.mp3';
+  const spoken = () => ankiLook({ fields: ['食べる', 'to eat', '[sound:taberu.mp3]'] });
+  /** `w1`, `w2`… each with its design. */
+  const cameWith = (count: number, over: Partial<StudyCard> = {}) =>
+    due(count).map((card) => ({ ...card, look: spoken(), scene: scene(), ...over }));
+  /** One of grammar, or of a whole sentence: it is of no word. */
+  const GRAMMAR = 'note:hr3x1kw0.1';
+  const ofNoWord = (over: Partial<StudyCard> = {}): StudyCard => {
+    const word = {
+      id: GRAMMAR,
+      headword: '〜てしまう',
+      reading: null,
+      kana: null,
+      furigana: null,
+      pitch: [],
+      entries: [],
+    };
+    return studyCard(GRAMMAR, { word: word as never, look: spoken(), scene: null, ...over });
+  };
+  async function mine(cards: StudyCard[], anki: AnkiDeckCard[] = []) {
+    words.queue = cards;
+    await open(anki.length > 0 ? deckView() : null, anki);
+    await say('ready');
+  }
+  const menu = () => page.findAll('[data-testid^="study-"]').map((one) => one.attributes('data-testid'));
+
+  test('is on the table as it was there, with its files and its sounds, and nothing of our design', async () => {
+    await mine(cameWith(2));
+    expect(at('study-frame').attributes('src')).toBe('https://cards.test/d/look.1/card.html');
+    expect(drawn()).toMatchObject({
+      html: expect.stringMatching(/^<style>.card { color: teal }<\/style><b>食べる<\/b>/),
+      bodyClass: expect.stringMatching(/^card card1 /),
+      back: false,
+    });
+    expect(ours()).toBeNull();
+    // As Anki does with a deck that says nothing else.
+    expect(audio.play).toHaveBeenLastCalledWith([SOUND]);
+    await press(' ');
+    expect(drawn()).toMatchObject({ html: expect.stringContaining('to eat'), back: true });
+    await at('anki-deck-replay').trigger('click');
+    // The answer says the question again, and Anki goes on with what is new in it.
+    expect(audio.play).toHaveBeenLastCalledWith([SOUND]);
+    await press('3');
+    await settle(2_000);
+    expect(words.saved).toMatchObject([{ key: 'w1:たべる:reading', rating: 3 }]);
+    expect(drawn()).toMatchObject({ html: expect.stringContaining('食べる'), back: false });
+  });
+
+  test('is one of here for all that is not how it looks', async () => {
+    await mine(cameWith(1));
+    await press(' ');
+    for (const one of ['later', 'suspend', 'restart', 'more', 'to-settings']) expect(menu()).toContain(`study-${one}`);
+    // What only our design has, by the buttons and by the keys.
+    for (const one of ['edit-open', 'another-scene', 'context', 'card-settings'])
+      expect(menu()).not.toContain(`study-${one}`);
+    for (const key of ['s', 'e', 'c', 'w']) await press(key);
+    expect([at('editing').exists(), words.calls.filter((call) => call.includes('/scenes'))]).toEqual([false, []]);
+    // Nor what is done in the Anki of whoever has a deck in step.
+    expect(at('anki-deck-settings').exists()).toBe(false);
+    await at('study-suspend').trigger('click');
+    await settle();
+    expect(words.bodies['POST /cards/actions']).toMatchObject([{ action: 'suspend', keys: ['w1:たべる:reading'] }]);
+  });
+
+  test('of a word they know goes with a press, before its answer', async () => {
+    await mine(cameWith(1, { schedule: studyCard().schedule }));
+    expect(at('study-known-already').exists()).toBe(true);
+    await press('k');
+    expect(words.bodies['POST /cards/actions']).toMatchObject([{ action: 'known' }]);
+  });
+
+  test('of no word has nothing that is done with a word', async () => {
+    await mine([ofNoWord()]);
+    expect(drawn()?.html).toContain('食べる');
+    expect(menu()).not.toContain('study-known-already');
+    await press(' ');
+    expect(menu()).not.toContain('study-more');
+    expect(read('study-suspend')).toBe('Pause');
+    for (const key of ['k', 'i']) await press(key);
+    expect(words.calls).not.toContain('POST /cards/actions');
+    await press('3');
+    await settle(2_000);
+    expect(words.saved).toMatchObject([{ key: GRAMMAR, rating: 3 }]);
+  });
+
+  test('that is forgotten again and again can only be paused', async () => {
+    const slipping = { slipping: true, schedule: reviewSchedule({ lapses: 8 }) };
+    await mine([ofNoWord(slipping), ...cameWith(1, slipping)]);
+    const help = () =>
+      at('study-slipping')
+        .findAll('button')
+        .map((one) => one.text());
+    await press(' ');
+    expect([at('study-slipping').attributes('aria-label'), help()]).toEqual(['Leech', ['', 'Pause']]);
+    await press('3');
+    await press(' ');
+    expect(at('study-slipping').attributes('aria-label')).toContain('this word');
+    expect(help()).toHaveLength(2);
+  });
+
+  test('goes in the same frame as the ones of their Anki, among ours', async () => {
+    await mine([...cameWith(1), ...due(2).slice(1)], reviews(1));
+    const now = () => [at('study-frame').attributes('src'), drawn()?.html, ours()];
+    const seen = [now()];
+    for (const _ of [1, 2]) {
+      await press(' ');
+      await press('3');
+      await say('ready');
+      seen.push(now());
+    }
+    const MINE = 'https://cards.test/d/look.1/card.html';
+    expect(seen).toEqual([
+      [MINE, expect.stringContaining('食べる'), null],
+      [`${FILES}card.html`, expect.stringContaining('front 1'), null],
+      [`${FILES}card.html`, '', 'w2'],
+    ]);
+    expect(page.findAll('iframe')).toHaveLength(1);
+  });
+
+  test('is drawn once, however much else changes about it', async () => {
+    await mine(cameWith(1, { slipping: true, schedule: reviewSchedule({ lapses: 8 }) }));
+    const times = () => told.filter(({ type }) => type === 'show').length;
+    await press(' ');
+    const before = times();
+    await at('study-slipping-close').trigger('click');
+    expect([at('study-slipping').exists(), times()]).toEqual([false, before]);
   });
 });
 

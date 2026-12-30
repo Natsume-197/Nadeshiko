@@ -6,7 +6,7 @@ describe('which field has the word', () => {
     id: '1',
     name: 'Mine',
     fields,
-    fronts: [],
+    type: { name: 'Mine', isCloze: false, css: '', fields: fields.map((field) => ({ name: field })), cards: [] },
     samples,
   });
 

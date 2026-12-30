@@ -3,7 +3,17 @@ import { usualWeights } from '@brigadasos/nadeshiko-shared/fsrs';
 import initSqlJs from 'sql.js';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { effectScope, ref } from 'vue';
-import { DAY, exportedCard, NOON, ownScene, reviewSchedule, RULES, scene, settings } from '../../test/study-fixtures';
+import {
+  DAY,
+  exportedCard,
+  NOON,
+  noteType,
+  ownScene,
+  reviewSchedule,
+  RULES,
+  scene,
+  settings,
+} from '../../test/study-fixtures';
 import type { ExportedCard } from '~/utils/study';
 import { useCardTemplates } from './useCardTemplates';
 import { ankiSize, useStudyExport } from './useStudyExport';
@@ -54,11 +64,15 @@ const KIKU = {
   license: 'Copyright (c) 2025 youyoumu',
 };
 const asked: string[] = [];
+const queries: Array<Record<string, string>> = [];
 /** Pages of the reader's cards, as the server hands them out. */
 vi.stubGlobal('$fetch', async (url: string, options?: { query: Record<string, string>; signal: AbortSignal }) => {
+  const [, type] = /\/note-types\/(\d+)$/.exec(url) ?? [];
+  if (type) return noteType({ name: `Kind ${type}` });
   if (!options) return url === `${HOST}note-type.json` ? KIKU : Promise.reject(new Error(url));
   const { query, signal } = options;
   signal.throwIfAborted();
+  queries.push(query);
   const from = Number(query.after);
   const page = cards.slice(from, from + pageSize);
   const next = from + pageSize < cards.length ? String(from + pageSize) : null;
@@ -98,7 +112,7 @@ beforeEach(() => {
   broken = () => false;
   heavy = 0;
   on('X11; Linux x86_64');
-  for (const list of [downloads, asked, captured]) list.length = 0;
+  for (const list of [downloads, asked, queries, captured]) list.length = 0;
   scope = effectScope();
   study = scope.run(() => useStudyExport()) as ReturnType<typeof useStudyExport>;
 });
@@ -135,6 +149,45 @@ test('the backup has the history and the settings, and not what the dictionary s
     ['2:たべる:reading', undefined],
     ['3:たべる:reading', undefined],
   ]);
+});
+
+test('the backup has how the cards of a deck of Anki looked there', async () => {
+  const look = (type: number, note: number) => ({ type, note, ord: 0, text: { data: `t${note}`, files: [] } });
+  const grammar = { ...exportedCard({ key: 'note:jg.1', word: '〜たら', look: look(31, 700) }), content: undefined };
+  cards = [{ ...word(1), look: look(31, 800) }, grammar, { ...word(3), look: look(32, 900) }];
+  await study.save('json');
+  expect(queries.map((query) => query.looks)).toEqual([1, 1]);
+  const backup = JSON.parse(String(downloads[0]?.content));
+  expect(backup.noteTypes).toEqual([noteType({ name: 'Kind 31' }), noteType({ name: 'Kind 32' })]);
+  expect(backup.cards.map((card: ExportedCard) => [card.word, card.look?.type])).toEqual([
+    ['食べる', 0],
+    ['〜たら', 0],
+    ['食べる', 1],
+  ]);
+});
+
+describe('cards that are of no word', () => {
+  const grammar = (n: number): ExportedCard => ({
+    ...exportedCard({ key: `note:jg.${n}`, word: '〜たら' }),
+    content: undefined,
+  });
+
+  test('stay out of the Anki deck, which says how many, and are in the spreadsheet', async () => {
+    cards = [word(1), grammar(1), grammar(2)];
+    await study.save('anki');
+    expect(await deck(downloads[0]?.content ?? '', 'SELECT guid FROM notes')).toEqual([['nadeshiko:1:たべる']]);
+    expect([study.left.value, study.words.value, study.ready.value]).toEqual([2, 3, 'anki']);
+    await study.save('csv');
+    expect(study.left.value).toBe(0);
+    expect(String(downloads[1]?.content)).toMatch(/\r\n〜たら,.*,card,/);
+  });
+
+  test('make no Anki deck by themselves', async () => {
+    cards = [grammar(1), grammar(2), grammar(3)];
+    await study.save('anki');
+    expect(downloads).toEqual([]);
+    expect([study.left.value, study.words.value, study.ready.value]).toEqual([3, 3, 'anki']);
+  });
 });
 
 describe('the Anki deck', () => {

@@ -4814,6 +4814,7 @@
       "ready": "File-mu siap.",
       "ankiReady": "Dekmu siap. Buka filenya dengan Anki, lalu aktifkan “Impor juga seluruh progres pembelajaran yang ada” agar tanggalmu tetap sama.",
       "missing": "{count} gambar atau suara tidak bisa diunduh. | {count} gambar atau suara tidak bisa diunduh.",
+      "left": "{count} kartu bukan tentang sebuah kata, jadi tidak ada di dek ini, tetapi ada di cadangan. | {count} kartu bukan tentang sebuah kata, jadi tidak ada di dek ini, tetapi ada di cadangan.",
       "failed": "File tidak bisa dibuat. Coba lagi.",
       "ankiDesign": "Mengganti desain sejak dek terakhirmu? Anki tidak mengubah kartu yang sudah ada. Hapus dulu dek Nadeshiko di Anki: tinjauan yang kamu lakukan di sana akan hilang, tetapi yang di sini tidak."
     },
@@ -4827,6 +4828,7 @@
       "title": "Setelan kartu",
       "profile": "Profil kartu",
       "usual": "Normal",
+      "asInAnki": "Seperti di Anki",
       "add": "Tambah",
       "addProfile": "Tambah profil",
       "manage": "Kelola",
@@ -5103,17 +5105,11 @@
       "lead": "Lanjutkan dari tempatmu berhenti. Kata-katamu datang bersama riwayat dan tanggalnya, dan aplikasi yang lain tetap seperti semula.",
       "app": {
         "title": "Di mana kartumu?",
-        "anki": "Dek-dekmu dengan riwayatnya",
+        "anki": "Dek-dekmu, atau yang kamu unduh",
         "jiten": "Cadangan lengkapnya",
         "jpdb": "Riwayat tinjauannya",
         "nadeshiko": "Cadangan yang kamu simpan di sini",
         "others": "Aplikasi lain yang bisa menyimpan dek untuk Anki juga bisa: pilih Anki."
-      },
-      "downloaded": {
-        "about": "Pilih berkas persis seperti saat kamu mengunduhnya. Kata yang ada di kamus kami akan masuk; kartu tata bahasa atau kalimat utuh mungkin tidak ikut.",
-        "noHistory": "Semua kata mulai sebagai kata baru. Kata yang sudah kamu pelajari di sini tetap menyimpan kemajuannya.",
-        "unknown": "Berkas ini bukan dek Anki. Pilih berkas .apkg persis seperti saat kamu mengunduhnya.",
-        "tooBig": "Berkas ini terlalu besar untuk perangkat ini. Coba di komputer."
       },
       "file": {
         "title": "File dari {app}",
@@ -5121,7 +5117,9 @@
         "open": "Buka {app}",
         "choose": "Pilih file",
         "drop": "atau lepaskan di sini",
-        "private": "File dibaca di perangkat ini. Yang dikirim adalah kata-katamu, riwayatnya, serta arti, catatan, dan kalimat di kartumu; gambar dan suara hanya jika kamu mau."
+        "downloaded": "Dek yang kamu unduh, seperti yang ada di AnkiWeb, bisa langsung dipakai apa adanya.",
+        "private": "File dibaca di perangkat ini. Yang dikirim adalah kata-katamu, riwayatnya, serta arti, catatan, dan kalimat di kartumu; gambar dan suara hanya jika kamu mau.",
+        "privateAnki": "File dibaca di perangkat ini. Yang dikirim adalah kartumu, beserta desain dan riwayatnya; gambar dan suara hanya jika kamu mau."
       },
       "how": {
         "anki1": "Di Anki, pilih Ekspor. Di komputer ada di menu File.",
@@ -5141,7 +5139,7 @@
         "button": "Baca dari Anki",
         "help": "Bantuan koneksi",
         "asks": "Jika Anki bertanya apakah situs ini boleh masuk, jawab “Yes” di jendelanya.",
-        "orFile": "File yang diekspor dari Anki membawa hal yang sama persis."
+        "orFile": "File yang diekspor dari Anki juga membawa desain, gambar, dan suara kartumu."
       },
       "weights": {
         "title": "Ritmemu di Jiten (opsional)",
@@ -5151,6 +5149,7 @@
       },
       "problem": {
         "unknown": "Kami tidak mengenali file ini. Pilih file yang disimpan {app} dengan langkah di atas.",
+        "unknownAnki": "File ini bukan dek Anki. Pilih file .apkg atau .colpkg.",
         "damaged": "File ini tidak lengkap atau rusak. Simpan lagi dan tunggu sampai unduhannya selesai.",
         "empty": "Tidak ditemukan kata bahasa Jepang.",
         "noReadings": "Cadangan ini disimpan tanpa katanya. Di Jiten, centang “Include word readings” lalu simpan lagi.",
@@ -5162,17 +5161,26 @@
       "halfway": "Impor terakhirmu terhenti di tengah jalan. Pilih filenya lagi untuk menyelesaikannya.",
       "choose": {
         "title": "Apa yang ingin kamu bawa?",
+        "look": "Tampilan kartumu",
+        "asInAnkiAbout": "Setiap kartu dengan desain, bidang, gambar, dan suaranya. Kamu bisa mengubahnya nanti di setelan dek.",
+        "asOurs": "Dengan desain Nadeshiko",
+        "asOursAbout": "Satu kartu untuk setiap kata, dengan adegan nyata dan artinya.",
         "decks": "Dek",
         "deck": "{count} kata, {studied} sudah dipelajari | {count} kata, {studied} sudah dipelajari",
+        "deckCards": "{count} kartu, {studied} sudah dipelajari | {count} kartu, {studied} sudah dipelajari",
         "others": "{count} dek tanpa kata bahasa Jepang tidak ditampilkan. | {count} dek tanpa kata bahasa Jepang tidak ditampilkan.",
         "field": "Di mana katanya pada kartu “{kind}”?",
         "skip": "Jangan bawa yang ini",
+        "nowhere": "Tidak ada",
         "meaning": "Di mana artinya pada kartu “{kind}”?",
         "ours": "Pakai kamus kami",
         "fresh": "Kata yang belum kamu pelajari",
+        "freshCards": "Kartu yang belum kamu pelajari",
         "freshAbout": "{count} kata. Menunggu giliran sebagai kata baru. | {count} kata. Menunggu giliran sebagai kata baru.",
+        "freshAboutCards": "{count} kartu. Menunggu giliran sebagai kartu baru. | {count} kartu. Menunggu giliran sebagai kartu baru.",
         "next": "Lanjutkan dengan {count} kata | Lanjutkan dengan {count} kata",
-        "noHistory": "File ini tidak punya riwayat, jadi semua kata akan mulai sebagai kata baru. Untuk membawa kemajuanmu, ekspor lagi dengan “Sertakan informasi penjadwalan”.",
+        "nextCards": "Lanjutkan dengan {count} kartu | Lanjutkan dengan {count} kartu",
+        "noHistory": "File ini tidak punya riwayat, jadi kartunya mulai sebagai kartu baru. Jika dek itu milikmu, ekspor lagi dengan “Sertakan informasi penjadwalan” untuk membawa kemajuanmu.",
         "noMedia": "File ini tidak berisi gambar dan suara kartumu. Untuk membawanya, ekspor lagi dengan “Sertakan media”."
       },
       "wait": {
@@ -5180,13 +5188,16 @@
         "anki": "Melihat dek-dekmu di Anki",
         "cards": "Membaca kartumu",
         "sending": "Mengirim kata-katamu",
+        "sendingCards": "Mengirim kartumu",
         "checking": "Mencari kata-katamu di kamus",
         "applying": "Memasukkan kata-katamu",
+        "applyingCards": "Memasukkan kartumu",
         "leave": "Kamu boleh meninggalkan halaman ini: prosesnya berjalan sendiri."
       },
       "found": {
         "title": "Inilah yang masuk",
         "reviews": "dengan {count} tinjauan | dengan {count} tinjauan",
+        "looks": "{count} akan tampil seperti di Anki. | {count} akan tampil seperti di Anki.",
         "back": "{count} yang pernah kamu hapus kembali lagi bersama kemajuannya. | {count} yang pernah kamu hapus kembali lagi bersama kemajuannya.",
         "merged": "{count} sudah kamu pelajari di sini: kedua riwayatnya digabung. | {count} sudah kamu pelajari di sini: kedua riwayatnya digabung.",
         "texts": "{count} arti dan catatan yang belum kamu punya. | {count} arti dan catatan yang belum kamu punya.",
@@ -5224,7 +5235,7 @@
         "weights": "Ritmemu di sana"
       },
       "done": {
-        "title": "Kata-katamu sudah di sini",
+        "title": "Kartumu sudah di sini",
         "start": "Mulai meninjau",
         "cards": "Lihat kartuku",
         "more": "Bawa dari aplikasi lain"
@@ -5235,7 +5246,7 @@
         "done": "Sudah diurungkan. Semuanya kembali seperti semula."
       },
       "recent": {
-        "title": "Impor terakhirmu"
+        "title": "Urungkan impor"
       },
       "link": {
         "about": "Dari Anki, Jiten, jpdb, atau cadangan",
@@ -5258,7 +5269,7 @@
       },
       "addon": {
         "title": "Dengan Anki-mu yang terhubung",
-        "about": "Pilih sebuah dek, dan Anki-mu di {system} mengirim kata dan seluruh riwayatnya saat kamu membukanya lagi.",
+        "about": "Pilih sebuah dek, dan Anki-mu di {system} mengirim kata dan seluruh riwayatnya saat kamu membukanya lagi. Kartunya datang dengan desain Nadeshiko; kalau mau seperti di Anki, pakai file.",
         "button": "Minta ke Anki",
         "waiting": "Menunggu Anki mengirim riwayatmu",
         "waitingAbout": "Buka Anki di komputermu atau, jika sudah terbuka, beralihlah sebentar ke jendelanya. Kamu boleh meninggalkan halaman ini: semuanya akan ada di sini saat kamu kembali."
@@ -5630,13 +5641,11 @@
         "active": "Sudah diatur",
         "sync": "Ulas di Nadeshiko dan Anki",
         "syncAbout": "Pilih dek Anki. Jawabanmu di Nadeshiko juga disimpan di Anki.",
-        "file": "Pindah ke Nadeshiko",
-        "fileAbout": "Impor kartu beserta riwayatnya sekali saja. Ulasan baru hanya disimpan di sini.",
-        "downloaded": "Dek unduhan",
-        "downloadedAbout": "Buka berkas .apkg, seperti yang dibagikan di AnkiWeb.",
+        "file": "Impor berkas dek",
+        "fileAbout": "Dek milikmu atau yang kamu unduh, persis seperti di Anki. Ulasan baru hanya disimpan di sini.",
         "drop": "Pilih berkas atau jatuhkan di sini",
         "dropAbout": "Berkas .apkg atau .colpkg",
-        "dropHint": "Di Anki, pilih File → Ekspor lalu centang “Sertakan informasi penjadwalan”."
+        "dropHint": "Jika dek itu milikmu, centang “Sertakan informasi penjadwalan” saat mengekspornya dari Anki agar kemajuanmu ikut terbawa."
       },
       "connect": {
         "add": "Tambahkan Nadeshiko ke Anki",
@@ -5829,6 +5838,7 @@
       "stopped": "Terakhir kali kartu ini membuat halaman macet, jadi belum dibuka.",
       "anyway": "Tetap tampilkan",
       "leave": "Biarkan untuk Anki",
+      "skip": "Lanjut tanpa kartu ini",
       "tooLate": "Jawaban itu sudah ada di Anki dan tidak bisa diurungkan di sini",
       "edit": "Edit, tangguhkan, atau hapus kartu ini di Anki"
     },

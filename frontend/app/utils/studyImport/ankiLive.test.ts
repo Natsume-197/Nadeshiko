@@ -1,3 +1,4 @@
+import { unpackText } from '@brigadasos/nadeshiko-shared/packText';
 import { describe, expect, test, vi } from 'vitest';
 import { type AskAnki, readLiveAnki } from './ankiLive';
 
@@ -10,6 +11,7 @@ interface Card {
   id: number;
   note: number;
   deck: string;
+  ord?: number;
   /** The filtered deck that has it for now. */
   lentTo?: string;
   kind: string;
@@ -22,11 +24,19 @@ interface Card {
 }
 
 const FIELDS: Record<string, string[]> = {
+  Both: ['Word', 'Meaning'],
   Core: ['Word', 'Kana'],
   English: ['Front', 'Back'],
   Nadeshiko: ['Word', 'IsAudioCard'],
   Sentences: ['Word', 'IsAudioCard'],
   Mined: ['Word', 'Sentence', 'SentenceAudio'],
+};
+/** The cards of the kinds of note that do not have only one. */
+const TEMPLATES: Record<string, object> = {
+  Both: {
+    Read: { Front: '{{Word}}', Back: '{{FrontSide}}<img src="_seal.png">' },
+    Recall: { Front: '{{Meaning}}', Back: '{{Word}}' },
+  },
 };
 const review = (id: number, ease: number, ivl: number) => ({ id, ease, ivl, factor: 2500, time: 1500, type: 1 });
 const CARDS: Card[] = [
@@ -69,6 +79,7 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
     const [, id, days] = /^cid:(\d+) prop:due>=(-?\d+)$/.exec(query) ?? [];
     if (id) return card.id === Number(id) && (card.due ?? 0) - TODAY >= Number(days);
     if (query === '-is:new') return Boolean(card.type);
+    if (query.endsWith(' is:new') && card.type) return false;
     if (query === 'deck:filtered') return Boolean(card.lentTo);
     const deck = /^"deck:([^"]+)" -"deck:\1::\*"/.exec(query)?.[1];
     return deck === undefined || card.deck === deck || card.lentTo === deck;
@@ -91,10 +102,18 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
       case 'notesInfo':
         return params.notes.map((id: number) => {
           const card = cards.find(({ note }) => note === id) as Card;
-          return { noteId: id, modelName: card.kind, fields: named(FIELDS[card.kind] ?? [], card.fields) };
+          const fields = named(FIELDS[card.kind] ?? [], card.fields);
+          return { noteId: id, modelName: card.kind, tags: ['N5', 'verb'], fields };
         });
       case 'modelTemplates':
-        return { 'Card 1': { Front: `{{${FIELDS[params.modelName]?.[0]}}}`, Back: '' } };
+        return TEMPLATES[params.modelName] ?? { 'Card 1': { Front: `{{${FIELDS[params.modelName]?.[0]}}}`, Back: '' } };
+      case 'modelStyling':
+        return { css: `.card { font-size: 20px } /* ${params.modelName} */` };
+      case 'modelFieldFonts':
+        if (!knowsParts) throw new Error('unsupported action');
+        return { Word: { font: 'Noto', size: 32 } };
+      case 'getMediaFilesNames':
+        return ['_seal.png', 'a.mp3'];
       case 'cardsInfo':
         if (params.fields && !knowsParts) throw new Error("unexpected keyword argument 'fields'");
         return params.cards.map((id: number) => {
@@ -104,7 +123,7 @@ function anki({ knowsParts = true, cards = CARDS } = {}) {
             note: card.note,
             modelName: card.kind,
             fields: named(FIELDS[card.kind] ?? [], card.fields),
-            ord: 0,
+            ord: card.ord ?? 0,
             type,
             queue: card.queue ?? type,
             due: card.due ?? 0,
@@ -145,9 +164,13 @@ describe('the Anki open on this computer', () => {
   test('says which decks it has, each note in its own', async () => {
     const { overview } = await read(anki().ask);
     expect(overview.decks).toEqual([
-      { id: 'Japanese', name: 'Japanese', kinds: [{ kind: 'Core', notes: 2, fresh: 0 }] },
-      { id: 'Japanese::Core', name: 'Japanese::Core', kinds: [{ kind: 'Core', notes: 1, fresh: 1 }] },
-      { id: 'Other', name: 'Other', kinds: [{ kind: 'English', notes: 1, fresh: 0 }] },
+      { id: 'Japanese', name: 'Japanese', kinds: [{ kind: 'Core', notes: 2, fresh: 0, cards: 2, freshCards: 0 }] },
+      {
+        id: 'Japanese::Core',
+        name: 'Japanese::Core',
+        kinds: [{ kind: 'Core', notes: 1, fresh: 1, cards: 1, freshCards: 1 }],
+      },
+      { id: 'Other', name: 'Other', kinds: [{ kind: 'English', notes: 1, fresh: 0, cards: 1, freshCards: 0 }] },
     ]);
     expect(overview.kinds).toEqual([
       {
@@ -246,6 +269,60 @@ describe('the Anki open on this computer', () => {
       vi.fn(),
     );
     expect(found.cards[0]?.own).toEqual({ sentence: '猫が食べる。', marked: [2, 5], sound: ['a.mp3', 0] });
+  });
+
+  describe('with the cards as they look there', () => {
+    const cards: Card[] = [
+      { id: 1, note: 11, deck: 'Japanese', kind: 'Both', fields: ['食べる', 'eat [sound:a.mp3]'], type: 2, due: TODAY },
+      { id: 2, note: 11, deck: 'Japanese', kind: 'Both', fields: ['食べる', 'eat [sound:a.mp3]'], ord: 1, due: 5 },
+      { id: 3, note: 12, deck: 'Japanese', kind: 'English', fields: ['dog', 'perro'], due: 6 },
+    ];
+    const choice = { decks: ['Japanese'], asInAnki: true, fields: { Both: 'Word' }, meanings: {}, fresh: true };
+    const unpacked = async (data = '') => JSON.parse((await unpackText(data)) || 'null');
+
+    test('brings all of them, with its templates and what each note says', async () => {
+      const { ask, asked } = anki({ cards });
+      const live = await readLiveAnki(ask, 'America/Bogota');
+      expect(live.overview.decks[0]?.kinds).toEqual([
+        { kind: 'Both', notes: 1, fresh: 0, cards: 2, freshCards: 1 },
+        { kind: 'English', notes: 1, fresh: 1, cards: 1, freshCards: 1 },
+      ]);
+      // What only the cards that look so need is not asked for until they are wanted.
+      expect(asked).not.toContain('modelStyling');
+      const { cards: found, types, noteOf } = await live.read(choice, vi.fn());
+      expect(found.map(({ word, state, look }) => [word, state, look])).toEqual([
+        ['食べる', 'review', { type: 0, note: 11, ord: 0, deck: 'Japanese' }],
+        ['', 'new', { type: 0, note: 11, ord: 1, deck: 'Japanese' }],
+        ['', 'new', { type: 1, note: 12, ord: 0, deck: 'Japanese' }],
+      ]);
+      expect(types?.map(({ name, files }) => [name, files])).toEqual([
+        ['Both', [['_seal.png', 0]]],
+        ['English', []],
+      ]);
+      expect(await unpacked(types?.[0]?.data)).toEqual({
+        name: 'Both',
+        isCloze: false,
+        css: '.card { font-size: 20px } /* Both */',
+        fields: [{ name: 'Word', font: 'Noto', size: 32 }, { name: 'Meaning' }],
+        cards: [
+          { name: 'Read', front: '{{Word}}', back: '{{FrontSide}}<img src="_seal.png">' },
+          { name: 'Recall', front: '{{Meaning}}', back: '{{Word}}' },
+        ],
+      });
+      const before = asked.filter((action) => action === 'notesInfo').length;
+      const { data, ...note } = (await noteOf?.(11)) ?? {};
+      expect(note).toEqual({ title: '食べる', files: [['a.mp3', 0]] });
+      expect(await unpacked(data)).toEqual({ fields: ['食べる', 'eat [sound:a.mp3]'], tags: 'N5 verb' });
+      expect(await noteOf?.(12)).toMatchObject({ title: 'dog' });
+      // Both came together.
+      expect(asked.filter((action) => action === 'notesInfo')).toHaveLength(before + 1);
+    });
+
+    test('goes without the letters of its fields, which an older version does not say', async () => {
+      const live = await readLiveAnki(anki({ cards, knowsParts: false }).ask, 'America/Bogota');
+      const { types } = await live.read(choice, vi.fn());
+      expect((await unpacked(types?.[0]?.data)).fields).toEqual([{ name: 'Word' }, { name: 'Meaning' }]);
+    });
   });
 
   test('works with a version that always says everything of a card', async () => {

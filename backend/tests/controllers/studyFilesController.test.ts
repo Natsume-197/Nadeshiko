@@ -6,6 +6,7 @@ import type { User } from '@app/models';
 import {
   type ImportedCard,
   type ImportedScene,
+  LOOK_FILE,
   MAX_OWN_FILES_BYTES,
   type MissingFile,
   OWN_BATCH_FILES,
@@ -481,7 +482,7 @@ describe('sending the files', () => {
       Buffer.from('nothing'),
       framed(line('all')),
       framed(line([[id, 0, 5]]), PNG),
-      framed(line([[id, 3, PNG.length]]), PNG),
+      framed(line([[id, LOOK_FILE + 1, PNG.length]]), PNG),
       framed(line([[id, -1, PNG.length]]), PNG),
       framed(
         line([

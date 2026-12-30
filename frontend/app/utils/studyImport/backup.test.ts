@@ -1,12 +1,16 @@
+import type { ImportedLook, ImportedNoteType } from '@brigadasos/nadeshiko-shared/studyImport';
 import { expect, test } from 'vitest';
 import { exportedCard, NOON, settings } from '../../../test/study-fixtures';
 import { backupFile } from '../studyFiles';
 import { isBackup, readBackup } from './backup';
+import { chunkOf } from './cards';
 
 const DAY = 86_400_000;
 /** What the reader gets back from the file that Settings gives them. */
-const backup = (cards: ReturnType<typeof exportedCard>[]) =>
-  JSON.parse(backupFile({ cards: [], next: null, settings: settings({ dayStartHour: 5 }), decks: [] }, cards, NOON));
+const backup = (cards: ReturnType<typeof exportedCard>[], types?: ReadonlyMap<number, ImportedNoteType>) =>
+  JSON.parse(
+    backupFile({ cards: [], next: null, settings: settings({ dayStartHour: 5 }), decks: [] }, cards, NOON, types),
+  );
 
 test('tells its file from others', () => {
   expect(isBackup(backup([]))).toBe(true);
@@ -106,4 +110,68 @@ test('leaves out a card without a word', () => {
   const { cards, left } = readBackup(backup([exportedCard(), exportedCard({ key: 'nothing' })]));
   expect(cards).toHaveLength(1);
   expect(left).toEqual({ noWord: 1 });
+});
+
+test('the cards of a deck of Anki come back with their design, and what a note says is told once', async () => {
+  const basic: ImportedNoteType = { name: 'Basic', data: 'tbasic', files: [['_basic.css', 90]] };
+  const cloze: ImportedNoteType = { name: 'Cloze', data: 'tcloze', files: [] };
+  // The last import brought again the kind of note that was here.
+  const types = new Map([
+    [31, basic],
+    [32, cloze],
+    [48, structuredClone(basic)],
+  ]); // prettier-ignore
+  const look = (type: number, note: number, ord: number): ImportedLook => ({
+    type,
+    note,
+    ord,
+    deck: 'Mining::Old',
+    text: { title: `Note ${note}`, data: `tsays ${note}`, files: [['cat.jpg', 1_234]] },
+  });
+  const cards = [
+    exportedCard({ look: look(48, 700, 0) }),
+    exportedCard(),
+    exportedCard({ key: 'note:jg.2', word: 'Note 700', look: look(48, 700, 1) }),
+    exportedCard({ key: 'note:m8.1', word: 'Note 800', look: look(32, 800, 0) }),
+  ];
+  const file = backup(cards, types);
+  expect(file.noteTypes).toEqual([basic, cloze]);
+  expect(file.cards.map(({ look: one }: { look?: ImportedLook }) => [one?.type, one?.text?.title])).toEqual([
+    [0, 'Note 700'],
+    [undefined, undefined],
+    [0, undefined],
+    [1, 'Note 800'],
+  ]);
+
+  const read = readBackup(file);
+  expect(read.types).toEqual([basic, cloze]);
+  const { cards: sent } = JSON.parse((await chunkOf(read, 0)).body);
+  expect(sent.map(({ look: one }: { look?: ImportedLook }) => one)).toEqual([
+    { ...look(0, 700, 0) },
+    undefined,
+    { ...look(0, 700, 1), text: undefined },
+    { ...look(1, 800, 0) },
+  ]);
+  expect(sent[2]).toMatchObject({ key: 'note:jg.2', word: 'Note 700' });
+});
+
+test('a design that cannot be read does not take its card with it', async () => {
+  const types = new Map([[1, { name: 'Basic', data: 'tbasic', files: [] }]]);
+  const text = { data: 'tsays', files: [] };
+  const file = backup(
+    [
+      exportedCard({ look: { type: 1, note: 700, ord: 0, text } }),
+      exportedCard({ look: { type: 1, note: 800, ord: 0, text } }),
+      exportedCard({ look: { type: 1, note: 900, ord: 0, text } }),
+    ],
+    types,
+  );
+  file.cards[1].look.text.data = '?';
+  file.cards[2].look.type = 9;
+  const { cards } = readBackup(file);
+  expect(cards.map(({ look }) => look?.note)).toEqual([700, undefined, undefined]);
+  // With none of its kinds of note, it is a backup of before there were any.
+  file.noteTypes = 'none';
+  expect(readBackup(file)).not.toHaveProperty('types');
+  expect(readBackup(file).cards.every((card) => !('look' in card))).toBe(true);
 });

@@ -2,7 +2,7 @@
 import { mdiArrowLeft } from '@mdi/js';
 import { IMPORT_SOURCES, type StudyImport } from '@brigadasos/nadeshiko-shared/studyImport';
 import { APP_NAMES } from '~/utils/studyImport/apps';
-import { DOWNLOADED_DECK, takeImport } from '~/utils/studyImport/handOver';
+import { takeImport } from '~/utils/studyImport/handOver';
 
 definePageMeta({
   robots: false,
@@ -17,29 +17,29 @@ const job = useStudyImport();
 const { recent, current, work, problem, share, source, overview, left, ordering, expected } = job;
 const addon = useAnkiAddon();
 const files = useStudyFiles();
+const say = useActionToast();
 
 useSeoMeta({ title: () => `${t('study.import.title')} · ${t('study.title')}` });
 
 /** The app they chose. It is in the address, so that Back goes to the others. */
 const from = computed(() => IMPORT_SOURCES.find((one) => one === route.query.from) ?? null);
-/** A deck that someone else made, which has no history of theirs. */
-const isDownloaded = computed(() => from.value === 'anki' && route.query.deck === DOWNLOADED_DECK.deck);
 
 /** What is on its way from Anki is shown where Anki was chosen. The other apps can be used meanwhile. */
 const isExpecting = computed(() => from.value === 'anki' && Boolean(expected.value) && !current.value && !work.value);
 
 const heading = computed(() => {
   const status = current.value?.status;
-  if (status === 'checking' || status === 'applying') return t(`study.import.wait.${status}`);
+  if (status === 'checking') return t('study.import.wait.checking');
+  if (status === 'applying') return t('study.import.wait.applyingCards');
   if (status === 'ready') return t('study.import.found.title');
   if (status === 'done') return t('study.import.done.title');
   if (status === 'undone') return t('study.import.undo.done');
   if (status) return t('study.import.problem.failed');
   if (work.value === 'choosing') return t('study.import.choose.title');
+  if (work.value === 'sending') return t('study.import.wait.sendingCards');
   if (work.value) return t(`study.import.wait.${work.value}`);
   if (isExpecting.value) return t('study.import.addon.waiting');
   if (!from.value) return t('study.import.app.title');
-  if (isDownloaded.value) return t('study.new.anki.downloaded');
   // There is more than a file to choose when their Anki is connected.
   return from.value === 'anki' && addon.names.value
     ? t('study.import.cards')
@@ -55,7 +55,7 @@ const isFirst = computed(() => !isGoing.value && !from.value);
 const spoken = computed(() => {
   if (!isGoing.value) return '';
   return overview.value?.noHistory && work.value === 'choosing'
-    ? `${heading.value} ${t(isDownloaded.value ? 'study.import.downloaded.noHistory' : 'study.import.choose.noHistory')}`
+    ? `${heading.value} ${t('study.import.choose.noHistory')}`
     : heading.value;
 });
 /** What to know meanwhile. */
@@ -93,10 +93,11 @@ async function more() {
 }
 
 const undoing = ref<StudyImport | null>(null);
-function undo() {
+async function undo() {
   const one = undoing.value;
   undoing.value = null;
-  if (one) void job.undo(one);
+  // One of the list goes out of it. The one that is shown says it by itself.
+  if (one && (await job.undo(one)) && !current.value) say(t('study.import.undo.done'));
 }
 
 onMounted(() => {
@@ -166,7 +167,6 @@ useLeaveOnSignOut();
         v-else-if="work === 'choosing' && overview"
         :overview="overview"
         :problem="problem"
-        :downloaded="isDownloaded"
         @next="job.bring"
         @cancel="job.leave"
       />
@@ -194,7 +194,7 @@ useLeaveOnSignOut();
           <button type="button" class="nd-btn nd-study-btn" data-testid="study-import-forget" @click="job.forget">{{ t('study.edit.cancel') }}</button>
         </div>
       </StudyImportWait>
-      <StudyImportFile v-else-if="from" :key="from" :source="from" :problem="problem" :downloaded="isDownloaded" @file="job.readFile" @anki="job.readAnki" />
+      <StudyImportFile v-else-if="from" :key="from" :source="from" :problem="problem" @file="job.readFile" @anki="job.readAnki" />
       <StudyImportApps v-else-if="!work" />
     </section>
 

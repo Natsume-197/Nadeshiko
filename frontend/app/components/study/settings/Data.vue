@@ -24,7 +24,7 @@ const localePath = useLocalePath();
 const { offered } = useCardTemplates();
 const { here, load } = useStudyFiles();
 onMounted(() => void load());
-const { working, ready, failed, words, total, missing, save, cancel } = props.files;
+const { working, ready, failed, words, total, missing, left, save, cancel } = props.files;
 
 const size = computed(() => {
   const { bytes, files } = ankiSize(props.cards, (props.own && here.value?.bytes) || 0);
@@ -35,6 +35,8 @@ const size = computed(() => {
 });
 const about = (kind: StudyFile) =>
   kind === 'anki' && props.cards > 0 ? `${t('study.export.ankiAbout')} · ${size.value}` : t(`study.export.${kind}About`);
+/** What goes into it: with none of a word there is no deck. */
+const hasDeck = computed(() => left.value === 0 || left.value < words.value);
 const progress = computed(() => t('study.export.progress', { done: formatNumber(words.value), total: formatNumber(total.value) }));
 </script>
 
@@ -54,8 +56,10 @@ const progress = computed(() => t('study.export.progress', { done: formatNumber(
           </template>
           <p v-else-if="failed === kind">{{ t('study.export.failed') }}</p>
           <template v-else-if="ready === kind">
-            <p data-testid="study-export-ready">{{ t(kind === 'anki' ? 'study.export.ankiReady' : 'study.export.ready') }}</p>
-            <p v-if="kind === 'anki' && offered.length > 0">{{ t('study.export.ankiDesign') }}</p>
+            <p v-if="kind !== 'anki'" data-testid="study-export-ready">{{ t('study.export.ready') }}</p>
+            <p v-else-if="hasDeck" data-testid="study-export-ready">{{ t('study.export.ankiReady') }}</p>
+            <p v-if="kind === 'anki' && hasDeck && offered.length > 0">{{ t('study.export.ankiDesign') }}</p>
+            <p v-if="left > 0" data-testid="study-export-left">{{ t('study.export.left', { count: formatNumber(left) }, left) }}</p>
             <p v-if="missing > 0">{{ t('study.export.missing', { count: formatNumber(missing) }, missing) }}</p>
           </template>
         </div>

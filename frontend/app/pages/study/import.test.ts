@@ -67,6 +67,9 @@ vi.stubGlobal('useStudy', () => ({ settings, load: vi.fn() }));
 vi.stubGlobal('useStudyImport', useStudyImport);
 vi.stubGlobal('useStudyFiles', useStudyFiles);
 vi.stubGlobal('useOfflineStudy', () => ({ refresh: vi.fn() }));
+/** What the quiet lines have said. */
+const said: string[] = [];
+vi.stubGlobal('useActionToast', () => (message: string) => void said.push(message));
 let state: Map<string, ReturnType<typeof ref>>;
 vi.stubGlobal('useState', (key: string, init: () => unknown) => {
   if (!state.has(key)) state.set(key, ref(init()));
@@ -123,8 +126,8 @@ const liveAnki: OtherApp = {
     noHistory: false,
     noMedia: false,
     decks: [
-      { id: '1', name: 'Core', kinds: [{ kind: 'a', notes: 10, fresh: 4 }] },
-      { id: '2', name: 'Other', kinds: [{ kind: 'b', notes: 5, fresh: 5 }] },
+      { id: '1', name: 'Core', kinds: [{ kind: 'a', notes: 10, fresh: 4, cards: 13, freshCards: 6 }] },
+      { id: '2', name: 'Other', kinds: [{ kind: 'b', notes: 5, fresh: 5, cards: 5, freshCards: 5 }] },
     ],
     kinds: [
       {
@@ -142,7 +145,7 @@ const liveAnki: OtherApp = {
     ],
   },
   read,
-  chunk: async (from) => chunkOf([{ word: '犬', state: 'review' }], from),
+  chunk: async (from) => chunkOf({ cards: [{ word: '犬', state: 'review' }] }, from),
   files: null,
   close: () => {},
 };
@@ -222,6 +225,7 @@ beforeEach(() => {
   read.mockClear();
   anki.connectFailure = null;
   opened = null;
+  said.length = 0;
 });
 afterEach(() => {
   page.unmount();
@@ -245,8 +249,8 @@ test('from the app to the words, and back out of them', async () => {
 
   await at('bring').trigger('click');
   await settle();
-  expect(heading()).toBe('Your words are here');
-  expect(page.find('.sr-only[role="status"]').text()).toBe('Your words are here');
+  expect(heading()).toBe('Your cards are here');
+  expect(page.find('.sr-only[role="status"]').text()).toBe('Your cards are here');
 
   await at('undo').trigger('click');
   expect(server.all()[0]?.status).toBe('done');
@@ -342,10 +346,107 @@ test('with nothing to bring there is no button to bring it', async () => {
   expect(heading()).toBe('Your file from jpdb');
 });
 
+describe('the cards of an Anki', () => {
+  const decks = () => page.findAll('.import-choice__deck').map((one) => one.text());
+  const ticked = () =>
+    page.findAll<HTMLInputElement>('.import-choice__deck input').map(({ element }) => element.checked);
+  async function open(overview?: AnkiOverview) {
+    if (overview) opened = { ...liveAnki, overview };
+    await visit('/study/import?from=anki');
+    if (overview) return choose(new File(['PK'], 'deck.apkg'), 'next');
+    await at('live').trigger('click');
+    await settle();
+  }
+  const chosen = async () => {
+    await at('next').trigger('click');
+    await settle();
+    return read.mock.calls[0]?.[0];
+  };
+
+  test('come all of them, as they are there, unless the reader says otherwise', async () => {
+    await open();
+    expect(decks()).toEqual(['Core13 cards, 7 studied', 'Other5 cards, 0 studied']);
+    // The one with nothing that looks like a word waits to be asked for.
+    expect([ticked(), at('next').text()]).toEqual([[true, false], 'Continue with 13 cards']);
+    await at('fresh').trigger('click');
+    expect(at('next').text()).toBe('Continue with 7 cards');
+    // What it means is on the card already.
+    expect(page.text()).not.toContain('Where is the meaning');
+    expect(await chosen()).toEqual({
+      decks: ['1'],
+      asInAnki: true,
+      fields: { a: 'Expression' },
+      meanings: { a: 'Meaning' },
+      fresh: false,
+    });
+  });
+
+  test('can come from a deck without Japanese, and that is no reason to lose any', async () => {
+    const other = { id: '3', name: 'Capitals', kinds: [{ kind: 'c', notes: 8, fresh: 1, cards: 16, freshCards: 2 }] };
+    const kind = { id: 'c', name: 'Basic', fields: [], guess: null, texts: [], meaning: null };
+    const { decks: some, kinds, ...rest } = liveAnki.overview as AnkiOverview;
+    await open({ ...rest, decks: [...some, other], kinds: [...kinds, kind] });
+    expect([decks().at(-1), ticked()]).toEqual(['Capitals16 cards, 14 studied', [true, false, false]]);
+    await page.findAll('.import-choice__deck input')[2]?.setValue(true);
+    expect(at('next').text()).toBe('Continue with 29 cards');
+    // There is nowhere to look for a word in those.
+    expect(page.findAll('[test-id^="study-import-field"]')).toHaveLength(1);
+    // Ours are of a word, so they would stay out, and so does their deck.
+    await at('as-ours').get('input').trigger('change');
+    expect([decks().length, at('next').text()]).toEqual([2, 'Continue with 10 words']);
+    expect(page.text()).toContain('1 deck without Japanese words is not shown.');
+    expect((await chosen())?.decks).toEqual(['1']);
+  });
+
+  test('of an Anki without Japanese come all the same', async () => {
+    const kind = { id: 'c', name: 'Basic', fields: [], guess: null, texts: [], meaning: null };
+    const only = (id: string, fresh: number) => ({
+      id,
+      name: `Deck ${id}`,
+      kinds: [{ kind: 'c', notes: 8, fresh, cards: 8, freshCards: fresh }],
+    });
+    await open({ noHistory: false, noMedia: false, decks: [only('1', 8), only('2', 0)], kinds: [kind] });
+    expect([ticked(), at('next').text()]).toEqual([[false, true], 'Continue with 8 cards']);
+    await at('as-ours').get('input').trigger('change');
+    expect(page.get('[role="alert"]').text()).toBe('No Japanese words were found.');
+    // There is a way back.
+    await at('as-in-anki').get('input').trigger('change');
+    expect(at('next').exists()).toBe(true);
+  });
+
+  test('that go on as they were are told in cards, before and after they come', async () => {
+    serve({ found: { looks: 13, scenes: 9, notes: 2 } });
+    await open();
+    await at('next').trigger('click');
+    await settle();
+    expect(at('words').text()).toBe('1 card');
+    expect(page.text()).toContain('13 will look as in Anki.');
+    // Nothing of what only our own cards have.
+    expect(page.text()).not.toMatch(/real scenes|with a note/);
+    await at('bring').trigger('click');
+    await settle();
+    expect(page.text()).toContain('13 will look as in Anki.');
+    expect(page.text()).not.toMatch(/real scenes|with a note/);
+    await at('more').trigger('click');
+    await settle();
+    expect(at('recent').text()).toContain('· 1 card');
+  });
+
+  test('that are here already can still be given the design they had there', async () => {
+    serve({ found: { words: 0, merged: 13, reviews: 0, looks: 13 } });
+    await open();
+    await at('next').trigger('click');
+    await settle();
+    expect([at('nothing').exists(), at('bring').exists()]).toEqual([false, true]);
+    expect(page.text()).toContain('13 you already study here keep their progress.');
+  });
+});
+
 test('Anki: only the decks with a known word field are chosen, and the settings only for who begins', async () => {
   await visit('/study/import?from=anki');
   await at('live').trigger('click');
   await settle();
+  await at('as-ours').get('input').trigger('change');
   expect(at('next').text()).toContain('10');
   await at('fresh').trigger('click');
   expect(at('next').text()).toContain('6');
@@ -353,6 +454,7 @@ test('Anki: only the decks with a known word field are chosen, and the settings 
   await settle();
   expect(read.mock.calls[0]?.[0]).toEqual({
     decks: ['1'],
+    asInAnki: false,
     fields: { a: 'Expression' },
     meanings: { a: 'Meaning' },
     fresh: false,
@@ -383,6 +485,7 @@ describe('what the words of a deck mean', () => {
     await visit('/study/import?from=anki');
     await at('live').trigger('click');
     await settle();
+    await at('as-ours').get('input').trigger('change');
   });
 
   test('is shown before it comes, and can be somewhere else', async () => {
@@ -417,7 +520,7 @@ test('says how many of the words our scenes have, and how many bring a note, bef
   expect(page.text()).toContain('1 comes with a note, shown with the answer.');
   await at('bring').trigger('click');
   await settle();
-  expect(heading()).toBe('Your words are here');
+  expect(heading()).toBe('Your cards are here');
   expect(page.text()).toContain('2 have real scenes here, with their picture and sound.');
   expect(page.text()).toContain('1 comes with a note, shown with the answer.');
 });
@@ -485,39 +588,31 @@ test('a file without its history says so before anything is sent', async () => {
   expect(at('reviews').text()).toBe('with no reviews');
 });
 
-test('a downloaded deck asks for no export, and its words start as new', async () => {
-  const overview = liveAnki.overview as AnkiOverview;
-  opened = { ...liveAnki, overview: { ...overview, noHistory: true } };
+test('a deck that they downloaded comes in by the same way as one of theirs', async () => {
   await visit();
-  await at('downloaded').trigger('click');
-  await settle();
-  expect(router.currentRoute.value.query).toEqual({ from: 'anki', deck: 'downloaded' });
-  expect(heading()).toBe('Downloaded deck');
-  expect(at('about-downloaded').exists()).toBe(true);
-  expect(at('live').exists()).toBe(false);
-  await choose(new File(['PK'], 'shared.apkg'), 'next');
-  expect(at('no-history').text()).toContain('keep their progress');
-  expect(page.text()).not.toContain('Include scheduling information');
+  expect(at('anki').text()).toContain('or one you downloaded');
+  // An address of when it had a page of its own.
+  await visit('/study/import?from=anki&deck=downloaded');
+  expect(heading()).toBe('Your file from Anki');
+  expect(page.text()).toContain('A deck you downloaded, like the ones on AnkiWeb, works just as it is.');
+  // Who downloaded it did not save it with any steps.
+  await choose(new File(['a book'], 'other.pdf'), 'problem');
+  expect(at('problem').text()).toBe('This is not an Anki deck. Choose an .apkg or .colpkg file.');
 });
 
-test('who downloaded a deck is not told to export it again when its file is of no use', async () => {
-  const huge = new File(['{}'], 'shared.apkg');
-  Object.defineProperty(huge, 'size', { value: 2 ** 40 });
-  const told = async (file: File, address: string) => {
-    await visit(address);
-    await choose(file, 'problem');
-    const said = at('problem').text();
-    page.unmount();
-    return said;
-  };
-  const [downloaded, exported] = ['/study/import?from=anki&deck=downloaded', '/study/import?from=anki'];
-  const book = new File(['a book'], 'other.pdf');
-  expect(await told(book, downloaded)).toBe(
-    'This is not an Anki deck. Choose the .apkg file just as you downloaded it.',
-  );
-  expect(await told(huge, downloaded)).toBe('This file is too big for this device. Try it on a computer.');
-  expect(await told(book, exported)).toContain('with the steps above');
-  expect(await told(huge, exported)).toContain('Export only some decks');
+test('one that was taken back is not in the list any more', async () => {
+  await visit('/study/import?from=jpdb');
+  await choose(jpdb(['犬', '猫']));
+  await at('bring').trigger('click');
+  await settle();
+  await at('more').trigger('click');
+  await settle();
+  await at('recent').get('button').trigger('click');
+  await at('sure').trigger('click');
+  await settle();
+  expect(server.all()[0]?.status).toBe('undone');
+  expect(at('recent').exists()).toBe(false);
+  expect(said).toEqual([studyI18n.t('study.import.undo.done')]);
 });
 
 describe('the pictures and sounds of a deck', () => {
@@ -556,7 +651,7 @@ describe('the pictures and sounds of a deck', () => {
     await at('bring').trigger('click');
     await vi.waitFor(() => expect(page.text()).toContain('keep this tab open'));
     await settle();
-    expect(heading()).toBe('Your words are here');
+    expect(heading()).toBe('Your cards are here');
     await vi.waitFor(() => expect(files.kept.size).toBe(2));
     await settle();
     expect(page.text()).not.toContain('keep this tab open');
@@ -569,7 +664,7 @@ describe('the pictures and sounds of a deck', () => {
     await at('media').trigger('click');
     await at('bring').trigger('click');
     await settle();
-    expect(heading()).toBe('Your words are here');
+    expect(heading()).toBe('Your cards are here');
     expect([files.kept.size, vi.mocked(inFile.close).mock.calls.length]).toEqual([0, 1]);
   });
 
@@ -615,7 +710,7 @@ test('one that stopped half way can go on, or be undone', async () => {
   expect(at('undo').exists()).toBe(true);
   await at('go-on').trigger('click');
   await settle();
-  expect(heading()).toBe('Your words are here');
+  expect(heading()).toBe('Your cards are here');
 });
 
 test('signing out goes back to the study page', async () => {
@@ -710,7 +805,7 @@ describe('with their Anki connected', () => {
     expect(at('words').text()).toBe('4 words');
     await at('bring').trigger('click');
     await settle();
-    expect(heading()).toBe('Your words are here');
+    expect(heading()).toBe('Your cards are here');
   });
 
   test('they can change their mind, and what had arrived goes away', async () => {

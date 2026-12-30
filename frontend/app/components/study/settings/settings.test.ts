@@ -134,6 +134,7 @@ const files = markRaw({
   words: ref(0),
   total: ref(0),
   missing: ref(0),
+  left: ref(0),
   save: vi.fn(),
   cancel: vi.fn(),
 });
@@ -1130,6 +1131,18 @@ describe('the windows', () => {
       files.failed.value = 'json';
       await nextTick();
       expect(under(page)).toEqual(['', '', 'The file could not be made. Try again.']);
+    });
+
+    test('a deck says how many cards stay out of it, for being of no word', async () => {
+      files.ready.value = 'anki';
+      [files.words.value, files.left.value] = [40, 2];
+      const { page, open } = render();
+      await open('data');
+      expect(under(page)[0]).toMatch(/Your deck is ready.*2 cards are not about a word, so they are not in this deck/);
+      files.left.value = 40;
+      await nextTick();
+      expect(under(page)[0]).toBe('40 cards are not about a word, so they are not in this deck. The backup has them.');
+      [files.words.value, files.left.value] = [0, 0];
     });
 
     test('where the design can be another, it says how Anki gets the new one', async () => {
