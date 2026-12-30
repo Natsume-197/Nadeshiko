@@ -144,12 +144,12 @@ jobs:
             exit 1
           fi
 
-  # The suite runs in one fork per job because the test files share Postgres and
-  # Elasticsearch fixtures, so the only way to parallelise it is several jobs,
-  # each with its own services. Vitest splits the files by a hash of their path;
-  # three shards measured at roughly 96/81/83s against 261s for one job. The
-  # coverage thresholds cannot be judged on a third of the files, so each shard
-  # writes a blob report and `backend-coverage` merges them and checks the gate.
+  # Each job has its own services and runs its files in four processes, each with
+  # its own copy of the test database and index (backend/tests/helpers/
+  # copyServices.ts). Vitest splits the files between the jobs by a hash of their
+  # path. The coverage thresholds cannot be judged on a third of the files, so
+  # each shard writes a blob report and `backend-coverage` merges them and checks
+  # the gate.
   backend:
     if: inputs.backend
     name: backend (${{ matrix.shard }}/3)

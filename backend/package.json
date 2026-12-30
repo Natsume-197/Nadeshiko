@@ -72,8 +72,8 @@
     "routes": "node --import tsx bin/routes.ts",
     "test": "vitest run && node --test ../scripts/check-feature-toggles.test.mjs && node --test ../scripts/check-smart-search-access.test.mjs && node --test ../scripts/check-smart-search-quota.test.mjs && node --test ../scripts/check-jmdict-tags.test.mjs && node --test ../scripts/check-derived-versions.test.mjs && node --test ../scripts/check-kana-helpers.test.mjs && node --test ../scripts/check-kana-applies.test.mjs && node --test ../scripts/check-study-undo-settings.test.mjs",
     "test:coverage": "vitest run --coverage",
-    "test:setup": "node --env-file=.env.test --import tsx bin/db.ts setup",
-    "test:migrations": "node --env-file=.env.test --import tsx bin/db.ts rollback && node --env-file=.env.test --import tsx bin/db.ts migrate && node --env-file=.env.test --import tsx bin/db.ts status --require-current",
+    "test:setup": "node --env-file=.env.test --env-file-if-exists=.env.test.local --import tsx bin/db.ts setup",
+    "test:migrations": "node --env-file=.env.test --env-file-if-exists=.env.test.local --import tsx bin/db.ts rollback && node --env-file=.env.test --env-file-if-exists=.env.test.local --import tsx bin/db.ts migrate && node --env-file=.env.test --env-file-if-exists=.env.test.local --import tsx bin/db.ts status --require-current",
     "test:watch": "vitest watch"
   },
   "author": "",

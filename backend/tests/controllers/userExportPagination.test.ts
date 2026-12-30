@@ -38,15 +38,9 @@ async function insertActivities(userId: number, count: number, at: string, marke
   )) as SeededActivity[];
 }
 
+/** Of episodes that are not in the catalogue: a report has only their number, and each new episode recounts the ones
+ * of its title, so thousands of them take seconds. */
 async function insertReports(userId: number, mediaId: number, count: number, at: string, firstEpisode = 1) {
-  await TestDataSource.query(
-    `INSERT INTO "Episode" ("media_id", "episode_number", "title_english")
-     SELECT $1, $2 + gs - 1, 'Export pagination episode ' || ($2 + gs - 1)::text
-     FROM generate_series(1, $3::int) AS gs
-     ON CONFLICT ("media_id", "episode_number") DO NOTHING`,
-    [mediaId, firstEpisode, count],
-  );
-
   return (await TestDataSource.query(
     `INSERT INTO "Report"
        ("source", "target_type", "target_media_id", "target_episode_number", "reason", "user_id", "created_at")

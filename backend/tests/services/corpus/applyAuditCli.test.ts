@@ -200,8 +200,8 @@ it('CLI protects and verifies changed audio, restores selected offsets and repai
         manifest_sha256: finalHashes,
       }),
     );
-    const verify = async (mode: string) => {
-      await rm(reconciliationPath, { force: true });
+    const verify = async (mode: string, output = reconciliationPath) => {
+      await rm(output, { force: true });
       return new Promise<{ status: number | string; stdout: string; stderr: string }>((resolve) => {
         execFile(
           process.execPath,
@@ -223,7 +223,7 @@ it('CLI protects and verifies changed audio, restores selected offsets and repai
             '--manifest',
             manifestPath,
             '--output',
-            reconciliationPath,
+            output,
           ],
           { env: { ...process.env, AUDIT_TEST_AUDIO: mode }, timeout: 20_000 },
           (error, stdout, stderr) => resolve({ status: error?.code ?? 0, stdout, stderr }),
@@ -252,26 +252,32 @@ it('CLI protects and verifies changed audio, restores selected offsets and repai
       current_audio_sha256: createHash('sha256').update('changed test audio').digest('hex'),
     });
     expect(protectedProof.protected_rows[0].audio_checked_at).toBeTruthy();
-    for (const mode of ['matching', 'unavailable']) {
-      const failedProof = await verify(mode);
-      expect(failedProof.status, failedProof.stderr).toBe(1);
-      await expect(readFile(reconciliationPath)).rejects.toMatchObject({ code: 'ENOENT' });
-      expect((await Segment.findOneByOrFail({ id: segment.id })).status).toBe('HIDDEN');
-      expect(await SegmentRevision.countBy({ segmentId: segment.id })).toBe(1);
+    // Each run starts the whole program and none of these writes anything, so they go together, in two rounds: all of
+    // them at once take almost 2 GB.
+    const [failedProofs, mixed] = await Promise.all([
+      Promise.all(
+        ['matching', 'unavailable'].map(async (mode) => {
+          const output = join(folder, `reconciliation-proof-${mode}.json`);
+          return { output, run: await verify(mode, output) };
+        }),
+      ),
+      invoke('matching', '0,2', ['--offset', '1']),
+    ]);
+    const invalidOffsets = await Promise.all(
+      ['0,0', '2,0', '0,3', '0,1,2', '0,-1', ''].map((offsets) => invoke('matching', offsets)),
+    );
+    for (const { output, run } of failedProofs) {
+      expect(run.status, run.stderr).toBe(1);
+      await expect(readFile(output)).rejects.toMatchObject({ code: 'ENOENT' });
     }
-
-    for (const offsets of ['0,0', '2,0', '0,3', '0,1,2', '0,-1', '']) {
-      const invalid = await invoke('matching', offsets);
+    for (const invalid of [...invalidOffsets, mixed]) {
       expect(invalid.status, invalid.stderr).toBe(1);
       expect(invalid.stdout).not.toContain('"outcome":');
-      for (const current of segments) {
-        expect((await Segment.findOneByOrFail({ id: current.id })).status).toBe('HIDDEN');
-        expect(await SegmentRevision.countBy({ segmentId: current.id })).toBe(1);
-      }
     }
-    const mixed = await invoke('matching', '0,2', ['--offset', '1']);
-    expect(mixed.status, mixed.stderr).toBe(1);
-    expect(mixed.stdout).not.toContain('"outcome":');
+    for (const current of segments) {
+      expect((await Segment.findOneByOrFail({ id: current.id })).status).toBe('HIDDEN');
+      expect(await SegmentRevision.countBy({ segmentId: current.id })).toBe(1);
+    }
 
     const matching = await invoke('matching', '0,2');
     expect(matching.status, matching.stderr).toBe(0);

@@ -97,13 +97,13 @@ Record each curl exit status, headers/status, request body, parsed response asse
 From `backend/`, these explicit suites are DB-free:
 
 ```sh
-SKIP_DB_PREFLIGHT=1 npx --no-install vitest run \
+npx --no-install vitest run --project unit \
   tests/controllers/searchController.test.ts \
   tests/controllers/searchFilters.test.ts \
   tests/routes/tokenSchemaAgreement.test.ts
 ```
 
-Search controller tests mock `SegmentDocument` and call controllers directly; they check mapping/generated schemas, not live HTTP, real credentials, or Elasticsearch. Filter tests cover request/filter behavior; reassess current source if it changes. Token agreement checks served generated fields. Use `SKIP_DB_PREFLIGHT=1` only for known DB-free suites, never the full backend suite.
+Search controller tests mock `SegmentDocument` and call controllers directly; they check mapping/generated schemas, not live HTTP, real credentials, or Elasticsearch. Filter tests cover request/filter behavior; reassess current source if it changes. Token agreement checks served generated fields. The `unit` project has no access to Postgres or Elasticsearch, and a file that tries to connect from it fails.
 
 Only after separately approving dedicated disposable test resources and inspecting `.env.test`/`.env`, run:
 
@@ -121,7 +121,7 @@ Search execution integration is a separate destructive test path:
 npx --no-install vitest run tests/services/search/SegmentDocument.test.ts
 ```
 
-Its search setup deletes all documents in the target Elasticsearch index and truncates Segment/Episode/Media tables with cascade (`backend/tests/helpers/searchSetup.ts`). Never point it at browser-readiness fixtures or shared data. Require dedicated disposable test resources with exclusive ownership. Preflight loads `.env.test` with overrides, then fills absent keys from `.env`; shell overrides do not reliably retarget these suites. Review effective database/index targets without exposing passwords. Do not change environment files or automatically run `test:setup` to unblock this skill.
+Its search setup deletes all documents in the target Elasticsearch index and truncates Segment/Episode/Media tables with cascade (`backend/tests/helpers/searchSetup.ts`). Each run does it on its own copies of the test database and index, which it creates with the superuser of the local Postgres and drops at the end (`backend/tests/helpers/copyServices.ts`). Never point it at browser-readiness fixtures or shared data. The setup loads `.env.test` and then `.env.test.local` with overrides, and fills absent keys from `.env`; shell overrides do not reliably retarget these suites. Review effective database/index targets without exposing passwords. Do not change environment files or automatically run `test:setup` to unblock this skill.
 
 The Elasticsearch integration group can skip while the mocked group passes. Require actual integration assertions and report all skips; green exit status alone is not search proof. Root `npm run test` also includes Discord and is not this recipe.
 

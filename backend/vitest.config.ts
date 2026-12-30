@@ -1,8 +1,29 @@
+import { globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import { ratchetCoverageThreshold } from '../scripts/coverageThresholds.mjs';
 
 const resolveFromRoot = (relativePath: string) => fileURLToPath(new URL(relativePath, import.meta.url));
+
+// Files that use Postgres or Elasticsearch: each process has its own copies of both (`copyServices.ts`). The others run
+// without either, also on a machine that has none: `withoutServices.ts` fails a file that tries to connect from there.
+const SERVICE_HELPERS = /setupTestSuite|TestDataSource|esFixtures|searchSetup/;
+const ALSO_NEED_SERVICES = [
+  'tests/config/application.test.ts',
+  'tests/config/auth.test.ts',
+  'tests/config/routes.test.ts',
+  'tests/controllers/searchLanguageRequests.test.ts',
+  'tests/db/accountDeletion.test.ts',
+  'tests/mailers/welcomeEmailHook.test.ts',
+  'tests/services/search/SegmentDocument.errorPaths.test.ts',
+  'tests/services/search/SegmentDocument.reportedContent.test.ts',
+];
+const filesWithServices = [
+  ...globSync('tests/**/*.test.ts', { cwd: resolveFromRoot('.') })
+    .map((file) => file.replaceAll('\\', '/'))
+    .filter((file) => SERVICE_HELPERS.test(readFileSync(resolveFromRoot(file), 'utf8'))),
+  ...ALSO_NEED_SERVICES,
+];
 
 export default defineConfig({
   resolve: {
@@ -21,14 +42,30 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
-    // Load `.env.test`/matchers before test imports, because config validates environment at import time.
-    setupFiles: ['./tests/helpers/preflight.ts', './tests/helpers/matchers.ts'],
-    // Run one fork: tests share Postgres/Elasticsearch fixtures, and Vitest 4 uses `maxWorkers: 1` rather than the
-    // removed `poolOptions.forks.singleFork`.
     pool: 'forks',
-    maxWorkers: 1,
-    fileParallelism: false,
+    // The same for both projects, which then run at the same time.
+    maxWorkers: 4,
+    // Setup files load `.env.test`/matchers before test imports, because config validates environment at import time.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'unit',
+          include: ['tests/**/*.test.ts'],
+          exclude: filesWithServices,
+          setupFiles: ['./tests/helpers/withoutServices.ts', './tests/helpers/matchers.ts'],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: 'services',
+          include: filesWithServices,
+          globalSetup: './tests/helpers/copyServices.ts',
+          setupFiles: ['./tests/helpers/useCopies.ts', './tests/helpers/matchers.ts'],
+        },
+      },
+    ],
     // Do not set `bail` globally: it hides unrelated failures as skips. Use `vitest --bail=1` only while iterating on
     // one failure.
     testTimeout: 30_000,

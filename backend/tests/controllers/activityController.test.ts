@@ -1,5 +1,5 @@
 import { request } from '../helpers/http';
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import { z } from 'zod/v4';
 import * as schemas from 'generated/schemas';
 import { setupTestSuite, createTestApp, signInAs } from '../helpers/setup';
@@ -105,6 +105,16 @@ describe('GET /v1/user/activity/heatmap', () => {
 });
 
 describe('POST /v1/user/activity', () => {
+  const tracking = vi.spyOn(UserActivity, 'trackForUser');
+  beforeEach(() => {
+    tracking.mockClear();
+  });
+  /** Tracking is fire-and-forget: the row lands after the response. */
+  const trackingDone = async () => {
+    expect(tracking).toHaveBeenCalled();
+    await Promise.allSettled(tracking.mock.results.map(({ value }) => value));
+  };
+
   it('honors the current privacy preference even when the authenticated user snapshot is stale', async () => {
     const staleAuthenticatedUser = core.users.kevin;
     staleAuthenticatedUser.preferences = { searchHistory: { enabled: true } };
@@ -124,7 +134,7 @@ describe('POST /v1/user/activity', () => {
             .post('/v1/user/activity')
             .send({ activityType: 'SEARCH', searchQuery: 'privacy-cache-regression' });
           expect(res.status).toBe(204);
-          await new Promise((resolve) => setTimeout(resolve, 250));
+          await trackingDone();
         },
       );
     } finally {
@@ -145,8 +155,7 @@ describe('POST /v1/user/activity', () => {
           japaneseText: 'テスト',
         });
         expect(res.status).toBe(204);
-        // Wait for fire-and-forget to complete
-        await new Promise((r) => setTimeout(r, 1000));
+        await trackingDone();
       },
     );
   });
@@ -164,7 +173,7 @@ describe('POST /v1/user/activity', () => {
           japaneseText: 'テスト',
         });
         expect(res.status).toBe(204);
-        await new Promise((r) => setTimeout(r, 1000));
+        await trackingDone();
       },
     );
   });
@@ -177,8 +186,7 @@ describe('POST /v1/user/activity', () => {
         .post('/v1/user/activity')
         .send({ activityType: 'SEARCH', ...body });
       expect(res.status).toBe(204);
-      // Tracking is fire-and-forget; the row lands after the response.
-      await new Promise((r) => setTimeout(r, 1000));
+      await trackingDone();
     };
 
     const searchRows = (searchQuery: string) =>
@@ -254,7 +262,7 @@ describe('POST /v1/user/activity', () => {
               mediaPublicId: fixtures.media.testShow.publicId,
             });
             expect(res.status).toBe(204);
-            await new Promise((r) => setTimeout(r, 1000));
+            await trackingDone();
           }
         },
       );

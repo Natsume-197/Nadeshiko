@@ -155,6 +155,7 @@ Backend-specific (run from `backend/`):
 ```bash
 npm run dev            # Start the API server in dev mode
 npm run test           # Run tests
+npx vitest run --project unit # Only the tests that need no Postgres or Elasticsearch
 npm run typecheck      # Typecheck the app (this is what CI enforces)
 npm run typecheck:tests # Typecheck the test tree too — see the note below
 npm run generate:all   # Regenerate OpenAPI types, Zod schemas, and route types
@@ -163,6 +164,12 @@ npm run db:seed        # Re-run seeds
 npm run db:rollback    # Rollback last migration
 npm run es:reindex     # Reindex Elasticsearch
 ```
+
+The other tests run in four processes, each on its own copy of the test database
+and search index. `backend/tests/helpers/copyServices.ts` makes the copies at the
+start of a run and drops them at the end, so `npm run test:setup` has to have
+created the test database once. If your Postgres is not on port 5432, put
+`POSTGRES_PORT` and `POSTGRES_ADMIN_PORT` in `backend/.env.test.local`.
 
 `npm run typecheck` covers the app (`typecheck:app`) *and* the test tree
 (`typecheck:tests`), and CI runs it. Keep it that way: for a long time the test

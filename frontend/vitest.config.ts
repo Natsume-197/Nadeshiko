@@ -17,6 +17,14 @@ function importMetaFlags(): Plugin {
   };
 }
 
+const NEED_A_PROCESS = [
+  // `structuredClone` returns objects of the outer context, which `toEqual` tells apart.
+  'app/utils/cardHealthCache.test.ts',
+  // `process.chdir()` does not exist in a worker thread.
+  'server/plugins/assetArchive.plugin.test.ts',
+  'server/plugins/latestBuildManifest.plugin.test.ts',
+];
+
 export default defineConfig({
   // Vite matches aliases in order; keep the project-root ~~ before the srcDir ~ alias.
   resolve: {
@@ -34,8 +42,26 @@ export default defineConfig({
   // Windows `file:///assets/...` has no drive and the whole test file fails to load.
   plugins: [vue({ template: { transformAssetUrls: { includeAbsolute: false } } }), importMetaFlags()],
   test: {
-    include: ['app/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts', 'modules/**/*.test.ts'],
-    exclude: ['app/**/*.nuxt.test.ts', 'server/**/*.nuxt.test.ts'],
+    // As many as the cores: with one for each thread the suite is slower and takes twice the memory.
+    maxWorkers: 4,
+    // A `vm` worker keeps memory of the files it has run, and with coverage also their counts, so it starts again at
+    // this limit. Vitest reads it only here, not in a project.
+    vmMemoryLimit: '350MB',
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: 'vm',
+          include: ['app/**/*.test.ts', 'server/**/*.test.ts', 'shared/**/*.test.ts', 'modules/**/*.test.ts'],
+          exclude: ['app/**/*.nuxt.test.ts', 'server/**/*.nuxt.test.ts', ...NEED_A_PROCESS],
+          // A new VM context for each file in a worker that stays, instead of a new process: half the time.
+          pool: 'vmThreads',
+        },
+      },
+      { extends: true, test: { name: 'process', include: NEED_A_PROCESS, pool: 'forks' } },
+    ],
+    // Some tests move a clock of hours by the second, which with coverage takes most of the usual 5 seconds.
+    testTimeout: 15_000,
     // Keep non-component tests in node; component tests opt in with @vitest-environment happy-dom.
     environment: 'node',
     setupFiles: ['./test/setup.ts'],

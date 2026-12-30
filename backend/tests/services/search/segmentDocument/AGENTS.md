@@ -9,4 +9,4 @@ These rules apply to `SegmentQuery*.test.ts`, `filterRegistry.test.ts`, and `que
 - Boolean/exact/malformed-query bypass fixtures need a real extractable negative. Isolate each guard so a second guard cannot hide its removal.
 - Choose sort inputs where ignoring the requested mode would change the expected order; match-all plus a minimum already defaults to ascending length.
 - Compare cache-key equivalence alongside contrasting requests. Compare unchanged query values, not object identity, unless a production caller demonstrably requires identity.
-- Run these DB-free keepers with `SKIP_DB_PREFLIGHT=1` and explicit file paths. Never apply that bypass to the full backend suite or reset databases as audit housekeeping.
+- Run these DB-free keepers with `npx vitest run --project unit` and explicit file paths: that project needs no database. Never reset databases as audit housekeeping.
